@@ -1,3 +1,5 @@
+console.log('HUIPROBE module loaded');
+
 Ext.define('Hui.view.demo.Grid', {
     extend: 'Ext.grid.Panel',
 

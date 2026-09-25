@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hui.Core.Storage.Admin.Application.Contracts\Hui.Core.Storage.Admin.Application.Contracts.csproj" />
+    <ProjectReference Include="..\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
+  </ItemGroup>
+</Project>

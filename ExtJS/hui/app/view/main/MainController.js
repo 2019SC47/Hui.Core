@@ -26,12 +26,13 @@ Ext.define('Hui.view.main.MainController', {
     init: function () {
         var me = this;
 
+        // Ext.util.History 只抛 change（和 ready），没有 tokenchange 事件
         me.onTokenChange = function (token) {
             me.handleToken(token);
         };
 
         Ext.util.History.init();
-        Ext.util.History.on('tokenchange', me.onTokenChange);
+        Ext.util.History.on('change', me.onTokenChange, me);
     },
 
     destroy: function () {

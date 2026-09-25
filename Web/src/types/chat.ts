@@ -7,7 +7,12 @@ export interface ChatSessionDto {
   name: string | null;
   avatar: string | null;
   ownerId: string | null;
+  description: string | null;
+  isPublic: boolean;
+  bizType: string | null;
+  bizId: string | null;
   memberCount: number;
+  onlineCount: number;
   unreadCount: number;
   lastMessage: ChatMessageDto | null;
 }
@@ -19,7 +24,29 @@ export interface ChatMemberDto {
   /** owner / member */
   role: string;
   nickname: string | null;
+  isOnline: boolean;
   joinedAt: string;
+}
+
+/** 公开聊天室目录条目（GET /api/v1/chat/rooms，仅返回 isPublic 的 room） */
+export interface ChatRoomDto {
+  id: string;
+  name: string;
+  avatar: string | null;
+  description: string | null;
+  bizType: string | null;
+  bizId: string | null;
+  memberCount: number;
+  onlineCount: number;
+  createdAt: string;
+}
+
+export interface ChatRoomQueryInput {
+  pageIndex?: number;
+  pageSize?: number;
+  keyword?: string;
+  bizType?: string;
+  bizId?: string;
 }
 
 export interface ChatMessageDto {
@@ -49,6 +76,10 @@ export interface CreateGroupChatInput {
 export interface CreateRoomInput {
   name: string;
   avatar?: string | null;
+  description?: string | null;
+  isPublic?: boolean;
+  bizType?: string | null;
+  bizId?: string | null;
 }
 
 export interface SendChatMessageInput {

@@ -10,6 +10,11 @@ export interface ForumBoardDto {
   sort: number;
 }
 
+/** 多级社区分类树（GET /api/v1/forum/boards/tree） */
+export interface ForumBoardTreeDto extends ForumBoardDto {
+  children: ForumBoardTreeDto[];
+}
+
 export interface ForumTopicQueryInput {
   pageIndex?: number;
   pageSize?: number;

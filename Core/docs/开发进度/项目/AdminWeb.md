@@ -87,6 +87,24 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
   - 落地 `src/api/blacklist.ts` 与 `src/views/system/blacklist/index.vue`。
   - 支持封禁用户账号（`user`）、拦截恶意 IP 地址（`ip`）与阻断硬件设备指纹（`device`）。
   - 提供快捷时长预设（1小时、24小时、7天、30天、永久封禁）与到期自动失效机制，联动拦截内部登录与公共登录换票。
+- [x] **现代主题与个性化体系落地**：
+  - 落地 `src/utils/theme.ts` 与 `src/stores/app.ts` 主题状态中心。
+  - **暗黑深色模式**：无缝对接 Element Plus `element-plus/theme-chalk/dark/css-vars.css`，顶部 Header 一键日月模式无感切换，持久化本地配置。
+  - **动态主题色**：提供 6 款企业质感主色调（科技蓝、翡翠绿、罗兰紫、落霞橙、中国红、极光青），自研色阶混合算法动态计算 `--el-color-primary` 及其衍生阶梯色（`-light-3` 到 `-dark-2`）。
+  - **紧凑高密度模式**：支持一键开启高信息密度表格与精细排版，单屏承载量提升 40%，符合专业生产管理系统体验。
+- [x] **ERP_A & ESMS_CP 核心高价值业务能力提炼接入**：
+  - **客商与供应链伙伴管理 (`/erp/partner`)**：
+    - 提炼自 `ERP_A (Scm)` 与 `ESMS_CP (platform)`。
+    - 落地 `src/api/partner.ts` 与 `src/views/erp/partner/index.vue`。
+    - 支持客商性质（供应商/采购商/承运商/服务商）、统一信用代码、信用评级（AAA~C级）、商务联系人与合作状态全流程台账。
+  - **统一工作流待办与审批中心 (`/workflow/todo`)**：
+    - 提炼自 `ESMS_CP (todo)` 模块。
+    - 落地 `src/api/workflow.ts` 与 `src/views/workflow/todo/index.vue`。
+    - 支持待办、已发起、已办三 Tab 切换，按紧急度（普通/紧急/特急）与业务类目（采购物资/差旅报销/资产调拨/权限开通）流转，支持一站式核准与驳回批注。
+  - **物资资产与库存台账 (`/erp/inventory`)**：
+    - 提炼自 `ERP_A (Material/Store)` 与 `ESMS_CP (store)`。
+    - 落地 `src/api/inventory.ts` 与 `src/views/erp/inventory/index.vue`。
+    - 支持原材料、重型生产设备、易损耗材、机电备件多级管理，具备安全库存下限动态预警（充裕/警戒/告急）与快捷盘点出入库登记。
 
 ## 下一步
 

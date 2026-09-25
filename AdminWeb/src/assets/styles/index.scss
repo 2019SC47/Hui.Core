@@ -39,3 +39,42 @@ body,
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.25);
 }
+
+/* 暗黑模式适配 */
+html.dark {
+  color-scheme: dark;
+  color: #cfd3dc;
+  background-color: #141414;
+
+  body, #app {
+    background-color: #141414;
+    color: #cfd3dc;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.35);
+  }
+}
+
+/* 紧凑模式适配 (高信息密度) */
+html.compact-mode {
+  --el-font-size-base: 13px;
+  --el-component-size: 28px;
+  --el-table-header-padding: 6px 0;
+  --el-table-row-padding: 6px 0;
+
+  .el-table .cell {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 13px;
+  }
+
+  .el-button--small {
+    padding: 5px 9px;
+  }
+}
+

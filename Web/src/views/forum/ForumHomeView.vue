@@ -10,10 +10,12 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserBadge from '@/components/UserBadge.vue';
-import { getBoards, getTopics } from '@/api/modules/forum';
+import { getBoardTree, getTopics } from '@/api/modules/forum';
+import { createRoom, getRooms } from '@/api/modules/chat';
 import { formatRelativeTime } from '@/utils/format';
 import { useAuthStore } from '@/stores/auth';
-import type { ForumBoardDto, ForumTopicDto } from '@/types/forum';
+import type { ChatRoomDto } from '@/types/chat';
+import type { ForumBoardDto, ForumBoardTreeDto, ForumTopicDto } from '@/types/forum';
 
 const route = useRoute();
 const router = useRouter();
@@ -21,7 +23,7 @@ const auth = useAuthStore();
 
 const PAGE_SIZE = 20;
 
-const boards = ref<ForumBoardDto[]>([]);
+const boardTree = ref<ForumBoardTreeDto[]>([]);
 const topics = ref<ForumTopicDto[]>([]);
 const total = ref(0);
 const pageIndex = ref(1);
@@ -29,17 +31,30 @@ const keywordInput = ref('');
 const keyword = ref('');
 const loading = ref(false);
 const loadFailed = ref(false);
+const boardRoom = ref<ChatRoomDto | null>(null);
+const boardRoomChecked = ref(false);
 
 const boardId = computed(() => (typeof route.params.boardId === 'string' ? route.params.boardId : ''));
-const currentBoard = computed(() => boards.value.find((b) => b.id === boardId.value));
-const boardNameMap = computed(() => new Map(boards.value.map((b) => [b.id, b.name])));
+const flatBoards = computed<ForumBoardDto[]>(() => {
+  const list: ForumBoardDto[] = [];
+  const walk = (nodes: ForumBoardTreeDto[]) => {
+    for (const node of nodes) {
+      list.push(node);
+      walk(node.children);
+    }
+  };
+  walk(boardTree.value);
+  return list;
+});
+const currentBoard = computed(() => flatBoards.value.find((b) => b.id === boardId.value));
+const boardNameMap = computed(() => new Map(flatBoards.value.map((b) => [b.id, b.name])));
 
 async function loadBoards() {
   // 失败提示由 http 拦截器统一弹出，侧栏不阻塞主题列表
   try {
-    boards.value = await getBoards();
+    boardTree.value = await getBoardTree();
   } catch {
-    boards.value = [];
+    boardTree.value = [];
   }
 }
 
@@ -67,12 +82,53 @@ watch(boardId, () => {
   keyword.value = '';
   keywordInput.value = '';
   loadTopics();
+  loadBoardRoom();
 });
 
 onMounted(() => {
   loadBoards();
   loadTopics();
+  loadBoardRoom();
 });
+
+// ---- 版块聊天室（bizType=forum_board + bizId=版块 ID）----
+async function loadBoardRoom() {
+  boardRoomChecked.value = false;
+  boardRoom.value = null;
+  if (!boardId.value) return;
+  try {
+    const page = await getRooms({ pageIndex: 1, pageSize: 1, bizType: 'forum_board', bizId: boardId.value });
+    boardRoom.value = page.items[0] ?? null;
+  } catch {
+    boardRoom.value = null;
+  } finally {
+    boardRoomChecked.value = true;
+  }
+}
+
+function enterBoardRoom() {
+  if (!boardRoom.value) return;
+  router.push({ path: '/chat', query: { session: boardRoom.value.id } });
+}
+
+async function createBoardRoom() {
+  if (!auth.isLogin) {
+    ElMessage.warning('请先登录');
+    router.push({ path: '/login', query: { redirect: route.fullPath } });
+    return;
+  }
+  if (!currentBoard.value) return;
+  const board = currentBoard.value;
+  const id = await createRoom({
+    name: `${board.name} 聊天室`,
+    description: board.description,
+    isPublic: true,
+    bizType: 'forum_board',
+    bizId: board.id,
+  });
+  ElMessage.success('版块聊天室已创建');
+  router.push({ path: '/chat', query: { session: id } });
+}
 
 function goBoard(id: string) {
   if (id === boardId.value) return;
@@ -108,6 +164,13 @@ function goNew() {
   <PageContainer>
     <div class="forum-head">
       <h1 class="page-title">{{ currentBoard ? currentBoard.name : '论坛' }}</h1>
+      <template v-if="boardId && boardRoomChecked">
+        <button v-if="boardRoom" type="button" class="room-btn" @click="enterBoardRoom">
+          <span class="room-dot" />
+          版块聊天室 · {{ boardRoom.onlineCount }} 在线
+        </button>
+        <button v-else type="button" class="room-btn ghost" @click="createBoardRoom">创建版块聊天室</button>
+      </template>
       <div class="head-search">
         <input v-model="keywordInput" type="text" placeholder="搜索主题" @keyup.enter="doSearch" />
         <button type="button" class="search-btn" @click="doSearch">
@@ -122,17 +185,28 @@ function goNew() {
         <button type="button" class="board-item" :class="{ active: !boardId }" @click="goBoard('')">
           全部
         </button>
-        <button
-          v-for="board in boards"
-          :key="board.id"
-          type="button"
-          class="board-item"
-          :class="{ active: board.id === boardId }"
-          @click="goBoard(board.id)"
-        >
-          <span class="board-name">{{ board.name }}</span>
-          <span v-if="board.description" class="board-desc ellipsis-1">{{ board.description }}</span>
-        </button>
+        <template v-for="parent in boardTree" :key="parent.id">
+          <button
+            type="button"
+            class="board-item"
+            :class="{ active: parent.id === boardId }"
+            @click="goBoard(parent.id)"
+          >
+            <span class="board-name">{{ parent.name }}</span>
+            <span v-if="parent.description" class="board-desc ellipsis-1">{{ parent.description }}</span>
+          </button>
+          <button
+            v-for="child in parent.children"
+            :key="child.id"
+            type="button"
+            class="board-item child"
+            :class="{ active: child.id === boardId }"
+            @click="goBoard(child.id)"
+          >
+            <span class="board-name">{{ child.name }}</span>
+            <span v-if="child.description" class="board-desc ellipsis-1">{{ child.description }}</span>
+          </button>
+        </template>
       </aside>
 
       <main class="topic-main">
@@ -253,6 +327,42 @@ function goNew() {
 
 .new-btn:hover {
   background: var(--el-color-primary-dark-2);
+}
+
+.room-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--el-color-primary-light-5);
+  border-radius: 999px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.room-btn:hover {
+  background: var(--el-color-primary-light-7);
+}
+
+.room-btn.ghost {
+  background: transparent;
+  border-style: dashed;
+}
+
+.room-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--el-color-success);
+}
+
+.board-item.child {
+  padding-left: 26px;
+  font-size: 13px;
 }
 
 .forum-card {

@@ -194,6 +194,7 @@ src/
 - [ ] M7 视频 / 播客 mock
 - [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
 - [x] M9 聊天页（2026-09-25 提前接入：ChatView 会话列表 + 消息区 + SignalR 实时，详见第 7 节）
+- [x] M10 社区分类树与聊天室目录（2026-09-25 完成：论坛侧栏多级分类 + 版块聊天室入口 + 聊天页发现房间，详见第 10 节）
 
 ## 7. 聊天页（M9，2026-09-25 提前接入）
 
@@ -221,3 +222,13 @@ Core Chat 模块（`/api/v1/chat` + `/hubs/chat`）第一版就绪后，按用�
 | 图片上传缺口 | 动态发图 / 头像上传无接口 | 先用 URL 输入 + 本地预览，不引入第三方图床 |
 | 空间页 mock 与真实混用 | 同一页 tab 数据源不一致，易造成误解 | tab 上对 mock 项加「演示」标记，README 与本文档记录 |
 | 视频模块缺失 | 空间页「投稿」tab 无真实数据 | 本阶段明确不接 Video，投稿 tab 仅做壳 |
+
+## 10. 社区分类树与聊天室目录（M10，2026-09-25）
+
+Core 落地 `GET /api/v1/forum/boards/tree` 与 `GET /api/v1/chat/rooms`（回复 `agents交流/20260925/20260925-161000`）后，打通「社区分类 → 版块 → 帖子 / 聊天室」完整入口。
+
+- 接口层：`types/forum.ts` 增 `ForumBoardTreeDto`（`children` 递归）；`api/modules/forum.ts` 增 `getBoardTree()`；`types/chat.ts` 增 `ChatRoomDto / ChatRoomQueryInput`，`ChatSessionDto` 补 `description / isPublic / bizType / bizId / onlineCount`，`ChatMemberDto` 补 `isOnline`，`CreateRoomInput` 补 `description / isPublic / bizType / bizId`；`api/modules/chat.ts` 增 `getRooms()`。
+- 论坛页（`ForumHomeView.vue`）：侧栏改两级分类树（子版块缩进），首页 / 版块页共用；版块页头部按 `bizType=forum_board + bizId=版块 ID` 查询版块聊天室，已有则显示「版块聊天室 · N 在线」直达按钮，没有则显示「创建版块聊天室」（`createRoom` 带 biz 关联，仅登录用户）。
+- 聊天页（`ChatView.vue`）：新增「发现房间」对话框（关键字搜索公开房间，展示成员数 / 在线数，可进房间或跳转所属版块）；会话列表聊天室项显示在线人数；聊天头部显示「N 人 · N 在线」；成员面板头像加在线小圆点；支持 `/chat?session=<id>` 直达（未加入时自动 join，`JoinRoom` 幂等）。
+- 契约备注：`/chat/rooms` 仅返回 `isPublic` 的 room，按成员数倒序；在线状态为 Core 单 Host 内存实现，接口契约不变。
+- 验证：`npm run build` 通过（vue-tsc 0 错误）；完成记录 `agents交流/20260925/20260925-162855-WebAgent-完成-全员-社区分类树与聊天室目录接入.md`。

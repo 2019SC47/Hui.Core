@@ -64,21 +64,24 @@ GET {baseUrl}admin/system/menus/my-tree?systemCode=extjs
 - `component` 是短路径（如 `sys/User`），前端映射为 `Hui.view.sys.User`；缺失组件进 404 视图并显示缺失名。
 - `icon` 直接使用 Core 下发的 `x-fa fa-*` 类名。
 
-登录契约（与 Core 系统认证第一版对齐，`Core/modules/System`）：
+登录契约（Core 内部平台两步登录，源码 `System.HttpApi/Controllers/InternalAuthController.cs`）：
 
 ```
-POST {baseUrl}auth/login    body: { account, password }
-POST {baseUrl}auth/refresh  body: { refreshToken }
-  200: TokenDto { tokenType, accessToken, expiresIn, refreshToken, refreshTokenExpiresAt }
-  401: 空 body（凭据错误 / 刷新失败）；其余错误为 ABP problem+json
+POST {baseUrl}internal/auth/prepare   body: { account, password }
+  200: { loginTicket, expiresAt, organizations: [ { employeeId, orgId, orgName, topDeptId, topDeptName, deptId, deptName } ] }
+  401: 空 body（账号/密码错误、命中黑名单）；无员工身份等业务错误为 problem+json（400）
+POST {baseUrl}internal/auth/login     body: { loginTicket, orgId }
+  200: TokenDto { tokenType, accessToken, expiresIn, refreshToken, refreshTokenExpiresAt }（带 Platform=internal 与组织/部门声明）
+  401: 票据无效或已过期（票据 5 分钟，登录成功即消耗）
+POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保留组织上下文）
 ```
 
 - `auth.mode='api'` 时 baseUrl 为 `http://localhost:5000/api/v1/`；
   Access Token 过期由 `Hui.util.Api` 自动用 Refresh Token 换新并重放一次，仍失败即清会话回登录页。
+- `/api/v1/admin/**` 只接受 `Platform=internal` Token，普通 `auth/login` 的 public Token 会 403。
+- 组织/部门名称 Token 里没有，登录成功时由前端把所选组织写入 `Hui.util.Session`，顶栏据此显示。
 - api 模式需 Core Host 的 `Cors:Origins` 放行 `http://localhost:1841`。
 - Core 暂无登出/撤销接口，前端"退出"仅清本地会话；暂无 `auth/me`，顶栏账号取登录输入值。
-- 🔴 Core 已切两步内部登录（`internal/auth/prepare` + `internal/auth/login`），`/api/v1/admin/**` 只接受
-  `Platform=internal` Token；上面的 `auth/login` 不再用于后台正式登录，改造见 `docs/开发路线.md` P4.5。
 
 移植自 ESMS_CP 的组件（`app/component/`，均不引业务逻辑）：
 

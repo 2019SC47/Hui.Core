@@ -100,7 +100,9 @@ var baseScripts = new[]
 
 var upgradeScripts = new[]
 {
-    "017_community_chat.sql"
+    "017_community_chat.sql",
+    "018_operation_log.sql",
+    "019_member.sql"
 };
 
 var scripts = tableCount == 0

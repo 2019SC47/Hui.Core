@@ -15,6 +15,25 @@ public class SocialUserDto
     public string? Nickname { get; set; }
     public string? Avatar { get; set; }
     public bool IsFriend { get; set; }
+    public bool IsFollowing { get; set; }
+    public bool IsFollowedBy { get; set; }
+}
+
+public sealed class FollowUserDto
+{
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public string? Nickname { get; set; }
+    public string? Avatar { get; set; }
+    public DateTime FollowedAt { get; set; }
+}
+
+public sealed class FollowStatsDto
+{
+    public Guid UserId { get; set; }
+    public int FollowingCount { get; set; }
+    public int FollowerCount { get; set; }
 }
 
 public sealed class FriendDto : SocialUserDto

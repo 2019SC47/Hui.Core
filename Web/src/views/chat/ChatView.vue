@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 import PageContainer from '@/components/PageContainer.vue';
@@ -13,6 +14,7 @@ import {
   createRoom,
   getMembers,
   getMessages,
+  getRooms,
   getSessions,
   joinRoom,
   leaveSession,
@@ -20,11 +22,13 @@ import {
   sendMessage,
 } from '@/api/modules/chat';
 import { useAuthStore } from '@/stores/auth';
-import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto } from '@/types/chat';
 
 const PAGE_SIZE = 30;
 
 const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 
 const sessions = ref<ChatSessionDto[]>([]);
 const sessionsLoading = ref(true);
@@ -38,6 +42,12 @@ const composerText = ref('');
 const sending = ref(false);
 
 const scrollEl = ref<HTMLElement | null>(null);
+
+const roomsVisible = ref(false);
+const rooms = ref<ChatRoomDto[]>([]);
+const roomsLoading = ref(false);
+const roomsKeywordInput = ref('');
+const roomsKeyword = ref('');
 
 const activeSession = computed(() => sessions.value.find((session) => session.id === activeId.value) ?? null);
 const canAddMember = computed(
@@ -262,6 +272,10 @@ async function openById(sessionId: string) {
 
 async function handleCreate(command: string) {
   try {
+    if (command === 'rooms') {
+      openRooms();
+      return;
+    }
     if (command === 'room') {
       const { value } = await ElMessageBox.prompt('聊天室名称', '创建聊天室', { inputPattern: /\S+/, inputErrorMessage: '请输入名称' });
       const id = await createRoom({ name: value.trim(), avatar: null });
@@ -296,6 +310,41 @@ async function handleCreate(command: string) {
     }
   } catch {
     // 用户取消输入
+  }
+}
+
+// ---- 房间发现 ----
+async function loadRooms() {
+  roomsLoading.value = true;
+  try {
+    const page = await getRooms({ pageIndex: 1, pageSize: 50, keyword: roomsKeyword.value || undefined });
+    rooms.value = page.items;
+  } finally {
+    roomsLoading.value = false;
+  }
+}
+
+function openRooms() {
+  roomsKeywordInput.value = roomsKeyword.value;
+  roomsVisible.value = true;
+  void loadRooms();
+}
+
+function searchRooms() {
+  roomsKeyword.value = roomsKeywordInput.value.trim();
+  void loadRooms();
+}
+
+/** JoinRoom 幂等（已是成员静默返回），先 join 再打开即可 */
+async function enterRoom(room: ChatRoomDto) {
+  await joinRoom(room.id);
+  roomsVisible.value = false;
+  await openById(room.id);
+}
+
+function goRoomBoard(room: ChatRoomDto) {
+  if (room.bizType === 'forum_board' && room.bizId) {
+    router.push(`/forum/board/${room.bizId}`);
   }
 }
 
@@ -351,7 +400,29 @@ onMounted(async () => {
       void chatHub.joinSession(activeId.value);
     }
   });
+  void autoOpenFromQuery();
 });
+
+/** 支持 /chat?session=<id> 从论坛版块等入口直达；未加入时先 join */
+async function autoOpenFromQuery() {
+  const sessionId = typeof route.query.session === 'string' ? route.query.session : '';
+  if (!sessionId) return;
+  if (!sessions.value.some((item) => item.id === sessionId)) {
+    try {
+      await joinRoom(sessionId);
+    } catch {
+      // 非聊天室或不存在等错误：提示后停留在会话列表
+      ElMessage.warning('无法打开目标会话');
+      return;
+    }
+    await loadSessions();
+  }
+  const session = sessions.value.find((item) => item.id === sessionId);
+  if (session) {
+    await openSession(session);
+    router.replace({ path: '/chat' });
+  }
+}
 
 onBeforeUnmount(() => {
   if (activeId.value) {
@@ -371,6 +442,7 @@ onBeforeUnmount(() => {
             <el-button type="primary" size="small">新建</el-button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="rooms">发现房间</el-dropdown-item>
                 <el-dropdown-item command="room">创建聊天室</el-dropdown-item>
                 <el-dropdown-item command="room-join">加入聊天室</el-dropdown-item>
                 <el-dropdown-item command="group">创建群聊</el-dropdown-item>
@@ -397,6 +469,9 @@ onBeforeUnmount(() => {
             <div class="session-main">
               <div class="session-line">
                 <span class="session-name">{{ sessionName(session) }}</span>
+                <span v-if="session.type === 'room' && session.onlineCount > 0" class="session-online">
+                  {{ session.onlineCount }} 在线
+                </span>
                 <span class="session-time">{{ session.lastMessage ? formatChatTime(session.lastMessage.createdAt) : '' }}</span>
               </div>
               <div class="session-line">
@@ -419,7 +494,9 @@ onBeforeUnmount(() => {
                 {{ sessionName(activeSession) }}
                 <span class="type-tag">{{ typeLabel(activeSession.type) }}</span>
               </h3>
-              <span v-if="activeSession.type !== 'private'" class="chat-sub">{{ activeSession.memberCount }} 人</span>
+              <span v-if="activeSession.type !== 'private'" class="chat-sub">
+                {{ activeSession.memberCount }} 人 · {{ activeSession.onlineCount }} 在线
+              </span>
             </div>
             <div class="chat-head-actions">
               <el-button size="small" @click="membersVisible = !membersVisible">成员</el-button>
@@ -429,9 +506,12 @@ onBeforeUnmount(() => {
 
           <div v-if="membersVisible" class="member-bar">
             <div v-for="member in members" :key="member.userId" class="member-chip">
-              <img v-if="member.avatar" class="member-avatar" :src="member.avatar" alt="" />
-              <span v-else class="member-avatar avatar-fallback" :style="avatarStyle(member.userId)">
-                {{ (member.nickname || member.name || '用户').slice(0, 1).toUpperCase() }}
+              <span class="member-avatar-wrap">
+                <img v-if="member.avatar" class="member-avatar" :src="member.avatar" alt="" />
+                <span v-else class="member-avatar avatar-fallback" :style="avatarStyle(member.userId)">
+                  {{ (member.nickname || member.name || '用户').slice(0, 1).toUpperCase() }}
+                </span>
+                <i class="online-dot" :class="{ on: member.isOnline }" />
               </span>
               <span class="member-name">{{ member.nickname || member.name || '用户' }}</span>
               <span v-if="member.role === 'owner'" class="owner-tag">主</span>
@@ -499,6 +579,50 @@ onBeforeUnmount(() => {
         </template>
       </section>
     </div>
+
+    <el-dialog v-model="roomsVisible" title="发现房间" width="520px" :append-to-body="true">
+      <div class="rooms-search">
+        <el-input
+          v-model="roomsKeywordInput"
+          placeholder="搜索房间名称"
+          clearable
+          @keyup.enter="searchRooms"
+          @clear="searchRooms"
+        />
+        <el-button type="primary" @click="searchRooms">搜索</el-button>
+      </div>
+      <StateLoading v-if="roomsLoading" :rows="4" />
+      <StateEmpty v-else-if="!rooms.length" description="没有匹配的公开房间" />
+      <ul v-else class="room-list">
+        <li v-for="room in rooms" :key="room.id" class="room-item">
+          <img v-if="room.avatar" class="room-avatar" :src="room.avatar" :alt="room.name" />
+          <span v-else class="room-avatar avatar-fallback" :style="avatarStyle(room.id)">
+            {{ room.name.slice(0, 1).toUpperCase() }}
+          </span>
+          <div class="room-main">
+            <div class="room-name-row">
+              <span class="room-name">{{ room.name }}</span>
+              <span v-if="room.bizType === 'forum_board'" class="room-board-tag">版块</span>
+            </div>
+            <div class="room-meta">
+              <span>{{ room.memberCount }} 成员</span>
+              <span class="room-online">{{ room.onlineCount }} 在线</span>
+            </div>
+          </div>
+          <div class="room-actions">
+            <el-button
+              v-if="room.bizType === 'forum_board' && room.bizId"
+              size="small"
+              link
+              @click="goRoomBoard(room)"
+            >
+              去版块
+            </el-button>
+            <el-button type="primary" size="small" @click="enterRoom(room)">进入</el-button>
+          </div>
+        </li>
+      </ul>
+    </el-dialog>
   </PageContainer>
 </template>
 
@@ -704,6 +828,115 @@ onBeforeUnmount(() => {
   font-size: 10px;
   line-height: 16px;
   color: var(--el-color-primary);
+}
+
+.session-online {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--el-color-success);
+}
+
+.member-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.online-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c9ccd0;
+  border: 1px solid #fff;
+}
+
+.online-dot.on {
+  background: var(--el-color-success);
+}
+
+.rooms-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.room-list {
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.room-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.room-item:last-child {
+  border-bottom: none;
+}
+
+.room-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.room-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #18191c;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.room-board-tag {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--el-color-primary);
+}
+
+.room-meta {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #9499a0;
+}
+
+.room-online {
+  color: var(--el-color-success);
+}
+
+.room-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .message-area {

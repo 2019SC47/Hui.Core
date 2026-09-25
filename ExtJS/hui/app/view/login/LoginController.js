@@ -13,7 +13,6 @@ Ext.define('Hui.view.login.LoginController', {
         var me = this,
             form = me.lookupReference('loginForm').getForm();
 
-        console.log('HUIPROBE onPrepare valid=' + form.isValid());
         if (!form.isValid()) {
             return;
         }
@@ -34,15 +33,9 @@ Ext.define('Hui.view.login.LoginController', {
             }
             me._ticket = result.loginTicket;
             me._account = values.account;
-            me.lookupReference('orgList').getStore().loadData(result.organizations);
-            var st = me.lookupReference('orgList').getStore();
-            console.log('HUIPROBE store n=' + st.getCount() + ' first=' +
-                JSON.stringify(st.getRange().length ? st.getRange()[0].getData() : null) +
-                ' modelFields=' + (st.getModel && st.getModel().getFields ? Ext.Array.map(st.getModel().getFields(), f => f.name).join(',') : 'n/a'));
+            me.buildOrgRows(result.organizations);
             me.getViewModel().set('orgHint', '选择本次登录的组织：');
-            console.log('HUIPROBE prepared orgs=' + result.organizations.length + ' card=' + (me.lookupReference('loginSteps') ? typeof me.lookupReference('loginSteps').setActiveItem : 'missing'));
             me.lookupReference('loginSteps').setActiveItem(me.lookupReference('orgPanel'));
-            console.log('HUIPROBE step2 shown');
         }).catch(function (error) {
             if (me.getView().destroyed) {
                 return;
@@ -52,8 +45,32 @@ Ext.define('Hui.view.login.LoginController', {
         });
     },
 
+    // 组织行内容由 prepare 返回的数据决定，名称统一 HTML 转义
+    buildOrgRows: function (organizations) {
+        var me = this,
+            list = me.lookupReference('orgList');
+
+        list.removeAll(true);
+        Ext.each(organizations, function (org) {
+            list.add({
+                xtype: 'component',
+                cls: 'hui-org-row',
+                html: '<span class="hui-org-main"><span class="hui-org-name">' + Ext.String.htmlEncode(org.orgName) +
+                    '</span><span class="hui-org-dept">' + Ext.String.htmlEncode(org.topDeptName) + ' / ' +
+                    Ext.String.htmlEncode(org.deptName) + '</span></span>' +
+                    '<i class="x-fa fa-sign-in-alt hui-org-arrow"></i>',
+                listeners: {
+                    element: 'el',
+                    click: function () {
+                        me.onPickOrg(org);
+                    }
+                }
+            });
+        });
+    },
+
     // 第二步：票据 + 组织换正式内部 Token（Platform=internal）
-    onPickOrg: function (list, record) {
+    onPickOrg: function (org) {
         var me = this;
 
         if (me._picking) {
@@ -66,10 +83,10 @@ Ext.define('Hui.view.login.LoginController', {
             url: 'internal/auth/login',
             method: 'POST',
             noAuth: true,
-            data: { loginTicket: me._ticket, orgId: record.get('orgId') }
+            data: { loginTicket: me._ticket, orgId: org.orgId }
         }).then(function (token) {
             Hui.util.Session.saveTokens(token, me._account);
-            Hui.util.Session.saveOrg(record.getData());
+            Hui.util.Session.saveOrg(org);
             Hui.getApplication().showMain();
         }).catch(function (error) {
             if (me.getView().destroyed) {

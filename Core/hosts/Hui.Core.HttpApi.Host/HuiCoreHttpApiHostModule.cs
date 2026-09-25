@@ -13,6 +13,8 @@ using Hui.Core.Chat.Admin;
 using Hui.Core.Job.Admin;
 using Hui.Core.Storage.Admin;
 using Hui.Core.CloudDisk;
+using Hui.Core.Member;
+using Hui.Core.Member.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -46,7 +48,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(ChatAdminHttpApiModule),
     typeof(JobAdminHttpApiModule),
     typeof(StorageAdminHttpApiModule),
-    typeof(CloudDiskHttpApiModule)
+    typeof(CloudDiskHttpApiModule),
+    typeof(MemberHttpApiModule),
+    typeof(MemberAdminHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {
@@ -131,6 +135,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
         });
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseMiddleware<TraceIdMiddleware>();
+        app.UseMiddleware<OperationLogMiddleware>();
         app.UseRouting();
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();

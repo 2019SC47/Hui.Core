@@ -14,6 +14,10 @@
 - SQL：`011_internal_org_employee.sql`、`012_i18n.sql`、`013_storage.sql`、`014_cloud_disk.sql`、`015_system_config_blacklist.sql`、`016_social_block.sql`。
 - 社区补强：Forum 分类树接口；Chat 公开聊天室目录、社区绑定、在线人数、群成员在线状态。
 - SQL：`017_community_chat.sql` 已升级本机 `aster`。
+- Operation Log：`sys_operation_log`，Host 自动记录 POST / PUT / PATCH / DELETE 元数据，后台只读查询。
+- Member：`member_profile + member_checkin`，支持普通平台会员、超级会员和签到。
+- SQL：`018_operation_log.sql`、`019_member.sql` 已升级本机 `aster`。
+- 推荐算法完成第一版设计，后续独立 Recommend 模块实施。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

@@ -169,27 +169,14 @@ Ext.define('Hui.view.login.Login', {
                     cls: 'hui-org-hint',
                     bind: { html: '{orgHint}' }
                 }, {
-                    xtype: 'dataview',
+                    xtype: 'container',
                     reference: 'orgList',
                     flex: 1,
                     margin: '6 0 0',
-                    itemSelector: 'div.hui-org-row',
-                    trackOver: true,
-                    overItemCls: 'hui-org-over',
-                    tpl: [
-                        '<div class="hui-org-row">',
-                        '<div class="hui-org-main">',
-                        '<span class="hui-org-name">{orgName}</span>',
-                        '<span class="hui-org-dept">{topDeptName} / {deptName}</span>',
-                        '</div>',
-                        '<i class="x-fa fa-sign-in-alt hui-org-arrow"></i>',
-                        '</div>'
-                    ],
-                    store: {
-                        fields: ['employeeId', 'orgId', 'orgName', 'topDeptId', 'topDeptName', 'deptId', 'deptName']
-                    },
-                    listeners: {
-                        itemclick: 'onPickOrg'
+                    scrollable: 'y',
+                    layout: {
+                        type: 'vbox',
+                        align: 'stretch'
                     }
                 }, {
                     xtype: 'button',

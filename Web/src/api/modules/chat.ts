@@ -4,6 +4,8 @@ import type { PageResult } from '@/types/api';
 import type {
   ChatMemberDto,
   ChatMessageDto,
+  ChatRoomDto,
+  ChatRoomQueryInput,
   ChatSessionDto,
   CreateGroupChatInput,
   CreatePrivateChatInput,
@@ -15,6 +17,11 @@ import type {
 
 export async function getSessions(): Promise<ChatSessionDto[]> {
   return await http.get<ChatSessionDto[], ChatSessionDto[]>('/v1/chat/sessions');
+}
+
+/** 公开聊天室目录，服务端按成员数倒序 */
+export async function getRooms(input: ChatRoomQueryInput): Promise<PageResult<ChatRoomDto>> {
+  return await http.get<PageResult<ChatRoomDto>, PageResult<ChatRoomDto>>('/v1/chat/rooms', { params: input });
 }
 
 export async function createPrivate(userId: string): Promise<string> {

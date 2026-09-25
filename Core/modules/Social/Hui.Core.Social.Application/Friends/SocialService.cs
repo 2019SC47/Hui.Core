@@ -30,6 +30,12 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 Avatar = info.Avatar,
                 IsFriend = SqlFunc.Subqueryable<SocialFriend>()
                     .Where(friend => friend.UserId == userId && friend.FriendId == user.Id)
+                    .Any(),
+                IsFollowing = SqlFunc.Subqueryable<SocialFollow>()
+                    .Where(follow => follow.FollowerUserId == userId && follow.FollowingUserId == user.Id)
+                    .Any(),
+                IsFollowedBy = SqlFunc.Subqueryable<SocialFollow>()
+                    .Where(follow => follow.FollowerUserId == user.Id && follow.FollowingUserId == userId)
                     .Any()
             });
 
@@ -256,6 +262,9 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 x.Status == FriendRequestStatus.Pending &&
                 ((x.FromUserId == userId && x.ToUserId == blockedUserId) ||
                  (x.FromUserId == blockedUserId && x.ToUserId == userId))).ExecuteCommandAsync();
+            await db.Deleteable<SocialFollow>().Where(x =>
+                (x.FollowerUserId == userId && x.FollowingUserId == blockedUserId) ||
+                (x.FollowerUserId == blockedUserId && x.FollowingUserId == userId)).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }
         catch
@@ -268,6 +277,81 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
     public Task UnblockAsync(Guid blockedUserId, Guid userId) => db.Deleteable<SocialBlock>()
         .Where(x => x.UserId == userId && x.BlockedUserId == blockedUserId)
         .ExecuteCommandAsync();
+
+    public async Task FollowAsync(Guid followingUserId, Guid userId)
+    {
+        if (followingUserId == userId)
+        {
+            throw new UserFriendlyException("不能关注自己。");
+        }
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == followingUserId && x.State == 1))
+        {
+            throw new UserFriendlyException("用户不存在或已禁用。");
+        }
+        if (await IsBlockedBetweenAsync(userId, followingUserId))
+        {
+            throw new UserFriendlyException("双方存在拉黑关系，不能关注。");
+        }
+        if (await db.Queryable<SocialFollow>().AnyAsync(x =>
+                x.FollowerUserId == userId && x.FollowingUserId == followingUserId))
+        {
+            return;
+        }
+
+        await db.Insertable(new SocialFollow
+        {
+            Id = IdGenerator.New(),
+            FollowerUserId = userId,
+            FollowingUserId = followingUserId,
+            CreatedAt = DateTime.UtcNow
+        }).ExecuteCommandAsync();
+    }
+
+    public Task UnfollowAsync(Guid followingUserId, Guid userId) => db.Deleteable<SocialFollow>()
+        .Where(x => x.FollowerUserId == userId && x.FollowingUserId == followingUserId)
+        .ExecuteCommandAsync();
+
+    public Task<List<FollowUserDto>> GetFollowingAsync(Guid userId) => db.Queryable<SocialFollow>()
+        .InnerJoin<SUser>((follow, user) => follow.FollowingUserId == user.Id)
+        .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
+        .Where((follow, user, info) => follow.FollowerUserId == userId && user.State == 1)
+        .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
+        .Select((follow, user, info) => new FollowUserDto
+        {
+            UserId = user.Id,
+            Account = user.Account,
+            Name = info.Name,
+            Nickname = info.Nickname,
+            Avatar = info.Avatar,
+            FollowedAt = follow.CreatedAt
+        }).ToListAsync();
+
+    public Task<List<FollowUserDto>> GetFollowersAsync(Guid userId) => db.Queryable<SocialFollow>()
+        .InnerJoin<SUser>((follow, user) => follow.FollowerUserId == user.Id)
+        .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
+        .Where((follow, user, info) => follow.FollowingUserId == userId && user.State == 1)
+        .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
+        .Select((follow, user, info) => new FollowUserDto
+        {
+            UserId = user.Id,
+            Account = user.Account,
+            Name = info.Name,
+            Nickname = info.Nickname,
+            Avatar = info.Avatar,
+            FollowedAt = follow.CreatedAt
+        }).ToListAsync();
+
+    public async Task<FollowStatsDto> GetFollowStatsAsync(Guid userId)
+    {
+        var followingCount = await db.Queryable<SocialFollow>().CountAsync(x => x.FollowerUserId == userId);
+        var followerCount = await db.Queryable<SocialFollow>().CountAsync(x => x.FollowingUserId == userId);
+        return new FollowStatsDto
+        {
+            UserId = userId,
+            FollowingCount = followingCount,
+            FollowerCount = followerCount
+        };
+    }
 
     private async Task HandleRequestAsync(Guid requestId, Guid userId, bool accept)
     {

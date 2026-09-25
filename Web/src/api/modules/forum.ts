@@ -4,6 +4,7 @@ import type { PageResult, ToggleResultDto } from '@/types/api';
 import type {
   AddForumReplyInput,
   ForumBoardDto,
+  ForumBoardTreeDto,
   ForumReplyDto,
   ForumTopicDetailDto,
   ForumTopicDto,
@@ -15,6 +16,10 @@ import type {
 
 export async function getBoards(): Promise<ForumBoardDto[]> {
   return await http.get<ForumBoardDto[], ForumBoardDto[]>('/v1/forum/boards');
+}
+
+export async function getBoardTree(): Promise<ForumBoardTreeDto[]> {
+  return await http.get<ForumBoardTreeDto[], ForumBoardTreeDto[]>('/v1/forum/boards/tree');
 }
 
 export async function getTopics(input: ForumTopicQueryInput): Promise<PageResult<ForumTopicDto>> {

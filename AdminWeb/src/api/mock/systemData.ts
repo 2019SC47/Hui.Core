@@ -623,6 +623,73 @@ let systemMenus: MenuItem[] = [
         enabled: true
       }
     ]
+  },
+  {
+    id: 'm-erp',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '企业资源 (ERP)',
+    code: 'erp',
+    route: '/erp',
+    icon: 'Box',
+    sort: 7,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-erp-partner',
+        parentId: 'm-erp',
+        systemCode: 'Admin',
+        name: '客商与供应链',
+        code: 'erp:partner',
+        route: '/erp/partner',
+        component: 'erp/partner/index',
+        icon: 'OfficeBuilding',
+        sort: 1,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-erp-inventory',
+        parentId: 'm-erp',
+        systemCode: 'Admin',
+        name: '物资与库存台账',
+        code: 'erp:inventory',
+        route: '/erp/inventory',
+        component: 'erp/inventory/index',
+        icon: 'Goods',
+        sort: 2,
+        visible: true,
+        enabled: true
+      }
+    ]
+  },
+  {
+    id: 'm-workflow',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '协同中心',
+    code: 'workflow',
+    route: '/workflow',
+    icon: 'Finished',
+    sort: 8,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-workflow-todo',
+        parentId: 'm-workflow',
+        systemCode: 'Admin',
+        name: '待办与审批中心',
+        code: 'workflow:todo',
+        route: '/workflow/todo',
+        component: 'workflow/todo/index',
+        icon: 'List',
+        sort: 1,
+        visible: true,
+        enabled: true
+      }
+    ]
   }
 ]
 

@@ -35,13 +35,22 @@ export interface AbpErrorResponse {
 }
 
 /**
- * 认证 Token 结果
+ * 登录入参 (对齐 Core 的 LoginInput)
+ */
+export interface LoginInput {
+  account: string
+  password: string
+}
+
+/**
+ * 认证 Token 结果 (对齐 Core 的 TokenDto)
  */
 export interface TokenResult {
-  accessToken: string
-  refreshToken?: string
   tokenType: string
+  accessToken: string
   expiresIn: number
+  refreshToken: string
+  refreshTokenExpiresAt?: string
 }
 
 /**
@@ -50,6 +59,7 @@ export interface TokenResult {
 export interface CurrentUser {
   id: string
   userName: string
+  account?: string
   nickName?: string
   email?: string
   phoneNumber?: string

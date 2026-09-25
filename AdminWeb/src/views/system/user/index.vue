@@ -60,7 +60,7 @@
               type="primary"
               link
               size="small"
-              @click="handleEdit(row)"
+              @click="handleEdit(row as any)"
             >
               编辑
             </el-button>
@@ -69,7 +69,7 @@
               type="danger"
               link
               size="small"
-              @click="handleDelete(row)"
+              @click="handleDelete(row as any)"
             >
               删除
             </el-button>

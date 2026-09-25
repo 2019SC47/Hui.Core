@@ -30,7 +30,7 @@ public sealed class RoleAuthorizeAttribute(string roleCode) : Attribute, IAsyncA
         }
 
         var db = context.HttpContext.RequestServices.GetRequiredService<ISqlSugarClient>();
-        var hasRole = await db.Queryable<SUserRole, SRole, SRoleFixedRole, SFixedRole>(
+        var hasRole = await db.Queryable<SUserRole, SRole, SRoleFixed, SFixedRole>(
                 (userRole, role, roleFixedRole, fixedRole) =>
                     userRole.RoleId == role.Id &&
                     role.Id == roleFixedRole.RoleId &&

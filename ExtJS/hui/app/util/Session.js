@@ -1,25 +1,38 @@
 Ext.define('Hui.util.Session', {
     singleton: true,
 
-    tokenKey: 'hui.accessToken',
-    userKey: 'hui.user',
-
-    getToken: function () {
-        return sessionStorage.getItem(this.tokenKey);
+    keys: {
+        accessToken: 'hui.accessToken',
+        refreshToken: 'hui.refreshToken',
+        expiresAt: 'hui.expiresAt',
+        account: 'hui.account'
     },
 
-    getUser: function () {
-        var raw = sessionStorage.getItem(this.userKey);
-        return raw ? Ext.decode(raw) : null;
+    getAccessToken: function () {
+        return sessionStorage.getItem(this.keys.accessToken);
     },
 
-    save: function (accessToken, user) {
-        sessionStorage.setItem(this.tokenKey, accessToken);
-        sessionStorage.setItem(this.userKey, Ext.encode(user));
+    getRefreshToken: function () {
+        return sessionStorage.getItem(this.keys.refreshToken);
+    },
+
+    getAccount: function () {
+        return sessionStorage.getItem(this.keys.account);
+    },
+
+    // 保存 Core v1 TokenDto；account 仅登录成功时传入（Core 暂无 auth/me 接口）
+    saveTokens: function (token, account) {
+        sessionStorage.setItem(this.keys.accessToken, token.accessToken);
+        sessionStorage.setItem(this.keys.refreshToken, token.refreshToken);
+        sessionStorage.setItem(this.keys.expiresAt, String(Date.now() + token.expiresIn * 1000));
+        if (account) {
+            sessionStorage.setItem(this.keys.account, account);
+        }
     },
 
     clear: function () {
-        sessionStorage.removeItem(this.tokenKey);
-        sessionStorage.removeItem(this.userKey);
+        Ext.Object.each(this.keys, function (key) {
+            sessionStorage.removeItem(this.keys[key]);
+        }, this);
     }
 });

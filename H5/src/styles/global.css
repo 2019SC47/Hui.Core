@@ -35,10 +35,10 @@
   --h5-avatar-sm: 28px;
   --h5-avatar-lg: 56px;
 
-  /* 封面层：Core 暂无封面图字段，用品牌渐变代替老项目的头图 */
+  /* 封面层：Core 暂无封面图字段，用主色实底色带（UI 规范禁止大面积渐变） */
   --h5-nav: 46px;
   --h5-cover: 152px;
-  --h5-cover-bg: linear-gradient(135deg, #ff9dbb 0%, var(--h5-primary) 46%, #e85c86 100%);
+  --h5-cover-bg: var(--h5-primary);
   --h5-on-cover: #ffffff;
 
   --van-primary-color: var(--h5-primary);

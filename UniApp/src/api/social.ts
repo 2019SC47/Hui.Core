@@ -68,6 +68,21 @@ export interface SocialUserQuery {
   keyword?: string;
 }
 
+/** 联系人分组：服务端按 sort、name 升序返回，名称在同一用户下唯一。 */
+export interface ContactGroup {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+export interface BlockedUser {
+  userId: string;
+  account: string;
+  nickname?: string;
+  avatar?: string;
+  createdAt: string;
+}
+
 export function searchUsers(query: SocialUserQuery): Promise<PageResult<SocialUser>> {
   return get<PageResult<SocialUser>>(API_PATHS.social.users, { ...query });
 }

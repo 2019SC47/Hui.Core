@@ -78,6 +78,14 @@ export function listPosts(query: BlogPostQuery): Promise<PageResult<BlogPost>> {
   return get<PageResult<BlogPost>>(API_PATHS.blog.posts, { ...query });
 }
 
+/**
+ * 我的博客走 `/blog/mine`，服务端只放行草稿与已发布两种状态，
+ * 隐藏文章需要管理端接口，客户端不做本地过滤。
+ */
+export function listMine(query: { pageIndex: number; pageSize: number; status?: number }): Promise<PageResult<BlogPost>> {
+  return get<PageResult<BlogPost>>(API_PATHS.blog.mine, { ...query });
+}
+
 export function listFavorites(query: { pageIndex: number; pageSize: number }): Promise<PageResult<BlogFavorite>> {
   return get<PageResult<BlogFavorite>>(API_PATHS.blog.favorites, { ...query });
 }

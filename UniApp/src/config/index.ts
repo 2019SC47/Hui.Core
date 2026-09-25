@@ -26,6 +26,10 @@ export const API_PATHS = {
   login: '/api/v1/auth/login',
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
+  notifications: '/api/v1/notifications',
+  notificationUnreadCount: '/api/v1/notifications/unread-count',
+  notificationRead: (id: string) => `/api/v1/notifications/${id}/read`,
+  notificationReadAll: '/api/v1/notifications/read-all',
   profile: '/api/v1/profile',
   usersBatch: '/api/v1/users/batch',
   storage: {
@@ -33,6 +37,7 @@ export const API_PATHS = {
   },
   blog: {
     posts: '/api/v1/blog/posts',
+    mine: '/api/v1/blog/mine',
     favorites: '/api/v1/blog/favorites',
     post: (id: string) => `/api/v1/blog/posts/${id}`,
     savePost: '/api/v1/blog/posts/save',
@@ -43,6 +48,7 @@ export const API_PATHS = {
     tags: '/api/v1/blog/tags',
   },
   forum: {
+    boards: '/api/v1/forum/boards',
     boardTree: '/api/v1/forum/boards/tree',
     topics: '/api/v1/forum/topics',
     favorites: '/api/v1/forum/favorites',
@@ -65,6 +71,11 @@ export const API_PATHS = {
     users: '/api/v1/social/users',
     friends: '/api/v1/social/friends',
     friend: (friendId: string) => `/api/v1/social/friends/${friendId}`,
+    groups: '/api/v1/social/groups',
+    saveGroup: '/api/v1/social/groups/save',
+    group: (id: string) => `/api/v1/social/groups/${id}`,
+    blocks: '/api/v1/social/blocks',
+    block: (userId: string) => `/api/v1/social/blocks/${userId}`,
     requests: '/api/v1/social/requests',
     requestsReceived: '/api/v1/social/requests/received',
     requestsSent: '/api/v1/social/requests/sent',
@@ -82,6 +93,8 @@ export const API_PATHS = {
     groups: '/api/v1/chat/groups',
     roomJoin: (sessionId: string) => `/api/v1/chat/rooms/${sessionId}/join`,
     messages: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/messages`,
+    members: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/members`,
+    leave: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/leave`,
     read: (sessionId: string, messageId: string) => `/api/v1/chat/sessions/${sessionId}/read/${messageId}`,
   },
 } as const;

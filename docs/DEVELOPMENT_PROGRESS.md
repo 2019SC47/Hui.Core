@@ -11,19 +11,23 @@ Phase 0 · 仓库基础设施
 - [x] 建立架构说明。
 - [x] 建立开发计划。
 - [x] 建立开发进度文档。
+- [x] 建立 `.editorconfig`。
+- [x] 建立 `.gitattributes`。
+- [x] 建立 `.gitignore`。
+- [x] 建立 `Directory.Build.props`。
+- [x] 建立 `Directory.Packages.props`。
 
 ## 正在进行
 
-- [ ] 基础 Git 与代码规范文件。
-- [ ] 统一构建配置。
+- [ ] 确认 .NET / ABP 最终版本。
+- [ ] 确认数据库与多租户策略。
 
 ## 下一步
 
-1. 补齐 `.editorconfig`、`.gitattributes`、`.gitignore`。
-2. 增加 `Directory.Build.props` 与 `Directory.Packages.props`。
-3. 确认数据库与多租户策略。
-4. 创建 ABP Solution 与标准 DDD 分层项目。
-5. 创建基础 CI。
+1. 创建 ABP Solution 与标准 DDD 分层项目。
+2. 确认默认数据库并完成首次 Migration。
+3. 创建基础 CI。
+4. 启动最小 Host，确认本地可运行。
 
 ## 待确认
 

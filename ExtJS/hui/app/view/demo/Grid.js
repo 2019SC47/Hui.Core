@@ -184,18 +184,11 @@ Ext.define('Hui.view.demo.Grid', {
                 text: '更新日期', dataIndex: 'updated', width: 120,
                 renderer: function (value) { return Ext.Date.format(new Date(value), 'Y-m-d'); }
             }, {
-                text: '操作', width: 110, xtype: 'actioncolumn', menuDisabled: true,
-                items: [{
-                    text: '查看',
-                    handler: function (grid, rowIndex) {
-                        showWin(grid.getStore().getAt(rowIndex), true);
-                    }
-                }, {
-                    text: '编辑',
-                    handler: function (grid, rowIndex) {
-                        showWin(grid.getStore().getAt(rowIndex), false);
-                    }
-                }]
+                text: '操作', width: 110, menuDisabled: true,
+                renderer: function () {
+                    return '<a class="hui-link" data-act="view">查看</a><span class="hui-col-sep">|</span>' +
+                        '<a class="hui-link" data-act="edit">编辑</a>';
+                }
             }
         ];
 

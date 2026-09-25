@@ -55,6 +55,8 @@ Ext.define('Hui.component.PagingBar', {
             scope: me,
             load: 'updateTotalText'
         });
+        // 本地数据 store 在构造期就已完成首次 load，此时监听尚未挂上，需补一次初始值
+        me.updateTotalText(me.store);
     },
 
     getPagingItems: function () {

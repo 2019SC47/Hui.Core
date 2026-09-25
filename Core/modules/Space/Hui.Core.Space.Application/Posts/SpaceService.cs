@@ -177,16 +177,17 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         await DeletePostDataAsync(id);
     }
 
-    public async Task<List<SpaceCommentDto>> GetCommentsAsync(Guid postId, Guid? viewerId)
+    public async Task<PageResult<SpaceCommentDto>> GetCommentsAsync(Guid postId, SpaceCommentQuery input, Guid? viewerId)
     {
         if (!await CanViewAsync(postId, viewerId))
         {
-            return [];
+            throw new UserFriendlyException("动态不存在或无权查看。");
         }
 
-        return await db.Queryable<SpaceComment>()
+        var query = db.Queryable<SpaceComment>()
             .Where(x => x.PostId == postId)
             .OrderBy(x => x.CreatedAt)
+            .OrderBy(x => x.Id)
             .Select(x => new SpaceCommentDto
             {
                 Id = x.Id,
@@ -196,8 +197,10 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                 ReplyUserId = x.ReplyUserId,
                 Content = x.Content,
                 CreatedAt = x.CreatedAt
-            })
-            .ToListAsync();
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SpaceCommentDto>(items, total, input.PageIndex, input.PageSize);
     }
 
     public async Task<Guid> AddCommentAsync(Guid postId, AddSpaceCommentInput input, Guid userId)

@@ -44,6 +44,10 @@ public sealed class SpaceCommentDto
     public DateTime CreatedAt { get; set; }
 }
 
+public sealed class SpaceCommentQuery : PageRequest
+{
+}
+
 public sealed class AddSpaceCommentInput
 {
     public Guid? ParentId { get; set; }

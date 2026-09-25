@@ -33,7 +33,7 @@ public class SpaceController(SpaceService service) : AbpControllerBase
     }
 
     [HttpGet("posts/{postId:guid}/comments")]
-    public Task<List<SpaceCommentDto>> GetCommentsAsync(Guid postId) => service.GetCommentsAsync(postId, TryGetUserId());
+    public Task<PageResult<SpaceCommentDto>> GetCommentsAsync(Guid postId, [FromQuery] SpaceCommentQuery input) => service.GetCommentsAsync(postId, input, TryGetUserId());
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/comments")]

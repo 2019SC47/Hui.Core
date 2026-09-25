@@ -52,6 +52,25 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
         return profile ?? throw new UserFriendlyException("用户不存在或已禁用。");
     }
 
+    public async Task<PublicUserProfileDto> GetPublicProfileAsync(Guid userId)
+    {
+        var profile = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => user.Id == userId && user.State == 1)
+            .Select((user, info) => new PublicUserProfileDto
+            {
+                UserId = user.Id,
+                Account = user.Account,
+                Nickname = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar,
+                Gender = info.Gender,
+                Bio = info.Bio
+            })
+            .FirstAsync();
+
+        return profile ?? throw new UserFriendlyException("用户不存在或已禁用。");
+    }
+
     public async Task UpdateProfileAsync(Guid userId, UpdateProfileInput input)
     {
         var now = DateTime.UtcNow;

@@ -10,6 +10,13 @@ namespace Hui.Core.System.Controllers;
 [Route("api/v1/profile")]
 public class ProfileController(PublicUserService service) : AbpControllerBase
 {
+    [HttpGet("users/{userId:guid}")]
+    [AllowAnonymous]
+    public Task<PublicUserProfileDto> GetPublicAsync(Guid userId)
+    {
+        return service.GetPublicProfileAsync(userId);
+    }
+
     [HttpGet]
     public Task<ProfileDto> GetAsync() => service.GetProfileAsync(GetUserId());
 

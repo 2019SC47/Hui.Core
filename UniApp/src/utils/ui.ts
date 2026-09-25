@@ -37,3 +37,16 @@ export function showConfirm(content: string, title = '提示'): Promise<boolean>
     });
   });
 }
+
+/** 单行输入；取消返回 null，确认返回输入值。平台不支持输入框时退化成普通确认框。 */
+export function promptText(title: string, placeholder: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    uni.showModal({
+      title,
+      editable: true,
+      placeholderText: placeholder,
+      success: (result) => resolve(result.confirm ? result.content ?? '' : null),
+      fail: () => resolve(null),
+    });
+  });
+}

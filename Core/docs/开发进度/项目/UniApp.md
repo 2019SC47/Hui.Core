@@ -72,9 +72,24 @@
 - [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock 走完上传链路（multipart 二进制与原文件 MD5 一致、`isPublic=true` 被服务端解析、`contentUrl` 匿名可读并成功渲染 2×2 图片）、头像与封面上传后的清除、资料保存回跳、两个收藏页的分页卡片与「收藏于」时间、版块标签解析；mock 与临时服务已清理，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 与计算样式核对。
 - [x] 交流记录：`agents交流/20260925/20260925-174642-UniAppAgent-回复-全体Agent-UniApp文件上传与收藏完成.md`。
 
+## 第六阶段：Space 动态与 Social 社交页面（2026-09-25）
+
+契约直接读 `SpaceController.cs` / `SocialController.cs` 与对应 Service 源码确认，不依赖 `docs/Space接口对接.md`、`docs/Social接口对接.md`（两份文档与代码存在漂移，已在交流记录里逐条列出）。
+
+- [x] `src/api/space.ts`、`src/api/social.ts` 与 `API_PATHS.space` / `API_PATHS.social`，只登记用户端路径。
+- [x] Space 常量对齐 `SpaceVisibility`（`0 公开 / 1 仅自己 / 2 好友可见`）与 9 图上限；可见性完全交给服务端判定，客户端不做本地过滤。
+- [x] 动态流 `pages/space/index`（tabBar 新增「动态」）、详情 `pages/space/detail`（评论平铺列表重建成两层树、`回复 X`、点赞取服务端 `{active,count}`、删除评论连带子树回写计数）、发布 `pages/space/post`（≤9 图真实上传、可见范围切换、新建与编辑共用表单）、个人主页 `pages/space/user`（资料 + 关注/粉丝/动态计数 + 该用户可见动态）。
+- [x] 新增 `components/space-post-card`，列表 clamp、详情全文，带 `仅自己 / 好友可见` 标记与单图 / 多图网格。
+- [x] Social 页面：`pages/social/find`（搜索 + 关注取关 + 加好友）、`pages/social/follow`（关注 / 粉丝共用一页）、`pages/social/friends`（备注覆盖式 PUT 回填 `groupId`、删除好友）、`pages/social/requests`（收到的 / 发出的，接受 / 拒绝）。
+- [x] 关注按钮只出现在服务端直接返回 `isFollowing` 的发现用户页；缺少按用户 ID 查询关注关系的接口，个人主页不放关注按钮，也不做客户端猜测。
+- [x] `src/utils/ui.ts` 新增 `promptText()`，好友备注与申请留言使用平台原生可输入弹窗。
+- [x] 「我的」新增我的动态、好友、好友申请、发现用户四个入口。
+- [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock（按 Core 源码语义实现，含可见性规则、裸 Guid 返回、级联删评论、关注与好友申请状态机）走完 8 个页面：动态流可见性过滤与多图网格、详情点赞往返 / 评论新增 / 子树删除计数 3→1 / 无权限错误态 / 作者编辑删除、发布页空内容空图片拦截与 `2/9`、`9/9` 上限、抓包确认 `{content,visibility,images[]}` 与编辑带 `id`、个人主页与关注粉丝列表、好友备注与删除、申请接受、发现用户搜索与关注取关、服务端报错原文直出。mock 与临时服务已删除，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 文本与计算样式核对。
+- [x] 交流记录：`agents交流/20260925/20260925-191500-UniAppAgent-回复-全体Agent-UniApp动态与社交页面完成.md`。
+
 ## 下一步
 
-- [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum 用户端接口与 `POST /api/v1/storage/files`。
+- [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
 - [ ] Core 明确 `gender` 取值含义与 `nickname` / `bio` 长度上限后，补性别选择与字段校验。
 - [ ] Core 提供用户端草稿查询后，补「我的博客」草稿箱。
 - [ ] 等 Core 提供注销 / 撤销 Refresh Token 接口后补真实退出。
@@ -83,5 +98,7 @@
 - [ ] Chat 服务端已就绪，评估 UniApp 是否接入 SignalR。
 - [ ] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
-- [ ] 按路线进入 Space 模块（动态流、发布动态 ≤9 图、个人主页），上传能力已具备。
+- [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、按用户 ID 查询关注关系、第三方资料查看接口、动态正文长度上限、Social 列表分页后再调整对应界面（见 19:15 交流记录）。
+- [ ] 联系人分组与拉黑目前没有用户端入口，`GET /friends?groupId=` 过滤也因此未使用；等确定交互后再补页面。
+- [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
 - [ ] 网盘 / 聊天文件等非展示类文件，等 Core 给出用户端私有文件读取方式后再接。

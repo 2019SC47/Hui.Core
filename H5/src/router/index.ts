@@ -1,0 +1,77 @@
+import { createRouter, createWebHistory } from 'vue-router';
+
+import { useAuthStore } from '@/stores/auth';
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', redirect: '/home' },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/home',
+      name: 'home',
+      component: () => import('@/views/HomeView.vue'),
+      // Core 的动态、论坛读接口匿名可访问，分享链接落地页不应强制登录
+      meta: { tab: 'home', anonymous: true },
+    },
+    {
+      path: '/feed/new',
+      name: 'feed-new',
+      component: () => import('@/views/FeedEditView.vue'),
+    },
+    {
+      path: '/feed/:id',
+      name: 'feed-detail',
+      component: () => import('@/views/FeedDetailView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/forum',
+      name: 'forum',
+      component: () => import('@/views/ForumView.vue'),
+      meta: { tab: 'forum', anonymous: true },
+    },
+    {
+      path: '/forum/topic/new',
+      name: 'topic-new',
+      component: () => import('@/views/TopicEditView.vue'),
+    },
+    {
+      path: '/forum/topic/:id',
+      name: 'topic-detail',
+      component: () => import('@/views/TopicDetailView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/user/:userId',
+      name: 'user-home',
+      component: () => import('@/views/UserHomeView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/views/ProfileView.vue'),
+      meta: { tab: 'profile' },
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/home' },
+  ],
+});
+
+router.beforeEach((to) => {
+  const auth = useAuthStore();
+  if (!to.meta.anonymous && !auth.isLogin) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  if (to.name === 'login' && auth.isLogin) {
+    return { name: 'home' };
+  }
+  return true;
+});
+
+export default router;

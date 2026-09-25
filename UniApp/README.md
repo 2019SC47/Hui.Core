@@ -51,11 +51,11 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / forum / storage / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、user-avatar 头像与首字占位
+├─ api/          接口定义与协议类型（auth / blog / forum / space / social / storage / user / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、space-post-card 动态卡片、user-avatar 头像与首字占位
 ├─ composables/  use-paged-list 列表分页与三态
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 收藏）/ forum（论坛 / 主题详情 / 发帖 / 我的主题 / 收藏）/ profile（编辑资料）/ mine / index（环境诊断）/ login
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 收藏）/ forum（论坛 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 好友申请）/ profile（编辑资料）/ mine / index（环境诊断）/ login
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
@@ -143,8 +143,47 @@ src
 - 顺序即服务端「按收藏时间倒序」的结果，客户端不重排；隐藏主题由服务端过滤，本地不再判断。
 - 复用 `post-card` / `topic-card`，收藏时间作为卡片下方的一行说明，入口在「我的」页。
 
+## Space 动态（用户端）
+
+只使用 `/api/v1/space/...`，管理端 `/api/v1/admin/space/...` 不在客户端调用。契约以 `Core/modules/Space` 源码为准，`../docs/Space接口对接.md` 尚未同步（缺响应形状与错误文案）。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 动态 | `pages/space/index` | 服务端判定可见范围的动态流、触底分页、下拉刷新、发布入口（TabBar 页） |
+| 动态详情 | `pages/space/detail` | 全文与图片大图预览、评论树、点赞、作者编辑与删除 |
+| 发布 / 编辑 | `pages/space/post` | ≤9 图真实上传、可见范围选择、新建与编辑共用表单 |
+| 个人主页 | `pages/space/user` | 资料、关注 / 粉丝 / 动态计数、该用户可见动态；本人多一个编辑资料入口 |
+
+- 可见性（`0 公开 / 1 仅自己 / 2 好友可见`）由服务端判定，客户端不本地过滤，也不在列表里补判断。
+- 评论接口返回**一层平铺列表**，客户端按 `parentId` 回溯一级回复重建成两级树，与 Forum 一致；删除一级评论连带整棵子树，回复数按子树节点数扣减。
+- 点赞接口返回 `{active,count}`，计数直接采用服务端结果。
+- `posts/save` 与新增评论返回裸 Guid，删除返回 204，客户端不期待响应体。
+- 动态没有浏览量字段，界面不显示「N 阅读」。
+- 动态正文服务端为 `text` 无长度上限，输入框因此不设 `maxlength`；评论列宽 `varchar(1000)`，输入框按 1000 限。
+
+## Social 社交（用户端）
+
+只使用 `/api/v1/social/...`。联系人分组与拉黑接口存在但还没有用户端入口。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 发现用户 | `pages/social/find` | 关键字搜索分页、关注 / 取关、加好友申请、`好友 / 已关注你` 标记 |
+| 关注 / 粉丝 | `pages/social/follow` | 同一页按 `type` 切换，显示账号与关注时间 |
+| 好友 | `pages/social/friends` | 备注修改、删除好友 |
+| 好友申请 | `pages/social/requests` | 收到的（接受 / 拒绝）与发出的（状态） |
+
+- 关注与取关是两个方法且都无响应体，服务端也没有「按用户 ID 查我是否关注了某人」的接口，所以关注按钮只在服务端直接返回 `isFollowing` 的发现用户页出现，个人主页不放。
+- `PUT /friends/{friendId}` 是整体覆盖，提交备注时必须回填原 `groupId`，否则分组会被清空。
+- `follow-stats` 的计数不区分被禁用用户，可能大于列表长度，界面按接口原值显示。
+- 除 `GET /users` 外这些列表都不分页，一次拉全量，页面只有空态与错误态，不做假分页。
+
 ## 尚未对接的部分
 
+- 动态详情权限：`GET /space/posts/{id}` 不可见时返回裸 `NotFound()`，没有 `problem+json`，客户端只能显示「请求失败（HTTP 404）」；同一语义在评论和点赞里是 400 + 明确文案。已请 Core 统一口径。
+- 关注状态：没有按用户 ID 查询「我是否关注了 X」的接口，个人主页与粉丝列表页都放不下关注按钮。
+- 第三方资料：System 只有 `GET /api/v1/profile` 查自己，别人的主页只能拿到昵称、账号、头像，性别 / 生日 / 简介无接口可查。
+- 联系人分组与拉黑：接口已有，用户端还没有交互。
+- 「拒绝好友申请」与「接受」共用一个处理分支，尚未端到端验证过一次拒绝。
 - 论坛版块筛选：`topics?boardId=` 只匹配该版块本身，父分类点进去大概率为空；主题列表也不带版块名，版块标签依赖额外的 `/boards/tree` 查询。已在 `agents交流/20260925/20260925-172812-...md` 请 Core 确认口径，客户端不用多次查询拼分页。
 - 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址或下载约定，聊天图片 / 网盘文件类场景还没法接。
 - 注销：Core 暂未提供登出 / 撤销 Refresh Token 接口，`logout()` 只清理本地会话。

@@ -1,0 +1,18 @@
+import http from '@/api/http';
+
+import type { UpdateProfileInput, UserBriefDto, UserProfileDto } from '@/types/user';
+
+/** ids 逗号分隔，Core 侧上限 200，调用方需自行分批 */
+export async function getUsersBatch(ids: string[]): Promise<UserBriefDto[]> {
+  return await http.get<UserBriefDto[], UserBriefDto[]>('/v1/users/batch', {
+    params: { ids: ids.join(',') },
+  });
+}
+
+export async function getProfile(): Promise<UserProfileDto> {
+  return await http.get<UserProfileDto, UserProfileDto>('/v1/profile');
+}
+
+export async function updateProfile(input: UpdateProfileInput): Promise<void> {
+  await http.put<void, void>('/v1/profile', input);
+}

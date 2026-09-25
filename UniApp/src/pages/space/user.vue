@@ -1,0 +1,202 @@
+<template>
+  <view class="profile">
+    <view class="head">
+      <user-avatar :user-id="userId" :size="112" />
+      <view class="head__main">
+        <text class="head__name">{{ users.nameOf(userId) }}</text>
+        <text class="head__account">{{ account }}</text>
+      </view>
+      <text v-if="isSelf" class="head__edit" @tap="toEdit">编辑资料</text>
+    </view>
+
+    <view class="stats">
+      <view class="stats__item" @tap="openFollowList('followings')">
+        <text class="stats__value">{{ stats?.followingCount ?? 0 }}</text>
+        <text class="stats__label">关注</text>
+      </view>
+      <view class="stats__item" @tap="openFollowList('followers')">
+        <text class="stats__value">{{ stats?.followerCount ?? 0 }}</text>
+        <text class="stats__label">粉丝</text>
+      </view>
+      <view class="stats__item">
+        <text class="stats__value">{{ total }}</text>
+        <text class="stats__label">动态</text>
+      </view>
+    </view>
+
+    <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="reload">
+      <view class="profile__list">
+        <space-post-card v-for="post in items" :key="post.id" :post="post" @open="openPost" />
+        <view v-if="loadingMore" class="profile__hint">加载中...</view>
+        <view v-else-if="finished && items.length" class="profile__hint">没有更多了</view>
+      </view>
+    </state-block>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
+import { getFollowStats, type FollowStats } from '@/api/social';
+import { listPosts } from '@/api/space';
+import { usePagedList } from '@/composables/use-paged-list';
+import { useUsersStore } from '@/stores/users';
+import { currentUserId } from '@/utils/auth-guard';
+import { navigateTo } from '@/utils/navigate';
+import { toastError } from '@/utils/ui';
+
+const users = useUsersStore();
+
+const userId = ref('');
+const stats = ref<FollowStats | null>(null);
+const total = ref(0);
+
+const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
+  async (pageIndex, pageSize) => {
+    const result = await listPosts({ pageIndex, pageSize, userId: userId.value });
+    total.value = result.totalCount;
+
+    return result;
+  }
+);
+
+watch(items, (list) => users.ensure(list.map((post) => post.userId)), { immediate: true });
+
+const isSelf = computed(() => Boolean(userId.value) && userId.value === currentUserId());
+const account = computed(() => users.profiles[userId.value]?.account ?? '');
+
+// 私密与好友可见动态只有本人或部分人能看到，列表为空更可能是无权查看而不是没有内容。
+const emptyText = computed(() => (isSelf.value ? '还没有发布过动态' : '暂时没有可见的动态'));
+
+async function reload(): Promise<void> {
+  await load(true).catch(() => undefined);
+}
+
+function openPost(id: string): void {
+  navigateTo(`/pages/space/detail?id=${id}`);
+}
+
+function openFollowList(type: 'followings' | 'followers'): void {
+  navigateTo(`/pages/social/follow?userId=${userId.value}&type=${type}`);
+}
+
+function toEdit(): void {
+  navigateTo('/pages/profile/edit');
+}
+
+async function loadStats(): Promise<void> {
+  try {
+    stats.value = await getFollowStats(userId.value);
+  } catch {
+    /* 计数只是头部信息，失败时保留 0，不阻塞动态列表 */
+  }
+}
+
+onLoad((options) => {
+  const id = options?.userId;
+  if (!id) {
+    state.value = 'error';
+    errorText.value = '缺少用户 ID';
+    return;
+  }
+
+  userId.value = String(id);
+  users.ensure([userId.value]);
+  void loadStats();
+  void reload();
+});
+
+onPullDownRefresh(async () => {
+  await reload();
+  void loadStats();
+  uni.stopPullDownRefresh();
+});
+
+onReachBottom(() => {
+  void loadMore().catch(toastError);
+});
+</script>
+
+<style lang="scss" scoped>
+.profile {
+  min-height: 100vh;
+  padding-bottom: $hui-spacing-lg;
+  background: $hui-bg-color-page;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  padding: $hui-spacing-lg $hui-spacing-base;
+  background: $hui-bg-color;
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+    margin-left: $hui-spacing-base;
+  }
+
+  &__name {
+    display: block;
+    font-size: $hui-font-size-lg;
+    font-weight: 600;
+    color: $hui-text-color;
+  }
+
+  &__account {
+    display: block;
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    color: $hui-text-color-placeholder;
+  }
+
+  &__edit {
+    flex-shrink: 0;
+    padding: 10rpx 24rpx;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-sm;
+  }
+}
+
+.stats {
+  display: flex;
+  margin-bottom: $hui-spacing-sm;
+  padding: $hui-spacing-base 0;
+  background: $hui-bg-color;
+
+  &__item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    flex-direction: column;
+  }
+
+  &__value {
+    font-size: $hui-font-size-lg;
+    font-weight: 600;
+    color: $hui-text-color;
+  }
+
+  &__label {
+    margin-top: 6rpx;
+    font-size: 22rpx;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.profile__list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 $hui-spacing-base;
+  gap: $hui-spacing-sm;
+}
+
+.profile__hint {
+  padding: $hui-spacing-base 0;
+  font-size: $hui-font-size-sm;
+  text-align: center;
+  color: $hui-text-color-placeholder;
+}
+</style>

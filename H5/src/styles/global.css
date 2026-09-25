@@ -1,0 +1,50 @@
+:root {
+  --h5-primary: #3f7ffd;
+  --h5-text: #1f2329;
+  --h5-text-secondary: #646a73;
+  --h5-bg: #f6f7f9;
+  --h5-card: #ffffff;
+  --h5-border: #e8eaed;
+
+  --van-primary-color: var(--h5-primary);
+  --van-text-color: var(--h5-text);
+  --van-background: var(--h5-bg);
+  --van-background-2: var(--h5-card);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--h5-bg);
+  color: var(--h5-text);
+  font-size: 14px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+textarea {
+  font-family: inherit;
+}
+
+.page {
+  min-height: 100%;
+  padding: 16px;
+  padding-bottom: calc(58px + env(safe-area-inset-bottom) + 16px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

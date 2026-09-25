@@ -1,0 +1,99 @@
+import axios from 'axios';
+import { showToast } from 'vant';
+
+import { useAuthStore } from '@/stores/auth';
+
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** 认证接口自身失败时直接走业务处理，不触发 401 刷新重放 */
+    skipAuthRefresh?: boolean;
+  }
+}
+
+/**
+ * 约定对齐 Core/API基础约定.md：
+ * - 成功直接返回 DTO，无统一 Result 包装；
+ * - 错误走 HTTP 状态码 + ABP 错误模型 / problem+json；
+ * - 每个响应带 X-Trace-Id。
+ */
+const http = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE,
+  timeout: 30000,
+});
+
+http.interceptors.request.use((config) => {
+  const auth = useAuthStore();
+  if (auth.token) {
+    config.headers.Authorization = `Bearer ${auth.token}`;
+  }
+  return config;
+});
+
+let refreshingPromise: Promise<boolean> | null = null;
+
+function extractMessage(data: unknown): string {
+  if (!data || typeof data !== 'object') {
+    return '';
+  }
+  const record = data as Record<string, unknown>;
+  if (record.error && typeof record.error === 'object') {
+    const error = record.error as Record<string, unknown>;
+    if (typeof error.message === 'string' && error.message) {
+      return error.message;
+    }
+  }
+  if (typeof record.detail === 'string' && record.detail) {
+    return record.detail;
+  }
+  if (typeof record.title === 'string' && record.title) {
+    return record.title;
+  }
+  if (typeof record.message === 'string' && record.message) {
+    return record.message;
+  }
+  return '';
+}
+
+async function handleUnauthorized(config: import('axios').InternalAxiosRequestConfig) {
+  const auth = useAuthStore();
+  refreshingPromise ??= auth.refreshTokens().finally(() => {
+    refreshingPromise = null;
+  });
+  const refreshed = await refreshingPromise;
+  if (!refreshed) {
+    auth.reset();
+    const { default: router } = await import('@/router');
+    await router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } });
+    return Promise.reject(new Error('登录已过期，请重新登录'));
+  }
+  delete config.headers.Authorization;
+  return http(config);
+}
+
+http.interceptors.response.use(
+  (response) => response.data,
+  async (error) => {
+    if (!error.response) {
+      showToast('网络异常，请稍后重试');
+      return Promise.reject(error);
+    }
+
+    const { status, data, headers } = error.response;
+    const config: import('axios').InternalAxiosRequestConfig = error.config;
+
+    if (status === 401) {
+      if (config?.skipAuthRefresh) {
+        return Promise.reject(error);
+      }
+      return handleUnauthorized(config);
+    }
+
+    const traceId = headers?.['x-trace-id'];
+    const suffix = traceId ? `（${traceId}）` : '';
+    const message = extractMessage(data);
+    showToast((message || `请求失败（${status}）`) + suffix);
+    return Promise.reject(error);
+  },
+);
+
+export default http;

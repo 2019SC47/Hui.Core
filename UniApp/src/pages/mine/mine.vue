@@ -26,6 +26,22 @@
         <text class="nav__text">收藏的主题</text>
         <text class="nav__arrow">›</text>
       </view>
+      <view class="nav__row" @tap="goMySpace">
+        <text class="nav__text">我的动态</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goFriends">
+        <text class="nav__text">好友</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goFriendRequests">
+        <text class="nav__text">好友申请</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goFindUsers">
+        <text class="nav__text">发现用户</text>
+        <text class="nav__arrow">›</text>
+      </view>
       <view class="nav__row" @tap="goDiagnose">
         <text class="nav__text">环境诊断</text>
         <text class="nav__arrow">›</text>
@@ -149,6 +165,30 @@ function goBlogFavorites(): void {
 function goForumFavorites(): void {
   if (requireLogin()) {
     navigateTo('/pages/forum/favorites');
+  }
+}
+
+function goMySpace(): void {
+  if (requireLogin()) {
+    navigateTo(`/pages/space/user?userId=${authStore.userId}`);
+  }
+}
+
+function goFriends(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/social/friends');
+  }
+}
+
+function goFriendRequests(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/social/requests');
+  }
+}
+
+function goFindUsers(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/social/find');
   }
 }
 

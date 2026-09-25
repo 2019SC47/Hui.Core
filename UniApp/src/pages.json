@@ -73,6 +73,64 @@
       }
     },
     {
+      "path": "pages/space/index",
+      "style": {
+        "navigationBarTitleText": "动态",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/space/detail",
+      "style": {
+        "navigationBarTitleText": "动态详情"
+      }
+    },
+    {
+      "path": "pages/space/post",
+      "style": {
+        "navigationBarTitleText": "发布动态"
+      }
+    },
+    {
+      "path": "pages/space/user",
+      "style": {
+        "navigationBarTitleText": "个人主页",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/follow",
+      "style": {
+        "navigationBarTitleText": "关注"
+      }
+    },
+    {
+      "path": "pages/social/find",
+      "style": {
+        "navigationBarTitleText": "发现用户",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/friends",
+      "style": {
+        "navigationBarTitleText": "好友",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/requests",
+      "style": {
+        "navigationBarTitleText": "好友申请",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"
@@ -116,6 +174,10 @@
       {
         "pagePath": "pages/forum/index",
         "text": "论坛"
+      },
+      {
+        "pagePath": "pages/space/index",
+        "text": "动态"
       },
       {
         "pagePath": "pages/mine/mine",

@@ -190,6 +190,7 @@ Ext.define('Hui.view.demo.Grid', {
         ];
 
         var m_grid = Ext.create('Ext.grid.Panel', {
+            cls: 'hui-erp-grid',
             border: false,
             selModel: {
                 type: 'checkboxmodel',
@@ -292,19 +293,16 @@ Ext.define('Hui.view.demo.Grid', {
                 items: [form],
                 buttons: readonly ? [{
                     text: '关闭',
-                    cls: 'hui-btn-ghost',
                     handler: function () {
                         win.close();
                     }
                 }] : [{
                     text: '取消',
-                    cls: 'hui-btn-ghost',
                     handler: function () {
                         win.close();
                     }
                 }, {
                     text: '保存',
-                    cls: 'hui-btn-primary',
                     handler: function () {
                         var values = form.getForm().getValues();
 

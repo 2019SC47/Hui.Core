@@ -38,7 +38,8 @@ public class BlogController(BlogService service) : AbpControllerBase
     }
 
     [HttpGet("posts/{postId:guid}/comments")]
-    public Task<List<BlogCommentDto>> GetCommentsAsync(Guid postId) => service.GetCommentsAsync(postId);
+    public Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, [FromQuery] BlogCommentQuery input) =>
+        service.GetCommentsAsync(postId, input);
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/comments")]

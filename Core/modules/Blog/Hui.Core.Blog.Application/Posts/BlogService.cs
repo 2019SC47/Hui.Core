@@ -229,16 +229,17 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         await DeletePostDataAsync(id);
     }
 
-    public async Task<List<BlogCommentDto>> GetCommentsAsync(Guid postId)
+    public async Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, BlogCommentQuery input)
     {
         if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
         {
-            return [];
+            return new PageResult<BlogCommentDto>([], 0, input.PageIndex, input.PageSize);
         }
 
-        return await db.Queryable<BlogComment>()
+        var query = db.Queryable<BlogComment>()
             .Where(x => x.PostId == postId)
             .OrderBy(x => x.CreatedAt)
+            .OrderBy(x => x.Id)
             .Select(x => new BlogCommentDto
             {
                 Id = x.Id,
@@ -248,8 +249,11 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 ReplyUserId = x.ReplyUserId,
                 Content = x.Content,
                 CreatedAt = x.CreatedAt
-            })
-            .ToListAsync();
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<BlogCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<Guid> AddCommentAsync(Guid postId, AddBlogCommentInput input, Guid userId)

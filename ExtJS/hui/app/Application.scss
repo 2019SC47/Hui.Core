@@ -97,21 +97,10 @@ body {
     margin-left: 4px;
 }
 
-/* 主工作区不再额外套一层边框，边界由 TabBar 和业务组件自身负责。 */
-.hui-maintab,
-.hui-maintab > .x-panel-body,
-.hui-maintab > .x-tab-bar {
-    border-left: 0 !important;
-    border-right: 0 !important;
-}
-
-.hui-maintab > .x-panel-body {
-    border-bottom: 0 !important;
-}
-
-/* 主工作区页签关闭按钮只修垂直定位，不改 Neptune 其它 Tab 皮肤。 */
-.hui-maintab .x-tab-close-btn {
-    top: 50% !important;
+/* 主工作区页签关闭按钮只修垂直定位：Neptune 默认 top 2px，在 31px 高的页签里偏上。
+   选择器走 plain tabbar（只有主工作区 tabpanel 用 plain: true），不依赖组件 cls。 */
+.x-tab-bar-plain .x-tab-close-btn {
+    top: 50%;
     transform: translateY(-50%);
 }
 
@@ -125,18 +114,95 @@ body {
     margin-bottom: 0;
 }
 
-/* ERP 基线：查询区字段保持完整四边框，避免 trigger-wrap 下边线过淡。 */
-.hui-query-bar .x-form-trigger-wrap-default {
-    border: 1px solid #b5b8c8 !important;
+/* 左侧菜单筛选栏与主查询栏统一字段边框。 */
+.hui-menu-filterbar .x-form-trigger-wrap-default,
+.hui-menu-filterbar .x-form-trigger-wrap-toolbar,
+.hui-menu-filterbar .x-form-text-wrap-default,
+.hui-menu-filterbar .x-form-text-wrap-toolbar {
+    border-width: 1px !important;
+    border-style: solid !important;
+    border-color: #b5b8c8 !important;
     background: #fff;
 }
 
-.hui-query-bar .x-form-trigger-wrap-focus {
+.hui-menu-filterbar .x-form-trigger-wrap-focus,
+.hui-menu-filterbar .x-form-text-wrap-focus {
     border-color: #7eadd9 !important;
 }
 
-.hui-query-bar .x-form-text-default {
+/* ERP 基线：Toolbar 会把字段切到 toolbar UI，default / toolbar 都补完整四边框。 */
+.hui-query-bar .x-form-trigger-wrap-default,
+.hui-query-bar .x-form-trigger-wrap-toolbar {
+    border-width: 1px !important;
+    border-style: solid !important;
+    border-color: #b5b8c8 !important;
     background: #fff;
+}
+
+.hui-query-bar .x-form-trigger-wrap-focus,
+.hui-query-bar .x-form-trigger-wrap-default.x-form-trigger-wrap-focus,
+.hui-query-bar .x-form-trigger-wrap-toolbar.x-form-trigger-wrap-focus {
+    border-color: #7eadd9 !important;
+}
+
+.hui-query-bar .x-form-text-default,
+.hui-query-bar .x-form-text-toolbar {
+    background: #fff;
+}
+
+/* 某些字段主题使用 text-wrap 承担边框，兼容 Combo / Date / Text。 */
+.hui-query-bar .x-form-text-wrap-default,
+.hui-query-bar .x-form-text-wrap-toolbar {
+    border-width: 1px !important;
+    border-style: solid !important;
+    border-color: #b5b8c8 !important;
+}
+
+/* 左侧筛选框与查询栏字段都由组件自身 class 强制收口，避免主题把边框拆到不同 DOM 层后漏边。 */
+.hui-menu-filter .x-form-trigger-wrap,
+.hui-menu-filter .x-form-text-wrap,
+.hui-query-bar .x-form-trigger-wrap,
+.hui-query-bar .x-form-text-wrap {
+    box-shadow: inset 0 0 0 1px #b5b8c8;
+    background: #fff;
+}
+
+.hui-menu-filter .x-form-trigger-wrap-focus,
+.hui-menu-filter .x-form-text-wrap-focus,
+.hui-query-bar .x-form-trigger-wrap-focus,
+.hui-query-bar .x-form-text-wrap-focus {
+    box-shadow: inset 0 0 0 1px #7eadd9;
+}
+
+/* 查询区与下面业务工具栏 / Grid 之间保持 ERP 原版的细分隔线。 */
+.hui-query-bar.x-toolbar {
+    border-bottom: 1px solid #d7d7d7 !important;
+}
+
+.hui-grid-card > .x-panel-body,
+.hui-grid-card .x-grid {
+    border-color: #d7d7d7;
+}
+
+/* Grid 表头明确收口，顶边不再依赖外层 Panel 或主题默认边框。 */
+.hui-erp-grid .x-grid-header-ct {
+    border-top: 1px solid #d7d7d7 !important;
+    border-bottom: 1px solid #d7d7d7 !important;
+    box-shadow: inset 0 1px 0 #d7d7d7;
+}
+
+.hui-action-toolbar.x-toolbar {
+    border-bottom: 1px solid #d7d7d7 !important;
+}
+
+/* Grid 表头顶部补一条明确收口线，避免表头直接粘在工具栏白底上。 */
+.hui-grid-card .x-grid-header-ct {
+    border-top: 1px solid #d7d7d7 !important;
+}
+
+/* 业务工具栏与列头之间只保留细分隔，不额外包主面板外框。 */
+.hui-action-toolbar.x-toolbar {
+    border-bottom: 0 !important;
 }
 
 .hui-page-head {

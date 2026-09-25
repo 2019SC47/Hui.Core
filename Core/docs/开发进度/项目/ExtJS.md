@@ -42,9 +42,14 @@
 - 全局显式清零 `html/body` margin、padding，避免 Viewport 外出现浏览器默认留白。
 - `User`、`Grid` 查询区改为原生 `Ext.toolbar.Toolbar`，去掉用户页额外说明行，查询条件直接一行展示。
 - 查询区输入框统一补完整四边框，避免 Neptune 下边线过淡造成“缺下边框”的观感。
+- 查询栏切到 `Ext.toolbar.Toolbar` 后，字段实际使用 `toolbar` UI；边框规则已同时覆盖 `default / toolbar` 的 `trigger-wrap / text-wrap`，修复 Text / Combo / Date 仍有局部缺边的问题。
+- 查询工具栏与下方业务区补 1px 细分隔线，保持 ERP 原版的层次，不重新增加主面板外框。
 - 查询、新增、编辑、删除等工具按钮改用 `default-toolbar` UI，更接近 ERP 原来的灰色工具按钮体系。
 - 左侧导航保持原生 Panel Tool：折叠 / 展开 / 刷新；筛选栏与标题栏只保留 2px 结构间距。
 - `ClearText` 使用 Ext Classic 原生 `x-form-clear-trigger`；主 Tab 关闭按钮仅做局部垂直居中。
+- 补齐左侧“筛选菜单”在 Toolbar UI 下的完整字段边框；不再只覆盖主查询区。
+- Grid 表头容器补顶部 1px 收口线，解决列头直接贴工具栏白底的问题。
+- 本轮 production build 仍在 Sencha Cmd 图片 slicer 阶段报 `Coordinate out of bounds`，未重复构建。
 - 本轮 production build 进入 Sencha slicer 时触发 `ArrayIndexOutOfBoundsException: Coordinate out of bounds`；属于 Cmd 图片切片阶段异常，未继续重复构建。
 
 ## 2026-09-25 主框架样式回归 ERP 基线

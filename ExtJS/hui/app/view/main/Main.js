@@ -125,10 +125,12 @@ Ext.define('Hui.view.main.Main', {
             dockedItems: [{
                 xtype: 'toolbar',
                 dock: 'top',
+                cls: 'hui-menu-filterbar',
                 margin: '2 0 0',
                 padding: '2 4',
                 items: [{
                     xtype: 'hui-cleartext',
+                    cls: 'hui-menu-filter',
                     flex: 1,
                     emptyText: '筛选菜单',
                     listeners: {

@@ -353,7 +353,6 @@ Ext.define('Hui.view.sys.Org', {
         //#region 底部按钮
         var saveBtn = Ext.create('Ext.button.Button', {
                 text: '保存',
-                cls: 'hui-btn-primary',
                 disabled: true,
                 handler: function (button) {
                     save(button);

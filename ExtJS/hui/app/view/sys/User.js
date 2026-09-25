@@ -116,6 +116,7 @@ Ext.define('Hui.view.sys.User', {
         });
 
         var m_grid = Ext.create('Ext.grid.Panel', {
+            cls: 'hui-erp-grid',
             border: false,
             sortableColumns: false,
             store: m_store,
@@ -250,13 +251,11 @@ Ext.define('Hui.view.sys.User', {
                 items: [form],
                 buttons: [{
                     text: '取消',
-                    cls: 'hui-btn-ghost',
                     handler: function () {
                         win.close();
                     }
                 }, {
                     text: '保存',
-                    cls: 'hui-btn-primary',
                     handler: function (button) {
                         Save(win, record, button, form);
                     }

@@ -67,6 +67,10 @@ public sealed class BlogCommentDto
     public DateTime CreatedAt { get; set; }
 }
 
+public sealed class BlogCommentQuery : PageRequest
+{
+}
+
 public sealed class AddBlogCommentInput
 {
     public Guid? ParentId { get; set; }

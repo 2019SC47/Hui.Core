@@ -22,6 +22,17 @@ System 模块的 ABP Conventional Controller 当前统一配置为 `v1`，因此
 
 成功接口直接返回 DTO / 分页 DTO，不再额外包一层统一 `Result<T>`。
 
+分页统一返回 `PageResult<T>`，JSON 字段为：
+
+```text
+items
+totalCount
+pageIndex
+pageSize
+```
+
+不要使用 `total` 作为分页总数字段。客户端以 `totalCount` 为准。
+
 错误使用 HTTP 状态码和 ABP 的错误响应模型。后续如果客户端确有统一错误字段需求，再在 ABP 错误模型上扩展，不重复造一套协议。
 
 ## TraceId

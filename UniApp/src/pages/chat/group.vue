@@ -79,7 +79,7 @@ async function submit(): Promise<void> {
   submitting.value = true;
   try {
     const sessionId = await createGroup(groupName, memberIds.value);
-    navigateTo(`/pages/chat/detail?sessionId=${sessionId}`);
+    navigateTo(`/pages/chat/detail?sessionId=${sessionId}&name=${encodeURIComponent(groupName)}`);
   } catch (error) {
     toastError(error, '创建失败');
   } finally {

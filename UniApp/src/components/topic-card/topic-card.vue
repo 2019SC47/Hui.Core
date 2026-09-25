@@ -12,7 +12,7 @@
       <view class="topic-card__who">
         <user-avatar class="topic-card__avatar" :user-id="topic.authorId" :size="44" />
         <text class="topic-card__author">{{ users.nameOf(topic.authorId) }}</text>
-        <text v-if="boardName" class="topic-card__board hui-chip is-accent">{{ boardName }}</text>
+        <text v-if="topic.boardName" class="topic-card__board hui-chip is-accent">{{ topic.boardName }}</text>
         <text class="topic-card__dot">·</text>
         <text class="topic-card__time">{{ timeAgo(topic.lastReplyAt ?? topic.createdAt) }}</text>
       </view>
@@ -31,20 +31,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { FORUM_TOPIC_STATUS, type ForumBoard, type ForumTopic } from '@/api/forum';
+import { FORUM_TOPIC_STATUS, type ForumTopic } from '@/api/forum';
 import { useUsersStore } from '@/stores/users';
 import { timeAgo } from '@/utils/format';
 
-const props = defineProps<{ topic: ForumTopic; boards: ForumBoard[] }>();
+defineProps<{ topic: ForumTopic }>();
 
 const users = useUsersStore();
 
 const emit = defineEmits<{
   open: [id: string];
 }>();
-
-const boardName = computed(() => props.boards.find((board) => board.id === props.topic.boardId)?.name ?? '');
 </script>
 
 <style lang="scss" scoped>

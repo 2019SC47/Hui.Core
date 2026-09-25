@@ -56,7 +56,6 @@
           v-for="topic in items"
           :key="topic.id"
           :topic="topic"
-          :boards="boards"
           @open="openTopic"
         />
         <view v-if="loadingMore" class="list__hint">加载中…</view>

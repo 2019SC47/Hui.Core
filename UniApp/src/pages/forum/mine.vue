@@ -9,7 +9,7 @@
     >
       <view class="mine__list">
         <view v-for="topic in items" :key="topic.id" class="mine__row">
-          <topic-card :topic="topic" :boards="boards" @open="openTopic" />
+          <topic-card :topic="topic" @open="openTopic" />
           <view class="mine__actions">
             <view class="mine__action" hover-class="hui-press" @tap="editTopic(topic.id)">
               <view class="hui-icon is-xs mine__action-icon hui-icon--edit" />
@@ -34,8 +34,8 @@
 
 <script setup lang="ts">
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { ref, watch } from 'vue';
-import { deleteTopic, flattenBoards, getBoardTree, listTopics, type FlatForumBoard } from '@/api/forum';
+import { watch } from 'vue';
+import { deleteTopic, listTopics } from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
@@ -43,7 +43,6 @@ import { navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 
 const users = useUsersStore();
-const boards = ref<FlatForumBoard[]>([]);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore, replaceItems } = usePagedList(
   (pageIndex, pageSize) => listTopics({ pageIndex, pageSize, authorId: currentUserId() })
@@ -93,14 +92,6 @@ onShow(() => {
     if (!requireLogin()) {
       return;
     }
-
-    getBoardTree()
-      .then((tree) => {
-        boards.value = flattenBoards(tree);
-      })
-      .catch(() => {
-        /* 版块名只是标识，失败时不阻塞列表 */
-      });
   }
 
   if (currentUserId()) {

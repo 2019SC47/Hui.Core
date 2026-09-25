@@ -22,6 +22,9 @@
         >
           {{ busy ? '处理中…' : followState.isFollowing ? '已关注' : '+ 关注' }}
         </view>
+        <view v-if="!isSelf" class="head__more" hover-class="hui-press" @tap="moreOpen = true">
+          <view class="hui-icon hui-icon--more" />
+        </view>
       </view>
 
       <view class="stats">
@@ -53,33 +56,59 @@
         <view v-else-if="finished && items.length" class="profile__hint">没有更多了</view>
       </view>
     </state-block>
+
+    <view v-if="moreOpen" class="sheet">
+      <view class="sheet__scrim" @tap="moreOpen = false" />
+      <view class="sheet__panel">
+        <text class="sheet__title hui-ellipsis">{{ users.nameOf(userId) }}</text>
+        <text class="sheet__sub hui-ellipsis">@{{ account }}</text>
+        <view class="sheet__item" hover-class="hui-press" @tap="sendMessage">发送消息</view>
+        <view v-if="friend" class="sheet__item" hover-class="hui-press" @tap="removeFriend">删除好友</view>
+        <view v-else class="sheet__item" hover-class="hui-press" @tap="addFriend">加好友</view>
+        <view v-if="followState" class="sheet__item" hover-class="hui-press" @tap="toggleFollow">
+          {{ followState.isFollowing ? '取消关注' : '关注' }}
+        </view>
+        <view class="sheet__item sheet__item--danger" hover-class="hui-press" @tap="addToBlocks">加入黑名单</view>
+        <view class="sheet__item sheet__item--cancel" hover-class="hui-press" @tap="goBack">返回</view>
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
+import { createPrivate } from '@/api/chat';
 import {
+  blockUser,
+  deleteFriend,
   followUser,
   getFollowState,
   getFollowStats,
+  listFriends,
+  sendFriendRequest,
   unfollowUser,
   type FollowState,
   type FollowStats,
+  type Friend,
 } from '@/api/social';
 import { listPosts } from '@/api/space';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
-import { navigateTo } from '@/utils/navigate';
-import { toastError } from '@/utils/ui';
+import { navigateBack, navigateTo } from '@/utils/navigate';
+import { promptText, showConfirm, showToast, toastError } from '@/utils/ui';
 
 const users = useUsersStore();
 
 const userId = ref('');
 const stats = ref<FollowStats | null>(null);
 const followState = ref<FollowState | null>(null);
+const friend = ref<Friend | null>(null);
+const moreOpen = ref(false);
 const busy = ref(false);
+/** 打开私聊与关注按钮共用 busy 会让头部按钮误显示「处理中」，单独一档。 */
+const sendingMsg = ref(false);
 const total = ref(0);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
@@ -164,6 +193,110 @@ async function toggleFollow(): Promise<void> {
   }
 }
 
+/** 没有按用户查好友关系的接口，用好友列表判定入口显示「加好友」还是「删除好友」。 */
+async function loadFriend(): Promise<void> {
+  if (isSelf.value || !currentUserId()) {
+    friend.value = null;
+    return;
+  }
+
+  try {
+    const friends = await listFriends();
+    friends.forEach((item) =>
+      users.merge({ id: item.userId, account: item.account, nickname: item.nickname, avatar: item.avatar })
+    );
+    friend.value = friends.find((item) => item.userId === userId.value) ?? null;
+  } catch {
+    friend.value = null;
+  }
+}
+
+function goBack(): void {
+  moreOpen.value = false;
+  navigateBack();
+}
+
+async function sendMessage(): Promise<void> {
+  moreOpen.value = false;
+  if (sendingMsg.value || !requireLogin()) {
+    return;
+  }
+
+  sendingMsg.value = true;
+  try {
+    navigateTo(`/pages/chat/detail?sessionId=${await createPrivate(userId.value)}`);
+  } catch (error) {
+    toastError(error, '打开私聊失败');
+  } finally {
+    sendingMsg.value = false;
+  }
+}
+
+async function addFriend(): Promise<void> {
+  moreOpen.value = false;
+  if (!requireLogin()) {
+    return;
+  }
+
+  const message = await promptText(`发送给 ${users.nameOf(userId.value)} 的好友申请`, '介绍一下自己（可留空）');
+  if (message === null) {
+    return;
+  }
+
+  try {
+    await sendFriendRequest(userId.value, message.trim() || undefined);
+    showToast('申请已发送', 'success');
+  } catch (error) {
+    toastError(error, '发送失败');
+  }
+}
+
+async function removeFriend(): Promise<void> {
+  moreOpen.value = false;
+  if (!friend.value) {
+    return;
+  }
+
+  if (!(await showConfirm(`删除 ${users.nameOf(userId.value)} 会同时解除双向好友关系，不影响关注。`, '删除好友'))) {
+    return;
+  }
+
+  try {
+    await deleteFriend(userId.value);
+    friend.value = null;
+    showToast('已删除', 'success');
+  } catch (error) {
+    toastError(error, '删除失败');
+  }
+}
+
+async function addToBlocks(): Promise<void> {
+  moreOpen.value = false;
+  if (!requireLogin()) {
+    return;
+  }
+
+  const accepted = await showConfirm(
+    `拉黑 ${users.nameOf(userId.value)} 后，双方的关注和待处理的好友申请会解除，好友关系仍会保留，对方依旧能看到你公开的内容。需要断开的联系要再单独删除好友。`,
+    '加入黑名单'
+  );
+  if (!accepted) {
+    return;
+  }
+
+  try {
+    await blockUser(userId.value);
+    // 服务端拉黑连带删除双向关注，本地按结果翻转，不额外回查。
+    if (followState.value) {
+      followState.value = { ...followState.value, isFollowing: false, isFollowedBy: false };
+    }
+    void loadStats();
+    showToast('已拉黑，已同时解除双向关注');
+  } catch (error) {
+    toastError(error, '操作失败');
+  }
+}
+
 onLoad((options) => {
   const id = options?.userId;
   if (!id) {
@@ -176,6 +309,7 @@ onLoad((options) => {
   users.ensure([userId.value]);
   void loadStats();
   void loadFollowState();
+  void loadFriend();
   void reload();
 });
 
@@ -183,6 +317,7 @@ onPullDownRefresh(async () => {
   await reload();
   void loadStats();
   void loadFollowState();
+  void loadFriend();
   uni.stopPullDownRefresh();
 });
 
@@ -265,6 +400,17 @@ onReachBottom(() => {
     border-radius: $hui-radius-pill;
   }
 
+  &__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: $hui-tap-height;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-xs;
+    border-radius: $hui-radius-pill;
+  }
+
   &__follow {
     display: flex;
     align-items: center;
@@ -344,5 +490,73 @@ onReachBottom(() => {
   font-size: $hui-font-size-xs;
   text-align: center;
   color: $hui-text-color-secondary;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+
+  /* 令牌里没有遮罩色，用正文深色 + 透明度压暗背景，不新写字面色值 */
+  &__scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background: $hui-text-color;
+    opacity: 0.42;
+  }
+
+  &__panel {
+    position: relative;
+    width: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: $hui-bg-color;
+    border-radius: $hui-radius-xl $hui-radius-xl 0 0;
+    box-shadow: $hui-shadow-pop;
+  }
+
+  &__title {
+    display: block;
+    padding: $hui-spacing-sm $hui-spacing-base 0;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__sub {
+    display: block;
+    padding: 4rpx $hui-spacing-base $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+    border-bottom: $hui-hairline;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+    border-bottom: $hui-hairline;
+
+    &--danger {
+      color: $hui-color-danger;
+    }
+
+    &--cancel {
+      margin-top: $hui-spacing-xs;
+      color: $hui-text-color-secondary;
+      background: $hui-bg-color-page;
+      border-bottom: none;
+    }
+  }
 }
 </style>

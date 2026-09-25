@@ -1,5 +1,11 @@
 <template>
   <view class="mine">
+    <view class="mine__entry" hover-class="hui-press" @tap="toDrafts">
+      <view class="hui-icon is-sm mine__entry-icon hui-icon--doc" />
+      <text class="mine__entry-label">草稿箱</text>
+      <view class="hui-icon is-sm mine__entry-arrow hui-icon--chevron-right" />
+    </view>
+
     <state-block
       :state="state"
       :error-text="errorText"
@@ -32,7 +38,7 @@
 <script setup lang="ts">
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { ref, watch } from 'vue';
-import { deletePost, listPosts } from '@/api/blog';
+import { BLOG_STATUS, deletePost, listMine } from '@/api/blog';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
@@ -41,8 +47,9 @@ import { showConfirm, toastError, showToast } from '@/utils/ui';
 
 const users = useUsersStore();
 
+/** 我的博客走 /blog/mine：只看已发布，草稿由草稿箱页管理。 */
 const { items, state, errorText, loadingMore, finished, load, loadMore, replaceItems } = usePagedList(
-  (pageIndex, pageSize) => listPosts({ pageIndex, pageSize, authorId: currentUserId() })
+  (pageIndex, pageSize) => listMine({ pageIndex, pageSize, status: BLOG_STATUS.published })
 );
 
 watch(items, (list) => users.ensure(list.map((post) => post.authorId)), { immediate: true });
@@ -63,6 +70,10 @@ function toEditor(): void {
   if (requireLogin()) {
     navigateTo('/pages/blog/editor');
   }
+}
+
+function toDrafts(): void {
+  navigateTo('/pages/blog/drafts');
 }
 
 async function removePost(id: string): Promise<void> {
@@ -114,8 +125,30 @@ onReachBottom(() => {
   &__list {
     display: flex;
     flex-direction: column;
-    padding: $hui-spacing-sm $hui-gap-page-x 200rpx;
+    padding: 0 $hui-gap-page-x 200rpx;
     gap: $hui-spacing-sm;
+  }
+
+  &__entry {
+    display: flex;
+    align-items: center;
+    min-height: $hui-tap-height;
+    margin: $hui-spacing-sm $hui-gap-page-x;
+    padding: 0 $hui-spacing-base;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-lg;
+  }
+
+  &__entry-icon {
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__entry-label {
+    flex: 1;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
   }
 
   &__row {

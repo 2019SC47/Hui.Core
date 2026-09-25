@@ -14,6 +14,10 @@
     </view>
 
     <view v-if="activeTab === 0" class="chat__toolbar">
+      <view class="chat__action" hover-class="hui-press" @tap="toRooms">
+        <view class="hui-icon is-xs chat__action-icon hui-icon--hot" />
+        <text>聊天室广场</text>
+      </view>
       <view class="chat__action" hover-class="hui-press" @tap="toCreateGroup">
         <view class="hui-icon is-xs chat__action-icon hui-icon--users" />
         <text>创建群聊</text>
@@ -33,7 +37,7 @@
           :key="session.id"
           class="row"
           hover-class="hui-press"
-          @tap="openSession(session.id)"
+          @tap="openSession(session.id, sessionName(session))"
         >
           <view class="avatar">{{ sessionName(session).slice(0, 1) }}</view>
           <view class="row__main">
@@ -168,8 +172,10 @@ async function switchTab(index: number): Promise<void> {
   await loadCurrent();
 }
 
-function openSession(sessionId: string): void {
-  navigateTo(`/pages/chat/detail?sessionId=${sessionId}`);
+function openSession(sessionId: string, name?: string): void {
+  // 名字随跳转带上，聊天页顶部不用再为标题多发一次会话请求
+  const query = `sessionId=${sessionId}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+  navigateTo(`/pages/chat/detail?${query}`);
 }
 
 async function openPrivate(friend: Friend): Promise<void> {
@@ -177,7 +183,7 @@ async function openPrivate(friend: Friend): Promise<void> {
   busy.value = true;
   try {
     const sessionId = await createPrivate(friend.userId);
-    openSession(sessionId);
+    openSession(sessionId, friendName(friend));
   } catch (error) {
     toastError(error, '打开私聊失败');
   } finally {
@@ -190,7 +196,7 @@ async function openRoom(room: ChatRoom): Promise<void> {
   busy.value = true;
   try {
     await joinRoom(room.id);
-    openSession(room.id);
+    openSession(room.id, room.name);
   } catch (error) {
     toastError(error, '加入聊天室失败');
   } finally {
@@ -200,6 +206,10 @@ async function openRoom(room: ChatRoom): Promise<void> {
 
 function toCreateGroup(): void {
   navigateTo('/pages/chat/group');
+}
+
+function toRooms(): void {
+  navigateTo('/pages/chat/rooms');
 }
 
 onShow(() => {
@@ -243,6 +253,10 @@ onPullDownRefresh(async () => {
     color: $hui-color-primary-text;
     background: $hui-color-primary-light;
     border-radius: $hui-radius-pill;
+
+    & + & {
+      margin-left: $hui-spacing-sm;
+    }
 
     text {
       margin-left: $hui-spacing-xs;

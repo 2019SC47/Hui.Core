@@ -9,7 +9,7 @@
     >
       <view class="fav__list">
         <view v-for="item in items" :key="item.id" class="fav__row">
-          <topic-card :topic="item" :boards="boards" @open="openTopic" />
+          <topic-card :topic="item" @open="openTopic" />
           <view class="fav__at">
             <view class="hui-icon is-xs fav__at-icon hui-icon--clock" />
             <text>收藏于 {{ timeAgo(item.favoriteAt) }}</text>
@@ -23,9 +23,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { watch } from 'vue';
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { flattenBoards, getBoardTree, listFavorites, type FlatForumBoard } from '@/api/forum';
+import { listFavorites } from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
@@ -34,7 +34,6 @@ import { timeAgo } from '@/utils/format';
 import { toastError } from '@/utils/ui';
 
 const users = useUsersStore();
-const boards = ref<FlatForumBoard[]>([]);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList((pageIndex, pageSize) =>
   listFavorites({ pageIndex, pageSize })
@@ -59,14 +58,6 @@ onShow(() => {
     if (!requireLogin()) {
       return;
     }
-
-    getBoardTree()
-      .then((tree) => {
-        boards.value = flattenBoards(tree);
-      })
-      .catch(() => {
-        /* 版块名只是标识，失败时不阻塞列表 */
-      });
   }
 
   if (currentUserId()) {

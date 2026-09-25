@@ -1,5 +1,11 @@
 <template>
   <view class="requests">
+    <view class="entry" hover-class="hui-press" @tap="toNotifications">
+      <view class="hui-icon is-sm hui-icon--bell" />
+      <text class="entry__text">通知中心</text>
+      <view class="hui-icon is-sm hui-icon--chevron-right" />
+    </view>
+
     <state-block
       :state="state"
       :error-text="errorText"
@@ -119,6 +125,10 @@ function openProfile(id: string): void {
   navigateTo(`/pages/space/user?userId=${id}`);
 }
 
+function toNotifications(): void {
+  navigateTo('/pages/notification/index');
+}
+
 /** 申请状态只用语义色表达：待处理警示、已拒绝危险、已接受走页面内的成功色。 */
 function statusClass(status: number): string {
   if (status === FRIEND_REQUEST_STATUS.accepted) {
@@ -175,6 +185,25 @@ onPullDownRefresh(async () => {
   min-height: 100vh;
   padding: $hui-spacing-sm 0 $hui-spacing-lg;
   background: $hui-bg-color-page;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  min-height: calc(#{$hui-tap-height} + #{$hui-spacing-base});
+  margin: 0 $hui-gap-page-x $hui-spacing-sm;
+  padding: 0 $hui-spacing-base;
+  background: $hui-bg-color;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    margin: 0 $hui-spacing-sm;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+  }
 }
 
 .group {

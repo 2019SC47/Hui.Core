@@ -1,5 +1,13 @@
 <template>
   <view class="detail">
+    <view class="detail__bar">
+      <text class="detail__title hui-ellipsis">{{ title || '会话' }}</text>
+      <view class="detail__more" hover-class="hui-press" @tap="toMembers">
+        <text class="detail__more-text">成员</text>
+        <view class="hui-icon is-sm hui-icon--more" />
+      </view>
+    </view>
+
     <state-block :state="state" :error-text="errorText" empty-text="还没有消息" empty-hint="在下方输入内容，发送第一条消息" @retry="loadFirst">
       <scroll-view class="messages" scroll-y :scroll-top="scrollTop">
         <view v-if="!finished" class="messages__more" hover-class="hui-press" @tap="loadOlder">
@@ -41,10 +49,12 @@ import { computed, nextTick, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { listMessages, markRead, sendText, type ChatMessage } from '@/api/chat';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { navigateTo } from '@/utils/navigate';
 import { formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
 
 const sessionId = ref('');
+const title = ref('');
 const messages = ref<ChatMessage[]>([]);
 const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
@@ -119,9 +129,15 @@ async function send(): Promise<void> {
   }
 }
 
+function toMembers(): void {
+  const query = `sessionId=${sessionId.value}${title.value ? `&name=${encodeURIComponent(title.value)}` : ''}`;
+  navigateTo(`/pages/chat/members?${query}`);
+}
+
 onLoad((options) => {
   if (!requireLogin()) return;
   sessionId.value = options?.sessionId ?? '';
+  title.value = options?.name ? decodeURIComponent(options.name) : '';
   if (!sessionId.value) {
     showToast('会话不存在');
     state.value = 'error';
@@ -136,10 +152,47 @@ onLoad((options) => {
   min-height: 100vh;
   padding-bottom: calc(#{$hui-tap-height} + #{$hui-spacing-sm} * 2 + env(safe-area-inset-bottom));
   background: $hui-bg-color-page;
+
+  &__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: $hui-header-height;
+    padding: 0 $hui-gap-page-x;
+    background: $hui-bg-color;
+    border-bottom: $hui-hairline;
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin-right: $hui-spacing-sm;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__more {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    height: $hui-tap-height;
+    padding: 0 $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__more-text {
+    margin-right: $hui-spacing-xs;
+  }
 }
 
 .messages {
-  height: calc(100vh - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - env(safe-area-inset-bottom));
+  height: calc(
+    100vh - #{$hui-header-height} - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - env(safe-area-inset-bottom)
+  );
   padding: $hui-spacing-sm 0;
   box-sizing: border-box;
 

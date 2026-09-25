@@ -2,6 +2,24 @@ import { API_PATHS } from '@/config';
 import { get, post, put } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
+/** 服务端 ChatSessionTypes：私聊、群聊、聊天室。退群与加成员只对后两者开放。 */
+export const CHAT_SESSION_TYPE = {
+  private: 'private',
+  group: 'group',
+  room: 'room',
+} as const;
+
+export const CHAT_MEMBER_ROLE = {
+  owner: 'owner',
+  member: 'member',
+} as const;
+
+export const CHAT_SESSION_TYPE_TEXT: Record<string, string> = {
+  [CHAT_SESSION_TYPE.private]: '私聊',
+  [CHAT_SESSION_TYPE.group]: '群聊',
+  [CHAT_SESSION_TYPE.room]: '聊天室',
+};
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
@@ -21,10 +39,23 @@ export interface ChatSession {
   name?: string;
   avatar?: string;
   ownerId?: string;
+  description?: string;
+  isPublic: boolean;
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
   lastMessage?: ChatMessage;
+}
+
+/** name 是服务端算好的展示名（昵称 / 用户名 / 账号兜底），nickname 是群内昵称。 */
+export interface ChatMember {
+  userId: string;
+  name?: string;
+  avatar?: string;
+  role: string;
+  nickname?: string;
+  isOnline: boolean;
+  joinedAt: string;
 }
 
 export interface ChatRoom {
@@ -35,6 +66,13 @@ export interface ChatRoom {
   memberCount: number;
   onlineCount: number;
   createdAt: string;
+}
+
+export interface CreateChatRoomInput {
+  name: string;
+  avatar?: string;
+  description?: string;
+  isPublic?: boolean;
 }
 
 export function listSessions(): Promise<ChatSession[]> {
@@ -67,4 +105,23 @@ export function sendText(sessionId: string, content: string): Promise<ChatMessag
 
 export function markRead(sessionId: string, messageId: string): Promise<void> {
   return put<void>(API_PATHS.chat.read(sessionId, messageId));
+}
+
+/** 成员按 joinedAt 升序，服务端已经内联展示名与头像，不需要再查用户批量资料。 */
+export function listMembers(sessionId: string): Promise<ChatMember[]> {
+  return get<ChatMember[]>(API_PATHS.chat.members(sessionId));
+}
+
+/** 加成员仅群聊 / 聊天室可用，且要求会话所有者，非所有者会被服务端拒绝。 */
+export function addMember(sessionId: string, userId: string): Promise<void> {
+  return post<void>(API_PATHS.chat.members(sessionId), { userId });
+}
+
+/** 所有者不能直接退群，服务端会返回提示，界面按此收敛入口。 */
+export function leaveSession(sessionId: string): Promise<void> {
+  return post<void>(API_PATHS.chat.leave(sessionId));
+}
+
+export function createRoom(input: CreateChatRoomInput): Promise<string> {
+  return post<string>(API_PATHS.chat.rooms, { ...input });
 }

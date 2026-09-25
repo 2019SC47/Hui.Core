@@ -29,6 +29,14 @@
       }
     },
     {
+      "path": "pages/blog/drafts",
+      "style": {
+        "navigationBarTitleText": "草稿箱",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/blog/favorites",
       "style": {
         "navigationBarTitleText": "收藏的博客",
@@ -40,6 +48,20 @@
       "path": "pages/forum/index",
       "style": {
         "navigationBarTitleText": "论坛",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/boards",
+      "style": {
+        "navigationBarTitleText": "专区"
+      }
+    },
+    {
+      "path": "pages/forum/board",
+      "style": {
+        "navigationBarTitleText": "版块",
         "enablePullDownRefresh": true,
         "backgroundTextStyle": "dark"
       }
@@ -131,6 +153,20 @@
       }
     },
     {
+      "path": "pages/social/groups",
+      "style": {
+        "navigationBarTitleText": "联系人分组"
+      }
+    },
+    {
+      "path": "pages/social/blocks",
+      "style": {
+        "navigationBarTitleText": "黑名单",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/chat/index",
       "style": {
         "navigationBarTitleText": "消息",
@@ -151,6 +187,36 @@
       }
     },
     {
+      "path": "pages/chat/members",
+      "style": {
+        "navigationBarTitleText": "会话成员",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/rooms",
+      "style": {
+        "navigationBarTitleText": "聊天室",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/room-create",
+      "style": {
+        "navigationBarTitleText": "创建聊天室"
+      }
+    },
+    {
+      "path": "pages/notification/index",
+      "style": {
+        "navigationBarTitleText": "通知中心",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"
@@ -160,6 +226,24 @@
       "path": "pages/profile/edit",
       "style": {
         "navigationBarTitleText": "编辑资料"
+      }
+    },
+    {
+      "path": "pages/profile/nickname",
+      "style": {
+        "navigationBarTitleText": "昵称"
+      }
+    },
+    {
+      "path": "pages/profile/bio",
+      "style": {
+        "navigationBarTitleText": "个人简介"
+      }
+    },
+    {
+      "path": "pages/error/404",
+      "style": {
+        "navigationBarTitleText": "页面不存在"
       }
     },
     {

@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { onLaunch } from '@dcloudio/uni-app';
+import { onLaunch, onShow } from '@dcloudio/uni-app';
+import { refreshNotificationBadge } from '@/composables/use-notification-badge';
 import { useAuthStore } from '@/stores/auth';
 
 onLaunch(() => {
   void useAuthStore().restore();
+});
+
+/* 回到前台补一次未读角标；未登录时由刷新逻辑自己清除。 */
+onShow(() => {
+  void refreshNotificationBadge();
 });
 </script>
 

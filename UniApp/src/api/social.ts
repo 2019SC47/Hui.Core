@@ -160,3 +160,33 @@ export function sendFriendRequest(toUserId: string, message?: string): Promise<s
 export function handleFriendRequest(id: string, action: 'accept' | 'reject'): Promise<void> {
   return post<void>(API_PATHS.social.requestAction(id, action));
 }
+
+export function listContactGroups(): Promise<ContactGroup[]> {
+  return get<ContactGroup[]>(API_PATHS.social.groups);
+}
+
+/** 新建与改名共用 save 接口：带 id 为更新，不带为新建，名称重复由服务端报错。 */
+export function saveContactGroup(input: { id?: string; name: string; sort?: number }): Promise<string> {
+  return post<string>(API_PATHS.social.saveGroup, { ...input });
+}
+
+/** 删除分组会把组内好友的 groupId 一并置空，好友关系不受影响。 */
+export function deleteContactGroup(id: string): Promise<void> {
+  return del<void>(API_PATHS.social.group(id));
+}
+
+export function listBlockedUsers(): Promise<BlockedUser[]> {
+  return get<BlockedUser[]>(API_PATHS.social.blocks);
+}
+
+/**
+ * 拉黑会连带删除双向待处理好友申请与双向关注，但不会解除好友关系，
+ * 所以界面上要提示用户单独删除好友。
+ */
+export function blockUser(userId: string): Promise<void> {
+  return post<void>(API_PATHS.social.block(userId));
+}
+
+export function unblockUser(userId: string): Promise<void> {
+  return del<void>(API_PATHS.social.block(userId));
+}

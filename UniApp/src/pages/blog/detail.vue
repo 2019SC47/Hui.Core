@@ -151,6 +151,7 @@ import {
   type BlogComment,
   type BlogPostDetail,
 } from '@/api/blog';
+import { ApiError } from '@/api/types';
 import { navigateBack, navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
@@ -230,6 +231,12 @@ async function loadAll(): Promise<void> {
     await loadComments(true);
     state.value = 'ready';
   } catch (error) {
+    // 内容不存在统一跳兜底页，页面内错误态留给网络、权限等其它异常。
+    if (error instanceof ApiError && error.status === 404 && !post.value) {
+      uni.redirectTo({ url: '/pages/error/404' });
+      return;
+    }
+
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = post.value ? 'ready' : 'error';
   } finally {

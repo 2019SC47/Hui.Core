@@ -13,6 +13,8 @@ export interface ForumTopicQuery {
   pageIndex: number;
   pageSize: number;
   boardId?: string;
+  /** 与服务端 ForumTopicQuery.IncludeChildren 对应：true 时连子版块主题一起取。 */
+  includeChildren?: boolean;
   authorId?: string;
   keyword?: string;
 }
@@ -39,6 +41,8 @@ export interface FlatForumBoard extends ForumBoard {
 export interface ForumTopic {
   id: string;
   boardId: string;
+  /** 列表接口内联的版块名，卡片直接展示，不再拉版块树做映射。 */
+  boardName: string;
   authorId: string;
   title: string;
   status: number;

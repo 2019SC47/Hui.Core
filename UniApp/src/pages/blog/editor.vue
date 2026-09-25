@@ -37,18 +37,22 @@
     </view>
 
     <view class="block">
-      <text class="block__label">封面图片地址</text>
+      <text class="block__label">封面</text>
       <view class="cover">
-        <input
-          v-model="form.cover"
-          class="cover__input"
-          type="text"
-          placeholder="https://..."
-          placeholder-class="block__placeholder"
-        />
         <image v-if="form.cover" class="cover__thumb" :src="toFileUrl(form.cover)" mode="aspectFill" />
+        <text class="cover__action" :class="{ 'cover__action--busy': uploading }" @tap="pickCover">
+          {{ uploading ? '上传中...' : '上传封面' }}
+        </text>
+        <text v-if="form.cover" class="cover__clear" @tap="form.cover = ''">清除</text>
       </view>
-      <text class="block__tip">Core 文件上传接口未接入，暂时只能填写已有图片地址。</text>
+      <input
+        v-model="form.cover"
+        class="cover__input"
+        type="text"
+        placeholder="也可直接填写图片地址"
+        placeholder-class="block__placeholder"
+      />
+      <text class="block__tip">上传需要 Core 配好 Storage:Ftp，未配置时上传会失败，可先手填地址。</text>
     </view>
 
     <view class="block">
@@ -78,13 +82,16 @@
 import { reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { BLOG_STATUS, getPost, listTags, savePost, type BlogTag } from '@/api/blog';
+import { uploadImage } from '@/api/storage';
 import { toastError, showToast, showConfirm } from '@/utils/ui';
 import { navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { toFileUrl } from '@/utils/format';
+import { chooseImage } from '@/utils/upload';
 
 const postId = ref('');
 const submitting = ref(false);
+const uploading = ref(false);
 const tags = ref<BlogTag[]>([]);
 const selectedTagIds = ref<string[]>([]);
 const titleError = ref('');
@@ -106,6 +113,28 @@ function toggleTag(tagId: string): void {
   }
 
   selectedTagIds.value.push(tagId);
+}
+
+async function pickCover(): Promise<void> {
+  if (uploading.value) {
+    return;
+  }
+
+  try {
+    const [filePath] = await chooseImage(1);
+    if (!filePath) {
+      return;
+    }
+
+    uploading.value = true;
+    const file = await uploadImage(filePath);
+    form.cover = file.contentUrl;
+    showToast('封面已上传');
+  } catch (error) {
+    toastError(error, '上传失败');
+  } finally {
+    uploading.value = false;
+  }
 }
 
 function validate(): boolean {
@@ -300,21 +329,42 @@ onLoad(async (query) => {
   margin-top: 12rpx;
 
   &__input {
-    flex: 1;
+    width: 100%;
     height: 72rpx;
+    margin-top: 12rpx;
     padding: 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
     background: $hui-bg-color-page;
     border-radius: $hui-radius-sm;
+    box-sizing: border-box;
   }
 
   &__thumb {
-    width: 120rpx;
-    height: 90rpx;
-    margin-left: $hui-spacing-sm;
+    width: 160rpx;
+    height: 104rpx;
+    margin-right: $hui-spacing-sm;
     border-radius: $hui-radius-sm;
     background: $hui-bg-color-page;
     flex-shrink: 0;
+  }
+
+  &__action {
+    padding: 12rpx 28rpx;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-sm;
+
+    &--busy {
+      opacity: 0.6;
+    }
+  }
+
+  &__clear {
+    margin-left: $hui-spacing-base;
+    padding: 12rpx 0;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
   }
 }
 

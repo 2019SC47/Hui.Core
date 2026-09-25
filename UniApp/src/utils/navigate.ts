@@ -4,6 +4,7 @@ const HOME_PAGE = '/pages/blog/index';
 
 interface RoutePage {
   route?: string;
+  options?: Record<string, string | undefined>;
 }
 
 function currentPath(): string {
@@ -11,6 +12,22 @@ function currentPath(): string {
   const current = pages[pages.length - 1];
 
   return current?.route ? `/${current.route}` : '';
+}
+
+/** 详情页的 id 在 query 里，登录后要回到同一篇内容，不能只带路由。 */
+function currentFullPath(): string {
+  const pages = getCurrentPages() as unknown as RoutePage[];
+  const current = pages[pages.length - 1];
+  if (!current?.route) {
+    return '';
+  }
+
+  const query = Object.entries(current.options ?? {})
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+
+  return `/${current.route}${query ? `?${query}` : ''}`;
 }
 
 export function navigateTo(url: string): void {
@@ -38,7 +55,7 @@ export function gotoLogin(redirectUrl?: string): void {
     return;
   }
 
-  const target = redirectUrl ?? currentPath();
+  const target = redirectUrl ?? currentFullPath();
   const query = target && target !== LOGIN_PAGE ? `?redirect=${encodeURIComponent(target)}` : '';
 
   uni.navigateTo({ url: `${LOGIN_PAGE}${query}` });

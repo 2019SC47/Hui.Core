@@ -1,0 +1,146 @@
+import { API_PATHS } from '@/config';
+import { del, get, post } from '@/utils/request';
+import type { PageResult } from '@/api/types';
+
+/** 1 已发布、2 隐藏（仅管理端可设置，用户端查不到）、3 已关闭。 */
+export const FORUM_TOPIC_STATUS = {
+  published: 1,
+  hidden: 2,
+  closed: 3,
+} as const;
+
+export interface ForumTopicQuery {
+  pageIndex: number;
+  pageSize: number;
+  boardId?: string;
+  authorId?: string;
+  keyword?: string;
+}
+
+export interface ForumBoard {
+  id: string;
+  parentId?: string;
+  code: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  sort: number;
+}
+
+export interface ForumBoardTree extends ForumBoard {
+  children: ForumBoardTree[];
+}
+
+/** 多级社区分类压平成一行，depth 用于在列表和选择器里体现层级。 */
+export interface FlatForumBoard extends ForumBoard {
+  depth: number;
+}
+
+export interface ForumTopic {
+  id: string;
+  boardId: string;
+  authorId: string;
+  title: string;
+  status: number;
+  isTop: boolean;
+  viewCount: number;
+  replyCount: number;
+  likeCount: number;
+  favoriteCount: number;
+  lastReplyAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ForumTopicDetail extends ForumTopic {
+  content: string;
+  liked: boolean;
+  favorited: boolean;
+}
+
+export interface SaveForumTopicInput {
+  id?: string | null;
+  boardId: string;
+  title: string;
+  content: string;
+}
+
+export interface ForumReply {
+  id: string;
+  topicId: string;
+  userId: string;
+  parentId?: string;
+  replyUserId?: string;
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ForumToggleResult {
+  active: boolean;
+  count: number;
+}
+
+/** 收藏列表按收藏时间倒序，favoriteAt 来自 forum_topic_favorite。 */
+export interface ForumFavorite extends ForumTopic {
+  favoriteAt: string;
+}
+
+export function getBoardTree(): Promise<ForumBoardTree[]> {
+  return get<ForumBoardTree[]>(API_PATHS.forum.boardTree);
+}
+
+export function flattenBoards(nodes: ForumBoardTree[], depth = 0): FlatForumBoard[] {
+  const list: FlatForumBoard[] = [];
+
+  nodes.forEach((node) => {
+    const { children, ...board } = node;
+    list.push({ ...board, depth });
+    list.push(...flattenBoards(children, depth + 1));
+  });
+
+  return list;
+}
+
+export function listTopics(query: ForumTopicQuery): Promise<PageResult<ForumTopic>> {
+  return get<PageResult<ForumTopic>>(API_PATHS.forum.topics, { ...query });
+}
+
+export function listFavorites(query: { pageIndex: number; pageSize: number }): Promise<PageResult<ForumFavorite>> {
+  return get<PageResult<ForumFavorite>>(API_PATHS.forum.favorites, { ...query });
+}
+
+export function getTopic(id: string): Promise<ForumTopicDetail> {
+  return get<ForumTopicDetail>(API_PATHS.forum.topic(id));
+}
+
+export function saveTopic(input: SaveForumTopicInput): Promise<string> {
+  return post<string>(API_PATHS.forum.saveTopic, { ...input });
+}
+
+export function deleteTopic(id: string): Promise<void> {
+  return del<void>(API_PATHS.forum.topic(id));
+}
+
+export function listReplies(topicId: string): Promise<ForumReply[]> {
+  return get<ForumReply[]>(API_PATHS.forum.replies(topicId));
+}
+
+export function addReply(
+  topicId: string,
+  input: { parentId?: string; replyUserId?: string; content: string }
+): Promise<string> {
+  return post<string>(API_PATHS.forum.replies(topicId), { ...input });
+}
+
+export function deleteReply(id: string): Promise<void> {
+  return del<void>(API_PATHS.forum.reply(id));
+}
+
+export function toggleLike(topicId: string): Promise<ForumToggleResult> {
+  return post<ForumToggleResult>(API_PATHS.forum.like(topicId));
+}
+
+export function toggleFavorite(topicId: string): Promise<ForumToggleResult> {
+  return post<ForumToggleResult>(API_PATHS.forum.favorite(topicId));
+}

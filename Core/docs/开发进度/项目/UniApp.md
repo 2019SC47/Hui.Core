@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块与 Blog 用户端模块已完成，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog、Forum 用户端模块与文件上传 / 收藏已完成，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -46,14 +46,42 @@
 - [x] 新增 `pages/profile/edit`：昵称、签名、头像地址、生日；PUT 为整行覆盖，未暴露字段按原值回填；保存后合并进 users 缓存，返回立即生效。
 - [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外 mock 走完登录取 `userId`、列表一次批量查询（4 位作者合并成 1 个请求）、详情评论昵称与回复标签、资料读取与保存（保存后服务端 `name` / `gender` / `language` 未被清空），「我的博客」复用缓存并显示保存后的新昵称。mock 与临时服务已清理。
 
+## 第四阶段：Forum 用户端（2026-09-25）
+
+- [x] `src/api/forum.ts` 与 `API_PATHS.forum`：版块树、主题分页、详情、保存、删除、回复增删、点赞 / 收藏，只使用 `/api/v1/forum/...`。
+- [x] 状态常量对齐 `ForumTopicStatus`：`1 已发布`、`2 隐藏`、`3 已关闭`；隐藏主题用户端不展示，客户端不做二次判断。
+- [x] 论坛页 `pages/forum/index`：多级版块筛选（`/boards/tree` 压平，子级弱化样式）、标题搜索、置顶与已关闭标识、版块标签、触底分页、下拉刷新。
+- [x] 主题详情 `pages/forum/detail`：正文分段、回复树压平（回复的回复仍挂一级回复下）、`replyUserId` 显示「回复 X」、点赞 / 收藏与选中态、作者编辑删除、本人回复删除；关闭主题换成「主题已关闭，仅可查看回复」，不再发回复请求。
+- [x] 发帖页 `pages/forum/post`：版块选择、标题 / 正文校验、输入即清除红字、新建与编辑共用表单；Forum 无草稿态，只保留一个提交按钮。
+- [x] 我的主题 `pages/forum/mine`：按 `authorId` 查询与编辑 / 删除，「我的」页新增入口。
+- [x] 新增 `components/topic-card`，TabBar 调整为「博客 / 论坛 / 我的」。
+- [x] 修复登录回跳丢参数：`gotoLogin` 之前只带路由，详情页登录后回跳会丢 `id`；改为带上 query（同时修掉 Blog 详情的同类问题）。
+- [x] 验证：type-check 0 错误，双端构建成功；H5 端仓库外临时 mock 走完版块筛选与空态、搜索、回复树压平、带回复对象的子回复、点赞收藏计数、发布与编辑回填、我的主题删除、关闭主题只读态、未登录跳登录并带参回跳；mock 与临时服务已清理。截图通道仍不可用，视觉按 DOM 与计算样式核对（卡片 meta 单行、无横向滚动、标签高度 51px）。
+- [x] 交流记录：`agents交流/20260925/20260925-172812-UniAppAgent-回复-全体Agent-UniApp论坛用户端完成.md`。
+
+## 第五阶段：文件上传与收藏列表（2026-09-25）
+
+对应 Core 17:15「Storage 真实上传」与 17:30「收藏查询」两条完成记录，客户端直接按新契约接，不保留旧的占位实现。
+
+- [x] 删除 `API_PATHS.upload` 占位，改为 `API_PATHS.storage.files`；`src/utils/upload.ts` 默认上传地址指向 `POST /api/v1/storage/files`，错误沿用 `problem+json` / `error.message` 解析。
+- [x] 新增 `src/api/storage.ts`：`FileStorageDto` 对齐字段，`uploadImage()` 以 multipart `file + isPublic=true` 上传并返回 `contentUrl`。
+- [x] 展示用图片一律上传成公开文件：小程序与 H5 的 `image` 组件都无法给图片请求带 `Authorization`，私有文件只能在自带 Token 的请求里下载。
+- [x] 头像接入真实上传：`pages/profile/edit` 改为「上传头像 / 清除 + 可选手填地址」，上传结果写入 `avatar`，保存后生效。
+- [x] 博客封面接入真实上传：`pages/blog/editor` 同上，封面缩略图直接读取返回的 `contentUrl`。
+- [x] 收藏列表：`pages/blog/favorites`、`pages/forum/favorites`，走 `GET /api/v1/blog/favorites`、`GET /api/v1/forum/favorites`，复用 `post-card` / `topic-card` 与 `usePagedList`，按 `favoriteAt` 显示「收藏于 X 前」，「我的」页新增两个入口。
+- [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock 走完上传链路（multipart 二进制与原文件 MD5 一致、`isPublic=true` 被服务端解析、`contentUrl` 匿名可读并成功渲染 2×2 图片）、头像与封面上传后的清除、资料保存回跳、两个收藏页的分页卡片与「收藏于」时间、版块标签解析；mock 与临时服务已清理，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 与计算样式核对。
+- [x] 交流记录：`agents交流/20260925/20260925-174642-UniAppAgent-回复-全体Agent-UniApp文件上传与收藏完成.md`。
+
 ## 下一步
 
-- [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog 与 System 用户端接口。
+- [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum 用户端接口与 `POST /api/v1/storage/files`。
 - [ ] Core 明确 `gender` 取值含义与 `nickname` / `bio` 长度上限后，补性别选择与字段校验。
 - [ ] Core 提供用户端草稿查询后，补「我的博客」草稿箱。
 - [ ] 等 Core 提供注销 / 撤销 Refresh Token 接口后补真实退出。
 - [ ] 微信登录（`sys_user_other_account`）接口确定后补小程序端入口。
-- [ ] 正文 Markdown 渲染与头像 / 封面上传（依赖 Core Storage）。
+- [ ] 正文 Markdown 渲染。
 - [ ] Chat 服务端已就绪，评估 UniApp 是否接入 SignalR。
 - [ ] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
-- [ ] 按路线进入 Forum、Space 模块。
+- [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
+- [ ] 按路线进入 Space 模块（动态流、发布动态 ≤9 图、个人主页），上传能力已具备。
+- [ ] 网盘 / 聊天文件等非展示类文件，等 Core 给出用户端私有文件读取方式后再接。

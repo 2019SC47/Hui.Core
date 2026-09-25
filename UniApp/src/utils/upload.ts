@@ -26,7 +26,7 @@ function parseBody(raw: string | Record<string, unknown>): unknown {
   }
 }
 
-/** Core 的 Storage 模块尚未实现，这里先透传服务端返回，接口落地后再收敛类型。 */
+/** 上传走 multipart，响应同样是 Core 返回的 DTO，这里只负责传输与错误转换。 */
 export function uploadFile<T>(options: UploadOptions): Promise<T> {
   const header: Record<string, string> = {};
   const accessToken = getAccessToken();
@@ -36,7 +36,7 @@ export function uploadFile<T>(options: UploadOptions): Promise<T> {
 
   return new Promise<T>((resolve, reject) => {
     uni.uploadFile({
-      url: resolveUrl(options.url ?? API_PATHS.upload),
+      url: resolveUrl(options.url ?? API_PATHS.storage.files),
       filePath: options.filePath,
       name: options.name ?? 'file',
       formData: options.formData,

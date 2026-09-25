@@ -29,6 +29,50 @@
       }
     },
     {
+      "path": "pages/blog/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的博客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/index",
+      "style": {
+        "navigationBarTitleText": "论坛",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/detail",
+      "style": {
+        "navigationBarTitleText": "主题详情"
+      }
+    },
+    {
+      "path": "pages/forum/post",
+      "style": {
+        "navigationBarTitleText": "发帖"
+      }
+    },
+    {
+      "path": "pages/forum/mine",
+      "style": {
+        "navigationBarTitleText": "我的主题",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的主题",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"
@@ -68,6 +112,10 @@
       {
         "pagePath": "pages/blog/index",
         "text": "博客"
+      },
+      {
+        "pagePath": "pages/forum/index",
+        "text": "论坛"
       },
       {
         "pagePath": "pages/mine/mine",

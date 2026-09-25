@@ -14,6 +14,18 @@
         <text class="nav__text">我的博客</text>
         <text class="nav__arrow">›</text>
       </view>
+      <view class="nav__row" @tap="goMyTopics">
+        <text class="nav__text">我的主题</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goBlogFavorites">
+        <text class="nav__text">收藏的博客</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goForumFavorites">
+        <text class="nav__text">收藏的主题</text>
+        <text class="nav__arrow">›</text>
+      </view>
       <view class="nav__row" @tap="goDiagnose">
         <text class="nav__text">环境诊断</text>
         <text class="nav__arrow">›</text>
@@ -119,6 +131,24 @@ function goLogin(): void {
 function goMyPosts(): void {
   if (requireLogin()) {
     navigateTo('/pages/blog/mine');
+  }
+}
+
+function goMyTopics(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/forum/mine');
+  }
+}
+
+function goBlogFavorites(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/blog/favorites');
+  }
+}
+
+function goForumFavorites(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/forum/favorites');
   }
 }
 

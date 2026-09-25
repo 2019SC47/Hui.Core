@@ -9,14 +9,20 @@
             <text class="avatar__letter">{{ avatarLetter }}</text>
           </view>
           <view class="avatar__field">
+            <view class="avatar__ops">
+              <text class="avatar__action" :class="{ 'avatar__action--busy': uploading }" @tap="pickAvatar">
+                {{ uploading ? '上传中...' : '上传头像' }}
+              </text>
+              <text v-if="form.avatar" class="avatar__clear" @tap="form.avatar = ''">清除</text>
+            </view>
             <input
               v-model="form.avatar"
               class="avatar__input"
               type="text"
-              placeholder="/files/avatar.jpg 或 https://..."
+              placeholder="也可直接填写图片地址"
               placeholder-class="block__placeholder"
             />
-            <text class="block__tip">Core 文件上传接口未接入，暂时只能填写已有图片地址。</text>
+            <text class="block__tip">上传需要 Core 配好 Storage:Ftp，未配置时上传会失败，可先手填地址。</text>
           </view>
         </view>
       </view>
@@ -67,16 +73,19 @@
 import { computed, reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { getProfile, updateProfile, type UserProfile } from '@/api/user';
+import { uploadImage } from '@/api/storage';
 import { useUsersStore } from '@/stores/users';
 import { requireLogin } from '@/utils/auth-guard';
 import { navigateBack } from '@/utils/navigate';
 import { toFileUrl } from '@/utils/format';
+import { chooseImage } from '@/utils/upload';
 import { toastError, showToast } from '@/utils/ui';
 
 const users = useUsersStore();
 const state = ref<'ready' | 'loading' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
 const submitting = ref(false);
+const uploading = ref(false);
 const loaded = ref<UserProfile | null>(null);
 
 const form = reactive({
@@ -137,6 +146,28 @@ async function loadProfile(): Promise<void> {
 
 function onBirthdayChange(event: { detail: { value: string } }): void {
   form.birthday = event.detail.value;
+}
+
+async function pickAvatar(): Promise<void> {
+  if (uploading.value) {
+    return;
+  }
+
+  try {
+    const [filePath] = await chooseImage(1);
+    if (!filePath) {
+      return;
+    }
+
+    uploading.value = true;
+    const file = await uploadImage(filePath);
+    form.avatar = file.contentUrl;
+    showToast('头像已上传，保存后生效');
+  } catch (error) {
+    toastError(error, '上传失败');
+  } finally {
+    uploading.value = false;
+  }
 }
 
 async function save(): Promise<void> {
@@ -291,6 +322,31 @@ onLoad(() => {
   &__field {
     flex: 1;
     min-width: 0;
+  }
+
+  &__ops {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12rpx;
+  }
+
+  &__action {
+    padding: 10rpx 28rpx;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-sm;
+
+    &--busy {
+      opacity: 0.6;
+    }
+  }
+
+  &__clear {
+    margin-left: $hui-spacing-base;
+    padding: 10rpx 0;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
   }
 
   &__input {

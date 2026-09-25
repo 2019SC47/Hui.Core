@@ -69,8 +69,17 @@ export interface BlogToggleResult {
   count: number;
 }
 
+/** 收藏列表按收藏时间倒序，favoriteAt 来自 blog 关系表。 */
+export interface BlogFavorite extends BlogPost {
+  favoriteAt: string;
+}
+
 export function listPosts(query: BlogPostQuery): Promise<PageResult<BlogPost>> {
   return get<PageResult<BlogPost>>(API_PATHS.blog.posts, { ...query });
+}
+
+export function listFavorites(query: { pageIndex: number; pageSize: number }): Promise<PageResult<BlogFavorite>> {
+  return get<PageResult<BlogFavorite>>(API_PATHS.blog.favorites, { ...query });
 }
 
 export function getPost(id: string): Promise<BlogPostDetail> {

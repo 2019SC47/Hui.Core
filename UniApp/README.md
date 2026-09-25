@@ -51,11 +51,11 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客列表卡片、user-avatar 头像与首字占位
+├─ api/          接口定义与协议类型（auth / blog / forum / storage / user / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、user-avatar 头像与首字占位
 ├─ composables/  use-paged-list 列表分页与三态
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的）/ profile（编辑资料）/ mine / index（环境诊断）/ login
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 收藏）/ forum（论坛 / 主题详情 / 发帖 / 我的主题 / 收藏）/ profile（编辑资料）/ mine / index（环境诊断）/ login
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
@@ -91,6 +91,7 @@ src
 | 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、点赞 / 收藏、作者编辑与删除 |
 | 编辑 | `pages/blog/editor` | 新增与编辑共用表单、存草稿 / 发布、标签多选、字段级校验 |
 | 我的博客 | `pages/blog/mine` | 按 `authorId` 查询本人已发布文章，编辑 / 删除 |
+| 收藏的博客 | `pages/blog/favorites` | `GET /api/v1/blog/favorites` 分页，显示「收藏于 X 前」 |
 
 - 列表接口在页面 `onShow` 重新拉第一页，发布或点赞后返回列表不会看到旧数据。
 - 评论展示压平为两级，提交时 `parentId` 指向被回复的根评论，与服务端评论树语义一致；删除一级评论按服务端语义连带整棵回复树。
@@ -108,12 +109,47 @@ src
 - `GET /api/v1/profile` 渲染「我的」头部；`PUT /api/v1/profile` 是整行覆盖，编辑页会回填未在界面上暴露的字段（姓名、性别、语言），避免保存时把它们清空。
 - 编辑资料返回后「我的」与博客列表通过缓存合并（`users.merge`）立即显示新昵称、新头像，不额外发批量请求。
 
+## Forum 用户端
+
+只使用用户端 `/api/v1/forum/...`，管理端 `/api/v1/admin/forum/...` 与版主审核接口不在客户端调用。接口定义见 `../docs/Forum接口对接.md`。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 论坛 | `pages/forum/index` | 版块筛选、标题搜索、触底分页、下拉刷新、发帖入口（TabBar 页） |
+| 主题详情 | `pages/forum/detail` | 正文分段、回复树、点赞 / 收藏、作者编辑与删除 |
+| 发帖 | `pages/forum/post` | 版块选择、新建与编辑共用表单、字段级校验 |
+| 我的主题 | `pages/forum/mine` | 按 `authorId` 查询本人主题，编辑 / 删除 |
+| 收藏的主题 | `pages/forum/favorites` | `GET /api/v1/forum/favorites` 分页，显示「收藏于 X 前」 |
+
+- 状态常量对齐服务端 `ForumTopicStatus`（`1 已发布`、`2 隐藏`、`3 已关闭`）。隐藏主题服务端不会返回，客户端不再判一次。
+- 关闭主题仍可读正文与历史回复，底部输入口换成「主题已关闭，仅可查看回复」，不在客户端复制拒绝逻辑去抢先提示。
+- 版块用 `/boards/tree`，`flattenBoards` 压平成一行并保留层级（子级用描边样式弱化），发帖页同一份数据用于版块选择。
+- 列表排序完全交给服务端的「置顶 → 最后回复 → 创建时间」，客户端不重排。
+- 回复展示压平为两级，`parentId` 保持服务端语义；删除一级回复按服务端语义连带整棵回复树，回复数按子树节点数扣减。
+- 详情接口会自增浏览数，界面直接用返回值刷新计数，不做本地 +1。
+- Forum 没有草稿态，发帖页只有一个提交按钮，发布前二次确认。
+
+## 文件上传（Storage）
+
+- `POST /api/v1/storage/files`，multipart 字段 `file` + `isPublic`，返回 `FileStorageDto`；封装在 `src/utils/upload.ts`（传输与错误转换）+ `src/api/storage.ts`（协议类型）。
+- 上传后的图片用 `contentUrl` 展示，它同样是站内相对地址，仍走 `toFileUrl` 补全。
+- 展示用图片一律 `isPublic=true`：`image` 组件在小程序与 H5 都无法给图片请求带 `Authorization`，私有文件对图片展示等于不可读。头像与博客封面已接入（`pages/profile/edit`、`pages/blog/editor`），保留手填地址入口。
+- 大小上限、文件为空等错误直接用服务端 `UserFriendlyException` 文案，客户端不再复制一份限制。
+- 上传只有 `isPublic`，没有业务归属参数；`bizType` 关系登记目前是管理端能力，用户端接不了。
+
+## 收藏列表
+
+- `GET /api/v1/blog/favorites`、`GET /api/v1/forum/favorites`，分页结构与普通列表一致，条目在 `BlogPostDto` / `ForumTopicDto` 之上多一个 `favoriteAt`。
+- 顺序即服务端「按收藏时间倒序」的结果，客户端不重排；隐藏主题由服务端过滤，本地不再判断。
+- 复用 `post-card` / `topic-card`，收藏时间作为卡片下方的一行说明，入口在「我的」页。
+
 ## 尚未对接的部分
 
+- 论坛版块筛选：`topics?boardId=` 只匹配该版块本身，父分类点进去大概率为空；主题列表也不带版块名，版块标签依赖额外的 `/boards/tree` 查询。已在 `agents交流/20260925/20260925-172812-...md` 请 Core 确认口径，客户端不用多次查询拼分页。
+- 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址或下载约定，聊天图片 / 网盘文件类场景还没法接。
 - 注销：Core 暂未提供登出 / 撤销 Refresh Token 接口，`logout()` 只清理本地会话。
 - 草稿箱：用户端列表接口固定只返回已发布文章，「存草稿」后没有查询入口，等待 Core 支持作者查询草稿。
 - 资料字段口径：`gender` 的取值含义（0/1/2 分别代表什么）和 `nickname` / `bio` 的长度上限在文档里没有写，编辑页暂时不暴露性别选择，长度按 32 / 200 自限，需 Core 明确。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
-- 文件上传：Core Storage 模块未实现，头像和封面都只能手填图片地址。
 - 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位。
 - TabBar 当前为纯文字，图标资源确定后在 `src/pages.json` 的 `tabBar.list` 补 `iconPath` / `selectedIconPath`，图标放 `src/static`。

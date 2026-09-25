@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_PROXY_TARGET || 'http://localhost:5000',
           changeOrigin: true,
         },
+        '/hubs': {
+          target: env.VITE_PROXY_TARGET || 'http://localhost:5000',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
   };

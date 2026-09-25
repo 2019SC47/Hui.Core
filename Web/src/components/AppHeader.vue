@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 import {
   Aim,
   BellFilled,
+  ChatDotRound,
   Clock,
   Download,
   EditPen,
@@ -62,6 +63,7 @@ interface QuickEntry {
 const quickEntries: QuickEntry[] = [
   { name: '大会员', icon: Medal, to: '/vip' },
   { name: '消息', icon: BellFilled, to: '/message' },
+  { name: '聊天', icon: ChatDotRound, to: '/chat' },
   { name: '动态', icon: Sunny, to: '/dynamic' },
   { name: '收藏', icon: Star },
   { name: '历史', icon: Clock, to: '/history' },

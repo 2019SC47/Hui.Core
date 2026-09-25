@@ -100,6 +100,12 @@ const router = createRouter({
           component: () => import('@/views/blog/BlogDetailView.vue'),
           meta: { title: '博客详情' },
         },
+        {
+          path: 'chat',
+          name: 'chat',
+          component: () => import('@/views/chat/ChatView.vue'),
+          meta: { title: '聊天', requiresAuth: true },
+        },
       ],
     },
     {

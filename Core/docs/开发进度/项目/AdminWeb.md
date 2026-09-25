@@ -1,6 +1,6 @@
 # 内部认证补充
 
-AdminWeb 后续改用内部员工认证：账号密码预验证 → 选择组织 → 换正式 Token。当前设计稿已完成，待 Core 实施。
+AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织 → 换正式 Token。Core 已实现，接口见 `docs/内部平台认证与员工接口对接.md`。
 
 # AdminWeb 开发进度
 
@@ -20,7 +20,7 @@ AdminWeb 后续改用内部员工认证：账号密码预验证 → 选择组织
 - [x] 建立路由与守卫：白名单、NProgress 进度条、登录校验、从菜单树递归解析并动态挂载路由。
 - [x] 建立主 Layout：左侧深色折叠菜单、顶部面包屑、全屏切换、用户下拉操作、多标签页 Tabs 与 KeepAlive 视图缓存。
 - [x] 登录页面：现代质感渐变背景、表单验证、记住账号、快速填充测试账号。
-- [x] 对齐 Core 最新认证规范（LoginInput / TokenDto，对接 `/api/v1/auth/login` 与 `/api/v1/auth/refresh`）。
+- [ ] 将后台登录由 `/api/v1/auth/login` 切换到 `/api/v1/internal/auth/prepare` + `/api/v1/internal/auth/login`。
 - [x] 实现双 Token 无感自动刷新机制（Silent Refresh Token）与并发重放队列。
 - [x] 落地 `docs/UI设计规范.md` 规范：高信息密度、克制层级、无卡片墙、状态完备。
 - [x] 对齐 `docs/AdminWeb-System接口对接.md` 契约，完成 System 模块全套前端开发与 Mock 闭环。
@@ -65,5 +65,5 @@ AdminWeb 后续改用内部员工认证：账号密码预验证 → 选择组织
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
-- [ ] 配合 Core 后续 Storage 文件存储模块上线，接入云盘与附件集中管理。
+- [ ] 对接 Core 已上线的 Storage 管理接口；CloudDisk 为用户端独立模块，不与 Storage 管理表混用。
 - [ ] 接入平台操作日志与安全审计跟踪模块 (`/admin/system/audit-logs`)。

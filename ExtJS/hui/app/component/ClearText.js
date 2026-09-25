@@ -8,10 +8,11 @@ Ext.define('Hui.component.ClearText', {
 
     triggers: {
         clear: {
-            focusCls: 'x-fa fa-times',
+            // trigger 不是 Button：图标类要加在 trigger 元素自身，handler 首参是 field
+            cls: 'x-fa fa-times',
             tooltip: '清除',
-            handler: function (trigger) {
-                trigger.field.setValue(null);
+            handler: function (field) {
+                field.setValue(null);
             }
         }
     }

@@ -133,6 +133,34 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Job.Admin.Applicat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Job.Admin.HttpApi", "modules\Job\Hui.Core.Job.Admin.HttpApi\Hui.Core.Job.Admin.HttpApi.csproj", "{04A5440E-D7B0-4AF2-8F19-7A1EE468C95E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Storage", "Storage", "{B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Domain.Shared", "modules\Storage\Hui.Core.Storage.Domain.Shared\Hui.Core.Storage.Domain.Shared.csproj", "{A101C3E5-5A2D-4A8A-9D4A-77A5B7F1A001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Domain", "modules\Storage\Hui.Core.Storage.Domain\Hui.Core.Storage.Domain.csproj", "{A102C3E5-5A2D-4A8A-9D4A-77A5B7F1A002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Application.Contracts", "modules\Storage\Hui.Core.Storage.Application.Contracts\Hui.Core.Storage.Application.Contracts.csproj", "{A103C3E5-5A2D-4A8A-9D4A-77A5B7F1A003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Application", "modules\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj", "{A104C3E5-5A2D-4A8A-9D4A-77A5B7F1A004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Admin.Application.Contracts", "modules\Storage\Hui.Core.Storage.Admin.Application.Contracts\Hui.Core.Storage.Admin.Application.Contracts.csproj", "{A105C3E5-5A2D-4A8A-9D4A-77A5B7F1A005}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Admin.Application", "modules\Storage\Hui.Core.Storage.Admin.Application\Hui.Core.Storage.Admin.Application.csproj", "{A106C3E5-5A2D-4A8A-9D4A-77A5B7F1A006}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Storage.Admin.HttpApi", "modules\Storage\Hui.Core.Storage.Admin.HttpApi\Hui.Core.Storage.Admin.HttpApi.csproj", "{A107C3E5-5A2D-4A8A-9D4A-77A5B7F1A007}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CloudDisk", "CloudDisk", "{C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.CloudDisk.Domain.Shared", "modules\CloudDisk\Hui.Core.CloudDisk.Domain.Shared\Hui.Core.CloudDisk.Domain.Shared.csproj", "{C101C3E5-5A2D-4A8A-9D4A-77A5B7F1C001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.CloudDisk.Domain", "modules\CloudDisk\Hui.Core.CloudDisk.Domain\Hui.Core.CloudDisk.Domain.csproj", "{C102C3E5-5A2D-4A8A-9D4A-77A5B7F1C002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.CloudDisk.Application.Contracts", "modules\CloudDisk\Hui.Core.CloudDisk.Application.Contracts\Hui.Core.CloudDisk.Application.Contracts.csproj", "{C103C3E5-5A2D-4A8A-9D4A-77A5B7F1C003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.CloudDisk.Application", "modules\CloudDisk\Hui.Core.CloudDisk.Application\Hui.Core.CloudDisk.Application.csproj", "{C104C3E5-5A2D-4A8A-9D4A-77A5B7F1C004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.CloudDisk.HttpApi", "modules\CloudDisk\Hui.Core.CloudDisk.HttpApi\Hui.Core.CloudDisk.HttpApi.csproj", "{C105C3E5-5A2D-4A8A-9D4A-77A5B7F1C005}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -429,6 +457,30 @@ Global
 		{C0A7583E-F4C0-41BC-8AAF-40AB31C3E3B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{04A5440E-D7B0-4AF2-8F19-7A1EE468C95E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{04A5440E-D7B0-4AF2-8F19-7A1EE468C95E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A101C3E5-5A2D-4A8A-9D4A-77A5B7F1A001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A101C3E5-5A2D-4A8A-9D4A-77A5B7F1A001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A102C3E5-5A2D-4A8A-9D4A-77A5B7F1A002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A102C3E5-5A2D-4A8A-9D4A-77A5B7F1A002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A103C3E5-5A2D-4A8A-9D4A-77A5B7F1A003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A103C3E5-5A2D-4A8A-9D4A-77A5B7F1A003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A104C3E5-5A2D-4A8A-9D4A-77A5B7F1A004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A104C3E5-5A2D-4A8A-9D4A-77A5B7F1A004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A105C3E5-5A2D-4A8A-9D4A-77A5B7F1A005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A105C3E5-5A2D-4A8A-9D4A-77A5B7F1A005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A106C3E5-5A2D-4A8A-9D4A-77A5B7F1A006}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A106C3E5-5A2D-4A8A-9D4A-77A5B7F1A006}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A107C3E5-5A2D-4A8A-9D4A-77A5B7F1A007}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A107C3E5-5A2D-4A8A-9D4A-77A5B7F1A007}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C101C3E5-5A2D-4A8A-9D4A-77A5B7F1C001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C101C3E5-5A2D-4A8A-9D4A-77A5B7F1C001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C102C3E5-5A2D-4A8A-9D4A-77A5B7F1C002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C102C3E5-5A2D-4A8A-9D4A-77A5B7F1C002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C103C3E5-5A2D-4A8A-9D4A-77A5B7F1C003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C103C3E5-5A2D-4A8A-9D4A-77A5B7F1C003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C104C3E5-5A2D-4A8A-9D4A-77A5B7F1C004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C104C3E5-5A2D-4A8A-9D4A-77A5B7F1C004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C105C3E5-5A2D-4A8A-9D4A-77A5B7F1C005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C105C3E5-5A2D-4A8A-9D4A-77A5B7F1C005}.Debug|Any CPU.Build.0 = Debug|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -496,5 +548,19 @@ Global
 		{5F45C25F-95E5-4E15-843A-74209C6153D1} = {2C4D0E50-11E1-4A80-A795-7E0C8AF32673}
 		{C0A7583E-F4C0-41BC-8AAF-40AB31C3E3B3} = {2C4D0E50-11E1-4A80-A795-7E0C8AF32673}
 		{04A5440E-D7B0-4AF2-8F19-7A1EE468C95E} = {2C4D0E50-11E1-4A80-A795-7E0C8AF32673}
+		{B35C9833-A604-4F3C-B765-A6B0C6D4C3A1} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{A101C3E5-5A2D-4A8A-9D4A-77A5B7F1A001} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A102C3E5-5A2D-4A8A-9D4A-77A5B7F1A002} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A103C3E5-5A2D-4A8A-9D4A-77A5B7F1A003} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A104C3E5-5A2D-4A8A-9D4A-77A5B7F1A004} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A105C3E5-5A2D-4A8A-9D4A-77A5B7F1A005} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A106C3E5-5A2D-4A8A-9D4A-77A5B7F1A006} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{A107C3E5-5A2D-4A8A-9D4A-77A5B7F1A007} = {B35C9833-A604-4F3C-B765-A6B0C6D4C3A1}
+		{C35C9833-A604-4F3C-B765-A6B0C6D4C3A2} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{C101C3E5-5A2D-4A8A-9D4A-77A5B7F1C001} = {C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}
+		{C102C3E5-5A2D-4A8A-9D4A-77A5B7F1C002} = {C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}
+		{C103C3E5-5A2D-4A8A-9D4A-77A5B7F1C003} = {C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}
+		{C104C3E5-5A2D-4A8A-9D4A-77A5B7F1C004} = {C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}
+		{C105C3E5-5A2D-4A8A-9D4A-77A5B7F1C005} = {C35C9833-A604-4F3C-B765-A6B0C6D4C3A2}
 	EndGlobalSection
 EndGlobal

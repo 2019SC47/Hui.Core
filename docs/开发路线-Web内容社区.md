@@ -11,7 +11,7 @@
 明确边界：
 
 - 不重做门户首页、顶栏、登录（第一阶段已完成，直接复用）。
-- 不接 SignalR / 私聊 / 群聊（属第三阶段社交与实时，本阶段不做）。
+- 聊天原属第三阶段社交与实时，2026-09-25 按用户指示提前接入（Core Chat + SignalR 第一版已就绪），见第 9 节。
 - 视频：Core 无 Video 模块，本阶段视频**仍走 mock**，只做列表 / 详情 / 播放壳，不接真实投稿。
 - 不引入新的 UI 组件库，沿用原生组件 + Element Plus（表单 / 消息 / 下拉 / 图标）。
 
@@ -68,6 +68,7 @@ Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论�
 | `/blog/edit/:id?` | 博客发布 / 编辑 | Blog（真实，需登录） | P1 |
 | `/video/:id` | 视频详情 / 播放壳 | mock（无 Video 模块） | P3 |
 | `/podcast` | 播客列表 | mock | P3 |
+| `/chat` | 聊天（私聊 / 群聊 / 聊天室） | Chat + SignalR（真实，需登录） | P1（提前接入） |
 
 `/space/:userId` 用 `userId` 而非 `/u/:id` 短链，避免与 bilibili 短链风格混淆；顶栏头像菜单「我的主页」跳 `/space/<当前用户ID>`。
 
@@ -192,15 +193,27 @@ src/
 - [x] M6 缺口收敛（2026-09-25 完成：users/batch + TokenDto.userId 落地，auth store 移除 JWT 解析；CommentList 已抽，forum 回复区待迁移）
 - [ ] M7 视频 / 播客 mock
 - [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
+- [x] M9 聊天页（2026-09-25 提前接入：ChatView 会话列表 + 消息区 + SignalR 实时，详见第 7 节）
 
-## 7. 验证口径
+## 7. 聊天页（M9，2026-09-25 提前接入）
+
+Core Chat 模块（`/api/v1/chat` + `/hubs/chat`）第一版就绪后，按用户指示将聊天从第三阶段提前。
+
+- 结构：`views/chat/ChatView.vue` 双栏（会话列表 + 消息区），私聊 / 群聊 / 聊天室三种会话统一展示；`api/modules/chat.ts` + `types/chat.ts` 对齐 Core DTO；`api/chatHub.ts` 封装 SignalR 单例连接。
+- 实时：`accessTokenFactory` 动态取当前 Token，`withAutomaticReconnect`，重连后自动重新 `JoinSession`；消息先落库再推 `MessageCreated`，前端以消息 Id 去重（HTTP 发送返回值与 Hub 推送双到）。
+- 消息区：倒序分页倒挂加载（「加载更早的消息」保持滚动位置）、Enter 发送 / Shift+Enter 换行（含输入法 isComposing 防护）、引用消息内联引用、图片 / 文件 / 系统消息按类型渲染、打开会话与收到新消息自动标记已读。
+- 会话管理：新建聊天室 / 加入聊天室 / 创建群聊 / 发起私聊（prompt 输入）、成员面板（群主可添加成员）、退出会话、未读角标与排序。
+- 已知边界：聊天室无公开目录接口，加入需凭会话 Id；私聊发起暂无外部入口（页面内输入用户 Id）；图片 / 文件发送待 Storage；Hub 不可用时页面仍可 HTTP 收发，仅无实时推送。
+- 工程改动：`@microsoft/signalr` 依赖；Vite 代理新增 `/hubs`（`ws: true`）。
+
+## 8. 验证口径
 
 - 每完成一个里程碑跑 `npm run build`（`vue-tsc --noEmit` + `vite build`），类型零错误。
 - 每个真实数据页面自检三态：断网看 Error、空数据看 Empty、首次进页面看 Loading。
 - 未登录 / 已登录两种状态下各过一遍论坛页与空间页的权限表现（发帖、回复、点赞、删除入口）。
 - 页面视觉按 `docs/UI设计规范.md` 自检；Web 主色仍为 `#fb7299`，不因新增页面改变门户风格。
 
-## 8. 风险
+## 9. 风险
 
 | 风险 | 说明 | 应对 |
 |---|---|---|

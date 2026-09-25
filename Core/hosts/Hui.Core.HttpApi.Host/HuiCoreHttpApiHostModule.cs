@@ -11,6 +11,8 @@ using Hui.Core.Social.Admin;
 using Hui.Core.Chat;
 using Hui.Core.Chat.Admin;
 using Hui.Core.Job.Admin;
+using Hui.Core.Storage.Admin;
+using Hui.Core.CloudDisk;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -42,7 +44,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(SocialAdminHttpApiModule),
     typeof(ChatHttpApiModule),
     typeof(ChatAdminHttpApiModule),
-    typeof(JobAdminHttpApiModule)
+    typeof(JobAdminHttpApiModule),
+    typeof(StorageAdminHttpApiModule),
+    typeof(CloudDiskHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {

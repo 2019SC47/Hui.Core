@@ -1,5 +1,3 @@
-console.log('HUIPROBE module loaded');
-
 Ext.define('Hui.view.demo.Grid', {
     extend: 'Ext.grid.Panel',
 
@@ -18,10 +16,7 @@ Ext.define('Hui.view.demo.Grid', {
         fields: ['code', 'name', 'category', 'qty', 'status', 'updated'],
         pageSize: 10,
         sorters: [{ property: 'code', direction: 'ASC' }],
-        proxy: {
-            type: 'memory',
-            enablePaging: true,
-            data: (function () {
+        data: (function () {
                     var rows = [],
                         categories = ['岸桥', '场桥', '正面吊', '集卡', '皮带机'],
                         i;
@@ -36,21 +31,11 @@ Ext.define('Hui.view.demo.Grid', {
                         });
                     }
                     return rows;
-            })(),
-            listeners: {
-                exception: function (proxy, response, operation) {
-                    console.log('HUIPROBE exception err=' + (operation && operation.getError && operation.getError()) +
-                        ' status=' + (operation && operation.getErrorCode && operation.getErrorCode()));
-                },
-                beforeread: function (operation) {
-                    console.log('HUIPROBE beforeread start=' + operation.getStart() + ' limit=' + operation.getLimit());
-                }
-            }
-        },
-        listeners: {
-            load: function (st, records) {
-                console.log('HUIPROBE store.load n=' + records.length + ' total=' + st.getTotalCount() + ' page=' + st.currentPage);
-            }
+        })(),
+        proxy: {
+            type: 'memory',
+            // Ext 7 本地数据需交给 Memory proxy 并按 start/limit 切片，才能实现本地分页
+            enablePaging: true
         }
     },
 

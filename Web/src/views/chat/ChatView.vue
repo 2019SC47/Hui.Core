@@ -1,0 +1,829 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+
+import PageContainer from '@/components/PageContainer.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateLoading from '@/components/StateLoading.vue';
+import * as chatHub from '@/api/chatHub';
+import {
+  addMember,
+  createGroup,
+  createPrivate,
+  createRoom,
+  getMembers,
+  getMessages,
+  getSessions,
+  joinRoom,
+  leaveSession,
+  markRead,
+  sendMessage,
+} from '@/api/modules/chat';
+import { useAuthStore } from '@/stores/auth';
+import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
+
+const PAGE_SIZE = 30;
+
+const auth = useAuthStore();
+
+const sessions = ref<ChatSessionDto[]>([]);
+const sessionsLoading = ref(true);
+const activeId = ref('');
+const messages = ref<ChatMessageDto[]>([]);
+const totalCount = ref(0);
+const loadingMessages = ref(false);
+const members = ref<ChatMemberDto[]>([]);
+const membersVisible = ref(false);
+const composerText = ref('');
+const sending = ref(false);
+
+const scrollEl = ref<HTMLElement | null>(null);
+
+const activeSession = computed(() => sessions.value.find((session) => session.id === activeId.value) ?? null);
+const canAddMember = computed(
+  () => activeSession.value?.type === 'group' && activeSession.value?.ownerId === auth.userId,
+);
+const hasMore = computed(() => messages.value.length < totalCount.value);
+
+const TYPE_LABELS: Record<string, string> = { private: '私聊', group: '群聊', room: '聊天室' };
+
+function typeLabel(type: string): string {
+  return TYPE_LABELS[type] ?? type;
+}
+
+function sessionName(session: ChatSessionDto): string {
+  return session.name || '未命名会话';
+}
+
+function previewText(session: ChatSessionDto): string {
+  const last = session.lastMessage;
+  if (!last) return '暂无消息';
+  if (last.messageType === 'image') return '[图片]';
+  if (last.messageType === 'file') return '[文件]';
+  return last.content || '';
+}
+
+function pad(value: number): string {
+  return value < 10 ? `0${value}` : `${value}`;
+}
+
+function formatChatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time}`;
+}
+
+function avatarColor(id: string): string {
+  let hash = 0;
+  for (const ch of id) {
+    hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  }
+  return `hsl(${hash}, 55%, 60%)`;
+}
+
+function avatarStyle(id: string): Record<string, string> {
+  return { background: avatarColor(id) };
+}
+
+function displayNameOf(message: ChatMessageDto): string {
+  return message.senderName || '用户';
+}
+
+function quotedMessage(message: ChatMessageDto): ChatMessageDto | undefined {
+  if (!message.replyMessageId) return undefined;
+  return messages.value.find((item) => item.id === message.replyMessageId);
+}
+
+// ---- 会话列表 ----
+async function loadSessions() {
+  sessionsLoading.value = true;
+  try {
+    sessions.value = await getSessions();
+  } finally {
+    sessionsLoading.value = false;
+  }
+}
+
+function moveSessionToTop(session: ChatSessionDto) {
+  sessions.value = [session, ...sessions.value.filter((item) => item.id !== session.id)];
+}
+
+async function markSessionRead(session: ChatSessionDto | undefined, messageId?: string) {
+  if (!session) return;
+  const targetId = messageId ?? session.lastMessage?.id;
+  if (!targetId) return;
+  try {
+    await markRead(session.id, targetId);
+    session.unreadCount = 0;
+  } catch {
+    // 已读标记失败不阻塞聊天
+  }
+}
+
+// ---- 消息加载 ----
+function scrollToBottom() {
+  const el = scrollEl.value;
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
+function isNearBottom(): boolean {
+  const el = scrollEl.value;
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+}
+
+async function loadMessages(sessionId: string, page: number, initial: boolean) {
+  loadingMessages.value = true;
+  try {
+    const result = await getMessages(sessionId, page, PAGE_SIZE);
+    const ordered = [...result.items].reverse();
+    if (initial) {
+      messages.value = ordered;
+      await nextTick();
+      scrollToBottom();
+    } else {
+      const el = scrollEl.value;
+      const previousHeight = el?.scrollHeight ?? 0;
+      messages.value = [...ordered, ...messages.value];
+      await nextTick();
+      if (el) el.scrollTop = el.scrollHeight - previousHeight;
+    }
+    totalCount.value = result.totalCount;
+  } finally {
+    loadingMessages.value = false;
+  }
+}
+
+function loadOlder() {
+  if (!activeSession.value || loadingMessages.value) return;
+  // 服务端按时间倒序：已从第 1 页连续加载 N 条，下一页序号按条数推算
+  const nextPage = Math.floor(messages.value.length / PAGE_SIZE) + 1;
+  void loadMessages(activeSession.value.id, nextPage, false);
+}
+
+// ---- 会话切换 ----
+async function openSession(session: ChatSessionDto) {
+  if (activeId.value === session.id) {
+    void markSessionRead(session);
+    return;
+  }
+  if (activeId.value) {
+    void chatHub.leaveSession(activeId.value);
+  }
+  activeId.value = session.id;
+  messages.value = [];
+  totalCount.value = 0;
+  membersVisible.value = false;
+  try {
+    await chatHub.joinSession(session.id);
+  } catch {
+    // Hub 未连接时仅走 HTTP，收不到实时推送
+  }
+  await loadMessages(session.id, 1, true);
+  void loadMembers(session.id);
+  if (session.unreadCount > 0) {
+    await markSessionRead(session);
+  }
+}
+
+async function loadMembers(sessionId: string) {
+  try {
+    members.value = await getMembers(sessionId);
+  } catch {
+    members.value = [];
+  }
+}
+
+// ---- 发送 ----
+async function handleSend() {
+  if (!activeSession.value || sending.value) return;
+  const content = composerText.value.trim();
+  if (!content) return;
+  sending.value = true;
+  try {
+    const message = await sendMessage(activeSession.value.id, { messageType: 'text', content });
+    appendMessage(message);
+    composerText.value = '';
+    await nextTick();
+    scrollToBottom();
+  } finally {
+    sending.value = false;
+  }
+}
+
+function appendMessage(message: ChatMessageDto) {
+  if (messages.value.some((item) => item.id === message.id)) return;
+  messages.value.push(message);
+  totalCount.value += 1;
+}
+
+function onComposerKeydown(event: KeyboardEvent) {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void handleSend();
+  }
+}
+
+// ---- 实时接收 ----
+async function handleIncoming(message: ChatMessageDto) {
+  const session = sessions.value.find((item) => item.id === message.sessionId);
+  if (session) {
+    session.lastMessage = message;
+    moveSessionToTop(session);
+    if (message.sessionId !== activeId.value) {
+      session.unreadCount += 1;
+      return;
+    }
+  }
+  if (message.sessionId !== activeId.value) return;
+  const nearBottom = isNearBottom();
+  appendMessage(message);
+  if (message.senderId === auth.userId || nearBottom) {
+    await nextTick();
+    scrollToBottom();
+  }
+  if (message.senderId !== auth.userId) {
+    await markSessionRead(session, message.id);
+  }
+}
+
+// ---- 新建 / 加入 / 退出 ----
+const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function openById(sessionId: string) {
+  await loadSessions();
+  const session = sessions.value.find((item) => item.id === sessionId);
+  if (session) {
+    await openSession(session);
+  }
+}
+
+async function handleCreate(command: string) {
+  try {
+    if (command === 'room') {
+      const { value } = await ElMessageBox.prompt('聊天室名称', '创建聊天室', { inputPattern: /\S+/, inputErrorMessage: '请输入名称' });
+      const id = await createRoom({ name: value.trim(), avatar: null });
+      ElMessage.success('已创建');
+      await openById(id);
+      return;
+    }
+    if (command === 'room-join') {
+      const { value } = await ElMessageBox.prompt('聊天室会话 ID（Guid）', '加入聊天室', {
+        inputPattern: GUID_PATTERN,
+        inputErrorMessage: '请输入正确的会话 ID',
+      });
+      await joinRoom(value.trim());
+      ElMessage.success('已加入');
+      await openById(value.trim());
+      return;
+    }
+    if (command === 'group') {
+      const { value } = await ElMessageBox.prompt('群聊名称', '创建群聊', { inputPattern: /\S+/, inputErrorMessage: '请输入名称' });
+      const id = await createGroup({ name: value.trim(), avatar: null, memberIds: [] });
+      ElMessage.success('已创建，可在成员面板添加成员');
+      await openById(id);
+      return;
+    }
+    if (command === 'private') {
+      const { value } = await ElMessageBox.prompt('对方用户 ID（Guid）', '发起私聊', {
+        inputPattern: GUID_PATTERN,
+        inputErrorMessage: '请输入正确的用户 ID',
+      });
+      const id = await createPrivate(value.trim());
+      await openById(id);
+    }
+  } catch {
+    // 用户取消输入
+  }
+}
+
+async function handleLeave() {
+  if (!activeSession.value) return;
+  try {
+    await ElMessageBox.confirm('退出后将不再接收该会话消息。确定退出吗？', '退出会话', {
+      type: 'warning',
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  const sessionId = activeSession.value.id;
+  await leaveSession(sessionId);
+  void chatHub.leaveSession(sessionId);
+  activeId.value = '';
+  messages.value = [];
+  totalCount.value = 0;
+  members.value = [];
+  await loadSessions();
+  ElMessage.success('已退出会话');
+}
+
+async function handleAddMember() {
+  if (!activeSession.value) return;
+  try {
+    const { value } = await ElMessageBox.prompt('成员用户 ID（Guid）', '添加成员', {
+      inputPattern: GUID_PATTERN,
+      inputErrorMessage: '请输入正确的用户 ID',
+    });
+    await addMember(activeSession.value.id, value.trim());
+    ElMessage.success('已添加');
+    activeSession.value.memberCount += 1;
+    await loadMembers(activeSession.value.id);
+  } catch {
+    // 用户取消输入
+  }
+}
+
+// ---- 生命周期 ----
+onMounted(async () => {
+  await loadSessions();
+  try {
+    await chatHub.ensureStarted();
+  } catch {
+    // Hub 不可用时页面仍可用，仅无实时推送
+  }
+  chatHub.onMessageCreated((message) => void handleIncoming(message));
+  chatHub.onReconnected(() => {
+    if (activeId.value) {
+      void chatHub.joinSession(activeId.value);
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  if (activeId.value) {
+    void chatHub.leaveSession(activeId.value);
+  }
+  void chatHub.stop();
+});
+</script>
+
+<template>
+  <PageContainer>
+    <div class="chat-layout">
+      <aside class="session-panel">
+        <div class="panel-head">
+          <h2>聊天</h2>
+          <el-dropdown trigger="click" @command="handleCreate">
+            <el-button type="primary" size="small">新建</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="room">创建聊天室</el-dropdown-item>
+                <el-dropdown-item command="room-join">加入聊天室</el-dropdown-item>
+                <el-dropdown-item command="group">创建群聊</el-dropdown-item>
+                <el-dropdown-item command="private">发起私聊</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+
+        <StateLoading v-if="sessionsLoading" :rows="4" />
+        <StateEmpty v-else-if="!sessions.length" description="暂无会话，点「新建」开始" />
+        <ul v-else class="session-list">
+          <li
+            v-for="session in sessions"
+            :key="session.id"
+            class="session-item"
+            :class="{ active: session.id === activeId }"
+            @click="openSession(session)"
+          >
+            <img v-if="session.avatar" class="session-avatar" :src="session.avatar" :alt="sessionName(session)" />
+            <span v-else class="session-avatar avatar-fallback" :style="avatarStyle(session.id)">
+              {{ sessionName(session).slice(0, 1).toUpperCase() }}
+            </span>
+            <div class="session-main">
+              <div class="session-line">
+                <span class="session-name">{{ sessionName(session) }}</span>
+                <span class="session-time">{{ session.lastMessage ? formatChatTime(session.lastMessage.createdAt) : '' }}</span>
+              </div>
+              <div class="session-line">
+                <span class="session-preview">{{ previewText(session) }}</span>
+                <span v-if="session.unreadCount > 0" class="unread-badge">
+                  {{ session.unreadCount > 99 ? '99+' : session.unreadCount }}
+                </span>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </aside>
+
+      <section class="chat-panel">
+        <StateEmpty v-if="!activeSession" description="选择左侧会话开始聊天" />
+        <template v-else>
+          <header class="chat-head">
+            <div class="chat-head-info">
+              <h3 class="chat-title">
+                {{ sessionName(activeSession) }}
+                <span class="type-tag">{{ typeLabel(activeSession.type) }}</span>
+              </h3>
+              <span v-if="activeSession.type !== 'private'" class="chat-sub">{{ activeSession.memberCount }} 人</span>
+            </div>
+            <div class="chat-head-actions">
+              <el-button size="small" @click="membersVisible = !membersVisible">成员</el-button>
+              <el-button size="small" type="danger" plain @click="handleLeave">退出会话</el-button>
+            </div>
+          </header>
+
+          <div v-if="membersVisible" class="member-bar">
+            <div v-for="member in members" :key="member.userId" class="member-chip">
+              <img v-if="member.avatar" class="member-avatar" :src="member.avatar" alt="" />
+              <span v-else class="member-avatar avatar-fallback" :style="avatarStyle(member.userId)">
+                {{ (member.nickname || member.name || '用户').slice(0, 1).toUpperCase() }}
+              </span>
+              <span class="member-name">{{ member.nickname || member.name || '用户' }}</span>
+              <span v-if="member.role === 'owner'" class="owner-tag">主</span>
+            </div>
+            <el-button v-if="canAddMember" size="small" link type="primary" @click="handleAddMember">+ 添加成员</el-button>
+          </div>
+
+          <div ref="scrollEl" class="message-area">
+            <div class="load-older">
+              <el-button v-if="hasMore" size="small" link :loading="loadingMessages" @click="loadOlder">加载更早的消息</el-button>
+              <span v-else-if="messages.length" class="no-more">没有更早的消息了</span>
+            </div>
+            <StateEmpty v-if="!messages.length && !loadingMessages" description="还没有消息，说点什么吧" />
+            <template v-for="message in messages" :key="message.id">
+              <div v-if="message.messageType === 'system'" class="system-line">{{ message.content }}</div>
+              <div v-else class="message-row" :class="{ mine: message.senderId === auth.userId }">
+                <img v-if="message.senderAvatar" class="msg-avatar" :src="message.senderAvatar" :alt="displayNameOf(message)" />
+                <span v-else class="msg-avatar avatar-fallback" :style="avatarStyle(message.senderId)">
+                  {{ displayNameOf(message).slice(0, 1).toUpperCase() }}
+                </span>
+                <div class="bubble-wrap">
+                  <div v-if="message.senderId !== auth.userId" class="sender-name">{{ displayNameOf(message) }}</div>
+                  <div v-if="quotedMessage(message)" class="quote-box">
+                    回复 {{ displayNameOf(quotedMessage(message)!) }}：{{ quotedMessage(message)!.content || '[消息]' }}
+                  </div>
+                  <div class="bubble">
+                    <img
+                      v-if="message.messageType === 'image' && message.fileUrl"
+                      class="msg-image"
+                      :src="message.fileUrl"
+                      alt=""
+                    />
+                    <a
+                      v-else-if="message.messageType === 'file' && message.fileUrl"
+                      class="msg-file"
+                      :href="message.fileUrl"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      {{ message.content || '查看附件' }}
+                    </a>
+                    <template v-else>{{ message.content }}</template>
+                  </div>
+                  <div class="msg-time">{{ formatChatTime(message.createdAt) }}</div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <footer class="composer">
+            <el-input
+              v-model="composerText"
+              type="textarea"
+              :rows="2"
+              maxlength="2000"
+              resize="none"
+              placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+              @keydown="onComposerKeydown"
+            />
+            <div class="composer-foot">
+              <span class="composer-hint">图片 / 文件发送待 Storage 接入</span>
+              <el-button type="primary" size="small" :loading="sending" @click="handleSend">发送</el-button>
+            </div>
+          </footer>
+        </template>
+      </section>
+    </div>
+  </PageContainer>
+</template>
+
+<style scoped>
+.chat-layout {
+  display: flex;
+  gap: 12px;
+  height: calc(100vh - 130px);
+  min-height: 480px;
+}
+
+.session-panel,
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.session-panel {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+.chat-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #18191c;
+}
+
+.session-list {
+  flex: 1;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.session-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.session-item:hover {
+  background: var(--el-fill-color-light);
+}
+
+.session-item.active {
+  background: var(--el-color-primary-light-9);
+}
+
+.session-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.session-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.session-name {
+  font-size: 14px;
+  color: #18191c;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #9499a0;
+}
+
+.session-preview {
+  flex: 1;
+  font-size: 12px;
+  color: #9499a0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.unread-badge {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--el-color-danger);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.chat-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  color: #18191c;
+}
+
+.type-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 18px;
+  color: #9499a0;
+}
+
+.chat-sub {
+  font-size: 12px;
+  color: #9499a0;
+}
+
+.member-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.member-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.member-name {
+  font-size: 12px;
+  color: #18191c;
+}
+
+.owner-tag {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--el-color-primary);
+}
+
+.message-area {
+  flex: 1;
+  padding: 12px 16px;
+  overflow-y: auto;
+}
+
+.load-older {
+  text-align: center;
+  padding-bottom: 8px;
+}
+
+.no-more {
+  font-size: 12px;
+  color: #c9ccd0;
+}
+
+.system-line {
+  margin: 8px auto;
+  max-width: 70%;
+  text-align: center;
+  font-size: 12px;
+  color: #9499a0;
+}
+
+.message-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.message-row.mine {
+  flex-direction: row-reverse;
+}
+
+.msg-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.bubble-wrap {
+  max-width: 72%;
+  min-width: 0;
+}
+
+.sender-name {
+  margin-bottom: 3px;
+  font-size: 12px;
+  color: #9499a0;
+}
+
+.quote-box {
+  padding: 4px 8px;
+  margin-bottom: 3px;
+  border-left: 2px solid var(--el-color-primary-light-5);
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+  font-size: 12px;
+  color: #9499a0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bubble {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #18191c;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mine .bubble {
+  background: var(--el-color-primary);
+  color: #fff;
+}
+
+.msg-image {
+  display: block;
+  max-width: 240px;
+  max-height: 240px;
+  border-radius: 6px;
+}
+
+.msg-file {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.msg-time {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #c9ccd0;
+}
+
+.mine .msg-time {
+  text-align: right;
+}
+
+.composer {
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.composer-hint {
+  font-size: 12px;
+  color: #c9ccd0;
+}
+</style>

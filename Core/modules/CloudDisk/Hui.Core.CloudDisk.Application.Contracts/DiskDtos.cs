@@ -47,6 +47,8 @@ public sealed class DiskUsageDto
 {
     public long FileCount { get; set; }
     public long TotalBytes { get; set; }
+    public long QuotaBytes { get; set; }
+    public long RemainingBytes { get; set; }
 }
 
 public sealed class CreateDiskShareInput

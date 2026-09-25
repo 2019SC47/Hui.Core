@@ -19,6 +19,7 @@ public sealed class RegisterInput
     [Required]
     public string Password { get; set; } = string.Empty;
 
+    [StringLength(100)]
     public string? Nickname { get; set; }
 }
 
@@ -26,6 +27,16 @@ public sealed class RefreshTokenInput
 {
     [Required]
     public string RefreshToken { get; set; } = string.Empty;
+}
+
+public sealed class ChangePasswordInput
+{
+    [Required]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(128, MinimumLength = 6)]
+    public string NewPassword { get; set; } = string.Empty;
 }
 
 public sealed class AuthMeDto

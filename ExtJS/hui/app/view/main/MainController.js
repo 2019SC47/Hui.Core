@@ -3,7 +3,7 @@ Ext.define('Hui.view.main.MainController', {
 
     alias: 'controller.main',
 
-    requires: ['Hui.util.Api', 'Hui.util.Session', 'Hui.util.Theme'],
+    requires: ['Hui.util.Api', 'Hui.util.Session'],
 
     // Core 暂无登出/撤销接口，退出只清本地会话
     onLogout: function () {
@@ -13,6 +13,8 @@ Ext.define('Hui.view.main.MainController', {
 
     init: function () {
         var me = this;
+
+        me._openingTabs = {};
 
         // Ext.util.History 只抛 change（和 ready），没有 tokenchange 事件
         me.onTokenChange = function (token) {
@@ -108,37 +110,6 @@ Ext.define('Hui.view.main.MainController', {
         }
     },
 
-    // 每次打开重建菜单，避免 checked 与 localStorage 里的偏好不同步
-    onThemeMenu: function (button) {
-        var me = this,
-            prefs = Hui.util.Theme.getPrefs(),
-            items = [{
-                text: '暗色模式',
-                checkedItem: true,
-                checked: prefs.dark,
-                handler: function (item) {
-                    item.setChecked(!item.checked, true);
-                    Hui.util.Theme.toggleDark();
-                }
-            }, '-'];
-
-        Ext.each(Hui.util.Theme.palettes, function (palette) {
-            items.push({
-                text: palette.name,
-                group: 'hui-accent',
-                checkedItem: true,
-                checked: palette.key === prefs.accent,
-                handler: function () {
-                    Hui.util.Theme.setAccent(palette.key);
-                }
-            });
-        });
-
-        Ext.destroy(me.themeMenu);
-        me.themeMenu = Ext.create('Ext.menu.Menu', {items: items});
-        me.themeMenu.showBy(button);
-    },
-
     // 折叠/展开挂在 west panel 的 header tool 上，callback 的宿主已不是树本身，要显式取 reference
     onCollapseMenuAll: function () {
         this.lookupReference('menuTree').collapseAll();
@@ -167,45 +138,87 @@ Ext.define('Hui.view.main.MainController', {
         return 'tab-' + key.replace(/[^A-Za-z0-9_-]+/g, '_');
     },
 
+    // 菜单 component 约定：`dyn:<Name>` 为运行期脚本页，外壳加载 pages/<Name>/query.js 后调用全局
+    // 工厂 <Name>_Query(tabConfig) 取回面板；其余值按 `目录/页面` 短路径映射 Hui.view 编译类。
+    // <Name> 既是目录名也是 window 上的键名，限定成标识符，不让菜单里的字符串拼进脚本 URL。
+    dynPageRe: /^dyn:([A-Za-z][A-Za-z0-9_]*)$/,
+
     openMenu: function (menu) {
         var me = this,
             tabPanel = me.lookupReference('maintab'),
             tabId = me.makeTabId(menu.code),
             exist = Ext.getCmp(tabId),
-            view;
+            dynamic = me.dynPageRe.exec(menu.component || ''),
+            viewClass,
+            tabConfig = {
+                id: tabId,
+                title: menu.name,
+                iconCls: menu.icon || null,
+                closable: true,
+                menuRoute: menu.route,
+                menuName: menu.name,
+                menuParentName: menu.parentName
+            };
 
         if (exist) {
             tabPanel.setActiveTab(exist);
-        } else {
-            // 菜单 component 为 `目录/页面` 短路径，映射到 Hui.view 命名空间
-            var viewClass = menu.component ? 'Hui.view.' + menu.component.replace(/\//g, '.') : '';
-
-            if (viewClass && Ext.ClassManager.isCreated(viewClass)) {
-                view = Ext.create(viewClass, {
-                    id: tabId,
-                    title: menu.name,
-                    iconCls: menu.icon || null,
-                    closable: true,
-                    menuRoute: menu.route,
-                    menuName: menu.name,
-                    menuParentName: menu.parentName
-                });
-            } else {
-                view = Ext.create('Hui.view.error.NotFound', {
-                    id: tabId,
-                    title: menu.name,
-                    closable: true,
-                    menuRoute: menu.route,
-                    menuName: menu.name,
-                    menuParentName: menu.parentName,
-                    route: menu.route,
-                    missingComponent: viewClass
-                });
-            }
-            tabPanel.add(view);
-            tabPanel.setActiveTab(view);
+            me.syncHistory(menu.route);
+            return;
         }
-        me.syncHistory(menu.route);
+
+        if (dynamic) {
+            // 脚本页是异步加载的，在途时重复点同一菜单只认第一次，否则同一个 id 会挂进两份面板
+            if (me._openingTabs[tabId]) {
+                return;
+            }
+            me._openingTabs[tabId] = true;
+            me.loadDynPage(dynamic[1], tabConfig, function (panel, reasonText) {
+                me.addTab(tabId, menu, panel || Ext.create('Hui.view.error.NotFound',
+                    Ext.apply({ reasonText: reasonText }, tabConfig)));
+            });
+            return;
+        }
+
+        // 菜单 component 为 `目录/页面` 短路径，映射到 Hui.view 命名空间
+        viewClass = menu.component ? 'Hui.view.' + menu.component.replace(/\//g, '.') : '';
+        me.addTab(tabId, menu, viewClass && Ext.ClassManager.isCreated(viewClass)
+            ? Ext.create(viewClass, tabConfig)
+            : Ext.create('Hui.view.error.NotFound', Ext.apply({ missingComponent: viewClass }, tabConfig)));
+    },
+
+    // 页签身份必须在构造期交给组件：Identifiable.setId 只改 this.id，不重新登记 ComponentManager，
+    // 事后补 id 会让 Ext.getCmp 查不到，重复点同一菜单就挂出第二个同名页签
+    addTab: function (tabId, menu, view) {
+        var tabPanel = this.lookupReference('maintab');
+
+        this._openingTabs[tabId] = false;
+        tabPanel.add(view);
+        tabPanel.setActiveTab(view);
+        this.syncHistory(menu.route);
+    },
+
+    // 同一脚本只拉一次：Ext.Loader.loadScript 内部不去重，二次打开要直接命中 window 上的工厂。
+    // 回调签名 (panel, reasonText)：panel 为空时用 reasonText 说明是脚本没拉到还是没按约定写工厂
+    loadDynPage: function (name, tabConfig, callback) {
+        var url = 'pages/' + name + '/query.js',
+            factory = window[name + '_Query'];
+
+        if (factory) {
+            callback(factory(tabConfig));
+            return;
+        }
+        Ext.Loader.loadScript({
+            url: url,
+            onLoad: function () {
+                var pageFactory = window[name + '_Query'];
+
+                callback(pageFactory ? pageFactory(tabConfig) : null,
+                    pageFactory ? null : '页面脚本 ' + url + ' 没有定义 ' + name + '_Query 工厂');
+            },
+            onError: function () {
+                callback(null, '页面脚本 ' + url + ' 加载失败');
+            }
+        });
     },
 
     findMenuByRoute: function (route) {

@@ -11,8 +11,7 @@ Ext.define('Hui.Application', {
     requires: [
         'Ext.window.MessageBox',
         'Hui.util.Api',
-        'Hui.util.Session',
-        'Hui.util.Theme'
+        'Hui.util.Session'
     ],
 
     quickTips: false,
@@ -33,7 +32,6 @@ Ext.define('Hui.Application', {
             cancel: '取消'
         });
 
-        Hui.util.Theme.apply();
         Hui.util.Api.attachAjaxHook();
 
         Hui.util.Api.onUnauthorized = function () {

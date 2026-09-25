@@ -37,101 +37,10 @@ body {
     color: #888888 !important;
 }
 
-/* 主题变量层。Neptune 是编译期皮肤，运行期只能覆盖应用自己控制的面：
-   底色 / 文字 / 边线 / 选中 / hover / 焦点 / 主色。暗色靠 body.hui-dark 换变量值。 */
-:root {
-    --hui-accent: #1784c7;
-    --hui-accent-dark: #126fa8;
-    --hui-accent-tint: #e7f2f9;
-
-    --hui-surface: #ffffff;
-    --hui-surface-head: #f5f6f8;
-    --hui-surface-app: #eef1f3;
-    --hui-ink: #333f4c;
-    --hui-ink-muted: #7b8794;
-    --hui-line: #d7d7d7;
-}
-
-body.hui-dark {
-    --hui-accent-tint: #2f4256;
-
-    --hui-surface: #2b323b;
-    --hui-surface-head: #323a44;
-    --hui-surface-app: #232830;
-    --hui-ink: #dde3ea;
-    --hui-ink-muted: #98a3b0;
-    --hui-line: #3f4854;
-}
-
-/* 暗色下 Neptune 编译期的浅色底要逐面压回去，亮色不消费这些规则。 */
-body.hui-dark {
-    .x-panel-body,
-    .x-form-item-body,
-    .x-form-text,
-    .x-grid-item-container,
-    .x-tree-panel,
-    .hui-query-bar,
-    .hui-action-toolbar,
-    .hui-menu-filterbar,
-    .hui-paging,
-    .x-btn-default-small,
-    .x-btn-default-toolbar-small {
-        background-color: var(--hui-surface);
-        color: var(--hui-ink);
-    }
-
-    .x-column-header,
-    .x-column-header-over {
-        background-color: var(--hui-surface-head);
-        background-image: none;
-        color: var(--hui-ink);
-    }
-
-    .x-grid-cell-inner,
-    .x-tree-node-text,
-    .x-form-item-label-text,
-    .x-btn-inner-default-small,
-    .x-btn-inner-default-toolbar-small {
-        color: var(--hui-ink);
-    }
-
-    .x-grid-row-alt .x-grid-cell {
-        background-color: #2f3741;
-    }
-
-    .x-grid-item-over .x-grid-cell {
-        background-color: var(--hui-accent-tint);
-    }
-
-    .x-grid-item-selected .x-grid-cell {
-        background-color: var(--hui-accent-tint);
-    }
-
-    .x-panel-header-default,
-    .x-tab-bar,
-    .x-window,
-    .x-menu-body {
-        background-color: var(--hui-surface);
-    }
-
-    .x-form-trigger-wrap,
-    .x-panel-body,
-    .x-grid-header-ct,
-    .x-toolbar-default,
-    .x-btn-default-toolbar-small,
-    .x-btn-default-small {
-        border-color: var(--hui-line) !important;
-    }
-
-    .x-query-field,
-    .x-form-trigger {
-        color: var(--hui-ink-muted);
-    }
-}
 
 /* PEMS 顶栏保留一层品牌识别，其余组件尽量使用 Neptune 原生样式。 */
 .hui-topbar.x-toolbar {
-    background: var(--hui-accent);
+    background: #1784c7;
     border: 0;
 }
 
@@ -180,11 +89,6 @@ body.hui-dark {
     text-align: center;
 }
 
-/* 顶栏按钮在品牌色底上，plain 图标要提亮 */
-.hui-topbar .hui-topbar-tool .x-btn-icon-el {
-    color: #fff;
-}
-
 .hui-logout-link {
     cursor: pointer;
 }
@@ -223,7 +127,7 @@ body.hui-dark {
 
 .hui-query-bar .x-form-trigger-wrap-focus,
 .hui-menu-filterbar .x-form-trigger-wrap-focus {
-    border-color: var(--hui-accent);
+    border-color: #7eadd9;
 }
 
 /* 查询区与下面业务工具栏 / Grid 之间保持 ERP 原版的细分隔线。 */
@@ -274,13 +178,8 @@ body.hui-dark {
 }
 
 .hui-link {
-    color: var(--hui-accent-dark);
+    color: #1677ff;
     cursor: pointer;
-}
-
-/* 选中行跟随主色，亮暗两套都取 tint */
-.hui-erp-grid .x-grid-item-selected .x-grid-cell {
-    background-color: var(--hui-accent-tint);
 }
 
 .hui-col-sep {

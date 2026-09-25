@@ -74,25 +74,27 @@ const apiActions = [
     { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict.view', enabled: true }
 ];
 
+// Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
 const menus = [
-    {
-        id: 'm-sys', parentId: null, systemCode: 'extjs', code: 'system', name: '系统管理', route: 'sys',
-        component: null, icon: 'x-fa fa-cog', sort: 10, visible: true, enabled: true,
-        children: [
-            menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
-            menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-user-shield', 20),
-            menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40)
-        ]
-    },
-    {
-        id: 'm-demo', parentId: null, systemCode: 'extjs', code: 'demo', name: '演示', route: 'demo',
-        component: null, icon: 'x-fa fa-flask', sort: 90, visible: true, enabled: true,
-        children: [menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10)]
-    }
+    menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
+    menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
+    menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-user-shield', 20),
+    menu('m-menu', 'm-sys', 'system.menu', '菜单管理', 'sys/menu', 'dyn:SysMenu', 'x-fa fa-bars', 30),
+    menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40),
+    menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
+    menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
+    menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
 ];
 
 function menu(id, parentId, code, name, route, component, icon, sort) {
-    return { id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort, visible: true, enabled: true, children: [] };
+    return { id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort, visible: true, enabled: true };
+}
+
+function menuTree(parentId) {
+    return menus
+        .filter((item) => (item.parentId || null) === (parentId || null))
+        .sort((a, b) => a.sort - b.sort)
+        .map((item) => ({ ...item, children: menuTree(item.id) }));
 }
 
 const tickets = new Map();
@@ -220,6 +222,40 @@ function upsertOrg(body) {
     return created.id;
 }
 
+function upsertMenu(body) {
+    const code = (body.code || '').trim(),
+        name = (body.name || '').trim();
+
+    if (!code || !name) return 'EMPTY';
+    if (body.parentId) {
+        const parent = menus.find((m) => m.id === body.parentId);
+        if (!parent || parent.systemCode !== (body.systemCode || 'extjs')) return 'BAD_PARENT';
+    }
+    if (menus.some((m) => m.code === code && m.id !== body.id)) return 'DUP_CODE';
+
+    const patch = {
+        parentId: body.parentId || null,
+        systemCode: body.systemCode || 'extjs',
+        code,
+        name,
+        route: body.route ?? null,
+        component: body.component ?? null,
+        icon: body.icon ?? null,
+        sort: body.sort ?? 0,
+        visible: body.visible ?? true,
+        enabled: body.enabled ?? true
+    };
+    if (body.id) {
+        const found = menus.find((m) => m.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    menus.push(created);
+    return created.id;
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     const path = url.pathname.replace(/^\/api\/v1/, '');
@@ -262,7 +298,7 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/admin/system/menus/my-tree') {
         if (!internalUser(req)) return problem(res, 401, '未登录');
-        return send(res, 200, menus);
+        return send(res, 200, menuTree(null));
     }
 
     if (path.startsWith('/admin/system/')) {
@@ -298,6 +334,24 @@ const server = http.createServer(async (req, res) => {
             if (index < 0) return problem(res, 404, '组织不存在');
             if (orgs.some((o) => o.parentId === id)) return problem(res, 400, '存在下级组织，不能删除');
             orgs.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/menus' && req.method === 'GET') {
+            return send(res, 200, [...menus].sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/system/menus/save' && req.method === 'POST') {
+            const result = upsertMenu(await readBody(req));
+            if (result === 'EMPTY') return problem(res, 400, '菜单编码和名称不能为空。');
+            if (result === 'BAD_PARENT') return problem(res, 400, '父菜单必须属于同一系统。');
+            if (result === 'DUP_CODE') return problem(res, 400, '菜单编码已存在。');
+            return send(res, 200, result);
+        }
+        if (path.startsWith('/admin/system/menus/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = menus.findIndex((m) => m.id === id);
+            if (index < 0) return problem(res, 404, '菜单不存在');
+            if (menus.some((m) => m.parentId === id)) return problem(res, 400, '请先删除子菜单。');
+            menus.splice(index, 1);
             return send(res, 204, null);
         }
         // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装

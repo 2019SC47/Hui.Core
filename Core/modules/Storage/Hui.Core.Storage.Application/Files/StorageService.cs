@@ -1,5 +1,6 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Storage.Entities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SqlSugar;
 using Volo.Abp;
@@ -10,7 +11,8 @@ namespace Hui.Core.Storage.Files;
 public sealed class StorageService(
     ISqlSugarClient db,
     FtpStorageClient ftp,
-    IOptions<StorageFtpOptions> ftpOptions) : ITransientDependency
+    IOptions<StorageFtpOptions> ftpOptions,
+    ILogger<StorageService> logger) : ITransientDependency
 {
     private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
 
@@ -152,6 +154,106 @@ public sealed class StorageService(
 
     public Task DetachAsync(Guid relationId) =>
         db.Deleteable<FileRelation>().Where(x => x.Id == relationId).ExecuteCommandAsync();
+
+    public async Task SyncRelationsAsync(string bizType, Guid bizId, IReadOnlyCollection<Guid> fileIds, Guid userId)
+    {
+        var normalized = bizType.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalized)) throw new UserFriendlyException("bizType 不能为空。");
+
+        var ids = fileIds.Where(x => x != Guid.Empty).Distinct().ToList();
+        if (ids.Count > 0)
+        {
+            var files = await db.Queryable<FileStorage>()
+                .Where(x => ids.Contains(x.Id))
+                .Select(x => new { x.Id, x.CreatedBy })
+                .ToListAsync();
+            if (files.Count != ids.Count)
+                throw new UserFriendlyException("存在无效文件。");
+            if (files.Any(x => x.CreatedBy != userId))
+                throw new UserFriendlyException("只能关联自己上传的文件。");
+        }
+
+        await db.Deleteable<FileRelation>()
+            .Where(x => x.BizType == normalized && x.BizId == bizId && x.BizSubId == null)
+            .ExecuteCommandAsync();
+
+        if (ids.Count == 0) return;
+        var now = DateTime.UtcNow;
+        await db.Insertable(ids.Select((fileId, index) => new FileRelation
+        {
+            Id = IdGenerator.New(),
+            FileId = fileId,
+            BizType = normalized,
+            BizId = bizId,
+            Sort = index,
+            CreatedBy = userId,
+            CreatedAt = now
+        }).ToList()).ExecuteCommandAsync();
+    }
+
+    public Task RemoveRelationsAsync(string bizType, Guid bizId)
+    {
+        var normalized = bizType.Trim().ToLowerInvariant();
+        return db.Deleteable<FileRelation>()
+            .Where(x => x.BizType == normalized && x.BizId == bizId)
+            .ExecuteCommandAsync();
+    }
+
+    public async Task<int> CleanupOrphansAsync(TimeSpan minimumAge, int batchSize, CancellationToken cancellationToken)
+    {
+        var cutoff = DateTime.UtcNow - minimumAge;
+        var limit = Math.Clamp(batchSize, 1, 1000);
+        var files = await db.Queryable<FileStorage>()
+            .Where(x => x.CreatedAt < cutoff &&
+                !SqlFunc.Subqueryable<FileRelation>().Where(r => r.FileId == x.Id).Any())
+            .OrderBy(x => x.CreatedAt)
+            .Take(limit)
+            .ToListAsync();
+        if (files.Count == 0) return 0;
+
+        var deletedIds = new List<Guid>();
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await ftp.DeleteAsync(file.FtpPath, file.StoredName);
+                deletedIds.Add(file.Id);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Cleanup orphan storage file failed: {FileId}", file.Id);
+            }
+        }
+
+        if (deletedIds.Count > 0)
+        {
+            await db.Deleteable<FileStorage>()
+                .Where(x => deletedIds.Contains(x.Id))
+                .ExecuteCommandAsync();
+        }
+        return deletedIds.Count;
+    }
+
+    public static bool TryGetFileIdFromContentUrl(string? contentUrl, out Guid fileId)
+    {
+        fileId = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(contentUrl)) return false;
+
+        var path = contentUrl.Trim();
+        if (Uri.TryCreate(path, UriKind.Absolute, out var uri)) path = uri.AbsolutePath;
+        var queryIndex = path.IndexOf('?');
+        if (queryIndex >= 0) path = path[..queryIndex];
+
+        const string prefix = "/api/v1/storage/files/";
+        const string suffix = "/content";
+        var prefixIndex = path.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+        if (prefixIndex < 0 || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) return false;
+
+        var start = prefixIndex + prefix.Length;
+        var value = path[start..^suffix.Length];
+        return Guid.TryParse(value, out fileId);
+    }
 
     public static FileStorageDto ToDto(FileStorage file) => new()
     {

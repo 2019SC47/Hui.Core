@@ -9,6 +9,16 @@
 
 # Core 项目进度
 
+## 2026-09-26 P1 平台治理
+
+- [x] Notification 第一版：通知分页、未读数、已读、全部已读、系统通知。
+- [x] Social / Blog / Forum / Space 核心互动自动写入站内通知。
+- [x] 举报治理第一版：用户提交、管理端分页与处理；不跨模块直接隐藏业务内容。
+- [x] CloudDisk 容量配额：普通 5GB、超级会员 100GB，配置可调整，上传前校验。
+- [x] 登录日志：公开登录、内部登录 prepare 记录成功/失败、IP、User-Agent。
+- [x] `027_notification_login_log.sql`、`028_report.sql` 已单独执行到本机 `aster`。
+- [x] Core Host restore / build 通过。
+
 最新完成：
 
 - 内部组织员工认证第一版：`sys_department / sys_employee`、两步组织登录、内部 Token。
@@ -48,6 +58,12 @@
 - CloudDisk：普通删除已改为进入回收站；支持恢复、永久删除、清空回收站、文件 / 文件夹分享和公开下载。新增 `025_cloud_disk_share_recycle.sql`。
 - Blacklist：Host 增加请求级用户 / IP 黑名单校验，已登录用户被封禁后下一次 API 请求立即 403。
 - Recommend：行为事件写入后批量刷新相关内容 7 天 `hot_score / quality_score`，不新增离线 Job。
+- Blog：新增 `GET /api/v1/blog/mine`，用户可按状态分页查询自己的草稿和已发布文章，解决草稿保存后无入口找回的问题。
+- System Profile：明确 `gender=null/1男/2女`，并补 `name/nickname/avatar/bio/language` 长度与生日校验；空白字符串统一存 null。
+- System Auth：新增修改密码与退出所有设备；修改密码后撤销用户全部 Refresh Token。
+- Forum：主题查询支持 `includeChildren=true`，父版块可直接分页查询全部启用子版块主题；Topic DTO 补 `boardName`。
+- Storage：头像、博客封面、动态图片保存时自动维护 `file_relation`；新增 `storage.orphan.cleanup` 独立 Job，清理 24 小时前仍未关联的孤儿文件。
+- SQL：本机 `aster` 已单独执行 `026_storage_business_relation.sql`，回填历史头像/封面/动态图 relation 并登记 Storage 孤儿清理任务；未执行 Workflow SQL。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

@@ -190,7 +190,8 @@ Ext.define('Hui.util.Api', {
         return account === 'only' ? orgs.slice(0, 1) : orgs;
     },
 
-    // 与 Core 005_extjs_menu.sql 种子同构：icon 为完整类名，component 为 `目录/页面` 短路径（前端映射 Hui.view.<component>）
+    // 与 Core 005_extjs_menu.sql 种子同构：icon 为完整类名，component 为 `目录/页面` 短路径
+    // （前端映射 Hui.view.<component>）或 `dyn:<Name>` 运行期脚本页
     mockMenus: function () {
         function menu(code, name, route, icon, component, children) {
             return {
@@ -206,7 +207,7 @@ Ext.define('Hui.util.Api', {
             menu('system', '系统管理', 'sys', 'x-fa fa-cog', null, [
                 menu('system.user', '用户管理', 'sys/user', 'x-fa fa-user', 'sys/User'),
                 menu('system.role', '角色管理', 'sys/role', 'x-fa fa-users', 'sys/Role'),
-                menu('system.menu', '菜单管理', 'sys/menu', 'x-fa fa-bars', 'sys/Menu')
+                menu('system.menu', '菜单管理', 'sys/menu', 'x-fa fa-bars', 'dyn:SysMenu')
             ]),
             menu('demo', '演示', 'demo', 'x-fa fa-flask', null, [
                 menu('demo.grid', 'Grid 示例', 'demo/grid', 'x-fa fa-table', 'demo/Grid'),

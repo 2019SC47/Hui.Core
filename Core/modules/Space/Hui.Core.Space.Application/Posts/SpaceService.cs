@@ -4,6 +4,9 @@ using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
+using Hui.Core.Storage;
+using Hui.Core.Storage.Files;
+using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -11,7 +14,11 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Space.Posts;
 
-public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class SpaceService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    StorageService storageService,
+    NotificationService notificationService) : ITransientDependency
 {
     public async Task<PageResult<SpacePostDto>> GetListAsync(SpacePostQuery input, Guid? viewerId)
     {
@@ -150,6 +157,12 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                 }).ToList()).ExecuteCommandAsync();
             }
 
+            var imageFileIds = images
+                .Select(url => StorageService.TryGetFileIdFromContentUrl(url, out var fileId) ? fileId : Guid.Empty)
+                .Where(x => x != Guid.Empty)
+                .ToList();
+            await storageService.SyncRelationsAsync(StorageBizTypes.SpacePostImage, id, imageFileIds, userId);
+
             await SyncRecommendItemAsync(id, userId, input.Visibility == SpaceVisibility.Public, now);
 
             await unitOfWork.CommitAsync();
@@ -214,6 +227,10 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             throw new UserFriendlyException("动态不存在或无权查看。");
         }
+        var postOwnerId = await db.Queryable<SpacePost>()
+            .Where(x => x.Id == postId)
+            .Select(x => x.UserId)
+            .FirstAsync();
         if (input.ParentId.HasValue &&
             !await db.Queryable<SpaceComment>().AnyAsync(x => x.Id == input.ParentId.Value && x.PostId == postId))
         {
@@ -238,6 +255,15 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                 .SetColumns(x => x.CommentCount == x.CommentCount + 1)
                 .Where(x => x.Id == postId)
                 .ExecuteCommandAsync();
+            await notificationService.CreateAsync(new CreateNotificationInput
+            {
+                UserId = input.ReplyUserId ?? postOwnerId,
+                ActorUserId = userId,
+                Type = input.ReplyUserId.HasValue ? NotificationTypes.Reply : NotificationTypes.Comment,
+                Title = input.ReplyUserId.HasValue ? "有人回复了你的动态评论" : "有人评论了你的动态",
+                BizType = "space-post",
+                BizId = postId
+            });
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -285,6 +311,10 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             throw new UserFriendlyException("动态不存在或无权查看。");
         }
+        var postOwnerId = await db.Queryable<SpacePost>()
+            .Where(x => x.Id == postId)
+            .Select(x => x.UserId)
+            .FirstAsync();
 
         await unitOfWork.BeginAsync();
         try
@@ -299,6 +329,15 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             {
                 await db.Insertable(new SpaceLike { PostId = postId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
                 await db.Updateable<SpacePost>().SetColumns(x => x.LikeCount == x.LikeCount + 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+                await notificationService.CreateAsync(new CreateNotificationInput
+                {
+                    UserId = postOwnerId,
+                    ActorUserId = userId,
+                    Type = NotificationTypes.Like,
+                    Title = "有人赞了你的动态",
+                    BizType = "space-post",
+                    BizId = postId
+                });
             }
 
             var count = await db.Queryable<SpacePost>().Where(x => x.Id == postId).Select(x => x.LikeCount).FirstAsync();
@@ -361,6 +400,7 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await storageService.RemoveRelationsAsync(StorageBizTypes.SpacePostImage, postId);
             await db.Deleteable<SpacePost>().Where(x => x.Id == postId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

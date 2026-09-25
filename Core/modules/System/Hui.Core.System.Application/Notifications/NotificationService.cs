@@ -1,0 +1,126 @@
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.System.Entities;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.System.Notifications;
+
+public sealed class NotificationService(ISqlSugarClient db) : ITransientDependency
+{
+    public async Task<PageResult<NotificationDto>> GetListAsync(NotificationQuery input, Guid userId)
+    {
+        var query = db.Queryable<SNotification>()
+            .Where(x => x.UserId == userId)
+            .WhereIF(input.IsRead.HasValue, x => x.IsRead == input.IsRead)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Type), x => x.Type == input.Type)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new NotificationDto
+            {
+                Id = x.Id,
+                ActorUserId = x.ActorUserId,
+                Type = x.Type,
+                Title = x.Title,
+                Content = x.Content,
+                BizType = x.BizType,
+                BizId = x.BizId,
+                IsRead = x.IsRead,
+                ReadAt = x.ReadAt,
+                CreatedAt = x.CreatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<NotificationDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public Task<int> GetUnreadCountAsync(Guid userId) =>
+        db.Queryable<SNotification>().Where(x => x.UserId == userId && !x.IsRead).CountAsync();
+
+    public async Task MarkReadAsync(Guid id, Guid userId)
+    {
+        var now = DateTime.UtcNow;
+        await db.Updateable<SNotification>()
+            .SetColumns(x => new SNotification { IsRead = true, ReadAt = now })
+            .Where(x => x.Id == id && x.UserId == userId && !x.IsRead)
+            .ExecuteCommandAsync();
+    }
+
+    public Task MarkAllReadAsync(Guid userId)
+    {
+        var now = DateTime.UtcNow;
+        return db.Updateable<SNotification>()
+            .SetColumns(x => new SNotification { IsRead = true, ReadAt = now })
+            .Where(x => x.UserId == userId && !x.IsRead)
+            .ExecuteCommandAsync();
+    }
+
+    public async Task<Guid?> CreateAsync(CreateNotificationInput input)
+    {
+        if (input.UserId == Guid.Empty || input.UserId == input.ActorUserId)
+        {
+            return null;
+        }
+
+        var title = input.Title.Trim();
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new UserFriendlyException("通知标题不能为空。");
+        }
+
+        var id = IdGenerator.New();
+        await db.Insertable(new SNotification
+        {
+            Id = id,
+            UserId = input.UserId,
+            ActorUserId = input.ActorUserId,
+            Type = string.IsNullOrWhiteSpace(input.Type) ? NotificationTypes.System : input.Type.Trim(),
+            Title = title,
+            Content = string.IsNullOrWhiteSpace(input.Content) ? null : input.Content.Trim(),
+            BizType = string.IsNullOrWhiteSpace(input.BizType) ? null : input.BizType.Trim().ToLowerInvariant(),
+            BizId = input.BizId,
+            CreatedAt = DateTime.UtcNow
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public async Task<int> SendSystemAsync(SendSystemNotificationInput input)
+    {
+        var title = input.Title.Trim();
+        var content = string.IsNullOrWhiteSpace(input.Content) ? null : input.Content.Trim();
+        var now = DateTime.UtcNow;
+
+        List<Guid> userIds;
+        if (input.UserId.HasValue)
+        {
+            userIds = await db.Queryable<SUser>()
+                .Where(x => x.Id == input.UserId.Value && x.State == 1)
+                .Select(x => x.Id)
+                .ToListAsync();
+        }
+        else
+        {
+            userIds = await db.Queryable<SUser>()
+                .Where(x => x.State == 1)
+                .Select(x => x.Id)
+                .ToListAsync();
+        }
+
+        if (userIds.Count == 0)
+        {
+            return 0;
+        }
+
+        await db.Insertable(userIds.Select(userId => new SNotification
+        {
+            Id = IdGenerator.New(),
+            UserId = userId,
+            Type = NotificationTypes.System,
+            Title = title,
+            Content = content,
+            CreatedAt = now
+        }).ToList()).ExecuteCommandAsync();
+        return userIds.Count;
+    }
+}

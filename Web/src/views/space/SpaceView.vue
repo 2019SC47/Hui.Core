@@ -12,6 +12,7 @@ import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserBadge from '@/components/UserBadge.vue';
 import * as blogApi from '@/api/modules/blog';
+import * as chatApi from '@/api/modules/chat';
 import * as forumApi from '@/api/modules/forum';
 import {
   addComment,
@@ -84,6 +85,7 @@ function goEditProfile() {
 const followStats = ref<FollowStatsDto | null>(null);
 const followState = ref<FollowStateDto | null>(null);
 const followSubmitting = ref(false);
+const messaging = ref(false);
 const followDialogVisible = ref(false);
 const followDialogType = ref<'following' | 'followers'>('following');
 
@@ -143,6 +145,18 @@ async function handleBlock() {
   await socialApi.block(routeUserId.value);
   ElMessage.success('已拉黑');
   await loadFollowInfo();
+}
+
+// 私聊会话按对方用户取到 sessionId，聊天页支持 ?session= 直达
+async function handleSendMessage() {
+  if (!requireLogin() || messaging.value) return;
+  messaging.value = true;
+  try {
+    const sessionId = await chatApi.createPrivate(routeUserId.value);
+    router.push({ path: '/chat', query: { session: sessionId } });
+  } finally {
+    messaging.value = false;
+  }
 }
 
 // ---- Tab 调度 ----
@@ -418,6 +432,7 @@ onMounted(resetAndLoad);
             >
               {{ following ? '已关注' : '+ 关注' }}
             </el-button>
+            <el-button :loading="messaging" @click="handleSendMessage">发消息</el-button>
             <el-dropdown trigger="click" @command="handleBlock">
               <el-button class="more-action">···</el-button>
               <template #dropdown>

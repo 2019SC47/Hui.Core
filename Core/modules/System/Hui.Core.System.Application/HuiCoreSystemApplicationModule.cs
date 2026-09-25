@@ -3,6 +3,7 @@ using Volo.Abp.DependencyInjection;
 using Volo.Abp.Modularity;
 using Hui.Core.System.Entities;
 using Hui.Core.System.Security;
+using Hui.Core.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,7 +12,8 @@ namespace Hui.Core.System;
 [DependsOn(
     typeof(AbpDddApplicationModule),
     typeof(HuiCoreSystemApplicationContractsModule),
-    typeof(HuiCoreSystemDomainModule)
+    typeof(HuiCoreSystemDomainModule),
+    typeof(StorageApplicationModule)
 )]
 public class HuiCoreSystemApplicationModule : AbpModule
 {

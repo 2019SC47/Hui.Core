@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.System.Application.Contracts\Hui.Core.System.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
+    <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
     <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.12" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />

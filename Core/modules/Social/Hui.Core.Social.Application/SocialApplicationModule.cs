@@ -3,7 +3,7 @@ using Volo.Abp.Modularity;
 
 namespace Hui.Core.Social;
 
-[DependsOn(typeof(SocialDomainModule), typeof(SocialApplicationContractsModule), typeof(HuiCoreSystemDomainModule))]
+[DependsOn(typeof(SocialDomainModule), typeof(SocialApplicationContractsModule), typeof(HuiCoreSystemDomainModule), typeof(HuiCoreSystemApplicationModule))]
 public class SocialApplicationModule : AbpModule
 {
 }

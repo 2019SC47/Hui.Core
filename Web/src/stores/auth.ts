@@ -29,6 +29,17 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(ACCOUNT_KEY, account);
     },
     /** 用当前 Refresh Token 换新 Token 并持久化，失败返回 false（旧 Token 已被 Core 轮换作废） */
+    /** Core 注册成功直接返回 TokenDto，无需再调一次登录 */
+    async register(loginName: string, password: string, nickname: string) {
+      const token = await authApi.register({
+        loginName,
+        password,
+        nickname: nickname.trim() || undefined,
+      });
+      this.applyToken(token);
+      this.account = loginName;
+      localStorage.setItem(ACCOUNT_KEY, loginName);
+    },
     async refreshTokens(): Promise<boolean> {
       if (!this.refreshToken) {
         return false;

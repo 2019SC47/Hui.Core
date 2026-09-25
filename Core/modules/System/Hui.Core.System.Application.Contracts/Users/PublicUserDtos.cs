@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Hui.Core.System.Users;
 
 public sealed class PublicUserDto
@@ -34,11 +36,23 @@ public sealed class ProfileDto
 
 public sealed class UpdateProfileInput
 {
+    [StringLength(100)]
     public string? Name { get; set; }
+
+    [StringLength(100)]
     public string? Nickname { get; set; }
+
+    [StringLength(500)]
     public string? Avatar { get; set; }
+
+    [Range(UserGenders.Male, UserGenders.Female)]
     public short? Gender { get; set; }
+
     public DateTime? Birthday { get; set; }
+
+    [StringLength(500)]
     public string? Bio { get; set; }
+
+    [StringLength(20)]
     public string? Language { get; set; }
 }

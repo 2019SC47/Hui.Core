@@ -111,7 +111,10 @@ var upgradeScripts = new[]
     "022_recommend.sql",
     "023_storage_upload.sql",
     "024_workflow.sql",
-    "025_cloud_disk_share_recycle.sql"
+    "025_cloud_disk_share_recycle.sql",
+    "026_storage_business_relation.sql",
+    "027_notification_login_log.sql",
+    "028_report.sql"
 };
 
 var scripts = tableCount == 0

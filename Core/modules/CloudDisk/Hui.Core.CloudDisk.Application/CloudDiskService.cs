@@ -1,5 +1,7 @@
 using Hui.Core.CloudDisk.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Member;
+using Hui.Core.Member.Entities;
 using Hui.Core.Storage.Files;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
@@ -12,9 +14,11 @@ namespace Hui.Core.CloudDisk;
 public sealed class CloudDiskService(
     ISqlSugarClient db,
     FtpStorageClient ftp,
-    IOptions<StorageFtpOptions> ftpOptions) : ITransientDependency
+    IOptions<StorageFtpOptions> ftpOptions,
+    IOptions<CloudDiskOptions> diskOptions) : ITransientDependency
 {
     private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
+    private readonly CloudDiskOptions _diskOptions = diskOptions.Value;
 
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
     {
@@ -52,6 +56,7 @@ public sealed class CloudDiskService(
         await EnsureNameAvailableAsync(userId, input.ParentId, name, null);
         if (string.IsNullOrWhiteSpace(input.FtpServerCode) || string.IsNullOrWhiteSpace(input.FtpPath) || string.IsNullOrWhiteSpace(input.StoredName))
             throw new UserFriendlyException("网盘物理文件信息不完整。");
+        await EnsureQuotaAsync(userId, input.FileSize);
 
         var id = IdGenerator.New();
         await db.Insertable(new DiskEntry
@@ -89,6 +94,7 @@ public sealed class CloudDiskService(
         var maxBytes = Math.Max(1, _ftpOptions.MaxFileSizeMb) * 1024L * 1024L;
         if (fileSize > maxBytes)
             throw new UserFriendlyException($"文件不能超过 {_ftpOptions.MaxFileSizeMb} MB。");
+        await EnsureQuotaAsync(userId, fileSize);
 
         var uploaded = await ftp.UploadAsync(content, name, cancellationToken);
         var entity = new DiskEntry
@@ -238,11 +244,42 @@ public sealed class CloudDiskService(
             .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.File && x.DeletedAt == null)
             .Select(x => new { x.FileSize })
             .ToListAsync();
+        var totalBytes = files.Sum(x => x.FileSize ?? 0);
+        var quotaBytes = await GetQuotaBytesAsync(userId);
         return new DiskUsageDto
         {
             FileCount = files.Count,
-            TotalBytes = files.Sum(x => x.FileSize ?? 0)
+            TotalBytes = totalBytes,
+            QuotaBytes = quotaBytes,
+            RemainingBytes = Math.Max(0, quotaBytes - totalBytes)
         };
+    }
+
+    private async Task EnsureQuotaAsync(Guid userId, long incomingBytes)
+    {
+        if (incomingBytes <= 0) return;
+
+        var usedBytes = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.File && x.DeletedAt == null)
+            .SumAsync(x => x.FileSize ?? 0);
+        var quotaBytes = await GetQuotaBytesAsync(userId);
+        if (usedBytes + incomingBytes > quotaBytes)
+        {
+            throw new UserFriendlyException("网盘容量不足。");
+        }
+    }
+
+    private async Task<long> GetQuotaBytesAsync(Guid userId)
+    {
+        var now = DateTime.UtcNow;
+        var member = await db.Queryable<MemberProfile>()
+            .Where(x => x.UserId == userId)
+            .Select(x => new { x.Level, x.SuperExpiresAt })
+            .FirstAsync();
+
+        var isSuper = member != null && member.Level == MemberLevels.Super &&
+            (!member.SuperExpiresAt.HasValue || member.SuperExpiresAt > now);
+        return isSuper ? _diskOptions.SuperMemberQuotaBytes : _diskOptions.DefaultQuotaBytes;
     }
 
     public async Task<DiskShareDto> CreateShareAsync(CreateDiskShareInput input, Guid userId)

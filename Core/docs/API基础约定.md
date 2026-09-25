@@ -103,6 +103,8 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 - `POST /api/v1/auth/login`：账号密码登录。
 - `POST /api/v1/auth/refresh`：使用 Refresh Token 换取一组新 Token。
 - `POST /api/v1/auth/logout`：撤销指定 Refresh Token，幂等；Access Token 按短有效期自然失效。
+- `POST /api/v1/auth/logout-all`：撤销当前用户全部 Refresh Token；已签发 Access Token 仍按短有效期自然失效。
+- `PUT /api/v1/auth/password`：校验当前密码后修改密码，并撤销当前用户全部 Refresh Token。
 - `GET /api/v1/auth/me`：读取当前 JWT 会话上下文，不额外查用户表。
 - 登录账号支持 `sys_user.account` 或 `sys_user.login_name`。
 - Access Token 默认 30 分钟，由 `Jwt:AccessTokenMinutes` 配置。
@@ -113,6 +115,46 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 - JWT 必须校验签名、Issuer、Audience 和有效期。
 
 JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / 环境变量提供。
+
+## 用户资料
+
+`PUT /api/v1/profile` 仍采用整行覆盖语义。客户端未编辑的字段需要回填原值。
+
+- `gender`：`null` 未设置、`1` 男、`2` 女。
+- `name / nickname`：最多 100 字符。
+- `avatar / bio`：最多 500 字符。
+- `language`：最多 20 字符。
+- `birthday`：不能晚于当天。
+
+空白字符串保存时统一转为 `null`。
+
+## Blog 我的文章
+
+`GET /api/v1/blog/mine?pageIndex=1&pageSize=20&status=` 查询当前用户自己的博客。
+
+- `status` 不传：草稿和已发布文章。
+- `status=0`：草稿。
+- `status=1`：已发布。
+
+公开 `GET /api/v1/blog/posts` 仍只返回已发布内容。
+
+## Forum 多级版块
+
+`GET /api/v1/forum/topics?boardId=<id>&includeChildren=true` 会把当前版块及所有启用子版块一起纳入分页查询。
+
+`ForumTopicDto` / `ForumTopicDetailDto` / 收藏条目统一返回 `boardName`。客户端不需要为了显示版块名称重复查询版块树。
+
+## Storage 业务关联
+
+头像、博客封面、动态图片保存时由对应业务服务自动维护 `file_relation`：
+
+- `avatar`
+- `blog-cover`
+- `space-post-image`
+
+客户端只提交 Storage 返回的 `contentUrl`，不要自行调用万能 Attach 接口拼业务归属。
+
+`storage.orphan.cleanup` 每小时执行一次，每次最多处理 200 个创建超过 24 小时且仍没有 `file_relation` 的文件。清理职责独立于上传请求。
 
 ## Chat 附件
 
@@ -127,4 +169,45 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 - 该下载接口先校验当前用户是会话成员，再读取私有 Storage 文件。
 
 客户端不要直接把私有 Storage 地址作为 `<img src>` 或下载链接。Web / H5 应带 Bearer Token 拉取 Blob 后展示或下载。
+
+## 通知
+
+站内通知第一版：
+
+- `GET /api/v1/notifications`：分页查询当前用户通知，可按 `isRead / type` 过滤。
+- `GET /api/v1/notifications/unread-count`：未读数。
+- `POST /api/v1/notifications/{id}/read`：单条已读。
+- `POST /api/v1/notifications/read-all`：全部已读。
+- `POST /api/v1/admin/system/notifications`：管理端发送系统通知；`userId` 为空时发给全部启用用户。
+
+当前自动产生通知的动作：好友申请、好友申请通过、关注、Blog 评论/回复/点赞、Forum 回复/点赞、Space 评论/回复/点赞。
+
+## 举报
+
+- `POST /api/v1/reports`：提交举报。相同用户对相同目标已有待处理举报时直接返回原举报 Id。
+- `GET /api/v1/admin/system/reports`：管理端分页查询举报。
+- `PUT /api/v1/admin/system/reports/{id}/handle`：处理举报。
+
+举报状态：`0=待处理`、`1=已处理`、`2=驳回`。
+
+举报模块只记录治理工单，不直接反向调用 Blog / Forum / Space 隐藏内容。需要下架时继续调用对应模块自己的管理接口。
+
+## 登录日志
+
+`GET /api/v1/admin/system/login-logs` 分页查询登录日志，可按用户、账号、平台、成功状态和时间过滤。
+
+当前记录公开账号登录，以及内部登录 `prepare` 的成功/失败；保存 IP、User-Agent 和失败原因摘要。OperationLog 不代替登录日志。
+
+## CloudDisk 容量
+
+`GET /api/v1/disk/usage` 返回：
+
+```text
+fileCount
+totalBytes
+quotaBytes
+remainingBytes
+```
+
+默认配额由 Host `CloudDisk` 配置：普通会员 5GB，超级会员 100GB。文件上传和物理文件登记都会在写入前校验剩余容量。
 

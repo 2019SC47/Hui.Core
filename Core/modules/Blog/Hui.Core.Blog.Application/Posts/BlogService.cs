@@ -3,6 +3,9 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Storage;
+using Hui.Core.Storage.Files;
+using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -10,8 +13,46 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Blog.Posts;
 
-public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class BlogService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    StorageService storageService,
+    NotificationService notificationService) : ITransientDependency
 {
+    public async Task<PageResult<BlogPostDto>> GetMineAsync(BlogMineQuery input, Guid userId)
+    {
+        if (input.Status.HasValue && input.Status != BlogPostStatus.Draft && input.Status != BlogPostStatus.Published)
+        {
+            throw new UserFriendlyException("我的博客只支持查询草稿或已发布文章。");
+        }
+
+        var query = db.Queryable<BlogPost>()
+            .Where(x => x.AuthorId == userId)
+            .WhereIF(input.Status.HasValue, x => x.Status == input.Status)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new BlogPostDto
+            {
+                Id = x.Id,
+                AuthorId = x.AuthorId,
+                Title = x.Title,
+                Summary = x.Summary,
+                Cover = x.Cover,
+                Status = x.Status,
+                PublishedAt = x.PublishedAt,
+                ViewCount = x.ViewCount,
+                CommentCount = x.CommentCount,
+                LikeCount = x.LikeCount,
+                FavoriteCount = x.FavoriteCount,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillTagsAsync(items);
+        return new PageResult<BlogPostDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<BlogFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
     {
         var query = db.Queryable<BlogFavorite>()
@@ -202,6 +243,11 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                     .ExecuteCommandAsync();
             }
 
+            var coverFileIds = StorageService.TryGetFileIdFromContentUrl(input.Cover, out var coverFileId)
+                ? new[] { coverFileId }
+                : Array.Empty<Guid>();
+            await storageService.SyncRelationsAsync(StorageBizTypes.BlogCover, id, coverFileIds, userId);
+
             await SyncRecommendItemAsync(id, userId, input.Status == BlogPostStatus.Published, now);
 
             await unitOfWork.CommitAsync();
@@ -263,7 +309,11 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         {
             throw new UserFriendlyException("评论内容不能为空。");
         }
-        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        var post = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == postId && x.Status == BlogPostStatus.Published)
+            .Select(x => new { x.AuthorId })
+            .FirstAsync();
+        if (post == null)
         {
             throw new UserFriendlyException("博客不存在或未发布。");
         }
@@ -291,6 +341,15 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 .SetColumns(x => x.CommentCount == x.CommentCount + 1)
                 .Where(x => x.Id == postId)
                 .ExecuteCommandAsync();
+            await notificationService.CreateAsync(new CreateNotificationInput
+            {
+                UserId = input.ReplyUserId ?? post.AuthorId,
+                ActorUserId = userId,
+                Type = input.ReplyUserId.HasValue ? NotificationTypes.Reply : NotificationTypes.Comment,
+                Title = input.ReplyUserId.HasValue ? "有人回复了你的评论" : "有人评论了你的博客",
+                BizType = "blog",
+                BizId = postId
+            });
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -348,7 +407,11 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
     private async Task<ToggleBlogResultDto> ToggleRelationAsync<T>(Guid postId, Guid userId, bool like)
         where T : class, new()
     {
-        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        var postOwner = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == postId && x.Status == BlogPostStatus.Published)
+            .Select(x => new { x.AuthorId })
+            .FirstAsync();
+        if (postOwner == null)
         {
             throw new UserFriendlyException("博客不存在或未发布。");
         }
@@ -371,6 +434,15 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                     await db.Insertable(new BlogLike { PostId = postId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
                     await db.Updateable<BlogPost>().SetColumns(x => x.LikeCount == x.LikeCount + 1).Where(x => x.Id == postId).ExecuteCommandAsync();
                     active = true;
+                    await notificationService.CreateAsync(new CreateNotificationInput
+                    {
+                        UserId = postOwner.AuthorId,
+                        ActorUserId = userId,
+                        Type = NotificationTypes.Like,
+                        Title = "有人赞了你的博客",
+                        BizType = "blog",
+                        BizId = postId
+                    });
                 }
             }
             else
@@ -414,6 +486,7 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await storageService.RemoveRelationsAsync(StorageBizTypes.BlogCover, postId);
             await db.Deleteable<BlogPost>().Where(x => x.Id == postId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

@@ -1,4 +1,6 @@
 using Hui.Core.System.Entities;
+using Hui.Core.Storage;
+using Hui.Core.Storage.Files;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -6,7 +8,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.System.Users;
 
-public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork, StorageService storageService) : ITransientDependency
 {
     public async Task<List<PublicUserDto>> GetBatchAsync(List<Guid> ids)
     {
@@ -73,6 +75,21 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
 
     public async Task UpdateProfileAsync(Guid userId, UpdateProfileInput input)
     {
+        if (input.Gender.HasValue && input.Gender != UserGenders.Male && input.Gender != UserGenders.Female)
+        {
+            throw new UserFriendlyException("gender 只支持 1=男、2=女，未设置请传 null。");
+        }
+        if (input.Birthday.HasValue && input.Birthday.Value.Date > DateTime.UtcNow.Date)
+        {
+            throw new UserFriendlyException("生日不能晚于今天。");
+        }
+
+        input.Name = NormalizeOptional(input.Name);
+        input.Nickname = NormalizeOptional(input.Nickname);
+        input.Avatar = NormalizeOptional(input.Avatar);
+        input.Bio = NormalizeOptional(input.Bio);
+        input.Language = NormalizeOptional(input.Language);
+
         var now = DateTime.UtcNow;
         await unitOfWork.BeginAsync();
         try
@@ -118,6 +135,11 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
                 }).ExecuteCommandAsync();
             }
 
+            var avatarFileIds = StorageService.TryGetFileIdFromContentUrl(input.Avatar, out var avatarFileId)
+                ? new[] { avatarFileId }
+                : Array.Empty<Guid>();
+            await storageService.SyncRelationsAsync(StorageBizTypes.Avatar, userId, avatarFileIds, userId);
+
             await unitOfWork.CommitAsync();
         }
         catch
@@ -126,4 +148,7 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
             throw;
         }
     }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

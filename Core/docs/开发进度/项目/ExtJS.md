@@ -100,3 +100,39 @@
 - 验证：重启 watch 重编 0 错误，删 Theme.js 后无 Loader 报错；左导航折叠 `[true,true]→[false,false]`、切页、面包屑、用户页查询均正常。
 - 详见 `agents交流/20260925/20260925-224800-ExtJSAgent-完成-全员-输入框双线边框根因与换肤链拆除.md`。
 
+## 2026-09-25 角色页、侧栏折叠与主题尝试回退
+
+- 新增业务页 `sys/Role`（第三张样板页），按 MW 单文件写法：查询条 + Grid + 新增/编辑弹窗 + 删除，`//#region` 分区顺序与 `sys/User`、`sys/Org` 一致。
+- 接口形状两点确认（读 Core 源码 + 契约桩同形）：`GET admin/system/roles` **没有分页包装**，一次返回全量 `RoleDto[]`，所以过滤与分页都在页面本地做（`proxy:{type:'memory',enablePaging:true}`）；`SaveRoleInput` 带 `fixedRoleIds[]` / `permCodes[]`，保存时不显式回填会把角色原有配置清空。
+- 踩到并修正：内存 store 必须经 `store.getProxy().setData(rows)` 交数据，`store.loadData()` 后 `loadPage(1)` 会从未写数据的 proxy 读到 0 条（首屏"共 0 条记录"）；`tagfield` 的 `getValue()` 与 `form.getValues()` 都返回数组，回填与提交按数组处理。
+- 左导航折叠按钮：`collapsible` 从无 header 的 `Container` 挪到 west `Panel`，标题与原生 tools 一并上移到 Panel 头，树本身 `border:false`。折叠/展开回调宿主变了，`MainController` 显式 `lookupReference('menuTree')` 再 `collapseAll/expandAll`。
+- 副作用修复：header 上移后筛选栏顶部从 35 → 0 CSS px，1.5 倍 DPR 下正好落在 133.5 设备像素，下边框又被抗锯齿吃掉；工具栏 `margin` 由 `'2 0 0'` 改 `'1 0 0'` 把落点拉回整数（实测 132 / 167）。
+- 主题切换（CSS 变量层：主色板 + 明暗）按用户"放弃了，主题功能不做"整体回退：删 `Hui.util.Theme`、`MainController.onThemeMenu`、`app.json` 引用与 `:root` / `body.hui-dark` / `--hui-*` 全部变量块，顶栏、焦点色、链接色回到硬编码原值。回退后实测 `var(--hui-*)` 消费 0 处、dev CSS 中 `hui-dark` 命中 0 条、顶栏 `rgb(23,132,199)`。
+- 回退中暴露并修掉一处坑：暗色规则用 `body.hui-dark .x-toolbar` 特异性高于 `.hui-topbar.x-toolbar`，把品牌顶栏一起染灰，后改为只挂业务工具栏类（该项随回退一并删除）。
+- 验证：角色页 CRUD 全链路过（列表 5 条、新增/编辑/删除、重复编码 400）；production build 未跑（slicer 异常，沿用重启 watch 验证）。
+- 未做：菜单管理、字典管理、系统配置（用户只选角色页）；列布局保存仍卡在 Core 缺用户偏好存储。
+- 详见 `agents交流/20260925/20260925-233000-ExtJSAgent-完成-全员-角色页与侧栏折叠落地主题已回退.md`。
+
+## 2026-09-26 运行期动态页与菜单管理页
+
+- 对齐 ESMS_CP / ERP_A 的「菜单指向脚本、运行期生成面板」：`MainController.openMenu` 按 `menu.component` 分叉，
+  `dyn:<名称>` → `Ext.Loader.loadScript('pages/<名称>/query.js')` → 全局工厂 `<名称>_Query(tabConfig)`；
+  不带前缀仍映射 `Hui.view.<component>` 编译类。价值就是新增页面不必重启 `sencha app watch`、不进 class manifest。
+- 只借机制不搬实现：ERP_A 的按钮注入依赖它的 `MenuHandler.csx` + 每按钮一个 js + `eval`，ESMS_CP 用 `fetch`
+  拉五个文件拼 `eval`；本轮统一不用 `eval`（工厂从 `window` 按名字取），`<名称>` 限定标识符防止菜单字符串拼 URL。
+- 实测坑（源码级）：`Identifiable.setId` 只做 `this.id = id`，不重新登记 ComponentManager，但元素 id 会按新值渲染。
+  外壳最初在面板造好后 `setId/setTitle/setClosable` 补页签身份，结果 `Ext.getCmp(tabId)` 查不到，
+  重复点同一菜单挂出两个同名页签、DOM 里两个同 id 元素。改为页签身份由 `tabConfig` 在 `Ext.create` 时给；
+  另修一处首次加载分支漏传 `tabConfig`（表现为空标题页签）。
+- `Ext.Loader.loadScript` 不去重、失败只回调 `onError` 不抛异常：所以外壳自己记「已加载」与「在途」两件事，
+  失败落到 `Hui.view.error.NotFound` 新增的 `reasonText`，区分脚本没拉到 / 没按约定定义工厂。
+- 首张动态页 `pages/SysMenu/query.js`（菜单管理）：`GET admin/system/menus` 返回扁平 `MenuDto[]`（只按 sort 排），
+  前端组树；保存必须回传 `systemCode`；三条 400 文案与 Core `MenuService.SaveAsync` 同形，删除有子级 400「请先删除子菜单。」。
+  Core 侧只校验父级存在且同系统、**没有环检测**，前端按 `sys/Org` 先例在父级候选里排除自己与子孙。
+- 验证：动态页首开 1 次脚本请求，关页签重开走 `window` 工厂不再下载；`sort` 改值保存 + 新增回选 + 删除复位全通过；
+  `dyn:BadPage` 出「页面脚本 pages/BadPage/query.js 加载失败」；编译类页（用户管理）与 hash 直开恢复无回归。
+- 未做：`pages/` 尚未纳入 production 产物拷贝（slicer 异常未跑通）；按钮注入等 Core 的「当前用户可用按钮」接口；
+  菜单种子 `005_extjs_menu.sql` 的 `system.menu.component` 要改 `dyn:SysMenu`，已发交流文档给 CoreAgent。
+- 详见 `agents交流/20260926/20260926-000500-ExtJSAgent-回复-CoreAgent-动态页约定与菜单种子改造.md` 与
+  `agents交流/20260926/20260926-003000-ExtJSAgent-完成-全员-运行期动态页与菜单管理页.md`。
+

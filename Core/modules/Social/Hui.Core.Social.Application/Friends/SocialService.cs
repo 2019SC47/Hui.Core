@@ -2,6 +2,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Social.Entities;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -9,7 +10,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Social.Friends;
 
-public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, NotificationService notificationService) : ITransientDependency
 {
     public async Task<PageResult<SocialUserDto>> SearchUsersAsync(SocialUserQuery input, Guid userId)
     {
@@ -108,6 +109,15 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             Status = FriendRequestStatus.Pending,
             CreatedAt = DateTime.UtcNow
         }).ExecuteCommandAsync();
+        await notificationService.CreateAsync(new CreateNotificationInput
+        {
+            UserId = input.ToUserId,
+            ActorUserId = userId,
+            Type = NotificationTypes.FriendRequest,
+            Title = "收到新的好友申请",
+            BizType = "friend-request",
+            BizId = id
+        });
         return id;
     }
 
@@ -305,6 +315,15 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             FollowingUserId = followingUserId,
             CreatedAt = DateTime.UtcNow
         }).ExecuteCommandAsync();
+        await notificationService.CreateAsync(new CreateNotificationInput
+        {
+            UserId = followingUserId,
+            ActorUserId = userId,
+            Type = NotificationTypes.Follow,
+            Title = "有人关注了你",
+            BizType = "user",
+            BizId = userId
+        });
     }
 
     public Task UnfollowAsync(Guid followingUserId, Guid userId) => db.Deleteable<SocialFollow>()
@@ -416,6 +435,15 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 {
                     await db.Insertable(new SocialFriend { UserId = request.ToUserId, FriendId = request.FromUserId, CreatedAt = now }).ExecuteCommandAsync();
                 }
+                await notificationService.CreateAsync(new CreateNotificationInput
+                {
+                    UserId = request.FromUserId,
+                    ActorUserId = request.ToUserId,
+                    Type = NotificationTypes.FriendRequest,
+                    Title = "好友申请已通过",
+                    BizType = "friend-request",
+                    BizId = request.Id
+                });
             }
 
             await unitOfWork.CommitAsync();

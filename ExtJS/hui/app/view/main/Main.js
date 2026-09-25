@@ -89,14 +89,6 @@ Ext.define('Hui.view.main.Main', {
                 html: '{userChip}'
             }
         }, {
-            xtype: 'button',
-            cls: 'hui-topbar-tool',
-            ui: 'plain',
-            iconCls: 'x-fa fa-palette',
-            margin: '0 10 0 0',
-            tooltip: '主题',
-            handler: 'onThemeMenu'
-        }, {
             xtype: 'tbtext',
             cls: 'hui-logout-link',
             margin: '0 0 0 4',

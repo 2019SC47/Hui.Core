@@ -5,6 +5,7 @@ namespace Hui.Core.Forum.Topics;
 public sealed class ForumTopicQuery : PageRequest
 {
     public Guid? BoardId { get; set; }
+    public bool IncludeChildren { get; set; }
     public Guid? AuthorId { get; set; }
     public string? Keyword { get; set; }
 }
@@ -34,6 +35,7 @@ public class ForumTopicDto
 {
     public Guid Id { get; set; }
     public Guid BoardId { get; set; }
+    public string BoardName { get; set; } = string.Empty;
     public Guid AuthorId { get; set; }
     public string Title { get; set; } = string.Empty;
     public short Status { get; set; }

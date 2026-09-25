@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -10,7 +11,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Forum.Topics;
 
-public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, NotificationService notificationService) : ITransientDependency
 {
     public async Task<PageResult<ForumFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
     {
@@ -38,6 +39,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillBoardNamesAsync(items);
         return new PageResult<ForumFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -86,9 +88,17 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
 
     public async Task<PageResult<ForumTopicDto>> GetTopicsAsync(ForumTopicQuery input)
     {
+        List<Guid>? boardIds = null;
+        if (input.BoardId.HasValue)
+        {
+            boardIds = input.IncludeChildren
+                ? await GetBoardAndDescendantIdsAsync(input.BoardId.Value)
+                : [input.BoardId.Value];
+        }
+
         var query = db.Queryable<ForumTopic>()
             .Where(x => x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed)
-            .WhereIF(input.BoardId.HasValue, x => x.BoardId == input.BoardId)
+            .WhereIF(boardIds != null, x => boardIds!.Contains(x.BoardId))
             .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Title.Contains(input.Keyword!))
             .OrderBy(x => x.IsTop, OrderByType.Desc)
@@ -113,6 +123,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillBoardNamesAsync(items);
         return new PageResult<ForumTopicDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -144,6 +155,8 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             return null;
         }
+
+        await FillBoardNamesAsync([topic]);
 
         if (userId.HasValue)
         {
@@ -333,6 +346,15 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                 })
                 .Where(x => x.Id == topicId)
                 .ExecuteCommandAsync();
+            await notificationService.CreateAsync(new CreateNotificationInput
+            {
+                UserId = input.ReplyUserId ?? topic.AuthorId,
+                ActorUserId = userId,
+                Type = input.ReplyUserId.HasValue ? NotificationTypes.Reply : NotificationTypes.Comment,
+                Title = input.ReplyUserId.HasValue ? "有人回复了你的论坛回复" : "有人回复了你的主题",
+                BizType = "forum-topic",
+                BizId = topicId
+            });
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -393,7 +415,11 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
 
     private async Task<ToggleForumResultDto> ToggleRelationAsync(Guid topicId, Guid userId, bool like)
     {
-        if (!await db.Queryable<ForumTopic>().AnyAsync(x => x.Id == topicId && x.Status != ForumTopicStatus.Hidden))
+        var topicOwner = await db.Queryable<ForumTopic>()
+            .Where(x => x.Id == topicId && x.Status != ForumTopicStatus.Hidden)
+            .Select(x => new { x.AuthorId })
+            .FirstAsync();
+        if (topicOwner == null)
         {
             throw new UserFriendlyException("主题不存在。");
         }
@@ -416,6 +442,15 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                     await db.Insertable(new ForumTopicLike { TopicId = topicId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
                     await db.Updateable<ForumTopic>().SetColumns(x => x.LikeCount == x.LikeCount + 1).Where(x => x.Id == topicId).ExecuteCommandAsync();
                     active = true;
+                    await notificationService.CreateAsync(new CreateNotificationInput
+                    {
+                        UserId = topicOwner.AuthorId,
+                        ActorUserId = userId,
+                        Type = NotificationTypes.Like,
+                        Title = "有人赞了你的主题",
+                        BizType = "forum-topic",
+                        BizId = topicId
+                    });
                 }
             }
             else
@@ -507,6 +542,52 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
 
     private Task<bool> CanManageBoardAsync(Guid boardId, Guid userId) => db.Queryable<ForumBoardManager>()
         .AnyAsync(x => x.BoardId == boardId && x.UserId == userId);
+
+    private async Task<List<Guid>> GetBoardAndDescendantIdsAsync(Guid boardId)
+    {
+        var boards = await db.Queryable<ForumBoard>()
+            .Where(x => x.Enabled)
+            .Select(x => new { x.Id, x.ParentId })
+            .ToListAsync();
+        if (!boards.Any(x => x.Id == boardId))
+        {
+            return [boardId];
+        }
+
+        var children = boards
+            .Where(x => x.ParentId.HasValue)
+            .GroupBy(x => x.ParentId!.Value)
+            .ToDictionary(x => x.Key, x => x.Select(y => y.Id).ToList());
+        var result = new List<Guid> { boardId };
+        var queue = new Queue<Guid>();
+        queue.Enqueue(boardId);
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (!children.TryGetValue(current, out var childIds)) continue;
+            foreach (var childId in childIds)
+            {
+                result.Add(childId);
+                queue.Enqueue(childId);
+            }
+        }
+        return result;
+    }
+
+    private async Task FillBoardNamesAsync<T>(List<T> topics) where T : ForumTopicDto
+    {
+        if (topics.Count == 0) return;
+        var boardIds = topics.Select(x => x.BoardId).Distinct().ToList();
+        var boards = await db.Queryable<ForumBoard>()
+            .Where(x => boardIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name })
+            .ToListAsync();
+        var names = boards.ToDictionary(x => x.Id, x => x.Name);
+        foreach (var topic in topics)
+        {
+            if (names.TryGetValue(topic.BoardId, out var name)) topic.BoardName = name;
+        }
+    }
 
     private static List<Guid> GetReplyTreeIds(List<ForumReply> replies, Guid rootId)
     {

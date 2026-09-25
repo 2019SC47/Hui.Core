@@ -16,7 +16,8 @@ ExtJS/
 ├─ packages/
 │  └─ _archive/theme-hui/  # 旧主题试验包，已移出 packages/ 归档（不参与构建）
 └─ hui/                # Hui 应用（classic 工具包，namespace Hui）
-   ├─ app/             # 应用代码：Application.js、view/、model/
+   ├─ app/             # 应用代码：Application.js、view/、model/（编译期类，走 class manifest）
+   ├─ pages/           # 运行期动态页：<名称>/query.js，菜单 component 写 dyn:<名称>
    ├─ appconfig.js     # 环境配置（非构建产物，改动后刷新即生效，值均为假值示例）
    ├─ app.json / app.js / index.html / bootstrap.*
    └─ build.xml
@@ -68,7 +69,8 @@ node ..\mock\contract-stub.mjs 5000
 已完成：Cmd 标准工程、登录页
 （`appconfig.js` 的 `auth.mode` 切换 mock/api）、`Hui.util.Api`（Bearer、problem+json 解析、
 X-Trace-Id、401 踢回登录）、`Hui.util.Session`、后台骨架（north 顶栏 + west 菜单 + center
-TabPanel + hash 路由）、Grid 演示页，以及两张管理样板页 `sys/User`、`sys/Org`。
+TabPanel + hash 路由）、Grid 演示页，三张管理样板页 `sys/User`、`sys/Role`、`sys/Org`，
+以及运行期动态页机制（首张：`pages/SysMenu/query.js` 菜单管理）。
 
 目录：`app/view/{login,main,demo,sys,error}` 页面，`app/component/` 复用组件，
 `app/util/{Api,Session}` 基础件。
@@ -81,6 +83,11 @@ POST   {baseUrl}admin/system/users/save   body: 用户字段 + id(新增传 null
 DELETE {baseUrl}admin/system/users/{id}   → 204 空 body
 GET    {baseUrl}admin/system/orgs         → 扁平 OrgDto[]（parentId 关联，Core 无树接口，前端组树）
 POST   {baseUrl}admin/system/orgs/save    → 200 裸 GUID；DELETE /orgs/{id} 有下级时 400
+GET    {baseUrl}admin/system/roles        → RoleDto[]，**没有分页包装**，所以角色页走本地分页
+GET    {baseUrl}admin/system/roles/fixed  → FixedRoleDto[]
+GET    {baseUrl}admin/system/api-actions  → ApiActionDto[]，页面取 permissionCode 去重当权限候选清单
+POST   {baseUrl}admin/system/roles/save   body: SaveRoleInput；含 fixedRoleIds[]/permCodes[]，**不传即清空**
+DELETE {baseUrl}admin/system/roles/{id}   → 204
 ```
 
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
@@ -95,17 +102,42 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   不造 `BasePage`、`StoreFactory`、`CrudMixin`、万能 QueryBuilder。
 - TreeStore 能用 `proxy` 直连就用；Core 目前只给扁平 `parentId` 列表（无树端点），
   所以组织树保留"接口取平铺 + 前端组装"。
-- `sys/User` 暂时仍是 `View + Controller` 两文件，是否一并收回单文件待定。
+- 三张样板页（`sys/User`、`sys/Role`、`sys/Org`）与动态页都是这一套单文件写法，没有 `ViewController`。
 
 菜单契约（Core System 模块，已对齐）：
 
 ```
-GET {baseUrl}admin/system/menus/my-tree?systemCode=extjs
+GET    {baseUrl}admin/system/menus/my-tree?systemCode=extjs
   200: MenuTreeDto[] { id, parentId, systemCode, code, name, route, component, icon, sort, visible, enabled, children }
+GET    {baseUrl}admin/system/menus?systemCode=extjs     → 扁平 MenuDto[]，只按 sort 排序（无树端点）
+POST   {baseUrl}admin/system/menus/save                 body: SaveMenuInput → 200 裸 GUID
+  400: 菜单编码和名称不能为空。/ 父菜单必须属于同一系统。/ 菜单编码已存在。
+DELETE {baseUrl}admin/system/menus/{id}                 → 204；有子菜单时 400「请先删除子菜单。」
 ```
 
-- `component` 是短路径（如 `sys/User`），前端映射为 `Hui.view.sys.User`；缺失组件进 404 视图并显示缺失名。
 - `icon` 直接使用 Core 下发的 `x-fa fa-*` 类名。
+- `component` 两种取值，由 `MainController.openMenu` 分叉：
+  - `sys/User` 短路径 → 编译类 `Hui.view.sys.User`（development 下新建的类要重启 watch 才进 manifest）。
+  - `dyn:<名称>` → 运行期脚本页，加载 `pages/<名称>/query.js`，调用全局工厂 `<名称>_Query(tabConfig)`。
+    新增页面不必重启 watch、不必进 manifest，刷新即用；`<名称>` 限定为标识符（同时是目录名和 window 键名）。
+
+动态页写法（`pages/SysMenu/query.js` 为样例）：
+
+```js
+var SysMenu_Query = function (tabConfig) {
+    // …//#region 分区：数据加载 → 依赖候选 → 控件 → CRUD 普通函数 → 组装面板
+    return Ext.create('Ext.panel.Panel', Ext.apply({ /* 页面自身配置 */ }, tabConfig));
+};
+```
+
+- 页签的 `id / title / closable / iconCls / menuRoute / menuName / menuParentName` 全部来自 `tabConfig`，
+  **必须在 `Ext.create` 时并入根面板**。事后 `setId` 只改 `this.id`、不会重新登记 ComponentManager，
+  外壳的 `Ext.getCmp(tabId)` 就查不到，重复点同一菜单会挂出第二个同名页签。
+- 除 `tabConfig` 外不给页面注入任何东西：鉴权、错误语义、分页统一走 `Hui.util.Api`，
+  与编译类页面共用同一套公共件，不做动态页专用封装。
+- 同一脚本只拉一次：`Ext.Loader.loadScript` 内部不去重，`loadDynPage` 先查 `window[名称+'_Query']`。
+- ⚠️ `pages/` 不在 `classpath` 里，Sencha 不会把它拷进构建产物。当前 production build 仍卡在
+  slicer 异常，尚未验证；正式出 production 前必须补拷贝步骤，否则动态页 404。
 
 登录契约（Core 内部平台两步登录，源码 `System.HttpApi/Controllers/InternalAuthController.cs`）：
 
@@ -160,9 +192,15 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 页签关闭 × 偏上 | Neptune 给 `.x-tab-close-btn` 固定 `top:2px`；主工作区 tabpanel 没有专属 cls，选择器用 `.x-tab-bar-plain`（只有 `plain: true` 的 tabbar 命中），别再造死规则 |
 | 输入框边框发糊、四边粗细不一 | 同一个 `.x-form-trigger-wrap` 上既写 `border: 1px` 又叠 `box-shadow: inset 0 0 0 1px`，两层 1px 在 1.5 倍缩放下成双线。边框只留一层，兜底阴影删掉 |
 | Grid 表头底边怎么都加不上 | Ext 有 `.x-docked-top { border-bottom-width: 0 !important }`，`header-ct` 正是 docked-top，底边必须 `!important` 同级对抗；顶边不需要 |
+| 本地分页表格一翻页就变空 | memory proxy 的数据必须经 `store.getProxy().setData(rows)` 进入；用 `store.loadData(rows)` 灌的话，随后 `loadPage` 会从空的 proxy 读到 0 条 |
+| 本地过滤后分页栏总数不变 | memory store 的 `getTotalCount()` 不随 `filterBy` 更新；要总数准就在过滤后重新 `setData`，别指望 filter 帮你改统计 |
+| 数组字段（多选）存取 | `tagfield.getValue()` 返回数组，`form.getValues()` 拿到的也是数组；回填走字段自身 `setValue(数组)` 最稳 |
 | 只有某个框缺下边框，隔壁同样写法却正常 | 多半是亚像素落点：1.5 倍 DPR 下框顶部落在 130.5 设备像素，1px 边被抗锯齿摊到相邻两像素就"看不见"。让落点回到整数设备像素（这里给容器 `padding` 补 1px）即可，别去改边框颜色或加阴影。**注意 Ext 的 `padding` 配置会写成内联样式，CSS 类盖不住，必须改组件配置** |
+| 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |
+| 同一个 `query.js` 每次点菜单都重新下载 | `Ext.Loader.loadScript`（build 21662 行）内部不去重，加载状态要外壳自己记账（先查 `window[名称 + '_Query']`） |
+| 脚本 URL 不存在时页面既不报错也不出面板 | `loadScript` 失败只回调 `onError`，不抛异常；外壳落到"页面不可用"视图并写明是脚本没拉到还是没按约定定义工厂 |
 
-未接入（后续阶段）：按钮级权限、列宽布局保存、角色/菜单/字典等待办页面。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列宽布局保存、字典/系统配置等待办页面。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

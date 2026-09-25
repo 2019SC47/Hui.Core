@@ -15,10 +15,25 @@ export interface TokenDto {
   refreshTokenExpiresAt: string;
 }
 
+export interface RegisterInput {
+  loginName: string;
+  password: string;
+  nickname?: string;
+}
+
 export async function login(account: string, password: string): Promise<TokenDto> {
   return await http.post<TokenDto, TokenDto>(
     '/v1/auth/login',
     { account, password },
+    { skipAuthRefresh: true },
+  );
+}
+
+/** 注册成功直接返回 TokenDto，客户端无需再补一次登录 */
+export async function register(input: RegisterInput): Promise<TokenDto> {
+  return await http.post<TokenDto, TokenDto>(
+    '/v1/auth/register',
+    input,
     { skipAuthRefresh: true },
   );
 }

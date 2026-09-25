@@ -14,6 +14,11 @@ public class BlogController(BlogService service) : AbpControllerBase
     public Task<PageResult<BlogPostDto>> GetPostsAsync([FromQuery] BlogPostQuery input) => service.GetListAsync(input);
 
     [Authorize]
+    [HttpGet("mine")]
+    public Task<PageResult<BlogPostDto>> GetMineAsync([FromQuery] BlogMineQuery input) =>
+        service.GetMineAsync(input, GetUserId());
+
+    [Authorize]
     [HttpGet("favorites")]
     public Task<PageResult<BlogFavoriteDto>> GetFavoritesAsync([FromQuery] PageRequest input) =>
         service.GetFavoritesAsync(input, GetUserId());

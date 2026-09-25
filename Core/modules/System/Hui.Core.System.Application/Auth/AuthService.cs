@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using SqlSugar;
+using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.System.Auth;
@@ -204,6 +205,49 @@ public sealed class AuthService(
         await db.Deleteable<SRefreshToken>()
             .Where(x => x.TokenHash == tokenHash)
             .ExecuteCommandAsync();
+    }
+
+    public Task RevokeAllRefreshTokensAsync(Guid userId) =>
+        db.Deleteable<SRefreshToken>()
+            .Where(x => x.UserId == userId)
+            .ExecuteCommandAsync();
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordInput input)
+    {
+        var user = await db.Queryable<SUser>()
+            .Where(x => x.Id == userId && x.State == 1)
+            .FirstAsync() ?? throw new UserFriendlyException("用户不存在或已禁用。");
+
+        if (passwordHasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+        {
+            throw new UserFriendlyException("当前密码错误。");
+        }
+
+        var passwordHash = passwordHasher.HashPassword(user, input.NewPassword);
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Updateable<SUser>()
+                .SetColumns(x => new SUser
+                {
+                    PasswordHash = passwordHash,
+                    UpdatedBy = userId,
+                    UpdatedAt = DateTime.UtcNow
+                })
+                .Where(x => x.Id == userId)
+                .ExecuteCommandAsync();
+
+            await db.Deleteable<SRefreshToken>()
+                .Where(x => x.UserId == userId)
+                .ExecuteCommandAsync();
+
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<TokenDto> CreateTokenAsync(

@@ -9,6 +9,11 @@ public sealed class BlogPostQuery : PageRequest
     public Guid? AuthorId { get; set; }
 }
 
+public sealed class BlogMineQuery : PageRequest
+{
+    public short? Status { get; set; }
+}
+
 public sealed class BlogFavoriteDto : BlogPostDto
 {
     public DateTime FavoriteAt { get; set; }

@@ -7,13 +7,23 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(AuthService authService) : AbpControllerBase
+public class AuthController(AuthService authService, LoginLogService loginLogService) : AbpControllerBase
 {
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<TokenDto>> LoginAsync(LoginInput input)
     {
         var token = await authService.LoginAsync(input);
+        await loginLogService.WriteAsync(new WriteLoginLogInput
+        {
+            UserId = token?.UserId,
+            Account = input.Account,
+            Platform = "public",
+            Success = token != null,
+            FailureReason = token == null ? "账号、密码无效或账号不可用" : null,
+            Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
+            UserAgent = Request.Headers.UserAgent.ToString()
+        });
         return token == null ? Unauthorized() : Ok(token);
     }
 
@@ -57,6 +67,34 @@ public class AuthController(AuthService authService) : AbpControllerBase
             TopDeptId = TryGetGuidClaim("TopDeptId"),
             DeptId = TryGetGuidClaim("DeptId")
         });
+    }
+
+    [Authorize]
+    [HttpPut("password")]
+    public async Task<IActionResult> ChangePasswordAsync(ChangePasswordInput input)
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        await authService.ChangePasswordAsync(userId.Value, input);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("logout-all")]
+    public async Task<IActionResult> LogoutAllAsync()
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        await authService.RevokeAllRefreshTokensAsync(userId.Value);
+        return NoContent();
     }
 
     private Guid? TryGetGuidClaim(string type)

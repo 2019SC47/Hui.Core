@@ -17,6 +17,8 @@ using Hui.Core.Member;
 using Hui.Core.Member.Admin;
 using Hui.Core.Game;
 using Hui.Core.Recommend;
+using Hui.Core.Workflow;
+using Hui.Core.Workflow.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -54,7 +56,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(MemberHttpApiModule),
     typeof(MemberAdminHttpApiModule),
     typeof(GameHttpApiModule),
-    typeof(RecommendHttpApiModule)
+    typeof(RecommendHttpApiModule),
+    typeof(WorkflowHttpApiModule),
+    typeof(WorkflowAdminHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {
@@ -143,6 +147,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseRouting();
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();
+        app.UseMiddleware<BlacklistMiddleware>();
         app.UseMiddleware<InternalPlatformMiddleware>();
         app.UseAuthorization();
         app.UseConfiguredEndpoints(options =>

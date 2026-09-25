@@ -10,6 +10,7 @@ public sealed class DiskEntryDto
     public long? FileSize { get; set; }
     public string? FileHash { get; set; }
     public string? ContentUrl { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -46,4 +47,30 @@ public sealed class DiskUsageDto
 {
     public long FileCount { get; set; }
     public long TotalBytes { get; set; }
+}
+
+public sealed class CreateDiskShareInput
+{
+    public Guid EntryId { get; set; }
+    public int? ExpireHours { get; set; }
+}
+
+public sealed class DiskShareDto
+{
+    public Guid Id { get; set; }
+    public Guid EntryId { get; set; }
+    public string EntryName { get; set; } = string.Empty;
+    public string EntryType { get; set; } = string.Empty;
+    public string Token { get; set; } = string.Empty;
+    public string ShareUrl { get; set; } = string.Empty;
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class PublicDiskShareDto
+{
+    public string Token { get; set; } = string.Empty;
+    public DiskEntryDto Root { get; set; } = new();
+    public List<DiskEntryDto> Entries { get; set; } = [];
+    public DateTime? ExpiresAt { get; set; }
 }

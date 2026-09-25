@@ -101,6 +101,7 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
     - 提炼自 `ESMS_CP (todo)` 模块。
     - 落地 `src/api/workflow.ts` 与 `src/views/workflow/todo/index.vue`。
     - 支持待办、已发起、已办三 Tab 切换，按紧急度（普通/紧急/特急）与业务类目（采购物资/差旅报销/资产调拨/权限开通）流转，支持一站式核准与驳回批注。
+    - 已切 Core Workflow 真实接口：`my-pending / my-initiated / my-completed / approve / reject`。
   - **基于 LogicFlow 的现代化流程编排设计器 (`/workflow/designer`)**：
     - 成功引入 `@logicflow/core` 与 `@logicflow/extension`。
     - 落地 `src/views/workflow/designer/index.vue`。
@@ -113,6 +114,8 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
     - **左侧节点物料库**：支持拖拽发起节点、审批节点、抄送节点、条件网关、自动化服务节点、结束节点，平滑拖放至画布生成锚点与自适应连线。
     - **右侧动态属性面板**：自适应区分未选中（全局流程策略与关联业务主表单配置）、选中节点（审批主体模式/会签或签/超时时限/驳回控制/字段权限）、选中连线（条件表达式判断/默认流转/优先级配置）。
     - 菜单挂载：在协同中心子菜单挂载“流程编排与设计”（`/workflow/designer`）。
+    - 已接 Core 流程模型查询、草稿保存和发布接口；角色下拉读取系统真实角色，字段权限写入节点 `fieldPermissions`。
+    - 当前先收起未实现的部门主管、自选审批人和会签，避免配置出无法执行的流程。
   - **物资资产与库存台账 (`/erp/inventory`)**：
     - 提炼自 `ERP_A (Material/Store)` 与 `ESMS_CP (store)`。
     - 落地 `src/api/inventory.ts` 与 `src/views/erp/inventory/index.vue`。
@@ -132,5 +135,5 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
-- [ ] 跟踪 CoreAgent 对 `Hui.Core.WorkFlow` 接口的落地进度，闭环真实流转联调。
+- [x] Workflow 第一轮真实接口对接完成；待执行 `024_workflow.sql` 后做运行态冒烟。
 

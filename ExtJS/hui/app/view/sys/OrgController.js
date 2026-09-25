@@ -98,9 +98,12 @@ Ext.define('Hui.view.sys.OrgController', {
         this.lookupReference('orgForm').down('[name=parentId]').getStore().loadData(data, false);
     },
 
-    onTreeSelect: function (view, records) {
+    // selectionchange 由 Ext.selection.Model 经 View、Panel 逐层转发，第二参恒为选中记录数组；
+    // TreeStore 的 id 走 idProperty，取值用 getId() 而不是 get('id')
+    onTreeSelect: function (tree, selected) {
         var me = this,
-            org = records[0] ? me.findOrg(records[0].get('id')) : null;
+            node = selected && selected[0],
+            org = node ? me.findOrg(node.getId()) : null;
 
         if (!org) {
             return;
@@ -108,7 +111,7 @@ Ext.define('Hui.view.sys.OrgController', {
         me._mode = 'edit';
         me._currentId = org.id;
         me.fillParentCombo(me.collectBranch(org.id, {}));
-        me.lookupReference('orgForm').setValues({
+        me.lookupReference('orgForm').getForm().setValues({
             parentId: org.parentId || '',
             code: org.code,
             name: org.name,
@@ -124,14 +127,14 @@ Ext.define('Hui.view.sys.OrgController', {
     onCreate: function () {
         var me = this,
             selected = me.lookupReference('orgTree').getSelectionModel().getSelection()[0],
-            parent = selected ? me.findOrg(selected.get('id')) : null,
+            parent = selected ? me.findOrg(selected.getId()) : null,
             form = me.lookupReference('orgForm');
 
         me._mode = 'create';
         me._currentId = null;
         me.fillParentCombo(null);
         form.reset();
-        form.setValues({
+        form.getForm().setValues({
             parentId: parent ? parent.id : '',
             enabled: true,
             sort: 0
@@ -165,7 +168,8 @@ Ext.define('Hui.view.sys.OrgController', {
     onSave: function (button) {
         var me = this,
             form = me.lookupReference('orgForm'),
-            values = form.getValues();
+            values = form.getValues(),
+            savedId;
 
         if (!form.isValid()) {
             return;
@@ -179,10 +183,11 @@ Ext.define('Hui.view.sys.OrgController', {
             method: 'POST',
             data: values
         }).then(function (id) {
+            savedId = id;
             Ext.toast('保存成功');
             return me.loadList();
         }).then(function () {
-            me.selectOrg(id);
+            me.selectOrg(savedId);
         }).catch(function (error) {
             Ext.toast(error.title || '保存失败 (' + error.status + ')');
         }).then(function () {
@@ -213,7 +218,7 @@ Ext.define('Hui.view.sys.OrgController', {
                     return;
                 }
                 Hui.util.Api.request({
-                    url: 'admin/system/orgs/' + node.get('id'),
+                    url: 'admin/system/orgs/' + node.getId(),
                     method: 'DELETE'
                 }).then(function () {
                     Ext.toast('已删除');

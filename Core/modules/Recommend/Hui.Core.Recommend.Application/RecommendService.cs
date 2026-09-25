@@ -110,6 +110,7 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
             });
         }
         await db.Insertable(rows).ExecuteCommandAsync();
+        await RefreshScoresAsync(rows, now);
     }
 
     public Task HideAsync(string contentType, Guid contentId, Guid userId) => AddEventsAsync(new RecommendEventBatchInput
@@ -189,6 +190,64 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         RecommendEventTypes.Follow => 8,
         _ => 0
     };
+
+    private async Task RefreshScoresAsync(List<RecommendEvent> currentRows, DateTime now)
+    {
+        var affected = currentRows
+            .Select(x => (x.ContentType, x.ContentId))
+            .Distinct()
+            .ToHashSet();
+        var contentIds = affected.Select(x => x.ContentId).Distinct().ToList();
+        if (contentIds.Count == 0) return;
+
+        var since = now.AddDays(-7);
+        var recentEvents = await db.Queryable<RecommendEvent>()
+            .Where(x => contentIds.Contains(x.ContentId) && x.CreatedAt >= since)
+            .ToListAsync();
+        var items = await db.Queryable<RecommendItem>()
+            .Where(x => contentIds.Contains(x.ContentId))
+            .ToListAsync();
+
+        var updates = new List<RecommendItem>();
+        foreach (var item in items)
+        {
+            var key = (item.ContentType, item.ContentId);
+            if (!affected.Contains(key)) continue;
+
+            var events = recentEvents
+                .Where(x => x.ContentId == item.ContentId && x.ContentType == item.ContentType)
+                .ToList();
+            var hot = events.Sum(x => GetEventWeight(x.EventType));
+            var engagedUsers = events
+                .Where(x => x.EventType is RecommendEventTypes.Like or RecommendEventTypes.Comment or
+                    RecommendEventTypes.Favorite or RecommendEventTypes.Share)
+                .Select(x => x.UserId)
+                .Distinct()
+                .Count();
+            var exposedUsers = events
+                .Where(x => x.EventType is RecommendEventTypes.View or RecommendEventTypes.Dwell or
+                    RecommendEventTypes.Like or RecommendEventTypes.Comment or RecommendEventTypes.Favorite or RecommendEventTypes.Share)
+                .Select(x => x.UserId)
+                .Distinct()
+                .Count();
+            var negative = events.Count(x => x.EventType == RecommendEventTypes.Hide) * 8 +
+                           events.Count(x => x.EventType == RecommendEventTypes.Report) * 15;
+
+            item.HotScore = Math.Clamp(hot, 0m, 100m);
+            item.QualityScore = exposedUsers == 0
+                ? 0
+                : Math.Clamp(engagedUsers * 100m / exposedUsers - negative, 0m, 100m);
+            item.UpdatedAt = now;
+            updates.Add(item);
+        }
+
+        if (updates.Count > 0)
+        {
+            await db.Updateable(updates)
+                .UpdateColumns(x => new { x.QualityScore, x.HotScore, x.UpdatedAt })
+                .ExecuteCommandAsync();
+        }
+    }
 
     private static string EncodeCursor(int offset) => Convert.ToBase64String(Encoding.UTF8.GetBytes(offset.ToString()));
 

@@ -16,6 +16,8 @@ public class DiskEntry
     [SugarColumn(ColumnName = "ftp_server_code", IsNullable = true)] public string? FtpServerCode { get; set; }
     [SugarColumn(ColumnName = "ftp_path", IsNullable = true)] public string? FtpPath { get; set; }
     [SugarColumn(ColumnName = "stored_name", IsNullable = true)] public string? StoredName { get; set; }
+    [SugarColumn(ColumnName = "deleted_at", IsNullable = true)] public DateTime? DeletedAt { get; set; }
+    [SugarColumn(ColumnName = "recycle_root_id", IsNullable = true)] public Guid? RecycleRootId { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
 }

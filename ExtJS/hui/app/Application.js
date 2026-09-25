@@ -9,6 +9,7 @@ Ext.define('Hui.Application', {
     name: 'Hui',
 
     requires: [
+        'Ext.window.MessageBox',
         'Hui.util.Api',
         'Hui.util.Session',
         'Hui.util.Theme'
@@ -24,10 +25,13 @@ Ext.define('Hui.Application', {
     launch: function () {
         var me = this;
 
-        // Ext 默认是英文按钮，确认框统一用中文动作词
-        Ext.Msg.btnYesText = '确定';
-        Ext.Msg.btnNoText = '取消';
-        Ext.Msg.okText = '知道了';
+        // MessageBox 每次弹出都重新读 buttonText 词表，实例配置 btnYesText 无效
+        Ext.apply(Ext.window.MessageBox.prototype.buttonText, {
+            ok: '知道了',
+            yes: '确定',
+            no: '取消',
+            cancel: '取消'
+        });
 
         Hui.util.Theme.apply();
         Hui.util.Api.attachAjaxHook();

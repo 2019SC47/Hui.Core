@@ -32,6 +32,13 @@
 - CloudDisk：已复用 Storage FTP I/O，补真实上传、下载和递归删除；网盘业务数据继续只写 `disk_entry`。
 - Blog / Forum：已增加我的收藏分页查询，返回收藏时间。
 - 外部 API 优先级调整为最低，站内后端能力完成后再推进 Steam / Nexus Mods / NBA。
+- Workflow 第一版已接入 Host：`wf_model / wf_instance / wf_task`，支持草稿、发布、实例快照、待办、我发起、我已办、同意、驳回和管理员终止。
+- Workflow 审批人第一版支持用户和角色；发布时校验 `sys_user / sys_role`。条件网关只做简单比较，不提前引入表达式引擎。
+- SQL：新增 `024_workflow.sql`。当前新项目 NuGet assets 尚未生成，本机数据库 024 待环境恢复后执行。
+- Workflow 与 AdminWeb 已完成第一轮真实接口对齐：待办 DTO 补发起人信息，业务类目按 `biz_type` 查询；流程设计器草稿 / 发布已接真实 API。
+- CloudDisk：普通删除已改为进入回收站；支持恢复、永久删除、清空回收站、文件 / 文件夹分享和公开下载。新增 `025_cloud_disk_share_recycle.sql`。
+- Blacklist：Host 增加请求级用户 / IP 黑名单校验，已登录用户被封禁后下一次 API 请求立即 403。
+- Recommend：行为事件写入后批量刷新相关内容 7 天 `hot_score / quality_score`，不新增离线 Job。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

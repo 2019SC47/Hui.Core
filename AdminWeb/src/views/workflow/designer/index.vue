@@ -205,9 +205,6 @@
                 <el-form-item label="审批主体模式" v-if="['rect', 'approver'].includes(selectedElement.type)">
                   <el-radio-group v-model="nodeForm.properties.assigneeType" @change="updateNodeProps">
                     <el-radio value="role">指定角色</el-radio>
-                    <el-radio value="user">指定人员</el-radio>
-                    <el-radio value="dept_leader">部门主管</el-radio>
-                    <el-radio value="self">发起人自选</el-radio>
                   </el-radio-group>
                 </el-form-item>
 
@@ -216,18 +213,13 @@
                   v-if="['rect', 'approver'].includes(selectedElement.type) && nodeForm.properties.assigneeType === 'role'"
                 >
                   <el-select v-model="nodeForm.properties.roleId" placeholder="选择角色" style="width: 100%;" @change="updateNodeProps">
-                    <el-option label="采购部主管" value="role-purchase-manager" />
-                    <el-option label="财务分管领导" value="role-finance-leader" />
-                    <el-option label="仓储调度负责人" value="role-warehouse-admin" />
-                    <el-option label="技术总监" value="role-tech-director" />
-                    <el-option label="总经理 / 总裁办" value="role-gm" />
+                    <el-option v-for="role in roleOptions" :key="role.id" :label="role.name" :value="role.id" />
                   </el-select>
                 </el-form-item>
 
                 <el-form-item label="多人多审模式" v-if="['rect', 'approver'].includes(selectedElement.type)">
                   <el-radio-group v-model="nodeForm.properties.approveMode" @change="updateNodeProps">
                     <el-radio value="or">或签（任一人同意即通过）</el-radio>
-                    <el-radio value="and">会签（所有人全员同意）</el-radio>
                   </el-radio-group>
                 </el-form-item>
 
@@ -262,7 +254,7 @@
                     <span class="field-label">{{ field.label }}</span>
                     <span class="field-key">{{ field.key }}</span>
                   </div>
-                  <el-radio-group v-model="field.perm" size="small">
+                  <el-radio-group v-model="field.perm" size="small" @change="updateFieldPermissions">
                     <el-radio-button value="edit">编辑</el-radio-button>
                     <el-radio-button value="readonly">只读</el-radio-button>
                     <el-radio-button value="hidden">隐藏</el-radio-button>
@@ -381,6 +373,12 @@ import { Menu, Snapshot, Control } from '@logicflow/extension'
 import '@logicflow/core/dist/index.css'
 import '@logicflow/extension/dist/index.css'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { getRolesApi, type RoleItem } from '@/api/system'
+import {
+  getWorkflowModelsApi,
+  saveWorkflowModelDraftApi,
+  publishWorkflowModelApi
+} from '@/api/workflow'
 import {
   Share,
   ZoomIn,
@@ -406,7 +404,7 @@ import {
 
 // 1. 基础流程模型表单
 const modelForm = reactive({
-  id: 'wf-def-purchase',
+  id: '',
   name: '物资与设备采购审批流',
   code: 'WF_ERP_PURCHASE_01',
   category: 'erp',
@@ -415,6 +413,7 @@ const modelForm = reactive({
 })
 
 const isDraft = ref(false)
+const roleOptions = ref<RoleItem[]>([])
 
 // 全局策略
 const globalSettings = reactive({
@@ -443,7 +442,7 @@ const baseNodeTypes = [
     className: 'node-approver',
     bg: '#ecf5ff',
     color: '#409eff',
-    defaultProps: { assigneeType: 'role', roleId: 'role-purchase-manager', approveMode: 'or', timeoutHours: 24, allowReject: true }
+    defaultProps: { assigneeType: 'role', roleId: '', approveMode: 'or', timeoutHours: 24, allowReject: true }
   },
   {
     type: 'rect',
@@ -453,7 +452,7 @@ const baseNodeTypes = [
     className: 'node-copy',
     bg: '#e8fffb',
     color: '#00b578',
-    defaultProps: { assigneeType: 'role', roleId: 'role-warehouse-admin' }
+    defaultProps: { assigneeType: 'role', roleId: '' }
   },
   {
     type: 'circle',
@@ -515,6 +514,15 @@ const formFieldMatrix = ref([
   { key: 'auditComment', label: '审核批准意见与批注', perm: 'edit' }
 ])
 
+const defaultFieldPermissions: Record<string, string> = {
+  orderNo: 'readonly',
+  applicant: 'readonly',
+  materials: 'edit',
+  amount: 'readonly',
+  deliveryDate: 'edit',
+  auditComment: 'edit'
+}
+
 // 节点属性编辑表单
 const nodeForm = reactive({
   id: '',
@@ -541,7 +549,7 @@ const edgeForm = reactive({
 })
 
 // 3. 初始化 LogicFlow 画布与 ERP_A 防呆连接规则
-onMounted(() => {
+onMounted(async () => {
   if (!lfContainerRef.value) return
 
   lf = new LogicFlow({
@@ -671,6 +679,10 @@ onMounted(() => {
         allowReject: data.properties?.allowReject !== false,
         remark: data.properties?.remark || ''
       }
+      const savedPermissions = data.properties?.fieldPermissions || {}
+      formFieldMatrix.value.forEach(field => {
+        field.perm = savedPermissions[field.key] || defaultFieldPermissions[field.key] || 'readonly'
+      })
     }
   })
 
@@ -679,8 +691,16 @@ onMounted(() => {
     selectedElement.value = null
   })
 
-  // 默认渲染一套标准的采购流程模板
-  loadPresetTemplate()
+  try {
+    roleOptions.value = (await getRolesApi()).filter(role => role.enabled)
+  } catch (error) {
+    console.error(error)
+    ElMessage.warning('角色列表加载失败，请稍后重试')
+  }
+
+  if (!await loadServerModel()) {
+    loadPresetTemplate()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -735,6 +755,12 @@ function updateNodeProps() {
   lf.setProperties(selectedElement.value.id, { ...nodeForm.properties })
 }
 
+function updateFieldPermissions() {
+  if (!lf || !selectedElement.value || selectedElement.value.isEdge) return
+  const permissions = Object.fromEntries(formFieldMatrix.value.map(field => [field.key, field.perm]))
+  lf.setProperties(selectedElement.value.id, { fieldPermissions: permissions })
+}
+
 // 更新连线文本与属性
 function updateEdgeText() {
   if (!lf || !selectedElement.value || !selectedElement.value.isEdge) return
@@ -773,7 +799,7 @@ function loadPresetTemplate() {
         x: 520,
         y: 120,
         text: '部门经理审批',
-        properties: { assigneeType: 'role', roleId: 'role-purchase-manager', approveMode: 'or', timeoutHours: 24 }
+        properties: { assigneeType: 'role', roleId: '', approveMode: 'or', timeoutHours: 24 }
       },
       {
         id: 'approver-2',
@@ -781,7 +807,7 @@ function loadPresetTemplate() {
         x: 520,
         y: 320,
         text: '总经理核准',
-        properties: { assigneeType: 'role', roleId: 'role-gm', approveMode: 'and', timeoutHours: 48 }
+        properties: { assigneeType: 'role', roleId: '', approveMode: 'or', timeoutHours: 48 }
       },
       {
         id: 'approver-3',
@@ -789,7 +815,7 @@ function loadPresetTemplate() {
         x: 740,
         y: 220,
         text: '财务付款复核',
-        properties: { assigneeType: 'role', roleId: 'role-finance-leader', approveMode: 'or', timeoutHours: 24 }
+        properties: { assigneeType: 'role', roleId: '', approveMode: 'or', timeoutHours: 24 }
       },
       {
         id: 'end-1',
@@ -943,13 +969,29 @@ function runSimulation() {
 }
 
 // 7. ERP_A 移植核心功能：存草稿 vs 正式发布
-function handleSaveDraft() {
+async function handleSaveDraft() {
   if (!lf) return
-  isDraft.value = true
-  ElMessage.success(`草稿保存成功！当前未发布修改已暂存本地，不影响线上单据执行`)
+  const graphData = (lf.getGraphData() || {}) as Record<string, unknown>
+  try {
+    const id = await saveWorkflowModelDraftApi({
+      id: modelForm.id || undefined,
+      modelCode: modelForm.code,
+      modelName: modelForm.name,
+      category: modelForm.category,
+      refFormCode: modelForm.refFormCode || null,
+      graphData,
+      globalConfig: { ...globalSettings },
+      isActive: true
+    })
+    modelForm.id = id
+    isDraft.value = true
+    ElMessage.success('草稿保存成功')
+  } catch (error) {
+    console.error(error)
+  }
 }
 
-function handlePublishModel() {
+async function handlePublishModel() {
   if (!lf) return
   const graphData = (lf.getGraphData() || {}) as any
   const nodes = (graphData.nodes || []) as any[]
@@ -965,15 +1007,50 @@ function handlePublishModel() {
     return
   }
 
-  ElMessageBox.confirm(`确认将流程模型【${modelForm.name}】正式发布上线吗？发布后将成为生效的主版本并生效至对应业务单据。`, '发布提示', {
-    confirmButtonText: '确定发布',
-    cancelButtonText: '取消',
-    type: 'success'
-  }).then(() => {
+  try {
+    await ElMessageBox.confirm(`确认将流程模型【${modelForm.name}】正式发布上线吗？`, '发布提示', {
+      confirmButtonText: '确定发布',
+      cancelButtonText: '取消',
+      type: 'success'
+    })
+    if (!modelForm.id || isDraft.value) {
+      await handleSaveDraft()
+    }
+    if (!modelForm.id) return
+    const result = await publishWorkflowModelApi(modelForm.id)
     isDraft.value = false
-    modelForm.version = 'v1.1.0'
-    ElMessage.success(`流程模型【${modelForm.name}】已成功发布！最新版本: ${modelForm.version}`)
-  })
+    modelForm.version = result.version
+    ElMessage.success(`发布成功，版本 ${result.version}`)
+  } catch (error: any) {
+    if (error !== 'cancel' && error !== 'close') console.error(error)
+  }
+}
+
+async function loadServerModel(): Promise<boolean> {
+  if (!lf) return false
+  try {
+    const result = await getWorkflowModelsApi({
+      pageIndex: 1,
+      pageSize: 20,
+      keyword: modelForm.code
+    })
+    const model = result.items.find(item => item.modelCode === modelForm.code)
+    if (!model) return false
+
+    modelForm.id = model.id
+    modelForm.name = model.modelName
+    modelForm.code = model.modelCode
+    modelForm.category = model.category
+    modelForm.version = model.version
+    modelForm.refFormCode = model.refFormCode || ''
+    if (model.globalConfig) Object.assign(globalSettings, model.globalConfig)
+    lf.render(model.graphData as any)
+    isDraft.value = !model.isPublished || (!!model.updatedAt && (!model.publishedAt || model.updatedAt > model.publishedAt))
+    return true
+  } catch (error) {
+    console.error(error)
+    return false
+  }
 }
 
 // 8. 查看图数据

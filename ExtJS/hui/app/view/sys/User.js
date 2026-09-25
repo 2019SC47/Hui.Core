@@ -12,16 +12,21 @@ Ext.define('Hui.view.sys.User', {
 
     controller: 'sysUser',
 
-    // store / proxy 的字面量 listeners 不会按方法名解析到 ViewController，必须显式挂 scope
+    // store / proxy 的字面量 listeners 不会按方法名解析到 ViewController，必须显式挂 scope；
+    // 且 Ext 7 的 exception 事件只由 proxy 抛出，Store 上没有
     initComponent: function () {
         var me = this,
-            controller = me.getController();
+            controller = me.getController(),
+            store = me.lookupReference('userGrid').getStore();
 
         me.callParent(arguments);
 
-        me.lookupReference('userGrid').getStore().on({
+        store.on({
             scope: controller,
-            load: 'onLoadSuccess',
+            load: 'onLoad'
+        });
+        store.getProxy().on({
+            scope: controller,
             exception: 'onLoadException'
         });
     },

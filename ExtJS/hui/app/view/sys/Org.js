@@ -148,7 +148,7 @@ Ext.define('Hui.view.sys.Org', {
                 xtype: 'textareafield',
                 name: 'remark',
                 fieldLabel: '备注',
-                rows: 3
+                height: 66
             }]
         }],
         dockedItems: [{

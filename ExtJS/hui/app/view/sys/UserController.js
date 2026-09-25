@@ -32,18 +32,16 @@ Ext.define('Hui.view.sys.UserController', {
         store.loadPage(store.currentPage);
     },
 
-    onLoadSuccess: function () {
-        this.hideLoadError();
+    // 读操作失败时 Store 仍会 fire load，只有 successful 为 true 才清掉错误提示
+    onLoad: function (store, records, successful) {
+        if (successful) {
+            this.hideLoadError();
+        }
     },
 
-    // store 的 exception 事件参数形态随 Ext 版本有差异，按形状挑出 response 再统一转错误体
-    onLoadException: function () {
-        var args = Array.prototype.slice.call(arguments),
-            response = Ext.Array.findBy(args, function (item) {
-                return item && item.status !== undefined && item.responseText !== undefined;
-            });
-
-        this.showLoadError(Hui.util.Api.buildError(response || {status: 0}));
+    // proxy 的 exception 事件签名为 (proxy, response, operation)
+    onLoadException: function (proxy, response) {
+        this.showLoadError(Hui.util.Api.buildError(response));
     },
 
     showLoadError: function (error) {
@@ -162,7 +160,7 @@ Ext.define('Hui.view.sys.UserController', {
                     xtype: 'textareafield',
                     name: 'remark',
                     fieldLabel: '备注',
-                    rows: 3
+                    height: 66
                 }]
             }],
             buttons: [{

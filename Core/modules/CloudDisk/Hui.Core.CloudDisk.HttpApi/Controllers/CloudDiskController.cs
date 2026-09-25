@@ -62,6 +62,43 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
         return NoContent();
     }
 
+    [HttpGet("recycle-bin")]
+    public Task<List<DiskEntryDto>> GetRecycleBinAsync() => service.GetRecycleBinAsync(GetUserId());
+
+    [HttpPost("recycle-bin/{id:guid}/restore")]
+    public async Task<IActionResult> RestoreAsync(Guid id)
+    {
+        await service.RestoreAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("recycle-bin/{id:guid}")]
+    public async Task<IActionResult> PermanentlyDeleteAsync(Guid id)
+    {
+        await service.PermanentlyDeleteAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("recycle-bin")]
+    public async Task<IActionResult> EmptyRecycleBinAsync()
+    {
+        await service.EmptyRecycleBinAsync(GetUserId());
+        return NoContent();
+    }
+
+    [HttpPost("shares")]
+    public Task<DiskShareDto> CreateShareAsync(CreateDiskShareInput input) => service.CreateShareAsync(input, GetUserId());
+
+    [HttpGet("shares")]
+    public Task<List<DiskShareDto>> GetSharesAsync() => service.GetSharesAsync(GetUserId());
+
+    [HttpDelete("shares/{id:guid}")]
+    public async Task<IActionResult> RevokeShareAsync(Guid id)
+    {
+        await service.RevokeShareAsync(id, GetUserId());
+        return NoContent();
+    }
+
     [HttpGet("usage")]
     public Task<DiskUsageDto> GetUsageAsync() => service.GetUsageAsync(GetUserId());
 
@@ -69,5 +106,22 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
         return Guid.TryParse(value, out var id) ? id : throw new UnauthorizedAccessException();
+    }
+}
+
+[ApiController]
+[AllowAnonymous]
+[Route("api/v1/disk/public")]
+public class PublicCloudDiskController(CloudDiskService service) : AbpControllerBase
+{
+    [HttpGet("{token}")]
+    public Task<PublicDiskShareDto> GetShareAsync(string token, Guid? parentId) =>
+        service.GetPublicShareAsync(token, parentId);
+
+    [HttpGet("{token}/files/{id:guid}/content")]
+    public async Task<IActionResult> DownloadAsync(string token, Guid id)
+    {
+        var file = await service.OpenSharedReadAsync(token, id);
+        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: false);
     }
 }

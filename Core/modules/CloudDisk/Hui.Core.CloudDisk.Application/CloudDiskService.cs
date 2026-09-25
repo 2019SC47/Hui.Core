@@ -2,6 +2,7 @@ using Hui.Core.CloudDisk.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Storage.Files;
 using Microsoft.Extensions.Options;
+using System.Security.Cryptography;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
@@ -18,7 +19,7 @@ public sealed class CloudDiskService(
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
     {
         var rows = await db.Queryable<DiskEntry>()
-            .Where(x => x.UserId == userId && x.ParentId == parentId)
+            .Where(x => x.UserId == userId && x.ParentId == parentId && x.DeletedAt == null)
             .OrderBy(x => x.EntryType)
             .OrderBy(x => x.Name)
             .ToListAsync();
@@ -130,37 +131,78 @@ public sealed class CloudDiskService(
         return (stream, entry.Name, entry.ContentType ?? "application/octet-stream");
     }
 
-    public async Task DeleteAsync(Guid id, Guid userId)
+    public Task DeleteAsync(Guid id, Guid userId) => RecycleAsync(id, userId);
+
+    public async Task RecycleAsync(Guid id, Guid userId)
     {
         var entry = await GetOwnedEntryAsync(id, userId);
         var rows = await db.Queryable<DiskEntry>()
-            .Where(x => x.UserId == userId)
+            .Where(x => x.UserId == userId && x.DeletedAt == null)
             .ToListAsync();
+        var ids = GetSubtreeIds(rows, entry.Id);
+        var now = DateTime.UtcNow;
+        await db.Updateable<DiskEntry>()
+            .SetColumns(x => new DiskEntry { DeletedAt = now, RecycleRootId = entry.Id, UpdatedAt = now })
+            .Where(x => x.UserId == userId && ids.Contains(x.Id) && x.DeletedAt == null)
+            .ExecuteCommandAsync();
+        await db.Deleteable<DiskShare>().Where(x => x.OwnerId == userId && ids.Contains(x.EntryId)).ExecuteCommandAsync();
+    }
 
-        var ids = new HashSet<Guid> { entry.Id };
-        if (entry.EntryType == DiskEntryTypes.Folder)
+    public async Task<List<DiskEntryDto>> GetRecycleBinAsync(Guid userId)
+    {
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.DeletedAt != null && x.RecycleRootId == x.Id)
+            .OrderBy(x => x.DeletedAt, OrderByType.Desc)
+            .ToListAsync();
+        return rows.Select(ToDto).ToList();
+    }
+
+    public async Task RestoreAsync(Guid id, Guid userId)
+    {
+        var root = await db.Queryable<DiskEntry>()
+            .Where(x => x.Id == id && x.UserId == userId && x.DeletedAt != null && x.RecycleRootId == id)
+            .FirstAsync() ?? throw new UserFriendlyException("回收站条目不存在。");
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.RecycleRootId == id)
+            .ToListAsync();
+        if (rows.Count == 0) throw new UserFriendlyException("回收站条目不存在。");
+
+        Guid? targetParentId = null;
+        if (root.ParentId.HasValue && await db.Queryable<DiskEntry>().AnyAsync(x =>
+                x.Id == root.ParentId.Value && x.UserId == userId && x.EntryType == DiskEntryTypes.Folder && x.DeletedAt == null))
+            targetParentId = root.ParentId;
+
+        await EnsureNameAvailableAsync(userId, targetParentId, root.Name, root.Id);
+        var now = DateTime.UtcNow;
+        if (root.ParentId != targetParentId)
         {
-            var pending = new Queue<Guid>();
-            pending.Enqueue(entry.Id);
-            while (pending.Count > 0)
-            {
-                var currentParentId = pending.Dequeue();
-                foreach (var child in rows.Where(x => x.ParentId == currentParentId))
-                {
-                    if (!ids.Add(child.Id)) continue;
-                    if (child.EntryType == DiskEntryTypes.Folder) pending.Enqueue(child.Id);
-                }
-            }
+            await db.Updateable<DiskEntry>()
+                .SetColumns(x => new DiskEntry { ParentId = targetParentId })
+                .Where(x => x.Id == root.Id && x.UserId == userId)
+                .ExecuteCommandAsync();
         }
+        await db.Updateable<DiskEntry>()
+            .SetColumns(x => new DiskEntry { DeletedAt = null, RecycleRootId = null, UpdatedAt = now })
+            .Where(x => x.UserId == userId && x.RecycleRootId == id)
+            .ExecuteCommandAsync();
+    }
 
-        var files = rows.Where(x => ids.Contains(x.Id) && x.EntryType == DiskEntryTypes.File).ToList();
-        await db.Deleteable<DiskEntry>().Where(x => ids.Contains(x.Id) && x.UserId == userId).ExecuteCommandAsync();
+    public async Task PermanentlyDeleteAsync(Guid id, Guid userId)
+    {
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.RecycleRootId == id && x.DeletedAt != null)
+            .ToListAsync();
+        if (rows.Count == 0 || rows.All(x => x.Id != id)) throw new UserFriendlyException("回收站条目不存在。");
+        await DeletePhysicalRowsAsync(rows, userId);
+    }
 
-        foreach (var file in files)
-        {
-            if (!string.IsNullOrWhiteSpace(file.FtpPath) && !string.IsNullOrWhiteSpace(file.StoredName))
-                await ftp.DeleteAsync(file.FtpPath, file.StoredName);
-        }
+    public async Task EmptyRecycleBinAsync(Guid userId)
+    {
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.DeletedAt != null)
+            .ToListAsync();
+        if (rows.Count == 0) return;
+        await DeletePhysicalRowsAsync(rows, userId);
     }
 
     public async Task RenameAsync(Guid id, RenameDiskEntryInput input, Guid userId)
@@ -193,7 +235,7 @@ public sealed class CloudDiskService(
     public async Task<DiskUsageDto> GetUsageAsync(Guid userId)
     {
         var files = await db.Queryable<DiskEntry>()
-            .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.File)
+            .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.File && x.DeletedAt == null)
             .Select(x => new { x.FileSize })
             .ToListAsync();
         return new DiskUsageDto
@@ -203,29 +245,110 @@ public sealed class CloudDiskService(
         };
     }
 
+    public async Task<DiskShareDto> CreateShareAsync(CreateDiskShareInput input, Guid userId)
+    {
+        var entry = await GetOwnedEntryAsync(input.EntryId, userId);
+        if (input.ExpireHours is <= 0 or > 8760)
+            throw new UserFriendlyException("分享有效期必须在 1 小时到 365 天之间。");
+
+        var now = DateTime.UtcNow;
+        var share = new DiskShare
+        {
+            Id = IdGenerator.New(),
+            EntryId = entry.Id,
+            OwnerId = userId,
+            Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant(),
+            ExpiresAt = input.ExpireHours.HasValue ? now.AddHours(input.ExpireHours.Value) : null,
+            CreatedAt = now
+        };
+        await db.Insertable(share).ExecuteCommandAsync();
+        return ToShareDto(share, entry);
+    }
+
+    public async Task<List<DiskShareDto>> GetSharesAsync(Guid userId)
+    {
+        var shares = await db.Queryable<DiskShare>()
+            .Where(x => x.OwnerId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .ToListAsync();
+        if (shares.Count == 0) return [];
+        var entryIds = shares.Select(x => x.EntryId).Distinct().ToList();
+        var entries = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && entryIds.Contains(x.Id))
+            .ToListAsync();
+        var entryMap = entries.ToDictionary(x => x.Id);
+        return shares.Where(x => entryMap.ContainsKey(x.EntryId))
+            .Select(x => ToShareDto(x, entryMap[x.EntryId]))
+            .ToList();
+    }
+
+    public Task RevokeShareAsync(Guid id, Guid userId) =>
+        db.Deleteable<DiskShare>().Where(x => x.Id == id && x.OwnerId == userId).ExecuteCommandAsync();
+
+    public async Task<PublicDiskShareDto> GetPublicShareAsync(string token, Guid? parentId)
+    {
+        var share = await GetValidShareAsync(token);
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == share.OwnerId && x.DeletedAt == null)
+            .ToListAsync();
+        var map = rows.ToDictionary(x => x.Id);
+        if (!map.TryGetValue(share.EntryId, out var root)) throw new UserFriendlyException("分享内容已不存在。");
+
+        var entries = new List<DiskEntry>();
+        if (root.EntryType == DiskEntryTypes.Folder)
+        {
+            var browseParentId = parentId ?? root.Id;
+            if (!IsWithinShare(map, root.Id, browseParentId)) throw new UserFriendlyException("分享目录不存在。");
+            entries = rows.Where(x => x.ParentId == browseParentId).OrderBy(x => x.EntryType).ThenBy(x => x.Name).ToList();
+        }
+
+        return new PublicDiskShareDto
+        {
+            Token = share.Token,
+            Root = ToPublicDto(root, share.Token),
+            Entries = entries.Select(x => ToPublicDto(x, share.Token)).ToList(),
+            ExpiresAt = share.ExpiresAt
+        };
+    }
+
+    public async Task<(Stream Stream, string FileName, string ContentType)> OpenSharedReadAsync(string token, Guid entryId)
+    {
+        var share = await GetValidShareAsync(token);
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == share.OwnerId && x.DeletedAt == null)
+            .ToListAsync();
+        var map = rows.ToDictionary(x => x.Id);
+        if (!map.TryGetValue(entryId, out var entry) || !IsWithinShare(map, share.EntryId, entryId))
+            throw new UserFriendlyException("分享文件不存在。");
+        if (entry.EntryType != DiskEntryTypes.File || string.IsNullOrWhiteSpace(entry.FtpPath) || string.IsNullOrWhiteSpace(entry.StoredName))
+            throw new UserFriendlyException("分享文件不存在。");
+        var stream = await ftp.OpenReadAsync(entry.FtpPath, entry.StoredName);
+        return (stream, entry.Name, entry.ContentType ?? "application/octet-stream");
+    }
+
     private async Task<DiskEntry> GetOwnedEntryAsync(Guid id, Guid userId) =>
-        await db.Queryable<DiskEntry>().Where(x => x.Id == id && x.UserId == userId).FirstAsync()
+        await db.Queryable<DiskEntry>().Where(x => x.Id == id && x.UserId == userId && x.DeletedAt == null).FirstAsync()
         ?? throw new UserFriendlyException("网盘条目不存在。");
 
     private async Task ValidateParentAsync(Guid userId, Guid? parentId)
     {
         if (!parentId.HasValue) return;
         if (!await db.Queryable<DiskEntry>().AnyAsync(x =>
-            x.Id == parentId.Value && x.UserId == userId && x.EntryType == DiskEntryTypes.Folder))
+            x.Id == parentId.Value && x.UserId == userId && x.EntryType == DiskEntryTypes.Folder && x.DeletedAt == null))
             throw new UserFriendlyException("目标目录不存在。");
     }
 
     private async Task EnsureNameAvailableAsync(Guid userId, Guid? parentId, string name, Guid? excludeId)
     {
         if (await db.Queryable<DiskEntry>().AnyAsync(x =>
-            x.UserId == userId && x.ParentId == parentId && x.Name == name && (!excludeId.HasValue || x.Id != excludeId.Value)))
+            x.UserId == userId && x.ParentId == parentId && x.Name == name && x.DeletedAt == null && (!excludeId.HasValue || x.Id != excludeId.Value)))
             throw new UserFriendlyException("当前目录下已存在同名条目。");
     }
 
     private async Task<bool> IsDescendantAsync(Guid userId, Guid rootId, Guid candidateId)
     {
         var rows = await db.Queryable<DiskEntry>()
-            .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.Folder)
+            .Where(x => x.UserId == userId && x.EntryType == DiskEntryTypes.Folder && x.DeletedAt == null)
             .ToListAsync();
         var map = rows.ToDictionary(x => x.Id);
         if (!map.TryGetValue(candidateId, out var current)) return false;
@@ -236,6 +359,59 @@ public sealed class CloudDiskService(
             if (!visited.Add(current.Id)) return true;
             if (!map.TryGetValue(current.ParentId.Value, out var parent)) break;
             current = parent;
+        }
+        return false;
+    }
+
+    private async Task DeletePhysicalRowsAsync(List<DiskEntry> rows, Guid userId)
+    {
+        var ids = rows.Select(x => x.Id).ToList();
+        await db.Deleteable<DiskShare>().Where(x => x.OwnerId == userId && ids.Contains(x.EntryId)).ExecuteCommandAsync();
+        await db.Deleteable<DiskEntry>().Where(x => x.UserId == userId && ids.Contains(x.Id)).ExecuteCommandAsync();
+        foreach (var file in rows.Where(x => x.EntryType == DiskEntryTypes.File))
+        {
+            if (!string.IsNullOrWhiteSpace(file.FtpPath) && !string.IsNullOrWhiteSpace(file.StoredName))
+                await ftp.DeleteAsync(file.FtpPath, file.StoredName);
+        }
+    }
+
+    private async Task<DiskShare> GetValidShareAsync(string token)
+    {
+        var normalized = token.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalized)) throw new UserFriendlyException("分享链接无效。");
+        var share = await db.Queryable<DiskShare>().Where(x => x.Token == normalized).FirstAsync();
+        if (share == null || (share.ExpiresAt.HasValue && share.ExpiresAt.Value <= DateTime.UtcNow))
+            throw new UserFriendlyException("分享链接不存在或已过期。");
+        return share;
+    }
+
+    private static HashSet<Guid> GetSubtreeIds(List<DiskEntry> rows, Guid rootId)
+    {
+        var ids = new HashSet<Guid> { rootId };
+        var queue = new Queue<Guid>();
+        queue.Enqueue(rootId);
+        while (queue.Count > 0)
+        {
+            var parentId = queue.Dequeue();
+            foreach (var child in rows.Where(x => x.ParentId == parentId))
+            {
+                if (!ids.Add(child.Id)) continue;
+                if (child.EntryType == DiskEntryTypes.Folder) queue.Enqueue(child.Id);
+            }
+        }
+        return ids;
+    }
+
+    private static bool IsWithinShare(Dictionary<Guid, DiskEntry> map, Guid rootId, Guid entryId)
+    {
+        if (!map.TryGetValue(rootId, out var root) || !map.TryGetValue(entryId, out var current)) return false;
+        if (rootId == entryId) return true;
+        if (root.EntryType != DiskEntryTypes.Folder) return false;
+        var visited = new HashSet<Guid>();
+        while (current.ParentId.HasValue)
+        {
+            if (current.ParentId.Value == rootId) return true;
+            if (!visited.Add(current.Id) || !map.TryGetValue(current.ParentId.Value, out current)) break;
         }
         return false;
     }
@@ -257,7 +433,29 @@ public sealed class CloudDiskService(
         FileSize = x.FileSize,
         FileHash = x.FileHash,
         ContentUrl = x.EntryType == DiskEntryTypes.File ? $"/api/v1/disk/files/{x.Id}/content" : null,
+        DeletedAt = x.DeletedAt,
         CreatedAt = x.CreatedAt,
         UpdatedAt = x.UpdatedAt
+    };
+
+    private static DiskEntryDto ToPublicDto(DiskEntry x, string token)
+    {
+        var dto = ToDto(x);
+        dto.ContentUrl = x.EntryType == DiskEntryTypes.File
+            ? $"/api/v1/disk/public/{token}/files/{x.Id}/content"
+            : null;
+        return dto;
+    }
+
+    private static DiskShareDto ToShareDto(DiskShare share, DiskEntry entry) => new()
+    {
+        Id = share.Id,
+        EntryId = share.EntryId,
+        EntryName = entry.Name,
+        EntryType = entry.EntryType,
+        Token = share.Token,
+        ShareUrl = $"/api/v1/disk/public/{share.Token}",
+        ExpiresAt = share.ExpiresAt,
+        CreatedAt = share.CreatedAt
     };
 }

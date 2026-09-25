@@ -2,6 +2,8 @@ using Hui.Core.HttpApi.Host.Middleware;
 using Hui.Core.Infrastructure;
 using Hui.Core.Blog;
 using Hui.Core.Blog.Admin;
+using Hui.Core.Forum;
+using Hui.Core.Forum.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -24,7 +26,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(HuiCoreInfrastructureModule),
     typeof(HuiCoreSystemHttpApiModule),
     typeof(BlogHttpApiModule),
-    typeof(BlogAdminHttpApiModule)
+    typeof(BlogAdminHttpApiModule),
+    typeof(ForumHttpApiModule),
+    typeof(ForumAdminHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {

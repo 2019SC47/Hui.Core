@@ -18,7 +18,7 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 x.Title.Contains(input.Keyword!) || x.Summary!.Contains(input.Keyword!))
             .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
             .WhereIF(input.TagId.HasValue, x => SqlFunc.Subqueryable<BlogPostTag>()
-                .Where(t => t.PostId == x.Id && t.TagId == input.TagId.Value).Any())
+                .Where(t => t.PostId == x.Id && t.TagId == input.TagId!.Value).Any())
             .OrderBy(x => x.PublishedAt, OrderByType.Desc)
             .Select(x => new BlogPostDto
             {

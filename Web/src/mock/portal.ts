@@ -352,3 +352,79 @@ export const hotSearchWords: HotSearchWord[] = [
   { id: 7, keyword: '出租屋改造', hot: 890000 },
   { id: 8, keyword: '世界杯预选赛', hot: 640000 },
 ];
+
+const avatarColors = ['#fb7299', '#23ade5', '#23c5a0', '#f5a623', '#a06df2', '#ff8c69'];
+
+export const messages: MessageItem[] = [
+  { id: 1, type: 'reply', from: '测试小姐姐', color: avatarColors[0], content: '写得太好了，学到了！', time: '10分钟前', unread: true },
+  { id: 2, type: 'reply', from: '前端一锅粥', color: avatarColors[1], content: '感谢分享，已三连支持。', time: '2小时前', unread: true },
+  { id: 3, type: 'reply', from: '算法小白菜', color: avatarColors[2], content: '请问 NAS 那期有计划出续集吗？', time: '昨天', unread: false },
+  { id: 4, type: 'mention', from: '卷王观察日记', color: avatarColors[3], content: '在动态中提到了你：看看这个思路', time: '30分钟前', unread: true },
+  { id: 5, type: 'mention', from: '番剧考古队', color: avatarColors[4], content: '在评论区 @ 了你', time: '5小时前', unread: false },
+  { id: 6, type: 'mention', from: '剪辑小作坊', color: avatarColors[5], content: '在视频简介中 @ 了你', time: '昨天', unread: false },
+  { id: 7, type: 'like', from: '猫咪研究协会', color: avatarColors[1], content: '赞了你的评论', time: '1小时前', unread: true },
+  { id: 8, type: 'like', from: 'Bug 制造机', color: avatarColors[0], content: '赞了你的动态', time: '8小时前', unread: false },
+  { id: 9, type: 'like', from: '知识充电站', color: avatarColors[2], content: '赞了你的投稿', time: '前天', unread: false },
+  { id: 10, type: 'system', from: '系统通知', color: avatarColors[3], content: '你的账号已开启登录二次验证', time: '昨天', unread: false },
+  { id: 11, type: 'system', from: '系统公告', color: avatarColors[4], content: 'PEMS 门户 v0.2 上线：新增消息中心、动态、历史等模块', time: '3天前', unread: false },
+  { id: 12, type: 'system', from: '创作中心', color: avatarColors[5], content: '你的视频「当程序员决定自己动手做一个门户网站」进入热门榜单', time: '3天前', unread: false },
+];
+
+export const dynamics: DynamicItem[] = [
+  { id: 1, up: '技术胖不胖', color: avatarColors[0], action: '投稿了视频', time: '25分钟前', content: '从零开始的手写门户，这一期把顶栏和 banner 全部拿下。', videoTitle: '当程序员决定自己动手做一个门户网站', videoCover: makeCover(1), playCount: 152000 },
+  { id: 2, up: '深夜食堂主理人', color: avatarColors[1], action: '发布了动态', time: '1小时前', content: '今晚直播手冲咖啡，从一颗豆子讲到一个杯子，欢迎来聊。' },
+  { id: 3, up: '游戏日报菌', color: avatarColors[2], action: '投稿了视频', time: '3小时前', content: '低配手机也能满星，这期把配队思路一次讲清楚。', videoTitle: '原神深渊满星速通：低配手机也能打', videoCover: makeCover(2), playCount: 318000 },
+  { id: 4, up: '猫咪研究协会', color: avatarColors[3], action: '发布了动态', time: '6小时前', content: '猫：这个键盘是我的了。配图九张，都放在评论区。' },
+  { id: 5, up: '乐理补习班', color: avatarColors[4], action: '投稿了视频', time: '昨天', content: '把评论区的故事写成了歌，感谢每一位投稿故事的朋友。', videoTitle: '把网易云评论区写成了这首歌', videoCover: makeCover(3), playCount: 426000 },
+  { id: 6, up: '不加班研究所', color: avatarColors[5], action: '发布了动态', time: '昨天', content: '周五下班调研：82% 的同学表示"再说一遍就真加班了"。' },
+  { id: 7, up: '番剧考古队', color: avatarColors[0], action: '投稿了视频', time: '2天前', content: '十年前的神作为什么现在看依然能打？画面、剧本、演出三个维度拆给你看。', videoTitle: '旧番考古：为什么它过了十年还是神作', videoCover: makeCover(4), playCount: 98600 },
+  { id: 8, up: '生活妙招铺子', color: avatarColors[1], action: '发布了动态', time: '2天前', content: '搬家整理出 40 件"以后肯定会用到"的东西，事实证明一次都没用到。' },
+];
+
+export const histories: HistoryItem[] = [
+  { id: 1, title: '当程序员决定自己动手做一个门户网站', cover: makeCover(1), up: '技术胖不胖', progress: 68, watchedAt: '今天 12:30' },
+  { id: 2, title: '黑神话第一章全收集：新手也能照抄的路线', cover: makeCover(5), up: '游戏日报菌', progress: 34, watchedAt: '今天 11:02' },
+  { id: 3, title: '10 分钟看懂登录态刷新是怎么工作的', cover: makeCover(6), up: '知识充电站', progress: 100, watchedAt: '昨天 21:08' },
+  { id: 4, title: '一人食：15 分钟做出深夜食堂同款', cover: makeCover(8), up: '深夜食堂主理人', progress: 52, watchedAt: '昨天 19:45' },
+  { id: 5, title: '出租屋改造：花 800 块住出高级感', cover: makeCover(9), up: '生活妙招铺子', progress: 21, watchedAt: '昨天 18:20' },
+  { id: 6, title: '《星际穿越》里的黑洞到底有多真实', cover: makeCover(10), up: '知识充电站', progress: 87, watchedAt: '9月24日' },
+  { id: 7, title: 'Vue3 源码漫谈：响应式系统 30 行核心', cover: makeCover(17), up: '前端一锅粥', progress: 45, watchedAt: '9月24日' },
+  { id: 8, title: '机械键盘轴体横评：青轴真的吵吗', cover: makeCover(27), up: '数码测评室', progress: 12, watchedAt: '9月23日' },
+  { id: 9, title: '零基础爵士舞，三个月能跳成什么样', cover: makeCover(32), up: '键盘上的舞者', progress: 76, watchedAt: '9月23日' },
+  { id: 10, title: '深夜泡面的一百种做法', cover: makeCover(35), up: '厨房杀手改造中', progress: 90, watchedAt: '9月22日' },
+];
+
+export const favFolders: FavFolder[] = [
+  { id: 1, name: '默认收藏夹', count: 12, cover: makeCover(11) },
+  { id: 2, name: '前端技术', count: 8, cover: makeCover(12) },
+  { id: 3, name: '想看的番剧', count: 5, cover: makeCover(13) },
+];
+
+export const favVideos: FavVideo[] = [
+  { id: 1, title: 'Vue3 源码漫谈：响应式系统 30 行核心', cover: makeCover(14), up: '前端一锅粥' },
+  { id: 2, title: '自组 NAS：省钱 80% 的家庭数据中心', cover: makeCover(15), up: '技术胖不胖' },
+];
+
+export const vipBenefits: VipBenefit[] = [
+  { id: 1, icon: 'quality', title: '专属画质', desc: '4K / 杜比视界 / 108P60 最高档画质解锁' },
+  { id: 2, icon: 'content', title: '专属影剧', desc: '大会员专享番剧、纪录片、电影免费看' },
+  { id: 3, icon: 'emoji', title: '专属表情', desc: '会员限定表情包随心使用' },
+  { id: 4, icon: 'badge', title: '身份铭牌', desc: '评论区专属大会员铭牌标识' },
+  { id: 5, icon: 'decorate', title: '空间装扮', desc: '专属主页皮肤与动态头像框' },
+  { id: 6, icon: 'discount', title: '购物优惠', desc: '会员购专属折扣与每月免单券' },
+];
+
+export const creatorStats: CreatorStats = {
+  playCount: 1285600,
+  fanCount: 23400,
+  likeCount: 89600,
+  coinCount: 15200,
+};
+
+export const creatorVideos: CreatorVideo[] = [
+  { id: 1, title: '当程序员决定自己动手做一个门户网站', playCount: 152000, likeCount: 12400, status: '已发布' },
+  { id: 2, title: 'Vue3 源码漫谈：响应式系统 30 行核心', playCount: 98600, likeCount: 8300, status: '已发布' },
+  { id: 3, title: '自组 NAS：省钱 80% 的家庭数据中心', playCount: 76200, likeCount: 6100, status: '已发布' },
+  { id: 4, title: '10 分钟看懂登录态刷新是怎么工作的', playCount: 0, likeCount: 0, status: '审核中' },
+  { id: 5, title: 'CPU 是怎么跑起来的？画给你看（草稿）', playCount: 0, likeCount: 0, status: '草稿' },
+];

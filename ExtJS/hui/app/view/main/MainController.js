@@ -112,9 +112,12 @@ Ext.define('Hui.view.main.MainController', {
             exist = Ext.getCmp(tabId),
             view;
 
+        console.log('[debug] openMenu', tabId, 'exist:', !!exist, 'cls:', menu.component, Ext.ClassManager.isCreated(menu.component));
+
         if (exist) {
             tabPanel.setActiveTab(exist);
         } else {
+          try {
             if (menu.component && Ext.ClassManager.isCreated(menu.component)) {
                 view = Ext.create(menu.component, {
                     id: tabId,
@@ -135,6 +138,10 @@ Ext.define('Hui.view.main.MainController', {
             }
             tabPanel.add(view);
             tabPanel.setActiveTab(view);
+            console.log('[debug] tab added', tabPanel.items.getCount());
+          } catch (e) {
+            console.log('[debug] openMenu EXCEPTION: ' + e.message + ' | ' + e.stack);
+          }
         }
         me.syncHistory(menu.route);
     },

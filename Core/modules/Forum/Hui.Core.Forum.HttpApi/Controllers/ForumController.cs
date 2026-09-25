@@ -1,0 +1,68 @@
+using Hui.Core.Forum.Topics;
+using Hui.Core.Paging;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc;
+
+namespace Hui.Core.Forum.Controllers;
+
+[ApiController]
+[Route("api/v1/forum")]
+public class ForumController(ForumService service) : AbpControllerBase
+{
+    [HttpGet("boards")]
+    public Task<List<ForumBoardDto>> GetBoardsAsync() => service.GetBoardsAsync();
+
+    [HttpGet("topics")]
+    public Task<PageResult<ForumTopicDto>> GetTopicsAsync([FromQuery] ForumTopicQuery input) => service.GetTopicsAsync(input);
+
+    [HttpGet("topics/{id:guid}")]
+    public async Task<ActionResult<ForumTopicDetailDto>> GetTopicAsync(Guid id)
+    {
+        var topic = await service.GetTopicAsync(id, TryGetUserId());
+        return topic == null ? NotFound() : Ok(topic);
+    }
+
+    [Authorize]
+    [HttpPost("topics/save")]
+    public Task<Guid> SaveTopicAsync(SaveForumTopicInput input) => service.SaveTopicAsync(input, GetUserId());
+
+    [Authorize]
+    [HttpDelete("topics/{id:guid}")]
+    public async Task<IActionResult> DeleteTopicAsync(Guid id)
+    {
+        await service.DeleteTopicAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [HttpGet("topics/{topicId:guid}/replies")]
+    public Task<List<ForumReplyDto>> GetRepliesAsync(Guid topicId) => service.GetRepliesAsync(topicId);
+
+    [Authorize]
+    [HttpPost("topics/{topicId:guid}/replies")]
+    public Task<Guid> AddReplyAsync(Guid topicId, AddForumReplyInput input) => service.AddReplyAsync(topicId, input, GetUserId());
+
+    [Authorize]
+    [HttpDelete("replies/{id:guid}")]
+    public async Task<IActionResult> DeleteReplyAsync(Guid id)
+    {
+        await service.DeleteReplyAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("topics/{topicId:guid}/like")]
+    public Task<ToggleForumResultDto> ToggleLikeAsync(Guid topicId) => service.ToggleLikeAsync(topicId, GetUserId());
+
+    [Authorize]
+    [HttpPost("topics/{topicId:guid}/favorite")]
+    public Task<ToggleForumResultDto> ToggleFavoriteAsync(Guid topicId) => service.ToggleFavoriteAsync(topicId, GetUserId());
+
+    private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
+
+    private Guid? TryGetUserId()
+    {
+        var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(value, out var userId) ? userId : null;
+    }
+}

@@ -21,7 +21,7 @@ Authorization: Bearer <accessToken>
 ### 列表
 
 ```http
-GET /api/v1/system/users?pageIndex=1&pageSize=20&keyword=&state=
+GET /api/v1/admin/system/users?pageIndex=1&pageSize=20&keyword=&state=
 ```
 
 返回：
@@ -40,7 +40,7 @@ GET /api/v1/system/users?pageIndex=1&pageSize=20&keyword=&state=
 ### 详情
 
 ```http
-GET /api/v1/system/users/{id}
+GET /api/v1/admin/system/users/{id}
 ```
 
 详情额外返回：
@@ -60,7 +60,7 @@ GET /api/v1/system/users/{id}
 ### 新增 / 修改
 
 ```http
-POST /api/v1/system/users/save
+POST /api/v1/admin/system/users/save
 ```
 
 新增时 `id` 不传，修改时传 `id`。
@@ -93,7 +93,7 @@ POST /api/v1/system/users/save
 ### 删除
 
 ```http
-DELETE /api/v1/system/users/{id}
+DELETE /api/v1/admin/system/users/{id}
 ```
 
 用户、用户资料、角色关系、组织关系、附加账号、Refresh Token 一起物理删除。
@@ -103,7 +103,7 @@ DELETE /api/v1/system/users/{id}
 ### 查询组织树数据
 
 ```http
-GET /api/v1/system/orgs
+GET /api/v1/admin/system/orgs
 ```
 
 接口返回平铺列表，前端按 `parentId` 自己组树。
@@ -124,7 +124,7 @@ remark
 ### 保存
 
 ```http
-POST /api/v1/system/orgs/save
+POST /api/v1/admin/system/orgs/save
 ```
 
 ```json
@@ -143,7 +143,7 @@ POST /api/v1/system/orgs/save
 ### 删除
 
 ```http
-DELETE /api/v1/system/orgs/{id}
+DELETE /api/v1/admin/system/orgs/{id}
 ```
 
 存在子组织或关联用户时不允许删除。
@@ -153,7 +153,7 @@ DELETE /api/v1/system/orgs/{id}
 ### 角色列表
 
 ```http
-GET /api/v1/system/roles
+GET /api/v1/admin/system/roles
 ```
 
 返回每个角色时直接带：
@@ -168,7 +168,7 @@ permCodes
 ### 固定角色列表
 
 ```http
-GET /api/v1/system/roles/fixed
+GET /api/v1/admin/system/roles/fixed
 ```
 
 固定角色由后端代码定义，后台只负责把系统角色绑定到固定角色，不新增固定角色。
@@ -176,7 +176,7 @@ GET /api/v1/system/roles/fixed
 ### 保存
 
 ```http
-POST /api/v1/system/roles/save
+POST /api/v1/admin/system/roles/save
 ```
 
 ```json
@@ -199,7 +199,7 @@ POST /api/v1/system/roles/save
 ### 删除
 
 ```http
-DELETE /api/v1/system/roles/{id}
+DELETE /api/v1/admin/system/roles/{id}
 ```
 
 仍有关联用户时不允许删除。
@@ -209,9 +209,9 @@ DELETE /api/v1/system/roles/{id}
 ### 字典类型
 
 ```http
-GET /api/v1/system/dicts/types
-POST /api/v1/system/dicts/type/save
-DELETE /api/v1/system/dicts/type/{id}
+GET /api/v1/admin/system/dicts/types
+POST /api/v1/admin/system/dicts/type/save
+DELETE /api/v1/admin/system/dicts/type/{id}
 ```
 
 保存示例：
@@ -230,9 +230,9 @@ DELETE /api/v1/system/dicts/type/{id}
 ### 字典项
 
 ```http
-GET /api/v1/system/dicts/items?typeId={typeId}
-POST /api/v1/system/dicts/item/save
-DELETE /api/v1/system/dicts/item/{id}
+GET /api/v1/admin/system/dicts/items?typeId={typeId}
+POST /api/v1/admin/system/dicts/item/save
+DELETE /api/v1/admin/system/dicts/item/{id}
 ```
 
 保存示例：
@@ -273,25 +273,25 @@ uniapp  UniApp
 系统列表：
 
 ```http
-GET /api/v1/system/menus/systems
+GET /api/v1/admin/system/menus/systems
 ```
 
 指定系统平铺菜单：
 
 ```http
-GET /api/v1/system/menus?systemCode=admin
+GET /api/v1/admin/system/menus?systemCode=admin
 ```
 
 指定系统完整菜单树，供后台维护：
 
 ```http
-GET /api/v1/system/menus/tree?systemCode=admin
+GET /api/v1/admin/system/menus/tree?systemCode=admin
 ```
 
 当前登录用户可见菜单树：
 
 ```http
-GET /api/v1/system/menus/my-tree?systemCode=admin
+GET /api/v1/admin/system/menus/my-tree?systemCode=admin
 ```
 
 保存菜单必须传 `systemCode`：
@@ -321,25 +321,25 @@ GET /api/v1/system/menus/my-tree?systemCode=admin
 菜单：
 
 ```http
-GET    /api/v1/system/menus
-POST   /api/v1/system/menus/save
-DELETE /api/v1/system/menus/{id}
+GET    /api/v1/admin/system/menus
+POST   /api/v1/admin/system/menus/save
+DELETE /api/v1/admin/system/menus/{id}
 ```
 
 菜单按钮：
 
 ```http
-GET    /api/v1/system/menus/{menuId}/buttons
-POST   /api/v1/system/menus/buttons/save
-DELETE /api/v1/system/menus/buttons/{id}
+GET    /api/v1/admin/system/menus/{menuId}/buttons
+POST   /api/v1/admin/system/menus/buttons/save
+DELETE /api/v1/admin/system/menus/buttons/{id}
 ```
 
 功能动作：
 
 ```http
-GET    /api/v1/system/menus/actions?menuId={menuId}
-POST   /api/v1/system/menus/actions/save
-DELETE /api/v1/system/menus/actions/{id}
+GET    /api/v1/admin/system/menus/actions?menuId={menuId}
+POST   /api/v1/admin/system/menus/actions/save
+DELETE /api/v1/admin/system/menus/actions/{id}
 ```
 
 菜单、按钮、功能动作的 `code` 直接作为动态权限编码，前端不要再维护第二套权限名称。
@@ -351,8 +351,8 @@ DELETE /api/v1/system/menus/actions/{id}
 API 动作由后端启动时自动扫描同步，AdminWeb 不负责新增。
 
 ```http
-GET  /api/v1/system/api-actions
-POST /api/v1/system/api-actions/save
+GET  /api/v1/admin/system/api-actions
+POST /api/v1/admin/system/api-actions/save
 ```
 
 保存示例：

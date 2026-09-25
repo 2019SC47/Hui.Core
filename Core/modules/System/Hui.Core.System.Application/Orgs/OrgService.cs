@@ -23,6 +23,10 @@ public sealed class OrgService(ISqlSugarClient db) : ITransientDependency
         {
             throw new UserFriendlyException("组织不能选择自己作为父级。");
         }
+        if (input.Id.HasValue && input.ParentId.HasValue && await IsDescendantAsync(id, input.ParentId.Value))
+        {
+            throw new UserFriendlyException("不能把组织移动到自己的下级组织。");
+        }
 
         if (await db.Queryable<SOrg>().Where(x => x.Id != id && x.Code == input.Code).AnyAsync())
         {
@@ -56,6 +60,23 @@ public sealed class OrgService(ISqlSugarClient db) : ITransientDependency
         if (await db.Queryable<SUserOrg>().Where(x => x.OrgId == id).AnyAsync())
             throw new UserFriendlyException("组织下仍有关联用户，不能删除。");
         await db.Deleteable<SOrg>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    private async Task<bool> IsDescendantAsync(Guid rootId, Guid candidateId)
+    {
+        var rows = await db.Queryable<SOrg>()
+            .Select(x => new { x.Id, x.ParentId })
+            .ToListAsync();
+        var map = rows.ToDictionary(x => x.Id);
+        var currentId = candidateId;
+        var visited = new HashSet<Guid>();
+        while (map.TryGetValue(currentId, out var current) && current.ParentId.HasValue)
+        {
+            if (current.ParentId.Value == rootId) return true;
+            if (!visited.Add(currentId)) return true;
+            currentId = current.ParentId.Value;
+        }
+        return false;
     }
 }
 

@@ -35,6 +35,12 @@ const router = createRouter({
           meta: { title: '历史记录' },
         },
         {
+          path: 'favorites',
+          name: 'favorites',
+          component: () => import('@/views/FavoritesView.vue'),
+          meta: { title: '我的收藏', requiresAuth: true },
+        },
+        {
           path: 'vip',
           name: 'vip',
           component: () => import('@/views/VipView.vue'),
@@ -111,6 +117,24 @@ const router = createRouter({
           name: 'friends',
           component: () => import('@/views/social/FriendsView.vue'),
           meta: { title: '好友', requiresAuth: true },
+        },
+        {
+          path: 'video/:id',
+          name: 'video-detail',
+          component: () => import('@/views/video/VideoDetailView.vue'),
+          meta: { title: '视频' },
+        },
+        {
+          path: 'podcast',
+          name: 'podcast',
+          component: () => import('@/views/podcast/PodcastListView.vue'),
+          meta: { title: '播客' },
+        },
+        {
+          path: 'podcast/:id',
+          name: 'podcast-detail',
+          component: () => import('@/views/podcast/PodcastDetailView.vue'),
+          meta: { title: '播客详情' },
         },
         {
           path: 'disk',

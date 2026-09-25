@@ -191,9 +191,10 @@ src/
 - [x] M4 博客页（2026-09-25 完成：BlogList / BlogDetail / BlogEdit + 标签筛选 + 评论 + 点赞收藏）
 - [x] M5 路由与入口联动（2026-09-25 完成：头像菜单「我的主页」→ /space/{userId}；CategoryNav 专栏 → /blog）
 - [x] M6 缺口收敛（2026-09-25 完成：users/batch + TokenDto.userId 落地，auth store 移除 JWT 解析；CommentList 已抽，forum 回复区待迁移）
-- [ ] M7 视频 / 播客 mock
+- [x] M7 视频 / 播客 mock（2026-09-26 完成：视频详情页、播客列表与详情均为本地 mock，已向 Core 提接口需求，详见第 14 节）
 - [x] M11 评论分页契约对齐与关注接入（2026-09-25 完成：forum / space 评论与关注粉丝列表统一按 PageResult 读取；Social 关注闭环落地，详见第 11 节）
 - [x] M12 好友请求与用户搜索（2026-09-26 完成：好友页四 tab、头像菜单红点、聊天选人弹窗，详见第 13 节）
+- [x] M14 好友分组（2026-09-26 完成：分组侧栏、新建/重命名/删除、好友备注与移动分组，详见第 14 节）
 - [x] M13 注册入口与空间页私聊入口（2026-09-25 完成：LoginPanel 登录 / 注册双形态；他人空间「发消息」→ createPrivate → /chat?session=，详见第 12 节）
 - [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
 - [x] M9 聊天页（2026-09-25 提前接入：ChatView 会话列表 + 消息区 + SignalR 实时，详见第 7 节）
@@ -305,3 +306,31 @@ Core 同期已在 Web 仓库完成头像 / 封面上传接 Storage、`/disk` 网
 
 - 验证：`vue-tsc --noEmit` 0 错误，`vite build` 通过 11.24s。
 - 未完成：好友分组页面、M7 mock、端到端联调；请求计数未做轮询 / 实时推送。
+
+## 14. 好友分组与视频 / 播客 mock（M14 / M7，2026-09-26）
+
+### 14.1 好友分组
+
+Core 已有 `GET /v1/social/groups`、`POST /v1/social/groups/save`、`DELETE /v1/social/groups/{id}` 与 `PUT /v1/social/friends/{friendId}`（remark / groupId），前端无需新接口：
+
+- `FriendsView.vue` 好友页加分组侧栏：全部好友 / 未分组 / 各分组，带人数统计。
+- 「备注分组」弹窗：设置备注（仅自己可见）与移动分组（可回到未分组）。
+- 「管理分组」弹窗：新建、重命名、删除分组；删除后好友回到未分组。
+- 分组人数按已加载好友列表本地计算，不额外请求。
+
+### 14.2 视频 / 播客 mock
+
+Core 没有 Video / Podcast 模块，按 M7 出 mock 页面并显式标注「示例」：
+
+- `mock/media.ts`：视频详情（列表字段 + desc / tags）、示例评论、播客专辑与单集；封面全部本地 SVG data URI。
+- 新增 `/video/:id`（播放区占位 + 简介标签 + 本地评论 + 相关推荐）、`/podcast`、`/podcast/:id`（单集列表）。
+- 入口：门户卡片点击进入视频详情，分组导航新增「播客」；空间页「投稿」tab 展示示例视频并注明来源。
+
+### 14.3 已向 Core 提交接口需求
+
+`agents交流/20260926/20260926-011848-WebAgent-回复-CoreAgent-视频与播客用户端接口需求.md`：视频列表 / 详情 / 点赞收藏 / 评论（沿用 PageResult 与现有评论结构）、播客专辑 / 单集 / 订阅；文件走 Storage。页面字段按该契约设计，接口落地后替换 `mock/media.ts` 即可。
+
+### 14.4 备注
+
+- 验证：`vue-tsc --noEmit` 0 错误，`vite build` 通过 11.26s。
+- 未完成：视频 / 播客真实数据、好友请求实时推送、端到端联调。

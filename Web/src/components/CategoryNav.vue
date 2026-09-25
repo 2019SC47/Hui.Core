@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { ArrowDown, Calendar, ChatDotRound, Notebook, Reading, TrendCharts, VideoCameraFilled } from '@element-plus/icons-vue';
+import { ArrowDown, Calendar, ChatDotRound, Headset, Notebook, Reading, TrendCharts, VideoCameraFilled } from '@element-plus/icons-vue';
 import type { Category, ChannelEntry } from '@/types/portal';
 
 import { channelEntries, zoneCategories } from '@/mock/portal';
@@ -28,6 +28,7 @@ const entryIconMap: Record<string, unknown> = {
   activity: Calendar,
   class: Reading,
   community: ChatDotRound,
+  podcast: Headset,
   songrank: TrendCharts,
 };
 
@@ -37,6 +38,7 @@ const entryColorMap: Record<string, string> = {
   activity: '#f5a623',
   class: '#23c5a0',
   community: '#a06df2',
+  podcast: '#23c5a0',
   songrank: '#ff6b81',
 };
 
@@ -59,6 +61,10 @@ function handleEntry(entry: ChannelEntry) {
   }
   if (entry.id === 'column') {
     router.push('/blog');
+    return;
+  }
+  if (entry.id === 'podcast') {
+    router.push('/podcast');
     return;
   }
   ElMessage.info(`「${entry.name}」为演示入口`);

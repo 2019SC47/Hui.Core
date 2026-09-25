@@ -38,8 +38,32 @@ Ext.define('Hui.view.main.MainController', {
         }
         me._started = true;
         me.lookupReference('menuTree').setLoading(true);
-        me.loadMenu().then(function () {
+        Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
             me.handleToken(Ext.util.History.getToken());
+        });
+    },
+
+    loadPermissions: function () {
+        var cache = window.AppPermissions = window.AppPermissions || {
+            all: false,
+            codes: {},
+            can: function (code) {
+                return this.all || !!this.codes[code];
+            }
+        };
+
+        return Hui.util.Api.request({
+            url: 'admin/system/menus/my-permissions'
+        }).then(function (list) {
+            cache.all = false;
+            cache.codes = {};
+            Ext.each(list || [], function (code) {
+                if (code === '*') {
+                    cache.all = true;
+                } else if (code) {
+                    cache.codes[code] = true;
+                }
+            });
         });
     },
 

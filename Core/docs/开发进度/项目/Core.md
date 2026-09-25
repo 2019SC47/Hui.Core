@@ -1,5 +1,14 @@
 # 2026-09-25 补充
 
+## 2026-09-26 Admin 权限与基础安全收口
+
+- [x] `/api/v1/admin/**` 接入 Host 统一动态权限校验；`ADMINISTRATOR` 固定角色直接放行，普通内部用户按 `sys_api_action.permission_code + sys_role_permission` 校验。
+- [x] 新增 `GET /api/v1/admin/system/menus/my-permissions`，用于后台首次进入一次性加载全部权限码。
+- [x] 系统无管理员时只开放用户 / 角色 / API Action 初始化入口，第一个管理员产生后自动关闭 bootstrap。
+- [x] 登录、注册、Refresh、内部登录增加按 IP 分钟级限流，参数统一由 `sys_config` 维护。
+- [x] Menu / Org 保存增加下级节点循环校验。
+- [x] `030_admin_permission_security.sql` 已执行到本机 `aster`；同时修正 ExtJS `system.menu -> dyn:SysMenu`。
+
 - Social 的关注列表、粉丝列表改为标准分页 `PageResult<FollowUserDto>`，支持 `pageIndex/pageSize`，并增加稳定排序；Social HttpApi 编译通过。
 - Social 增加 `GET /api/v1/social/users/{userId}/follow-state`，解决 H5 / UniApp 个人主页无法确认关注状态的问题。
 - 重新确认 Steam 官方接口：Game 目录同步继续使用 `IStoreService/GetAppList/v1`，支持分页与增量同步；旧 `ISteamApps/GetAppList/v2` 不再使用。

@@ -150,6 +150,17 @@ export async function getUserMenusApi(): Promise<MenuItem[]> {
 }
 
 /**
+ * 首次进入后台时加载当前用户全部权限码，后续只读前端内存缓存。
+ */
+export async function getUserPermissionsApi(): Promise<string[]> {
+  if (isMock) {
+    return mockUsers.admin.user.permissions || []
+  }
+
+  return get<string[]>('/admin/system/menus/my-permissions')
+}
+
+/**
  * 退出登录
  */
 export async function logoutApi(refreshToken: string): Promise<void> {

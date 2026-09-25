@@ -115,7 +115,8 @@ var upgradeScripts = new[]
     "026_storage_business_relation.sql",
     "027_notification_login_log.sql",
     "028_report.sql",
-    "029_system_resource_config.sql"
+    "029_system_resource_config.sql",
+    "030_admin_permission_security.sql"
 };
 
 var scripts = tableCount == 0

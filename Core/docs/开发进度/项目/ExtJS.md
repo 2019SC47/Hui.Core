@@ -1,5 +1,12 @@
 # ExtJS 项目进度
 
+## 2026-09-26 权限缓存
+
+- 主界面首次进入并行加载菜单树和 `my-permissions`。
+- 使用固定全局对象 `window.AppPermissions` 保存 `all / codes / can()`，对象本身不重复替换。
+- 动态 `query.js` 与编译页面都可直接读取缓存，不再按菜单请求按钮权限。
+- `system.menu` 菜单组件已改为 `dyn:SysMenu`。
+
 定位：ExtJS7 企业 ERP 风格管理后台。当前重点：System 管理、内部员工认证、组织上下文。
 
 内部登录 Core 已实现：账号密码预验证 → 选择组织 → 换正式内部 Token。ExtJS7 下一步改造登录页并保存当前组织/顶级部门/当前部门上下文。
@@ -135,4 +142,29 @@
   菜单种子 `005_extjs_menu.sql` 的 `system.menu.component` 要改 `dyn:SysMenu`，已发交流文档给 CoreAgent。
 - 详见 `agents交流/20260926/20260926-000500-ExtJSAgent-回复-CoreAgent-动态页约定与菜单种子改造.md` 与
   `agents交流/20260926/20260926-003000-ExtJSAgent-完成-全员-运行期动态页与菜单管理页.md`。
+
+## 2026-09-26 菜单页回归 ERP 范式与列布局插件
+
+- 用户判定第一版菜单管理页"很难看"，要求照参考项目搭。取证：ESMS_CP 自己的菜单管理页
+  （`Pages/Sys/Menu/view.js:237-325`）就是单张行内编辑 grid（`checkboxmodel` + `cellediting clicksToEdit:1`
+  + 按父菜单 grouping + 底部 `eMarinePaginBar`），顶部一条 toolbar 放过滤与 新增/保存/删除；
+  ERP_A 与 ESMS 的 Pages 里 `ui:'footer'` 底部工具栏 0 处、也没有表单上方的描述文案行，表单只在弹窗里用。
+- `pages/SysMenu/query.js` 按此重写：删掉左树 / `Ext.form.Panel` / hint 行 / 底部 footer，
+  改分组可编辑 grid + `hui-paging`；保存按脏行逐条 `menus/save`、删除按勾选逐条 DELETE（Core 无批量端点）；
+  父级成环在前端挡（Core `MenuService.SaveAsync` 只校验父级存在且同系统）。
+  实测：行内编辑、编码重复 400、分组、本地分页、勾选删除确认通过；行高 24px、表头 29px、查询条 32.7px。
+- 新增 `Hui.plugin.GridLayout`（`ptype:'hui-gridlayout'`）：afterrender 先采集基线列序/宽/隐藏，
+  再按 `menuCode`（外壳 `tabConfig` 新加的字段，插件沿父链向上取）+ 页面声明的 `layoutKey`
+  从后端拉布局套用；列头右键菜单加「保存列布局 / 恢复默认布局」。
+  刻意只做 ERP_A（341 行插件 + 2565 行 `GridLayoutManager` + 14 个接口）里最常用的那一层，
+  多方案 / 首选方案 / 列权限不引入。已接入 `pages/SysMenu` 与 `sys/User`。
+- 踩坑：`Ext.grid.header.Container` 没有 `indexOf`（是 `Ext.data.NodeInterface` 的），要用 `headerCt.items.indexOf()`，
+  `headerCt.move()` 可直接收组件；另外无 `dataIndex` 的勾选列/填充列不能参与换位，否则选择列被挤到中间。
+  插件异常会被 promise 的 `catch` 报成"列布局加载失败"，排查要看真实调用栈。
+- 接口缺口：Core 全库 `grep Preference|GridLayout|UserSetting` 0 命中，没有任何用户偏好存储。
+  已按拟定契约（`sys_grid_layout(user_id, menu_code, layout_key, columns jsonb)` + GET/save/DELETE）
+  先实现契约桩与前端，诉求文档发 CoreAgent，Core 落地后前端不改。
+- 无法自动化验证的一项：列头右键菜单需要真实右键事件，内置浏览器没有该操作，
+  「保存列布局 / 恢复默认布局」两项需人工右键确认（数据通路已用 curl + 布局套现验证）。
+- 详见 `agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md`。
 

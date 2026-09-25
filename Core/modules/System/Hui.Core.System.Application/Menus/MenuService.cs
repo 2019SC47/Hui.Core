@@ -1,4 +1,5 @@
 using Hui.Core.Identifiers;
+using Hui.Core.System.Authorization;
 using Hui.Core.System.Entities;
 using Hui.Core.System.Security;
 using SqlSugar;
@@ -7,7 +8,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.System.Menus;
 
-public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
+public sealed class MenuService(ISqlSugarClient db, UserPermissionService permissionService) : ITransientDependency
 {
     public static List<MenuSystemDto> GetSystems() =>
     [
@@ -49,12 +50,11 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
         var menus = await GetListAsync(systemCode);
         menus = menus.Where(x => x.Enabled && x.Visible).ToList();
 
-        var permCodes = await db.Queryable<SUserRole, SRole, SRolePerm>((userRole, role, perm) =>
-                userRole.RoleId == role.Id && role.Id == perm.RoleId)
-            .Where((userRole, role, perm) => userRole.UserId == userId && role.Enabled)
-            .Select((userRole, role, perm) => perm.PermCode)
-            .Distinct()
-            .ToListAsync();
+        var permCodes = await permissionService.GetPermissionCodesAsync(userId);
+        if (permCodes.Contains("*"))
+        {
+            return BuildTree(menus);
+        }
 
         var allowedIds = menus
             .Where(x => permCodes.Contains(x.Code))
@@ -75,6 +75,9 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
         return BuildTree(menus.Where(x => allowedIds.Contains(x.Id)).ToList());
     }
 
+    public Task<List<string>> GetMyPermissionsAsync(Guid userId) =>
+        permissionService.GetPermissionCodesAsync(userId);
+
     public async Task<Guid> SaveAsync(SaveMenuInput input)
     {
         var systemCode = NormalizeSystemCode(input.SystemCode);
@@ -91,6 +94,12 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
             if (parent == null || parent.SystemCode != systemCode)
             {
                 throw new UserFriendlyException("父菜单必须属于同一系统。");
+            }
+            if (input.Id.HasValue &&
+                (input.ParentId.Value == input.Id.Value ||
+                 await IsDescendantAsync(input.Id.Value, input.ParentId.Value, systemCode)))
+            {
+                throw new UserFriendlyException("不能把菜单移动到自己的下级菜单。");
             }
         }
 
@@ -173,6 +182,7 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
                 MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Icon = input.Icon,
                 Sort = input.Sort, ApiActionId = input.ApiActionId, Enabled = input.Enabled, UpdatedAt = now
             }).Where(x => x.Id == input.Id.Value).ExecuteCommandAsync();
+            await SyncApiPermissionCodeAsync(input.ApiActionId, input.Code);
             return input.Id.Value;
         }
 
@@ -182,6 +192,7 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
             Id = id, MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Icon = input.Icon,
             Sort = input.Sort, ApiActionId = input.ApiActionId, Enabled = input.Enabled, CreatedAt = now
         }).ExecuteCommandAsync();
+        await SyncApiPermissionCodeAsync(input.ApiActionId, input.Code);
         return id;
     }
 
@@ -206,6 +217,7 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
                 MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Description = input.Description,
                 ApiActionId = input.ApiActionId, Enabled = input.Enabled, UpdatedAt = now
             }).Where(x => x.Id == input.Id.Value).ExecuteCommandAsync();
+            await SyncApiPermissionCodeAsync(input.ApiActionId, input.Code);
             return input.Id.Value;
         }
 
@@ -215,6 +227,7 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
             Id = id, MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Description = input.Description,
             ApiActionId = input.ApiActionId, Enabled = input.Enabled, CreatedAt = now
         }).ExecuteCommandAsync();
+        await SyncApiPermissionCodeAsync(input.ApiActionId, input.Code);
         return id;
     }
 
@@ -228,6 +241,34 @@ public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
         }
 
         return systemCode.Trim().ToLowerInvariant();
+    }
+
+    private async Task<bool> IsDescendantAsync(Guid rootId, Guid candidateId, string systemCode)
+    {
+        var rows = await db.Queryable<SMenu>()
+            .Where(x => x.SystemCode == systemCode)
+            .Select(x => new { x.Id, x.ParentId })
+            .ToListAsync();
+        var map = rows.ToDictionary(x => x.Id);
+        var currentId = candidateId;
+        var visited = new HashSet<Guid>();
+        while (map.TryGetValue(currentId, out var current) && current.ParentId.HasValue)
+        {
+            if (current.ParentId.Value == rootId) return true;
+            if (!visited.Add(currentId)) return true;
+            currentId = current.ParentId.Value;
+        }
+        return false;
+    }
+
+    private Task SyncApiPermissionCodeAsync(Guid? apiActionId, string permissionCode)
+    {
+        if (!apiActionId.HasValue) return Task.CompletedTask;
+        var code = permissionCode.Trim();
+        return db.Updateable<SApiAction>()
+            .SetColumns(x => new SApiAction { PermissionCode = code, UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.Id == apiActionId.Value)
+            .ExecuteCommandAsync();
     }
 
     private static List<MenuTreeDto> BuildTree(List<MenuDto> rows)

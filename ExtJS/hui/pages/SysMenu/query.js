@@ -197,10 +197,8 @@ var SysMenu_Query = function (tabConfig) {
             parentName: '未保存'
         })[0];
 
-        // 新行要先过一遍视图刷新才拿得到单元格，同一步里直接 startEdit 会定位失败
-        Ext.defer(function () {
-            m_grid.editingPlugin.startEdit(record, m_grid.down('gridcolumn[dataIndex=code]'));
-        }, 50);
+        // 参照 ERP_A GU.insertRow：只插入并滚到顶部，clicksToEdit 1 让单击即进入编辑
+        m_grid.scrollTo(0, 0);
         return record;
     }
 

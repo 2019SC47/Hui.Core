@@ -11,16 +11,20 @@ import * as chatApi from '@/api/modules/chat';
 import {
   acceptRequest,
   deleteFriend,
+  deleteGroup,
   getFriends,
+  getGroups,
   getReceivedRequests,
   getSentRequests,
   rejectRequest,
+  saveGroup,
   searchUsers,
   sendRequest,
+  updateFriend,
 } from '@/api/modules/social';
 import { useAuthStore } from '@/stores/auth';
 import { formatRelativeTime } from '@/utils/format';
-import type { FriendDto, FriendRequestDto, SocialUserDto } from '@/types/social';
+import type { ContactGroupDto, FriendDto, FriendRequestDto, SocialUserDto } from '@/types/social';
 
 const REQUEST_STATUS: Record<number, string> = {
   0: '待处理',
@@ -29,12 +33,15 @@ const REQUEST_STATUS: Record<number, string> = {
 };
 
 const SEARCH_SIZE = 20;
+/** 分组选择：all=全部 none=未分组 其余=分组 Id */
+type GroupKey = 'all' | 'none' | string;
 
 const router = useRouter();
 const auth = useAuthStore();
 
 const activeTab = ref('friends');
 const friends = ref<FriendDto[]>([]);
+const groups = ref<ContactGroupDto[]>([]);
 const received = ref<FriendRequestDto[]>([]);
 const sent = ref<FriendRequestDto[]>([]);
 const results = ref<SocialUserDto[]>([]);
@@ -44,19 +51,45 @@ const loading = ref(false);
 const failed = ref(false);
 const operatingId = ref('');
 const searching = ref(false);
+const selectedGroup = ref<GroupKey>('all');
+
+// ---- 好友备注与分组 ----
+const editVisible = ref(false);
+const editTarget = ref<FriendDto | null>(null);
+const editRemark = ref('');
+const editGroupId = ref('none');
+
+// ---- 分组管理 ----
+const groupsVisible = ref(false);
+const groupName = ref('');
+const groupSaving = ref(false);
 
 const pendingReceived = computed(() => received.value.filter((item) => item.status === 0));
+
+const visibleFriends = computed(() => {
+  if (selectedGroup.value === 'all') return friends.value;
+  if (selectedGroup.value === 'none') return friends.value.filter((item) => !item.groupId);
+  return friends.value.filter((item) => item.groupId === selectedGroup.value);
+});
+
+function countOf(key: GroupKey): number {
+  if (key === 'all') return friends.value.length;
+  if (key === 'none') return friends.value.filter((item) => !item.groupId).length;
+  return friends.value.filter((item) => item.groupId === key).length;
+}
 
 async function loadAll() {
   loading.value = true;
   failed.value = false;
   try {
-    const [friendList, receivedList, sentList] = await Promise.all([
+    const [friendList, groupList, receivedList, sentList] = await Promise.all([
       getFriends(),
+      getGroups(),
       getReceivedRequests(),
       getSentRequests(),
     ]);
     friends.value = friendList;
+    groups.value = groupList;
     received.value = receivedList;
     sent.value = sentList;
   } catch {
@@ -68,8 +101,13 @@ async function loadAll() {
 
 async function reloadRelations() {
   try {
-    const [friendList, receivedList] = await Promise.all([getFriends(), getReceivedRequests()]);
+    const [friendList, groupList, receivedList] = await Promise.all([
+      getFriends(),
+      getGroups(),
+      getReceivedRequests(),
+    ]);
     friends.value = friendList;
+    groups.value = groupList;
     received.value = receivedList;
   } catch {
     // 列表刷新失败不影响当前页已渲染内容
@@ -91,6 +129,11 @@ async function search() {
   }
 }
 
+function clearSearch() {
+  results.value = [];
+  searched.value = false;
+}
+
 /** 好友、请求、搜索结果共用取名规则：昵称 → 姓名 → 账号 → Guid 前 8 位 */
 function displayName(user: {
   userId: string;
@@ -99,11 +142,6 @@ function displayName(user: {
   name?: string | null;
 }) {
   return user.nickname || user.name || user.account || user.userId.slice(0, 8);
-}
-
-function clearSearch() {
-  results.value = [];
-  searched.value = false;
 }
 
 function openSpace(userId: string) {
@@ -191,6 +229,75 @@ async function loadSentIfNeeded() {
   }
 }
 
+function openEdit(friend: FriendDto) {
+  editTarget.value = friend;
+  editRemark.value = friend.remark ?? '';
+  editGroupId.value = friend.groupId ?? 'none';
+  editVisible.value = true;
+}
+
+async function submitEdit() {
+  const friend = editTarget.value;
+  if (!friend) return;
+  await updateFriend(friend.userId, {
+    remark: editRemark.value.trim() || null,
+    groupId: editGroupId.value === 'none' ? null : editGroupId.value,
+  });
+  ElMessage.success('已保存');
+  editVisible.value = false;
+  await reloadRelations();
+}
+
+function openGroups() {
+  groupsVisible.value = true;
+}
+
+async function createGroup() {
+  const name = groupName.value.trim();
+  if (!name || groupSaving.value) return;
+  groupSaving.value = true;
+  try {
+    await saveGroup({ name, sort: groups.value.length });
+    groupName.value = '';
+    await reloadRelations();
+  } finally {
+    groupSaving.value = false;
+  }
+}
+
+async function renameGroup(group: ContactGroupDto) {
+  let name: string;
+  try {
+    const prompt = await ElMessageBox.prompt('分组名称', '重命名分组', {
+      inputValue: group.name,
+      inputPattern: /\S+/,
+      inputErrorMessage: '请输入名称',
+      confirmButtonText: '保存',
+      cancelButtonText: '取消',
+    });
+    name = prompt.value.trim();
+  } catch {
+    return;
+  }
+  await saveGroup({ id: group.id, name, sort: group.sort });
+  await reloadRelations();
+}
+
+async function removeGroup(group: ContactGroupDto) {
+  try {
+    await ElMessageBox.confirm(`删除「${group.name}」后好友会回到未分组。确定删除吗？`, '删除分组', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  await deleteGroup(group.id);
+  ElMessage.success('已删除分组');
+  await reloadRelations();
+}
+
 onMounted(loadAll);
 </script>
 
@@ -198,22 +305,47 @@ onMounted(loadAll);
   <PageContainer>
     <StateLoading v-if="loading" :rows="6" />
     <StateError v-else-if="failed" @retry="loadAll" />
-    <template v-else>
+    <div v-else class="friends-page">
+      <aside v-if="activeTab === 'friends'" class="group-rail">
+        <p class="rail-title">分组</p>
+        <button type="button" class="rail-item" :class="{ active: selectedGroup === 'all' }" @click="selectedGroup = 'all'">
+          <span>全部好友</span>
+          <em>{{ countOf('all') }}</em>
+        </button>
+        <button type="button" class="rail-item" :class="{ active: selectedGroup === 'none' }" @click="selectedGroup = 'none'">
+          <span>未分组</span>
+          <em>{{ countOf('none') }}</em>
+        </button>
+        <button
+          v-for="group in groups"
+          :key="group.id"
+          type="button"
+          class="rail-item"
+          :class="{ active: selectedGroup === group.id }"
+          @click="selectedGroup = group.id"
+        >
+          <span>{{ group.name }}</span>
+          <em>{{ countOf(group.id) }}</em>
+        </button>
+        <el-button class="rail-manage" size="small" plain @click="openGroups">管理分组</el-button>
+      </aside>
+
       <section class="friends-card">
         <el-tabs v-model="activeTab">
           <el-tab-pane label="好友" name="friends">
-            <StateEmpty v-if="!friends.length" description="还没有好友，去「找人」页添加" />
+            <StateEmpty v-if="!visibleFriends.length" description="这个分组还没有好友" />
             <ul v-else class="user-list">
-              <li v-for="friend in friends" :key="friend.userId" class="user-item">
+              <li v-for="friend in visibleFriends" :key="friend.userId" class="user-item">
                 <div class="user-main" @click="openSpace(friend.userId)">
                   <img v-if="friend.avatar" class="user-avatar" :src="friend.avatar" :alt="displayName(friend)" />
                   <span v-else class="user-avatar user-avatar-fallback">{{ displayName(friend).slice(0, 1) }}</span>
                   <div class="user-info">
                     <span class="user-name">{{ displayName(friend) }}</span>
-                    <span class="user-sub">{{ friend.remark || '成为好友' }}</span>
+                    <span class="user-sub">{{ friend.remark || '未设置备注' }}</span>
                   </div>
                 </div>
                 <div class="user-actions">
+                  <el-button size="small" @click="openEdit(friend)">备注分组</el-button>
                   <el-button size="small" :disabled="operatingId === friend.userId" @click="startChat(friend.userId)">
                     发消息
                   </el-button>
@@ -310,16 +442,111 @@ onMounted(loadAll);
           </el-tab-pane>
         </el-tabs>
       </section>
-    </template>
+    </div>
+
+    <el-dialog v-model="editVisible" title="备注与分组" width="380px">
+      <el-form label-width="64px">
+        <el-form-item label="备注">
+          <el-input v-model="editRemark" maxlength="20" placeholder="仅自己可见" />
+        </el-form-item>
+        <el-form-item label="分组">
+          <el-select v-model="editGroupId" class="group-select">
+            <el-option label="不分组" value="none" />
+            <el-option v-for="group in groups" :key="group.id" :label="group.name" :value="group.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="groupsVisible" title="管理分组" width="380px">
+      <ul class="group-manage-list">
+        <li v-for="group in groups" :key="group.id">
+          <span class="group-name">{{ group.name }}</span>
+          <el-button size="small" link @click="renameGroup(group)">重命名</el-button>
+          <el-button size="small" link type="danger" @click="removeGroup(group)">删除</el-button>
+        </li>
+        <li v-if="!groups.length" class="group-empty">还没有分组</li>
+      </ul>
+      <div class="group-create">
+        <el-input v-model="groupName" placeholder="新建分组名称" maxlength="12" />
+        <el-button type="primary" :loading="groupSaving" @click="createGroup">新建</el-button>
+      </div>
+    </el-dialog>
   </PageContainer>
 </template>
 
 <style scoped>
+.friends-page {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.group-rail {
+  display: flex;
+  flex: 0 0 190px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.rail-title {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-regular);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.rail-item:hover {
+  background: var(--bg-card-hover);
+  color: var(--el-color-primary);
+}
+
+.rail-item.active {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.rail-item em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--text-secondary);
+}
+
+.rail-manage {
+  margin-top: 10px;
+}
+
 .friends-card {
+  flex: 1;
+  min-width: 0;
   padding: 20px 24px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .search-row {
@@ -327,6 +554,49 @@ onMounted(loadAll);
   gap: 8px;
   max-width: 420px;
   margin-bottom: 12px;
+}
+
+.group-select {
+  width: 100%;
+}
+
+.group-manage-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-manage-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.group-manage-list li:last-child {
+  border-bottom: none;
+}
+
+.group-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.group-empty {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.group-create {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .user-list {
@@ -426,6 +696,31 @@ onMounted(loadAll);
 .request-status.status-2 {
   background: var(--el-color-danger-light-9);
   color: var(--el-color-danger);
+}
+
+@media (max-width: 860px) {
+  .friends-page {
+    flex-direction: column;
+  }
+
+  .group-rail {
+    flex: none;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .rail-title {
+    width: 100%;
+    margin-bottom: 0;
+    padding-left: 0;
+  }
+
+  .rail-manage {
+    margin-top: 0;
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 700px) {

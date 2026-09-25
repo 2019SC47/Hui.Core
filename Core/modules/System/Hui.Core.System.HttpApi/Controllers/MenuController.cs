@@ -21,6 +21,14 @@ public class MenuController(MenuService service) : AbpControllerBase
             ? service.GetMyTreeAsync(systemCode, userId)
             : Task.FromResult(new List<MenuTreeDto>());
     }
+    [HttpGet("my-permissions")]
+    public Task<List<string>> GetMyPermissionsAsync()
+    {
+        var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(userIdValue, out var userId)
+            ? service.GetMyPermissionsAsync(userId)
+            : Task.FromResult(new List<string>());
+    }
     [HttpPost("save")] public Task<Guid> SaveAsync(SaveMenuInput input) => service.SaveAsync(input);
     [HttpDelete("{id:guid}")] public async Task<IActionResult> DeleteAsync(Guid id) { await service.DeleteAsync(id); return NoContent(); }
     [HttpGet("{menuId:guid}/buttons")] public Task<List<MenuButtonDto>> GetButtonsAsync(Guid menuId) => service.GetButtonsAsync(menuId);

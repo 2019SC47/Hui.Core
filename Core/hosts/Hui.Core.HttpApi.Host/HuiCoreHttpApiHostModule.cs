@@ -145,10 +145,12 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseMiddleware<TraceIdMiddleware>();
         app.UseMiddleware<OperationLogMiddleware>();
         app.UseRouting();
+        app.UseMiddleware<AuthRateLimitMiddleware>();
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();
         app.UseMiddleware<BlacklistMiddleware>();
         app.UseMiddleware<InternalPlatformMiddleware>();
+        app.UseMiddleware<AdminPermissionMiddleware>();
         app.UseAuthorization();
         app.UseConfiguredEndpoints(options =>
         {

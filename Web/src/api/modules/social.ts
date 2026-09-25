@@ -3,14 +3,17 @@ import http from '@/api/http';
 import type { PageResult } from '@/types/api';
 import type {
   BlockedUserDto,
+  ContactGroupDto,
   FollowStateDto,
   FollowStatsDto,
   FollowUserDto,
   FriendDto,
   FriendRequestDto,
+  SaveContactGroupInput,
   SendFriendRequestInput,
   SocialUserDto,
   SocialUserQueryInput,
+  UpdateFriendInput,
 } from '@/types/social';
 
 /** 对齐 Core/modules/Social 用户端 Controller（/api/v1/social），除关注列表与统计外均需登录 */
@@ -68,6 +71,23 @@ export async function getFriends(groupId?: string): Promise<FriendDto[]> {
   return await http.get<FriendDto[], FriendDto[]>('/v1/social/friends', {
     params: groupId ? { groupId } : undefined,
   });
+}
+
+/** sort 传 0 由客户端顺序决定，Core 只按值排序 */
+export async function getGroups(): Promise<ContactGroupDto[]> {
+  return await http.get<ContactGroupDto[], ContactGroupDto[]>('/v1/social/groups');
+}
+
+export async function saveGroup(input: SaveContactGroupInput): Promise<string> {
+  return await http.post<string, string>('/v1/social/groups/save', input);
+}
+
+export async function deleteGroup(id: string): Promise<void> {
+  await http.delete<void, void>(`/v1/social/groups/${id}`);
+}
+
+export async function updateFriend(friendId: string, input: UpdateFriendInput): Promise<void> {
+  await http.put<void, void>(`/v1/social/friends/${friendId}`, input);
 }
 
 export async function deleteFriend(friendId: string): Promise<void> {

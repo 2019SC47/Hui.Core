@@ -1,5 +1,12 @@
 # 2026-09-25 认证退出修正
 
+## 2026-09-26 权限缓存
+
+- 首次生成后台动态路由时并行加载菜单树和 `my-permissions`。
+- 权限码直接写入现有 `userStore.permissions`，不新增第二套权限状态。
+- `v-permission` 支持 Core 管理员通配符 `*`。
+- 后续页面只读 Pinia 内存缓存，不再按菜单重复请求权限。
+
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。
 # 内部认证补充
 

@@ -37,7 +37,7 @@ function makeBannerBg(seed: number): string {
   );
 }
 
-function makeCover(seed: number): string {
+export function makeCover(seed: number): string {
   const [from, to] = coverPalettes[(seed - 1) % coverPalettes.length];
   return svgDataUri(
     `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><circle cx="520" cy="60" r="90" fill="#ffffff" opacity="0.12"/><circle cx="80" cy="360" r="130" fill="#ffffff" opacity="0.10"/><polygon points="300,160 300,240 370,200" fill="#ffffff" opacity="0.55"/></svg>`,
@@ -124,6 +124,7 @@ export const channelEntries: ChannelEntry[] = [
   { id: 'activity', name: '活动' },
   { id: 'class', name: '课堂' },
   { id: 'community', name: '社区中心' },
+  { id: 'podcast', name: '播客' },
   { id: 'songrank', name: '新歌热榜' },
 ];
 
@@ -365,18 +366,20 @@ export const hotSearchWords: HotSearchWord[] = [
 const avatarColors = ['#fb7299', '#23ade5', '#23c5a0', '#f5a623', '#a06df2', '#ff8c69'];
 
 export const messages: MessageItem[] = [
-  { id: 1, type: 'reply', from: '测试小姐姐', color: avatarColors[0], content: '写得太好了，学到了！', time: '10分钟前', unread: true },
-  { id: 2, type: 'reply', from: '前端一锅粥', color: avatarColors[1], content: '感谢分享，已三连支持。', time: '2小时前', unread: true },
-  { id: 3, type: 'reply', from: '算法小白菜', color: avatarColors[2], content: '请问 NAS 那期有计划出续集吗？', time: '昨天', unread: false },
-  { id: 4, type: 'mention', from: '卷王观察日记', color: avatarColors[3], content: '在动态中提到了你：看看这个思路', time: '30分钟前', unread: true },
-  { id: 5, type: 'mention', from: '番剧考古队', color: avatarColors[4], content: '在评论区 @ 了你', time: '5小时前', unread: false },
-  { id: 6, type: 'mention', from: '剪辑小作坊', color: avatarColors[5], content: '在视频简介中 @ 了你', time: '昨天', unread: false },
-  { id: 7, type: 'like', from: '猫咪研究协会', color: avatarColors[1], content: '赞了你的评论', time: '1小时前', unread: true },
-  { id: 8, type: 'like', from: 'Bug 制造机', color: avatarColors[0], content: '赞了你的动态', time: '8小时前', unread: false },
-  { id: 9, type: 'like', from: '知识充电站', color: avatarColors[2], content: '赞了你的投稿', time: '前天', unread: false },
-  { id: 10, type: 'system', from: '系统通知', color: avatarColors[3], content: '你的账号已开启登录二次验证', time: '昨天', unread: false },
-  { id: 11, type: 'system', from: '系统公告', color: avatarColors[4], content: 'PEMS 门户 v0.2 上线：新增消息中心、动态、历史等模块', time: '3天前', unread: false },
-  { id: 12, type: 'system', from: '创作中心', color: avatarColors[5], content: '你的视频「当程序员决定自己动手做一个门户网站」进入热门榜单', time: '3天前', unread: false },
+  { id: 1, type: 'reply', subType: '评论', from: '测试小姐姐', color: avatarColors[0], content: '回复了你的评论', target: '当程序员决定自己动手做一个门户网站', quote: '写得太好了，学到了！', time: '10分钟前', unread: true },
+  { id: 2, type: 'reply', subType: '评论', from: '前端一锅粥', color: avatarColors[1], content: '回复了你的评论', target: 'Vue3 源码漫谈：响应式系统 30 行核心', quote: '感谢分享，已三连支持。', time: '2小时前', unread: true },
+  { id: 3, type: 'reply', subType: '动态', from: '算法小白菜', color: avatarColors[2], content: '回复了你的动态', target: '深夜泡面的一百种做法', quote: '请问 NAS 那期有计划出续集吗？', time: '昨天', unread: false },
+  { id: 4, type: 'reply', subType: '论坛', from: '卷王观察日记', color: avatarColors[3], content: '回复了你在论坛的帖子', target: '低代码到底是提效还是挖坑？', quote: '我们团队踩过的坑比收益多，慎入。', time: '4小时前', unread: true },
+  { id: 5, type: 'mention', subType: '动态', from: '卷王观察日记', color: avatarColors[3], content: '在动态中提到了你', quote: '看看这个思路，@你 之前提的那个问题应该能解决', time: '30分钟前', unread: true },
+  { id: 6, type: 'mention', subType: '评论', from: '番剧考古队', color: avatarColors[4], content: '在评论区 @ 了你', target: '旧番考古：为什么它过了十年还是神作', quote: '@你 这个说法我同意一半', time: '5小时前', unread: false },
+  { id: 7, type: 'mention', subType: '论坛', from: '剪辑小作坊', color: avatarColors[5], content: '在论坛回复中 @ 了你', target: '新手剪辑该从哪款软件起步？', quote: '@你 分享一下你踩过的坑', time: '昨天', unread: false },
+  { id: 8, type: 'like', subType: '评论', from: '猫咪研究协会', color: avatarColors[1], content: '赞了你的评论', target: '为什么猫从高处摔下来总能四脚着地？', quote: '猫：这个键盘是我的了', time: '1小时前', unread: true },
+  { id: 9, type: 'like', subType: '动态', from: 'Bug 制造机', color: avatarColors[0], content: '赞了你的动态', quote: '周五下班调研：82% 的同学表示"再说一遍就真加班了"', time: '8小时前', unread: false },
+  { id: 10, type: 'like', subType: '投稿', from: '知识充电站', color: avatarColors[2], content: '赞了你的投稿', target: '10 分钟看懂登录态刷新是怎么工作的', time: '前天', unread: false },
+  { id: 11, type: 'like', subType: '收藏', from: '数码测评室', color: avatarColors[3], content: '收藏了你的投稿', target: '机械键盘轴体横评：青轴真的吵吗', time: '前天', unread: false },
+  { id: 12, type: 'system', subType: '账号', from: '系统通知', color: avatarColors[3], content: '你的账号已开启登录二次验证', time: '昨天', unread: false },
+  { id: 13, type: 'system', subType: '公告', from: '系统公告', color: avatarColors[4], content: 'PEMS 门户 v0.2 上线：新增消息中心、动态、历史等模块', time: '3天前', unread: false },
+  { id: 14, type: 'system', subType: '创作', from: '创作中心', color: avatarColors[5], content: '你的视频「当程序员决定自己动手做一个门户网站」进入热门榜单', time: '3天前', unread: false },
 ];
 
 export const dynamics: DynamicItem[] = [

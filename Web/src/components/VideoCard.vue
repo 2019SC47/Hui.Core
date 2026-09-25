@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ChatLineRound, Star, VideoPlay } from '@element-plus/icons-vue';
 import type { VideoItem } from '@/types/portal';
 
@@ -7,7 +8,12 @@ const props = defineProps<{
   video: VideoItem;
 }>();
 
+const router = useRouter();
 const coverFailed = ref(false);
+
+function openDetail() {
+  router.push(`/video/${props.video.id}`);
+}
 
 function formatCount(value: number): string {
   if (value >= 10000) {
@@ -18,7 +24,7 @@ function formatCount(value: number): string {
 </script>
 
 <template>
-  <div class="video-card">
+  <div class="video-card" @click="openDetail">
     <div
       class="cover"
       :style="coverFailed ? { background: 'linear-gradient(135deg, var(--el-color-primary-light-7), var(--el-color-primary-light-3))' } : undefined"

@@ -101,8 +101,8 @@ Ext.define('Hui.plugin.GridLayout', {
         var headerCt = this.grid.headerCt,
             savedMap = {},
             heads = headerCt.getGridColumns(),
-            wanted = [],
-            rest = [];
+            ordered = [],
+            dataSlots = [];
 
         Ext.each(columns, function (item) {
             var header = Ext.Array.findBy(heads, function (candidate) {
@@ -111,29 +111,34 @@ Ext.define('Hui.plugin.GridLayout', {
 
             if (header) {
                 savedMap[item.dataIndex] = item;
-                wanted.push({ header: header, state: item });
+                ordered.push({ header: header, state: item });
             }
         });
+        // 布局里没有的列（新加的列）排在保存时那份之后，不会被吞掉
         Ext.each(heads, function (header) {
             if (header.dataIndex && !savedMap[header.dataIndex]) {
-                rest.push(header);
-            } else if (!header.dataIndex) {
-                rest.push(header);
+                ordered.push({ header: header });
             }
         });
 
-        // 逐个把目标列搬到自己的位置，前 i 位已固定，不会因中途移动错位
-        Ext.each(wanted.concat(Ext.Array.map(rest, function (header) {
-            return { header: header };
-        })), function (entry, index) {
-            var from = headerCt.indexOf(entry.header);
+        // 重排只在数据列的槽位之间进行：勾选列与填充列没有稳定业务键，不参与换位
+        Ext.each(headerCt.items.items, function (header, index) {
+            if (header.dataIndex) {
+                dataSlots.push(index);
+            }
+        });
+        Ext.each(ordered, function (entry, index) {
+            var slot = dataSlots[index];
 
-            if (from !== index) {
-                headerCt.move(from, index);
+            if (slot !== undefined && headerCt.items.indexOf(entry.header) !== slot) {
+                headerCt.move(entry.header, slot);
             }
         });
 
-        Ext.each(wanted, function (entry) {
+        Ext.each(ordered, function (entry) {
+            if (!entry.state) {
+                return;
+            }
             if (entry.state.width) {
                 entry.header.setWidth(entry.state.width);
             }

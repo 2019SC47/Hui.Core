@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { RouteRecordRaw } from 'vue-router'
 import type { MenuItem } from '@/types/api'
-import { getUserMenusApi } from '@/api/auth'
+import { getUserMenusApi, getUserPermissionsApi } from '@/api/auth'
+import { useUserStore } from '@/stores/user'
 
 const modules = import.meta.glob('../views/**/*.vue')
 
@@ -11,8 +12,13 @@ export const usePermissionStore = defineStore('permission', () => {
   const isRoutesLoaded = ref<boolean>(false)
 
   async function generateRoutes(): Promise<RouteRecordRaw[]> {
-    const menuList = await getUserMenusApi()
+    const userStore = useUserStore()
+    const [menuList, permissionCodes] = await Promise.all([
+      getUserMenusApi(),
+      getUserPermissionsApi()
+    ])
     menus.value = menuList
+    userStore.setPermissions(permissionCodes)
 
     const dynamicRoutes: RouteRecordRaw[] = []
 

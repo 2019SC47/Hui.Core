@@ -62,6 +62,24 @@ export interface SendFriendRequestInput {
   message?: string;
 }
 
+export interface ContactGroupDto {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+export interface SaveContactGroupInput {
+  id?: string;
+  name: string;
+  sort: number;
+}
+
+/** PUT /v1/social/friends/{friendId}，未传字段即清空 */
+export interface UpdateFriendInput {
+  remark?: string | null;
+  groupId?: string | null;
+}
+
 export interface BlockedUserDto {
   userId: string;
   account: string;

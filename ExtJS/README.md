@@ -90,6 +90,17 @@ POST   {baseUrl}admin/system/roles/save   body: SaveRoleInput；含 fixedRoleIds
 DELETE {baseUrl}admin/system/roles/{id}   → 204
 ```
 
+列布局持久化（**Core 尚未实现，前端与契约桩已按此拟定形状接线**，诉求见
+`agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md`）：
+
+```
+GET    {baseUrl}admin/system/grid-layouts?menuCode=&layoutKey= → [{ id, menuCode, layoutKey, columns, updatedAt }]
+POST   {baseUrl}admin/system/grid-layouts/save  body { menuCode, layoutKey, columns } → 200 裸 GUID（按用户+菜单+表 upsert）
+DELETE {baseUrl}admin/system/grid-layouts?menuCode=&layoutKey= → 204；没有记录 404
+```
+
+`columns` 是 `[{ dataIndex, seq, width, hidden }]`，Core 只按原文存 jsonb，不解析内部结构。
+
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 
 业务页写法（参照 `ERP_A/WEBAPP/Pages/Mw/**/query.js`，`sys/Org` 已按此收敛为单文件）：
@@ -102,6 +113,13 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   不造 `BasePage`、`StoreFactory`、`CrudMixin`、万能 QueryBuilder。
 - TreeStore 能用 `proxy` 直连就用；Core 目前只给扁平 `parentId` 列表（无树端点），
   所以组织树保留"接口取平铺 + 前端组装"。
+- 维护类页面默认按 ESMS_CP `Pages/Sys/Menu/view.js` 的**行内编辑 Grid** 写：单张 grid
+  （`checkboxmodel` + `cellediting:{clicksToEdit:1}` + 必要时 grouping）+ `hui-paging`，
+  顶部一条 `hui-query-bar` 工具栏 `[过滤控件…, 搜索, '->', 新增, 保存, 删除, …]`。
+  两个参考项目的 Pages 里 **0 处** `ui:'footer'` 底部工具栏，也没有"左树 + 右侧大表单 + 描述文案行"这种结构；
+  表单只出现在弹窗里（字段多时才用）。首张按此写的是 `pages/SysMenu/query.js`。
+- 需要列布局持久化的表格挂 `plugins: [{ ptype: 'hui-gridlayout', layoutKey: 'm_grid' }]`，
+  `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍。
 - 三张样板页（`sys/User`、`sys/Role`、`sys/Org`）与动态页都是这一套单文件写法，没有 `ViewController`。
 
 菜单契约（Core System 模块，已对齐）：
@@ -165,6 +183,7 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 | `Hui.component.PagingBar` | 中文分页栏 + 每页条数 | Ext 7 本地数据必须配 `pageSize` + `proxy:{type:'memory',enablePaging:true}` 才会按 `start/limit` 切片 |
 | `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
 | `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
+| `Hui.plugin.GridLayout` | 列布局持久化（`ptype: 'hui-gridlayout'`） | 页面只给 `layoutKey`，`menuCode` 从所在页签向上取；列头右键菜单出「保存列布局 / 恢复默认布局」；只存有 `dataIndex` 的列，勾选列与填充列不参与重排。接口待 Core 落地，见 `admin/system/grid-layouts` |
 
 主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
 现代化只在 `Application.scss` 做薄层覆盖：顶部品牌色、紧凑间距、Tab、Grid、表单和状态色。
@@ -199,8 +218,11 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |
 | 同一个 `query.js` 每次点菜单都重新下载 | `Ext.Loader.loadScript`（build 21662 行）内部不去重，加载状态要外壳自己记账（先查 `window[名称 + '_Query']`） |
 | 脚本 URL 不存在时页面既不报错也不出面板 | `loadScript` 失败只回调 `onError`，不抛异常；外壳落到"页面不可用"视图并写明是脚本没拉到还是没按约定定义工厂 |
+| 列布局套用整个不生效，只弹一句"列布局加载失败" | `Ext.grid.header.Container` **没有** `indexOf`（那是 `Ext.data.NodeInterface` 的方法），索引要从 `headerCt.items.indexOf(header)` 取，`headerCt.move()` 可以直接收组件当第一参；异常被 promise 链的 `catch` 当成加载失败吞了，排错看真实调用栈 |
+| 套用布局后勾选列跑到中间 | 勾选列、填充列没有 `dataIndex`，不能和数据列一起换位；重排只在"当前占据数据列的那些下标"之间做 |
+| 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列宽布局保存、字典/系统配置等待办页面。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局持久化的**服务端**（前端插件已就绪，等 Core 出 `admin/system/grid-layouts`）、字典/部门/员工/系统配置/登录日志等待办页面。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

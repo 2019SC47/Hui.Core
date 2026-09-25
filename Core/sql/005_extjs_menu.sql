@@ -6,7 +6,7 @@ values
 ('0199a2d0-0000-7000-8000-000000000001', null, 'extjs', 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10, true, true, now()),
 ('0199a2d0-0000-7000-8000-000000000002', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10, true, true, now()),
 ('0199a2d0-0000-7000-8000-000000000003', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-users', 20, true, true, now()),
-('0199a2d0-0000-7000-8000-000000000004', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.menu', '菜单管理', 'sys/menu', 'sys/Menu', 'x-fa fa-bars', 30, true, true, now()),
+('0199a2d0-0000-7000-8000-000000000004', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.menu', '菜单管理', 'sys/menu', 'dyn:SysMenu', 'x-fa fa-bars', 30, true, true, now()),
 ('0199a2d0-0000-7000-8000-000000000005', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40, true, true, now()),
 ('0199a2d0-0000-7000-8000-000000000006', '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.dict', '字典管理', 'sys/dict', 'sys/Dict', 'x-fa fa-book', 50, true, true, now()),
 ('0199a2d0-0000-7000-8000-000000000007', null, 'extjs', 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90, true, true, now()),

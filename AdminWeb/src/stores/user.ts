@@ -21,7 +21,7 @@ export const useUserStore = defineStore('user', () => {
       return false
     }
     // 包含超级通配符
-    if (permissions.value.includes('*:*:*')) {
+    if (permissions.value.includes('*') || permissions.value.includes('*:*:*')) {
       return true
     }
 
@@ -37,11 +37,16 @@ export const useUserStore = defineStore('user', () => {
     permissions.value = []
   }
 
+  function setPermissions(values: string[]) {
+    permissions.value = values || []
+  }
+
   return {
     userInfo,
     roles,
     permissions,
     getUserInfo,
+    setPermissions,
     hasPermission,
     clearUserInfo
   }

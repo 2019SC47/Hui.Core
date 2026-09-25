@@ -11,6 +11,7 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserBadge from '@/components/UserBadge.vue';
+import VideoCard from '@/components/VideoCard.vue';
 import * as blogApi from '@/api/modules/blog';
 import * as chatApi from '@/api/modules/chat';
 import * as forumApi from '@/api/modules/forum';
@@ -25,6 +26,7 @@ import {
 } from '@/api/modules/space';
 import * as socialApi from '@/api/modules/social';
 import { getProfile, getUsersBatch } from '@/api/modules/user';
+import { videos as mockVideos } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
 import { formatCount, formatRelativeTime } from '@/utils/format';
 import type { BlogPostDto } from '@/types/blog';
@@ -371,6 +373,9 @@ async function loadTopics(pageIndex: number) {
   }
 }
 
+// 投稿：Core 无 Video 模块，用本地示例数据顶上并显式标注
+const works = mockVideos.slice(0, 8);
+
 // ---- 初始化与路由变化 ----
 function resetAndLoad() {
   loadedTabs.clear();
@@ -592,7 +597,10 @@ onMounted(resetAndLoad);
         </el-tab-pane>
 
         <el-tab-pane label="投稿" name="works">
-          <StateEmpty description="演示占位：视频模块未接入，投稿列表暂不可用" />
+          <p class="works-tip">Core 暂无 Video 模块，以下为本地示例视频（M7 mock）。</p>
+          <div class="works-grid">
+            <VideoCard v-for="item in works" :key="item.id" :video="item" />
+          </div>
         </el-tab-pane>
 
         <el-tab-pane label="收藏" name="favorites">
@@ -892,6 +900,18 @@ onMounted(resetAndLoad);
   background: transparent;
   color: var(--el-color-primary);
   cursor: pointer;
+}
+
+.works-tip {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.works-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
 }
 
 .blog-list {

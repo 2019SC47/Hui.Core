@@ -41,8 +41,8 @@ Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论�
 
 | 缺口 | 影响 | 本阶段处理 |
 |---|---|---|
-| 无用户端用户资料接口（`/api/v1/system/users` 只有 Admin 版 `/api/v1/admin/system/users`） | 空间页头部资料卡、资料编辑无接口 | 页面用 mock 占位；由 WebAgent 回 `agents交流/` 向 CoreAgent 提需求 |
-| 用户 DTO 无 `avatar / nickname / signature` 等展示字段 | 动态 / 主题 / 评论的作者昵称、头像无处取 | 列表只显示 `userId`（截断），头像用色块 + ID 首字；请 CoreAgent 补用户端简要用户信息接口 |
+| 用户端资料接口 | 已完成 | 使用 `GET/PUT /api/v1/profile` |
+| 社区作者昵称/头像 | 已完成 | 使用匿名批量接口 `GET /api/v1/users/batch?ids=...`，不要循环请求 |
 | 无关注 / 好友关系（Social 未开发） | 关注数、粉丝数、关注按钮 | 计数用 mock；关注按钮置灰并标注「待 Social」 |
 | 无收藏聚合接口（收藏夹列表） | 空间页「收藏」tab | 先用 mock 列表；或本阶段只做「我的博客 / 我的主题」两个真实 tab |
 | 无视频模块 | 空间页「投稿」tab | 用 mock 视频卡，标注后续接 Video |
@@ -189,7 +189,7 @@ src/
 - [ ] M3 个人空间页
 - [ ] M4 博客页
 - [ ] M5 路由与入口联动
-- [ ] M6 缺口收敛 + 接口需求文档（需求文档已发：agents交流/20260925-141200，待 CoreAgent 结论后收敛 UserBadge）
+- [x] M6 用户资料与作者简要信息接口已由 CoreAgent 补齐，UserBadge 可切换真实接口
 - [ ] M7 视频 / 播客 mock
 - [ ] M8 验证与记录
 

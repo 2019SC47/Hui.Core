@@ -18,6 +18,10 @@ public class AuthController(AuthService authService) : AbpControllerBase
     }
 
     [AllowAnonymous]
+    [HttpPost("register")]
+    public Task<TokenDto> RegisterAsync(RegisterInput input) => authService.RegisterAsync(input);
+
+    [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<ActionResult<TokenDto>> RefreshAsync(RefreshTokenInput input)
     {

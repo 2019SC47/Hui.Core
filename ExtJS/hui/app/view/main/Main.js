@@ -5,7 +5,8 @@ Ext.define('Hui.view.main.Main', {
     requires: [
         'Hui.util.Session',
         'Hui.view.main.MainController',
-        'Ext.tree.Panel'
+        'Ext.tree.Panel',
+        'Ext.ux.TabCloseMenu'
     ],
 
     controller: 'main',
@@ -83,6 +84,22 @@ Ext.define('Hui.view.main.Main', {
                 dataIndex: 'text',
                 flex: 1
             }],
+            dockedItems: [{
+                xtype: 'hui-treeexpandbar',
+                dock: 'top',
+                ui: 'transparent',
+                padding: '4 4 0',
+                extraItems: [{
+                    xtype: 'hui-cleartext',
+                    flex: 1,
+                    emptyText: '筛选菜单',
+                    margin: '0 0 0 8',
+                    listeners: {
+                        buffer: 300,
+                        change: 'onMenuFilter'
+                    }
+                }]
+            }],
             listeners: {
                 itemclick: 'onMenuItemClick'
             },
@@ -120,6 +137,12 @@ Ext.define('Hui.view.main.Main', {
         border: false,
         activeTab: 0,
         minTabWidth: 100,
+        plugins: {
+            ptype: 'tabclosemenu',
+            closeTabText: '关闭当前',
+            closeOtherTabsText: '关闭其他',
+            closeAllTabsText: '关闭全部'
+        },
         listeners: {
             tabchange: 'onTabChange'
         },

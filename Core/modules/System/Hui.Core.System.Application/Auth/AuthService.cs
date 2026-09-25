@@ -69,6 +69,58 @@ public sealed class AuthService(
         }
     }
 
+    public async Task<TokenDto> RegisterAsync(RegisterInput input)
+    {
+        var loginName = input.LoginName.Trim();
+        if (loginName.Length < 3 || loginName.Length > 64)
+        {
+            throw new Volo.Abp.UserFriendlyException("登录名长度需为 3-64 个字符。");
+        }
+
+        if (input.Password.Length < 6 || input.Password.Length > 128)
+        {
+            throw new Volo.Abp.UserFriendlyException("密码长度需为 6-128 个字符。");
+        }
+
+        if (await db.Queryable<SUser>().AnyAsync(x => x.LoginName == loginName))
+        {
+            throw new Volo.Abp.UserFriendlyException("登录名已存在。");
+        }
+
+        var now = DateTime.UtcNow;
+        var userId = IdGenerator.New();
+        var user = new SUser
+        {
+            Id = userId,
+            Account = $"U{userId:N}",
+            LoginName = loginName,
+            State = 1,
+            CreatedAt = now
+        };
+        user.PasswordHash = passwordHasher.HashPassword(user, input.Password);
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(user).ExecuteCommandAsync();
+            await db.Insertable(new SUserInfo
+            {
+                UserId = userId,
+                Nickname = string.IsNullOrWhiteSpace(input.Nickname) ? loginName : input.Nickname.Trim(),
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+
+            var token = await CreateTokenAsync(user, now);
+            await unitOfWork.CommitAsync();
+            return token;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
     public async Task<TokenDto?> RefreshAsync(string refreshToken)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
@@ -160,6 +212,7 @@ public sealed class AuthService(
 
         return new TokenDto
         {
+            UserId = user.Id,
             AccessToken = accessToken,
             ExpiresIn = _jwt.AccessTokenMinutes * 60,
             RefreshToken = refreshToken,

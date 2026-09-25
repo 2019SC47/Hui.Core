@@ -46,7 +46,7 @@ Ext.define('Hui.view.main.MainController', {
         var me = this;
 
         return Hui.util.Api.request({
-            url: 'system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode
+            url: 'admin/system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode
         }).then(function (list) {
             me._menuNodes = me.mapMenu(list || []);
             me.lookupReference('menuTree').setLoading(false);
@@ -98,6 +98,20 @@ Ext.define('Hui.view.main.MainController', {
         if (record.isLeaf()) {
             this.openMenu(record.get('menu'));
         }
+    },
+
+    onMenuFilter: function (field, value) {
+        var tree = this.lookupReference('menuTree'),
+            store = tree.getStore();
+
+        if (!value) {
+            store.clearFilter();
+            return;
+        }
+        store.filterBy(function (record) {
+            return record.get('text').indexOf(value) > -1;
+        });
+        tree.expandAll();
     },
 
     // Ext 组件 id 只允许字母数字与 _ -，菜单 code/route 需规整

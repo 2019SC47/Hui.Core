@@ -4,9 +4,20 @@
       <user-avatar :user-id="userId" :size="112" />
       <view class="head__main">
         <text class="head__name">{{ users.nameOf(userId) }}</text>
-        <text class="head__account">{{ account }}</text>
+        <text class="head__account">
+          {{ account }}
+          <text v-if="followState?.isFollowedBy" class="head__tag">已关注你</text>
+        </text>
       </view>
       <text v-if="isSelf" class="head__edit" @tap="toEdit">编辑资料</text>
+      <text
+        v-else-if="followState"
+        class="head__follow"
+        :class="{ 'head__follow--on': followState.isFollowing }"
+        @tap="toggleFollow"
+      >
+        {{ busy ? '处理中…' : followState.isFollowing ? '已关注' : '关注' }}
+      </text>
     </view>
 
     <view class="stats">
@@ -37,11 +48,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
-import { getFollowStats, type FollowStats } from '@/api/social';
+import {
+  followUser,
+  getFollowState,
+  getFollowStats,
+  unfollowUser,
+  type FollowState,
+  type FollowStats,
+} from '@/api/social';
 import { listPosts } from '@/api/space';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
-import { currentUserId } from '@/utils/auth-guard';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { toastError } from '@/utils/ui';
 
@@ -49,6 +67,8 @@ const users = useUsersStore();
 
 const userId = ref('');
 const stats = ref<FollowStats | null>(null);
+const followState = ref<FollowState | null>(null);
+const busy = ref(false);
 const total = ref(0);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
@@ -92,6 +112,44 @@ async function loadStats(): Promise<void> {
   }
 }
 
+/** 关注状态要登录才能查，未登录时不请求，登录守卫会在点击时接管。 */
+async function loadFollowState(): Promise<void> {
+  if (isSelf.value || !currentUserId()) {
+    followState.value = null;
+    return;
+  }
+
+  try {
+    followState.value = await getFollowState(userId.value);
+  } catch {
+    /* 接口是 [Authorize]，Token 失效等场景下按未关注渲染，不做猜测 */
+    followState.value = null;
+  }
+}
+
+async function toggleFollow(): Promise<void> {
+  if (busy.value || !followState.value || !requireLogin()) {
+    return;
+  }
+
+  const target = followState.value;
+  busy.value = true;
+  try {
+    // 两个方法都没有响应体也不返回状态，成功后按操作结果翻转本地标记。
+    if (target.isFollowing) {
+      await unfollowUser(userId.value);
+    } else {
+      await followUser(userId.value);
+    }
+    target.isFollowing = !target.isFollowing;
+    void loadStats();
+  } catch (error) {
+    toastError(error, '操作失败');
+  } finally {
+    busy.value = false;
+  }
+}
+
 onLoad((options) => {
   const id = options?.userId;
   if (!id) {
@@ -103,12 +161,14 @@ onLoad((options) => {
   userId.value = String(id);
   users.ensure([userId.value]);
   void loadStats();
+  void loadFollowState();
   void reload();
 });
 
 onPullDownRefresh(async () => {
   await reload();
   void loadStats();
+  void loadFollowState();
   uni.stopPullDownRefresh();
 });
 
@@ -157,6 +217,29 @@ onReachBottom(() => {
     color: $hui-color-primary;
     background: $hui-color-primary-light;
     border-radius: $hui-radius-sm;
+  }
+
+  &__tag {
+    margin-left: 12rpx;
+    padding: 2rpx 10rpx;
+    font-size: 20rpx;
+    color: $hui-color-primary;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-sm;
+  }
+
+  &__follow {
+    flex-shrink: 0;
+    padding: 12rpx 24rpx;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-inverse;
+    background: $hui-color-primary;
+    border-radius: $hui-radius-sm;
+
+    &--on {
+      color: $hui-text-color-secondary;
+      background: $hui-bg-color-page;
+    }
   }
 }
 

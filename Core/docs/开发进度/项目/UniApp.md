@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块、Blog、Forum 用户端模块与文件上传 / 收藏已完成，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog / Forum / Space / Social 用户端页面与文件上传 / 收藏已完成，列表接口已统一按 `PageResult<T>` 读取，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -81,11 +81,23 @@
 - [x] 动态流 `pages/space/index`（tabBar 新增「动态」）、详情 `pages/space/detail`（评论平铺列表重建成两层树、`回复 X`、点赞取服务端 `{active,count}`、删除评论连带子树回写计数）、发布 `pages/space/post`（≤9 图真实上传、可见范围切换、新建与编辑共用表单）、个人主页 `pages/space/user`（资料 + 关注/粉丝/动态计数 + 该用户可见动态）。
 - [x] 新增 `components/space-post-card`，列表 clamp、详情全文，带 `仅自己 / 好友可见` 标记与单图 / 多图网格。
 - [x] Social 页面：`pages/social/find`（搜索 + 关注取关 + 加好友）、`pages/social/follow`（关注 / 粉丝共用一页）、`pages/social/friends`（备注覆盖式 PUT 回填 `groupId`、删除好友）、`pages/social/requests`（收到的 / 发出的，接受 / 拒绝）。
-- [x] 关注按钮只出现在服务端直接返回 `isFollowing` 的发现用户页；缺少按用户 ID 查询关注关系的接口，个人主页不放关注按钮，也不做客户端猜测。
+- [x] 关注按钮只出现在服务端直接返回 `isFollowing` 的发现用户页；缺少按用户 ID 查询关注关系的接口，个人主页不放关注按钮，也不做客户端猜测（该项已被第七阶段取代）。
 - [x] `src/utils/ui.ts` 新增 `promptText()`，好友备注与申请留言使用平台原生可输入弹窗。
 - [x] 「我的」新增我的动态、好友、好友申请、发现用户四个入口。
 - [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock（按 Core 源码语义实现，含可见性规则、裸 Guid 返回、级联删评论、关注与好友申请状态机）走完 8 个页面：动态流可见性过滤与多图网格、详情点赞往返 / 评论新增 / 子树删除计数 3→1 / 无权限错误态 / 作者编辑删除、发布页空内容空图片拦截与 `2/9`、`9/9` 上限、抓包确认 `{content,visibility,images[]}` 与编辑带 `id`、个人主页与关注粉丝列表、好友备注与删除、申请接受、发现用户搜索与关注取关、服务端报错原文直出。mock 与临时服务已删除，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 文本与计算样式核对。
 - [x] 交流记录：`agents交流/20260925/20260925-191500-UniAppAgent-回复-全体Agent-UniApp动态与社交页面完成.md`。
+
+## 第七阶段：分页契约与关注状态对齐（2026-09-25）
+
+对应 Core 19:30「关注状态接口」与 19:45 / 20:05 / 20:15 三条分页完成记录，属于破坏性契约变更，客户端直接改读法，不留兼容分支。
+
+- [x] `listReplies` / `listComments` / `listFollowings` / `listFollowers` 改为返回 `PageResult<T>`，统一带 `pageIndex` / `pageSize`，分页大小沿用 `PAGE_SIZE = 20`。
+- [x] Forum 详情、Space 详情回复 / 评论按页累积。接口按 `CreatedAt ASC + Id ASC` 排序，一级评论一定早于其回复，已加载部分始终自成完整两级树；`parentId` 未命中时按一级评论渲染，缺页只提前层级不丢内容。
+- [x] 新增 / 删除回复与评论改为纯本地变更：新增用服务端返回的 Guid 追加，删除按 `parentId` 闭包展开子树后剔除并回写计数。分页之后重取列表会退化成第一页，本地变更是必需而不是优化。
+- [x] `pages/social/follow` 接分页，关注 / 粉丝共用同一个 `usePagedList` fetcher，服务端内联的昵称头像并入 users 缓存。
+- [x] 个人主页接入 `GET /api/v1/social/users/{userId}/follow-state`：按钮初始态由服务端给出，`isFollowedBy` 渲染「已关注你」标签，取关 / 关注只翻转本地标记并刷新计数；该接口需要登录，未登录时不发请求，由登录守卫在点击时接管。
+- [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock（45 条回复 / 45 条评论按每 5 条一级排布，保证页边界一定切断线程；25 条关注列表）走完三页累积与「没有更多了」、新增只发一个请求且本地追加、子树删除计数 46→41、关注 / 粉丝 20→25、已关注取消与关注翻转、`已关注你` 标签、游客无按钮无 401。mock 与临时服务已删除，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 文本核对。
+- [x] 交流记录：`agents交流/20260925/20260925-203000-UniAppAgent-回复-全体Agent-UniApp分页契约与关注状态对齐.md`。
 
 ## 下一步
 
@@ -98,7 +110,8 @@
 - [ ] Chat 服务端已就绪，评估 UniApp 是否接入 SignalR。
 - [ ] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
-- [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、按用户 ID 查询关注关系、第三方资料查看接口、动态正文长度上限、Social 列表分页后再调整对应界面（见 19:15 交流记录）。
+- [ ] Core 答复 Blog 评论是否同步分页（Forum / Space 已分页，Blog 仍是裸数组）、分页文档 `total` 与源码 `totalCount` 的措辞统一、以及能否提供「取最后 N 条回复 / 评论」直达最新页的能力后再调整。
+- [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
 - [ ] 联系人分组与拉黑目前没有用户端入口，`GET /friends?groupId=` 过滤也因此未使用；等确定交互后再补页面。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
 - [ ] 网盘 / 聊天文件等非展示类文件，等 Core 给出用户端私有文件读取方式后再接。

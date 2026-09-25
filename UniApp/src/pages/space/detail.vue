@@ -66,6 +66,9 @@
           </view>
         </view>
 
+        <view v-if="loadingComments" class="detail__hint">加载更新的评论...</view>
+        <view v-else-if="commentsFinished && comments.length" class="detail__hint">没有更多评论了</view>
+
         <view class="footer-space" />
 
         <view class="action-bar">
@@ -102,7 +105,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import {
   addComment,
   deleteComment,
@@ -118,7 +121,7 @@ import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { timeAgo, toFileUrl } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 import { useUsersStore } from '@/stores/users';
-import type { ListState } from '@/composables/use-paged-list';
+import { usePagedList, type ListState } from '@/composables/use-paged-list';
 
 interface CommentThread extends SpaceComment {
   children: SpaceComment[];
@@ -128,9 +131,17 @@ const users = useUsersStore();
 
 const postId = ref('');
 const post = ref<SpacePostDetail | null>(null);
-const comments = ref<SpaceComment[]>([]);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
+
+/** 评论按页累积：接口按创建时间升序，一级评论一定早于它的回复，已加载部分能自成完整的树。 */
+const {
+  items: comments,
+  loadingMore: loadingComments,
+  finished: commentsFinished,
+  load: loadComments,
+  loadMore: loadMoreComments,
+} = usePagedList((pageIndex, pageSize) => listComments(postId.value, { pageIndex, pageSize }));
 
 const inputFocused = ref(false);
 const submitting = ref(false);
@@ -180,7 +191,7 @@ async function loadAll(): Promise<void> {
   state.value = 'loading';
   try {
     post.value = await getPost(postId.value);
-    comments.value = await listComments(postId.value);
+    await loadComments(true);
     state.value = 'ready';
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
@@ -262,12 +273,6 @@ function clearReply(): void {
   replyTarget.value = null;
 }
 
-function countSubtree(target: SpaceComment): number {
-  const direct = comments.value.filter((item) => item.parentId === target.id);
-
-  return 1 + direct.reduce((total, child) => total + countSubtree(child), 0);
-}
-
 async function submitComment(): Promise<void> {
   if (submitting.value) {
     return;
@@ -286,9 +291,10 @@ async function submitComment(): Promise<void> {
   submitting.value = true;
   try {
     const parent = replyTarget.value;
-    await addComment(postId.value, {
+    const replyUserId = parent && parent.userId !== currentUserId() ? parent.userId : undefined;
+    const id = await addComment(postId.value, {
       parentId: parent ? parent.id : undefined,
-      replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
+      replyUserId,
       content,
     });
     if (post.value) {
@@ -296,7 +302,16 @@ async function submitComment(): Promise<void> {
     }
     draft.value = '';
     clearReply();
-    comments.value = await listComments(postId.value);
+    // 重取第一页会丢掉已翻到的后面的页，新评论直接按服务端语义接到末尾。
+    comments.value.push({
+      id,
+      postId: postId.value,
+      userId: currentUserId(),
+      parentId: parent?.id,
+      replyUserId,
+      content,
+      createdAt: new Date().toISOString(),
+    });
     ensureUsers();
   } catch (error) {
     toastError(error, '发送失败');
@@ -305,23 +320,44 @@ async function submitComment(): Promise<void> {
   }
 }
 
+/** 服务端删除一级评论时连带整棵子树，客户端按同样范围本地移除并重算评论数。 */
+function collectSubtreeIds(rootId: string): Set<string> {
+  const ids = new Set([rootId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const item of comments.value) {
+      if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) {
+        ids.add(item.id);
+        grew = true;
+      }
+    }
+  }
+
+  return ids;
+}
+
 async function removeComment(target: SpaceComment): Promise<void> {
   if (!(await showConfirm('删除评论会连带它下面的回复。', '删除评论'))) {
     return;
   }
 
   try {
-    const removed = countSubtree(target);
     await deleteComment(target.id);
-    comments.value = await listComments(postId.value);
+    const removed = collectSubtreeIds(target.id);
+    comments.value = comments.value.filter((item) => !removed.has(item.id));
     if (post.value) {
-      post.value.commentCount = Math.max(0, post.value.commentCount - removed);
+      post.value.commentCount = Math.max(0, post.value.commentCount - removed.size);
     }
     showToast('已删除', 'success');
   } catch (error) {
     toastError(error, '删除失败');
   }
 }
+
+onReachBottom(() => {
+  void loadMoreComments();
+});
 
 onLoad((options) => {
   const id = options?.id;
@@ -346,6 +382,13 @@ onLoad((options) => {
     display: flex;
     flex-direction: column;
     gap: $hui-spacing-sm;
+  }
+
+  &__hint {
+    padding: $hui-spacing-sm 0;
+    font-size: $hui-font-size-sm;
+    text-align: center;
+    color: $hui-text-color-placeholder;
   }
 
   &__ops {

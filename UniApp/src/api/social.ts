@@ -81,13 +81,34 @@ export function unfollowUser(userId: string): Promise<void> {
   return del<void>(API_PATHS.social.following(userId));
 }
 
-/** 列表不分页，也不过滤禁用用户以外的条件。 */
-export function listFollowings(userId: string): Promise<FollowUser[]> {
-  return get<FollowUser[]>(API_PATHS.social.followings(userId));
+/**
+ * 关注 / 粉丝按 `follow.createdAt + id` 倒序分页，只返回启用状态的用户。
+ * 接口匿名可访问，列表自带昵称与头像，不需要再查一次用户批量资料。
+ */
+export function listFollowings(
+  userId: string,
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<FollowUser>> {
+  return get<PageResult<FollowUser>>(API_PATHS.social.followings(userId), query);
 }
 
-export function listFollowers(userId: string): Promise<FollowUser[]> {
-  return get<FollowUser[]>(API_PATHS.social.followers(userId));
+export function listFollowers(
+  userId: string,
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<FollowUser>> {
+  return get<PageResult<FollowUser>>(API_PATHS.social.followers(userId), query);
+}
+
+/** 关系是两条独立有向记录，所以「我关注 TA」和「TA 关注我」要分开判断。 */
+export interface FollowState {
+  userId: string;
+  isFollowing: boolean;
+  isFollowedBy: boolean;
+}
+
+/** 需要登录；这是唯一能按用户 ID 查单向关注关系的接口，个人主页的关注按钮靠它取初始态。 */
+export function getFollowState(userId: string): Promise<FollowState> {
+  return get<FollowState>(API_PATHS.social.followState(userId));
 }
 
 /** 计数不跟随用户状态过滤，可能大于列表长度，展示时不拿两者做一致性校验。 */

@@ -122,8 +122,15 @@ export function deleteTopic(id: string): Promise<void> {
   return del<void>(API_PATHS.forum.topic(id));
 }
 
-export function listReplies(topicId: string): Promise<ForumReply[]> {
-  return get<ForumReply[]>(API_PATHS.forum.replies(topicId));
+/**
+ * 回复按 `createdAt + id` 升序分页，页内平铺，树由客户端按 parentId 组装。
+ * 升序让一级评论先于其回复，累积多页时不会遇到父节点尚未加载的情况。
+ */
+export function listReplies(
+  topicId: string,
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<ForumReply>> {
+  return get<PageResult<ForumReply>>(API_PATHS.forum.replies(topicId), query);
 }
 
 export function addReply(

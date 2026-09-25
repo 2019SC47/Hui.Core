@@ -24,7 +24,6 @@ const authors = useAuthorStore();
 const userId = route.params.userId as string;
 const activeTab = ref(0);
 const stats = ref<{ followingCount: number; followerCount: number } | null>(null);
-/** Core 暂无单人关注状态查询接口，按钮只反映本次会话内的操作结果 */
 const following = ref(false);
 const followBusy = ref(false);
 
@@ -42,6 +41,11 @@ const topics = usePagedList<ForumTopicDto>((pageIndex, pageSize) =>
 onMounted(async () => {
   void authors.ensure([userId]).catch(() => undefined);
   stats.value = await socialApi.getFollowStats(userId).catch(() => null);
+  // follow-state 需登录，匿名浏览主页时不请求，避免被 401 刷新流程打断
+  if (!isMe.value && auth.isLogin) {
+    const state = await socialApi.getFollowState(userId).catch(() => null);
+    following.value = state?.isFollowing ?? false;
+  }
   void posts.reload();
 });
 
@@ -118,16 +122,16 @@ async function toggleFollow() {
       <template v-if="activeTab === 0">
         <StateBlock
           :loading="!posts.loaded.value && !posts.error.value"
-          :error="!posts.loaded.value && posts.error.value"
-          :empty="posts.loaded.value && posts.items.value.length === 0"
+          :error="posts.error.value && !posts.items.value.length"
+          :empty="posts.loaded.value && !posts.error.value && posts.items.value.length === 0"
           empty-text="还没有发布过动态"
           @retry="posts.reload"
         >
           <van-list
             v-model:loading="posts.loading.value"
+            v-model:error="posts.error.value"
             :immediate-check="false"
             :finished="posts.finished.value"
-            :error="posts.error.value"
             error-text="加载失败，点击重试"
             finished-text="没有更多了"
             @load="posts.load"
@@ -140,16 +144,16 @@ async function toggleFollow() {
       <template v-else>
         <StateBlock
           :loading="!topics.loaded.value && !topics.error.value"
-          :error="!topics.loaded.value && topics.error.value"
-          :empty="topics.loaded.value && topics.items.value.length === 0"
+          :error="topics.error.value && !topics.items.value.length"
+          :empty="topics.loaded.value && !topics.error.value && topics.items.value.length === 0"
           empty-text="还没有发布过主题"
           @retry="topics.reload"
         >
           <van-list
             v-model:loading="topics.loading.value"
+            v-model:error="topics.error.value"
             :immediate-check="false"
             :finished="topics.finished.value"
-            :error="topics.error.value"
             error-text="加载失败，点击重试"
             finished-text="没有更多了"
             @load="topics.load"

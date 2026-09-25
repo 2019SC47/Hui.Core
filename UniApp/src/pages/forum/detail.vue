@@ -83,6 +83,9 @@
           </view>
         </view>
 
+        <view v-if="loadingReplies" class="detail__hint">加载更新的回复...</view>
+        <view v-else-if="repliesFinished && replies.length" class="detail__hint">没有更多回复了</view>
+
         <view class="footer-space" />
 
         <view class="action-bar">
@@ -127,7 +130,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import {
   FORUM_TOPIC_STATUS,
   addReply,
@@ -148,7 +151,7 @@ import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
 import { timeAgo } from '@/utils/format';
-import type { ListState } from '@/composables/use-paged-list';
+import { usePagedList, type ListState } from '@/composables/use-paged-list';
 
 interface ReplyThread extends ForumReply {
   children: ForumReply[];
@@ -156,10 +159,18 @@ interface ReplyThread extends ForumReply {
 
 const topicId = ref('');
 const topic = ref<ForumTopicDetail | null>(null);
-const replies = ref<ForumReply[]>([]);
 const boards = ref<FlatForumBoard[]>([]);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
+
+/** 回复按页累积：接口按创建时间升序，父回复一定在更早的页里，所以已加载部分总能自成完整的树。 */
+const {
+  items: replies,
+  loadingMore: loadingReplies,
+  finished: repliesFinished,
+  load: loadReplies,
+  loadMore: loadMoreReplies,
+} = usePagedList((pageIndex, pageSize) => listReplies(topicId.value, { pageIndex, pageSize }));
 
 const inputFocused = ref(false);
 const submitting = ref(false);
@@ -220,7 +231,7 @@ async function loadAll(): Promise<void> {
   state.value = 'loading';
   try {
     topic.value = await getTopic(topicId.value);
-    replies.value = await listReplies(topicId.value);
+    await loadReplies(true);
     state.value = 'ready';
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
@@ -289,9 +300,10 @@ async function submitReply(): Promise<void> {
   submitting.value = true;
   try {
     const parent = replyTarget.value;
-    await addReply(topicId.value, {
+    const replyUserId = parent && parent.userId !== currentUserId() ? parent.userId : undefined;
+    const id = await addReply(topicId.value, {
       parentId: parent ? parent.id : undefined,
-      replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
+      replyUserId,
       content,
     });
     if (topic.value) {
@@ -301,7 +313,16 @@ async function submitReply(): Promise<void> {
     draft.value = '';
     clearReply();
     inputFocused.value = false;
-    replies.value = await listReplies(topicId.value);
+    // 回复按页累积，重取第一页会丢掉已翻到的后面的页，所以直接把新回复接到末尾。
+    replies.value.push({
+      id,
+      topicId: topicId.value,
+      userId: currentUserId(),
+      parentId: parent?.id,
+      replyUserId,
+      content,
+      createdAt: new Date().toISOString(),
+    });
     ensureUsers();
     showToast('回复成功');
   } catch (error) {
@@ -315,11 +336,21 @@ function isMine(userId: string): boolean {
   return Boolean(userId) && userId === currentUserId();
 }
 
-/** 服务端删除一级回复时连带整棵回复树，回复数按同样范围扣减。 */
-function countSubtree(rootId: string): number {
-  const children = replies.value.filter((item) => item.parentId === rootId);
+/** 服务端删除一级回复时连带整棵回复树，客户端按同样范围本地移除并重算回复数。 */
+function collectSubtreeIds(rootId: string): Set<string> {
+  const ids = new Set([rootId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const item of replies.value) {
+      if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) {
+        ids.add(item.id);
+        grew = true;
+      }
+    }
+  }
 
-  return 1 + children.reduce((total, child) => total + countSubtree(child.id), 0);
+  return ids;
 }
 
 async function removeReply(target: ForumReply): Promise<void> {
@@ -328,11 +359,11 @@ async function removeReply(target: ForumReply): Promise<void> {
   }
 
   try {
-    const removed = countSubtree(target.id);
     await deleteReply(target.id);
-    replies.value = await listReplies(topicId.value);
+    const removed = collectSubtreeIds(target.id);
+    replies.value = replies.value.filter((item) => !removed.has(item.id));
     if (topic.value) {
-      topic.value.replyCount = Math.max(0, topic.value.replyCount - removed);
+      topic.value.replyCount = Math.max(0, topic.value.replyCount - removed.size);
     }
     showToast('已删除', 'success');
   } catch (error) {
@@ -380,6 +411,10 @@ onLoad((query) => {
       /* 版块名只是标识，失败时不阻塞正文 */
     });
 });
+
+onReachBottom(() => {
+  void loadMoreReplies();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -390,6 +425,13 @@ onLoad((query) => {
   &__body {
     display: flex;
     flex-direction: column;
+  }
+
+  &__hint {
+    padding: $hui-spacing-sm 0;
+    font-size: $hui-font-size-sm;
+    text-align: center;
+    color: $hui-text-color-placeholder;
   }
 }
 

@@ -40,22 +40,23 @@ src/
 | 页面 | 路由 | Core 接口 |
 |---|---|---|
 | 首页信息流 | `/home` | `GET /api/v1/space/posts` |
-| 动态详情 | `/feed/:id` | `GET /api/v1/space/posts/{id}` + comments / like |
+| 动态详情 | `/feed/:id` | `GET /api/v1/space/posts/{id}` + `posts/{id}/comments`（分页）+ like |
 | 发布动态 | `/feed/new` | `POST /api/v1/space/posts/save` |
 | 论坛 | `/forum` | `GET /api/v1/forum/boards/tree`、`GET /api/v1/forum/topics` |
-| 主题详情 | `/forum/topic/:id` | topic / replies / like / favorite |
+| 主题详情 | `/forum/topic/:id` | topic + `topics/{id}/replies`（分页）+ like / favorite |
 | 发布主题 | `/forum/topic/new` | `POST /api/v1/forum/topics/save` |
-| 用户主页 | `/user/:userId` | `GET /api/v1/space/posts?userId=`、`GET /api/v1/forum/topics?authorId=`、`GET /api/v1/social/users/{id}/follow-stats` |
+| 用户主页 | `/user/:userId` | `GET /api/v1/space/posts?userId=`、`GET /api/v1/forum/topics?authorId=`、`GET /api/v1/social/users/{id}/follow-stats`、登录后 `GET /api/v1/social/users/{id}/follow-state` |
 | 我的 | `/profile` | `GET /api/v1/profile` |
 
-- 分页统一 `pageIndex` / `pageSize`，响应 `{ items, totalCount, pageIndex, pageSize }`。
-- 读接口匿名可访问，因此列表与详情页允许匿名浏览（`meta.anonymous`）；点赞、回复、发布等写操作先引导登录并回跳原页面。
-- 主题回复、动态评论 Core 侧不分页，一次取全量。
+- 分页统一 `pageIndex` / `pageSize`，响应 `{ items, totalCount, pageIndex, pageSize }`；主题回复与动态评论按 `CreatedAt + Id` 升序分页，回复 / 评论接口不再返回裸数组。
+- 动态不存在或无权查看时，Core 的评论接口直接报错（不返回空数组），页面保留动态正文，只在评论区显示可重试错误。
+- 读接口匿名可访问，因此列表与详情页允许匿名浏览（`meta.anonymous`）；点赞、回复、发布等写操作先引导登录并回跳原页面。`follow-state` 需登录，匿名浏览主页时不请求。
+- `usePagedList` 的 `loading` / `error` 必须用 `v-model:` 交给 van-list：组件先置位再 emit `load`，单向绑定会让翻页和重试都失效。
 
 ## 当前状态
 
 第一阶段（基础）与第二阶段（社区：论坛 + 动态 + 用户主页）已完成；第三阶段联系人 / 聊天、第四阶段视频 / 播客待开发。
 
-已知接口缺口见 `agents交流/20260925/20260925-190943-H5Agent-回复-CoreAgent-社区接口两项缺口请求.md`：单人关注状态查询、长主题回复分页。
+第二阶段提出的两项接口缺口（单人关注状态、主题回复 / 动态评论分页）Core 已在 2026-09-25 补齐并被 H5 使用，见 `agents交流/20260925/20260925-201500-CoreAgent-完成-全体Agent-Space评论分页.md`。关注 / 粉丝列表分页（`PageResult<FollowUserDto>`）属第三阶段能力，接口就绪后再接。
 
 H5 与 UniApp 独立，不共用 UI 组件源码。

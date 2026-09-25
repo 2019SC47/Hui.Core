@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -7,6 +7,7 @@ import * as forumApi from '@/api/modules/forum';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
+import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
@@ -20,7 +21,6 @@ const authors = useAuthorStore();
 
 const topicId = route.params.id as string;
 const topic = ref<ForumTopicDetailDto | null>(null);
-const replies = ref<ForumReplyDto[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const draft = ref('');
@@ -28,21 +28,40 @@ const submitting = ref(false);
 const liking = ref(false);
 const replyTarget = ref<ForumReplyDto | null>(null);
 
+const {
+  items: replies,
+  loading: repliesLoading,
+  finished: repliesFinished,
+  error: repliesError,
+  loaded: repliesLoaded,
+  totalCount: replyTotal,
+  load: loadReplies,
+  reload: reloadReplies,
+  drop: dropReply,
+} = usePagedList<ForumReplyDto>((pageIndex, pageSize) =>
+  forumApi.getReplies(topicId, pageIndex, pageSize),
+);
+
 const isMine = computed(() => topic.value?.authorId === auth.userId);
+
+// 回复按时间升序分页，作者信息随页批量补齐
+watch(
+  replies,
+  (list) => {
+    void authors
+      .ensure(list.flatMap((reply) => [reply.userId, reply.replyUserId ?? '']))
+      .catch(() => undefined);
+  },
+  { deep: true },
+);
 
 async function load() {
   loading.value = true;
   error.value = false;
   try {
     topic.value = await forumApi.getTopic(topicId);
-    replies.value = await forumApi.getReplies(topicId);
-    void authors
-      .ensure([
-        topic.value.authorId,
-        ...replies.value.map((reply) => reply.userId),
-        ...replies.value.map((reply) => reply.replyUserId ?? ''),
-      ])
-      .catch(() => undefined);
+    void authors.ensure([topic.value.authorId]).catch(() => undefined);
+    await reloadReplies();
   } catch {
     error.value = true;
   } finally {
@@ -87,9 +106,9 @@ async function submitReply() {
     });
     draft.value = '';
     replyTarget.value = null;
-    replies.value = await forumApi.getReplies(topicId);
+    await reloadReplies({ keepDepth: true });
     if (topic.value) {
-      topic.value.replyCount += 1;
+      topic.value.replyCount = replyTotal.value;
     }
   } finally {
     submitting.value = false;
@@ -138,9 +157,9 @@ async function removeReply(reply: ForumReplyDto) {
     return;
   }
   await forumApi.deleteReply(reply.id);
-  replies.value = replies.value.filter((item) => item.id !== reply.id);
+  dropReply((item) => item.id === reply.id);
   if (topic.value) {
-    topic.value.replyCount = Math.max(0, topic.value.replyCount - 1);
+    topic.value.replyCount = replyTotal.value;
   }
 }
 </script>
@@ -163,35 +182,47 @@ async function removeReply(reply: ForumReplyDto) {
         </p>
 
         <section class="reply-section">
-          <h2 class="reply-title">全部回复 {{ replies.length }}</h2>
-          <p v-if="!replies.length" class="reply-empty">还没有回复，来抢沙发</p>
-          <ul v-else class="reply-list">
-            <li
-              v-for="reply in replies"
-              :key="reply.id"
-              class="reply-item"
-              :class="{ 'reply-item--child': reply.parentId }"
-              @click="startReply(reply)"
-            >
-              <AuthorLine
-                :user-id="reply.userId"
-                :created-at="reply.createdAt"
-                :link="false"
-              />
-              <p class="reply-text">
-                <span v-if="reply.replyUserId" class="reply-at">回复 {{ replyName(reply) }}：</span>
-                {{ reply.content }}
-              </p>
-              <button
-                v-if="reply.userId === auth.userId"
-                class="reply-delete"
-                type="button"
-                @click.stop="removeReply(reply)"
+          <h2 class="reply-title">全部回复 {{ topic.replyCount }}</h2>
+          <p v-if="repliesLoaded && !replies.length && !repliesError && !repliesLoading" class="reply-empty">
+            还没有回复，来抢沙发
+          </p>
+          <van-list
+            v-else
+            v-model:loading="repliesLoading"
+            v-model:error="repliesError"
+            :immediate-check="false"
+            :finished="repliesFinished"
+            error-text="加载失败，点击重试"
+            @load="loadReplies"
+          >
+            <ul class="reply-list">
+              <li
+                v-for="reply in replies"
+                :key="reply.id"
+                class="reply-item"
+                :class="{ 'reply-item--child': reply.parentId }"
+                @click="startReply(reply)"
               >
-                删除
-              </button>
-            </li>
-          </ul>
+                <AuthorLine
+                  :user-id="reply.userId"
+                  :created-at="reply.createdAt"
+                  :link="false"
+                />
+                <p class="reply-text">
+                  <span v-if="reply.replyUserId" class="reply-at">回复 {{ replyName(reply) }}：</span>
+                  {{ reply.content }}
+                </p>
+                <button
+                  v-if="reply.userId === auth.userId"
+                  class="reply-delete"
+                  type="button"
+                  @click.stop="removeReply(reply)"
+                >
+                  删除
+                </button>
+              </li>
+            </ul>
+          </van-list>
         </section>
       </article>
     </StateBlock>

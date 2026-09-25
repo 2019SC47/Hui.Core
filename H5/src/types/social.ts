@@ -5,3 +5,10 @@ export interface FollowStatsDto {
   followingCount: number;
   followerCount: number;
 }
+
+/** GET /api/v1/social/users/{userId}/follow-state，需登录 */
+export interface FollowStateDto {
+  userId: string;
+  isFollowing: boolean;
+  isFollowedBy: boolean;
+}

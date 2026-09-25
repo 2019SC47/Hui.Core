@@ -1,12 +1,19 @@
 import http from '@/api/http';
 
-import type { FollowStatsDto } from '@/types/social';
+import type { FollowStateDto, FollowStatsDto } from '@/types/social';
 
 /** 对齐 Core/modules/Social 用户端 Controller；好友、分组、黑名单属第三阶段不接入 */
 
 export async function getFollowStats(userId: string): Promise<FollowStatsDto> {
   return await http.get<FollowStatsDto, FollowStatsDto>(
     `/v1/social/users/${userId}/follow-stats`,
+  );
+}
+
+/** 需登录，调用方必须先确认登录态，避免匿名浏览被 401 刷新流程打断 */
+export async function getFollowState(userId: string): Promise<FollowStateDto> {
+  return await http.get<FollowStateDto, FollowStateDto>(
+    `/v1/social/users/${userId}/follow-state`,
   );
 }
 

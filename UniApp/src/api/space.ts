@@ -81,9 +81,16 @@ export function deletePost(id: string): Promise<void> {
   return del<void>(API_PATHS.space.post(id));
 }
 
-/** 评论服务端返回平铺列表，树由客户端按 parentId 组装。 */
-export function listComments(postId: string): Promise<SpaceComment[]> {
-  return get<SpaceComment[]>(API_PATHS.space.comments(postId));
+/**
+ * 评论按 `createdAt + id` 升序分页，页内是平铺数据，树由客户端按 parentId 组装。
+ * 升序保证一级评论先于其回复出现，累积多页时不会读到父节点还没加载的回复。
+ * 动态不可见时服务端抛「动态不存在或无权查看。」，不再返回空数组。
+ */
+export function listComments(
+  postId: string,
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<SpaceComment>> {
+  return get<PageResult<SpaceComment>>(API_PATHS.space.comments(postId), query);
 }
 
 export function addComment(

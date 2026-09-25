@@ -71,16 +71,16 @@ onMounted(async () => {
     <van-pull-refresh v-model="refreshing" @refresh="refresh">
       <StateBlock
         :loading="!loaded && !error"
-        :error="!loaded && error"
-        :empty="loaded && items.length === 0"
+        :error="error && !items.length"
+        :empty="loaded && !error && items.length === 0"
         empty-text="该版块还没有主题"
         @retry="reload"
       >
         <van-list
           v-model:loading="loading"
+          v-model:error="error"
           :immediate-check="false"
           :finished="finished"
-          :error="error"
           error-text="加载失败，点击重试"
           finished-text="没有更多了"
           @load="load"

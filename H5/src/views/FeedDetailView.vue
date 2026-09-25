@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -7,6 +7,7 @@ import * as spaceApi from '@/api/modules/space';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
+import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
@@ -21,7 +22,6 @@ const authors = useAuthorStore();
 
 const postId = route.params.id as string;
 const post = ref<SpacePostDetailDto | null>(null);
-const comments = ref<SpaceCommentDto[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const draft = ref('');
@@ -30,20 +30,39 @@ const liking = ref(false);
 
 const isMine = ref(false);
 
+const {
+  items: comments,
+  loading: commentsLoading,
+  finished: commentsFinished,
+  error: commentsError,
+  loaded: commentsLoaded,
+  totalCount: commentTotal,
+  load: loadComments,
+  reload: reloadComments,
+  drop: dropComment,
+} = usePagedList<SpaceCommentDto>((pageIndex, pageSize) =>
+  spaceApi.getComments(postId, pageIndex, pageSize),
+);
+
+// 评论按时间升序分页，作者信息随页批量补齐
+watch(
+  comments,
+  (list) => {
+    void authors
+      .ensure(list.flatMap((comment) => [comment.userId, comment.replyUserId ?? '']))
+      .catch(() => undefined);
+  },
+  { deep: true },
+);
+
 async function load() {
   loading.value = true;
   error.value = false;
   try {
     post.value = await spaceApi.getPost(postId);
-    comments.value = await spaceApi.getComments(postId);
     isMine.value = post.value.userId === auth.userId;
-    void authors
-      .ensure([
-        post.value.userId,
-        ...comments.value.map((comment) => comment.userId),
-        ...comments.value.map((comment) => comment.replyUserId ?? ''),
-      ])
-      .catch(() => undefined);
+    void authors.ensure([post.value.userId]).catch(() => undefined);
+    await reloadComments();
   } catch {
     error.value = true;
   } finally {
@@ -71,9 +90,9 @@ async function submitComment() {
   try {
     await spaceApi.addComment(postId, { content });
     draft.value = '';
-    comments.value = await spaceApi.getComments(postId);
+    await reloadComments({ keepDepth: true });
     if (post.value) {
-      post.value.commentCount += 1;
+      post.value.commentCount = commentTotal.value;
     }
   } finally {
     submitting.value = false;
@@ -112,7 +131,10 @@ async function removeComment(comment: SpaceCommentDto) {
     return;
   }
   await spaceApi.deleteComment(comment.id);
-  comments.value = comments.value.filter((item) => item.id !== comment.id);
+  dropComment((item) => item.id === comment.id);
+  if (post.value) {
+    post.value.commentCount = commentTotal.value;
+  }
 }
 </script>
 
@@ -142,27 +164,42 @@ async function removeComment(comment: SpaceCommentDto) {
         <p class="detail-meta">{{ formatTime(post.createdAt) }} · {{ post.likeCount }} 赞</p>
 
         <section class="comment-section">
-          <h2 class="comment-title">评论 {{ comments.length }}</h2>
-          <p v-if="!comments.length" class="comment-empty">还没有评论，来说两句</p>
-          <ul v-else class="comment-list">
-            <li v-for="comment in comments" :key="comment.id" class="comment-item">
-              <AuthorLine :user-id="comment.userId" :created-at="comment.createdAt" :link="false" />
-              <p class="comment-text">
-                <span v-if="comment.replyUserId" class="comment-reply">
-                  回复 {{ replyName(comment) }}：
-                </span>
-                {{ comment.content }}
-              </p>
-              <button
-                v-if="comment.userId === auth.userId"
-                class="comment-delete"
-                type="button"
-                @click="removeComment(comment)"
-              >
-                删除
-              </button>
-            </li>
-          </ul>
+          <h2 class="comment-title">评论 {{ post.commentCount }}</h2>
+          <p
+            v-if="commentsLoaded && !commentsLoading && !comments.length && !commentsError"
+            class="comment-empty"
+          >
+            还没有评论，来说两句
+          </p>
+          <van-list
+            v-else
+            v-model:loading="commentsLoading"
+            v-model:error="commentsError"
+            :immediate-check="false"
+            :finished="commentsFinished"
+            error-text="加载失败，点击重试"
+            @load="loadComments"
+          >
+            <ul class="comment-list">
+              <li v-for="comment in comments" :key="comment.id" class="comment-item">
+                <AuthorLine :user-id="comment.userId" :created-at="comment.createdAt" :link="false" />
+                <p class="comment-text">
+                  <span v-if="comment.replyUserId" class="comment-reply">
+                    回复 {{ replyName(comment) }}：
+                  </span>
+                  {{ comment.content }}
+                </p>
+                <button
+                  v-if="comment.userId === auth.userId"
+                  class="comment-delete"
+                  type="button"
+                  @click="removeComment(comment)"
+                >
+                  删除
+                </button>
+              </li>
+            </ul>
+          </van-list>
         </section>
       </article>
     </StateBlock>

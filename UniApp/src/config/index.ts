@@ -72,5 +72,6 @@ export const API_PATHS = {
     followings: (userId: string) => `/api/v1/social/users/${userId}/following`,
     followers: (userId: string) => `/api/v1/social/users/${userId}/followers`,
     followStats: (userId: string) => `/api/v1/social/users/${userId}/follow-stats`,
+    followState: (userId: string) => `/api/v1/social/users/${userId}/follow-state`,
   },
 } as const;

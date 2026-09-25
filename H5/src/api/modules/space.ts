@@ -30,8 +30,16 @@ export async function deletePost(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/space/posts/${id}`);
 }
 
-export async function getComments(postId: string): Promise<SpaceCommentDto[]> {
-  return await http.get<SpaceCommentDto[], SpaceCommentDto[]>(`/v1/space/posts/${postId}/comments`);
+/** 评论按 CreatedAt + Id 升序分页；动态不存在或无权查看时 Core 直接报错，不返回空数组 */
+export async function getComments(
+  postId: string,
+  pageIndex: number,
+  pageSize: number,
+): Promise<PageResult<SpaceCommentDto>> {
+  return await http.get<PageResult<SpaceCommentDto>, PageResult<SpaceCommentDto>>(
+    `/v1/space/posts/${postId}/comments`,
+    { params: { pageIndex, pageSize } },
+  );
 }
 
 export async function addComment(postId: string, input: AddSpaceCommentInput): Promise<string> {

@@ -1,23 +1,23 @@
 Ext.define('Hui.util.Theme', {
     singleton: true,
 
-    // 五套品牌主色。默认青绿与 theme-hui 构建期色一致，切换后由 Application.scss
+    // 五套品牌主色，第一项是默认色并与 theme-hui 构建期色一致。切换后由 Application.scss
     // 的 CSS 变量覆盖层重着色主要强调面（页签、选中行、主按钮、焦点、菜单），
     // ExtJS classic 的主题是构建期 Sass，运行时无法逐条重编所有派生色阶。
     palettes: [{
+        key: 'lan',
+        name: '管理蓝',
+        accent: '#1668DC',
+        dark: '#1156B4',
+        tint: '#E9F2FD',
+        soft: '#F4F8FE'
+    }, {
         key: 'qing',
         name: '深青绿',
         accent: '#17787F',
         dark: '#115C62',
         tint: '#E7F1F2',
         soft: '#F2F7F8'
-    }, {
-        key: 'lan',
-        name: '靛蓝',
-        accent: '#2A5D9C',
-        dark: '#1F4774',
-        tint: '#E8EEF6',
-        soft: '#F3F7FB'
     }, {
         key: 'song',
         name: '松绿',

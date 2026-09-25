@@ -29,11 +29,22 @@ public sealed class FollowUserDto
     public DateTime FollowedAt { get; set; }
 }
 
+public sealed class FollowUserQuery : PageRequest
+{
+}
+
 public sealed class FollowStatsDto
 {
     public Guid UserId { get; set; }
     public int FollowingCount { get; set; }
     public int FollowerCount { get; set; }
+}
+
+public sealed class FollowStateDto
+{
+    public Guid UserId { get; set; }
+    public bool IsFollowing { get; set; }
+    public bool IsFollowedBy { get; set; }
 }
 
 public sealed class FriendDto : SocialUserDto

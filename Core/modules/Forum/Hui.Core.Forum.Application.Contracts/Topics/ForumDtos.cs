@@ -74,6 +74,10 @@ public sealed class ForumReplyDto
     public DateTime? UpdatedAt { get; set; }
 }
 
+public sealed class ForumReplyQuery : PageRequest
+{
+}
+
 public sealed class AddForumReplyInput
 {
     public Guid? ParentId { get; set; }

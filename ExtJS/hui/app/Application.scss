@@ -1,58 +1,120 @@
 /*
  * 全局样式与运行时主色覆盖层。
- * 组件级配色走 packages/theme-hui（构建期 Sass）；这里只放：外壳自定义面（顶栏/色板/状态页）
+ * 组件级配色与密度走 packages/theme-hui（构建期 Sass）；这里只放：外壳自定义面（顶栏/面包屑/卡片/色板）
  * 与 var(--hui-*) 驱动的运行时强调色，切换主色时无需重建主题。
+ * classic 主题没有圆角类 Sass 变量，圆角与投影统一在这一层做。
  */
 $enable-font-awesome: dynamic(true);
-$hui-header-bg: #1F2D38;
 
 :root {
-    --hui-accent: #17787F;
-    --hui-accent-dark: #115C62;
-    --hui-accent-tint: #E7F1F2;
-    --hui-accent-soft: #F2F7F8;
+    --hui-accent: #1668DC;
+    --hui-accent-dark: #1156B4;
+    --hui-accent-tint: #E9F2FD;
+    --hui-accent-soft: #F4F8FE;
+    --hui-page-bg: #F5F7FA;
+    --hui-line: #E5E8EC;
+    --hui-row-line: #F0F2F5;
+    --hui-ink: #26323F;
+    --hui-ink-2: #596273;
+    --hui-ink-3: #8A94A3;
+    --hui-radius: 8px;
 }
 
-/* ---- 顶栏 ---- */
+/* ---- 应用底与卡片 ---- */
+.hui-app-bg {
+    background: var(--hui-page-bg);
+}
+
+.hui-card {
+    background: #FFFFFF;
+    border: 1px solid var(--hui-line);
+    border-radius: var(--hui-radius);
+    box-shadow: 0 1px 2px rgba(31, 45, 61, .05);
+}
+
+/* ---- 顶栏：白底 + 细下边线 ---- */
 .hui-topbar.x-toolbar {
-    background: $hui-header-bg;
-    border: 0;
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--hui-line);
 }
 
 .hui-topbar-brand {
     i {
-        color: #62E7E5;
-        font-size: 18px;
+        display: inline-block;
+        width: 26px;
+        height: 26px;
         margin-right: 8px;
+        border-radius: 7px;
+        background: var(--hui-accent);
+        color: #FFFFFF;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 26px;
+        text-align: center;
     }
 }
 
 .hui-topbar-name {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.4px;
-    color: #FFFFFF;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    color: var(--hui-ink);
 }
 
-.hui-topbar-sub {
-    margin-left: 10px;
-    padding-left: 10px;
-    border-left: 1px solid rgba(255, 255, 255, 0.16);
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.5);
+/* ---- 面包屑：首页 / 分组 / 当前页 ---- */
+.hui-crumb {
+    font-size: 13px;
+    color: var(--hui-ink-3);
+
+    em {
+        font-style: normal;
+        color: var(--hui-ink);
+        font-weight: 600;
+    }
+
+    span {
+        margin: 0 6px;
+        color: #C3CAD1;
+    }
 }
 
 .hui-topbar-chip {
     padding: 4px 10px;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--hui-page-bg);
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--hui-ink-2);
 
     i {
         margin-right: 6px;
-        color: rgba(255, 255, 255, 0.45);
+        color: var(--hui-ink-3);
     }
+}
+
+.hui-topbar-org {
+    font-size: 13px;
+    color: var(--hui-ink-2);
+}
+
+.hui-topbar-user {
+    font-size: 13px;
+    color: var(--hui-ink);
+    font-weight: 600;
+}
+
+.hui-avatar {
+    display: inline-block;
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--hui-accent);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 26px;
+    text-align: center;
+    text-transform: uppercase;
 }
 
 .hui-logout-link {
@@ -60,11 +122,11 @@ $hui-header-bg: #1F2D38;
     border-radius: 4px;
     cursor: pointer;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--hui-ink-2);
 
     &:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: #FFFFFF;
+        background: var(--hui-accent-soft);
+        color: var(--hui-accent);
     }
 }
 
@@ -78,39 +140,57 @@ $hui-header-bg: #1F2D38;
     width: 14px;
     height: 14px;
     margin: 0 0 0 6px;
-    border: 2px solid transparent;
+    border: 2px solid #FFFFFF;
     border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--hui-line);
     cursor: pointer;
-
-    &:hover {
-        border-color: rgba(255, 255, 255, 0.5);
-    }
 }
 
 .hui-accent-dot-active {
-    border-color: #FFFFFF;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 0 0 2px var(--hui-accent);
 }
 
-/* ---- 运行时强调色覆盖：页签 / 树 / 表格 / 表单 / 菜单 ---- */
+/* ---- 左侧菜单卡 ---- */
+.hui-menu-card {
+    overflow: hidden;
+
+    .x-panel-header-light,
+    .x-panel-header-default {
+        border: 0;
+    }
+
+    .x-tree {
+        border: 0;
+    }
+}
+
+.hui-menu-head {
+    padding: 12px 14px 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hui-ink);
+}
+
+.x-tree-node-selected .x-tree-node-text {
+    color: var(--hui-accent);
+    font-weight: 600;
+}
+
+.x-grid-item-selected.x-tree-node,
+.x-tree-node-over {
+    background-color: var(--hui-accent-soft);
+}
+
+/* ---- 运行时强调色覆盖：页签 / 表格 / 表单 / 菜单 ---- */
 .x-tab {
     position: relative;
+    border-radius: 6px 6px 0 0;
 }
 
 .x-tab.x-tab-active.x-tab-default {
-    &::after {
-        content: '';
-        position: absolute;
-        left: 10px;
-        right: 10px;
-        bottom: 0;
-        height: 2px;
-        background: var(--hui-accent);
-    }
-
     .x-tab-inner,
     .x-tab-inner-default {
-        color: var(--hui-accent-dark);
+        color: var(--hui-accent);
         font-weight: 600;
     }
 }
@@ -121,18 +201,21 @@ $hui-header-bg: #1F2D38;
     color: var(--hui-accent);
 }
 
-.x-grid-item-selected .x-grid-cell {
-    background-color: var(--hui-accent-tint);
+.x-grid-item-over .x-grid-cell {
+    background-color: var(--hui-accent-soft);
 }
 
-.x-grid-item-selected .x-grid-cell-inner {
-    color: var(--hui-accent-dark);
-    font-weight: 600;
+.x-grid-item-selected .x-grid-cell {
+    background-color: var(--hui-accent-tint);
 }
 
 .x-form-field-focus .x-form-text-default,
 .x-form-trigger-wrap-focus {
     border-color: var(--hui-accent);
+}
+
+.x-form-field-focus .x-form-text-default {
+    box-shadow: 0 0 0 2px var(--hui-accent-tint);
 }
 
 .x-menu-item-active {
@@ -143,7 +226,15 @@ $hui-header-bg: #1F2D38;
     background-color: var(--hui-accent);
 }
 
-/* 页面主操作按钮统一用这个约定，保证一个页面只有一个高强调按钮 */
+/* 表单控件圆角统一 */
+.x-form-text-default,
+.x-form-trigger-wrap-default,
+.x-btn-default-small,
+.x-btn-default-medium {
+    border-radius: 6px;
+}
+
+/* ---- 按钮：一个页面只允许一个高强调按钮 ---- */
 .hui-btn-primary.x-btn {
     background: var(--hui-accent);
     border-color: var(--hui-accent);
@@ -169,22 +260,81 @@ $hui-header-bg: #1F2D38;
     }
 
     &.x-btn-disabled {
-        opacity: 0.55;
+        background: var(--hui-accent-tint);
+        border-color: var(--hui-accent-tint);
+
+        .x-btn-inner,
+        .x-btn-icon-el {
+            color: #9BB8E4;
+        }
+    }
+}
+
+/* 描边次按钮（示例图里的重置/编辑/删除） */
+.hui-btn-ghost.x-btn {
+    background: #FFFFFF;
+    border-color: var(--hui-line);
+
+    .x-btn-inner {
+        color: var(--hui-ink-2);
+    }
+
+    .x-btn-icon-el {
+        color: var(--hui-ink-3);
+    }
+
+    &.x-btn-over {
+        border-color: var(--hui-accent);
+
+        .x-btn-inner,
+        .x-btn-icon-el {
+            color: var(--hui-accent);
+        }
+    }
+
+    &.x-btn-disabled {
+        background: #FAFBFC;
+
+        .x-btn-inner,
+        .x-btn-icon-el {
+            color: #C3CAD1;
+        }
     }
 }
 
 .hui-link {
-    color: var(--hui-accent-dark);
+    color: var(--hui-accent);
     cursor: pointer;
+}
+
+/* ---- 操作列：文字链接而非图标 ---- */
+.x-action-col-cell .x-action-col-icon {
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0 2px;
+    font: 13px/20px 'segoe ui', 'microsoft yahei', sans-serif;
+    color: var(--hui-accent);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--hui-accent-dark);
+        text-decoration: underline;
+    }
+}
+
+.hui-col-sep {
+    margin: 0 6px;
+    color: #DDE2E8;
 }
 
 /* ---- 列表加载失败提示条 ---- */
 .hui-load-error {
-    margin: 0 20px;
+    margin: 0 16px 12px;
     padding: 8px 12px;
     border: 1px solid #F3D9D5;
     border-left: 3px solid #C0392B;
-    border-radius: 4px;
+    border-radius: 6px;
     background: #FDF3F2;
     font-size: 12px;
     color: #7B3A33;
@@ -201,31 +351,80 @@ $hui-header-bg: #1F2D38;
 
 /* ---- 列表页公共面：标题区 / 查询区 ---- */
 .hui-page {
-    background: #FFFFFF;
+    background: var(--hui-page-bg);
+    padding: 12px;
 }
 
 .hui-page-head {
-    padding: 16px 20px 12px;
-    border-bottom: 1px solid #EEF1F3;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--hui-row-line);
 }
 
 .hui-page-title {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
-    line-height: 26px;
-    color: #2C3742;
+    line-height: 24px;
+    color: var(--hui-ink);
 }
 
 .hui-page-desc {
     margin-top: 2px;
     font-size: 12px;
-    color: #7B8794;
+    color: var(--hui-ink-3);
 }
 
 .hui-query-bar {
-    padding: 12px 20px 0;
-    background: #FAFBFC;
-    border-bottom: 1px solid #EEF1F3;
+    padding: 14px 16px 2px;
+    margin-bottom: 12px;
+}
+
+.hui-query-label {
+    font-size: 13px;
+    color: var(--hui-ink-2);
+}
+
+.hui-query-sep {
+    font-size: 13px;
+    color: var(--hui-ink-3);
+}
+
+.hui-grid-card {
+    overflow: hidden;
+}
+
+/* ---- 分页栏：左统计右翻页 ---- */
+.hui-paging.x-toolbar {
+    border-top: 1px solid var(--hui-row-line);
+    padding: 8px 12px;
+}
+
+.hui-paging-total {
+    font-size: 13px;
+    color: var(--hui-ink-3);
+}
+
+.x-paging-toolbar .x-btn-default-small {
+    min-width: 28px;
+
+    .x-btn-inner {
+        color: var(--hui-ink-2);
+    }
+}
+
+.x-paging-toolbar .x-btn-default-small.x-btn-disabled {
+    .x-btn-inner {
+        color: #C3CAD1;
+    }
+}
+
+.hui-paging-page {
+    font-size: 13px;
+    color: var(--hui-ink-2);
+}
+
+.hui-paging-page-active {
+    color: #FFFFFF;
+    font-weight: 600;
 }
 
 /* ---- 描述列表（首页会话信息） ---- */
@@ -237,11 +436,11 @@ $hui-header-bg: #1F2D38;
 .hui-dl-label {
     display: inline-block;
     width: 88px;
-    color: #7B8794;
+    color: var(--hui-ink-3);
 }
 
 .hui-dl-value {
-    color: #2C3742;
+    color: var(--hui-ink);
     font-weight: 600;
 }
 
@@ -260,22 +459,32 @@ $hui-header-bg: #1F2D38;
     margin-top: 12px;
     font-size: 16px;
     font-weight: 600;
-    color: #2C3742;
+    color: var(--hui-ink);
 }
 
 .hui-state-text {
     margin-top: 8px;
     font-size: 13px;
-    color: #7B8794;
+    color: var(--hui-ink-3);
 }
 
-/* ---- 状态标签 ---- */
+/* ---- 状态胶囊：圆点 + 浅色底 ---- */
 .hui-tag {
-    display: inline-block;
-    padding: 0 8px;
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px 1px 6px;
+    border-radius: 10px;
     font-size: 12px;
-    line-height: 20px;
+    line-height: 18px;
+
+    &::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        margin-right: 5px;
+        border-radius: 50%;
+        background: currentColor;
+    }
 }
 
 .hui-tag-ok {
@@ -289,6 +498,11 @@ $hui-header-bg: #1F2D38;
 }
 
 .hui-tag-off {
-    background: #F0F2F4;
-    color: #6B7681;
+    background: #FDECEA;
+    color: #B23A2E;
+}
+
+.hui-tag-info {
+    background: var(--hui-accent-tint);
+    color: var(--hui-accent-dark);
 }

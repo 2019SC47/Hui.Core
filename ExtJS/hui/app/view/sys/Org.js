@@ -167,7 +167,9 @@ Ext.define('Hui.view.sys.Org', {
         var orgTree = Ext.create('Ext.tree.Panel', {
             region: 'west',
             title: '组织',
+            cls: 'hui-card',
             width: 300,
+            margin: '0 12 0 0',
             split: true,
             collapsible: false,
             rootVisible: false,
@@ -362,7 +364,7 @@ Ext.define('Hui.view.sys.Org', {
                 handler: remove
             }),
             hintCmp = Ext.create('Ext.Component', {
-                cls: 'hui-page-desc',
+                cls: 'hui-page-head hui-page-desc',
                 html: hintDefault
             });
         //#endregion
@@ -371,25 +373,13 @@ Ext.define('Hui.view.sys.Org', {
         me.items = [orgTree, {
             region: 'center',
             xtype: 'panel',
+            cls: 'hui-card',
             border: false,
             layout: {
                 type: 'vbox',
                 align: 'stretch'
             },
-            items: [{
-                xtype: 'container',
-                cls: 'hui-page-head',
-                layout: {
-                    type: 'vbox',
-                    align: 'start'
-                },
-                defaults: {
-                    xtype: 'component'
-                },
-                items: [{
-                    html: '<div class="hui-page-title">组织管理</div>'
-                }, hintCmp]
-            }, orgForm],
+            items: [hintCmp, orgForm],
             dockedItems: [{
                 xtype: 'toolbar',
                 dock: 'bottom',

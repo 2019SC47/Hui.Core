@@ -311,35 +311,49 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
         .Where(x => x.FollowerUserId == userId && x.FollowingUserId == followingUserId)
         .ExecuteCommandAsync();
 
-    public Task<List<FollowUserDto>> GetFollowingAsync(Guid userId) => db.Queryable<SocialFollow>()
-        .InnerJoin<SUser>((follow, user) => follow.FollowingUserId == user.Id)
-        .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
-        .Where((follow, user, info) => follow.FollowerUserId == userId && user.State == 1)
-        .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
-        .Select((follow, user, info) => new FollowUserDto
-        {
-            UserId = user.Id,
-            Account = user.Account,
-            Name = info.Name,
-            Nickname = info.Nickname,
-            Avatar = info.Avatar,
-            FollowedAt = follow.CreatedAt
-        }).ToListAsync();
+    public async Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, FollowUserQuery input)
+    {
+        var query = db.Queryable<SocialFollow>()
+            .InnerJoin<SUser>((follow, user) => follow.FollowingUserId == user.Id)
+            .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
+            .Where((follow, user, info) => follow.FollowerUserId == userId && user.State == 1)
+            .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
+            .OrderBy((follow, user, info) => follow.Id, OrderByType.Desc)
+            .Select((follow, user, info) => new FollowUserDto
+            {
+                UserId = user.Id,
+                Account = user.Account,
+                Name = info.Name,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar,
+                FollowedAt = follow.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<FollowUserDto>(items, total, input.PageIndex, input.PageSize);
+    }
 
-    public Task<List<FollowUserDto>> GetFollowersAsync(Guid userId) => db.Queryable<SocialFollow>()
-        .InnerJoin<SUser>((follow, user) => follow.FollowerUserId == user.Id)
-        .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
-        .Where((follow, user, info) => follow.FollowingUserId == userId && user.State == 1)
-        .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
-        .Select((follow, user, info) => new FollowUserDto
-        {
-            UserId = user.Id,
-            Account = user.Account,
-            Name = info.Name,
-            Nickname = info.Nickname,
-            Avatar = info.Avatar,
-            FollowedAt = follow.CreatedAt
-        }).ToListAsync();
+    public async Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, FollowUserQuery input)
+    {
+        var query = db.Queryable<SocialFollow>()
+            .InnerJoin<SUser>((follow, user) => follow.FollowerUserId == user.Id)
+            .LeftJoin<SUserInfo>((follow, user, info) => user.Id == info.UserId)
+            .Where((follow, user, info) => follow.FollowingUserId == userId && user.State == 1)
+            .OrderBy((follow, user, info) => follow.CreatedAt, OrderByType.Desc)
+            .OrderBy((follow, user, info) => follow.Id, OrderByType.Desc)
+            .Select((follow, user, info) => new FollowUserDto
+            {
+                UserId = user.Id,
+                Account = user.Account,
+                Name = info.Name,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar,
+                FollowedAt = follow.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<FollowUserDto>(items, total, input.PageIndex, input.PageSize);
+    }
 
     public async Task<FollowStatsDto> GetFollowStatsAsync(Guid userId)
     {
@@ -350,6 +364,18 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             UserId = userId,
             FollowingCount = followingCount,
             FollowerCount = followerCount
+        };
+    }
+
+    public async Task<FollowStateDto> GetFollowStateAsync(Guid targetUserId, Guid userId)
+    {
+        return new FollowStateDto
+        {
+            UserId = targetUserId,
+            IsFollowing = await db.Queryable<SocialFollow>()
+                .AnyAsync(x => x.FollowerUserId == userId && x.FollowingUserId == targetUserId),
+            IsFollowedBy = await db.Queryable<SocialFollow>()
+                .AnyAsync(x => x.FollowerUserId == targetUserId && x.FollowingUserId == userId)
         };
     }
 

@@ -18,7 +18,8 @@ Ext.define('Hui.view.main.Main', {
             account: '',
             orgName: '',
             orgChip: '',
-            userChip: ''
+            userChip: '',
+            crumbHtml: ''
         }
     },
 
@@ -31,14 +32,19 @@ Ext.define('Hui.view.main.Main', {
         this.getViewModel().set({
             account: account,
             orgName: orgName,
-            orgChip: orgName ? '<i class="x-fa fa-sitemap"></i>' + Ext.String.htmlEncode(orgName) : '',
-            userChip: account ? '<i class="x-fa fa-user-circle-o"></i>' + Ext.String.htmlEncode(account) : ''
+            orgChip: orgName ? Ext.String.htmlEncode(orgName) : '',
+            userChip: account ? '<span class="hui-avatar">' +
+                Ext.String.htmlEncode(account.charAt(0)) + '</span>' +
+                Ext.String.htmlEncode(account) : '',
+            crumbHtml: '首页'
         });
     },
 
     listeners: {
         afterrender: 'onAfterRender'
     },
+
+    cls: 'hui-app-bg',
 
     layout: {
         type: 'border',
@@ -49,24 +55,31 @@ Ext.define('Hui.view.main.Main', {
         region: 'north',
         xtype: 'toolbar',
         cls: 'hui-topbar',
-        height: 48,
-        padding: '0 12 0 16',
+        height: 52,
+        padding: '0 16',
         items: [{
             xtype: 'component',
             cls: 'hui-topbar-brand',
-            html: '<i class="x-fa fa-anchor"></i><span class="hui-topbar-name">' +
-                Ext.String.htmlEncode(window.AppConfig.appTitle) + '</span>' +
-                '<span class="hui-topbar-sub">企业管理骨架</span>'
+            html: '<i>H</i><span class="hui-topbar-name">' +
+                Ext.String.htmlEncode(window.AppConfig.appTitle) + '</span>'
         }, {
             xtype: 'component',
-            cls: 'hui-topbar-chip',
-            margin: '0 0 0 20',
+            reference: 'crumb',
+            cls: 'hui-crumb',
+            margin: '0 0 0 28',
             bind: {
-                html: '{orgChip}'
+                html: '{crumbHtml}'
             }
         }, '->', {
             xtype: 'component',
-            cls: 'hui-topbar-chip hui-topbar-chip-user',
+            cls: 'hui-topbar-org',
+            margin: '0 16 0 0',
+            bind: {
+                html: '{orgChip}'
+            }
+        }, {
+            xtype: 'component',
+            cls: 'hui-topbar-user',
             margin: '0 12 0 0',
             bind: {
                 html: '{userChip}'
@@ -93,7 +106,9 @@ Ext.define('Hui.view.main.Main', {
         region: 'west',
         xtype: 'container',
         layout: 'card',
-        width: 208,
+        cls: 'hui-card hui-menu-card',
+        width: 216,
+        margin: '12 0 12 12',
         split: true,
         collapsible: false,
         items: [{
@@ -164,7 +179,9 @@ Ext.define('Hui.view.main.Main', {
         region: 'center',
         xtype: 'tabpanel',
         reference: 'maintab',
+        cls: 'hui-maintab',
         border: false,
+        margin: '12 12 12 8',
         activeTab: 0,
         minTabWidth: 100,
         plugins: {
@@ -182,6 +199,7 @@ Ext.define('Hui.view.main.Main', {
             iconCls: 'x-fa fa-home',
             closable: false,
             menuRoute: 'home',
+            menuName: '首页',
             bodyPadding: 0,
             layout: {
                 type: 'vbox',

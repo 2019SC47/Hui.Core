@@ -80,15 +80,18 @@ public class SocialController(SocialService service) : AbpControllerBase
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/following")]
-    public Task<List<FollowUserDto>> GetFollowingAsync(Guid userId) => service.GetFollowingAsync(userId);
+    public Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowingAsync(userId, input);
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/followers")]
-    public Task<List<FollowUserDto>> GetFollowersAsync(Guid userId) => service.GetFollowersAsync(userId);
+    public Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowersAsync(userId, input);
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/follow-stats")]
     public Task<FollowStatsDto> GetFollowStatsAsync(Guid userId) => service.GetFollowStatsAsync(userId);
+
+    [HttpGet("users/{userId:guid}/follow-state")]
+    public Task<FollowStateDto> GetFollowStateAsync(Guid userId) => service.GetFollowStateAsync(userId, GetUserId());
 
     private Guid GetUserId()
     {

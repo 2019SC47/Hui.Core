@@ -85,8 +85,8 @@ Ext.define('Hui.view.main.MainController', {
         });
     },
 
-    // MenuTreeDto → TreeStore 节点；隐藏与停用菜单不进树
-    mapMenu: function (list) {
+    // MenuTreeDto → TreeStore 节点；隐藏与停用菜单不进树。parentName 供面包屑取分组名
+    mapMenu: function (list, parentName) {
         var me = this,
             nodes = [];
 
@@ -94,7 +94,7 @@ Ext.define('Hui.view.main.MainController', {
             if (!item.visible || item.enabled === false) {
                 return;
             }
-            var children = item.children && item.children.length ? me.mapMenu(item.children) : null;
+            var children = item.children && item.children.length ? me.mapMenu(item.children, item.name) : null;
             nodes.push({
                 text: item.name,
                 iconCls: item.icon || null,
@@ -104,7 +104,8 @@ Ext.define('Hui.view.main.MainController', {
                     name: item.name,
                     route: item.route || '',
                     component: item.component || '',
-                    icon: item.icon || ''
+                    icon: item.icon || '',
+                    parentName: parentName || ''
                 },
                 children: children || undefined
             });
@@ -157,7 +158,9 @@ Ext.define('Hui.view.main.MainController', {
                     title: menu.name,
                     iconCls: menu.icon || null,
                     closable: true,
-                    menuRoute: menu.route
+                    menuRoute: menu.route,
+                    menuName: menu.name,
+                    menuParentName: menu.parentName
                 });
             } else {
                 view = Ext.create('Hui.view.error.NotFound', {
@@ -165,6 +168,8 @@ Ext.define('Hui.view.main.MainController', {
                     title: menu.name,
                     closable: true,
                     menuRoute: menu.route,
+                    menuName: menu.name,
+                    menuParentName: menu.parentName,
                     route: menu.route,
                     missingComponent: viewClass
                 });
@@ -199,6 +204,26 @@ Ext.define('Hui.view.main.MainController', {
         if (tab && tab.menuRoute) {
             this.syncHistory(tab.menuRoute);
         }
+        this.setCrumb(tab);
+    },
+
+    // 面包屑：首页 / 分组 / 当前页；名称来自后端菜单，逐段转义后再当 HTML 注入
+    setCrumb: function (tab) {
+        var name = (tab && (tab.menuName || tab.title) || '首页').trim(),
+            trail = name === '首页' ? ['首页'] : ['首页', tab.menuParentName || '', name],
+            last = trail[trail.length - 1],
+            html = '';
+
+        Ext.each(trail, function (part) {
+            if (!part) {
+                return;
+            }
+            html += html ? '<span>/</span>' : '';
+            html += part === last
+                ? '<em>' + Ext.String.htmlEncode(part) + '</em>'
+                : Ext.String.htmlEncode(part);
+        });
+        this.getViewModel().set('crumbHtml', html);
     },
 
     handleToken: function (token) {

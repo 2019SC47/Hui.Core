@@ -263,9 +263,12 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         await SyncRecommendItemAsync(id, input.Status != ForumTopicStatus.Hidden);
     }
 
-    public Task<List<ForumReplyDto>> GetRepliesAsync(Guid topicId) => db.Queryable<ForumReply>()
+    public async Task<PageResult<ForumReplyDto>> GetRepliesAsync(Guid topicId, ForumReplyQuery input)
+    {
+        var query = db.Queryable<ForumReply>()
         .Where(x => x.TopicId == topicId)
         .OrderBy(x => x.CreatedAt)
+        .OrderBy(x => x.Id)
         .Select(x => new ForumReplyDto
         {
             Id = x.Id,
@@ -276,7 +279,12 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             Content = x.Content,
             CreatedAt = x.CreatedAt,
             UpdatedAt = x.UpdatedAt
-        }).ToListAsync();
+        });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ForumReplyDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task<Guid> AddReplyAsync(Guid topicId, AddForumReplyInput input, Guid userId)
     {

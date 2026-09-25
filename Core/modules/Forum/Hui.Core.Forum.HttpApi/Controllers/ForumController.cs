@@ -48,7 +48,8 @@ public class ForumController(ForumService service) : AbpControllerBase
     public Task ModerateTopicAsync(Guid id, ModerateForumTopicInput input) => service.ModerateTopicAsync(id, input, GetUserId());
 
     [HttpGet("topics/{topicId:guid}/replies")]
-    public Task<List<ForumReplyDto>> GetRepliesAsync(Guid topicId) => service.GetRepliesAsync(topicId);
+    public Task<PageResult<ForumReplyDto>> GetRepliesAsync(Guid topicId, [FromQuery] ForumReplyQuery input) =>
+        service.GetRepliesAsync(topicId, input);
 
     [Authorize]
     [HttpPost("topics/{topicId:guid}/replies")]

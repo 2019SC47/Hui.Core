@@ -41,6 +41,6 @@ function handleCurrentChange(page: number) {
 
 .pagination-total {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 </style>

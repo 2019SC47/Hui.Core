@@ -126,7 +126,7 @@ onMounted(async () => {
   display: flex;
   gap: 18px;
   padding: 18px 20px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   cursor: pointer;
@@ -145,7 +145,7 @@ onMounted(async () => {
   margin: 0;
   font-size: 17px;
   line-height: 1.5;
-  color: #18191c;
+  color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -155,7 +155,7 @@ onMounted(async () => {
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.6;
-  color: #9499a0;
+  color: var(--text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -168,7 +168,7 @@ onMounted(async () => {
   gap: 14px;
   margin-top: 10px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .blog-tags {

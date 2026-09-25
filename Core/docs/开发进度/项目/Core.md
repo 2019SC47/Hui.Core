@@ -17,6 +17,12 @@
 - Operation Log：`sys_operation_log`，Host 自动记录 POST / PUT / PATCH / DELETE 元数据，后台只读查询。
 - Member：`member_profile + member_checkin`，支持普通平台会员、超级会员和签到。
 - SQL：`018_operation_log.sql`、`019_member.sql` 已升级本机 `aster`。
+- Social：增加 `social_follow`，支持关注、粉丝、关注列表和数量统计；拉黑自动解除关注。
+- Member：增加用户成长经验和等级，签到固定奖励 10 经验；成长等级和会员等级分离。
+- Forum：增加 `forum_board_manager`，版主可维护本版主题和回复；社区公告首版复用置顶主题。
+- Game：第一版模块已接入 Host，包含游戏资料、平台映射、用户关注和 Steam 目录定时同步。
+- Job：新增 `game.steam.catalog.sync`，默认关闭；设置 `Game:Steam:ApiKey` 后启用。
+- SQL：`020_social_follow_member_growth.sql`、`021_game.sql` 已升级本机 `aster`。
 - 推荐算法完成第一版设计，后续独立 Recommend 模块实施。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。

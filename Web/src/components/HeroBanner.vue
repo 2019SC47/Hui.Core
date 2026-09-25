@@ -151,6 +151,6 @@ onBeforeUnmount(stopTimer);
 
 .dot.active {
   width: 22px;
-  background: #fff;
+  background: var(--bg-card);
 }
 </style>

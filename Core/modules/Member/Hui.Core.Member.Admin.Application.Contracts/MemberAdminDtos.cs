@@ -19,6 +19,8 @@ public sealed class MemberAdminDto
     public int TotalCheckinCount { get; set; }
     public int ContinuousCheckinDays { get; set; }
     public DateOnly? LastCheckinDate { get; set; }
+    public int Experience { get; set; }
+    public int GrowthLevel { get; set; } = 1;
 }
 
 public sealed class SetSuperMemberInput

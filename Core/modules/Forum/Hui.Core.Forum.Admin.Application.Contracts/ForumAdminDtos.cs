@@ -26,6 +26,21 @@ public sealed class SaveForumBoardInput
     public bool Enabled { get; set; } = true;
 }
 
+public sealed class ForumBoardManagerDto
+{
+    public Guid BoardId { get; set; }
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string? Nickname { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class SaveForumBoardManagerInput
+{
+    public Guid BoardId { get; set; }
+    public Guid UserId { get; set; }
+}
+
 public sealed class ForumAdminTopicQuery : PageRequest
 {
     public Guid? BoardId { get; set; }

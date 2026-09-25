@@ -69,7 +69,7 @@ function clearAll() {
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .clear-btn {
@@ -81,7 +81,7 @@ function clearAll() {
   border-radius: 999px;
   background: transparent;
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -91,7 +91,7 @@ function clearAll() {
 }
 
 .history-list {
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   overflow: hidden;
@@ -125,7 +125,7 @@ function clearAll() {
 .row-title {
   font-size: 15px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -139,7 +139,7 @@ function clearAll() {
 .row-up {
   margin-top: 6px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .progress-wrap {
@@ -165,13 +165,13 @@ function clearAll() {
 
 .progress-text {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .row-time {
   align-self: flex-start;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   flex-shrink: 0;
 }
 
@@ -179,8 +179,8 @@ function clearAll() {
   padding: 80px 0;
   text-align: center;
   font-size: 14px;
-  color: #9499a0;
-  background: #fff;
+  color: var(--text-secondary);
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }

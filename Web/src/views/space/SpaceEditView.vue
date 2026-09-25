@@ -107,7 +107,7 @@ async function save() {
 .edit-card {
   max-width: 640px;
   padding: 28px 32px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   min-height: 320px;
@@ -116,6 +116,6 @@ async function save() {
 .edit-title {
   margin: 0 0 20px;
   font-size: 20px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 </style>

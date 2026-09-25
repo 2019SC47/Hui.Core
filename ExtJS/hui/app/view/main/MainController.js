@@ -3,7 +3,25 @@ Ext.define('Hui.view.main.MainController', {
 
     alias: 'controller.main',
 
-    requires: ['Hui.util.Api'],
+    requires: ['Hui.util.Api', 'Hui.util.Session', 'Hui.util.Theme'],
+
+    // Core 暂无登出/撤销接口，退出只清本地会话
+    onLogout: function () {
+        Hui.util.Session.clear();
+        Hui.getApplication().showLogin();
+    },
+
+    onPickAccent: function (event, target) {
+        var key = target && target.getAttribute && target.getAttribute('data-accent'),
+            palette;
+
+        if (!key) {
+            return;
+        }
+        palette = Hui.util.Theme.apply(key);
+        this.lookupReference('accentPicker').setHtml(Hui.util.Theme.getSwatchHtml());
+        Ext.toast('主色已切换为' + palette.name);
+    },
 
     init: function () {
         var me = this;

@@ -1,5 +1,7 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.UnitOfWork;
@@ -147,6 +149,8 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                     Sort = index
                 }).ToList()).ExecuteCommandAsync();
             }
+
+            await SyncRecommendItemAsync(id, userId, input.Visibility == SpaceVisibility.Public, now);
 
             await unitOfWork.CommitAsync();
             return id;
@@ -348,6 +352,9 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
+                .ExecuteCommandAsync();
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == postId).ExecuteCommandAsync();
@@ -359,6 +366,48 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             await unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    private async Task SyncRecommendItemAsync(Guid postId, Guid authorId, bool enabled, DateTime now)
+    {
+        var item = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
+            .FirstAsync();
+        if (!enabled)
+        {
+            if (item != null)
+            {
+                await db.Updateable<RecommendItem>()
+                    .SetColumns(x => new RecommendItem { Enabled = false, UpdatedAt = now })
+                    .Where(x => x.Id == item.Id)
+                    .ExecuteCommandAsync();
+            }
+            return;
+        }
+
+        if (item == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Space,
+                ContentId = postId,
+                AuthorId = authorId,
+                PublishedAt = now,
+                Enabled = true
+            }).ExecuteCommandAsync();
+            return;
+        }
+
+        await db.Updateable<RecommendItem>()
+            .SetColumns(x => new RecommendItem
+            {
+                AuthorId = authorId,
+                Enabled = true,
+                UpdatedAt = now
+            })
+            .Where(x => x.Id == item.Id)
+            .ExecuteCommandAsync();
     }
 
     private static List<Guid> GetCommentTreeIds(List<SpaceComment> comments, Guid rootId)

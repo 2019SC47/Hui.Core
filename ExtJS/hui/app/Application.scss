@@ -1,35 +1,254 @@
 /*
- *  This file can be used to set variables and supply global styling.  View specific 
- *  styling should be located the view's corresponding scss file.
+ * 全局样式与运行时主色覆盖层。
+ * 组件级配色走 packages/theme-hui（构建期 Sass）；这里只放：外壳自定义面（顶栏/色板/状态页）
+ * 与 var(--hui-*) 驱动的运行时强调色，切换主色时无需重建主题。
  */
 $enable-font-awesome: dynamic(true);
+$hui-header-bg: #1F2D38;
+
+:root {
+    --hui-accent: #17787F;
+    --hui-accent-dark: #115C62;
+    --hui-accent-tint: #E7F1F2;
+    --hui-accent-soft: #F2F7F8;
+}
+
+/* ---- 顶栏 ---- */
+.hui-topbar.x-toolbar {
+    background: $hui-header-bg;
+    border: 0;
+}
+
+.hui-topbar-brand {
+    i {
+        color: #62E7E5;
+        font-size: 18px;
+        margin-right: 8px;
+    }
+}
+
+.hui-topbar-name {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    color: #FFFFFF;
+}
+
+.hui-topbar-sub {
+    margin-left: 10px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.hui-topbar-chip {
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+
+    i {
+        margin-right: 6px;
+        color: rgba(255, 255, 255, 0.45);
+    }
+}
 
 .hui-logout-link {
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.72);
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #FFFFFF;
+    }
+}
+
+/* ---- 主色选择 ---- */
+.hui-accent-picker {
+    line-height: 18px;
+}
+
+.hui-accent-dot {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin: 0 0 0 6px;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+
+    &:hover {
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+}
+
+.hui-accent-dot-active {
+    border-color: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* ---- 运行时强调色覆盖：页签 / 树 / 表格 / 表单 / 菜单 ---- */
+.x-tab {
+    position: relative;
+}
+
+.x-tab.x-tab-active.x-tab-default {
+    &::after {
+        content: '';
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 0;
+        height: 2px;
+        background: var(--hui-accent);
+    }
+
+    .x-tab-inner,
+    .x-tab-inner-default {
+        color: var(--hui-accent-dark);
+        font-weight: 600;
+    }
+}
+
+.x-tree-expander,
+.x-tree-elbow-plus,
+.x-tree-elbow-minus {
+    color: var(--hui-accent);
+}
+
+.x-grid-item-selected .x-grid-cell {
+    background-color: var(--hui-accent-tint);
+}
+
+.x-grid-item-selected .x-grid-cell-inner {
+    color: var(--hui-accent-dark);
+    font-weight: 600;
+}
+
+.x-form-field-focus .x-form-text-default,
+.x-form-trigger-wrap-focus {
+    border-color: var(--hui-accent);
+}
+
+.x-menu-item-active {
+    background-color: var(--hui-accent-soft);
+}
+
+.x-splitter-active {
+    background-color: var(--hui-accent);
+}
+
+/* 页面主操作按钮统一用这个约定，保证一个页面只有一个高强调按钮 */
+.hui-btn-primary.x-btn {
+    background: var(--hui-accent);
+    border-color: var(--hui-accent);
+
+    .x-btn-inner {
+        color: #FFFFFF;
+        font-weight: 600;
+    }
+
+    .x-btn-icon-el {
+        color: #FFFFFF;
+    }
+
+    &.x-btn-over,
+    &.x-btn-focus.x-btn-over {
+        background: var(--hui-accent-dark);
+        border-color: var(--hui-accent-dark);
+    }
+
+    &.x-btn-menu-active,
+    &.x-btn-pressed {
+        background: var(--hui-accent-dark);
+    }
+
+    &.x-btn-disabled {
+        opacity: 0.55;
+    }
+}
+
+.hui-link {
+    color: var(--hui-accent-dark);
     cursor: pointer;
 }
 
-.hui-topbar-org {
-    color: rgba(0, 0, 0, 0.5);
-    margin-right: 4px;
+/* ---- 列表页公共面：标题区 / 查询区 ---- */
+.hui-page {
+    background: #FFFFFF;
 }
 
+.hui-page-head {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid #EEF1F3;
+}
+
+.hui-page-title {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+    color: #2C3742;
+}
+
+.hui-page-desc {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #7B8794;
+}
+
+.hui-query-bar {
+    padding: 12px 20px 0;
+    background: #FAFBFC;
+    border-bottom: 1px solid #EEF1F3;
+}
+
+/* ---- 描述列表（首页会话信息） ---- */
+.hui-dl-row {
+    padding: 6px 0;
+    font-size: 13px;
+}
+
+.hui-dl-label {
+    display: inline-block;
+    width: 88px;
+    color: #7B8794;
+}
+
+.hui-dl-value {
+    color: #2C3742;
+    font-weight: 600;
+}
+
+/* ---- 状态页（Empty / Error / 未实现 / 404） ---- */
 .hui-state-block {
     padding: 48px 24px;
     text-align: center;
 }
 
+.hui-state-icon {
+    font-size: 30px;
+    color: #C3CAD1;
+}
+
 .hui-state-title {
+    margin-top: 12px;
     font-size: 16px;
     font-weight: 600;
-    color: #2C3A47;
+    color: #2C3742;
 }
 
 .hui-state-text {
     margin-top: 8px;
     font-size: 13px;
-    color: #7A8895;
+    color: #7B8794;
 }
 
+/* ---- 状态标签 ---- */
 .hui-tag {
     display: inline-block;
     padding: 0 8px;

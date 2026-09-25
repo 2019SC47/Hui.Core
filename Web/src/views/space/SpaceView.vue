@@ -477,7 +477,7 @@ onMounted(resetAndLoad);
   align-items: center;
   gap: 20px;
   padding: 28px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -508,19 +508,19 @@ onMounted(resetAndLoad);
 .profile-name {
   margin: 0;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .profile-account {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .profile-bio {
   margin: 8px 0 0;
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
 }
 
 .profile-actions {
@@ -534,7 +534,7 @@ onMounted(resetAndLoad);
 .publisher {
   padding: 16px;
   margin-bottom: 12px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -552,7 +552,7 @@ onMounted(resetAndLoad);
 
 .image-count {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .publisher-chips {
@@ -576,7 +576,7 @@ onMounted(resetAndLoad);
 .post-card {
   padding: 18px 20px;
   margin-bottom: 12px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -586,7 +586,7 @@ onMounted(resetAndLoad);
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .post-tag {
@@ -595,7 +595,7 @@ onMounted(resetAndLoad);
   background: var(--el-fill-color);
   font-size: 11px;
   line-height: 18px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .tag-top {
@@ -608,7 +608,7 @@ onMounted(resetAndLoad);
   border: none;
   background: transparent;
   font-size: 12px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -628,7 +628,7 @@ onMounted(resetAndLoad);
   margin-top: 10px;
   font-size: 14px;
   line-height: 1.7;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -669,9 +669,9 @@ onMounted(resetAndLoad);
   padding: 4px 16px;
   border: 1px solid var(--el-border-color);
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg-card);
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -703,7 +703,7 @@ onMounted(resetAndLoad);
   display: flex;
   gap: 16px;
   padding: 16px 18px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   cursor: pointer;
@@ -721,7 +721,7 @@ onMounted(resetAndLoad);
 .blog-title {
   margin: 0;
   font-size: 16px;
-  color: #18191c;
+  color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -731,7 +731,7 @@ onMounted(resetAndLoad);
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.6;
-  color: #9499a0;
+  color: var(--text-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -743,7 +743,7 @@ onMounted(resetAndLoad);
   gap: 14px;
   margin-top: 10px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .blog-cover {
@@ -763,7 +763,7 @@ onMounted(resetAndLoad);
 
 .topic-item {
   padding: 14px 18px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   cursor: pointer;
@@ -783,7 +783,7 @@ onMounted(resetAndLoad);
   margin: 0;
   font-size: 15px;
   font-weight: 500;
-  color: #18191c;
+  color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -794,6 +794,6 @@ onMounted(resetAndLoad);
   gap: 14px;
   margin-top: 8px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 </style>

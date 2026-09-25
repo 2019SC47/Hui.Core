@@ -102,7 +102,10 @@ var upgradeScripts = new[]
 {
     "017_community_chat.sql",
     "018_operation_log.sql",
-    "019_member.sql"
+    "019_member.sql",
+    "020_social_follow_member_growth.sql",
+    "021_game.sql",
+    "022_recommend.sql"
 };
 
 var scripts = tableCount == 0

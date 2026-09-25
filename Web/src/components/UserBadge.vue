@@ -124,7 +124,7 @@ const avatarStyle = computed(() => ({
 
 .badge-name {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

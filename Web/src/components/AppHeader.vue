@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 import {
   Aim,
   BellFilled,
+  Brush,
   ChatDotRound,
   Clock,
   Download,
@@ -25,11 +26,14 @@ import {
 import FavPanel from '@/components/FavPanel.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
 import { hotSearchWords } from '@/mock/portal';
+import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
+import { THEME_PRESET_COLORS } from '@/utils/theme';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const appStore = useAppStore();
 
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
@@ -201,6 +205,32 @@ onBeforeUnmount(() => window.clearInterval(timer));
             </button>
           </template>
         </nav>
+        <el-dropdown trigger="click">
+          <button type="button" class="entry-item" title="主题">
+            <el-icon :size="18"><Brush /></el-icon>
+            <span>主题</span>
+          </button>
+          <template #dropdown>
+            <div class="theme-panel">
+              <div class="theme-row">
+                <span>深色模式</span>
+                <el-switch :model-value="appStore.isDark" @change="appStore.toggleDark()" />
+              </div>
+              <div class="theme-colors">
+                <button
+                  v-for="color in THEME_PRESET_COLORS"
+                  :key="color.value"
+                  type="button"
+                  class="color-dot"
+                  :class="{ active: appStore.primary === color.value }"
+                  :style="{ background: color.value }"
+                  :title="color.name"
+                  @click="appStore.setPrimary(color.value)"
+                />
+              </div>
+            </div>
+          </template>
+        </el-dropdown>
         <button type="button" class="upload-btn" @click="handleUpload">
           <el-icon :size="15"><Upload /></el-icon>
           <span>投稿</span>
@@ -232,8 +262,8 @@ onBeforeUnmount(() => window.clearInterval(timer));
   right: 0;
   z-index: 100;
   height: 64px;
-  background: #fff;
-  color: #18191c;
+  background: var(--bg-card);
+  color: var(--text-primary);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
@@ -293,7 +323,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 }
 
 .nav-item:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--hover-mask);
 }
 
 .is-floating .nav-item:hover {
@@ -308,7 +338,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
   height: 40px;
   margin: 0 auto;
   padding: 0 4px 0 0;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   text-shadow: none;
@@ -381,7 +411,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 }
 
 .entry-item:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: var(--hover-mask);
 }
 
 .is-floating .entry-item:hover {
@@ -406,6 +436,40 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .fav-wrap:hover .fav-dropdown {
   opacity: 1;
   visibility: visible;
+}
+
+.theme-panel {
+  width: 190px;
+  padding: 12px 14px;
+}
+
+.theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.theme-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.color-dot {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.color-dot.active {
+  border-color: var(--text-primary);
+  box-shadow: inset 0 0 0 2px var(--bg-card);
 }
 
 .upload-btn {

@@ -99,14 +99,14 @@ function formatCount(count: number) {
 .page-title {
   margin: 0 0 16px;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .feed-card {
   display: flex;
   gap: 12px;
   padding: 16px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -142,25 +142,25 @@ function formatCount(count: number) {
 .up-name {
   font-size: 14px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .feed-action {
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .feed-time {
   margin-left: auto;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .feed-content {
   margin: 6px 0 0;
   font-size: 14px;
   line-height: 1.6;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .feed-video {
@@ -195,7 +195,7 @@ function formatCount(count: number) {
 .video-title {
   font-size: 14px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -207,7 +207,7 @@ function formatCount(count: number) {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .side-col {
@@ -218,7 +218,7 @@ function formatCount(count: number) {
 
 .side-card {
   padding: 16px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -231,7 +231,7 @@ function formatCount(count: number) {
   margin-bottom: 12px;
   font-size: 15px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .up-row {
@@ -257,7 +257,7 @@ function formatCount(count: number) {
 .up-fans {
   margin-top: 2px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .follow-btn {
@@ -273,7 +273,7 @@ function formatCount(count: number) {
 
 .follow-btn.followed {
   border-color: var(--el-border-color);
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .topic-row {
@@ -302,7 +302,7 @@ function formatCount(count: number) {
 
 .topic-name {
   flex: 1;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -315,7 +315,7 @@ function formatCount(count: number) {
 
 .topic-hot {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   flex-shrink: 0;
 }
 

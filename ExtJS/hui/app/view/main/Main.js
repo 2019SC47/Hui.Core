@@ -4,6 +4,7 @@ Ext.define('Hui.view.main.Main', {
 
     requires: [
         'Hui.util.Session',
+        'Hui.util.Theme',
         'Hui.view.main.MainController',
         'Ext.tree.Panel',
         'Ext.ux.TabCloseMenu'
@@ -15,15 +16,23 @@ Ext.define('Hui.view.main.Main', {
         data: {
             appTitle: window.AppConfig.appTitle,
             account: '',
-            orgName: ''
+            orgName: '',
+            orgChip: '',
+            userChip: ''
         }
     },
 
     initComponent: function () {
+        var account = Hui.util.Session.getAccount() || '',
+            orgName = Hui.util.Session.getOrgName() || '';
+
         this.callParent(arguments);
+
         this.getViewModel().set({
-            account: Hui.util.Session.getAccount() || '',
-            orgName: Hui.util.Session.getOrgName() || ''
+            account: account,
+            orgName: orgName,
+            orgChip: orgName ? '<i class="x-fa fa-sitemap"></i>' + Ext.String.htmlEncode(orgName) : '',
+            userChip: account ? '<i class="x-fa fa-user-circle-o"></i>' + Ext.String.htmlEncode(account) : ''
         });
     },
 
@@ -39,35 +48,46 @@ Ext.define('Hui.view.main.Main', {
     items: [{
         region: 'north',
         xtype: 'toolbar',
-        ui: 'header',
+        cls: 'hui-topbar',
+        height: 48,
+        padding: '0 12 0 16',
         items: [{
-            xtype: 'tbtext',
+            xtype: 'component',
+            cls: 'hui-topbar-brand',
+            html: '<i class="x-fa fa-anchor"></i><span class="hui-topbar-name">' +
+                Ext.String.htmlEncode(window.AppConfig.appTitle) + '</span>' +
+                '<span class="hui-topbar-sub">企业管理骨架</span>'
+        }, {
+            xtype: 'component',
+            cls: 'hui-topbar-chip',
+            margin: '0 0 0 20',
             bind: {
-                text: '{appTitle}'
+                html: '{orgChip}'
             }
         }, '->', {
-            xtype: 'tbtext',
-            cls: 'hui-topbar-org',
+            xtype: 'component',
+            cls: 'hui-topbar-chip hui-topbar-chip-user',
+            margin: '0 12 0 0',
             bind: {
-                text: '{orgName}'
+                html: '{userChip}'
             }
         }, {
-            xtype: 'tbtext',
-            bind: {
-                text: '{account}'
+            xtype: 'component',
+            reference: 'accentPicker',
+            cls: 'hui-accent-picker',
+            html: Hui.util.Theme.getSwatchHtml(),
+            margin: '0 12 0 0',
+            tooltip: '切换主色',
+            listeners: {
+                element: 'el',
+                click: 'onPickAccent'
             }
         }, {
             xtype: 'tbtext',
             cls: 'hui-logout-link',
+            margin: '0 0 0 4',
             text: '退出',
-            listeners: {
-                element: 'el',
-                click: function () {
-                    // Core 暂无登出/撤销接口，退出仅清本地会话
-                    Hui.util.Session.clear();
-                    Hui.getApplication().showLogin();
-                }
-            }
+            handler: 'onLogout'
         }]
     }, {
         region: 'west',
@@ -162,8 +182,40 @@ Ext.define('Hui.view.main.Main', {
             iconCls: 'x-fa fa-home',
             closable: false,
             menuRoute: 'home',
-            bodyPadding: 24,
-            html: 'Hui 企业后台骨架 · 请从左侧菜单打开页面'
+            bodyPadding: 0,
+            layout: {
+                type: 'vbox',
+                align: 'stretch'
+            },
+            defaults: {
+                xtype: 'component'
+            },
+            items: [{
+                cls: 'hui-page-head',
+                html: '<div class="hui-page-title">首页</div>' +
+                    '<div class="hui-page-desc">从左侧菜单打开业务页面；刷新浏览器会回到上次打开的页面。</div>'
+            }, {
+                xtype: 'container',
+                cls: 'hui-dl',
+                margin: '20 20 0',
+                layout: {
+                    type: 'vbox',
+                    align: 'start'
+                },
+                defaults: {
+                    xtype: 'component',
+                    cls: 'hui-dl-row'
+                },
+                items: [{
+                    bind: { html: '<span class="hui-dl-label">登录账号</span><span class="hui-dl-value">{account}</span>' }
+                }, {
+                    bind: { html: '<span class="hui-dl-label">所属组织</span><span class="hui-dl-value">{orgName}</span>' }
+                }, {
+                    html: '<span class="hui-dl-label">接口模式</span><span class="hui-dl-value">' +
+                        Ext.String.htmlEncode(window.AppConfig.auth.mode) + ' · systemCode=' +
+                        Ext.String.htmlEncode(window.AppConfig.auth.systemCode) + '</span>'
+                }]
+            }]
         }]
     }]
 });

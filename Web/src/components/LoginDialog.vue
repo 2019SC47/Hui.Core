@@ -18,12 +18,12 @@ const visible = defineModel<boolean>({ default: false });
         <div class="qrcode-box">
           <svg viewBox="0 0 100 100" width="132" height="132">
             <rect width="100" height="100" fill="#fff" />
-            <g fill="#18191c">
-              <rect x="4" y="4" width="24" height="24" fill="none" stroke="#18191c" stroke-width="6" />
+            <g fill="var(--text-primary)">
+              <rect x="4" y="4" width="24" height="24" fill="none" stroke="var(--text-primary)" stroke-width="6" />
               <rect x="12" y="12" width="8" height="8" />
-              <rect x="72" y="4" width="24" height="24" fill="none" stroke="#18191c" stroke-width="6" />
+              <rect x="72" y="4" width="24" height="24" fill="none" stroke="var(--text-primary)" stroke-width="6" />
               <rect x="80" y="12" width="8" height="8" />
-              <rect x="4" y="72" width="24" height="24" fill="none" stroke="#18191c" stroke-width="6" />
+              <rect x="4" y="72" width="24" height="24" fill="none" stroke="var(--text-primary)" stroke-width="6" />
               <rect x="12" y="80" width="8" height="8" />
               <rect x="40" y="8" width="8" height="8" />
               <rect x="52" y="20" width="8" height="8" />
@@ -84,7 +84,7 @@ const visible = defineModel<boolean>({ default: false });
 
 .qrcode-box {
   padding: 10px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 8px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
 }

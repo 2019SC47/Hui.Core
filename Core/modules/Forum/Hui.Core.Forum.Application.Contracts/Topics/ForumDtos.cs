@@ -81,3 +81,9 @@ public sealed class ToggleForumResultDto
     public bool Active { get; set; }
     public int Count { get; set; }
 }
+
+public sealed class ModerateForumTopicInput
+{
+    public short Status { get; set; }
+    public bool IsTop { get; set; }
+}

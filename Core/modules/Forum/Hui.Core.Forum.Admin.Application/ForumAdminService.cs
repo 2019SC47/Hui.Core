@@ -1,6 +1,9 @@
 using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -106,6 +109,47 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
         return id;
     }
 
+    public Task<List<ForumBoardManagerDto>> GetBoardManagersAsync(Guid? boardId) => db.Queryable<ForumBoardManager>()
+        .InnerJoin<SUser>((manager, user) => manager.UserId == user.Id)
+        .LeftJoin<SUserInfo>((manager, user, info) => user.Id == info.UserId)
+        .WhereIF(boardId.HasValue, (manager, user, info) => manager.BoardId == boardId)
+        .OrderBy((manager, user, info) => manager.CreatedAt, OrderByType.Desc)
+        .Select((manager, user, info) => new ForumBoardManagerDto
+        {
+            BoardId = manager.BoardId,
+            UserId = manager.UserId,
+            Account = user.Account,
+            Nickname = info.Nickname,
+            CreatedAt = manager.CreatedAt
+        }).ToListAsync();
+
+    public async Task SaveBoardManagerAsync(SaveForumBoardManagerInput input)
+    {
+        if (!await db.Queryable<ForumBoard>().AnyAsync(x => x.Id == input.BoardId))
+        {
+            throw new UserFriendlyException("版块不存在。");
+        }
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == input.UserId && x.State == 1))
+        {
+            throw new UserFriendlyException("用户不存在或已禁用。");
+        }
+        if (await db.Queryable<ForumBoardManager>().AnyAsync(x => x.BoardId == input.BoardId && x.UserId == input.UserId))
+        {
+            return;
+        }
+
+        await db.Insertable(new ForumBoardManager
+        {
+            BoardId = input.BoardId,
+            UserId = input.UserId,
+            CreatedAt = DateTime.UtcNow
+        }).ExecuteCommandAsync();
+    }
+
+    public Task DeleteBoardManagerAsync(Guid boardId, Guid userId) => db.Deleteable<ForumBoardManager>()
+        .Where(x => x.BoardId == boardId && x.UserId == userId)
+        .ExecuteCommandAsync();
+
     public async Task DeleteBoardAsync(Guid id)
     {
         if (await db.Queryable<ForumBoard>().AnyAsync(x => x.ParentId == id))
@@ -116,7 +160,19 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
         {
             throw new UserFriendlyException("版块下已有主题，不能删除。");
         }
-        await db.Deleteable<ForumBoard>().Where(x => x.Id == id).ExecuteCommandAsync();
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<ForumBoardManager>().Where(x => x.BoardId == id).ExecuteCommandAsync();
+            await db.Deleteable<ForumBoard>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<PageResult<ForumAdminTopicDto>> GetTopicsAsync(ForumAdminTopicQuery input)
@@ -166,6 +222,14 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             })
             .Where(x => x.Id == id)
             .ExecuteCommandAsync();
+        await db.Updateable<RecommendItem>()
+            .SetColumns(x => new RecommendItem
+            {
+                Enabled = input.Status != ForumTopicStatus.Hidden,
+                UpdatedAt = DateTime.UtcNow
+            })
+            .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == id)
+            .ExecuteCommandAsync();
     }
 
     public async Task DeleteTopicAsync(Guid id)
@@ -173,6 +237,9 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == id)
+                .ExecuteCommandAsync();
             await db.Deleteable<ForumReply>().Where(x => x.TopicId == id).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicLike>().Where(x => x.TopicId == id).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == id).ExecuteCommandAsync();

@@ -114,7 +114,7 @@ function cancel() {
 .edit-card {
   max-width: 760px;
   margin: 0 auto;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   padding: 24px 28px;
@@ -123,7 +123,7 @@ function cancel() {
 .page-title {
   margin: 0 0 20px;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .form-actions {

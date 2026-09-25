@@ -115,7 +115,7 @@ async function submit(status: number) {
   gap: 12px;
   max-width: 860px;
   padding: 24px 28px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   min-height: 480px;

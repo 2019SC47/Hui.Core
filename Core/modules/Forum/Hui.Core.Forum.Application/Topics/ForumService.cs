@@ -1,6 +1,8 @@
 using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -157,6 +159,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
                 Status = ForumTopicStatus.Published,
                 CreatedAt = now
             }).ExecuteCommandAsync();
+            await SyncRecommendItemAsync(id, true);
             return id;
         }
 
@@ -184,6 +187,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             })
             .Where(x => x.Id == input.Id.Value)
             .ExecuteCommandAsync();
+        await SyncRecommendItemAsync(input.Id.Value, true);
         return input.Id.Value;
     }
 
@@ -194,11 +198,40 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             return;
         }
-        if (topic.AuthorId != userId)
+        if (topic.AuthorId != userId && !await CanManageBoardAsync(topic.BoardId, userId))
         {
-            throw new UserFriendlyException("只能删除自己的主题。");
+            throw new UserFriendlyException("无权删除该主题。");
         }
         await DeleteTopicDataAsync(id);
+    }
+
+    public async Task ModerateTopicAsync(Guid id, ModerateForumTopicInput input, Guid userId)
+    {
+        if (input.Status is not (ForumTopicStatus.Published or ForumTopicStatus.Hidden or ForumTopicStatus.Closed))
+        {
+            throw new UserFriendlyException("主题状态无效。");
+        }
+
+        var topic = await db.Queryable<ForumTopic>().Where(x => x.Id == id).FirstAsync();
+        if (topic == null)
+        {
+            throw new UserFriendlyException("主题不存在。");
+        }
+        if (!await CanManageBoardAsync(topic.BoardId, userId))
+        {
+            throw new UserFriendlyException("你不是该版块管理员。");
+        }
+
+        await db.Updateable<ForumTopic>()
+            .SetColumns(x => new ForumTopic
+            {
+                Status = input.Status,
+                IsTop = input.IsTop,
+                UpdatedAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == id)
+            .ExecuteCommandAsync();
+        await SyncRecommendItemAsync(id, input.Status != ForumTopicStatus.Hidden);
     }
 
     public Task<List<ForumReplyDto>> GetRepliesAsync(Guid topicId) => db.Queryable<ForumReply>()
@@ -280,9 +313,13 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             return;
         }
-        if (reply.UserId != userId)
+        var boardId = await db.Queryable<ForumTopic>()
+            .Where(x => x.Id == reply.TopicId)
+            .Select(x => x.BoardId)
+            .FirstAsync();
+        if (reply.UserId != userId && !await CanManageBoardAsync(boardId, userId))
         {
-            throw new UserFriendlyException("只能删除自己的回复。");
+            throw new UserFriendlyException("无权删除该回复。");
         }
 
         var allReplies = await db.Queryable<ForumReply>().Where(x => x.TopicId == reply.TopicId).ToListAsync();
@@ -378,6 +415,9 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
+                .ExecuteCommandAsync();
             await db.Deleteable<ForumReply>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicLike>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
@@ -390,6 +430,46 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             throw;
         }
     }
+
+    private async Task SyncRecommendItemAsync(Guid topicId, bool enabled)
+    {
+        var topic = await db.Queryable<ForumTopic>()
+            .Where(x => x.Id == topicId)
+            .FirstAsync();
+        if (topic == null) return;
+
+        var item = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
+            .FirstAsync();
+        if (item == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Forum,
+                ContentId = topic.Id,
+                AuthorId = topic.AuthorId,
+                BoardId = topic.BoardId,
+                PublishedAt = topic.CreatedAt,
+                Enabled = enabled
+            }).ExecuteCommandAsync();
+            return;
+        }
+
+        await db.Updateable<RecommendItem>()
+            .SetColumns(x => new RecommendItem
+            {
+                AuthorId = topic.AuthorId,
+                BoardId = topic.BoardId,
+                Enabled = enabled,
+                UpdatedAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == item.Id)
+            .ExecuteCommandAsync();
+    }
+
+    private Task<bool> CanManageBoardAsync(Guid boardId, Guid userId) => db.Queryable<ForumBoardManager>()
+        .AnyAsync(x => x.BoardId == boardId && x.UserId == userId);
 
     private static List<Guid> GetReplyTreeIds(List<ForumReply> replies, Guid rootId)
     {

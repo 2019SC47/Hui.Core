@@ -68,6 +68,28 @@ public class SocialController(SocialService service) : AbpControllerBase
         return NoContent();
     }
 
+    [HttpPost("following/{userId:guid}")]
+    public Task FollowAsync(Guid userId) => service.FollowAsync(userId, GetUserId());
+
+    [HttpDelete("following/{userId:guid}")]
+    public async Task<IActionResult> UnfollowAsync(Guid userId)
+    {
+        await service.UnfollowAsync(userId, GetUserId());
+        return NoContent();
+    }
+
+    [AllowAnonymous]
+    [HttpGet("users/{userId:guid}/following")]
+    public Task<List<FollowUserDto>> GetFollowingAsync(Guid userId) => service.GetFollowingAsync(userId);
+
+    [AllowAnonymous]
+    [HttpGet("users/{userId:guid}/followers")]
+    public Task<List<FollowUserDto>> GetFollowersAsync(Guid userId) => service.GetFollowersAsync(userId);
+
+    [AllowAnonymous]
+    [HttpGet("users/{userId:guid}/follow-stats")]
+    public Task<FollowStatsDto> GetFollowStatsAsync(Guid userId) => service.GetFollowStatsAsync(userId);
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

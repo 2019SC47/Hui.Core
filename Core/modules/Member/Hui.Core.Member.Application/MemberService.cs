@@ -8,6 +8,9 @@ namespace Hui.Core.Member;
 
 public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    private const int CheckinExperience = 10;
+    private const int ExperiencePerLevel = 100;
+
     public async Task<MemberProfileDto> GetProfileAsync(Guid userId)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -32,7 +35,10 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                     CheckedIn = false,
                     CheckinDate = today,
                     TotalCheckinCount = existing?.TotalCheckinCount ?? 1,
-                    ContinuousCheckinDays = existing?.ContinuousCheckinDays ?? 1
+                    ContinuousCheckinDays = existing?.ContinuousCheckinDays ?? 1,
+                    ExperienceGained = 0,
+                    Experience = existing?.Experience ?? 0,
+                    GrowthLevel = existing?.GrowthLevel ?? 1
                 };
             }
 
@@ -41,6 +47,8 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 ? profile.ContinuousCheckinDays + 1
                 : 1;
             var totalCount = (profile?.TotalCheckinCount ?? 0) + 1;
+            var experience = (profile?.Experience ?? 0) + CheckinExperience;
+            var growthLevel = GetGrowthLevel(experience);
 
             await db.Insertable(new MemberCheckin
             {
@@ -48,6 +56,7 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 UserId = userId,
                 CheckinDate = today,
                 ContinuousDays = continuousDays,
+                ExperienceGained = CheckinExperience,
                 CreatedAt = now
             }).ExecuteCommandAsync();
 
@@ -60,6 +69,8 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                     TotalCheckinCount = totalCount,
                     ContinuousCheckinDays = continuousDays,
                     LastCheckinDate = today,
+                    Experience = experience,
+                    GrowthLevel = growthLevel,
                     CreatedAt = now
                 }).ExecuteCommandAsync();
             }
@@ -71,6 +82,8 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                         TotalCheckinCount = totalCount,
                         ContinuousCheckinDays = continuousDays,
                         LastCheckinDate = today,
+                        Experience = experience,
+                        GrowthLevel = growthLevel,
                         UpdatedAt = now
                     })
                     .Where(x => x.UserId == userId)
@@ -83,7 +96,10 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 CheckedIn = true,
                 CheckinDate = today,
                 TotalCheckinCount = totalCount,
-                ContinuousCheckinDays = continuousDays
+                ContinuousCheckinDays = continuousDays,
+                ExperienceGained = CheckinExperience,
+                Experience = experience,
+                GrowthLevel = growthLevel
             };
         }
         catch
@@ -104,6 +120,7 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             {
                 CheckinDate = x.CheckinDate,
                 ContinuousDays = x.ContinuousDays,
+                ExperienceGained = x.ExperienceGained,
                 CreatedAt = x.CreatedAt
             }).ToListAsync();
     }
@@ -120,7 +137,12 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             TotalCheckinCount = profile?.TotalCheckinCount ?? 0,
             ContinuousCheckinDays = profile?.ContinuousCheckinDays ?? 0,
             LastCheckinDate = profile?.LastCheckinDate,
-            CheckedInToday = profile?.LastCheckinDate == today
+            CheckedInToday = profile?.LastCheckinDate == today,
+            Experience = profile?.Experience ?? 0,
+            GrowthLevel = profile?.GrowthLevel ?? 1,
+            NextLevelExperience = GetGrowthLevel(profile?.Experience ?? 0) * ExperiencePerLevel
         };
     }
+
+    private static int GetGrowthLevel(int experience) => Math.Max(1, experience / ExperiencePerLevel + 1);
 }

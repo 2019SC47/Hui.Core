@@ -264,7 +264,7 @@ function goNew() {
 .page-title {
   margin: 0;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .head-search {
@@ -274,7 +274,7 @@ function goNew() {
   height: 34px;
   margin-left: auto;
   padding-right: 3px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
   overflow: hidden;
@@ -368,7 +368,7 @@ function goNew() {
 .forum-card {
   display: flex;
   min-height: 480px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   overflow: hidden;
@@ -395,7 +395,7 @@ function goNew() {
   background: transparent;
   border-radius: 8px;
   font-size: 14px;
-  color: #61666d;
+  color: var(--text-regular);
   text-align: left;
   cursor: pointer;
 }
@@ -405,7 +405,7 @@ function goNew() {
 }
 
 .board-item.active {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--el-color-primary);
   font-weight: 600;
 }
@@ -413,7 +413,7 @@ function goNew() {
 .board-desc {
   font-size: 11px;
   font-weight: 400;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .topic-main {
@@ -475,13 +475,13 @@ function goNew() {
 
 .tag-closed {
   background: var(--el-fill-color);
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .topic-title {
   font-size: 15px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .meta-row {
@@ -489,15 +489,15 @@ function goNew() {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .meta-sep {
-  color: #c9ccd0;
+  color: var(--text-placeholder);
 }
 
 .meta-board {
-  color: #61666d;
+  color: var(--text-regular);
 }
 
 .topic-stats {
@@ -516,12 +516,12 @@ function goNew() {
 .stat-num {
   font-size: 15px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .stat-label {
   font-size: 11px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .topic-pagination {

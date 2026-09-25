@@ -98,7 +98,7 @@ const hasMore = computed(() => filtered.value.length > visibleCount.value);
   padding: 9px 44px;
   border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  background: #fff;
+  background: var(--bg-card);
   font-size: 14px;
   color: var(--el-text-color-regular);
   cursor: pointer;

@@ -15,3 +15,12 @@ create index if not exists ix_social_follow_follower on social_follow (follower_
 alter table member_profile add column if not exists experience integer not null default 0;
 alter table member_profile add column if not exists growth_level integer not null default 1;
 alter table member_checkin add column if not exists experience_gained integer not null default 0;
+
+create table if not exists forum_board_manager (
+    board_id uuid not null,
+    user_id uuid not null,
+    created_at timestamptz not null,
+    primary key (board_id, user_id)
+);
+
+create index if not exists ix_forum_board_manager_user on forum_board_manager (user_id, board_id);

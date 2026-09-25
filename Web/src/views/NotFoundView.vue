@@ -23,7 +23,7 @@
 
 .not-found :deep(.el-result) {
   padding: 48px 80px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 12px;
 }
 </style>

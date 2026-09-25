@@ -180,7 +180,7 @@ async function submit() {
 .comment-content {
   font-size: 14px;
   line-height: 1.7;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -191,7 +191,7 @@ async function submit() {
   gap: 4px;
   margin: 0 2px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   vertical-align: -2px;
 }
 
@@ -201,7 +201,7 @@ async function submit() {
   gap: 12px;
   margin-top: 6px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .link-btn {
@@ -209,7 +209,7 @@ async function submit() {
   border: none;
   background: transparent;
   font-size: 12px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -237,7 +237,7 @@ async function submit() {
   gap: 8px;
   margin-bottom: 10px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .editor-actions {

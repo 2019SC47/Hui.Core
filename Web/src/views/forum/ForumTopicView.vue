@@ -292,11 +292,11 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   gap: 8px;
   margin-bottom: 12px;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .breadcrumb a {
-  color: #61666d;
+  color: var(--text-regular);
 }
 
 .breadcrumb a:hover {
@@ -304,12 +304,12 @@ async function handleDeleteReply(reply: ForumReplyDto) {
 }
 
 .crumb-sep {
-  color: #c9ccd0;
+  color: var(--text-placeholder);
 }
 
 .topic-card,
 .reply-card {
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   padding: 24px 28px;
@@ -326,7 +326,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   margin: 0 0 14px;
   font-size: 22px;
   line-height: 1.4;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .tag {
@@ -345,7 +345,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
 
 .tag-closed {
   background: var(--el-fill-color);
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .topic-meta {
@@ -353,11 +353,11 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   align-items: center;
   gap: 14px;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .meta-item {
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .link-btn {
@@ -365,7 +365,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   border: none;
   background: transparent;
   font-size: 12px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -385,7 +385,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   margin-top: 18px;
   font-size: 15px;
   line-height: 1.8;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -400,9 +400,9 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   padding: 6px 18px;
   border: 1px solid var(--el-border-color);
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg-card);
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -421,7 +421,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
 .reply-title {
   margin: 0 0 8px;
   font-size: 16px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .reply-list {
@@ -459,7 +459,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
 .reply-content {
   font-size: 14px;
   line-height: 1.7;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -470,7 +470,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   gap: 4px;
   margin: 0 2px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   vertical-align: -2px;
 }
 
@@ -480,14 +480,14 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   gap: 12px;
   margin-top: 6px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .reply-closed {
   padding: 16px 0 8px;
   text-align: center;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .reply-editor {
@@ -502,7 +502,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   gap: 8px;
   margin-bottom: 10px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .editor-actions {

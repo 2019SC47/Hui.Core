@@ -163,11 +163,11 @@ async function handleCommentRemove(commentId: string) {
   gap: 8px;
   margin-bottom: 12px;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .breadcrumb a {
-  color: #61666d;
+  color: var(--text-regular);
 }
 
 .breadcrumb a:hover {
@@ -176,7 +176,7 @@ async function handleCommentRemove(commentId: string) {
 
 .post-card,
 .comment-card {
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   padding: 24px 28px;
@@ -190,7 +190,7 @@ async function handleCommentRemove(commentId: string) {
   margin: 0 0 14px;
   font-size: 22px;
   line-height: 1.4;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .post-meta {
@@ -198,7 +198,7 @@ async function handleCommentRemove(commentId: string) {
   align-items: center;
   gap: 14px;
   font-size: 13px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .link-btn {
@@ -206,7 +206,7 @@ async function handleCommentRemove(commentId: string) {
   border: none;
   background: transparent;
   font-size: 12px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -238,7 +238,7 @@ async function handleCommentRemove(commentId: string) {
   margin-top: 18px;
   font-size: 15px;
   line-height: 1.8;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -253,9 +253,9 @@ async function handleCommentRemove(commentId: string) {
   padding: 6px 18px;
   border: 1px solid var(--el-border-color);
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg-card);
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -274,6 +274,6 @@ async function handleCommentRemove(commentId: string) {
 .comment-title {
   margin: 0 0 8px;
   font-size: 16px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 </style>

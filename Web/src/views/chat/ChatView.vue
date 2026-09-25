@@ -638,7 +638,7 @@ onBeforeUnmount(() => {
 .chat-panel {
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   overflow: hidden;
@@ -665,7 +665,7 @@ onBeforeUnmount(() => {
 .panel-head h2 {
   margin: 0;
   font-size: 16px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .session-list {
@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
 
 .session-name {
   font-size: 14px;
-  color: #18191c;
+  color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -733,13 +733,13 @@ onBeforeUnmount(() => {
 .session-time {
   flex-shrink: 0;
   font-size: 11px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .session-preview {
   flex: 1;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -772,7 +772,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin: 0;
   font-size: 16px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .type-tag {
@@ -782,12 +782,12 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-weight: 400;
   line-height: 18px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .chat-sub {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .member-bar {
@@ -805,7 +805,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   padding: 2px 8px 2px 2px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
 }
 
@@ -818,7 +818,7 @@ onBeforeUnmount(() => {
 
 .member-name {
   font-size: 12px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .owner-tag {
@@ -848,8 +848,8 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #c9ccd0;
-  border: 1px solid #fff;
+  background: var(--text-placeholder);
+  border: 1px solid var(--bg-card);
 }
 
 .online-dot.on {
@@ -904,7 +904,7 @@ onBeforeUnmount(() => {
 .room-name {
   font-size: 14px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -925,7 +925,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   margin-top: 2px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .room-online {
@@ -952,7 +952,7 @@ onBeforeUnmount(() => {
 
 .no-more {
   font-size: 12px;
-  color: #c9ccd0;
+  color: var(--text-placeholder);
 }
 
 .system-line {
@@ -960,7 +960,7 @@ onBeforeUnmount(() => {
   max-width: 70%;
   text-align: center;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .message-row {
@@ -989,7 +989,7 @@ onBeforeUnmount(() => {
 .sender-name {
   margin-bottom: 3px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .quote-box {
@@ -999,7 +999,7 @@ onBeforeUnmount(() => {
   background: var(--el-fill-color-lighter);
   border-radius: 4px;
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1011,7 +1011,7 @@ onBeforeUnmount(() => {
   background: var(--el-fill-color-light);
   font-size: 14px;
   line-height: 1.6;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1036,7 +1036,7 @@ onBeforeUnmount(() => {
 .msg-time {
   margin-top: 3px;
   font-size: 11px;
-  color: #c9ccd0;
+  color: var(--text-placeholder);
 }
 
 .mine .msg-time {
@@ -1057,6 +1057,6 @@ onBeforeUnmount(() => {
 
 .composer-hint {
   font-size: 12px;
-  color: #c9ccd0;
+  color: var(--text-placeholder);
 }
 </style>

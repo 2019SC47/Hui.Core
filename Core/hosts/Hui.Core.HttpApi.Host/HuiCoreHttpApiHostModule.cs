@@ -15,6 +15,8 @@ using Hui.Core.Storage.Admin;
 using Hui.Core.CloudDisk;
 using Hui.Core.Member;
 using Hui.Core.Member.Admin;
+using Hui.Core.Game;
+using Hui.Core.Recommend;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -50,7 +52,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(StorageAdminHttpApiModule),
     typeof(CloudDiskHttpApiModule),
     typeof(MemberHttpApiModule),
-    typeof(MemberAdminHttpApiModule)
+    typeof(MemberAdminHttpApiModule),
+    typeof(GameHttpApiModule),
+    typeof(RecommendHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {

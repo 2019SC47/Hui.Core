@@ -65,7 +65,7 @@ function subscribe() {
 .page-title {
   margin: 0 0 16px;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .vip-hero {
@@ -112,7 +112,7 @@ function subscribe() {
   padding: 10px 32px;
   border: none;
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg-card);
   color: #fb7299;
   font-size: 15px;
   font-weight: 700;
@@ -139,7 +139,7 @@ function subscribe() {
 
 .benefit-card {
   padding: 22px 20px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
 }
@@ -164,14 +164,14 @@ function subscribe() {
   margin-top: 12px;
   font-size: 15px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .benefit-desc {
   margin-top: 6px;
   font-size: 13px;
   line-height: 1.5;
-  color: #61666d;
+  color: var(--text-regular);
 }
 
 @media (max-width: 800px) {

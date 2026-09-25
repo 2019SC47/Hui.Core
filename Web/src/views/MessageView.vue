@@ -74,13 +74,13 @@ function markRead(item: MessageItem) {
 .page-title {
   margin: 0 0 16px;
   font-size: 22px;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .msg-card {
   display: flex;
   min-height: 480px;
-  background: #fff;
+  background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   overflow: hidden;
@@ -106,7 +106,7 @@ function markRead(item: MessageItem) {
   background: transparent;
   border-radius: 8px;
   font-size: 14px;
-  color: #61666d;
+  color: var(--text-regular);
   cursor: pointer;
 }
 
@@ -115,7 +115,7 @@ function markRead(item: MessageItem) {
 }
 
 .tab-item.active {
-  background: #fff;
+  background: var(--bg-card);
   color: var(--el-color-primary);
   font-weight: 600;
 }
@@ -181,12 +181,12 @@ function markRead(item: MessageItem) {
 .msg-from {
   font-size: 14px;
   font-weight: 600;
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .msg-content {
   font-size: 13px;
-  color: #61666d;
+  color: var(--text-regular);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -201,7 +201,7 @@ function markRead(item: MessageItem) {
 
 .msg-time {
   font-size: 12px;
-  color: #9499a0;
+  color: var(--text-secondary);
 }
 
 .msg-dot {
@@ -216,7 +216,7 @@ function markRead(item: MessageItem) {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #9499a0;
+  color: var(--text-secondary);
   font-size: 14px;
 }
 </style>

@@ -23,6 +23,19 @@ public class ForumAdminController(ForumAdminService service) : AbpControllerBase
         return NoContent();
     }
 
+    [HttpGet("board-managers")]
+    public Task<List<ForumBoardManagerDto>> GetBoardManagersAsync(Guid? boardId) => service.GetBoardManagersAsync(boardId);
+
+    [HttpPost("board-managers")]
+    public Task SaveBoardManagerAsync(SaveForumBoardManagerInput input) => service.SaveBoardManagerAsync(input);
+
+    [HttpDelete("board-managers/{boardId:guid}/{userId:guid}")]
+    public async Task<IActionResult> DeleteBoardManagerAsync(Guid boardId, Guid userId)
+    {
+        await service.DeleteBoardManagerAsync(boardId, userId);
+        return NoContent();
+    }
+
     [HttpGet("topics")]
     public Task<PageResult<ForumAdminTopicDto>> GetTopicsAsync([FromQuery] ForumAdminTopicQuery input) => service.GetTopicsAsync(input);
 

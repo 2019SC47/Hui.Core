@@ -9,5 +9,6 @@ public class MemberCheckin
     [SugarColumn(ColumnName = "user_id")] public Guid UserId { get; set; }
     [SugarColumn(ColumnName = "checkin_date")] public DateOnly CheckinDate { get; set; }
     [SugarColumn(ColumnName = "continuous_days")] public int ContinuousDays { get; set; }
+    [SugarColumn(ColumnName = "experience_gained")] public int ExperienceGained { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
 }

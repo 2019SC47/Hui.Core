@@ -48,10 +48,10 @@ function onPick(name: string) {
 .fav-panel {
   width: 300px;
   padding: 12px;
-  background: #fff;
+  background: var(--bg-card);
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
-  color: #18191c;
+  color: var(--text-primary);
 }
 
 .panel-head {
@@ -100,7 +100,7 @@ function onPick(name: string) {
 
 .row-name {
   font-size: 13px;
-  color: #18191c;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

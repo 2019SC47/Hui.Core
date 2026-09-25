@@ -32,7 +32,9 @@ public sealed class MemberAdminService(ISqlSugarClient db) : ITransientDependenc
                 SuperExpiresAt = member.SuperExpiresAt,
                 TotalCheckinCount = member.TotalCheckinCount,
                 ContinuousCheckinDays = member.ContinuousCheckinDays,
-                LastCheckinDate = member.LastCheckinDate
+                LastCheckinDate = member.LastCheckinDate,
+                Experience = member.Experience,
+                GrowthLevel = member.GrowthLevel
             });
 
         RefAsync<int> total = 0;

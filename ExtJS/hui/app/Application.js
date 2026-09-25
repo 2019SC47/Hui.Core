@@ -10,7 +10,8 @@ Ext.define('Hui.Application', {
 
     requires: [
         'Hui.util.Api',
-        'Hui.util.Session'
+        'Hui.util.Session',
+        'Hui.util.Theme'
     ],
 
     quickTips: false,
@@ -22,6 +23,8 @@ Ext.define('Hui.Application', {
 
     launch: function () {
         var me = this;
+
+        Hui.util.Theme.apply();
 
         Hui.util.Api.onUnauthorized = function () {
             me.showLogin();

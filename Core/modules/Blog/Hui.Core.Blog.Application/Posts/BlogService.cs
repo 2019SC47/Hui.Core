@@ -1,6 +1,8 @@
 using Hui.Core.Blog.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -169,6 +171,8 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 await db.Insertable(tagIds.Select(tagId => new BlogPostTag { PostId = id, TagId = tagId }).ToList())
                     .ExecuteCommandAsync();
             }
+
+            await SyncRecommendItemAsync(id, userId, input.Status == BlogPostStatus.Published, now);
 
             await unitOfWork.CommitAsync();
             return id;
@@ -369,6 +373,9 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
+                .ExecuteCommandAsync();
             await db.Deleteable<BlogComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
@@ -381,6 +388,53 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             await unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    private async Task SyncRecommendItemAsync(Guid postId, Guid authorId, bool enabled, DateTime now)
+    {
+        var item = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
+            .FirstAsync();
+        if (!enabled)
+        {
+            if (item != null)
+            {
+                await db.Updateable<RecommendItem>()
+                    .SetColumns(x => new RecommendItem { Enabled = false, UpdatedAt = now })
+                    .Where(x => x.Id == item.Id)
+                    .ExecuteCommandAsync();
+            }
+            return;
+        }
+
+        var publishedAt = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == postId)
+            .Select(x => x.PublishedAt)
+            .FirstAsync() ?? now;
+        if (item == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Blog,
+                ContentId = postId,
+                AuthorId = authorId,
+                PublishedAt = publishedAt,
+                Enabled = true
+            }).ExecuteCommandAsync();
+            return;
+        }
+
+        await db.Updateable<RecommendItem>()
+            .SetColumns(x => new RecommendItem
+            {
+                AuthorId = authorId,
+                PublishedAt = publishedAt,
+                Enabled = true,
+                UpdatedAt = now
+            })
+            .Where(x => x.Id == item.Id)
+            .ExecuteCommandAsync();
     }
 
     private async Task FillTagsAsync(List<BlogPostDto> posts)

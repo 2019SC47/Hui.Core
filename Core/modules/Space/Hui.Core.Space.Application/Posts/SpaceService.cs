@@ -1,5 +1,6 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -15,7 +16,11 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         var query = db.Queryable<SpacePost>()
             .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId)
             .Where(x => x.Visibility == SpaceVisibility.Public ||
-                (viewerId.HasValue && x.UserId == viewerId.Value))
+                (viewerId.HasValue && x.UserId == viewerId.Value) ||
+                (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
+                 SqlFunc.Subqueryable<SocialFriend>()
+                     .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
+                     .Any()))
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new SpacePostDto
             {
@@ -40,7 +45,11 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         var post = await db.Queryable<SpacePost>()
             .Where(x => x.Id == id &&
                 (x.Visibility == SpaceVisibility.Public ||
-                 (viewerId.HasValue && x.UserId == viewerId.Value)))
+                 (viewerId.HasValue && x.UserId == viewerId.Value) ||
+                 (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
+                  SqlFunc.Subqueryable<SocialFriend>()
+                      .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
+                      .Any())))
             .Select(x => new SpacePostDetailDto
             {
                 Id = x.Id,
@@ -85,7 +94,9 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
         {
             throw new UserFriendlyException("动态最多上传 9 张图片。");
         }
-        if (input.Visibility != SpaceVisibility.Public && input.Visibility != SpaceVisibility.Private)
+        if (input.Visibility != SpaceVisibility.Public &&
+            input.Visibility != SpaceVisibility.Private &&
+            input.Visibility != SpaceVisibility.Friends)
         {
             throw new UserFriendlyException("不支持的可见范围。");
         }
@@ -298,7 +309,11 @@ public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
     {
         return await db.Queryable<SpacePost>().AnyAsync(x => x.Id == postId &&
             (x.Visibility == SpaceVisibility.Public ||
-             (viewerId.HasValue && x.UserId == viewerId.Value)));
+             (viewerId.HasValue && x.UserId == viewerId.Value) ||
+             (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
+              SqlFunc.Subqueryable<SocialFriend>()
+                  .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
+                  .Any())));
     }
 
     private async Task FillImagesAsync(List<SpacePostDto> posts)

@@ -1,0 +1,210 @@
+# Web 内容社区开发路线
+
+> 状态：路线待拍板（2026-09-25）。前置：`docs/开发路线-Web.md` 第一阶段已完成（门户 + 认证 + 右侧功能模块，全部 mock）。
+> 本文档只描述「内容社区」阶段的范围与拆解，不替代 `docs/开发路线-Web.md`。
+> 数据源口径：**真实接口为主，Core 尚未提供的接口在页面降级为 mock 占位并在此显式标注**。
+
+## 1. 目标与边界
+
+目标：把 Web 从「门户 + 演示页」推进到「可用内容社区」，落地个人空间页与论坛页，并把视频 / 博客 / 动态 / 播客纳入统一内容骨架。
+
+明确边界：
+
+- 不重做门户首页、顶栏、登录（第一阶段已完成，直接复用）。
+- 不接 SignalR / 私聊 / 群聊（属第三阶段社交与实时，本阶段不做）。
+- 视频：Core 无 Video 模块，本阶段视频**仍走 mock**，只做列表 / 详情 / 播放壳，不接真实投稿。
+- 不引入新的 UI 组件库，沿用原生组件 + Element Plus（表单 / 消息 / 下拉 / 图标）。
+
+## 2. 当前基线
+
+### 2.1 Web 已完成
+
+| 能力 | 位置 | 状态 |
+|---|---|---|
+| 页面骨架 / 顶栏双模式 / 二级页容器 | `AppHeader.vue`、`PageContainer.vue` | 完成 |
+| 认证（登录 / 刷新 / 401 重放） | `api/http.ts`、`api/modules/auth.ts`、`stores/auth.ts` | 完成，接 Core 真实接口 |
+| 三态组件 | `StateLoading / StateEmpty / StateError` | 完成，可直接复用 |
+| 门户演示页 | Message / Dynamic / History / Vip / Creator | 完成，纯 mock |
+
+### 2.2 Core 已就绪接口
+
+| 模块 | 用户端前缀 | 管理端前缀 | 对接文档 |
+|---|---|---|---|
+| Blog | `/api/v1/blog` | `/api/v1/admin/blog` | `docs/Blog接口对接.md` |
+| Forum | `/api/v1/forum` | `/api/v1/admin/forum` | `docs/Forum接口对接.md` |
+| Space | `/api/v1/space` | `/api/v1/admin/space` | `docs/Space接口对接.md` |
+| Auth | `/api/v1/auth` | — | 登录 / 刷新 |
+
+Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论坛页可以真实落地。
+
+### 2.3 Core 缺口（本阶段关键约束）
+
+| 缺口 | 影响 | 本阶段处理 |
+|---|---|---|
+| 用户端资料接口 | 已完成 | 使用 `GET/PUT /api/v1/profile` |
+| 社区作者昵称/头像 | 已完成 | 使用匿名批量接口 `GET /api/v1/users/batch?ids=...`，不要循环请求 |
+| 无关注 / 好友关系（Social 未开发） | 关注数、粉丝数、关注按钮 | 计数用 mock；关注按钮置灰并标注「待 Social」 |
+| 无收藏聚合接口（收藏夹列表） | 空间页「收藏」tab | 先用 mock 列表；或本阶段只做「我的博客 / 我的主题」两个真实 tab |
+| 无视频模块 | 空间页「投稿」tab | 用 mock 视频卡，标注后续接 Video |
+| 无文件上传接口（Storage 未接入） | 动态发图、头像上传 | 动态发图先用图片 URL 输入 / 本地预览；上传待 Storage |
+| Blog 无「我的博客」专用接口 | 空间页自己的博客列表 | 复用 `GET /api/v1/blog/posts?authorId=` 实现，无需新接口 |
+
+**结论**：空间页可真实落地的 tab 是「动态（Space）/ 博客（Blog）/ 主题（Forum）」，其余（投稿、收藏、资料编辑、关注关系）本阶段 mock。
+
+## 3. 模块与路由规划
+
+### 3.1 路由表
+
+| 路由 | 页面 | 数据源 | 优先级 |
+|---|---|---|---|
+| `/space/:userId` | 个人空间页 | Space + Blog + Forum（真实） | P0 |
+| `/space/:userId/edit` | 资料编辑 | mock（待 Core 用户端资料接口） | P2 |
+| `/forum` | 论坛首页（版块 + 主题列表） | Forum（真实） | P0 |
+| `/forum/board/:boardId` | 版块主题列表 | Forum（真实） | P0 |
+| `/forum/topic/:id` | 主题详情 + 回复 | Forum（真实） | P0 |
+| `/forum/new` | 发帖 | Forum（真实，需登录） | P1 |
+| `/blog` | 博客列表 | Blog（真实） | P1 |
+| `/blog/:id` | 博客详情 + 评论 | Blog（真实） | P1 |
+| `/blog/edit/:id?` | 博客发布 / 编辑 | Blog（真实，需登录） | P1 |
+| `/video/:id` | 视频详情 / 播放壳 | mock（无 Video 模块） | P3 |
+| `/podcast` | 播客列表 | mock | P3 |
+
+`/space/:userId` 用 `userId` 而非 `/u/:id` 短链，避免与 bilibili 短链风格混淆；顶栏头像菜单「我的主页」跳 `/space/<当前用户ID>`。
+
+### 3.2 个人空间页（P0）
+
+对齐 bilibili 个人主页版式，分三块：
+
+```text
+┌ 头部资料区 ─────────────────────────────────┐
+│ 大头像 | 昵称 + 签名                        │
+│        | 关注 / 粉丝（mock）| 编辑资料(自己) │
+└─────────────────────────────────────────────┘
+┌ tab 条 ─────────────────────────────────────┐
+│ 动态 | 博客 | 主题 | 投稿 | 收藏             │
+└─────────────────────────────────────────────┘
+┌ 内容区（按 tab 渲染）────────────────────────┐
+│ 动态：Space 动态流（图 9 宫格 + 点赞/评论）   │
+│ 博客：Blog 列表（复用列表卡片）              │
+│ 主题：Forum 主题列表                         │
+│ 投稿：mock 视频网格                          │
+│ 收藏：mock 收藏夹                            │
+└─────────────────────────────────────────────┘
+```
+
+关键实现点：
+
+- tab 切换只换内容区，不整页跳转；tab 状态进 query（`?tab=dynamic`）以便分享 / 刷新保持。
+- 动态 tab：`GET /api/v1/space/posts?userId=`，图片 1/4/9 宫格自适应；点赞走真实 Toggle；评论展开为内嵌列表（`GET /api/v1/space/posts/{id}/comments`）。
+- 自己访问自己的空间显示「发布动态」「编辑资料」入口；访客不显示。
+- 他人空间 + 未登录：只看到公开动态（Core 已做可见性规则，前端无需额外过滤）。
+- 作者信息（昵称 / 头像）当前只有 `userId`：统一抽 `UserBadge` 组件（色块头像 + ID 前缀），将来 Core 给出用户接口时只改这一个组件。
+
+### 3.3 论坛页（P0）
+
+```text
+/forum            → 版块导航（左）+ 主题列表（右，置顶优先）
+/forum/board/:id  → 同结构，锁定版块
+/forum/topic/:id  → 主题正文 + 回复树 + 点赞/收藏
+/forum/new        → 发帖表单（选版块 / 标题 / 正文）
+```
+
+关键实现点：
+
+- 版块：`GET /api/v1/forum/boards`，左侧列表（图标 + 名称 + 描述），点击进版块。
+- 主题列表：`GET /api/v1/forum/topics?boardId=&keyword=&authorId=`，分页；置顶项 `isTop` 加标签并固定在前（排序 Core 已处理）。
+- 主题详情：`GET /api/v1/forum/topics/{id}`，正文 + `liked / favorited` 状态驱动按钮；`status=3`（关闭）时隐藏回复框并提示。
+- 回复：`GET /topics/{id}/replies` 平铺列表，`parentId` 二级用引用块展示「回复 @某楼」，不做无限嵌套。
+- 发帖 / 回复 / 点赞 / 收藏全部真实接口，未登录点击提示登录（复用现有登录弹窗）。
+- 删除：仅作者本人可见删除入口，`DELETE /topics/{id}`、`DELETE /replies/{id}`。
+
+### 3.4 博客页（P1）
+
+- 列表：`GET /api/v1/blog/posts`，关键词 + 标签筛选；标签取自 `GET /api/v1/blog/tags`。
+- 详情：`GET /api/v1/blog/posts/{id}`，正文按纯文本 / 简单 Markdown 渲染（不引入重型编辑器）；评论树复用论坛回复的渲染口径。
+- 编辑：`POST /api/v1/blog/posts/save`，支持 `status` 0 草稿 / 1 发布；只有作者能编辑自己的文章。
+- 点赞 / 收藏：Toggle 接口，返回 `{ active, count }` 直接回写。
+
+## 4. 前端结构规划
+
+新增目录：`views` 按业务分文件夹，避免继续在 `views/` 根目录平铺。
+
+```text
+src/
+  api/modules/
+    space.ts      # /api/v1/space
+    forum.ts      # /api/v1/forum
+    blog.ts       # /api/v1/blog
+  types/
+    space.ts  forum.ts  blog.ts      # 与 Core DTO 一一对应
+  views/
+    space/SpaceView.vue
+    space/SpaceEditView.vue
+    space/SpaceDynamicTab.vue  SpaceBlogTab.vue  SpaceTopicTab.vue  SpaceVideoTab.vue  SpaceFavTab.vue
+    forum/ForumHomeView.vue  ForumTopicView.vue  ForumEditView.vue   # /forum 与 /forum/board/:boardId 共用 ForumHomeView，未单设 ForumBoardView
+    blog/BlogListView.vue  BlogDetailView.vue  BlogEditView.vue
+    video/VideoDetailView.vue
+    podcast/PodcastView.vue
+  components/
+    UserBadge.vue        # 色块头像 + 昵称/ID 统一展示（Core 缺用户信息时的唯一收敛点）
+    CommentList.vue      # 评论/回复通用渲染（blog + space + forum 共用）
+    Pagination.vue       # 统一分页（对接 Core PageResult）
+```
+
+约定：
+
+- 类型定义与 Core DTO 字段名一致（camelCase），不改名、不造中间层。
+- `api/modules/*.ts` 一个接口一个导出函数，返回值直接是 DTO / `PageResult<T>`，不做二次包装。
+- 每页必须有三态（Loading / Empty / Error），复用现有 `StateLoading / StateEmpty / StateError`。
+- 分页统一走 `Pagination.vue`，字段 `pageIndex / pageSize / totalCount`。
+
+## 5. 需与 CoreAgent 确认的事项
+
+本阶段实施前，WebAgent 需在 `agents交流/` 发起一条需求文档，至少包含：
+
+1. 用户端简要用户信息接口：按一批 `userId` 返回 `{ id, nickname, avatar }`，供动态 / 主题 / 评论批量展示作者。
+2. 用户端「我的资料」读写接口：`GET/PUT /api/v1/system/profile`（或等价用户端路由），字段含昵称、签名、头像、性别、生日。
+3. 收藏聚合：个人空间「收藏」tab 需要「我收藏的博客 / 主题」列表，当前 Blog / Forum 只有 Toggle 无查询接口。
+4. 文件上传接口（Storage）：动态配图、头像上传依赖。
+
+在上述第 1 条落地前，`UserBadge` 用 `userId` 占位；第 4 条落地前，图片走 URL 输入 + 本地预览。
+
+## 6. 里程碑与任务清单
+
+| 里程碑 | 内容 | 依赖 |
+|---|---|---|
+| M1 | 接口层与类型层：`api/modules` 三个 client + `types` 三个 DTO 文件 + `Pagination.vue` | Core 三个用户端模块已就绪 |
+| M2 | 论坛页（P0）：首页 / 版块 / 主题详情 / 发帖 | M1 |
+| M3 | 个人空间页（P0）：动态 / 博客 / 主题三真实 tab + 投稿 / 收藏 mock tab | M1 |
+| M4 | 博客页（P1）：列表 / 详情 / 编辑 / 评论 | M1 |
+| M5 | 路由与顶栏入口联动：头像菜单、导航补入口 | M1-M4 |
+| M6 | 缺口收敛：`UserBadge` / `CommentList` 抽取，接口需求文档发出 | M3、M4 |
+| M7 | 视频详情壳 + 播客列表（mock，P3） | M5 |
+| M8 | 验证（vue-tsc + build）、README 更新、`agents交流/` 完成记录、进度文档 | 全部 |
+
+任务清单：
+
+- [x] M1 接口层与类型层（2026-09-25 完成：3 client + 3 types + Pagination + UserBadge + utils/format）
+- [x] M2 论坛页（2026-09-25 完成：ForumHome / ForumTopic / ForumEdit + 路由 + 首页「社区中心」入口接 /forum）
+- [ ] M3 个人空间页
+- [ ] M4 博客页
+- [ ] M5 路由与入口联动
+- [x] M6 用户资料与作者简要信息接口已由 CoreAgent 补齐，UserBadge 可切换真实接口
+- [ ] M7 视频 / 播客 mock
+- [ ] M8 验证与记录
+
+## 7. 验证口径
+
+- 每完成一个里程碑跑 `npm run build`（`vue-tsc --noEmit` + `vite build`），类型零错误。
+- 每个真实数据页面自检三态：断网看 Error、空数据看 Empty、首次进页面看 Loading。
+- 未登录 / 已登录两种状态下各过一遍论坛页与空间页的权限表现（发帖、回复、点赞、删除入口）。
+- 页面视觉按 `docs/UI设计规范.md` 自检；Web 主色仍为 `#fb7299`，不因新增页面改变门户风格。
+
+## 8. 风险
+
+| 风险 | 说明 | 应对 |
+|---|---|---|
+| 作者信息缺口 | Core 无用户端用户接口，社区页面「无昵称无头像」体验差 | 抽 `UserBadge` 单点收敛 + 尽快发需求文档；这也是本阶段最大阻塞项 |
+| 图片上传缺口 | 动态发图 / 头像上传无接口 | 先用 URL 输入 + 本地预览，不引入第三方图床 |
+| 空间页 mock 与真实混用 | 同一页 tab 数据源不一致，易造成误解 | tab 上对 mock 项加「演示」标记，README 与本文档记录 |
+| 视频模块缺失 | 空间页「投稿」tab 无真实数据 | 本阶段明确不接 Video，投稿 tab 仅做壳 |

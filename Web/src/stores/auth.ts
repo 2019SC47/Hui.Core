@@ -18,6 +18,20 @@ export const useAuthStore = defineStore('auth', {
   }),
   getters: {
     isLogin: (state) => state.token !== '',
+    /** TokenDto 未携带用户 Id，暂从 JWT sub 解析（Core AuthService 写入 user.Id）；/auth/me 落地后替换 */
+    userId: (state): string => {
+      if (!state.token) {
+        return '';
+      }
+      try {
+        const payload = state.token.split('.')[1] ?? '';
+        const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+        const claims = JSON.parse(json) as { sub?: string };
+        return claims.sub ?? '';
+      } catch {
+        return '';
+      }
+    },
   },
   actions: {
     async login(account: string, password: string) {

@@ -108,7 +108,7 @@ Ext.define('Hui.util.Api', {
         return new Ext.Promise(function (resolve, reject) {
             setTimeout(function () {
                 var data = options.data || {};
-                if (options.url.indexOf('system/menus/my-tree') === 0) {
+                if (options.url.indexOf('admin/system/menus/my-tree') === 0) {
                     resolve(me.mockMenus());
                 } else if (options.url === 'auth/refresh') {
                     resolve(me.mockToken());

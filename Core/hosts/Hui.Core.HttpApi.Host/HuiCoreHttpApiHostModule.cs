@@ -6,6 +6,11 @@ using Hui.Core.Forum;
 using Hui.Core.Forum.Admin;
 using Hui.Core.Space;
 using Hui.Core.Space.Admin;
+using Hui.Core.Social;
+using Hui.Core.Social.Admin;
+using Hui.Core.Chat;
+using Hui.Core.Chat.Admin;
+using Hui.Core.Job.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -32,7 +37,12 @@ namespace Hui.Core.HttpApi.Host;
     typeof(ForumHttpApiModule),
     typeof(ForumAdminHttpApiModule),
     typeof(SpaceHttpApiModule),
-    typeof(SpaceAdminHttpApiModule)
+    typeof(SpaceAdminHttpApiModule),
+    typeof(SocialHttpApiModule),
+    typeof(SocialAdminHttpApiModule),
+    typeof(ChatHttpApiModule),
+    typeof(ChatAdminHttpApiModule),
+    typeof(JobAdminHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {
@@ -68,6 +78,19 @@ public class HuiCoreHttpApiHostModule : AbpModule
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromSeconds(30),
                     NameClaimType = "Account"
+                };
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrWhiteSpace(accessToken) &&
+                            context.HttpContext.Request.Path.StartsWithSegments("/hubs/chat"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    }
                 };
             });
         context.Services.AddAuthorization();
@@ -110,6 +133,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseAuthorization();
         app.UseConfiguredEndpoints(options =>
         {
+            options.MapHub<ChatHub>("/hubs/chat");
             options.MapHealthChecks("/health/live", new HealthCheckOptions
             {
                 Predicate = _ => false

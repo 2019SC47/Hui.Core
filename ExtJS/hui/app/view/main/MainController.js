@@ -46,7 +46,7 @@ Ext.define('Hui.view.main.MainController', {
         var me = this;
 
         return Hui.util.Api.request({
-            url: 'system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode
+            url: 'admin/system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode
         }).then(function (list) {
             me._menuNodes = me.mapMenu(list || []);
             me.lookupReference('menuTree').setLoading(false);
@@ -100,6 +100,20 @@ Ext.define('Hui.view.main.MainController', {
         }
     },
 
+    onMenuFilter: function (field, value) {
+        var tree = this.lookupReference('menuTree'),
+            store = tree.getStore();
+
+        if (!value) {
+            store.clearFilter();
+            return;
+        }
+        store.filterBy(function (record) {
+            return record.get('text').indexOf(value) > -1;
+        });
+        tree.expandAll();
+    },
+
     // Ext 组件 id 只允许字母数字与 _ -，菜单 code/route 需规整
     makeTabId: function (key) {
         return 'tab-' + key.replace(/[^A-Za-z0-9_-]+/g, '_');
@@ -116,7 +130,7 @@ Ext.define('Hui.view.main.MainController', {
             tabPanel.setActiveTab(exist);
         } else {
             // 菜单 component 为 `目录/页面` 短路径，映射到 Hui.view 命名空间
-            var viewClass = menu.component ? 'Hui.view.' + menu.component : '';
+            var viewClass = menu.component ? 'Hui.view.' + menu.component.replace(/\//g, '.') : '';
 
             if (viewClass && Ext.ClassManager.isCreated(viewClass)) {
                 view = Ext.create(viewClass, {
@@ -170,10 +184,11 @@ Ext.define('Hui.view.main.MainController', {
 
     handleToken: function (token) {
         var me = this,
-            route = (token || '').replace(/^#?\/?/, ''),
+            route = me.normalizeToken(token),
             menu;
 
-        if (me._silentHistory) {
+        // History.add 异步回声：与自己刚同步的 token 相同则忽略，避免 tabchange 级联
+        if (route === me._lastRoute) {
             return;
         }
 
@@ -208,15 +223,18 @@ Ext.define('Hui.view.main.MainController', {
         tabPanel.setActiveTab(tabPanel.items.last());
     },
 
+    normalizeToken: function (token) {
+        return (token || '').replace(/^#?\/?/, '');
+    },
+
     syncHistory: function (route) {
         var me = this;
 
         if (!route) {
             return;
         }
-        me._silentHistory = true;
+        me._lastRoute = me.normalizeToken('#/' + route);
         Ext.util.History.add('#/' + route);
-        me._silentHistory = false;
     },
 
     showMenuTree: function () {

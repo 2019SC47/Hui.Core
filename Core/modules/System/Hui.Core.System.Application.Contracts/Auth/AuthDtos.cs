@@ -11,6 +11,17 @@ public sealed class LoginInput
     public string Password { get; set; } = string.Empty;
 }
 
+public sealed class RegisterInput
+{
+    [Required]
+    public string LoginName { get; set; } = string.Empty;
+
+    [Required]
+    public string Password { get; set; } = string.Empty;
+
+    public string? Nickname { get; set; }
+}
+
 public sealed class RefreshTokenInput
 {
     [Required]
@@ -19,6 +30,8 @@ public sealed class RefreshTokenInput
 
 public sealed class TokenDto
 {
+    public Guid UserId { get; set; }
+
     public string TokenType { get; set; } = "Bearer";
 
     public string AccessToken { get; set; } = string.Empty;

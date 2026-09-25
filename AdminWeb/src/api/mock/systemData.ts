@@ -449,6 +449,46 @@ let systemMenus: MenuItem[] = [
         sort: 3,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-content-space',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '空间动态',
+        code: 'content:space',
+        route: '/content/space',
+        component: 'content/space/index',
+        icon: 'Picture',
+        sort: 4,
+        visible: true,
+        enabled: true
+      }
+    ]
+  },
+  {
+    id: 'm-social',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '社交管理',
+    code: 'social',
+    route: '/social',
+    icon: 'Share',
+    sort: 4,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-social-relation',
+        parentId: 'm-social',
+        systemCode: 'Admin',
+        name: '好友与关系',
+        code: 'social:relation',
+        route: '/social/relation',
+        component: 'social/relation/index',
+        icon: 'UserFilled',
+        sort: 1,
+        visible: true,
+        enabled: true
       }
     ]
   },
@@ -460,7 +500,7 @@ let systemMenus: MenuItem[] = [
     code: 'ops',
     route: '/ops',
     icon: 'Cpu',
-    sort: 4,
+    sort: 5,
     visible: true,
     enabled: true,
     children: [

@@ -1,12 +1,21 @@
 <template>
   <view class="fav">
-    <state-block :state="state" :error-text="errorText" empty-text="还没有收藏的主题" @retry="reload">
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      empty-text="还没有收藏的主题"
+      empty-hint="在主题详情点“收藏”即可"
+      @retry="reload"
+    >
       <view class="fav__list">
         <view v-for="item in items" :key="item.id" class="fav__row">
           <topic-card :topic="item" :boards="boards" @open="openTopic" />
-          <text class="fav__at">收藏于 {{ timeAgo(item.favoriteAt) }}</text>
+          <view class="fav__at">
+            <view class="hui-icon is-xs fav__at-icon hui-icon--clock" />
+            <text>收藏于 {{ timeAgo(item.favoriteAt) }}</text>
+          </view>
         </view>
-        <view v-if="loadingMore" class="fav__hint">加载中...</view>
+        <view v-if="loadingMore" class="fav__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="fav__hint">没有更多了</view>
       </view>
     </state-block>
@@ -83,7 +92,7 @@ onReachBottom(() => {
   &__list {
     display: flex;
     flex-direction: column;
-    padding: $hui-spacing-sm $hui-spacing-base 48rpx;
+    padding: $hui-spacing-sm $hui-gap-page-x $hui-spacing-xl;
     gap: $hui-spacing-sm;
   }
 
@@ -93,16 +102,22 @@ onReachBottom(() => {
   }
 
   &__at {
-    padding: 0 $hui-spacing-sm;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    display: flex;
+    align-items: center;
+    padding: $hui-spacing-xs $hui-spacing-xs 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__at-icon {
+    margin-right: $hui-spacing-xs;
   }
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 </style>

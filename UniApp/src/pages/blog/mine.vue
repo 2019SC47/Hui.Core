@@ -1,20 +1,31 @@
 <template>
   <view class="mine">
-    <state-block :state="state" :error-text="errorText" empty-text="还没有发布过博客" @retry="reload">
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      empty-text="还没有发布过博客"
+      empty-hint="点右下角 + 写第一篇"
+      @retry="reload"
+    >
       <view class="mine__list">
         <view v-for="post in items" :key="post.id" class="mine__row">
           <post-card :post="post" @open="openPost" />
           <view class="mine__actions">
-            <text class="mine__action" @tap="editPost(post.id)">编辑</text>
-            <text class="mine__action mine__action--danger" @tap="removePost(post.id)">删除</text>
+            <view class="mine__action" hover-class="hui-press" @tap="editPost(post.id)">
+              <view class="hui-icon is-xs mine__action-icon hui-icon--edit" />
+              <text>编辑</text>
+            </view>
+            <view class="mine__action mine__action--danger" hover-class="hui-press" @tap="removePost(post.id)">删除</view>
           </view>
         </view>
-        <view v-if="loadingMore" class="mine__hint">加载中...</view>
+        <view v-if="loadingMore" class="mine__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="mine__hint">没有更多了</view>
       </view>
     </state-block>
 
-    <view class="fab" @tap="toEditor">+</view>
+    <view class="fab" hover-class="hui-press-dark" @tap="toEditor">
+      <view class="hui-icon is-md hui-icon--plus is-inverse" />
+    </view>
   </view>
 </template>
 
@@ -103,7 +114,7 @@ onReachBottom(() => {
   &__list {
     display: flex;
     flex-direction: column;
-    padding: $hui-spacing-sm $hui-spacing-base 180rpx;
+    padding: $hui-spacing-sm $hui-gap-page-x 200rpx;
     gap: $hui-spacing-sm;
   }
 
@@ -115,46 +126,50 @@ onReachBottom(() => {
   &__actions {
     display: flex;
     justify-content: flex-end;
-    padding: 8rpx $hui-spacing-sm 0;
+    margin-top: $hui-spacing-xs;
+    padding: 0 $hui-spacing-xs;
   }
 
   &__action {
-    margin-left: $hui-spacing-base;
-    padding: 8rpx 24rpx;
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
-    border: 2rpx solid $hui-border-color;
-    border-radius: $hui-radius-sm;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-pill;
 
     &--danger {
       color: $hui-color-danger;
-      border-color: rgba(239, 68, 68, 0.4);
     }
+  }
+
+  &__action-icon {
+    margin-right: $hui-spacing-xs;
   }
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 
 .fab {
   position: fixed;
-  right: $hui-spacing-base;
+  right: $hui-gap-page-x;
   bottom: calc(80rpx + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   width: 104rpx;
   height: 104rpx;
-  font-size: 56rpx;
-  font-weight: 300;
-  line-height: 1;
-  color: $hui-text-color-inverse;
   background: $hui-color-primary;
   border-radius: 50%;
-  box-shadow: 0 8rpx 24rpx rgba(22, 119, 255, 0.28);
+  box-shadow: $hui-shadow-fab;
 }
 </style>

@@ -1,14 +1,22 @@
 <template>
   <view class="publish">
     <view class="block">
-      <textarea
-        v-model="form.content"
-        class="block__textarea"
-        placeholder="此刻的想法…"
-        placeholder-class="block__placeholder"
-        auto-height
-      />
-      <text class="block__tip">动态内容服务端按文本存储，没有长度上限；文字与图片不能同时为空。</text>
+      <text class="block__label">想法</text>
+      <view class="writer" :class="{ 'writer--active': focused === 'content' }">
+        <textarea
+          v-model="form.content"
+          class="writer__input"
+          placeholder="此刻的想法…"
+          placeholder-class="writer__placeholder"
+          auto-height
+          @focus="focused = 'content'"
+          @blur="focused = ''"
+        />
+        <view class="writer__foot">
+          <text class="writer__tip">文字与图片不能同时为空。</text>
+          <text class="writer__counter">{{ form.content.length }} 字</text>
+        </view>
+      </view>
     </view>
 
     <view class="block">
@@ -16,16 +24,19 @@
       <view class="images">
         <view v-for="(src, index) in form.images" :key="src" class="images__cell">
           <image class="images__img" :src="toFileUrl(src)" mode="aspectFill" @tap="preview(index)" />
-          <text class="images__del" @tap="removeImage(index)">×</text>
+          <view class="images__del" hover-class="hui-press-dark" @tap="removeImage(index)">
+            <view class="hui-icon is-xs hui-icon--close is-inverse" />
+          </view>
         </view>
         <view
           v-if="form.images.length < SPACE_MAX_IMAGES"
           class="images__add"
           :class="{ 'images__add--busy': uploading }"
+          hover-class="hui-press"
           @tap="pickImages"
         >
-          <text class="images__add-icon">{{ uploading ? '…' : '+' }}</text>
-          <text class="images__add-text">{{ uploading ? '上传中' : `${form.images.length}/${SPACE_MAX_IMAGES}` }}</text>
+          <view class="hui-icon is-lg images__add-icon hui-icon--plus" />
+          <text class="images__add-text">{{ uploading ? '上传中…' : `${form.images.length}/${SPACE_MAX_IMAGES}` }}</text>
         </view>
       </view>
     </view>
@@ -33,23 +44,29 @@
     <view class="block">
       <text class="block__label">谁可以看</text>
       <view class="vis">
-        <text
+        <view
           v-for="option in VISIBILITY_OPTIONS"
           :key="option.value"
-          class="vis__item"
-          :class="{ 'vis__item--on': form.visibility === option.value }"
+          class="vis__item hui-chip is-pill"
+          :class="{ 'is-on': form.visibility === option.value }"
+          hover-class="hui-press"
           @tap="form.visibility = option.value"
         >
           {{ option.label }}
-        </text>
+        </view>
       </view>
       <text class="block__tip">{{ visibilityTip }}</text>
     </view>
 
     <view class="publish__bar">
-      <text class="publish__submit" :class="{ 'publish__submit--busy': submitting }" @tap="submit">
+      <view
+        class="publish__submit"
+        :class="{ 'publish__submit--busy': submitting }"
+        hover-class="hui-press-dark"
+        @tap="submit"
+      >
         {{ submitting ? '提交中…' : submitLabel }}
-      </text>
+      </view>
     </view>
   </view>
 </template>
@@ -74,7 +91,7 @@ const VISIBILITY_OPTIONS = [
 const VISIBILITY_TIPS: Record<number, string> = {
   [SPACE_VISIBILITY.public]: '所有人都能看到，未登录访客只看得到公开动态。',
   [SPACE_VISIBILITY.private]: '只有你自己能看到。',
-  [SPACE_VISIBILITY.friends]: '只有已互加好友的人能看到，好友关系由服务端判定。',
+  [SPACE_VISIBILITY.friends]: '只有你的好友能看到。',
 };
 
 const form = reactive({
@@ -86,6 +103,8 @@ const form = reactive({
 
 const submitting = ref(false);
 const uploading = ref(false);
+/** 只做视觉焦点态：textarea 伪类拿不到，用 focus/blur 记当前字段。 */
+const focused = ref('');
 
 const submitLabel = computed(() => (form.id ? '保存修改' : '发布'));
 const visibilityTip = computed(() => VISIBILITY_TIPS[form.visibility]);
@@ -194,28 +213,46 @@ onLoad((options) => {
 <style lang="scss" scoped>
 .publish {
   min-height: 100vh;
-  padding: $hui-spacing-sm $hui-spacing-base 200rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x 220rpx;
   background: $hui-bg-color-page;
 }
 
 .block {
-  padding: $hui-spacing-base;
   margin-bottom: $hui-spacing-sm;
+  padding: $hui-spacing-base;
   background: $hui-bg-color;
-  border-radius: $hui-radius-base;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
 
   &__label {
     display: block;
-    margin-bottom: 12rpx;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    margin-bottom: $hui-spacing-sm;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
   }
 
-  &__textarea {
+  &__tip {
+    display: block;
+    margin-top: -#{$hui-spacing-xs};
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.writer {
+  border-bottom: 2rpx solid $hui-border-color;
+
+  &--active {
+    border-bottom-color: $hui-color-primary;
+  }
+
+  &__input {
     width: 100%;
-    min-height: 200rpx;
+    min-height: 240rpx;
     font-size: $hui-font-size-base;
-    line-height: 1.6;
+    line-height: $hui-line-height-base;
     color: $hui-text-color;
   }
 
@@ -223,18 +260,29 @@ onLoad((options) => {
     color: $hui-text-color-placeholder;
   }
 
+  &__foot {
+    display: flex;
+    align-items: center;
+    padding-top: $hui-spacing-xs;
+  }
+
   &__tip {
-    display: block;
-    margin-top: 12rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+
+  &__counter {
+    margin-left: auto;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 }
 
 .images {
   display: flex;
   flex-wrap: wrap;
-  gap: $hui-spacing-sm;
+  gap: $hui-spacing-xs;
 
   &__cell {
     position: relative;
@@ -249,17 +297,14 @@ onLoad((options) => {
 
   &__del {
     position: absolute;
-    top: -10rpx;
-    right: -10rpx;
+    top: -#{$hui-spacing-xs};
+    right: -#{$hui-spacing-xs};
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40rpx;
-    height: 40rpx;
-    font-size: 28rpx;
-    line-height: 1;
-    color: $hui-text-color-inverse;
-    background: rgba(31, 35, 41, 0.7);
+    width: $hui-spacing-xl;
+    height: $hui-spacing-xl;
+    background: $hui-color-danger;
     border-radius: 50%;
   }
 
@@ -271,42 +316,39 @@ onLoad((options) => {
     width: 196rpx;
     height: 196rpx;
     background: $hui-bg-color-page;
-    border: 2rpx dashed $hui-border-color;
+    border: 2rpx dashed $hui-border-color-strong;
     border-radius: $hui-radius-sm;
 
     &--busy {
-      opacity: 0.6;
+      background: $hui-bg-color-subtle;
+      border-color: $hui-border-color;
     }
   }
 
   &__add-icon {
-    font-size: 44rpx;
-    line-height: 1;
-    color: $hui-text-color-placeholder;
+    opacity: 0.6;
   }
 
   &__add-text {
-    margin-top: 8rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__add--busy &__add-text {
+    color: $hui-text-color-disabled;
   }
 }
 
 .vis {
   display: flex;
-  gap: $hui-spacing-sm;
+  flex-wrap: wrap;
 
   &__item {
-    padding: 12rpx 28rpx;
+    height: $hui-tap-height;
+    margin: 0 $hui-spacing-sm $hui-spacing-sm 0;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
-
-    &--on {
-      color: $hui-color-primary;
-      background: $hui-color-primary-light;
-    }
   }
 }
 
@@ -316,23 +358,25 @@ onLoad((options) => {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: 16rpx $hui-spacing-base;
-  padding-bottom: calc(16rpx + #{$hui-spacing-sm} + env(safe-area-inset-bottom));
+  padding: $hui-spacing-sm $hui-gap-page-x;
+  padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom));
   background: $hui-bg-color;
-  border-top: 2rpx solid $hui-border-color;
+  box-shadow: $hui-shadow-bar;
 }
 
 .publish__submit {
-  display: block;
-  padding: 20rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: $hui-tap-height;
   font-size: $hui-font-size-base;
-  text-align: center;
+  font-weight: $hui-font-weight-medium;
   color: $hui-text-color-inverse;
   background: $hui-color-primary;
-  border-radius: $hui-radius-sm;
+  border-radius: $hui-radius-pill;
 
   &--busy {
-    opacity: 0.6;
+    background: $hui-color-primary-dark;
   }
 }
 </style>

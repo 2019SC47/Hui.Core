@@ -6,12 +6,14 @@
     </view>
 
     <view v-else-if="state === 'error'" class="state-block__hint">
-      <text class="state-block__text state-block__text--error">{{ errorText }}</text>
-      <text class="state-block__action" @tap="emit('retry')">重新加载</text>
+      <text class="state-block__title state-block__title--error">{{ errorText }}</text>
+      <text class="state-block__text">网络或权限异常，可以重试一次</text>
+      <view class="state-block__action" hover-class="hui-press" @tap="emit('retry')">重新加载</view>
     </view>
 
     <view v-else-if="state === 'empty'" class="state-block__hint">
-      <text class="state-block__text">{{ emptyText }}</text>
+      <text class="state-block__title">{{ emptyText }}</text>
+      <text v-if="emptyHint" class="state-block__text">{{ emptyHint }}</text>
     </view>
 
     <slot v-else />
@@ -26,12 +28,15 @@ withDefaults(
     state?: BlockState;
     loadingText?: string;
     emptyText?: string;
+    /** 空态的补充说明，例如「点击右下角发布第一条」；没有就只显示主句。 */
+    emptyHint?: string;
     errorText?: string;
   }>(),
   {
     state: 'ready',
-    loadingText: '加载中...',
+    loadingText: '加载中',
     emptyText: '暂无数据',
+    emptyHint: '',
     errorText: '加载失败',
   }
 );
@@ -48,12 +53,12 @@ const emit = defineEmits<{
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 80rpx 0;
+    padding: 120rpx $hui-spacing-lg;
   }
 
   &__spinner {
-    width: 48rpx;
-    height: 48rpx;
+    width: 44rpx;
+    height: 44rpx;
     margin-bottom: $hui-spacing-sm;
     border: 4rpx solid $hui-border-color;
     border-top-color: $hui-color-primary;
@@ -61,22 +66,34 @@ const emit = defineEmits<{
     animation: state-block-spin 0.8s linear infinite;
   }
 
-  &__text {
-    font-size: $hui-font-size-base;
-    color: $hui-text-color-secondary;
+  &__title {
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
 
     &--error {
       color: $hui-color-danger;
     }
   }
 
+  &__text {
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
   &__action {
-    margin-top: $hui-spacing-base;
-    padding: 12rpx 32rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: $hui-tap-height;
+    margin-top: $hui-spacing-md;
+    padding: 0 $hui-spacing-lg;
     font-size: $hui-font-size-base;
     color: $hui-color-primary;
-    border: 2rpx solid $hui-color-primary;
-    border-radius: $hui-radius-base;
+    background: $hui-bg-color;
+    border: 2rpx solid $hui-color-primary-border;
+    border-radius: $hui-radius-pill;
   }
 }
 

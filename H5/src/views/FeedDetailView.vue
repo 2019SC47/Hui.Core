@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -29,6 +29,14 @@ const submitting = ref(false);
 const liking = ref(false);
 
 const isMine = ref(false);
+
+const visibilityLabel = computed(() => {
+  const visibility = post.value?.visibility;
+  if (visibility === 1) {
+    return '仅自己可见';
+  }
+  return visibility === 2 ? '好友可见' : '';
+});
 
 const {
   items: comments,
@@ -142,69 +150,88 @@ async function removeComment(comment: SpaceCommentDto) {
   <div class="detail-page">
     <van-nav-bar title="动态" left-arrow fixed placeholder safe-area-inset-left>
       <template #right>
-        <span v-if="isMine" class="nav-delete" @click="removePost">删除</span>
+        <span v-if="isMine" class="nav-action nav-action--muted" @click="removePost">删除</span>
       </template>
     </van-nav-bar>
 
     <StateBlock :loading="loading" :error="error" :empty="!post" @retry="load">
       <article v-if="post" class="detail-body">
-        <AuthorLine :user-id="post.userId" :created-at="post.createdAt" />
-        <p class="detail-content">{{ post.content }}</p>
-        <div v-if="post.images.length" class="detail-images">
-          <van-image
-            v-for="image in post.images"
-            :key="image"
-            width="104"
-            height="104"
-            :src="image"
-            fit="cover"
-            radius="4"
-          />
-        </div>
-        <p class="detail-meta">{{ formatTime(post.createdAt) }} · {{ post.likeCount }} 赞</p>
+        <header class="detail-card card">
+          <div class="detail-head">
+            <AuthorLine :user-id="post.userId" :created-at="post.createdAt" />
+            <span v-if="visibilityLabel" class="chip detail-visibility">{{ visibilityLabel }}</span>
+          </div>
+          <p class="detail-content">{{ post.content }}</p>
+          <div v-if="post.images.length" class="detail-images">
+            <van-image
+              v-for="image in post.images"
+              :key="image"
+              :src="image"
+              fit="cover"
+            />
+          </div>
+          <div class="tools detail-tools">
+            <span class="metric">
+              <van-icon name="like-o" />
+              <span class="num">{{ post.likeCount }}</span>
+            </span>
+            <span class="metric">
+              <van-icon name="chat-o" />
+              <span class="num">{{ post.commentCount }}</span>
+            </span>
+            <span class="metric detail-time">{{ formatTime(post.createdAt) }}</span>
+          </div>
+        </header>
 
         <section class="comment-section">
-          <h2 class="comment-title">评论 {{ post.commentCount }}</h2>
-          <p
-            v-if="commentsLoaded && !commentsLoading && !comments.length && !commentsError"
-            class="comment-empty"
-          >
-            还没有评论，来说两句
-          </p>
-          <van-list
-            v-else
-            v-model:loading="commentsLoading"
-            v-model:error="commentsError"
-            :immediate-check="false"
-            :finished="commentsFinished"
-            error-text="加载失败，点击重试"
-            @load="loadComments"
-          >
-            <ul class="comment-list">
-              <li v-for="comment in comments" :key="comment.id" class="comment-item">
-                <AuthorLine :user-id="comment.userId" :created-at="comment.createdAt" :link="false" />
-                <p class="comment-text">
-                  <span v-if="comment.replyUserId" class="comment-reply">
-                    回复 {{ replyName(comment) }}：
-                  </span>
-                  {{ comment.content }}
-                </p>
-                <button
-                  v-if="comment.userId === auth.userId"
-                  class="comment-delete"
-                  type="button"
-                  @click="removeComment(comment)"
-                >
-                  删除
-                </button>
-              </li>
-            </ul>
-          </van-list>
+          <h2 class="section-head">
+            评论
+            <small class="num">共 {{ post.commentCount }} 条</small>
+          </h2>
+          <div class="detail-card card">
+            <p
+              v-if="commentsLoaded && !commentsLoading && !comments.length && !commentsError"
+              class="comment-empty"
+            >
+              还没有评论，来说两句
+            </p>
+            <van-list
+              v-else
+              v-model:loading="commentsLoading"
+              v-model:error="commentsError"
+              :immediate-check="false"
+              :finished="commentsFinished"
+              error-text="加载失败，点击重试"
+              @load="loadComments"
+            >
+              <ul class="comment-list">
+                <li v-for="comment in comments" :key="comment.id" class="comment-item">
+                  <div class="comment-head">
+                    <AuthorLine :user-id="comment.userId" :created-at="comment.createdAt" :link="false" />
+                    <button
+                      v-if="comment.userId === auth.userId"
+                      class="comment-delete"
+                      type="button"
+                      @click="removeComment(comment)"
+                    >
+                      删除
+                    </button>
+                  </div>
+                  <p class="comment-text">
+                    <span v-if="comment.replyUserId" class="comment-reply">
+                      回复 {{ replyName(comment) }}：
+                    </span>
+                    {{ comment.content }}
+                  </p>
+                </li>
+              </ul>
+            </van-list>
+          </div>
         </section>
       </article>
     </StateBlock>
 
-    <div v-if="post" class="detail-bar safe-bottom">
+    <div v-if="post" class="detail-bar">
       <van-field
         v-model="draft"
         class="detail-input"
@@ -214,7 +241,7 @@ async function removeComment(comment: SpaceCommentDto) {
       />
       <button class="detail-like" :class="{ 'detail-like--on': post.liked }" type="button" @click="toggleLike">
         <van-icon :name="post.liked ? 'like' : 'like-o'" size="20" />
-        <span>{{ post.likeCount }}</span>
+        <span class="num">{{ post.likeCount }}</span>
       </button>
       <van-button class="detail-send" round type="primary" :loading="submitting" @click="submitComment">
         发送
@@ -226,55 +253,73 @@ async function removeComment(comment: SpaceCommentDto) {
 <style scoped>
 .detail-page {
   min-height: 100%;
-  background: var(--h5-card);
-}
-
-.nav-delete {
-  color: var(--h5-text-secondary);
-  font-size: 14px;
+  background: var(--h5-bg);
 }
 
 .detail-body {
-  padding: 12px 16px 96px;
+  padding: var(--h5-gap-md) var(--h5-gap-lg) 96px;
+}
+
+.detail-card {
+  padding: var(--h5-gap-md);
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+}
+
+.detail-head :deep(.author-line) {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-visibility {
+  flex: none;
 }
 
 .detail-content {
-  margin: 12px 0 0;
+  margin: var(--h5-gap-sm) 0 0;
   font-size: 16px;
-  line-height: 1.7;
+  line-height: 28px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .detail-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--h5-gap-xs);
+  margin-top: var(--h5-gap-sm);
 }
 
-.detail-meta {
-  margin: 12px 0 0;
-  color: var(--h5-text-secondary);
-  font-size: 12px;
+.detail-images :deep(.van-image) {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: var(--h5-radius-chip);
+}
+
+.detail-tools {
+  margin-top: var(--h5-gap-md);
+  padding-top: var(--h5-gap-sm);
+  border-top: 1px solid var(--h5-hairline);
+}
+
+.detail-time {
+  margin-left: auto;
 }
 
 .comment-section {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 8px solid var(--h5-bg);
-}
-
-.comment-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
+  margin-top: var(--h5-gap-lg);
 }
 
 .comment-empty {
-  margin: 8px 0 0;
-  color: var(--h5-text-secondary);
+  margin: 0;
+  padding: var(--h5-gap-xl) 0;
+  color: var(--h5-text-tertiary);
   font-size: 13px;
+  text-align: center;
 }
 
 .comment-list {
@@ -284,31 +329,58 @@ async function removeComment(comment: SpaceCommentDto) {
 }
 
 .comment-item {
-  position: relative;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--h5-border);
+  padding: var(--h5-gap-md) 0;
+  border-bottom: 1px solid var(--h5-hairline);
+}
+
+.comment-item:first-child {
+  padding-top: 0;
+}
+
+.comment-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+}
+
+.comment-head :deep(.author-line) {
+  flex: 1;
+}
+
+.comment-delete {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  height: 44px;
+  margin: -10px -13px -10px 0;
+  border: 0;
+  background: none;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+.comment-delete:active {
+  color: var(--h5-primary);
 }
 
 .comment-text {
-  margin: 6px 0 0;
+  margin: var(--h5-gap-xs) 0 0;
+  /* 正文与作者名左对齐（头像 28px + 间距 8px），对齐老项目回复层级 */
+  padding-left: calc(var(--h5-avatar-sm) + var(--h5-gap-sm));
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 22px;
   word-break: break-word;
 }
 
 .comment-reply {
   color: var(--h5-primary);
-}
-
-.comment-delete {
-  position: absolute;
-  top: 12px;
-  right: 0;
-  padding: 4px;
-  border: 0;
-  background: none;
-  color: var(--h5-text-secondary);
-  font-size: 12px;
 }
 
 .detail-bar {
@@ -318,30 +390,36 @@ async function removeComment(comment: SpaceCommentDto) {
   left: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: var(--h5-gap-xs);
+  padding: var(--h5-gap-sm) var(--h5-gap-md) calc(var(--h5-gap-sm) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--h5-border);
   background: var(--h5-card);
 }
 
 .detail-input {
   flex: 1;
-  padding: 0;
-  border-radius: 18px;
-  background: var(--h5-bg);
+  min-width: 0;
   overflow: hidden;
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-fill);
 }
 
 .detail-like {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  padding: 8px 4px;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   color: var(--h5-text-secondary);
   font-size: 13px;
+}
+
+.detail-like:active {
+  opacity: 0.7;
 }
 
 .detail-like--on {
@@ -350,7 +428,6 @@ async function removeComment(comment: SpaceCommentDto) {
 
 .detail-send {
   flex: none;
-  height: 36px;
-  padding: 0 16px;
+  padding: 0 var(--h5-gap-lg);
 }
 </style>

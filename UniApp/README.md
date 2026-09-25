@@ -52,7 +52,7 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 ```text
 src
 ├─ api/          接口定义与协议类型（auth / blog / forum / space / social / storage / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、space-post-card 动态卡片、user-avatar 头像与首字占位
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、space-post-card 动态卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
 ├─ composables/  use-paged-list 列表分页与三态
 ├─ config/       环境变量、存储键、API 路径
 ├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 收藏）/ forum（论坛 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 好友申请）/ profile（编辑资料）/ mine / index（环境诊断）/ login
@@ -179,6 +179,25 @@ src
 - `PUT /friends/{friendId}` 是整体覆盖，提交备注时必须回填原 `groupId`，否则分组会被清空。
 - `follow-stats` 的计数不区分被禁用用户，可能大于列表长度，界面按接口原值显示。
 - 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称与头像，直接并入 users 缓存，不再发批量用户请求；好友列表与好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
+
+## 视觉与交互约定
+
+按 `docs/UI设计规范.md` 落地，改界面时先遵守这几条，再看具体页面。
+
+- 唯一取值来源是 `src/uni.scss` 的 `$hui-*` 令牌：色板、字阶（24 / 26 / 28 / 30 / 34 / 40 / 44rpx）、间距（4 倍数）、圆角、控件高度、三档阴影。页面里不再写十六进制色值、裸字号和野间距；`pages.json` 的导航与 tabBar 配色也取同一组值。
+- 强调色与 H5 端同为 `#fb7299`。填色（封面带、主按钮、FAB、自己的消息气泡）用 `$hui-color-primary`，白底上的强调文字一律用 `$hui-color-primary-text`（`#d13f6c`），粉字压白底对比度不够。
+- 全局基线在 `App.vue`：`page` 定页面底色、正文 28rpx / 行高 1.6、系统字体栈、去 WebKit 点击高亮。页面只写差异，不重复声明正文样式。
+- 图标不依赖字体和图片目录：`$hui-icons` 存 24×24 路径，`hui-icon-url()` 在编译期拼成 data-URI SVG 背景，配合 `.hui-icon--<name>` 使用，尺寸走 `is-xs / is-sm / is-md / is-lg`，实色底上用 `is-inverse` 反色。data-URI 里拿不到 CSS 变量，颜色必须写成 `%23rrggbb`。
+- 状态标记一律 `.hui-chip`（`is-pill / is-accent / is-solid / is-outline / is-top / is-warn / is-on`），语义色只表达状态；点赞 / 收藏 / 评论等操作统一用 `<state-icon>`，它自带 88rpx 热区和实心选中态；列表按天分组用 `<time-split>`，不要写孤零零一行时间文字。
+- 个人主页与「我的」用主色实色封面带 + 负 `margin-top` 的浮起面板表达层次（规范禁止大面积渐变与玻璃拟态），装饰只靠色块、图标和留白。
+- 按下态用 `hover-class="hui-press"`（浅底）或 `hui-press-dark`（实色控件减不透明度）。**`hover-class` 在 `<text>` 上不生效**（uni-h5 只有少数组件调用 `useHover`，text 渲染成裸 `span`，小程序端同样不接），所以可点击的元素一律写成 `<view>` 或 `<button>`，不要用 `<text>` 当按钮。
+- 尺寸：页面左右安全间距固定 `$hui-gap-page-x`（16px）；可点击控件一律 `$hui-tap-height`（88rpx / 44px），只有纯文本输入框用 `$hui-control-height`；固定底栏必须 `padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom))`，对应页面底部预留 200～220rpx 滚动空间。
+- 层级靠留白、底色和细描边表达，不用阴影；阴影只允许 `$hui-shadow-pop`（弹层）、`$hui-shadow-bar`（固定底栏）、`$hui-shadow-fab`（悬浮按钮）三种真实浮起场景。每页只保留一种强调色，语义色（成功 / 警示 / 危险）只用于表达状态，且用色块而不是描边。
+- 列表与详情统一走 `state-block` 的 loading / empty / error 三态，空态要写 `empty-hint` 给出下一步动作；提交类按钮必须防重复点击并在进行中改文案（保存中 / 发布中 / 发送中）。
+- 界面文案只给用户看：不出现 Token、Storage 后端、接口路径之类的实现细节，也不写没有信息量的占位提示。
+- 头像底色由 `user-avatar` 按用户 ID 散列到固定的低饱和组，随机或按索引取色都会导致列表刷新时颜色跳变。
+- tabBar 用 `src/static/tabbar/` 的 81px 双态 PNG（常态 `#5C636E`、选中 `#FB7299`）。小程序只认本地图片路径，页面里那套 data-URI SVG 用不了，改图标要重新生成 PNG。
+- 验证方式：本项目环境截图通道不可用，视觉改动以 `getComputedStyle` 数值断言核对（字号是否落在令牌上、色值是否来自令牌、可点击控件是否 ≥ 88rpx、页面内缩是否 32rpx、有无横向溢出）。
 
 ## 尚未对接的部分
 

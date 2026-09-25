@@ -1,18 +1,40 @@
 <template>
   <view class="chat">
     <view class="chat__tabs">
-      <text v-for="(item, index) in tabs" :key="item" class="chat__tab" :class="{ 'chat__tab--active': activeTab === index }" @tap="switchTab(index)">
+      <view
+        v-for="(item, index) in tabs"
+        :key="item"
+        class="chat__tab"
+        :class="{ 'chat__tab--active': activeTab === index }"
+        hover-class="hui-press"
+        @tap="switchTab(index)"
+      >
         {{ item }}
-      </text>
+      </view>
     </view>
 
     <view v-if="activeTab === 0" class="chat__toolbar">
-      <text class="chat__action" @tap="toCreateGroup">创建群聊</text>
+      <view class="chat__action" hover-class="hui-press" @tap="toCreateGroup">
+        <view class="hui-icon is-xs chat__action-icon hui-icon--users" />
+        <text>创建群聊</text>
+      </view>
     </view>
 
-    <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="loadCurrent">
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      :empty-text="emptyText"
+      :empty-hint="activeTab === 0 ? '到联系人页选一位好友，即可发起私聊' : activeTab === 1 ? '先去社区认识一些人，这里才会有联系人' : '公开聊天室会陆续开放，稍后再来看看'"
+      @retry="loadCurrent"
+    >
       <view v-if="activeTab === 0" class="list">
-        <view v-for="session in sessions" :key="session.id" class="row" @tap="openSession(session.id)">
+        <view
+          v-for="session in sessions"
+          :key="session.id"
+          class="row"
+          hover-class="hui-press"
+          @tap="openSession(session.id)"
+        >
           <view class="avatar">{{ sessionName(session).slice(0, 1) }}</view>
           <view class="row__main">
             <view class="row__line">
@@ -21,14 +43,20 @@
             </view>
             <view class="row__line row__line--sub">
               <text class="row__preview">{{ preview(session) }}</text>
-              <text v-if="session.type !== 'private'">{{ session.onlineCount }}/{{ session.memberCount }}</text>
+              <text v-if="session.type !== 'private'" class="room-count hui-chip is-pill">{{ session.onlineCount }}/{{ session.memberCount }}</text>
             </view>
           </view>
         </view>
       </view>
 
       <view v-else-if="activeTab === 1" class="list">
-        <view v-for="friend in friends" :key="friend.userId" class="row" @tap="openPrivate(friend)">
+        <view
+          v-for="friend in friends"
+          :key="friend.userId"
+          class="row"
+          hover-class="hui-press"
+          @tap="openPrivate(friend)"
+        >
           <user-avatar :user-id="friend.userId" :size="72" />
           <view class="row__main">
             <text class="row__name">{{ friendName(friend) }}</text>
@@ -38,18 +66,18 @@
       </view>
 
       <view v-else class="list">
-        <view v-for="room in rooms" :key="room.id" class="row" @tap="openRoom(room)">
+        <view v-for="room in rooms" :key="room.id" class="row" hover-class="hui-press" @tap="openRoom(room)">
           <view class="avatar">{{ room.name.slice(0, 1) }}</view>
           <view class="row__main">
             <view class="row__line">
               <text class="row__name">{{ room.name }}</text>
-              <text class="room-count">{{ room.onlineCount }}/{{ room.memberCount }}</text>
+              <text class="room-count hui-chip is-pill">{{ room.onlineCount }}/{{ room.memberCount }}</text>
             </view>
             <text class="row__preview">{{ room.description || '公开聊天室' }}</text>
           </view>
         </view>
-        <view v-if="rooms.length && !roomsFinished" class="load-more" @tap="loadMoreRooms">
-          <text>{{ roomsLoading ? '加载中…' : '加载更多' }}</text>
+        <view v-if="rooms.length && !roomsFinished" class="load-more" hover-class="hui-press" @tap="loadMoreRooms">
+          <text class="load-more__text">{{ roomsLoading ? '加载中…' : '加载更多' }}</text>
         </view>
       </view>
     </state-block>
@@ -186,20 +214,159 @@ onPullDownRefresh(async () => {
 </script>
 
 <style lang="scss" scoped>
-.chat { min-height: 100vh; background: $hui-bg-color-page; }
-.chat__tabs { display: flex; height: 84rpx; padding: 0 $hui-spacing-base; background: $hui-bg-color; border-bottom: 2rpx solid $hui-border-color; }
-.chat__tab { display: flex; align-items: center; margin-right: 44rpx; font-size: $hui-font-size-base; color: $hui-text-color-secondary; }
-.chat__tab--active { color: $hui-color-primary; font-weight: 600; border-bottom: 4rpx solid $hui-color-primary; }
-.chat__toolbar { display: flex; justify-content: flex-end; padding: 12rpx $hui-spacing-base; background: $hui-bg-color; }
-.chat__action { padding: 8rpx 0; font-size: $hui-font-size-sm; color: $hui-color-primary; }
-.list { background: $hui-bg-color; }
-.row { display: flex; align-items: center; min-height: 116rpx; padding: $hui-spacing-sm $hui-spacing-base; border-bottom: 2rpx solid $hui-border-color; }
-.avatar { width: 72rpx; height: 72rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; background: #eaf2ff; color: $hui-color-primary; font-weight: 600; }
-.row__main { flex: 1; min-width: 0; margin-left: $hui-spacing-sm; }
-.row__line { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
-.row__line--sub { margin-top: 8rpx; }
-.row__name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: $hui-font-size-base; color: $hui-text-color; }
-.row__preview, .room-count { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 22rpx; color: $hui-text-color-placeholder; }
-.badge { min-width: 32rpx; height: 32rpx; padding: 0 8rpx; border-radius: 16rpx; background: $hui-color-danger; color: #fff; font-size: 20rpx; line-height: 32rpx; text-align: center; }
-.load-more { padding: 24rpx 0; text-align: center; font-size: $hui-font-size-sm; color: $hui-text-color-secondary; }
+.chat {
+  min-height: 100vh;
+  padding-bottom: $hui-spacing-base;
+  background: $hui-bg-color-page;
+
+  &__tabs {
+    display: flex;
+    align-items: stretch;
+    height: $hui-header-height;
+    padding: 0 $hui-gap-page-x;
+    background: $hui-bg-color;
+    border-bottom: $hui-hairline;
+  }
+
+  &__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: $hui-spacing-xs $hui-gap-page-x;
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary-text;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-pill;
+
+    text {
+      margin-left: $hui-spacing-xs;
+    }
+  }
+}
+
+.chat__tab {
+  display: flex;
+  align-items: center;
+  margin-right: $hui-spacing-base;
+  font-size: $hui-font-size-base;
+  color: $hui-text-color-secondary;
+  border-bottom: 4rpx solid transparent;
+
+  &--active {
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-color-primary-text;
+    border-bottom-color: $hui-color-primary;
+  }
+}
+
+.list {
+  margin: 0 $hui-gap-page-x;
+  background: $hui-bg-color;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-height: calc(#{$hui-tap-height} + #{$hui-spacing-sm} * 2);
+  padding: 0 $hui-spacing-base;
+
+  & + & .row__main {
+    border-top: $hui-hairline;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+    padding: $hui-spacing-sm 0;
+    margin-left: $hui-spacing-sm;
+  }
+
+  &__line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    & + & {
+      margin-top: $hui-spacing-xs;
+    }
+  }
+
+  &__name {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
+
+  &__preview {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: $hui-color-primary-light;
+  font-size: $hui-font-size-md;
+  font-weight: $hui-font-weight-semibold;
+  color: $hui-color-primary-text;
+}
+
+.badge {
+  flex-shrink: 0;
+  min-width: $hui-badge-height;
+  height: $hui-badge-height;
+  margin-left: $hui-spacing-xs;
+  padding: 0 $hui-spacing-xs;
+  font-size: $hui-font-size-xs;
+  line-height: $hui-badge-height;
+  text-align: center;
+  color: $hui-text-color-inverse;
+  background: $hui-color-danger;
+  border-radius: $hui-radius-pill;
+}
+
+.room-count {
+  flex-shrink: 0;
+  margin-left: $hui-spacing-xs;
+}
+
+.load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $hui-tap-height;
+  border-top: $hui-hairline;
+
+  &__text {
+    padding: $hui-spacing-xs $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary-text;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-pill;
+  }
+}
 </style>

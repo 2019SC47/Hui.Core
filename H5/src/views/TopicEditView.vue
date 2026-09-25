@@ -59,30 +59,41 @@ async function submit() {
   <div class="publish-page">
     <van-nav-bar title="发布主题" left-arrow fixed placeholder>
       <template #right>
-        <span class="nav-submit" :class="{ 'nav-submit--disabled': submitting }" @click="submit">
+        <span
+          class="nav-action"
+          :class="{ 'nav-action--disabled': submitting }"
+          @click="submit"
+        >
           发布
         </span>
       </template>
     </van-nav-bar>
 
-    <van-cell-group inset class="publish-fields">
+    <main class="publish-card card">
       <van-cell
-        title="版块"
+        class="publish-board"
+        title="发布到"
         is-link
-        :value="boardName || '请选择'"
+        :value="boardName || '请选择版块'"
         @click="boardShowing = true"
       />
-      <van-field v-model="title" label="标题" placeholder="一句话说清主题" maxlength="100" />
+      <van-field
+        v-model="title"
+        class="publish-title"
+        placeholder="一句话说清主题"
+        maxlength="100"
+      />
       <van-field
         v-model="content"
+        class="publish-body"
         type="textarea"
         rows="8"
         autosize
         maxlength="5000"
-        placeholder="正文内容"
+        placeholder="支持较长正文，发布后可在主题页回复讨论"
         show-word-limit
       />
-    </van-cell-group>
+    </main>
 
     <van-popup v-model:show="boardShowing" position="bottom" round>
       <van-picker
@@ -98,20 +109,31 @@ async function submit() {
 <style scoped>
 .publish-page {
   min-height: 100%;
-  background: var(--h5-card);
+  padding-bottom: var(--h5-gap-xl);
+  background: var(--h5-bg);
 }
 
-.nav-submit {
-  color: var(--h5-primary);
-  font-size: 14px;
+.publish-card {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  overflow: hidden;
 }
 
-.nav-submit--disabled {
+.publish-board :deep(.van-cell__value) {
   color: var(--h5-text-secondary);
 }
 
-.publish-fields {
-  margin: 16px;
-  overflow: hidden;
+.publish-title :deep(.van-field__control) {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.publish-title,
+.publish-body {
+  padding: var(--h5-gap-md) var(--h5-gap-md);
+}
+
+.publish-body :deep(.van-field__control) {
+  min-height: 168px;
+  line-height: 24px;
 }
 </style>

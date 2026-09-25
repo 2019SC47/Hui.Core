@@ -2,6 +2,7 @@
   <view class="find">
     <view class="find__header">
       <view class="search">
+        <view class="hui-icon is-sm search__icon hui-icon--search" />
         <input
           v-model="keywordInput"
           class="search__input"
@@ -11,8 +12,10 @@
           confirm-type="search"
           @confirm="applySearch"
         />
-        <text v-if="keywordInput" class="search__clear" @tap="clearSearch">×</text>
-        <text class="search__action" @tap="applySearch">搜索</text>
+        <view v-if="keywordInput" class="search__clear" hover-class="hui-press" @tap="clearSearch">
+          <view class="hui-icon is-sm hui-icon--close" />
+        </view>
+        <view class="search__action" hover-class="hui-press" @tap="applySearch">搜索</view>
       </view>
     </view>
 
@@ -20,33 +23,50 @@
       :state="state"
       :error-text="errorText"
       empty-text="没有匹配的用户"
+      empty-hint="换个账号或昵称关键词再试试"
       @retry="reload"
     >
       <view class="find__list">
         <view v-for="item in items" :key="item.userId" class="row">
           <user-avatar class="row__avatar" :user-id="item.userId" :size="72" @tap="openProfile(item.userId)" />
-          <view class="row__main" @tap="openProfile(item.userId)">
+          <view class="row__main" hover-class="hui-press" @tap="openProfile(item.userId)">
             <view class="row__name-line">
-              <text class="row__name">{{ users.nameOf(item.userId) }}</text>
-              <text v-if="item.isFriend" class="row__tag">好友</text>
-              <text v-if="item.isFollowedBy" class="row__tag row__tag--plain">已关注你</text>
+              <text class="row__name hui-ellipsis">{{ users.nameOf(item.userId) }}</text>
+              <text v-if="item.isFriend" class="row__tag hui-chip is-accent">好友</text>
+              <text v-if="item.isFollowedBy" class="row__tag hui-chip">已关注你</text>
             </view>
-            <text class="row__account">{{ item.account }}</text>
+            <text class="row__account hui-ellipsis">@{{ item.account }}</text>
           </view>
 
           <view class="row__ops">
-            <text
+            <view
               class="row__follow"
-              :class="{ 'row__follow--on': item.isFollowing }"
+              :class="{
+                'row__follow--on': item.isFollowing && !item.isFollowedBy,
+                'row__follow--mutual': item.isFollowing && item.isFollowedBy,
+                'row__follow--busy': busyId === item.userId,
+              }"
+              hover-class="hui-press-dark"
               @tap="toggleFollow(item)"
             >
-              {{ item.isFollowing ? '已关注' : '关注' }}
-            </text>
-            <text v-if="!item.isFriend" class="row__add" @tap="addFriend(item)">加好友</text>
+              {{
+                busyId === item.userId
+                  ? '处理中…'
+                  : item.isFollowing
+                    ? item.isFollowedBy
+                      ? '互相关注'
+                      : '已关注'
+                    : '+ 关注'
+              }}
+            </view>
+            <view v-if="!item.isFriend" class="row__add" hover-class="hui-press" @tap="addFriend(item)">
+              <view class="hui-icon is-sm row__add-icon hui-icon--user-add" />
+              <text>加好友</text>
+            </view>
           </view>
         </view>
 
-        <view v-if="loadingMore" class="find__hint">加载中...</view>
+        <view v-if="loadingMore" class="find__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="find__hint">没有更多了</view>
       </view>
     </state-block>
@@ -179,7 +199,7 @@ onReachBottom(() => {
     z-index: 10;
     padding: $hui-spacing-sm 0;
     background: $hui-bg-color;
-    border-bottom: 2rpx solid $hui-border-color;
+    border-bottom: $hui-hairline;
   }
 
   &__list {
@@ -188,20 +208,24 @@ onReachBottom(() => {
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 
 .search {
   display: flex;
   align-items: center;
-  height: 72rpx;
-  margin: 0 $hui-spacing-base;
-  padding: 0 $hui-spacing-sm;
+  height: $hui-tap-height;
+  margin: 0 $hui-gap-page-x;
+  padding: 0 $hui-spacing-base;
   background: $hui-bg-color-page;
-  border-radius: $hui-radius-sm;
+  border-radius: $hui-radius-pill;
+
+  &__icon {
+    margin-right: $hui-spacing-sm;
+  }
 
   &__input {
     flex: 1;
@@ -216,22 +240,33 @@ onReachBottom(() => {
 
   &__action,
   &__clear {
-    padding-left: $hui-spacing-sm;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 $hui-spacing-xs 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    color: $hui-color-primary-text;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__clear {
+    color: $hui-text-color-placeholder;
   }
 }
 
 .row {
   display: flex;
   align-items: center;
-  padding: $hui-spacing-sm $hui-spacing-base;
-  border-bottom: 2rpx solid $hui-border-color;
+  min-height: calc(#{$hui-tap-height} + #{$hui-spacing-base});
+  padding: $hui-spacing-base $hui-gap-page-x;
+  border-bottom: $hui-hairline;
 
   &__main {
     flex: 1;
     min-width: 0;
     margin-left: $hui-spacing-sm;
+    padding: $hui-spacing-xs 0;
+    border-radius: $hui-radius-sm;
   }
 
   &__name-line {
@@ -240,34 +275,23 @@ onReachBottom(() => {
   }
 
   &__name {
-    max-width: 300rpx;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: $hui-font-size-base;
+    max-width: 60%;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
     color: $hui-text-color;
   }
 
   &__tag {
-    margin-left: 12rpx;
-    padding: 2rpx 10rpx;
-    font-size: 20rpx;
-    color: $hui-color-primary;
-    background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
-
-    &--plain {
-      color: $hui-text-color-secondary;
-      background: transparent;
-      border: 2rpx solid $hui-border-color;
-    }
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
   }
 
   &__account {
     display: block;
-    margin-top: 6rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__ops {
@@ -278,23 +302,60 @@ onReachBottom(() => {
   }
 
   &__follow {
-    padding: 12rpx 24rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    min-width: 160rpx;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color-inverse;
     background: $hui-color-primary;
-    border-radius: $hui-radius-sm;
+    border: 2rpx solid transparent;
+    border-radius: $hui-radius-pill;
 
     &--on {
+      font-weight: $hui-font-weight-regular;
       color: $hui-text-color-secondary;
-      background: $hui-bg-color-page;
+      background: $hui-bg-color-subtle;
+    }
+
+    /* 相互关注：主色浅底 + 描边，介于实底与灰底之间的第三态 */
+    &--mutual {
+      font-weight: $hui-font-weight-regular;
+      color: $hui-color-primary-text;
+      background: $hui-color-primary-light;
+      border-color: $hui-color-primary-border;
+    }
+
+    &--busy {
+      color: $hui-text-color-inverse;
+      background: $hui-color-primary-dark;
+    }
+
+    &--busy#{&}--on,
+    &--busy#{&}--mutual {
+      color: $hui-text-color-disabled;
+      background: $hui-bg-color-subtle;
+      border-color: transparent;
     }
   }
 
   &__add {
-    margin-left: $hui-spacing-sm;
-    padding: 12rpx 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-xs;
+    padding: 0 $hui-spacing-xs;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    color: $hui-color-primary-text;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__add-icon {
+    margin-right: 4rpx;
   }
 }
 </style>

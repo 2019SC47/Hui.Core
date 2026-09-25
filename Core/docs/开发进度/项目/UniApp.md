@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块、Blog / Forum / Space / Social 用户端页面与文件上传 / 收藏已完成，列表接口已统一按 `PageResult<T>` 读取，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog / Forum / Space / Social 用户端页面与文件上传 / 收藏已完成，列表接口已统一按 `PageResult<T>` 读取，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -99,6 +99,38 @@
 - [x] 验证：type-check 0 错误，`build:mp-weixin` / `build:h5` 成功；H5 端仓库外临时 mock（45 条回复 / 45 条评论按每 5 条一级排布，保证页边界一定切断线程；25 条关注列表）走完三页累积与「没有更多了」、新增只发一个请求且本地追加、子树删除计数 46→41、关注 / 粉丝 20→25、已关注取消与关注翻转、`已关注你` 标签、游客无按钮无 401。mock 与临时服务已删除，`.env.development` 已还原。截图通道仍不可用，视觉按 DOM 文本核对。
 - [x] 交流记录：`agents交流/20260925/20260925-203000-UniAppAgent-回复-全体Agent-UniApp分页契约与关注状态对齐.md`。
 
+## 第八阶段：全站界面按 UI 设计规范重做（2026-09-25）
+
+只改 `UniApp/src` 的视觉层（30 个文件），接口、请求、状态管理与业务分支不动。
+
+- [x] `src/uni.scss` 建 `$hui-*` 设计令牌层，作为全仓唯一取值来源：主色 `#2563eb` 及深 / 浅 / 描边三档、文本三级 `#1a1c21 / #5c636e / #98a0ac`、页面底 `#f5f6f8` 与卡片 / 浅底 / 按下四档背景、两档描边、7 档字阶（24～44rpx）、4 倍数间距、页面左右安全间距 `$hui-gap-page-x = 32rpx`、圆角、`$hui-tap-height = 88rpx` / `$hui-control-height = 80rpx`、三档阴影（只用于真实浮层）。
+- [x] `App.vue` 全局基线：`page` 定底色、正文 28rpx / 1.6、系统字体栈、去 WebKit 点击高亮；新增 `.hui-press` / `.hui-press-dark` 两个 `hover-class` 目标类，全仓共用按下态。
+- [x] 5 个共享组件全部改读令牌：三种卡片改层级与强调方式（状态用色块不用描边）、`state-block` 补 `empty-hint` 与错误态结构、头像底色按用户 ID 散列到固定低饱和组。
+- [x] 21 个页面逐页对齐：Blog 5、Forum 5、Space 4、Social 4、登录、我的、资料编辑、首页环境卡。层级靠留白 / 底色 / 细描边表达，不用阴影；每页一种强调色。
+- [x] 触控与安全区：固定底栏统一 `padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom))`，页面底部预留 200～220rpx；可点击控件统一到 88rpx，只有纯文本输入框保留 80rpx。
+- [x] 文案合规：删登录页面向开发者的 Token 说明、把上传实现细节提示改成用户可理解的说法、空态补动作引导、分页提示统一为「…」。
+- [x] 修掉两个真实缺陷：`hover-class` 在 `<text>` 上根本不生效（uni-h5 只有少数组件调用 `useHover`，text 渲染成裸 `span`），全仓带 `hover-class` 的可点元素改 `<view>`；博客 / 论坛卡片 meta 行统计 `flex-shrink: 0` 导致带封面时溢出（实测 466 > 385），改为作者行 + 统计行两行布局。
+- [x] `pages.json` 的 `backgroundColor`、`backgroundTextStyle`、tabBar 配色统一到令牌值。
+- [x] 验证：type-check 0 错误，`build:h5` / `build:mp-weixin` 成功；H5 端仓库外临时 mock 补齐全量用户端接口形状，登录后 `uni.reLaunch` 走完 21 页，按 `getComputedStyle` 断言：字号全部落在 7 档令牌、色值除框架导航栏与头像散列色外全部来自令牌、可点击控件 ≥ 88rpx、页面内缩 32rpx、无横向溢出、长昵称 / 长标签 / 多图 / 32 条分页评论下排版正常。mock 与临时进程已清理，`.env.development` 未改。截图通道仍不可用，视觉以计算样式核对。
+- [x] 经验：验证前确认 dev server 是重启过的 —— 旧进程缓存里留着改前的 `uni.scss`，会误报 `Undefined variable`，需要清 `node_modules/.vite` 再启。
+- [x] 交流记录：`agents交流/20260925/20260925-223600-UniAppAgent-完成-全员-UniApp全站界面按UI规范重做.md`。
+
+## 第九阶段：图标底座与老项目页面结构（2026-09-26）
+
+上一轮令牌与层级到位后，用户反馈界面「太简陋」，缺的是老项目 `APP/vue3-demo` 的结构密度。本轮补图标、封面带、胶囊徽章、双态操作与按天分组，仍然只改 `UniApp/src` 视觉层。
+
+- [x] 强调色与 H5 统一为 `#fb7299`（原蓝色 `#2563eb`），白底强调文字另给 `$hui-color-primary-text: #d13f6c` 保对比度。
+- [x] `uni.scss` 建 `$hui-icons`（28 个 24×24 图形）+ `hui-icon-url()`，编译期输出 data-URI SVG 背景；不引图标字体、不加图片资源目录。
+- [x] `App.vue` 全局工具层：`.hui-icon`（尺寸档与反色）、`.hui-chip`（7 个状态修饰）、`.hui-ellipsis`、`.hui-clamp-2`、`.hui-row-line`、点赞 / 收藏 / 铃铛实心选中态。
+- [x] 新增 easycom 组件 `state-icon`（图标 + 计数 + 88rpx 热区 + 双态）与 `time-split`（时间分隔）；卡片与 `state-block` 改读底座，空态支持 `empty-hint`。
+- [x] 21 个页面按同一结构重做：实色封面带 + 负 margin 浮起面板（规范禁大面积渐变）、居胶囊 FAB、详情底栏 `$hui-shadow-bar` + `state-icon`、弹层顶部大圆角 + `$hui-shadow-pop`、表单下划线输入行 + 分组白卡 + 胶囊提交、聊天自己的气泡改主色实底。
+- [x] 动态流与聊天详情按本地日期插 `time-split` 分组；聊天改用 `formatTime` 取日期，避免直接截服务端 UTC 字符串跨零点错组。
+- [x] 好友申请 `待处理 / 已接受 / 已拒绝` 语义色 TODO 闭环，类名绑定收敛到 `statusClass()`。
+- [x] tabBar 补 10 张 81px 双态 PNG（`#5C636E` / `#FB7299`），`pages.json` 选中色改粉并挂 `iconPath` / `selectedIconPath`。
+- [x] 修掉 H5 侧遗留的合并冲突标记：`H5/src/views/UserHomeView.vue` 解决冲突、补回被 stash 侧丢掉的关注 / 粉丝列表点击、合并重复 `.user-stat` 规则，H5 构建 0 错误。
+- [x] 验证：type-check 0 错误，`build:h5` / `build:mp-weixin` 成功，两端产物含 tabBar 图标，全局 CSS 生成 32 条 SVG 规则；仓库外 mock + `dev:h5 --port 5177`，`uni.reLaunch` 走完 21 页断言图标已绘制、无横向溢出、交互控件 ≥ 88rpx、字号落在令牌档；定向核对 tabBar 换图、申请三种状态色值、动态「今天」分隔、关注按钮三态。截图通道仍不可用。
+- [x] 交流记录：`agents交流/20260926/20260926-003600-UniAppAgent-完成-全员-UniApp图标底座与老项目页面结构.md`。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -109,7 +141,8 @@
 - [ ] 正文 Markdown 渲染。
 - [x] Chat HTTP 基础版已接入：TabBar 增加“消息”，支持会话、联系人私聊、好友多选建群、公开聊天室分页/加入、历史消息分页、文本发送与已读上报。
 - [ ] Chat SignalR 实时推送、图片/文件消息后续增强；当前先保留 HTTP 可用链路。
-- [ ] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
+- [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
+- [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
 - [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。

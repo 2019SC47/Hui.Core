@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { showToast } from 'vant';
+import type { UploaderFileListItem } from 'vant';
 
 import * as spaceApi from '@/api/modules/space';
 import * as storageApi from '@/api/modules/storage';
@@ -16,28 +17,23 @@ const content = ref('');
 const visibility = ref(VISIBILITY_PUBLIC);
 const submitting = ref(false);
 
-type ImageItem = {
-  file?: File;
-  url?: string;
-  status?: 'uploading' | 'done' | 'failed';
-  message?: string;
-  contentUrl?: string;
-};
+type PostImage = UploaderFileListItem & { uploadedUrl?: string };
 
-const images = ref<ImageItem[]>([]);
+const images = ref<PostImage[]>([]);
 
-async function uploadImage(item: ImageItem) {
-  if (!item.file) {
+async function uploadImage(item: PostImage) {
+  const file = item.file;
+  if (!file) {
     return;
   }
 
   item.status = 'uploading';
   item.message = '上传中';
   try {
-    const result = await storageApi.uploadImage(item.file);
+    const result = await storageApi.uploadImage(file);
     item.status = 'done';
     item.message = '';
-    item.contentUrl = result.contentUrl;
+    item.uploadedUrl = result.contentUrl;
     item.url = result.contentUrl;
   } catch {
     item.status = 'failed';
@@ -45,9 +41,9 @@ async function uploadImage(item: ImageItem) {
   }
 }
 
-async function afterRead(value: ImageItem | ImageItem[]) {
-  const items = Array.isArray(value) ? value : [value];
-  await Promise.all(items.map(uploadImage));
+function afterRead(value: UploaderFileListItem | UploaderFileListItem[]) {
+  const items = (Array.isArray(value) ? value : [value]) as PostImage[];
+  void Promise.all(items.map(uploadImage));
 }
 
 async function submit() {
@@ -59,7 +55,7 @@ async function submit() {
     showToast('图片还在上传');
     return;
   }
-  if (images.value.some((item) => item.status === 'failed' || !item.contentUrl)) {
+  if (images.value.some((item) => item.status === 'failed' || !item.uploadedUrl)) {
     showToast('有图片上传失败，请删除后重试');
     return;
   }
@@ -68,7 +64,7 @@ async function submit() {
     await spaceApi.savePost({
       content: content.value.trim(),
       visibility: visibility.value,
-      images: images.value.map((item) => item.contentUrl!),
+      images: images.value.map((item) => item.uploadedUrl!),
     });
     showToast('发布成功');
     goBack();
@@ -82,41 +78,50 @@ async function submit() {
   <div class="publish-page">
     <van-nav-bar title="发布动态" left-arrow fixed placeholder>
       <template #right>
-        <span class="nav-submit" :class="{ 'nav-submit--disabled': submitting }" @click="submit">
+        <span
+          class="nav-action"
+          :class="{ 'nav-action--disabled': submitting }"
+          @click="submit"
+        >
           发布
         </span>
       </template>
     </van-nav-bar>
 
-    <van-field
-      v-model="content"
-      class="publish-input"
-      type="textarea"
-      rows="6"
-      autosize
-      maxlength="500"
-      show-word-limit
-      placeholder="分享你的想法"
-    />
-
-    <div class="publish-images">
-      <van-uploader
-        v-model="images"
-        accept="image/*"
-        multiple
-        :max-count="9"
-        :after-read="afterRead"
+    <main class="publish-card card">
+      <van-field
+        v-model="content"
+        class="publish-input"
+        type="textarea"
+        rows="6"
+        autosize
+        maxlength="500"
+        show-word-limit
+        placeholder="分享你的想法"
       />
-    </div>
 
-    <van-cell-group inset class="publish-visibility">
-      <van-cell title="谁可以看" icon="eye-o" class="publish-cell-title" />
-      <van-radio-group v-model="visibility" direction="horizontal" icon-size="16">
+      <div class="publish-images">
+        <van-uploader
+          v-model="images"
+          accept="image/*"
+          multiple
+          :max-count="9"
+          :after-read="afterRead"
+        />
+      </div>
+    </main>
+
+    <section class="publish-visibility card">
+      <div class="publish-visibility-head">
+        <van-icon name="eye-o" />
+        <span>谁可以看</span>
+      </div>
+      <van-radio-group v-model="visibility" direction="horizontal">
         <van-radio :name="VISIBILITY_PUBLIC">公开</van-radio>
         <van-radio :name="VISIBILITY_FRIENDS">好友可见</van-radio>
         <van-radio :name="VISIBILITY_PRIVATE">仅自己</van-radio>
       </van-radio-group>
-    </van-cell-group>
+    </section>
 
     <p class="publish-tip">最多 9 张图片，选择后自动上传。</p>
   </div>
@@ -125,43 +130,61 @@ async function submit() {
 <style scoped>
 .publish-page {
   min-height: 100%;
-  background: var(--h5-card);
+  padding-bottom: var(--h5-gap-xl);
+  background: var(--h5-bg);
 }
 
-.nav-submit {
-  color: var(--h5-primary);
-  font-size: 14px;
-}
-
-.nav-submit--disabled {
-  color: var(--h5-text-secondary);
-}
-
-.publish-input {
-  padding: 12px 16px;
-}
-
-.publish-images {
-  padding: 4px 16px 0;
-}
-
-.publish-visibility {
-  margin: 16px 16px 0;
+.publish-card {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
   overflow: hidden;
 }
 
-.publish-cell-title {
-  margin-bottom: 4px;
+.publish-input {
+  padding: var(--h5-gap-md);
+}
+
+.publish-input :deep(.van-field__control) {
+  line-height: 26px;
+}
+
+.publish-images {
+  padding: 4px var(--h5-gap-md) var(--h5-gap-md);
+}
+
+.publish-visibility {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  padding: var(--h5-gap-md);
+}
+
+.publish-visibility-head {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  margin-bottom: var(--h5-gap-sm);
+  color: var(--h5-text-secondary);
+  font-size: 14px;
 }
 
 .publish-visibility :deep(.van-radio-group) {
-  gap: 20px;
-  padding: 0 16px 14px;
+  gap: var(--h5-gap-xl);
+}
+
+/* Vant 横向选项自带 margin-right，这里只保留 gap 一份间距 */
+.publish-visibility :deep(.van-radio--horizontal) {
+  margin-right: 0;
+}
+
+.publish-visibility :deep(.van-radio) {
+  min-height: 44px;
+}
+
+.publish-visibility :deep(.van-radio__label) {
+  font-size: 14px;
 }
 
 .publish-tip {
-  margin: 12px 16px 0;
-  color: var(--h5-text-secondary);
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  color: var(--h5-text-tertiary);
   font-size: 12px;
 }
 </style>

@@ -179,33 +179,44 @@
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "Hui",
     "navigationBarBackgroundColor": "#FFFFFF",
-    "backgroundColor": "#F7F8FA"
+    "backgroundColor": "#F5F6F8",
+    "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#8A8F99",
-    "selectedColor": "#1677FF",
+    "color": "#5C636E",
+    "selectedColor": "#FB7299",
     "backgroundColor": "#FFFFFF",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/blog/index",
-        "text": "博客"
+        "text": "博客",
+        "iconPath": "static/tabbar/blog-normal.png",
+        "selectedIconPath": "static/tabbar/blog-active.png"
       },
       {
         "pagePath": "pages/forum/index",
-        "text": "论坛"
+        "text": "论坛",
+        "iconPath": "static/tabbar/forum-normal.png",
+        "selectedIconPath": "static/tabbar/forum-active.png"
       },
       {
         "pagePath": "pages/space/index",
-        "text": "动态"
+        "text": "动态",
+        "iconPath": "static/tabbar/space-normal.png",
+        "selectedIconPath": "static/tabbar/space-active.png"
       },
       {
         "pagePath": "pages/chat/index",
-        "text": "消息"
+        "text": "消息",
+        "iconPath": "static/tabbar/chat-normal.png",
+        "selectedIconPath": "static/tabbar/chat-active.png"
       },
       {
         "pagePath": "pages/mine/mine",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "static/tabbar/mine-normal.png",
+        "selectedIconPath": "static/tabbar/mine-active.png"
       }
     ]
   }

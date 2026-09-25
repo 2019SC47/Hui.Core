@@ -1,44 +1,55 @@
 <template>
   <view class="profile">
+    <view class="cover" />
+
     <view class="head">
-      <user-avatar :user-id="userId" :size="112" />
-      <view class="head__main">
-        <text class="head__name">{{ users.nameOf(userId) }}</text>
-        <text class="head__account">
-          {{ account }}
-          <text v-if="followState?.isFollowedBy" class="head__tag">已关注你</text>
-        </text>
+      <view class="head__top">
+        <user-avatar class="head__avatar" :user-id="userId" :size="120" />
+        <view class="head__main">
+          <text class="head__name hui-ellipsis">{{ users.nameOf(userId) }}</text>
+          <view class="head__sub">
+            <text v-if="account" class="head__account hui-ellipsis">@{{ account }}</text>
+            <text v-if="followState?.isFollowedBy" class="head__tag hui-chip is-accent">已关注你</text>
+          </view>
+        </view>
+        <view v-if="isSelf" class="head__edit" hover-class="hui-press" @tap="toEdit">编辑资料</view>
+        <view
+          v-else-if="followState"
+          class="head__follow"
+          :class="{ 'head__follow--on': followState.isFollowing, 'head__follow--busy': busy }"
+          hover-class="hui-press-dark"
+          @tap="toggleFollow"
+        >
+          {{ busy ? '处理中…' : followState.isFollowing ? '已关注' : '+ 关注' }}
+        </view>
       </view>
-      <text v-if="isSelf" class="head__edit" @tap="toEdit">编辑资料</text>
-      <text
-        v-else-if="followState"
-        class="head__follow"
-        :class="{ 'head__follow--on': followState.isFollowing }"
-        @tap="toggleFollow"
-      >
-        {{ busy ? '处理中…' : followState.isFollowing ? '已关注' : '关注' }}
-      </text>
+
+      <view class="stats">
+        <view class="stats__item" hover-class="hui-press" @tap="openFollowList('followings')">
+          <text class="stats__value">{{ stats?.followingCount ?? 0 }}</text>
+          <text class="stats__label">关注</text>
+        </view>
+        <view class="stats__item" hover-class="hui-press" @tap="openFollowList('followers')">
+          <text class="stats__value">{{ stats?.followerCount ?? 0 }}</text>
+          <text class="stats__label">粉丝</text>
+        </view>
+        <view class="stats__item">
+          <text class="stats__value">{{ total }}</text>
+          <text class="stats__label">动态</text>
+        </view>
+      </view>
     </view>
 
-    <view class="stats">
-      <view class="stats__item" @tap="openFollowList('followings')">
-        <text class="stats__value">{{ stats?.followingCount ?? 0 }}</text>
-        <text class="stats__label">关注</text>
-      </view>
-      <view class="stats__item" @tap="openFollowList('followers')">
-        <text class="stats__value">{{ stats?.followerCount ?? 0 }}</text>
-        <text class="stats__label">粉丝</text>
-      </view>
-      <view class="stats__item">
-        <text class="stats__value">{{ total }}</text>
-        <text class="stats__label">动态</text>
-      </view>
-    </view>
-
-    <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="reload">
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      :empty-text="emptyText"
+      :empty-hint="emptyHint"
+      @retry="reload"
+    >
       <view class="profile__list">
         <space-post-card v-for="post in items" :key="post.id" :post="post" @open="openPost" />
-        <view v-if="loadingMore" class="profile__hint">加载中...</view>
+        <view v-if="loadingMore" class="profile__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="profile__hint">没有更多了</view>
       </view>
     </state-block>
@@ -87,6 +98,9 @@ const account = computed(() => users.profiles[userId.value]?.account ?? '');
 
 // 私密与好友可见动态只有本人或部分人能看到，列表为空更可能是无权查看而不是没有内容。
 const emptyText = computed(() => (isSelf.value ? '还没有发布过动态' : '暂时没有可见的动态'));
+const emptyHint = computed(() =>
+  isSelf.value ? '到动态首页点右下角 + 发布第一条' : '对方可能只发布了仅自己或好友可见的动态'
+);
 
 async function reload(): Promise<void> {
   await load(true).catch(() => undefined);
@@ -184,87 +198,136 @@ onReachBottom(() => {
   background: $hui-bg-color-page;
 }
 
+/* 封面带：只作装饰与层级起点，不放内容，也不做整页大面积底色 */
+.cover {
+  height: 240rpx;
+  background-color: $hui-color-primary;
+}
+
 .head {
-  display: flex;
-  align-items: center;
-  padding: $hui-spacing-lg $hui-spacing-base;
+  margin: -120rpx $hui-gap-page-x 0;
+  padding: $hui-spacing-base;
   background: $hui-bg-color;
+  border-radius: $hui-radius-lg;
+  box-shadow: $hui-shadow-card;
+
+  &__top {
+    display: flex;
+    align-items: center;
+  }
+
+  &__avatar {
+    flex-shrink: 0;
+    border: 4rpx solid $hui-bg-color;
+  }
 
   &__main {
     flex: 1;
     min-width: 0;
-    margin-left: $hui-spacing-base;
+    margin-left: $hui-spacing-sm;
   }
 
   &__name {
     display: block;
-    font-size: $hui-font-size-lg;
-    font-weight: 600;
+    font-size: $hui-font-size-xl;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
     color: $hui-text-color;
   }
 
-  &__account {
-    display: block;
-    margin-top: 6rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+  &__sub {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-xs;
   }
 
-  &__edit {
-    flex-shrink: 0;
-    padding: 10rpx 24rpx;
-    font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
-    background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+  &__account {
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__tag {
-    margin-left: 12rpx;
-    padding: 2rpx 10rpx;
-    font-size: 20rpx;
-    color: $hui-color-primary;
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
+  }
+
+  &__edit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary-text;
     background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-pill;
   }
 
   &__follow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    min-width: 176rpx;
     flex-shrink: 0;
-    padding: 12rpx 24rpx;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color-inverse;
     background: $hui-color-primary;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-pill;
 
     &--on {
+      font-weight: $hui-font-weight-regular;
       color: $hui-text-color-secondary;
-      background: $hui-bg-color-page;
+      background: $hui-bg-color-subtle;
+    }
+
+    &--busy {
+      color: $hui-text-color-inverse;
+      background: $hui-color-primary-dark;
+    }
+
+    &--on#{&}--busy {
+      color: $hui-text-color-secondary;
+      background: $hui-bg-color-pressed;
     }
   }
 }
 
 .stats {
   display: flex;
-  margin-bottom: $hui-spacing-sm;
-  padding: $hui-spacing-base 0;
-  background: $hui-bg-color;
+  margin-top: $hui-spacing-base;
+  padding-top: $hui-spacing-sm;
+  border-top: $hui-hairline;
 
   &__item {
     display: flex;
     flex: 1;
     align-items: center;
     flex-direction: column;
+    justify-content: center;
+    min-height: $hui-tap-height;
+    border-radius: $hui-radius-sm;
+
+    & + & {
+      border-left: $hui-hairline;
+    }
   }
 
   &__value {
     font-size: $hui-font-size-lg;
-    font-weight: 600;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
     color: $hui-text-color;
   }
 
   &__label {
-    margin-top: 6rpx;
-    font-size: 22rpx;
+    margin-top: 4rpx;
+    font-size: $hui-font-size-xs;
     color: $hui-text-color-secondary;
   }
 }
@@ -272,14 +335,14 @@ onReachBottom(() => {
 .profile__list {
   display: flex;
   flex-direction: column;
-  padding: 0 $hui-spacing-base;
+  padding: $hui-spacing-base $hui-gap-page-x 0;
   gap: $hui-spacing-sm;
 }
 
 .profile__hint {
   padding: $hui-spacing-base 0;
-  font-size: $hui-font-size-sm;
+  font-size: $hui-font-size-xs;
   text-align: center;
-  color: $hui-text-color-placeholder;
+  color: $hui-text-color-secondary;
 }
 </style>

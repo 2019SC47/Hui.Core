@@ -1,7 +1,8 @@
 <template>
   <view class="forum">
     <view class="forum__header">
-      <view class="search">
+      <view class="search" :class="{ 'search--focus': focused === 'search' }">
+        <view class="hui-icon is-sm search__icon hui-icon--search" />
         <input
           v-model="keywordInput"
           class="search__input"
@@ -9,30 +10,36 @@
           placeholder="搜索主题标题"
           placeholder-class="search__placeholder"
           confirm-type="search"
+          @focus="focused = 'search'"
+          @blur="focused = ''"
           @confirm="applySearch"
         />
-        <text v-if="keywordInput" class="search__clear" @tap="clearSearch">×</text>
-        <text class="search__action" @tap="applySearch">搜索</text>
+        <view v-if="keywordInput" class="search__clear" hover-class="hui-press" @tap="clearSearch">
+          <view class="hui-icon is-xs hui-icon--close" />
+        </view>
+        <view class="search__action" hover-class="hui-press" @tap="applySearch">搜索</view>
       </view>
 
       <scroll-view class="board-bar" scroll-x :show-scrollbar="false">
         <view class="board-bar__inner">
-          <text
-            class="board-bar__item"
-            :class="{ 'board-bar__item--active': activeBoardId === '' }"
+          <view
+            class="hui-chip is-pill board-bar__item"
+            :class="{ 'is-on': activeBoardId === '' }"
+            hover-class="hui-press"
             @tap="selectBoard('')"
           >
             全部
-          </text>
-          <text
+          </view>
+          <view
             v-for="board in boards"
             :key="board.id"
-            class="board-bar__item"
-            :class="{ 'board-bar__item--child': board.depth > 0, 'board-bar__item--active': activeBoardId === board.id }"
+            class="hui-chip is-pill board-bar__item"
+            :class="{ 'board-bar__item--child': board.depth > 0, 'is-on': activeBoardId === board.id }"
+            hover-class="hui-press"
             @tap="selectBoard(board.id)"
           >
             {{ board.name }}
-          </text>
+          </view>
         </view>
       </scroll-view>
     </view>
@@ -41,6 +48,7 @@
       :state="state"
       :error-text="errorText"
       empty-text="该版块还没有主题"
+      empty-hint="换个版块看看，或点击右下角发第一个主题"
       @retry="reload"
     >
       <view class="list">
@@ -51,12 +59,14 @@
           :boards="boards"
           @open="openTopic"
         />
-        <view v-if="loadingMore" class="list__hint">加载中...</view>
+        <view v-if="loadingMore" class="list__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="list__hint">没有更多了</view>
       </view>
     </state-block>
 
-    <view class="fab" @tap="toPost">+</view>
+    <view class="fab" hover-class="hui-press-dark" @tap="toPost">
+      <view class="hui-icon is-md is-inverse hui-icon--plus" />
+    </view>
   </view>
 </template>
 
@@ -75,6 +85,8 @@ const boards = ref<FlatForumBoard[]>([]);
 const keywordInput = ref('');
 const keyword = ref('');
 const activeBoardId = ref('');
+/** 只做视觉焦点态：小程序 input 伪类拿不到，用 focus/blur 记当前字段。 */
+const focused = ref('');
 
 const users = useUsersStore();
 
@@ -160,18 +172,28 @@ onReachBottom(() => {
     z-index: 10;
     padding: $hui-spacing-sm 0;
     background: $hui-bg-color;
-    border-bottom: 2rpx solid $hui-border-color;
+    border-bottom: $hui-hairline;
   }
 }
 
 .search {
   display: flex;
   align-items: center;
-  height: 72rpx;
-  margin: 0 $hui-spacing-base;
+  height: $hui-tap-height;
+  margin: 0 $hui-gap-page-x;
   padding: 0 $hui-spacing-sm;
   background: $hui-bg-color-page;
-  border-radius: $hui-radius-sm;
+  border: 2rpx solid transparent;
+  border-radius: $hui-radius-pill;
+
+  &--focus {
+    background: $hui-bg-color;
+    border-color: $hui-color-primary-border;
+  }
+
+  &__icon {
+    margin-right: $hui-spacing-xs;
+  }
 
   &__input {
     flex: 1;
@@ -184,11 +206,22 @@ onReachBottom(() => {
     color: $hui-text-color-placeholder;
   }
 
-  &__action,
   &__clear {
-    padding-left: $hui-spacing-sm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $hui-tap-height;
+    height: 100%;
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 0 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    color: $hui-color-primary-text;
+    border-left: $hui-hairline;
   }
 }
 
@@ -198,27 +231,19 @@ onReachBottom(() => {
 
   &__inner {
     display: inline-flex;
-    padding: 0 $hui-spacing-base;
+    padding: 0 $hui-gap-page-x;
   }
 
   &__item {
     flex-shrink: 0;
+    height: $hui-tap-height;
     margin-right: $hui-spacing-sm;
-    padding: 8rpx 24rpx;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
 
-    &--child {
-      color: $hui-text-color-placeholder;
+    &--child:not(.is-on) {
+      color: $hui-text-color-secondary;
       background: transparent;
-      border: 2rpx solid $hui-border-color;
-    }
-
-    &--active {
-      color: $hui-color-primary;
-      background: $hui-color-primary-light;
     }
   }
 }
@@ -226,32 +251,29 @@ onReachBottom(() => {
 .list {
   display: flex;
   flex-direction: column;
-  padding: $hui-spacing-sm $hui-spacing-base 180rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x 200rpx;
   gap: $hui-spacing-sm;
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 
 .fab {
   position: fixed;
-  right: $hui-spacing-base;
+  right: $hui-gap-page-x;
   bottom: calc(160rpx + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   width: 104rpx;
   height: 104rpx;
-  font-size: 56rpx;
-  font-weight: 300;
-  line-height: 1;
   color: $hui-text-color-inverse;
   background: $hui-color-primary;
   border-radius: 50%;
-  box-shadow: 0 8rpx 24rpx rgba(22, 119, 255, 0.28);
+  box-shadow: $hui-shadow-fab;
 }
 </style>

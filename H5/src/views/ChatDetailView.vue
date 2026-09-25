@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
             />
             <span v-else-if="message.messageType === 'image'">图片加载中…</span>
             <button v-else-if="message.messageType === 'file'" type="button" class="file-message" @click="downloadFile(message)">
-              📎 {{ message.content || '附件' }}
+              <van-icon name="description" /> {{ message.content || '附件' }}
             </button>
             <span v-else>{{ message.content }}</span>
           </div>
@@ -188,16 +188,94 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.chat-detail { height: 100%; display: flex; flex-direction: column; background: #f5f6f8; }
-.message-box { height: calc(100vh - 112px); overflow-y: auto; padding: 12px 16px 20px; }
-.load-more { display: block; margin: 0 auto 12px; padding: 6px 12px; border: 0; background: transparent; color: var(--h5-text-secondary); font-size: 12px; }
-.message-row { display: flex; margin: 8px 0; }
-.message-row.mine { justify-content: flex-end; }
-.message-bubble { max-width: 76%; padding: 9px 11px; border-radius: 8px; background: #fff; color: var(--h5-text); font-size: 14px; line-height: 1.5; word-break: break-word; }
-.message-row.mine .message-bubble { background: #dfeaff; }
-.message-name { display: block; margin-bottom: 3px; color: var(--h5-text-secondary); font-size: 11px; }
-.message-image { display: block; max-width: 220px; max-height: 280px; border-radius: 6px; object-fit: contain; }
-.file-message { padding: 0; border: 0; background: transparent; color: var(--h5-primary); text-align: left; }
-.composer { min-height: 56px; display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--van-border-color); background: #fff; }
-.composer :deep(.van-field) { flex: 1; padding: 7px 10px; border-radius: 6px; background: #f5f6f8; }
+.chat-detail {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  background: var(--h5-bg);
+}
+
+.message-box {
+  height: calc(100vh - 112px);
+  padding: var(--h5-gap-md) var(--h5-gap-lg) 20px;
+  overflow-y: auto;
+}
+
+.load-more {
+  display: block;
+  margin: 0 auto var(--h5-gap-md);
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+.message-row {
+  display: flex;
+  margin: var(--h5-gap-sm) 0;
+}
+
+.message-row.mine {
+  justify-content: flex-end;
+}
+
+.message-bubble {
+  max-width: 76%;
+  padding: 9px 11px;
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-card);
+  color: var(--h5-text);
+  font-size: 14px;
+  line-height: 22px;
+  word-break: break-word;
+}
+
+/* 自己发出的消息用品牌浅底，全页强调色仍只有粉一个色系 */
+.message-row.mine .message-bubble {
+  background: var(--h5-primary-soft);
+}
+
+.message-name {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
+.message-image {
+  display: block;
+  max-width: 220px;
+  max-height: 280px;
+  border-radius: var(--h5-radius-chip);
+  object-fit: contain;
+}
+
+.file-message {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--h5-text);
+  text-align: left;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--h5-gap-sm);
+  min-height: 56px;
+  padding: var(--h5-gap-sm) var(--h5-gap-md) calc(var(--h5-gap-sm) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--h5-border);
+  background: var(--h5-card);
+}
+
+.composer :deep(.van-field) {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-fill);
+}
 </style>

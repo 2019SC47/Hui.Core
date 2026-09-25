@@ -1,49 +1,73 @@
 <template>
   <view class="editor">
     <view class="block">
-      <input
-        v-model="form.title"
-        class="block__title-input"
-        type="text"
-        :maxlength="100"
-        placeholder="标题"
-        placeholder-class="block__placeholder"
-      />
+      <view class="field" :class="{ 'field--active': focused === 'title' }">
+        <input
+          v-model="form.title"
+          class="field__input block__title-input"
+          type="text"
+          :maxlength="100"
+          placeholder="标题"
+          placeholder-class="block__placeholder"
+          @focus="focused = 'title'"
+          @blur="focused = ''"
+        />
+      </view>
       <text v-if="titleError" class="block__error">{{ titleError }}</text>
 
-      <textarea
-        v-model="form.summary"
-        class="block__summary"
-        :maxlength="200"
-        placeholder="摘要（选填，列表里展示）"
-        placeholder-class="block__placeholder"
-        auto-height
-      />
+      <view class="field" :class="{ 'field--active': focused === 'summary' }">
+        <textarea
+          v-model="form.summary"
+          class="field__input block__summary"
+          :maxlength="200"
+          placeholder="摘要（选填，列表里展示）"
+          placeholder-class="block__placeholder"
+          auto-height
+          @focus="focused = 'summary'"
+          @blur="focused = ''"
+        />
+      </view>
     </view>
 
     <view class="block">
       <view class="block__label-row">
+        <view class="hui-icon is-sm block__label-icon hui-icon--doc" />
         <text class="block__label">正文</text>
+      </view>
+      <view class="field" :class="{ 'field--active': focused === 'content' }">
+        <textarea
+          v-model="form.content"
+          class="block__content"
+          :maxlength="20000"
+          placeholder="支持换行分段"
+          placeholder-class="block__placeholder"
+          @focus="focused = 'content'"
+          @blur="focused = ''"
+        />
+      </view>
+      <view class="block__foot">
+        <text v-if="contentError" class="block__error block__error--inline">{{ contentError }}</text>
         <text class="block__counter">{{ form.content.length }} 字</text>
       </view>
-      <textarea
-        v-model="form.content"
-        class="block__content"
-        :maxlength="20000"
-        placeholder="支持换行分段"
-        placeholder-class="block__placeholder"
-      />
-      <text v-if="contentError" class="block__error">{{ contentError }}</text>
     </view>
 
     <view class="block">
-      <text class="block__label">封面</text>
+      <view class="block__label-row">
+        <view class="hui-icon is-sm block__label-icon hui-icon--image" />
+        <text class="block__label">封面</text>
+      </view>
       <view class="cover">
         <image v-if="form.cover" class="cover__thumb" :src="toFileUrl(form.cover)" mode="aspectFill" />
-        <text class="cover__action" :class="{ 'cover__action--busy': uploading }" @tap="pickCover">
-          {{ uploading ? '上传中...' : '上传封面' }}
-        </text>
-        <text v-if="form.cover" class="cover__clear" @tap="form.cover = ''">清除</text>
+        <view
+          class="cover__action"
+          :class="{ 'cover__action--busy': uploading }"
+          hover-class="hui-press"
+          @tap="pickCover"
+        >
+          <view v-if="!uploading" class="hui-icon is-md hui-icon--plus" />
+          <text class="cover__action-text">{{ uploading ? '上传中…' : '上传封面' }}</text>
+        </view>
+        <view v-if="form.cover" class="cover__clear" hover-class="hui-press" @tap="form.cover = ''">清除</view>
       </view>
       <input
         v-model="form.cover"
@@ -52,28 +76,46 @@
         placeholder="也可直接填写图片地址"
         placeholder-class="block__placeholder"
       />
-      <text class="block__tip">上传需要 Core 配好 Storage:Ftp，未配置时上传会失败，可先手填地址。</text>
+      <text class="block__tip">上传不可用时，直接填写图片地址也能保存。</text>
     </view>
 
     <view class="block">
-      <text class="block__label">标签</text>
+      <view class="block__label-row">
+        <view class="hui-icon is-sm block__label-icon hui-icon--hot" />
+        <text class="block__label">标签</text>
+      </view>
       <view v-if="!tags.length" class="block__tip">暂无可用标签</view>
       <view v-else class="tag-picker">
-        <text
+        <view
           v-for="tag in tags"
           :key="tag.id"
-          class="tag-picker__item"
-          :class="{ 'tag-picker__item--on': selectedTagIds.includes(tag.id) }"
+          class="tag-picker__item hui-chip is-pill"
+          :class="{ 'is-on': selectedTagIds.includes(tag.id) }"
+          hover-class="hui-press"
           @tap="toggleTag(tag.id)"
         >
           {{ tag.name }}
-        </text>
+        </view>
       </view>
     </view>
 
     <view class="editor__bar">
-      <text class="editor__ghost" :class="{ 'editor__ghost--busy': submitting }" @tap="save(BLOG_STATUS.draft)">存草稿</text>
-      <text class="editor__primary" :class="{ 'editor__primary--busy': submitting }" @tap="save(BLOG_STATUS.published)">发布</text>
+      <view
+        class="editor__ghost"
+        :class="{ 'editor__ghost--busy': submitting }"
+        hover-class="hui-press"
+        @tap="save(BLOG_STATUS.draft)"
+      >
+        {{ submitting ? '保存中' : '存草稿' }}
+      </view>
+      <view
+        class="editor__primary"
+        :class="{ 'editor__primary--busy': submitting }"
+        hover-class="hui-press-dark"
+        @tap="save(BLOG_STATUS.published)"
+      >
+        {{ submitting ? '发布中' : '发布' }}
+      </view>
     </view>
   </view>
 </template>
@@ -96,6 +138,8 @@ const tags = ref<BlogTag[]>([]);
 const selectedTagIds = ref<string[]>([]);
 const titleError = ref('');
 const contentError = ref('');
+/** 只做视觉焦点态：小程序里 input 伪类拿不到，用 focus/blur 记当前字段。 */
+const focused = ref('');
 
 const form = reactive({
   title: '',
@@ -215,7 +259,8 @@ onLoad(async (query) => {
 <style lang="scss" scoped>
 .editor {
   min-height: 100vh;
-  padding-bottom: 200rpx;
+  padding-top: $hui-spacing-sm;
+  padding-bottom: 220rpx;
   background: $hui-bg-color-page;
 
   &__bar {
@@ -223,115 +268,158 @@ onLoad(async (query) => {
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
-    padding: 16rpx $hui-spacing-base;
-    padding-bottom: calc(16rpx + #{$hui-spacing-sm} + env(safe-area-inset-bottom));
+    padding: $hui-spacing-sm $hui-gap-page-x;
+    padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom));
     background: $hui-bg-color;
-    border-top: 2rpx solid $hui-border-color;
+    box-shadow: $hui-shadow-bar;
   }
 
   &__ghost {
-    margin-right: $hui-spacing-base;
-    padding: 16rpx 40rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-sm;
+    padding: 0 $hui-spacing-lg;
     font-size: $hui-font-size-base;
     color: $hui-text-color-secondary;
-    border: 2rpx solid $hui-border-color;
-    border-radius: 36rpx;
+    background: $hui-bg-color;
+    border: 2rpx solid $hui-border-color-strong;
+    border-radius: $hui-radius-pill;
   }
 
   &__primary {
     flex: 1;
-    padding: 16rpx 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
     font-size: $hui-font-size-base;
-    text-align: center;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color-inverse;
     background: $hui-color-primary;
-    border-radius: 36rpx;
+    border-radius: $hui-radius-pill;
   }
 
-  &__ghost--busy,
+  &__ghost--busy {
+    color: $hui-text-color-disabled;
+  }
+
   &__primary--busy {
-    opacity: 0.6;
+    color: $hui-text-color-inverse;
+    background: $hui-color-primary-dark;
   }
 }
 
 .block {
-  padding: $hui-spacing-base;
-  margin-bottom: $hui-spacing-sm;
+  margin: 0 $hui-gap-page-x $hui-spacing-sm;
+  padding: $hui-spacing-md $hui-spacing-base;
   background: $hui-bg-color;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
 
   &__label-row {
     display: flex;
     align-items: center;
-    margin-bottom: 12rpx;
+    margin-bottom: $hui-spacing-sm;
+  }
+
+  &__label-icon {
+    margin-right: $hui-spacing-xs;
   }
 
   &__label {
-    font-size: $hui-font-size-base;
-    font-weight: 600;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
     color: $hui-text-color;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    min-height: $hui-row-dense;
   }
 
   &__counter {
     margin-left: auto;
-    font-size: 24rpx;
-    color: $hui-text-color-placeholder;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__title-input {
-    height: 88rpx;
-    font-size: 36rpx;
-    font-weight: 600;
+    height: 96rpx;
+    font-size: $hui-font-size-lg;
+    font-weight: $hui-font-weight-semibold;
     color: $hui-text-color;
   }
 
   &__summary {
     width: 100%;
-    min-height: 80rpx;
-    margin-top: $hui-spacing-sm;
+    min-height: 88rpx;
     font-size: $hui-font-size-base;
-    line-height: 1.6;
+    line-height: $hui-line-height-base;
     color: $hui-text-color;
+    box-sizing: border-box;
   }
 
   &__content {
     width: 100%;
     height: 480rpx;
-    font-size: 30rpx;
-    line-height: 1.7;
+    font-size: $hui-font-size-md;
+    line-height: $hui-line-height-loose;
     color: $hui-text-color;
   }
 
   &__tip {
     display: block;
-    margin-top: 12rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-top: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
   }
 
   &__error {
     display: block;
-    margin-top: 8rpx;
-    font-size: 24rpx;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
     color: $hui-color-danger;
+  }
+
+  &__error--inline {
+    margin-top: 0;
   }
 
   &__placeholder {
     color: $hui-text-color-placeholder;
-    font-weight: 400;
+    font-weight: $hui-font-weight-regular;
+  }
+}
+
+.field {
+  padding: $hui-spacing-xs 0;
+  border-bottom: 2rpx solid $hui-border-color;
+
+  &--active {
+    border-bottom-color: $hui-color-primary;
+  }
+
+  &__input {
+    width: 100%;
+    box-sizing: border-box;
   }
 }
 
 .cover {
   display: flex;
-  align-items: center;
-  margin-top: 12rpx;
+  align-items: stretch;
 
   &__input {
     width: 100%;
-    height: 72rpx;
-    margin-top: 12rpx;
+    height: $hui-control-height;
+    margin-top: $hui-spacing-sm;
     padding: 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
     background: $hui-bg-color-page;
@@ -340,53 +428,60 @@ onLoad(async (query) => {
   }
 
   &__thumb {
-    width: 160rpx;
-    height: 104rpx;
+    width: 168rpx;
+    height: 112rpx;
     margin-right: $hui-spacing-sm;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-base;
     background: $hui-bg-color-page;
     flex-shrink: 0;
   }
 
   &__action {
-    padding: 12rpx 28rpx;
-    font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
-    background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 168rpx;
+    min-height: 112rpx;
+    padding: $hui-spacing-xs;
+    background: $hui-bg-color-page;
+    border: 2rpx solid $hui-border-color;
+    border-radius: $hui-radius-base;
+    box-sizing: border-box;
+    flex-shrink: 0;
 
     &--busy {
-      opacity: 0.6;
+      border-color: $hui-border-color-strong;
     }
   }
 
+  &__action-text {
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
   &__clear {
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
     margin-left: $hui-spacing-base;
-    padding: 12rpx 0;
+    padding: 0 $hui-spacing-xs;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
+    border-radius: $hui-radius-pill;
   }
 }
 
 .tag-picker {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 12rpx;
 
   &__item {
-    margin: 0 12rpx 12rpx 0;
-    padding: 10rpx 24rpx;
+    height: $hui-tap-height;
+    margin: 0 $hui-spacing-sm $hui-spacing-sm 0;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
-    background: $hui-bg-color-page;
-    border: 2rpx solid transparent;
-    border-radius: $hui-radius-sm;
-
-    &--on {
-      color: $hui-color-primary;
-      background: $hui-color-primary-light;
-      border-color: $hui-color-primary;
-    }
   }
 }
 </style>

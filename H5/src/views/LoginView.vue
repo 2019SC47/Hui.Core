@@ -36,71 +36,74 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
-    <header class="login-header">
-      <h1 class="login-title">PEMS</h1>
-      <p class="login-subtitle">登录后开始使用</p>
+    <header class="cover login-cover">
+      <h1 class="hero-title">PEMS</h1>
+      <p class="hero-sub">登录后开始使用社区</p>
     </header>
-    <van-form class="login-form" @submit="onSubmit">
-      <van-cell-group inset>
+
+    <main class="sheet login-sheet">
+      <h2 class="login-caption">登录</h2>
+      <van-form @submit="onSubmit">
         <van-field
           v-model="form.account"
+          class="field-line"
           name="account"
-          label="账号"
           placeholder="账号或登录名"
           autocomplete="username"
           clearable
         />
         <van-field
           v-model="form.password"
+          class="field-line field-line--last"
           type="password"
           name="password"
-          label="密码"
           placeholder="请输入密码"
           autocomplete="current-password"
         />
-      </van-cell-group>
-      <div class="login-actions">
-        <van-button
-          block
-          round
-          type="primary"
-          native-type="submit"
-          :loading="submitting"
-          loading-text="登录中..."
-        >
-          登录
-        </van-button>
-      </div>
-    </van-form>
+        <div class="login-actions">
+          <van-button
+            block
+            round
+            type="primary"
+            native-type="submit"
+            :loading="submitting"
+            loading-text="登录中..."
+          >
+            登录
+          </van-button>
+        </div>
+      </van-form>
+    </main>
   </div>
 </template>
 
 <style scoped>
 .login-page {
   min-height: 100%;
-  padding: 0 16px;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(var(--h5-gap-xl) + env(safe-area-inset-bottom));
   background: var(--h5-bg);
 }
 
-.login-header {
-  padding: calc(24vh - 24px) 8px 32px;
+.login-cover {
+  padding-top: max(80px, 16vh);
 }
 
-.login-title {
-  margin: 0;
-  font-size: 28px;
+.login-caption {
+  margin: 0 0 var(--h5-gap-lg);
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 1px;
+  line-height: 28px;
 }
 
-.login-subtitle {
-  margin: 8px 0 0;
-  color: var(--h5-text-secondary);
-  font-size: 14px;
+.field-line--last {
+  margin-bottom: var(--h5-gap-xs);
+}
+
+.login-sheet :deep(.van-field__control) {
+  font-size: 15px;
 }
 
 .login-actions {
-  margin-top: 24px;
+  margin-top: var(--h5-gap-xl);
 }
 </style>

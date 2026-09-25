@@ -16,8 +16,11 @@
         </view>
 
         <view v-if="isMine(post.userId)" class="detail__ops">
-          <text class="detail__op" @tap="editPost">编辑</text>
-          <text class="detail__op detail__op--danger" @tap="removePost">删除</text>
+          <view class="detail__op" hover-class="hui-press" @tap="editPost">
+            <view class="hui-icon is-xs detail__op-icon hui-icon--edit" />
+            <text>编辑</text>
+          </view>
+          <view class="detail__op detail__op--danger" hover-class="hui-press" @tap="removePost">删除</view>
         </view>
 
         <view class="comments">
@@ -29,35 +32,35 @@
           <view v-if="!threads.length" class="comments__empty">还没有评论</view>
 
           <view v-for="thread in threads" :key="thread.id" class="comment">
-            <view class="comment__row" @tap="replyTo(thread)">
+            <view class="comment__row" hover-class="hui-press" @tap="replyTo(thread)">
               <user-avatar class="comment__avatar" :user-id="thread.userId" :size="56" />
               <view class="comment__main">
                 <view class="comment__who">
-                  <text class="comment__user" @tap.stop="openAuthor(thread.userId)">
+                  <view class="comment__user" hover-class="hui-press" @tap.stop="openAuthor(thread.userId)">
                     {{ users.nameOf(thread.userId) }}
-                  </text>
+                  </view>
                   <text class="comment__time">{{ timeAgo(thread.createdAt) }}</text>
-                  <text v-if="isMine(thread.userId)" class="comment__del" @tap.stop="removeComment(thread)">
+                  <view v-if="isMine(thread.userId)" class="comment__del" hover-class="hui-press" @tap.stop="removeComment(thread)">
                     删除
-                  </text>
+                  </view>
                 </view>
                 <text class="comment__content">{{ thread.content }}</text>
               </view>
             </view>
 
             <view v-if="thread.children.length" class="comment__children">
-              <view v-for="child in thread.children" :key="child.id" class="comment__row" @tap="replyTo(child, thread)">
+              <view v-for="child in thread.children" :key="child.id" class="comment__row" hover-class="hui-press" @tap="replyTo(child, thread)">
                 <user-avatar class="comment__avatar" :user-id="child.userId" :size="44" />
                 <view class="comment__main">
                   <view class="comment__who">
-                    <text class="comment__user" @tap.stop="openAuthor(child.userId)">
+                    <view class="comment__user" hover-class="hui-press" @tap.stop="openAuthor(child.userId)">
                       {{ users.nameOf(child.userId) }}
-                    </text>
+                    </view>
                     <text v-if="child.replyUserId" class="comment__at">回复 {{ users.nameOf(child.replyUserId) }}</text>
                     <text class="comment__time">{{ timeAgo(child.createdAt) }}</text>
-                    <text v-if="isMine(child.userId)" class="comment__del" @tap.stop="removeComment(child)">
+                    <view v-if="isMine(child.userId)" class="comment__del" hover-class="hui-press" @tap.stop="removeComment(child)">
                       删除
-                    </text>
+                    </view>
                   </view>
                   <text class="comment__content">{{ child.content }}</text>
                 </view>
@@ -66,22 +69,24 @@
           </view>
         </view>
 
-        <view v-if="loadingComments" class="detail__hint">加载更新的评论...</view>
+        <view v-if="loadingComments" class="detail__hint">加载更新的评论…</view>
         <view v-else-if="commentsFinished && comments.length" class="detail__hint">没有更多评论了</view>
 
         <view class="footer-space" />
 
         <view class="action-bar">
-          <view class="action-bar__input" @tap="focusInput">写评论…</view>
-          <view class="action-bar__btn" :class="{ 'action-bar__btn--on': post.liked }" @tap="toggleLike">
-            <text>赞 {{ post.likeCount }}</text>
+          <view class="action-bar__input" hover-class="hui-press" @tap="focusInput">
+            <view class="hui-icon is-sm action-bar__input-icon hui-icon--edit" />
+            <text>写评论…</text>
           </view>
+          <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
+          <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggleLike" />
         </view>
 
         <view v-if="inputFocused" class="composer">
           <view class="composer__head">
             <text class="composer__label">{{ replyLabel ? `回复 ${replyLabel}` : '新评论' }}</text>
-            <text v-if="replyTarget" class="composer__cancel" @tap="clearReply">取消回复</text>
+            <view v-if="replyTarget" class="composer__cancel" hover-class="hui-press" @tap="clearReply">取消回复</view>
           </view>
           <textarea
             v-model="draft"
@@ -92,10 +97,15 @@
             placeholder-class="composer__placeholder"
           />
           <view class="composer__foot">
-            <text class="composer__ghost" @tap="closeInput">收起</text>
-            <text class="composer__send" :class="{ 'composer__send--busy': submitting }" @tap="submitComment">
-              发送
-            </text>
+            <view class="composer__ghost" hover-class="hui-press" @tap="closeInput">收起</view>
+            <view
+              class="composer__send"
+              :class="{ 'composer__send--busy': submitting }"
+              hover-class="hui-press-dark"
+              @tap="submitComment"
+            >
+              {{ submitting ? '发送中…' : '发送' }}
+            </view>
           </view>
         </view>
       </view>
@@ -374,48 +384,60 @@ onLoad((options) => {
 <style lang="scss" scoped>
 .detail {
   min-height: 100vh;
-  padding: $hui-spacing-sm $hui-spacing-base 0;
   background: $hui-bg-color-page;
-  box-sizing: border-box;
 
   &__body {
     display: flex;
     flex-direction: column;
+    padding: $hui-spacing-sm $hui-gap-page-x 0;
     gap: $hui-spacing-sm;
   }
 
   &__hint {
-    padding: $hui-spacing-sm 0;
-    font-size: $hui-font-size-sm;
+    padding: $hui-spacing-base 0;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 
   &__ops {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding: 0 $hui-spacing-sm;
-    gap: $hui-spacing-base;
+    padding: 0 $hui-spacing-base;
+    background: $hui-bg-color;
+    border-radius: $hui-radius-base;
+    gap: $hui-spacing-sm;
   }
 
   &__op {
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
+    border: 2rpx solid $hui-border-color-strong;
+    border-radius: $hui-radius-pill;
 
     &--danger {
       color: $hui-color-danger;
+      border-color: $hui-color-danger-light;
     }
+  }
+
+  &__op-icon {
+    margin-right: $hui-spacing-xs;
   }
 }
 
 .gallery {
   display: flex;
   flex-direction: column;
-  padding: $hui-spacing-sm $hui-spacing-base;
+  padding: $hui-spacing-base;
   background: $hui-bg-color;
   border-radius: $hui-radius-base;
-  gap: $hui-spacing-sm;
+  gap: $hui-spacing-xs;
 
   &__img {
     width: 100%;
@@ -431,38 +453,46 @@ onLoad((options) => {
 
   &__head {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     margin-bottom: $hui-spacing-sm;
   }
 
   &__title {
-    font-size: $hui-font-size-base;
-    font-weight: 600;
+    font-size: $hui-font-size-lg;
+    font-weight: $hui-font-weight-semibold;
     color: $hui-text-color;
   }
 
   &__count {
-    margin-left: 8rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__empty {
-    padding: $hui-spacing-base 0;
+    padding: $hui-spacing-xl 0;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-placeholder;
+    text-align: center;
+    color: $hui-text-color-secondary;
   }
 }
 
 .comment {
+  padding: $hui-spacing-xs 0;
+
+  & + & {
+    border-top: $hui-hairline;
+  }
+
   &__row {
     display: flex;
     align-items: flex-start;
-    padding: 12rpx 0;
+    padding: $hui-spacing-xs 0;
+    border-radius: $hui-radius-sm;
   }
 
   &__avatar {
-    margin-right: 12rpx;
+    margin-right: $hui-spacing-sm;
   }
 
   &__main {
@@ -477,45 +507,55 @@ onLoad((options) => {
   }
 
   &__user {
-    margin-right: 12rpx;
+    margin-right: $hui-spacing-sm;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
+    border-radius: $hui-radius-sm;
   }
 
   &__at {
-    margin-right: 12rpx;
-    font-size: 22rpx;
+    margin-right: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
     color: $hui-text-color-secondary;
   }
 
   &__time {
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-left: auto;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__del {
-    margin-left: auto;
-    padding-left: $hui-spacing-sm;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-danger;
+    border-radius: $hui-radius-sm;
   }
 
   &__content {
     display: block;
-    margin-top: 4rpx;
-    font-size: $hui-font-size-sm;
-    line-height: 1.6;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-base;
     color: $hui-text-color;
     word-break: break-all;
   }
 
   &__children {
-    padding-left: 68rpx;
+    margin-top: $hui-spacing-sm;
+    padding: $hui-spacing-xs $hui-spacing-sm $hui-spacing-xs $hui-spacing-lg;
+    background: $hui-bg-color-subtle;
+    border-radius: $hui-radius-base;
   }
 }
 
 .footer-space {
-  height: 140rpx;
+  height: 200rpx;
 }
 
 .action-bar {
@@ -526,37 +566,25 @@ onLoad((options) => {
   z-index: 20;
   display: flex;
   align-items: center;
-  padding: 16rpx $hui-spacing-base;
-  padding-bottom: calc(16rpx + #{$hui-spacing-sm} + env(safe-area-inset-bottom));
+  padding: $hui-spacing-sm $hui-gap-page-x;
+  padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom));
   background: $hui-bg-color;
-  border-top: 2rpx solid $hui-border-color;
+  box-shadow: $hui-shadow-bar;
 
   &__input {
+    display: flex;
+    align-items: center;
     flex: 1;
-    height: 72rpx;
-    padding: 0 $hui-spacing-sm;
-    line-height: 72rpx;
-    font-size: $hui-font-size-sm;
+    height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-base;
     color: $hui-text-color-placeholder;
     background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-pill;
   }
 
-  &__btn {
-    flex-shrink: 0;
-    height: 72rpx;
-    margin-left: $hui-spacing-sm;
-    padding: 0 $hui-spacing-sm;
-    line-height: 72rpx;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
-
-    &--on {
-      color: $hui-text-color-inverse;
-      background: $hui-color-primary;
-    }
+  &__input-icon {
+    margin-right: $hui-spacing-xs;
   }
 }
 
@@ -566,36 +594,43 @@ onLoad((options) => {
   right: 0;
   bottom: 0;
   z-index: 30;
-  padding: $hui-spacing-base;
+  padding: $hui-spacing-base $hui-gap-page-x;
   padding-bottom: calc(#{$hui-spacing-base} + env(safe-area-inset-bottom));
   background: $hui-bg-color;
-  border-top: 2rpx solid $hui-border-color;
+  border-radius: $hui-radius-xl $hui-radius-xl 0 0;
+  box-shadow: $hui-shadow-pop;
 
   &__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 12rpx;
+    margin-bottom: $hui-spacing-sm;
   }
 
   &__label {
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
   }
 
   &__cancel {
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    padding: 0 0 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    color: $hui-color-primary-text;
+    border-radius: $hui-radius-pill;
   }
 
   &__input {
     width: 100%;
-    height: 160rpx;
+    height: 200rpx;
     padding: $hui-spacing-sm;
     font-size: $hui-font-size-base;
-    line-height: 1.6;
+    line-height: $hui-line-height-base;
     background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-base;
     box-sizing: border-box;
   }
 
@@ -608,23 +643,34 @@ onLoad((options) => {
     align-items: center;
     justify-content: flex-end;
     margin-top: $hui-spacing-sm;
-    gap: $hui-spacing-base;
   }
 
   &__ghost {
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-base;
+    padding: 0 $hui-spacing-sm;
     font-size: $hui-font-size-base;
     color: $hui-text-color-secondary;
+    border-radius: $hui-radius-pill;
   }
 
   &__send {
-    padding: 12rpx 40rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    min-width: 200rpx;
+    padding: 0 $hui-spacing-lg;
     font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color-inverse;
     background: $hui-color-primary;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-pill;
 
     &--busy {
-      opacity: 0.6;
+      background: $hui-color-primary-dark;
     }
   }
 }

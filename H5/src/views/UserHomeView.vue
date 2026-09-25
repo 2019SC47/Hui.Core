@@ -87,50 +87,61 @@ function openFollowList(type: 'following' | 'followers') {
 
 <template>
   <div class="user-page">
-    <van-nav-bar title="个人主页" left-arrow fixed placeholder />
+    <van-nav-bar class="nav-overlay" title="个人主页" left-arrow fixed />
+    <header class="cover cover--nav user-cover" />
 
-    <header class="user-head">
-      <van-image
-        v-if="author?.avatar"
-        round
-        width="60"
-        height="60"
-        :src="author.avatar"
-        fit="cover"
-      />
-      <span v-else class="user-avatar-fallback">{{ displayName.slice(0, 1) }}</span>
-      <div class="user-info">
-        <h1 class="user-name">{{ displayName }}</h1>
-        <p class="user-account">{{ author?.account ? `@${author.account}` : '用户' }}</p>
+    <section class="sheet user-sheet">
+      <div class="user-avatar">
+        <van-image
+          v-if="author?.avatar"
+          class="avatar-ring"
+          round
+          width="64"
+          height="64"
+          :src="author.avatar"
+          fit="cover"
+        />
+        <span v-else class="avatar-fb avatar-ring user-avatar-fallback">
+          {{ displayName.slice(0, 1) }}
+        </span>
       </div>
-      <van-button
-        v-if="!isMe"
-        class="user-follow"
-        round
-        size="small"
-        :type="following ? 'default' : 'primary'"
-        :loading="followBusy"
-        @click="toggleFollow"
-      >
-        {{ following ? '已关注' : '关注' }}
-      </van-button>
-    </header>
 
-    <div v-if="stats" class="user-stats">
-      <button type="button" class="user-stat" @click="openFollowList('following')">
-        <b>{{ stats.followingCount }}</b> 关注
-      </button>
-      <button type="button" class="user-stat" @click="openFollowList('followers')">
-        <b>{{ stats.followerCount }}</b> 粉丝
-      </button>
-    </div>
+      <header class="user-head">
+        <div class="user-info">
+          <h1 class="user-name">{{ displayName }}</h1>
+          <span class="chip user-account">{{ author?.account ? `@${author.account}` : '用户' }}</span>
+        </div>
+        <van-button
+          v-if="!isMe"
+          class="user-follow"
+          round
+          :type="following ? 'default' : 'primary'"
+          :loading="followBusy"
+          @click="toggleFollow"
+        >
+          {{ following ? '已关注' : '关注' }}
+        </van-button>
+      </header>
 
-    <van-tabs v-model:active="activeTab" shrink line-width="20">
-      <van-tab title="动态" />
-      <van-tab title="主题" />
-    </van-tabs>
+      <div v-if="stats" class="stat-row user-stats">
+        <button type="button" class="stat" @click="openFollowList('following')">
+          <b class="num">{{ stats.followingCount }}</b>
+          关注
+        </button>
+        <button type="button" class="stat" @click="openFollowList('followers')">
+          <b class="num">{{ stats.followerCount }}</b>
+          粉丝
+        </button>
+      </div>
+    </section>
 
-    <div class="user-body">
+    <main class="user-main">
+      <van-tabs v-model:active="activeTab" shrink line-width="20">
+        <van-tab title="动态" />
+        <van-tab title="主题" />
+      </van-tabs>
+
+      <div class="user-body">
       <template v-if="activeTab === 0">
         <StateBlock
           :loading="!posts.loaded.value && !posts.error.value"
@@ -142,6 +153,7 @@ function openFollowList(type: 'following' | 'followers') {
           <van-list
             v-model:loading="posts.loading.value"
             v-model:error="posts.error.value"
+            class="card-list"
             :immediate-check="false"
             :finished="posts.finished.value"
             error-text="加载失败，点击重试"
@@ -164,6 +176,7 @@ function openFollowList(type: 'following' | 'followers') {
           <van-list
             v-model:loading="topics.loading.value"
             v-model:error="topics.error.value"
+            class="card-list"
             :immediate-check="false"
             :finished="topics.finished.value"
             error-text="加载失败，点击重试"
@@ -173,7 +186,7 @@ function openFollowList(type: 'following' | 'followers') {
             <router-link
               v-for="topic in topics.items.value"
               :key="topic.id"
-              class="user-topic-row"
+              class="user-topic-card card"
               :to="{ name: 'topic-detail', params: { id: topic.id } }"
             >
               <h2 class="user-topic-title">{{ topic.title }}</h2>
@@ -182,35 +195,49 @@ function openFollowList(type: 'following' | 'followers') {
           </van-list>
         </StateBlock>
       </template>
-    </div>
+      </div>
+    </main>
   </div>
 </template>
 
 <style scoped>
 .user-page {
   min-height: 100%;
-  padding-bottom: 24px;
-  background: var(--h5-card);
+  padding-bottom: var(--h5-gap-xl);
+  background: var(--h5-bg);
+}
+
+/* 封面带只提供品牌渐变底色，压图面板与浮出头像负责层次 */
+.user-cover {
+  min-height: var(--h5-cover);
+}
+
+.user-avatar {
+  position: absolute;
+  top: -40px;
+  left: var(--h5-gap-md);
+}
+
+.user-avatar :deep(.van-image) {
+  display: block;
+}
+
+.user-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
 }
 
 .user-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
-}
-
-.user-avatar-fallback {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  background: #dfe5ee;
-  color: var(--h5-text-secondary);
-  font-size: 24px;
+  gap: var(--h5-gap-md);
+  /* 头像浮在面板外，正文只保留等宽缩进 */
+  min-height: 48px;
+  padding-left: 76px;
 }
 
 .user-info {
@@ -223,63 +250,61 @@ function openFollowList(type: 'following' | 'followers') {
   overflow: hidden;
   font-size: 18px;
   font-weight: 600;
+  line-height: 26px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .user-account {
-  margin: 4px 0 0;
-  color: var(--h5-text-secondary);
-  font-size: 12px;
+  max-width: 100%;
+  margin-top: var(--h5-gap-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-follow {
   flex: none;
-  min-width: 72px;
+  min-width: 76px;
 }
 
 .user-stats {
-  display: flex;
-  gap: 24px;
-  padding: 0 16px 16px;
-  color: var(--h5-text-secondary);
-  font-size: 13px;
+  margin-top: var(--h5-gap-md);
+  padding-top: var(--h5-gap-sm);
+  border-top: 1px solid var(--h5-hairline);
 }
 
-.user-stat {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+.user-main {
+  padding: 0 var(--h5-gap-lg);
 }
 
-.user-stats b {
-  margin-right: 4px;
-  color: var(--h5-text);
-  font-weight: 600;
+.user-main :deep(.van-tabs__wrap) {
+  margin: var(--h5-gap-lg) 0 var(--h5-gap-md);
 }
 
 .user-body {
-  padding: 0 16px;
+  min-height: 160px;
 }
 
-.user-topic-row {
+.user-topic-card {
   display: block;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--h5-border);
+  padding: var(--h5-gap-md);
   color: inherit;
   text-decoration: none;
 }
 
+.user-topic-card:active {
+  background: var(--h5-fill);
+}
+
 .user-topic-title {
-  margin: 0 0 8px;
+  margin: 0 0 var(--h5-gap-sm);
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 24px;
 }
 </style>

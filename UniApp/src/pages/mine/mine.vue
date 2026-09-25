@@ -1,54 +1,75 @@
 <template>
   <view class="page">
-    <view class="profile">
-      <user-avatar v-if="authStore.isLogin" :user-id="authStore.userId" :size="108" />
-      <view class="profile__info">
-        <text class="profile__name">{{ displayName }}</text>
-        <text class="profile__meta">{{ displayMeta }}</text>
+    <view class="hero" :class="{ 'hero--guest': !authStore.isLogin }">
+      <view class="hero__row">
+        <user-avatar v-if="authStore.isLogin" :user-id="authStore.userId" :size="120" class="hero__avatar" />
+        <view v-else class="hero__avatar hero__avatar--empty">
+          <view class="hui-icon is-lg hui-icon--user is-inverse" />
+        </view>
+        <view class="hero__info">
+          <text class="hero__name">{{ displayName }}</text>
+          <text class="hero__meta">{{ displayMeta }}</text>
+        </view>
+        <view v-if="authStore.isLogin" class="hero__edit" hover-class="hui-press-dark" @tap="goProfileEdit">
+          编辑资料
+        </view>
+        <view v-else class="hero__edit" hover-class="hui-press-dark" @tap="goLogin">去登录</view>
       </view>
-      <text v-if="authStore.isLogin" class="profile__edit" @tap="goProfileEdit">编辑资料</text>
     </view>
 
     <view class="nav">
-      <view class="nav__row" @tap="goMyPosts">
+      <view class="nav__row" hover-class="hui-press" @tap="goMyPosts">
+        <view class="hui-icon nav__icon hui-icon--doc" />
         <text class="nav__text">我的博客</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goMyTopics">
+      <view class="nav__row" hover-class="hui-press" @tap="goMyTopics">
+        <view class="hui-icon nav__icon hui-icon--forum" />
         <text class="nav__text">我的主题</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goBlogFavorites">
+      <view class="nav__row" hover-class="hui-press" @tap="goBlogFavorites">
+        <view class="hui-icon nav__icon hui-icon--collect" />
         <text class="nav__text">收藏的博客</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goForumFavorites">
+      <view class="nav__row" hover-class="hui-press" @tap="goForumFavorites">
+        <view class="hui-icon nav__icon hui-icon--collect" />
         <text class="nav__text">收藏的主题</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goMySpace">
+      <view class="nav__row" hover-class="hui-press" @tap="goMySpace">
+        <view class="hui-icon nav__icon hui-icon--image" />
         <text class="nav__text">我的动态</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goFriends">
+      <view class="nav__row" hover-class="hui-press" @tap="goFriends">
+        <view class="hui-icon nav__icon hui-icon--users" />
         <text class="nav__text">好友</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goFriendRequests">
+      <view class="nav__row" hover-class="hui-press" @tap="goFriendRequests">
+        <view class="hui-icon nav__icon hui-icon--bell" />
         <text class="nav__text">好友申请</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goFindUsers">
+      <view class="nav__row" hover-class="hui-press" @tap="goFindUsers">
+        <view class="hui-icon nav__icon hui-icon--user-add" />
         <text class="nav__text">发现用户</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" @tap="goDiagnose">
+      <view class="nav__row" hover-class="hui-press" @tap="goDiagnose">
+        <view class="hui-icon nav__icon hui-icon--refresh" />
         <text class="nav__text">环境诊断</text>
-        <text class="nav__arrow">›</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
     </view>
 
     <view class="panel">
+      <view class="panel__head">
+        <view class="hui-icon is-sm panel__head-icon hui-icon--setting" />
+        <text class="panel__title">会话与环境</text>
+      </view>
       <view class="panel__row">
         <text class="panel__label">Access Token</text>
         <text class="panel__value">{{ accessTokenMask }}</text>
@@ -75,8 +96,7 @@
       </view>
     </view>
 
-    <button v-if="!authStore.isLogin" class="action" @tap="goLogin">去登录</button>
-    <template v-else>
+    <template v-if="authStore.isLogin">
       <button class="action" :loading="refreshing" @tap="onRefresh">刷新 Token</button>
       <button class="action action--danger" @tap="onLogout">退出登录</button>
     </template>
@@ -231,16 +251,33 @@ onShow(() => {
 
 <style lang="scss" scoped>
 .page {
-  padding: $hui-spacing-base;
+  padding-bottom: $hui-spacing-xl;
 }
 
-.profile {
-  display: flex;
-  align-items: center;
-  padding: $hui-spacing-lg;
-  margin-bottom: $hui-spacing-base;
-  background-color: $hui-bg-color;
-  border-radius: $hui-radius-base;
+/* 身份区用主色实底，卡片浮在它下沿上，避免整页平铺白块的观感 */
+.hero {
+  padding: $hui-spacing-lg $hui-gap-page-x $hui-spacing-xl;
+  background-color: $hui-color-primary;
+
+  &__row {
+    display: flex;
+    align-items: center;
+  }
+
+  &__avatar {
+    flex-shrink: 0;
+    border: 4rpx solid rgba(255, 255, 255, 0.6);
+
+    &--empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 120rpx;
+      height: 120rpx;
+      background-color: $hui-color-primary-dark;
+      border-radius: 50%;
+    }
+  }
 
   &__info {
     flex: 1;
@@ -250,42 +287,61 @@ onShow(() => {
 
   &__name {
     display: block;
-    font-size: $hui-font-size-title;
-    color: $hui-text-color;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: $hui-font-size-xl;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
+    color: $hui-text-color-inverse;
   }
 
   &__meta {
     display: block;
-    margin-top: $hui-spacing-sm;
+    overflow: hidden;
+    margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    color: rgba(255, 255, 255, 0.82);
   }
 
   &__edit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: $hui-tap-height;
     margin-left: $hui-spacing-sm;
-    padding: 10rpx 24rpx;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
-    background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
+    background-color: $hui-text-color-inverse;
+    border-radius: $hui-radius-pill;
   }
 }
 
 .nav {
-  padding: 0 $hui-spacing-base;
-  margin-bottom: $hui-spacing-base;
+  margin: -56rpx $hui-gap-page-x $hui-spacing-sm;
+  padding: 0 $hui-spacing-md;
   background-color: $hui-bg-color;
-  border-radius: $hui-radius-base;
+  border-radius: $hui-radius-lg;
+  box-shadow: $hui-shadow-card;
 
   &__row {
     display: flex;
     align-items: center;
-    height: 96rpx;
-    border-bottom: 2rpx solid $hui-border-color;
+    min-height: $hui-tap-height;
+    border-bottom: $hui-hairline;
 
     &:last-child {
       border-bottom: none;
     }
+  }
+
+  &__icon {
+    width: 36rpx;
+    height: 36rpx;
+    margin-right: $hui-spacing-sm;
   }
 
   &__text {
@@ -295,24 +351,40 @@ onShow(() => {
   }
 
   &__arrow {
-    font-size: 40rpx;
-    line-height: 1;
     color: $hui-text-color-placeholder;
   }
 }
 
 .panel {
-  padding: 0 $hui-spacing-base;
-  margin-bottom: $hui-spacing-base;
+  margin: 0 $hui-gap-page-x $hui-spacing-base;
+  padding: $hui-spacing-md;
   background-color: $hui-bg-color;
-  border-radius: $hui-radius-base;
+  border-radius: $hui-radius-lg;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    margin-bottom: $hui-spacing-xs;
+  }
+
+  &__head-icon {
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__title {
+    font-size: $hui-font-size-lg;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
 
   &__row {
     display: flex;
     flex-direction: row;
+    align-items: center;
     justify-content: space-between;
-    padding: $hui-spacing-base 0;
-    border-bottom: 2rpx solid $hui-border-color;
+    min-height: 72rpx;
+    padding: $hui-spacing-xs 0;
+    border-bottom: $hui-hairline;
 
     &:last-child {
       border-bottom: none;
@@ -320,24 +392,32 @@ onShow(() => {
   }
 
   &__label {
-    font-size: $hui-font-size-base;
+    margin-right: $hui-spacing-base;
+    font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
   }
 
   &__value {
     max-width: 440rpx;
-    font-size: $hui-font-size-base;
-    color: $hui-text-color;
+    font-size: $hui-font-size-sm;
     text-align: right;
+    color: $hui-text-color;
   }
 }
 
 .action {
-  margin-bottom: $hui-spacing-base;
+  margin: 0 $hui-gap-page-x $hui-spacing-sm;
+  height: $hui-tap-height;
+  line-height: $hui-tap-height;
   font-size: $hui-font-size-base;
+  font-weight: $hui-font-weight-medium;
   color: $hui-text-color-inverse;
   background-color: $hui-color-primary;
-  border-radius: $hui-radius-base;
+  border-radius: $hui-radius-pill;
+
+  &::after {
+    border: none;
+  }
 
   &--danger {
     color: $hui-color-danger;

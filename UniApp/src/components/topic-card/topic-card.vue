@@ -1,23 +1,30 @@
 <template>
-  <view class="topic-card" @tap="emit('open', topic.id)">
+  <view class="topic-card" hover-class="hui-press" @tap="emit('open', topic.id)">
     <view class="topic-card__head">
       <view class="topic-card__flags">
-        <text v-if="topic.isTop" class="topic-card__flag topic-card__flag--top">置顶</text>
-        <text v-if="topic.status === FORUM_TOPIC_STATUS.closed" class="topic-card__flag">已关闭</text>
+        <text v-if="topic.isTop" class="topic-card__flag hui-chip is-top">置顶</text>
+        <text v-if="topic.status === FORUM_TOPIC_STATUS.closed" class="topic-card__flag hui-chip is-outline">已关闭</text>
       </view>
       <text class="topic-card__title">{{ topic.title }}</text>
     </view>
 
     <view class="topic-card__meta">
       <view class="topic-card__who">
-        <user-avatar class="topic-card__avatar" :user-id="topic.authorId" :size="40" />
+        <user-avatar class="topic-card__avatar" :user-id="topic.authorId" :size="44" />
         <text class="topic-card__author">{{ users.nameOf(topic.authorId) }}</text>
-        <text v-if="boardName" class="topic-card__board">{{ boardName }}</text>
+        <text v-if="boardName" class="topic-card__board hui-chip is-accent">{{ boardName }}</text>
+        <text class="topic-card__dot">·</text>
+        <text class="topic-card__time">{{ timeAgo(topic.lastReplyAt ?? topic.createdAt) }}</text>
       </view>
       <view class="topic-card__stats">
-        <text>{{ timeAgo(topic.lastReplyAt ?? topic.createdAt) }}</text>
-        <text>{{ topic.replyCount }} 回复</text>
-        <text>{{ topic.viewCount }} 浏览</text>
+        <view class="topic-card__stat">
+          <view class="hui-icon is-xs hui-icon--comment" />
+          <text>{{ topic.replyCount }}</text>
+        </view>
+        <view class="topic-card__stat">
+          <view class="hui-icon is-xs hui-icon--view" />
+          <text>{{ topic.viewCount }}</text>
+        </view>
       </view>
     </view>
   </view>
@@ -44,7 +51,8 @@ const boardName = computed(() => props.boards.find((board) => board.id === props
 .topic-card {
   padding: $hui-spacing-base;
   background: $hui-bg-color;
-  border-radius: $hui-radius-base;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
 
   &__head {
     display: flex;
@@ -54,22 +62,11 @@ const boardName = computed(() => props.boards.find((board) => board.id === props
   &__flags {
     display: flex;
     flex-shrink: 0;
-    margin-right: 12rpx;
+    margin-right: $hui-spacing-sm;
   }
 
   &__flag {
-    margin-right: 8rpx;
-    padding: 2rpx 10rpx;
-    font-size: 20rpx;
-    line-height: 1.5;
-    color: $hui-text-color-secondary;
-    border: 2rpx solid $hui-border-color;
-    border-radius: $hui-radius-sm;
-
-    &--top {
-      color: $hui-color-danger;
-      border-color: rgba(239, 68, 68, 0.4);
-    }
+    margin-right: $hui-spacing-xs;
   }
 
   &__title {
@@ -79,28 +76,28 @@ const boardName = computed(() => props.boards.find((board) => board.id === props
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    font-size: $hui-font-size-lg;
-    font-weight: 600;
-    line-height: 1.4;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
     color: $hui-text-color;
   }
 
   &__meta {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 12rpx;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: $hui-spacing-sm;
   }
 
   &__who {
     display: flex;
     align-items: center;
+    max-width: 100%;
     min-width: 0;
-    margin-right: $hui-spacing-sm;
   }
 
   &__avatar {
-    margin-right: 10rpx;
+    margin-right: $hui-spacing-xs;
   }
 
   &__author {
@@ -108,28 +105,41 @@ const boardName = computed(() => props.boards.find((board) => board.id === props
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 22rpx;
+    font-size: $hui-font-size-xs;
     color: $hui-text-color-secondary;
   }
 
   &__board {
-    margin-left: 12rpx;
-    padding: 2rpx 12rpx;
-    font-size: 20rpx;
-    color: $hui-color-primary;
-    background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+    margin-left: $hui-spacing-xs;
+  }
+
+  &__dot {
+    margin: 0 $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-placeholder;
+  }
+
+  &__time {
+    flex-shrink: 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__stats {
     display: flex;
     align-items: center;
-    flex-shrink: 0;
+    margin-top: $hui-spacing-xs;
+  }
+
+  &__stat {
+    display: flex;
+    align-items: center;
+    margin-right: $hui-spacing-base;
 
     text {
-      margin-left: 24rpx;
-      font-size: 22rpx;
-      color: $hui-text-color-placeholder;
+      margin-left: $hui-spacing-xs;
+      font-size: $hui-font-size-xs;
+      color: $hui-text-color-secondary;
     }
   }
 }

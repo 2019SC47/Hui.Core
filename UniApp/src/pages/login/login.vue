@@ -1,7 +1,12 @@
 <template>
   <view class="page">
+    <view class="brand">
+      <text class="brand__name">Hui</text>
+      <text class="brand__slogan">博客 · 论坛 · 动态，一个账号</text>
+    </view>
+
     <view class="form">
-      <view class="field">
+      <view class="field" :class="{ 'field--active': focused === 'account' }">
         <text class="field__label">账号</text>
         <input
           v-model="account"
@@ -9,19 +14,33 @@
           placeholder="账号或登录名"
           :maxlength="64"
           :adjust-position="true"
+          @focus="focused = 'account'"
+          @blur="focused = ''"
         />
       </view>
 
-      <view class="field">
+      <view class="field" :class="{ 'field--active': focused === 'password' }">
         <text class="field__label">密码</text>
-        <input v-model="password" class="field__input" password placeholder="请输入密码" :maxlength="64" />
+        <input
+          v-model="password"
+          class="field__input"
+          password
+          placeholder="请输入密码"
+          :maxlength="64"
+          @focus="focused = 'password'"
+          @blur="focused = ''"
+        />
       </view>
 
-      <button class="submit" :loading="submitting" :disabled="submitting" @tap="submit">登录</button>
-
-      <text class="notice">
-        登录调用 POST /api/v1/auth/login，返回 JWT Access Token 与一次性 Refresh Token；Token 过期由请求层自动刷新并轮换。
-      </text>
+      <button
+        class="submit"
+        hover-class="hui-press-dark"
+        :loading="submitting"
+        :disabled="submitting"
+        @tap="submit"
+      >
+        {{ submitting ? '登录中' : '登 录' }}
+      </button>
     </view>
   </view>
 </template>
@@ -40,6 +59,8 @@ const account = ref(authStore.account);
 const password = ref('');
 const submitting = ref(false);
 const redirectUrl = ref('');
+/** 只做视觉焦点态：小程序里 input 伪类拿不到，用 focus/blur 记当前字段。 */
+const focused = ref('');
 
 onLoad((options) => {
   const target = options?.redirect;
@@ -84,12 +105,32 @@ async function submit(): Promise<void> {
 
 <style lang="scss" scoped>
 .page {
-  padding: $hui-spacing-lg $hui-spacing-base;
+  padding: 0 $hui-gap-page-x $hui-spacing-xl;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  padding: $hui-spacing-xxl 0 $hui-spacing-lg;
+
+  &__name {
+    font-size: $hui-font-size-title;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
+    color: $hui-text-color;
+  }
+
+  &__slogan {
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
 }
 
 .form {
-  padding: $hui-spacing-lg $hui-spacing-base;
+  padding: $hui-spacing-sm $hui-spacing-md $hui-spacing-md;
   background-color: $hui-bg-color;
+  border: $hui-hairline;
   border-radius: $hui-radius-lg;
 }
 
@@ -97,17 +138,28 @@ async function submit(): Promise<void> {
   display: flex;
   flex-direction: row;
   align-items: center;
-  padding: $hui-spacing-base 0;
+  min-height: $hui-tap-height;
+  padding: $hui-spacing-sm 0;
   border-bottom: 2rpx solid $hui-border-color;
 
+  &--active {
+    border-bottom-color: $hui-color-primary;
+
+    .field__label {
+      color: $hui-color-primary-text;
+    }
+  }
+
   &__label {
-    width: 140rpx;
+    width: 160rpx;
     font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color;
   }
 
   &__input {
     flex: 1;
+    height: $hui-tap-height;
     font-size: $hui-font-size-base;
     color: $hui-text-color;
   }
@@ -115,17 +167,22 @@ async function submit(): Promise<void> {
 
 .submit {
   margin-top: $hui-spacing-lg;
-  font-size: $hui-font-size-base;
+  height: $hui-tap-height;
+  line-height: $hui-tap-height;
+  font-size: $hui-font-size-md;
+  font-weight: $hui-font-weight-medium;
+  letter-spacing: 4rpx;
   color: $hui-text-color-inverse;
   background-color: $hui-color-primary;
-  border-radius: $hui-radius-base;
-}
+  border-radius: $hui-radius-pill;
 
-.notice {
-  display: block;
-  margin-top: $hui-spacing-base;
-  font-size: $hui-font-size-sm;
-  line-height: 1.6;
-  color: $hui-text-color-placeholder;
+  &::after {
+    border: none;
+  }
+
+  &[disabled] {
+    color: $hui-text-color-inverse;
+    background-color: $hui-color-primary-dark;
+  }
 }
 </style>

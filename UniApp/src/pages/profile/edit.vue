@@ -1,69 +1,95 @@
 <template>
   <view class="edit">
-    <state-block :state="state" :error-text="errorText" empty-text="暂时无法编辑资料" @retry="loadProfile">
-      <view class="block">
-        <text class="block__label">头像</text>
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      empty-text="暂时无法编辑资料"
+      empty-hint="请稍后重试或重新登录"
+      @retry="loadProfile"
+    >
+      <view class="card">
+        <text class="card__title">头像</text>
         <view class="avatar">
           <image v-if="avatarPreview" class="avatar__img" :src="avatarPreview" mode="aspectFill" />
           <view v-else class="avatar__img avatar__img--fallback">
             <text class="avatar__letter">{{ avatarLetter }}</text>
           </view>
           <view class="avatar__field">
-            <view class="avatar__ops">
-              <text class="avatar__action" :class="{ 'avatar__action--busy': uploading }" @tap="pickAvatar">
-                {{ uploading ? '上传中...' : '上传头像' }}
-              </text>
-              <text v-if="form.avatar" class="avatar__clear" @tap="form.avatar = ''">清除</text>
+            <view class="avatar__action" :class="{ 'avatar__action--busy': uploading }" hover-class="hui-press" @tap="pickAvatar">
+              <view class="hui-icon is-xs avatar__action-icon hui-icon--image" />
+              <text>{{ uploading ? '上传中…' : '上传头像' }}</text>
             </view>
-            <input
-              v-model="form.avatar"
-              class="avatar__input"
-              type="text"
-              placeholder="也可直接填写图片地址"
-              placeholder-class="block__placeholder"
-            />
-            <text class="block__tip">上传需要 Core 配好 Storage:Ftp，未配置时上传会失败，可先手填地址。</text>
+            <text class="avatar__tip">上传不生效时，直接填写图片地址也能保存。</text>
           </view>
+        </view>
+        <view class="field" :class="{ 'field--active': focused === 'avatar' }">
+          <text class="field__label">图片地址</text>
+          <input
+            v-model="form.avatar"
+            class="field__input"
+            type="text"
+            placeholder="也可直接填写图片地址"
+            placeholder-class="field__placeholder"
+            @focus="focused = 'avatar'"
+            @blur="focused = ''"
+          />
         </view>
       </view>
 
-      <view class="block">
-        <text class="block__label">昵称</text>
-        <input
-          v-model="form.nickname"
-          class="block__input"
-          type="text"
-          :maxlength="32"
-          placeholder="社区里展示的名字"
-          placeholder-class="block__placeholder"
-        />
-      </view>
+      <view class="card">
+        <text class="card__title">资料</text>
+        <view class="field" :class="{ 'field--active': focused === 'nickname' }">
+          <text class="field__label">昵称</text>
+          <input
+            v-model="form.nickname"
+            class="field__input"
+            type="text"
+            :maxlength="32"
+            placeholder="社区里展示的名字"
+            placeholder-class="field__placeholder"
+            @focus="focused = 'nickname'"
+            @blur="focused = ''"
+          />
+          <text class="field__counter">{{ form.nickname.length }}/32</text>
+        </view>
 
-      <view class="block">
-        <text class="block__label">个人签名</text>
-        <textarea
-          v-model="form.bio"
-          class="block__textarea"
-          :maxlength="200"
-          placeholder="一句话介绍自己"
-          placeholder-class="block__placeholder"
-          auto-height
-        />
-        <text class="block__counter">{{ form.bio.length }} / 200</text>
-      </view>
+        <view class="field field--area" :class="{ 'field--active': focused === 'bio' }">
+          <text class="field__label">个人签名</text>
+          <textarea
+            v-model="form.bio"
+            class="field__textarea"
+            :maxlength="200"
+            placeholder="一句话介绍自己"
+            placeholder-class="field__placeholder"
+            auto-height
+            @focus="focused = 'bio'"
+            @blur="focused = ''"
+          />
+          <text class="field__counter">{{ form.bio.length }}/200</text>
+        </view>
 
-      <view class="block">
         <picker mode="date" :value="form.birthday" :end="today" @change="onBirthdayChange">
-          <view class="block__picker">
-            <text class="block__label">生日</text>
-            <text class="block__picker-value">{{ form.birthday || '未填写' }}</text>
-            <text class="block__picker-arrow">›</text>
+          <view class="row" hover-class="hui-press">
+            <text class="row__label">生日</text>
+            <text class="row__value" :class="{ 'row__value--empty': !form.birthday }">{{ form.birthday || '未填写' }}</text>
+            <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
           </view>
         </picker>
       </view>
 
+      <view v-if="form.avatar" class="danger" hover-class="hui-press" @tap="form.avatar = ''">
+        <text class="danger__text">清除当前头像</text>
+      </view>
+
       <view class="edit__bar">
-        <text class="edit__primary" :class="{ 'edit__primary--busy': submitting }" @tap="save">保存</text>
+        <view
+          class="edit__primary"
+          :class="{ 'edit__primary--busy': submitting }"
+          hover-class="hui-press-dark"
+          @tap="save"
+        >
+          {{ submitting ? '保存中…' : '保存' }}
+        </view>
       </view>
     </state-block>
   </view>
@@ -87,6 +113,8 @@ const errorText = ref('加载失败');
 const submitting = ref(false);
 const uploading = ref(false);
 const loaded = ref<UserProfile | null>(null);
+/** 只做视觉焦点态：小程序里 input 伪类拿不到，用 focus/blur 记当前字段。 */
+const focused = ref('');
 
 const form = reactive({
   nickname: '',
@@ -220,91 +248,135 @@ onLoad(() => {
 <style lang="scss" scoped>
 .edit {
   min-height: 100vh;
-  padding: $hui-spacing-sm $hui-spacing-base 200rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x calc(#{$hui-tap-height} + #{$hui-spacing-base} * 2);
   background: $hui-bg-color-page;
 }
 
-.block {
+.card {
   padding: $hui-spacing-base;
   margin-bottom: $hui-spacing-sm;
   background: $hui-bg-color;
-  border-radius: $hui-radius-base;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
+
+  &__title {
+    display: block;
+    padding-bottom: $hui-spacing-sm;
+    font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: $hui-tap-height;
+  padding: $hui-spacing-sm 0;
+  border-bottom: 2rpx solid $hui-border-color;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &--area {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  &--active {
+    border-bottom-color: $hui-color-primary;
+
+    .field__label {
+      color: $hui-color-primary-text;
+    }
+  }
 
   &__label {
-    display: block;
-    margin-bottom: 12rpx;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    flex-shrink: 0;
+    width: 160rpx;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
   }
 
   &__input {
-    height: 76rpx;
-    padding: 0 $hui-spacing-sm;
+    flex: 1;
+    min-width: 0;
+    height: $hui-tap-height;
     font-size: $hui-font-size-base;
     color: $hui-text-color;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
   }
 
   &__textarea {
     width: 100%;
     min-height: 120rpx;
-    padding: $hui-spacing-sm;
+    margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-base;
-    line-height: 1.6;
+    line-height: $hui-line-height-base;
     color: $hui-text-color;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
     box-sizing: border-box;
   }
 
   &__counter {
-    display: block;
-    margin-top: 8rpx;
-    font-size: 22rpx;
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
     text-align: right;
-    color: $hui-text-color-placeholder;
-  }
-
-  &__tip {
-    display: block;
-    margin-top: 8rpx;
-    font-size: 22rpx;
     color: $hui-text-color-placeholder;
   }
 
   &__placeholder {
     color: $hui-text-color-placeholder;
   }
+}
 
-  &__picker {
-    display: flex;
-    align-items: center;
-  }
+.row {
+  display: flex;
+  align-items: center;
+  min-height: $hui-tap-height;
+  padding: $hui-spacing-xs 0;
+  border-radius: $hui-radius-sm;
 
-  &__picker-value {
-    flex: 1;
+  &__label {
+    flex-shrink: 0;
+    width: 160rpx;
     font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color;
   }
 
-  &__picker-arrow {
-    font-size: 40rpx;
-    line-height: 1;
-    color: $hui-text-color-placeholder;
+  &__value {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color-secondary;
+
+    &--empty {
+      color: $hui-text-color-placeholder;
+    }
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
   }
 }
 
 .avatar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  padding: $hui-spacing-sm 0;
+  border-bottom: 2rpx solid $hui-border-color;
 
   &__img {
-    width: 112rpx;
-    height: 112rpx;
+    width: 128rpx;
+    height: 128rpx;
     margin-right: $hui-spacing-base;
+    background: $hui-bg-color-subtle;
     border-radius: 50%;
-    background: $hui-bg-color-page;
     flex-shrink: 0;
 
     &--fallback {
@@ -315,7 +387,8 @@ onLoad(() => {
   }
 
   &__letter {
-    font-size: 44rpx;
+    font-size: $hui-font-size-title;
+    font-weight: $hui-font-weight-medium;
     color: $hui-text-color-placeholder;
   }
 
@@ -324,38 +397,49 @@ onLoad(() => {
     min-width: 0;
   }
 
-  &__ops {
+  &__action {
     display: flex;
     align-items: center;
-    margin-bottom: 12rpx;
-  }
-
-  &__action {
-    padding: 10rpx 28rpx;
+    justify-content: center;
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
     background: $hui-color-primary-light;
-    border-radius: $hui-radius-sm;
+    border-radius: $hui-radius-pill;
 
     &--busy {
-      opacity: 0.6;
+      color: $hui-text-color-secondary;
+      background: $hui-bg-color-subtle;
     }
   }
 
-  &__clear {
-    margin-left: $hui-spacing-base;
-    padding: 10rpx 0;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+  &__action-icon {
+    margin-right: $hui-spacing-xs;
   }
 
-  &__input {
-    height: 76rpx;
-    padding: 0 $hui-spacing-sm;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
+  &__tip {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.danger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $hui-tap-height;
+  margin-bottom: $hui-spacing-sm;
+  background: $hui-color-danger-light;
+  border-radius: $hui-radius-lg;
+
+  &__text {
+    font-size: $hui-font-size-base;
+    color: $hui-color-danger;
   }
 }
 
@@ -365,23 +449,25 @@ onLoad(() => {
   right: 0;
   bottom: 0;
   z-index: 20;
-  padding: 16rpx $hui-spacing-base;
-  padding-bottom: calc(16rpx + #{$hui-spacing-sm} + env(safe-area-inset-bottom));
+  padding: $hui-spacing-base $hui-gap-page-x;
+  padding-bottom: calc(#{$hui-spacing-base} + env(safe-area-inset-bottom));
   background: $hui-bg-color;
-  border-top: 2rpx solid $hui-border-color;
+  box-shadow: $hui-shadow-bar;
 }
 
 .edit__primary {
-  display: block;
-  padding: 20rpx 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: $hui-tap-height;
   font-size: $hui-font-size-base;
-  text-align: center;
+  font-weight: $hui-font-weight-medium;
   color: $hui-text-color-inverse;
   background: $hui-color-primary;
-  border-radius: $hui-radius-sm;
+  border-radius: $hui-radius-pill;
 
   &--busy {
-    opacity: 0.6;
+    background: $hui-color-primary-dark;
   }
 }
 </style>

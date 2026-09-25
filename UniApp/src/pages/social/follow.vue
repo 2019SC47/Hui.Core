@@ -1,16 +1,23 @@
 <template>
   <view class="follow">
-    <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="reload">
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      :empty-text="emptyText"
+      empty-hint="去发现页找找可能认识的人"
+      @retry="reload"
+    >
       <view class="follow__list">
-        <view v-for="item in items" :key="item.userId" class="row" @tap="openProfile(item.userId)">
+        <view v-for="item in items" :key="item.userId" class="row" hover-class="hui-press" @tap="openProfile(item.userId)">
           <user-avatar :user-id="item.userId" :size="72" />
           <view class="row__main">
-            <text class="row__name">{{ users.nameOf(item.userId) }}</text>
-            <text class="row__sub">{{ item.account }} · {{ timeAgo(item.followedAt) }}</text>
+            <text class="row__name hui-ellipsis">{{ users.nameOf(item.userId) }}</text>
+            <text class="row__sub hui-ellipsis">@{{ item.account }} · {{ timeAgo(item.followedAt) }}</text>
           </view>
+          <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
         </view>
       </view>
-      <view v-if="loadingMore" class="follow__hint">加载中...</view>
+      <view v-if="loadingMore" class="follow__hint">加载中…</view>
       <view v-else-if="finished && items.length" class="follow__hint">没有更多了</view>
     </state-block>
   </view>
@@ -88,18 +95,18 @@ onReachBottom(() => {
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 
 .row {
   display: flex;
   align-items: center;
-  min-height: 112rpx;
-  padding: $hui-spacing-sm $hui-spacing-base;
-  border-bottom: 2rpx solid $hui-border-color;
+  min-height: calc(#{$hui-tap-height} + #{$hui-spacing-base});
+  padding: $hui-spacing-base $hui-gap-page-x;
+  border-bottom: $hui-hairline;
 
   &__main {
     flex: 1;
@@ -108,19 +115,23 @@ onReachBottom(() => {
   }
 
   &__name {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: $hui-font-size-base;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
     color: $hui-text-color;
   }
 
   &__sub {
     display: block;
-    margin-top: 6rpx;
-    font-size: 22rpx;
-    color: $hui-text-color-placeholder;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    opacity: 0.4;
   }
 }
 </style>

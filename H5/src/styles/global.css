@@ -1,15 +1,174 @@
-:root {
-  --h5-primary: #3f7ffd;
-  --h5-text: #1f2329;
-  --h5-text-secondary: #646a73;
-  --h5-bg: #f6f7f9;
+/* Vant 每个组件的 CSS 会晚于本文件注入并重复声明 :root 变量，双写选择器提高优先级 */
+:root:root {
+  /* 品牌：对齐 Web 端 Bilibili 粉，单页只允许这一处强调色 */
+  --h5-primary: #fb7299;
+  --h5-primary-soft: #fff0f5;
+
+  --h5-text: #18191c;
+  --h5-text-secondary: #61666d;
+  --h5-text-tertiary: #9499a0;
+
+  --h5-bg: #f4f5f7;
   --h5-card: #ffffff;
-  --h5-border: #e8eaed;
+  --h5-fill: #f1f2f4;
+  --h5-border: #e6e8eb;
+  --h5-hairline: #eff0f1;
+
+  --h5-radius-card: 8px;
+  --h5-radius-chip: 4px;
+  --h5-radius-sheet: 10px;
+  --h5-radius-pill: 999px;
+
+  /* 阴影只给真实浮层（发布胶囊、压图面板），普通卡片靠底色与细边框分层 */
+  --h5-shadow-float: 0 4px 12px rgb(24 25 28 / 12%);
+  --h5-shadow-sheet: 0 2px 10px rgb(24 25 28 / 6%);
+
+  --h5-gap-xs: 4px;
+  --h5-gap-sm: 8px;
+  --h5-gap-md: 12px;
+  --h5-gap-lg: 16px;
+  --h5-gap-xl: 24px;
+
+  --h5-tabbar: 50px;
+  --h5-page-bottom: calc(var(--h5-tabbar) + env(safe-area-inset-bottom) + var(--h5-gap-lg));
+
+  --h5-avatar-sm: 28px;
+  --h5-avatar-lg: 56px;
+
+  /* 封面层：Core 暂无封面图字段，用品牌渐变代替老项目的头图 */
+  --h5-nav: 46px;
+  --h5-cover: 152px;
+  --h5-cover-bg: linear-gradient(135deg, #ff9dbb 0%, var(--h5-primary) 46%, #e85c86 100%);
+  --h5-on-cover: #ffffff;
 
   --van-primary-color: var(--h5-primary);
   --van-text-color: var(--h5-text);
+  --van-text-color-2: var(--h5-text-secondary);
+  --van-text-color-3: var(--h5-text-tertiary);
   --van-background: var(--h5-bg);
   --van-background-2: var(--h5-card);
+  --van-background-3: var(--h5-fill);
+  --van-border-color: var(--h5-border);
+  --van-active-color: var(--h5-fill);
+  --van-gray-6: var(--h5-text-tertiary);
+  --van-gray-7: #b1b6bd;
+  --van-radius-sm: var(--h5-radius-chip);
+  --van-radius-md: var(--h5-radius-card);
+  --van-radius-lg: 12px;
+
+  --van-nav-bar-height: 46px;
+  --van-nav-bar-background: var(--h5-card);
+  --van-nav-bar-title-font-size: 16px;
+  --van-nav-bar-title-text-color: var(--h5-text);
+  --van-nav-bar-arrow-size: 18px;
+  --van-nav-bar-icon-color: var(--h5-text-secondary);
+  --van-nav-bar-text-color: var(--h5-text-secondary);
+
+  --van-tabbar-height: var(--h5-tabbar);
+  --van-tabbar-background: var(--h5-card);
+  --van-tabbar-item-font-size: 11px;
+  --van-tabbar-item-icon-size: 22px;
+  --van-tabbar-item-text-color: var(--h5-text-tertiary);
+  --van-tabbar-item-active-color: var(--h5-primary);
+  --van-tabbar-item-active-background: transparent;
+  --van-tabbar-item-icon-margin-bottom: 3px;
+
+  --van-tab-text-color: var(--h5-text-secondary);
+  --van-tab-font-size: 14px;
+  --van-tabs-bottom-bar-color: var(--h5-primary);
+  --van-tabs-bottom-bar-width: 24px;
+  --van-tabs-bottom-bar-height: 3px;
+  --van-tabs-line-height: 44px;
+  --van-tabs-nav-background: transparent;
+
+  --van-cell-font-size: 15px;
+  --van-cell-line-height: 24px;
+  --van-cell-vertical-padding: 11px;
+  --van-cell-horizontal-padding: var(--h5-gap-lg);
+  --van-cell-label-font-size: 12px;
+  --van-cell-label-color: var(--h5-text-tertiary);
+  --van-cell-label-line-height: 18px;
+  --van-cell-label-margin-top: 2px;
+  --van-cell-large-vertical-padding: 12px;
+  --van-cell-background: var(--h5-card);
+  --van-cell-border-color: var(--h5-hairline);
+  --van-cell-value-color: var(--h5-text-secondary);
+  --van-cell-right-icon-color: var(--van-gray-7);
+  --van-cell-icon-size: 18px;
+
+  --van-cell-group-inset-radius: var(--h5-radius-card);
+  /* 左右留白由页面自身内边距提供，inset 分组不再叠加第二层缩进 */
+  --van-cell-group-inset-padding: 0;
+  --van-cell-group-inset-title-padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-xs);
+  --van-cell-group-title-color: var(--h5-text);
+  --van-cell-group-title-font-size: 14px;
+  --van-cell-group-title-line-height: 22px;
+
+  --van-field-label-color: var(--h5-text-secondary);
+  --van-field-label-width: 64px;
+  --van-field-input-text-color: var(--h5-text);
+  --van-field-placeholder-text-color: var(--van-gray-7);
+  --van-field-word-limit-color: var(--h5-text-tertiary);
+  --van-field-label-margin-right: var(--h5-gap-md);
+
+  --van-button-primary-background: var(--h5-primary);
+  --van-button-primary-border-color: var(--h5-primary);
+  --van-button-default-background: var(--h5-card);
+  --van-button-default-border-color: var(--h5-border);
+  --van-button-default-text-color: var(--h5-text);
+  --van-button-border-width: 1px;
+  --van-button-icon-size: 20px;
+  --van-button-radius: var(--h5-radius-card);
+  --van-button-round-radius: var(--h5-radius-card);
+  --van-button-normal-font-size: 15px;
+  --van-button-normal-padding: 0 16px;
+  --van-button-default-height: 44px;
+  --van-button-large-height: 48px;
+  --van-button-small-height: 36px;
+  --van-button-mini-height: 28px;
+
+  --van-search-padding: var(--h5-gap-sm) var(--h5-gap-lg);
+  --van-search-background: transparent;
+  --van-search-content-background: var(--h5-fill);
+  --van-search-input-height: 32px;
+  --van-search-left-icon-color: var(--h5-text-tertiary);
+
+  --van-list-text-color: var(--h5-text-tertiary);
+  --van-list-text-font-size: 13px;
+  --van-list-loading-icon-size: 16px;
+
+  --van-empty-description-color: var(--h5-text-tertiary);
+  --van-empty-description-font-size: 13px;
+  --van-empty-padding: var(--h5-gap-xl) 0;
+
+  --van-loading-spinner-color: var(--h5-text-tertiary);
+  --van-loading-text-color: var(--h5-text-tertiary);
+
+  --van-radio-border-color: var(--h5-border);
+  --van-radio-checked-icon-color: var(--h5-primary);
+  --van-radio-label-color: var(--h5-text);
+  --van-radio-size: 18px;
+
+  --van-popup-round-radius: 12px;
+  --van-popup-background: var(--h5-card);
+
+  /* 未读小红点跟品牌色，红色只保留给破坏性操作 */
+  --van-badge-background: var(--h5-primary);
+  --van-badge-color: var(--h5-on-cover);
+  --van-badge-dot-color: var(--h5-primary);
+
+  --van-dialog-radius: var(--h5-radius-card);
+  --van-dialog-header-font-size: 16px;
+  --van-dialog-message-font-size: 14px;
+  --van-dialog-confirm-button-text-color: var(--h5-primary);
+
+  --van-toast-background: rgb(24 25 28 / 82%);
+  --van-toast-text-min-width: 96px;
+  --van-toast-radius: var(--h5-radius-card);
+
+  --van-pull-refresh-head-height: 40px;
+  --van-pull-refresh-head-font-size: 12px;
+  --van-pull-refresh-head-text-color: var(--h5-text-tertiary);
 }
 
 * {
@@ -28,6 +187,7 @@ body {
   background: var(--h5-bg);
   color: var(--h5-text);
   font-size: 14px;
+  line-height: 1.6;
   font-family:
     -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
@@ -39,12 +199,334 @@ textarea {
   font-family: inherit;
 }
 
-.page {
-  min-height: 100%;
-  padding: 16px;
-  padding-bottom: calc(58px + env(safe-area-inset-bottom) + 16px);
+button,
+a {
+  touch-action: manipulation;
 }
 
-.safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+.page {
+  min-height: 100%;
+  padding: var(--h5-gap-lg) var(--h5-gap-lg) var(--h5-page-bottom);
+}
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--h5-gap-md);
+}
+
+/* 封面带下方的内容区：不再重复顶部留白 */
+.page--flush {
+  padding-top: var(--h5-gap-md);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.page-count {
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+.card {
+  background: var(--h5-card);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-card);
+}
+
+/* inset 分组卡片与自建卡片保持同一层边界 */
+.van-cell-group--inset {
+  border: 1px solid var(--h5-border);
+}
+
+.van-tabbar {
+  border-top: 1px solid var(--h5-border);
+}
+
+/* 卡片列表：van-list 直接子元素即卡片，翻页提示与卡片保持同一节奏 */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--h5-gap-md);
+}
+
+.card-list .van-list__loading,
+.card-list .van-list__finished-text,
+.card-list .van-list__error-text {
+  padding: var(--h5-gap-md) 0 var(--h5-gap-lg);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+/* ===== 封面层与压图面板（移植老项目 space / user / forum 头部结构） ===== */
+.cover {
+  padding: var(--h5-gap-xl) var(--h5-gap-lg) 36px;
+  background: var(--h5-cover-bg);
+  color: var(--h5-on-cover);
+}
+
+.cover--slim {
+  padding-bottom: var(--h5-gap-lg);
+}
+
+/* 导航压在封面上时，封面自己承担顶部安全区与导航高度 */
+.cover--nav {
+  padding-top: calc(var(--h5-nav) + env(safe-area-inset-top));
+}
+
+/* 封面上的标题行沿用 .page-head，只换文字颜色 */
+.cover .page-title {
+  color: var(--h5-on-cover);
+}
+
+.cover .page-count {
+  color: rgb(255 255 255 / 82%);
+}
+
+/* 导航压在封面上：背景透明、去底线、图标文字转白 */
+.nav-overlay {
+  --van-nav-bar-background: transparent;
+  --van-nav-bar-title-text-color: var(--h5-on-cover);
+  --van-nav-bar-text-color: var(--h5-on-cover);
+  --van-nav-bar-icon-color: var(--h5-on-cover);
+}
+
+.nav-overlay.van-hairline--bottom::after {
+  border-width: 0;
+}
+
+/* 上提压住封面下沿的面板 */
+.sheet {
+  position: relative;
+  z-index: 1;
+  margin: -24px var(--h5-gap-lg) 0;
+  padding: var(--h5-gap-md);
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-sheet);
+  box-shadow: var(--h5-shadow-sheet);
+}
+
+.avatar-ring {
+  border: 2px solid var(--h5-card);
+  background: var(--h5-card);
+}
+
+/* ===== 统计列（老项目 space 关注 / 粉丝 / 博客三列带竖分割线） ===== */
+.stat-row {
+  display: flex;
+  align-items: center;
+}
+
+.stat {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--h5-text-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--h5-hairline);
+}
+
+.stat b {
+  display: block;
+  color: var(--h5-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+/* ===== 信息 chip（老项目 IP / 性别 / UID / 等级标签） ===== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-pill);
+  color: var(--h5-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.chip--accent {
+  border-color: transparent;
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
+}
+
+/* ===== 通栏行列表（老项目通讯录 / 会话 / 关注列表形态） ===== */
+.row-list {
+  overflow: hidden;
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-md);
+  min-height: 60px;
+  padding: 10px var(--h5-gap-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.row + .row {
+  border-top: 1px solid var(--h5-hairline);
+}
+
+.row:active {
+  background: var(--h5-fill);
+}
+
+.row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row__title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--h5-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row__desc {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row__aside {
+  flex: none;
+  margin-left: auto;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* ===== 详情与回复区（老项目 blog / reply 分段结构） ===== */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--h5-gap-sm);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.section-head small {
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-lg);
+  color: var(--h5-text-secondary);
+  font-size: 12px;
+}
+
+/* .metric 自带相邻间距，放进 .tools 后由 gap 统一控制 */
+.tools .metric + .metric {
+  margin-left: 0;
+}
+
+/* ===== 登录页首屏（老项目登录：大字标题 + 下划线输入） ===== */
+.hero-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 36px;
+}
+
+.hero-sub {
+  margin: var(--h5-gap-sm) 0 0;
+  color: rgb(255 255 255 / 82%);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.field-line {
+  --van-cell-vertical-padding: 14px;
+  --van-cell-horizontal-padding: 0;
+
+  border-bottom: 1px solid var(--h5-border);
+}
+
+.field-line::after {
+  display: none;
+}
+
+/* 导航栏右侧文字操作：占满导航栏高度以保证触控面积 */
+.nav-action {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin-right: -4px;
+  padding: 0 4px;
+  color: var(--h5-primary);
+  font-size: 14px;
+}
+
+.nav-action:active {
+  opacity: 0.7;
+}
+
+.nav-action--muted {
+  color: var(--h5-text-secondary);
+}
+
+.nav-action--disabled {
+  color: var(--h5-text-tertiary);
+}
+
+.metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metric + .metric {
+  margin-left: var(--h5-gap-lg);
+}
+
+.avatar-fb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-weight: 600;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
 }

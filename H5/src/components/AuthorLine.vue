@@ -31,7 +31,7 @@ const initial = computed(() => name.value.slice(0, 1));
       :src="author.avatar"
       fit="cover"
     />
-    <span v-else class="author-avatar-fallback">{{ initial }}</span>
+    <span v-else class="avatar-fb author-avatar-fallback">{{ initial }}</span>
     <span class="author-name">{{ name }}</span>
     <span v-if="createdAt" class="author-time">{{ formatTime(createdAt) }}</span>
   </component>
@@ -41,7 +41,7 @@ const initial = computed(() => name.value.slice(0, 1));
 .author-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--h5-gap-sm);
   min-width: 0;
   color: inherit;
   font-size: 13px;
@@ -52,29 +52,31 @@ const initial = computed(() => name.value.slice(0, 1));
   cursor: default;
 }
 
+.author-line :deep(.van-image) {
+  flex: none;
+}
+
 .author-avatar-fallback {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #dfe5ee;
-  color: var(--h5-text-secondary);
+  width: var(--h5-avatar-sm);
+  height: var(--h5-avatar-sm);
   font-size: 13px;
 }
 
 .author-name {
   overflow: hidden;
-  color: var(--h5-text);
+  color: var(--h5-text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .author-time {
   flex: none;
-  color: var(--h5-text-secondary);
+  margin-left: auto;
+  color: var(--h5-text-tertiary);
   font-size: 12px;
 }
 </style>

@@ -45,6 +45,7 @@ function openUser(targetUserId: string) {
       <van-list
         v-model:loading="list.loading.value"
         v-model:error="list.error.value"
+        class="follow-list"
         :immediate-check="false"
         :finished="list.finished.value"
         error-text="加载失败，点击重试"
@@ -64,6 +65,7 @@ function openUser(targetUserId: string) {
             <strong>{{ displayName(item) }}</strong>
             <small>@{{ item.account }}</small>
           </span>
+          <van-icon name="arrow" class="follow-arrow" />
         </button>
       </van-list>
     </StateBlock>
@@ -73,51 +75,82 @@ function openUser(targetUserId: string) {
 <style scoped>
 .follow-page {
   min-height: 100%;
+  padding-bottom: var(--h5-gap-lg);
   background: var(--h5-bg);
+}
+
+.follow-list {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  overflow: hidden;
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
 }
 
 .follow-row {
   display: flex;
-  width: 100%;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: var(--h5-gap-md);
+  width: 100%;
+  min-height: 64px;
+  padding: 10px var(--h5-gap-md);
   border: 0;
-  border-bottom: 1px solid var(--h5-border);
-  background: var(--h5-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
+}
+
+.follow-row + .follow-row {
+  border-top: 1px solid var(--h5-hairline);
+}
+
+.follow-row:active {
+  background: var(--h5-fill);
 }
 
 .follow-avatar {
   display: inline-flex;
-  width: 42px;
-  height: 42px;
+  flex: none;
   align-items: center;
   justify-content: center;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: #eef4ff;
+  background: var(--h5-primary-soft);
   color: var(--h5-primary);
   font-weight: 600;
 }
 
 .follow-main {
   display: flex;
-  min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .follow-main strong {
   overflow: hidden;
   color: var(--h5-text);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .follow-main small {
-  color: var(--h5-text-secondary);
+  overflow: hidden;
+  color: var(--h5-text-tertiary);
   font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.follow-arrow {
+  flex: none;
+  color: var(--van-gray-7);
+  font-size: 14px;
 }
 </style>

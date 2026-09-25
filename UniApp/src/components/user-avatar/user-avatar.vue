@@ -1,6 +1,6 @@
 <template>
   <image v-if="avatar" class="user-avatar" :src="avatar" :style="boxStyle" mode="aspectFill" />
-  <view v-else class="user-avatar user-avatar--fallback" :style="boxStyle">
+  <view v-else class="user-avatar user-avatar--fallback" :style="fallbackStyle">
     <text class="user-avatar__letter" :style="letterStyle">{{ letter }}</text>
   </view>
 </template>
@@ -16,17 +16,39 @@ const props = withDefaults(defineProps<{ userId?: string; size?: number }>(), {
 
 const users = useUsersStore();
 
+/** 低饱和底色 + 同色系深字，让同屏多个无头像用户不至于糊成一片灰。 */
+const TINTS = [
+  { bg: '#eef3fb', fg: '#3f5b80' },
+  { bg: '#eef5f0', fg: '#3f6b52' },
+  { bg: '#f7f1e8', fg: '#7a5c33' },
+  { bg: '#f2f0f7', fg: '#5a4d72' },
+];
+
 const avatar = computed(() => users.avatarOf(props.userId));
 const letter = computed(() => users.nameOf(props.userId).slice(0, 1));
+
+const tintColor = computed(() => {
+  const id = props.userId || '';
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) % 997;
+  }
+  return TINTS[hash % TINTS.length];
+});
+
 const boxStyle = computed(() => ({ width: `${props.size}rpx`, height: `${props.size}rpx` }));
-const letterStyle = computed(() => ({ fontSize: `${Math.round(props.size / 2.4)}rpx` }));
+const fallbackStyle = computed(() => ({ ...boxStyle.value, backgroundColor: tintColor.value.bg }));
+const letterStyle = computed(() => ({
+  fontSize: `${Math.round(props.size / 2.4)}rpx`,
+  color: tintColor.value.fg,
+}));
 </script>
 
 <style lang="scss" scoped>
 .user-avatar {
   flex-shrink: 0;
   border-radius: 50%;
-  background: $hui-bg-color-page;
+  background: $hui-bg-color-subtle;
 
   &--fallback {
     display: flex;
@@ -35,7 +57,7 @@ const letterStyle = computed(() => ({ fontSize: `${Math.round(props.size / 2.4)}
   }
 
   &__letter {
-    color: $hui-text-color-placeholder;
+    font-weight: $hui-font-weight-medium;
     line-height: 1;
   }
 }

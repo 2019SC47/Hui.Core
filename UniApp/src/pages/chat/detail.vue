@@ -1,20 +1,37 @@
 <template>
   <view class="detail">
-    <state-block :state="state" :error-text="errorText" empty-text="还没有消息" @retry="loadFirst">
+    <state-block :state="state" :error-text="errorText" empty-text="还没有消息" empty-hint="在下方输入内容，发送第一条消息" @retry="loadFirst">
       <scroll-view class="messages" scroll-y :scroll-top="scrollTop">
-        <view v-if="!finished" class="messages__more" @tap="loadOlder">{{ loadingMore ? '加载中…' : '查看更早消息' }}</view>
-        <view v-for="message in messages" :key="message.id" class="message" :class="{ 'message--mine': message.senderId === userId }">
-          <view class="message__bubble">
-            <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
-            <text>{{ message.messageType === 'text' ? message.content : message.messageType === 'image' ? '[图片]' : '[文件]' }}</text>
-          </view>
+        <view v-if="!finished" class="messages__more" hover-class="hui-press" @tap="loadOlder">
+          <text class="messages__more-text">{{ loadingMore ? '加载中…' : '查看更早消息' }}</text>
         </view>
+        <template v-for="(message, index) in messages" :key="message.id">
+          <time-split
+            v-if="index === 0 || dayOf(messages[index - 1].createdAt) !== dayOf(message.createdAt)"
+            :label="dayOf(message.createdAt)"
+          />
+          <view class="message" :class="{ 'message--mine': message.senderId === userId }">
+            <view class="message__bubble">
+              <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
+              <text class="message__text">{{ message.messageType === 'text' ? message.content : message.messageType === 'image' ? '[图片]' : '[文件]' }}</text>
+            </view>
+          </view>
+        </template>
       </scroll-view>
     </state-block>
 
     <view class="composer">
-      <textarea v-model="draft" class="composer__input" auto-height maxlength="1000" placeholder="发消息" />
-      <button class="composer__send" :disabled="sending || !draft.trim()" @tap="send">发送</button>
+      <textarea
+        v-model="draft"
+        class="composer__input"
+        auto-height
+        maxlength="1000"
+        placeholder="发消息"
+        placeholder-class="composer__placeholder"
+      />
+      <button class="composer__send" :disabled="sending || !draft.trim()" hover-class="hui-press-dark" @tap="send">
+        <view class="hui-icon composer__send-icon hui-icon--send is-inverse" />
+      </button>
     </view>
   </view>
 </template>
@@ -24,6 +41,7 @@ import { computed, nextTick, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { listMessages, markRead, sendText, type ChatMessage } from '@/api/chat';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
 
 const sessionId = ref('');
@@ -38,6 +56,11 @@ const totalCount = ref(0);
 const pageIndex = ref(1);
 const scrollTop = ref(0);
 const userId = computed(() => currentUserId());
+
+/** 服务端消息时间是 UTC，按设备时区取本地日期，避免跨零点时分组错位。 */
+function dayOf(value: string): string {
+  return formatTime(value).slice(0, 10);
+}
 
 async function scrollBottom(): Promise<void> {
   await nextTick();
@@ -109,16 +132,121 @@ onLoad((options) => {
 </script>
 
 <style lang="scss" scoped>
-.detail { min-height: 100vh; padding-bottom: calc(116rpx + env(safe-area-inset-bottom)); background: $hui-bg-color-page; }
-.messages { height: calc(100vh - 116rpx - env(safe-area-inset-bottom)); padding: 16rpx $hui-spacing-base; box-sizing: border-box; }
-.messages__more { padding: 12rpx 0 20rpx; text-align: center; font-size: 22rpx; color: $hui-text-color-placeholder; }
-.message { display: flex; margin: 16rpx 0; }
-.message--mine { justify-content: flex-end; }
-.message__bubble { max-width: 76%; padding: 16rpx 20rpx; border-radius: $hui-radius-sm; background: $hui-bg-color; font-size: $hui-font-size-base; line-height: 1.5; color: $hui-text-color; word-break: break-all; }
-.message--mine .message__bubble { background: #dceaff; }
-.message__sender { display: block; margin-bottom: 6rpx; font-size: 20rpx; color: $hui-text-color-placeholder; }
-.composer { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 12rpx; padding: 12rpx $hui-spacing-base calc(12rpx + env(safe-area-inset-bottom)); border-top: 2rpx solid $hui-border-color; background: $hui-bg-color; }
-.composer__input { flex: 1; min-height: 64rpx; max-height: 180rpx; padding: 12rpx 16rpx; border-radius: $hui-radius-sm; background: $hui-bg-color-page; font-size: $hui-font-size-base; box-sizing: border-box; }
-.composer__send { width: 112rpx; height: 64rpx; margin: 0; padding: 0; border-radius: $hui-radius-sm; background: $hui-color-primary; color: #fff; font-size: $hui-font-size-sm; line-height: 64rpx; }
-.composer__send[disabled] { opacity: .5; }
+.detail {
+  min-height: 100vh;
+  padding-bottom: calc(#{$hui-tap-height} + #{$hui-spacing-sm} * 2 + env(safe-area-inset-bottom));
+  background: $hui-bg-color-page;
+}
+
+.messages {
+  height: calc(100vh - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - env(safe-area-inset-bottom));
+  padding: $hui-spacing-sm 0;
+  box-sizing: border-box;
+
+  &__more {
+    display: flex;
+    justify-content: center;
+    padding: $hui-spacing-xs 0 $hui-spacing-sm;
+
+    &-text {
+      padding: $hui-spacing-xs $hui-spacing-base;
+      font-size: $hui-font-size-xs;
+      color: $hui-color-primary-text;
+      background: $hui-bg-color;
+      border: $hui-hairline;
+      border-radius: $hui-radius-pill;
+    }
+  }
+}
+
+.message {
+  display: flex;
+  margin: $hui-spacing-sm $hui-gap-page-x 0;
+
+  &--mine {
+    justify-content: flex-end;
+  }
+
+  &__bubble {
+    max-width: 76%;
+    padding: $hui-spacing-sm $hui-spacing-base;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-lg;
+  }
+
+  &--mine &__bubble {
+    background: $hui-color-primary;
+    border-color: $hui-color-primary;
+  }
+
+  &__sender {
+    display: block;
+    margin-bottom: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__text {
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color;
+    word-break: break-all;
+  }
+
+  &--mine &__text {
+    color: $hui-text-color-inverse;
+  }
+}
+
+.composer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  padding: $hui-spacing-sm $hui-gap-page-x;
+  padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom));
+  background: $hui-bg-color;
+  box-shadow: $hui-shadow-bar;
+
+  &__input {
+    flex: 1;
+    min-height: $hui-tap-height;
+    max-height: 320rpx;
+    padding: $hui-spacing-sm $hui-spacing-base;
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-base;
+    background: $hui-bg-color-page;
+    border-radius: $hui-radius-pill;
+    box-sizing: border-box;
+  }
+
+  &__placeholder {
+    color: $hui-text-color-placeholder;
+  }
+
+  &__send {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: $hui-tap-height;
+    height: $hui-tap-height;
+    margin: 0 0 0 $hui-spacing-sm;
+    padding: 0;
+    background: $hui-color-primary;
+    border-radius: 50%;
+
+    &::after {
+      border: none;
+    }
+
+    &[disabled] {
+      background: $hui-color-primary-border;
+    }
+  }
+}
 </style>

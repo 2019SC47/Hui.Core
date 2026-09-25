@@ -15,31 +15,28 @@ const visibilityLabel = computed(() => {
 </script>
 
 <template>
-  <router-link class="post-card" :to="{ name: 'feed-detail', params: { id: post.id } }">
+  <router-link class="post-card card" :to="{ name: 'feed-detail', params: { id: post.id } }">
     <div class="post-head">
       <AuthorLine :user-id="post.userId" :created-at="post.createdAt" :link="false" />
-      <span v-if="visibilityLabel" class="post-visibility">{{ visibilityLabel }}</span>
+      <span v-if="visibilityLabel" class="chip post-visibility">{{ visibilityLabel }}</span>
     </div>
     <p class="post-content">{{ post.content }}</p>
     <div v-if="post.images?.length" class="post-images">
       <van-image
         v-for="image in post.images.slice(0, 3)"
         :key="image"
-        width="88"
-        height="88"
         :src="image"
         fit="cover"
-        radius="4"
       />
     </div>
     <div class="post-foot">
-      <span class="post-metric">
+      <span class="metric">
         <van-icon name="comment-o" />
-        {{ post.commentCount }}
+        <span class="num">{{ post.commentCount }}</span>
       </span>
-      <span class="post-metric">
+      <span class="metric">
         <van-icon name="like-o" />
-        {{ post.likeCount }}
+        <span class="num">{{ post.likeCount }}</span>
       </span>
     </div>
   </router-link>
@@ -48,57 +45,57 @@ const visibilityLabel = computed(() => {
 <style scoped>
 .post-card {
   display: block;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--h5-border);
+  padding: var(--h5-gap-md);
   color: inherit;
   text-decoration: none;
+}
+
+.post-card:active {
+  background: var(--h5-fill);
 }
 
 .post-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: var(--h5-gap-sm);
+  min-width: 0;
+}
+
+.post-head :deep(.author-line) {
+  flex: 1;
 }
 
 .post-visibility {
   flex: none;
-  padding: 2px 6px;
-  border: 1px solid var(--h5-border);
-  border-radius: 4px;
-  color: var(--h5-text-secondary);
-  font-size: 11px;
 }
 
 .post-content {
-  margin: 8px 0 0;
+  margin: var(--h5-gap-sm) 0 0;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 24px;
   word-break: break-word;
 }
 
 .post-images {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--h5-gap-xs);
+  margin-top: var(--h5-gap-sm);
+}
+
+.post-images :deep(.van-image) {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: var(--h5-radius-chip);
 }
 
 .post-foot {
   display: flex;
   align-items: center;
-  gap: 20px;
-  margin-top: 8px;
-  color: var(--h5-text-secondary);
-  font-size: 12px;
-}
-
-.post-metric {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  margin-top: var(--h5-gap-sm);
 }
 </style>

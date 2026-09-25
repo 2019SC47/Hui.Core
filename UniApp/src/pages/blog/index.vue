@@ -2,6 +2,7 @@
   <view class="blog">
     <view class="blog__header">
       <view class="search">
+        <view class="hui-icon is-sm search__icon hui-icon--search" />
         <input
           v-model="keywordInput"
           class="search__input"
@@ -11,28 +12,32 @@
           confirm-type="search"
           @confirm="applySearch"
         />
-        <text v-if="keywordInput" class="search__clear" @tap="clearSearch">×</text>
-        <text class="search__action" @tap="applySearch">搜索</text>
+        <view v-if="keywordInput" class="search__clear" hover-class="hui-press" @tap="clearSearch">
+          <view class="hui-icon is-sm hui-icon--close" />
+        </view>
+        <view class="search__action" hover-class="hui-press" @tap="applySearch">搜索</view>
       </view>
 
       <scroll-view class="tag-bar" scroll-x :show-scrollbar="false">
         <view class="tag-bar__inner">
-          <text
-            class="tag-bar__item"
-            :class="{ 'tag-bar__item--active': activeTagId === '' }"
+          <view
+            class="tag-bar__item hui-chip is-pill"
+            :class="{ 'is-on': activeTagId === '' }"
+            hover-class="hui-press"
             @tap="selectTag('')"
           >
             全部
-          </text>
-          <text
+          </view>
+          <view
             v-for="tag in tags"
             :key="tag.id"
-            class="tag-bar__item"
-            :class="{ 'tag-bar__item--active': activeTagId === tag.id }"
+            class="tag-bar__item hui-chip is-pill"
+            :class="{ 'is-on': activeTagId === tag.id }"
+            hover-class="hui-press"
             @tap="selectTag(tag.id)"
           >
             {{ tag.name }}
-          </text>
+          </view>
         </view>
       </scroll-view>
     </view>
@@ -50,7 +55,9 @@
       </view>
     </state-block>
 
-    <view class="fab" @tap="toEditor">+</view>
+    <view class="fab" hover-class="hui-press-dark" @tap="toEditor">
+      <view class="hui-icon is-md hui-icon--plus is-inverse" />
+    </view>
   </view>
 </template>
 
@@ -162,11 +169,15 @@ onReachBottom(() => {
 .search {
   display: flex;
   align-items: center;
-  height: 72rpx;
-  margin: 0 $hui-spacing-base;
-  padding: 0 $hui-spacing-sm;
+  height: $hui-tap-height;
+  margin: 0 $hui-gap-page-x;
+  padding: 0 $hui-spacing-base;
   background: $hui-bg-color-page;
-  border-radius: $hui-radius-sm;
+  border-radius: $hui-radius-pill;
+
+  &__icon {
+    margin-right: $hui-spacing-sm;
+  }
 
   &__input {
     flex: 1;
@@ -181,9 +192,17 @@ onReachBottom(() => {
 
   &__action,
   &__clear {
-    padding-left: $hui-spacing-sm;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 $hui-spacing-xs 0 $hui-spacing-sm;
     font-size: $hui-font-size-sm;
-    color: $hui-color-primary;
+    color: $hui-color-primary-text;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__clear {
+    color: $hui-text-color-placeholder;
   }
 }
 
@@ -193,54 +212,44 @@ onReachBottom(() => {
 
   &__inner {
     display: inline-flex;
-    padding: 0 $hui-spacing-base;
+    align-items: center;
+    padding: 0 $hui-gap-page-x;
   }
 
   &__item {
     flex-shrink: 0;
+    height: $hui-tap-height;
     margin-right: $hui-spacing-sm;
-    padding: 8rpx 24rpx;
+    padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
-    background: $hui-bg-color-page;
-    border-radius: $hui-radius-sm;
-
-    &--active {
-      color: $hui-color-primary;
-      background: $hui-color-primary-light;
-    }
   }
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  padding: $hui-spacing-sm $hui-spacing-base 180rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x 200rpx;
   gap: $hui-spacing-sm;
 
   &__hint {
     padding: $hui-spacing-base 0;
-    font-size: $hui-font-size-sm;
+    font-size: $hui-font-size-xs;
     text-align: center;
-    color: $hui-text-color-placeholder;
+    color: $hui-text-color-secondary;
   }
 }
 
 .fab {
   position: fixed;
-  right: $hui-spacing-base;
+  right: $hui-gap-page-x;
   bottom: calc(160rpx + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   width: 104rpx;
   height: 104rpx;
-  font-size: 56rpx;
-  font-weight: 300;
-  line-height: 1;
-  color: $hui-text-color-inverse;
   background: $hui-color-primary;
   border-radius: 50%;
-  box-shadow: 0 8rpx 24rpx rgba(22, 119, 255, 0.28);
+  box-shadow: $hui-shadow-fab;
 }
 </style>

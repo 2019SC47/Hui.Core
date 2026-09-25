@@ -1,25 +1,36 @@
 <template>
   <view class="page">
-    <view class="env-card">
-      <text class="env-card__name">Hui · {{ ENV_NAME }}</text>
-      <text class="env-card__url">{{ API_BASE_URL || '未配置 VITE_API_BASE_URL' }}</text>
-      <text class="env-card__platform">运行平台：{{ PLATFORM }}</text>
+    <view class="band">
+      <view class="band__head">
+        <view class="hui-icon is-md band__logo hui-icon--forum is-inverse" />
+        <text class="band__name">Hui · {{ ENV_NAME }}</text>
+      </view>
+      <text class="band__url">{{ API_BASE_URL || '未配置 VITE_API_BASE_URL' }}</text>
+      <text class="band__platform">运行平台：{{ PLATFORM }}</text>
     </view>
 
-    <state-block :state="healthState" error-text="Core 服务不可用" @retry="probeHealth">
-      <view class="panel">
-        <view class="panel__row">
-          <text class="panel__label">服务状态</text>
-          <text class="panel__value">{{ healthText }}</text>
+    <view class="float">
+      <state-block :state="healthState" error-text="服务不可用" @retry="probeHealth">
+        <view class="panel">
+          <view class="panel__row">
+            <view class="hui-icon is-sm panel__icon hui-icon--refresh" />
+            <text class="panel__label">服务状态</text>
+            <text class="panel__value">{{ healthText }}</text>
+          </view>
+          <view class="panel__row">
+            <view class="hui-icon is-sm panel__icon hui-icon--user" />
+            <text class="panel__label">会话</text>
+            <text class="panel__value">{{ authStore.isLogin ? authStore.account : '未登录' }}</text>
+          </view>
         </view>
-        <view class="panel__row">
-          <text class="panel__label">会话</text>
-          <text class="panel__value">{{ authStore.isLogin ? authStore.account : '未登录' }}</text>
-        </view>
-      </view>
-    </state-block>
+      </state-block>
+    </view>
 
-    <button class="action" @tap="goMine">前往「我的」查看 Token 与登录状态</button>
+    <view class="entry" hover-class="hui-press" @tap="goMine">
+      <view class="hui-icon is-sm entry__icon hui-icon--user" />
+      <text class="entry__text">前往「我的」查看 Token 与登录状态</text>
+      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
+    </view>
   </view>
 </template>
 
@@ -61,71 +72,115 @@ onShow(probeHealth);
 
 <style lang="scss" scoped>
 .page {
-  padding: $hui-spacing-base;
+  min-height: 100vh;
+  padding-bottom: $hui-spacing-xl;
+  background: $hui-bg-color-page;
 }
 
-.env-card {
-  padding: $hui-spacing-lg $hui-spacing-base;
-  margin-bottom: $hui-spacing-base;
-  background-color: $hui-color-primary;
-  border-radius: $hui-radius-lg;
+/* 纯色品牌带：内容卡片负 margin 上浮形成层次，不做渐变或玻璃效果 */
+.band {
+  padding: $hui-spacing-xl $hui-gap-page-x $hui-spacing-xxl;
+  background: $hui-color-primary;
 
-  &__name,
-  &__url,
-  &__platform {
-    display: block;
-    color: $hui-text-color-inverse;
+  &__head {
+    display: flex;
+    align-items: center;
+  }
+
+  &__logo {
+    margin-right: $hui-spacing-xs;
   }
 
   &__name {
     font-size: $hui-font-size-title;
-    font-weight: bold;
+    font-weight: $hui-font-weight-semibold;
+    line-height: $hui-line-height-tight;
+    color: $hui-text-color-inverse;
   }
 
   &__url,
   &__platform {
-    margin-top: $hui-spacing-sm;
-    font-size: $hui-font-size-sm;
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-inverse;
     opacity: 0.85;
   }
 }
 
-.panel {
-  padding: 0 $hui-spacing-base;
-  margin-bottom: $hui-spacing-base;
-  background-color: $hui-bg-color;
-  border-radius: $hui-radius-base;
+.float {
+  margin: -#{$hui-spacing-lg} $hui-gap-page-x 0;
+  padding: $hui-spacing-xs $hui-spacing-base;
+  background: $hui-bg-color;
+  border-radius: $hui-radius-lg;
+  box-shadow: $hui-shadow-card;
+}
 
+.panel {
   &__row {
     display: flex;
     flex-direction: row;
-    justify-content: space-between;
-    padding: $hui-spacing-base 0;
-    border-bottom: 2rpx solid $hui-border-color;
+    align-items: center;
+    min-height: $hui-tap-height;
+    padding: $hui-spacing-xs 0;
+    border-bottom: $hui-hairline;
 
     &:last-child {
       border-bottom: none;
     }
   }
 
+  &__icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-sm;
+  }
+
   &__label {
-    font-size: $hui-font-size-base;
+    flex-shrink: 0;
+    margin-right: $hui-spacing-base;
+    font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
   }
 
   &__value {
-    max-width: 440rpx;
-    font-size: $hui-font-size-base;
-    color: $hui-text-color;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: $hui-font-size-sm;
     text-align: right;
+    color: $hui-text-color;
   }
 }
 
-.action {
-  font-size: $hui-font-size-base;
-  color: $hui-color-primary;
-  background-color: $hui-bg-color;
-  border: 2rpx solid $hui-color-primary;
-  border-radius: $hui-radius-base;
+.entry {
+  display: flex;
+  align-items: center;
+  min-height: $hui-tap-height;
+  margin: $hui-spacing-sm $hui-gap-page-x 0;
+  padding: $hui-spacing-sm $hui-spacing-base;
+  background: $hui-bg-color;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
+
+  &__icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-sm;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
+  }
 }
 </style>

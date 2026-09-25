@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Member;
 using Hui.Core.Member.Entities;
 using Hui.Core.Storage.Files;
+using Hui.Core.System.Configs;
 using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
 using SqlSugar;
@@ -15,10 +16,11 @@ public sealed class CloudDiskService(
     ISqlSugarClient db,
     FtpStorageClient ftp,
     IOptions<StorageFtpOptions> ftpOptions,
-    IOptions<CloudDiskOptions> diskOptions) : ITransientDependency
+    ConfigService configService) : ITransientDependency
 {
+    private const long DefaultQuotaBytes = 5L * 1024 * 1024 * 1024;
+    private const long DefaultSuperMemberQuotaBytes = 100L * 1024 * 1024 * 1024;
     private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
-    private readonly CloudDiskOptions _diskOptions = diskOptions.Value;
 
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
     {
@@ -279,7 +281,17 @@ public sealed class CloudDiskService(
 
         var isSuper = member != null && member.Level == MemberLevels.Super &&
             (!member.SuperExpiresAt.HasValue || member.SuperExpiresAt > now);
-        return isSuper ? _diskOptions.SuperMemberQuotaBytes : _diskOptions.DefaultQuotaBytes;
+        return isSuper
+            ? await configService.GetLongAsync(
+                "cloud_disk.super_member_quota_bytes",
+                DefaultSuperMemberQuotaBytes,
+                1,
+                long.MaxValue)
+            : await configService.GetLongAsync(
+                "cloud_disk.default_quota_bytes",
+                DefaultQuotaBytes,
+                1,
+                long.MaxValue);
     }
 
     public async Task<DiskShareDto> CreateShareAsync(CreateDiskShareInput input, Guid userId)

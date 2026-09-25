@@ -11,7 +11,9 @@ Ext.define('Hui.Application', {
     requires: [
         'Ext.window.MessageBox',
         'Hui.util.Api',
-        'Hui.util.Session'
+        'Hui.util.Session',
+        // 动态页是普通脚本、没有 requires 机制，公共插件统一在这里进 manifest
+        'Hui.plugin.GridLayout'
     ],
 
     quickTips: false,

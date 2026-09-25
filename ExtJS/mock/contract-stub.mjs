@@ -75,6 +75,10 @@ const apiActions = [
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
+// Core 暂无用户偏好接口；列布局按 (用户, menuCode, layoutKey) 一套，见
+// agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md
+const gridLayouts = [];
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -256,6 +260,24 @@ function upsertMenu(body) {
     return created.id;
 }
 
+function upsertMenuLayout(user, body) {
+    const menuCode = (body.menuCode || '').trim(),
+        layoutKey = (body.layoutKey || '').trim();
+
+    if (!menuCode || !layoutKey) return 'EMPTY_KEYS';
+    if (!Array.isArray(body.columns)) return 'BAD_COLUMNS';
+
+    const found = gridLayouts.find((x) => x.account === user.account && x.menuCode === menuCode && x.layoutKey === layoutKey);
+    if (found) {
+        found.columns = body.columns;
+        found.updatedAt = new Date().toISOString();
+        return found.id;
+    }
+    const created = { id: guid(), account: user.account, menuCode, layoutKey, columns: body.columns, updatedAt: new Date().toISOString() };
+    gridLayouts.push(created);
+    return created.id;
+}
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     const path = url.pathname.replace(/^\/api\/v1/, '');
@@ -352,6 +374,32 @@ const server = http.createServer(async (req, res) => {
             if (index < 0) return problem(res, 404, '菜单不存在');
             if (menus.some((m) => m.parentId === id)) return problem(res, 400, '请先删除子菜单。');
             menus.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/grid-layouts' && req.method === 'GET') {
+            const user = internalUser(req);
+            const mine = gridLayouts.filter((x) => x.account === user.account &&
+                (!query.menuCode || x.menuCode === query.menuCode) &&
+                (!query.layoutKey || x.layoutKey === query.layoutKey));
+
+            return send(res, 200, mine.map((x) => ({
+                id: x.id, menuCode: x.menuCode, layoutKey: x.layoutKey, columns: x.columns, updatedAt: x.updatedAt
+            })));
+        }
+        if (path === '/admin/system/grid-layouts/save' && req.method === 'POST') {
+            const result = upsertMenuLayout(internalUser(req), await readBody(req));
+
+            if (result === 'EMPTY_KEYS') return problem(res, 400, '菜单编码与表格键不能为空。');
+            if (result === 'BAD_COLUMNS') return problem(res, 400, '列布局内容格式不正确。');
+            return send(res, 200, result);
+        }
+        if (path === '/admin/system/grid-layouts' && req.method === 'DELETE') {
+            const user = internalUser(req);
+            const index = gridLayouts.findIndex((x) => x.account === user.account &&
+                x.menuCode === query.menuCode && x.layoutKey === query.layoutKey);
+
+            if (index < 0) return problem(res, 404, '还没有保存过该表格的列布局。');
+            gridLayouts.splice(index, 1);
             return send(res, 204, null);
         }
         // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装

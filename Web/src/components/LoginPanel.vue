@@ -141,7 +141,16 @@ async function handleSubmit() {
 
 .submit {
   width: 100%;
-  margin-top: 4px;
+  margin-top: 10px;
+}
+
+/* 输入框圆角跟随门户卡片观感，不直接改 Element Plus 全局值 */
+.login-panel :deep(.el-input__wrapper) {
+  border-radius: 8px;
+}
+
+.login-panel :deep(.el-form-item) {
+  margin-bottom: 18px;
 }
 
 .agreement {

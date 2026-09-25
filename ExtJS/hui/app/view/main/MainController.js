@@ -155,6 +155,7 @@ Ext.define('Hui.view.main.MainController', {
                 title: menu.name,
                 iconCls: menu.icon || null,
                 closable: true,
+                menuCode: menu.code,
                 menuRoute: menu.route,
                 menuName: menu.name,
                 menuParentName: menu.parentName

@@ -193,7 +193,7 @@ src/
 - [x] M6 缺口收敛（2026-09-25 完成：users/batch + TokenDto.userId 落地，auth store 移除 JWT 解析；CommentList 已抽，forum 回复区待迁移）
 - [ ] M7 视频 / 播客 mock
 - [x] M11 评论分页契约对齐与关注接入（2026-09-25 完成：forum / space 评论与关注粉丝列表统一按 PageResult 读取；Social 关注闭环落地，详见第 11 节）
-- [ ] M12 好友请求与用户搜索（A1 剩余：请求收发与红点、用户搜索页、聊天选人）
+- [x] M12 好友请求与用户搜索（2026-09-26 完成：好友页四 tab、头像菜单红点、聊天选人弹窗，详见第 13 节）
 - [x] M13 注册入口与空间页私聊入口（2026-09-25 完成：LoginPanel 登录 / 注册双形态；他人空间「发消息」→ createPrivate → /chat?session=，详见第 12 节）
 - [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
 - [x] M9 聊天页（2026-09-25 提前接入：ChatView 会话列表 + 消息区 + SignalR 实时，详见第 7 节）
@@ -282,3 +282,26 @@ Core 同期已在 Web 仓库完成头像 / 封面上传接 Storage、`/disk` 网
 
 - 验证：`vue-tsc --noEmit` 0 错误；`vite build` 通过 10.57s。
 - 未完成：Host 未启动，注册 / 私聊 / 关注端到端联调未做；A1 剩余（好友请求红点、用户搜索页、聊天选人）与 M7 mock 未做。
+
+## 13. 好友请求、用户搜索与聊天选人（M12，2026-09-26）
+
+### 13.1 接口层
+
+`types/social.ts` 增 `SocialUserDto / SocialUserQueryInput / FriendDto / FriendRequestDto / SendFriendRequestInput`；`api/modules/social.ts` 增 `searchUsers`、`getFriends / deleteFriend`、`getReceivedRequests / getSentRequests`、`sendRequest / acceptRequest / rejectRequest`。请求状态沿用 Core `FriendRequestStatus`（0 待处理 / 1 已同意 / 2 已拒绝）。
+
+### 13.2 好友页
+
+新增 `views/social/FriendsView.vue`，路由 `/friends`（需登录）：好友（发消息 / 删除）、收到的请求（同意 / 拒绝）、发出的请求（状态）、找人（搜索 + 加好友）。入口为顶部图标组与头像菜单，菜单项显示待处理请求数红点。
+
+### 13.3 聊天选人
+
+新增 `components/UserPickerDialog.vue`（好友优先 + 关键字搜索用户），`ChatView` 的「发起私聊」由手填 Guid 改为选人。
+
+### 13.4 样式优化
+
+按用户确认范围（本轮涉及页面）：空间页圆角统一 12px、列表悬停改用 `--bg-card-hover`、补窄屏换行；登录注册面板输入框圆角与间距统一；好友页与选人弹窗全部走语义变量。
+
+### 13.5 备注
+
+- 验证：`vue-tsc --noEmit` 0 错误，`vite build` 通过 11.24s。
+- 未完成：好友分组页面、M7 mock、端到端联调；请求计数未做轮询 / 实时推送。

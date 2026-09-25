@@ -107,6 +107,12 @@ const router = createRouter({
           meta: { title: '聊天', requiresAuth: true },
         },
         {
+          path: 'friends',
+          name: 'friends',
+          component: () => import('@/views/social/FriendsView.vue'),
+          meta: { title: '好友', requiresAuth: true },
+        },
+        {
           path: 'disk',
           name: 'disk',
           component: () => import('@/views/disk/DiskView.vue'),

@@ -8,6 +8,34 @@ namespace Hui.Core.System.Configs;
 
 public sealed class ConfigService(ISqlSugarClient db) : ITransientDependency
 {
+    public async Task<string?> GetValueAsync(string key, string? defaultValue = null)
+    {
+        var normalized = key.Trim();
+        if (string.IsNullOrWhiteSpace(normalized)) return defaultValue;
+
+        var value = await db.Queryable<SConfig>()
+            .Where(x => x.ConfigKey == normalized && x.Enabled)
+            .Select(x => x.ConfigValue)
+            .FirstAsync();
+        return string.IsNullOrWhiteSpace(value) ? defaultValue : value.Trim();
+    }
+
+    public async Task<int> GetIntAsync(string key, int defaultValue, int minValue, int maxValue)
+    {
+        var value = await GetValueAsync(key);
+        return int.TryParse(value, out var parsed) && parsed >= minValue && parsed <= maxValue
+            ? parsed
+            : defaultValue;
+    }
+
+    public async Task<long> GetLongAsync(string key, long defaultValue, long minValue, long maxValue)
+    {
+        var value = await GetValueAsync(key);
+        return long.TryParse(value, out var parsed) && parsed >= minValue && parsed <= maxValue
+            ? parsed
+            : defaultValue;
+    }
+
     public Task<List<ConfigDto>> GetListAsync(string? groupCode = null) => db.Queryable<SConfig>()
         .WhereIF(!string.IsNullOrWhiteSpace(groupCode), x => x.GroupCode == groupCode)
         .OrderBy(x => x.GroupCode)

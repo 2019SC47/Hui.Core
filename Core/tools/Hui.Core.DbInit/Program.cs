@@ -114,7 +114,8 @@ var upgradeScripts = new[]
     "025_cloud_disk_share_recycle.sql",
     "026_storage_business_relation.sql",
     "027_notification_login_log.sql",
-    "028_report.sql"
+    "028_report.sql",
+    "029_system_resource_config.sql"
 };
 
 var scripts = tableCount == 0

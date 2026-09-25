@@ -187,6 +187,16 @@ body {
     color: #d9d9d9;
 }
 
+/* 行内次要信息：Grid 里的"（顶级）"、图标类名等 */
+.hui-cell-sub {
+    color: #98a2b3;
+}
+
+/* 必填列红星，对齐 ERP 的 CFG.nf 记号 */
+.hui-required {
+    color: #d4380d;
+}
+
 .hui-load-error {
     margin: 0 8px 6px;
     padding: 6px 8px;

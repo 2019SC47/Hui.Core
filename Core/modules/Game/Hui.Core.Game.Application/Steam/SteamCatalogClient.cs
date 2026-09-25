@@ -1,16 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Hui.Core.System.Configs;
 using Microsoft.Extensions.Configuration;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Game.Steam;
 
-public sealed class SteamCatalogClient(IConfiguration configuration) : ITransientDependency
+public sealed class SteamCatalogClient(IConfiguration configuration, ConfigService configService) : ITransientDependency
 {
-    private static readonly HttpClient HttpClient = new()
-    {
-        BaseAddress = new Uri("https://partner.steam-api.com/")
-    };
+    private const string DefaultBaseUrl = "https://api.steampowered.com/";
+    private const int DefaultMaxResults = 50000;
+    private static readonly HttpClient HttpClient = new();
 
     public async Task<SteamAppPage> GetAppsAsync(uint lastAppId, uint ifModifiedSince, CancellationToken cancellationToken)
     {
@@ -20,6 +20,19 @@ public sealed class SteamCatalogClient(IConfiguration configuration) : ITransien
             throw new InvalidOperationException("未配置 Game:Steam:ApiKey，无法同步 Steam 游戏目录。");
         }
 
+        var baseUrl = await configService.GetValueAsync("game.steam.base_url", DefaultBaseUrl) ?? DefaultBaseUrl;
+        baseUrl = baseUrl.TrimEnd('/');
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
+            (baseUri.Scheme != Uri.UriSchemeHttps && baseUri.Scheme != Uri.UriSchemeHttp))
+        {
+            throw new InvalidOperationException("系统配置 game.steam.base_url 无效。");
+        }
+        var maxResults = await configService.GetIntAsync(
+            "game.steam.catalog.max_results",
+            DefaultMaxResults,
+            1,
+            50000);
+
         var input = new
         {
             include_games = true,
@@ -28,12 +41,12 @@ public sealed class SteamCatalogClient(IConfiguration configuration) : ITransien
             include_videos = false,
             include_hardware = false,
             last_appid = lastAppId,
-            max_results = 5000,
+            max_results = maxResults,
             if_modified_since = ifModifiedSince
         };
         var inputJson = Uri.EscapeDataString(JsonSerializer.Serialize(input));
         var key = Uri.EscapeDataString(apiKey);
-        var url = $"IStoreService/GetAppList/v1/?key={key}&input_json={inputJson}";
+        var url = $"{baseUrl}/IStoreService/GetAppList/v1/?key={key}&input_json={inputJson}";
 
         using var response = await HttpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();

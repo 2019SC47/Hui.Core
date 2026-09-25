@@ -119,6 +119,7 @@ Ext.define('Hui.view.sys.User', {
             cls: 'hui-erp-grid',
             border: false,
             sortableColumns: false,
+            plugins: [{ ptype: 'hui-gridlayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
                 emptyText: '填写条件后点"查询"加载数据',

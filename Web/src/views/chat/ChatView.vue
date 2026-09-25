@@ -6,6 +6,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateLoading from '@/components/StateLoading.vue';
+import UserPickerDialog from '@/components/UserPickerDialog.vue';
 import * as chatHub from '@/api/chatHub';
 import {
   addMember,
@@ -50,6 +51,7 @@ const imageUrls = ref<Record<string, string>>({});
 const scrollEl = ref<HTMLElement | null>(null);
 
 const roomsVisible = ref(false);
+const pickerVisible = ref(false);
 const rooms = ref<ChatRoomDto[]>([]);
 const roomsLoading = ref(false);
 const roomsKeywordInput = ref('');
@@ -370,16 +372,18 @@ async function handleCreate(command: string) {
       return;
     }
     if (command === 'private') {
-      const { value } = await ElMessageBox.prompt('对方用户 ID（Guid）', '发起私聊', {
-        inputPattern: GUID_PATTERN,
-        inputErrorMessage: '请输入正确的用户 ID',
-      });
-      const id = await createPrivate(value.trim());
-      await openById(id);
+      pickerVisible.value = true;
+      return;
     }
   } catch {
     // 用户取消输入
   }
+}
+
+// 选人后直接起会话，替代过去手填 Guid 的入口
+async function handlePickUser(userId: string) {
+  const id = await createPrivate(userId);
+  await openById(id);
 }
 
 // ---- 房间发现 ----
@@ -697,6 +701,8 @@ onBeforeUnmount(() => {
         </li>
       </ul>
     </el-dialog>
+
+    <UserPickerDialog v-model:visible="pickerVisible" @select="handlePickUser" />
   </PageContainer>
 </template>
 

@@ -21,12 +21,14 @@ import {
   Ticket,
   Trophy,
   Upload,
+  User,
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
 
 import FavPanel from '@/components/FavPanel.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
 import { hotSearchWords } from '@/mock/portal';
+import { getReceivedRequests } from '@/api/modules/social';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { THEME_PRESET_COLORS } from '@/utils/theme';
@@ -38,6 +40,22 @@ const appStore = useAppStore();
 
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
+const pendingRequests = ref(0);
+
+async function loadPendingRequests() {
+  if (!auth.isLogin) {
+    pendingRequests.value = 0;
+    return;
+  }
+  try {
+    const list = await getReceivedRequests();
+    pendingRequests.value = list.filter((item) => item.status === 0).length;
+  } catch {
+    pendingRequests.value = 0;
+  }
+}
+
+watch([() => auth.isLogin, () => route.fullPath], () => void loadPendingRequests(), { immediate: true });
 
 const isFloating = computed(() => route.name === 'home');
 
@@ -69,6 +87,7 @@ const quickEntries: QuickEntry[] = [
   { name: '大会员', icon: Medal, to: '/vip' },
   { name: '消息', icon: BellFilled, to: '/message' },
   { name: '聊天', icon: ChatDotRound, to: '/chat' },
+  { name: '好友', icon: User, to: '/friends' },
   { name: '网盘', icon: FolderOpened, to: '/disk' },
   { name: '动态', icon: Sunny, to: '/dynamic' },
   { name: '收藏', icon: Star },
@@ -128,6 +147,10 @@ function handleCommand(command: string) {
     } else {
       ElMessage.warning('用户信息缺失，请重新登录');
     }
+    return;
+  }
+  if (command === 'friends') {
+    router.push('/friends');
     return;
   }
   if (command === 'logout') {
@@ -244,6 +267,12 @@ onBeforeUnmount(() => window.clearInterval(timer));
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>{{ auth.account }}</el-dropdown-item>
+              <el-dropdown-item command="friends">
+                <span class="menu-text">
+                  好友
+                  <em v-if="pendingRequests" class="menu-count">{{ pendingRequests }}</em>
+                </span>
+              </el-dropdown-item>
               <el-dropdown-item command="home-page">我的主页</el-dropdown-item>
               <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
@@ -438,6 +467,24 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .fav-wrap:hover .fav-dropdown {
   opacity: 1;
   visibility: visible;
+}
+
+.menu-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--el-color-danger);
+  font-size: 11px;
+  font-style: normal;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
 }
 
 .theme-panel {

@@ -20,6 +20,48 @@ export interface FollowStateDto {
   isFollowedBy: boolean;
 }
 
+/** 好友请求状态：0 待处理 / 1 已同意 / 2 已拒绝 */
+export interface SocialUserDto {
+  userId: string;
+  account: string;
+  name?: string | null;
+  nickname?: string | null;
+  avatar?: string | null;
+  isFriend: boolean;
+  isFollowing: boolean;
+  isFollowedBy: boolean;
+}
+
+export interface SocialUserQueryInput {
+  pageIndex: number;
+  pageSize: number;
+  keyword?: string;
+}
+
+export interface FriendDto extends SocialUserDto {
+  remark?: string | null;
+  groupId?: string | null;
+  createdAt: string;
+}
+
+export interface FriendRequestDto {
+  id: string;
+  userId: string;
+  account: string;
+  name?: string | null;
+  nickname?: string | null;
+  avatar?: string | null;
+  message?: string | null;
+  status: number;
+  createdAt: string;
+  handledAt?: string | null;
+}
+
+export interface SendFriendRequestInput {
+  toUserId: string;
+  message?: string;
+}
+
 export interface BlockedUserDto {
   userId: string;
   account: string;

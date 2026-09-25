@@ -617,7 +617,14 @@ onMounted(resetAndLoad);
   padding: 28px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 12px;
+}
+
+.profile-card,
+.post-card,
+.blog-item,
+.topic-item {
+  transition: border-color 0.15s, background-color 0.15s;
 }
 
 .profile-avatar {
@@ -754,7 +761,12 @@ onMounted(resetAndLoad);
   margin-bottom: 12px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 12px;
+}
+
+.profile-card:hover,
+.post-card:hover {
+  border-color: var(--el-color-primary-light-7);
 }
 
 .post-head {
@@ -894,11 +906,12 @@ onMounted(resetAndLoad);
   padding: 16px 18px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
 }
 
 .blog-item:hover {
+  background: var(--bg-card-hover);
   border-color: var(--el-color-primary-light-5);
 }
 
@@ -954,11 +967,12 @@ onMounted(resetAndLoad);
   padding: 14px 18px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
 }
 
 .topic-item:hover {
+  background: var(--bg-card-hover);
   border-color: var(--el-color-primary-light-5);
 }
 
@@ -984,5 +998,30 @@ onMounted(resetAndLoad);
   margin-top: 8px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+@media (max-width: 760px) {
+  .profile-card {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+
+  .profile-actions {
+    width: 100%;
+  }
+
+  .profile-actions .el-button:first-child {
+    flex: 1;
+  }
+
+  .post-card,
+  .blog-item,
+  .topic-item {
+    padding: 14px;
+  }
+
+  .post-images {
+    max-width: 100%;
+  }
 }
 </style>

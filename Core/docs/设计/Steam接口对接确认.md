@@ -34,11 +34,29 @@ include_hardware = false
 Game:Steam:ApiKey
 ```
 
-Key 不下发到 Web / H5 / UniApp。
+Key 属于敏感凭据，继续通过服务端 Secret / 环境配置维护，不进入 `sys_config`，也不下发到客户端。
+
+Steam 运行参数通过系统配置表维护：
+
+```text
+game.steam.base_url
+game.steam.catalog.max_results
+```
+
+默认值：
+
+```text
+game.steam.base_url = https://api.steampowered.com/
+game.steam.catalog.max_results = 50000
+```
+
+只有明确使用 Steamworks Publisher Web API Key 时，才把 `game.steam.base_url` 改为 Partner 节点。
 
 ## 用户 Steam 数据
 
-后续如果增加 Steam 账号绑定，可以继续使用官方 Web API：
+用户 Steam 数据、账号绑定和用户游戏库当前后置，暂不开发。
+
+届时可继续使用官方 Web API：
 
 ```text
 ISteamUser/GetPlayerSummaries

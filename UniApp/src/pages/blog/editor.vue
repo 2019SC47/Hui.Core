@@ -46,7 +46,7 @@
           placeholder="https://..."
           placeholder-class="block__placeholder"
         />
-        <image v-if="form.cover" class="cover__thumb" :src="form.cover" mode="aspectFill" />
+        <image v-if="form.cover" class="cover__thumb" :src="toFileUrl(form.cover)" mode="aspectFill" />
       </view>
       <text class="block__tip">Core 文件上传接口未接入，暂时只能填写已有图片地址。</text>
     </view>
@@ -81,6 +81,7 @@ import { BLOG_STATUS, getPost, listTags, savePost, type BlogTag } from '@/api/bl
 import { toastError, showToast, showConfirm } from '@/utils/ui';
 import { navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
+import { toFileUrl } from '@/utils/format';
 
 const postId = ref('');
 const submitting = ref(false);

@@ -55,10 +55,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { listPosts, listTags, type BlogTag } from '@/api/blog';
 import { usePagedList } from '@/composables/use-paged-list';
+import { useUsersStore } from '@/stores/users';
 import { navigateTo } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { toastError } from '@/utils/ui';
@@ -70,6 +71,8 @@ const keywordInput = ref('');
 const keyword = ref('');
 const activeTagId = ref('');
 
+const users = useUsersStore();
+
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList((pageIndex, pageSize) =>
   listPosts({
     pageIndex,
@@ -78,6 +81,9 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
     tagId: activeTagId.value || undefined,
   })
 );
+
+// 整页作者 ID 合并成一次批量查询，卡片只负责展示。
+watch(items, (list) => users.ensure(list.map((post) => post.authorId)), { immediate: true });
 
 async function reload(): Promise<void> {
   await load(true).catch(() => undefined);

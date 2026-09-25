@@ -20,14 +20,21 @@
 
 <script setup lang="ts">
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
+import { ref, watch } from 'vue';
 import { deletePost, listPosts } from '@/api/blog';
 import { usePagedList } from '@/composables/use-paged-list';
-import { currentUserId, requireLogin } from '@/utils/auth-guard';import { navigateTo } from '@/utils/navigate';
+import { useUsersStore } from '@/stores/users';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
+
+const users = useUsersStore();
 
 const { items, state, errorText, loadingMore, finished, load, loadMore, replaceItems } = usePagedList(
   (pageIndex, pageSize) => listPosts({ pageIndex, pageSize, authorId: currentUserId() })
 );
+
+watch(items, (list) => users.ensure(list.map((post) => post.authorId)), { immediate: true });
 
 async function reload(): Promise<void> {
   await load(true).catch(() => undefined);

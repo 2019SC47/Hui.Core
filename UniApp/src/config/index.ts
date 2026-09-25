@@ -15,6 +15,7 @@ export const STORAGE_KEYS = {
   accessTokenExpiresAt: 'aster:access-token-expires-at',
   refreshTokenExpiresAt: 'aster:refresh-token-expires-at',
   account: 'aster:account',
+  userId: 'aster:user-id',
 } as const;
 
 /** 列表分页大小，与各列表页保持一致。 */
@@ -26,6 +27,8 @@ export const API_PATHS = {
   refreshToken: '/api/v1/auth/refresh',
   // Core Storage 模块未实现，上传地址待定
   upload: '/api/v1/file/upload',
+  profile: '/api/v1/profile',
+  usersBatch: '/api/v1/users/batch',
   blog: {
     posts: '/api/v1/blog/posts',
     post: (id: string) => `/api/v1/blog/posts/${id}`,

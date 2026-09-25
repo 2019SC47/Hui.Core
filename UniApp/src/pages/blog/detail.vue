@@ -8,14 +8,20 @@
     >
       <view v-if="post" class="detail__body">
         <view class="article">
+          <view class="article__author">
+            <user-avatar :user-id="post.authorId" :size="68" />
+            <view class="article__author-info">
+              <text class="article__author-name">{{ users.nameOf(post.authorId) }}</text>
+              <text class="article__author-time">{{ timeAgo(post.publishedAt ?? post.createdAt) }}</text>
+            </view>
+          </view>
           <text class="article__title">{{ post.title }}</text>
           <view class="article__meta">
-            <text>{{ timeAgo(post.publishedAt ?? post.createdAt) }}</text>
             <text>{{ post.viewCount }} 阅读</text>
             <text>{{ post.likeCount }} 点赞</text>
             <text v-if="post.status !== 1" class="article__draft">草稿</text>
           </view>
-          <image v-if="post.cover" class="article__cover" :src="post.cover" mode="widthFix" />
+          <image v-if="post.cover" class="article__cover" :src="toFileUrl(post.cover)" mode="widthFix" />
           <view class="article__content">
             <text v-for="(paragraph, index) in paragraphs" :key="index" class="article__p">{{
               paragraph
@@ -41,12 +47,15 @@
 
           <view v-for="thread in threads" :key="thread.id" class="comment">
             <view class="comment__row" @tap="replyTo(thread)">
-              <view class="comment__who">
-                <text class="comment__user">{{ userLabel(thread.userId) }}</text>
-                <text class="comment__time">{{ timeAgo(thread.createdAt) }}</text>
-                <text v-if="isMine(thread.userId)" class="comment__del" @tap.stop="removeComment(thread)">删除</text>
+              <user-avatar class="comment__avatar" :user-id="thread.userId" :size="56" />
+              <view class="comment__main">
+                <view class="comment__who">
+                  <text class="comment__user">{{ users.nameOf(thread.userId) }}</text>
+                  <text class="comment__time">{{ timeAgo(thread.createdAt) }}</text>
+                  <text v-if="isMine(thread.userId)" class="comment__del" @tap.stop="removeComment(thread)">删除</text>
+                </view>
+                <text class="comment__content">{{ thread.content }}</text>
               </view>
-              <text class="comment__content">{{ thread.content }}</text>
             </view>
 
             <view v-if="thread.replies.length" class="comment__replies">
@@ -56,13 +65,20 @@
                 class="comment__reply"
                 @tap="replyTo(reply, thread)"
               >
-                <view class="comment__who">
-                  <text class="comment__user">{{ userLabel(reply.userId) }}</text>
-                  <text v-if="reply.replyUserId" class="comment__at">回复 {{ userLabel(reply.replyUserId) }}</text>
-                  <text class="comment__time">{{ timeAgo(reply.createdAt) }}</text>
-                  <text v-if="isMine(reply.userId)" class="comment__del" @tap.stop="removeComment(reply)">删除</text>
+                <user-avatar class="comment__avatar" :user-id="reply.userId" :size="44" />
+                <view class="comment__main">
+                  <view class="comment__who">
+                    <text class="comment__user">{{ users.nameOf(reply.userId) }}</text>
+                    <text v-if="reply.replyUserId" class="comment__at">
+                      回复 {{ users.nameOf(reply.replyUserId) }}
+                    </text>
+                    <text class="comment__time">{{ timeAgo(reply.createdAt) }}</text>
+                    <text v-if="isMine(reply.userId)" class="comment__del" @tap.stop="removeComment(reply)">
+                      删除
+                    </text>
+                  </view>
+                  <text class="comment__content">{{ reply.content }}</text>
                 </view>
-                <text class="comment__content">{{ reply.content }}</text>
               </view>
             </view>
           </view>
@@ -126,7 +142,8 @@ import {
 import { navigateBack, navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
-import { timeAgo, userLabel } from '@/utils/format';
+import { useUsersStore } from '@/stores/users';
+import { timeAgo, toFileUrl } from '@/utils/format';
 import type { ListState } from '@/composables/use-paged-list';
 
 interface CommentThread extends BlogComment {
@@ -144,11 +161,13 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
 
+const users = useUsersStore();
+
 const isAuthor = computed(() => Boolean(post.value?.authorId) && post.value?.authorId === currentUserId());
 
 const paragraphs = computed(() => post.value?.content.split(/\n{2,}/).filter(Boolean) ?? []);
 
-const replyLabel = computed(() => (replyTarget.value ? userLabel(replyTarget.value.userId) : ''));
+const replyLabel = computed(() => (replyTarget.value ? users.nameOf(replyTarget.value.userId) : ''));
 
 const threads = computed<CommentThread[]>(() => {
   const byId = new Map(comments.value.map((item) => [item.id, item]));
@@ -173,6 +192,20 @@ const threads = computed<CommentThread[]>(() => {
   return roots.map((root) => ({ ...root, replies: replies.get(root.id) ?? [] }));
 });
 
+/** 作者与评论人的昵称头像按一次批量请求获取；已查过的 ID 由缓存拦下。 */
+function ensureUsers(): void {
+  const ids: Array<string | undefined> = [];
+  if (post.value) {
+    ids.push(post.value.authorId);
+  }
+
+  comments.value.forEach((item) => {
+    ids.push(item.userId, item.replyUserId);
+  });
+
+  users.ensure(ids);
+}
+
 async function loadAll(): Promise<void> {
   state.value = 'loading';
   try {
@@ -182,6 +215,8 @@ async function loadAll(): Promise<void> {
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = post.value ? 'ready' : 'error';
+  } finally {
+    ensureUsers();
   }
 }
 
@@ -256,6 +291,7 @@ async function submitComment(): Promise<void> {
     clearReply();
     inputFocused.value = false;
     comments.value = await listComments(postId.value);
+    ensureUsers();
     showToast('评论成功');
   } catch (error) {
     toastError(error, '评论失败');
@@ -341,6 +377,30 @@ onLoad((query) => {
 .article {
   padding: $hui-spacing-base;
   background: $hui-bg-color;
+
+  &__author {
+    display: flex;
+    align-items: center;
+    margin-bottom: $hui-spacing-sm;
+  }
+
+  &__author-info {
+    display: flex;
+    flex-direction: column;
+    margin-left: 16rpx;
+  }
+
+  &__author-name {
+    font-size: $hui-font-size-base;
+    font-weight: 500;
+    color: $hui-text-color;
+  }
+
+  &__author-time {
+    margin-top: 4rpx;
+    font-size: 22rpx;
+    color: $hui-text-color-placeholder;
+  }
 
   &__title {
     font-size: 44rpx;
@@ -461,7 +521,17 @@ onLoad((query) => {
   border-top: 2rpx solid $hui-bg-color-page;
 
   &__row {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+  }
+
+  &__avatar {
+    margin-right: 16rpx;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
   }
 
   &__who {
@@ -510,6 +580,8 @@ onLoad((query) => {
   }
 
   &__reply {
+    display: flex;
+    align-items: flex-start;
     padding: 8rpx 0;
   }
 }

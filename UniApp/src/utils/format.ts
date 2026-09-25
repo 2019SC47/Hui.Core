@@ -1,7 +1,17 @@
+import { API_BASE_URL } from '@/config';
+
+/** Core 返回的文件地址是站内相对路径，小程序 image 组件只认绝对地址。 */
+export function toFileUrl(url?: string): string {
+  if (!url) {
+    return '';
+  }
+
+  return /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url}`;
+}
+
 function pad(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
-
 function toDate(value?: string): Date | null {
   if (!value) {
     return null;
@@ -50,9 +60,4 @@ export function timeAgo(value?: string): string {
   }
 
   return `${date.getMonth() + 1}-${pad(date.getDate())}`;
-}
-
-/** Core 的用户展示字段（昵称/头像）未提供，先用账号标识占位。 */
-export function userLabel(userId: string): string {
-  return userId ? `用户 ${userId.slice(0, 6)}` : '匿名用户';
 }

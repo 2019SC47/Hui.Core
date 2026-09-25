@@ -7,21 +7,30 @@
         <text v-for="tag in post.tags" :key="tag.id" class="post-card__tag">{{ tag.name }}</text>
       </view>
       <view class="post-card__meta">
-        <text>{{ timeAgo(post.publishedAt ?? post.createdAt ?? '') }}</text>
-        <text>{{ post.viewCount }} 阅读</text>
-        <text>{{ post.commentCount }} 评论</text>
-        <text>{{ post.likeCount }} 点赞</text>
+        <view class="post-card__who">
+          <user-avatar class="post-card__avatar" :user-id="post.authorId" :size="40" />
+          <text class="post-card__author">{{ users.nameOf(post.authorId) }}</text>
+        </view>
+        <view class="post-card__stats">
+          <text>{{ timeAgo(post.publishedAt ?? post.createdAt ?? '') }}</text>
+          <text>{{ post.viewCount }} 阅读</text>
+          <text>{{ post.commentCount }} 评论</text>
+          <text>{{ post.likeCount }} 点赞</text>
+        </view>
       </view>
     </view>
-    <image v-if="post.cover" class="post-card__cover" :src="post.cover" mode="aspectFill" />
+    <image v-if="post.cover" class="post-card__cover" :src="toFileUrl(post.cover)" mode="aspectFill" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { timeAgo } from '@/utils/format';
+import { timeAgo, toFileUrl } from '@/utils/format';
+import { useUsersStore } from '@/stores/users';
 import type { BlogPost } from '@/api/blog';
 
 defineProps<{ post: BlogPost }>();
+
+const users = useUsersStore();
 
 const emit = defineEmits<{
   open: [id: string];
@@ -79,11 +88,37 @@ const emit = defineEmits<{
 
   &__meta {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     margin-top: 12rpx;
+  }
+
+  &__who {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-right: $hui-spacing-sm;
+  }
+
+  &__avatar {
+    margin-right: 10rpx;
+  }
+
+  &__author {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 22rpx;
+    color: $hui-text-color-secondary;
+  }
+
+  &__stats {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
 
     text {
-      margin-right: 24rpx;
+      margin-left: 24rpx;
       font-size: 22rpx;
       color: $hui-text-color-placeholder;
     }

@@ -1,8 +1,12 @@
 <template>
   <view class="page">
     <view class="profile">
-      <text class="profile__name">{{ authStore.account || '未登录' }}</text>
-      <text class="profile__meta">{{ authStore.isLogin ? '会话有效' : '本地没有可用会话' }}</text>
+      <user-avatar v-if="authStore.isLogin" :user-id="authStore.userId" :size="108" />
+      <view class="profile__info">
+        <text class="profile__name">{{ displayName }}</text>
+        <text class="profile__meta">{{ displayMeta }}</text>
+      </view>
+      <text v-if="authStore.isLogin" class="profile__edit" @tap="goProfileEdit">编辑资料</text>
     </view>
 
     <view class="nav">
@@ -30,10 +34,6 @@
         <text class="panel__value">{{ formatTime(authStore.refreshTokenExpiresAt) }}</text>
       </view>
       <view class="panel__row">
-        <text class="panel__label">当前用户</text>
-        <text class="panel__value">{{ authStore.userId ? userLabel(authStore.userId) : '未登录' }}</text>
-      </view>
-      <view class="panel__row">
         <text class="panel__label">环境</text>
         <text class="panel__value">{{ ENV_NAME }}</text>
       </view>
@@ -57,20 +57,49 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { onShow } from '@dcloudio/uni-app';
 import { API_BASE_URL, ENV_NAME } from '@/config';
+import { getProfile, type UserProfile } from '@/api/user';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
+import { useUsersStore } from '@/stores/users';
 import { LOGIN_PAGE, navigateTo } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { maskToken } from '@/utils/token';
-import { userLabel } from '@/utils/format';
 import { showConfirm, showToast } from '@/utils/ui';
 
 const authStore = useAuthStore();
+const users = useUsersStore();
 const refreshing = ref(false);
+const profile = ref<UserProfile | null>(null);
 const minePagePath = '/pages/mine/mine';
 
 const accessTokenMask = computed(() => maskToken(authStore.accessToken));
+
+const displayName = computed(() => profile.value?.nickname || authStore.account || '未登录');
+
+const displayMeta = computed(() => {
+  if (!authStore.isLogin) {
+    return '本地没有可用会话';
+  }
+
+  return profile.value?.bio || `@${profile.value?.account || authStore.account}`;
+});
+
+async function loadProfile(): Promise<void> {
+  try {
+    const result = await getProfile();
+    profile.value = result;
+    users.merge({
+      id: result.userId,
+      account: result.account,
+      nickname: result.nickname,
+      avatar: result.avatar,
+    });
+  } catch {
+    profile.value = null;
+  }
+}
 
 function formatTime(millis: number): string {
   if (!millis) {
@@ -93,6 +122,12 @@ function goMyPosts(): void {
   }
 }
 
+function goProfileEdit(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/profile/edit');
+  }
+}
+
 function goDiagnose(): void {
   navigateTo('/pages/index/index');
 }
@@ -112,8 +147,16 @@ async function onLogout(): Promise<void> {
   }
 
   authStore.logout();
+  profile.value = null;
   showToast('已退出登录');
 }
+
+/** 编辑资料返回后要立刻看到新的昵称头像，所以每次显示都重新拉。 */
+onShow(() => {
+  if (authStore.isLogin) {
+    void loadProfile();
+  }
+});
 </script>
 
 <style lang="scss" scoped>
@@ -122,10 +165,18 @@ async function onLogout(): Promise<void> {
 }
 
 .profile {
+  display: flex;
+  align-items: center;
   padding: $hui-spacing-lg;
   margin-bottom: $hui-spacing-base;
   background-color: $hui-bg-color;
   border-radius: $hui-radius-base;
+
+  &__info {
+    flex: 1;
+    min-width: 0;
+    margin-left: $hui-spacing-base;
+  }
 
   &__name {
     display: block;
@@ -138,6 +189,15 @@ async function onLogout(): Promise<void> {
     margin-top: $hui-spacing-sm;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
+  }
+
+  &__edit {
+    margin-left: $hui-spacing-sm;
+    padding: 10rpx 24rpx;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary;
+    background: $hui-color-primary-light;
+    border-radius: $hui-radius-sm;
   }
 }
 

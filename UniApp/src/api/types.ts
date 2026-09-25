@@ -49,6 +49,8 @@ export class ApiError extends Error {
 
 /** 对应 Core 的 TokenDto；refreshToken 每次刷新后会轮换，旧值立即失效。 */
 export interface AuthTokens {
+  /** 当前用户 Id，由服务端返回，客户端不再解析 JWT 声明。 */
+  userId: string;
   tokenType: string;
   accessToken: string;
   /** Access Token 有效秒数。 */

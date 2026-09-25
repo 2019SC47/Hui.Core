@@ -26,10 +26,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   function applyTokens(tokens: AuthTokens, loginAccount?: string): void {
     saveSession(tokens, loginAccount);
+    userId.value = tokens.userId;
     accessToken.value = tokens.accessToken;
     accessTokenExpiresAt.value = Date.now() + tokens.expiresIn * 1000;
     refreshTokenExpiresAt.value = Date.parse(tokens.refreshTokenExpiresAt);
-    userId.value = getUserId();
 
     if (loginAccount) {
       account.value = loginAccount;

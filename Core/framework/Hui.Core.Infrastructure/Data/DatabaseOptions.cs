@@ -1,0 +1,9 @@
+namespace Hui.Core.Infrastructure.Data;
+
+public sealed class DatabaseOptions
+{
+    public const string SectionName = "Database";
+
+    public string ConnectionString { get; set; } = string.Empty;
+}
+

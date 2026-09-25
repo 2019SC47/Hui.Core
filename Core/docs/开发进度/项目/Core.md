@@ -5,7 +5,7 @@
 - 内部组织员工认证第一版：`sys_department / sys_employee`、两步组织登录、内部 Token。
 - `/api/v1/admin/**` 强制 `Platform=internal`。
 - 纯动态多语言第一版。
-- Storage：`file_storage + file_relation`。
+- Storage：`file_storage + file_relation`，默认 FTP 真实上传 / 下载接口已落地。
 - CloudDisk：完全独立 `disk_entry` 第一版。
 - System Config：`sys_config`。
 - Blacklist：`sys_blacklist + social_block`，已接登录、Refresh、好友申请和私聊。
@@ -22,8 +22,13 @@
 - Forum：增加 `forum_board_manager`，版主可维护本版主题和回复；社区公告首版复用置顶主题。
 - Game：第一版模块已接入 Host，包含游戏资料、平台映射、用户关注和 Steam 目录定时同步。
 - Job：新增 `game.steam.catalog.sync`，默认关闭；设置 `Game:Steam:ApiKey` 后启用。
-- SQL：`020_social_follow_member_growth.sql`、`021_game.sql` 已升级本机 `aster`。
-- 推荐算法完成第一版设计，后续独立 Recommend 模块实施。
+- Recommend：第一版模块已接入 Host，包含统一内容索引、批量行为事件、首页 Feed、隐藏内容、关注作者和近期兴趣加权。
+- Blog / Forum / Space 已接推荐索引同步，历史公开内容由 022 自动回填。
+- SQL：`020_social_follow_member_growth.sql`、`021_game.sql`、`022_recommend.sql` 已升级本机 `aster`。
+- Storage 用户端：`POST /api/v1/storage/files`、`GET /api/v1/storage/files/{id}/content`；公开文件可匿名读取，私有文件仅上传者读取。
+- Storage 默认 FTP 配置：`Storage:Ftp:*`，最大上传大小默认 200 MB；文件 SHA-256 在上传过程中计算。
+- SQL：新增 `023_storage_upload.sql` 增加 `file_storage.is_public`。本轮 DbInit 因本机 NuGet assets `path1` 问题未执行成功，数据库升级待环境恢复后补跑。
+- Game 设计文档已加入 Nexus Mods V3 同步方案，后续复用 Job / Quartz 做本地增量同步。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

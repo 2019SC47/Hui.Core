@@ -34,6 +34,14 @@ System 模块的 ABP Conventional Controller 当前统一配置为 `v1`，因此
 
 允许来源通过 Host 的 `Cors:Origins` 配置。
 
+当前默认来源：
+
+- `http://localhost:5173`：Web / AdminWeb 开发。
+- `http://localhost:1841`：ExtJS 开发（仅 Development 配置）。
+- `aster://app`：Electron 打包态渲染进程（自定义协议加载 dist，origin 固定）。
+
+Electron / WPF 等桌面客户端在开发态仍走各自的本地代理，不需要新增来源；打包态必须放行实际 origin。
+
 不在代码中使用 `AllowAnyOrigin + AllowCredentials`。
 
 ## Health

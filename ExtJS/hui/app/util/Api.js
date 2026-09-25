@@ -6,6 +6,37 @@ Ext.define('Hui.util.Api', {
     // 由 Application 注入，会话失效时退回登录视图
     onUnauthorized: Ext.emptyFn,
 
+    // 免鉴权端点：登录两步、刷新、公开配置与多语言下发
+    anonymousRe: /(internal\/auth|auth\/login|auth\/refresh|config\/public|i18n\/)/,
+
+    absUrl: function (path) {
+        return window.AppConfig.auth.baseUrl + path;
+    },
+
+    /**
+     * 给 Ext.Ajax 挂全局钩子，让官方 store proxy 与 Hui.util.Api 共用同一套鉴权语义：
+     * 请求带 Bearer，401 直接判定会话失效。刷新续期只对 Hui.util.Api 的调用链生效，
+     * 列表加载途中遇到过期就退回登录，用户重登后条件仍在，不做静默重放。
+     */
+    attachAjaxHook: function () {
+        var me = this;
+
+        Ext.Ajax.on('beforerequest', function (conn, options) {
+            var token = Hui.util.Session.getAccessToken();
+
+            if (token && !me.anonymousRe.test(options.url || '')) {
+                options.headers = Ext.apply({}, options.headers);
+                options.headers.Authorization = 'Bearer ' + token;
+            }
+        }, me);
+
+        Ext.Ajax.on('requestexception', function (conn, response, options) {
+            if (response.status === 401 && !me.anonymousRe.test(options.url || '')) {
+                me.expireSession();
+            }
+        }, me);
+    },
+
     /**
      * 唯一请求出口，返回 Promise。
      * options: { url, method, data, noAuth }，url 为 internal/auth/login 这类相对路径；
@@ -48,7 +79,8 @@ Ext.define('Hui.util.Api', {
                 headers: headers,
                 jsonData: options.data,
                 success: function (response) {
-                    resolve(Ext.decode(response.responseText));
+                    // Core 的删除端点返回 204 空 body
+                    resolve(response.responseText ? Ext.decode(response.responseText) : null);
                 },
                 failure: function (response) {
                     reject(me.buildError(response));

@@ -1,13 +1,74 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Storage.Entities;
+using Microsoft.Extensions.Options;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Storage.Files;
 
-public sealed class StorageService(ISqlSugarClient db) : ITransientDependency
+public sealed class StorageService(
+    ISqlSugarClient db,
+    FtpStorageClient ftp,
+    IOptions<StorageFtpOptions> ftpOptions) : ITransientDependency
 {
+    private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
+
+    public async Task<FileStorageDto> UploadAsync(
+        Stream content,
+        string originalName,
+        string? contentType,
+        long fileSize,
+        bool isPublic,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (fileSize <= 0) throw new UserFriendlyException("文件不能为空。");
+        var maxBytes = Math.Max(1, _ftpOptions.MaxFileSizeMb) * 1024L * 1024L;
+        if (fileSize > maxBytes)
+            throw new UserFriendlyException($"文件不能超过 {_ftpOptions.MaxFileSizeMb} MB。");
+
+        var safeName = Path.GetFileName(originalName?.Trim());
+        if (string.IsNullOrWhiteSpace(safeName)) throw new UserFriendlyException("文件名不能为空。");
+
+        var uploaded = await ftp.UploadAsync(content, safeName, cancellationToken);
+        var id = IdGenerator.New();
+        var now = DateTime.UtcNow;
+        try
+        {
+            var entity = new FileStorage
+            {
+                Id = id,
+                OriginalName = safeName,
+                StoredName = uploaded.StoredName,
+                Extension = Path.GetExtension(safeName).TrimStart('.').ToLowerInvariant(),
+                ContentType = string.IsNullOrWhiteSpace(contentType) ? null : contentType.Trim(),
+                FileSize = fileSize,
+                FileHash = uploaded.FileHash,
+                FtpServerCode = uploaded.ServerCode,
+                FtpPath = uploaded.FtpPath,
+                IsPublic = isPublic,
+                CreatedBy = userId,
+                CreatedAt = now
+            };
+            await db.Insertable(entity).ExecuteCommandAsync();
+            return ToDto(entity);
+        }
+        catch
+        {
+            await ftp.DeleteAsync(uploaded.FtpPath, uploaded.StoredName);
+            throw;
+        }
+    }
+
+    public async Task<FileStorage> GetFileAsync(Guid id)
+    {
+        var file = await db.Queryable<FileStorage>().FirstAsync(x => x.Id == id);
+        return file ?? throw new UserFriendlyException("文件不存在。");
+    }
+
+    public Task<Stream> OpenReadAsync(FileStorage file) => ftp.OpenReadAsync(file.FtpPath, file.StoredName);
+
     public async Task<Guid> RegisterPhysicalFileAsync(RegisterPhysicalFileInput input, Guid? userId)
     {
         if (string.IsNullOrWhiteSpace(input.OriginalName) ||
@@ -28,6 +89,7 @@ public sealed class StorageService(ISqlSugarClient db) : ITransientDependency
             FileHash = input.FileHash?.Trim(),
             FtpServerCode = input.FtpServerCode.Trim(),
             FtpPath = input.FtpPath.Trim(),
+            IsPublic = input.IsPublic,
             CreatedBy = userId,
             CreatedAt = DateTime.UtcNow
         }).ExecuteCommandAsync();
@@ -102,6 +164,8 @@ public sealed class StorageService(ISqlSugarClient db) : ITransientDependency
         FileHash = file.FileHash,
         FtpServerCode = file.FtpServerCode,
         FtpPath = file.FtpPath,
+        IsPublic = file.IsPublic,
+        ContentUrl = $"/api/v1/storage/files/{file.Id}/content",
         CreatedAt = file.CreatedAt
     };
 }

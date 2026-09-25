@@ -105,7 +105,8 @@ var upgradeScripts = new[]
     "019_member.sql",
     "020_social_follow_member_growth.sql",
     "021_game.sql",
-    "022_recommend.sql"
+    "022_recommend.sql",
+    "023_storage_upload.sql"
 };
 
 var scripts = tableCount == 0

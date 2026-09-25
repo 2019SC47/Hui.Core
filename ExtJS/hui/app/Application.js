@@ -25,6 +25,7 @@ Ext.define('Hui.Application', {
         var me = this;
 
         Hui.util.Theme.apply();
+        Hui.util.Api.attachAjaxHook();
 
         Hui.util.Api.onUnauthorized = function () {
             me.showLogin();

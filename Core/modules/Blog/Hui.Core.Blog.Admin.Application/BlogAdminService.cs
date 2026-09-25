@@ -1,6 +1,8 @@
 using Hui.Core.Blog.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -68,6 +70,33 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             })
             .Where(x => x.Id == id)
             .ExecuteCommandAsync();
+
+        var recommendItem = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == id)
+            .FirstAsync();
+        if (status == BlogPostStatus.Published && recommendItem == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Blog,
+                ContentId = post.Id,
+                AuthorId = post.AuthorId,
+                PublishedAt = publishedAt ?? DateTime.UtcNow,
+                Enabled = true
+            }).ExecuteCommandAsync();
+        }
+        else if (recommendItem != null)
+        {
+            await db.Updateable<RecommendItem>()
+                .SetColumns(x => new RecommendItem
+                {
+                    Enabled = status == BlogPostStatus.Published,
+                    UpdatedAt = DateTime.UtcNow
+                })
+                .Where(x => x.Id == recommendItem.Id)
+                .ExecuteCommandAsync();
+        }
     }
 
     public async Task DeletePostAsync(Guid id)
@@ -75,6 +104,9 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == id)
+                .ExecuteCommandAsync();
             await db.Deleteable<BlogComment>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == id).ExecuteCommandAsync();

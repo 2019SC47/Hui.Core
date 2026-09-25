@@ -677,6 +677,19 @@ let systemMenus: MenuItem[] = [
     enabled: true,
     children: [
       {
+        id: 'm-workflow-designer',
+        parentId: 'm-workflow',
+        systemCode: 'Admin',
+        name: '流程编排与设计',
+        code: 'workflow:designer',
+        route: '/workflow/designer',
+        component: 'workflow/designer/index',
+        icon: 'Share',
+        sort: 1,
+        visible: true,
+        enabled: true
+      },
+      {
         id: 'm-workflow-todo',
         parentId: 'm-workflow',
         systemCode: 'Admin',
@@ -685,7 +698,7 @@ let systemMenus: MenuItem[] = [
         route: '/workflow/todo',
         component: 'workflow/todo/index',
         icon: 'List',
-        sort: 1,
+        sort: 2,
         visible: true,
         enabled: true
       }

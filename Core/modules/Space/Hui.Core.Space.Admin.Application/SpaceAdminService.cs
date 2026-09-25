@@ -1,4 +1,6 @@
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -52,6 +54,9 @@ public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == id)
+                .ExecuteCommandAsync();
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == id).ExecuteCommandAsync();

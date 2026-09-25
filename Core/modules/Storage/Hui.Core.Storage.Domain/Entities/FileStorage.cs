@@ -14,6 +14,7 @@ public class FileStorage
     [SugarColumn(ColumnName = "file_hash", IsNullable = true)] public string? FileHash { get; set; }
     [SugarColumn(ColumnName = "ftp_server_code")] public string FtpServerCode { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "ftp_path")] public string FtpPath { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "is_public")] public bool IsPublic { get; set; }
     [SugarColumn(ColumnName = "created_by", IsNullable = true)] public Guid? CreatedBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
 }

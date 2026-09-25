@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.log
+.DS_Store
+
+# 根 .gitignore 全局忽略 .env 与 .env.*，这里放开非敏感的构建环境文件
+!/.env.example
+!/.env.development
+!/.env.production

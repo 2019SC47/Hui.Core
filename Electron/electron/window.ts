@@ -1,0 +1,219 @@
+import { BrowserWindow, app, protocol, screen, shell } from 'electron';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { getConfig, patchConfig } from './store';
+
+/** 打包态渲染进程地址；开发态由 scripts/dev.mjs 传入 Vite 开发服务器地址 */
+export const RENDERER_SCHEME = 'aster';
+export const RENDERER_URL = `${RENDERER_SCHEME}://app/index.html`;
+export const DEV_SERVER_URL = process.env.ASTER_DEV_SERVER_URL ?? '';
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.map': 'application/json; charset=utf-8',
+};
+
+let mainWindow: BrowserWindow | null = null;
+let quitting = false;
+
+export function getMainWindow(): BrowserWindow | null {
+  return mainWindow;
+}
+
+/** 托盘退出时需要区分“关闭到托盘”和真正退出 */
+export function markQuitting(): void {
+  quitting = true;
+}
+
+export function isQuitting(): boolean {
+  return quitting;
+}
+
+/** 生产环境用自定义协议加载 dist，渲染进程才有稳定 origin（aster://app）供 CORS 识别 */
+export function registerRendererProtocol(): void {
+  const distDir = path.join(app.getAppPath(), 'dist');
+  protocol.handle(RENDERER_SCHEME, (request) => {
+    const url = new URL(request.url);
+    if (url.host !== 'app') {
+      return new Response('Not Found', { status: 404 });
+    }
+    const relativePath = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+    const filePath = path.resolve(distDir, relativePath);
+    if (!filePath.startsWith(distDir)) {
+      return new Response('Forbidden', { status: 403 });
+    }
+    try {
+      const body = readFileSync(filePath);
+      return new Response(body, {
+        status: 200,
+        headers: { 'content-type': MIME_TYPES[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream' },
+      });
+    } catch {
+      return new Response('Not Found', { status: 404 });
+    }
+  });
+}
+
+function openExternal(url: string): void {
+  if (/^https?:\/\//i.test(url)) {
+    void shell.openExternal(url);
+  }
+}
+
+function restoreBounds(): { width: number; height: number; x?: number; y?: number } {
+  const { window } = getConfig();
+  const bounds: { width: number; height: number; x?: number; y?: number } = {
+    width: Math.max(window.width, 1000),
+    height: Math.max(window.height, 660),
+  };
+  if (window.x === null || window.y === null) {
+    return bounds;
+  }
+  const visible = screen.getAllDisplays().some((display) => {
+    const area = display.workArea;
+    const x = window.x as number;
+    const y = window.y as number;
+    return (
+      x >= area.x - 50 && y >= area.y - 50 && x < area.x + area.width - 50 && y < area.y + area.height - 50
+    );
+  });
+  if (visible) {
+    bounds.x = window.x;
+    bounds.y = window.y;
+  }
+  return bounds;
+}
+
+export function createMainWindow(): BrowserWindow {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    return mainWindow;
+  }
+
+  const config = getConfig();
+  const isMac = process.platform === 'darwin';
+  const window = new BrowserWindow({
+    ...restoreBounds(),
+    minWidth: 1000,
+    minHeight: 660,
+    show: false,
+    frame: false,
+    // macOS 无边框窗口仍保留交通灯，靠左侧留白避让
+    trafficLightPosition: isMac ? { x: 14, y: 14 } : undefined,
+    backgroundColor: config.theme.isDark ? '#111111' : '#f4f5f7',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      // 预加载脚本要引用 shared/ 契约模块，关闭沙箱；上下文隔离与禁用 Node 集成保持不变
+      sandbox: false,
+      spellcheck: false,
+    },
+  });
+
+  window.once('ready-to-show', () => {
+    if (config.window.maximized) {
+      window.maximize();
+    }
+    window.show();
+  });
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: 'deny' };
+  });
+
+  window.webContents.on('will-navigate', (event, url) => {
+    const allowed = DEV_SERVER_URL ? url.startsWith(DEV_SERVER_URL) : url.startsWith(`${RENDERER_SCHEME}://app`);
+    if (!allowed) {
+      event.preventDefault();
+      openExternal(url);
+    }
+  });
+
+  window.on('maximize', () => sendWindowState(true));
+  window.on('unmaximize', () => sendWindowState(false));
+
+  window.on('close', (event) => {
+    if (!quitting && getConfig().behavior.closeToTray) {
+      event.preventDefault();
+      window.hide();
+    }
+  });
+
+  window.on('closed', () => {
+    mainWindow = null;
+  });
+
+  let saveTimer: NodeJS.Timeout | null = null;
+  const saveBounds = () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+    }
+    saveTimer = setTimeout(() => {
+      if (!window || window.isDestroyed()) {
+        return;
+      }
+      const bounds = window.getNormalBounds();
+      patchConfig({
+        window: {
+          width: bounds.width,
+          height: bounds.height,
+          x: bounds.x,
+          y: bounds.y,
+          maximized: window.isMaximized(),
+        },
+      });
+    }, 500);
+  };
+  window.on('resize', saveBounds);
+  window.on('move', saveBounds);
+
+  if (DEV_SERVER_URL) {
+    void window.loadURL(DEV_SERVER_URL);
+  } else {
+    void window.loadURL(RENDERER_URL);
+  }
+
+  mainWindow = window;
+  return window;
+}
+
+function sendWindowState(maximized: boolean): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('aster:window:state-changed', maximized);
+  }
+}
+
+export function showMainWindow(): void {
+  const window = createMainWindow();
+  if (window.isMinimized()) {
+    window.restore();
+  }
+  window.show();
+  window.focus();
+}
+
+export function toggleMainWindow(): void {
+  const window = mainWindow;
+  if (window && !window.isDestroyed() && window.isVisible() && !window.isMinimized()) {
+    window.hide();
+    return;
+  }
+  showMainWindow();
+}

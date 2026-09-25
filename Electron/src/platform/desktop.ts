@@ -1,0 +1,160 @@
+/**
+ * 桌面能力门面：Electron 内走 preload 暴露的 window.aster，
+ * 浏览器里直接打开（vite dev 调试）时用 localStorage 与空实现兜底。
+ */
+import type {
+  DesktopAuthTokens,
+  DesktopConfig,
+  DesktopConfigPatch,
+  DesktopNotificationInput,
+  DesktopPlatform,
+} from '@shared/bridge';
+
+const BRIDGE = window.aster;
+const FALLBACK_CONFIG_KEY = 'aster:desktop-config';
+const FALLBACK_SECRET_KEY = 'aster:desktop-secrets';
+
+export const isDesktop = BRIDGE !== undefined;
+export const desktopPlatform: DesktopPlatform = BRIDGE?.platform ?? 'web';
+
+function defaultConfig(): DesktopConfig {
+  return {
+    apiOrigin: import.meta.env.VITE_DEFAULT_API_ORIGIN || 'http://localhost:5000',
+    lastAccount: '',
+    theme: { isDark: false, primary: '#fb7299' },
+    window: { width: 1280, height: 820, x: null, y: null, maximized: false },
+    behavior: { closeToTray: true, startAtLogin: false, notifications: true },
+  };
+}
+
+function readFallbackConfig(): DesktopConfig {
+  const fallback = defaultConfig();
+  try {
+    const raw = localStorage.getItem(FALLBACK_CONFIG_KEY);
+    if (!raw) {
+      return fallback;
+    }
+    const stored = JSON.parse(raw) as Partial<DesktopConfig>;
+    return {
+      apiOrigin: stored.apiOrigin || fallback.apiOrigin,
+      lastAccount: stored.lastAccount ?? '',
+      theme: { ...fallback.theme, ...stored.theme },
+      window: { ...fallback.window, ...stored.window },
+      behavior: { ...fallback.behavior, ...stored.behavior },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function loadConfig(): Promise<DesktopConfig> {
+  return BRIDGE ? await BRIDGE.config.get() : readFallbackConfig();
+}
+
+export async function patchConfig(patch: DesktopConfigPatch): Promise<DesktopConfig> {
+  if (BRIDGE) {
+    return await BRIDGE.config.patch(patch);
+  }
+  const current = readFallbackConfig();
+  const next: DesktopConfig = {
+    apiOrigin: patch.apiOrigin ? patch.apiOrigin.replace(/\/+$/, '') : current.apiOrigin,
+    lastAccount: patch.lastAccount ?? current.lastAccount,
+    theme: { ...current.theme, ...patch.theme },
+    window: { ...current.window, ...patch.window },
+    behavior: { ...current.behavior, ...patch.behavior },
+  };
+  localStorage.setItem(FALLBACK_CONFIG_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function loadTokens(): Promise<DesktopAuthTokens | null> {
+  if (BRIDGE) {
+    return await BRIDGE.auth.get();
+  }
+  const raw = localStorage.getItem(FALLBACK_SECRET_KEY);
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as DesktopAuthTokens;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveTokens(tokens: DesktopAuthTokens | null): Promise<void> {
+  if (BRIDGE) {
+    if (tokens) {
+      await BRIDGE.auth.save(tokens);
+    } else {
+      await BRIDGE.auth.clear();
+    }
+    return;
+  }
+  if (tokens) {
+    localStorage.setItem(FALLBACK_SECRET_KEY, JSON.stringify(tokens));
+  } else {
+    localStorage.removeItem(FALLBACK_SECRET_KEY);
+  }
+}
+
+export const appWindow = {
+  minimize: () => BRIDGE?.window.minimize(),
+  toggleMaximize: () => BRIDGE?.window.toggleMaximize(),
+  close: () => BRIDGE?.window.close(),
+  /** 浏览器下没有窗口控制，返回 null 表示不渲染自定义标题栏按钮 */
+  isMaximized: async () => (BRIDGE ? await BRIDGE.window.isMaximized() : false),
+  onStateChanged: (handler: (maximized: boolean) => void) => BRIDGE?.window.onStateChanged(handler) ?? (() => {}),
+};
+
+export async function applyNativeTheme(isDark: boolean): Promise<void> {
+  await BRIDGE?.theme.apply(isDark);
+}
+
+export async function setAutoStart(enabled: boolean): Promise<void> {
+  await BRIDGE?.system.setAutoStart(enabled);
+}
+
+export async function openExternal(url: string): Promise<void> {
+  if (BRIDGE) {
+    await BRIDGE.shell.openExternal(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener');
+}
+
+export async function showNotification(input: DesktopNotificationInput): Promise<void> {
+  if (BRIDGE) {
+    await BRIDGE.notification.show(input);
+    return;
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    new Notification(input.title, { body: input.body });
+  }
+}
+
+export function onNotificationClicked(handler: () => void): () => void {
+  return BRIDGE?.notification.onClicked(handler) ?? (() => {});
+}
+
+export async function setTrayBadge(count: number): Promise<void> {
+  await BRIDGE?.tray.setBadge(count);
+}
+
+export const clipboard = {
+  writeText: async (text: string) => {
+    if (BRIDGE) {
+      await BRIDGE.clipboard.writeText(text);
+      return;
+    }
+    await navigator.clipboard.writeText(text);
+  },
+};
+
+export async function pickDirectory(title?: string): Promise<string | null> {
+  return BRIDGE ? await BRIDGE.dialog.selectDirectory(title) : null;
+}
+
+export async function appInfo() {
+  return BRIDGE ? await BRIDGE.app.info() : null;
+}

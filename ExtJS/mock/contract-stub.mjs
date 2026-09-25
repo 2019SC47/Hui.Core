@@ -1,0 +1,246 @@
+/**
+ * 本地契约桩（不是交付物）：Core Host 在本机 restore 失败时，用 Node 起一个与
+ * Core 源码同契约的 HTTP 服务，让 ExtJS 前端能按真实 ajax 路径验证分页/CRUD/鉴权。
+ * 路由与响应结构对照：System.HttpApi/Controllers/*、Application.Contracts 各 DTO、
+ * framework/Hui.Core.Domain.Shared/Paging/{PageRequest,PageResult}.cs。
+ * Core Host 可用后直接停掉本进程并把 appconfig 指回 5000 即可。
+ *
+ * 运行：node ExtJS/mock/contract-stub.mjs [port]   默认 5000
+ */
+import http from 'node:http';
+
+const port = Number(process.argv[2] || 5000);
+const origin = 'http://localhost:1841';
+
+const users = [];
+for (let i = 1; i <= 58; i++) {
+    users.push({
+        id: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+        account: i === 1 ? 'hui' : `user${String(i).padStart(3, '0')}`,
+        loginName: i === 1 ? 'hui' : `user${String(i).padStart(3, '0')}`,
+        name: i === 1 ? '系统管理员' : `员工${i}`,
+        state: i % 7 === 0 ? 0 : 1,
+        lastLoginAt: i % 5 === 0 ? null : new Date(Date.now() - i * 36e5).toISOString(),
+        remark: i % 3 === 0 ? '批量建账号' : null
+    });
+}
+
+const orgs = [
+    { id: 'o-root', parentId: null, code: 'NBDL', name: '宁波港东南物流集团', type: '总公司', sort: 10, enabled: true, remark: null },
+    { id: 'o-tech', parentId: 'o-root', code: 'RD', name: '研发中心', type: '事业群', sort: 20, enabled: true, remark: null },
+    { id: 'o-ops', parentId: 'o-root', code: 'OPS', name: '东南供应链分公司', type: '分公司', sort: 30, enabled: true, remark: null },
+    { id: 'o-zs', parentId: null, code: 'ZS', name: '舟山港域作业分公司', type: '分公司', sort: 40, enabled: true, remark: null },
+    { id: 'o-zs-1', parentId: 'o-zs', code: 'ZS-OPS', name: '舟山作业部', type: '部门', sort: 10, enabled: true, remark: null }
+];
+
+const menus = [
+    {
+        id: 'm-sys', parentId: null, systemCode: 'extjs', code: 'system', name: '系统管理', route: 'sys',
+        component: null, icon: 'x-fa fa-cog', sort: 10, visible: true, enabled: true,
+        children: [
+            menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
+            menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40)
+        ]
+    },
+    {
+        id: 'm-demo', parentId: null, systemCode: 'extjs', code: 'demo', name: '演示', route: 'demo',
+        component: null, icon: 'x-fa fa-flask', sort: 90, visible: true, enabled: true,
+        children: [menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10)]
+    }
+];
+
+function menu(id, parentId, code, name, route, component, icon, sort) {
+    return { id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort, visible: true, enabled: true, children: [] };
+}
+
+const tickets = new Map();
+const tokens = new Map();
+
+function guid() {
+    return crypto.randomUUID();
+}
+
+function send(res, status, body, traceId) {
+    const text = body === null || body === undefined ? '' : JSON.stringify(body);
+    res.writeHead(status, {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Requested-With',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+        'Content-Type': status === 204 ? 'text/plain' : 'application/json; charset=utf-8',
+        'X-Trace-Id': traceId || guid()
+    });
+    res.end(text);
+}
+
+function problem(res, status, title, traceId) {
+    send(res, status, { type: 'https://tools.ietf.org/html/rfc9110', title, status, traceId: traceId || guid() }, traceId);
+}
+
+function readBody(req) {
+    return new Promise((resolve) => {
+        let raw = '';
+        req.on('data', (chunk) => (raw += chunk));
+        req.on('end', () => {
+            try {
+                resolve(raw ? JSON.parse(raw) : {});
+            } catch {
+                resolve({});
+            }
+        });
+    });
+}
+
+function internalUser(req) {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    return tokens.get(token) || null;
+}
+
+function page(list, query) {
+    const pageIndex = Number(query.pageIndex || 1);
+    const pageSize = Number(query.pageSize || 20);
+    return {
+        items: list.slice((pageIndex - 1) * pageSize, (pageIndex - 1) * pageSize + pageSize),
+        totalCount: list.length,
+        pageIndex,
+        pageSize
+    };
+}
+
+function pagedUsers(query) {
+    const keyword = (query.keyword || '').trim();
+    const state = query.state;
+    return users.filter((u) => {
+        if (keyword && !`${u.account}${u.loginName}${u.name}`.includes(keyword)) return false;
+        if (state !== undefined && state !== '' && Number(state) !== u.state) return false;
+        return true;
+    });
+}
+
+function upsertUser(body) {
+    if (!body.account || !body.name) {
+        return null;
+    }
+    if (body.id) {
+        const found = users.find((u) => u.id === body.id);
+        if (!found) return null;
+        Object.assign(found, {
+            account: body.account, loginName: body.loginName || body.account, name: body.name,
+            state: body.state ?? found.state, remark: body.remark ?? null
+        });
+        return found.id;
+    }
+    const created = {
+        id: guid(), account: body.account, loginName: body.loginName || body.account, name: body.name,
+        state: body.state ?? 1, lastLoginAt: null, remark: body.remark ?? null
+    };
+    users.unshift(created);
+    return created.id;
+}
+
+function upsertOrg(body) {
+    if (!body.code || !body.name) return null;
+    if (body.id) {
+        const found = orgs.find((o) => o.id === body.id);
+        if (!found) return null;
+        if (body.parentId === body.id) return 'SELF_PARENT';
+        Object.assign(found, {
+            parentId: body.parentId || null, code: body.code, name: body.name,
+            type: body.type ?? null, sort: body.sort ?? found.sort, enabled: body.enabled ?? true, remark: body.remark ?? null
+        });
+        return found.id;
+    }
+    const created = {
+        id: guid(), parentId: body.parentId || null, code: body.code, name: body.name,
+        type: body.type ?? null, sort: body.sort ?? 0, enabled: body.enabled ?? true, remark: body.remark ?? null
+    };
+    orgs.push(created);
+    return created.id;
+}
+
+const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, `http://localhost:${port}`);
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    const query = Object.fromEntries(url.searchParams.entries());
+
+    if (req.method === 'OPTIONS') return send(res, 204, null);
+
+    if (path === '/internal/auth/prepare' && req.method === 'POST') {
+        const body = await readBody(req);
+        if (body.account !== 'hui' || body.password !== '123456') return problem(res, 401, '账号或密码不正确');
+        const ticket = guid();
+        tickets.set(ticket, body.account);
+        return send(res, 200, {
+            loginTicket: ticket,
+            expiresAt: new Date(Date.now() + 5 * 60000).toISOString(),
+            organizations: [
+                { employeeId: 'e-1', orgId: 'o-root', orgName: '宁波港东南物流集团', topDeptId: 'd-1', topDeptName: '总部', deptId: 'd-1', deptName: '总部' },
+                { employeeId: 'e-2', orgId: 'o-zs', orgName: '舟山港域作业分公司', topDeptId: 'd-2', topDeptName: '舟山作业部', deptId: 'd-2', deptName: '舟山作业部' }
+            ]
+        });
+    }
+
+    if (path === '/internal/auth/login' && req.method === 'POST') {
+        const body = await readBody(req);
+        const account = tickets.get(body.loginTicket);
+        if (!account) return problem(res, 401, '登录票据无效或已过期');
+        tickets.delete(body.loginTicket);
+        const accessToken = guid();
+        tokens.set(accessToken, { account, orgId: body.orgId });
+        return send(res, 200, {
+            userId: 'u-1', platform: 'internal', employeeId: 'e-1', orgId: body.orgId,
+            topDeptId: 'd-1', deptId: 'd-1', tokenType: 'Bearer', accessToken, expiresIn: 3600,
+            refreshToken: guid(), refreshTokenExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString()
+        });
+    }
+
+    if (path === '/auth/refresh' && req.method === 'POST') {
+        return problem(res, 401, '桩未实现刷新，请重新登录');
+    }
+
+    if (path === '/admin/system/menus/my-tree') {
+        if (!internalUser(req)) return problem(res, 401, '未登录');
+        return send(res, 200, menus);
+    }
+
+    if (path.startsWith('/admin/system/')) {
+        if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
+
+        if (path === '/admin/system/users' && req.method === 'GET') {
+            return send(res, 200, page(pagedUsers(query), query));
+        }
+        if (path === '/admin/system/users/save' && req.method === 'POST') {
+            const id = upsertUser(await readBody(req));
+            if (!id) return problem(res, 400, '账号与姓名为必填项');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/users/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = users.findIndex((u) => u.id === id);
+            if (index < 0) return problem(res, 404, '用户不存在');
+            users.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/orgs' && req.method === 'GET') {
+            return send(res, 200, orgs);
+        }
+        if (path === '/admin/system/orgs/save' && req.method === 'POST') {
+            const id = upsertOrg(await readBody(req));
+            if (id === 'SELF_PARENT') return problem(res, 400, '上级组织不能选择自己');
+            if (!id) return problem(res, 400, '组织编码与名称为必填项');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/orgs/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = orgs.findIndex((o) => o.id === id);
+            if (index < 0) return problem(res, 404, '组织不存在');
+            if (orgs.some((o) => o.parentId === id)) return problem(res, 400, '存在下级组织，不能删除');
+            orgs.splice(index, 1);
+            return send(res, 204, null);
+        }
+    }
+
+    return problem(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);
+});
+
+server.listen(port, () => console.log(`contract stub on http://localhost:${port} (origin ${origin})`));

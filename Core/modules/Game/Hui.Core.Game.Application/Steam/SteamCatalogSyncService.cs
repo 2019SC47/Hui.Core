@@ -30,7 +30,7 @@ public sealed class SteamCatalogSyncService(
                 break;
             }
 
-            await SavePageAsync(page.Apps, cancellationToken);
+            await SavePageAsync(page.Apps);
             if (!page.HaveMoreResults)
             {
                 break;
@@ -45,13 +45,13 @@ public sealed class SteamCatalogSyncService(
         }
     }
 
-    private async Task SavePageAsync(List<SteamAppItem> apps, CancellationToken cancellationToken)
+    private async Task SavePageAsync(List<SteamAppItem> apps)
     {
         var now = DateTime.UtcNow;
         var externalIds = apps.Select(x => x.AppId.ToString()).Distinct().ToList();
         var platforms = await db.Queryable<GamePlatform>()
             .Where(x => x.Platform == GamePlatforms.Steam && externalIds.Contains(x.ExternalId))
-            .ToListAsync(cancellationToken);
+            .ToListAsync();
         var platformMap = platforms.ToDictionary(x => x.ExternalId);
 
         var existingGameIds = platforms.Select(x => x.GameId).Distinct().ToList();

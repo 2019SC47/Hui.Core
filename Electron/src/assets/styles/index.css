@@ -1,0 +1,135 @@
+:root {
+  /* Element Plus 主色与衍生色由 utils/theme.ts 在运行时写入，这里给出浅色默认值 */
+  --el-color-primary: #fb7299;
+  --el-color-primary-light-3: #fc8ba9;
+  --el-color-primary-light-5: #fda3ba;
+  --el-color-primary-light-7: #feb9ce;
+  --el-color-primary-light-8: #fec7da;
+  --el-color-primary-light-9: #fff0f5;
+  --el-color-primary-dark-2: #e26189;
+  --el-border-radius-base: 6px;
+
+  /* 桌面壳语义变量：左侧导航 + 内容面板 + 自定义标题栏 */
+  --bg-app: #f4f5f7;
+  --bg-rail: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-panel-subtle: #f7f8fa;
+  --bg-hover: rgba(0, 0, 0, 0.045);
+  --bg-active: rgba(251, 114, 153, 0.12);
+  --text-primary: #1a1c1f;
+  --text-regular: #5c6169;
+  --text-secondary: #91959c;
+  --text-placeholder: #b9bdc4;
+  --border-line: #e6e7eb;
+  --border-subtle: #f0f1f3;
+  --scrollbar-thumb: #d3d5da;
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.04);
+
+  --titlebar-height: 40px;
+  --rail-width: 68px;
+}
+
+html.dark {
+  --bg-app: #17181a;
+  --bg-rail: #1f2022;
+  --bg-panel: #222325;
+  --bg-panel-subtle: #1b1c1e;
+  --bg-hover: rgba(255, 255, 255, 0.07);
+  --bg-active: rgba(251, 114, 153, 0.2);
+  --text-primary: #e7e8ea;
+  --text-regular: #a5a9af;
+  --text-secondary: #82868c;
+  --text-placeholder: #5f6369;
+  --border-line: #303236;
+  --border-subtle: #2a2c2f;
+  --scrollbar-thumb: #3c3f43;
+  --shadow-panel: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family:
+    'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text-primary);
+  background: var(--bg-app);
+  /* 桌面客户端默认按应用处理，避免拖动时选中文本 */
+  user-select: none;
+}
+
+input,
+textarea,
+.selectable {
+  user-select: text;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 自定义标题栏：空白区域可拖动窗口，按钮必须声明 no-drag */
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.ellipsis-1 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ellipsis-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.page-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-line);
+  border-radius: 8px;
+}

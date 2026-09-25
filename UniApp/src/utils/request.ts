@@ -1,0 +1,156 @@
+import { API_BASE_URL, API_PATHS, REQUEST_TIMEOUT } from '@/config';
+import { ApiError, type AbpErrorResult, type AuthTokens, type ProblemDetails } from '@/api/types';
+import { clearSession, getAccessToken, getRefreshToken, isAccessTokenExpired, saveSession } from '@/utils/token';
+import { gotoLogin } from '@/utils/navigate';
+
+/** 微信小程序不支持 PATCH，方法集合按各端交集收敛。 */
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export interface RequestOptions {
+  url: string;
+  method?: HttpMethod;
+  /** GET 会作为查询参数发送，其他方法作为 JSON 请求体发送。 */
+  data?: Record<string, unknown>;
+  header?: Record<string, string>;
+  /** 登录、刷新等接口不携带已有 Token。 */
+  anonymous?: boolean;
+  timeout?: number;
+  /** 内部字段：本轮已做过预刷新或 401 重放，避免循环。 */
+  retried?: boolean;
+}
+
+function resolveUrl(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url}`;
+}
+
+function toApiError(statusCode: number, body: unknown, headerTraceId?: string): ApiError {
+  const problem = body as (ProblemDetails & AbpErrorResult) | null;
+  const message =
+    problem?.error?.message ||
+    problem?.error?.details ||
+    problem?.detail ||
+    problem?.title ||
+    `请求失败（HTTP ${statusCode}）`;
+  const traceId = headerTraceId || problem?.traceId;
+
+  return new ApiError(statusCode, message, problem?.error?.code, traceId);
+}
+
+function readTraceId(header: Record<string, unknown> | undefined): string | undefined {
+  if (!header) {
+    return undefined;
+  }
+
+  const matched = Object.keys(header).find((key) => key.toLowerCase() === 'x-trace-id');
+
+  return matched ? String(header[matched]) : undefined;
+}
+
+/**
+ * Refresh Token 由服务端轮换且旧值立即失效，同一时刻只允许一次刷新，
+ * 其余请求等待同一个结果。
+ */
+let refreshPromise: Promise<boolean> | null = null;
+
+export function refreshSession(): Promise<boolean> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = performRefresh().finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
+async function performRefresh(): Promise<boolean> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    return false;
+  }
+
+  try {
+    const tokens = await sendRequest<AuthTokens>(
+      { url: API_PATHS.refreshToken, method: 'POST', data: { refreshToken }, anonymous: true },
+      true
+    );
+
+    saveSession(tokens);
+    return true;
+  } catch (error) {
+    console.warn('[刷新 Token 失败]', error);
+    return false;
+  }
+}
+
+function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Promise<T> {
+  if (!skipAuthHandling && !options.anonymous && !options.retried && isAccessTokenExpired()) {
+    return refreshSession().then(() => sendRequest<T>({ ...options, retried: true }, skipAuthHandling));
+  }
+
+  const header: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...options.header,
+  };
+
+  if (!options.anonymous) {
+    const accessToken = getAccessToken();
+    if (accessToken) {
+      header.Authorization = `Bearer ${accessToken}`;
+    }
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    uni.request({
+      url: resolveUrl(options.url),
+      method: options.method ?? 'GET',
+      data: options.data,
+      header,
+      timeout: options.timeout ?? REQUEST_TIMEOUT,
+      dataType: 'json',
+      success: (response) => {
+        const traceId = readTraceId(response.header);
+
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          resolve(response.data as T);
+          return;
+        }
+
+        reject(toApiError(response.statusCode, response.data, traceId));
+      },
+      fail: (error) => {
+        const timedOut = Boolean(error.errMsg?.includes('timeout'));
+        reject(new ApiError(0, timedOut ? '请求超时，请稍后重试' : '网络异常，请检查网络'));
+      },
+    });
+  }).catch(async (error: unknown) => {
+    const canRefresh =
+      !skipAuthHandling && error instanceof ApiError && error.isUnauthorized && !options.retried;
+
+    if (!canRefresh) {
+      throw error;
+    }
+
+    if (await refreshSession()) {
+      return sendRequest<T>({ ...options, retried: true }, skipAuthHandling);
+    }
+
+    clearSession();
+    gotoLogin();
+    throw error;
+  });
+}
+
+/** 业务代码统一通过该方法访问后端，成功直接拿到 Core 返回的 DTO。 */
+export function request<T>(options: RequestOptions): Promise<T> {
+  return sendRequest<T>(options);
+}
+
+export function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+  return request<T>({ url, method: 'GET', data: params });
+}
+
+export function post<T>(url: string, data?: Record<string, unknown>): Promise<T> {
+  return request<T>({ url, method: 'POST', data });
+}

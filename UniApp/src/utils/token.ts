@@ -1,6 +1,7 @@
 import { STORAGE_KEYS, TOKEN_REFRESH_AHEAD_MS } from '@/config';
 import type { AuthTokens } from '@/api/types';
 import { readStorage, removeStorage, writeStorage } from '@/utils/storage';
+import { readUserId } from '@/utils/jwt';
 
 function readNumber(key: string): number {
   const value = Number(readStorage<string>(key, ''));
@@ -24,6 +25,11 @@ export function getRefreshToken(): string {
 
 export function getAccount(): string {
   return readStorage(STORAGE_KEYS.account, '');
+}
+
+/** 当前登录用户 Id，来自 Access Token 声明；未登录或解析失败返回空串。 */
+export function getUserId(): string {
+  return readUserId(getAccessToken());
 }
 
 export function getAccessTokenExpiresAt(): number {

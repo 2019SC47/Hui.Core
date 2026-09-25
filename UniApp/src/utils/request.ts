@@ -154,3 +154,7 @@ export function get<T>(url: string, params?: Record<string, unknown>): Promise<T
 export function post<T>(url: string, data?: Record<string, unknown>): Promise<T> {
   return request<T>({ url, method: 'POST', data });
 }
+
+export function del<T>(url: string): Promise<T> {
+  return request<T>({ url, method: 'DELETE' });
+}

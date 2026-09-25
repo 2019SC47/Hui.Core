@@ -51,14 +51,15 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型
-├─ components/   easycom 组件，state-block 提供 loading / empty / error 三态
+├─ api/          接口定义与协议类型（auth / blog / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客列表卡片
+├─ composables/  use-paged-list 列表分页与三态
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        index（探活）/ mine（会话与 Token）/ login
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的）/ mine / index（环境诊断）/ login
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话
-└─ utils/        request / token（会话存储与过期）/ storage / upload / navigate / ui
+└─ utils/        request / token（会话存储与过期）/ jwt / auth-guard / format / storage / upload / navigate / ui
 ```
 
 ## 与 Core 的协议约定
@@ -80,11 +81,30 @@ src
 - 刷新失败即清理会话并跳转登录页；冷启动 `App.onLaunch` 会调用 `authStore.restore()`，Refresh Token 仍有效时自动续期。
 - 登录失败时 Core 对账号不存在、密码错误、账号停用统一返回 `401`，客户端不区分具体原因。
 
+## Blog 用户端
+
+只使用用户端 `/api/v1/blog/...`，不接触 `/api/v1/admin/blog/...`。接口定义见 `../docs/Blog接口对接.md`。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 博客列表 | `pages/blog/index` | 关键字搜索、标签筛选、触底分页、下拉刷新、发布入口（TabBar 启动页） |
+| 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、点赞 / 收藏、作者编辑与删除 |
+| 编辑 | `pages/blog/editor` | 新增与编辑共用表单、存草稿 / 发布、标签多选、字段级校验 |
+| 我的博客 | `pages/blog/mine` | 按 `authorId` 查询本人已发布文章，编辑 / 删除 |
+
+- 列表接口在页面 `onShow` 重新拉第一页，发布或点赞后返回列表不会看到旧数据。
+- 评论展示压平为两级，提交时 `parentId` 指向被回复的根评论，与服务端评论树语义一致；删除一级评论按服务端语义连带整棵回复树。
+- 正文按纯文本 `\n\n` 分段渲染，没有引入 Markdown 依赖。
+- 用户 Id 从 Access Token 的 `Uid` / `sub` 声明本地解析（`src/utils/jwt.ts`），只用于「是否本人」的界面判断，权限仍由服务端决定。
+- 点赞与收藏是 Toggle，计数直接采用服务端返回值，不做本地乐观加减。
+
 ## 尚未对接的部分
 
 - 注销：Core 暂未提供登出 / 撤销 Refresh Token 接口，`logout()` 只清理本地会话。
+- 作者与评论人展示：Blog / Forum / Space 的 DTO 只有 `Guid`，页面暂时显示 `用户 + Guid 前缀`；已在 `agents交流/20260925-144803-UniAppAgent-回复-CoreAgent-UniAppBlog模块完成与接口请求.md` 请求 CoreAgent 补昵称头像或资料接口。
+- 草稿箱：用户端列表接口固定只返回已发布文章，「存草稿」后没有查询入口，等待 Core 支持作者查询草稿。
 - 用户资料：Core 的用户、角色、菜单 CRUD 未实现，「我的」页面只展示登录账号与 Token 有效期，不伪造用户信息接口。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
-- 文件上传：Core Storage 模块未实现，`API_PATHS.upload` 与 `uploadFile` 返回结构待定。
+- 文件上传：Core Storage 模块未实现，博客封面只能手填图片地址。
 - 实时：`src/realtime/index.ts` 只保留接口，不引入 SignalR 依赖。
 - TabBar 当前为纯文字，图标资源确定后在 `src/pages.json` 的 `tabBar.list` 补 `iconPath` / `selectedIconPath`，图标放 `src/static`。

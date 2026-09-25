@@ -1,5 +1,23 @@
 # API 基础约定
 
+## 版本
+
+公开 HTTP API 使用 URL 版本号：
+
+```text
+/api/v1/...
+```
+
+当前默认版本为 `v1`。
+
+- 版本只属于 HttpApi 暴露层，不进入 Domain。
+- ApplicationService 不为了版本复制业务逻辑。
+- 只有出现不兼容修改时才增加 `v2`。
+- 小字段增加、兼容性增强继续留在当前版本。
+- 不同时支持 Header / QueryString 等多套版本读取方式。
+
+System 模块的 ABP Conventional Controller 当前统一配置为 `v1`，因此自动接口路径从 `/api/app/...` 调整为 `/api/v1/...`。
+
 ## 返回
 
 成功接口直接返回 DTO / 分页 DTO，不再额外包一层统一 `Result<T>`。
@@ -45,4 +63,33 @@ Host 使用 Serilog 结构化日志。
 ## 反向代理
 
 Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker 反向代理场景。
+
+## 接口认证
+
+优先保证开发简单，不建立复杂 Policy / Permission Provider。
+
+- `[AllowAnonymous]`：无需登录。
+- `[Authorize]`：登录即可。
+- `[PermissionAuthorize]`：按当前请求的 HTTP Method + URL 查询 `sys_api_action`，再校验角色动态权限。
+- `[RoleAuthorize(FixedRoleCodes.Purchaser)]`：校验用户是否通过系统角色拥有指定固定角色。
+
+动态权限特性不传字符串，避免接口代码重复维护权限编码。
+
+接口 URL 权限未配置时默认拒绝访问。
+
+## 登录与 Token
+
+当前认证采用 JWT Access Token + Refresh Token：
+
+- `POST /api/v1/auth/login`：账号密码登录。
+- `POST /api/v1/auth/refresh`：使用 Refresh Token 换取一组新 Token。
+- 登录账号支持 `sys_user.account` 或 `sys_user.login_name`。
+- Access Token 默认 30 分钟，由 `Jwt:AccessTokenMinutes` 配置。
+- Refresh Token 默认 30 天，由 `Jwt:RefreshTokenDays` 配置。
+- Refresh Token 每次刷新后立即失效并轮换为新 Token。
+- Refresh Token 数据库只保存 SHA-256 Hash，不保存明文。
+- 密码 Hash 使用 ASP.NET Core Identity `PasswordHasher<SUser>`，不自行设计密码加密格式。
+- JWT 必须校验签名、Issuer、Audience 和有效期。
+
+JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / 环境变量提供。
 

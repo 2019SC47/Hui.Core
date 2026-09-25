@@ -1,6 +1,6 @@
 namespace Hui.Core.UnitOfWork;
 
-public interface IHuiUnitOfWork : IAsyncDisposable
+public interface IUnitOfWork : IAsyncDisposable
 {
     bool IsActive { get; }
 

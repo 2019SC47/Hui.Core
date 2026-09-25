@@ -20,7 +20,7 @@
 - [ ] 没有循环访问数据库。
 - [ ] 批量场景使用批量查询/写入。
 - [ ] 没有无理由使用原生 SQL。
-- [ ] 事务统一经过 `IHuiUnitOfWork`。
+- [ ] 事务统一经过 `IUnitOfWork`。
 - [ ] 没有同时用 SqlSugar / EF / Dapper 做同一件事。
 
 ## API

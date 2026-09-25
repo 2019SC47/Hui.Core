@@ -62,7 +62,11 @@ POST {baseUrl}auth/login
   4xx:  application/problem+json { title, status, traceId }
 ```
 
-未接入（后续阶段）：API Client 业务化、动态菜单、Grid/Form 示例、按钮权限、动态路由。
+未接入（后续阶段）：动态菜单、Grid/Form 示例、按钮权限、动态路由。见 `docs/开发路线.md`。
+
+登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
+背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，
+属公司项目资产，对外展示前必须替换。
 
 ## Ext JS 8 阻塞说明
 

@@ -76,7 +76,7 @@ public class HuiCoreInfrastructureModule : AbpModule
 
             return client;
         });
-        context.Services.AddScoped<IHuiUnitOfWork, HuiUnitOfWork>();
+        context.Services.AddScoped<IUnitOfWork, Data.UnitOfWork.UnitOfWork>();
 
         var cacheOptions = configuration
             .GetSection(CacheOptions.SectionName)

@@ -4,9 +4,9 @@ using SqlSugar;
 
 namespace Hui.Core.Infrastructure.Data.UnitOfWork;
 
-public sealed class HuiUnitOfWork(
+public sealed class UnitOfWork(
     ISqlSugarClient db,
-    ILogger<HuiUnitOfWork> logger) : IHuiUnitOfWork
+    ILogger<UnitOfWork> logger) : IUnitOfWork
 {
     private readonly List<Func<CancellationToken, Task>> _committedActions = [];
     private readonly List<Func<CancellationToken, Task>> _rollbackActions = [];

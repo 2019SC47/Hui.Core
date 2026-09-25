@@ -1,0 +1,32 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Hui.Core.System.Auth;
+
+public sealed class LoginInput
+{
+    [Required]
+    public string Account { get; set; } = string.Empty;
+
+    [Required]
+    public string Password { get; set; } = string.Empty;
+}
+
+public sealed class RefreshTokenInput
+{
+    [Required]
+    public string RefreshToken { get; set; } = string.Empty;
+}
+
+public sealed class TokenDto
+{
+    public string TokenType { get; set; } = "Bearer";
+
+    public string AccessToken { get; set; } = string.Empty;
+
+    public int ExpiresIn { get; set; }
+
+    public string RefreshToken { get; set; } = string.Empty;
+
+    public DateTime RefreshTokenExpiresAt { get; set; }
+}
+

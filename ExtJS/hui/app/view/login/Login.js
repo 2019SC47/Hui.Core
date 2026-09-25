@@ -11,56 +11,135 @@ Ext.define('Hui.view.login.Login', {
     viewModel: {
         data: {
             appTitle: window.AppConfig.appTitle,
-            loginError: ''
+            loginError: '',
+            showMockHint: window.AppConfig.auth.mode === 'mock'
         }
     },
 
+    header: false,
+    bodyPadding: 0,
+    bodyStyle: 'background:#0E1A24 url("resources/images/login-bg.jpg") no-repeat center / cover;',
+
     layout: {
-        type: 'vbox',
-        align: 'center',
+        type: 'hbox',
+        align: 'middle',
         pack: 'center'
     },
 
     items: [{
         xtype: 'form',
         reference: 'loginForm',
-        width: 340,
-        bodyPadding: 20,
-        bind: {
-            title: '{appTitle}'
+        cls: 'hui-login-card',
+        border: false,
+        responsiveConfig: {
+            'width < 560': { width: 340 },
+            'width >= 560': { width: 460 }
+        },
+        height: 408,
+        padding: '36 40',
+        layout: {
+            type: 'vbox',
+            align: 'stretch'
         },
         defaults: {
-            anchor: '100%',
-            labelWidth: 60
+            msgTarget: 'qtip'
         },
         items: [{
-            xtype: 'textfield',
-            name: 'userName',
-            fieldLabel: '用户名',
-            allowBlank: false,
-            blankText: '请输入用户名'
-        }, {
-            xtype: 'textfield',
-            name: 'password',
-            fieldLabel: '密码',
-            inputType: 'password',
-            allowBlank: false,
-            blankText: '请输入密码'
+            xtype: 'container',
+            height: 56,
+            margin: '2 0 30',
+            layout: {
+                type: 'hbox',
+                align: 'middle'
+            },
+            items: [{
+                xtype: 'component',
+                cls: 'hui-brand-badge',
+                html: '<i class="x-fa fa-anchor"></i>'
+            }, {
+                xtype: 'container',
+                style: 'margin-left:14px;',
+                layout: {
+                    type: 'vbox',
+                    align: 'start'
+                },
+                defaults: { xtype: 'component' },
+                items: [{
+                    cls: 'hui-brand-name',
+                    bind: { html: '{appTitle}' }
+                }, {
+                    cls: 'hui-brand-sub',
+                    html: '企业应用骨架 · 请登录'
+                }]
+            }]
         }, {
             xtype: 'component',
-            reference: 'errorDisplay',
+            cls: 'hui-form-hint',
             hidden: true,
-            style: 'color:#c0392b; padding-left:60px;',
+            margin: '0 0 10',
             bind: {
                 html: '{loginError}',
                 hidden: '{!loginError}'
             }
         }, {
+            xtype: 'container',
+            height: 48,
+            layout: {
+                type: 'hbox',
+                align: 'middle'
+            },
+            defaults: { xtype: 'component' },
+            items: [{
+                cls: 'hui-field-icon',
+                html: '<i class="x-fa fa-user"></i>',
+                width: 34
+            }, {
+                xtype: 'textfield',
+                name: 'userName',
+                flex: 1,
+                cls: 'hui-field',
+                emptyText: '请输入账号',
+                allowBlank: false,
+                blankText: '请输入账号'
+            }]
+        }, {
+            xtype: 'container',
+            height: 48,
+            margin: '10 0 0',
+            layout: {
+                type: 'hbox',
+                align: 'middle'
+            },
+            defaults: { xtype: 'component' },
+            items: [{
+                cls: 'hui-field-icon',
+                html: '<i class="x-fa fa-lock"></i>',
+                width: 34
+            }, {
+                xtype: 'textfield',
+                name: 'password',
+                flex: 1,
+                cls: 'hui-field',
+                emptyText: '请输入密码',
+                inputType: 'password',
+                allowBlank: false,
+                blankText: '请输入密码'
+            }]
+        }, {
             xtype: 'button',
             reference: 'loginButton',
             text: '登录',
-            margin: '12 0 0 60',
+            cls: 'hui-login-btn',
+            height: 44,
+            margin: '30 0 0',
             handler: 'onLogin'
+        }, {
+            xtype: 'component',
+            cls: 'hui-form-mockhint',
+            hidden: true,
+            margin: '18 0 0',
+            bind: { hidden: '{!showMockHint}' },
+            html: '演示模式：hui / 123456（密码 401 模拟会话过期）'
         }]
     }]
 });

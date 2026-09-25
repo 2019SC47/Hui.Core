@@ -1,8 +1,12 @@
 using Hui.Core.HttpApi.Host.Middleware;
 using Hui.Core.Infrastructure;
 using Hui.Core.System;
+using Hui.Core.System.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.Autofac;
@@ -33,8 +37,28 @@ public class HuiCoreHttpApiHostModule : AbpModule
             .Cast<string>()
             .ToArray();
 
+        var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
         context.Services.AddAbpSwaggerGen();
         context.Services.AddHealthChecks();
+        context.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = jwt.Audience,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromSeconds(30),
+                    NameClaimType = "Account"
+                };
+            });
+        context.Services.AddAuthorization();
         context.Services.AddCors(options =>
         {
             options.AddPolicy(CorsPolicyName, policy =>
@@ -70,6 +94,8 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseMiddleware<TraceIdMiddleware>();
         app.UseRouting();
         app.UseCors(CorsPolicyName);
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.UseConfiguredEndpoints(options =>
         {
             options.MapHealthChecks("/health/live", new HealthCheckOptions

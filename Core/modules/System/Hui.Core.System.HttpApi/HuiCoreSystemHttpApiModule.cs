@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc.Conventions;
 using Volo.Abp.Modularity;
@@ -10,11 +11,17 @@ namespace Hui.Core.System;
 )]
 public class HuiCoreSystemHttpApiModule : AbpModule
 {
-    public override void ConfigureServices(ServiceConfigurationContext context)
+    public override void PreConfigureServices(ServiceConfigurationContext context)
     {
-        Configure<AbpAspNetCoreMvcOptions>(options =>
+        PreConfigure<AbpAspNetCoreMvcOptions>(options =>
         {
-            options.ConventionalControllers.Create(typeof(HuiCoreSystemApplicationModule).Assembly);
+            options.ConventionalControllers.Create(
+                typeof(HuiCoreSystemApplicationModule).Assembly,
+                controller =>
+                {
+                    controller.RootPath = "v1";
+                    controller.ApiVersions.Add(new ApiVersion(1, 0));
+                });
         });
     }
 }

@@ -1,0 +1,175 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using Hui.Core.System.Entities;
+using Hui.Core.System.Security;
+using Hui.Core.UnitOfWork;
+using Hui.Core.Identifiers;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using SqlSugar;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.System.Auth;
+
+public sealed class AuthService(
+    ISqlSugarClient db,
+    IPasswordHasher<SUser> passwordHasher,
+    IOptions<JwtOptions> jwtOptions,
+    IUnitOfWork unitOfWork) : ITransientDependency
+{
+    private readonly JwtOptions _jwt = jwtOptions.Value;
+
+    public async Task<TokenDto?> LoginAsync(LoginInput input)
+    {
+        var account = input.Account.Trim();
+        var user = await db.Queryable<SUser>()
+            .Where(x => x.State == 1 && (x.Account == account || x.LoginName == account))
+            .FirstAsync();
+
+        if (user == null)
+        {
+            return null;
+        }
+
+        var verifyResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, input.Password);
+        if (verifyResult == PasswordVerificationResult.Failed)
+        {
+            return null;
+        }
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            if (verifyResult == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                var passwordHash = passwordHasher.HashPassword(user, input.Password);
+                await db.Updateable<SUser>()
+                    .SetColumns(x => x.PasswordHash == passwordHash)
+                    .Where(x => x.Id == user.Id)
+                    .ExecuteCommandAsync();
+            }
+
+            await db.Updateable<SUser>()
+                .SetColumns(x => x.LastLoginAt == now)
+                .Where(x => x.Id == user.Id)
+                .ExecuteCommandAsync();
+
+            var token = await CreateTokenAsync(user, now);
+            await unitOfWork.CommitAsync();
+            return token;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<TokenDto?> RefreshAsync(string refreshToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return null;
+        }
+
+        var tokenHash = HashToken(refreshToken);
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var storedToken = await db.Queryable<SRefreshToken>()
+                .Where(x => x.TokenHash == tokenHash && x.ExpiresAt > now)
+                .FirstAsync();
+
+            if (storedToken == null)
+            {
+                await unitOfWork.RollbackAsync();
+                return null;
+            }
+
+            var user = await db.Queryable<SUser>()
+                .Where(x => x.Id == storedToken.UserId && x.State == 1)
+                .FirstAsync();
+
+            if (user == null)
+            {
+                await unitOfWork.RollbackAsync();
+                return null;
+            }
+
+            var deleted = await db.Deleteable<SRefreshToken>()
+                .Where(x => x.Id == storedToken.Id && x.TokenHash == tokenHash)
+                .ExecuteCommandAsync();
+
+            if (deleted != 1)
+            {
+                await unitOfWork.RollbackAsync();
+                return null;
+            }
+
+            var token = await CreateTokenAsync(user, now);
+            await unitOfWork.CommitAsync();
+            return token;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task<TokenDto> CreateTokenAsync(SUser user, DateTime now)
+    {
+        var accessTokenExpiresAt = now.AddMinutes(_jwt.AccessTokenMinutes);
+        var refreshTokenExpiresAt = now.AddDays(_jwt.RefreshTokenDays);
+
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim("Uid", user.Id.ToString()),
+            new Claim("Account", user.Account),
+            new Claim(JwtRegisteredClaimNames.Jti, IdGenerator.New().ToString())
+        };
+
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
+        var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+        var jwt = new JwtSecurityToken(
+            issuer: _jwt.Issuer,
+            audience: _jwt.Audience,
+            claims: claims,
+            notBefore: now,
+            expires: accessTokenExpiresAt,
+            signingCredentials: credentials);
+
+        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwt);
+        var refreshToken = Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(64));
+
+        await db.Insertable(new SRefreshToken
+        {
+            Id = IdGenerator.New(),
+            UserId = user.Id,
+            TokenHash = HashToken(refreshToken),
+            ExpiresAt = refreshTokenExpiresAt,
+            CreatedAt = now
+        }).ExecuteCommandAsync();
+
+        return new TokenDto
+        {
+            AccessToken = accessToken,
+            ExpiresIn = _jwt.AccessTokenMinutes * 60,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAt = refreshTokenExpiresAt
+        };
+    }
+
+    private static string HashToken(string token)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    }
+}
+

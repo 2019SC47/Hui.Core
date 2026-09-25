@@ -6,7 +6,7 @@ public sealed class CacheOptions
 
     public string Provider { get; set; } = "Memory";
 
-    public string KeyPrefix { get; set; } = "hui:";
+    public string KeyPrefix { get; set; } = Prefixes.Cache;
 
     public int? DefaultExpirationMinutes { get; set; }
 

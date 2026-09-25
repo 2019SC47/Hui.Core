@@ -422,6 +422,45 @@ let systemMenus: MenuItem[] = [
         sort: 6,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-sys-i18n',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '动态多语言',
+        code: 'system:i18n',
+        route: '/system/i18n',
+        component: 'system/i18n/index',
+        icon: 'Compass',
+        sort: 7,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-config',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '系统配置',
+        code: 'system:config',
+        route: '/system/config',
+        component: 'system/config/index',
+        icon: 'Tools',
+        sort: 8,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-blacklist',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '黑名单治理',
+        code: 'system:blacklist',
+        route: '/system/blacklist',
+        component: 'system/blacklist/index',
+        icon: 'Lock',
+        sort: 9,
+        visible: true,
+        enabled: true
       }
     ]
   },

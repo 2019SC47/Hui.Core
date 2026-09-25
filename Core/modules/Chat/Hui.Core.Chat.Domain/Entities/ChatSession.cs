@@ -20,6 +20,18 @@ public class ChatSession
     [SugarColumn(ColumnName = "avatar", IsNullable = true)]
     public string? Avatar { get; set; }
 
+    [SugarColumn(ColumnName = "description", IsNullable = true)]
+    public string? Description { get; set; }
+
+    [SugarColumn(ColumnName = "is_public")]
+    public bool IsPublic { get; set; }
+
+    [SugarColumn(ColumnName = "biz_type", IsNullable = true)]
+    public string? BizType { get; set; }
+
+    [SugarColumn(ColumnName = "biz_id", IsNullable = true)]
+    public Guid? BizId { get; set; }
+
     [SugarColumn(ColumnName = "owner_id", IsNullable = true)]
     public Guid? OwnerId { get; set; }
 

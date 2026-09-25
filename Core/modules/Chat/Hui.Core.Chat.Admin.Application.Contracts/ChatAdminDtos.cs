@@ -13,6 +13,10 @@ public sealed class ChatAdminSessionDto
     public Guid Id { get; set; }
     public string Type { get; set; } = string.Empty;
     public string? Name { get; set; }
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
     public Guid? OwnerId { get; set; }
     public int MemberCount { get; set; }
     public int MessageCount { get; set; }

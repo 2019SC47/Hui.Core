@@ -14,13 +14,17 @@ Ext.define('Hui.view.main.Main', {
     viewModel: {
         data: {
             appTitle: window.AppConfig.appTitle,
-            account: ''
+            account: '',
+            orgName: ''
         }
     },
 
     initComponent: function () {
         this.callParent(arguments);
-        this.getViewModel().set('account', Hui.util.Session.getAccount() || '');
+        this.getViewModel().set({
+            account: Hui.util.Session.getAccount() || '',
+            orgName: Hui.util.Session.getOrgName() || ''
+        });
     },
 
     listeners: {
@@ -42,6 +46,12 @@ Ext.define('Hui.view.main.Main', {
                 text: '{appTitle}'
             }
         }, '->', {
+            xtype: 'tbtext',
+            cls: 'hui-topbar-org',
+            bind: {
+                text: '{orgName}'
+            }
+        }, {
             xtype: 'tbtext',
             bind: {
                 text: '{account}'

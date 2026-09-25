@@ -9,7 +9,12 @@ public sealed class ChatSessionDto
     public string? Name { get; set; }
     public string? Avatar { get; set; }
     public Guid? OwnerId { get; set; }
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
     public int MemberCount { get; set; }
+    public int OnlineCount { get; set; }
     public int UnreadCount { get; set; }
     public ChatMessageDto? LastMessage { get; set; }
 }
@@ -21,7 +26,28 @@ public sealed class ChatMemberDto
     public string? Avatar { get; set; }
     public string Role { get; set; } = string.Empty;
     public string? Nickname { get; set; }
+    public bool IsOnline { get; set; }
     public DateTime JoinedAt { get; set; }
+}
+
+public sealed class ChatRoomQuery : PageRequest
+{
+    public string? Keyword { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
+}
+
+public sealed class ChatRoomDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Avatar { get; set; }
+    public string? Description { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
+    public int MemberCount { get; set; }
+    public int OnlineCount { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class ChatMessageDto
@@ -58,6 +84,10 @@ public sealed class CreateRoomInput
 {
     public string Name { get; set; } = string.Empty;
     public string? Avatar { get; set; }
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; } = true;
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
 }
 
 public sealed class AddChatMemberInput
@@ -76,4 +106,14 @@ public sealed class SendChatMessageInput
 public interface IChatNotifier
 {
     Task MessageCreatedAsync(ChatMessageDto message, CancellationToken cancellationToken = default);
+}
+
+public interface IChatPresenceTracker
+{
+    void Connected(Guid userId, string connectionId);
+    void Disconnected(string connectionId);
+    void JoinSession(Guid userId, string connectionId, Guid sessionId);
+    void LeaveSession(string connectionId, Guid sessionId);
+    bool IsUserOnline(Guid userId);
+    int GetSessionOnlineCount(Guid sessionId);
 }

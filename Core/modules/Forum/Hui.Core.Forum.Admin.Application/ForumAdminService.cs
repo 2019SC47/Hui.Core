@@ -50,6 +50,26 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             throw new UserFriendlyException("父版块不存在。");
         }
 
+        if (input.Id.HasValue && input.ParentId.HasValue)
+        {
+            var boards = await db.Queryable<ForumBoard>().Select(x => new { x.Id, x.ParentId }).ToListAsync();
+            var current = input.ParentId.Value;
+            while (true)
+            {
+                if (current == input.Id.Value)
+                {
+                    throw new UserFriendlyException("不能把版块移动到自己的子级下面。");
+                }
+
+                var parentId = boards.FirstOrDefault(x => x.Id == current)?.ParentId;
+                if (!parentId.HasValue)
+                {
+                    break;
+                }
+                current = parentId.Value;
+            }
+        }
+
         var now = DateTime.UtcNow;
         if (input.Id.HasValue)
         {

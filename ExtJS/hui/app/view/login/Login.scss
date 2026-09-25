@@ -103,3 +103,71 @@ $hui-aqua-deep: #4CC5C9;
         opacity: 0.6;
     }
 }
+
+.hui-org-hint {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.hui-org-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid #E3E7EB;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.hui-org-over {
+    border-color: $hui-aqua-deep;
+    background: rgba(98, 231, 229, 0.08);
+}
+
+.hui-org-main {
+    flex: 1;
+}
+
+.hui-org-name {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(0, 0, 0, 0.8);
+}
+
+.hui-org-dept {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
+}
+
+.hui-org-arrow {
+    font-size: 14px;
+    color: #C8CDD2;
+}
+
+.hui-org-over .hui-org-arrow {
+    color: $hui-aqua-deep;
+}
+
+.hui-back-link {
+    &.x-btn {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+    }
+
+    .x-btn-inner-default-small {
+        font-size: 12px;
+        color: rgba(0, 0, 0, 0.45);
+    }
+
+    &.x-btn-focus .x-btn-inner-default-small,
+    &.x-btn-over .x-btn-inner-default-small {
+        color: $hui-aqua-deep;
+    }
+}

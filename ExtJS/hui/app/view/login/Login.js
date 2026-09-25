@@ -12,6 +12,7 @@ Ext.define('Hui.view.login.Login', {
         data: {
             appTitle: window.AppConfig.appTitle,
             loginError: '',
+            orgHint: '',
             showMockHint: window.AppConfig.auth.mode === 'mock'
         }
     },
@@ -27,8 +28,8 @@ Ext.define('Hui.view.login.Login', {
     },
 
     items: [{
-        xtype: 'form',
-        reference: 'loginForm',
+        xtype: 'panel',
+        reference: 'loginCard',
         cls: 'hui-login-card',
         border: false,
         responsiveConfig: {
@@ -47,13 +48,13 @@ Ext.define('Hui.view.login.Login', {
         items: [{
             xtype: 'container',
             height: 56,
-            margin: '2 0 30',
+            margin: '2 0 26',
             layout: {
                 type: 'hbox',
                 align: 'middle'
             },
+            defaults: { xtype: 'component' },
             items: [{
-                xtype: 'component',
                 cls: 'hui-brand-badge',
                 html: '<i class="x-fa fa-anchor"></i>'
             }, {
@@ -69,7 +70,7 @@ Ext.define('Hui.view.login.Login', {
                     bind: { html: '{appTitle}' }
                 }, {
                     cls: 'hui-brand-sub',
-                    html: '企业应用骨架 · 请登录'
+                    html: '企业应用骨架 · 内部登录'
                 }]
             }]
         }, {
@@ -82,64 +83,130 @@ Ext.define('Hui.view.login.Login', {
                 hidden: '{!loginError}'
             }
         }, {
+            // 两步：0=凭据，1=组织选择。票据 5 分钟有效，失效后退回第 0 步
             xtype: 'container',
-            height: 48,
-            layout: {
-                type: 'hbox',
-                align: 'middle'
-            },
-            defaults: { xtype: 'component' },
+            reference: 'loginSteps',
+            flex: 1,
+            layout: 'card',
             items: [{
-                cls: 'hui-field-icon',
-                html: '<i class="x-fa fa-user"></i>',
-                width: 34
+                xtype: 'form',
+                reference: 'loginForm',
+                border: false,
+                bodyPadding: 0,
+                layout: {
+                    type: 'vbox',
+                    align: 'stretch'
+                },
+                defaults: {
+                    msgTarget: 'qtip'
+                },
+                items: [{
+                    xtype: 'container',
+                    height: 48,
+                    layout: {
+                        type: 'hbox',
+                        align: 'middle'
+                    },
+                    defaults: { xtype: 'component' },
+                    items: [{
+                        cls: 'hui-field-icon',
+                        html: '<i class="x-fa fa-user"></i>',
+                        width: 34
+                    }, {
+                        xtype: 'textfield',
+                        name: 'account',
+                        flex: 1,
+                        cls: 'hui-field',
+                        emptyText: '请输入账号',
+                        allowBlank: false,
+                        blankText: '请输入账号'
+                    }]
+                }, {
+                    xtype: 'container',
+                    height: 48,
+                    margin: '10 0 0',
+                    layout: {
+                        type: 'hbox',
+                        align: 'middle'
+                    },
+                    defaults: { xtype: 'component' },
+                    items: [{
+                        cls: 'hui-field-icon',
+                        html: '<i class="x-fa fa-lock"></i>',
+                        width: 34
+                    }, {
+                        xtype: 'textfield',
+                        name: 'password',
+                        flex: 1,
+                        cls: 'hui-field',
+                        emptyText: '请输入密码',
+                        inputType: 'password',
+                        allowBlank: false,
+                        blankText: '请输入密码'
+                    }]
+                }, {
+                    xtype: 'button',
+                    reference: 'loginButton',
+                    text: '下一步',
+                    cls: 'hui-login-btn',
+                    height: 44,
+                    margin: '26 0 0',
+                    handler: 'onPrepare'
+                }]
             }, {
-                xtype: 'textfield',
-                name: 'account',
-                flex: 1,
-                cls: 'hui-field',
-                emptyText: '请输入账号',
-                allowBlank: false,
-                blankText: '请输入账号'
+                xtype: 'panel',
+                reference: 'orgPanel',
+                border: false,
+                bodyPadding: 0,
+                layout: {
+                    type: 'vbox',
+                    align: 'stretch'
+                },
+                defaults: {
+                    xtype: 'component'
+                },
+                items: [{
+                    cls: 'hui-org-hint',
+                    bind: { html: '{orgHint}' }
+                }, {
+                    xtype: 'dataview',
+                    reference: 'orgList',
+                    flex: 1,
+                    margin: '6 0 0',
+                    itemSelector: 'div.hui-org-row',
+                    trackOver: true,
+                    overItemCls: 'hui-org-over',
+                    tpl: [
+                        '<div class="hui-org-row">',
+                        '<div class="hui-org-main">',
+                        '<span class="hui-org-name">{orgName}</span>',
+                        '<span class="hui-org-dept">{topDeptName} / {deptName}</span>',
+                        '</div>',
+                        '<i class="x-fa fa-sign-in-alt hui-org-arrow"></i>',
+                        '</div>'
+                    ],
+                    store: {
+                        fields: ['employeeId', 'orgId', 'orgName', 'topDeptId', 'topDeptName', 'deptId', 'deptName']
+                    },
+                    listeners: {
+                        itemclick: 'onPickOrg'
+                    }
+                }, {
+                    xtype: 'button',
+                    reference: 'backButton',
+                    text: '返回重新输入账号',
+                    cls: 'hui-back-link',
+                    margin: '12 0 0',
+                    handler: 'onBackToCredentials'
+                }]
             }]
-        }, {
-            xtype: 'container',
-            height: 48,
-            margin: '10 0 0',
-            layout: {
-                type: 'hbox',
-                align: 'middle'
-            },
-            defaults: { xtype: 'component' },
-            items: [{
-                cls: 'hui-field-icon',
-                html: '<i class="x-fa fa-lock"></i>',
-                width: 34
-            }, {
-                xtype: 'textfield',
-                name: 'password',
-                flex: 1,
-                cls: 'hui-field',
-                emptyText: '请输入密码',
-                inputType: 'password',
-                allowBlank: false,
-                blankText: '请输入密码'
-            }]
-        }, {
-            xtype: 'button',
-            reference: 'loginButton',
-            text: '登录',
-            cls: 'hui-login-btn',
-            height: 44,
-            margin: '30 0 0',
-            handler: 'onLogin'
         }, {
             xtype: 'component',
             cls: 'hui-form-mockhint',
             hidden: true,
-            margin: '18 0 0',
+            margin: '14 0 0',
             bind: { hidden: '{!showMockHint}' },
-            html: '演示模式：hui / 123456（密码 401 模拟会话过期）'
+            html: '演示模式：hui / 123456（两个组织）、only / 123456（单组织）、nomap / 123456（无员工身份）；密码 401 模拟会话过期'
         }]
     }]
 });

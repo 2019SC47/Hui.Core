@@ -76,6 +76,10 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
         {
             throw new UserFriendlyException("用户不存在或已禁用。");
         }
+        if (await IsBlockedBetweenAsync(userId, input.ToUserId))
+        {
+            throw new UserFriendlyException("双方存在拉黑关系，不能发送好友申请。");
+        }
         if (await db.Queryable<SocialFriend>().AnyAsync(x => x.UserId == userId && x.FriendId == input.ToUserId))
         {
             throw new UserFriendlyException("对方已经是你的好友。");
@@ -209,6 +213,62 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
         }
     }
 
+    public Task<List<BlockedUserDto>> GetBlocksAsync(Guid userId) => db.Queryable<SocialBlock>()
+        .InnerJoin<SUser>((block, user) => block.BlockedUserId == user.Id)
+        .LeftJoin<SUserInfo>((block, user, info) => user.Id == info.UserId)
+        .Where((block, user, info) => block.UserId == userId)
+        .OrderBy((block, user, info) => block.CreatedAt, OrderByType.Desc)
+        .Select((block, user, info) => new BlockedUserDto
+        {
+            UserId = user.Id,
+            Account = user.Account,
+            Nickname = info.Nickname,
+            Avatar = info.Avatar,
+            CreatedAt = block.CreatedAt
+        })
+        .ToListAsync();
+
+    public async Task BlockAsync(Guid blockedUserId, Guid userId)
+    {
+        if (blockedUserId == userId)
+        {
+            throw new UserFriendlyException("不能拉黑自己。");
+        }
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == blockedUserId && x.State == 1))
+        {
+            throw new UserFriendlyException("用户不存在或已禁用。");
+        }
+        if (await db.Queryable<SocialBlock>().AnyAsync(x => x.UserId == userId && x.BlockedUserId == blockedUserId))
+        {
+            return;
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new SocialBlock
+            {
+                UserId = userId,
+                BlockedUserId = blockedUserId,
+                CreatedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+            await db.Deleteable<SocialFriendRequest>().Where(x =>
+                x.Status == FriendRequestStatus.Pending &&
+                ((x.FromUserId == userId && x.ToUserId == blockedUserId) ||
+                 (x.FromUserId == blockedUserId && x.ToUserId == userId))).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public Task UnblockAsync(Guid blockedUserId, Guid userId) => db.Deleteable<SocialBlock>()
+        .Where(x => x.UserId == userId && x.BlockedUserId == blockedUserId)
+        .ExecuteCommandAsync();
+
     private async Task HandleRequestAsync(Guid requestId, Guid userId, bool accept)
     {
         var request = await db.Queryable<SocialFriendRequest>()
@@ -217,6 +277,10 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
         if (request == null)
         {
             throw new UserFriendlyException("好友申请不存在或已处理。");
+        }
+        if (accept && await IsBlockedBetweenAsync(request.FromUserId, request.ToUserId))
+        {
+            throw new UserFriendlyException("双方存在拉黑关系，不能接受好友申请。");
         }
 
         var now = DateTime.UtcNow;
@@ -275,4 +339,8 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             })
             .ToListAsync();
     }
+
+    private Task<bool> IsBlockedBetweenAsync(Guid userId, Guid otherUserId) => db.Queryable<SocialBlock>().AnyAsync(x =>
+        (x.UserId == userId && x.BlockedUserId == otherUserId) ||
+        (x.UserId == otherUserId && x.BlockedUserId == userId));
 }

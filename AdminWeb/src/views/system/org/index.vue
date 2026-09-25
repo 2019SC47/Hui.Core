@@ -1,149 +1,144 @@
 <template>
-  <div class="org-container">
-    <!-- 头部信息与主要操作 -->
-    <div class="page-header">
-      <div class="header-info">
-        <h2 class="page-title">组织架构</h2>
-        <p class="page-desc">维护公司、部门与小组等多层级组织实体及所属关系</p>
+  <div class="org-manage-container">
+    <div class="table-card">
+      <!-- 顶部操作栏 -->
+      <div class="table-toolbar">
+        <div class="toolbar-title">
+          <span class="main-title">组织架构管理</span>
+          <span class="sub-title">维护企业集团多级法人实体与分支机构，支持组织树形级联与身份绑定</span>
+        </div>
+        <div class="toolbar-actions">
+          <el-button type="primary" :icon="Plus" @click="handleCreateRoot">
+            新增根组织
+          </el-button>
+          <el-button :icon="Sort" @click="toggleExpandAll">
+            {{ isExpandedAll ? '折叠全部' : '展开全部' }}
+          </el-button>
+          <el-button :icon="Refresh" circle @click="fetchData" />
+        </div>
       </div>
-      <div class="header-actions">
-        <el-button
-          v-permission="'system.org.save'"
-          type="primary"
-          :icon="Plus"
-          @click="handleCreateTop"
-        >
-          新增组织
-        </el-button>
-        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
-      </div>
-    </div>
 
-    <!-- 主表格区 -->
-    <div class="table-wrapper">
+      <!-- 组织架构树形表格 -->
       <el-table
+        ref="tableRef"
         v-loading="loading"
-        :data="treeData"
+        :data="tableData"
         row-key="id"
         border
         default-expand-all
-        :tree-props="{ children: 'children' }"
-        class="compact-table"
+        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+        style="width: 100%"
       >
-        <el-table-column prop="name" label="组织名称" min-width="220">
+        <el-table-column prop="name" label="组织名称" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
-            <span class="font-medium text-gray-800">{{ row.name }}</span>
+            <span class="org-name-cell">
+              <el-icon class="org-icon"><OfficeBuilding /></el-icon>
+              <strong>{{ row.name }}</strong>
+            </span>
           </template>
         </el-table-column>
-        <el-table-column prop="code" label="组织编码" width="160" />
-        <el-table-column prop="type" label="类别" width="120" align="center">
+        <el-table-column prop="code" label="组织编码" width="160" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-tag :type="getOrgTypeTag(row.type)" size="small">
-              {{ formatOrgType(row.type) }}
-            </el-tag>
+            <el-tag size="small" type="info" class="code-tag">{{ row.code }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sort" label="排序" width="80" align="center" />
+        <el-table-column prop="type" label="组织类型" width="130" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.type" size="small" :type="getTypeTag(row.type)">{{ row.type }}</el-tag>
+            <span v-else class="text-muted">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sort" label="排序" width="90" align="center" />
         <el-table-column prop="enabled" label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'danger'" size="small">
-              {{ row.enabled ? '正常' : '停用' }}
+              {{ row.enabled ? '启用' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注说明" min-width="160" show-overflow-tooltip />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
+        <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
-              v-permission="'system.org.save'"
-              type="primary"
-              link
-              size="small"
-              @click="handleAddChild(row as any)"
-            >
-              添加子组织
-            </el-button>
-            <el-button
-              v-permission="'system.org.save'"
-              type="primary"
-              link
-              size="small"
-              @click="handleEdit(row as any)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-permission="'system.org.delete'"
-              type="danger"
-              link
-              size="small"
-              @click="handleDelete(row as any)"
-            >
-              删除
-            </el-button>
+            <div class="row-actions">
+              <el-button type="primary" link size="small" @click="handleCreateChild(row as any)">
+                添加下级
+              </el-button>
+              <el-button type="primary" link size="small" @click="handleEdit(row as any)">
+                编辑
+              </el-button>
+              <el-button type="danger" link size="small" @click="handleDelete(row as any)">
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
-        <template #empty>
-          <el-empty description="暂无组织架构数据" />
-        </template>
       </el-table>
     </div>
 
-    <!-- 弹窗表单 -->
+    <!-- 组织维护弹窗 -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="540px"
+      width="560px"
+      append-to-body
       destroy-on-close
     >
       <el-form
         ref="formRef"
         :model="formData"
         :rules="formRules"
-        label-width="90px"
-        class="form-compact"
+        label-width="100px"
+        label-position="right"
       >
-        <el-form-item v-if="parentOrgName" label="上级组织">
-          <el-input :model-value="parentOrgName" disabled />
+        <el-form-item label="上级组织" prop="parentId">
+          <el-tree-select
+            v-model="formData.parentId"
+            :data="treeSelectOptions"
+            node-key="id"
+            :props="{ label: 'name', children: 'children' }"
+            placeholder="根组织（无上级）"
+            check-strictly
+            clearable
+            style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="组织编码" prop="code">
-          <el-input v-model="formData.code" placeholder="如: TECH / DEPT_01" clearable />
+          <el-input
+            v-model="formData.code"
+            placeholder="如: HQ, BRANCH_SH"
+            :disabled="!!formData.id"
+          />
         </el-form-item>
-        <el-form-item label="组织名称" prop="name">
-          <el-input v-model="formData.name" placeholder="请输入组织名称" clearable />
+        <el-form-item label="组织全称" prop="name">
+          <el-input v-model="formData.name" placeholder="请输入组织/企业全称" />
         </el-form-item>
         <el-form-item label="组织类型" prop="type">
-          <el-select v-model="formData.type" placeholder="请选择类别" style="width: 100%">
-            <el-option label="公司 / 集团" value="Company" />
-            <el-option label="部门" value="Department" />
-            <el-option label="工作组 / 小组" value="Group" />
+          <el-select v-model="formData.type" placeholder="选择组织实体性质" clearable style="width: 100%">
+            <el-option label="总公司 / 集团" value="总公司" />
+            <el-option label="子公司 / 法人实体" value="子公司" />
+            <el-option label="研发中心" value="研发中心" />
+            <el-option label="事业群 / BU" value="事业群" />
+            <el-option label="区域分支机构" value="分公司" />
           </el-select>
         </el-form-item>
         <el-form-item label="显示排序" prop="sort">
-          <el-input-number v-model="formData.sort" :min="1" :max="999" />
+          <el-input-number v-model="formData.sort" :min="0" :max="9999" controls-position="right" />
         </el-form-item>
-        <el-form-item label="状态" prop="enabled">
-          <el-radio-group v-model="formData.enabled">
-            <el-radio :value="true">启用</el-radio>
-            <el-radio :value="false">停用</el-radio>
-          </el-radio-group>
+        <el-form-item label="启用状态" prop="enabled">
+          <el-switch v-model="formData.enabled" active-text="启用" inactive-text="停用" />
         </el-form-item>
         <el-form-item label="备注说明" prop="remark">
           <el-input
             v-model="formData.remark"
             type="textarea"
             :rows="3"
-            placeholder="组织机构职责或说明"
+            placeholder="填写该组织的定位、实体信息或职责边界"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <div class="dialog-footer">
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="submitting" @click="handleSubmit">
-            保存
-          </el-button>
-        </div>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -151,110 +146,122 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Plus, Refresh } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { getOrgsApi, saveOrgApi, deleteOrgApi, type OrgItem, type OrgSaveInput } from '@/api/system'
+import { Plus, Refresh, Sort, OfficeBuilding } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
+import {
+  getOrgsApi,
+  saveOrgApi,
+  deleteOrgApi,
+  type OrgItem,
+  type OrgSaveInput
+} from '@/api/internalOrg'
 
-const loading = ref<boolean>(false)
-const rawList = ref<OrgItem[]>([])
-const treeData = ref<OrgItem[]>([])
+const loading = ref(false)
+const submitting = ref(false)
+const isExpandedAll = ref(true)
+const tableRef = ref<TableInstance>()
+const tableData = ref<OrgItem[]>([])
 
-const dialogVisible = ref<boolean>(false)
-const submitting = ref<boolean>(false)
+const dialogVisible = ref(false)
+const dialogTitle = ref('新增组织')
 const formRef = ref<FormInstance>()
-const editingId = ref<string | null>(null)
-const currentParentId = ref<string | null>(null)
 
 const formData = reactive<OrgSaveInput>({
   id: null,
   parentId: null,
   code: '',
   name: '',
-  type: 'Department',
-  sort: 10,
+  type: '总公司',
+  sort: 1,
   enabled: true,
   remark: ''
 })
 
 const formRules: FormRules = {
   code: [{ required: true, message: '请输入组织编码', trigger: 'blur' }],
-  name: [{ required: true, message: '请输入组织名称', trigger: 'blur' }],
-  type: [{ required: true, message: '请选择组织类别', trigger: 'change' }]
+  name: [{ required: true, message: '请输入组织全称', trigger: 'blur' }]
 }
 
-const parentOrgName = computed(() => {
-  if (!currentParentId.value) return ''
-  const p = rawList.value.find(item => item.id === currentParentId.value)
-  return p ? p.name : ''
-})
-
-const dialogTitle = computed(() => {
-  if (editingId.value) return '编辑组织'
-  return currentParentId.value ? '添加子组织' : '新增顶级组织'
-})
-
-function buildTree(items: OrgItem[]): OrgItem[] {
-  const map: Record<string, OrgItem> = {}
-  const roots: OrgItem[] = []
-
-  items.forEach(item => {
-    map[item.id] = { ...item, children: [] }
-  })
-
-  items.forEach(item => {
-    const node = map[item.id]
-    if (item.parentId && map[item.parentId]) {
-      map[item.parentId].children!.push(node)
-    } else {
-      roots.push(node)
-    }
-  })
-
-  return roots
+function getTypeTag(type: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
+  switch (type) {
+    case '总公司':
+      return 'danger'
+    case '事业群':
+      return 'warning'
+    case '研发中心':
+      return 'success'
+    case '子公司':
+      return 'primary'
+    default:
+      return 'info'
+  }
 }
 
-async function loadData() {
+// 供上级组织选择框使用，递归过滤当前节点防止循环依赖
+function filterSelfTree(nodes: OrgItem[], excludeId?: string | null): OrgItem[] {
+  if (!excludeId) return nodes
+  return nodes
+    .filter(n => n.id !== excludeId)
+    .map(n => ({
+      ...n,
+      children: n.children ? filterSelfTree(n.children, excludeId) : undefined
+    }))
+}
+
+const treeSelectOptions = computed(() => filterSelfTree(tableData.value, formData.id))
+
+async function fetchData() {
   loading.value = true
   try {
-    const list = await getOrgsApi()
-    rawList.value = list
-    treeData.value = buildTree(list)
+    const res = await getOrgsApi()
+    tableData.value = res
+  } catch (error) {
+    console.error(error)
   } finally {
     loading.value = false
   }
 }
 
-function handleCreateTop() {
-  editingId.value = null
-  currentParentId.value = null
+function toggleExpandAll() {
+  isExpandedAll.value = !isExpandedAll.value
+  function toggleNode(list: OrgItem[], expand: boolean) {
+    list.forEach(item => {
+      tableRef.value?.toggleRowExpansion(item, expand)
+      if (item.children && item.children.length > 0) {
+        toggleNode(item.children, expand)
+      }
+    })
+  }
+  toggleNode(tableData.value, isExpandedAll.value)
+}
+
+function handleCreateRoot() {
   formData.id = null
   formData.parentId = null
   formData.code = ''
   formData.name = ''
-  formData.type = 'Company'
-  formData.sort = 10
+  formData.type = '总公司'
+  formData.sort = 1
   formData.enabled = true
   formData.remark = ''
+  dialogTitle.value = '新增根组织'
   dialogVisible.value = true
 }
 
-function handleAddChild(parent: OrgItem) {
-  editingId.value = null
-  currentParentId.value = parent.id
+function handleCreateChild(parent: OrgItem) {
   formData.id = null
   formData.parentId = parent.id
   formData.code = ''
   formData.name = ''
-  formData.type = 'Department'
-  formData.sort = 10
+  formData.type = '子公司'
+  formData.sort = 1
   formData.enabled = true
   formData.remark = ''
+  dialogTitle.value = `为 [${parent.name}] 添加下级组织`
   dialogVisible.value = true
 }
 
 function handleEdit(row: OrgItem) {
-  editingId.value = row.id
-  currentParentId.value = row.parentId || null
   formData.id = row.id
   formData.parentId = row.parentId || null
   formData.code = row.code
@@ -262,112 +269,116 @@ function handleEdit(row: OrgItem) {
   formData.type = row.type
   formData.sort = row.sort
   formData.enabled = row.enabled
-  formData.remark = row.remark || ''
+  formData.remark = row.remark
+  dialogTitle.value = '编辑组织'
   dialogVisible.value = true
+}
+
+async function handleDelete(row: OrgItem) {
+  if (row.children && row.children.length > 0) {
+    ElMessage.warning('该组织下存在下级子组织，请先移除或转移子组织！')
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(`确认删除组织「${row.name}」(${row.code}) 吗？若有关联员工将无法删除。`, '删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消'
+    })
+    await deleteOrgApi(row.id)
+    ElMessage.success('组织删除成功')
+    fetchData()
+  } catch (err) {
+    if (err !== 'cancel') {
+      console.error(err)
+    }
+  }
 }
 
 async function handleSubmit() {
   if (!formRef.value) return
-  await formRef.value.validate(async valid => {
-    if (!valid) return
-    submitting.value = true
-    try {
-      await saveOrgApi(formData)
-      ElMessage.success('组织机构保存成功')
-      dialogVisible.value = false
-      await loadData()
-    } finally {
-      submitting.value = false
-    }
-  })
-}
-
-function handleDelete(row: OrgItem) {
-  ElMessageBox.confirm(`确定要删除组织 "${row.name}" 吗？若存在子级将无法删除。`, '删除确认', {
-    confirmButtonText: '确定删除',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(async () => {
-    try {
-      await deleteOrgApi(row.id)
-      ElMessage.success('删除成功')
-      await loadData()
-    } catch (err: any) {
-      // 错误已由统一请求层处理
-    }
-  })
-}
-
-function formatOrgType(type: string): string {
-  switch (type) {
-    case 'Company':
-      return '公司'
-    case 'Department':
-      return '部门'
-    case 'Group':
-      return '小组'
-    default:
-      return type
-  }
-}
-
-function getOrgTypeTag(type: string): 'primary' | 'success' | 'warning' | 'info' {
-  switch (type) {
-    case 'Company':
-      return 'warning'
-    case 'Department':
-      return 'primary'
-    case 'Group':
-      return 'info'
-    default:
-      return 'info'
+  await formRef.value.validate()
+  submitting.value = true
+  try {
+    await saveOrgApi(formData)
+    ElMessage.success('组织保存成功')
+    dialogVisible.value = false
+    fetchData()
+  } catch (error) {
+    console.error(error)
+  } finally {
+    submitting.value = false
   }
 }
 
 onMounted(() => {
-  loadData()
+  fetchData()
 })
 </script>
 
-<style scoped lang="scss">
-.org-container {
-  padding: 20px;
-  background-color: #ffffff;
+<style scoped>
+.org-manage-container {
+  padding: 16px;
+}
+
+.table-card {
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
-  border: 1px solid #e5e7eb;
+  padding: 16px;
+}
 
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
 
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
+.toolbar-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 
-    .header-actions {
-      display: flex;
-      gap: 10px;
-    }
-  }
+.main-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
 
-  .table-wrapper {
-    .compact-table {
-      width: 100%;
-    }
-  }
+.sub-title {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.org-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.org-icon {
+  color: var(--el-color-primary);
+}
+
+.code-tag {
+  font-family: monospace;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.text-muted {
+  color: var(--el-text-color-placeholder);
 }
 </style>

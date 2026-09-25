@@ -46,12 +46,23 @@ ExtJS/
 
 ## 当前范围
 
-已完成：Cmd 标准工程、Viewport shell（登录/主视图整体替换切换）、
-登录页（mock 模式，`appconfig.js` 的 `auth.mode` 切换 mock/api）、
-`Hui.util.Api`（Bearer、problem+json 解析、X-Trace-Id、401 踢回登录）、
-`Hui.util.Session`（sessionStorage 登录态）。
+已完成：Cmd 标准工程、登录页（`appconfig.js` 的 `auth.mode` 切换 mock/api）、
+`Hui.util.Api`（Bearer、problem+json 解析、X-Trace-Id、401 踢回登录）、`Hui.util.Session`、
+后台骨架（north 顶栏 + west 菜单 + center TabPanel + hash 路由）、Grid 演示页。
+
+目录：`app/view/{login,main,demo,error}` 页面，`app/component/` 复用组件，`app/util/{Api,Session}` 基础件。
 
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
+
+菜单契约（Core System 模块，已对齐）：
+
+```
+GET {baseUrl}admin/system/menus/my-tree?systemCode=extjs
+  200: MenuTreeDto[] { id, parentId, systemCode, code, name, route, component, icon, sort, visible, enabled, children }
+```
+
+- `component` 是短路径（如 `sys/User`），前端映射为 `Hui.view.sys.User`；缺失组件进 404 视图并显示缺失名。
+- `icon` 直接使用 Core 下发的 `x-fa fa-*` 类名。
 
 登录契约（与 Core 系统认证第一版对齐，`Core/modules/System`）：
 
@@ -64,10 +75,20 @@ POST {baseUrl}auth/refresh  body: { refreshToken }
 
 - `auth.mode='api'` 时 baseUrl 为 `http://localhost:5000/api/v1/`；
   Access Token 过期由 `Hui.util.Api` 自动用 Refresh Token 换新并重放一次，仍失败即清会话回登录页。
-- api 模式需 Core Host 的 `Cors:Origins` 放行 `http://localhost:1841`（尚未沟通实施，见 agents 交流）。
+- api 模式需 Core Host 的 `Cors:Origins` 放行 `http://localhost:1841`。
 - Core 暂无登出/撤销接口，前端"退出"仅清本地会话；暂无 `auth/me`，顶栏账号取登录输入值。
+- 🔴 Core 已切两步内部登录（`internal/auth/prepare` + `internal/auth/login`），`/api/v1/admin/**` 只接受
+  `Platform=internal` Token；上面的 `auth/login` 不再用于后台正式登录，改造见 `docs/开发路线.md` P4.5。
 
-未接入（后续阶段）：动态菜单、Grid/Form 示例、按钮权限、动态路由。见 `docs/开发路线.md`。
+移植自 ESMS_CP 的组件（`app/component/`，均不引业务逻辑）：
+
+| 组件 | 用途 | 注意点 |
+|---|---|---|
+| `Hui.component.PagingBar` | 中文分页栏 + 每页条数 | Ext 7 本地数据必须配 `pageSize` + `proxy:{type:'memory',enablePaging:true}` 才会按 `start/limit` 切片 |
+| `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
+| `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
+
+未接入（后续阶段）：真实业务页（员工/部门）、按钮权限、列宽布局保存。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

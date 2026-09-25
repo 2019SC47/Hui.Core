@@ -63,3 +63,12 @@ public sealed class SaveContactGroupInput
     public string Name { get; set; } = string.Empty;
     public int Sort { get; set; }
 }
+
+public sealed class BlockedUserDto
+{
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string? Nickname { get; set; }
+    public string? Avatar { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

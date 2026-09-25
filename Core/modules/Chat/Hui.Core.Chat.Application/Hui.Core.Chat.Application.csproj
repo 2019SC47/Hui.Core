@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.Chat.Application.Contracts\Hui.Core.Chat.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Chat.Domain\Hui.Core.Chat.Domain.csproj" />
+    <ProjectReference Include="..\..\Social\Hui.Core.Social.Domain\Hui.Core.Social.Domain.csproj" />
     <ProjectReference Include="..\..\System\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />

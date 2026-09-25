@@ -46,6 +46,8 @@ GET /api/v1/chat/sessions
 
 返回内容包含：会话名称、头像、类型、成员数、未读数和最后一条消息。
 
+群聊 / 聊天室还会返回当前 `onlineCount`。在线人数来自 SignalR 当前活跃连接，不写数据库。
+
 私聊时 `name/avatar` 自动返回对方用户信息，前端不需要二次查询。
 
 ### 创建私聊
@@ -85,8 +87,35 @@ POST /api/v1/chat/rooms
 ```json
 {
   "name": "大厅",
-  "avatar": null
+  "avatar": null,
+  "description": "社区交流大厅",
+  "isPublic": true,
+  "bizType": "forum_board",
+  "bizId": "版块Id"
 }
+```
+
+`bizType + bizId` 用于把聊天室挂到业务对象。论坛社区统一使用：
+
+```text
+bizType = forum_board
+bizId   = forum_board.id
+```
+
+两者必须同时为空或同时有值。
+
+### 公开聊天室目录
+
+```http
+GET /api/v1/chat/rooms?pageIndex=1&pageSize=20&keyword=&bizType=&bizId=
+```
+
+返回聊天室名称、头像、简介、成员数、当前在线人数和业务关联信息。
+
+查询某个社区版块的聊天室：
+
+```http
+GET /api/v1/chat/rooms?bizType=forum_board&bizId={boardId}
 ```
 
 ### 成员
@@ -99,6 +128,8 @@ POST /api/v1/chat/sessions/{sessionId}/leave
 ```
 
 群聊增加成员由会话所有者操作；聊天室允许用户主动加入。
+
+成员列表直接返回昵称、头像、角色、群内昵称、加入时间和 `isOnline`。群成员页不需要再逐个查询在线状态。
 
 ### 历史消息
 
@@ -170,6 +201,8 @@ LeaveSession(sessionId)
 
 `JoinSession` 会校验当前登录用户是否为会话成员，不能仅凭 sessionId 监听其他会话。
 
+SignalR 连接建立后会记录用户在线状态；调用 `JoinSession(sessionId)` 后，该连接会计入对应群聊 / 聊天室在线人数。断线和 `LeaveSession` 会自动移除。
+
 服务端事件：
 
 ```text
@@ -204,5 +237,8 @@ DELETE /api/v1/admin/chat/sessions/{id}
 - 暂不做消息撤回、编辑历史、逐消息已读成员列表。
 - 暂不做语音、视频通话。
 - 暂不做 Redis Backplane；当前单 Host SignalR 即可。
-- 多实例部署时再接 Redis Backplane 和分布式在线状态。
+- 当前在线状态使用单 Host 内存 PresenceTracker。
+- 多实例部署时再把 PresenceTracker 和 SignalR Backplane 切到 Redis；HTTP / SignalR 契约不变。
+
+社区聊天室升级脚本：`Core/sql/017_community_chat.sql`。
 

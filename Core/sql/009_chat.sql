@@ -6,6 +6,10 @@ create table chat_session (
     private_key varchar(80) null,
     name varchar(100) null,
     avatar varchar(500) null,
+    description varchar(500) null,
+    is_public boolean not null default false,
+    biz_type varchar(64) null,
+    biz_id uuid null,
     owner_id uuid null,
     member_count integer not null default 0,
     message_count integer not null default 0,
@@ -17,6 +21,8 @@ create table chat_session (
 
 create unique index uk_chat_session_private on chat_session (private_key) where private_key is not null;
 create index ix_chat_session_type on chat_session (type);
+create index ix_chat_session_biz on chat_session (biz_type, biz_id) where biz_type is not null and biz_id is not null;
+create index ix_chat_session_public_room on chat_session (is_public, created_at desc) where type = 'room';
 
 create table chat_session_member (
     session_id uuid not null,

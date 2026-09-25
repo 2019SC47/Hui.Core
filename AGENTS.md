@@ -21,6 +21,8 @@ PEMS 是 Hui 系列的统一单仓库。当前开发重点是 `Core` 后端。
 
 旧仓库 `2019SC47/Hui.Api.Core` 仅作为历史能力和业务参考，不允许机械复制旧架构。
 
+跨系统资源根名统一为 `aster`。PostgreSQL 数据库名固定使用 `aster`；Cache / MQ / Metrics / Storage / 环境变量分别使用 `aster:`、`aster.`、`aster_`、`aster/`、`ASTER_`。数据库表不要再额外增加 `aster_`，继续按领域使用 `sys_ / blog_ / forum_ / social_ / chat_` 等前缀。
+
 ## 2. 当前阶段
 
 当前处于 **Core 基础设施搭建阶段**。

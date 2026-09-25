@@ -20,10 +20,26 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - [x] 建立路由与守卫：白名单、NProgress 进度条、登录校验、从菜单树递归解析并动态挂载路由。
 - [x] 建立主 Layout：左侧深色折叠菜单、顶部面包屑、全屏切换、用户下拉操作、多标签页 Tabs 与 KeepAlive 视图缓存。
 - [x] 登录页面：现代质感渐变背景、表单验证、记住账号、快速填充测试账号。
-- [ ] 将后台登录由 `/api/v1/auth/login` 切换到 `/api/v1/internal/auth/prepare` + `/api/v1/internal/auth/login`。
+- [x] **内部员工两步组织登录改造完成**：
+  - 对齐 `docs/内部平台认证与员工接口对接.md`。
+  - 第一步：`POST /api/v1/internal/auth/prepare` 校验账号密码并获取短期 `loginTicket` 及员工归属组织列表。
+  - 第二步：员工卡片式选定登录组织实体后调用 `POST /api/v1/internal/auth/login` 兑换附带 `Platform=internal`、`OrgId`、`DeptId`、`EmployeeId` 的正式内部凭证。
 - [x] 实现双 Token 无感自动刷新机制（Silent Refresh Token）与并发重放队列。
 - [x] 落地 `docs/UI设计规范.md` 规范：高信息密度、克制层级、无卡片墙、状态完备。
 - [x] 对齐 `docs/AdminWeb-System接口对接.md` 契约，完成 System 模块全套前端开发与 Mock 闭环。
+- [x] **组织人事治理全闭环 (`/system/org`、`/system/department`、`/system/employee`)**：
+  - 组织架构管理（`/system/org`）：对接 Core `OrgController`（`/api/v1/admin/system/orgs`），支持多法人实体树形维护、组织类型 Tag 与级联防护。
+  - 部门架构管理（`/system/department`）：对接 Core `DepartmentController`，支持按组织动态联动切换、多级部门树、下级部门新增与保护。
+  - 员工花名册管理（`/system/employee`）：对接 Core `EmployeeController`，支持工号、真实姓名、在职/离职状态、组织-部门树形两级联动选择、登录账号一键绑定。
+- [x] **物理存储池与业务关系管理 (`/storage/file`)**：
+  - 严格对齐 `docs/Storage与CloudDisk接口对接.md`，彻底隔离用户端网盘（CloudDisk）与底座物理存储池（Storage）。
+  - 双 Tab 视图：Tab 1 物理 FTP 文件元数据管理（`/api/v1/admin/storage/files`）；Tab 2 业务对象挂载引用关系审计与解绑（`/api/v1/admin/storage/relations`）。
+- [x] **动态多语言词条库治理 (`/system/i18n`)**：
+  - 严格对齐 Core `I18nAdminController`（`/api/v1/admin/system/i18n`）。
+  - 支持多系统端（Admin / Web / H5 / UniApp）、多语种（zh-CN / en-US / ja-JP）与键名快速查询、动态词条维护与运行时下发。
+- [x] **API 端点与接口权限治理 (`/system/api-action`)**：
+  - 严格对齐 Core `ApiActionController`（`/api/v1/admin/system/api-actions`）。
+  - 呈现系统自动发现的全部 API 端点物理特征（控制器、动作、HTTP 谓词、路由、鉴权策略），支持在线绑定受控权限编码（`PermissionCode`）与一键熔断启停。
 - [x] **适配多系统菜单架构 (`systemCode`)**：
   - 接口对接 `GET /api/v1/admin/system/menus/systems`、`/admin/system/menus/my-tree?systemCode=Admin` 与 `/admin/system/menus/tree`。
   - 菜单管理视图支持按系统切换维护（AdminWeb / ExtJS / H5 / UniApp 菜单独立树形管理）。
@@ -60,10 +76,20 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
   - 新建 `src/views/social/chat/index.vue` 视图：
     - 主表格：展示会话实体（私聊/群聊/聊天室）、成员数、消息数、最后发言与时间，支持解散会话；
     - 抽屉：会话消息流水审计（支持发言人/正文搜索、图片预览与违规消息一键移除）。
+  - 对齐 Core 最新广播：展示公开聊天室（`isPublic`）与社区论坛版块关联（`bizType=forum_board`）。
   - 在菜单体系中挂载“聊天与会话”治理路由（`/social/chat`）。
+- [x] **系统参数与全局配置治理 (`/system/config`)**：
+  - 对接 Core 最新 `ConfigAdminController`（`/api/v1/admin/system/configs`）与客户端公开接口（`/api/v1/config/public`）。
+  - 落地 `src/api/config.ts` 与 `src/views/system/config/index.vue`。
+  - 支持按配置分组（System / Security / Storage / Community）快速过滤，支持动态编辑配置键、值、说明、客户端公开标识与热加载启停。
+- [x] **平台安全黑名单风控 (`/system/blacklist`)**：
+  - 对接 Core 最新 `BlacklistController`（`/api/v1/admin/system/blacklist`）。
+  - 落地 `src/api/blacklist.ts` 与 `src/views/system/blacklist/index.vue`。
+  - 支持封禁用户账号（`user`）、拦截恶意 IP 地址（`ip`）与阻断硬件设备指纹（`device`）。
+  - 提供快捷时长预设（1小时、24小时、7天、30天、永久封禁）与到期自动失效机制，联动拦截内部登录与公共登录换票。
 
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
-- [ ] 对接 Core 已上线的 Storage 管理接口；CloudDisk 为用户端独立模块，不与 Storage 管理表混用。
 - [ ] 接入平台操作日志与安全审计跟踪模块 (`/admin/system/audit-logs`)。
+- [ ] 配合 Core 后续规划（Game 模块等）进行管理端适配。

@@ -48,17 +48,18 @@
             </div>
           </div>
 
-          <el-button
-            type="primary"
-            size="large"
-            class="login-btn"
-            :loading="loading"
-            @click="handlePrepareLogin"
-          >
-            {{ loading ? '验证账号中...' : '下一步：选择组织身份' }}
-          </el-button>
-        </el-form-item>
-      </el-form>
+          <el-form-item>
+            <el-button
+              type="primary"
+              size="large"
+              class="login-btn"
+              :loading="loading"
+              @click="handlePrepareLogin"
+            >
+              {{ loading ? '验证账号中...' : '下一步：选择组织身份' }}
+            </el-button>
+          </el-form-item>
+        </el-form>
       </div>
 
       <!-- 步骤 2：选择组织/员工身份 (对齐 docs/内部平台认证与员工接口对接.md) -->

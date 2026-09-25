@@ -13,6 +13,9 @@ public class ForumController(ForumService service) : AbpControllerBase
     [HttpGet("boards")]
     public Task<List<ForumBoardDto>> GetBoardsAsync() => service.GetBoardsAsync();
 
+    [HttpGet("boards/tree")]
+    public Task<List<ForumBoardTreeDto>> GetBoardTreeAsync() => service.GetBoardTreeAsync();
+
     [HttpGet("topics")]
     public Task<PageResult<ForumTopicDto>> GetTopicsAsync([FromQuery] ForumTopicQuery input) => service.GetTopicsAsync(input);
 

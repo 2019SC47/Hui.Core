@@ -8,6 +8,11 @@ $enable-font-awesome: dynamic(true);
     cursor: pointer;
 }
 
+.hui-topbar-org {
+    color: rgba(0, 0, 0, 0.5);
+    margin-right: 4px;
+}
+
 .hui-state-block {
     padding: 48px 24px;
     text-align: center;

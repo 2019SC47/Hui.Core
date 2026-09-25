@@ -13,6 +13,9 @@ public class ChatController(ChatService service) : AbpControllerBase
     [HttpGet("sessions")]
     public Task<List<ChatSessionDto>> GetSessionsAsync() => service.GetSessionsAsync(GetUserId());
 
+    [HttpGet("rooms")]
+    public Task<PageResult<ChatRoomDto>> GetRoomsAsync([FromQuery] ChatRoomQuery input) => service.GetRoomsAsync(input);
+
     [HttpPost("private")]
     public Task<Guid> CreatePrivateAsync(CreatePrivateChatInput input) => service.CreatePrivateAsync(GetUserId(), input.UserId);
 

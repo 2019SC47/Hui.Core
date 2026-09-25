@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Blacklists;
 using Hui.Core.System.Security;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Identifiers;
@@ -18,7 +19,8 @@ public sealed class AuthService(
     ISqlSugarClient db,
     IPasswordHasher<SUser> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
-    IUnitOfWork unitOfWork) : ITransientDependency
+    IUnitOfWork unitOfWork,
+    BlacklistService blacklistService) : ITransientDependency
 {
     private readonly JwtOptions _jwt = jwtOptions.Value;
 
@@ -30,6 +32,10 @@ public sealed class AuthService(
             .FirstAsync();
 
         if (user == null)
+        {
+            return null;
+        }
+        if (await blacklistService.IsUserBlockedAsync(user.Id))
         {
             return null;
         }
@@ -149,6 +155,11 @@ public sealed class AuthService(
                 .FirstAsync();
 
             if (user == null)
+            {
+                await unitOfWork.RollbackAsync();
+                return null;
+            }
+            if (await blacklistService.IsUserBlockedAsync(user.Id))
             {
                 await unitOfWork.RollbackAsync();
                 return null;

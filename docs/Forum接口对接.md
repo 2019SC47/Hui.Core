@@ -13,10 +13,15 @@ Forum 用户端与管理端接口分离。
 
 ```http
 GET /api/v1/forum/boards
+GET /api/v1/forum/boards/tree
 GET /api/v1/forum/topics?pageIndex=1&pageSize=20&boardId=&authorId=&keyword=
 GET /api/v1/forum/topics/{id}
 GET /api/v1/forum/topics/{topicId}/replies
 ```
+
+`forum_board.parent_id` 用于多级社区分类和版块树。`/boards` 返回平铺数据，`/boards/tree` 直接返回 `children` 树结构。
+
+后台修改父版块时会校验：不能选择自己，也不能把当前版块移动到自己的子级下面。
 
 登录后：
 
@@ -89,6 +94,15 @@ forum_topic_favorite
 ```
 
 DDL：`Core/sql/006_forum.sql`。
+
+社区聊天室不单独再造论坛聊天室表。聊天室统一由 Chat 模块承载，通过：
+
+```text
+chat_session.biz_type = forum_board
+chat_session.biz_id   = boardId
+```
+
+和具体论坛版块关联。
 
 Web / H5 / UniApp / WPF / Electron 使用用户端接口。AdminWeb / ExtJS7 使用管理端接口。
 

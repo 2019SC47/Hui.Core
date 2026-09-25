@@ -24,6 +24,35 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             Sort = x.Sort
         }).ToListAsync();
 
+    public async Task<List<ForumBoardTreeDto>> GetBoardTreeAsync()
+    {
+        var boards = await GetBoardsAsync();
+        var nodes = boards.ToDictionary(x => x.Id, x => new ForumBoardTreeDto
+        {
+            Id = x.Id,
+            ParentId = x.ParentId,
+            Code = x.Code,
+            Name = x.Name,
+            Description = x.Description,
+            Icon = x.Icon,
+            Sort = x.Sort
+        });
+
+        var roots = new List<ForumBoardTreeDto>();
+        foreach (var node in nodes.Values.OrderBy(x => x.Sort))
+        {
+            if (node.ParentId.HasValue && nodes.TryGetValue(node.ParentId.Value, out var parent))
+            {
+                parent.Children.Add(node);
+            }
+            else
+            {
+                roots.Add(node);
+            }
+        }
+        return roots;
+    }
+
     public async Task<PageResult<ForumTopicDto>> GetTopicsAsync(ForumTopicQuery input)
     {
         var query = db.Queryable<ForumTopic>()

@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>aster-core-httpapi-host</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\framework\Hui.Core.Infrastructure\Hui.Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\System\Hui.Core.System.HttpApi\Hui.Core.System.HttpApi.csproj" />

@@ -84,6 +84,22 @@ DELETE /api/v1/social/groups/{id}
 
 删除分组不会删除好友，只会清空当前用户好友记录上的 `groupId`。
 
+### 用户拉黑
+
+```http
+GET    /api/v1/social/blocks
+POST   /api/v1/social/blocks/{userId}
+DELETE /api/v1/social/blocks/{userId}
+```
+
+规则：
+
+- 拉黑不会删除已有好友记录和历史聊天。
+- 拉黑时会清理双方尚未处理的好友申请。
+- 任一方拉黑后，双方不能再发送或接受好友申请。
+- 任一方拉黑后，不能新建私聊，也不能继续发送私聊消息。
+- 群聊和聊天室第一版不受个人拉黑影响。
+
 ## 管理端
 
 基础路径：

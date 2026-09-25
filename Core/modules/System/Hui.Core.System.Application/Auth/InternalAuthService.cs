@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Blacklists;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using SqlSugar;
@@ -12,7 +13,8 @@ public sealed class InternalAuthService(
     ISqlSugarClient db,
     IPasswordHasher<SUser> passwordHasher,
     IMemoryCache cache,
-    AuthService authService) : ITransientDependency
+    AuthService authService,
+    BlacklistService blacklistService) : ITransientDependency
 {
     private const int TicketMinutes = 5;
 
@@ -23,6 +25,10 @@ public sealed class InternalAuthService(
             .Where(x => x.State == 1 && (x.Account == account || x.LoginName == account))
             .FirstAsync();
         if (user == null)
+        {
+            return null;
+        }
+        if (await blacklistService.IsUserBlockedAsync(user.Id))
         {
             return null;
         }
@@ -90,6 +96,11 @@ public sealed class InternalAuthService(
 
         var user = await db.Queryable<SUser>().Where(x => x.Id == userId && x.State == 1).FirstAsync();
         if (user == null)
+        {
+            cache.Remove(GetCacheKey(input.LoginTicket.Trim()));
+            return null;
+        }
+        if (await blacklistService.IsUserBlockedAsync(user.Id))
         {
             cache.Remove(GetCacheKey(input.LoginTicket.Trim()));
             return null;

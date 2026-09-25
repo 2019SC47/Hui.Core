@@ -2,6 +2,7 @@ using Hui.Core.Chat.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
+using Hui.Core.Social.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -12,7 +13,8 @@ namespace Hui.Core.Chat;
 public sealed class ChatService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    IChatNotifier notifier) : ITransientDependency
+    IChatNotifier notifier,
+    IChatPresenceTracker presence) : ITransientDependency
 {
     public async Task<List<ChatSessionDto>> GetSessionsAsync(Guid userId)
     {
@@ -60,7 +62,12 @@ public sealed class ChatService(
                 Name = session.Name,
                 Avatar = session.Avatar,
                 OwnerId = session.OwnerId,
+                Description = session.Description,
+                IsPublic = session.IsPublic,
+                BizType = session.BizType,
+                BizId = session.BizId,
                 MemberCount = session.MemberCount,
+                OnlineCount = presence.GetSessionOnlineCount(session.Id),
                 UnreadCount = membership.UnreadCount
             };
 
@@ -94,6 +101,10 @@ public sealed class ChatService(
         if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == targetUserId && x.State == 1))
         {
             throw new UserFriendlyException("目标用户不存在或已禁用。");
+        }
+        if (await IsBlockedBetweenAsync(userId, targetUserId))
+        {
+            throw new UserFriendlyException("双方存在拉黑关系，不能创建私聊。");
         }
 
         var privateKey = BuildPrivateKey(userId, targetUserId);
@@ -135,10 +146,46 @@ public sealed class ChatService(
     }
 
     public Task<Guid> CreateGroupAsync(CreateGroupChatInput input, Guid userId) =>
-        CreateMultiUserSessionAsync(ChatSessionTypes.Group, input.Name, input.Avatar, input.MemberIds, userId);
+        CreateMultiUserSessionAsync(ChatSessionTypes.Group, input.Name, input.Avatar, null, false, null, null, input.MemberIds, userId);
 
     public Task<Guid> CreateRoomAsync(CreateRoomInput input, Guid userId) =>
-        CreateMultiUserSessionAsync(ChatSessionTypes.Room, input.Name, input.Avatar, [], userId);
+        CreateMultiUserSessionAsync(
+            ChatSessionTypes.Room,
+            input.Name,
+            input.Avatar,
+            input.Description,
+            input.IsPublic,
+            input.BizType,
+            input.BizId,
+            [],
+            userId);
+
+    public async Task<PageResult<ChatRoomDto>> GetRoomsAsync(ChatRoomQuery input)
+    {
+        var query = db.Queryable<ChatSession>()
+            .Where(x => x.Type == ChatSessionTypes.Room && x.IsPublic)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Name!.Contains(input.Keyword!))
+            .WhereIF(!string.IsNullOrWhiteSpace(input.BizType), x => x.BizType == input.BizType)
+            .WhereIF(input.BizId.HasValue, x => x.BizId == input.BizId)
+            .OrderBy(x => x.MemberCount, OrderByType.Desc)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc);
+
+        RefAsync<int> total = 0;
+        var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var items = rows.Select(x => new ChatRoomDto
+        {
+            Id = x.Id,
+            Name = x.Name ?? string.Empty,
+            Avatar = x.Avatar,
+            Description = x.Description,
+            BizType = x.BizType,
+            BizId = x.BizId,
+            MemberCount = x.MemberCount,
+            OnlineCount = presence.GetSessionOnlineCount(x.Id),
+            CreatedAt = x.CreatedAt
+        }).ToList();
+        return new PageResult<ChatRoomDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task<List<ChatMemberDto>> GetMembersAsync(Guid sessionId, Guid userId)
     {
@@ -237,6 +284,19 @@ public sealed class ChatService(
     {
         await EnsureMemberAsync(sessionId, userId);
         ValidateMessage(input);
+
+        var currentSession = await db.Queryable<ChatSession>().Where(x => x.Id == sessionId).FirstAsync();
+        if (currentSession?.Type == ChatSessionTypes.Private)
+        {
+            var otherUserId = await db.Queryable<ChatMember>()
+                .Where(x => x.SessionId == sessionId && x.UserId != userId)
+                .Select(x => x.UserId)
+                .FirstAsync();
+            if (otherUserId != Guid.Empty && await IsBlockedBetweenAsync(userId, otherUserId))
+            {
+                throw new UserFriendlyException("双方存在拉黑关系，不能发送私聊消息。");
+            }
+        }
 
         if (input.ReplyMessageId.HasValue &&
             !await db.Queryable<ChatMessage>().AnyAsync(x => x.Id == input.ReplyMessageId.Value && x.SessionId == sessionId))
@@ -340,11 +400,26 @@ public sealed class ChatService(
         }
     }
 
-    private async Task<Guid> CreateMultiUserSessionAsync(string type, string name, string? avatar, List<Guid> memberIds, Guid userId)
+    private async Task<Guid> CreateMultiUserSessionAsync(
+        string type,
+        string name,
+        string? avatar,
+        string? description,
+        bool isPublic,
+        string? bizType,
+        Guid? bizId,
+        List<Guid> memberIds,
+        Guid userId)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new UserFriendlyException("名称不能为空。");
+        }
+
+        var normalizedBizType = string.IsNullOrWhiteSpace(bizType) ? null : bizType.Trim().ToLowerInvariant();
+        if ((normalizedBizType == null) != !bizId.HasValue)
+        {
+            throw new UserFriendlyException("业务类型和业务 ID 必须同时提供。");
         }
 
         var ids = memberIds.Where(x => x != Guid.Empty).Append(userId).Distinct().ToList();
@@ -369,6 +444,10 @@ public sealed class ChatService(
                 Type = type,
                 Name = name.Trim(),
                 Avatar = avatar?.Trim(),
+                Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
+                IsPublic = type == ChatSessionTypes.Room && isPublic,
+                BizType = type == ChatSessionTypes.Room ? normalizedBizType : null,
+                BizId = type == ChatSessionTypes.Room ? bizId : null,
                 OwnerId = userId,
                 MemberCount = ids.Count,
                 CreatedAt = now
@@ -420,6 +499,10 @@ public sealed class ChatService(
         return string.CompareOrdinal(left, right) < 0 ? $"{left}:{right}" : $"{right}:{left}";
     }
 
+    private Task<bool> IsBlockedBetweenAsync(Guid userId, Guid otherUserId) => db.Queryable<SocialBlock>().AnyAsync(x =>
+        (x.UserId == userId && x.BlockedUserId == otherUserId) ||
+        (x.UserId == otherUserId && x.BlockedUserId == userId));
+
     private static void ValidateMessage(SendChatMessageInput input)
     {
         input.MessageType = input.MessageType.Trim().ToLowerInvariant();
@@ -458,6 +541,7 @@ public sealed class ChatService(
             Avatar = users.GetValueOrDefault(x.UserId).Avatar,
             Role = x.Role,
             Nickname = x.Nickname,
+            IsOnline = presence.IsUserOnline(x.UserId),
             JoinedAt = x.JoinedAt
         }).ToList();
     }
@@ -477,7 +561,7 @@ public sealed class ChatService(
                 Name = info.Nickname ?? info.Name ?? user.Account,
                 info.Avatar
             }).ToListAsync();
-        return rows.ToDictionary(x => x.Id, x => (x.Name, x.Avatar));
+        return rows.ToDictionary(x => x.Id, x => (Name: (string?)x.Name, Avatar: x.Avatar));
     }
 
     private static ChatMessageDto ToMessageDto(ChatMessage message, string? senderName, string? senderAvatar) => new()

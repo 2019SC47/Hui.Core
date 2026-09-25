@@ -4,6 +4,32 @@ import type { PagedRequest, PagedResult } from '@/types/api'
 const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 // -------------------------------------------------------------
+// 0. 组织架构管理 (/api/v1/admin/system/orgs)
+// -------------------------------------------------------------
+export interface OrgItem {
+  id: string
+  parentId?: string | null
+  code: string
+  name: string
+  type?: string
+  sort: number
+  enabled: boolean
+  remark?: string
+  children?: OrgItem[]
+}
+
+export interface OrgSaveInput {
+  id?: string | null
+  parentId?: string | null
+  code: string
+  name: string
+  type?: string
+  sort: number
+  enabled: boolean
+  remark?: string
+}
+
+// -------------------------------------------------------------
 // 1. 部门管理 (/api/v1/admin/system/departments)
 // -------------------------------------------------------------
 export interface DepartmentItem {
@@ -237,3 +263,83 @@ export async function deleteEmployeeApi(id: string): Promise<void> {
   }
   return del<void>(`/admin/system/employees/${id}`)
 }
+
+// -------------------------------------------------------------
+// 3. 组织架构 API (/api/v1/admin/system/orgs)
+// -------------------------------------------------------------
+let mockOrgs: OrgItem[] = [
+  {
+    id: 'org-1',
+    parentId: null,
+    code: 'HQ',
+    name: 'PEMS 集团总公司',
+    type: '总公司',
+    sort: 1,
+    enabled: true,
+    remark: '平台最高运营与决策管理实体',
+    children: [
+      {
+        id: 'org-2',
+        parentId: 'org-1',
+        code: 'BRANCH_SH',
+        name: '上海技术创新研发中心',
+        type: '研发中心',
+        sort: 1,
+        enabled: true,
+        remark: '华东区域核心研发团队'
+      },
+      {
+        id: 'org-3',
+        parentId: 'org-1',
+        code: 'BRANCH_SZ',
+        name: '深圳数字智能运营事业群',
+        type: '事业群',
+        sort: 2,
+        enabled: true,
+        remark: '华南区域业务与数字出海运营'
+      }
+    ]
+  }
+]
+
+export async function getOrgsApi(): Promise<OrgItem[]> {
+  if (isMock) {
+    return Promise.resolve(JSON.parse(JSON.stringify(mockOrgs)))
+  }
+  return get<OrgItem[]>('/admin/system/orgs')
+}
+
+export async function saveOrgApi(data: OrgSaveInput): Promise<string> {
+  if (isMock) {
+    if (data.id) {
+      return Promise.resolve(data.id)
+    }
+    const newId = `org-${Date.now()}`
+    const newOrg: OrgItem = {
+      ...data,
+      id: newId
+    }
+    if (data.parentId) {
+      const parent = mockOrgs.find(o => o.id === data.parentId)
+      if (parent) {
+        parent.children = parent.children || []
+        parent.children.push(newOrg)
+      } else {
+        mockOrgs.push(newOrg)
+      }
+    } else {
+      mockOrgs.push(newOrg)
+    }
+    return Promise.resolve(newId)
+  }
+  return post<string>('/admin/system/orgs/save', data)
+}
+
+export async function deleteOrgApi(id: string): Promise<void> {
+  if (isMock) {
+    mockOrgs = mockOrgs.filter(o => o.id !== id)
+    return Promise.resolve()
+  }
+  return del<void>(`/admin/system/orgs/${id}`)
+}
+

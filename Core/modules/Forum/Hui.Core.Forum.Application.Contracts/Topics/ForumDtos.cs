@@ -9,7 +9,7 @@ public sealed class ForumTopicQuery : PageRequest
     public string? Keyword { get; set; }
 }
 
-public sealed class ForumBoardDto
+public class ForumBoardDto
 {
     public Guid Id { get; set; }
     public Guid? ParentId { get; set; }
@@ -18,6 +18,11 @@ public sealed class ForumBoardDto
     public string? Description { get; set; }
     public string? Icon { get; set; }
     public int Sort { get; set; }
+}
+
+public sealed class ForumBoardTreeDto : ForumBoardDto
+{
+    public List<ForumBoardTreeDto> Children { get; set; } = [];
 }
 
 public class ForumTopicDto

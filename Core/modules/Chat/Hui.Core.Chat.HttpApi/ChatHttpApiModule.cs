@@ -10,5 +10,6 @@ public class ChatHttpApiModule : AbpModule
     {
         context.Services.AddSignalR();
         context.Services.AddTransient<IChatNotifier, SignalRChatNotifier>();
+        context.Services.AddSingleton<IChatPresenceTracker, ChatPresenceTracker>();
     }
 }

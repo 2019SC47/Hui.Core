@@ -26,10 +26,15 @@
             v-model="queryParam.orgId"
             placeholder="全部组织"
             clearable
-            style="width: 200px"
+            style="width: 220px"
+            @change="handleSearch"
           >
-            <el-option label="PEMS 集团总公司" value="org-1" />
-            <el-option label="华东区域分公司" value="org-2" />
+            <el-option
+              v-for="org in orgList"
+              :key="org.id"
+              :label="`${org.name} (${org.code})`"
+              :value="org.id"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="关键字">
@@ -171,20 +176,33 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="所属组织" prop="orgId">
-              <el-select v-model="formData.orgId" placeholder="选择组织" style="width: 100%">
-                <el-option label="PEMS 集团总公司" value="org-1" />
-                <el-option label="华东区域分公司" value="org-2" />
+              <el-select
+                v-model="formData.orgId"
+                placeholder="选择组织"
+                style="width: 100%"
+                @change="handleOrgChange"
+              >
+                <el-option
+                  v-for="org in orgList"
+                  :key="org.id"
+                  :label="`${org.name} (${org.code})`"
+                  :value="org.id"
+                />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="所属部门" prop="deptId">
-              <el-select v-model="formData.deptId" placeholder="选择部门" style="width: 100%">
-                <el-option label="技术研发中心" value="dept-1" />
-                <el-option label="前端工程组" value="dept-1-1" />
-                <el-option label="后端架构组" value="dept-1-2" />
-                <el-option label="运维保障中心" value="dept-2" />
-              </el-select>
+              <el-tree-select
+                v-model="formData.deptId"
+                :data="deptTreeOptions"
+                node-key="id"
+                :props="{ label: 'name', children: 'children' }"
+                placeholder="请选择部门"
+                check-strictly
+                clearable
+                style="width: 100%"
+              />
             </el-form-item>
           </el-col>
         </el-row>
@@ -257,9 +275,13 @@ import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
+  getOrgsApi,
+  getDepartmentsApi,
   getEmployeesApi,
   saveEmployeeApi,
   deleteEmployeeApi,
+  type OrgItem,
+  type DepartmentItem,
   type EmployeeItem,
   type EmployeeQueryRequest,
   type EmployeeSaveInput
@@ -268,6 +290,8 @@ import {
 const loading = ref<boolean>(false)
 const tableData = ref<EmployeeItem[]>([])
 const total = ref<number>(0)
+const orgList = ref<OrgItem[]>([])
+const deptTreeOptions = ref<DepartmentItem[]>([])
 
 const queryParam = reactive<EmployeeQueryRequest>({
   pageIndex: 1,
@@ -288,8 +312,8 @@ const formData = reactive<EmployeeSaveInput>({
   createAccount: false,
   account: '',
   password: '',
-  orgId: 'org-1',
-  deptId: 'dept-1',
+  orgId: '',
+  deptId: '',
   employeeNo: '',
   name: '',
   jobTitle: '',
@@ -329,13 +353,31 @@ function handleReset() {
   handleSearch()
 }
 
-function handleCreate() {
+async function loadDepartmentsForOrg(orgId: string) {
+  if (!orgId) {
+    deptTreeOptions.value = []
+    return
+  }
+  try {
+    deptTreeOptions.value = await getDepartmentsApi(orgId)
+  } catch (err) {
+    console.error(err)
+    deptTreeOptions.value = []
+  }
+}
+
+async function handleOrgChange(val: string) {
+  formData.deptId = ''
+  await loadDepartmentsForOrg(val)
+}
+
+async function handleCreate() {
   editingId.value = null
   formData.id = null
   formData.employeeNo = ''
   formData.name = ''
-  formData.orgId = 'org-1'
-  formData.deptId = 'dept-1'
+  formData.orgId = orgList.value.length > 0 ? orgList.value[0].id : ''
+  formData.deptId = ''
   formData.jobTitle = ''
   formData.mobile = ''
   formData.email = ''
@@ -344,10 +386,13 @@ function handleCreate() {
   formData.createAccount = false
   formData.account = ''
   formData.password = ''
+  if (formData.orgId) {
+    await loadDepartmentsForOrg(formData.orgId)
+  }
   drawerVisible.value = true
 }
 
-function handleEdit(row: EmployeeItem) {
+async function handleEdit(row: EmployeeItem) {
   editingId.value = row.id
   formData.id = row.id
   formData.employeeNo = row.employeeNo
@@ -360,6 +405,9 @@ function handleEdit(row: EmployeeItem) {
   formData.state = row.state
   formData.joinedAt = row.joinedAt || ''
   formData.createAccount = false
+  if (formData.orgId) {
+    await loadDepartmentsForOrg(formData.orgId)
+  }
   drawerVisible.value = true
 }
 
@@ -391,7 +439,12 @@ function handleDelete(row: EmployeeItem) {
   })
 }
 
-onMounted(() => {
+onMounted(async () => {
+  try {
+    orgList.value = await getOrgsApi()
+  } catch (err) {
+    console.error(err)
+  }
   loadData()
 })
 </script>

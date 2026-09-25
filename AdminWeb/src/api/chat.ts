@@ -9,8 +9,12 @@ const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 export interface AdminChatSessionItem {
   id: string
   name: string
+  description?: string | null
   avatar?: string
   type: 'private' | 'group' | 'room'
+  isPublic?: boolean
+  bizType?: string | null
+  bizId?: string | null
   memberCount: number
   messageCount: number
   lastMessageContent?: string
@@ -49,8 +53,12 @@ let mockSessions: AdminChatSessionItem[] = [
   {
     id: 'cs-1',
     name: '公共技术大厅',
+    description: '全平台技术讨论与即时互动公共大厅',
     avatar: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=120&q=80',
     type: 'room',
+    isPublic: true,
+    bizType: 'forum_board',
+    bizId: '018f0000-0000-7000-8000-000000000010',
     memberCount: 68,
     messageCount: 540,
     lastMessageContent: '欢迎新同学加入 PEMS 技术大厦！',
@@ -60,8 +68,12 @@ let mockSessions: AdminChatSessionItem[] = [
   {
     id: 'cs-2',
     name: '单仓库核心攻坚组',
+    description: '内部敏捷交付专组',
     avatar: 'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=120&q=80',
     type: 'group',
+    isPublic: false,
+    bizType: null,
+    bizId: null,
     memberCount: 8,
     messageCount: 162,
     lastMessageContent: 'SignalR 连接已打通，大家拉最新代码联调。',
@@ -71,8 +83,12 @@ let mockSessions: AdminChatSessionItem[] = [
   {
     id: 'cs-3',
     name: '系统管理员 与 开发测试员',
+    description: null,
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80',
     type: 'private',
+    isPublic: false,
+    bizType: null,
+    bizId: null,
     memberCount: 2,
     messageCount: 42,
     lastMessageContent: '好的，稍后我把文档补全。',

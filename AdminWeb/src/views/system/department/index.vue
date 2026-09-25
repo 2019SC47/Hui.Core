@@ -25,11 +25,15 @@
           <el-select
             v-model="selectedOrgId"
             placeholder="请选择组织"
-            style="width: 240px"
+            style="width: 260px"
             @change="loadDepartments"
           >
-            <el-option label="PEMS 集团总公司" value="org-1" />
-            <el-option label="华东区域分公司" value="org-2" />
+            <el-option
+              v-for="org in orgList"
+              :key="org.id"
+              :label="`${org.name} (${org.code})`"
+              :value="org.id"
+            />
           </el-select>
         </el-form-item>
       </el-form>
@@ -66,7 +70,7 @@
               type="primary"
               link
               size="small"
-              @click="handleAddChild(row)"
+              @click="handleAddChild(row as any)"
             >
               添加下级
             </el-button>
@@ -74,7 +78,7 @@
               type="primary"
               link
               size="small"
-              @click="handleEdit(row)"
+              @click="handleEdit(row as any)"
             >
               编辑
             </el-button>
@@ -82,7 +86,7 @@
               type="danger"
               link
               size="small"
-              @click="handleDelete(row)"
+              @click="handleDelete(row as any)"
             >
               删除
             </el-button>
@@ -143,15 +147,18 @@ import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
+  getOrgsApi,
   getDepartmentsApi,
   saveDepartmentApi,
   deleteDepartmentApi,
+  type OrgItem,
   type DepartmentItem,
   type DepartmentSaveInput
 } from '@/api/internalOrg'
 
 const loading = ref<boolean>(false)
-const selectedOrgId = ref<string>('org-1')
+const orgList = ref<OrgItem[]>([])
+const selectedOrgId = ref<string>('')
 const deptTree = ref<DepartmentItem[]>([])
 
 const dialogVisible = ref<boolean>(false)
@@ -255,8 +262,16 @@ function handleDelete(row: DepartmentItem) {
   })
 }
 
-onMounted(() => {
-  loadDepartments()
+onMounted(async () => {
+  try {
+    orgList.value = await getOrgsApi()
+    if (orgList.value.length > 0) {
+      selectedOrgId.value = orgList.value[0].id
+      await loadDepartments()
+    }
+  } catch (err) {
+    console.error(err)
+  }
 })
 </script>
 

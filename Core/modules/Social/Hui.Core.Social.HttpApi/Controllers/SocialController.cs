@@ -55,6 +55,19 @@ public class SocialController(SocialService service) : AbpControllerBase
         return NoContent();
     }
 
+    [HttpGet("blocks")]
+    public Task<List<BlockedUserDto>> GetBlocksAsync() => service.GetBlocksAsync(GetUserId());
+
+    [HttpPost("blocks/{userId:guid}")]
+    public Task BlockAsync(Guid userId) => service.BlockAsync(userId, GetUserId());
+
+    [HttpDelete("blocks/{userId:guid}")]
+    public async Task<IActionResult> UnblockAsync(Guid userId)
+    {
+        await service.UnblockAsync(userId, GetUserId());
+        return NoContent();
+    }
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

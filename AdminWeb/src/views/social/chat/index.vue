@@ -71,6 +71,20 @@
           </template>
         </el-table-column>
 
+        <el-table-column label="公开 / 关联" width="140" align="center">
+          <template #default="{ row }">
+            <div v-if="row.type === 'room'">
+              <el-tag size="small" :type="row.isPublic ? 'success' : 'info'">
+                {{ row.isPublic ? '公开目录' : '私密房间' }}
+              </el-tag>
+              <div v-if="row.bizType" class="text-xs text-gray-500 mt-1">
+                {{ row.bizType === 'forum_board' ? '社区版块' : row.bizType }}
+              </div>
+            </div>
+            <span v-else class="text-xs text-gray-400">-</span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="规模统计" width="140" align="center">
           <template #default="{ row }">
             <span class="text-xs text-gray-700">

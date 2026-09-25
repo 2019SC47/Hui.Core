@@ -53,14 +53,19 @@ ExtJS/
 
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 
-登录契约（Core Identity 实现时对齐，届时 CORS 需放行 `http://localhost:1841`）：
+登录契约（与 Core 系统认证第一版对齐，`Core/modules/System`）：
 
 ```
-POST {baseUrl}auth/login
-  body: { userName, password }
-  200:  { accessToken, user: { id, userName, displayName } }
-  4xx:  application/problem+json { title, status, traceId }
+POST {baseUrl}auth/login    body: { account, password }
+POST {baseUrl}auth/refresh  body: { refreshToken }
+  200: TokenDto { tokenType, accessToken, expiresIn, refreshToken, refreshTokenExpiresAt }
+  401: 空 body（凭据错误 / 刷新失败）；其余错误为 ABP problem+json
 ```
+
+- `auth.mode='api'` 时 baseUrl 为 `http://localhost:5000/api/v1/`；
+  Access Token 过期由 `Hui.util.Api` 自动用 Refresh Token 换新并重放一次，仍失败即清会话回登录页。
+- api 模式需 Core Host 的 `Cors:Origins` 放行 `http://localhost:1841`（尚未沟通实施，见 agents 交流）。
+- Core 暂无登出/撤销接口，前端"退出"仅清本地会话；暂无 `auth/me`，顶栏账号取登录输入值。
 
 未接入（后续阶段）：动态菜单、Grid/Form 示例、按钮权限、动态路由。见 `docs/开发路线.md`。
 

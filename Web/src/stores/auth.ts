@@ -1,54 +1,65 @@
 import { defineStore } from 'pinia';
 
 import * as authApi from '@/api/modules/auth';
-import type { UserInfo } from '@/api/modules/auth';
+import type { TokenDto } from '@/api/modules/auth';
 
-const TOKEN_KEY = 'pems:token';
-const REFRESH_TOKEN_KEY = 'pems:refresh-token';
-const USER_KEY = 'pems:user';
-
-function readJson<T>(key: string): T | null {
-  const raw = localStorage.getItem(key);
-  if (!raw) {
-    return null;
-  }
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
+// 资源前缀对齐 Core 最新约定（aster），见 agents交流/20260925-123027
+const TOKEN_KEY = 'aster:token';
+const REFRESH_TOKEN_KEY = 'aster:refresh-token';
+const REFRESH_EXPIRES_AT_KEY = 'aster:refresh-expires-at';
+const ACCOUNT_KEY = 'aster:account';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: localStorage.getItem(TOKEN_KEY) ?? '',
     refreshToken: localStorage.getItem(REFRESH_TOKEN_KEY) ?? '',
-    userInfo: readJson<UserInfo>(USER_KEY),
+    refreshTokenExpiresAt: localStorage.getItem(REFRESH_EXPIRES_AT_KEY) ?? '',
+    account: localStorage.getItem(ACCOUNT_KEY) ?? '',
   }),
   getters: {
     isLogin: (state) => state.token !== '',
   },
   actions: {
-    async login(userName: string, password: string) {
-      const result = await authApi.login(userName, password);
-      this.token = result.token;
-      this.refreshToken = result.refreshToken;
-      localStorage.setItem(TOKEN_KEY, result.token);
-      localStorage.setItem(REFRESH_TOKEN_KEY, result.refreshToken);
-      this.userInfo = await authApi.fetchUserInfo();
-      localStorage.setItem(USER_KEY, JSON.stringify(this.userInfo));
+    async login(account: string, password: string) {
+      const token = await authApi.login(account, password);
+      this.applyToken(token);
+      this.account = account;
+      localStorage.setItem(ACCOUNT_KEY, account);
     },
-    async logout() {
-      await authApi.logout();
+    /** 用当前 Refresh Token 换新 Token 并持久化，失败返回 false（旧 Token 已被 Core 轮换作废） */
+    async refreshTokens(): Promise<boolean> {
+      if (!this.refreshToken) {
+        return false;
+      }
+      try {
+        const token = await authApi.refresh(this.refreshToken);
+        this.applyToken(token);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    applyToken(token: TokenDto) {
+      this.token = token.accessToken;
+      this.refreshToken = token.refreshToken;
+      this.refreshTokenExpiresAt = token.refreshTokenExpiresAt;
+      localStorage.setItem(TOKEN_KEY, token.accessToken);
+      localStorage.setItem(REFRESH_TOKEN_KEY, token.refreshToken);
+      localStorage.setItem(REFRESH_EXPIRES_AT_KEY, token.refreshTokenExpiresAt);
+    },
+    /** Core 服务端撤销接口未提供，当前仅本地清除 */
+    logout() {
       this.reset();
     },
     reset() {
       this.token = '';
       this.refreshToken = '';
-      this.userInfo = null;
+      this.refreshTokenExpiresAt = '';
+      this.account = '';
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);
-      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(REFRESH_EXPIRES_AT_KEY);
+      localStorage.removeItem(ACCOUNT_KEY);
     },
   },
 });

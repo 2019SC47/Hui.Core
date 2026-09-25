@@ -258,6 +258,132 @@ DELETE /api/v1/system/dicts/item/{id}
 - Role 页面：系统角色和固定角色分开显示；固定角色只选，不允许新增。
 - Dict 页面：左侧类型、右侧字典项即可。
 - `Guid` 全部按字符串处理。
+
+## 6. 菜单按系统维护
+
+菜单不是全平台共用一棵树。当前系统编码：
+
+```text
+admin   管理端
+extjs   ExtJS
+h5      H5
+uniapp  UniApp
+```
+
+系统列表：
+
+```http
+GET /api/v1/system/menus/systems
+```
+
+指定系统平铺菜单：
+
+```http
+GET /api/v1/system/menus?systemCode=admin
+```
+
+指定系统完整菜单树，供后台维护：
+
+```http
+GET /api/v1/system/menus/tree?systemCode=admin
+```
+
+当前登录用户可见菜单树：
+
+```http
+GET /api/v1/system/menus/my-tree?systemCode=admin
+```
+
+保存菜单必须传 `systemCode`：
+
+```json
+{
+  "id": null,
+  "parentId": null,
+  "systemCode": "admin",
+  "code": "system.user",
+  "name": "用户管理",
+  "route": "/system/user",
+  "component": "system/user/index",
+  "icon": "user",
+  "sort": 10,
+  "visible": true,
+  "enabled": true
+}
+```
+
+菜单编码只要求在同一 `systemCode` 内唯一。父菜单必须和子菜单属于同一系统。
+
+管理后台菜单维护页面建议左侧先选择系统，再加载该系统菜单树；不要把 Admin / ExtJS / H5 / UniApp 混在一棵树里。
+
+## 6. 菜单与权限资源
+
+菜单：
+
+```http
+GET    /api/v1/system/menus
+POST   /api/v1/system/menus/save
+DELETE /api/v1/system/menus/{id}
+```
+
+菜单按钮：
+
+```http
+GET    /api/v1/system/menus/{menuId}/buttons
+POST   /api/v1/system/menus/buttons/save
+DELETE /api/v1/system/menus/buttons/{id}
+```
+
+功能动作：
+
+```http
+GET    /api/v1/system/menus/actions?menuId={menuId}
+POST   /api/v1/system/menus/actions/save
+DELETE /api/v1/system/menus/actions/{id}
+```
+
+菜单、按钮、功能动作的 `code` 直接作为动态权限编码，前端不要再维护第二套权限名称。
+
+建议菜单权限页面：左侧菜单树，右侧显示当前菜单基本信息、按钮、功能动作。不要拆成大量卡片或多个跳转页面。
+
+## 7. API 动作
+
+API 动作由后端启动时自动扫描同步，AdminWeb 不负责新增。
+
+```http
+GET  /api/v1/system/api-actions
+POST /api/v1/system/api-actions/save
+```
+
+保存示例：
+
+```json
+{
+  "id": "uuid",
+  "name": "修改用户",
+  "permissionCode": "system.user.edit",
+  "enabled": true
+}
+```
+
+`controller / action / httpMethod / url / authType / roleCode` 来自后端扫描，只读展示。
+
+自动同步按 `HTTP Method + 路由模板` 唯一识别接口。再次扫描会更新 Controller、Action、认证方式等代码元数据，但保留后台已经配置的 `permissionCode`。
+
+API 动作页面以表格为主，只允许维护名称、权限编码和启用状态。
+
+## 8. UI 强制要求
+
+System 页面必须遵守 `docs/UI设计规范.md`。
+
+- 用户管理：表格 + 筛选 + 编辑弹窗/抽屉；角色和组织在一次保存中维护。
+- 组织管理：树形表格或左右树结构，不做组织卡片墙。
+- 角色管理：角色列表 + 固定角色 + 权限编码配置，尽量在同一工作区完成。
+- 字典管理：左侧类型、右侧字典项双栏。
+- 菜单权限：菜单树 + 右侧配置。
+- API 动作：高信息密度表格。
+
+仅套用 Element Plus 默认 Demo 样式、不处理 Loading / Empty / Error / 无权限状态，不视为完成。
 - `DELETE` 成功返回 HTTP `204`，不要依赖 `{ success: true }`。
 - 业务错误直接读取后端 ABP / ProblemDetails 错误信息，不再判断旧系统的 `success/msg`。
 

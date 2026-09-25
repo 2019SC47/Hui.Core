@@ -68,10 +68,11 @@ export async function getCurrentUserApi(): Promise<CurrentUser> {
 export async function getUserMenusApi(): Promise<MenuItem[]> {
   if (isMock) {
     await new Promise(resolve => setTimeout(resolve, 150))
-    return mockMenus
+    const { getMockSystemMenus } = await import('./mock/systemData')
+    return getMockSystemMenus()
   }
 
-  return get<MenuItem[]>('/system/menu/user-menus')
+  return get<MenuItem[]>('/system/menus/user-menus')
 }
 
 /**

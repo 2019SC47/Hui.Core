@@ -151,6 +151,7 @@ create table sys_api_action (
 create table sys_menu (
     id uuid primary key,
     parent_id uuid null,
+    system_code varchar(32) not null,
     code varchar(128) not null,
     name varchar(100) not null,
     route varchar(300) null,
@@ -163,10 +164,11 @@ create table sys_menu (
     created_at timestamptz not null,
     updated_by uuid null,
     updated_at timestamptz null,
-    constraint uk_sys_menu_code unique (code)
+    constraint uk_sys_menu_code unique (system_code, code)
 );
 
 create index ix_sys_menu_parent on sys_menu (parent_id);
+create index ix_sys_menu_system on sys_menu (system_code, sort);
 
 create table sys_menu_button (
     id uuid primary key,

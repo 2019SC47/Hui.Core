@@ -1,0 +1,268 @@
+using Hui.Core.Identifiers;
+using Hui.Core.System.Entities;
+using Hui.Core.System.Security;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.System.Menus;
+
+public sealed class MenuService(ISqlSugarClient db) : ITransientDependency
+{
+    public static List<MenuSystemDto> GetSystems() =>
+    [
+        new() { Code = MenuSystemCodes.Admin, Name = "管理端" },
+        new() { Code = MenuSystemCodes.ExtJs, Name = "ExtJS" },
+        new() { Code = MenuSystemCodes.H5, Name = "H5" },
+        new() { Code = MenuSystemCodes.UniApp, Name = "UniApp" }
+    ];
+
+    public Task<List<MenuDto>> GetListAsync(string systemCode)
+    {
+        systemCode = NormalizeSystemCode(systemCode);
+        return db.Queryable<SMenu>()
+            .Where(x => x.SystemCode == systemCode)
+            .OrderBy(x => x.Sort)
+            .Select(x => new MenuDto
+            {
+                Id = x.Id,
+                ParentId = x.ParentId,
+                SystemCode = x.SystemCode,
+                Code = x.Code,
+                Name = x.Name,
+                Route = x.Route,
+                Component = x.Component,
+                Icon = x.Icon,
+                Sort = x.Sort,
+                Visible = x.Visible,
+                Enabled = x.Enabled
+            }).ToListAsync();
+    }
+
+    public async Task<List<MenuTreeDto>> GetTreeAsync(string systemCode)
+    {
+        return BuildTree(await GetListAsync(systemCode));
+    }
+
+    public async Task<List<MenuTreeDto>> GetMyTreeAsync(string systemCode, Guid userId)
+    {
+        var menus = await GetListAsync(systemCode);
+        menus = menus.Where(x => x.Enabled && x.Visible).ToList();
+
+        var permCodes = await db.Queryable<SUserRole, SRole, SRolePerm>((userRole, role, perm) =>
+                userRole.RoleId == role.Id && role.Id == perm.RoleId)
+            .Where((userRole, role, perm) => userRole.UserId == userId && role.Enabled)
+            .Select((userRole, role, perm) => perm.PermCode)
+            .Distinct()
+            .ToListAsync();
+
+        var allowedIds = menus
+            .Where(x => permCodes.Contains(x.Code))
+            .Select(x => x.Id)
+            .ToHashSet();
+
+        var map = menus.ToDictionary(x => x.Id);
+        foreach (var id in allowedIds.ToArray())
+        {
+            var currentId = id;
+            while (map.TryGetValue(currentId, out var current) && current.ParentId.HasValue)
+            {
+                allowedIds.Add(current.ParentId.Value);
+                currentId = current.ParentId.Value;
+            }
+        }
+
+        return BuildTree(menus.Where(x => allowedIds.Contains(x.Id)).ToList());
+    }
+
+    public async Task<Guid> SaveAsync(SaveMenuInput input)
+    {
+        var systemCode = NormalizeSystemCode(input.SystemCode);
+        if (string.IsNullOrWhiteSpace(input.Code) || string.IsNullOrWhiteSpace(input.Name))
+        {
+            throw new UserFriendlyException("菜单编码和名称不能为空。");
+        }
+
+        if (input.ParentId.HasValue)
+        {
+            var parent = await db.Queryable<SMenu>()
+                .Where(x => x.Id == input.ParentId.Value)
+                .FirstAsync();
+            if (parent == null || parent.SystemCode != systemCode)
+            {
+                throw new UserFriendlyException("父菜单必须属于同一系统。");
+            }
+        }
+
+        var duplicate = await db.Queryable<SMenu>()
+            .AnyAsync(x => x.SystemCode == systemCode && x.Code == input.Code.Trim() && (!input.Id.HasValue || x.Id != input.Id.Value));
+        if (duplicate)
+        {
+            throw new UserFriendlyException("菜单编码已存在。");
+        }
+
+        var now = DateTime.UtcNow;
+        if (input.Id.HasValue)
+        {
+            await db.Updateable<SMenu>()
+                .SetColumns(x => new SMenu
+                {
+                    ParentId = input.ParentId,
+                    SystemCode = systemCode,
+                    Code = input.Code.Trim(),
+                    Name = input.Name.Trim(),
+                    Route = input.Route,
+                    Component = input.Component,
+                    Icon = input.Icon,
+                    Sort = input.Sort,
+                    Visible = input.Visible,
+                    Enabled = input.Enabled,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == input.Id.Value)
+                .ExecuteCommandAsync();
+            return input.Id.Value;
+        }
+
+        var id = IdGenerator.New();
+        await db.Insertable(new SMenu
+        {
+            Id = id,
+            ParentId = input.ParentId,
+            SystemCode = systemCode,
+            Code = input.Code.Trim(),
+            Name = input.Name.Trim(),
+            Route = input.Route,
+            Component = input.Component,
+            Icon = input.Icon,
+            Sort = input.Sort,
+            Visible = input.Visible,
+            Enabled = input.Enabled,
+            CreatedAt = now
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        if (await db.Queryable<SMenu>().AnyAsync(x => x.ParentId == id))
+        {
+            throw new UserFriendlyException("请先删除子菜单。");
+        }
+        await db.Deleteable<SMenuButton>().Where(x => x.MenuId == id).ExecuteCommandAsync();
+        await db.Deleteable<SFuncAction>().Where(x => x.MenuId == id).ExecuteCommandAsync();
+        await db.Deleteable<SMenu>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    public Task<List<MenuButtonDto>> GetButtonsAsync(Guid menuId) => db.Queryable<SMenuButton>()
+        .Where(x => x.MenuId == menuId)
+        .OrderBy(x => x.Sort)
+        .Select(x => new MenuButtonDto
+        {
+            Id = x.Id, MenuId = x.MenuId, Code = x.Code, Name = x.Name, Icon = x.Icon,
+            Sort = x.Sort, ApiActionId = x.ApiActionId, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public async Task<Guid> SaveButtonAsync(SaveMenuButtonInput input)
+    {
+        var now = DateTime.UtcNow;
+        if (input.Id.HasValue)
+        {
+            await db.Updateable<SMenuButton>().SetColumns(x => new SMenuButton
+            {
+                MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Icon = input.Icon,
+                Sort = input.Sort, ApiActionId = input.ApiActionId, Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == input.Id.Value).ExecuteCommandAsync();
+            return input.Id.Value;
+        }
+
+        var id = IdGenerator.New();
+        await db.Insertable(new SMenuButton
+        {
+            Id = id, MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Icon = input.Icon,
+            Sort = input.Sort, ApiActionId = input.ApiActionId, Enabled = input.Enabled, CreatedAt = now
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public Task DeleteButtonAsync(Guid id) => db.Deleteable<SMenuButton>().Where(x => x.Id == id).ExecuteCommandAsync();
+
+    public Task<List<FuncActionDto>> GetActionsAsync(Guid? menuId) => db.Queryable<SFuncAction>()
+        .WhereIF(menuId.HasValue, x => x.MenuId == menuId)
+        .OrderBy(x => x.Name)
+        .Select(x => new FuncActionDto
+        {
+            Id = x.Id, MenuId = x.MenuId, Code = x.Code, Name = x.Name, Description = x.Description,
+            ApiActionId = x.ApiActionId, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public async Task<Guid> SaveActionAsync(SaveFuncActionInput input)
+    {
+        var now = DateTime.UtcNow;
+        if (input.Id.HasValue)
+        {
+            await db.Updateable<SFuncAction>().SetColumns(x => new SFuncAction
+            {
+                MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Description = input.Description,
+                ApiActionId = input.ApiActionId, Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == input.Id.Value).ExecuteCommandAsync();
+            return input.Id.Value;
+        }
+
+        var id = IdGenerator.New();
+        await db.Insertable(new SFuncAction
+        {
+            Id = id, MenuId = input.MenuId, Code = input.Code.Trim(), Name = input.Name.Trim(), Description = input.Description,
+            ApiActionId = input.ApiActionId, Enabled = input.Enabled, CreatedAt = now
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public Task DeleteActionAsync(Guid id) => db.Deleteable<SFuncAction>().Where(x => x.Id == id).ExecuteCommandAsync();
+
+    private static string NormalizeSystemCode(string systemCode)
+    {
+        if (string.IsNullOrWhiteSpace(systemCode))
+        {
+            throw new UserFriendlyException("系统编码不能为空。");
+        }
+
+        return systemCode.Trim().ToLowerInvariant();
+    }
+
+    private static List<MenuTreeDto> BuildTree(List<MenuDto> rows)
+    {
+        var nodes = rows.ToDictionary(
+            x => x.Id,
+            x => new MenuTreeDto
+            {
+                Id = x.Id,
+                ParentId = x.ParentId,
+                SystemCode = x.SystemCode,
+                Code = x.Code,
+                Name = x.Name,
+                Route = x.Route,
+                Component = x.Component,
+                Icon = x.Icon,
+                Sort = x.Sort,
+                Visible = x.Visible,
+                Enabled = x.Enabled
+            });
+
+        var roots = new List<MenuTreeDto>();
+        foreach (var node in nodes.Values.OrderBy(x => x.Sort))
+        {
+            if (node.ParentId.HasValue && nodes.TryGetValue(node.ParentId.Value, out var parent))
+            {
+                parent.Children.Add(node);
+            }
+            else
+            {
+                roots.Add(node);
+            }
+        }
+
+        return roots;
+    }
+}
+

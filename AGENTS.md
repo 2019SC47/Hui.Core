@@ -46,8 +46,13 @@ PEMS 是 Hui 系列的统一单仓库。当前开发重点是 `Core` 后端。
 | API / Host | `Core/docs/API基础约定.md` |
 | 基础表 / System 数据模型 | `Core/docs/基础表规划.md` |
 | 跨平台开发路线 | `docs/全平台开发路线.md` |
+| AdminWeb / H5 / UniApp / ExtJS 页面与交互 | `docs/UI设计规范.md` |
 
 跨 Agent 需要协作或确认公共协议时，先阅读 `agents交流/README.md`，并按规则新增交流文件。
+
+前端 Agent 开始任何页面开发前必须阅读 `docs/UI设计规范.md`。页面“能运行”不等于完成，视觉层级、交互状态和平台适配不符合规范时必须继续调整。
+
+业务模块默认区分用户端和管理端 API。两者可以共享 Domain，但 Application.Contracts / Application / HttpApi 必须分离。例如 Blog 使用 `Blog` 与 `Blog.Admin` 两套接口模块；AdminWeb / ExtJS7 只接 `/api/v1/admin/...`，Web / H5 / UniApp / WPF / Electron 只接用户端 API。禁止把管理接口和用户接口混在同一个 Controller 或 Application Service 中。
 
 ## 4. 开发原则
 

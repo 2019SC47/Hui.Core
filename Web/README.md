@@ -42,12 +42,28 @@ src/
 
 - 接口前缀 `/api/v1/...`，成功直接返回 DTO，无统一 Result 包装。
 - 错误按 HTTP 状态码 + ABP 错误模型 / problem+json 处理，提示附带 `X-Trace-Id`。
-- 401 时用 refreshToken 刷新并重放原请求（单飞），刷新失败清空登录态跳转登录页。
-- Token 及用户信息存 localStorage，Key 前缀 `pems:`，与 Core 资源前缀约定一致。
+- 401 时用 refreshToken 刷新并重放原请求（单飞，防止并发刷新竞态），刷新失败清空登录态跳转登录页；认证接口自身带 `skipAuthRefresh` 标记，不进入刷新流程。
+- Token 及用户信息存 localStorage，Key 前缀 `aster:`，与 Core 资源前缀约定一致（agents交流/20260925-123027）。
 
-## mock 边界
+## 认证对接（Core 系统认证第一版）
 
-Core 的 Identity / OpenIddict 未完成，`src/api/modules/auth.ts` 当前为 mock 实现，接口签名即最终形态；就绪后仅替换内部实现，调用方与 store 不动。
+- 登录：`POST /api/v1/auth/login`，入参 `{ account, password }`，account 支持 `sys_user.account` 与 `login_name`。
+- 刷新：`POST /api/v1/auth/refresh`，入参 `{ refreshToken }`；Core 侧刷新成功即轮换，旧 Refresh Token 作废。
+- 两接口成功返回 `TokenDto`（`tokenType / accessToken / expiresIn / refreshToken / refreshTokenExpiresAt`），失败为裸 401 无响应体。
+- Core 服务端退出登录 / 撤销 Refresh Token 接口未提供，当前登出仅本地清除凭据。
+
+## 门户改版（类 bilibili 风格，模拟数据）
+
+参考 hui-vue 的 bilibili 视觉做的门户改版，内容数据全部为本地 mock，不依赖 Core 业务接口：
+
+- 主色粉 `#fb7299`，通过 Element Plus CSS 变量全局覆盖（index.css `:root`）。
+- 顶栏三段式：logo + 首页 / 热搜词轮换搜索框 / 投稿 + 登录（或消息 + 头像下拉）。
+- 首页：轮播 banner、分区筛选（推荐 / 热门 / 各内容分区）、视频卡片网格（时长角标、UP 主、播放/弹幕数）、加载更多。
+- 搜索：顶栏回车后 `/?kw=关键词`，首页按标题过滤展示结果。
+- 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel。
+- 登录表单仍走 Core 真实认证接口（auth store / http.ts 未改动），扫码区仅为视觉装饰。
+- 封面与 banner 为本地生成的 SVG 渐变 data URI，零外网依赖。
+- 规划文档：`docs/开发进度/Web门户B站风格改版.md`。
 
 ## 当前完成项
 
@@ -55,11 +71,15 @@ Core 的 Identity / OpenIddict 未完成，`src/api/modules/auth.ts` 当前为 m
 - [x] Axios 封装：Bearer 注入、错误分类提示、401 刷新重放、TraceId
 - [x] auth store 与 localStorage 持久化
 - [x] 路由守卫（标题、requiresAuth）
-- [x] 门户 Layout（头部导航 / 内容区 / 底部）
-- [x] 登录页（mock）
-- [x] 首页骨架 / 404
+- [x] 门户 Layout（AppHeader 顶栏 / 内容区 / 底部）
+- [x] 登录页（对接 Core 真实认证接口）
 - [x] Loading / Empty / Error 三态组件
+- [x] B 站风格主题（#fb7299 主色覆盖 Element Plus 变量）
+- [x] Mock 数据层（分区 / banner / 48 条视频 / 热搜词）
+- [x] 首页改版（轮播 + 分区筛选 + 视频网格 + 搜索过滤 + 加载更多）
+- [x] 登录弹窗 + 独立登录页复用面板
 
 ## 暂不做
 
 - SignalR、动态接口自动发现、复杂组件库、业务页面。
+- 视频详情、播放、真实投稿、扫码登录。

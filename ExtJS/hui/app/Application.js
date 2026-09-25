@@ -32,7 +32,7 @@ Ext.define('Hui.Application', {
             layout: 'fit'
         });
 
-        if (Hui.util.Session.getToken()) {
+        if (Hui.util.Session.getAccessToken()) {
             this.showMain();
         } else {
             this.showLogin();

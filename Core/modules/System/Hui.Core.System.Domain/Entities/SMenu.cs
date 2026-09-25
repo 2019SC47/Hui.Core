@@ -11,6 +11,9 @@ public class SMenu
     [SugarColumn(ColumnName = "parent_id", IsNullable = true)]
     public Guid? ParentId { get; set; }
 
+    [SugarColumn(ColumnName = "system_code")]
+    public string SystemCode { get; set; } = string.Empty;
+
     [SugarColumn(ColumnName = "code")]
     public string Code { get; set; } = string.Empty;
 

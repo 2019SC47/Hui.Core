@@ -1,8 +1,14 @@
 import axios from 'axios';
 import { ElMessage } from 'element-plus';
 
-import { tryRefreshToken } from '@/api/modules/auth';
 import { useAuthStore } from '@/stores/auth';
+
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** 认证接口自身失败时直接走业务处理，不触发 401 刷新重放 */
+    skipAuthRefresh?: boolean;
+  }
+}
 
 /**
  * 约定对齐 Core/API基础约定.md：
@@ -55,7 +61,7 @@ async function redirectToLogin() {
 
 async function handleUnauthorized(config: import('axios').InternalAxiosRequestConfig) {
   const auth = useAuthStore();
-  refreshingPromise ??= tryRefreshToken().finally(() => {
+  refreshingPromise ??= auth.refreshTokens().finally(() => {
     refreshingPromise = null;
   });
   const refreshed = await refreshingPromise;
@@ -77,14 +83,19 @@ http.interceptors.response.use(
     }
 
     const { status, data, headers } = error.response;
-    const traceId = headers?.['x-trace-id'];
-    const suffix = traceId ? `（TraceId: ${traceId}）` : '';
+    const config: import('axios').InternalAxiosRequestConfig = error.config;
 
     if (status === 401) {
-      return handleUnauthorized(error.config);
+      if (config?.skipAuthRefresh) {
+        return Promise.reject(error);
+      }
+      return handleUnauthorized(config);
     }
 
+    const traceId = headers?.['x-trace-id'];
+    const suffix = traceId ? `（TraceId: ${traceId}）` : '';
     const message = extractMessage(data);
+
     switch (status) {
       case 403:
         ElMessage.error((message || '无权限执行该操作') + suffix);

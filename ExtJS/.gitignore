@@ -1,0 +1,8 @@
+# Ext JS SDK（由本地 ERP_A 副本复制而来，勿提交；见 README）
+/ext
+/build
+bootstrap.*
+classic.json*
+modern.json*
+.sencha
+

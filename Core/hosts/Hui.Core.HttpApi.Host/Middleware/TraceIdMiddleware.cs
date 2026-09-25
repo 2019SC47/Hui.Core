@@ -2,7 +2,9 @@ using System.Diagnostics;
 
 namespace Hui.Core.HttpApi.Host.Middleware;
 
-public sealed class TraceIdMiddleware(RequestDelegate next)
+public sealed class TraceIdMiddleware(
+    RequestDelegate next,
+    ILogger<TraceIdMiddleware> logger)
 {
     public const string HeaderName = "X-Trace-Id";
 
@@ -20,7 +22,13 @@ public sealed class TraceIdMiddleware(RequestDelegate next)
             return Task.CompletedTask;
         });
 
-        await next(context);
+        using (logger.BeginScope(new Dictionary<string, object>
+               {
+                   ["TraceId"] = traceId
+               }))
+        {
+            await next(context);
+        }
     }
 }
 

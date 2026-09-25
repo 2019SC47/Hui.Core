@@ -66,12 +66,20 @@ public class HuiCoreHttpApiHostModule : AbpModule
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
         });
+        app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseMiddleware<TraceIdMiddleware>();
         app.UseRouting();
         app.UseCors(CorsPolicyName);
         app.UseConfiguredEndpoints(options =>
         {
-            options.MapHealthChecks("/health", new HealthCheckOptions());
+            options.MapHealthChecks("/health/live", new HealthCheckOptions
+            {
+                Predicate = _ => false
+            });
+            options.MapHealthChecks("/health/ready", new HealthCheckOptions
+            {
+                Predicate = registration => registration.Tags.Contains("ready")
+            });
         });
     }
 }

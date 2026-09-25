@@ -2,7 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.System.Application.Contracts\Hui.Core.System.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
-    <PackageReference Include="Volo.Abp.Ddd.Application" Version="8.3.4" />
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
   </ItemGroup>
 </Project>
 

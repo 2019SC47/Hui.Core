@@ -6,6 +6,10 @@ public sealed class CacheOptions
 
     public string Provider { get; set; } = "Memory";
 
+    public string KeyPrefix { get; set; } = "hui:";
+
+    public int? DefaultExpirationMinutes { get; set; }
+
     public RedisCacheOptions Redis { get; set; } = new();
 }
 

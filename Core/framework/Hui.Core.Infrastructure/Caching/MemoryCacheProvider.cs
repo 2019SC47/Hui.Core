@@ -1,13 +1,18 @@
 using Hui.Core.Caching;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 namespace Hui.Core.Infrastructure.Caching;
 
-public sealed class MemoryCacheProvider(IMemoryCache cache) : ICache
+public sealed class MemoryCacheProvider(
+    IMemoryCache cache,
+    IOptions<CacheOptions> options) : ICache
 {
+    private readonly CacheOptions _options = options.Value;
+
     public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(cache.TryGetValue(key, out T? value) ? value : default);
+        return Task.FromResult(cache.TryGetValue(BuildKey(key), out T? value) ? value : default);
     }
 
     public Task SetAsync<T>(
@@ -16,13 +21,14 @@ public sealed class MemoryCacheProvider(IMemoryCache cache) : ICache
         TimeSpan? expiration = null,
         CancellationToken cancellationToken = default)
     {
-        if (expiration.HasValue)
+        var actualExpiration = expiration ?? GetDefaultExpiration();
+        if (actualExpiration.HasValue)
         {
-            cache.Set(key, value, expiration.Value);
+            cache.Set(BuildKey(key), value, actualExpiration.Value);
         }
         else
         {
-            cache.Set(key, value);
+            cache.Set(BuildKey(key), value);
         }
 
         return Task.CompletedTask;
@@ -30,8 +36,15 @@ public sealed class MemoryCacheProvider(IMemoryCache cache) : ICache
 
     public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
     {
-        cache.Remove(key);
+        cache.Remove(BuildKey(key));
         return Task.CompletedTask;
     }
+
+    private string BuildKey(string key) => _options.KeyPrefix + key;
+
+    private TimeSpan? GetDefaultExpiration() =>
+        _options.DefaultExpirationMinutes.HasValue
+            ? TimeSpan.FromMinutes(_options.DefaultExpirationMinutes.Value)
+            : null;
 }
 

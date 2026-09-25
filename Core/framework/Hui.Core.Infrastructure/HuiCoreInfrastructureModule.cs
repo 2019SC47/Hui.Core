@@ -3,9 +3,12 @@ using Hui.Core.Caching;
 using Hui.Core.Infrastructure.Caching;
 using Hui.Core.Infrastructure.Data;
 using Hui.Core.Infrastructure.Data.UnitOfWork;
+using Hui.Core.Infrastructure.HealthChecks;
 using Hui.Core.UnitOfWork;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SqlSugar;
 using StackExchange.Redis;
@@ -20,31 +23,74 @@ public class HuiCoreInfrastructureModule : AbpModule
     {
         var configuration = context.Services.GetConfiguration();
 
-        context.Services.Configure<CacheOptions>(configuration.GetSection(CacheOptions.SectionName));
-        context.Services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
+        context.Services.AddOptions<CacheOptions>()
+            .Bind(configuration.GetSection(CacheOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Provider), "Cache provider is required.")
+            .ValidateOnStart();
+
+        context.Services.AddOptions<DatabaseOptions>()
+            .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "Database connection string is required.")
+            .Validate(options => options.SlowSqlMilliseconds > 0, "SlowSqlMilliseconds must be greater than 0.")
+            .ValidateOnStart();
+
         context.Services.AddMemoryCache();
+        context.Services.AddHttpClient();
 
         var databaseOptions = configuration
             .GetSection(DatabaseOptions.SectionName)
             .Get<DatabaseOptions>() ?? new DatabaseOptions();
 
-        context.Services.AddScoped<ISqlSugarClient>(_ => new SqlSugarClient(new ConnectionConfig
+        context.Services.AddScoped<ISqlSugarClient>(serviceProvider =>
         {
-            ConnectionString = databaseOptions.ConnectionString,
-            DbType = DbType.PostgreSQL,
-            IsAutoCloseConnection = true
-        }));
+            var client = new SqlSugarClient(new ConnectionConfig
+            {
+                ConnectionString = databaseOptions.ConnectionString,
+                DbType = DbType.PostgreSQL,
+                IsAutoCloseConnection = true
+            });
+
+            var environment = serviceProvider.GetRequiredService<IHostEnvironment>();
+            var logger = serviceProvider.GetRequiredService<ILogger<SqlSugarClient>>();
+
+            if (databaseOptions.EnableSqlLog && environment.IsDevelopment())
+            {
+                client.Aop.OnLogExecuting = (sql, parameters) =>
+                {
+                    var sqlText = UtilMethods.GetSqlString(DbType.PostgreSQL, sql, parameters);
+                    logger.LogDebug("SqlSugar SQL: {Sql}", sqlText);
+                };
+            }
+
+            client.Aop.OnLogExecuted = (sql, parameters) =>
+            {
+                var elapsed = client.Ado.SqlExecutionTime.TotalMilliseconds;
+                if (elapsed < databaseOptions.SlowSqlMilliseconds)
+                {
+                    return;
+                }
+
+                var sqlText = UtilMethods.GetSqlString(DbType.PostgreSQL, sql, parameters);
+                logger.LogWarning("Slow SqlSugar SQL ({Elapsed} ms): {Sql}", elapsed, sqlText);
+            };
+
+            return client;
+        });
         context.Services.AddScoped<IHuiUnitOfWork, HuiUnitOfWork>();
 
         var cacheOptions = configuration
             .GetSection(CacheOptions.SectionName)
             .Get<CacheOptions>() ?? new CacheOptions();
 
+        var healthChecks = context.Services.AddHealthChecks()
+            .AddCheck<PostgreSqlHealthCheck>("postgresql", tags: ["ready"]);
+
         if (cacheOptions.Provider.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
             context.Services.AddSingleton<IConnectionMultiplexer>(
                 _ => ConnectionMultiplexer.Connect(cacheOptions.Redis.ConnectionString));
             context.Services.AddSingleton<ICache, RedisCacheProvider>();
+            healthChecks.AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
         }
         else
         {

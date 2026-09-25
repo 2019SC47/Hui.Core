@@ -1,74 +1,87 @@
-# AGENTS.md
+# PEMS Agent Instructions
 
-本文件用于约束在 `Hui.Core` 中工作的 AI Agent / Coding Agent。
+> 🔴 每次开始 PEMS 开发任务，先阅读本文件。修改 Core 代码前，再按任务类型阅读对应 `Core/docs/` 规范。不要只凭历史聊天或记忆直接改。
 
 ## 1. 项目定位
 
-`Hui.Core` 是 Hui 系列的统一后端基础框架。
+PEMS 是 Hui 系列的统一单仓库。当前开发重点是 `Core` 后端。
 
 目标不是堆叠技术，而是提供一套长期可维护、能被多个客户端复用的后端能力。
 
 当前技术方向：
 
 - .NET 10
-- ABP Framework
+- ABP Framework 10.6.1
 - ASP.NET Core
-- DDD
-- EF Core
-- OpenIddict
+- PostgreSQL
+- SqlSugar 为主 ORM
+- EF Core / Dapper 为补充
+- Redis / MemoryCache
+- Serilog
 
 旧仓库 `2019SC47/Hui.Api.Core` 仅作为历史能力和业务参考，不允许机械复制旧架构。
 
 ## 2. 当前阶段
 
-当前处于 **规划阶段**。
+当前处于 **Core 基础设施搭建阶段**。
 
-在开发阶段正式开始前：
+当前已完成基础工程、SqlSugar/PostgreSQL、Memory/Redis 缓存、工作单元、分页、Host、CORS、TraceId、健康检查等基础能力。
 
-- 不创建 ABP 业务工程。
-- 不接数据库、Redis、MQ、对象存储等基础设施。
-- 不迁移旧业务模块。
-- 不进行为了“先搭起来”而产生的大量占位代码。
-
-当前工作重点是统一 Hui 系列的技术栈、项目定位、协议和开发路线。
+当前重点是把 Core 做到可持续开发，再进入 Identity / System 业务能力。
 
 ## 3. 开始任务前必须阅读
 
-至少阅读：
+按任务精准阅读，不要求无目的扫描全部文档：
 
-1. `README.md`
-2. `docs/README.md`
-3. `docs/HUI_MASTER_ROADMAP.md`
-4. `docs/ARCHITECTURE.md`
-5. `docs/DEVELOPMENT_PLAN.md`
-6. `docs/DEVELOPMENT_PROGRESS.md`
+| 任务 | 文档 |
+|---|---|
+| 架构、模块、Host | `Core/docs/01-架构与分层.md` |
+| 命名、文件组织 | `Core/docs/02-命名规范.md` |
+| Application / Domain | `Core/docs/06-应用层与业务逻辑.md` |
+| SqlSugar / PostgreSQL / 事务 | `Core/docs/07-数据库操作.md`、`Core/docs/数据与事务约定.md` |
+| 实体 | `Core/docs/08-实体层开发.md` |
+| 异常处理 | `Core/docs/10-异常处理.md` |
+| 新功能自检 | `Core/docs/12-开发Checklist.md` |
+| 优化、Bug、注释、重构 | `Core/docs/21-代码优化与注释风格.md` |
+| API / Host | `Core/docs/API基础约定.md` |
+| 基础表 / System 数据模型 | `Core/docs/基础表规划.md` |
+| 跨平台开发路线 | `docs/全平台开发路线.md` |
 
-涉及具体模块时，再阅读对应模块文档。
+跨 Agent 需要协作或确认公共协议时，先阅读 `agents交流/README.md`，并按规则新增交流文件。
 
 ## 4. 开发原则
 
 - 不过度设计。
 - 不过度封装。
-- 优先使用 ABP 官方已有能力，不重复造轮子。
-- 没有真实需求时，不提前引入 Redis、MQ、MongoDB、ElasticSearch、Quartz、Hangfire 等组件。
+- 优先使用 ABP、ASP.NET Core、SqlSugar 和 .NET 官方能力。
+- 没有真实需求时，不提前引入 MQ、ElasticSearch、Quartz、Hangfire 等组件。
 - 不为了展示 DDD 而把简单 CRUD 设计成复杂聚合。
 - 不建立多层 Generic Repository 套娃。
 - 公共层不得反向依赖具体业务宿主。
-- 技术平台之间拆仓库，单个平台内部尽量保持单仓库。
-- 前端之间不强行共享 UI 代码，统一的是协议、权限和交互规则。
+- 不创建 `Common / Utils / Helpers` 大杂烩项目。
+- 禁止循环访问数据库和循环单条写库。
+- 主 ORM 使用 SqlSugar；EF Core / Dapper 只用于明确场景。
+- 默认禁止原生 SQL；确实需要时先说明理由和收益。
+- 事务统一走 `IHuiUnitOfWork`，业务代码不直接 `BeginTran`。
+- 重要消息未来走 Outbox，不把 MQ 伪装成数据库 ACID 事务。
+- 防御代码只处理真实边界，不堆无意义判空、默认值和 try-catch。
+- 注释只解释“为什么”，不解释显而易见的“做什么”。
+- 修改只处理当前任务，不自行扩大范围。
+- 收益明显下降时停止优化，稳定代码不为漂亮而重构。
 
 ## 5. 修改范围
 
 大型任务：
 
-- 开始前先确认目标与范围。
-- 需要同步更新 `docs/DEVELOPMENT_PROGRESS.md`。
-- 架构或技术路线改变时更新对应文档。
+- 开始前先确认目标、范围和 ToDo。
+- 跨模块、改动文件多、预计多轮完成时，在 `Core/docs/开发进度/` 建立简短进度文档。
+- 架构或技术路线改变时更新对应 Core 文档。
 
 小型修改：
 
 - 不额外制造无价值的设计文档。
 - 不做与任务无关的重构。
+- 业务无歧义时直接完成，不机械重复确认。
 
 ## 6. 验证要求
 
@@ -77,7 +90,8 @@
 - 修改后做与改动规模匹配的验证。
 - 不进行无意义的全量反复编译。
 - 基础设施、依赖、启动流程修改必须验证 Build。
-- 每个开发阶段结束时要求项目可编译、可启动、可测试。
+- 改完检查 Diff，确认没有夹带无关修改。
+- 不为一个小改反复全量编译。
 
 ## 7. 配置与安全
 
@@ -92,15 +106,29 @@
 - 避免重复描述和模板化“AI 腔”。
 - 重要约束优先写清楚，不堆大量背景说明。
 
-## 9. Hui 系列统一规则
+## 9. 数据库规则
 
-后续创建 `Hui.Admin.Web`、`Hui.Web`、`Hui.H5`、`Hui.UniApp`、`Hui.ExtJS`、`Hui.Wpf`、`Hui.Electron` 时，每个仓库都必须建立自己的：
+- 批量查询先收集 ID，一次性查库。
+- 能条件更新就不要先查实体再逐条保存。
+- 普通 IN 不机械按 1000 分批；超大批量按真实性能处理，常用批次可约 3000。
+- 不为 SqlSugar / EF / Dapper 再造统一 Repository 层。
+- PostgreSQL 表关系默认由业务模型维护，不机械创建物理外键；确有强约束价值时单独决定。
 
-- `AGENTS.md`
-- `docs/README.md`
-- `docs/ARCHITECTURE.md`
-- `docs/DEVELOPMENT_PLAN.md`
-- `docs/DEVELOPMENT_PROGRESS.md`
-- `docs/TECH_STACK.md`
+## 10. 代码风格
 
-各仓库的规则以自身 `AGENTS.md` 为准，总体路线以 `Hui.Core/docs/HUI_MASTER_ROADMAP.md` 为准。
+- 局部变量使用表义名称，避免 `a / m / q`。
+- lambda 的 `x / it / s` 可按 C# 惯例使用。
+- Async 方法以 `Async` 结尾。
+- 自解释代码不写注释。
+- 禁止步骤式注释、修改历史和 AI 自述。
+- 不为了少几行代码抽公共方法。
+
+## 11. Agent 协作
+
+- 不同 Agent 的异步交流统一写入 `agents交流/`。
+- 文件名按 `yyyyMMdd-HHmmss-发送方-回复-接收方-主题.md`。
+- 内容标题必须写 `XX Agent 回复 XX Agent`。
+- 回复创建新文件，并引用上一条消息路径。
+- 不修改或删除其他 Agent 已发出的消息。
+- 公共协议、跨模块依赖、目录边界存在冲突时先交流，再修改代码。
+- 模块内部实现无需发消息，避免把交流目录写成流水账。

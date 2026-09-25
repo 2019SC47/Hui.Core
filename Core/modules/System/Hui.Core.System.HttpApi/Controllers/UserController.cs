@@ -8,7 +8,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/v1/system/users")]
+[Route("api/v1/admin/system/users")]
 public class UserController(UserService service) : AbpControllerBase
 {
     [HttpGet]

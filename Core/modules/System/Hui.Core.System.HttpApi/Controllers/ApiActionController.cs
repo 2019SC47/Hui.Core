@@ -7,7 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
-[Route("api/v1/system/api-actions")]
+[Route("api/v1/admin/system/api-actions")]
 public class ApiActionController(ApiActionService service) : AbpControllerBase
 {
     [HttpGet] public Task<List<ApiActionDto>> GetListAsync() => service.GetListAsync();

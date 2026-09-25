@@ -7,7 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
-[Route("api/v1/system/menus")]
+[Route("api/v1/admin/system/menus")]
 public class MenuController(MenuService service) : AbpControllerBase
 {
     [HttpGet("systems")] public List<MenuSystemDto> GetSystems() => MenuService.GetSystems();

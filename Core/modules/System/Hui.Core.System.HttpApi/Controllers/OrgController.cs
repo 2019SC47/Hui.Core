@@ -7,7 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/v1/system/orgs")]
+[Route("api/v1/admin/system/orgs")]
 public class OrgController(OrgService service) : AbpControllerBase
 {
     [HttpGet]

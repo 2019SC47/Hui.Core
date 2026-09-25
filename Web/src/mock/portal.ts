@@ -83,6 +83,32 @@ export const categories: Category[] = [
   { id: 'podcast', name: '播客' },
 ];
 
+// 截图分区导航的精选块阵（顺序与名称对齐截图）
+export const zoneCategories: Category[] = [
+  { id: 'bangumi', name: '番剧' },
+  { id: 'guochuang', name: '国创' },
+  { id: 'variety', name: '综艺' },
+  { id: 'anime', name: '动画' },
+  { id: 'ghost', name: '鬼畜' },
+  { id: 'dance', name: '舞蹈' },
+  { id: 'entertainment', name: '娱乐' },
+  { id: 'tech', name: '科技数码' },
+  { id: 'food', name: '美食' },
+  { id: 'car', name: '汽车' },
+  { id: 'sports', name: '体育运动' },
+  { id: 'vlog', name: 'vlog' },
+  { id: 'movie', name: '电影' },
+  { id: 'tv', name: '电视剧' },
+  { id: 'documentary', name: '纪录片' },
+  { id: 'game', name: '游戏' },
+  { id: 'music', name: '音乐' },
+  { id: 'cine', name: '影视' },
+  { id: 'knowledge', name: '知识' },
+  { id: 'news', name: '资讯' },
+  { id: 'skit', name: '小剧场' },
+  { id: 'fashion', name: '时尚美妆' },
+];
+
 export const channelEntries: ChannelEntry[] = [
   { id: 'column', name: '专栏' },
   { id: 'live', name: '直播' },

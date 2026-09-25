@@ -35,7 +35,7 @@ src/
   router/     # 路由表 + 守卫
   layouts/    # 门户布局（AppHeader 顶栏 + 内容区 + 底部）
   views/      # 页面（Home / Login / NotFound）
-  components/ # 门户组件（AppHeader / CategoryNav / HeroCarousel / VideoCard / VideoGrid / ChannelGrid / RankList / LiveCard / LoginDialog / LoginPanel）+ 三态组件
+  components/ # 门户组件（AppHeader / HeroBanner / CategoryNav / VideoCard / VideoGrid / LoginDialog / LoginPanel）+ 三态组件
   mock/       # 门户演示数据（分区 / 轮播 / 视频列表 / 排行榜 / 直播 / 热搜词）
   types/      # 门户类型定义（portal.ts）
 ```
@@ -54,19 +54,18 @@ src/
 - 两接口成功返回 `TokenDto`（`tokenType / accessToken / expiresIn / refreshToken / refreshTokenExpiresAt`），失败为裸 401 无响应体。
 - Core 服务端退出登录 / 撤销 Refresh Token 接口未提供，当前登出仅本地清除凭据。
 
-## 门户改版（bilibili 高保真复刻，模拟数据）
+## 门户改版（bilibili 截图 1:1 还原，模拟数据）
 
-通过 WebFetch 抓取 bilibili.com 首页真实结构后一比一复刻，内容数据全部为本地 mock，不依赖 Core 业务接口：
+以 bilibili.com 首页截图为基准 1:1 还原（路线：`docs/开发进度/Web门户B站截图还原路线.md`），内容数据全部为本地 mock，不依赖 Core 业务接口：
 
 - 主色粉 `#fb7299`，通过 Element Plus CSS 变量全局覆盖（index.css `:root`）。
-- 顶栏：手绘 TV logo + 动态/热门 + 自封装搜索框（灰底圆角 + 粉色"搜索"按钮 + 热搜词轮换 placeholder）+ 图标组（大会员/消息/动态/收藏/历史/创作中心）+ 投稿 + 登录（或头像下拉）。
-- 主导航：粉色"首页"块 + 44 个真实分区单行密集排列 + 更多按钮（分区顺序对齐 bilibili 首页抓取结果）。
-- 首页三栏：左侧 5 列视频网格（封面渐变蒙层常驻播放/弹幕量、时长角标、UP主·日期、点赞数）+ 右侧 320px 侧栏（自封装轮播 / 六宫格入口 / 排行榜 / 直播推荐卡）；加载更多。
-- 搜索：顶栏回车后 `/?kw=关键词`，首页按标题过滤；顶栏「热门」经 `?cat=hot` 按播放数排序。
-- 组件封装口径：不局限于 Element Plus，复杂/特定样式组件自封装（搜索框、轮播、卡片、侧栏均为原生实现）；EP 仅保留表单校验、消息提示、下拉与图标库。
+- 顶部活动 banner：全宽 156px、3 帧 SVG 插画轮播（自动轮换 + 指示点 + bilibili 水印）。
+- 顶栏透明悬浮于 banner 之上：白色 TV logo + 图标导航行（首页/番剧/直播/游戏中心/会员购/漫画/赛事/下载客户端）+ 白底圆角搜索框（圆形粉搜索钮、热搜词轮换 placeholder）+ 头像 + 竖排图标组 + 粉色"投稿"胶囊。
+- 分区导航区：左侧圆形图标 + 动态/热门竖排；中部白色圆角块阵两行（22 精选分区，"更多"展开全量 44 分区）；右侧宫格两行（专栏/活动/社区中心/直播/课堂/新歌热榜）。
+- 内容区：全宽视频网格（约 6 列，封面渐变蒙层播放/弹幕量、时长角标、UP主·日期、点赞数）+ 加载更多；无右侧栏（对齐现行 bilibili 版式）。
+- 组件封装口径：不局限于 Element Plus，复杂/特定样式组件自封装（banner、搜索框、导航、卡片均为原生实现）；EP 仅保留表单校验、消息提示、下拉与图标库。
 - 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel，仍走 Core 真实认证接口。
-- 封面与 banner 为本地生成的 SVG 渐变 data URI，零外网依赖。
-- 规划文档：`docs/开发进度/Web门户B站风格改版.md`（含二轮复刻记录）。
+- 封面与插画为本地生成的 SVG，零外网依赖。
 
 ## 当前完成项
 

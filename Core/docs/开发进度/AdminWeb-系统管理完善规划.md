@@ -13,12 +13,12 @@
 ## 模块规划与架构设计
 
 ### 1. API 契约与 Service 层 (`src/api/system.ts`)
-- [ ] **用户管理** (`/api/v1/system/users`)：分页列表、获取详情（含 roleIds、orgs）、保存（合并保存基础信息、角色与组织）、物理删除。
-- [ ] **组织机构** (`/api/v1/system/orgs`)：平铺数据获取、前端自动组树（TreeHelper）、保存节点、删除节点。
-- [ ] **角色与权限** (`/api/v1/system/roles`)：系统角色列表（自带 fixedRoleIds、permCodes）、固定角色只读列表、角色保存、删除。
-- [ ] **字典管理** (`/api/v1/system/dicts`)：字典类型 CRUD、字典项联动 CRUD。
-- [ ] **菜单与权限资源** (`/api/v1/system/menus`)：菜单树 CRUD、菜单关联按钮 CRUD、功能动作 CRUD。
-- [ ] **API 动作管理** (`/api/v1/system/api-actions`)：后端扫描元数据只读查看、维护权限编码绑定与启用状态。
+- [ ] **用户管理** (`/api/v1/admin/system/users`)：分页列表、获取详情（含 roleIds、orgs）、保存（合并保存基础信息、角色与组织）、物理删除。
+- [ ] **组织机构** (`/api/v1/admin/system/orgs`)：平铺数据获取、前端自动组树（TreeHelper）、保存节点、删除节点。
+- [ ] **角色与权限** (`/api/v1/admin/system/roles`)：系统角色列表（自带 fixedRoleIds、permCodes）、固定角色只读列表、角色保存、删除。
+- [ ] **字典管理** (`/api/v1/admin/system/dicts`)：字典类型 CRUD、字典项联动 CRUD。
+- [ ] **菜单与权限资源** (`/api/v1/admin/system/menus`)：菜单树 CRUD、菜单关联按钮 CRUD、功能动作 CRUD。
+- [ ] **API 动作管理** (`/api/v1/admin/system/api-actions`)：后端扫描元数据只读查看、维护权限编码绑定与启用状态。
 - [ ] **全套契约 Mock 同步** (`src/api/mock/`)：全面更新 Mock 桩，保证在离线/无真实数据库环境下，上述所有 CRUD 均可交互自测。
 
 ### 2. UI 规范与交互重构 (`src/views/system/`)

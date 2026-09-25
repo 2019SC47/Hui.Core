@@ -19,7 +19,7 @@
 - [x] 落地 `docs/UI设计规范.md` 规范：高信息密度、克制层级、无卡片墙、状态完备。
 - [x] 对齐 `docs/AdminWeb-System接口对接.md` 契约，完成 System 模块全套前端开发与 Mock 闭环。
 - [x] **适配多系统菜单架构 (`systemCode`)**：
-  - 接口对接 `GET /api/v1/system/menus/systems`、`/system/menus/my-tree?systemCode=Admin` 与 `/system/menus/tree`。
+  - 接口对接 `GET /api/v1/admin/system/menus/systems`、`/admin/system/menus/my-tree?systemCode=Admin` 与 `/admin/system/menus/tree`。
   - 菜单管理视图支持按系统切换维护（AdminWeb / ExtJS / H5 / UniApp 菜单独立树形管理）。
 - [x] **接入第二阶段内容管理模块 (Content)**：
   - 文章与帖子管理 (`/content/post`)：支持博客/论坛类型切换、封面预览、阅读/点赞/评论互动统计、发布状态流转、抽屉编辑。

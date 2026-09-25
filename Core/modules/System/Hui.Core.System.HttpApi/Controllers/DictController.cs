@@ -7,7 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/v1/system/dicts")]
+[Route("api/v1/admin/system/dicts")]
 public class DictController(DictService service) : AbpControllerBase
 {
     [HttpGet("types")]

@@ -94,6 +94,7 @@ Ext.define('Hui.view.main.MainController', {
     },
 
     onMenuItemClick: function (tree, record) {
+        console.log('[debug] itemclick', record.get('text'), record.isLeaf());
         if (record.isLeaf()) {
             this.openMenu(record.get('menu'));
         }

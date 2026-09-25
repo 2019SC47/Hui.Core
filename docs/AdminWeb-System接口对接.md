@@ -5,7 +5,7 @@
 基础地址统一：
 
 ```text
-/api/v1/system
+/api/v1/admin/system
 ```
 
 除登录、刷新 Token 外，本页接口都需要：

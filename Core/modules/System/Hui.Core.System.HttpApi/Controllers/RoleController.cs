@@ -7,7 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/v1/system/roles")]
+[Route("api/v1/admin/system/roles")]
 public class RoleController(RoleService service) : AbpControllerBase
 {
     [HttpGet]

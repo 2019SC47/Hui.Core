@@ -3,19 +3,9 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import CategoryNav from '@/components/CategoryNav.vue';
-import ChannelGrid from '@/components/ChannelGrid.vue';
-import HeroCarousel from '@/components/HeroCarousel.vue';
-import LiveCard from '@/components/LiveCard.vue';
-import RankList from '@/components/RankList.vue';
+import HeroBanner from '@/components/HeroBanner.vue';
 import VideoGrid from '@/components/VideoGrid.vue';
-import {
-  banners,
-  categories,
-  channelEntries,
-  liveRooms,
-  rankList,
-  videos,
-} from '@/mock/portal';
+import { categories, videos } from '@/mock/portal';
 
 const route = useRoute();
 
@@ -62,23 +52,16 @@ const hasMore = computed(() => filtered.value.length > visibleCount.value);
 
 <template>
   <div class="home">
-    <CategoryNav v-model="activeCategory" :categories="categories" />
-    <div class="main-area">
-      <div class="feed">
-        <p v-if="keyword" class="search-hint">
-          搜索“{{ keyword }}”找到 {{ filtered.length }} 条结果
-        </p>
-        <VideoGrid :videos="visibleVideos" />
-        <div v-if="hasMore" class="load-more">
-          <button type="button" class="load-btn" @click="visibleCount += 12">加载更多</button>
-        </div>
+    <HeroBanner />
+    <div class="page-content">
+      <CategoryNav v-model="activeCategory" :categories="categories" />
+      <p v-if="keyword" class="search-hint">
+        搜索“{{ keyword }}”找到 {{ filtered.length }} 条结果
+      </p>
+      <VideoGrid :videos="visibleVideos" />
+      <div v-if="hasMore" class="load-more">
+        <button type="button" class="load-btn" @click="visibleCount += 12">加载更多</button>
       </div>
-      <aside class="side">
-        <HeroCarousel :banners="banners" />
-        <ChannelGrid :entries="channelEntries" />
-        <RankList :items="rankList" />
-        <LiveCard :rooms="liveRooms" />
-      </aside>
     </div>
   </div>
 </template>
@@ -87,23 +70,20 @@ const hasMore = computed(() => filtered.value.length > visibleCount.value);
 .home {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 16px 0 40px;
 }
 
-.main-area {
+.page-content {
   display: flex;
-  align-items: flex-start;
-  gap: 24px;
-}
-
-.feed {
-  flex: 1;
-  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 16px 24px 40px;
 }
 
 .search-hint {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 14px;
   color: var(--el-text-color-secondary);
 }
@@ -128,19 +108,5 @@ const hasMore = computed(() => filtered.value.length > visibleCount.value);
 .load-btn:hover {
   border-color: var(--el-color-primary);
   color: var(--el-color-primary);
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 320px;
-  flex-shrink: 0;
-}
-
-@media (max-width: 1100px) {
-  .side {
-    display: none;
-  }
 }
 </style>

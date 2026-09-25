@@ -641,3 +641,29 @@ export function saveMockApiAction(data: { id: string; name: string; permissionCo
   }
   return Promise.resolve()
 }
+
+// 7. Mock 个人资料
+let currentUserProfile = {
+  id: '018f0000-0000-7000-8000-000000000001',
+  account: 'admin',
+  name: '系统管理员',
+  nickname: 'AdminMaster',
+  avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80',
+  gender: 1,
+  birthday: '1995-06-18',
+  bio: 'PEMS 核心中后台系统管理负责人，关注高并发分布式微服务与工程化效能。',
+  phone: '13800138000',
+  email: 'admin@pems.local',
+  roleNames: ['超级管理员', '系统运维管理员'],
+  orgNames: ['总公司', '技术研发中心']
+}
+
+export function getMockUserProfile(): Promise<typeof currentUserProfile> {
+  return Promise.resolve({ ...currentUserProfile })
+}
+
+export function updateMockUserProfile(data: Partial<typeof currentUserProfile>): Promise<void> {
+  currentUserProfile = { ...currentUserProfile, ...data }
+  return Promise.resolve()
+}
+

@@ -114,3 +114,11 @@ export interface CreatorVideo {
   likeCount: number;
   status: '已发布' | '审核中' | '草稿';
 }
+
+export interface RecommendUp {
+  id: number;
+  name: string;
+  color: string;
+  fans: string;
+  sign: string;
+}

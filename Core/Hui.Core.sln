@@ -65,6 +65,24 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Forum.Admin.Applic
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Forum.Admin.HttpApi", "modules\Forum\Hui.Core.Forum.Admin.HttpApi\Hui.Core.Forum.Admin.HttpApi.csproj", "{E23653B0-9EBA-4FD8-B41F-422609E78EF0}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Space", "Space", "{7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Domain.Shared", "modules\Space\Hui.Core.Space.Domain.Shared\Hui.Core.Space.Domain.Shared.csproj", "{887F3C8D-B15C-4F4A-9284-756196DCA7B1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Domain", "modules\Space\Hui.Core.Space.Domain\Hui.Core.Space.Domain.csproj", "{B0F55E37-5E61-4631-9712-4AE9E2E9C99C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Application.Contracts", "modules\Space\Hui.Core.Space.Application.Contracts\Hui.Core.Space.Application.Contracts.csproj", "{7C58A19F-476E-4E6E-92EC-6A6D04CE876A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Application", "modules\Space\Hui.Core.Space.Application\Hui.Core.Space.Application.csproj", "{3D78A805-2E0C-4C85-8EC8-AB24B6F634E3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.HttpApi", "modules\Space\Hui.Core.Space.HttpApi\Hui.Core.Space.HttpApi.csproj", "{A04DCC5F-B180-4EED-AF83-DFB35B15FA40}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Admin.Application.Contracts", "modules\Space\Hui.Core.Space.Admin.Application.Contracts\Hui.Core.Space.Admin.Application.Contracts.csproj", "{3C3A42A4-B0F0-40C2-8192-1810BD9268CB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Admin.Application", "modules\Space\Hui.Core.Space.Admin.Application\Hui.Core.Space.Admin.Application.csproj", "{723BA09A-FF61-4F38-B876-7FBFC1BF6C9F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hui.Core.Space.Admin.HttpApi", "modules\Space\Hui.Core.Space.Admin.HttpApi\Hui.Core.Space.Admin.HttpApi.csproj", "{FBA6D19D-3385-4B9C-81CE-86AF46A813AF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -301,6 +319,22 @@ Global
 		{B2742AB3-760A-440D-8794-A2C6C497C4AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E23653B0-9EBA-4FD8-B41F-422609E78EF0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E23653B0-9EBA-4FD8-B41F-422609E78EF0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{887F3C8D-B15C-4F4A-9284-756196DCA7B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{887F3C8D-B15C-4F4A-9284-756196DCA7B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B0F55E37-5E61-4631-9712-4AE9E2E9C99C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B0F55E37-5E61-4631-9712-4AE9E2E9C99C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C58A19F-476E-4E6E-92EC-6A6D04CE876A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C58A19F-476E-4E6E-92EC-6A6D04CE876A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3D78A805-2E0C-4C85-8EC8-AB24B6F634E3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3D78A805-2E0C-4C85-8EC8-AB24B6F634E3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A04DCC5F-B180-4EED-AF83-DFB35B15FA40}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A04DCC5F-B180-4EED-AF83-DFB35B15FA40}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C3A42A4-B0F0-40C2-8192-1810BD9268CB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C3A42A4-B0F0-40C2-8192-1810BD9268CB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{723BA09A-FF61-4F38-B876-7FBFC1BF6C9F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{723BA09A-FF61-4F38-B876-7FBFC1BF6C9F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FBA6D19D-3385-4B9C-81CE-86AF46A813AF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FBA6D19D-3385-4B9C-81CE-86AF46A813AF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -334,5 +368,14 @@ Global
 		{06979883-629E-4F0A-B19F-0393B6E931E1} = {9E4A0C2A-40CF-4D3A-A540-349047B08C71}
 		{B2742AB3-760A-440D-8794-A2C6C497C4AD} = {9E4A0C2A-40CF-4D3A-A540-349047B08C71}
 		{E23653B0-9EBA-4FD8-B41F-422609E78EF0} = {9E4A0C2A-40CF-4D3A-A540-349047B08C71}
+		{7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21} = {CA253913-39DE-BFD0-C9A3-4B7EC6FBDF17}
+		{887F3C8D-B15C-4F4A-9284-756196DCA7B1} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{B0F55E37-5E61-4631-9712-4AE9E2E9C99C} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{7C58A19F-476E-4E6E-92EC-6A6D04CE876A} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{3D78A805-2E0C-4C85-8EC8-AB24B6F634E3} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{A04DCC5F-B180-4EED-AF83-DFB35B15FA40} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{3C3A42A4-B0F0-40C2-8192-1810BD9268CB} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{723BA09A-FF61-4F38-B876-7FBFC1BF6C9F} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
+		{FBA6D19D-3385-4B9C-81CE-86AF46A813AF} = {7C09EAD2-6A32-42B2-A5B0-3AB7E3F94B21}
 	EndGlobalSection
 EndGlobal

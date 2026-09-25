@@ -164,10 +164,12 @@ export async function getPostsApi(params: PostQueryRequest): Promise<PagedResult
     }
     return Promise.resolve({
       totalCount: list.length,
+      pageIndex: params.pageIndex || 1,
+      pageSize: params.pageSize || 20,
       items: list
     })
   }
-  return get<PagedResult<PostItem>>('/content/posts', params as Record<string, unknown>)
+  return get<PagedResult<PostItem>>('/admin/blog/posts', params as Record<string, unknown>)
 }
 
 export async function savePostApi(data: PostSaveInput): Promise<string> {
@@ -193,7 +195,7 @@ export async function savePostApi(data: PostSaveInput): Promise<string> {
     })
     return Promise.resolve(newId)
   }
-  return post<string>('/content/posts/save', data)
+  return post<string>('/admin/blog/posts/save', data)
 }
 
 export async function deletePostApi(id: string): Promise<void> {
@@ -201,14 +203,14 @@ export async function deletePostApi(id: string): Promise<void> {
     mockPosts = mockPosts.filter(p => p.id !== id)
     return Promise.resolve()
   }
-  return del<void>(`/content/posts/${id}`)
+  return del<void>(`/admin/blog/posts/${id}`)
 }
 
 export async function getTagsApi(): Promise<TagItem[]> {
   if (isMock) {
     return Promise.resolve([...mockTags])
   }
-  return get<TagItem[]>('/content/tags')
+  return get<TagItem[]>('/admin/blog/tags')
 }
 
 export async function saveTagApi(data: Partial<TagItem>): Promise<string> {
@@ -224,7 +226,7 @@ export async function saveTagApi(data: Partial<TagItem>): Promise<string> {
     mockTags.push({ id: newId, name: data.name || '', color: data.color || '#3b82f6', postCount: 0 })
     return Promise.resolve(newId)
   }
-  return post<string>('/content/tags/save', data)
+  return post<string>('/admin/blog/tags/save', data)
 }
 
 export async function deleteTagApi(id: string): Promise<void> {
@@ -232,14 +234,14 @@ export async function deleteTagApi(id: string): Promise<void> {
     mockTags = mockTags.filter(t => t.id !== id)
     return Promise.resolve()
   }
-  return del<void>(`/content/tags/${id}`)
+  return del<void>(`/admin/blog/tags/${id}`)
 }
 
 export async function getCommentsApi(): Promise<CommentItem[]> {
   if (isMock) {
     return Promise.resolve([...mockComments])
   }
-  return get<CommentItem[]>('/content/comments')
+  return get<CommentItem[]>('/admin/blog/comments')
 }
 
 export async function toggleCommentStatusApi(id: string, status: 'normal' | 'hidden'): Promise<void> {
@@ -248,7 +250,7 @@ export async function toggleCommentStatusApi(id: string, status: 'normal' | 'hid
     if (item) item.status = status
     return Promise.resolve()
   }
-  return post<void>(`/content/comments/${id}/status`, { status })
+  return post<void>(`/admin/blog/comments/${id}/status`, { status })
 }
 
 export async function deleteCommentApi(id: string): Promise<void> {
@@ -256,5 +258,5 @@ export async function deleteCommentApi(id: string): Promise<void> {
     mockComments = mockComments.filter(c => c.id !== id)
     return Promise.resolve()
   }
-  return del<void>(`/content/comments/${id}`)
+  return del<void>(`/admin/blog/comments/${id}`)
 }

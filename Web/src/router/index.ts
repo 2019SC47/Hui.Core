@@ -16,6 +16,36 @@ const router = createRouter({
           component: () => import('@/views/HomeView.vue'),
           meta: { title: '首页' },
         },
+        {
+          path: 'message',
+          name: 'message',
+          component: () => import('@/views/MessageView.vue'),
+          meta: { title: '消息' },
+        },
+        {
+          path: 'dynamic',
+          name: 'dynamic',
+          component: () => import('@/views/DynamicView.vue'),
+          meta: { title: '动态' },
+        },
+        {
+          path: 'history',
+          name: 'history',
+          component: () => import('@/views/HistoryView.vue'),
+          meta: { title: '历史记录' },
+        },
+        {
+          path: 'vip',
+          name: 'vip',
+          component: () => import('@/views/VipView.vue'),
+          meta: { title: '大会员' },
+        },
+        {
+          path: 'creator',
+          name: 'creator',
+          component: () => import('@/views/CreatorView.vue'),
+          meta: { title: '创作中心' },
+        },
       ],
     },
     {

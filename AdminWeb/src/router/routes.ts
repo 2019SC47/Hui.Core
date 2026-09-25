@@ -28,6 +28,18 @@ export const constantRoutes: RouteRecordRaw[] = [
           keepAlive: true,
           requiresAuth: true
         }
+      },
+      {
+        path: 'profile',
+        name: 'Profile',
+        component: () => import('@/views/profile/index.vue'),
+        meta: {
+          title: '个人中心',
+          icon: 'User',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
       }
     ]
   },

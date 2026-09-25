@@ -102,10 +102,8 @@ async function handleCommand(command: string) {
       ElMessage.success('已安全退出')
       router.push('/login')
     })
-  } else if (command === 'profile') {
-    ElMessage.info('个人中心功能待后续接入')
-  } else if (command === 'password') {
-    ElMessage.info('修改密码功能待后续接入')
+  } else if (command === 'profile' || command === 'password') {
+    router.push('/profile')
   }
 }
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
@@ -21,6 +21,7 @@ import {
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
 
+import FavPanel from '@/components/FavPanel.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
 import { hotSearchWords } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
@@ -31,6 +32,8 @@ const auth = useAuthStore();
 
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
+
+const isFloating = computed(() => route.name === 'home');
 
 watch(
   () => route.query.kw,
@@ -50,17 +53,49 @@ const navItems = [
   { name: '下载客户端', icon: Download },
 ];
 
-const quickEntries = [
-  { name: '大会员', icon: Medal },
-  { name: '消息', icon: BellFilled },
-  { name: '动态', icon: Sunny },
+interface QuickEntry {
+  name: string;
+  icon: object;
+  to?: string;
+}
+
+const quickEntries: QuickEntry[] = [
+  { name: '大会员', icon: Medal, to: '/vip' },
+  { name: '消息', icon: BellFilled, to: '/message' },
+  { name: '动态', icon: Sunny, to: '/dynamic' },
   { name: '收藏', icon: Star },
-  { name: '历史', icon: Clock },
-  { name: '创作中心', icon: EditPen },
+  { name: '历史', icon: Clock, to: '/history' },
+  { name: '创作中心', icon: EditPen, to: '/creator' },
 ];
 
-function handleEntry(name: string) {
+function requireLogin() {
+  ElMessage.warning('请先登录');
+  loginVisible.value = true;
+}
+
+function goEntry(entry: QuickEntry) {
+  if (!entry.to) return;
+  if (!auth.isLogin) {
+    requireLogin();
+    return;
+  }
+  router.push(entry.to);
+}
+
+function handleNav(name: string) {
+  if (name === '首页') {
+    router.push({ name: 'home' });
+    return;
+  }
   ElMessage.info(`「${name}」为演示入口`);
+}
+
+function handleUpload() {
+  if (!auth.isLogin) {
+    requireLogin();
+    return;
+  }
+  ElMessage.info('「投稿」为演示入口');
 }
 
 function goHot() {
@@ -95,15 +130,15 @@ onBeforeUnmount(() => window.clearInterval(timer));
 </script>
 
 <template>
-  <header class="app-header">
+  <header class="app-header" :class="{ 'is-floating': isFloating }">
     <div class="header-inner">
       <div class="left">
         <router-link to="/" class="logo">
           <svg viewBox="0 0 64 48" width="40" height="30">
-            <rect x="2" y="10" width="60" height="36" rx="9" fill="none" stroke="#fff" stroke-width="4.5" />
-            <line x1="18" y1="3" x2="27" y2="12" stroke="#fff" stroke-width="5" stroke-linecap="round" />
-            <line x1="46" y1="3" x2="37" y2="12" stroke="#fff" stroke-width="5" stroke-linecap="round" />
-            <polygon points="26,20 26,36 40,28" fill="#fff" />
+            <rect x="2" y="10" width="60" height="36" rx="9" fill="none" stroke="currentColor" stroke-width="4.5" />
+            <line x1="18" y1="3" x2="27" y2="12" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+            <line x1="46" y1="3" x2="37" y2="12" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
+            <polygon points="26,20 26,36 40,28" fill="currentColor" />
           </svg>
         </router-link>
         <nav class="nav-items">
@@ -112,7 +147,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
             :key="item.name"
             type="button"
             class="nav-item"
-            @click="handleEntry(item.name)"
+            @click="handleNav(item.name)"
           >
             <el-icon :size="15"><component :is="item.icon" /></el-icon>
             <span>{{ item.name }}</span>
@@ -133,42 +168,39 @@ onBeforeUnmount(() => window.clearInterval(timer));
       </div>
 
       <div class="right">
-        <template v-if="auth.isLogin">
-          <nav class="quick-entries">
-            <button
-              v-for="entry in quickEntries"
-              :key="entry.name"
-              type="button"
-              class="entry-item"
-              @click="handleEntry(entry.name)"
-            >
+        <nav class="quick-entries">
+          <template v-for="entry in quickEntries" :key="entry.name">
+            <div v-if="entry.name === '收藏'" class="fav-wrap">
+              <button type="button" class="entry-item">
+                <el-icon :size="18"><component :is="entry.icon" /></el-icon>
+                <span>{{ entry.name }}</span>
+              </button>
+              <div class="fav-dropdown">
+                <FavPanel />
+              </div>
+            </div>
+            <button v-else type="button" class="entry-item" @click="goEntry(entry)">
               <el-icon :size="18"><component :is="entry.icon" /></el-icon>
               <span>{{ entry.name }}</span>
             </button>
-          </nav>
-          <button type="button" class="upload-btn" @click="handleEntry('投稿')">
-            <el-icon :size="15"><Upload /></el-icon>
-            <span>投稿</span>
-          </button>
-          <el-dropdown trigger="click" @command="handleLogout">
-            <div class="avatar" :title="auth.account">
-              {{ auth.account.slice(0, 1).toUpperCase() }}
-            </div>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item disabled>{{ auth.account }}</el-dropdown-item>
-                <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </template>
-        <template v-else>
-          <button type="button" class="upload-btn" @click="handleEntry('投稿')">
-            <el-icon :size="15"><Upload /></el-icon>
-            <span>投稿</span>
-          </button>
-          <button type="button" class="login-btn" @click="loginVisible = true">登录</button>
-        </template>
+          </template>
+        </nav>
+        <button type="button" class="upload-btn" @click="handleUpload">
+          <el-icon :size="15"><Upload /></el-icon>
+          <span>投稿</span>
+        </button>
+        <el-dropdown v-if="auth.isLogin" trigger="click" @command="handleLogout">
+          <div class="avatar" :title="auth.account">
+            {{ auth.account.slice(0, 1).toUpperCase() }}
+          </div>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item disabled>{{ auth.account }}</el-dropdown-item>
+              <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <button v-else type="button" class="login-btn" @click="loginVisible = true">登录</button>
       </div>
     </div>
     <LoginDialog v-model="loginVisible" />
@@ -177,16 +209,26 @@ onBeforeUnmount(() => window.clearInterval(timer));
 
 <style scoped>
 .app-header {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 100;
   height: 64px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  background: #fff;
+  color: #18191c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-.app-header :deep(.el-icon) {
+.app-header.is-floating {
+  position: absolute;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0));
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
+}
+
+.is-floating :deep(.el-icon) {
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
 }
 
@@ -210,6 +252,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .logo {
   display: flex;
   align-items: center;
+  color: inherit;
 }
 
 .nav-items {
@@ -227,12 +270,16 @@ onBeforeUnmount(() => window.clearInterval(timer));
   background: transparent;
   border-radius: 6px;
   font-size: 13px;
-  color: #fff;
+  color: inherit;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .nav-item:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.is-floating .nav-item:hover {
   background: rgba(255, 255, 255, 0.18);
 }
 
@@ -245,9 +292,14 @@ onBeforeUnmount(() => window.clearInterval(timer));
   margin: 0 auto;
   padding: 0 4px 0 0;
   background: #fff;
+  border: 1px solid var(--el-border-color);
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   text-shadow: none;
+}
+
+.is-floating .search-box {
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
 .search-box input {
@@ -306,13 +358,37 @@ onBeforeUnmount(() => window.clearInterval(timer));
   background: transparent;
   border-radius: 6px;
   font-size: 12px;
-  color: #fff;
+  color: inherit;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .entry-item:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.is-floating .entry-item:hover {
   background: rgba(255, 255, 255, 0.18);
+}
+
+.fav-wrap {
+  position: relative;
+}
+
+.fav-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 110;
+  padding-top: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease;
+}
+
+.fav-wrap:hover .fav-dropdown {
+  opacity: 1;
+  visibility: visible;
 }
 
 .upload-btn {
@@ -333,10 +409,10 @@ onBeforeUnmount(() => window.clearInterval(timer));
 }
 
 .login-btn {
-  padding: 8px 22px;
-  border: none;
+  padding: 7px 22px;
+  border: 1px solid var(--el-color-primary);
   border-radius: 999px;
-  background: #fff;
+  background: transparent;
   color: var(--el-color-primary);
   font-size: 13px;
   font-weight: 600;
@@ -344,6 +420,15 @@ onBeforeUnmount(() => window.clearInterval(timer));
 }
 
 .login-btn:hover {
+  background: var(--el-color-primary-light-9);
+}
+
+.is-floating .login-btn {
+  border-color: transparent;
+  background: #fff;
+}
+
+.is-floating .login-btn:hover {
   background: var(--el-color-primary-light-9);
 }
 
@@ -355,11 +440,16 @@ onBeforeUnmount(() => window.clearInterval(timer));
   height: 38px;
   border-radius: 50%;
   background: var(--el-color-primary);
-  border: 2px solid rgba(255, 255, 255, 0.9);
+  border: 2px solid rgba(0, 0, 0, 0.1);
   color: #fff;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  text-shadow: none;
+}
+
+.is-floating .avatar {
+  border-color: rgba(255, 255, 255, 0.9);
 }
 
 @media (max-width: 1280px) {

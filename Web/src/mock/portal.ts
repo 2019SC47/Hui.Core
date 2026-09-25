@@ -2,10 +2,19 @@ import type {
   Banner,
   Category,
   ChannelEntry,
+  CreatorStats,
+  CreatorVideo,
+  DynamicItem,
+  FavFolder,
+  FavVideo,
+  HistoryItem,
   HotSearchWord,
   LiveRoom,
+  MessageItem,
   RankItem,
+  RecommendUp,
   VideoItem,
+  VipBenefit,
 } from '@/types/portal';
 
 const coverPalettes: Array<[string, string]> = [
@@ -427,4 +436,11 @@ export const creatorVideos: CreatorVideo[] = [
   { id: 3, title: '自组 NAS：省钱 80% 的家庭数据中心', playCount: 76200, likeCount: 6100, status: '已发布' },
   { id: 4, title: '10 分钟看懂登录态刷新是怎么工作的', playCount: 0, likeCount: 0, status: '审核中' },
   { id: 5, title: 'CPU 是怎么跑起来的？画给你看（草稿）', playCount: 0, likeCount: 0, status: '草稿' },
+];
+
+export const recommendUps: RecommendUp[] = [
+  { id: 1, name: '数码测评室', color: avatarColors[0], fans: '48.2万', sign: '数码产品深度评测，拒绝恰烂钱' },
+  { id: 2, name: '旅行计划中', color: avatarColors[1], fans: '23.6万', sign: '穷游天下，带你用最少的钱看最美的风景' },
+  { id: 3, name: '钢琴不要停', color: avatarColors[2], fans: '15.8万', sign: '每日一首钢琴曲，评论区点歌必弹' },
+  { id: 4, name: '食堂情报局', color: avatarColors[3], fans: '9.4万', sign: '全国高校食堂测评第一线' },
 ];

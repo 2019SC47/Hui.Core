@@ -103,7 +103,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="lastLoginAt" label="最后登录时间" width="160" />
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
             <el-button
               v-permission="'system.user.save'"
@@ -113,6 +113,15 @@
               @click="handleEdit(row as any)"
             >
               编辑
+            </el-button>
+            <el-button
+              v-permission="'system.user.save'"
+              type="warning"
+              link
+              size="small"
+              @click="handleOpenReset(row as any)"
+            >
+              重置密码
             </el-button>
             <el-button
               v-permission="'system.user.delete'"
@@ -129,6 +138,29 @@
           <el-empty description="暂无符合条件的用户数据" />
         </template>
       </el-table>
+
+      <!-- 重置密码对话框 -->
+      <el-dialog v-model="resetDialogVisible" title="重置用户登录密码" width="440px" destroy-on-close>
+        <div class="reset-tip text-sm text-gray-500 mb-4">
+          管理员可直接为用户指定新密码，或留空直接重置为系统默认密码 <code>Admin@123</code>。
+        </div>
+        <el-form :model="resetForm" label-width="90px">
+          <el-form-item label="目标用户">
+            <el-input :model-value="`${targetUser?.name || ''} (${targetUser?.account || ''})`" disabled />
+          </el-form-item>
+          <el-form-item label="设置新密码">
+            <el-input
+              v-model="resetForm.newPassword"
+              placeholder="请输入新密码或留空使用默认密码"
+              show-password
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="resetDialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="resetting" @click="handleConfirmReset">确定重置</el-button>
+        </template>
+      </el-dialog>
 
       <!-- 分页栏 -->
       <div class="pagination-container">
@@ -279,6 +311,7 @@ import {
   getUserDetailApi,
   saveUserApi,
   deleteUserApi,
+  resetUserPasswordApi,
   getRolesApi,
   getOrgsApi,
   type UserListItem,
@@ -291,6 +324,14 @@ import {
 const loading = ref<boolean>(false)
 const tableData = ref<UserListItem[]>([])
 const total = ref<number>(0)
+
+// 重置密码
+const resetDialogVisible = ref<boolean>(false)
+const resetting = ref<boolean>(false)
+const targetUser = ref<UserListItem | null>(null)
+const resetForm = reactive<{ newPassword: string }>({
+  newPassword: ''
+})
 
 const allRoles = ref<RoleItem[]>([])
 const allOrgs = ref<OrgItem[]>([])
@@ -418,6 +459,29 @@ async function handleSubmit() {
       submitting.value = false
     }
   })
+}
+
+function handleOpenReset(row: UserListItem) {
+  targetUser.value = row
+  resetForm.newPassword = ''
+  resetDialogVisible.value = true
+}
+
+async function handleConfirmReset() {
+  if (!targetUser.value) return
+  resetting.value = true
+  try {
+    await resetUserPasswordApi({
+      userId: targetUser.value.id,
+      newPassword: resetForm.newPassword.trim() || undefined
+    })
+    ElMessage.success(`用户 "${targetUser.value.name}" 密码重置成功`)
+    resetDialogVisible.value = false
+  } catch (err: unknown) {
+    ElMessage.error(err instanceof Error ? err.message : '重置密码失败')
+  } finally {
+    resetting.value = false
+  }
 }
 
 function handleDelete(row: UserListItem) {

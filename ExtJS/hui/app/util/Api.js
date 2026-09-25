@@ -124,7 +124,7 @@ Ext.define('Hui.util.Api', {
         });
     },
 
-    // 与 MenuTreeDto 对齐；component 留空的叶子走统一"未实现"占位页
+    // 与 Core 005_extjs_menu.sql 种子同构：icon 为完整类名，component 为 `目录/页面` 短路径（前端映射 Hui.view.<component>）
     mockMenus: function () {
         function menu(code, name, route, icon, component, children) {
             return {
@@ -137,14 +137,14 @@ Ext.define('Hui.util.Api', {
         }
 
         return [
-            menu('sys', '系统管理', null, 'fa-cogs', null, [
-                menu('sys:user', '用户管理', 'sys/user', 'fa-user', 'Hui.view.demo.ComingSoon'),
-                menu('sys:role', '角色管理', 'sys/role', 'fa-users', 'Hui.view.demo.ComingSoon'),
-                menu('sys:menu', '菜单管理', 'sys/menu', 'fa-sitemap', 'Hui.view.demo.ComingSoon')
+            menu('system', '系统管理', 'sys', 'x-fa fa-cog', null, [
+                menu('system.user', '用户管理', 'sys/user', 'x-fa fa-user', 'sys/User'),
+                menu('system.role', '角色管理', 'sys/role', 'x-fa fa-users', 'sys/Role'),
+                menu('system.menu', '菜单管理', 'sys/menu', 'x-fa fa-bars', 'sys/Menu')
             ]),
-            menu('demo', '组件示例', null, 'fa-flask', null, [
-                menu('demo:grid', 'Grid 示例', 'demo/grid', 'fa-table', 'Hui.view.demo.Grid'),
-                menu('demo:soon', '未实现页示例', 'demo/soon', 'fa-hourglass-half', 'Hui.view.demo.ComingSoon')
+            menu('demo', '演示', 'demo', 'x-fa fa-flask', null, [
+                menu('demo.grid', 'Grid 示例', 'demo/grid', 'x-fa fa-table', 'demo/Grid'),
+                menu('demo.soon', '未实现页示例', 'demo/soon', 'x-fa fa-hourglass-half', 'demo/ComingSoon')
             ])
         ];
     },

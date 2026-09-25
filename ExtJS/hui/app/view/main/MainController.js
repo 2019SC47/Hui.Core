@@ -78,13 +78,14 @@ Ext.define('Hui.view.main.MainController', {
             var children = item.children && item.children.length ? me.mapMenu(item.children) : null;
             nodes.push({
                 text: item.name,
-                iconCls: item.icon ? 'x-fa ' + item.icon : null,
+                iconCls: item.icon || null,
                 leaf: !children,
                 menu: {
                     code: item.code,
                     name: item.name,
                     route: item.route || '',
-                    component: item.component || ''
+                    component: item.component || '',
+                    icon: item.icon || ''
                 },
                 children: children || undefined
             });
@@ -94,7 +95,6 @@ Ext.define('Hui.view.main.MainController', {
     },
 
     onMenuItemClick: function (tree, record) {
-        console.log('[debug] itemclick', record.get('text'), record.isLeaf());
         if (record.isLeaf()) {
             this.openMenu(record.get('menu'));
         }
@@ -112,17 +112,17 @@ Ext.define('Hui.view.main.MainController', {
             exist = Ext.getCmp(tabId),
             view;
 
-        console.log('[debug] openMenu', tabId, 'exist:', !!exist, 'cls:', menu.component, Ext.ClassManager.isCreated(menu.component));
-
         if (exist) {
             tabPanel.setActiveTab(exist);
         } else {
-          try {
-            if (menu.component && Ext.ClassManager.isCreated(menu.component)) {
-                view = Ext.create(menu.component, {
+            // 菜单 component 为 `目录/页面` 短路径，映射到 Hui.view 命名空间
+            var viewClass = menu.component ? 'Hui.view.' + menu.component : '';
+
+            if (viewClass && Ext.ClassManager.isCreated(viewClass)) {
+                view = Ext.create(viewClass, {
                     id: tabId,
                     title: menu.name,
-                    iconCls: menu.icon ? 'x-fa ' + menu.icon : null,
+                    iconCls: menu.icon || null,
                     closable: true,
                     menuRoute: menu.route
                 });
@@ -133,15 +133,11 @@ Ext.define('Hui.view.main.MainController', {
                     closable: true,
                     menuRoute: menu.route,
                     route: menu.route,
-                    missingComponent: menu.component
+                    missingComponent: viewClass
                 });
             }
             tabPanel.add(view);
             tabPanel.setActiveTab(view);
-            console.log('[debug] tab added', tabPanel.items.getCount());
-          } catch (e) {
-            console.log('[debug] openMenu EXCEPTION: ' + e.message + ' | ' + e.stack);
-          }
         }
         me.syncHistory(menu.route);
     },

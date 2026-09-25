@@ -34,9 +34,9 @@ src/
   stores/     # pinia：auth
   router/     # 路由表 + 守卫
   layouts/    # 门户布局（AppHeader 顶栏 + 内容区 + 底部）
-  views/      # 页面（Home / Login / NotFound）
-  components/ # 门户组件（AppHeader / HeroBanner / CategoryNav / VideoCard / VideoGrid / LoginDialog / LoginPanel）+ 三态组件
-  mock/       # 门户演示数据（分区 / 轮播 / 视频列表 / 排行榜 / 直播 / 热搜词）
+  views/      # 页面（Home / Login / NotFound / Message / Dynamic / History / Vip / Creator）
+  components/ # 门户组件（AppHeader / HeroBanner / CategoryNav / VideoCard / VideoGrid / LoginDialog / LoginPanel / PageContainer / FavPanel）+ 三态组件
+  mock/       # 门户演示数据（分区 / 轮播 / 视频列表 / 排行榜 / 直播 / 热搜词 / 消息 / 动态 / 历史 / 收藏 / 大会员 / 创作中心）
   types/      # 门户类型定义（portal.ts）
 ```
 
@@ -66,6 +66,8 @@ src/
 - 组件封装口径：不局限于 Element Plus，复杂/特定样式组件自封装（banner、搜索框、导航、卡片均为原生实现）；EP 仅保留表单校验、消息提示、下拉与图标库。
 - 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel，仍走 Core 真实认证接口。
 - 封面与插画为本地生成的 SVG，零外网依赖。
+- 顶栏双模式：首页悬浮透明（白字、currentColor 适配），二级页 fixed 白底深字；右侧图标组（大会员/消息/动态/收藏/历史/创作中心）接路由，未登录点击提示登录并弹登录窗，二级页本身未登录可浏览；收藏 hover 弹 FavPanel（收藏夹 + 最近收藏，无独立页）。
+- 右侧功能模块（计划：`docs/开发进度/Web门户右侧功能模块计划.md`）：消息中心（分类 tab + 未读徽标 + 点行已读）、动态（动态流 + 推荐关注/话题侧卡）、历史（观看进度条 + 确认清空）、大会员（粉渐变横幅 + 权益宫格）、创作中心（数据卡 + 内容管理状态列表），全部本地 mock 可交互。
 
 ## 当前完成项
 
@@ -80,6 +82,7 @@ src/
 - [x] Mock 数据层（44 分区 / banner / 48 条视频 / 排行榜 / 直播 / 热搜词）
 - [x] B 站高保真复刻（顶栏 / 主导航 / 三栏首页 / 自封装轮播 / 侧栏组件）
 - [x] 登录弹窗 + 独立登录页复用面板
+- [x] 顶栏双模式 + 右侧功能模块（消息 / 动态 / 历史 / 大会员 / 创作中心 + 收藏 hover 面板）
 
 ## 暂不做
 

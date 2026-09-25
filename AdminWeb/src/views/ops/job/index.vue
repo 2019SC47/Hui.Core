@@ -4,7 +4,7 @@
     <div class="page-header">
       <div class="header-info">
         <h2 class="page-title">定时任务调度 (Quartz)</h2>
-        <p class="page-desc">监控与管理分布式后台作业计划、Cron 周期配置及手动触发执行</p>
+        <p class="page-desc">监控与管理分布式后台作业计划、Cron 周期配置、手动触发及执行历史追踪</p>
       </div>
       <div class="header-actions">
         <el-button
@@ -28,37 +28,42 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="name" label="任务名称" min-width="180">
+        <el-table-column prop="name" label="任务名称" min-width="170">
           <template #default="{ row }">
             <span class="font-medium text-gray-900">{{ row.name }}</span>
             <div v-if="row.description" class="text-xs text-gray-400 mt-1">{{ row.description }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="group" label="任务分组" width="120" align="center">
+        <el-table-column prop="group" label="任务分组" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" type="info">{{ row.group }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="cron" label="Cron 表达式" width="140">
+        <el-table-column prop="cron" label="Cron 表达式" width="135">
           <template #default="{ row }">
             <span class="font-mono text-xs font-semibold text-blue-600">{{ row.cron }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="jobClass" label="执行类路径" min-width="220" show-overflow-tooltip>
+        <el-table-column prop="jobClass" label="执行类路径" min-width="210" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="font-mono text-xs text-gray-500">{{ row.jobClass }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        <el-table-column prop="status" label="状态" width="95" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'running' ? 'success' : 'warning'" size="small">
               {{ row.status === 'running' ? '运行中' : '已暂停' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="lastRunTime" label="上次执行" width="160" />
-        <el-table-column prop="nextRunTime" label="下次预计" width="160" />
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column prop="totalRunCount" label="累计运行" width="100" align="center">
+          <template #default="{ row }">
+            <span class="font-mono text-xs font-bold text-gray-700">{{ row.totalRunCount ?? 0 }} 次</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="lastRunTime" label="上次执行" width="155" />
+        <el-table-column prop="nextRunTime" label="下次预计" width="155" />
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button
               v-permission="'ops.job.trigger'"
@@ -88,6 +93,14 @@
               @click="toggleStatus(row as any, 'running')"
             >
               恢复
+            </el-button>
+            <el-button
+              type="info"
+              link
+              size="small"
+              @click="handleViewLogs(row as any)"
+            >
+              执行日志
             </el-button>
             <el-button
               v-permission="'ops.job.save'"
@@ -165,6 +178,67 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 抽屉：任务执行历史日志 (借鉴 Hui-Web 日志与执行状态追踪) -->
+    <el-drawer
+      v-model="logsDrawerVisible"
+      :title="`[${activeJob?.name || ''}] 执行历史日志`"
+      size="680px"
+      destroy-on-close
+    >
+      <div class="logs-header-actions mb-4 flex justify-between items-center">
+        <span class="text-xs text-gray-500">
+          任务分组: <b>{{ activeJob?.group }}</b> | 调度: <code>{{ activeJob?.cron }}</code>
+        </span>
+        <el-button size="small" :icon="Refresh" :loading="logsLoading" @click="loadJobLogs">
+          刷新记录
+        </el-button>
+      </div>
+
+      <el-table
+        v-loading="logsLoading"
+        :data="jobLogs"
+        border
+        stripe
+        size="small"
+        class="logs-table"
+      >
+        <el-table-column prop="startTime" label="执行开始时间" width="160" />
+        <el-table-column prop="triggerType" label="触发模式" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.triggerType === 'Cron' ? 'info' : 'primary'">
+              {{ row.triggerType }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.status === 'success' ? 'success' : 'danger'">
+              {{ row.status === 'success' ? '成功' : '失败' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="executionDurationMs" label="耗时" width="90" align="right">
+          <template #default="{ row }">
+            <span class="font-mono">{{ row.executionDurationMs }} ms</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="详情 / 异常堆栈" min-width="180">
+          <template #default="{ row }">
+            <div v-if="row.exceptionMessage" class="text-xs text-red-500 font-mono">
+              {{ row.exceptionMessage }}
+            </div>
+            <div v-else class="text-xs text-gray-400">正常执行完成</div>
+            <div v-if="row.traceId" class="text-xs text-gray-400 font-mono mt-0.5">
+              TraceId: {{ row.traceId }}
+            </div>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty description="暂无该任务的执行历史" />
+        </template>
+      </el-table>
+    </el-drawer>
   </div>
 </template>
 
@@ -178,8 +252,10 @@ import {
   deleteJobApi,
   toggleJobStatusApi,
   triggerJobApi,
+  getJobLogsApi,
   type JobItem,
-  type JobSaveInput
+  type JobSaveInput,
+  type JobLogItem
 } from '@/api/ops'
 
 const loading = ref<boolean>(false)
@@ -189,6 +265,12 @@ const dialogVisible = ref<boolean>(false)
 const submitting = ref<boolean>(false)
 const formRef = ref<FormInstance>()
 const editingId = ref<string | null>(null)
+
+// 执行日志抽屉
+const logsDrawerVisible = ref<boolean>(false)
+const logsLoading = ref<boolean>(false)
+const activeJob = ref<JobItem | null>(null)
+const jobLogs = ref<JobLogItem[]>([])
 
 const formData = reactive<JobSaveInput>({
   id: null,
@@ -263,6 +345,7 @@ async function handleTrigger(row: JobItem) {
   try {
     await triggerJobApi(row.id)
     ElMessage.success(`任务 [${row.name}] 已下发立即执行指令`)
+    await loadData()
   } catch {
     // 错误处理
   }
@@ -278,6 +361,22 @@ function handleDelete(row: JobItem) {
     ElMessage.success('任务已移除')
     await loadData()
   })
+}
+
+async function handleViewLogs(row: JobItem) {
+  activeJob.value = row
+  logsDrawerVisible.value = true
+  await loadJobLogs()
+}
+
+async function loadJobLogs() {
+  if (!activeJob.value) return
+  logsLoading.value = true
+  try {
+    jobLogs.value = await getJobLogsApi(activeJob.value.id)
+  } finally {
+    logsLoading.value = false
+  }
 }
 
 onMounted(() => {

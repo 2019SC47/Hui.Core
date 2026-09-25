@@ -4,7 +4,7 @@ import type { PagedRequest, PagedResult } from '@/types/api'
 const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 // -------------------------------------------------------------
-// 1. 用户管理 (/api/v1/system/users)
+// 1. 用户管理 (/api/v1/admin/system/users)
 // -------------------------------------------------------------
 export interface UserListItem {
   id: string
@@ -59,12 +59,38 @@ export interface UserSaveInput {
   orgs: UserOrgRelation[]
 }
 
+export interface ResetPasswordInput {
+  userId: string
+  newPassword?: string
+}
+
+export interface UserProfileDto {
+  id: string
+  account: string
+  name: string
+  nickname?: string
+  avatar?: string
+  gender?: number
+  birthday?: string
+  bio?: string
+  phone?: string
+  email?: string
+  roleNames?: string[]
+  orgNames?: string[]
+}
+
+export interface ChangePasswordInput {
+  oldPassword: string
+  newPassword: string
+  confirmPassword?: string
+}
+
 export async function getUsersApi(params: UserQueryRequest): Promise<PagedResult<UserListItem>> {
   if (isMock) {
     const { getMockUsers } = await import('./mock/systemData')
     return getMockUsers(params)
   }
-  return get<PagedResult<UserListItem>>('/system/users', params as Record<string, unknown>)
+  return get<PagedResult<UserListItem>>('/admin/system/users', params as Record<string, unknown>)
 }
 
 export async function getUserDetailApi(id: string): Promise<UserDetail> {
@@ -72,7 +98,7 @@ export async function getUserDetailApi(id: string): Promise<UserDetail> {
     const { getMockUserDetail } = await import('./mock/systemData')
     return getMockUserDetail(id)
   }
-  return get<UserDetail>(`/system/users/${id}`)
+  return get<UserDetail>(`/admin/system/users/${id}`)
 }
 
 export async function saveUserApi(data: UserSaveInput): Promise<string> {
@@ -80,7 +106,7 @@ export async function saveUserApi(data: UserSaveInput): Promise<string> {
     const { saveMockUser } = await import('./mock/systemData')
     return saveMockUser(data)
   }
-  return post<string>('/system/users/save', data)
+  return post<string>('/admin/system/users/save', data)
 }
 
 export async function deleteUserApi(id: string): Promise<void> {
@@ -88,11 +114,44 @@ export async function deleteUserApi(id: string): Promise<void> {
     const { deleteMockUser } = await import('./mock/systemData')
     return deleteMockUser(id)
   }
-  return del<void>(`/system/users/${id}`)
+  return del<void>(`/admin/system/users/${id}`)
+}
+
+export async function resetUserPasswordApi(data: ResetPasswordInput): Promise<void> {
+  if (isMock) {
+    return Promise.resolve()
+  }
+  return post<void>(`/admin/system/users/${data.userId}/reset-password`, data)
 }
 
 // -------------------------------------------------------------
-// 2. 组织管理 (/api/v1/system/orgs)
+// 1.1 个人资料中心与安全修改密码 (/api/v1/admin/system/user)
+// -------------------------------------------------------------
+export async function getUserProfileApi(): Promise<UserProfileDto> {
+  if (isMock) {
+    const { getMockUserProfile } = await import('./mock/systemData')
+    return getMockUserProfile()
+  }
+  return get<UserProfileDto>('/admin/system/user/profile')
+}
+
+export async function updateUserProfileApi(data: Partial<UserProfileDto>): Promise<void> {
+  if (isMock) {
+    const { updateMockUserProfile } = await import('./mock/systemData')
+    return updateMockUserProfile(data)
+  }
+  return post<void>('/admin/system/user/profile', data)
+}
+
+export async function changePasswordApi(data: ChangePasswordInput): Promise<void> {
+  if (isMock) {
+    return Promise.resolve()
+  }
+  return post<void>('/admin/system/user/change-password', data)
+}
+
+// -------------------------------------------------------------
+// 2. 组织管理 (/api/v1/admin/system/orgs)
 // -------------------------------------------------------------
 export interface OrgItem {
   id: string
@@ -122,7 +181,7 @@ export async function getOrgsApi(): Promise<OrgItem[]> {
     const { getMockOrgs } = await import('./mock/systemData')
     return getMockOrgs()
   }
-  return get<OrgItem[]>('/system/orgs')
+  return get<OrgItem[]>('/admin/system/orgs')
 }
 
 export async function saveOrgApi(data: OrgSaveInput): Promise<string> {
@@ -130,7 +189,7 @@ export async function saveOrgApi(data: OrgSaveInput): Promise<string> {
     const { saveMockOrg } = await import('./mock/systemData')
     return saveMockOrg(data)
   }
-  return post<string>('/system/orgs/save', data)
+  return post<string>('/admin/system/orgs/save', data)
 }
 
 export async function deleteOrgApi(id: string): Promise<void> {
@@ -138,11 +197,11 @@ export async function deleteOrgApi(id: string): Promise<void> {
     const { deleteMockOrg } = await import('./mock/systemData')
     return deleteMockOrg(id)
   }
-  return del<void>(`/system/orgs/${id}`)
+  return del<void>(`/admin/system/orgs/${id}`)
 }
 
 // -------------------------------------------------------------
-// 3. 角色管理 (/api/v1/system/roles)
+// 3. 角色管理 (/api/v1/admin/system/roles)
 // -------------------------------------------------------------
 export interface RoleItem {
   id: string
@@ -176,7 +235,7 @@ export async function getRolesApi(): Promise<RoleItem[]> {
     const { getMockRoles } = await import('./mock/systemData')
     return getMockRoles()
   }
-  return get<RoleItem[]>('/system/roles')
+  return get<RoleItem[]>('/admin/system/roles')
 }
 
 export async function getFixedRolesApi(): Promise<FixedRoleItem[]> {
@@ -184,7 +243,7 @@ export async function getFixedRolesApi(): Promise<FixedRoleItem[]> {
     const { getMockFixedRoles } = await import('./mock/systemData')
     return getMockFixedRoles()
   }
-  return get<FixedRoleItem[]>('/system/roles/fixed')
+  return get<FixedRoleItem[]>('/admin/system/roles/fixed')
 }
 
 export async function saveRoleApi(data: RoleSaveInput): Promise<string> {
@@ -192,7 +251,7 @@ export async function saveRoleApi(data: RoleSaveInput): Promise<string> {
     const { saveMockRole } = await import('./mock/systemData')
     return saveMockRole(data)
   }
-  return post<string>('/system/roles/save', data)
+  return post<string>('/admin/system/roles/save', data)
 }
 
 export async function deleteRoleApi(id: string): Promise<void> {
@@ -200,11 +259,11 @@ export async function deleteRoleApi(id: string): Promise<void> {
     const { deleteMockRole } = await import('./mock/systemData')
     return deleteMockRole(id)
   }
-  return del<void>(`/system/roles/${id}`)
+  return del<void>(`/admin/system/roles/${id}`)
 }
 
 // -------------------------------------------------------------
-// 4. 字典管理 (/api/v1/system/dicts)
+// 4. 字典管理 (/api/v1/admin/system/dicts)
 // -------------------------------------------------------------
 export interface DictTypeItem {
   id: string
@@ -230,7 +289,7 @@ export async function getDictTypesApi(): Promise<DictTypeItem[]> {
     const { getMockDictTypes } = await import('./mock/systemData')
     return getMockDictTypes()
   }
-  return get<DictTypeItem[]>('/system/dicts/types')
+  return get<DictTypeItem[]>('/admin/system/dicts/types')
 }
 
 export async function saveDictTypeApi(data: Partial<DictTypeItem>): Promise<string> {
@@ -238,7 +297,7 @@ export async function saveDictTypeApi(data: Partial<DictTypeItem>): Promise<stri
     const { saveMockDictType } = await import('./mock/systemData')
     return saveMockDictType(data)
   }
-  return post<string>('/system/dicts/type/save', data)
+  return post<string>('/admin/system/dicts/type/save', data)
 }
 
 export async function deleteDictTypeApi(id: string): Promise<void> {
@@ -246,7 +305,7 @@ export async function deleteDictTypeApi(id: string): Promise<void> {
     const { deleteMockDictType } = await import('./mock/systemData')
     return deleteMockDictType(id)
   }
-  return del<void>(`/system/dicts/type/${id}`)
+  return del<void>(`/admin/system/dicts/type/${id}`)
 }
 
 export async function getDictItemsApi(typeId: string): Promise<DictItem[]> {
@@ -254,7 +313,7 @@ export async function getDictItemsApi(typeId: string): Promise<DictItem[]> {
     const { getMockDictItems } = await import('./mock/systemData')
     return getMockDictItems(typeId)
   }
-  return get<DictItem[]>(`/system/dicts/items?typeId=${typeId}`)
+  return get<DictItem[]>(`/admin/system/dicts/items?typeId=${typeId}`)
 }
 
 export async function saveDictItemApi(data: Partial<DictItem>): Promise<string> {
@@ -262,7 +321,7 @@ export async function saveDictItemApi(data: Partial<DictItem>): Promise<string> 
     const { saveMockDictItem } = await import('./mock/systemData')
     return saveMockDictItem(data)
   }
-  return post<string>('/system/dicts/item/save', data)
+  return post<string>('/admin/system/dicts/item/save', data)
 }
 
 export async function deleteDictItemApi(id: string): Promise<void> {
@@ -270,11 +329,11 @@ export async function deleteDictItemApi(id: string): Promise<void> {
     const { deleteMockDictItem } = await import('./mock/systemData')
     return deleteMockDictItem(id)
   }
-  return del<void>(`/system/dicts/item/${id}`)
+  return del<void>(`/admin/system/dicts/item/${id}`)
 }
 
 // -------------------------------------------------------------
-// 5. 菜单与权限动作 (/api/v1/system/menus)
+// 5. 菜单与权限动作 (/api/v1/admin/system/menus)
 // -------------------------------------------------------------
 export interface MenuSystemItem {
   code: string
@@ -323,7 +382,7 @@ export async function getMenuSystemsApi(): Promise<MenuSystemItem[]> {
       { code: 'UniApp', name: '小程序与多端App (UniApp)' }
     ]
   }
-  return get<MenuSystemItem[]>('/system/menus/systems')
+  return get<MenuSystemItem[]>('/admin/system/menus/systems')
 }
 
 export async function getSystemMenusApi(systemCode = 'Admin'): Promise<MenuItem[]> {
@@ -331,7 +390,7 @@ export async function getSystemMenusApi(systemCode = 'Admin'): Promise<MenuItem[
     const { getMockSystemMenus } = await import('./mock/systemData')
     return getMockSystemMenus(systemCode)
   }
-  return get<MenuItem[]>(`/system/menus/tree?systemCode=${systemCode}`)
+  return get<MenuItem[]>(`/admin/system/menus/tree?systemCode=${systemCode}`)
 }
 
 export async function getMyMenuTreeApi(systemCode = 'Admin'): Promise<MenuItem[]> {
@@ -339,7 +398,7 @@ export async function getMyMenuTreeApi(systemCode = 'Admin'): Promise<MenuItem[]
     const { getMockSystemMenus } = await import('./mock/systemData')
     return getMockSystemMenus(systemCode)
   }
-  return get<MenuItem[]>(`/system/menus/my-tree?systemCode=${systemCode}`)
+  return get<MenuItem[]>(`/admin/system/menus/my-tree?systemCode=${systemCode}`)
 }
 
 export async function saveSystemMenuApi(data: Partial<MenuItem>): Promise<string> {
@@ -347,7 +406,7 @@ export async function saveSystemMenuApi(data: Partial<MenuItem>): Promise<string
     const { saveMockSystemMenu } = await import('./mock/systemData')
     return saveMockSystemMenu(data)
   }
-  return post<string>('/system/menus/save', data)
+  return post<string>('/admin/system/menus/save', data)
 }
 
 export async function deleteSystemMenuApi(id: string): Promise<void> {
@@ -355,7 +414,7 @@ export async function deleteSystemMenuApi(id: string): Promise<void> {
     const { deleteMockSystemMenu } = await import('./mock/systemData')
     return deleteMockSystemMenu(id)
   }
-  return del<void>(`/system/menus/${id}`)
+  return del<void>(`/admin/system/menus/${id}`)
 }
 
 export async function getMenuButtonsApi(menuId: string): Promise<MenuButtonItem[]> {
@@ -363,7 +422,7 @@ export async function getMenuButtonsApi(menuId: string): Promise<MenuButtonItem[
     const { getMockMenuButtons } = await import('./mock/systemData')
     return getMockMenuButtons(menuId)
   }
-  return get<MenuButtonItem[]>(`/system/menus/${menuId}/buttons`)
+  return get<MenuButtonItem[]>(`/admin/system/menus/${menuId}/buttons`)
 }
 
 export async function saveMenuButtonApi(data: Partial<MenuButtonItem>): Promise<string> {
@@ -371,7 +430,7 @@ export async function saveMenuButtonApi(data: Partial<MenuButtonItem>): Promise<
     const { saveMockMenuButton } = await import('./mock/systemData')
     return saveMockMenuButton(data)
   }
-  return post<string>('/system/menus/buttons/save', data)
+  return post<string>('/admin/system/menus/buttons/save', data)
 }
 
 export async function deleteMenuButtonApi(id: string): Promise<void> {
@@ -379,7 +438,7 @@ export async function deleteMenuButtonApi(id: string): Promise<void> {
     const { deleteMockMenuButton } = await import('./mock/systemData')
     return deleteMockMenuButton(id)
   }
-  return del<void>(`/system/menus/buttons/${id}`)
+  return del<void>(`/admin/system/menus/buttons/${id}`)
 }
 
 export async function getMenuActionsApi(menuId: string): Promise<MenuActionItem[]> {
@@ -387,7 +446,7 @@ export async function getMenuActionsApi(menuId: string): Promise<MenuActionItem[
     const { getMockMenuActions } = await import('./mock/systemData')
     return getMockMenuActions(menuId)
   }
-  return get<MenuActionItem[]>(`/system/menus/actions?menuId=${menuId}`)
+  return get<MenuActionItem[]>(`/admin/system/menus/actions?menuId=${menuId}`)
 }
 
 export async function saveMenuActionApi(data: Partial<MenuActionItem>): Promise<string> {
@@ -395,7 +454,7 @@ export async function saveMenuActionApi(data: Partial<MenuActionItem>): Promise<
     const { saveMockMenuAction } = await import('./mock/systemData')
     return saveMockMenuAction(data)
   }
-  return post<string>('/system/menus/actions/save', data)
+  return post<string>('/admin/system/menus/actions/save', data)
 }
 
 export async function deleteMenuActionApi(id: string): Promise<void> {
@@ -403,11 +462,11 @@ export async function deleteMenuActionApi(id: string): Promise<void> {
     const { deleteMockMenuAction } = await import('./mock/systemData')
     return deleteMockMenuAction(id)
   }
-  return del<void>(`/system/menus/actions/${id}`)
+  return del<void>(`/admin/system/menus/actions/${id}`)
 }
 
 // -------------------------------------------------------------
-// 6. API 动作 (/api/v1/system/api-actions)
+// 6. API 动作 (/api/v1/admin/system/api-actions)
 // -------------------------------------------------------------
 export interface ApiActionItem {
   id: string
@@ -427,7 +486,7 @@ export async function getApiActionsApi(): Promise<ApiActionItem[]> {
     const { getMockApiActions } = await import('./mock/systemData')
     return getMockApiActions()
   }
-  return get<ApiActionItem[]>('/system/api-actions')
+  return get<ApiActionItem[]>('/admin/system/api-actions')
 }
 
 export async function saveApiActionApi(data: {
@@ -440,5 +499,5 @@ export async function saveApiActionApi(data: {
     const { saveMockApiAction } = await import('./mock/systemData')
     return saveMockApiAction(data)
   }
-  return post<void>('/system/api-actions/save', data)
+  return post<void>('/admin/system/api-actions/save', data)
 }

@@ -1,0 +1,359 @@
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.Space.Entities;
+using Hui.Core.UnitOfWork;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.Space.Posts;
+
+public sealed class SpaceService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+{
+    public async Task<PageResult<SpacePostDto>> GetListAsync(SpacePostQuery input, Guid? viewerId)
+    {
+        var query = db.Queryable<SpacePost>()
+            .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId)
+            .Where(x => x.Visibility == SpaceVisibility.Public ||
+                (viewerId.HasValue && x.UserId == viewerId.Value))
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new SpacePostDto
+            {
+                Id = x.Id,
+                UserId = x.UserId,
+                Content = x.Content,
+                Visibility = x.Visibility,
+                CommentCount = x.CommentCount,
+                LikeCount = x.LikeCount,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillImagesAsync(items);
+        return new PageResult<SpacePostDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<SpacePostDetailDto?> GetAsync(Guid id, Guid? viewerId)
+    {
+        var post = await db.Queryable<SpacePost>()
+            .Where(x => x.Id == id &&
+                (x.Visibility == SpaceVisibility.Public ||
+                 (viewerId.HasValue && x.UserId == viewerId.Value)))
+            .Select(x => new SpacePostDetailDto
+            {
+                Id = x.Id,
+                UserId = x.UserId,
+                Content = x.Content,
+                Visibility = x.Visibility,
+                CommentCount = x.CommentCount,
+                LikeCount = x.LikeCount,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            })
+            .FirstAsync();
+
+        if (post == null)
+        {
+            return null;
+        }
+
+        post.Images = await GetImagesAsync(id);
+        if (viewerId.HasValue)
+        {
+            post.Liked = await db.Queryable<SpaceLike>()
+                .AnyAsync(x => x.PostId == id && x.UserId == viewerId.Value);
+        }
+        return post;
+    }
+
+    public async Task<Guid> SaveAsync(SaveSpacePostInput input, Guid userId)
+    {
+        var content = input.Content.Trim();
+        var images = input.Images
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct()
+            .ToList();
+
+        if (string.IsNullOrWhiteSpace(content) && images.Count == 0)
+        {
+            throw new UserFriendlyException("动态内容和图片不能同时为空。");
+        }
+        if (images.Count > 9)
+        {
+            throw new UserFriendlyException("动态最多上传 9 张图片。");
+        }
+        if (input.Visibility != SpaceVisibility.Public && input.Visibility != SpaceVisibility.Private)
+        {
+            throw new UserFriendlyException("不支持的可见范围。");
+        }
+
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var existing = await db.Queryable<SpacePost>().Where(x => x.Id == id).FirstAsync();
+            if (existing == null)
+            {
+                await db.Insertable(new SpacePost
+                {
+                    Id = id,
+                    UserId = userId,
+                    Content = content,
+                    Visibility = input.Visibility,
+                    CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+            else
+            {
+                if (existing.UserId != userId)
+                {
+                    throw new UserFriendlyException("只能修改自己的动态。");
+                }
+
+                await db.Updateable<SpacePost>()
+                    .SetColumns(x => new SpacePost
+                    {
+                        Content = content,
+                        Visibility = input.Visibility,
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.Id == id)
+                    .ExecuteCommandAsync();
+            }
+
+            await db.Deleteable<SpacePostImage>().Where(x => x.PostId == id).ExecuteCommandAsync();
+            if (images.Count > 0)
+            {
+                await db.Insertable(images.Select((url, index) => new SpacePostImage
+                {
+                    Id = IdGenerator.New(),
+                    PostId = id,
+                    Url = url,
+                    Sort = index
+                }).ToList()).ExecuteCommandAsync();
+            }
+
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteAsync(Guid id, Guid userId)
+    {
+        var post = await db.Queryable<SpacePost>().Where(x => x.Id == id).FirstAsync();
+        if (post == null)
+        {
+            return;
+        }
+        if (post.UserId != userId)
+        {
+            throw new UserFriendlyException("只能删除自己的动态。");
+        }
+
+        await DeletePostDataAsync(id);
+    }
+
+    public async Task<List<SpaceCommentDto>> GetCommentsAsync(Guid postId, Guid? viewerId)
+    {
+        if (!await CanViewAsync(postId, viewerId))
+        {
+            return [];
+        }
+
+        return await db.Queryable<SpaceComment>()
+            .Where(x => x.PostId == postId)
+            .OrderBy(x => x.CreatedAt)
+            .Select(x => new SpaceCommentDto
+            {
+                Id = x.Id,
+                PostId = x.PostId,
+                UserId = x.UserId,
+                ParentId = x.ParentId,
+                ReplyUserId = x.ReplyUserId,
+                Content = x.Content,
+                CreatedAt = x.CreatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<Guid> AddCommentAsync(Guid postId, AddSpaceCommentInput input, Guid userId)
+    {
+        var content = input.Content.Trim();
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new UserFriendlyException("评论内容不能为空。");
+        }
+        if (!await CanViewAsync(postId, userId))
+        {
+            throw new UserFriendlyException("动态不存在或无权查看。");
+        }
+        if (input.ParentId.HasValue &&
+            !await db.Queryable<SpaceComment>().AnyAsync(x => x.Id == input.ParentId.Value && x.PostId == postId))
+        {
+            throw new UserFriendlyException("回复的评论不存在。");
+        }
+
+        var id = IdGenerator.New();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new SpaceComment
+            {
+                Id = id,
+                PostId = postId,
+                UserId = userId,
+                ParentId = input.ParentId,
+                ReplyUserId = input.ReplyUserId,
+                Content = content,
+                CreatedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+            await db.Updateable<SpacePost>()
+                .SetColumns(x => x.CommentCount == x.CommentCount + 1)
+                .Where(x => x.Id == postId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteCommentAsync(Guid id, Guid userId)
+    {
+        var target = await db.Queryable<SpaceComment>().Where(x => x.Id == id).FirstAsync();
+        if (target == null)
+        {
+            return;
+        }
+        if (target.UserId != userId)
+        {
+            throw new UserFriendlyException("只能删除自己的评论。");
+        }
+
+        var comments = await db.Queryable<SpaceComment>().Where(x => x.PostId == target.PostId).ToListAsync();
+        var deleteIds = GetCommentTreeIds(comments, id);
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<SpaceComment>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
+            await db.Updateable<SpacePost>()
+                .SetColumns(x => x.CommentCount == x.CommentCount - deleteIds.Count)
+                .Where(x => x.Id == target.PostId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<ToggleSpaceLikeDto> ToggleLikeAsync(Guid postId, Guid userId)
+    {
+        if (!await CanViewAsync(postId, userId))
+        {
+            throw new UserFriendlyException("动态不存在或无权查看。");
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var exists = await db.Queryable<SpaceLike>().AnyAsync(x => x.PostId == postId && x.UserId == userId);
+            if (exists)
+            {
+                await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId && x.UserId == userId).ExecuteCommandAsync();
+                await db.Updateable<SpacePost>().SetColumns(x => x.LikeCount == x.LikeCount - 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+            }
+            else
+            {
+                await db.Insertable(new SpaceLike { PostId = postId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+                await db.Updateable<SpacePost>().SetColumns(x => x.LikeCount == x.LikeCount + 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+            }
+
+            var count = await db.Queryable<SpacePost>().Where(x => x.Id == postId).Select(x => x.LikeCount).FirstAsync();
+            await unitOfWork.CommitAsync();
+            return new ToggleSpaceLikeDto { Active = !exists, Count = count };
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task<bool> CanViewAsync(Guid postId, Guid? viewerId)
+    {
+        return await db.Queryable<SpacePost>().AnyAsync(x => x.Id == postId &&
+            (x.Visibility == SpaceVisibility.Public ||
+             (viewerId.HasValue && x.UserId == viewerId.Value)));
+    }
+
+    private async Task FillImagesAsync(List<SpacePostDto> posts)
+    {
+        if (posts.Count == 0)
+        {
+            return;
+        }
+        var ids = posts.Select(x => x.Id).ToList();
+        var images = await db.Queryable<SpacePostImage>()
+            .Where(x => ids.Contains(x.PostId))
+            .OrderBy(x => x.Sort)
+            .ToListAsync();
+        var map = images.GroupBy(x => x.PostId).ToDictionary(x => x.Key, x => x.Select(y => y.Url).ToList());
+        foreach (var post in posts)
+        {
+            if (map.TryGetValue(post.Id, out var urls))
+            {
+                post.Images = urls;
+            }
+        }
+    }
+
+    private Task<List<string>> GetImagesAsync(Guid postId) => db.Queryable<SpacePostImage>()
+        .Where(x => x.PostId == postId)
+        .OrderBy(x => x.Sort)
+        .Select(x => x.Url)
+        .ToListAsync();
+
+    private async Task DeletePostDataAsync(Guid postId)
+    {
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<SpaceComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<SpacePostImage>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<SpacePost>().Where(x => x.Id == postId).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private static List<Guid> GetCommentTreeIds(List<SpaceComment> comments, Guid rootId)
+    {
+        var result = new List<Guid> { rootId };
+        for (var i = 0; i < result.Count; i++)
+        {
+            var parentId = result[i];
+            result.AddRange(comments.Where(x => x.ParentId == parentId).Select(x => x.Id));
+        }
+        return result.Distinct().ToList();
+    }
+}

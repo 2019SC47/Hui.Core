@@ -2,6 +2,11 @@ Ext.define('Hui.view.main.Main', {
     extend: 'Ext.panel.Panel',
     xtype: 'app-main',
 
+    border: false,
+    bodyBorder: false,
+    padding: 0,
+    bodyPadding: 0,
+
     requires: [
         'Hui.util.Session',
         'Hui.util.Theme',
@@ -55,8 +60,8 @@ Ext.define('Hui.view.main.Main', {
         region: 'north',
         xtype: 'toolbar',
         cls: 'hui-topbar',
-        height: 52,
-        padding: '0 16',
+        height: 48,
+        padding: '0 10',
         items: [{
             xtype: 'component',
             cls: 'hui-topbar-brand',
@@ -66,7 +71,7 @@ Ext.define('Hui.view.main.Main', {
             xtype: 'component',
             reference: 'crumb',
             cls: 'hui-crumb',
-            margin: '0 0 0 28',
+            margin: '0 0 0 18',
             bind: {
                 html: '{crumbHtml}'
             }
@@ -85,17 +90,6 @@ Ext.define('Hui.view.main.Main', {
                 html: '{userChip}'
             }
         }, {
-            xtype: 'component',
-            reference: 'accentPicker',
-            cls: 'hui-accent-picker',
-            html: Hui.util.Theme.getSwatchHtml(),
-            margin: '0 12 0 0',
-            tooltip: '切换主色',
-            listeners: {
-                element: 'el',
-                click: 'onPickAccent'
-            }
-        }, {
             xtype: 'tbtext',
             cls: 'hui-logout-link',
             margin: '0 0 0 4',
@@ -106,9 +100,9 @@ Ext.define('Hui.view.main.Main', {
         region: 'west',
         xtype: 'container',
         layout: 'card',
-        cls: 'hui-card hui-menu-card',
-        width: 216,
-        margin: '12 0 12 12',
+        width: 185,
+        minWidth: 175,
+        maxWidth: 220,
         split: true,
         collapsible: false,
         items: [{
@@ -116,10 +110,9 @@ Ext.define('Hui.view.main.Main', {
             reference: 'menuTree',
             title: '导航菜单',
             rootVisible: false,
-            useArrows: true,
-            lines: false,
+            useArrows: false,
             scrollable: 'y',
-            border: false,
+            border: true,
             store: {
                 type: 'tree',
                 root: { expanded: true, children: [] }
@@ -130,15 +123,14 @@ Ext.define('Hui.view.main.Main', {
                 flex: 1
             }],
             dockedItems: [{
-                xtype: 'hui-treeexpandbar',
+                xtype: 'toolbar',
                 dock: 'top',
-                ui: 'transparent',
-                padding: '4 4 0',
-                extraItems: [{
+                margin: '2 0 0',
+                padding: '2 4',
+                items: [{
                     xtype: 'hui-cleartext',
                     flex: 1,
                     emptyText: '筛选菜单',
-                    margin: '0 0 0 8',
                     listeners: {
                         buffer: 300,
                         change: 'onMenuFilter'
@@ -149,6 +141,18 @@ Ext.define('Hui.view.main.Main', {
                 itemclick: 'onMenuItemClick'
             },
             tools: [{
+                type: 'minus',
+                tooltip: '全部折叠',
+                callback: function (panel) {
+                    panel.collapseAll();
+                }
+            }, {
+                type: 'plus',
+                tooltip: '全部展开',
+                callback: function (panel) {
+                    panel.expandAll();
+                }
+            }, {
                 type: 'refresh',
                 tooltip: '刷新菜单',
                 callback: 'onRefreshMenu'
@@ -179,11 +183,18 @@ Ext.define('Hui.view.main.Main', {
         region: 'center',
         xtype: 'tabpanel',
         reference: 'maintab',
-        cls: 'hui-maintab',
-        border: false,
-        margin: '12 12 12 8',
-        activeTab: 0,
+        deferredRender: false,
+        resizeTabs: true,
         minTabWidth: 100,
+        enableTabScroll: true,
+        layoutOnTabChange: true,
+        border: false,
+        bodyBorder: false,
+        plain: true,
+        margin: 0,
+        padding: 0,
+        bodyPadding: 0,
+        activeTab: 0,
         plugins: {
             ptype: 'tabclosemenu',
             closeTabText: '关闭当前',

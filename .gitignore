@@ -40,6 +40,7 @@ Thumbs.db
 *.nupkg
 *.snupkg
 packages/
+ExtJS/hui/null/
 
 # Publish
 publish/

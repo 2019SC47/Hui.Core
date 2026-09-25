@@ -2,9 +2,13 @@ Ext.define('Hui.view.demo.Grid', {
     extend: 'Ext.panel.Panel',
     alias: 'widget.demo-grid',
 
+    border: false,
+    bodyBorder: false,
+    padding: 0,
+    bodyPadding: 0,
+
     requires: [
         'Hui.component.PagingBar',
-        'Ext.grid.column.Action',
         'Ext.grid.column.RowNumberer',
         'Ext.selection.CheckboxModel',
         'Ext.form.field.Date',
@@ -125,27 +129,20 @@ Ext.define('Hui.view.demo.Grid', {
         var searchBtn = Ext.create('Ext.button.Button', {
                 text: '查询',
                 iconCls: 'x-fa fa-search',
-                cls: 'hui-btn-primary',
+                ui: 'default-toolbar',
                 handler: applySearch
             }),
             resetBtn = Ext.create('Ext.button.Button', {
                 text: '重置',
                 iconCls: 'x-fa fa-undo',
-                cls: 'hui-btn-ghost',
+                ui: 'default-toolbar',
                 handler: resetSearch
             });
 
-        var queryBar = Ext.create('Ext.container.Container', {
-            cls: 'hui-card hui-query-bar',
-            margin: '0 0 12',
-            padding: '12 16',
-            layout: {
-                type: 'hbox',
-                align: 'middle'
-            },
-            defaults: {
-                margin: '0 8px 0 0'
-            },
+        var queryBar = Ext.create('Ext.toolbar.Toolbar', {
+            cls: 'hui-query-bar',
+            margin: 0,
+            padding: '4 6',
             items: [S_Keyword, {
                 xtype: 'component',
                 cls: 'hui-query-label',
@@ -162,7 +159,7 @@ Ext.define('Hui.view.demo.Grid', {
                 xtype: 'component',
                 cls: 'hui-query-sep',
                 html: '-'
-            }, S_DateTo, {xtype: 'component', flex: 1}, searchBtn, resetBtn]
+            }, S_DateTo, searchBtn, resetBtn]
         });
         //#endregion
 
@@ -371,26 +368,35 @@ Ext.define('Hui.view.demo.Grid', {
                     Ext.toast('已删除');
                 });
         }
+        // 操作列是文字链接，按 data-act 分派（actioncolumn 在本版本不渲染纯文字项）
+        m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
+            var target = event.getTarget('[data-act]', 10);
+
+            if (!target) {
+                return;
+            }
+            showWin(record, target.getAttribute('data-act') === 'view');
+        });
         //#endregion
 
         //#region 工具条与主面板
         var addBtn = Ext.create('Ext.button.Button', {
                 text: '新增',
                 iconCls: 'x-fa fa-plus',
-                cls: 'hui-btn-primary',
+                ui: 'default-toolbar',
                 handler: AddGrid
             }),
             editBtn = Ext.create('Ext.button.Button', {
                 text: '编辑',
                 iconCls: 'x-fa fa-pen',
-                cls: 'hui-btn-ghost',
+                ui: 'default-toolbar',
                 disabled: true,
                 handler: EditGrid
             }),
             deleteBtn = Ext.create('Ext.button.Button', {
                 text: '删除',
                 iconCls: 'x-fa fa-trash',
-                cls: 'hui-btn-ghost',
+                ui: 'default-toolbar',
                 disabled: true,
                 handler: DeleteGrid
             });
@@ -408,7 +414,8 @@ Ext.define('Hui.view.demo.Grid', {
                 xtype: 'toolbar',
                 dock: 'top',
                 ui: 'transparent',
-                padding: '10 12 0',
+                cls: 'hui-action-toolbar',
+                padding: '4 6',
                 items: [addBtn, editBtn, deleteBtn]
             }]
         }];

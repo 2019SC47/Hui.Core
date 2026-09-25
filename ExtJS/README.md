@@ -14,7 +14,7 @@ ExtJS/
 ├─ ext/                # Ext JS 7.0.0.168 SDK（不入库，见下）
 ├─ mock/               # contract-stub.mjs：本地契约桩，按 Core 源码形状模拟 admin 接口（仅开发用）
 ├─ packages/
-│  └─ theme-hui/       # 品牌主题包（extend theme-triton），sass/etc 放令牌、sass/var 放组件覆盖
+│  └─ theme-hui/       # 旧主题试验目录，当前主应用不再使用
 └─ hui/                # Hui 应用（classic 工具包，namespace Hui）
    ├─ app/             # 应用代码：Application.js、view/、model/
    ├─ appconfig.js     # 环境配置（非构建产物，改动后刷新即生效，值均为假值示例）
@@ -60,7 +60,7 @@ node ..\mock\contract-stub.mjs 5000
 
 ## 当前范围
 
-已完成：Cmd 标准工程、`theme-hui` 品牌主题（含运行时可切换主色）、登录页
+已完成：Cmd 标准工程、登录页
 （`appconfig.js` 的 `auth.mode` 切换 mock/api）、`Hui.util.Api`（Bearer、problem+json 解析、
 X-Trace-Id、401 踢回登录）、`Hui.util.Session`、后台骨架（north 顶栏 + west 菜单 + center
 TabPanel + hash 路由）、Grid 演示页，以及两张管理样板页 `sys/User`、`sys/Org`。
@@ -129,11 +129,9 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 | `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
 | `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
 
-主题：`packages/theme-hui` 在构建期定色板、CJK 字体与密度（令牌写在 `sass/etc/all.scss`，
-组件变量覆盖必须放 `sass/var/Component.scss`，Cmd 7 不会引入 `sass/var/all.scss`，
-且要晚于父主题加载才盖得住 `dynamic()` 默认值）。顶栏色点是运行期切换主色，
-只改 `--hui-accent*` 这层 CSS 变量，选择器带 ui-class 才能压过主题产出的颜色，
-偏好存 `sessionStorage['hui.accent']`；Ext classic 无法运行期整体重算 Sass 色阶。
+主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
+现代化只在 `Application.scss` 做薄层覆盖：顶部品牌色、紧凑间距、Tab、Grid、表单和状态色。
+不再维护运行时换肤和大面积卡片化主题，避免主题层与页面层重复覆盖。
 
 Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 

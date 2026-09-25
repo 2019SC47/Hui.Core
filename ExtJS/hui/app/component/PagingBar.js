@@ -25,7 +25,7 @@ Ext.define('Hui.component.PagingBar', {
             xtype: 'tbtext',
             itemId: 'totalItem',
             cls: 'hui-paging-total',
-            text: '共 0 条记录'
+            text: '共 - 条记录'
         }, '->', '每页', {
             xtype: 'combobox',
             width: 66,
@@ -50,13 +50,24 @@ Ext.define('Hui.component.PagingBar', {
         }, '条'];
 
         me.callParent(arguments);
+    },
 
-        me.store.on({
-            scope: me,
-            load: 'updateTotalText'
-        });
-        // 本地数据 store 在构造期就已完成首次 load，此时监听尚未挂上，需补一次初始值
-        me.updateTotalText(me.store);
+    afterRender: function () {
+        this.callParent(arguments);
+        // 内存 store 在分页条绑到 store 之前就已加载完毕，不会再有 load 事件，首屏统计要补刷一次
+        this.updateBarInfo();
+    },
+
+    // 作为 grid 的 dockedItems 时，initComponent 阶段还没拿到 store，统计只能在 Paging 自己的 onLoad 里刷
+    onLoad: function () {
+        var totalItem = this.child('#totalItem'),
+            store = this.store;
+
+        this.callParent(arguments);
+        // getTotalCount 统一口径：远程分页是 reader 返回的总数，内存 store 是数据集全量；getCount 只有当页数
+        if (totalItem && store && !store.isEmptyStore) {
+            totalItem.setText('共 ' + store.getTotalCount() + ' 条记录');
+        }
     },
 
     getPagingItems: function () {
@@ -68,10 +79,6 @@ Ext.define('Hui.component.PagingBar', {
             }
         });
         return [byId.prev, byId.inputItem, byId.next];
-    },
-
-    updateTotalText: function (store) {
-        this.child('#totalItem').setText('共 ' + store.getTotalCount() + ' 条记录');
     },
 
     onPageSizeChange: function (box, newValue, oldValue) {

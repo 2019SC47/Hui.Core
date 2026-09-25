@@ -8,8 +8,8 @@ Ext.define('Hui.component.ClearText', {
 
     triggers: {
         clear: {
-            // trigger 不是 Button：图标类要加在 trigger 元素自身，handler 首参是 field
-            cls: 'x-fa fa-times',
+            // 使用 Ext Classic 自带 clear trigger，交给当前主题负责图标和对齐。
+            cls: 'x-form-clear-trigger',
             tooltip: '清除',
             handler: function (field) {
                 field.setValue(null);

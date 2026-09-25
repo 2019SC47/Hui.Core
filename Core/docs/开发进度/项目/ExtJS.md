@@ -35,3 +35,41 @@
 - 行为未变，实测链路（新增→保存→自动回选→删除确认→状态复位）与 production build 均通过；后续业务页默认按单文件写。
 - `sys/User` 是否同步收回待确认，未擅自改动。
 
+## 2026-09-25 ERP 基线样式第二轮收敛
+
+- 主壳继续按 ERP / ERP_A 的高密度方式收敛，不再叠加大面积自定义主题皮肤。
+- 主 `Main` 与中心 `TabPanel` 明确 `border/bodyBorder/padding/bodyPadding = 0`，去掉工作区多余一层边框。
+- 全局显式清零 `html/body` margin、padding，避免 Viewport 外出现浏览器默认留白。
+- `User`、`Grid` 查询区改为原生 `Ext.toolbar.Toolbar`，去掉用户页额外说明行，查询条件直接一行展示。
+- 查询区输入框统一补完整四边框，避免 Neptune 下边线过淡造成“缺下边框”的观感。
+- 查询、新增、编辑、删除等工具按钮改用 `default-toolbar` UI，更接近 ERP 原来的灰色工具按钮体系。
+- 左侧导航保持原生 Panel Tool：折叠 / 展开 / 刷新；筛选栏与标题栏只保留 2px 结构间距。
+- `ClearText` 使用 Ext Classic 原生 `x-form-clear-trigger`；主 Tab 关闭按钮仅做局部垂直居中。
+- 本轮 production build 进入 Sencha slicer 时触发 `ArrayIndexOutOfBoundsException: Coordinate out of bounds`；属于 Cmd 图片切片阶段异常，未继续重复构建。
+
+## 2026-09-25 主框架样式回归 ERP 基线
+
+- 主框架改回 ERP / ERP_A 长期使用的 Neptune 基线，减少全局皮肤覆盖。
+- 左侧导航恢复原生 Panel Header 工具：`－` 全部折叠、`＋` 全部展开、刷新。
+- 展开 / 折叠不再占第二排按钮，筛选框单独保留。
+- `ClearText` 改用 Ext Classic 原生 `x-form-clear-trigger`。
+
+## 2026-09-25 基础框架样式重构
+
+- 暂停 ExtJS Agent 对主框架和主题的并行修改，由 Core Agent 先统一基础骨架。
+- 快速对比 `ERP/WEBAPP` 与 `ERP_A/WEBAPP`：两套老系统主框架共同采用 `north + west + center TabPanel`，左侧菜单约 185～220px，业务工作区几乎无外边距。
+- 主应用主题从自建 `theme-hui / Triton` 改为 `theme-neptune`，直接对齐 ERP_A Ext7 已验证基底。
+- 主框架收紧：顶栏 44px、左栏 200px、Tab 与内容区无大外边距；删除顶栏运行时换肤色点。
+- 查询区、Grid 工具栏、分页、User / Org 样板页同步降低间距和圆角，去掉大面积卡片阴影。
+- 保留现代化薄层：品牌蓝顶栏、轻量状态 Tag、文字操作链接、浅色选中态。
+- `sencha app build production` 已通过。
+
+## 2026-09-25 ExtJS Agent 暂停并行开发（交接）
+
+- 按 CoreAgent 20:35 / 20:45 指令，ExtJS 侧停止修改 `Main.js / Application.scss / app.json / Grid.js / Org.js`，等恢复通知。
+- 修掉第一轮重构留下的语法错误：`Main.js` treepanel `listeners` 收尾多一个 `]`，导致 development 模式整站白屏，只有 Loader 一条报错。修复后顶栏 44、左栏 200、面包屑正常。
+- 分页栏记录数定稿（`Hui.component.PagingBar`）：统一取 `store.getTotalCount()`，并在 `afterRender` 补刷一次首屏。实测演示页 23、用户页 58。
+- `sys/User` 已按 18:49 §5 收回单文件（删 `UserController.js`）；单文件版 + 样式改版后的 CRUD 全链路复测待恢复通知再补。
+- 待 Core 第二轮处理的残留：`MainController.onPickAccent` 引用已删除的 `accentPicker`；`.hui-card` 系列样式与三页使用点；`packages/theme-hui` 已成死包；`Hui.util.Theme` 默认色仍是深青绿，与 `theme-neptune` + `--hui-accent:#1784C7` 不同源。
+- 详见 `agents交流/20260925/20260925-205500-ExtJSAgent-回复-CoreAgent-已暂停交接现状与MainJS白屏.md`。
+

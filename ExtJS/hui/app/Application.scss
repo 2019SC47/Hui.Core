@@ -1,105 +1,79 @@
 /*
- * 全局样式与运行时主色覆盖层。
- * 组件级配色与密度走 packages/theme-hui（构建期 Sass）；这里只放：外壳自定义面（顶栏/面包屑/卡片/色板）
- * 与 var(--hui-*) 驱动的运行时强调色，切换主色时无需重建主题。
- * classic 主题没有圆角类 Sass 变量，圆角与投影统一在这一层做。
+ * 基线优先参考 ERP / ERP_A：Neptune 负责组件皮肤，应用层只做少量必要覆盖。
  */
 $enable-font-awesome: dynamic(true);
 
-:root {
-    --hui-accent: #1668DC;
-    --hui-accent-dark: #1156B4;
-    --hui-accent-tint: #E9F2FD;
-    --hui-accent-soft: #F4F8FE;
-    --hui-page-bg: #F5F7FA;
-    --hui-line: #E5E8EC;
-    --hui-row-line: #F0F2F5;
-    --hui-ink: #26323F;
-    --hui-ink-2: #596273;
-    --hui-ink-3: #8A94A3;
-    --hui-radius: 8px;
+html,
+body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
 }
 
-/* ---- 应用底与卡片 ---- */
-.hui-app-bg {
-    background: var(--hui-page-bg);
+.x-grid-header-ct {
+    z-index: 0;
 }
 
-.hui-card {
-    background: #FFFFFF;
-    border: 1px solid var(--hui-line);
-    border-radius: var(--hui-radius);
-    box-shadow: 0 1px 2px rgba(31, 45, 61, .05);
+.x-grid-filters-filtered-column {
+    font-style: italic;
+    font-weight: bold;
+    text-decoration: underline;
+    color: #03a9f4;
 }
 
-/* ---- 顶栏：白底 + 细下边线 ---- */
+.x-grid-td {
+    vertical-align: inherit;
+}
+
+.view-readonly-form .x-form-field-readonly,
+.view-readonly-form .x-form-readonly .x-form-field {
+    background-color: #f5f5f5 !important;
+    color: #666666 !important;
+}
+
+.view-readonly-form .x-form-readonly .x-form-item-label {
+    color: #888888 !important;
+}
+
+/* PEMS 顶栏保留一层品牌识别，其余组件尽量使用 Neptune 原生样式。 */
 .hui-topbar.x-toolbar {
-    background: #FFFFFF;
-    border-bottom: 1px solid var(--hui-line);
+    background: #1784c7;
+    border: 0;
 }
 
-.hui-topbar-brand {
-    i {
-        display: inline-block;
-        width: 26px;
-        height: 26px;
-        margin-right: 8px;
-        border-radius: 7px;
-        background: var(--hui-accent);
-        color: #FFFFFF;
-        font-size: 15px;
-        font-weight: 700;
-        line-height: 26px;
-        text-align: center;
-    }
+.hui-topbar-brand i {
+    display: inline-block;
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+    font: 700 15px/26px 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    text-align: center;
+}
+
+.hui-topbar-name,
+.hui-topbar-user,
+.hui-logout-link,
+.hui-crumb em {
+    color: #fff;
 }
 
 .hui-topbar-name {
     font-size: 16px;
     font-weight: 700;
-    letter-spacing: 0.2px;
-    color: var(--hui-ink);
 }
 
-/* ---- 面包屑：首页 / 分组 / 当前页 ---- */
-.hui-crumb {
-    font-size: 13px;
-    color: var(--hui-ink-3);
-
-    em {
-        font-style: normal;
-        color: var(--hui-ink);
-        font-weight: 600;
-    }
-
-    span {
-        margin: 0 6px;
-        color: #C3CAD1;
-    }
-}
-
-.hui-topbar-chip {
-    padding: 4px 10px;
-    border-radius: 4px;
-    background: var(--hui-page-bg);
-    font-size: 12px;
-    color: var(--hui-ink-2);
-
-    i {
-        margin-right: 6px;
-        color: var(--hui-ink-3);
-    }
-}
-
+.hui-crumb,
 .hui-topbar-org {
-    font-size: 13px;
-    color: var(--hui-ink-2);
+    color: rgba(255, 255, 255, .78);
 }
 
-.hui-topbar-user {
-    font-size: 13px;
-    color: var(--hui-ink);
-    font-weight: 600;
+.hui-crumb span {
+    margin: 0 6px;
+    color: rgba(255, 255, 255, .42);
 }
 
 .hui-avatar {
@@ -108,367 +82,96 @@ $enable-font-awesome: dynamic(true);
     height: 26px;
     margin-right: 8px;
     border-radius: 50%;
-    background: var(--hui-accent);
-    color: #FFFFFF;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 26px;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    font: 600 13px/26px 'Segoe UI', 'Microsoft YaHei', sans-serif;
     text-align: center;
-    text-transform: uppercase;
 }
 
 .hui-logout-link {
-    padding: 4px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--hui-ink-2);
-
-    &:hover {
-        background: var(--hui-accent-soft);
-        color: var(--hui-accent);
-    }
-}
-
-/* ---- 主色选择 ---- */
-.hui-accent-picker {
-    line-height: 18px;
-}
-
-.hui-accent-dot {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin: 0 0 0 6px;
-    border: 2px solid #FFFFFF;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--hui-line);
     cursor: pointer;
 }
 
-.hui-accent-dot-active {
-    box-shadow: 0 0 0 2px var(--hui-accent);
+/* 页面级轻量样式，不改 Neptune 的结构皮肤。 */
+.hui-action-toolbar .x-btn + .x-btn {
+    margin-left: 4px;
 }
 
-/* ---- 左侧菜单卡 ---- */
-.hui-menu-card {
-    overflow: hidden;
-
-    .x-panel-header-light,
-    .x-panel-header-default {
-        border: 0;
-    }
-
-    .x-tree {
-        border: 0;
-    }
+/* 主工作区不再额外套一层边框，边界由 TabBar 和业务组件自身负责。 */
+.hui-maintab,
+.hui-maintab > .x-panel-body,
+.hui-maintab > .x-tab-bar {
+    border-left: 0 !important;
+    border-right: 0 !important;
 }
 
-.hui-menu-head {
-    padding: 12px 14px 8px;
-    font-size: 14px;
+.hui-maintab > .x-panel-body {
+    border-bottom: 0 !important;
+}
+
+/* 主工作区页签关闭按钮只修垂直定位，不改 Neptune 其它 Tab 皮肤。 */
+.hui-maintab .x-tab-close-btn {
+    top: 50% !important;
+    transform: translateY(-50%);
+}
+
+.hui-query-bar {
+    padding: 4px 6px;
+    border-bottom: 1px solid #d7d7d7;
+}
+
+.hui-query-bar .x-form-item,
+.hui-query-bar .x-form-fieldcontainer {
+    margin-bottom: 0;
+}
+
+/* ERP 基线：查询区字段保持完整四边框，避免 trigger-wrap 下边线过淡。 */
+.hui-query-bar .x-form-trigger-wrap-default {
+    border: 1px solid #b5b8c8 !important;
+    background: #fff;
+}
+
+.hui-query-bar .x-form-trigger-wrap-focus {
+    border-color: #7eadd9 !important;
+}
+
+.hui-query-bar .x-form-text-default {
+    background: #fff;
+}
+
+.hui-page-head {
+    padding: 8px 10px 7px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.hui-page-title {
+    font-size: 15px;
     font-weight: 600;
-    color: var(--hui-ink);
 }
 
-.x-tree-node-selected .x-tree-node-text {
-    color: var(--hui-accent);
-    font-weight: 600;
-}
-
-.x-grid-item-selected.x-tree-node,
-.x-tree-node-over {
-    background-color: var(--hui-accent-soft);
-}
-
-/* ---- 运行时强调色覆盖：页签 / 表格 / 表单 / 菜单 ---- */
-.x-tab {
-    position: relative;
-    border-radius: 6px 6px 0 0;
-}
-
-.x-tab.x-tab-active.x-tab-default {
-    .x-tab-inner,
-    .x-tab-inner-default {
-        color: var(--hui-accent);
-        font-weight: 600;
-    }
-}
-
-.x-tree-expander,
-.x-tree-elbow-plus,
-.x-tree-elbow-minus {
-    color: var(--hui-accent);
-}
-
-.x-grid-item-over .x-grid-cell {
-    background-color: var(--hui-accent-soft);
-}
-
-.x-grid-item-selected .x-grid-cell {
-    background-color: var(--hui-accent-tint);
-}
-
-.x-form-field-focus .x-form-text-default,
-.x-form-trigger-wrap-focus {
-    border-color: var(--hui-accent);
-}
-
-.x-form-field-focus .x-form-text-default {
-    box-shadow: 0 0 0 2px var(--hui-accent-tint);
-}
-
-.x-menu-item-active {
-    background-color: var(--hui-accent-soft);
-}
-
-.x-splitter-active {
-    background-color: var(--hui-accent);
-}
-
-/* 表单控件圆角统一 */
-.x-form-text-default,
-.x-form-trigger-wrap-default,
-.x-btn-default-small,
-.x-btn-default-medium {
-    border-radius: 6px;
-}
-
-/* ---- 按钮：一个页面只允许一个高强调按钮 ---- */
-.hui-btn-primary.x-btn {
-    background: var(--hui-accent);
-    border-color: var(--hui-accent);
-
-    .x-btn-inner {
-        color: #FFFFFF;
-        font-weight: 600;
-    }
-
-    .x-btn-icon-el {
-        color: #FFFFFF;
-    }
-
-    &.x-btn-over,
-    &.x-btn-focus.x-btn-over {
-        background: var(--hui-accent-dark);
-        border-color: var(--hui-accent-dark);
-    }
-
-    &.x-btn-menu-active,
-    &.x-btn-pressed {
-        background: var(--hui-accent-dark);
-    }
-
-    &.x-btn-disabled {
-        background: var(--hui-accent-tint);
-        border-color: var(--hui-accent-tint);
-
-        .x-btn-inner,
-        .x-btn-icon-el {
-            color: #9BB8E4;
-        }
-    }
-}
-
-/* 描边次按钮（示例图里的重置/编辑/删除） */
-.hui-btn-ghost.x-btn {
-    background: #FFFFFF;
-    border-color: var(--hui-line);
-
-    .x-btn-inner {
-        color: var(--hui-ink-2);
-    }
-
-    .x-btn-icon-el {
-        color: var(--hui-ink-3);
-    }
-
-    &.x-btn-over {
-        border-color: var(--hui-accent);
-
-        .x-btn-inner,
-        .x-btn-icon-el {
-            color: var(--hui-accent);
-        }
-    }
-
-    &.x-btn-disabled {
-        background: #FAFBFC;
-
-        .x-btn-inner,
-        .x-btn-icon-el {
-            color: #C3CAD1;
-        }
-    }
+.hui-page-desc,
+.hui-state-text {
+    color: #7b8794;
 }
 
 .hui-link {
-    color: var(--hui-accent);
+    color: #1677ff;
     cursor: pointer;
-}
-
-/* ---- 操作列：文字链接而非图标 ---- */
-.x-action-col-cell .x-action-col-icon {
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: 0 2px;
-    font: 13px/20px 'segoe ui', 'microsoft yahei', sans-serif;
-    color: var(--hui-accent);
-    cursor: pointer;
-
-    &:hover {
-        color: var(--hui-accent-dark);
-        text-decoration: underline;
-    }
 }
 
 .hui-col-sep {
     margin: 0 6px;
-    color: #DDE2E8;
+    color: #d9d9d9;
 }
 
-/* ---- 列表加载失败提示条 ---- */
 .hui-load-error {
-    margin: 0 16px 12px;
-    padding: 8px 12px;
-    border: 1px solid #F3D9D5;
-    border-left: 3px solid #C0392B;
-    border-radius: 6px;
-    background: #FDF3F2;
-    font-size: 12px;
-    color: #7B3A33;
-
-    i {
-        margin-right: 6px;
-        color: #C0392B;
-    }
-
-    a {
-        margin-left: 10px;
-    }
+    margin: 0 8px 6px;
+    padding: 6px 8px;
+    border-left: 3px solid #c0392b;
+    background: #fdf3f2;
+    color: #7b3a33;
 }
 
-/* ---- 列表页公共面：标题区 / 查询区 ---- */
-.hui-page {
-    background: var(--hui-page-bg);
-    padding: 12px;
-}
-
-.hui-page-head {
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid var(--hui-row-line);
-}
-
-.hui-page-title {
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 24px;
-    color: var(--hui-ink);
-}
-
-.hui-page-desc {
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--hui-ink-3);
-}
-
-.hui-query-bar {
-    padding: 14px 16px 2px;
-    margin-bottom: 12px;
-}
-
-.hui-query-label {
-    font-size: 13px;
-    color: var(--hui-ink-2);
-}
-
-.hui-query-sep {
-    font-size: 13px;
-    color: var(--hui-ink-3);
-}
-
-.hui-grid-card {
-    overflow: hidden;
-}
-
-/* ---- 分页栏：左统计右翻页 ---- */
-.hui-paging.x-toolbar {
-    border-top: 1px solid var(--hui-row-line);
-    padding: 8px 12px;
-}
-
-.hui-paging-total {
-    font-size: 13px;
-    color: var(--hui-ink-3);
-}
-
-.x-paging-toolbar .x-btn-default-small {
-    min-width: 28px;
-
-    .x-btn-inner {
-        color: var(--hui-ink-2);
-    }
-}
-
-.x-paging-toolbar .x-btn-default-small.x-btn-disabled {
-    .x-btn-inner {
-        color: #C3CAD1;
-    }
-}
-
-.hui-paging-page {
-    font-size: 13px;
-    color: var(--hui-ink-2);
-}
-
-.hui-paging-page-active {
-    color: #FFFFFF;
-    font-weight: 600;
-}
-
-/* ---- 描述列表（首页会话信息） ---- */
-.hui-dl-row {
-    padding: 6px 0;
-    font-size: 13px;
-}
-
-.hui-dl-label {
-    display: inline-block;
-    width: 88px;
-    color: var(--hui-ink-3);
-}
-
-.hui-dl-value {
-    color: var(--hui-ink);
-    font-weight: 600;
-}
-
-/* ---- 状态页（Empty / Error / 未实现 / 404） ---- */
-.hui-state-block {
-    padding: 48px 24px;
-    text-align: center;
-}
-
-.hui-state-icon {
-    font-size: 30px;
-    color: #C3CAD1;
-}
-
-.hui-state-title {
-    margin-top: 12px;
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--hui-ink);
-}
-
-.hui-state-text {
-    margin-top: 8px;
-    font-size: 13px;
-    color: var(--hui-ink-3);
-}
-
-/* ---- 状态胶囊：圆点 + 浅色底 ---- */
 .hui-tag {
     display: inline-flex;
     align-items: center;
@@ -476,33 +179,28 @@ $enable-font-awesome: dynamic(true);
     border-radius: 10px;
     font-size: 12px;
     line-height: 18px;
+}
 
-    &::before {
-        content: '';
-        width: 6px;
-        height: 6px;
-        margin-right: 5px;
-        border-radius: 50%;
-        background: currentColor;
-    }
+.hui-tag::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: currentColor;
 }
 
 .hui-tag-ok {
-    background: #E8F6EF;
-    color: #1E7B4D;
+    background: #e8f6ef;
+    color: #1e7b4d;
 }
 
 .hui-tag-warn {
-    background: #FDF3E3;
-    color: #9C6B18;
+    background: #fdf3e3;
+    color: #9c6b18;
 }
 
 .hui-tag-off {
-    background: #FDECEA;
-    color: #B23A2E;
-}
-
-.hui-tag-info {
-    background: var(--hui-accent-tint);
-    color: var(--hui-accent-dark);
+    background: #fdecea;
+    color: #b23a2e;
 }

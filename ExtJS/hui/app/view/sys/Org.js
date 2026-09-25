@@ -2,6 +2,11 @@ Ext.define('Hui.view.sys.Org', {
     extend: 'Ext.panel.Panel',
     alias: 'widget.sys-org',
 
+    border: false,
+    bodyBorder: false,
+    padding: 0,
+    bodyPadding: 0,
+
     requires: [
         'Hui.util.Api',
         'Ext.tree.Panel',
@@ -167,9 +172,10 @@ Ext.define('Hui.view.sys.Org', {
         var orgTree = Ext.create('Ext.tree.Panel', {
             region: 'west',
             title: '组织',
-            cls: 'hui-card',
-            width: 300,
-            margin: '0 12 0 0',
+            width: 260,
+            minWidth: 220,
+            maxWidth: 360,
+            margin: '0 6 0 0',
             split: true,
             collapsible: false,
             rootVisible: false,
@@ -194,6 +200,7 @@ Ext.define('Hui.view.sys.Org', {
                 xtype: 'toolbar',
                 dock: 'top',
                 ui: 'transparent',
+                cls: 'hui-action-toolbar',
                 items: [{
                     xtype: 'button',
                     text: '刷新',
@@ -373,7 +380,6 @@ Ext.define('Hui.view.sys.Org', {
         me.items = [orgTree, {
             region: 'center',
             xtype: 'panel',
-            cls: 'hui-card',
             border: false,
             layout: {
                 type: 'vbox',
@@ -384,6 +390,7 @@ Ext.define('Hui.view.sys.Org', {
                 xtype: 'toolbar',
                 dock: 'bottom',
                 ui: 'footer',
+                cls: 'hui-action-toolbar',
                 items: ['->', resetBtn, deleteBtn, saveBtn]
             }]
         }];

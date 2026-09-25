@@ -2,11 +2,15 @@ Ext.define('Hui.view.sys.User', {
     extend: 'Ext.panel.Panel',
     alias: 'widget.sys-user',
 
+    border: false,
+    bodyBorder: false,
+    padding: 0,
+    bodyPadding: 0,
+
     requires: [
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
-        'Ext.grid.column.Action',
         'Ext.window.Window'
     ],
 
@@ -152,20 +156,11 @@ Ext.define('Hui.view.sys.User', {
                 flex: 1,
                 tooltip: 'remark'
             }, {
-                xtype: 'actioncolumn',
-                text: '操作',
-                width: 108,
-                items: [{
-                    text: '编辑',
-                    handler: function (grid, rowIndex) {
-                        openEditor(grid.getStore().getAt(rowIndex));
-                    }
-                }, {
-                    text: '删除',
-                    handler: function (grid, rowIndex) {
-                        DeleteGrid(grid.getStore().getAt(rowIndex));
-                    }
-                }]
+                text: '操作', width: 108, menuDisabled: true,
+                renderer: function () {
+                    return '<a class="hui-link" data-act="edit">编辑</a><span class="hui-col-sep">|</span>' +
+                        '<a class="hui-link" data-act="delete">删除</a>';
+                }
             }],
             bbar: {xtype: 'hui-paging'}
         });
@@ -326,58 +321,52 @@ Ext.define('Hui.view.sys.User', {
                     });
                 });
         }
+        // 操作列是文字链接，按 data-act 分派（actioncolumn 在本版本不渲染纯文字项）
+        m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
+            var target = event.getTarget('[data-act]', 10);
+
+            if (!target) {
+                return;
+            }
+            if (target.getAttribute('data-act') === 'edit') {
+                openEditor(record);
+            } else {
+                DeleteGrid(record);
+            }
+        });
         //#endregion
 
         //#region 工具条与主面板
         var searchBtn = Ext.create('Ext.button.Button', {
                 text: '查询',
                 iconCls: 'x-fa fa-search',
-                cls: 'hui-btn-primary',
+                ui: 'default-toolbar',
                 handler: Search
             }),
             resetBtn = Ext.create('Ext.button.Button', {
                 text: '重置',
                 iconCls: 'x-fa fa-undo',
-                cls: 'hui-btn-ghost',
+                ui: 'default-toolbar',
                 handler: Reset
             }),
             addBtn = Ext.create('Ext.button.Button', {
                 text: '新增用户',
                 iconCls: 'x-fa fa-plus',
-                cls: 'hui-btn-ghost',
+                ui: 'default-toolbar',
                 handler: function () {
                     openEditor(null);
                 }
             });
 
         me.items = [{
-            xtype: 'container',
-            cls: 'hui-card hui-query-bar',
-            margin: '0 0 12',
-            padding: '12 16',
-            layout: {
-                type: 'vbox',
-                align: 'stretch'
-            },
-            items: [{
-                xtype: 'component',
-                cls: 'hui-page-desc',
-                margin: '0 0 10',
-                html: '平台账号台账；停用后的账号无法登录，删除不可恢复。'
-            }, {
-                xtype: 'container',
-                layout: {
-                    type: 'hbox',
-                    align: 'middle'
-                },
-                defaults: {
-                    margin: '0 8px 0 0'
-                },
-                items: [S_Keyword, S_State, {xtype: 'component', flex: 1}, searchBtn, resetBtn]
-            }]
+            xtype: 'toolbar',
+            cls: 'hui-query-bar',
+            margin: 0,
+            padding: '4 6',
+            items: [S_Keyword, S_State, searchBtn, resetBtn]
         }, loadErrorCmp, {
             xtype: 'panel',
-            cls: 'hui-card hui-grid-card',
+            cls: 'hui-grid-card',
             border: false,
             flex: 1,
             layout: 'fit',
@@ -386,7 +375,8 @@ Ext.define('Hui.view.sys.User', {
                 xtype: 'toolbar',
                 dock: 'top',
                 ui: 'transparent',
-                padding: '10 12 0',
+                cls: 'hui-action-toolbar',
+                padding: '4 6',
                 items: [addBtn]
             }]
         }];

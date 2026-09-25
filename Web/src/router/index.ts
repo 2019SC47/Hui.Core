@@ -46,6 +46,30 @@ const router = createRouter({
           component: () => import('@/views/CreatorView.vue'),
           meta: { title: '创作中心' },
         },
+        {
+          path: 'forum',
+          name: 'forum',
+          component: () => import('@/views/forum/ForumHomeView.vue'),
+          meta: { title: '论坛' },
+        },
+        {
+          path: 'forum/board/:boardId',
+          name: 'forum-board',
+          component: () => import('@/views/forum/ForumHomeView.vue'),
+          meta: { title: '论坛' },
+        },
+        {
+          path: 'forum/topic/:id',
+          name: 'forum-topic',
+          component: () => import('@/views/forum/ForumTopicView.vue'),
+          meta: { title: '主题详情' },
+        },
+        {
+          path: 'forum/new',
+          name: 'forum-new',
+          component: () => import('@/views/forum/ForumEditView.vue'),
+          meta: { title: '发帖', requiresAuth: true },
+        },
       ],
     },
     {

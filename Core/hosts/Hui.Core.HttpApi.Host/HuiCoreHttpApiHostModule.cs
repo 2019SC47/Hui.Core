@@ -6,6 +6,8 @@ using Hui.Core.Forum;
 using Hui.Core.Forum.Admin;
 using Hui.Core.Space;
 using Hui.Core.Space.Admin;
+using Hui.Core.Social;
+using Hui.Core.Social.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -32,7 +34,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(ForumHttpApiModule),
     typeof(ForumAdminHttpApiModule),
     typeof(SpaceHttpApiModule),
-    typeof(SpaceAdminHttpApiModule)
+    typeof(SpaceAdminHttpApiModule),
+    typeof(SocialHttpApiModule),
+    typeof(SocialAdminHttpApiModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {

@@ -1,0 +1,63 @@
+using Hui.Core.Paging;
+using Hui.Core.Social.Friends;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc;
+
+namespace Hui.Core.Social.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/v1/social")]
+public class SocialController(SocialService service) : AbpControllerBase
+{
+    [HttpGet("users")]
+    public Task<PageResult<SocialUserDto>> SearchUsersAsync([FromQuery] SocialUserQuery input) => service.SearchUsersAsync(input, GetUserId());
+
+    [HttpGet("friends")]
+    public Task<List<FriendDto>> GetFriendsAsync(Guid? groupId) => service.GetFriendsAsync(GetUserId(), groupId);
+
+    [HttpPut("friends/{friendId:guid}")]
+    public Task UpdateFriendAsync(Guid friendId, UpdateFriendInput input) => service.UpdateFriendAsync(friendId, input, GetUserId());
+
+    [HttpDelete("friends/{friendId:guid}")]
+    public async Task<IActionResult> DeleteFriendAsync(Guid friendId)
+    {
+        await service.DeleteFriendAsync(friendId, GetUserId());
+        return NoContent();
+    }
+
+    [HttpGet("requests/received")]
+    public Task<List<FriendRequestDto>> GetReceivedRequestsAsync() => service.GetReceivedRequestsAsync(GetUserId());
+
+    [HttpGet("requests/sent")]
+    public Task<List<FriendRequestDto>> GetSentRequestsAsync() => service.GetSentRequestsAsync(GetUserId());
+
+    [HttpPost("requests")]
+    public Task<Guid> SendRequestAsync(SendFriendRequestInput input) => service.SendRequestAsync(input, GetUserId());
+
+    [HttpPost("requests/{id:guid}/accept")]
+    public Task AcceptRequestAsync(Guid id) => service.AcceptRequestAsync(id, GetUserId());
+
+    [HttpPost("requests/{id:guid}/reject")]
+    public Task RejectRequestAsync(Guid id) => service.RejectRequestAsync(id, GetUserId());
+
+    [HttpGet("groups")]
+    public Task<List<ContactGroupDto>> GetGroupsAsync() => service.GetGroupsAsync(GetUserId());
+
+    [HttpPost("groups/save")]
+    public Task<Guid> SaveGroupAsync(SaveContactGroupInput input) => service.SaveGroupAsync(input, GetUserId());
+
+    [HttpDelete("groups/{id:guid}")]
+    public async Task<IActionResult> DeleteGroupAsync(Guid id)
+    {
+        await service.DeleteGroupAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    private Guid GetUserId()
+    {
+        var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(value, out var userId) ? userId : throw new UnauthorizedAccessException();
+    }
+}

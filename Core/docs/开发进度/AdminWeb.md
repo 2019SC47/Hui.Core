@@ -37,8 +37,19 @@
   - **博客与论坛管理接口对齐**：
     - 新增独立 `src/api/blog.ts`（严格对齐 `docs/Blog接口对接.md` 管理端）。
     - 新增独立 `src/api/forum.ts`（严格对齐 `docs/Forum接口对接.md` 管理端）。
+- [x] **对接 Core 最新 Space 个人空间动态管理端 (`/api/v1/admin/space/...`)**：
+  - 新增 `src/api/space.ts`：对接空间动态检索、违规下架删除、动态评论列表及评论删除接口，支持 `visibility=2` 仅好友可见范围。
+  - 新增 `src/views/content/space/index.vue` 视图（九宫格多图画廊预览、可见性范围 Tag、互动点赞/评论数、抽屉式评论审查与违规清理）。
+  - 在菜单体系中挂载“空间动态”管理路由（`/content/space`）。
+- [x] **进入第三阶段：对接 Core 最新 Social 社交关系治理管理端 (`/api/v1/admin/social/...`)**：
+  - 新增 `src/api/social.ts`：对接好友双向拓扑关系查询、管理员解除好友关系、好友申请记录全量审计接口。
+  - 新增 `src/views/social/relation/index.vue` 视图：
+    - Tab 1 好友关系拓扑网络：查看用户双方有向关系、好友备注、联系人分组与建立时间，支持管理员级联解除关系；
+    - Tab 2 好友申请流转审计：按状态（待处理/已同意/已拒绝）及用户检索好友申请附言与处理时效。
+  - 在菜单体系中挂载独立“社交管理”大类与“好友与关系”路由（`/social/relation`）。
 
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
+- [ ] 配合 Core Chat 模块后续发布，接入即时通信会话审计、群聊与公共聊天室治理。
 - [ ] 接入平台操作日志与安全审计跟踪模块 (`/admin/system/audit-logs`)。

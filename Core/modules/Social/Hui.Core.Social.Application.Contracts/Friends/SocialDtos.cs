@@ -1,0 +1,65 @@
+using Hui.Core.Paging;
+
+namespace Hui.Core.Social.Friends;
+
+public sealed class SocialUserQuery : PageRequest
+{
+    public string? Keyword { get; set; }
+}
+
+public class SocialUserDto
+{
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public string? Nickname { get; set; }
+    public string? Avatar { get; set; }
+    public bool IsFriend { get; set; }
+}
+
+public sealed class FriendDto : SocialUserDto
+{
+    public string? Remark { get; set; }
+    public Guid? GroupId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class FriendRequestDto
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string? Name { get; set; }
+    public string? Nickname { get; set; }
+    public string? Avatar { get; set; }
+    public string? Message { get; set; }
+    public short Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? HandledAt { get; set; }
+}
+
+public sealed class SendFriendRequestInput
+{
+    public Guid ToUserId { get; set; }
+    public string? Message { get; set; }
+}
+
+public sealed class UpdateFriendInput
+{
+    public string? Remark { get; set; }
+    public Guid? GroupId { get; set; }
+}
+
+public sealed class ContactGroupDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}
+
+public sealed class SaveContactGroupInput
+{
+    public Guid? Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}

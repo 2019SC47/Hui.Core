@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowDown, Calendar, ChatDotRound, Notebook, Reading, TrendCharts, VideoCameraFilled } from '@element-plus/icons-vue';
 import type { Category, ChannelEntry } from '@/types/portal';
 
 import { channelEntries, zoneCategories } from '@/mock/portal';
+
+const router = useRouter();
 
 const props = defineProps<{
   categories: Category[];
@@ -49,7 +52,15 @@ function goHot() {
   select('hot');
 }
 
-function handleEntry(name: string) {
+function handleEntry(entry: ChannelEntry) {
+  if (entry.id === 'community') {
+    router.push('/forum');
+    return;
+  }
+  ElMessage.info(`「${entry.name}」为演示入口`);
+}
+
+function handleDemo(name: string) {
   ElMessage.info(`「${name}」为演示入口`);
 }
 </script>
@@ -57,13 +68,13 @@ function handleEntry(name: string) {
 <template>
   <div class="zone-nav">
     <div class="quick-col">
-      <button type="button" class="round-icon" @click="handleEntry('推荐')">
+      <button type="button" class="round-icon" @click="handleDemo('推荐')">
         <svg viewBox="0 0 24 24" width="18" height="18">
           <circle cx="12" cy="12" r="10" fill="#fff" opacity="0.25" />
           <polygon points="10,8 10,16 17,12" fill="#fff" />
         </svg>
       </button>
-      <a href="javascript:;" class="quick-link" @click="handleEntry('动态')">动态</a>
+      <a href="javascript:;" class="quick-link" @click="handleDemo('动态')">动态</a>
       <a href="javascript:;" class="quick-link" @click="goHot">热门</a>
     </div>
 
@@ -90,7 +101,7 @@ function handleEntry(name: string) {
         :key="entry.id"
         type="button"
         class="entry-item"
-        @click="handleEntry(entry.name)"
+        @click="handleEntry(entry)"
       >
         <el-icon :size="16" :color="entryColorMap[entry.id] ?? 'var(--el-color-primary)'">
           <component :is="entryIconMap[entry.id]" />

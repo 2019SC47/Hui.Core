@@ -12,7 +12,7 @@ export interface SpacePostItem {
   userName: string
   userAvatar?: string
   content: string
-  visibility: number // 0: 公开, 1: 仅自己可见
+  visibility: number // 0: 公开, 1: 仅自己可见, 2: 仅好友可见
   images: string[]
   likeCount: number
   commentCount: number

@@ -1,0 +1,472 @@
+using Hui.Core.Chat.Entities;
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.System.Entities;
+using Hui.Core.UnitOfWork;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.Chat;
+
+public sealed class ChatService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IChatNotifier notifier) : ITransientDependency
+{
+    public async Task<List<ChatSessionDto>> GetSessionsAsync(Guid userId)
+    {
+        var memberships = await db.Queryable<ChatMember>()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+        if (memberships.Count == 0)
+        {
+            return [];
+        }
+
+        var sessionIds = memberships.Select(x => x.SessionId).ToList();
+        var sessions = await db.Queryable<ChatSession>()
+            .Where(x => sessionIds.Contains(x.Id))
+            .ToListAsync();
+
+        var privateSessionIds = sessions.Where(x => x.Type == ChatSessionTypes.Private).Select(x => x.Id).ToList();
+        var privateMembers = privateSessionIds.Count == 0
+            ? []
+            : await db.Queryable<ChatMember>()
+                .Where(x => privateSessionIds.Contains(x.SessionId) && x.UserId != userId)
+                .ToListAsync();
+
+        var lastMessageIds = sessions.Where(x => x.LastMessageId.HasValue).Select(x => x.LastMessageId!.Value).ToList();
+        var lastMessages = lastMessageIds.Count == 0
+            ? []
+            : await db.Queryable<ChatMessage>().Where(x => lastMessageIds.Contains(x.Id)).ToListAsync();
+
+        var userIds = privateMembers.Select(x => x.UserId)
+            .Concat(lastMessages.Select(x => x.SenderId))
+            .Distinct()
+            .ToList();
+        var users = await GetUsersAsync(userIds);
+        var membershipMap = memberships.ToDictionary(x => x.SessionId);
+        var privateMemberMap = privateMembers.ToDictionary(x => x.SessionId, x => x.UserId);
+        var lastMessageMap = lastMessages.ToDictionary(x => x.Id);
+
+        var result = sessions.Select(session =>
+        {
+            var membership = membershipMap[session.Id];
+            var dto = new ChatSessionDto
+            {
+                Id = session.Id,
+                Type = session.Type,
+                Name = session.Name,
+                Avatar = session.Avatar,
+                OwnerId = session.OwnerId,
+                MemberCount = session.MemberCount,
+                UnreadCount = membership.UnreadCount
+            };
+
+            if (session.LastMessageId.HasValue && lastMessageMap.TryGetValue(session.LastMessageId.Value, out var message))
+            {
+                var sender = users.GetValueOrDefault(message.SenderId);
+                dto.LastMessage = ToMessageDto(message, sender.Name, sender.Avatar);
+            }
+
+            if (session.Type == ChatSessionTypes.Private && privateMemberMap.TryGetValue(session.Id, out var otherUserId))
+            {
+                var other = users.GetValueOrDefault(otherUserId);
+                dto.Name = other.Name;
+                dto.Avatar = other.Avatar;
+            }
+
+            return dto;
+        }).ToList();
+
+        return result
+            .OrderByDescending(x => x.LastMessage?.CreatedAt ?? DateTime.MinValue)
+            .ToList();
+    }
+
+    public async Task<Guid> CreatePrivateAsync(Guid userId, Guid targetUserId)
+    {
+        if (userId == targetUserId)
+        {
+            throw new UserFriendlyException("不能和自己创建私聊。");
+        }
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == targetUserId && x.State == 1))
+        {
+            throw new UserFriendlyException("目标用户不存在或已禁用。");
+        }
+
+        var privateKey = BuildPrivateKey(userId, targetUserId);
+        var existingId = await db.Queryable<ChatSession>()
+            .Where(x => x.PrivateKey == privateKey)
+            .Select(x => x.Id)
+            .FirstAsync();
+        if (existingId != Guid.Empty)
+        {
+            return existingId;
+        }
+
+        var id = IdGenerator.New();
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new ChatSession
+            {
+                Id = id,
+                Type = ChatSessionTypes.Private,
+                PrivateKey = privateKey,
+                MemberCount = 2,
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(new[]
+            {
+                new ChatMember { SessionId = id, UserId = userId, JoinedAt = now },
+                new ChatMember { SessionId = id, UserId = targetUserId, JoinedAt = now }
+            }).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public Task<Guid> CreateGroupAsync(CreateGroupChatInput input, Guid userId) =>
+        CreateMultiUserSessionAsync(ChatSessionTypes.Group, input.Name, input.Avatar, input.MemberIds, userId);
+
+    public Task<Guid> CreateRoomAsync(CreateRoomInput input, Guid userId) =>
+        CreateMultiUserSessionAsync(ChatSessionTypes.Room, input.Name, input.Avatar, [], userId);
+
+    public async Task<List<ChatMemberDto>> GetMembersAsync(Guid sessionId, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        var rows = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId)
+            .OrderBy(x => x.JoinedAt)
+            .ToListAsync();
+        return await FillMemberUsersAsync(rows);
+    }
+
+    public async Task AddMemberAsync(Guid sessionId, Guid targetUserId, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type == ChatSessionTypes.Private)
+        {
+            throw new UserFriendlyException("私聊不能增加成员。");
+        }
+        await EnsureOwnerAsync(session, userId);
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == targetUserId && x.State == 1))
+        {
+            throw new UserFriendlyException("用户不存在或已禁用。");
+        }
+        if (await db.Queryable<ChatMember>().AnyAsync(x => x.SessionId == sessionId && x.UserId == targetUserId))
+        {
+            return;
+        }
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new ChatMember
+            {
+                SessionId = sessionId,
+                UserId = targetUserId,
+                JoinedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+            await db.Updateable<ChatSession>()
+                .SetColumns(x => x.MemberCount == x.MemberCount + 1)
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task JoinRoomAsync(Guid sessionId, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type != ChatSessionTypes.Room)
+        {
+            throw new UserFriendlyException("只有聊天室支持主动加入。");
+        }
+        if (await db.Queryable<ChatMember>().AnyAsync(x => x.SessionId == sessionId && x.UserId == userId))
+        {
+            return;
+        }
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new ChatMember
+            {
+                SessionId = sessionId,
+                UserId = userId,
+                JoinedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+            await db.Updateable<ChatSession>()
+                .SetColumns(x => x.MemberCount == x.MemberCount + 1)
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<PageResult<ChatMessageDto>> GetMessagesAsync(Guid sessionId, ChatMessageQuery input, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        var query = db.Queryable<ChatMessage>()
+            .Where(x => x.SessionId == sessionId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc);
+        RefAsync<int> total = 0;
+        var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var items = await FillMessageUsersAsync(rows);
+        return new PageResult<ChatMessageDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        ValidateMessage(input);
+
+        if (input.ReplyMessageId.HasValue &&
+            !await db.Queryable<ChatMessage>().AnyAsync(x => x.Id == input.ReplyMessageId.Value && x.SessionId == sessionId))
+        {
+            throw new UserFriendlyException("引用消息不存在。");
+        }
+
+        var message = new ChatMessage
+        {
+            Id = IdGenerator.New(),
+            SessionId = sessionId,
+            SenderId = userId,
+            MessageType = input.MessageType.Trim().ToLowerInvariant(),
+            Content = input.Content?.Trim(),
+            FileUrl = input.FileUrl?.Trim(),
+            ReplyMessageId = input.ReplyMessageId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(message).ExecuteCommandAsync();
+            await db.Updateable<ChatSession>()
+                .SetColumns(x => x.UpdatedAt == message.CreatedAt)
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            await db.Updateable<ChatMember>()
+                .SetColumns(x => x.LastReadMessageId == message.Id)
+                .Where(x => x.SessionId == sessionId && x.UserId == userId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+
+        var dto = (await FillMessageUsersAsync([message]))[0];
+        await notifier.MessageCreatedAsync(dto);
+        return dto;
+    }
+
+    public async Task MarkReadAsync(Guid sessionId, Guid messageId, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        if (!await db.Queryable<ChatMessage>().AnyAsync(x => x.Id == messageId && x.SessionId == sessionId))
+        {
+            throw new UserFriendlyException("消息不存在。");
+        }
+        await db.Updateable<ChatMember>()
+            .SetColumns(x => x.LastReadMessageId == messageId)
+            .Where(x => x.SessionId == sessionId && x.UserId == userId)
+            .ExecuteCommandAsync();
+    }
+
+    public async Task LeaveAsync(Guid sessionId, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type == ChatSessionTypes.Private)
+        {
+            throw new UserFriendlyException("私聊不支持退出。");
+        }
+        if (session.OwnerId == userId)
+        {
+            throw new UserFriendlyException("群主/聊天室创建人不能直接退出，请先转移所有者或删除会话。");
+        }
+        await db.Deleteable<ChatMember>().Where(x => x.SessionId == sessionId && x.UserId == userId).ExecuteCommandAsync();
+    }
+
+    private async Task<Guid> CreateMultiUserSessionAsync(string type, string name, string? avatar, List<Guid> memberIds, Guid userId)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new UserFriendlyException("名称不能为空。");
+        }
+
+        var ids = memberIds.Where(x => x != Guid.Empty).Append(userId).Distinct().ToList();
+        if (ids.Count > 200)
+        {
+            throw new UserFriendlyException("第一版单个群聊/聊天室最多 200 人。");
+        }
+        var validCount = await db.Queryable<SUser>().CountAsync(x => ids.Contains(x.Id) && x.State == 1);
+        if (validCount != ids.Count)
+        {
+            throw new UserFriendlyException("成员中存在无效用户。");
+        }
+
+        var id = IdGenerator.New();
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new ChatSession
+            {
+                Id = id,
+                Type = type,
+                Name = name.Trim(),
+                Avatar = avatar?.Trim(),
+                OwnerId = userId,
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(ids.Select(memberId => new ChatMember
+            {
+                SessionId = id,
+                UserId = memberId,
+                Role = memberId == userId ? "owner" : "member",
+                JoinedAt = now
+            }).ToList()).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task<ChatSession> GetSessionAsync(Guid sessionId)
+    {
+        return await db.Queryable<ChatSession>().Where(x => x.Id == sessionId).FirstAsync()
+            ?? throw new UserFriendlyException("会话不存在。");
+    }
+
+    private async Task EnsureMemberAsync(Guid sessionId, Guid userId)
+    {
+        if (!await db.Queryable<ChatMember>().AnyAsync(x => x.SessionId == sessionId && x.UserId == userId))
+        {
+            throw new UserFriendlyException("你不是该会话成员。");
+        }
+    }
+
+    private static Task EnsureOwnerAsync(ChatSession session, Guid userId)
+    {
+        if (session.OwnerId != userId)
+        {
+            throw new UserFriendlyException("只有会话所有者可以执行该操作。");
+        }
+        return Task.CompletedTask;
+    }
+
+    private static string BuildPrivateKey(Guid a, Guid b)
+    {
+        var left = a.ToString("N");
+        var right = b.ToString("N");
+        return string.CompareOrdinal(left, right) < 0 ? $"{left}:{right}" : $"{right}:{left}";
+    }
+
+    private static void ValidateMessage(SendChatMessageInput input)
+    {
+        input.MessageType = input.MessageType.Trim().ToLowerInvariant();
+        if (input.MessageType is not ChatMessageTypes.Text and not ChatMessageTypes.Image and not ChatMessageTypes.File)
+        {
+            throw new UserFriendlyException("不支持的消息类型。");
+        }
+        if (input.MessageType == ChatMessageTypes.Text && string.IsNullOrWhiteSpace(input.Content))
+        {
+            throw new UserFriendlyException("文本消息不能为空。");
+        }
+        if (input.MessageType != ChatMessageTypes.Text && string.IsNullOrWhiteSpace(input.FileUrl))
+        {
+            throw new UserFriendlyException("图片/文件消息必须提供文件地址。");
+        }
+    }
+
+    private async Task<ChatMessageDto?> GetLastMessageAsync(Guid sessionId)
+    {
+        var row = await db.Queryable<ChatMessage>()
+            .Where(x => x.SessionId == sessionId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .FirstAsync();
+        return row == null ? null : (await FillMessageUsersAsync([row]))[0];
+    }
+
+    private async Task<List<ChatMessageDto>> FillMessageUsersAsync(List<ChatMessage> rows)
+    {
+        var userIds = rows.Select(x => x.SenderId).Distinct().ToList();
+        var users = await GetUsersAsync(userIds);
+        return rows.Select(x => new ChatMessageDto
+        {
+            Id = x.Id,
+            SessionId = x.SessionId,
+            SenderId = x.SenderId,
+            SenderName = users.GetValueOrDefault(x.SenderId).Name,
+            SenderAvatar = users.GetValueOrDefault(x.SenderId).Avatar,
+            MessageType = x.MessageType,
+            Content = x.Content,
+            FileUrl = x.FileUrl,
+            ReplyMessageId = x.ReplyMessageId,
+            CreatedAt = x.CreatedAt
+        }).ToList();
+    }
+
+    private async Task<List<ChatMemberDto>> FillMemberUsersAsync(List<ChatMember> rows)
+    {
+        var users = await GetUsersAsync(rows.Select(x => x.UserId).Distinct().ToList());
+        return rows.Select(x => new ChatMemberDto
+        {
+            UserId = x.UserId,
+            Name = users.GetValueOrDefault(x.UserId).Name,
+            Avatar = users.GetValueOrDefault(x.UserId).Avatar,
+            Role = x.Role,
+            Nickname = x.Nickname,
+            JoinedAt = x.JoinedAt
+        }).ToList();
+    }
+
+    private async Task<(string? Name, string? Avatar)> GetUserAsync(Guid userId)
+    {
+        var users = await GetUsersAsync([userId]);
+        return users.GetValueOrDefault(userId);
+    }
+
+    private async Task<Dictionary<Guid, (string? Name, string? Avatar)>> GetUsersAsync(List<Guid> userIds)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+        var rows = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                info.Avatar
+            }).ToListAsync();
+        return rows.ToDictionary(x => x.Id, x => (x.Name, x.Avatar));
+    }
+}

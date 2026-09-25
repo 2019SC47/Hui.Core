@@ -1,10 +1,14 @@
 Ext.define('Hui.view.demo.Grid', {
     extend: 'Ext.grid.Panel',
 
-    requires: ['Ext.toolbar.Paging'],
+    requires: [
+        'Ext.grid.column.RowNumberer',
+        'Ext.selection.CheckboxModel',
+        'Ext.toolbar.Paging'
+    ],
 
     selModel: {
-        type: 'checkboxsel',
+        type: 'checkboxmodel',
         showHeaderCheckbox: true
     },
 

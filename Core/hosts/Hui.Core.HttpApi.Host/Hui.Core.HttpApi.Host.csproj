@@ -8,6 +8,8 @@
     <ProjectReference Include="..\..\modules\Forum\Hui.Core.Forum.Admin.HttpApi\Hui.Core.Forum.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Space\Hui.Core.Space.HttpApi\Hui.Core.Space.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Space\Hui.Core.Space.Admin.HttpApi\Hui.Core.Space.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Social\Hui.Core.Social.HttpApi\Hui.Core.Social.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Social\Hui.Core.Social.Admin.HttpApi\Hui.Core.Social.Admin.HttpApi.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
     <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="10.6.1" />
     <PackageReference Include="Volo.Abp.Autofac" Version="10.6.1" />

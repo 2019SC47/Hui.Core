@@ -116,7 +116,7 @@ Ext.define('Hui.view.main.MainController', {
             tabPanel.setActiveTab(exist);
         } else {
             // 菜单 component 为 `目录/页面` 短路径，映射到 Hui.view 命名空间
-            var viewClass = menu.component ? 'Hui.view.' + menu.component : '';
+            var viewClass = menu.component ? 'Hui.view.' + menu.component.replace(/\//g, '.') : '';
 
             if (viewClass && Ext.ClassManager.isCreated(viewClass)) {
                 view = Ext.create(viewClass, {
@@ -170,10 +170,11 @@ Ext.define('Hui.view.main.MainController', {
 
     handleToken: function (token) {
         var me = this,
-            route = (token || '').replace(/^#?\/?/, ''),
+            route = me.normalizeToken(token),
             menu;
 
-        if (me._silentHistory) {
+        // History.add 异步回声：与自己刚同步的 token 相同则忽略，避免 tabchange 级联
+        if (route === me._lastRoute) {
             return;
         }
 
@@ -208,15 +209,18 @@ Ext.define('Hui.view.main.MainController', {
         tabPanel.setActiveTab(tabPanel.items.last());
     },
 
+    normalizeToken: function (token) {
+        return (token || '').replace(/^#?\/?/, '');
+    },
+
     syncHistory: function (route) {
         var me = this;
 
         if (!route) {
             return;
         }
-        me._silentHistory = true;
+        me._lastRoute = me.normalizeToken('#/' + route);
         Ext.util.History.add('#/' + route);
-        me._silentHistory = false;
     },
 
     showMenuTree: function () {

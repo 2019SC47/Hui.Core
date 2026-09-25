@@ -346,6 +346,32 @@ let systemMenus: MenuItem[] = [
         enabled: true
       },
       {
+        id: 'm-sys-dept',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '部门管理',
+        code: 'system:department',
+        route: '/system/department',
+        component: 'system/department/index',
+        icon: 'Suitcase',
+        sort: 3,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-emp',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '员工管理',
+        code: 'system:employee',
+        route: '/system/employee',
+        component: 'system/employee/index',
+        icon: 'User',
+        sort: 4,
+        visible: true,
+        enabled: true
+      },
+      {
         id: 'm-sys-role',
         parentId: 'm-sys',
         systemCode: 'Admin',
@@ -526,6 +552,33 @@ let systemMenus: MenuItem[] = [
         route: '/ops/job',
         component: 'ops/job/index',
         icon: 'Timer',
+        sort: 1,
+        visible: true,
+        enabled: true
+      }
+    ]
+  },
+  {
+    id: 'm-storage',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '存储资产',
+    code: 'storage',
+    route: '/storage',
+    icon: 'FolderOpened',
+    sort: 6,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-storage-file',
+        parentId: 'm-storage',
+        systemCode: 'Admin',
+        name: '物理存储池',
+        code: 'storage:file',
+        route: '/storage/file',
+        component: 'storage/file/index',
+        icon: 'Document',
         sort: 1,
         visible: true,
         enabled: true

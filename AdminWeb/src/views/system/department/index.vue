@@ -1,0 +1,312 @@
+<template>
+  <div class="dept-container">
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">部门架构管理 (sys_department)</h2>
+        <p class="page-desc">按组织架构维护各分公司与直属机构下的多级部门树，提供树形层级管理与排序</p>
+      </div>
+      <div class="header-actions">
+        <el-button
+          type="primary"
+          :icon="Plus"
+          @click="handleCreateRoot"
+        >
+          新增根部门
+        </el-button>
+        <el-button :icon="Refresh" @click="loadDepartments">刷新</el-button>
+      </div>
+    </div>
+
+    <!-- 组织切换栏 -->
+    <div class="filter-section">
+      <el-form :inline="true" class="filter-form">
+        <el-form-item label="当前所属组织">
+          <el-select
+            v-model="selectedOrgId"
+            placeholder="请选择组织"
+            style="width: 240px"
+            @change="loadDepartments"
+          >
+            <el-option label="PEMS 集团总公司" value="org-1" />
+            <el-option label="华东区域分公司" value="org-2" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+    </div>
+
+    <!-- 树形表格 -->
+    <div class="table-wrapper">
+      <el-table
+        v-loading="loading"
+        :data="deptTree"
+        row-key="id"
+        border
+        default-expand-all
+        class="compact-table"
+      >
+        <el-table-column prop="name" label="部门名称" min-width="220" />
+        <el-table-column prop="code" label="部门编码" width="160">
+          <template #default="{ row }">
+            <span class="font-mono font-medium text-gray-700">{{ row.code }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sort" label="排序权重" width="100" align="center" />
+        <el-table-column prop="enabled" label="启用状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
+              {{ row.enabled ? '已启用' : '已停用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="createdAt" label="创建时间" width="160" />
+        <el-table-column label="操作" width="200" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              type="primary"
+              link
+              size="small"
+              @click="handleAddChild(row)"
+            >
+              添加下级
+            </el-button>
+            <el-button
+              type="primary"
+              link
+              size="small"
+              @click="handleEdit(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              type="danger"
+              link
+              size="small"
+              @click="handleDelete(row)"
+            >
+              删除
+            </el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty description="当前组织下暂无部门数据" />
+        </template>
+      </el-table>
+    </div>
+
+    <!-- 弹窗：编辑 / 新增部门 -->
+    <el-dialog
+      v-model="dialogVisible"
+      :title="editingId ? '编辑部门' : '新增部门'"
+      width="480px"
+      destroy-on-close
+    >
+      <el-form
+        ref="formRef"
+        :model="formData"
+        :rules="formRules"
+        label-width="95px"
+      >
+        <el-form-item v-if="parentName" label="上级部门">
+          <el-input :model-value="parentName" disabled />
+        </el-form-item>
+
+        <el-form-item label="部门名称" prop="name">
+          <el-input v-model="formData.name" placeholder="如: 技术研发中心" />
+        </el-form-item>
+
+        <el-form-item label="部门编码" prop="code">
+          <el-input v-model="formData.code" placeholder="如: TECH_DEPT" :disabled="!!editingId" />
+        </el-form-item>
+
+        <el-form-item label="排序权重" prop="sort">
+          <el-input-number v-model="formData.sort" :min="1" :max="999" />
+        </el-form-item>
+
+        <el-form-item label="是否启用" prop="enabled">
+          <el-switch v-model="formData.enabled" active-text="启用" inactive-text="停用" />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import {
+  getDepartmentsApi,
+  saveDepartmentApi,
+  deleteDepartmentApi,
+  type DepartmentItem,
+  type DepartmentSaveInput
+} from '@/api/internalOrg'
+
+const loading = ref<boolean>(false)
+const selectedOrgId = ref<string>('org-1')
+const deptTree = ref<DepartmentItem[]>([])
+
+const dialogVisible = ref<boolean>(false)
+const submitting = ref<boolean>(false)
+const formRef = ref<FormInstance>()
+const editingId = ref<string | null>(null)
+const parentName = ref<string>('')
+
+const formData = reactive<DepartmentSaveInput>({
+  id: null,
+  orgId: 'org-1',
+  parentId: null,
+  code: '',
+  name: '',
+  sort: 10,
+  enabled: true
+})
+
+const formRules: FormRules = {
+  name: [{ required: true, message: '请输入部门名称', trigger: 'blur' }],
+  code: [{ required: true, message: '请输入部门编码', trigger: 'blur' }]
+}
+
+async function loadDepartments() {
+  loading.value = true
+  try {
+    deptTree.value = await getDepartmentsApi(selectedOrgId.value)
+  } finally {
+    loading.value = false
+  }
+}
+
+function handleCreateRoot() {
+  editingId.value = null
+  parentName.value = ''
+  formData.id = null
+  formData.orgId = selectedOrgId.value
+  formData.parentId = null
+  formData.code = ''
+  formData.name = ''
+  formData.sort = 10
+  formData.enabled = true
+  dialogVisible.value = true
+}
+
+function handleAddChild(parent: DepartmentItem) {
+  editingId.value = null
+  parentName.value = parent.name
+  formData.id = null
+  formData.orgId = selectedOrgId.value
+  formData.parentId = parent.id
+  formData.code = ''
+  formData.name = ''
+  formData.sort = 10
+  formData.enabled = true
+  dialogVisible.value = true
+}
+
+function handleEdit(row: DepartmentItem) {
+  editingId.value = row.id
+  parentName.value = ''
+  formData.id = row.id
+  formData.orgId = row.orgId
+  formData.parentId = row.parentId || null
+  formData.code = row.code
+  formData.name = row.name
+  formData.sort = row.sort
+  formData.enabled = row.enabled
+  dialogVisible.value = true
+}
+
+async function handleSubmit() {
+  if (!formRef.value) return
+  await formRef.value.validate(async valid => {
+    if (!valid) return
+    submitting.value = true
+    try {
+      await saveDepartmentApi(formData)
+      ElMessage.success('部门保存成功')
+      dialogVisible.value = false
+      await loadDepartments()
+    } finally {
+      submitting.value = false
+    }
+  })
+}
+
+function handleDelete(row: DepartmentItem) {
+  if (row.children && row.children.length > 0) {
+    ElMessage.warning('该部门存在下级子部门，无法删除')
+    return
+  }
+  ElMessageBox.confirm(`确定要移除部门 "${row.name}" 吗？`, '删除确认', {
+    confirmButtonText: '确定删除',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(async () => {
+    await deleteDepartmentApi(row.id)
+    ElMessage.success('部门已删除')
+    await loadDepartments()
+  })
+}
+
+onMounted(() => {
+  loadDepartments()
+})
+</script>
+
+<style scoped lang="scss">
+.dept-container {
+  padding: 20px;
+  background-color: #ffffff;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f3f4f6;
+
+    .header-info {
+      .page-title {
+        font-size: 18px;
+        font-weight: 600;
+        color: #111827;
+        margin: 0 0 4px;
+      }
+      .page-desc {
+        font-size: 13px;
+        color: #6b7280;
+        margin: 0;
+      }
+    }
+  }
+
+  .filter-section {
+    margin-bottom: 16px;
+    background-color: #f9fafb;
+    padding: 12px 16px 0;
+    border-radius: 4px;
+
+    .filter-form {
+      .el-form-item {
+        margin-bottom: 12px;
+      }
+    }
+  }
+
+  .table-wrapper {
+    .compact-table {
+      width: 100%;
+    }
+  }
+}
+</style>

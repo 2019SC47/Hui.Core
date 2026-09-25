@@ -17,10 +17,11 @@ Ext.define('Hui.view.sys.User', {
     initComponent: function () {
         var me = this,
             controller = me.getController(),
-            store = me.lookupReference('userGrid').getStore();
+            store;
 
         me.callParent(arguments);
 
+        store = me.lookupReference('userGrid').getStore();
         store.on({
             scope: controller,
             load: 'onLoad'

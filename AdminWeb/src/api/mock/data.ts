@@ -5,6 +5,7 @@ export const mockUsers: Record<string, { user: CurrentUser; token: string }> = {
     user: {
       id: '018f0000-0000-7000-8000-000000000001',
       userName: 'admin',
+      account: 'admin',
       nickName: '系统管理员',
       email: 'admin@pems.local',
       phoneNumber: '13800000000',
@@ -32,6 +33,7 @@ export const mockUsers: Record<string, { user: CurrentUser; token: string }> = {
     user: {
       id: '018f0000-0000-7000-8000-000000000002',
       userName: 'user',
+      account: 'user',
       nickName: '普通用户',
       email: 'user@pems.local',
       phoneNumber: '13900000000',

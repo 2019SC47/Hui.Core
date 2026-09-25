@@ -3,27 +3,42 @@ Ext.define('Hui.util.Api', {
 
     requires: ['Hui.util.Session'],
 
-    // 由 Application 注入，401 时退回登录视图
+    // 由 Application 注入，会话失效时退回登录视图
     onUnauthorized: Ext.emptyFn,
 
     /**
      * 唯一请求出口，返回 Promise。
-     * options: { url, method, data }，url 为 auth/login 这类相对路径。
-     * 失败统一 reject { status, title, traceId }。
+     * options: { url, method, data, noAuth }，url 为 auth/login 这类相对路径；
+     * noAuth 用于登录/刷新：不带 token，401 也不触发刷新链路。
+     * 失败统一 reject { status, title, traceId }，title 缺省时由调用方按 status 兜底。
      */
     request: function (options) {
-        return window.AppConfig.auth.mode === 'mock'
-            ? this.mockRequest(options)
-            : this.remoteRequest(options);
+        var me = this;
+
+        if (window.AppConfig.auth.mode === 'mock') {
+            return this.mockRequest(options);
+        }
+
+        return this.send(options).catch(function (error) {
+            if (error.status !== 401 || options.noAuth) {
+                throw error;
+            }
+            return me.refresh().then(function () {
+                return me.send(options);
+            }).catch(function () {
+                me.expireSession();
+                throw error;
+            });
+        });
     },
 
-    remoteRequest: function (options) {
+    send: function (options) {
         var me = this;
 
         return new Ext.Promise(function (resolve, reject) {
             var headers = { 'Content-Type': 'application/json' };
-            var token = Hui.util.Session.getToken();
-            if (token) {
+            var token = Hui.util.Session.getAccessToken();
+            if (token && !options.noAuth) {
                 headers.Authorization = 'Bearer ' + token;
             }
 
@@ -42,56 +57,78 @@ Ext.define('Hui.util.Api', {
         });
     },
 
+    // Access Token 过期时用 Refresh Token 换新令牌对（Core: POST auth/refresh）
+    refresh: function () {
+        var refreshToken = Hui.util.Session.getRefreshToken();
+
+        if (!refreshToken) {
+            return new Ext.Promise(function (resolve, reject) {
+                reject({ status: 401, title: '登录状态已失效', traceId: null });
+            });
+        }
+
+        return this.send({
+            url: 'auth/refresh',
+            method: 'POST',
+            noAuth: true,
+            data: { refreshToken: refreshToken }
+        }).then(function (token) {
+            Hui.util.Session.saveTokens(token);
+        });
+    },
+
+    expireSession: function () {
+        Hui.util.Session.clear();
+        this.onUnauthorized();
+    },
+
     // Core 的 API 约定：成功直接返回 DTO，错误为 ABP problem+json，响应头带 X-Trace-Id
     buildError: function (response) {
         var error = {
             status: response.status,
-            title: '请求失败 (' + response.status + ')',
+            title: null,
             traceId: response.headers ? response.headers['x-trace-id'] : null
         };
 
-        if (response.status === 401) {
-            Hui.util.Session.clear();
-            this.onUnauthorized();
-            return error;
-        }
-
         try {
             var body = Ext.decode(response.responseText);
-            if (body.title) {
-                error.title = body.title;
-            }
+            error.title = body.title || null;
             error.traceId = body.traceId || error.traceId;
         } catch (e) {
-            // 非 JSON 响应保留默认错误描述
+            // 登录失败等场景 Core 返回空 body，保留默认描述由调用方兜底
         }
 
         return error;
     },
 
-    // mock 场景：hui/123456 登录成功；密码 401 模拟会话过期；其余模拟凭据错误
+    // mock 与 Core v1 契约同形态。场景：hui/123456 成功；密码 401 模拟会话过期；其余按 401 空 body 模拟凭据错误
     mockRequest: function (options) {
         var me = this;
 
         return new Ext.Promise(function (resolve, reject) {
             setTimeout(function () {
-                if (options.url !== 'auth/login') {
-                    reject({ status: 404, title: 'mock 模式未实现: ' + options.url, traceId: null });
-                    return;
-                }
-                if (options.data.userName === 'hui' && options.data.password === '123456') {
-                    resolve({
-                        accessToken: 'mock-token',
-                        user: { id: 1, userName: 'hui', displayName: '演示用户' }
-                    });
-                } else if (options.data.password === '401') {
-                    Hui.util.Session.clear();
-                    me.onUnauthorized();
+                var data = options.data || {};
+                if (options.url === 'auth/refresh') {
+                    resolve(me.mockToken());
+                } else if (options.url === 'auth/login' && data.account === 'hui' && data.password === '123456') {
+                    resolve(me.mockToken());
+                } else if (options.url === 'auth/login' && data.password === '401') {
+                    me.expireSession();
                     reject({ status: 401, title: '登录状态已失效', traceId: 'mock' });
                 } else {
-                    reject({ status: 400, title: '用户名或密码不正确', traceId: 'mock' });
+                    reject({ status: 401, title: null, traceId: 'mock' });
                 }
             }, 300);
         });
+    },
+
+    mockToken: function () {
+        return {
+            tokenType: 'Bearer',
+            accessToken: 'mock-access',
+            expiresIn: 3600,
+            refreshToken: 'mock-refresh',
+            refreshTokenExpiresAt: new Date().toISOString()
+        };
     }
 });

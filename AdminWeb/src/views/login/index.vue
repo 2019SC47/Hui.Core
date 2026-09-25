@@ -16,10 +16,10 @@
         class="login-form"
         @keyup.enter="handleLogin"
       >
-        <el-form-item prop="userName">
+        <el-form-item prop="account">
           <el-input
-            v-model="formData.userName"
-            placeholder="请输入账号 (如: admin)"
+            v-model="formData.account"
+            placeholder="请输入账号 (支持账号或登录名，如: admin)"
             :prefix-icon="User"
             size="large"
             clearable
@@ -41,9 +41,9 @@
           <el-checkbox v-model="formData.rememberMe">记住账号</el-checkbox>
           <div class="quick-fill">
             快捷填充：
-            <el-link type="primary" :underline="false" @click="fillAccount('admin')">管理员</el-link>
+            <el-link type="primary" :underline="false" @click="fillAccount('admin')">admin</el-link>
             <el-divider direction="vertical" />
-            <el-link type="primary" :underline="false" @click="fillAccount('user')">普通用户</el-link>
+            <el-link type="primary" :underline="false" @click="fillAccount('user')">user</el-link>
           </div>
         </div>
 
@@ -84,26 +84,26 @@ const formRef = ref<FormInstance>()
 const loading = ref<boolean>(false)
 
 const formData = reactive({
-  userName: '',
+  account: '',
   password: '',
   rememberMe: true
 })
 
 const rules: FormRules = {
-  userName: [{ required: true, message: '请输入账号名称', trigger: 'blur' }],
+  account: [{ required: true, message: '请输入账号名称', trigger: 'blur' }],
   password: [{ required: true, message: '请输入登录密码', trigger: 'blur' }]
 }
 
 onMounted(() => {
-  const savedUserName = storage.get<string>('saved_username')
-  if (savedUserName) {
-    formData.userName = savedUserName
+  const savedAccount = storage.get<string>('saved_account')
+  if (savedAccount) {
+    formData.account = savedAccount
     formData.password = '123456'
   }
 })
 
 function fillAccount(role: 'admin' | 'user') {
-  formData.userName = role
+  formData.account = role
   formData.password = '123456'
 }
 
@@ -116,21 +116,21 @@ async function handleLogin() {
     loading.value = true
     try {
       await authStore.login({
-        userName: formData.userName,
+        account: formData.account,
         password: formData.password
       })
 
       if (formData.rememberMe) {
-        storage.set('saved_username', formData.userName)
+        storage.set('saved_account', formData.account)
       } else {
-        storage.remove('saved_username')
+        storage.remove('saved_account')
       }
 
       ElMessage.success('登录成功')
       const redirect = (route.query.redirect as string) || '/'
       router.push(redirect)
     } catch (error: any) {
-      ElMessage.error(error.message || '登录失败，请检查账号密码')
+      // 错误信息已由 Axios 拦截器弹窗处理，此处仅停止加载态
     } finally {
       loading.value = false
     }

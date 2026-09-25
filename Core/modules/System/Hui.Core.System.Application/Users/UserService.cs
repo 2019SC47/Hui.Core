@@ -1,0 +1,218 @@
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.System.Entities;
+using Hui.Core.UnitOfWork;
+using Microsoft.AspNetCore.Identity;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.System.Users;
+
+public sealed class UserService(
+    ISqlSugarClient db,
+    IPasswordHasher<SUser> passwordHasher,
+    IUnitOfWork unitOfWork) : ITransientDependency
+{
+    public async Task<PageResult<UserDto>> GetListAsync(UserListInput input)
+    {
+        var query = db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (user, info) =>
+                user.Account.Contains(input.Keyword!) ||
+                user.LoginName.Contains(input.Keyword!) ||
+                info.Name!.Contains(input.Keyword!) ||
+                info.Nickname!.Contains(input.Keyword!))
+            .WhereIF(input.State.HasValue, (user, info) => user.State == input.State)
+            .OrderBy((user, info) => user.CreatedAt, OrderByType.Desc)
+            .Select((user, info) => new UserDto
+            {
+                Id = user.Id,
+                Account = user.Account,
+                LoginName = user.LoginName,
+                State = user.State,
+                Name = info.Name,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar,
+                LastLoginAt = user.LastLoginAt,
+                Remark = user.Remark
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<UserDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<UserDetailDto?> GetAsync(Guid id)
+    {
+        var user = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((u, i) => u.Id == i.UserId)
+            .Where((u, i) => u.Id == id)
+            .Select((u, i) => new UserDetailDto
+            {
+                Id = u.Id,
+                Account = u.Account,
+                LoginName = u.LoginName,
+                State = u.State,
+                Name = i.Name,
+                Nickname = i.Nickname,
+                NameEn = i.NameEn,
+                Avatar = i.Avatar,
+                Gender = i.Gender,
+                Birthday = i.Birthday,
+                Bio = i.Bio,
+                Language = i.Language,
+                LastLoginAt = u.LastLoginAt,
+                Remark = u.Remark
+            })
+            .FirstAsync();
+
+        if (user == null)
+        {
+            return null;
+        }
+
+        user.RoleIds = await db.Queryable<SUserRole>()
+            .Where(x => x.UserId == id)
+            .Select(x => x.RoleId)
+            .ToListAsync();
+        user.Orgs = await db.Queryable<SUserOrg>()
+            .Where(x => x.UserId == id)
+            .Select(x => new UserOrgInput { OrgId = x.OrgId, IsPrimary = x.IsPrimary })
+            .ToListAsync();
+        return user;
+    }
+
+    public async Task<Guid> SaveAsync(SaveUserInput input)
+    {
+        var account = input.Account.Trim();
+        var loginName = input.LoginName.Trim();
+        if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(loginName))
+        {
+            throw new UserFriendlyException("账号和登录名不能为空。");
+        }
+
+        var id = input.Id ?? IdGenerator.New();
+        var duplicate = await db.Queryable<SUser>()
+            .Where(x => x.Id != id && (x.Account == account || x.LoginName == loginName))
+            .AnyAsync();
+        if (duplicate)
+        {
+            throw new UserFriendlyException("账号或登录名已存在。");
+        }
+
+        if (input.Orgs.Count(x => x.IsPrimary) > 1)
+        {
+            throw new UserFriendlyException("只能设置一个主组织。");
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var now = DateTime.UtcNow;
+            var existing = await db.Queryable<SUser>().Where(x => x.Id == id).FirstAsync();
+            if (existing == null)
+            {
+                if (string.IsNullOrWhiteSpace(input.Password))
+                {
+                    throw new UserFriendlyException("新增用户必须设置密码。");
+                }
+
+                var user = new SUser
+                {
+                    Id = id,
+                    Account = account,
+                    LoginName = loginName,
+                    State = input.State,
+                    Remark = input.Remark,
+                    CreatedAt = now
+                };
+                user.PasswordHash = passwordHasher.HashPassword(user, input.Password);
+                await db.Insertable(user).ExecuteCommandAsync();
+            }
+            else
+            {
+                existing.Account = account;
+                existing.LoginName = loginName;
+                existing.State = input.State;
+                existing.Remark = input.Remark;
+                existing.UpdatedAt = now;
+                if (!string.IsNullOrWhiteSpace(input.Password))
+                {
+                    existing.PasswordHash = passwordHasher.HashPassword(existing, input.Password);
+                }
+                await db.Updateable(existing).ExecuteCommandAsync();
+            }
+
+            var info = new SUserInfo
+            {
+                UserId = id,
+                Name = input.Name,
+                Nickname = input.Nickname,
+                NameEn = input.NameEn,
+                Avatar = input.Avatar,
+                Gender = input.Gender,
+                Birthday = input.Birthday,
+                Bio = input.Bio,
+                Language = input.Language,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            await db.Storageable(info).WhereColumns(x => x.UserId).ExecuteCommandAsync();
+
+            await db.Deleteable<SUserRole>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            if (input.RoleIds.Count > 0)
+            {
+                var roles = input.RoleIds.Distinct().Select(roleId => new SUserRole
+                {
+                    UserId = id,
+                    RoleId = roleId,
+                    CreatedAt = now
+                }).ToList();
+                await db.Insertable(roles).ExecuteCommandAsync();
+            }
+
+            await db.Deleteable<SUserOrg>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            if (input.Orgs.Count > 0)
+            {
+                var orgs = input.Orgs.GroupBy(x => x.OrgId).Select(x => new SUserOrg
+                {
+                    UserId = id,
+                    OrgId = x.Key,
+                    IsPrimary = x.First().IsPrimary,
+                    CreatedAt = now
+                }).ToList();
+                await db.Insertable(orgs).ExecuteCommandAsync();
+            }
+
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<SUserOrg>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await db.Deleteable<SUserRole>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await db.Deleteable<SUserAccount>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await db.Deleteable<SRefreshToken>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await db.Deleteable<SUserInfo>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await db.Deleteable<SUser>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+}
+

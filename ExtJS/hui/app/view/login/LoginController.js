@@ -25,17 +25,20 @@ Ext.define('Hui.view.login.LoginController', {
         Hui.util.Api.request({
             url: 'auth/login',
             method: 'POST',
-            data: values
-        }).then(function (data) {
-            Hui.util.Session.save(data.accessToken, data.user);
+            noAuth: true,
+            data: { account: values.account, password: values.password }
+        }).then(function (token) {
+            Hui.util.Session.saveTokens(token, values.account);
             Hui.getApplication().showMain();
         }).catch(function (error) {
             if (view.destroyed) {
                 return;
             }
+            var message = error.title ||
+                (error.status === 401 ? '账号或密码不正确' : '请求失败 (' + error.status + ')');
             me.getViewModel().set('loginError', error.traceId
-                ? error.title + ' (traceId: ' + error.traceId + ')'
-                : error.title);
+                ? message + ' (traceId: ' + error.traceId + ')'
+                : message);
             button.setDisabled(false).setText('登录');
         });
     }

@@ -95,7 +95,7 @@ Ext.define('Hui.view.login.Login', {
                 width: 34
             }, {
                 xtype: 'textfield',
-                name: 'userName',
+                name: 'account',
                 flex: 1,
                 cls: 'hui-field',
                 emptyText: '请输入账号',

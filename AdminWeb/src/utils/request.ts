@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
-import { getToken, removeToken } from './auth'
-import type { AbpErrorResponse } from '@/types/api'
+import { getToken, setToken, getRefreshToken, setRefreshToken, removeToken } from './auth'
+import type { AbpErrorResponse, TokenResult } from '@/types/api'
 
 const request: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -25,19 +25,23 @@ request.interceptors.request.use(
   }
 )
 
+// 是否正在刷新 Token 标识
+let isRefreshing = false
+// 挂起的重试请求队列
+let retryRequests: Array<(token: string) => void> = []
+
 // 响应拦截器
 request.interceptors.response.use(
   (response: AxiosResponse) => {
     const traceId = response.headers['x-trace-id']
     if (traceId) {
-      // 记录 traceId 便于排查
       window.__lastTraceId = traceId
     }
     // Core 规范：成功直接返回 DTO 数据，不包额外统一包装
     return response.data
   },
-  error => {
-    const { response } = error
+  async error => {
+    const { config, response } = error
     const traceId = response?.headers?.['x-trace-id']
     if (traceId) {
       console.warn(`[API Error] TraceId: ${traceId}`)
@@ -47,6 +51,74 @@ request.interceptors.response.use(
       const status = response.status
       const data = response.data as AbpErrorResponse | undefined
 
+      // 401 Unauthorized 统一处理：优先尝试无感刷新
+      if (status === 401 && !config._isRetry) {
+        // 如果是登录接口自身或刷新接口自身返回 401，直接失败跳转登录
+        const isAuthUrl = config.url?.includes('/auth/login') || config.url?.includes('/auth/refresh')
+        const refreshToken = getRefreshToken()
+
+        if (!isAuthUrl && refreshToken) {
+          if (!isRefreshing) {
+            isRefreshing = true
+            config._isRetry = true
+
+            try {
+              // 发起无感刷新
+              const res = await axios.post<TokenResult>(
+                `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
+                { refreshToken },
+                { headers: { 'Content-Type': 'application/json' } }
+              )
+              const newToken = res.data.accessToken
+              setToken(newToken)
+              if (res.data.refreshToken) {
+                setRefreshToken(res.data.refreshToken)
+              }
+
+              // 执行挂起的请求
+              retryRequests.forEach(cb => cb(newToken))
+              retryRequests = []
+
+              // 重放当前请求
+              config.headers.Authorization = `Bearer ${newToken}`
+              return request(config)
+            } catch (refreshErr) {
+              // 刷新失败，强制清空并跳转登录
+              retryRequests = []
+              removeToken()
+              ElMessage.error('登录凭据已过期，请重新登录')
+              if (!window.location.pathname.includes('/login')) {
+                window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+              }
+              return Promise.reject(refreshErr)
+            } finally {
+              isRefreshing = false
+            }
+          } else {
+            // 正在刷新中，将当前请求排队挂起，等待新 Token 返回后重放
+            return new Promise(resolve => {
+              retryRequests.push((newToken: string) => {
+                config._isRetry = true
+                config.headers.Authorization = `Bearer ${newToken}`
+                resolve(request(config))
+              })
+            })
+          }
+        } else {
+          // 无 RefreshToken 或为登录接口报错
+          removeToken()
+          if (!isAuthUrl) {
+            ElMessage.error('登录状态已失效，请重新登录')
+            if (!window.location.pathname.includes('/login')) {
+              window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+            }
+          } else {
+            ElMessage.error('账号或密码错误')
+          }
+          return Promise.reject(error)
+        }
+      }
+
       // 解析 ABP / ProblemDetails 错误信息
       let errorMessage =
         data?.error?.message ||
@@ -55,20 +127,11 @@ request.interceptors.response.use(
         (data as any)?.title ||
         '请求服务异常'
 
-      // 若有验证错误详情
       if (data?.error?.validationErrors && data.error.validationErrors.length > 0) {
         errorMessage = data.error.validationErrors.map(v => v.message).join('; ')
       }
 
       switch (status) {
-        case 401:
-          ElMessage.error('登录状态已失效，请重新登录')
-          removeToken()
-          // 避免多次跳转
-          if (!window.location.pathname.includes('/login')) {
-            window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
-          }
-          break
         case 403:
           ElMessage.error(errorMessage || '您没有权限执行此操作')
           break

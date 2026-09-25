@@ -49,12 +49,12 @@ public sealed class PermissionAuthorizeAttribute : Attribute, IAsyncAuthorizatio
             return;
         }
 
-        var hasPermission = await db.Queryable<SUserRole, SRole, SRolePermission>((userRole, role, permission) =>
+        var hasPermission = await db.Queryable<SUserRole, SRole, SRolePerm>((userRole, role, permission) =>
                 userRole.RoleId == role.Id && role.Id == permission.RoleId)
             .Where((userRole, role, permission) =>
                 userRole.UserId == userId &&
                 role.Enabled &&
-                permission.PermissionCode == apiAction.PermissionCode)
+                permission.PermCode == apiAction.PermissionCode)
             .AnyAsync();
 
         if (!hasPermission)

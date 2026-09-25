@@ -11,6 +11,9 @@ var sqlDirectory = args.Length > 2
     ? Path.GetFullPath(args[2])
     : Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "sql"));
 var configureHostSecrets = args.Any(x => string.Equals(x, "--configure-host", StringComparison.OrdinalIgnoreCase));
+var onlyScript = args.FirstOrDefault(x => x.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?
+    .Split('=', 2)[1]
+    .Trim();
 
 if (!File.Exists(sourceConfigPath))
 {
@@ -114,6 +117,18 @@ var upgradeScripts = new[]
 var scripts = tableCount == 0
     ? baseScripts.Concat(upgradeScripts).ToArray()
     : upgradeScripts;
+
+if (!string.IsNullOrWhiteSpace(onlyScript))
+{
+    if (!scripts.Contains(onlyScript, StringComparer.OrdinalIgnoreCase))
+    {
+        Console.Error.WriteLine($"Script is not registered: {onlyScript}");
+        return 1;
+    }
+
+    scripts = [onlyScript];
+    Console.WriteLine($"Only applying: {onlyScript}");
+}
 
 if (tableCount > 0)
 {

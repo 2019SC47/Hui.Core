@@ -31,8 +31,15 @@ export async function deletePost(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/blog/posts/${id}`);
 }
 
-export async function getComments(postId: string): Promise<BlogCommentDto[]> {
-  return await http.get<BlogCommentDto[], BlogCommentDto[]>(`/v1/blog/posts/${postId}/comments`);
+export async function getComments(
+  postId: string,
+  pageIndex: number,
+  pageSize: number,
+): Promise<PageResult<BlogCommentDto>> {
+  return await http.get<PageResult<BlogCommentDto>, PageResult<BlogCommentDto>>(
+    `/v1/blog/posts/${postId}/comments`,
+    { params: { pageIndex, pageSize } },
+  );
 }
 
 export async function addComment(postId: string, input: AddBlogCommentInput): Promise<string> {

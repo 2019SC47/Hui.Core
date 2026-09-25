@@ -40,8 +40,16 @@ export async function deleteTopic(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/forum/topics/${id}`);
 }
 
-export async function getReplies(topicId: string): Promise<ForumReplyDto[]> {
-  return await http.get<ForumReplyDto[], ForumReplyDto[]>(`/v1/forum/topics/${topicId}/replies`);
+/** 排序固定 CreatedAt ASC + Id ASC（agents交流/20260925-194500） */
+export async function getReplies(
+  topicId: string,
+  pageIndex: number,
+  pageSize: number,
+): Promise<PageResult<ForumReplyDto>> {
+  return await http.get<PageResult<ForumReplyDto>, PageResult<ForumReplyDto>>(
+    `/v1/forum/topics/${topicId}/replies`,
+    { params: { pageIndex, pageSize } },
+  );
 }
 
 export async function addReply(topicId: string, input: AddForumReplyInput): Promise<string> {

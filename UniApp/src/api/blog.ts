@@ -94,8 +94,11 @@ export function deletePost(id: string): Promise<void> {
   return del<void>(API_PATHS.blog.post(id));
 }
 
-export function listComments(postId: string): Promise<BlogComment[]> {
-  return get<BlogComment[]>(API_PATHS.blog.comments(postId));
+export function listComments(
+  postId: string,
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<BlogComment>> {
+  return get<PageResult<BlogComment>>(API_PATHS.blog.comments(postId), { ...query });
 }
 
 export function addComment(

@@ -44,6 +44,13 @@ public class ChatController(ChatService service) : AbpControllerBase
     [HttpPost("sessions/{sessionId:guid}/messages")]
     public Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input) => service.SendAsync(sessionId, input, GetUserId());
 
+    [HttpGet("sessions/{sessionId:guid}/messages/{messageId:guid}/file")]
+    public async Task<IActionResult> DownloadAttachmentAsync(Guid sessionId, Guid messageId)
+    {
+        var file = await service.OpenAttachmentAsync(sessionId, messageId, GetUserId());
+        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: false);
+    }
+
     [HttpPut("sessions/{sessionId:guid}/read/{messageId:guid}")]
     public Task MarkReadAsync(Guid sessionId, Guid messageId) => service.MarkReadAsync(sessionId, messageId, GetUserId());
 

@@ -28,6 +28,17 @@ public sealed class RefreshTokenInput
     public string RefreshToken { get; set; } = string.Empty;
 }
 
+public sealed class AuthMeDto
+{
+    public Guid UserId { get; set; }
+    public string Account { get; set; } = string.Empty;
+    public string Platform { get; set; } = "public";
+    public Guid? EmployeeId { get; set; }
+    public Guid? OrgId { get; set; }
+    public Guid? TopDeptId { get; set; }
+    public Guid? DeptId { get; set; }
+}
+
 public sealed class TokenDto
 {
     public Guid UserId { get; set; }

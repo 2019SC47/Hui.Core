@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import {
   addComment,
   deleteComment,
@@ -144,7 +144,7 @@ import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
 import { timeAgo, toFileUrl } from '@/utils/format';
-import type { ListState } from '@/composables/use-paged-list';
+import { usePagedList, type ListState } from '@/composables/use-paged-list';
 
 interface CommentThread extends BlogComment {
   replies: BlogComment[];
@@ -152,9 +152,14 @@ interface CommentThread extends BlogComment {
 
 const postId = ref('');
 const post = ref<BlogPostDetail | null>(null);
-const comments = ref<BlogComment[]>([]);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
+
+const {
+  items: comments,
+  load: loadComments,
+  loadMore: loadMoreComments,
+} = usePagedList((pageIndex, pageSize) => listComments(postId.value, { pageIndex, pageSize }));
 
 const inputFocused = ref(false);
 const submitting = ref(false);
@@ -210,7 +215,7 @@ async function loadAll(): Promise<void> {
   state.value = 'loading';
   try {
     post.value = await getPost(postId.value);
-    comments.value = await listComments(postId.value);
+    await loadComments(true);
     state.value = 'ready';
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
@@ -279,7 +284,7 @@ async function submitComment(): Promise<void> {
   submitting.value = true;
   try {
     const parent = replyTarget.value;
-    await addComment(postId.value, {
+    const id = await addComment(postId.value, {
       parentId: parent ? parent.id : undefined,
       replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
       content,
@@ -290,7 +295,15 @@ async function submitComment(): Promise<void> {
     draft.value = '';
     clearReply();
     inputFocused.value = false;
-    comments.value = await listComments(postId.value);
+    comments.value.push({
+      id,
+      postId: postId.value,
+      userId: currentUserId(),
+      parentId: parent?.id,
+      replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
+      content,
+      createdAt: new Date().toISOString(),
+    });
     ensureUsers();
     showToast('评论成功');
   } catch (error) {
@@ -305,10 +318,19 @@ function isMine(userId: string): boolean {
 }
 
 /** 服务端删除一级评论时连带整棵回复树，评论数按同样范围扣减。 */
-function countSubtree(rootId: string): number {
-  const children = comments.value.filter((item) => item.parentId === rootId);
-
-  return 1 + children.reduce((total, child) => total + countSubtree(child.id), 0);
+function collectSubtreeIds(rootId: string): Set<string> {
+  const ids = new Set([rootId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const item of comments.value) {
+      if (item.parentId && ids.has(item.parentId) && !ids.has(item.id)) {
+        ids.add(item.id);
+        grew = true;
+      }
+    }
+  }
+  return ids;
 }
 
 async function removeComment(target: BlogComment): Promise<void> {
@@ -317,11 +339,11 @@ async function removeComment(target: BlogComment): Promise<void> {
   }
 
   try {
-    const removed = countSubtree(target.id);
     await deleteComment(target.id);
-    comments.value = await listComments(postId.value);
+    const removed = collectSubtreeIds(target.id);
+    comments.value = comments.value.filter((item) => !removed.has(item.id));
     if (post.value) {
-      post.value.commentCount = Math.max(0, post.value.commentCount - removed);
+      post.value.commentCount = Math.max(0, post.value.commentCount - removed.size);
     }
     showToast('已删除', 'success');
   } catch (error) {
@@ -360,6 +382,10 @@ onLoad((query) => {
   }
 
   void loadAll();
+});
+
+onReachBottom(() => {
+  void loadMoreComments();
 });
 </script>
 

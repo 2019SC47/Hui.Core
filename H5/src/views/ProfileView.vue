@@ -40,7 +40,7 @@ async function onLogout() {
   } catch {
     return;
   }
-  auth.logout();
+  await auth.logout();
   profileStore.clear();
   showToast('已退出登录');
   await router.replace({ name: 'login' });

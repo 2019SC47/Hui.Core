@@ -14,7 +14,7 @@ ExtJS/
 ├─ ext/                # Ext JS 7.0.0.168 SDK（不入库，见下）
 ├─ mock/               # contract-stub.mjs：本地契约桩，按 Core 源码形状模拟 admin 接口（仅开发用）
 ├─ packages/
-│  └─ theme-hui/       # 旧主题试验目录，当前主应用不再使用
+│  └─ _archive/theme-hui/  # 旧主题试验包，已移出 packages/ 归档（不参与构建）
 └─ hui/                # Hui 应用（classic 工具包，namespace Hui）
    ├─ app/             # 应用代码：Application.js、view/、model/
    ├─ appconfig.js     # 环境配置（非构建产物，改动后刷新即生效，值均为假值示例）
@@ -48,6 +48,11 @@ ExtJS/
 "D:\Program Files\Sencha\Cmd\7.0.0.40\sencha.exe" app build production
 ```
 
+> ⚠️ **改 `hui/app/Application.scss` 后 `app watch` 不会重编样式。** 它只检测到变化、重写
+> `bootstrap.*` 就报 "Refresh complete in 1 sec"，`build/development/Hui/resources/Hui-all_*.css`
+> 保持旧快照，页面看起来"改了没反应"。改 scss 必须重启 `app watch`（它启动时全量编一次 Sass）。
+> `sencha ant sass` 只写 production 通道，对开发预览无效。
+
 Core Host 没起时，用契约桩占住 5000 端口（数据在内存里，重启即恢复出厂样例）：
 
 ```bat
@@ -66,7 +71,7 @@ X-Trace-Id、401 踢回登录）、`Hui.util.Session`、后台骨架（north 顶
 TabPanel + hash 路由）、Grid 演示页，以及两张管理样板页 `sys/User`、`sys/Org`。
 
 目录：`app/view/{login,main,demo,sys,error}` 页面，`app/component/` 复用组件，
-`app/util/{Api,Session,Theme}` 基础件。
+`app/util/{Api,Session}` 基础件。
 
 样板页接口契约（Core System 模块）：
 
@@ -132,6 +137,8 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
 现代化只在 `Application.scss` 做薄层覆盖：顶部品牌色、紧凑间距、Tab、Grid、表单和状态色。
 不再维护运行时换肤和大面积卡片化主题，避免主题层与页面层重复覆盖。
+业务页按钮一律用 Neptune 原生 `default-toolbar`，不再挂 `hui-btn-primary / hui-btn-ghost`
+这类自建按钮类（旧类已无定义，只会留下无法命中的空 `cls`）。
 
 Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 
@@ -144,6 +151,16 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 改 hash / 前进后退不切页 | `Ext.util.History` 只抛 `change` 和 `ready`，**没有** `tokenchange` 事件 |
 | 文本框 trigger 图标看不见 | trigger 不是 Button，图标类要写在 trigger 自身的 `cls`，`handler` 首参是 field |
 | `textareafield` 报 removed in 5.0 | `rows` 已废弃，改用 `height` |
+| 改了 scss 页面几乎没变化 | 九成是没重编（见"运行与构建"），不是选择器写错；先确认规则在不在 `Hui-all_*.css` 里 |
+| 查询栏字段边框规则不命中 | 边框由 `.x-form-trigger-wrap` 承担（实测四边各 1px），不在 `input`/`bodyEl` 上；且 Toolbar 里字段的 UI 仍是 `default`，`.x-form-trigger-wrap-toolbar`、`.x-form-text-toolbar` 一类选择器永不命中 |
+| 分页栏记录数停在"共 -" | `Ext.toolbar.TextItem.setText()` 只更新 DOM，不更新 `.text` 属性（调试要读 `el.dom.textContent`）；内存 store 在分页条绑定前就加载完，`afterRender` 里补一次 `updateBarInfo()` |
+| 本地数据记录数取错 | `getTotalCount()` 是数据集全量且不随 `filterBy` 变化，`getCount()` 只有当页数 |
+| 弹窗一点开就 `form.getForm is not a function` | `buildForm()` 返回的是配置对象，必须 `Ext.create(buildForm(...))` 才能调表单 API |
+| datefield 存 ISO 抛 `toISOString is not a function` | `getValues()` 对 datefield 返回格式化字符串，要 Date 得用 `form.down('[name=x]').getValue()` |
+| 页签关闭 × 偏上 | Neptune 给 `.x-tab-close-btn` 固定 `top:2px`；主工作区 tabpanel 没有专属 cls，选择器用 `.x-tab-bar-plain`（只有 `plain: true` 的 tabbar 命中），别再造死规则 |
+| 输入框边框发糊、四边粗细不一 | 同一个 `.x-form-trigger-wrap` 上既写 `border: 1px` 又叠 `box-shadow: inset 0 0 0 1px`，两层 1px 在 1.5 倍缩放下成双线。边框只留一层，兜底阴影删掉 |
+| Grid 表头底边怎么都加不上 | Ext 有 `.x-docked-top { border-bottom-width: 0 !important }`，`header-ct` 正是 docked-top，底边必须 `!important` 同级对抗；顶边不需要 |
+| 只有某个框缺下边框，隔壁同样写法却正常 | 多半是亚像素落点：1.5 倍 DPR 下框顶部落在 130.5 设备像素，1px 边被抗锯齿摊到相邻两像素就"看不见"。让落点回到整数设备像素（这里给容器 `padding` 补 1px）即可，别去改边框颜色或加阴影。**注意 Ext 的 `padding` 配置会写成内联样式，CSS 类盖不住，必须改组件配置** |
 
 未接入（后续阶段）：按钮级权限、列宽布局保存、角色/菜单/字典等待办页面。见 `docs/开发路线.md`。
 

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { login as loginRequest, type LoginInput } from '@/api/auth';
+import { login as loginRequest, logout as logoutRequest, type LoginInput } from '@/api/auth';
 import type { AuthTokens } from '@/api/types';
 import { refreshSession } from '@/utils/request';
 import {
@@ -8,6 +8,7 @@ import {
   getAccessToken,
   getAccessTokenExpiresAt,
   getAccount,
+  getRefreshToken,
   getRefreshTokenExpiresAt,
   getUserId,
   hasSession,
@@ -83,9 +84,15 @@ export const useAuthStore = defineStore('auth', () => {
     applyTokens(tokens, input.account);
   }
 
-  /** Core 暂未提供注销接口，退出只清理本地会话。 */
-  function logout(): void {
-    reset();
+  async function logout(): Promise<void> {
+    const refreshToken = getRefreshToken();
+    try {
+      if (refreshToken) {
+        await logoutRequest(refreshToken);
+      }
+    } finally {
+      reset();
+    }
   }
 
   return {

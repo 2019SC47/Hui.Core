@@ -54,10 +54,27 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/user/:userId/:type(following|followers)',
+      name: 'user-follow-list',
+      component: () => import('@/views/FollowListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
       meta: { tab: 'profile' },
+    },
+    {
+      path: '/chat',
+      name: 'chat',
+      component: () => import('@/views/ChatView.vue'),
+      meta: { tab: 'chat' },
+    },
+    {
+      path: '/chat/:sessionId',
+      name: 'chat-detail',
+      component: () => import('@/views/ChatDetailView.vue'),
     },
     { path: '/:pathMatch(.*)*', redirect: '/home' },
   ],

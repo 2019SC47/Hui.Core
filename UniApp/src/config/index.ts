@@ -25,6 +25,7 @@ export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',
   refreshToken: '/api/v1/auth/refresh',
+  logout: '/api/v1/auth/logout',
   profile: '/api/v1/profile',
   usersBatch: '/api/v1/users/batch',
   storage: {
@@ -73,5 +74,14 @@ export const API_PATHS = {
     followers: (userId: string) => `/api/v1/social/users/${userId}/followers`,
     followStats: (userId: string) => `/api/v1/social/users/${userId}/follow-stats`,
     followState: (userId: string) => `/api/v1/social/users/${userId}/follow-state`,
+  },
+  chat: {
+    sessions: '/api/v1/chat/sessions',
+    rooms: '/api/v1/chat/rooms',
+    private: '/api/v1/chat/private',
+    groups: '/api/v1/chat/groups',
+    roomJoin: (sessionId: string) => `/api/v1/chat/rooms/${sessionId}/join`,
+    messages: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/messages`,
+    read: (sessionId: string, messageId: string) => `/api/v1/chat/sessions/${sessionId}/read/${messageId}`,
   },
 } as const;

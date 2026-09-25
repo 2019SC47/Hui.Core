@@ -30,3 +30,11 @@ export async function refresh(refreshToken: string): Promise<TokenDto> {
     { skipAuthRefresh: true },
   );
 }
+
+export async function logout(refreshToken: string): Promise<void> {
+  await http.post<void, void>(
+    '/v1/auth/logout',
+    { refreshToken },
+    { skipAuthRefresh: true },
+  );
+}

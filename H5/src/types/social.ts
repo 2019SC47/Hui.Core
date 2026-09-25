@@ -12,3 +12,26 @@ export interface FollowStateDto {
   isFollowing: boolean;
   isFollowedBy: boolean;
 }
+
+export interface FollowUserDto {
+  userId: string;
+  account: string;
+  name?: string | null;
+  nickname?: string | null;
+  avatar?: string | null;
+  followedAt: string;
+}
+
+export interface FriendDto {
+  userId: string;
+  account: string;
+  name?: string | null;
+  nickname?: string | null;
+  avatar?: string | null;
+  isFriend: boolean;
+  isFollowing: boolean;
+  isFollowedBy: boolean;
+  remark?: string | null;
+  groupId?: string | null;
+  createdAt: string;
+}

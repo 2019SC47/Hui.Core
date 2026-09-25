@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 
 import PageContainer from '@/components/PageContainer.vue';
 import { getPost, getTags, savePost } from '@/api/modules/blog';
+import { uploadImage } from '@/api/modules/storage';
 import { useAuthStore } from '@/stores/auth';
 import type { BlogTagDto } from '@/types/blog';
 
@@ -16,6 +17,7 @@ const postId = computed(() => (typeof route.params.id === 'string' ? route.param
 
 const loading = ref(postId.value !== '');
 const saving = ref(false);
+const coverUploading = ref(false);
 const tags = ref<BlogTagDto[]>([]);
 
 const form = reactive({
@@ -81,6 +83,17 @@ async function submit(status: number) {
     saving.value = false;
   }
 }
+
+async function uploadCover(options: { file: File }) {
+  coverUploading.value = true;
+  try {
+    const file = await uploadImage(options.file);
+    form.cover = file.contentUrl;
+    ElMessage.success('封面上传成功');
+  } finally {
+    coverUploading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -88,7 +101,19 @@ async function submit(status: number) {
     <div v-loading="loading" class="editor-card">
       <el-input v-model="form.title" class="title-input" maxlength="100" placeholder="标题" />
       <el-input v-model="form.summary" class="summary-input" maxlength="200" placeholder="摘要（可选）" />
-      <el-input v-model="form.cover" class="cover-input" placeholder="封面图片链接（可选，文件上传待 Storage 接入）" />
+      <div class="cover-row">
+        <img v-if="form.cover" class="cover-preview" :src="form.cover" alt="" />
+        <el-upload
+          :show-file-list="false"
+          accept="image/*"
+          :http-request="uploadCover"
+          :disabled="coverUploading"
+        >
+          <el-button :loading="coverUploading">上传封面</el-button>
+        </el-upload>
+        <el-input v-model="form.cover" class="cover-input" placeholder="或填写封面图片链接" />
+        <el-button v-if="form.cover" @click="form.cover = ''">清除</el-button>
+      </div>
       <el-select v-model="form.tagIds" class="tag-select" multiple placeholder="标签（可选）">
         <el-option v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id" />
       </el-select>
@@ -128,6 +153,24 @@ async function submit(status: number) {
 
 .tag-select {
   width: 320px;
+}
+
+.cover-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cover-input {
+  flex: 1;
+}
+
+.cover-preview {
+  width: 88px;
+  height: 56px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--el-border-color-lighter);
 }
 
 .editor-actions {

@@ -51,9 +51,15 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(REFRESH_EXPIRES_AT_KEY, token.refreshTokenExpiresAt);
       localStorage.setItem(USER_ID_KEY, token.userId);
     },
-    /** Core 服务端撤销接口未提供，当前仅本地清除 */
-    logout() {
-      this.reset();
+    async logout() {
+      const refreshToken = this.refreshToken;
+      try {
+        if (refreshToken) {
+          await authApi.logout(refreshToken);
+        }
+      } finally {
+        this.reset();
+      }
     },
     reset() {
       this.token = '';

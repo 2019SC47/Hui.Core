@@ -193,6 +193,19 @@ public sealed class AuthService(
         }
     }
 
+    public async Task RevokeRefreshTokenAsync(string refreshToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var tokenHash = HashToken(refreshToken);
+        await db.Deleteable<SRefreshToken>()
+            .Where(x => x.TokenHash == tokenHash)
+            .ExecuteCommandAsync();
+    }
+
     public async Task<TokenDto> CreateTokenAsync(
         SUser user,
         DateTime now,

@@ -9,7 +9,6 @@ Ext.define('Hui.view.main.Main', {
 
     requires: [
         'Hui.util.Session',
-        'Hui.util.Theme',
         'Hui.view.main.MainController',
         'Ext.tree.Panel',
         'Ext.ux.TabCloseMenu'
@@ -90,6 +89,14 @@ Ext.define('Hui.view.main.Main', {
                 html: '{userChip}'
             }
         }, {
+            xtype: 'button',
+            cls: 'hui-topbar-tool',
+            ui: 'plain',
+            iconCls: 'x-fa fa-palette',
+            margin: '0 10 0 0',
+            tooltip: '主题',
+            handler: 'onThemeMenu'
+        }, {
             xtype: 'tbtext',
             cls: 'hui-logout-link',
             margin: '0 0 0 4',
@@ -98,21 +105,34 @@ Ext.define('Hui.view.main.Main', {
         }]
     }, {
         region: 'west',
-        xtype: 'container',
+        xtype: 'panel',
         layout: 'card',
+        title: '导航菜单',
         width: 185,
         minWidth: 175,
         maxWidth: 220,
         split: true,
-        collapsible: false,
+        collapsible: true,
+        tools: [{
+            type: 'minus',
+            tooltip: '全部折叠',
+            callback: 'onCollapseMenuAll'
+        }, {
+            type: 'plus',
+            tooltip: '全部展开',
+            callback: 'onExpandMenuAll'
+        }, {
+            type: 'refresh',
+            tooltip: '刷新菜单',
+            callback: 'onRefreshMenu'
+        }],
         items: [{
             xtype: 'treepanel',
             reference: 'menuTree',
-            title: '导航菜单',
             rootVisible: false,
             useArrows: false,
             scrollable: 'y',
-            border: true,
+            border: false,
             store: {
                 type: 'tree',
                 root: { expanded: true, children: [] }
@@ -126,8 +146,8 @@ Ext.define('Hui.view.main.Main', {
                 xtype: 'toolbar',
                 dock: 'top',
                 cls: 'hui-menu-filterbar',
-                margin: '2 0 0',
-                padding: '2 4',
+                margin: '1 0 0',
+                padding: '3 4 2',
                 items: [{
                     xtype: 'hui-cleartext',
                     cls: 'hui-menu-filter',
@@ -141,24 +161,7 @@ Ext.define('Hui.view.main.Main', {
             }],
             listeners: {
                 itemclick: 'onMenuItemClick'
-            },
-            tools: [{
-                type: 'minus',
-                tooltip: '全部折叠',
-                callback: function (panel) {
-                    panel.collapseAll();
-                }
-            }, {
-                type: 'plus',
-                tooltip: '全部展开',
-                callback: function (panel) {
-                    panel.expandAll();
-                }
-            }, {
-                type: 'refresh',
-                tooltip: '刷新菜单',
-                callback: 'onRefreshMenu'
-            }]
+            }
         }, {
             xtype: 'panel',
             reference: 'menuState',

@@ -79,8 +79,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout() {
     try {
-      if (token.value) {
-        await logoutApi()
+      if (refreshToken.value) {
+        await logoutApi(refreshToken.value)
       }
     } finally {
       resetToken()

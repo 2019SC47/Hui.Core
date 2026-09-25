@@ -17,6 +17,7 @@ const showTabbar = computed(() => activeTab.value !== '');
     <van-tabbar v-if="showTabbar" :model-value="activeTab" route safe-area-inset-bottom>
       <van-tabbar-item name="home" replace to="/home" icon="wap-home-o">首页</van-tabbar-item>
       <van-tabbar-item name="forum" replace to="/forum" icon="todo-list-o">论坛</van-tabbar-item>
+      <van-tabbar-item name="chat" replace to="/chat" icon="chat-o">消息</van-tabbar-item>
       <van-tabbar-item name="profile" replace to="/profile" icon="contact">我的</van-tabbar-item>
     </van-tabbar>
   </div>

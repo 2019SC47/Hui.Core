@@ -33,12 +33,54 @@ const orgs = [
     { id: 'o-zs-1', parentId: 'o-zs', code: 'ZS-OPS', name: '舟山作业部', type: '部门', sort: 10, enabled: true, remark: null }
 ];
 
+// Core RoleDto：Id/Code/Name/Description/Enabled/FixedRoleIds[]/PermCodes[]（ASP.NET 序列化为 camelCase）
+const fixedRoles = [
+    { id: 'fr-admin', code: 'platform-admin', name: '平台管理员', description: '内置超级管理员' },
+    { id: 'fr-ops', code: 'ops-staff', name: '运维人员', description: '内置运维角色' },
+    { id: 'fr-audit', code: 'auditor', name: '审计员', description: '内置只读审计角色' }
+];
+
+const roles = [
+    {
+        id: 'r-user-mgr', code: 'user-mgr', name: '用户管理员', description: '负责账号台账与停用',
+        enabled: true, fixedRoleIds: ['fr-admin'], permCodes: ['system.user.view', 'system.user.save', 'system.user.delete']
+    },
+    {
+        id: 'r-org-mgr', code: 'org-mgr', name: '组织管理员', description: '负责组织架构维护',
+        enabled: true, fixedRoleIds: [], permCodes: ['system.org.view', 'system.org.save']
+    },
+    {
+        id: 'r-menu-mgr', code: 'menu-mgr', name: '菜单管理员', description: null,
+        enabled: true, fixedRoleIds: ['fr-ops'], permCodes: ['system.menu.view']
+    },
+    {
+        id: 'r-dict-read', code: 'dict-read', name: '字典只读', description: '只允许查看字典配置',
+        enabled: false, fixedRoleIds: ['fr-audit'], permCodes: ['system.dict.view']
+    },
+    {
+        id: 'r-log-read', code: 'log-read', name: '日志查看', description: '运维排障用',
+        enabled: true, fixedRoleIds: [], permCodes: []
+    }
+];
+
+// Core ApiActionDto 只取页面需要的字段；PermissionCode 是权限码候选清单来源
+const apiActions = [
+    { id: 'a1', name: '用户列表', controller: 'UserController', action: 'GetPagedAsync', httpMethod: 'GET', url: '/api/v1/admin/system/users', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.view', enabled: true },
+    { id: 'a2', name: '保存用户', controller: 'UserController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.save', enabled: true },
+    { id: 'a3', name: '删除用户', controller: 'UserController', action: 'DeleteAsync', httpMethod: 'DELETE', url: '/api/v1/admin/system/users/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.delete', enabled: true },
+    { id: 'a4', name: '组织列表', controller: 'OrgController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org.view', enabled: true },
+    { id: 'a5', name: '保存组织', controller: 'OrgController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org.save', enabled: true },
+    { id: 'a6', name: '菜单树', controller: 'MenuController', action: 'GetMyTreeAsync', httpMethod: 'GET', url: '/api/v1/admin/system/menus/my-tree', authType: 'Authenticated', roleCode: null, permissionCode: 'system.menu.view', enabled: true },
+    { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict.view', enabled: true }
+];
+
 const menus = [
     {
         id: 'm-sys', parentId: null, systemCode: 'extjs', code: 'system', name: '系统管理', route: 'sys',
         component: null, icon: 'x-fa fa-cog', sort: 10, visible: true, enabled: true,
         children: [
             menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
+            menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-user-shield', 20),
             menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40)
         ]
     },
@@ -135,6 +177,26 @@ function upsertUser(body) {
         state: body.state ?? 1, lastLoginAt: null, remark: body.remark ?? null
     };
     users.unshift(created);
+    return created.id;
+}
+
+function upsertRole(body) {
+    if (!body.code || !body.name) return null;
+    const dup = roles.find((r) => r.code === body.code && r.id !== body.id);
+    if (dup) return 'DUP_CODE';
+    const patch = {
+        code: body.code, name: body.name, description: body.description ?? null,
+        enabled: body.enabled ?? true,
+        fixedRoleIds: body.fixedRoleIds || [], permCodes: body.permCodes || []
+    };
+    if (body.id) {
+        const found = roles.find((r) => r.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    roles.unshift(created);
     return created.id;
 }
 
@@ -237,6 +299,29 @@ const server = http.createServer(async (req, res) => {
             if (orgs.some((o) => o.parentId === id)) return problem(res, 400, '存在下级组织，不能删除');
             orgs.splice(index, 1);
             return send(res, 204, null);
+        }
+        // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装
+        if (path === '/admin/system/roles/fixed' && req.method === 'GET') {
+            return send(res, 200, fixedRoles);
+        }
+        if (path === '/admin/system/roles' && req.method === 'GET') {
+            return send(res, 200, roles);
+        }
+        if (path === '/admin/system/roles/save' && req.method === 'POST') {
+            const id = upsertRole(await readBody(req));
+            if (id === 'DUP_CODE') return problem(res, 400, '角色编码已存在');
+            if (!id) return problem(res, 400, '角色编码与名称为必填项');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/roles/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = roles.findIndex((r) => r.id === id);
+            if (index < 0) return problem(res, 404, '角色不存在');
+            roles.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/api-actions' && req.method === 'GET') {
+            return send(res, 200, apiActions);
         }
     }
 

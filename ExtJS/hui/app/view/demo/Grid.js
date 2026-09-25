@@ -280,7 +280,7 @@ Ext.define('Hui.view.demo.Grid', {
 
         function showWin(record, readonly) {
             var isNew = !record,
-                form = buildForm(readonly),
+                form = Ext.create(buildForm(readonly)),
                 win;
 
             win = Ext.create('Ext.window.Window', {
@@ -304,12 +304,14 @@ Ext.define('Hui.view.demo.Grid', {
                 }, {
                     text: '保存',
                     handler: function () {
-                        var values = form.getForm().getValues();
+                        var values = form.getForm().getValues(),
+                            updated = form.down('[name=updated]').getValue();
 
                         if (!form.getForm().isValid()) {
                             return;
                         }
-                        values.updated = values.updated ? values.updated.toISOString() : new Date().toISOString();
+                        // getValues() 对 datefield 返回的是格式化字符串，存 ISO 必须取字段本身的 Date
+                        values.updated = (updated || new Date()).toISOString();
                         if (isNew) {
                             m_store.add(values);
                         } else {

@@ -216,7 +216,7 @@ async function onLogout(): Promise<void> {
     return;
   }
 
-  authStore.logout();
+  await authStore.logout();
   profile.value = null;
   showToast('已退出登录');
 }

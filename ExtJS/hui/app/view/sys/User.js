@@ -238,7 +238,7 @@ Ext.define('Hui.view.sys.User', {
 
         function openEditor(record) {
             var isEdit = !!record,
-                form = buildForm(isEdit),
+                form = Ext.create(buildForm(isEdit)),
                 win;
 
             win = Ext.create('Ext.window.Window', {

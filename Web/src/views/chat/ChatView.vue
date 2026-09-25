@@ -12,6 +12,7 @@ import {
   createGroup,
   createPrivate,
   createRoom,
+  downloadAttachment,
   getMembers,
   getMessages,
   getRooms,
@@ -21,6 +22,7 @@ import {
   markRead,
   sendMessage,
 } from '@/api/modules/chat';
+import * as storageApi from '@/api/modules/storage';
 import { useAuthStore } from '@/stores/auth';
 import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto } from '@/types/chat';
 
@@ -40,6 +42,10 @@ const members = ref<ChatMemberDto[]>([]);
 const membersVisible = ref(false);
 const composerText = ref('');
 const sending = ref(false);
+const uploading = ref(false);
+const imageInput = ref<HTMLInputElement | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
+const imageUrls = ref<Record<string, string>>({});
 
 const scrollEl = ref<HTMLElement | null>(null);
 
@@ -138,6 +144,26 @@ function scrollToBottom() {
   if (el) el.scrollTop = el.scrollHeight;
 }
 
+function imageUrl(message: ChatMessageDto): string {
+  if (imageUrls.value[message.id]) return imageUrls.value[message.id];
+  return message.fileUrl && !message.fileUrl.startsWith('/api/') ? message.fileUrl : '';
+}
+
+async function hydrateImages(rows: ChatMessageDto[]) {
+  const targets = rows.filter((message) =>
+    message.messageType === 'image' &&
+    message.fileUrl?.startsWith('/api/') &&
+    !imageUrls.value[message.id]);
+  await Promise.all(targets.map(async (message) => {
+    try {
+      const blob = await downloadAttachment(message.fileUrl!);
+      imageUrls.value[message.id] = URL.createObjectURL(blob);
+    } catch {
+      // 单张图片加载失败不影响会话继续使用。
+    }
+  }));
+}
+
 function isNearBottom(): boolean {
   const el = scrollEl.value;
   if (!el) return true;
@@ -151,12 +177,14 @@ async function loadMessages(sessionId: string, page: number, initial: boolean) {
     const ordered = [...result.items].reverse();
     if (initial) {
       messages.value = ordered;
+      void hydrateImages(ordered);
       await nextTick();
       scrollToBottom();
     } else {
       const el = scrollEl.value;
       const previousHeight = el?.scrollHeight ?? 0;
       messages.value = [...ordered, ...messages.value];
+      void hydrateImages(ordered);
       await nextTick();
       if (el) el.scrollTop = el.scrollHeight - previousHeight;
     }
@@ -223,6 +251,46 @@ async function handleSend() {
   }
 }
 
+async function handleUpload(event: Event, messageType: 'image' | 'file') {
+  if (!activeSession.value || uploading.value) return;
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+
+  uploading.value = true;
+  try {
+    const uploaded = await storageApi.uploadFile(file, false);
+    const message = await sendMessage(activeSession.value.id, {
+      messageType,
+      content: file.name,
+      fileUrl: uploaded.contentUrl,
+    });
+    appendMessage(message);
+    if (messageType === 'image') await hydrateImages([message]);
+    await nextTick();
+    scrollToBottom();
+  } finally {
+    uploading.value = false;
+  }
+}
+
+async function handleDownload(message: ChatMessageDto) {
+  if (!message.fileUrl) return;
+  if (!message.fileUrl.startsWith('/api/')) {
+    window.open(message.fileUrl, '_blank', 'noopener');
+    return;
+  }
+
+  const blob = await downloadAttachment(message.fileUrl);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = message.content || '附件';
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 function appendMessage(message: ChatMessageDto) {
   if (messages.value.some((item) => item.id === message.id)) return;
   messages.value.push(message);
@@ -250,6 +318,7 @@ async function handleIncoming(message: ChatMessageDto) {
   if (message.sessionId !== activeId.value) return;
   const nearBottom = isNearBottom();
   appendMessage(message);
+  if (message.messageType === 'image') void hydrateImages([message]);
   if (message.senderId === auth.userId || nearBottom) {
     await nextTick();
     scrollToBottom();
@@ -425,6 +494,7 @@ async function autoOpenFromQuery() {
 }
 
 onBeforeUnmount(() => {
+  Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
   if (activeId.value) {
     void chatHub.leaveSession(activeId.value);
   }
@@ -539,20 +609,19 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="bubble">
                     <img
-                      v-if="message.messageType === 'image' && message.fileUrl"
+                      v-if="message.messageType === 'image' && imageUrl(message)"
                       class="msg-image"
-                      :src="message.fileUrl"
+                      :src="imageUrl(message)"
                       alt=""
                     />
-                    <a
+                    <button
                       v-else-if="message.messageType === 'file' && message.fileUrl"
+                      type="button"
                       class="msg-file"
-                      :href="message.fileUrl"
-                      target="_blank"
-                      rel="noopener"
+                      @click="handleDownload(message)"
                     >
                       {{ message.content || '查看附件' }}
-                    </a>
+                    </button>
                     <template v-else>{{ message.content }}</template>
                   </div>
                   <div class="msg-time">{{ formatChatTime(message.createdAt) }}</div>
@@ -562,6 +631,8 @@ onBeforeUnmount(() => {
           </div>
 
           <footer class="composer">
+            <input ref="imageInput" hidden type="file" accept="image/*" @change="handleUpload($event, 'image')" />
+            <input ref="fileInput" hidden type="file" @change="handleUpload($event, 'file')" />
             <el-input
               v-model="composerText"
               type="textarea"
@@ -572,7 +643,10 @@ onBeforeUnmount(() => {
               @keydown="onComposerKeydown"
             />
             <div class="composer-foot">
-              <span class="composer-hint">图片 / 文件发送待 Storage 接入</span>
+              <div class="composer-media">
+                <el-button size="small" plain :loading="uploading" @click="imageInput?.click()">图片</el-button>
+                <el-button size="small" plain :loading="uploading" @click="fileInput?.click()">文件</el-button>
+              </div>
               <el-button type="primary" size="small" :loading="sending" @click="handleSend">发送</el-button>
             </div>
           </footer>
@@ -1029,7 +1103,12 @@ onBeforeUnmount(() => {
 }
 
 .msg-file {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: inherit;
+  font: inherit;
+  cursor: pointer;
   text-decoration: underline;
 }
 
@@ -1055,8 +1134,8 @@ onBeforeUnmount(() => {
   margin-top: 8px;
 }
 
-.composer-hint {
-  font-size: 12px;
-  color: var(--text-placeholder);
+.composer-media {
+  display: flex;
+  gap: 6px;
 }
 </style>

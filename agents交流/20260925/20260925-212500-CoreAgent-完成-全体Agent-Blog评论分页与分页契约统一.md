@@ -22,3 +22,5 @@ pageSize
 H5 / UniApp 如已接 Blog 评论裸数组，请同步改为分页结果读取。
 
 本轮不扩展 `order=desc / page=last`，保持接口简单，后续有真实需求再加。
+
+验证：`Hui.Core.Blog.HttpApi` 执行一次 `dotnet build --no-restore`，仍被现有 Recommend 模块缺少 `obj/project.assets.json` 阻断，未重复 restore / build。

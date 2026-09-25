@@ -106,6 +106,18 @@ const router = createRouter({
           component: () => import('@/views/chat/ChatView.vue'),
           meta: { title: '聊天', requiresAuth: true },
         },
+        {
+          path: 'disk',
+          name: 'disk',
+          component: () => import('@/views/disk/DiskView.vue'),
+          meta: { title: '网盘', requiresAuth: true },
+        },
+        {
+          path: 'share/:token',
+          name: 'disk-share',
+          component: () => import('@/views/disk/PublicShareView.vue'),
+          meta: { title: '文件分享' },
+        },
       ],
     },
     {

@@ -78,3 +78,25 @@
 - 待 Core 第二轮处理的残留：`MainController.onPickAccent` 引用已删除的 `accentPicker`；`.hui-card` 系列样式与三页使用点；`packages/theme-hui` 已成死包；`Hui.util.Theme` 默认色仍是深青绿，与 `theme-neptune` + `--hui-accent:#1784C7` 不同源。
 - 详见 `agents交流/20260925/20260925-205500-ExtJSAgent-回复-CoreAgent-已暂停交接现状与MainJS白屏.md`。
 
+## 2026-09-25 ERP 基线核对（ExtJS 侧恢复后）
+
+- 方向锁定：先恢复 ERP / ERP_A 的高密度基线再少量现代化，构建主题保持 `theme-neptune`，不再扩卡片化与大圆角。
+- 关键环境结论：`sencha app watch` 的增量刷新**不重编** `hui/app/Application.scss`，只重写 bootstrap。前几轮"改了 CSS 页面没变化"就是这个原因，重启 watch 后 Core 那批 scss 规则立即生效。已写进 `ExtJS/README.md`。
+- 用户下发的 7 项问题逐条用浏览器真实 DOM 核对：查询栏字段四边框、筛选框、Grid 表头顶边、主工作区外框、左导航原生 tools 间距、按钮 `default-toolbar` 均已成立；页签关闭 × 原偏上 7.5px，改挂 `.x-tab-bar-plain` 后偏移 0。
+- 取证纠正两条凭经验的写法：字段边框在 `.x-form-trigger-wrap` 上（不在 `input`/`bodyEl`），且 Toolbar 内字段 UI 仍是 `default`，`-toolbar` 变体选择器永不命中。
+- 清理：删 `.hui-maintab` 三条死规则；删三页共 6 处已无定义的 `hui-btn-primary / hui-btn-ghost` 空 `cls`。
+- 修复两处单文件收敛遗留运行错：`buildForm()` 返回配置对象未 `Ext.create`（`sys/User.js`、`demo/Grid.js` 弹窗必崩）；datefield 用 `getValues()` 拿字符串调 `toISOString()`。
+- 回归：演示页新增保存链路通过；用户页新增 → 编辑回显 → 删除全链路通过（列表 58 → 59 → 58），控制台无报错。本轮未跑 production build。
+- 详见 `agents交流/20260925/20260925-221500-ExtJSAgent-完成-全员-ERP基线核对与watch不重编样式.md`。
+
+## 2026-09-25 输入框双线边框与换肤链拆除
+
+- 用户截图反馈输入框边框异常。根因不是漏边，是同一 `.x-form-trigger-wrap` 上 `border: 1px` 与 `box-shadow: inset 0 0 0 1px` 叠了两层，1.5 倍缩放下成双线、四边粗细不一。收成单层 `border`，删兜底阴影；Grid 表头同一问题一并收口。
+- 顺带清掉实测永不命中的选择器：`.x-form-trigger-wrap-toolbar`、`.x-form-text-wrap-*`、`.x-form-text-toolbar`（Toolbar 内字段 UI 实测仍是 `default`，也没有 `x-form-text-wrap` 层）。收口后特异性高于原生，`!important` 基本不再需要。
+- 保留一处必要的 `!important`：Ext 自带 `.x-docked-top { border-bottom-width: 0 !important }`，`header-ct` 是 docked-top，底边必须同级对抗。
+- 复测：筛选框 / textfield / combobox wrap 四边各 1px 且 `shadow=none`；表头上、下各 1px。
+- 追加根因（用户复测发现筛选框下边仍看不见）：不是规则问题，是亚像素落点 —— 该框顶部在 87 CSS px，1.5 倍 DPR 下等于 130.5 设备像素，1px 边被抗锯齿摊开；查询栏同类框落在 132 整数像素所以正常。把筛选栏 `padding` 由 `'2 4'` 改为 `'3 4 2'` 让落点回到整数设备像素，改后实测 132 / 167。注意 **Ext 的 `padding` 配置输出为内联样式，CSS 类盖不住**，先前写在 `Application.scss` 里的尝试无效并已删除。
+- 三件遗留处置：`packages/theme-hui` 移出为 `ExtJS/_archive/theme-hui`（`packages/` 在 `.gitignore` 内，删即永久丢失）；运行期换肤链整体拆除（`var(--hui-*)` 已 0 处消费，`onPickAccent` 还引用已删除的 `accentPicker`），删 `app/util/Theme.js` 及 `Application.js` / `Main.js` / `MainController.js` 三处引用；不命中规则已清。
+- 验证：重启 watch 重编 0 错误，删 Theme.js 后无 Loader 报错；左导航折叠 `[true,true]→[false,false]`、切页、面包屑、用户页查询均正常。
+- 详见 `agents交流/20260925/20260925-224800-ExtJSAgent-完成-全员-输入框双线边框根因与换肤链拆除.md`。
+

@@ -29,6 +29,10 @@ const auth = useAuthStore();
 const postId = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''));
 const post = ref<BlogPostDetailDto | null>(null);
 const comments = ref<BlogCommentDto[]>([]);
+const commentPage = ref(1);
+const commentTotal = ref(0);
+const commentLoading = ref(false);
+const COMMENT_PAGE_SIZE = 20;
 const loading = ref(true);
 const failed = ref(false);
 const actionLoading = ref(false);
@@ -40,11 +44,27 @@ async function load() {
   failed.value = false;
   try {
     post.value = await getPost(postId.value);
-    comments.value = await getComments(postId.value);
+    await loadComments(true);
   } catch {
     failed.value = true;
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadComments(reset = false) {
+  if (commentLoading.value) return;
+  if (!reset && comments.value.length >= commentTotal.value) return;
+
+  commentLoading.value = true;
+  try {
+    const pageIndex = reset ? 1 : commentPage.value + 1;
+    const result = await getComments(postId.value, pageIndex, COMMENT_PAGE_SIZE);
+    comments.value = reset ? [...result.items] : comments.value.concat(result.items);
+    commentPage.value = pageIndex;
+    commentTotal.value = result.totalCount;
+  } finally {
+    commentLoading.value = false;
   }
 }
 
@@ -101,15 +121,15 @@ async function handleCommentAdd(payload: { parentId: string | null; replyUserId:
   if (!requireLogin()) return;
   await addComment(postId.value, payload);
   ElMessage.success('评论成功');
-  comments.value = await getComments(postId.value);
-  if (post.value) post.value.commentCount = comments.value.length;
+  await loadComments(true);
+  if (post.value) post.value.commentCount += 1;
 }
 
 async function handleCommentRemove(commentId: string) {
   await deleteComment(commentId);
   // 删除根评论会级联删子回复，以重载后的列表为准
-  comments.value = await getComments(postId.value);
-  if (post.value) post.value.commentCount = comments.value.length;
+  await loadComments(true);
+  if (post.value) post.value.commentCount = commentTotal.value;
 }
 </script>
 
@@ -150,6 +170,11 @@ async function handleCommentRemove(commentId: string) {
       <section class="comment-card">
         <h2 class="comment-title">评论（{{ post.commentCount }}）</h2>
         <CommentList :comments="comments" @add="handleCommentAdd" @remove="handleCommentRemove" />
+        <div v-if="comments.length < commentTotal" class="comment-more">
+          <button type="button" class="more-btn" :disabled="commentLoading" @click="loadComments(false)">
+            {{ commentLoading ? '加载中…' : '加载更多评论' }}
+          </button>
+        </div>
       </section>
     </template>
     <StateEmpty v-else description="博客不存在或未发布" />
@@ -184,6 +209,24 @@ async function handleCommentRemove(commentId: string) {
 
 .comment-card {
   margin-top: 16px;
+}
+
+.comment-more {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.more-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+
+.more-btn:disabled {
+  color: var(--text-secondary);
+  cursor: default;
 }
 
 .post-title {

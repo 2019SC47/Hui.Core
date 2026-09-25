@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus';
 
 import PageContainer from '@/components/PageContainer.vue';
 import { getProfile, updateProfile } from '@/api/modules/user';
+import { uploadImage } from '@/api/modules/storage';
 import { useAuthStore } from '@/stores/auth';
 
 const route = useRoute();
@@ -15,6 +16,7 @@ const routeUserId = computed(() => (typeof route.params.userId === 'string' ? ro
 
 const loading = ref(true);
 const saving = ref(false);
+const avatarUploading = ref(false);
 
 // Core PUT /profile 为全字段覆盖，未传字段会写 NULL，必须整对象提交
 const form = reactive({
@@ -69,6 +71,17 @@ async function save() {
     saving.value = false;
   }
 }
+
+async function uploadAvatar(options: { file: File }) {
+  avatarUploading.value = true;
+  try {
+    const file = await uploadImage(options.file);
+    form.avatar = file.contentUrl;
+    ElMessage.success('头像上传成功');
+  } finally {
+    avatarUploading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -80,7 +93,19 @@ async function save() {
           <el-input v-model="form.nickname" maxlength="32" placeholder="给自己起个名字" />
         </el-form-item>
         <el-form-item label="头像">
-          <el-input v-model="form.avatar" placeholder="头像图片链接（文件上传待 Storage 接入）" />
+          <div class="image-field">
+            <el-avatar v-if="form.avatar" :size="56" :src="form.avatar" />
+            <el-upload
+              :show-file-list="false"
+              accept="image/*"
+              :http-request="uploadAvatar"
+              :disabled="avatarUploading"
+            >
+              <el-button :loading="avatarUploading">上传头像</el-button>
+            </el-upload>
+            <el-input v-model="form.avatar" placeholder="或填写头像图片链接" />
+            <el-button v-if="form.avatar" @click="form.avatar = ''">清除</el-button>
+          </div>
         </el-form-item>
         <el-form-item label="生日">
           <el-date-picker
@@ -117,5 +142,16 @@ async function save() {
   margin: 0 0 20px;
   font-size: 20px;
   color: var(--text-primary);
+}
+
+.image-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.image-field :deep(.el-input) {
+  flex: 1;
 }
 </style>

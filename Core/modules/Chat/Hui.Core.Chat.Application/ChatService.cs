@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
 using Hui.Core.Social.Entities;
+using Hui.Core.Storage.Files;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -14,8 +15,11 @@ public sealed class ChatService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     IChatNotifier notifier,
-    IChatPresenceTracker presence) : ITransientDependency
+    IChatPresenceTracker presence,
+    StorageService storageService) : ITransientDependency
 {
+    private const string ChatMessageFileBizType = "chat-message";
+
     public async Task<List<ChatSessionDto>> GetSessionsAsync(Guid userId)
     {
         var memberships = await db.Queryable<ChatMember>()
@@ -316,10 +320,32 @@ public sealed class ChatService(
             CreatedAt = DateTime.UtcNow
         };
 
+        Guid? storageFileId = null;
+        if (input.MessageType != ChatMessageTypes.Text && TryGetStorageFileId(message.FileUrl, out var parsedFileId))
+        {
+            var file = await storageService.GetFileAsync(parsedFileId);
+            if (file.CreatedBy != userId)
+            {
+                throw new UserFriendlyException("只能发送自己上传的文件。");
+            }
+            storageFileId = parsedFileId;
+        }
+
         await unitOfWork.BeginAsync();
         try
         {
             await db.Insertable(message).ExecuteCommandAsync();
+            if (storageFileId.HasValue)
+            {
+                await storageService.AttachAsync(new AttachFileInput
+                {
+                    FileId = storageFileId.Value,
+                    BizType = ChatMessageFileBizType,
+                    BizId = sessionId,
+                    BizSubId = message.Id,
+                    DisplayName = input.Content
+                }, userId);
+            }
             await db.Updateable<ChatSession>()
                 .SetColumns(x => new ChatSession
                 {
@@ -353,6 +379,32 @@ public sealed class ChatService(
         var dto = (await FillMessageUsersAsync([message]))[0];
         await notifier.MessageCreatedAsync(dto);
         return dto;
+    }
+
+    public async Task<ChatAttachmentContent> OpenAttachmentAsync(Guid sessionId, Guid messageId, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        var message = await db.Queryable<ChatMessage>()
+            .Where(x => x.Id == messageId && x.SessionId == sessionId)
+            .FirstAsync();
+        if (message == null || !TryGetStorageFileId(message.FileUrl, out var fileId))
+        {
+            throw new UserFriendlyException("附件不存在。");
+        }
+
+        var relation = (await storageService.GetRelationsAsync(ChatMessageFileBizType, sessionId, messageId))
+            .FirstOrDefault(x => x.FileId == fileId);
+        if (relation?.File == null)
+        {
+            throw new UserFriendlyException("附件关联不存在。");
+        }
+
+        var file = await storageService.GetFileAsync(fileId);
+        var stream = await storageService.OpenReadAsync(file);
+        return new ChatAttachmentContent(
+            stream,
+            relation.File.ContentType ?? "application/octet-stream",
+            relation.File.OriginalName);
     }
 
     public async Task MarkReadAsync(Guid sessionId, Guid messageId, Guid userId)
@@ -573,8 +625,29 @@ public sealed class ChatService(
         SenderAvatar = senderAvatar,
         MessageType = message.MessageType,
         Content = message.Content,
-        FileUrl = message.FileUrl,
+        FileUrl = TryGetStorageFileId(message.FileUrl, out _)
+            ? $"/api/v1/chat/sessions/{message.SessionId}/messages/{message.Id}/file"
+            : message.FileUrl,
         ReplyMessageId = message.ReplyMessageId,
         CreatedAt = message.CreatedAt
     };
+
+    private static bool TryGetStorageFileId(string? fileUrl, out Guid fileId)
+    {
+        fileId = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(fileUrl)) return false;
+
+        const string prefix = "/api/v1/storage/files/";
+        const string suffix = "/content";
+        if (!fileUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+            !fileUrl.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var value = fileUrl[prefix.Length..^suffix.Length];
+        return Guid.TryParse(value, out fileId);
+    }
 }
+
+public sealed record ChatAttachmentContent(Stream Stream, string ContentType, string FileName);

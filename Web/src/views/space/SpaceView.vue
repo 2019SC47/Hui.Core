@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
+import FollowListDialog from '@/components/FollowListDialog.vue';
 import CommentList from '@/components/CommentList.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import Pagination from '@/components/Pagination.vue';
@@ -21,12 +22,14 @@ import {
   savePost,
   toggleLike,
 } from '@/api/modules/space';
+import * as socialApi from '@/api/modules/social';
 import { getProfile, getUsersBatch } from '@/api/modules/user';
 import { useAuthStore } from '@/stores/auth';
 import { formatCount, formatRelativeTime } from '@/utils/format';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
 import type { SpaceCommentDto, SpacePostDto } from '@/types/space';
+import type { FollowStatsDto, FollowStateDto } from '@/types/social';
 import type { UserBriefDto, UserProfileDto } from '@/types/user';
 
 const PAGE_SIZE = 10;
@@ -77,8 +80,69 @@ function goEditProfile() {
   router.push(`/space/${routeUserId.value}/edit`);
 }
 
-function handleFollow() {
-  ElMessage.info('「关注」为演示能力，好友关系待后续接入');
+// ---- 关注 ----
+const followStats = ref<FollowStatsDto | null>(null);
+const followState = ref<FollowStateDto | null>(null);
+const followSubmitting = ref(false);
+const followDialogVisible = ref(false);
+const followDialogType = ref<'following' | 'followers'>('following');
+
+const following = computed(() => followState.value?.isFollowing ?? false);
+
+// 统计匿名可读，关注状态需登录；任一项失败都不影响资料卡展示
+async function loadFollowInfo() {
+  followStats.value = null;
+  followState.value = null;
+  try {
+    followStats.value = await socialApi.getFollowStats(routeUserId.value);
+  } catch {
+    followStats.value = null;
+  }
+  if (!auth.isLogin) return;
+  try {
+    followState.value = await socialApi.getFollowState(routeUserId.value);
+  } catch {
+    followState.value = null;
+  }
+}
+
+function openFollowList(type: 'following' | 'followers') {
+  followDialogType.value = type;
+  followDialogVisible.value = true;
+}
+
+async function handleFollow() {
+  if (followSubmitting.value) return;
+  if (!requireLogin()) return;
+  followSubmitting.value = true;
+  try {
+    if (following.value) {
+      await socialApi.unfollow(routeUserId.value);
+      ElMessage.success('已取消关注');
+    } else {
+      await socialApi.follow(routeUserId.value);
+      ElMessage.success('关注成功');
+    }
+    await loadFollowInfo();
+  } finally {
+    followSubmitting.value = false;
+  }
+}
+
+async function handleBlock() {
+  if (!requireLogin()) return;
+  try {
+    await ElMessageBox.confirm('拉黑后会解除双方的关注关系，确定拉黑该用户吗？', '拉黑用户', {
+      type: 'warning',
+      confirmButtonText: '拉黑',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  await socialApi.block(routeUserId.value);
+  ElMessage.success('已拉黑');
+  await loadFollowInfo();
 }
 
 // ---- Tab 调度 ----
@@ -122,6 +186,9 @@ const likedMap = ref<Record<string, boolean>>({});
 const expandedPostId = ref('');
 const commentsByPost = ref<Record<string, SpaceCommentDto[]>>({});
 const commentsLoading = ref<Record<string, boolean>>({});
+const COMMENT_PAGE_SIZE = 20;
+const commentPages = ref<Record<string, number>>({});
+const commentTotals = ref<Record<string, number>>({});
 
 async function loadPosts(pageIndex: number) {
   postsLoading.value = true;
@@ -210,10 +277,17 @@ async function toggleComments(post: SpacePostDto) {
   }
 }
 
-async function loadComments(postId: string) {
+async function loadComments(postId: string, reset = true) {
+  if (commentsLoading.value[postId]) return;
+
   commentsLoading.value[postId] = true;
   try {
-    commentsByPost.value[postId] = await getComments(postId);
+    const pageIndex = reset ? 1 : (commentPages.value[postId] ?? 1) + 1;
+    const result = await getComments(postId, pageIndex, COMMENT_PAGE_SIZE);
+    const loaded = commentsByPost.value[postId] ?? [];
+    commentsByPost.value[postId] = reset ? [...result.items] : loaded.concat(result.items);
+    commentPages.value[postId] = pageIndex;
+    commentTotals.value[postId] = result.totalCount;
   } finally {
     commentsLoading.value[postId] = false;
   }
@@ -223,17 +297,20 @@ async function handleCommentAdd(postId: string, payload: { parentId: string | nu
   if (!requireLogin()) return;
   await addComment(postId, payload);
   ElMessage.success('评论成功');
-  commentsByPost.value[postId] = await getComments(postId);
-  const post = posts.value.find((item) => item.id === postId);
-  if (post) post.commentCount = commentsByPost.value[postId].length;
+  await loadComments(postId);
+  syncCommentCount(postId);
 }
 
 async function handleCommentRemove(postId: string, commentId: string) {
   await deleteComment(commentId);
-  // 删除根评论会级联删子回复，以重载后的列表为准
-  commentsByPost.value[postId] = await getComments(postId);
+  // 删除根评论会级联删子回复，以重载后的总数为准
+  await loadComments(postId);
+  syncCommentCount(postId);
+}
+
+function syncCommentCount(postId: string) {
   const post = posts.value.find((item) => item.id === postId);
-  if (post) post.commentCount = commentsByPost.value[postId].length;
+  if (post) post.commentCount = commentTotals.value[postId] ?? 0;
 }
 
 // ---- 博客 ----
@@ -289,11 +366,21 @@ function resetAndLoad() {
   loadedTabs.add(activeTab.value);
   expandedPostId.value = '';
   commentsByPost.value = {};
+  commentPages.value = {};
+  commentTotals.value = {};
   loadProfile();
+  loadFollowInfo();
   loadTab(activeTab.value);
 }
 
 watch(routeUserId, resetAndLoad);
+
+// 列表内取消关注后刷新资料卡统计
+watch(followDialogVisible, (opened) => {
+  if (!opened) {
+    loadFollowInfo();
+  }
+});
 
 onMounted(resetAndLoad);
 </script>
@@ -310,10 +397,36 @@ onMounted(resetAndLoad);
           <h1 class="profile-name">{{ displayName }}</h1>
           <p v-if="accountText" class="profile-account">账号：{{ accountText }}</p>
           <p class="profile-bio">{{ bioText || '这个人很懒，什么都没写' }}</p>
+          <div v-if="followStats" class="profile-stats">
+            <button type="button" class="stat-btn" @click="openFollowList('following')">
+              关注 {{ formatCount(followStats.followingCount) }}
+            </button>
+            <button type="button" class="stat-btn" @click="openFollowList('followers')">
+              粉丝 {{ formatCount(followStats.followerCount) }}
+            </button>
+            <span v-if="!isSelf && following" class="stat-flag">已关注</span>
+            <span v-else-if="!isSelf && followState?.isFollowedBy" class="stat-flag">关注了你</span>
+          </div>
         </div>
         <div class="profile-actions">
           <el-button v-if="isSelf" @click="goEditProfile">编辑资料</el-button>
-          <el-button v-else type="primary" @click="handleFollow">+ 关注</el-button>
+          <template v-else>
+            <el-button
+              :type="following ? 'default' : 'primary'"
+              :loading="followSubmitting"
+              @click="handleFollow"
+            >
+              {{ following ? '已关注' : '+ 关注' }}
+            </el-button>
+            <el-dropdown trigger="click" @command="handleBlock">
+              <el-button class="more-action">···</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="block">拉黑用户</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
         </div>
       </section>
 
@@ -380,12 +493,16 @@ onMounted(resetAndLoad);
               </div>
               <div v-if="expandedPostId === post.id" class="post-comment-area">
                 <StateLoading v-if="commentsLoading[post.id]" :rows="2" />
-                <CommentList
-                  v-else
-                  :comments="commentsByPost[post.id] ?? []"
-                  @add="(payload) => handleCommentAdd(post.id, payload)"
-                  @remove="(commentId) => handleCommentRemove(post.id, commentId)"
-                />
+                <template v-else>
+                  <CommentList
+                    :comments="commentsByPost[post.id] ?? []"
+                    @add="(payload) => handleCommentAdd(post.id, payload)"
+                    @remove="(commentId) => handleCommentRemove(post.id, commentId)"
+                  />
+                  <div v-if="(commentsByPost[post.id] ?? []).length < (commentTotals[post.id] ?? 0)" class="comment-more">
+                    <button type="button" class="more-btn" @click="loadComments(post.id, false)">加载更多评论</button>
+                  </div>
+                </template>
               </div>
             </article>
             <Pagination
@@ -467,6 +584,12 @@ onMounted(resetAndLoad);
           <StateEmpty description="演示占位：收藏聚合接口未提供（agents交流/20260925-141200 需求③）" />
         </el-tab-pane>
       </el-tabs>
+
+      <FollowListDialog
+        v-model:visible="followDialogVisible"
+        :user-id="routeUserId"
+        :type="followDialogType"
+      />
     </template>
   </PageContainer>
 </template>
@@ -523,8 +646,46 @@ onMounted(resetAndLoad);
   color: var(--text-regular);
 }
 
+.profile-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.stat-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--text-regular);
+  cursor: pointer;
+}
+
+.stat-btn:hover {
+  color: var(--el-color-primary);
+}
+
+.stat-flag {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--el-color-primary);
+}
+
 .profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.more-action {
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 .space-tabs {
@@ -691,6 +852,19 @@ onMounted(resetAndLoad);
   margin-top: 12px;
   padding-top: 4px;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.comment-more {
+  padding: 12px 0 0;
+  text-align: center;
+}
+
+.more-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  cursor: pointer;
 }
 
 .blog-list {

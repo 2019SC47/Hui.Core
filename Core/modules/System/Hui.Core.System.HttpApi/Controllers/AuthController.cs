@@ -28,5 +28,41 @@ public class AuthController(AuthService authService) : AbpControllerBase
         var token = await authService.RefreshAsync(input.RefreshToken);
         return token == null ? Unauthorized() : Ok(token);
     }
+
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    public async Task<IActionResult> LogoutAsync(RefreshTokenInput input)
+    {
+        await authService.RevokeRefreshTokenAsync(input.RefreshToken);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public ActionResult<AuthMeDto> GetMe()
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(new AuthMeDto
+        {
+            UserId = userId.Value,
+            Account = User.FindFirst("Account")?.Value ?? string.Empty,
+            Platform = User.FindFirst("Platform")?.Value ?? "public",
+            EmployeeId = TryGetGuidClaim("EmployeeId"),
+            OrgId = TryGetGuidClaim("OrgId"),
+            TopDeptId = TryGetGuidClaim("TopDeptId"),
+            DeptId = TryGetGuidClaim("DeptId")
+        });
+    }
+
+    private Guid? TryGetGuidClaim(string type)
+    {
+        var value = User.FindFirst(type)?.Value;
+        return Guid.TryParse(value, out var id) ? id : null;
+    }
 }
 

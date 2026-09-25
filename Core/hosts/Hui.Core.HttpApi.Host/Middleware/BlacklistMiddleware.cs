@@ -36,6 +36,6 @@ public sealed class BlacklistMiddleware(RequestDelegate next)
             title = "访问已被禁止",
             status = StatusCodes.Status403Forbidden,
             detail = "当前账号或网络地址已被平台限制访问。"
-        }, contentType: "application/problem+json");
+        });
     }
 }

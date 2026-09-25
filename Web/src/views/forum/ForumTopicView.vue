@@ -36,6 +36,10 @@ const actionLoading = ref(false);
 const submitting = ref(false);
 const replyContent = ref('');
 const replyTarget = ref<ForumReplyDto | null>(null);
+const REPLY_PAGE_SIZE = 20;
+const replyPage = ref(1);
+const replyTotal = ref(0);
+const replyLoading = ref(false);
 
 const boardName = computed(() => boards.value.find((b) => b.id === topic.value?.boardId)?.name ?? '');
 
@@ -56,11 +60,27 @@ async function load() {
       boards.value = [];
     }
     topic.value = await getTopic(topicId.value);
-    replies.value = await getReplies(topicId.value);
+    await loadReplies(true);
   } catch {
     loadFailed.value = true;
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadReplies(reset = false) {
+  if (replyLoading.value) return;
+  if (!reset && replies.value.length >= replyTotal.value) return;
+
+  replyLoading.value = true;
+  try {
+    const pageIndex = reset ? 1 : replyPage.value + 1;
+    const result = await getReplies(topicId.value, pageIndex, REPLY_PAGE_SIZE);
+    replies.value = reset ? [...result.items] : replies.value.concat(result.items);
+    replyPage.value = pageIndex;
+    replyTotal.value = result.totalCount;
+  } finally {
+    replyLoading.value = false;
   }
 }
 
@@ -139,8 +159,8 @@ async function submitReply() {
     ElMessage.success('回复成功');
     replyContent.value = '';
     replyTarget.value = null;
-    replies.value = await getReplies(topic.value.id);
-    topic.value.replyCount = replies.value.length;
+    await loadReplies(true);
+    topic.value.replyCount = replyTotal.value;
   } finally {
     submitting.value = false;
   }
@@ -260,6 +280,12 @@ async function handleDeleteReply(reply: ForumReplyDto) {
             </div>
           </li>
         </ul>
+
+        <div v-if="replies.length < replyTotal" class="reply-more">
+          <button type="button" class="more-btn" :disabled="replyLoading" @click="loadReplies(false)">
+            {{ replyLoading ? '加载中…' : '加载更多回复' }}
+          </button>
+        </div>
 
         <div v-if="topic.status === 3" class="reply-closed">主题已关闭，禁止回复</div>
         <div v-else class="reply-editor">
@@ -481,6 +507,24 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   margin-top: 6px;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.reply-more {
+  padding: 16px 0 0;
+  text-align: center;
+}
+
+.more-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+
+.more-btn:disabled {
+  color: var(--text-secondary);
+  cursor: default;
 }
 
 .reply-closed {

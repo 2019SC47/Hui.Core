@@ -107,11 +107,14 @@
 - [ ] 等 Core 提供注销 / 撤销 Refresh Token 接口后补真实退出。
 - [ ] 微信登录（`sys_user_other_account`）接口确定后补小程序端入口。
 - [ ] 正文 Markdown 渲染。
-- [ ] Chat 服务端已就绪，评估 UniApp 是否接入 SignalR。
+- [x] Chat HTTP 基础版已接入：TabBar 增加“消息”，支持会话、联系人私聊、好友多选建群、公开聊天室分页/加入、历史消息分页、文本发送与已读上报。
+- [ ] Chat SignalR 实时推送、图片/文件消息后续增强；当前先保留 HTTP 可用链路。
 - [ ] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
-- [ ] Core 答复 Blog 评论是否同步分页（Forum / Space 已分页，Blog 仍是裸数组）、分页文档 `total` 与源码 `totalCount` 的措辞统一、以及能否提供「取最后 N 条回复 / 评论」直达最新页的能力后再调整。
+- [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
+- [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
+- [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
 - [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
 - [ ] 联系人分组与拉黑目前没有用户端入口，`GET /friends?groupId=` 过滤也因此未使用；等确定交互后再补页面。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
-- [ ] 网盘 / 聊天文件等非展示类文件，等 Core 给出用户端私有文件读取方式后再接。
+- [ ] 网盘前端尚未接；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。

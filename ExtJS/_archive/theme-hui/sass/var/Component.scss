@@ -1,0 +1,85 @@
+// 派生主题的 var 文件在 theme-triton 之后加载，这里覆盖才会生效。
+// 基色的派生量（tint/shade）在 Triton 里由 $base-color 计算，改基色后必须一并重算，否则会出现两套色阶。
+// classic 主题的圆角/阴影没有 Sass 变量（$button-border-radius 只在 modern 存在），那部分放 app 的 CSS 覆盖层。
+
+$font-family: dynamic('segoe ui, microsoft yahei, pingfang sc, noto sans cjk sc, hiragino sans gb, arial, sans-serif');
+$font-size: dynamic(13px);
+$font-weight: dynamic(400);
+$font-weight-bold: dynamic(600);
+
+$base-color: dynamic($hui-brand);
+$base-highlight-color: dynamic($hui-brand-tint-12);
+$base-light-color: dynamic($hui-brand-tint-88);
+$base-dark-color: dynamic($hui-brand-shade);
+
+$neutral-color: dynamic($hui-line);
+$neutral-light-color: dynamic(#F7F9FA);
+$neutral-highlight-color: dynamic(#EEF1F3);
+$neutral-medium-dark-color: dynamic(#C3CAD1);
+$neutral-dark-color: dynamic(#A7B0B8);
+
+$color: dynamic($hui-ink);
+$highlight-color: dynamic($hui-ink-secondary);
+
+// Tab：浅色轨道 + 白底激活页签
+$tabbar-base-color: dynamic($hui-surface-raise);
+$tabbar-strip-height: dynamic(0);
+$tabbar-padding: dynamic(6px 8px 0 8px);
+$tab-color: dynamic($hui-ink-muted);
+$tab-color-active: dynamic($hui-ink);
+$tab-base-color: dynamic(transparent);
+$tab-base-color-active: dynamic($hui-surface);
+$tab-padding: dynamic(9px 12px);
+$tab-glyph-opacity: dynamic(.85);
+
+// Grid 表头：浅灰底、次级字色、去 Triton 的蓝色渐变
+$grid-header-background-color: dynamic($hui-surface-head);
+$grid-header-over-background-color: dynamic($hui-surface-head);
+$grid-header-border-color: dynamic($hui-line);
+$grid-header-padding: dynamic(10px 12px);
+$grid-column-header-font-size: dynamic(13px);
+$grid-column-header-color: dynamic($hui-ink-secondary);
+
+// Grid 表体：行高更松、分隔线更浅、hover 与选中走主色浅阶
+$grid-row-cell-font-size: dynamic(13px);
+$grid-cell-inner-padding: dynamic(10px 12px 9px);
+$grid-row-cell-border-color: dynamic(#F0F2F5);
+$grid-row-cell-alt-background-color: dynamic(#FAFBFC);
+$grid-row-cell-over-background-color: dynamic(mix(#fff, $hui-brand, 96%));
+$grid-row-cell-selected-background-color: dynamic($hui-brand-tint-88);
+$grid-row-cell-selected-border-color: dynamic(mix(#fff, $hui-brand, 80%));
+$grid-cell-selected-background-color: dynamic($hui-brand-tint-88);
+$grid-body-border-width: dynamic(0);
+$tree-glyph-color: dynamic($hui-brand);
+$tree-icon-spacing: dynamic(8px);
+$tree-elbow-spacing: dynamic(6px);
+
+// 表单
+$form-field-height: dynamic(32px);
+$form-toolbar-field-height: dynamic(32px);
+$form-field-padding: dynamic(5px 10px 4px);
+$form-field-font-size: dynamic(13px);
+$form-field-border-color: dynamic($hui-line);
+$form-field-focus-border-color: dynamic($hui-brand);
+$form-item-margin-bottom: dynamic(14px);
+$form-trigger-glyph-color: dynamic($hui-ink-muted);
+
+// 按钮：默认与工具条按钮统一成白底描边，主按钮由 .hui-btn-primary 接管
+$button-default-color: dynamic($hui-ink-secondary);
+$button-default-base-color: dynamic($hui-surface);
+$button-toolbar-color: dynamic($hui-ink-secondary);
+
+// 工具条 / 面板 / 菜单
+$toolbar-background-color: dynamic($hui-surface);
+$toolbar-border-color: dynamic($hui-line);
+$toolbar-footer-background-color: dynamic($hui-surface);
+$panel-border-color: dynamic($hui-line);
+$panel-body-border-color: dynamic($hui-line);
+$panel-header-background-color: dynamic($hui-surface);
+$panel-header-color: dynamic($hui-ink);
+$panel-header-font-size: dynamic(15px);
+$panel-header-padding: dynamic(10px 14px);
+$panel-header-font-weight: dynamic(600);
+$menu-item-active-background-color: dynamic(mix(#fff, $hui-brand, 90%));
+$menu-item-active-text-color: dynamic($hui-brand);
+$menu-item-height: dynamic(30px);

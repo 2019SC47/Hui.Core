@@ -1,0 +1,26 @@
+// Hui 品牌令牌（etc 块最先求值，供 var/*.scss 与 app 样式共用）。
+// 组件变量覆盖放在 sass/var/Component.scss：派生主题的 var 文件在父主题 theme-triton 之后加载，
+// 覆盖才生效；写在 etc 里会被父主题的 dynamic() 赋值盖掉（已实测）。
+
+$hui-brand: #1668DC;          // 主强调色：管理端蓝，与示例图主按钮/链接/选中态同调
+$hui-ink: #26323F;            // 主文本
+$hui-ink-secondary: #596273;  // 次级文本 / 表头
+$hui-ink-muted: #8A94A3;      // 辅助说明
+$hui-line: #E5E8EC;           // 边框 / 分隔
+$hui-surface: #FFFFFF;        // 面板表面
+$hui-surface-app: #F5F7FA;    // 应用底（卡片之间露出的底色）
+$hui-surface-raise: #F5F7FA;  // Tab 条 / 工具区底
+$hui-surface-head: #FAFBFC;   // 表头底
+$hui-success: #2E9E5B;
+$hui-warning: #C8891B;
+$hui-danger: #C0392B;
+
+$hui-brand-tint-12: mix(#fff, $hui-brand, 12%);
+$hui-brand-tint-88: mix(#fff, $hui-brand, 88%);
+$hui-brand-shade: mix(#000, $hui-brand, 18%);
+
+// 卡片圆角与投影：示例图是"浅灰底 + 白色圆角卡"的两段式布局
+$hui-radius: 8px;
+$hui-radius-sm: 4px;
+$hui-card-shadow: 0 1px 2px rgba(31, 45, 61, .06);
+$hui-gap: 12px;

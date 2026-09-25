@@ -11,18 +11,6 @@ Ext.define('Hui.view.main.MainController', {
         Hui.getApplication().showLogin();
     },
 
-    onPickAccent: function (event, target) {
-        var key = target && target.getAttribute && target.getAttribute('data-accent'),
-            palette;
-
-        if (!key) {
-            return;
-        }
-        palette = Hui.util.Theme.apply(key);
-        this.lookupReference('accentPicker').setHtml(Hui.util.Theme.getSwatchHtml());
-        Ext.toast('主色已切换为' + palette.name);
-    },
-
     init: function () {
         var me = this;
 
@@ -118,6 +106,46 @@ Ext.define('Hui.view.main.MainController', {
         if (record.isLeaf()) {
             this.openMenu(record.get('menu'));
         }
+    },
+
+    // 每次打开重建菜单，避免 checked 与 localStorage 里的偏好不同步
+    onThemeMenu: function (button) {
+        var me = this,
+            prefs = Hui.util.Theme.getPrefs(),
+            items = [{
+                text: '暗色模式',
+                checkedItem: true,
+                checked: prefs.dark,
+                handler: function (item) {
+                    item.setChecked(!item.checked, true);
+                    Hui.util.Theme.toggleDark();
+                }
+            }, '-'];
+
+        Ext.each(Hui.util.Theme.palettes, function (palette) {
+            items.push({
+                text: palette.name,
+                group: 'hui-accent',
+                checkedItem: true,
+                checked: palette.key === prefs.accent,
+                handler: function () {
+                    Hui.util.Theme.setAccent(palette.key);
+                }
+            });
+        });
+
+        Ext.destroy(me.themeMenu);
+        me.themeMenu = Ext.create('Ext.menu.Menu', {items: items});
+        me.themeMenu.showBy(button);
+    },
+
+    // 折叠/展开挂在 west panel 的 header tool 上，callback 的宿主已不是树本身，要显式取 reference
+    onCollapseMenuAll: function () {
+        this.lookupReference('menuTree').collapseAll();
+    },
+
+    onExpandMenuAll: function () {
+        this.lookupReference('menuTree').expandAll();
     },
 
     onMenuFilter: function (field, value) {

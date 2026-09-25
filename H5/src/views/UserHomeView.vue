@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
 import * as forumApi from '@/api/modules/forum';
@@ -17,6 +17,7 @@ import type { ForumTopicDto } from '@/types/forum';
 import type { SpacePostDto } from '@/types/space';
 
 const route = useRoute();
+const router = useRouter();
 const requireLogin = useRequireLogin();
 const auth = useAuthStore();
 const authors = useAuthorStore();
@@ -75,6 +76,13 @@ async function toggleFollow() {
     followBusy.value = false;
   }
 }
+
+function openFollowList(type: 'following' | 'followers') {
+  void router.push({
+    name: 'user-follow-list',
+    params: { userId, type },
+  });
+}
 </script>
 
 <template>
@@ -109,8 +117,12 @@ async function toggleFollow() {
     </header>
 
     <div v-if="stats" class="user-stats">
-      <span><b>{{ stats.followingCount }}</b> 关注</span>
-      <span><b>{{ stats.followerCount }}</b> 粉丝</span>
+      <button type="button" class="user-stat" @click="openFollowList('following')">
+        <b>{{ stats.followingCount }}</b> 关注
+      </button>
+      <button type="button" class="user-stat" @click="openFollowList('followers')">
+        <b>{{ stats.followerCount }}</b> 粉丝
+      </button>
     </div>
 
     <van-tabs v-model:active="activeTab" shrink line-width="20">
@@ -232,6 +244,14 @@ async function toggleFollow() {
   padding: 0 16px 16px;
   color: var(--h5-text-secondary);
   font-size: 13px;
+}
+
+.user-stat {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .user-stats b {

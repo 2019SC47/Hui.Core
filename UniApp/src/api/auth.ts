@@ -11,3 +11,12 @@ export interface LoginInput {
 export function login(input: LoginInput): Promise<AuthTokens> {
   return request<AuthTokens>({ url: API_PATHS.login, method: 'POST', data: { ...input }, anonymous: true });
 }
+
+export function logout(refreshToken: string): Promise<void> {
+  return request<void>({
+    url: API_PATHS.logout,
+    method: 'POST',
+    data: { refreshToken },
+    anonymous: true,
+  });
+}

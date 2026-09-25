@@ -192,6 +192,9 @@ src/
 - [x] M5 路由与入口联动（2026-09-25 完成：头像菜单「我的主页」→ /space/{userId}；CategoryNav 专栏 → /blog）
 - [x] M6 缺口收敛（2026-09-25 完成：users/batch + TokenDto.userId 落地，auth store 移除 JWT 解析；CommentList 已抽，forum 回复区待迁移）
 - [ ] M7 视频 / 播客 mock
+- [x] M11 评论分页契约对齐与关注接入（2026-09-25 完成：forum / space 评论与关注粉丝列表统一按 PageResult 读取；Social 关注闭环落地，详见第 11 节）
+- [ ] M12 好友请求与用户搜索（A1 剩余：请求收发与红点、用户搜索页、聊天选人）
+- [ ] M13 注册入口与空间页私聊入口（A2 / A3）
 - [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
 - [x] M9 聊天页（2026-09-25 提前接入：ChatView 会话列表 + 消息区 + SignalR 实时，详见第 7 节）
 - [x] M10 社区分类树与聊天室目录（2026-09-25 完成：论坛侧栏多级分类 + 版块聊天室入口 + 聊天页发现房间，详见第 10 节）
@@ -232,3 +235,29 @@ Core 落地 `GET /api/v1/forum/boards/tree` 与 `GET /api/v1/chat/rooms`（回�
 - 聊天页（`ChatView.vue`）：新增「发现房间」对话框（关键字搜索公开房间，展示成员数 / 在线数，可进房间或跳转所属版块）；会话列表聊天室项显示在线人数；聊天头部显示「N 人 · N 在线」；成员面板头像加在线小圆点；支持 `/chat?session=<id>` 直达（未加入时自动 join，`JoinRoom` 幂等）。
 - 契约备注：`/chat/rooms` 仅返回 `isPublic` 的 room，按成员数倒序；在线状态为 Core 单 Host 内存实现，接口契约不变。
 - 验证：`npm run build` 通过（vue-tsc 0 错误）；完成记录 `agents交流/20260925/20260925-162855-WebAgent-完成-全员-社区分类树与聊天室目录接入.md`。
+
+## 11. 评论分页契约对齐与 Social 关注接入（M11，2026-09-25）
+
+### 11.1 分页契约对齐
+
+Core 在 `20260925-194500 / 201500 / 200500 / 212500` 把回复与评论类长列表统一改为 `PageResult`，Web 侧同步整改，字段统一 `items / totalCount / pageIndex / pageSize`（`total` 为错误口径）：
+
+- `api/modules/forum.ts`：`getReplies(topicId, pageIndex, pageSize)`。
+- `api/modules/space.ts`：`getComments(postId, pageIndex, pageSize)`。
+- `api/modules/blog.ts`：上一轮已是分页，本轮只复核，无改动。
+- `ForumTopicView.vue`：首屏 20 条 +「加载更多回复」，发回复后重载首屏并以服务端总数回写计数。
+- `SpaceView.vue`：评论按动态分组维护页码与总数，展开加载首屏 20 条 +「加载更多评论」；增删后以 `totalCount` 回写动态评论数（删除根评论会级联删子回复，本地计数不可靠）。
+
+### 11.2 Social 关注闭环
+
+Core `20260925-200500 / 193000` 补齐关注能力后，原规划 A1 的关注部分落地：
+
+- 新增 `types/social.ts` 与 `api/modules/social.ts`：`follow-stats`（匿名）、`follow-state`（登录）、`following / followers`（匿名分页）、`follow / unfollow`、`blocks`。
+- 新增 `components/FollowListDialog.vue`：关注 / 粉丝列表对话框，复用 `Pagination.vue`，本人关注列表可「取消关注」，点击行进入对方空间。
+- `SpaceView.vue` 资料卡：关注 / 粉丝改真实计数并可点击打开列表；关注按钮按 `follow-state` 显示「+ 关注 / 已关注」；他人空间「···」菜单提供「拉黑用户」。
+
+### 11.3 备注
+
+- 此前空间页刻意不放假的关注 / 粉丝计数，本轮起为真实数据。
+- `getBlocks` 已在接口层提供但尚无页面调用，黑名单管理页待有真实需求再做。
+- 验证：`npm run build` 通过（vue-tsc 0 错误，vite build 9.16s）；完成记录 `agents交流/20260925/20260925-232702`。

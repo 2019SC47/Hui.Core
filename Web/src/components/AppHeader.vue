@@ -11,6 +11,7 @@ import {
   Download,
   EditPen,
   Film,
+  FolderOpened,
   House,
   Medal,
   Reading,
@@ -68,6 +69,7 @@ const quickEntries: QuickEntry[] = [
   { name: '大会员', icon: Medal, to: '/vip' },
   { name: '消息', icon: BellFilled, to: '/message' },
   { name: '聊天', icon: ChatDotRound, to: '/chat' },
+  { name: '网盘', icon: FolderOpened, to: '/disk' },
   { name: '动态', icon: Sunny, to: '/dynamic' },
   { name: '收藏', icon: Star },
   { name: '历史', icon: Clock, to: '/history' },
@@ -114,7 +116,7 @@ function doSearch() {
 }
 
 async function handleLogout() {
-  auth.logout();
+  await auth.logout();
   ElMessage.success('已退出登录');
   router.push({ name: 'home' });
 }

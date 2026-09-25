@@ -102,6 +102,8 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 
 - `POST /api/v1/auth/login`：账号密码登录。
 - `POST /api/v1/auth/refresh`：使用 Refresh Token 换取一组新 Token。
+- `POST /api/v1/auth/logout`：撤销指定 Refresh Token，幂等；Access Token 按短有效期自然失效。
+- `GET /api/v1/auth/me`：读取当前 JWT 会话上下文，不额外查用户表。
 - 登录账号支持 `sys_user.account` 或 `sys_user.login_name`。
 - Access Token 默认 30 分钟，由 `Jwt:AccessTokenMinutes` 配置。
 - Refresh Token 默认 30 天，由 `Jwt:RefreshTokenDays` 配置。
@@ -111,4 +113,18 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 - JWT 必须校验签名、Issuer、Audience 和有效期。
 
 JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / 环境变量提供。
+
+## Chat 附件
+
+聊天图片 / 文件默认使用私有 Storage 文件，不把私聊附件改成公开文件。
+
+发送 `image / file` 消息时：
+
+- 客户端先上传 `POST /api/v1/storage/files`，`isPublic=false`。
+- `fileUrl` 提交 Storage 返回的 `/api/v1/storage/files/{id}/content`。
+- Chat 保存消息后自动登记 `file_relation`，`biz_type=chat-message`、`biz_id=sessionId`、`biz_sub_id=messageId`。
+- 返回消息时，Storage 文件地址统一改为 Chat 受权地址：`GET /api/v1/chat/sessions/{sessionId}/messages/{messageId}/file`。
+- 该下载接口先校验当前用户是会话成员，再读取私有 Storage 文件。
+
+客户端不要直接把私有 Storage 地址作为 `<img src>` 或下载链接。Web / H5 应带 Bearer Token 拉取 Blob 后展示或下载。
 

@@ -131,6 +131,26 @@
       }
     },
     {
+      "path": "pages/chat/index",
+      "style": {
+        "navigationBarTitleText": "消息",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/detail",
+      "style": {
+        "navigationBarTitleText": "聊天"
+      }
+    },
+    {
+      "path": "pages/chat/group",
+      "style": {
+        "navigationBarTitleText": "创建群聊"
+      }
+    },
+    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"
@@ -178,6 +198,10 @@
       {
         "pagePath": "pages/space/index",
         "text": "动态"
+      },
+      {
+        "pagePath": "pages/chat/index",
+        "text": "消息"
       },
       {
         "pagePath": "pages/mine/mine",

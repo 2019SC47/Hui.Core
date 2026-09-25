@@ -152,10 +152,10 @@ export async function getUserMenusApi(): Promise<MenuItem[]> {
 /**
  * 退出登录
  */
-export async function logoutApi(): Promise<void> {
+export async function logoutApi(refreshToken: string): Promise<void> {
   if (isMock) {
     return Promise.resolve()
   }
 
-  return post<void>('/auth/logout')
+  return post<void>('/auth/logout', { refreshToken })
 }

@@ -10,7 +10,7 @@ export interface SpacePostDto {
   id: string;
   userId: string;
   content: string;
-  /** 0=公开 1=仅自己 */
+  /** 0=公开 1=仅自己 2=好友可见 */
   visibility: number;
   commentCount: number;
   likeCount: number;

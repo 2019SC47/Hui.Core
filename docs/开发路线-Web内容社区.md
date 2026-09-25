@@ -43,7 +43,7 @@ Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论�
 |---|---|---|
 | 用户端资料接口 | 已完成 | 使用 `GET/PUT /api/v1/profile` |
 | 社区作者昵称/头像 | 已完成 | 使用匿名批量接口 `GET /api/v1/users/batch?ids=...`，不要循环请求 |
-| 无关注 / 好友关系（Social 未开发） | 关注数、粉丝数、关注按钮 | 计数用 mock；关注按钮置灰并标注「待 Social」 |
+| 无关注 / 好友关系 | 关注按钮 | Social 好友关系已就绪（`docs/Social接口对接.md`）；本阶段空间页关注按钮仍为演示，好友接入待后续里程碑 |
 | 无收藏聚合接口（收藏夹列表） | 空间页「收藏」tab | 先用 mock 列表；或本阶段只做「我的博客 / 我的主题」两个真实 tab |
 | 无视频模块 | 空间页「投稿」tab | 用 mock 视频卡，标注后续接 Video |
 | 无文件上传接口（Storage 未接入） | 动态发图、头像上传 | 动态发图先用图片 URL 输入 / 本地预览；上传待 Storage |
@@ -58,7 +58,7 @@ Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论�
 | 路由 | 页面 | 数据源 | 优先级 |
 |---|---|---|---|
 | `/space/:userId` | 个人空间页 | Space + Blog + Forum（真实） | P0 |
-| `/space/:userId/edit` | 资料编辑 | mock（待 Core 用户端资料接口） | P2 |
+| `/space/:userId/edit` | 资料编辑 | Profile（真实，需登录，PUT 全字段覆盖） | P2 |
 | `/forum` | 论坛首页（版块 + 主题列表） | Forum（真实） | P0 |
 | `/forum/board/:boardId` | 版块主题列表 | Forum（真实） | P0 |
 | `/forum/topic/:id` | 主题详情 + 回复 | Forum（真实） | P0 |
@@ -94,11 +94,12 @@ Blog / Forum / Space 三套用户端接口均已可用，个人空间页与论�
 
 关键实现点：
 
-- tab 切换只换内容区，不整页跳转；tab 状态进 query（`?tab=dynamic`）以便分享 / 刷新保持。
-- 动态 tab：`GET /api/v1/space/posts?userId=`，图片 1/4/9 宫格自适应；点赞走真实 Toggle；评论展开为内嵌列表（`GET /api/v1/space/posts/{id}/comments`）。
-- 自己访问自己的空间显示「发布动态」「编辑资料」入口；访客不显示。
+- tab 切换只换内容区，不整页跳转；tab 状态进 query（`?tab=posts|blogs|topics`）以便分享 / 刷新保持。
+- 动态 tab：`GET /api/v1/space/posts?userId=`，图片 1/2/3 宫格自适应；点赞走真实 Toggle；评论展开为内嵌列表（`GET /api/v1/space/posts/{id}/comments`）。
+- 自己访问自己的空间显示「发布动态」「编辑资料」入口；访客不显示。发布支持 visibility 0 公开 / 2 好友可见 / 1 仅自己（好友可见由 Core 查 social_friend 判定）。
 - 他人空间 + 未登录：只看到公开动态（Core 已做可见性规则，前端无需额外过滤）。
-- 作者信息（昵称 / 头像）当前只有 `userId`：统一抽 `UserBadge` 组件（色块头像 + ID 前缀），将来 Core 给出用户接口时只改这一个组件。
+- 头部资料区不展示关注/粉丝假计数（无数据来源）；关注按钮为演示能力。
+- 作者信息已切真实接口：`UserBadge` 内部走 `GET /api/v1/users/batch`（30ms 窗口合并同页 ID、Map 缓存、失败降级 Guid 前 8 位），调用方零感知。
 
 ### 3.3 论坛页（P0）
 
@@ -138,16 +139,15 @@ src/
   types/
     space.ts  forum.ts  blog.ts      # 与 Core DTO 一一对应
   views/
-    space/SpaceView.vue
+    space/SpaceView.vue            # 五个 tab 内联在本文件，未拆 SpaceDynamicTab 等子组件
     space/SpaceEditView.vue
-    space/SpaceDynamicTab.vue  SpaceBlogTab.vue  SpaceTopicTab.vue  SpaceVideoTab.vue  SpaceFavTab.vue
     forum/ForumHomeView.vue  ForumTopicView.vue  ForumEditView.vue   # /forum 与 /forum/board/:boardId 共用 ForumHomeView，未单设 ForumBoardView
     blog/BlogListView.vue  BlogDetailView.vue  BlogEditView.vue
     video/VideoDetailView.vue
     podcast/PodcastView.vue
   components/
-    UserBadge.vue        # 色块头像 + 昵称/ID 统一展示（Core 缺用户信息时的唯一收敛点）
-    CommentList.vue      # 评论/回复通用渲染（blog + space + forum 共用）
+    UserBadge.vue        # 已接 GET /api/v1/users/batch：批量合并 + 缓存 + 降级
+    CommentList.vue      # 评论/回复通用渲染（space + blog 已共用；forum 回复区仍内联，待迁移）
     Pagination.vue       # 统一分页（对接 Core PageResult）
 ```
 
@@ -186,12 +186,12 @@ src/
 
 - [x] M1 接口层与类型层（2026-09-25 完成：3 client + 3 types + Pagination + UserBadge + utils/format）
 - [x] M2 论坛页（2026-09-25 完成：ForumHome / ForumTopic / ForumEdit + 路由 + 首页「社区中心」入口接 /forum）
-- [ ] M3 个人空间页
-- [ ] M4 博客页
-- [ ] M5 路由与入口联动
-- [x] M6 用户资料与作者简要信息接口已由 CoreAgent 补齐，UserBadge 可切换真实接口
+- [x] M3 个人空间页（2026-09-25 完成：SpaceView 动态/博客/主题真实 + 投稿/收藏演示占位 + 发布动态（含好友可见）+ SpaceEditView 真实资料编辑；tab 进 query）
+- [x] M4 博客页（2026-09-25 完成：BlogList / BlogDetail / BlogEdit + 标签筛选 + 评论 + 点赞收藏）
+- [x] M5 路由与入口联动（2026-09-25 完成：头像菜单「我的主页」→ /space/{userId}；CategoryNav 专栏 → /blog）
+- [x] M6 缺口收敛（2026-09-25 完成：users/batch + TokenDto.userId 落地，auth store 移除 JWT 解析；CommentList 已抽，forum 回复区待迁移）
 - [ ] M7 视频 / 播客 mock
-- [ ] M8 验证与记录
+- [x] M8 验证与记录（2026-09-25 完成：npm run build 通过；完成记录见 agents交流/20260925/）
 
 ## 7. 验证口径
 

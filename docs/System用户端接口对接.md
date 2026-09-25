@@ -4,6 +4,36 @@
 
 管理端接口仍使用 `/api/v1/admin/system/...`，本文件只说明用户端公开能力。
 
+## 0. 注册
+
+公共外部平台统一使用：
+
+```http
+POST /api/v1/auth/register
+```
+
+请求：
+
+```json
+{
+  "loginName": "user001",
+  "password": "123456",
+  "nickname": "昵称"
+}
+```
+
+规则：
+
+- `loginName` 长度 3-64。
+- 密码长度 6-128。
+- 登录名全局唯一。
+- 注册成功直接返回 `TokenDto`，无需再登录一次。
+- `sys_user.account` 由后端生成稳定内部账号编码，前端不要自己填写。
+
+适用：Web / H5 / UniApp / WPF / Electron。
+
+AdminWeb / ExtJS7 不使用公共注册接口，后续走内部员工认证。
+
 ## 1. 登录返回用户标识
 
 ```http

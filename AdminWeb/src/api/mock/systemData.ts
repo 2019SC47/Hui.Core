@@ -489,6 +489,19 @@ let systemMenus: MenuItem[] = [
         sort: 1,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-social-chat',
+        parentId: 'm-social',
+        systemCode: 'Admin',
+        name: '聊天与会话',
+        code: 'social:chat',
+        route: '/social/chat',
+        component: 'social/chat/index',
+        icon: 'ChatDotSquare',
+        sort: 2,
+        visible: true,
+        enabled: true
       }
     ]
   },

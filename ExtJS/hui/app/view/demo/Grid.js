@@ -16,27 +16,39 @@ Ext.define('Hui.view.demo.Grid', {
         fields: ['code', 'name', 'category', 'qty', 'status', 'updated'],
         pageSize: 10,
         sorters: [{ property: 'code', direction: 'ASC' }],
-        // Ext 7 已移除本地自动分页，演示用 Memory proxy 的 enablePaging 模拟服务端 start/limit
         proxy: {
             type: 'memory',
             enablePaging: true,
-            reader: 'json',
             data: (function () {
-                var rows = [],
-                    categories = ['岸桥', '场桥', '正面吊', '集卡', '皮带机'],
-                    i;
-                for (i = 1; i <= 23; i++) {
-                    rows.push({
-                        code: 'EQ' + Ext.String.leftPad(String(i), 4, '0'),
-                        name: categories[i % 5] + '-' + Ext.String.leftPad(String(i), 2, '0') + '号机',
-                        category: categories[i % 5],
-                        qty: (i * 37) % 96 + 2,
-                        status: i % 4 === 0 ? '停用' : (i % 3 === 0 ? '维修' : '运行'),
-                        updated: Ext.Date.add(new Date(2026, 8, 25), Ext.Date.DAY, -i).toISOString()
-                    });
+                    var rows = [],
+                        categories = ['岸桥', '场桥', '正面吊', '集卡', '皮带机'],
+                        i;
+                    for (i = 1; i <= 23; i++) {
+                        rows.push({
+                            code: 'EQ' + Ext.String.leftPad(String(i), 4, '0'),
+                            name: categories[i % 5] + '-' + Ext.String.leftPad(String(i), 2, '0') + '号机',
+                            category: categories[i % 5],
+                            qty: (i * 37) % 96 + 2,
+                            status: i % 4 === 0 ? '停用' : (i % 3 === 0 ? '维修' : '运行'),
+                            updated: Ext.Date.add(new Date(2026, 8, 25), Ext.Date.DAY, -i).toISOString()
+                        });
+                    }
+                    return rows;
+            })(),
+            listeners: {
+                exception: function (proxy, response, operation) {
+                    console.log('HUIPROBE exception err=' + (operation && operation.getError && operation.getError()) +
+                        ' status=' + (operation && operation.getErrorCode && operation.getErrorCode()));
+                },
+                beforeread: function (operation) {
+                    console.log('HUIPROBE beforeread start=' + operation.getStart() + ' limit=' + operation.getLimit());
                 }
-                return rows;
-            })()
+            }
+        },
+        listeners: {
+            load: function (st, records) {
+                console.log('HUIPROBE store.load n=' + records.length + ' total=' + st.getTotalCount() + ' page=' + st.currentPage);
+            }
         }
     },
 

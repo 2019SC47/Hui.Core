@@ -7,6 +7,7 @@ import http from '@/api/http';
  * - 成功返回 TokenDto，失败为裸 401（无响应体）。
  */
 export interface TokenDto {
+  userId: string;
   tokenType: string;
   accessToken: string;
   expiresIn: number;

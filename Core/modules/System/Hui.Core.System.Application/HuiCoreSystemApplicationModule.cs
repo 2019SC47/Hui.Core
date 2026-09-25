@@ -29,6 +29,7 @@ public class HuiCoreSystemApplicationModule : AbpModule
             .ValidateOnStart();
 
         context.Services.AddScoped<IPasswordHasher<SUser>, PasswordHasher<SUser>>();
+        context.Services.AddMemoryCache();
     }
 }
 

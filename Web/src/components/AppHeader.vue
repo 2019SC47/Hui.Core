@@ -113,6 +113,20 @@ async function handleLogout() {
   router.push({ name: 'home' });
 }
 
+function handleCommand(command: string) {
+  if (command === 'home-page') {
+    if (auth.userId) {
+      router.push(`/space/${auth.userId}`);
+    } else {
+      ElMessage.warning('用户信息缺失，请重新登录');
+    }
+    return;
+  }
+  if (command === 'logout') {
+    void handleLogout();
+  }
+}
+
 // 搜索框提示词轮换
 const placeholder = ref('');
 let timer: number | undefined;
@@ -189,13 +203,14 @@ onBeforeUnmount(() => window.clearInterval(timer));
           <el-icon :size="15"><Upload /></el-icon>
           <span>投稿</span>
         </button>
-        <el-dropdown v-if="auth.isLogin" trigger="click" @command="handleLogout">
+        <el-dropdown v-if="auth.isLogin" trigger="click" @command="handleCommand">
           <div class="avatar" :title="auth.account">
             {{ auth.account.slice(0, 1).toUpperCase() }}
           </div>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>{{ auth.account }}</el-dropdown-item>
+              <el-dropdown-item command="home-page">我的主页</el-dropdown-item>
               <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>

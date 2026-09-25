@@ -57,6 +57,10 @@ function handleEntry(entry: ChannelEntry) {
     router.push('/forum');
     return;
   }
+  if (entry.id === 'column') {
+    router.push('/blog');
+    return;
+  }
   ElMessage.info(`「${entry.name}」为演示入口`);
 }
 

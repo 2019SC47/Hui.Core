@@ -70,6 +70,36 @@ const router = createRouter({
           component: () => import('@/views/forum/ForumEditView.vue'),
           meta: { title: '发帖', requiresAuth: true },
         },
+        {
+          path: 'space/:userId',
+          name: 'space',
+          component: () => import('@/views/space/SpaceView.vue'),
+          meta: { title: '个人空间' },
+        },
+        {
+          path: 'space/:userId/edit',
+          name: 'space-edit',
+          component: () => import('@/views/space/SpaceEditView.vue'),
+          meta: { title: '编辑资料', requiresAuth: true },
+        },
+        {
+          path: 'blog',
+          name: 'blog',
+          component: () => import('@/views/blog/BlogListView.vue'),
+          meta: { title: '博客' },
+        },
+        {
+          path: 'blog/edit/:id?',
+          name: 'blog-edit',
+          component: () => import('@/views/blog/BlogEditView.vue'),
+          meta: { title: '写博客', requiresAuth: true },
+        },
+        {
+          path: 'blog/:id',
+          name: 'blog-detail',
+          component: () => import('@/views/blog/BlogDetailView.vue'),
+          meta: { title: '博客详情' },
+        },
       ],
     },
     {

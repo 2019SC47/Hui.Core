@@ -58,7 +58,7 @@ public sealed class AuthService(
                 .Where(x => x.Id == user.Id)
                 .ExecuteCommandAsync();
 
-            var token = await CreateTokenAsync(user, now);
+            var token = await CreateTokenAsync(user, now, "public");
             await unitOfWork.CommitAsync();
             return token;
         }
@@ -110,7 +110,7 @@ public sealed class AuthService(
                 CreatedAt = now
             }).ExecuteCommandAsync();
 
-            var token = await CreateTokenAsync(user, now);
+            var token = await CreateTokenAsync(user, now, "public");
             await unitOfWork.CommitAsync();
             return token;
         }
@@ -164,7 +164,14 @@ public sealed class AuthService(
                 return null;
             }
 
-            var token = await CreateTokenAsync(user, now);
+            var token = await CreateTokenAsync(
+                user,
+                now,
+                storedToken.Platform ?? "public",
+                storedToken.EmployeeId,
+                storedToken.OrgId,
+                storedToken.TopDeptId,
+                storedToken.DeptId);
             await unitOfWork.CommitAsync();
             return token;
         }
@@ -175,18 +182,31 @@ public sealed class AuthService(
         }
     }
 
-    private async Task<TokenDto> CreateTokenAsync(SUser user, DateTime now)
+    public async Task<TokenDto> CreateTokenAsync(
+        SUser user,
+        DateTime now,
+        string platform,
+        Guid? employeeId = null,
+        Guid? orgId = null,
+        Guid? topDeptId = null,
+        Guid? deptId = null)
     {
         var accessTokenExpiresAt = now.AddMinutes(_jwt.AccessTokenMinutes);
         var refreshTokenExpiresAt = now.AddDays(_jwt.RefreshTokenDays);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim("Uid", user.Id.ToString()),
             new Claim("Account", user.Account),
+            new Claim("Platform", platform),
             new Claim(JwtRegisteredClaimNames.Jti, IdGenerator.New().ToString())
         };
+
+        if (employeeId.HasValue) claims.Add(new Claim("EmployeeId", employeeId.Value.ToString()));
+        if (orgId.HasValue) claims.Add(new Claim("OrgId", orgId.Value.ToString()));
+        if (topDeptId.HasValue) claims.Add(new Claim("TopDeptId", topDeptId.Value.ToString()));
+        if (deptId.HasValue) claims.Add(new Claim("DeptId", deptId.Value.ToString()));
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
@@ -205,6 +225,11 @@ public sealed class AuthService(
         {
             Id = IdGenerator.New(),
             UserId = user.Id,
+            Platform = platform,
+            EmployeeId = employeeId,
+            OrgId = orgId,
+            TopDeptId = topDeptId,
+            DeptId = deptId,
             TokenHash = HashToken(refreshToken),
             ExpiresAt = refreshTokenExpiresAt,
             CreatedAt = now
@@ -213,6 +238,11 @@ public sealed class AuthService(
         return new TokenDto
         {
             UserId = user.Id,
+            Platform = platform,
+            EmployeeId = employeeId,
+            OrgId = orgId,
+            TopDeptId = topDeptId,
+            DeptId = deptId,
             AccessToken = accessToken,
             ExpiresIn = _jwt.AccessTokenMinutes * 60,
             RefreshToken = refreshToken,

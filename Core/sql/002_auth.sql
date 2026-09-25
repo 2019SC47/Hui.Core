@@ -4,6 +4,11 @@
 create table sys_refresh_token (
     id uuid primary key,
     user_id uuid not null,
+    platform varchar(32),
+    employee_id uuid,
+    org_id uuid,
+    top_dept_id uuid,
+    dept_id uuid,
     token_hash varchar(64) not null,
     expires_at timestamptz not null,
     created_at timestamptz not null,

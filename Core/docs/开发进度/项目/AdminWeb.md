@@ -1,3 +1,7 @@
+# 内部认证补充
+
+AdminWeb 后续改用内部员工认证：账号密码预验证 → 选择组织 → 换正式 Token。当前设计稿已完成，待 Core 实施。
+
 # AdminWeb 开发进度
 
 ## 当前状态
@@ -48,8 +52,18 @@
     - Tab 2 好友申请流转审计：按状态（待处理/已同意/已拒绝）及用户检索好友申请附言与处理时效。
   - 在菜单体系中挂载独立“社交管理”大类与“好友与关系”路由（`/social/relation`）。
 
+- [x] **严格对齐 Core 最新 Job 定时调度管理端 (`/api/v1/admin/jobs/...`)**：
+  - 新建 `src/api/job.ts`：严格对齐 `docs/Job接口对接.md`，支持 `code, name, jobClass, cron, args, enabled, lastRunAt, nextRunAt` 与运行日志 `fireId, startedAt, finishedAt, durationMs, success, message`。
+  - 重构 `src/views/ops/job/index.vue`：支持任务编码、参数 JSON、启用/停用、立即执行 (`/run`) 及带成功/失败筛选的日志审计抽屉。
+- [x] **进入第三阶段深化：对接 Core 最新 Chat 即时聊天治理管理端 (`/api/v1/admin/chat/...`)**：
+  - 新建 `src/api/chat.ts`：对接私聊/群聊/聊天室会话列表、强制解散/下架会话、历史发言消息审计与违规消息一键删除。
+  - 新建 `src/views/social/chat/index.vue` 视图：
+    - 主表格：展示会话实体（私聊/群聊/聊天室）、成员数、消息数、最后发言与时间，支持解散会话；
+    - 抽屉：会话消息流水审计（支持发言人/正文搜索、图片预览与违规消息一键移除）。
+  - 在菜单体系中挂载“聊天与会话”治理路由（`/social/chat`）。
+
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
-- [ ] 配合 Core Chat 模块后续发布，接入即时通信会话审计、群聊与公共聊天室治理。
+- [ ] 配合 Core 后续 Storage 文件存储模块上线，接入云盘与附件集中管理。
 - [ ] 接入平台操作日志与安全审计跟踪模块 (`/admin/system/audit-logs`)。

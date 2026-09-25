@@ -130,6 +130,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseRouting();
         app.UseCors(CorsPolicyName);
         app.UseAuthentication();
+        app.UseMiddleware<InternalPlatformMiddleware>();
         app.UseAuthorization();
         app.UseConfiguredEndpoints(options =>
         {

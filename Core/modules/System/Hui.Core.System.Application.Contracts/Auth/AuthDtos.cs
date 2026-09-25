@@ -32,6 +32,16 @@ public sealed class TokenDto
 {
     public Guid UserId { get; set; }
 
+    public string Platform { get; set; } = "public";
+
+    public Guid? EmployeeId { get; set; }
+
+    public Guid? OrgId { get; set; }
+
+    public Guid? TopDeptId { get; set; }
+
+    public Guid? DeptId { get; set; }
+
     public string TokenType { get; set; } = "Bearer";
 
     public string AccessToken { get; set; } = string.Empty;

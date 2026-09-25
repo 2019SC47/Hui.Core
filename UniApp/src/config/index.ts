@@ -17,10 +17,23 @@ export const STORAGE_KEYS = {
   account: 'aster:account',
 } as const;
 
+/** 列表分页大小，与各列表页保持一致。 */
+export const PAGE_SIZE = 20;
+
 export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',
   refreshToken: '/api/v1/auth/refresh',
   // Core Storage 模块未实现，上传地址待定
   upload: '/api/v1/file/upload',
+  blog: {
+    posts: '/api/v1/blog/posts',
+    post: (id: string) => `/api/v1/blog/posts/${id}`,
+    savePost: '/api/v1/blog/posts/save',
+    comments: (postId: string) => `/api/v1/blog/posts/${postId}/comments`,
+    comment: (id: string) => `/api/v1/blog/comments/${id}`,
+    like: (postId: string) => `/api/v1/blog/posts/${postId}/like`,
+    favorite: (postId: string) => `/api/v1/blog/posts/${postId}/favorite`,
+    tags: '/api/v1/blog/tags',
+  },
 } as const;

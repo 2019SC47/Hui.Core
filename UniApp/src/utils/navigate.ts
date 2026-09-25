@@ -1,6 +1,6 @@
 export const LOGIN_PAGE = '/pages/login/login';
 
-const HOME_PAGE = '/pages/index/index';
+const HOME_PAGE = '/pages/blog/index';
 
 interface RoutePage {
   route?: string;

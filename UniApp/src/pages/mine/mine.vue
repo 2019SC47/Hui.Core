@@ -5,6 +5,17 @@
       <text class="profile__meta">{{ authStore.isLogin ? '会话有效' : '本地没有可用会话' }}</text>
     </view>
 
+    <view class="nav">
+      <view class="nav__row" @tap="goMyPosts">
+        <text class="nav__text">我的博客</text>
+        <text class="nav__arrow">›</text>
+      </view>
+      <view class="nav__row" @tap="goDiagnose">
+        <text class="nav__text">环境诊断</text>
+        <text class="nav__arrow">›</text>
+      </view>
+    </view>
+
     <view class="panel">
       <view class="panel__row">
         <text class="panel__label">Access Token</text>
@@ -17,6 +28,10 @@
       <view class="panel__row">
         <text class="panel__label">Refresh 到期</text>
         <text class="panel__value">{{ formatTime(authStore.refreshTokenExpiresAt) }}</text>
+      </view>
+      <view class="panel__row">
+        <text class="panel__label">当前用户</text>
+        <text class="panel__value">{{ authStore.userId ? userLabel(authStore.userId) : '未登录' }}</text>
       </view>
       <view class="panel__row">
         <text class="panel__label">环境</text>
@@ -46,7 +61,9 @@ import { API_BASE_URL, ENV_NAME } from '@/config';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
 import { LOGIN_PAGE, navigateTo } from '@/utils/navigate';
+import { requireLogin } from '@/utils/auth-guard';
 import { maskToken } from '@/utils/token';
+import { userLabel } from '@/utils/format';
 import { showConfirm, showToast } from '@/utils/ui';
 
 const authStore = useAuthStore();
@@ -68,6 +85,16 @@ function formatTime(millis: number): string {
 
 function goLogin(): void {
   navigateTo(`${LOGIN_PAGE}?redirect=${encodeURIComponent(minePagePath)}`);
+}
+
+function goMyPosts(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/blog/mine');
+  }
+}
+
+function goDiagnose(): void {
+  navigateTo('/pages/index/index');
 }
 
 async function onRefresh(): Promise<void> {
@@ -111,6 +138,36 @@ async function onLogout(): Promise<void> {
     margin-top: $hui-spacing-sm;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
+  }
+}
+
+.nav {
+  padding: 0 $hui-spacing-base;
+  margin-bottom: $hui-spacing-base;
+  background-color: $hui-bg-color;
+  border-radius: $hui-radius-base;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    height: 96rpx;
+    border-bottom: 2rpx solid $hui-border-color;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  &__text {
+    flex: 1;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+  }
+
+  &__arrow {
+    font-size: 40rpx;
+    line-height: 1;
+    color: $hui-text-color-placeholder;
   }
 }
 

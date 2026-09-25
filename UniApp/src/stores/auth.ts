@@ -9,6 +9,7 @@ import {
   getAccessTokenExpiresAt,
   getAccount,
   getRefreshTokenExpiresAt,
+  getUserId,
   hasSession,
   isAccessTokenExpired,
   saveSession,
@@ -19,6 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref(getAccessToken());
   const accessTokenExpiresAt = ref(getAccessTokenExpiresAt());
   const refreshTokenExpiresAt = ref(getRefreshTokenExpiresAt());
+  const userId = ref(getUserId());
 
   const isLogin = computed(() => Boolean(accessToken.value) && hasSession());
 
@@ -27,6 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = tokens.accessToken;
     accessTokenExpiresAt.value = Date.now() + tokens.expiresIn * 1000;
     refreshTokenExpiresAt.value = Date.parse(tokens.refreshTokenExpiresAt);
+    userId.value = getUserId();
 
     if (loginAccount) {
       account.value = loginAccount;
@@ -39,12 +42,14 @@ export const useAuthStore = defineStore('auth', () => {
     accessTokenExpiresAt.value = 0;
     refreshTokenExpiresAt.value = 0;
     account.value = '';
+    userId.value = '';
   }
 
   function syncFromStorage(): void {
     accessToken.value = getAccessToken();
     accessTokenExpiresAt.value = getAccessTokenExpiresAt();
     refreshTokenExpiresAt.value = getRefreshTokenExpiresAt();
+    userId.value = getUserId();
   }
 
   /** 主动刷新；失败即视为会话失效。 */
@@ -88,6 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     accessTokenExpiresAt,
     refreshTokenExpiresAt,
+    userId,
     isLogin,
     restore,
     refresh,

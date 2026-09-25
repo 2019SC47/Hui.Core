@@ -108,7 +108,9 @@ Ext.define('Hui.util.Api', {
         return new Ext.Promise(function (resolve, reject) {
             setTimeout(function () {
                 var data = options.data || {};
-                if (options.url === 'auth/refresh') {
+                if (options.url.indexOf('system/menus/my-tree') === 0) {
+                    resolve(me.mockMenus());
+                } else if (options.url === 'auth/refresh') {
                     resolve(me.mockToken());
                 } else if (options.url === 'auth/login' && data.account === 'hui' && data.password === '123456') {
                     resolve(me.mockToken());
@@ -120,6 +122,31 @@ Ext.define('Hui.util.Api', {
                 }
             }, 300);
         });
+    },
+
+    // 与 MenuTreeDto 对齐；component 留空的叶子走统一"未实现"占位页
+    mockMenus: function () {
+        function menu(code, name, route, icon, component, children) {
+            return {
+                id: code, parentId: null, systemCode: 'extjs',
+                code: code, name: name, route: route || '',
+                component: component || '', icon: icon || '',
+                sort: 0, visible: true, enabled: true,
+                children: children || []
+            };
+        }
+
+        return [
+            menu('sys', '系统管理', null, 'fa-cogs', null, [
+                menu('sys:user', '用户管理', 'sys/user', 'fa-user', 'Hui.view.demo.ComingSoon'),
+                menu('sys:role', '角色管理', 'sys/role', 'fa-users', 'Hui.view.demo.ComingSoon'),
+                menu('sys:menu', '菜单管理', 'sys/menu', 'fa-sitemap', 'Hui.view.demo.ComingSoon')
+            ]),
+            menu('demo', '组件示例', null, 'fa-flask', null, [
+                menu('demo:grid', 'Grid 示例', 'demo/grid', 'fa-table', 'Hui.view.demo.Grid'),
+                menu('demo:soon', '未实现页示例', 'demo/soon', 'fa-hourglass-half', 'Hui.view.demo.ComingSoon')
+            ])
+        ];
     },
 
     mockToken: function () {

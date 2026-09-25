@@ -1,4 +1,12 @@
-import type { Banner, Category, HotSearchWord, VideoItem } from '@/types/portal';
+import type {
+  Banner,
+  Category,
+  ChannelEntry,
+  HotSearchWord,
+  LiveRoom,
+  RankItem,
+  VideoItem,
+} from '@/types/portal';
 
 const coverPalettes: Array<[string, string]> = [
   ['#fb7299', '#fc9dbb'],
@@ -27,19 +35,61 @@ function makeCover(seed: number): string {
   );
 }
 
+// 分区顺序与名称对齐 bilibili 首页主导航（2025 版抓取）
 export const categories: Category[] = [
-  { id: 'rec', name: '首页推荐' },
-  { id: 'hot', name: '热门' },
+  { id: 'rec', name: '首页' },
+  { id: 'bangumi', name: '番剧' },
+  { id: 'movie', name: '电影' },
+  { id: 'guochuang', name: '国创' },
+  { id: 'tv', name: '电视剧' },
+  { id: 'variety', name: '综艺' },
+  { id: 'documentary', name: '纪录片' },
   { id: 'anime', name: '动画' },
+  { id: 'game', name: '游戏' },
+  { id: 'ghost', name: '鬼畜' },
   { id: 'music', name: '音乐' },
   { id: 'dance', name: '舞蹈' },
-  { id: 'game', name: '游戏' },
+  { id: 'cine', name: '影视' },
+  { id: 'entertainment', name: '娱乐' },
   { id: 'knowledge', name: '知识' },
   { id: 'tech', name: '科技' },
+  { id: 'digital', name: '数码' },
+  { id: 'news', name: '资讯' },
   { id: 'food', name: '美食' },
-  { id: 'life', name: '生活' },
-  { id: 'movie', name: '影视' },
-  { id: 'fun', name: '娱乐' },
+  { id: 'skit', name: '小剧场' },
+  { id: 'car', name: '汽车' },
+  { id: 'fashion', name: '时尚' },
+  { id: 'beauty', name: '美妆' },
+  { id: 'sports', name: '体育' },
+  { id: 'fitness', name: '运动' },
+  { id: 'animal', name: '动物' },
+  { id: 'vlog', name: 'vlog' },
+  { id: 'paint', name: '绘画' },
+  { id: 'ai', name: '人工智能' },
+  { id: 'home', name: '家装房产' },
+  { id: 'outdoor', name: '户外' },
+  { id: 'trend', name: '潮流' },
+  { id: 'fit', name: '健身' },
+  { id: 'handmade', name: '手工' },
+  { id: 'travel', name: '旅游出行' },
+  { id: 'farm', name: '三农' },
+  { id: 'parent', name: '亲子' },
+  { id: 'health', name: '健康' },
+  { id: 'emotion', name: '情感' },
+  { id: 'hobby', name: '生活兴趣' },
+  { id: 'lifeexp', name: '生活经验' },
+  { id: 'charity', name: '公益' },
+  { id: 'uhd', name: '超高清视频' },
+  { id: 'podcast', name: '播客' },
+];
+
+export const channelEntries: ChannelEntry[] = [
+  { id: 'column', name: '专栏' },
+  { id: 'live', name: '直播' },
+  { id: 'activity', name: '活动' },
+  { id: 'class', name: '课堂' },
+  { id: 'community', name: '社区中心' },
+  { id: 'songrank', name: '新歌热榜' },
 ];
 
 export const banners: Banner[] = [
@@ -106,7 +156,7 @@ const videoTitles = [
   'CPU 是怎么跑起来的？画给你看',
   '深夜泡面的一百种做法',
   '独居生活 Vlog：和两只猫的一周',
-  '这部电影 each 帧都能当壁纸',
+  '这部电影每一帧都能当壁纸',
   '明星 reaction 名场面大赏',
   '旧番考古：为什么它过了十年还是神作',
   '耳机党福利：空间音频实测',
@@ -145,6 +195,7 @@ const upNames = [
   '测试小姐姐',
 ];
 
+// categoryId 与 videoTitles 逐条对齐，保证标题语义与分区匹配
 const categoryIds = [
   'tech',
   'anime',
@@ -154,46 +205,59 @@ const categoryIds = [
   'knowledge',
   'tech',
   'food',
-  'life',
-  'movie',
-  'fun',
-  'anime',
+  'hobby',
+  'cine',
+  'entertainment',
+  'guochuang',
   'music',
   'dance',
   'game',
   'knowledge',
   'tech',
   'food',
-  'life',
-  'movie',
-  'music',
-  'fun',
-  'music',
-  'dance',
-  'game',
-  'knowledge',
-  'tech',
-  'food',
-  'life',
+  'fitness',
+  'cine',
+  'ai',
   'anime',
   'music',
   'dance',
   'game',
   'knowledge',
+  'digital',
   'food',
-  'life',
-  'movie',
-  'fun',
-  'anime',
+  'hobby',
+  'paint',
   'music',
   'dance',
   'game',
   'knowledge',
   'food',
-  'life',
-  'movie',
-  'fun',
+  'vlog',
+  'cine',
+  'entertainment',
+  'anime',
+  'digital',
+  'dance',
+  'game',
+  'health',
+  'travel',
+  'hobby',
+  'cine',
+  'ghost',
   'music',
+];
+
+const publishDates = [
+  '昨天',
+  '3小时前',
+  '9月16日',
+  '9月14日',
+  '9月12日',
+  '9月9日',
+  '9月5日',
+  '9月4日',
+  '8月30日',
+  '6月8日',
 ];
 
 function pseudoRandom(seed: number): number {
@@ -204,17 +268,53 @@ function pseudoRandom(seed: number): number {
 export const videos: VideoItem[] = videoTitles.map((title, i) => {
   const r1 = pseudoRandom(i + 1);
   const r2 = pseudoRandom(i + 101);
+  const playCount = Math.floor(r1 * 480000) + 12000;
   return {
     id: i + 1,
     title,
     cover: makeCover(i + 1),
     duration: `${String(Math.floor(r1 * 28) + 1).padStart(2, '0')}:${String(Math.floor(r2 * 60)).padStart(2, '0')}`,
     up: upNames[i % upNames.length],
-    playCount: Math.floor(r1 * 480000) + 12000,
+    publishDate: publishDates[Math.floor(pseudoRandom(i + 301) * publishDates.length)],
+    playCount,
     danmakuCount: Math.floor(r2 * 9800) + 120,
+    likeCount: Math.floor(playCount * (0.01 + r2 * 0.07)),
     categoryId: categoryIds[i % categoryIds.length],
   };
 });
+
+export const rankList: RankItem[] = [
+  { id: 1, title: '全网最全的 Vue3 组合式 API 速查表', heat: 9856000 },
+  { id: 2, title: '花了 30 天，我用 Rust 重写了博客后端', heat: 7420000 },
+  { id: 3, title: '当大学食堂开始上 AI 配菜系统', heat: 6890000 },
+  { id: 4, title: '2026 年了，还有人在用 jQuery 吗？', heat: 5230000 },
+  { id: 5, title: '实测 5 款开源键盘固件，最后一个封神', heat: 4760000 },
+  { id: 6, title: '为什么你的 NAS 总在半夜满载？', heat: 3980000 },
+];
+
+export const liveRooms: LiveRoom[] = [
+  {
+    id: 1,
+    title: '【陪聊】代码写不动了？进来聊聊天续命',
+    anchor: '不加班研究所',
+    viewers: 8243,
+    cover: makeCover(101),
+  },
+  {
+    id: 2,
+    title: '手冲咖啡入门：从一颗豆子到一个杯子',
+    anchor: '深夜食堂主理人',
+    viewers: 5127,
+    cover: makeCover(102),
+  },
+  {
+    id: 3,
+    title: '周末通宵局：黑神话全流程挑战',
+    anchor: '游戏日报菌',
+    viewers: 12680,
+    cover: makeCover(103),
+  },
+];
 
 export const hotSearchWords: HotSearchWord[] = [
   { id: 1, keyword: '黑神话 新DLC', hot: 4823000 },

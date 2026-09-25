@@ -33,9 +33,11 @@ src/
   api/        # axios 实例与拦截器（http.ts）+ 按模块 client（modules/）
   stores/     # pinia：auth
   router/     # 路由表 + 守卫
-  layouts/    # 门户布局
-  views/      # 页面
-  components/ # StateLoading / StateEmpty / StateError 三态组件
+  layouts/    # 门户布局（AppHeader 顶栏 + 内容区 + 底部）
+  views/      # 页面（Home / Login / NotFound）
+  components/ # 门户组件（AppHeader / CategoryNav / HeroCarousel / VideoCard / VideoGrid / ChannelGrid / RankList / LiveCard / LoginDialog / LoginPanel）+ 三态组件
+  mock/       # 门户演示数据（分区 / 轮播 / 视频列表 / 排行榜 / 直播 / 热搜词）
+  types/      # 门户类型定义（portal.ts）
 ```
 
 ## 协议对齐（Core/docs/API基础约定.md）
@@ -52,18 +54,19 @@ src/
 - 两接口成功返回 `TokenDto`（`tokenType / accessToken / expiresIn / refreshToken / refreshTokenExpiresAt`），失败为裸 401 无响应体。
 - Core 服务端退出登录 / 撤销 Refresh Token 接口未提供，当前登出仅本地清除凭据。
 
-## 门户改版（类 bilibili 风格，模拟数据）
+## 门户改版（bilibili 高保真复刻，模拟数据）
 
-参考 hui-vue 的 bilibili 视觉做的门户改版，内容数据全部为本地 mock，不依赖 Core 业务接口：
+通过 WebFetch 抓取 bilibili.com 首页真实结构后一比一复刻，内容数据全部为本地 mock，不依赖 Core 业务接口：
 
 - 主色粉 `#fb7299`，通过 Element Plus CSS 变量全局覆盖（index.css `:root`）。
-- 顶栏三段式：logo + 首页 / 热搜词轮换搜索框 / 投稿 + 登录（或消息 + 头像下拉）。
-- 首页：轮播 banner、分区筛选（推荐 / 热门 / 各内容分区）、视频卡片网格（时长角标、UP 主、播放/弹幕数）、加载更多。
-- 搜索：顶栏回车后 `/?kw=关键词`，首页按标题过滤展示结果。
-- 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel。
-- 登录表单仍走 Core 真实认证接口（auth store / http.ts 未改动），扫码区仅为视觉装饰。
+- 顶栏：手绘 TV logo + 动态/热门 + 自封装搜索框（灰底圆角 + 粉色"搜索"按钮 + 热搜词轮换 placeholder）+ 图标组（大会员/消息/动态/收藏/历史/创作中心）+ 投稿 + 登录（或头像下拉）。
+- 主导航：粉色"首页"块 + 44 个真实分区单行密集排列 + 更多按钮（分区顺序对齐 bilibili 首页抓取结果）。
+- 首页三栏：左侧 5 列视频网格（封面渐变蒙层常驻播放/弹幕量、时长角标、UP主·日期、点赞数）+ 右侧 320px 侧栏（自封装轮播 / 六宫格入口 / 排行榜 / 直播推荐卡）；加载更多。
+- 搜索：顶栏回车后 `/?kw=关键词`，首页按标题过滤；顶栏「热门」经 `?cat=hot` 按播放数排序。
+- 组件封装口径：不局限于 Element Plus，复杂/特定样式组件自封装（搜索框、轮播、卡片、侧栏均为原生实现）；EP 仅保留表单校验、消息提示、下拉与图标库。
+- 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel，仍走 Core 真实认证接口。
 - 封面与 banner 为本地生成的 SVG 渐变 data URI，零外网依赖。
-- 规划文档：`docs/开发进度/Web门户B站风格改版.md`。
+- 规划文档：`docs/开发进度/Web门户B站风格改版.md`（含二轮复刻记录）。
 
 ## 当前完成项
 
@@ -75,8 +78,8 @@ src/
 - [x] 登录页（对接 Core 真实认证接口）
 - [x] Loading / Empty / Error 三态组件
 - [x] B 站风格主题（#fb7299 主色覆盖 Element Plus 变量）
-- [x] Mock 数据层（分区 / banner / 48 条视频 / 热搜词）
-- [x] 首页改版（轮播 + 分区筛选 + 视频网格 + 搜索过滤 + 加载更多）
+- [x] Mock 数据层（44 分区 / banner / 48 条视频 / 排行榜 / 直播 / 热搜词）
+- [x] B 站高保真复刻（顶栏 / 主导航 / 三栏首页 / 自封装轮播 / 侧栏组件）
 - [x] 登录弹窗 + 独立登录页复用面板
 
 ## 暂不做

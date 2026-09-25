@@ -297,6 +297,7 @@ let systemMenus: MenuItem[] = [
   {
     id: 'm-dash',
     parentId: null,
+    systemCode: 'Admin',
     name: '仪表盘',
     code: 'dashboard',
     route: '/dashboard',
@@ -309,6 +310,7 @@ let systemMenus: MenuItem[] = [
   {
     id: 'm-sys',
     parentId: null,
+    systemCode: 'Admin',
     name: '系统管理',
     code: 'system',
     route: '/system',
@@ -320,6 +322,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-user',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: '用户管理',
         code: 'system:user',
         route: '/system/user',
@@ -332,6 +335,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-org',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: '组织管理',
         code: 'system:org',
         route: '/system/org',
@@ -344,6 +348,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-role',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: '角色管理',
         code: 'system:role',
         route: '/system/role',
@@ -356,6 +361,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-dict',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: '字典管理',
         code: 'system:dict',
         route: '/system/dict',
@@ -368,6 +374,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-menu',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: '菜单权限',
         code: 'system:menu',
         route: '/system/menu',
@@ -380,6 +387,7 @@ let systemMenus: MenuItem[] = [
       {
         id: 'm-sys-api',
         parentId: 'm-sys',
+        systemCode: 'Admin',
         name: 'API 动作',
         code: 'system:api-action',
         route: '/system/api-action',
@@ -390,8 +398,171 @@ let systemMenus: MenuItem[] = [
         enabled: true
       }
     ]
+  },
+  {
+    id: 'm-content',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '内容管理',
+    code: 'content',
+    route: '/content',
+    icon: 'Document',
+    sort: 3,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-content-post',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '文章与帖子',
+        code: 'content:post',
+        route: '/content/post',
+        component: 'content/post/index',
+        icon: 'DocumentCopy',
+        sort: 1,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-tag',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '标签分类',
+        code: 'content:tag',
+        route: '/content/tag',
+        component: 'content/tag/index',
+        icon: 'PriceTag',
+        sort: 2,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-comment',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '评论管理',
+        code: 'content:comment',
+        route: '/content/comment',
+        component: 'content/comment/index',
+        icon: 'ChatDotRound',
+        sort: 3,
+        visible: true,
+        enabled: true
+      }
+    ]
+  },
+  {
+    id: 'm-ops',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '平台运维',
+    code: 'ops',
+    route: '/ops',
+    icon: 'Cpu',
+    sort: 4,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-ops-job',
+        parentId: 'm-ops',
+        systemCode: 'Admin',
+        name: '定时任务调度',
+        code: 'ops:job',
+        route: '/ops/job',
+        component: 'ops/job/index',
+        icon: 'Timer',
+        sort: 1,
+        visible: true,
+        enabled: true
+      }
+    ]
   }
 ]
+
+let otherSystemMenus: Record<string, MenuItem[]> = {
+  ExtJS: [
+    {
+      id: 'ext-m1',
+      systemCode: 'ExtJS',
+      name: '大屏数据看板',
+      code: 'ext:dashboard',
+      route: '/dashboard',
+      icon: 'DataAnalysis',
+      sort: 1,
+      visible: true,
+      enabled: true
+    },
+    {
+      id: 'ext-m2',
+      systemCode: 'ExtJS',
+      name: '业务大数据网格',
+      code: 'ext:grid',
+      route: '/grid',
+      icon: 'Grid',
+      sort: 2,
+      visible: true,
+      enabled: true
+    }
+  ],
+  H5: [
+    {
+      id: 'h5-m1',
+      systemCode: 'H5',
+      name: '社区首页',
+      code: 'h5:home',
+      route: '/home',
+      icon: 'House',
+      sort: 1,
+      visible: true,
+      enabled: true
+    },
+    {
+      id: 'h5-m2',
+      systemCode: 'H5',
+      name: '动态广场',
+      code: 'h5:space',
+      route: '/space',
+      icon: 'Share',
+      sort: 2,
+      visible: true,
+      enabled: true
+    }
+  ],
+  UniApp: [
+    {
+      id: 'uni-m1',
+      systemCode: 'UniApp',
+      name: '多端首页',
+      code: 'uni:home',
+      route: '/pages/index/index',
+      icon: 'House',
+      sort: 1,
+      visible: true,
+      enabled: true
+    },
+    {
+      id: 'uni-m2',
+      systemCode: 'UniApp',
+      name: '个人中心',
+      code: 'uni:my',
+      route: '/pages/my/index',
+      icon: 'User',
+      sort: 2,
+      visible: true,
+      enabled: true
+    }
+  ]
+}
+
+export function getMockSystemMenus(systemCode = 'Admin'): Promise<MenuItem[]> {
+  if (systemCode === 'Admin') {
+    return Promise.resolve(JSON.parse(JSON.stringify(systemMenus)))
+  }
+  const items = otherSystemMenus[systemCode] || []
+  return Promise.resolve(JSON.parse(JSON.stringify(items)))
+}
 
 let menuButtons: MenuButtonItem[] = [
   { id: 'btn-1', menuId: 'm-sys-user', name: '新增用户', code: 'system.user.save', sort: 1, enabled: true },
@@ -403,10 +574,6 @@ let menuActions: MenuActionItem[] = [
   { id: 'act-1', menuId: 'm-sys-user', name: '导出用户列表', code: 'system.user.export', sort: 1, enabled: true },
   { id: 'act-2', menuId: 'm-sys-user', name: '重置用户密码', code: 'system.user.resetPassword', sort: 2, enabled: true }
 ]
-
-export function getMockSystemMenus(): Promise<MenuItem[]> {
-  return Promise.resolve(JSON.parse(JSON.stringify(systemMenus)))
-}
 
 export function saveMockSystemMenu(input: Partial<MenuItem>): Promise<string> {
   const newId = input.id || `m-${Date.now()}`

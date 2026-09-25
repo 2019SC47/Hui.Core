@@ -16,8 +16,10 @@ export interface VideoItem {
   cover: string;
   duration: string;
   up: string;
+  publishDate: string;
   playCount: number;
   danmakuCount: number;
+  likeCount: number;
   categoryId: string;
 }
 
@@ -25,4 +27,23 @@ export interface HotSearchWord {
   id: number;
   keyword: string;
   hot: number;
+}
+
+export interface RankItem {
+  id: number;
+  title: string;
+  heat: number;
+}
+
+export interface LiveRoom {
+  id: number;
+  title: string;
+  anchor: string;
+  viewers: number;
+  cover: string;
+}
+
+export interface ChannelEntry {
+  id: string;
+  name: string;
 }

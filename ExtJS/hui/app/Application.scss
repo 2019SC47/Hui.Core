@@ -7,3 +7,43 @@ $enable-font-awesome: dynamic(true);
 .hui-logout-link {
     cursor: pointer;
 }
+
+.hui-state-block {
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.hui-state-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #2C3A47;
+}
+
+.hui-state-text {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #7A8895;
+}
+
+.hui-tag {
+    display: inline-block;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 20px;
+}
+
+.hui-tag-ok {
+    background: #E8F6EF;
+    color: #1E7B4D;
+}
+
+.hui-tag-warn {
+    background: #FDF3E3;
+    color: #9C6B18;
+}
+
+.hui-tag-off {
+    background: #F0F2F4;
+    color: #6B7681;
+}

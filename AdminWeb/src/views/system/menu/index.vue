@@ -7,6 +7,19 @@
         <p class="page-desc">左侧导航树架构，右侧一站式维护菜单路由属性、页面内按钮与功能动作权限</p>
       </div>
       <div class="header-actions">
+        <el-select
+          v-model="selectedSystem"
+          placeholder="切换所属前端系统"
+          style="width: 240px; margin-right: 12px"
+          @change="handleSystemChange"
+        >
+          <el-option
+            v-for="s in systemList"
+            :key="s.code"
+            :label="s.name"
+            :value="s.code"
+          />
+        </el-select>
         <el-button
           v-permission="'system.menu.save'"
           type="primary"
@@ -271,6 +284,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  getMenuSystemsApi,
   getSystemMenusApi,
   saveSystemMenuApi,
   deleteSystemMenuApi,
@@ -281,9 +295,13 @@ import {
   saveMenuActionApi,
   deleteMenuActionApi,
   type MenuItem,
+  type MenuSystemItem,
   type MenuButtonItem,
   type MenuActionItem
 } from '@/api/system'
+
+const systemList = ref<MenuSystemItem[]>([])
+const selectedSystem = ref<string>('Admin')
 
 const menusLoading = ref<boolean>(false)
 const menuTree = ref<MenuItem[]>([])
@@ -291,6 +309,7 @@ const selectedMenu = ref<MenuItem | null>(null)
 const menuSaving = ref<boolean>(false)
 
 const menuForm = reactive<Partial<MenuItem>>({
+  systemCode: 'Admin',
   name: '',
   code: '',
   route: '',
@@ -312,17 +331,32 @@ const actionsList = ref<MenuActionItem[]>([])
 const actDialogVisible = ref<boolean>(false)
 const newAct = reactive({ name: '', code: '' })
 
+async function loadSystems() {
+  try {
+    systemList.value = await getMenuSystemsApi()
+  } catch (err) {
+    // 忽略预加载错误
+  }
+}
+
 async function loadMenus() {
   menusLoading.value = true
   try {
-    const list = await getSystemMenusApi()
+    const list = await getSystemMenusApi(selectedSystem.value)
     menuTree.value = list
-    if (list.length > 0 && !selectedMenu.value) {
+    if (list.length > 0) {
       handleSelectMenu(list[0])
+    } else {
+      selectedMenu.value = null
     }
   } finally {
     menusLoading.value = false
   }
+}
+
+function handleSystemChange() {
+  selectedMenu.value = null
+  loadMenus()
 }
 
 async function handleSelectMenu(data: MenuItem) {
@@ -370,6 +404,8 @@ async function saveMenuProperties() {
 function handleCreateTopMenu() {
   const newMenu: MenuItem = {
     id: `m-${Date.now()}`,
+    parentId: null,
+    systemCode: selectedSystem.value,
     name: '新建导航菜单',
     code: 'custom:menu',
     route: '/custom',
@@ -386,6 +422,7 @@ function handleAddSubMenu(parent: MenuItem) {
   const subMenu: MenuItem = {
     id: `m-${Date.now()}`,
     parentId: parent.id,
+    systemCode: selectedSystem.value,
     name: '新建子菜单',
     code: `${parent.code}:sub`,
     route: `${parent.route}/sub`,
@@ -478,8 +515,9 @@ function handleDeleteAction(row: MenuActionItem) {
   })
 }
 
-onMounted(() => {
-  loadMenus()
+onMounted(async () => {
+  await loadSystems()
+  await loadMenus()
 })
 </script>
 

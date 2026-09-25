@@ -9,7 +9,7 @@ public sealed class BlogPostQuery : PageRequest
     public Guid? AuthorId { get; set; }
 }
 
-public sealed class BlogPostDto
+public class BlogPostDto
 {
     public Guid Id { get; set; }
     public Guid AuthorId { get; set; }

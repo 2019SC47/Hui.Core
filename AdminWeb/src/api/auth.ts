@@ -69,10 +69,10 @@ export async function getUserMenusApi(): Promise<MenuItem[]> {
   if (isMock) {
     await new Promise(resolve => setTimeout(resolve, 150))
     const { getMockSystemMenus } = await import('./mock/systemData')
-    return getMockSystemMenus()
+    return getMockSystemMenus('Admin')
   }
 
-  return get<MenuItem[]>('/system/menus/user-menus')
+  return get<MenuItem[]>('/system/menus/my-tree?systemCode=Admin')
 }
 
 /**

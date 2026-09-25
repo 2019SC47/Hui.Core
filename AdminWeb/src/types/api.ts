@@ -74,6 +74,7 @@ export interface CurrentUser {
 export interface MenuItem {
   id: string
   parentId?: string | null
+  systemCode?: string
   name: string
   code: string
   route: string

@@ -276,9 +276,15 @@ export async function deleteDictItemApi(id: string): Promise<void> {
 // -------------------------------------------------------------
 // 5. 菜单与权限动作 (/api/v1/system/menus)
 // -------------------------------------------------------------
+export interface MenuSystemItem {
+  code: string
+  name: string
+}
+
 export interface MenuItem {
   id: string
   parentId?: string | null
+  systemCode: string
   name: string
   code: string
   route: string
@@ -308,12 +314,32 @@ export interface MenuActionItem {
   enabled: boolean
 }
 
-export async function getSystemMenusApi(): Promise<MenuItem[]> {
+export async function getMenuSystemsApi(): Promise<MenuSystemItem[]> {
+  if (isMock) {
+    return [
+      { code: 'Admin', name: '管理后台 (AdminWeb)' },
+      { code: 'ExtJS', name: '企业大屏/数据后台 (ExtJS)' },
+      { code: 'H5', name: '移动H5社区 (H5)' },
+      { code: 'UniApp', name: '小程序与多端App (UniApp)' }
+    ]
+  }
+  return get<MenuSystemItem[]>('/system/menus/systems')
+}
+
+export async function getSystemMenusApi(systemCode = 'Admin'): Promise<MenuItem[]> {
   if (isMock) {
     const { getMockSystemMenus } = await import('./mock/systemData')
-    return getMockSystemMenus()
+    return getMockSystemMenus(systemCode)
   }
-  return get<MenuItem[]>('/system/menus')
+  return get<MenuItem[]>(`/system/menus/tree?systemCode=${systemCode}`)
+}
+
+export async function getMyMenuTreeApi(systemCode = 'Admin'): Promise<MenuItem[]> {
+  if (isMock) {
+    const { getMockSystemMenus } = await import('./mock/systemData')
+    return getMockSystemMenus(systemCode)
+  }
+  return get<MenuItem[]>(`/system/menus/my-tree?systemCode=${systemCode}`)
 }
 
 export async function saveSystemMenuApi(data: Partial<MenuItem>): Promise<string> {

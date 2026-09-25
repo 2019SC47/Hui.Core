@@ -17,15 +17,18 @@
 - [x] 对齐 Core 最新认证规范（LoginInput / TokenDto，对接 `/api/v1/auth/login` 与 `/api/v1/auth/refresh`）。
 - [x] 实现双 Token 无感自动刷新机制（Silent Refresh Token）与并发重放队列。
 - [x] 落地 `docs/UI设计规范.md` 规范：高信息密度、克制层级、无卡片墙、状态完备。
-- [x] 对齐 `docs/AdminWeb-System接口对接.md` 契约，完成 System 模块全套前端开发与 Mock 闭环：
-  - 用户管理 (`/system/user`)：紧凑筛选 + 状态 Tag + 抽屉表单（一次性提交资料、多角色、多组织）。
-  - 组织机构 (`/system/org`)：平铺数据自动组树 + 树形表格 + 组织层级维护。
-  - 角色与权限 (`/system/role`)：系统角色 + 内建固定角色关联 + 动态权限编码分配。
-  - 数据字典 (`/system/dict`)：左侧类型、右侧字典项双栏即时联动工作区。
-  - 菜单与资源权限 (`/system/menu`)：左侧系统导航树 + 右侧路由属性与页面按钮/功能动作一站式配置。
-  - API 接口动作 (`/system/api-action`)：后端扫描元数据高密度展示 + 动态权限编码绑定。
+- [x] 对齐 `docs/AdminWeb-System接口对接.md` 契约，完成 System 模块全套前端开发与 Mock 闭环。
+- [x] **适配多系统菜单架构 (`systemCode`)**：
+  - 接口对接 `GET /api/v1/system/menus/systems`、`/system/menus/my-tree?systemCode=Admin` 与 `/system/menus/tree`。
+  - 菜单管理视图支持按系统切换维护（AdminWeb / ExtJS / H5 / UniApp 菜单独立树形管理）。
+- [x] **接入第二阶段内容管理模块 (Content)**：
+  - 文章与帖子管理 (`/content/post`)：支持博客/论坛类型切换、封面预览、阅读/点赞/评论互动统计、发布状态流转、抽屉编辑。
+  - 标签与分类管理 (`/content/tag`)：颜色标识、关联内容数统计、色值选择。
+  - 评论审核与管理 (`/content/comment`)：文章互动回复审查、违规屏蔽与恢复。
+- [x] **接入第四阶段平台运维模块 (Ops - Quartz)**：
+  - 定时作业任务监控 (`/ops/job`)：Cron 周期调度、执行状态流转、手动立即触发、暂停/恢复作业。
 - [x] 交付 `AdminWeb/README.md` 与规划文档。
 
 ## 下一步
 
-- [ ] 配合 Core 后端数据库种子数据上线，进行真实数据库环境联调。
+- [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。

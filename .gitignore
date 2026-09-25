@@ -8,10 +8,13 @@ coverage/
 # IDE
 .vs/
 .idea/
+.workbuddy/
 *.user
 *.suo
 *.userosscache
 *.sln.docstates
+
+# AGENTS
 
 # Rider / ReSharper
 _ReSharper*/

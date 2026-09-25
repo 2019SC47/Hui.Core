@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { ChatDotRound, User, VideoPlay } from '@element-plus/icons-vue';
+import { ChatLineRound, Star, VideoPlay } from '@element-plus/icons-vue';
 import type { VideoItem } from '@/types/portal';
 
 const props = defineProps<{
@@ -30,48 +30,41 @@ function formatCount(value: number): string {
         loading="lazy"
         @error="coverFailed = true"
       />
-      <span class="duration">{{ props.video.duration }}</span>
-    </div>
-    <div class="info">
-      <p class="title ellipsis-2" :title="props.video.title">{{ props.video.title }}</p>
-      <div class="up ellipsis-1">
-        <el-icon><User /></el-icon>
-        <span>{{ props.video.up }}</span>
-      </div>
-      <div class="stats">
-        <span>
-          <el-icon><VideoPlay /></el-icon>
+      <div class="cover-stats">
+        <span class="stat">
+          <el-icon :size="13"><VideoPlay /></el-icon>
           {{ formatCount(props.video.playCount) }}
         </span>
-        <span>
-          <el-icon><ChatDotRound /></el-icon>
+        <span class="stat">
+          <el-icon :size="13"><ChatLineRound /></el-icon>
           {{ formatCount(props.video.danmakuCount) }}
         </span>
       </div>
+      <span class="duration">{{ props.video.duration }}</span>
+    </div>
+    <p class="title ellipsis-2" :title="props.video.title">{{ props.video.title }}</p>
+    <div class="meta">
+      <span class="up ellipsis-1">{{ props.video.up }} · {{ props.video.publishDate }}</span>
+      <span class="likes">
+        <el-icon :size="12"><Star /></el-icon>
+        {{ formatCount(props.video.likeCount) }}
+      </span>
     </div>
   </div>
 </template>
 
 <style scoped>
 .video-card {
-  background: #fff;
-  border-radius: 6px;
-  overflow: hidden;
   cursor: pointer;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.video-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  min-width: 0;
 }
 
 .cover {
   position: relative;
   aspect-ratio: 16 / 10;
+  border-radius: 6px;
   overflow: hidden;
+  background: var(--el-fill-color);
 }
 
 .cover img {
@@ -86,50 +79,66 @@ function formatCount(value: number): string {
   transform: scale(1.05);
 }
 
-.duration {
+.cover-stats {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.55);
+  left: 0;
+  right: 40px;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  padding: 18px 8px 5px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
   color: #fff;
   font-size: 12px;
-  line-height: 18px;
 }
 
-.info {
-  padding: 10px 12px 12px;
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.duration {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 6px;
+  border-radius: 6px 0 6px 0;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 12px;
 }
 
 .title {
-  margin: 0 0 6px;
+  margin: 8px 0 4px;
   font-size: 13px;
-  line-height: 20px;
-  height: 40px;
+  line-height: 18px;
   color: var(--el-text-color-primary);
+  transition: color 0.2s ease;
+}
+
+.video-card:hover .title {
+  color: var(--el-color-primary);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .up {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
-.stats {
+.likes {
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.stats span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex-shrink: 0;
 }
 </style>

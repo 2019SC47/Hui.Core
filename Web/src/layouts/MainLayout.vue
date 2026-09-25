@@ -22,7 +22,7 @@ import AppHeader from '@/components/AppHeader.vue';
 .layout-main {
   flex: 1;
   width: 100%;
-  max-width: 1400px;
+  max-width: 1500px;
   margin: 0 auto;
   padding: 60px 24px 0;
 }

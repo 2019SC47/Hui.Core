@@ -2,7 +2,13 @@ Ext.define('Hui.view.main.Main', {
     extend: 'Ext.panel.Panel',
     xtype: 'app-main',
 
-    requires: ['Hui.util.Session'],
+    requires: [
+        'Hui.util.Session',
+        'Hui.view.main.MainController',
+        'Ext.tree.Panel'
+    ],
+
+    controller: 'main',
 
     viewModel: {
         data: {
@@ -14,6 +20,10 @@ Ext.define('Hui.view.main.Main', {
     initComponent: function () {
         this.callParent(arguments);
         this.getViewModel().set('account', Hui.util.Session.getAccount() || '');
+    },
+
+    listeners: {
+        afterrender: 'onAfterRender'
     },
 
     layout: {
@@ -49,13 +59,78 @@ Ext.define('Hui.view.main.Main', {
             }
         }]
     }, {
+        region: 'west',
+        xtype: 'container',
+        layout: 'card',
+        width: 208,
+        split: true,
+        collapsible: false,
+        items: [{
+            xtype: 'treepanel',
+            reference: 'menuTree',
+            title: '导航菜单',
+            rootVisible: false,
+            useArrows: true,
+            lines: false,
+            scrollable: 'y',
+            border: false,
+            store: {
+                type: 'tree',
+                root: { expanded: true, children: [] }
+            },
+            columns: [{
+                xtype: 'treecolumn',
+                dataIndex: 'text',
+                flex: 1
+            }],
+            listeners: {
+                itemclick: 'onMenuItemClick'
+            },
+            tools: [{
+                type: 'refresh',
+                tooltip: '刷新菜单',
+                callback: 'onRefreshMenu'
+            }]
+        }, {
+            xtype: 'panel',
+            reference: 'menuState',
+            header: false,
+            bodyPadding: 24,
+            layout: {
+                type: 'vbox',
+                align: 'center',
+                pack: 'center'
+            },
+            items: [{
+                xtype: 'component',
+                reference: 'menuStateText',
+                cls: 'hui-state-text'
+            }, {
+                xtype: 'button',
+                reference: 'menuStateRetry',
+                text: '重试',
+                margin: '16 0 0',
+                handler: 'onRefreshMenu'
+            }]
+        }]
+    }, {
         region: 'center',
         xtype: 'tabpanel',
-        deferredRender: false,
+        reference: 'maintab',
+        border: false,
+        activeTab: 0,
+        minTabWidth: 100,
+        listeners: {
+            tabchange: 'onTabChange'
+        },
         items: [{
-            title: 'Home',
+            itemId: 'homeTab',
+            title: '首页',
+            iconCls: 'x-fa fa-home',
             closable: false,
-            html: 'Hui ExtJS base framework'
+            menuRoute: 'home',
+            bodyPadding: 24,
+            html: 'Hui 企业后台骨架 · 请从左侧菜单打开页面'
         }]
     }]
 });

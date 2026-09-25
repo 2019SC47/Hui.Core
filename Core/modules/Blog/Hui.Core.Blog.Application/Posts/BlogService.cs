@@ -1,0 +1,425 @@
+using Hui.Core.Blog.Entities;
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.UnitOfWork;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.Blog.Posts;
+
+public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+{
+    public async Task<PageResult<BlogPostDto>> GetListAsync(BlogPostQuery input)
+    {
+        var query = db.Queryable<BlogPost>()
+            .Where(x => x.Status == BlogPostStatus.Published)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x =>
+                x.Title.Contains(input.Keyword!) || x.Summary!.Contains(input.Keyword!))
+            .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
+            .WhereIF(input.TagId.HasValue, x => SqlFunc.Subqueryable<BlogPostTag>()
+                .Where(t => t.PostId == x.Id && t.TagId == input.TagId.Value).Any())
+            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
+            .Select(x => new BlogPostDto
+            {
+                Id = x.Id,
+                AuthorId = x.AuthorId,
+                Title = x.Title,
+                Summary = x.Summary,
+                Cover = x.Cover,
+                Status = x.Status,
+                PublishedAt = x.PublishedAt,
+                ViewCount = x.ViewCount,
+                CommentCount = x.CommentCount,
+                LikeCount = x.LikeCount,
+                FavoriteCount = x.FavoriteCount,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillTagsAsync(items);
+        return new PageResult<BlogPostDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<BlogPostDetailDto?> GetAsync(Guid id, Guid? userId)
+    {
+        var post = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == id &&
+                (x.Status == BlogPostStatus.Published || (userId.HasValue && x.AuthorId == userId.Value)))
+            .Select(x => new BlogPostDetailDto
+            {
+                Id = x.Id,
+                AuthorId = x.AuthorId,
+                Title = x.Title,
+                Summary = x.Summary,
+                Content = x.Content,
+                Cover = x.Cover,
+                Status = x.Status,
+                PublishedAt = x.PublishedAt,
+                ViewCount = x.ViewCount,
+                CommentCount = x.CommentCount,
+                LikeCount = x.LikeCount,
+                FavoriteCount = x.FavoriteCount,
+                CreatedAt = x.CreatedAt,
+                UpdatedAt = x.UpdatedAt
+            })
+            .FirstAsync();
+
+        if (post == null)
+        {
+            return null;
+        }
+
+        post.Tags = await GetPostTagsAsync(id);
+        if (userId.HasValue)
+        {
+            post.Liked = await db.Queryable<BlogLike>().AnyAsync(x => x.PostId == id && x.UserId == userId.Value);
+            post.Favorited = await db.Queryable<BlogFavorite>().AnyAsync(x => x.PostId == id && x.UserId == userId.Value);
+        }
+
+        if (post.Status == BlogPostStatus.Published)
+        {
+            await db.Updateable<BlogPost>()
+                .SetColumns(x => x.ViewCount == x.ViewCount + 1)
+                .Where(x => x.Id == id)
+                .ExecuteCommandAsync();
+            post.ViewCount++;
+        }
+
+        return post;
+    }
+
+    public async Task<Guid> SaveAsync(SaveBlogPostInput input, Guid userId)
+    {
+        var title = input.Title.Trim();
+        var content = input.Content.Trim();
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(content))
+        {
+            throw new UserFriendlyException("标题和正文不能为空。");
+        }
+        if (input.Status != BlogPostStatus.Draft && input.Status != BlogPostStatus.Published)
+        {
+            throw new UserFriendlyException("用户端只能保存草稿或发布文章。");
+        }
+
+        var tagIds = input.TagIds.Distinct().ToList();
+        if (tagIds.Count > 0)
+        {
+            var tagCount = await db.Queryable<BlogTag>().Where(x => x.Enabled && tagIds.Contains(x.Id)).CountAsync();
+            if (tagCount != tagIds.Count)
+            {
+                throw new UserFriendlyException("存在无效标签。");
+            }
+        }
+
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var existing = await db.Queryable<BlogPost>().Where(x => x.Id == id).FirstAsync();
+            if (existing == null)
+            {
+                await db.Insertable(new BlogPost
+                {
+                    Id = id,
+                    AuthorId = userId,
+                    Title = title,
+                    Summary = input.Summary,
+                    Content = content,
+                    Cover = input.Cover,
+                    Status = input.Status,
+                    PublishedAt = input.Status == BlogPostStatus.Published ? now : null,
+                    CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+            else
+            {
+                if (existing.AuthorId != userId)
+                {
+                    throw new UserFriendlyException("只能修改自己的博客。");
+                }
+
+                var publishedAt = existing.PublishedAt;
+                if (input.Status == BlogPostStatus.Published && !publishedAt.HasValue)
+                {
+                    publishedAt = now;
+                }
+
+                await db.Updateable<BlogPost>()
+                    .SetColumns(x => new BlogPost
+                    {
+                        Title = title,
+                        Summary = input.Summary,
+                        Content = content,
+                        Cover = input.Cover,
+                        Status = input.Status,
+                        PublishedAt = publishedAt,
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.Id == id)
+                    .ExecuteCommandAsync();
+            }
+
+            await db.Deleteable<BlogPostTag>().Where(x => x.PostId == id).ExecuteCommandAsync();
+            if (tagIds.Count > 0)
+            {
+                await db.Insertable(tagIds.Select(tagId => new BlogPostTag { PostId = id, TagId = tagId }).ToList())
+                    .ExecuteCommandAsync();
+            }
+
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteAsync(Guid id, Guid userId)
+    {
+        var post = await db.Queryable<BlogPost>().Where(x => x.Id == id).FirstAsync();
+        if (post == null)
+        {
+            return;
+        }
+        if (post.AuthorId != userId)
+        {
+            throw new UserFriendlyException("只能删除自己的博客。");
+        }
+
+        await DeletePostDataAsync(id);
+    }
+
+    public async Task<List<BlogCommentDto>> GetCommentsAsync(Guid postId)
+    {
+        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        {
+            return [];
+        }
+
+        return await db.Queryable<BlogComment>()
+            .Where(x => x.PostId == postId)
+            .OrderBy(x => x.CreatedAt)
+            .Select(x => new BlogCommentDto
+            {
+                Id = x.Id,
+                PostId = x.PostId,
+                UserId = x.UserId,
+                ParentId = x.ParentId,
+                ReplyUserId = x.ReplyUserId,
+                Content = x.Content,
+                CreatedAt = x.CreatedAt
+            })
+            .ToListAsync();
+    }
+
+    public async Task<Guid> AddCommentAsync(Guid postId, AddBlogCommentInput input, Guid userId)
+    {
+        var content = input.Content.Trim();
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new UserFriendlyException("评论内容不能为空。");
+        }
+        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        {
+            throw new UserFriendlyException("博客不存在或未发布。");
+        }
+        if (input.ParentId.HasValue &&
+            !await db.Queryable<BlogComment>().AnyAsync(x => x.Id == input.ParentId.Value && x.PostId == postId))
+        {
+            throw new UserFriendlyException("回复的评论不存在。");
+        }
+
+        var id = IdGenerator.New();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new BlogComment
+            {
+                Id = id,
+                PostId = postId,
+                UserId = userId,
+                ParentId = input.ParentId,
+                ReplyUserId = input.ReplyUserId,
+                Content = content,
+                CreatedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+            await db.Updateable<BlogPost>()
+                .SetColumns(x => x.CommentCount == x.CommentCount + 1)
+                .Where(x => x.Id == postId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task DeleteCommentAsync(Guid id, Guid userId)
+    {
+        var target = await db.Queryable<BlogComment>().Where(x => x.Id == id).FirstAsync();
+        if (target == null)
+        {
+            return;
+        }
+        if (target.UserId != userId)
+        {
+            throw new UserFriendlyException("只能删除自己的评论。");
+        }
+
+        var comments = await db.Queryable<BlogComment>().Where(x => x.PostId == target.PostId).ToListAsync();
+        var deleteIds = GetCommentTreeIds(comments, id);
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<BlogComment>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
+            await db.Updateable<BlogPost>()
+                .SetColumns(x => x.CommentCount == x.CommentCount - deleteIds.Count)
+                .Where(x => x.Id == target.PostId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public Task<List<BlogTagDto>> GetTagsAsync() => db.Queryable<BlogTag>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .Select(x => new BlogTagDto { Id = x.Id, Name = x.Name })
+        .ToListAsync();
+
+    public Task<ToggleBlogResultDto> ToggleLikeAsync(Guid postId, Guid userId) =>
+        ToggleRelationAsync<BlogLike>(postId, userId, true);
+
+    public Task<ToggleBlogResultDto> ToggleFavoriteAsync(Guid postId, Guid userId) =>
+        ToggleRelationAsync<BlogFavorite>(postId, userId, false);
+
+    private async Task<ToggleBlogResultDto> ToggleRelationAsync<T>(Guid postId, Guid userId, bool like)
+        where T : class, new()
+    {
+        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        {
+            throw new UserFriendlyException("博客不存在或未发布。");
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            bool active;
+            if (like)
+            {
+                var exists = await db.Queryable<BlogLike>().AnyAsync(x => x.PostId == postId && x.UserId == userId);
+                if (exists)
+                {
+                    await db.Deleteable<BlogLike>().Where(x => x.PostId == postId && x.UserId == userId).ExecuteCommandAsync();
+                    await db.Updateable<BlogPost>().SetColumns(x => x.LikeCount == x.LikeCount - 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+                    active = false;
+                }
+                else
+                {
+                    await db.Insertable(new BlogLike { PostId = postId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+                    await db.Updateable<BlogPost>().SetColumns(x => x.LikeCount == x.LikeCount + 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+                    active = true;
+                }
+            }
+            else
+            {
+                var exists = await db.Queryable<BlogFavorite>().AnyAsync(x => x.PostId == postId && x.UserId == userId);
+                if (exists)
+                {
+                    await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId && x.UserId == userId).ExecuteCommandAsync();
+                    await db.Updateable<BlogPost>().SetColumns(x => x.FavoriteCount == x.FavoriteCount - 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+                    active = false;
+                }
+                else
+                {
+                    await db.Insertable(new BlogFavorite { PostId = postId, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+                    await db.Updateable<BlogPost>().SetColumns(x => x.FavoriteCount == x.FavoriteCount + 1).Where(x => x.Id == postId).ExecuteCommandAsync();
+                    active = true;
+                }
+            }
+
+            var post = await db.Queryable<BlogPost>().Where(x => x.Id == postId)
+                .Select(x => new { x.LikeCount, x.FavoriteCount }).FirstAsync();
+            await unitOfWork.CommitAsync();
+            return new ToggleBlogResultDto { Active = active, Count = like ? post.LikeCount : post.FavoriteCount };
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task DeletePostDataAsync(Guid postId)
+    {
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<BlogComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<BlogPost>().Where(x => x.Id == postId).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task FillTagsAsync(List<BlogPostDto> posts)
+    {
+        if (posts.Count == 0)
+        {
+            return;
+        }
+
+        var postIds = posts.Select(x => x.Id).ToList();
+        var tags = await db.Queryable<BlogPostTag, BlogTag>((pt, tag) => pt.TagId == tag.Id)
+            .Where((pt, tag) => postIds.Contains(pt.PostId))
+            .Select((pt, tag) => new { pt.PostId, Tag = new BlogTagDto { Id = tag.Id, Name = tag.Name } })
+            .ToListAsync();
+        var map = tags.GroupBy(x => x.PostId).ToDictionary(x => x.Key, x => x.Select(y => y.Tag).ToList());
+        foreach (var post in posts)
+        {
+            if (map.TryGetValue(post.Id, out var postTags))
+            {
+                post.Tags = postTags;
+            }
+        }
+    }
+
+    private Task<List<BlogTagDto>> GetPostTagsAsync(Guid postId) =>
+        db.Queryable<BlogPostTag, BlogTag>((pt, tag) => pt.TagId == tag.Id)
+            .Where((pt, tag) => pt.PostId == postId)
+            .OrderBy((pt, tag) => tag.Sort)
+            .Select((pt, tag) => new BlogTagDto { Id = tag.Id, Name = tag.Name })
+            .ToListAsync();
+
+    private static List<Guid> GetCommentTreeIds(List<BlogComment> comments, Guid rootId)
+    {
+        var result = new List<Guid> { rootId };
+        for (var i = 0; i < result.Count; i++)
+        {
+            var parentId = result[i];
+            result.AddRange(comments.Where(x => x.ParentId == parentId).Select(x => x.Id));
+        }
+        return result.Distinct().ToList();
+    }
+}

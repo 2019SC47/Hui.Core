@@ -1,6 +1,6 @@
 # Web 门户 B 站风格改版
 
-> 状态：进行中。用户要求参考 hui-vue 的 bilibili 视觉，用 mock 数据构造门户首页与登录窗口。
+> 状态：已完成（一轮风格化 + 二轮高保真复刻）。内容数据为本地 mock，登录走 Core 真实接口。
 
 ## 1. 目标
 
@@ -69,3 +69,17 @@
 - [x] #3 门户组件 + 首页改版
 - [x] #4 B 站风格登录窗口（弹窗 + 独立页复用 LoginPanel）
 - [x] #5 验证（vue-tsc + vite build 通过）+ 记录 + 预览
+
+## 8. 二轮：B 站高保真复刻（已完成）
+
+用户反馈一轮还原度不足，要求搜索 bilibili 最新样式一比一复刻。通过 WebFetch 抓取 bilibili.com 真实结构确认：
+
+- 顶栏：logo + 动态 / 热门 + 搜索框（灰底圆角 + 粉色"搜索"按钮 + 提示词轮换）+ 右侧图标组（大会员/消息/动态/收藏/历史/创作中心）+ 投稿 + 头像。
+- 主导航：粉色"首页"块 + 44 个真实分区单行密集排列（番剧/电影/国创/电视剧/综艺/纪录片/动画/游戏/鬼畜/…/播客）+ 更多按钮。
+- 视频卡片：封面底部渐变蒙层常驻播放量/弹幕量，右下时长角标；标题两行；底行「UP主 · 发布日期」+ 点赞数。
+- 右侧栏（320px）：轮播图（自封装，非 el-carousel）+ 宫格入口（专栏/直播/活动/课堂/社区中心/新歌热榜）+ 排行榜（前三名橙红序号 + 热度）+ 直播推荐卡（换一换）。
+- 三栏布局：主网格（5 列自适应）+ 右侧栏；页面白底，容器 1500px。
+
+组件封装口径（用户明确）：不局限于 Element Plus，复杂/特定样式组件直接手写封装。搜索框、轮播、卡片、侧栏组件均为原生 HTML/CSS 实现；Element Plus 仅保留表单校验（LoginPanel）、消息提示（ElMessage）、下拉（el-dropdown）、图标库。
+
+二轮改动文件：AppHeader.vue / CategoryNav.vue / VideoCard.vue / HeroCarousel.vue（重写），新增 ChannelGrid.vue / RankList.vue / LiveCard.vue，HomeView.vue（三栏）、mock/portal.ts（分区全列表 + 日期 + 排行榜 + 直播 + 宫格数据）、types/portal.ts（RankItem/LiveRoom/ChannelEntry）、index.css / MainLayout.vue（白底 + 1500px）、VideoGrid.vue（5 列参数）。

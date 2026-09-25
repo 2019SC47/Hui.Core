@@ -19,6 +19,11 @@ public class ForumController(ForumService service) : AbpControllerBase
     [HttpGet("topics")]
     public Task<PageResult<ForumTopicDto>> GetTopicsAsync([FromQuery] ForumTopicQuery input) => service.GetTopicsAsync(input);
 
+    [Authorize]
+    [HttpGet("favorites")]
+    public Task<PageResult<ForumFavoriteDto>> GetFavoritesAsync([FromQuery] PageRequest input) =>
+        service.GetFavoritesAsync(input, GetUserId());
+
     [HttpGet("topics/{id:guid}")]
     public async Task<ActionResult<ForumTopicDetailDto>> GetTopicAsync(Guid id)
     {

@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.CloudDisk.Application.Contracts\Hui.Core.CloudDisk.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.CloudDisk.Domain\Hui.Core.CloudDisk.Domain.csproj" />
+    <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
   </ItemGroup>

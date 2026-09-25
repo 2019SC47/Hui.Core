@@ -29,6 +29,9 @@
 - Storage 默认 FTP 配置：`Storage:Ftp:*`，最大上传大小默认 200 MB；文件 SHA-256 在上传过程中计算。
 - SQL：新增 `023_storage_upload.sql` 增加 `file_storage.is_public`。本轮 DbInit 因本机 NuGet assets `path1` 问题未执行成功，数据库升级待环境恢复后补跑。
 - Game 设计文档已加入 Nexus Mods V3 同步方案，后续复用 Job / Quartz 做本地增量同步。
+- CloudDisk：已复用 Storage FTP I/O，补真实上传、下载和递归删除；网盘业务数据继续只写 `disk_entry`。
+- Blog / Forum：已增加我的收藏分页查询，返回收藏时间。
+- 外部 API 优先级调整为最低，站内后端能力完成后再推进 Steam / Nexus Mods / NBA。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

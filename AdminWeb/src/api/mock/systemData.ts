@@ -461,6 +461,32 @@ let systemMenus: MenuItem[] = [
         sort: 9,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-sys-member',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '会员与成长',
+        code: 'system:member',
+        route: '/system/member',
+        component: 'system/member/index',
+        icon: 'User',
+        sort: 10,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-audit-log',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '操作审计日志',
+        code: 'system:audit-log',
+        route: '/system/audit-log',
+        component: 'system/audit-log/index',
+        icon: 'DocumentChecked',
+        sort: 11,
+        visible: true,
+        enabled: true
       }
     ]
   },
@@ -525,6 +551,19 @@ let systemMenus: MenuItem[] = [
         component: 'content/space/index',
         icon: 'Picture',
         sort: 4,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-game',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '游戏资产治理',
+        code: 'content:game',
+        route: '/content/game',
+        component: 'content/game/index',
+        icon: 'VideoPlay',
+        sort: 5,
         visible: true,
         enabled: true
       }

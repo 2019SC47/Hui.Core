@@ -24,6 +24,11 @@ Ext.define('Hui.Application', {
     launch: function () {
         var me = this;
 
+        // Ext 默认是英文按钮，确认框统一用中文动作词
+        Ext.Msg.btnYesText = '确定';
+        Ext.Msg.btnNoText = '取消';
+        Ext.Msg.okText = '知道了';
+
         Hui.util.Theme.apply();
         Hui.util.Api.attachAjaxHook();
 

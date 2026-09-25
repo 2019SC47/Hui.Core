@@ -9,6 +9,7 @@ public sealed class DiskEntryDto
     public string? ContentType { get; set; }
     public long? FileSize { get; set; }
     public string? FileHash { get; set; }
+    public string? ContentUrl { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }

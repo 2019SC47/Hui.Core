@@ -12,6 +12,36 @@ namespace Hui.Core.Blog.Posts;
 
 public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public async Task<PageResult<BlogFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
+    {
+        var query = db.Queryable<BlogFavorite>()
+            .InnerJoin<BlogPost>((favorite, post) => favorite.PostId == post.Id)
+            .Where((favorite, post) => favorite.UserId == userId && post.Status == BlogPostStatus.Published)
+            .OrderBy((favorite, post) => favorite.CreatedAt, OrderByType.Desc)
+            .Select((favorite, post) => new BlogFavoriteDto
+            {
+                Id = post.Id,
+                AuthorId = post.AuthorId,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
+                Status = post.Status,
+                PublishedAt = post.PublishedAt,
+                ViewCount = post.ViewCount,
+                CommentCount = post.CommentCount,
+                LikeCount = post.LikeCount,
+                FavoriteCount = post.FavoriteCount,
+                CreatedAt = post.CreatedAt,
+                UpdatedAt = post.UpdatedAt,
+                FavoriteAt = favorite.CreatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillTagsAsync(items);
+        return new PageResult<BlogFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<BlogPostDto>> GetListAsync(BlogPostQuery input)
     {
         var query = db.Queryable<BlogPost>()
@@ -437,7 +467,7 @@ public sealed class BlogService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             .ExecuteCommandAsync();
     }
 
-    private async Task FillTagsAsync(List<BlogPostDto> posts)
+    private async Task FillTagsAsync<T>(List<T> posts) where T : BlogPostDto
     {
         if (posts.Count == 0)
         {

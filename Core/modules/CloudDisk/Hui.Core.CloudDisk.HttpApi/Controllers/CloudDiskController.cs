@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
 
@@ -15,8 +16,30 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     [HttpPost("folders")]
     public Task<Guid> CreateFolderAsync(CreateDiskFolderInput input) => service.CreateFolderAsync(input, GetUserId());
 
-    [HttpPost("files/register")]
-    public Task<Guid> RegisterFileAsync(RegisterDiskFileInput input) => service.RegisterFileAsync(input, GetUserId());
+    [HttpPost("files")]
+    [RequestSizeLimit(209_715_200)]
+    public async Task<DiskEntryDto> UploadFileAsync(
+        [FromForm] IFormFile file,
+        [FromForm] Guid? parentId,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        return await service.UploadFileAsync(
+            parentId,
+            file.FileName,
+            file.ContentType,
+            file.Length,
+            stream,
+            GetUserId(),
+            cancellationToken);
+    }
+
+    [HttpGet("files/{id:guid}/content")]
+    public async Task<IActionResult> DownloadFileAsync(Guid id)
+    {
+        var file = await service.OpenReadAsync(id, GetUserId());
+        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: false);
+    }
 
     [HttpPut("entries/{id:guid}/rename")]
     public async Task<IActionResult> RenameAsync(Guid id, RenameDiskEntryInput input)
@@ -29,6 +52,13 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     public async Task<IActionResult> MoveAsync(Guid id, MoveDiskEntryInput input)
     {
         await service.MoveAsync(id, input, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("entries/{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await service.DeleteAsync(id, GetUserId());
         return NoContent();
     }
 

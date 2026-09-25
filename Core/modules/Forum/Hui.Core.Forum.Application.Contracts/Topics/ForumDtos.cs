@@ -9,6 +9,11 @@ public sealed class ForumTopicQuery : PageRequest
     public string? Keyword { get; set; }
 }
 
+public sealed class ForumFavoriteDto : ForumTopicDto
+{
+    public DateTime FavoriteAt { get; set; }
+}
+
 public class ForumBoardDto
 {
     public Guid Id { get; set; }

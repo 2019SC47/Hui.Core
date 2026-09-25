@@ -2,6 +2,7 @@ import { BrowserWindow, app, protocol, screen, shell } from 'electron';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { IPC } from '../shared/bridge';
 import { getConfig, patchConfig } from './store';
 
 /** 打包态渲染进程地址；开发态由 scripts/dev.mjs 传入 Vite 开发服务器地址 */
@@ -196,7 +197,7 @@ export function createMainWindow(): BrowserWindow {
 
 function sendWindowState(maximized: boolean): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('aster:window:state-changed', maximized);
+    mainWindow.webContents.send(IPC.windowStateChanged, maximized);
   }
 }
 

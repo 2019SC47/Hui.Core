@@ -119,7 +119,7 @@ Ext.define('Hui.util.Api', {
         var error = {
             status: response.status,
             title: null,
-            traceId: response.headers ? response.headers['x-trace-id'] : null
+            traceId: response.getResponseHeader ? response.getResponseHeader('x-trace-id') : null
         };
 
         try {

@@ -10,13 +10,14 @@ Ext.define('Hui.view.sys.UserController', {
     },
 
     onSearch: function () {
-        var values = this.lookupReference('queryForm').getValues();
+        var values = this.lookupReference('queryForm').getValues(),
+            store = this.getStore();
 
-        this.getStore().setExtraParams({
+        store.getProxy().setExtraParams({
             keyword: values.keyword || '',
             state: values.state === undefined ? '' : values.state
         });
-        this.getStore().loadPage(1);
+        store.loadPage(1);
     },
 
     onReset: function () {
@@ -35,23 +36,14 @@ Ext.define('Hui.view.sys.UserController', {
         this.hideLoadError();
     },
 
-    onLoadException: function (proxy, response) {
-        var error = Hui.util.Api.buildError({
-            status: response.status,
-            responseText: response.responseText,
-            headers: response.getAllResponseHeaders ? this.parseHeaders(response) : {}
-        });
+    // store 的 exception 事件参数形态随 Ext 版本有差异，按形状挑出 response 再统一转错误体
+    onLoadException: function () {
+        var args = Array.prototype.slice.call(arguments),
+            response = Ext.Array.findBy(args, function (item) {
+                return item && item.status !== undefined && item.responseText !== undefined;
+            });
 
-        this.showLoadError(error);
-    },
-
-    parseHeaders: function (response) {
-        var headers = {};
-
-        if (response.getResponseHeader) {
-            headers['x-trace-id'] = response.getResponseHeader('x-trace-id');
-        }
-        return headers;
+        this.showLoadError(Hui.util.Api.buildError(response || {status: 0}));
     },
 
     showLoadError: function (error) {

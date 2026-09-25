@@ -12,6 +12,35 @@ namespace Hui.Core.Forum.Topics;
 
 public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public async Task<PageResult<ForumFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
+    {
+        var query = db.Queryable<ForumTopicFavorite>()
+            .InnerJoin<ForumTopic>((favorite, topic) => favorite.TopicId == topic.Id)
+            .Where((favorite, topic) => favorite.UserId == userId && topic.Status != ForumTopicStatus.Hidden)
+            .OrderBy((favorite, topic) => favorite.CreatedAt, OrderByType.Desc)
+            .Select((favorite, topic) => new ForumFavoriteDto
+            {
+                Id = topic.Id,
+                BoardId = topic.BoardId,
+                AuthorId = topic.AuthorId,
+                Title = topic.Title,
+                Status = topic.Status,
+                IsTop = topic.IsTop,
+                ViewCount = topic.ViewCount,
+                ReplyCount = topic.ReplyCount,
+                LikeCount = topic.LikeCount,
+                FavoriteCount = topic.FavoriteCount,
+                LastReplyAt = topic.LastReplyAt,
+                CreatedAt = topic.CreatedAt,
+                UpdatedAt = topic.UpdatedAt,
+                FavoriteAt = favorite.CreatedAt
+            });
+
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ForumFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public Task<List<ForumBoardDto>> GetBoardsAsync() => db.Queryable<ForumBoard>()
         .Where(x => x.Enabled)
         .OrderBy(x => x.Sort)

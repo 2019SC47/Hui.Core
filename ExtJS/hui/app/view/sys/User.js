@@ -12,6 +12,20 @@ Ext.define('Hui.view.sys.User', {
 
     controller: 'sysUser',
 
+    // store / proxy 的字面量 listeners 不会按方法名解析到 ViewController，必须显式挂 scope
+    initComponent: function () {
+        var me = this,
+            controller = me.getController();
+
+        me.callParent(arguments);
+
+        me.lookupReference('userGrid').getStore().on({
+            scope: controller,
+            load: 'onLoadSuccess',
+            exception: 'onLoadException'
+        });
+    },
+
     viewModel: {
         data: {
             loadErrorHtml: ''
@@ -71,7 +85,11 @@ Ext.define('Hui.view.sys.User', {
             xtype: 'button',
             text: '重置',
             handler: 'onReset'
-        }, '->', {
+        }, {
+            // 查询区内不能用工具栏的 '->' 快捷串，用 flex 占位组件把"新增"推到右侧
+            xtype: 'container',
+            flex: 1
+        }, {
             xtype: 'button',
             text: '新增用户',
             iconCls: 'x-fa fa-plus',
@@ -116,13 +134,7 @@ Ext.define('Hui.view.sys.User', {
                     type: 'json',
                     rootProperty: 'items',
                     totalProperty: 'totalCount'
-                },
-                listeners: {
-                    exception: 'onLoadException'
                 }
-            },
-            listeners: {
-                load: 'onLoadSuccess'
             }
         },
         columns: [{

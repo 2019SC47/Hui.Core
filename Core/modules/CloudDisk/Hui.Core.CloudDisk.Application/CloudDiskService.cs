@@ -1,13 +1,20 @@
 using Hui.Core.CloudDisk.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Storage.Files;
+using Microsoft.Extensions.Options;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.CloudDisk;
 
-public sealed class CloudDiskService(ISqlSugarClient db) : ITransientDependency
+public sealed class CloudDiskService(
+    ISqlSugarClient db,
+    FtpStorageClient ftp,
+    IOptions<StorageFtpOptions> ftpOptions) : ITransientDependency
 {
+    private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
+
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
     {
         var rows = await db.Queryable<DiskEntry>()
@@ -62,6 +69,98 @@ public sealed class CloudDiskService(ISqlSugarClient db) : ITransientDependency
             CreatedAt = DateTime.UtcNow
         }).ExecuteCommandAsync();
         return id;
+    }
+
+    public async Task<DiskEntryDto> UploadFileAsync(
+        Guid? parentId,
+        string originalName,
+        string? contentType,
+        long fileSize,
+        Stream content,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await ValidateParentAsync(userId, parentId);
+        var name = NormalizeName(Path.GetFileName(originalName));
+        await EnsureNameAvailableAsync(userId, parentId, name, null);
+
+        if (fileSize <= 0) throw new UserFriendlyException("文件不能为空。");
+        var maxBytes = Math.Max(1, _ftpOptions.MaxFileSizeMb) * 1024L * 1024L;
+        if (fileSize > maxBytes)
+            throw new UserFriendlyException($"文件不能超过 {_ftpOptions.MaxFileSizeMb} MB。");
+
+        var uploaded = await ftp.UploadAsync(content, name, cancellationToken);
+        var entity = new DiskEntry
+        {
+            Id = IdGenerator.New(),
+            UserId = userId,
+            ParentId = parentId,
+            EntryType = DiskEntryTypes.File,
+            Name = name,
+            ContentType = string.IsNullOrWhiteSpace(contentType) ? null : contentType.Trim(),
+            FileSize = fileSize,
+            FileHash = uploaded.FileHash,
+            FtpServerCode = uploaded.ServerCode,
+            FtpPath = uploaded.FtpPath,
+            StoredName = uploaded.StoredName,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        try
+        {
+            await db.Insertable(entity).ExecuteCommandAsync();
+            return ToDto(entity);
+        }
+        catch
+        {
+            await ftp.DeleteAsync(uploaded.FtpPath, uploaded.StoredName);
+            throw;
+        }
+    }
+
+    public async Task<(Stream Stream, string FileName, string ContentType)> OpenReadAsync(Guid id, Guid userId)
+    {
+        var entry = await GetOwnedEntryAsync(id, userId);
+        if (entry.EntryType != DiskEntryTypes.File ||
+            string.IsNullOrWhiteSpace(entry.FtpPath) ||
+            string.IsNullOrWhiteSpace(entry.StoredName))
+            throw new UserFriendlyException("网盘文件不存在。");
+
+        var stream = await ftp.OpenReadAsync(entry.FtpPath, entry.StoredName);
+        return (stream, entry.Name, entry.ContentType ?? "application/octet-stream");
+    }
+
+    public async Task DeleteAsync(Guid id, Guid userId)
+    {
+        var entry = await GetOwnedEntryAsync(id, userId);
+        var rows = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        var ids = new HashSet<Guid> { entry.Id };
+        if (entry.EntryType == DiskEntryTypes.Folder)
+        {
+            var pending = new Queue<Guid>();
+            pending.Enqueue(entry.Id);
+            while (pending.Count > 0)
+            {
+                var currentParentId = pending.Dequeue();
+                foreach (var child in rows.Where(x => x.ParentId == currentParentId))
+                {
+                    if (!ids.Add(child.Id)) continue;
+                    if (child.EntryType == DiskEntryTypes.Folder) pending.Enqueue(child.Id);
+                }
+            }
+        }
+
+        var files = rows.Where(x => ids.Contains(x.Id) && x.EntryType == DiskEntryTypes.File).ToList();
+        await db.Deleteable<DiskEntry>().Where(x => ids.Contains(x.Id) && x.UserId == userId).ExecuteCommandAsync();
+
+        foreach (var file in files)
+        {
+            if (!string.IsNullOrWhiteSpace(file.FtpPath) && !string.IsNullOrWhiteSpace(file.StoredName))
+                await ftp.DeleteAsync(file.FtpPath, file.StoredName);
+        }
     }
 
     public async Task RenameAsync(Guid id, RenameDiskEntryInput input, Guid userId)
@@ -157,6 +256,7 @@ public sealed class CloudDiskService(ISqlSugarClient db) : ITransientDependency
         ContentType = x.ContentType,
         FileSize = x.FileSize,
         FileHash = x.FileHash,
+        ContentUrl = x.EntryType == DiskEntryTypes.File ? $"/api/v1/disk/files/{x.Id}/content" : null,
         CreatedAt = x.CreatedAt,
         UpdatedAt = x.UpdatedAt
     };

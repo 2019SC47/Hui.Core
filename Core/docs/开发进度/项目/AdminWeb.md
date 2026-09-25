@@ -116,10 +116,21 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
   - **物资资产与库存台账 (`/erp/inventory`)**：
     - 提炼自 `ERP_A (Material/Store)` 与 `ESMS_CP (store)`。
     - 落地 `src/api/inventory.ts` 与 `src/views/erp/inventory/index.vue`。
-    - 支持原材料、重型生产设备、易损耗材、机电备件多级管理，具备安全库存下限动态预警（充裕/警戒/告急）与快捷盘点出入库登记。
+  - **操作日志与安全审计跟踪 (`/system/audit-log`)**：
+    - 对接 Core `sys_operation_log` 审计能力，提炼自老版 Hui-Web `Logs` 模块。
+    - 落地 `src/api/auditLog.ts` 与 `src/views/system/audit-log/index.vue`。
+    - 支持按模块、动作、HTTP 方法、执行结果、耗时过滤，支持 TraceId 关联查看与抽屉式异常堆栈审计快照。
+  - **会员中心与成长治理 (`/system/member`)**：
+    - 对齐 Core `019_member.sql` 与 `020_social_follow_member_growth.sql`。
+    - 落地 `src/api/member.ts` 与 `src/views/system/member/index.vue`。
+    - 支持普通会员 / VIP 会员 / SVIP 尊享会员标识、成长等级与经验值（Lv.1~Lv.N）、签到累计天数，以及管理员人工经验调整。
+  - **平台游戏资料与发行渠道管理 (`/content/game`)**：
+    - 对齐 Core `021_game.sql` 与 Steam 目录同步 Job，提炼自老版 Hui-Web `Game` 模块。
+    - 落地 `src/api/game.ts` 与 `src/views/content/game/index.vue`。
+    - 支持 PC/PS5/Xbox/Switch 发行平台标识、Steam AppID、原价与折扣现价、关注热度台账，以及触发 Steam 目录增量同步 Job。
 
 ## 下一步
 
 - [ ] 配合 Core 后端业务模块 API 与数据库实体上线，分批关闭 Mock 切入真实生产接口联调。
-- [ ] 接入平台操作日志与安全审计跟踪模块 (`/admin/system/audit-logs`)。
-- [ ] 配合 Core 后续规划（Game 模块等）进行管理端适配。
+- [ ] 跟踪 CoreAgent 对 `Hui.Core.WorkFlow` 接口的落地进度，闭环真实流转联调。
+

@@ -1,5 +1,5 @@
 import { app, safeStorage } from 'electron';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type {
@@ -143,8 +143,4 @@ export function writeAuth(tokens: DesktopAuthTokens | null): void {
     userId: encrypt(tokens.userId ?? ''),
     account: encrypt(tokens.account ?? ''),
   });
-}
-
-export function isConfigFilePresent(): boolean {
-  return existsSync(configPath());
 }

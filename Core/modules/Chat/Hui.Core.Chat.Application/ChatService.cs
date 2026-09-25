@@ -261,11 +261,25 @@ public sealed class ChatService(
         {
             await db.Insertable(message).ExecuteCommandAsync();
             await db.Updateable<ChatSession>()
-                .SetColumns(x => x.UpdatedAt == message.CreatedAt)
+                .SetColumns(x => new ChatSession
+                {
+                    MessageCount = x.MessageCount + 1,
+                    LastMessageId = message.Id,
+                    LastMessageAt = message.CreatedAt,
+                    UpdatedAt = message.CreatedAt
+                })
                 .Where(x => x.Id == sessionId)
                 .ExecuteCommandAsync();
             await db.Updateable<ChatMember>()
-                .SetColumns(x => x.LastReadMessageId == message.Id)
+                .SetColumns(x => x.UnreadCount == x.UnreadCount + 1)
+                .Where(x => x.SessionId == sessionId && x.UserId != userId)
+                .ExecuteCommandAsync();
+            await db.Updateable<ChatMember>()
+                .SetColumns(x => new ChatMember
+                {
+                    LastReadMessageId = message.Id,
+                    UnreadCount = 0
+                })
                 .Where(x => x.SessionId == sessionId && x.UserId == userId)
                 .ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
@@ -289,7 +303,11 @@ public sealed class ChatService(
             throw new UserFriendlyException("消息不存在。");
         }
         await db.Updateable<ChatMember>()
-            .SetColumns(x => x.LastReadMessageId == messageId)
+            .SetColumns(x => new ChatMember
+            {
+                LastReadMessageId = messageId,
+                UnreadCount = 0
+            })
             .Where(x => x.SessionId == sessionId && x.UserId == userId)
             .ExecuteCommandAsync();
     }
@@ -305,7 +323,21 @@ public sealed class ChatService(
         {
             throw new UserFriendlyException("群主/聊天室创建人不能直接退出，请先转移所有者或删除会话。");
         }
-        await db.Deleteable<ChatMember>().Where(x => x.SessionId == sessionId && x.UserId == userId).ExecuteCommandAsync();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<ChatMember>().Where(x => x.SessionId == sessionId && x.UserId == userId).ExecuteCommandAsync();
+            await db.Updateable<ChatSession>()
+                .SetColumns(x => x.MemberCount == x.MemberCount - 1)
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     private async Task<Guid> CreateMultiUserSessionAsync(string type, string name, string? avatar, List<Guid> memberIds, Guid userId)
@@ -338,6 +370,7 @@ public sealed class ChatService(
                 Name = name.Trim(),
                 Avatar = avatar?.Trim(),
                 OwnerId = userId,
+                MemberCount = ids.Count,
                 CreatedAt = now
             }).ExecuteCommandAsync();
             await db.Insertable(ids.Select(memberId => new ChatMember
@@ -404,31 +437,14 @@ public sealed class ChatService(
         }
     }
 
-    private async Task<ChatMessageDto?> GetLastMessageAsync(Guid sessionId)
-    {
-        var row = await db.Queryable<ChatMessage>()
-            .Where(x => x.SessionId == sessionId)
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .FirstAsync();
-        return row == null ? null : (await FillMessageUsersAsync([row]))[0];
-    }
-
     private async Task<List<ChatMessageDto>> FillMessageUsersAsync(List<ChatMessage> rows)
     {
         var userIds = rows.Select(x => x.SenderId).Distinct().ToList();
         var users = await GetUsersAsync(userIds);
-        return rows.Select(x => new ChatMessageDto
+        return rows.Select(x =>
         {
-            Id = x.Id,
-            SessionId = x.SessionId,
-            SenderId = x.SenderId,
-            SenderName = users.GetValueOrDefault(x.SenderId).Name,
-            SenderAvatar = users.GetValueOrDefault(x.SenderId).Avatar,
-            MessageType = x.MessageType,
-            Content = x.Content,
-            FileUrl = x.FileUrl,
-            ReplyMessageId = x.ReplyMessageId,
-            CreatedAt = x.CreatedAt
+            var user = users.GetValueOrDefault(x.SenderId);
+            return ToMessageDto(x, user.Name, user.Avatar);
         }).ToList();
     }
 
@@ -444,12 +460,6 @@ public sealed class ChatService(
             Nickname = x.Nickname,
             JoinedAt = x.JoinedAt
         }).ToList();
-    }
-
-    private async Task<(string? Name, string? Avatar)> GetUserAsync(Guid userId)
-    {
-        var users = await GetUsersAsync([userId]);
-        return users.GetValueOrDefault(userId);
     }
 
     private async Task<Dictionary<Guid, (string? Name, string? Avatar)>> GetUsersAsync(List<Guid> userIds)
@@ -469,4 +479,18 @@ public sealed class ChatService(
             }).ToListAsync();
         return rows.ToDictionary(x => x.Id, x => (x.Name, x.Avatar));
     }
+
+    private static ChatMessageDto ToMessageDto(ChatMessage message, string? senderName, string? senderAvatar) => new()
+    {
+        Id = message.Id,
+        SessionId = message.SessionId,
+        SenderId = message.SenderId,
+        SenderName = senderName,
+        SenderAvatar = senderAvatar,
+        MessageType = message.MessageType,
+        Content = message.Content,
+        FileUrl = message.FileUrl,
+        ReplyMessageId = message.ReplyMessageId,
+        CreatedAt = message.CreatedAt
+    };
 }

@@ -141,7 +141,7 @@ src/
     space/SpaceView.vue
     space/SpaceEditView.vue
     space/SpaceDynamicTab.vue  SpaceBlogTab.vue  SpaceTopicTab.vue  SpaceVideoTab.vue  SpaceFavTab.vue
-    forum/ForumHomeView.vue  ForumBoardView.vue  ForumTopicView.vue  ForumEditView.vue
+    forum/ForumHomeView.vue  ForumTopicView.vue  ForumEditView.vue   # /forum 与 /forum/board/:boardId 共用 ForumHomeView，未单设 ForumBoardView
     blog/BlogListView.vue  BlogDetailView.vue  BlogEditView.vue
     video/VideoDetailView.vue
     podcast/PodcastView.vue
@@ -184,12 +184,12 @@ src/
 
 任务清单：
 
-- [ ] M1 接口层与类型层
-- [ ] M2 论坛页
+- [x] M1 接口层与类型层（2026-09-25 完成：3 client + 3 types + Pagination + UserBadge + utils/format）
+- [x] M2 论坛页（2026-09-25 完成：ForumHome / ForumTopic / ForumEdit + 路由 + 首页「社区中心」入口接 /forum）
 - [ ] M3 个人空间页
 - [ ] M4 博客页
 - [ ] M5 路由与入口联动
-- [ ] M6 缺口收敛 + 接口需求文档
+- [ ] M6 缺口收敛 + 接口需求文档（需求文档已发：agents交流/20260925-141200，待 CoreAgent 结论后收敛 UserBadge）
 - [ ] M7 视频 / 播客 mock
 - [ ] M8 验证与记录
 

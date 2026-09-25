@@ -158,10 +158,8 @@ async function handleDeleteReply(reply: ForumReplyDto) {
     return;
   }
   await deleteReply(reply.id);
-  if (topic.value) {
-    topic.value.replyCount = Math.max(0, topic.value.replyCount - 1);
-  }
-  replies.value = await getReplies(topicId.value);
+  // 删除根回复会级联删子回复，本地计数不可靠，直接整页重载
+  await load();
 }
 </script>
 

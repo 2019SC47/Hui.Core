@@ -17,21 +17,17 @@ public sealed class ChatAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc);
         RefAsync<int> total = 0;
         var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        var items = new List<ChatAdminSessionDto>(rows.Count);
-        foreach (var row in rows)
-        {
-            items.Add(new ChatAdminSessionDto
+        var items = rows.Select(row => new ChatAdminSessionDto
             {
                 Id = row.Id,
                 Type = row.Type,
                 Name = row.Name,
                 OwnerId = row.OwnerId,
-                MemberCount = await db.Queryable<ChatMember>().CountAsync(x => x.SessionId == row.Id),
-                MessageCount = await db.Queryable<ChatMessage>().CountAsync(x => x.SessionId == row.Id),
+                MemberCount = row.MemberCount,
+                MessageCount = row.MessageCount,
                 CreatedAt = row.CreatedAt,
                 UpdatedAt = row.UpdatedAt
-            });
-        }
+            }).ToList();
         return new PageResult<ChatAdminSessionDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

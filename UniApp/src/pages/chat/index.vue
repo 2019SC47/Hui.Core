@@ -94,6 +94,7 @@ import { onHide, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { createPrivate, joinRoom, listRooms, listSessions, type ChatRoom, type ChatSession } from '@/api/chat';
 import { listFriends, type Friend } from '@/api/social';
 import { useChatHub } from '@/composables/use-chat-hub';
+import { messagePreviewText } from '@/utils/chat-message';
 import { requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { toastError } from '@/utils/ui';

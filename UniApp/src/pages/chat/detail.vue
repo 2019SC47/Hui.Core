@@ -59,7 +59,7 @@
                   class="hui-icon is-sm message__voice-icon"
                   :class="playingId === message.id ? 'hui-icon--pause' : 'hui-icon--play'"
                 />
-                <text class="message__voice-duration">{{ formatDuration(message.durationSeconds) }}</text>
+                <text class="message__voice-duration">{{ formatDuration(message.durationSeconds || 0) }}</text>
               </view>
               <text v-else class="message__text">{{ message.messageType === 'image' ? '[图片]' : message.content }}</text>
             </view>
@@ -625,7 +625,16 @@ function onPushed(message: ChatMessage): void {
   if (shouldFollow) void scrollBottom();
 }
 
-const hub = useChatHub({ onMessage: onPushed });
+/**
+ * 服务端撤回成功后向会话分组推 MessageRecalled（载荷是撤回后的完整 DTO），
+ * 与本地 doRecall 走同一个 applyRecall 就地收敛，非 H5 端没有实时通道时靠下次进页 HTTP 拉取。
+ */
+function onRecalledPushed(message: ChatMessage): void {
+  if (message.sessionId !== sessionId.value) return;
+  applyRecall(message);
+}
+
+const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: onRecalledPushed });
 
 onLoad((options) => {
   if (!requireLogin()) return;
@@ -655,8 +664,12 @@ onHide(() => {
 
 onUnload(() => {
   void hub.stop();
+  stopRecordTimer();
+  voice?.destroy();
+  voice = null;
   // #ifdef H5
   Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
+  h5BlobUrls.forEach((url) => URL.revokeObjectURL(url));
   // #endif
 });
 </script>
@@ -865,6 +878,60 @@ onUnload(() => {
     &[disabled] {
       background: $hui-color-primary-border;
     }
+  }
+}
+
+.message__voice {
+  display: flex;
+  align-items: center;
+  min-width: 96px;
+
+  &-icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-xs;
+  }
+
+  &-duration {
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color;
+  }
+}
+
+.message--mine .message__voice-duration {
+  color: $hui-text-color-inverse;
+}
+
+.recalled {
+  display: flex;
+  justify-content: center;
+  margin: $hui-spacing-sm $hui-gap-page-x 0;
+
+  &__text {
+    padding: 4rpx $hui-spacing-base;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-placeholder;
+    background: rgba(0, 0, 0, 0.04);
+    border-radius: $hui-radius-pill;
+  }
+}
+
+.recording {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(#{$hui-tap-height} + #{$hui-spacing-sm} * 2 + env(safe-area-inset-bottom));
+  z-index: 21;
+  display: flex;
+  justify-content: center;
+  padding: $hui-spacing-xs 0;
+
+  &__text {
+    padding: $hui-spacing-xs $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-inverse;
+    background: rgba(0, 0, 0, 0.7);
+    border-radius: $hui-radius-pill;
   }
 }
 </style>

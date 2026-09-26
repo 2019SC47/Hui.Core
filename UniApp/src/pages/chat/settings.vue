@@ -28,6 +28,27 @@
         </view>
       </view>
 
+      <view v-if="canEditGroup" class="group">
+        <text class="group__title">群信息</text>
+        <view class="group__card">
+          <view class="row hui-row-line" hover-class="hui-press" @tap="onEditAvatar">
+            <view class="row__main">
+              <text class="row__title">群头像</text>
+              <text class="row__desc">点击从相册选择新头像</text>
+            </view>
+            <image v-if="groupAvatar" class="row__avatar" :src="groupAvatar" mode="aspectFill" />
+            <view v-else class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
+          </view>
+          <view class="row hui-row-line" hover-class="hui-press" @tap="onEditName">
+            <view class="row__main">
+              <text class="row__title">群名称</text>
+              <text class="row__desc">{{ displayName || '未命名群聊' }} · 最多 100 字</text>
+            </view>
+            <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
+          </view>
+        </view>
+      </view>
+
       <view class="group">
         <view class="group__card">
           <view class="row hui-row-line" hover-class="hui-press" @tap="onHide">
@@ -46,9 +67,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { getSettings, hideSession, listSessions, updateSettings, type ChatSession } from '@/api/chat';
-import { requireLogin } from '@/utils/auth-guard';
-import { showConfirm, showToast, toastError } from '@/utils/ui';
+import {
+  CHAT_SESSION_TYPE,
+  getSettings,
+  hideSession,
+  listSessions,
+  updateGroupProfile,
+  updateSettings,
+  type ChatSession,
+} from '@/api/chat';
+import { uploadImage } from '@/api/storage';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { validateGroupProfile } from '@/utils/chat-message';
+import { toFileUrl } from '@/utils/format';
+import { chooseImage } from '@/utils/upload';
+import { promptText, showConfirm, showToast, toastError } from '@/utils/ui';
 
 const sessionId = ref('');
 /** 列表页带过来的展示名，会话拉不到时兜底。 */
@@ -64,6 +97,12 @@ const saving = ref(false);
 const isGroup = computed(() => session.value && session.value.type !== 'private');
 const displayName = computed(() => session.value?.name || fallbackName.value || (isGroup.value ? '群聊' : '私聊'));
 const initial = computed(() => displayName.value.slice(0, 1));
+
+/** 服务端只对 type=group 开放改名改头像，且仅群主可操作；本端没有转移所有者入口。 */
+const canEditGroup = computed(
+  () => session.value?.type === CHAT_SESSION_TYPE.group && Boolean(session.value?.ownerId) && session.value?.ownerId === currentUserId()
+);
+const groupAvatar = computed(() => toFileUrl(session.value?.avatar));
 const describe = computed(() => {
   if (!session.value) {
     return '会话设置';
@@ -146,6 +185,74 @@ async function onHide(): Promise<void> {
     toastError(error, '隐藏失败');
   } finally {
     saving.value = false;
+  }
+}
+
+/** 群名 / 群头像整对提交：服务端用整行覆盖，avatar 传空即清空，所以改名要带上当前头像。 */
+async function saveGroupProfile(name: string, avatar?: string): Promise<void> {
+  if (saving.value) {
+    return;
+  }
+
+  saving.value = true;
+  try {
+    await updateGroupProfile(sessionId.value, name, avatar);
+    if (session.value) {
+      session.value.name = name;
+      session.value.avatar = avatar;
+    }
+    showToast('保存成功', 'success');
+  } catch (error) {
+    toastError(error, '保存失败');
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function onEditName(): Promise<void> {
+  if (saving.value) {
+    return;
+  }
+
+  const input = await promptText('群名称', '请输入群名称', session.value?.name ?? '');
+  if (input === null) {
+    return;
+  }
+
+  const name = input.trim();
+  const error = validateGroupProfile(name, session.value?.avatar);
+  if (error) {
+    showToast(error);
+    return;
+  }
+
+  await saveGroupProfile(name, session.value?.avatar);
+}
+
+async function onEditAvatar(): Promise<void> {
+  if (saving.value) {
+    return;
+  }
+
+  try {
+    const [path] = await chooseImage(1);
+    if (!path) {
+      return;
+    }
+    // 群头像要能被所有成员直接展示，走公开上传；私有地址其他成员打不开。
+    const file = await uploadImage(path);
+    const name = (session.value?.name ?? '').trim();
+    const error = validateGroupProfile(name, file.contentUrl);
+    if (error) {
+      showToast(error);
+      return;
+    }
+    await saveGroupProfile(name, file.contentUrl);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error ?? '');
+    if (!/cancel|取消|未选择/i.test(message)) {
+      toastError(error, '头像更新失败');
+    }
   }
 }
 
@@ -261,6 +368,15 @@ onLoad((query) => {
   &__arrow {
     flex-shrink: 0;
     margin-left: $hui-spacing-xs;
+  }
+
+  &__avatar {
+    flex-shrink: 0;
+    width: 72rpx;
+    height: 72rpx;
+    margin-left: $hui-spacing-xs;
+    background: $hui-color-primary-light;
+    border-radius: 50%;
   }
 }
 </style>

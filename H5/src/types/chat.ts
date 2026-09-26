@@ -4,9 +4,12 @@ export interface ChatMessageDto {
   senderId: string;
   senderName?: string | null;
   senderAvatar?: string | null;
+  /** text / image / file / voice，撤回后服务端改写为 recalled；system 由服务端写入 */
   messageType: string;
   content?: string | null;
   fileUrl?: string | null;
+  /** 只有语音消息有值，撤回时与其它正文一起被清空 */
+  durationSeconds?: number | null;
   replyMessageId?: string | null;
   createdAt: string;
 }

@@ -396,6 +396,8 @@ onMounted(async () => {
 .contacts {
   display: flex;
   height: 100%;
+  width: 100%;
+  overflow: hidden;
 }
 
 .list-pane {
@@ -419,13 +421,14 @@ onMounted(async () => {
 
 .tab-switch :deep(.el-radio-button__inner) {
   width: 100%;
-  padding: 6px 4px;
+  padding: 7px 4px;
   font-size: 12px;
+  border-radius: 6px !important;
 }
 
 .pane-body {
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
   padding: 10px;
 }
 
@@ -440,15 +443,18 @@ onMounted(async () => {
 }
 
 .section-label {
-  margin: 4px 0 6px;
-  font-size: 12px;
+  margin: 6px 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .entity-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -459,12 +465,13 @@ onMounted(async () => {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px;
+  padding: 9px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition: all 0.15s var(--ease-smooth);
 }
 
 .entity:hover {
@@ -478,13 +485,14 @@ onMounted(async () => {
 .entity-main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
   min-width: 0;
 }
 
 .entity-name {
   font-size: 13px;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -493,27 +501,31 @@ onMounted(async () => {
   color: var(--text-secondary);
 }
 
+/* 详情视口 */
 .detail-pane {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   flex: 1;
   min-width: 0;
-  padding: 24px;
-  overflow: auto;
+  padding: 32px 40px;
+  overflow-y: auto;
   background: var(--bg-panel);
 }
 
 .detail-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border-line);
 }
 
 .detail-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .detail-head p {
@@ -523,22 +535,27 @@ onMounted(async () => {
 }
 
 .detail-desc {
-  max-width: 520px;
+  max-width: 540px;
+  background: var(--bg-panel-subtle);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .detail-actions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
+  padding-top: 10px;
 }
 
 .request-message {
   margin: 0;
-  padding: 12px 14px;
-  max-width: 520px;
+  padding: 14px 16px;
+  max-width: 540px;
   border: 1px solid var(--border-line);
   border-radius: 8px;
   background: var(--bg-panel-subtle);
   font-size: 13px;
+  line-height: 1.5;
   color: var(--text-regular);
 }
 
@@ -549,3 +566,4 @@ onMounted(async () => {
   flex: 1;
 }
 </style>
+

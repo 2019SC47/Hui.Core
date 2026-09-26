@@ -84,12 +84,112 @@ const MAX_PERSONAL_LAYOUTS = 5;
 // 列权限的"全部"层：Core 侧建议用保留角色 id 或独立表，语义与 ERP_A 的 GROUP_ID=0 一致
 const ALL_ROLE = { roleId: '*', roleName: '全部' };
 
+// ===== 字典 / 部门 / 员工 / 系统配置 / 登录日志种子（字段与 Core Application.Contracts DTO 对齐）=====
+
+const dictTypes = [
+    { id: 'dt-gender', code: 'gender', name: '性别', description: '员工与联系人共用', sort: 10, enabled: true },
+    { id: 'dt-emp-state', code: 'employee-state', name: '员工状态', description: null, sort: 20, enabled: true },
+    { id: 'dt-doc-type', code: 'document-type', name: '单据类型', description: '业务单据分类', sort: 30, enabled: true },
+    { id: 'dt-currency', code: 'currency', name: '币种', description: '结算币种，停用它等于不让再选', sort: 40, enabled: false }
+];
+
+const dictItems = [
+    { id: 'di-1', typeId: 'dt-gender', key: '1', value: '男', description: null, sort: 1, enabled: true },
+    { id: 'di-2', typeId: 'dt-gender', key: '2', value: '女', description: null, sort: 2, enabled: true },
+    { id: 'di-3', typeId: 'dt-emp-state', key: 'onjob', value: '在职', description: '默认可登录', sort: 10, enabled: true },
+    { id: 'di-4', typeId: 'dt-emp-state', key: 'leave', value: '休假', description: '不计考勤', sort: 20, enabled: true },
+    { id: 'di-5', typeId: 'dt-emp-state', key: 'resigned', value: '离职', description: '回收权限', sort: 30, enabled: true },
+    { id: 'di-6', typeId: 'dt-doc-type', key: 'PO', value: '采购单', description: '供应链', sort: 10, enabled: true },
+    { id: 'di-7', typeId: 'dt-doc-type', key: 'SO', value: '销售单', description: '供应链', sort: 20, enabled: true },
+    { id: 'di-8', typeId: 'dt-doc-type', key: 'IC', value: '入库单', description: null, sort: 30, enabled: false },
+    { id: 'di-9', typeId: 'dt-currency', key: 'CNY', value: '人民币', description: '本位币', sort: 10, enabled: true },
+    { id: 'di-10', typeId: 'dt-currency', key: 'USD', value: '美元', description: null, sort: 20, enabled: true }
+];
+
+const departments = [
+    { id: 'd-board', orgId: 'o-root', parentId: null, code: 'BOARD', name: '总裁办', sort: 10, enabled: true, remark: null },
+    { id: 'd-it', orgId: 'o-root', parentId: null, code: 'IT', name: '信息中心', sort: 20, enabled: true, remark: '负责平台与运维' },
+    { id: 'd-it-dev', orgId: 'o-root', parentId: 'd-it', code: 'IT-DEV', name: '研发组', sort: 10, enabled: true, remark: null },
+    { id: 'd-it-ops', orgId: 'o-root', parentId: 'd-it', code: 'IT-OPS', name: '运维组', sort: 20, enabled: true, remark: null },
+    { id: 'd-it-db', orgId: 'o-root', parentId: 'd-it', code: 'IT-DB', name: '数据组', sort: 30, enabled: false, remark: '待重组' },
+    { id: 'd-scm', orgId: 'o-root', parentId: null, code: 'SCM', name: '供应链部', sort: 30, enabled: true, remark: null },
+    { id: 'd-scm-pur', orgId: 'o-root', parentId: 'd-scm', code: 'SCM-PUR', name: '采购科', sort: 10, enabled: true, remark: null },
+    { id: 'd-zs-ops', orgId: 'o-zs', parentId: null, code: 'ZS-OPS', name: '舟山作业部', sort: 10, enabled: true, remark: null },
+    { id: 'd-zs-safe', orgId: 'o-zs', parentId: 'd-zs-ops', code: 'ZS-SAFE', name: '安全科', sort: 20, enabled: true, remark: null }
+];
+
+const jobTitles = ['工程师', '主管', '经理', '操作员', '分析员'];
+const employees = [];
+for (let i = 0; i < 46; i++) {
+    const account = users[i];
+    const orgId = i % 5 === 0 ? 'o-zs' : 'o-root';
+    const deptId = orgId === 'o-zs' ? (i % 2 === 0 ? 'd-zs-ops' : 'd-zs-safe') : ['d-it-dev', 'd-it-ops', 'd-scm-pur', 'd-board'][i % 4];
+
+    employees.push({
+        id: `emp-${String(i + 1).padStart(3, '0')}`,
+        userId: account.id,
+        account: account.account,
+        orgId,
+        orgName: orgId === 'o-zs' ? '舟山港域作业分公司' : '宁波港东南物流集团',
+        topDeptId: orgId === 'o-zs' ? 'd-zs-ops' : 'd-it',
+        topDeptName: orgId === 'o-zs' ? '舟山作业部' : '信息中心',
+        deptId,
+        deptName: departments.find((d) => d.id === deptId).name,
+        employeeNo: `E${String(1001 + i)}`,
+        name: account.name,
+        jobTitle: jobTitles[i % jobTitles.length],
+        mobile: i % 6 === 0 ? null : `13${String(10000000 + i * 137).slice(0, 9)}`,
+        email: i % 4 === 0 ? null : `${account.account}@hui.example`,
+        state: i % 9 === 0 ? 0 : 1,
+        joinedAt: new Date(Date.UTC(2019 + (i % 6), i % 12, 1 + (i % 27))).toISOString(),
+        leftAt: i % 9 === 0 ? new Date(Date.UTC(2025, i % 12, 3)).toISOString() : null
+    });
+}
+
+const configs = [
+    { id: 'cf-1', configKey: 'sys.password.minLength', configValue: '8', groupCode: 'sys', description: '登录密码最小长度', isPublic: false, enabled: true },
+    { id: 'cf-2', configKey: 'sys.login.maxFail', configValue: '5', groupCode: 'sys', description: '连续失败锁定阈值', isPublic: false, enabled: true },
+    { id: 'cf-3', configKey: 'sys.token.accessMinutes', configValue: '60', groupCode: 'sys', description: 'Access Token 有效期', isPublic: false, enabled: true },
+    { id: 'cf-4', configKey: 'ui.defaultPageSize', configValue: '50', groupCode: 'ui', description: '列表默认每页条数', isPublic: true, enabled: true },
+    { id: 'cf-5', configKey: 'ui.theme', configValue: 'neptune', groupCode: 'ui', description: '后台主题', isPublic: true, enabled: true },
+    { id: 'cf-6', configKey: 'ui.crumbs', configValue: 'on', groupCode: 'ui', description: '顶栏面包屑', isPublic: true, enabled: false },
+    { id: 'cf-7', configKey: 'mail.host', configValue: 'smtp.example.com', groupCode: 'mail', description: '发信服务', isPublic: false, enabled: true },
+    { id: 'cf-8', configKey: 'mail.port', configValue: '465', groupCode: 'mail', description: null, isPublic: false, enabled: true },
+    { id: 'cf-9', configKey: 'mail.from', configValue: 'no-reply@hui.example', groupCode: 'mail', description: '统一发信地址', isPublic: false, enabled: true },
+    { id: 'cf-10', configKey: 'report.exportMaxRows', configValue: '20000', groupCode: 'report', description: '导出行数上限', isPublic: false, enabled: true },
+    { id: 'cf-11', configKey: 'report.watermark', configValue: 'on', groupCode: 'report', description: '导出加水印', isPublic: false, enabled: false }
+];
+
+const platforms = ['web', 'extjs', 'h5', 'uniapp', 'wpf'];
+const loginLogs = [];
+for (let i = 0; i < 64; i++) {
+    const who = users[i % users.length];
+    const success = i % 7 !== 0;
+
+    loginLogs.push({
+        id: `ll-${String(i + 1).padStart(3, '0')}`,
+        userId: success ? who.id : null,
+        account: i % 11 === 0 ? 'unknown' : who.account,
+        platform: platforms[i % platforms.length],
+        success,
+        failureReason: success ? null : (i % 3 === 0 ? '密码错误' : '账号已停用'),
+        ip: `10.${8 + (i % 4)}.${i % 250}.${3 + (i % 200)}`,
+        userAgent: i % 5 === 0 ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' : null,
+        createdAt: new Date(Date.now() - i * 51 * 60000).toISOString()
+    });
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
     menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-user-shield', 20),
     menu('m-menu', 'm-sys', 'system.menu', '菜单管理', 'sys/menu', 'dyn:SysMenu', 'x-fa fa-bars', 30),
     menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40),
+    menu('m-dept', 'm-sys', 'system.department', '部门管理', 'sys/department', 'sys/Department', 'x-fa fa-building', 50),
+    menu('m-emp', 'm-sys', 'system.employee', '员工管理', 'sys/employee', 'sys/Employee', 'x-fa fa-id-badge', 60),
+    menu('m-dict', 'm-sys', 'system.dict', '字典管理', 'sys/dict', 'sys/Dict', 'x-fa fa-book', 70),
+    menu('m-cfg', 'm-sys', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 80),
+    menu('m-loginlog', 'm-sys', 'system.loginlog', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-history', 90),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
@@ -308,6 +408,152 @@ function validateLayoutJson(layoutJson) {
 // 默认指向行：全局默认落在方案行标记上，个人默认是独立指向表
 function scopeOf(query) {
     return { menuCode: query.menuCode, gridKey: query.gridKey, sceneKey: query.sceneKey || 'DEFAULT' };
+}
+
+function upsertDictType(body) {
+    const code = (body.code || '').trim(),
+        name = (body.name || '').trim();
+
+    if (!code || !name) return 'EMPTY';
+    if (dictTypes.some((x) => x.code === code && x.id !== body.id)) return 'DUP_CODE';
+
+    const patch = {
+        code, name,
+        description: body.description ?? null,
+        sort: Number(body.sort || 0),
+        enabled: body.enabled !== false
+    };
+    if (body.id) {
+        const found = dictTypes.find((x) => x.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    dictTypes.push(created);
+    return created.id;
+}
+
+function upsertDictItem(body) {
+    const key = (body.key || '').trim(),
+        value = (body.value || '').trim();
+
+    if (!body.typeId || !key || !value) return 'EMPTY';
+    if (!dictTypes.some((x) => x.id === body.typeId)) return 'NO_TYPE';
+    if (dictItems.some((x) => x.typeId === body.typeId && x.key === key && x.id !== body.id)) return 'DUP_KEY';
+
+    const patch = {
+        typeId: body.typeId, key, value,
+        description: body.description ?? null,
+        sort: Number(body.sort || 0),
+        enabled: body.enabled !== false
+    };
+    if (body.id) {
+        const found = dictItems.find((x) => x.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    dictItems.push(created);
+    return created.id;
+}
+
+// 部门校验照 Core DepartmentService：组织有效、父级同组织、不能自父、不能下沉成自己子孙、组织内编码唯一
+function upsertDepartment(body) {
+    const code = (body.code || '').trim(),
+        name = (body.name || '').trim(),
+        parentId = body.parentId || null;
+
+    if (!code || !name) return 'EMPTY';
+    const org = orgs.find((x) => x.id === body.orgId);
+    if (!org || !org.enabled) return 'NO_ORG';
+    if (parentId === body.id) return 'SELF_PARENT';
+    if (parentId) {
+        const parent = departments.find((x) => x.id === parentId);
+        if (!parent || parent.orgId !== body.orgId) return 'BAD_PARENT';
+        let cursor = parent;
+        while (cursor) {
+            if (cursor.id === body.id) return 'CYCLE';
+            cursor = departments.find((x) => x.id === cursor.parentId);
+        }
+    }
+    if (departments.some((x) => x.orgId === body.orgId && x.code === code && x.id !== body.id)) return 'DUP_CODE';
+
+    const patch = {
+        orgId: body.orgId, parentId, code, name,
+        sort: Number(body.sort || 0),
+        enabled: body.enabled !== false,
+        remark: body.remark ?? null
+    };
+    if (body.id) {
+        const found = departments.find((x) => x.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    departments.push(created);
+    return created.id;
+}
+
+function upsertEmployee(body) {
+    const employeeNo = (body.employeeNo || '').trim(),
+        name = (body.name || '').trim();
+
+    if (!employeeNo || !name) return 'EMPTY';
+    if (!users.some((x) => x.id === body.userId)) return 'NO_USER';
+    const org = orgs.find((x) => x.id === body.orgId);
+    if (!org || !org.enabled) return 'NO_ORG';
+    if (!departments.some((x) => x.id === body.deptId && x.orgId === body.orgId)) return 'NO_DEPT';
+    if (employees.some((x) => x.orgId === body.orgId && x.employeeNo === employeeNo && x.id !== body.id)) return 'DUP_NO';
+    if (employees.some((x) => x.orgId === body.orgId && x.userId === body.userId && x.id !== body.id)) return 'DUP_USER';
+
+    const dept = departments.find((x) => x.id === body.deptId);
+    const patch = {
+        userId: body.userId, orgId: body.orgId, deptId: body.deptId,
+        orgName: org.name, deptName: dept.name,
+        topDeptId: dept.parentId || dept.id, topDeptName: dept.parentId ? (departments.find((x) => x.id === dept.parentId) || dept).name : dept.name,
+        employeeNo, name,
+        jobTitle: body.jobTitle ?? null, mobile: body.mobile ?? null, email: body.email ?? null,
+        state: body.state === 0 ? 0 : 1,
+        joinedAt: body.joinedAt ?? null, leftAt: body.leftAt ?? null
+    };
+    if (body.id) {
+        const found = employees.find((x) => x.id === body.id);
+        const account = users.find((x) => x.id === body.userId);
+        if (!found) return null;
+        Object.assign(found, patch, { account: account ? account.account : found.account });
+        return found.id;
+    }
+    const account = users.find((x) => x.id === body.userId);
+    const created = { id: guid(), account: account ? account.account : null, ...patch };
+    employees.push(created);
+    return created.id;
+}
+
+function upsertConfig(body) {
+    const key = (body.configKey || '').trim();
+
+    if (!key) return 'EMPTY_KEY';
+    if (configs.some((x) => x.configKey === key && x.id !== body.id)) return 'DUP_KEY';
+
+    const patch = {
+        configKey: key, configValue: body.configValue ?? null,
+        groupCode: (body.groupCode || '').trim() || null,
+        description: body.description ?? null,
+        isPublic: body.isPublic === true,
+        enabled: body.enabled !== false
+    };
+    if (body.id) {
+        const found = configs.find((x) => x.id === body.id);
+        if (!found) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id: guid(), ...patch };
+    configs.push(created);
+    return created.id;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -595,6 +841,132 @@ const server = http.createServer(async (req, res) => {
             columnPerms.push(...stored);
             return send(res, 204, null);
         }
+        // ===== 字典：Core DictController（types 与 items 分别保存，删除类型要先清空明细）=====
+        if (path === '/admin/system/dicts/types' && req.method === 'GET') {
+            return send(res, 200, dictTypes.slice().sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/system/dicts/items' && req.method === 'GET') {
+            if (!query.typeId) return problem(res, 400, '字典类型不能为空。');
+            return send(res, 200, dictItems.filter((x) => x.typeId === query.typeId).sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/system/dicts/type/save' && req.method === 'POST') {
+            const id = upsertDictType(await readBody(req));
+            if (id === 'EMPTY') return problem(res, 400, '字典编码和名称不能为空。');
+            if (id === 'DUP_CODE') return problem(res, 400, '字典编码已存在。');
+            if (!id) return problem(res, 404, '字典不存在。');
+            return send(res, 200, id);
+        }
+        if (path === '/admin/system/dicts/item/save' && req.method === 'POST') {
+            const id = upsertDictItem(await readBody(req));
+            if (id === 'EMPTY') return problem(res, 400, '字典 Key 与值不能为空。');
+            if (id === 'NO_TYPE') return problem(res, 400, '字典不存在。');
+            if (id === 'DUP_KEY') return problem(res, 400, '当前字典中已存在相同 Key。');
+            if (!id) return problem(res, 404, '字典项不存在。');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/dicts/type/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = dictTypes.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '字典不存在。');
+            if (dictItems.some((x) => x.typeId === id)) return problem(res, 400, '请先删除字典项。');
+            dictTypes.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/system/dicts/item/') && req.method === 'DELETE') {
+            const index = dictItems.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '字典项不存在。');
+            dictItems.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 部门：Core DepartmentController，只给扁平列表，树由前端组装 =====
+        if (path === '/admin/system/departments' && req.method === 'GET') {
+            const list = departments.filter((x) => !query.orgId || x.orgId === query.orgId);
+            return send(res, 200, list.slice().sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/system/departments/save' && req.method === 'POST') {
+            const id = upsertDepartment(await readBody(req));
+            if (id === 'EMPTY') return problem(res, 400, '部门编码和名称不能为空。');
+            if (id === 'NO_ORG') return problem(res, 400, '组织不存在或已禁用。');
+            if (id === 'SELF_PARENT') return problem(res, 400, '部门不能选择自己作为父级。');
+            if (id === 'BAD_PARENT') return problem(res, 400, '父部门必须属于同一组织。');
+            if (id === 'CYCLE') return problem(res, 400, '不能把部门移动到自己的下级部门。');
+            if (id === 'DUP_CODE') return problem(res, 400, '当前组织下部门编码已存在。');
+            if (!id) return problem(res, 404, '当前部门不存在或不属于所选组织。');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/departments/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            const index = departments.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '当前部门不存在或不属于所选组织。');
+            if (departments.some((x) => x.parentId === id)) return problem(res, 400, '请先删除子部门。');
+            if (employees.some((x) => x.deptId === id)) return problem(res, 400, '部门下仍有员工，不能删除。');
+            departments.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 员工：Core EmployeeController，服务端分页 =====
+        if (path === '/admin/system/employees' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim();
+            const filtered = employees.filter((x) => {
+                if (query.orgId && x.orgId !== query.orgId) return false;
+                if (query.deptId && x.deptId !== query.deptId) return false;
+                if (query.state !== undefined && query.state !== '' && Number(query.state) !== x.state) return false;
+                if (keyword && !`${x.employeeNo}${x.name}${x.account || ''}${x.jobTitle || ''}`.includes(keyword)) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+        if (path === '/admin/system/employees/save' && req.method === 'POST') {
+            const id = upsertEmployee(await readBody(req));
+            if (id === 'EMPTY') return problem(res, 400, '员工工号与姓名不能为空。');
+            if (id === 'NO_USER') return problem(res, 400, '用户不存在或已禁用。');
+            if (id === 'NO_ORG') return problem(res, 400, '组织不存在或已禁用。');
+            if (id === 'NO_DEPT') return problem(res, 400, '当前部门不存在或不属于所选组织。');
+            if (id === 'DUP_NO') return problem(res, 400, '当前组织下员工工号已存在。');
+            if (id === 'DUP_USER') return problem(res, 400, '该用户在当前组织下已存在员工身份。');
+            if (!id) return problem(res, 404, '员工不存在。');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/employees/') && req.method === 'DELETE') {
+            const index = employees.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '员工不存在。');
+            employees.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 系统配置：Core ConfigController，按分组过滤，整表返回无分页 =====
+        if (path === '/admin/system/configs' && req.method === 'GET') {
+            const list = configs.filter((x) => !query.groupCode || x.groupCode === query.groupCode);
+            return send(res, 200, list.slice().sort((a, b) => (a.groupCode || '').localeCompare(b.groupCode || '') || a.configKey.localeCompare(b.configKey)));
+        }
+        if (path === '/admin/system/configs/save' && req.method === 'POST') {
+            const id = upsertConfig(await readBody(req));
+            if (id === 'EMPTY_KEY') return problem(res, 400, '配置 Key 不能为空。');
+            if (id === 'DUP_KEY') return problem(res, 400, '配置 Key 已存在。');
+            if (!id) return problem(res, 404, '配置不存在。');
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/system/configs/') && req.method === 'DELETE') {
+            const index = configs.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '配置不存在。');
+            configs.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 登录日志：Core LoginLogController，只读分页 =====
+        if (path === '/admin/system/login-logs' && req.method === 'GET') {
+            const filtered = loginLogs.filter((x) => {
+                if (query.account && !x.account.includes(query.account.trim())) return false;
+                if (query.platform && x.platform !== query.platform) return false;
+                if (query.success !== undefined && query.success !== '' && String(x.success) !== query.success) return false;
+                if (query.startAt && x.createdAt < query.startAt) return false;
+                if (query.endAt && x.createdAt > query.endAt) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+
         // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装
         if (path === '/admin/system/roles/fixed' && req.method === 'GET') {
             return send(res, 200, fixedRoles);

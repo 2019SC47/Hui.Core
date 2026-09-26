@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
@@ -192,6 +192,33 @@ onUnmounted(() => {
               v-for="(cmd, idx) in filteredCommands"
               :key="cmd.id"
               class="command-item"
+              :class="{ active: activeIndex === idx }"
+              @mouseenter="activeIndex = idx"
+              @click="selectItem(cmd)"
+            >
+              <div class="item-icon-box">
+                <el-icon :size="16"><component :is="cmd.icon" /></el-icon>
+              </div>
+              <div class="item-content">
+                <div class="item-title">{{ cmd.title }}</div>
+                <div v-if="cmd.subtitle" class="item-desc">{{ cmd.subtitle }}</div>
+              </div>
+              <span class="category-tag">{{ cmd.category }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="palette-footer">
+          <div class="footer-tips">
+            <span><kbd>↑</kbd><kbd>↓</kbd> 移动</span>
+            <span><kbd>Enter</kbd> 确认</span>
+            <span><kbd>Esc</kbd> 关闭</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+</template>
 
 <style scoped>
 .command-overlay {
@@ -360,31 +387,3 @@ onUnmounted(() => {
   opacity: 0;
 }
 </style>
-
-              :class="{ active: activeIndex === idx }"
-              @mouseenter="activeIndex = idx"
-              @click="selectItem(cmd)"
-            >
-              <div class="item-icon-box">
-                <el-icon :size="16"><component :is="cmd.icon" /></el-icon>
-              </div>
-              <div class="item-content">
-                <div class="item-title">{{ cmd.title }}</div>
-                <div v-if="cmd.subtitle" class="item-desc">{{ cmd.subtitle }}</div>
-              </div>
-              <span class="category-tag">{{ cmd.category }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="palette-footer">
-          <div class="footer-tips">
-            <span><kbd>↑</kbd><kbd>↓</kbd> 移动</span>
-            <span><kbd>Enter</kbd> 确认</span>
-            <span><kbd>Esc</kbd> 关闭</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </transition>
-</template>

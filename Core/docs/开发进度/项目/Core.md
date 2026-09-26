@@ -49,6 +49,8 @@
 - [x] Social / Blog / Forum / Space 核心互动自动写入站内通知。
 - [x] 举报治理第一版：用户提交、管理端分页与处理；不跨模块直接隐藏业务内容。
 - [x] CloudDisk 容量配额：普通 5GB、超级会员 100GB，配置可调整，上传前校验。
+- [x] CloudDisk 目录分页 / 搜索 / 目录优先排序、分享公网根地址配置、下载 Range；`045_cloud_disk_list_share_url.sql` 已执行。
+- [x] Video / Podcast 独立分类：用户端分类读取、管理端 CRUD、投稿分类校验；`046_media_categories.sql` 已执行。
 - [x] 登录日志：公开登录、内部登录 prepare 记录成功/失败、IP、User-Agent。
 - [x] `027_notification_login_log.sql`、`028_report.sql` 已单独执行到本机 `aster`。
 - [x] Core Host restore / build 通过。

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Hui.Core.Paging;
 using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.CloudDisk.Controllers;
@@ -13,11 +14,16 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     [HttpGet("entries")]
     public Task<List<DiskEntryDto>> GetListAsync(Guid? parentId) => service.GetListAsync(GetUserId(), parentId);
 
+    [HttpGet("entries/page")]
+    public Task<PageResult<DiskEntryDto>> GetListPageAsync([FromQuery] DiskEntryQuery input) =>
+        service.GetListPageAsync(GetUserId(), input);
+
     [HttpPost("folders")]
     public Task<Guid> CreateFolderAsync(CreateDiskFolderInput input) => service.CreateFolderAsync(input, GetUserId());
 
     [HttpPost("files")]
     [RequestSizeLimit(209_715_200)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 220_200_960)]
     public async Task<DiskEntryDto> UploadFileAsync(
         [FromForm] IFormFile file,
         [FromForm] Guid? parentId,
@@ -38,7 +44,7 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     public async Task<IActionResult> DownloadFileAsync(Guid id)
     {
         var file = await service.OpenReadAsync(id, GetUserId());
-        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: false);
+        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: true);
     }
 
     [HttpPut("entries/{id:guid}/rename")]
@@ -122,6 +128,6 @@ public class PublicCloudDiskController(CloudDiskService service) : AbpController
     public async Task<IActionResult> DownloadAsync(string token, Guid id)
     {
         var file = await service.OpenSharedReadAsync(token, id);
-        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: false);
+        return File(file.Stream, file.ContentType, file.FileName, enableRangeProcessing: true);
     }
 }

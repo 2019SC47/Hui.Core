@@ -20,16 +20,33 @@ public sealed class CloudDiskService(
 {
     private const long DefaultQuotaBytes = 5L * 1024 * 1024 * 1024;
     private const long DefaultSuperMemberQuotaBytes = 100L * 1024 * 1024 * 1024;
+    private const string PublicBaseUrlConfigKey = "cloud_disk.public_base_url";
     private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
 
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
     {
         var rows = await db.Queryable<DiskEntry>()
             .Where(x => x.UserId == userId && x.ParentId == parentId && x.DeletedAt == null)
-            .OrderBy(x => x.EntryType)
+            .OrderBy(x => x.EntryType == DiskEntryTypes.Folder, OrderByType.Desc)
             .OrderBy(x => x.Name)
             .ToListAsync();
         return rows.Select(ToDto).ToList();
+    }
+
+    public async Task<Hui.Core.Paging.PageResult<DiskEntryDto>> GetListPageAsync(Guid userId, DiskEntryQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        var query = db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.ParentId == input.ParentId && x.DeletedAt == null)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Name.Contains(keyword!))
+            .OrderBy(x => x.EntryType == DiskEntryTypes.Folder, OrderByType.Desc)
+            .OrderBy(x => x.Name)
+            .OrderBy(x => x.Id);
+
+        RefAsync<int> total = 0;
+        var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new Hui.Core.Paging.PageResult<DiskEntryDto>(
+            rows.Select(ToDto).ToList(), total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<Guid> CreateFolderAsync(CreateDiskFolderInput input, Guid userId)
@@ -311,7 +328,7 @@ public sealed class CloudDiskService(
             CreatedAt = now
         };
         await db.Insertable(share).ExecuteCommandAsync();
-        return ToShareDto(share, entry);
+        return ToShareDto(share, entry, await GetPublicBaseUrlAsync());
     }
 
     public async Task<List<DiskShareDto>> GetSharesAsync(Guid userId)
@@ -326,8 +343,9 @@ public sealed class CloudDiskService(
             .Where(x => x.UserId == userId && entryIds.Contains(x.Id))
             .ToListAsync();
         var entryMap = entries.ToDictionary(x => x.Id);
+        var publicBaseUrl = await GetPublicBaseUrlAsync();
         return shares.Where(x => entryMap.ContainsKey(x.EntryId))
-            .Select(x => ToShareDto(x, entryMap[x.EntryId]))
+            .Select(x => ToShareDto(x, entryMap[x.EntryId], publicBaseUrl))
             .ToList();
     }
 
@@ -348,7 +366,10 @@ public sealed class CloudDiskService(
         {
             var browseParentId = parentId ?? root.Id;
             if (!IsWithinShare(map, root.Id, browseParentId)) throw new UserFriendlyException("分享目录不存在。");
-            entries = rows.Where(x => x.ParentId == browseParentId).OrderBy(x => x.EntryType).ThenBy(x => x.Name).ToList();
+            entries = rows.Where(x => x.ParentId == browseParentId)
+                .OrderByDescending(x => x.EntryType == DiskEntryTypes.Folder)
+                .ThenBy(x => x.Name)
+                .ToList();
         }
 
         return new PublicDiskShareDto
@@ -496,15 +517,30 @@ public sealed class CloudDiskService(
         return dto;
     }
 
-    private static DiskShareDto ToShareDto(DiskShare share, DiskEntry entry) => new()
+    private async Task<string?> GetPublicBaseUrlAsync()
+    {
+        var value = await configService.GetValueAsync(PublicBaseUrlConfigKey);
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return null;
+        return value!.TrimEnd('/');
+    }
+
+    private static DiskShareDto ToShareDto(DiskShare share, DiskEntry entry, string? publicBaseUrl) => new()
     {
         Id = share.Id,
         EntryId = share.EntryId,
         EntryName = entry.Name,
         EntryType = entry.EntryType,
         Token = share.Token,
-        ShareUrl = $"/api/v1/disk/public/{share.Token}",
+        ShareUrl = BuildShareUrl(share.Token, publicBaseUrl),
         ExpiresAt = share.ExpiresAt,
         CreatedAt = share.CreatedAt
     };
+
+    private static string BuildShareUrl(string token, string? publicBaseUrl)
+    {
+        var path = $"/api/v1/disk/public/{token}";
+        return string.IsNullOrWhiteSpace(publicBaseUrl) ? path : publicBaseUrl + path;
+    }
 }

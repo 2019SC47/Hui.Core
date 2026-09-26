@@ -9,6 +9,9 @@ namespace Hui.Core.Video.Controllers;
 [Route("api/v1/videos")]
 public class VideoController(VideoService service) : AbpControllerBase
 {
+    [HttpGet("categories")]
+    public Task<List<VideoCategoryDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+
     [HttpGet]
     public Task<PageResult<VideoDto>> GetListAsync([FromQuery] VideoQuery input) => service.GetListAsync(input);
 

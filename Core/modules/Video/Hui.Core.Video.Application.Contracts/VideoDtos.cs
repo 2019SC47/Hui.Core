@@ -11,6 +11,13 @@ public sealed class VideoQuery : PageRequest
     public string? Sort { get; set; }
 }
 
+public sealed class VideoCategoryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}
+
 public sealed class VideoMineQuery : PageRequest
 {
     public short? Status { get; set; }

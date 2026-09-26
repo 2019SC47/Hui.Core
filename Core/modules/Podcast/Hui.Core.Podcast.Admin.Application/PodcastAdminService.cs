@@ -1,4 +1,5 @@
 using Hui.Core.Paging;
+using Hui.Core.Identifiers;
 using Hui.Core.Podcast.Entities;
 using Hui.Core.Storage.Entities;
 using Hui.Core.System.Entities;
@@ -11,6 +12,42 @@ namespace Hui.Core.Podcast.Admin;
 
 public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public Task<List<PodcastCategoryAdminDto>> GetCategoriesAsync() => db.Queryable<PodcastCategory>()
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new PodcastCategoryAdminDto { Id = x.Id, Name = x.Name, Sort = x.Sort, Enabled = x.Enabled })
+        .ToListAsync();
+
+    public async Task<Guid> SaveCategoryAsync(SavePodcastCategoryInput input)
+    {
+        var name = input.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name)) throw new UserFriendlyException("播客分类名称不能为空。");
+        if (name.Length > 80) throw new UserFriendlyException("播客分类名称不能超过 80 个字符。");
+        var id = input.Id ?? IdGenerator.New();
+        if (await db.Queryable<PodcastCategory>().AnyAsync(x => x.Id != id && x.Name == name))
+            throw new UserFriendlyException("播客分类名称已存在。");
+        var now = DateTime.UtcNow;
+        if (!input.Id.HasValue)
+        {
+            await db.Insertable(new PodcastCategory { Id = id, Name = name, Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now })
+                .ExecuteCommandAsync();
+            return id;
+        }
+        var affected = await db.Updateable<PodcastCategory>()
+            .SetColumns(x => new PodcastCategory { Name = name, Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = now })
+            .Where(x => x.Id == id)
+            .ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("播客分类不存在。");
+        return id;
+    }
+
+    public async Task DeleteCategoryAsync(Guid id)
+    {
+        if (await db.Queryable<PodcastInfo>().AnyAsync(x => x.CategoryId == id))
+            throw new UserFriendlyException("播客分类正在使用，不能删除。");
+        await db.Deleteable<PodcastCategory>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
     public async Task<PageResult<PodcastAdminDto>> GetListAsync(PodcastAdminQuery input)
     {
         var keyword = input.Keyword?.Trim();

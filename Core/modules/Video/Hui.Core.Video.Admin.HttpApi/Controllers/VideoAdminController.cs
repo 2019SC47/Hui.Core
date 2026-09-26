@@ -10,6 +10,19 @@ namespace Hui.Core.Video.Admin.Controllers;
 [Route("api/v1/admin/video")]
 public class VideoAdminController(VideoAdminService service) : AbpControllerBase
 {
+    [HttpGet("categories")]
+    public Task<List<VideoCategoryAdminDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+
+    [HttpPost("categories/save")]
+    public Task<Guid> SaveCategoryAsync(SaveVideoCategoryInput input) => service.SaveCategoryAsync(input);
+
+    [HttpDelete("categories/{id:guid}")]
+    public async Task<IActionResult> DeleteCategoryAsync(Guid id)
+    {
+        await service.DeleteCategoryAsync(id);
+        return NoContent();
+    }
+
     [HttpGet("videos")]
     public Task<PageResult<VideoAdminDto>> GetVideosAsync([FromQuery] VideoAdminQuery input) => service.GetVideosAsync(input);
 

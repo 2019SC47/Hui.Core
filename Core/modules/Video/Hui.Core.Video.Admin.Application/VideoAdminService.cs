@@ -17,6 +17,42 @@ public sealed class VideoAdminService(
     IUnitOfWork unitOfWork,
     StorageService storageService) : ITransientDependency
 {
+    public Task<List<VideoCategoryAdminDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new VideoCategoryAdminDto { Id = x.Id, Name = x.Name, Sort = x.Sort, Enabled = x.Enabled })
+        .ToListAsync();
+
+    public async Task<Guid> SaveCategoryAsync(SaveVideoCategoryInput input)
+    {
+        var name = input.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name)) throw new UserFriendlyException("视频分类名称不能为空。");
+        if (name.Length > 80) throw new UserFriendlyException("视频分类名称不能超过 80 个字符。");
+        var id = input.Id ?? IdGenerator.New();
+        if (await db.Queryable<VideoCategory>().AnyAsync(x => x.Id != id && x.Name == name))
+            throw new UserFriendlyException("视频分类名称已存在。");
+        var now = DateTime.UtcNow;
+        if (!input.Id.HasValue)
+        {
+            await db.Insertable(new VideoCategory { Id = id, Name = name, Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now })
+                .ExecuteCommandAsync();
+            return id;
+        }
+        var affected = await db.Updateable<VideoCategory>()
+            .SetColumns(x => new VideoCategory { Name = name, Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = now })
+            .Where(x => x.Id == id)
+            .ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("视频分类不存在。");
+        return id;
+    }
+
+    public async Task DeleteCategoryAsync(Guid id)
+    {
+        if (await db.Queryable<VideoInfo>().AnyAsync(x => x.CategoryId == id))
+            throw new UserFriendlyException("视频分类正在使用，不能删除。");
+        await db.Deleteable<VideoCategory>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
     public async Task<PageResult<VideoAdminDto>> GetVideosAsync(VideoAdminQuery input)
     {
         var keyword = input.Keyword?.Trim();

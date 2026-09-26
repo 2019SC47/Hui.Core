@@ -2,6 +2,22 @@ using Hui.Core.Paging;
 
 namespace Hui.Core.Podcast.Admin;
 
+public sealed class PodcastCategoryAdminDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
+}
+
+public sealed class SavePodcastCategoryInput
+{
+    public Guid? Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
 public sealed class PodcastAdminQuery : PageRequest
 {
     public string? Keyword { get; set; }

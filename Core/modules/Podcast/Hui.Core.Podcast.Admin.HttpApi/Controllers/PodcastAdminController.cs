@@ -10,6 +10,19 @@ namespace Hui.Core.Podcast.Admin.Controllers;
 [Route("api/v1/admin/podcast")]
 public class PodcastAdminController(PodcastAdminService service) : AbpControllerBase
 {
+    [HttpGet("categories")]
+    public Task<List<PodcastCategoryAdminDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+
+    [HttpPost("categories/save")]
+    public Task<Guid> SaveCategoryAsync(SavePodcastCategoryInput input) => service.SaveCategoryAsync(input);
+
+    [HttpDelete("categories/{id:guid}")]
+    public async Task<IActionResult> DeleteCategoryAsync(Guid id)
+    {
+        await service.DeleteCategoryAsync(id);
+        return NoContent();
+    }
+
     [HttpGet("podcasts")]
     public Task<PageResult<PodcastAdminDto>> GetListAsync([FromQuery] PodcastAdminQuery input) => service.GetListAsync(input);
 

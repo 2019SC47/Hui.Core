@@ -16,6 +16,13 @@ public sealed class PodcastService(
     IUnitOfWork unitOfWork,
     StorageService storageService) : ITransientDependency
 {
+    public Task<List<PodcastCategoryDto>> GetCategoriesAsync() => db.Queryable<PodcastCategory>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new PodcastCategoryDto { Id = x.Id, Name = x.Name, Sort = x.Sort })
+        .ToListAsync();
+
     public async Task<PageResult<PodcastDto>> GetListAsync(PodcastQuery input, Guid? userId)
     {
         var keyword = input.Keyword?.Trim();
@@ -114,6 +121,9 @@ public sealed class PodcastService(
         var title = input.Title.Trim();
         if (string.IsNullOrWhiteSpace(title)) throw new UserFriendlyException("播客标题不能为空。");
         ValidateStatus(input.Status);
+        if (input.CategoryId.HasValue &&
+            !await db.Queryable<PodcastCategory>().AnyAsync(x => x.Id == input.CategoryId.Value && x.Enabled))
+            throw new UserFriendlyException("播客分类不存在或已停用。");
         var id = input.Id ?? IdGenerator.New();
         var now = DateTime.UtcNow;
         var current = input.Id.HasValue ? await db.Queryable<PodcastInfo>().Where(x => x.Id == id).FirstAsync() : null;

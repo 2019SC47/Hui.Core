@@ -9,6 +9,9 @@ namespace Hui.Core.Podcast.Controllers;
 [Route("api/v1/podcasts")]
 public class PodcastController(PodcastService service) : AbpControllerBase
 {
+    [HttpGet("categories")]
+    public Task<List<PodcastCategoryDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+
     [HttpGet]
     public Task<PageResult<PodcastDto>> GetListAsync([FromQuery] PodcastQuery input) => service.GetListAsync(input, TryGetUserId());
 

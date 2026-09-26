@@ -19,6 +19,13 @@ public sealed class VideoService(
     IUnitOfWork unitOfWork,
     StorageService storageService) : ITransientDependency
 {
+    public Task<List<VideoCategoryDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new VideoCategoryDto { Id = x.Id, Name = x.Name, Sort = x.Sort })
+        .ToListAsync();
+
     public async Task<PageResult<VideoDto>> GetListAsync(VideoQuery input)
     {
         var keyword = input.Keyword?.Trim();
@@ -127,6 +134,9 @@ public sealed class VideoService(
         if (input.DurationSeconds < 0) throw new UserFriendlyException("视频时长不能小于 0。");
         if (input.Status is not (VideoStatuses.Draft or VideoStatuses.Published))
             throw new UserFriendlyException("视频状态无效。");
+        if (input.CategoryId.HasValue &&
+            !await db.Queryable<VideoCategory>().AnyAsync(x => x.Id == input.CategoryId.Value && x.Enabled))
+            throw new UserFriendlyException("视频分类不存在或已停用。");
 
         var id = input.Id ?? IdGenerator.New();
         var now = DateTime.UtcNow;

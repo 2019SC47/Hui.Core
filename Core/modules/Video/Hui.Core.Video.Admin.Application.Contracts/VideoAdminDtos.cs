@@ -2,6 +2,22 @@ using Hui.Core.Paging;
 
 namespace Hui.Core.Video.Admin;
 
+public sealed class VideoCategoryAdminDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
+}
+
+public sealed class SaveVideoCategoryInput
+{
+    public Guid? Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
 public sealed class VideoAdminQuery : PageRequest
 {
     public string? Keyword { get; set; }

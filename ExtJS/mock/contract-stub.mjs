@@ -279,6 +279,245 @@ function isCronValid(cron) {
     return parts.every((part) => /^[\d*?,\/\-LW#A-Z]+$/i.test(part));
 }
 
+// ===== 举报治理（Core ReportService：targetType 入库时 Trim + 小写，查询是精确相等）=====
+const reportVocabulary = [
+    ['blog', '文章抄袭他人连载内容'],
+    ['forum', '回帖辱骂他人'],
+    ['space', '动态含广告导流'],
+    ['video', '视频封面擦边'],
+    ['dynamic', '重复刷同一话题']
+];
+const reports = [];
+for (let i = 0; i < 64; i++) {
+    const [targetType, reason] = reportVocabulary[i % reportVocabulary.length];
+    const status = i % 5 === 0 ? 1 : (i % 7 === 0 ? 2 : 0);
+    const createdAt = new Date(Date.now() - i * 5 * 3600000);
+
+    reports.push({
+        id: `rp-${String(i + 1).padStart(3, '0')}`,
+        reporterUserId: users[(i * 3) % users.length].id,
+        targetType,
+        targetId: `00000000-0000-0000-${String(4000 + i).padStart(4, '0')}-000000000001`,
+        reason: `${reason}（第 ${i + 1} 次）`,
+        status,
+        result: status === 0 ? null : (status === 1 ? '已下架并通知作者' : '经核查不构成违规'),
+        handledBy: status === 0 ? null : users[0].id,
+        handledAt: status === 0 ? null : new Date(createdAt.getTime() + 3600000).toISOString(),
+        createdAt: createdAt.toISOString()
+    });
+}
+
+// ===== 内容治理四模块（字段与 Blog/Forum/Space/Social 的 Admin.Application DTO 对齐）=====
+// 注意：Blog/Forum/Space 的列表服务端不 join 作者名，桩也不给，免得前端依赖不存在的字段
+const blogTagNames = ['技术', '产品', '随笔', '行业观察', '读书', '摄影', '出行', '已废弃'];
+const blogTags = blogTagNames.map((name, i) => ({
+    id: `bt-${i + 1}`, name, sort: (i + 1) * 10, enabled: i !== blogTagNames.length - 1
+}));
+
+const blogPosts = [];
+const blogComments = [];
+for (let i = 0; i < 30; i++) {
+    const author = users[(i * 5) % users.length];
+    const createdAt = new Date(Date.now() - i * 9 * 3600000);
+    const status = i % 6 === 0 ? 2 : (i % 4 === 0 ? 0 : 1);
+
+    blogPosts.push({
+        id: `bp-${String(i + 1).padStart(3, '0')}`,
+        authorId: author.id,
+        title: `关于${blogTagNames[i % blogTagNames.length]}的第 ${i + 1} 篇长文`,
+        summary: i % 5 === 0 ? null : '草稿式摘要，用来看列表页是否会被撑高。',
+        cover: i % 3 === 0 ? '/uploads/cover/' + (i + 1) + '.jpg' : null,
+        status,
+        publishedAt: status === 0 ? null : new Date(createdAt.getTime() + 600000).toISOString(),
+        viewCount: 40 + i * 17,
+        commentCount: 0,
+        likeCount: i % 7,
+        favoriteCount: i % 4,
+        createdAt: createdAt.toISOString(),
+        updatedAt: i % 8 === 0 ? new Date(createdAt.getTime() + 7200000).toISOString() : null
+    });
+
+    for (let c = 0; c < (i % 5); c++) {
+        const commenter = users[(i + c * 3) % users.length];
+        const root = {
+            id: `bc-${i + 1}-${c}`,
+            postId: blogPosts[i].id,
+            userId: commenter.id,
+            parentId: null,
+            replyUserId: null,
+            content: `补充一个观点：${blogTagNames[(i + c) % blogTagNames.length]}这块还需要例子。`,
+            createdAt: new Date(createdAt.getTime() + (c + 1) * 1800000).toISOString()
+        };
+        blogComments.push(root);
+        if (c % 2 === 0) {
+            blogComments.push({
+                id: root.id + '-r',
+                postId: root.postId,
+                userId: author.id,
+                parentId: root.id,
+                replyUserId: commenter.id,
+                content: '谢谢指出，我在下一版补上。',
+                createdAt: new Date(Date.parse(root.createdAt) + 900000).toISOString()
+            });
+        }
+    }
+    blogPosts[i].commentCount = blogComments.filter((x) => x.postId === blogPosts[i].id).length;
+}
+
+// Core 用 BlogPostTag 计数决定标签能否删除，桩里要有同样的关联关系才测得出那条 400
+const blogPostTags = [];
+blogPosts.forEach((post, i) => {
+    blogPostTags.push({ postId: post.id, tagId: blogTags[i % blogTags.length].id });
+    if (i % 3 === 0) {
+        blogPostTags.push({ postId: post.id, tagId: blogTags[(i + 2) % blogTags.length].id });
+    }
+});
+
+const forumBoards = [
+    { id: 'fb-1', parentId: null, code: 'announce', name: '公告', description: '只读版块', icon: 'x-fa fa-bullhorn', sort: 10, enabled: true },
+    { id: 'fb-2', parentId: null, code: 'tech', name: '技术', description: null, icon: 'x-fa fa-code', sort: 20, enabled: true },
+    { id: 'fb-3', parentId: 'fb-2', code: 'tech-frontend', name: '前端', description: 'ExtJS / H5 / 小程序', icon: null, sort: 21, enabled: true },
+    { id: 'fb-4', parentId: 'fb-2', code: 'tech-backend', name: '后端', description: '.NET / PostgreSQL', icon: null, sort: 22, enabled: true },
+    { id: 'fb-5', parentId: null, code: 'life', name: '生活', description: '闲聊区', icon: 'x-fa fa-mug-hot', sort: 30, enabled: true },
+    { id: 'fb-6', parentId: 'fb-5', code: 'life-photo', name: '摄影', description: null, icon: 'x-fa fa-camera', sort: 31, enabled: true },
+    { id: 'fb-7', parentId: null, code: 'trade', name: '交易', description: '二手与拼团', icon: null, sort: 40, enabled: false },
+    { id: 'fb-8', parentId: 'fb-7', code: 'trade-bid', name: '竞价', description: '停用父版块的子版', icon: null, sort: 41, enabled: true }
+];
+
+const forumTopics = [];
+const forumReplies = [];
+for (let i = 0; i < 24; i++) {
+    const board = forumBoards[i % forumBoards.length];
+    const author = users[(i * 4) % users.length];
+    const createdAt = new Date(Date.now() - i * 11 * 3600000);
+    const status = i % 9 === 0 ? 3 : (i % 5 === 0 ? 2 : 1);
+
+    forumTopics.push({
+        id: `ft-${String(i + 1).padStart(3, '0')}`,
+        boardId: board.id,
+        authorId: author.id,
+        title: `[${board.name}] 求助：并发下 ${i + 1} 号问题复现`,
+        status,
+        isTop: i % 11 === 0,
+        isEssence: i % 6 === 0,
+        viewCount: 120 + i * 23,
+        replyCount: 0,
+        likeCount: i % 9,
+        favoriteCount: i % 5,
+        lastReplyAt: null,
+        createdAt: createdAt.toISOString()
+    });
+
+    for (let r = 0; r < (i % 4); r++) {
+        const replier = users[(i + r * 7) % users.length];
+        const root = {
+            id: `fr-${i + 1}-${r}`,
+            topicId: forumTopics[i].id,
+            userId: replier.id,
+            parentId: null,
+            replyUserId: null,
+            content: `我也遇到过，堆栈见第 ${r + 1} 楼。`,
+            createdAt: new Date(createdAt.getTime() + (r + 1) * 2400000).toISOString()
+        };
+        forumReplies.push(root);
+        if (r === 0) {
+            forumReplies.push({
+                id: root.id + '-c',
+                topicId: root.topicId,
+                userId: author.id,
+                parentId: root.id,
+                replyUserId: replier.id,
+                content: '已按这个方向排查，谢谢。',
+                createdAt: new Date(Date.parse(root.createdAt) + 600000).toISOString()
+            });
+        }
+    }
+    const own = forumReplies.filter((x) => x.topicId === forumTopics[i].id);
+    forumTopics[i].replyCount = own.length;
+    forumTopics[i].lastReplyAt = own.length ? own[own.length - 1].createdAt : null;
+}
+
+const forumBoardManagers = forumBoards.slice(0, 4).map((board, i) => {
+    const user = users[(i * 9) % users.length];
+    return {
+        boardId: board.id, userId: user.id, account: user.account, nickname: user.name,
+        createdAt: new Date(Date.now() - (i + 1) * 86400000).toISOString()
+    };
+});
+
+const spacePosts = [];
+const spaceComments = [];
+for (let i = 0; i < 30; i++) {
+    const poster = users[(i * 6) % users.length];
+    const createdAt = new Date(Date.now() - i * 4 * 3600000);
+
+    spacePosts.push({
+        id: `sp-${String(i + 1).padStart(3, '0')}`,
+        userId: poster.id,
+        content: `随手记 ${i + 1}：${i % 3 === 0 ? '加班到十一点，食堂的牛肉面收摊了。' : '把旧报告的口径重新核了一遍。'}`,
+        visibility: i % 7 === 0 ? 2 : (i % 5 === 0 ? 1 : 0),
+        commentCount: 0,
+        likeCount: i % 11,
+        createdAt: createdAt.toISOString(),
+        updatedAt: null
+    });
+
+    for (let c = 0; c < (i % 3); c++) {
+        const commenter = users[(i + c * 4) % users.length];
+        spaceComments.push({
+            id: `sc-${i + 1}-${c}`,
+            postId: spacePosts[i].id,
+            userId: commenter.id,
+            parentId: null,
+            replyUserId: null,
+            content: c === 0 ? '+1' : '这家店我也去过，一般。',
+            createdAt: new Date(createdAt.getTime() + (c + 1) * 1200000).toISOString()
+        });
+    }
+    spacePosts[i].commentCount = spaceComments.filter((x) => x.postId === spacePosts[i].id).length;
+}
+
+const userNameOf = (id) => {
+    const user = users.find((u) => u.id === id);
+    // Core 的取名口径：Nickname ?? Name ?? Account
+    return user ? (user.name || user.account) : null;
+};
+
+const socialFriends = [];
+for (let i = 0; i < 20; i++) {
+    const owner = users[(i * 2) % users.length];
+    const friend = users[(i * 2 + 1) % users.length];
+    socialFriends.push({
+        userId: owner.id,
+        friendId: friend.id,
+        userName: userNameOf(owner.id),
+        friendName: userNameOf(friend.id),
+        remark: i % 6 === 0 ? `同事-${i + 1}` : null,
+        groupId: i % 4 === 0 ? 'fg-1' : null,
+        createdAt: new Date(Date.now() - i * 3 * 86400000).toISOString()
+    });
+}
+
+const socialRequests = [];
+for (let i = 0; i < 16; i++) {
+    const from = users[(i * 3) % users.length];
+    const to = users[(i * 3 + 2) % users.length];
+    const status = i % 4 === 0 ? 1 : (i % 5 === 0 ? 2 : 0);
+    const createdAt = new Date(Date.now() - i * 6 * 3600000);
+
+    socialRequests.push({
+        id: `sr-${String(i + 1).padStart(3, '0')}`,
+        fromUserId: from.id,
+        toUserId: to.id,
+        fromUserName: userNameOf(from.id),
+        toUserName: userNameOf(to.id),
+        message: status === 0 ? '好久不见，加个好友' : null,
+        status,
+        createdAt: createdAt.toISOString(),
+        handledAt: status === 0 ? null : new Date(createdAt.getTime() + 5400000).toISOString()
+    });
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -295,6 +534,12 @@ const menus = [
     menu('m-apiaction', 'm-sys', 'system.apiaction', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 120),
     menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 130),
     menu('m-job', 'm-sys', 'system.job', '定时任务', 'sys/job', 'sys/Job', 'x-fa fa-clock', 140),
+    menu('m-report', 'm-sys', 'system.report', '举报治理', 'sys/report', 'sys/Report', 'x-fa fa-flag', 150),
+    menu('m-content', null, 'content', '内容治理', 'content', null, 'x-fa fa-newspaper', 20),
+    menu('m-blog', 'm-content', 'content.blog', '博客文章', 'content/blog', 'content/Blog', 'x-fa fa-pen-nib', 10),
+    menu('m-forum', 'm-content', 'content.forum', '论坛主题', 'content/forum', 'content/Forum', 'x-fa fa-comments', 20),
+    menu('m-space', 'm-content', 'content.space', '社区动态', 'content/space', 'content/Space', 'x-fa fa-feather', 30),
+    menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 40),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
@@ -363,6 +608,47 @@ function page(list, query) {
         pageIndex,
         pageSize
     };
+}
+
+// 列表过滤的小工具：Core 的状态入参是 short?，空串与缺省都不参与过滤
+function shortOrNull(value) {
+    return value === undefined || value === null || value === '' ? null : Number(value);
+}
+
+// 级联删除：Core 删帖子/主题/动态时按外键清掉整片评论
+function removeBy(list, key, value) {
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i][key] === value) list.splice(i, 1);
+    }
+}
+
+// 楼中楼子树删除：Core 删一条评论会连它下面所有层级的回复一起摘掉
+function dropCommentSubtree(list, id) {
+    const doomed = new Set([id]);
+    let changed = true;
+
+    while (changed) {
+        changed = false;
+        list.forEach((row) => {
+            if (!doomed.has(row.id) && row.parentId && doomed.has(row.parentId)) {
+                doomed.add(row.id);
+                changed = true;
+            }
+        });
+    }
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (doomed.has(list[i].id)) list.splice(i, 1);
+    }
+}
+
+// 版块的父级环检测：Core 不允许把版块挂到自己的子级下面
+function isBoardDescendant(candidateParent, boardId) {
+    let cursor = forumBoards.find((x) => x.id === candidateParent);
+    while (cursor) {
+        if (cursor.id === boardId) return true;
+        cursor = cursor.parentId ? forumBoards.find((x) => x.id === cursor.parentId) : null;
+    }
+    return false;
 }
 
 function pagedUsers(query) {
@@ -718,8 +1004,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, menuTree(null));
     }
 
-    // Job 模块的管理端点在 admin/jobs 下（不在 admin/system），与 System 共用这一层鉴权
-    if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs')) {
+    // 管理端：System 与 Job、内容治理四模块（Blog/Forum/Space/Social）共用这一层鉴权
+    const contentModuleRe = /^\/admin\/(blog|forum|space|social)(\/|$)/;
+    if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || contentModuleRe.test(path)) {
         if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
 
         if (path === '/admin/system/users' && req.method === 'GET') {
@@ -1298,6 +1585,262 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/api-actions' && req.method === 'GET') {
             return send(res, 200, apiActions);
+        }
+
+        // ===== 举报治理：列表按 createdAt 倒序；处理只能落 1/2，且只改待处理行 =====
+        if (path === '/admin/system/reports' && req.method === 'GET') {
+            const status = shortOrNull(query.status);
+            const list = reports
+                .filter((x) => (!query.targetType || x.targetType === query.targetType) &&
+                    (status === null || x.status === status) &&
+                    (!query.reporterUserId || x.reporterUserId === query.reporterUserId))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (path.startsWith('/admin/system/reports/') && req.method === 'PUT') {
+            const user = internalUser(req), parts = path.split('/'), body = await readBody(req),
+                row = reports.find((x) => x.id === parts[4]);
+
+            if (body.status !== 1 && body.status !== 2) return problem(res, 400, '不支持的举报处理状态。');
+            if (!row || row.status !== 0) return problem(res, 400, '举报不存在或已处理。');
+            row.status = body.status;
+            row.result = body.result && String(body.result).trim() ? String(body.result).trim() : null;
+            row.handledBy = user.userId;
+            row.handledAt = new Date().toISOString();
+            return send(res, 204, null);
+        }
+
+        // ===== Blog 管理端：keyword 命中 Title/Summary；评论与标签是裸数组（服务端无分页）=====
+        if (path === '/admin/blog/posts' && req.method === 'GET') {
+            const status = shortOrNull(query.status);
+            const list = blogPosts
+                .filter((x) => (!query.keyword || x.title.includes(query.keyword) ||
+                    (x.summary || '').includes(query.keyword)) &&
+                    (!query.authorId || x.authorId === query.authorId) &&
+                    (status === null || x.status === status))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/blog\/posts\/[^/]+\/status$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req), status = Number(body.status),
+                row = blogPosts.find((x) => x.id === path.split('/')[4]);
+
+            if ([0, 1, 2].indexOf(status) === -1) return problem(res, 400, '无效的博客状态。');
+            if (!row) return problem(res, 404, '博客不存在。');
+            row.status = status;
+            // Core 这个 action 返回 Task（200 空 body），与删除的 204 不同
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/blog/posts/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), index = blogPosts.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '博客不存在。');
+            // Core 级联删评论/点赞/收藏/标签关联，桩同口径
+            blogPosts.splice(index, 1);
+            removeBy(blogComments, 'postId', id);
+            removeBy(blogPostTags, 'postId', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/blog/comments' && req.method === 'GET') {
+            return send(res, 200, blogComments.filter((x) => !query.postId || x.postId === query.postId)
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        }
+        if (path.startsWith('/admin/blog/comments/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), target = blogComments.find((x) => x.id === id);
+            // Core 找不到目标直接 return，仍然 204；删完要回算 CommentCount
+            if (target) {
+                dropCommentSubtree(blogComments, id);
+                const post = blogPosts.find((x) => x.id === target.postId);
+                if (post) post.commentCount = blogComments.filter((x) => x.postId === post.id).length;
+            }
+            return send(res, 204, null);
+        }
+        if (path === '/admin/blog/tags' && req.method === 'GET') {
+            return send(res, 200, blogTags.slice().sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/blog/tags/save' && req.method === 'POST') {
+            const body = await readBody(req), name = String(body.name || '').trim();
+            if (!name) return problem(res, 400, '标签名称不能为空。');
+            if (blogTags.some((x) => x.name === name && x.id !== body.id)) return problem(res, 400, '标签名称已存在。');
+
+            const found = body.id ? blogTags.find((x) => x.id === body.id) : null;
+            if (found) {
+                Object.assign(found, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+                return send(res, 200, found.id);
+            }
+            const row = { id: guid(), name, sort: Number(body.sort || 0), enabled: body.enabled !== false };
+            blogTags.push(row);
+            return send(res, 200, row.id);
+        }
+        if (path.startsWith('/admin/blog/tags/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), index = blogTags.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '标签不存在。');
+            if (blogPostTags.some((x) => x.tagId === id)) return problem(res, 400, '标签仍被博客使用，不能删除。');
+            blogTags.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== Forum 管理端：一个 PUT 同时承载状态/置顶/加精；主题状态只有 1/2/3 =====
+        if (path === '/admin/forum/boards' && req.method === 'GET') {
+            return send(res, 200, forumBoards.slice().sort((a, b) => a.sort - b.sort));
+        }
+        if (path === '/admin/forum/boards/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                code = String(body.code || '').trim(), name = String(body.name || '').trim();
+            if (!code || !name) return problem(res, 400, '版块编码和名称不能为空。');
+            if (body.id && body.parentId === body.id) return problem(res, 400, '不能选择自己作为父版块。');
+            if (forumBoards.some((x) => x.code === code && x.id !== body.id)) return problem(res, 400, '版块编码已存在。');
+            if (body.parentId && !forumBoards.some((x) => x.id === body.parentId)) return problem(res, 400, '父版块不存在。');
+            if (body.id && body.parentId && isBoardDescendant(body.parentId, body.id)) {
+                return problem(res, 400, '不能把版块移动到自己的子级下面。');
+            }
+
+            const patch = {
+                code, name, parentId: body.parentId || null, description: body.description ?? null,
+                icon: body.icon ?? null, sort: Number(body.sort || 0), enabled: body.enabled !== false
+            };
+            const found = body.id ? forumBoards.find((x) => x.id === body.id) : null;
+            if (found) {
+                Object.assign(found, patch);
+                return send(res, 200, found.id);
+            }
+            const row = Object.assign({ id: guid() }, patch);
+            forumBoards.push(row);
+            return send(res, 200, row.id);
+        }
+        if (path.startsWith('/admin/forum/boards/') && req.method === 'DELETE' && !path.includes('managers')) {
+            const id = path.split('/').pop(), index = forumBoards.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '版块不存在。');
+            if (forumBoards.some((x) => x.parentId === id)) return problem(res, 400, '请先删除子版块。');
+            if (forumTopics.some((x) => x.boardId === id)) return problem(res, 400, '版块下已有主题，不能删除。');
+            forumBoards.splice(index, 1);
+            // Core 删版块时同事务清掉该版块的版主
+            removeBy(forumBoardManagers, 'boardId', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/forum/board-managers' && req.method === 'GET') {
+            return send(res, 200, forumBoardManagers.filter((x) => !query.boardId || x.boardId === query.boardId)
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        }
+        if (path === '/admin/forum/board-managers' && req.method === 'POST') {
+            const body = await readBody(req);
+            if (!forumBoards.some((x) => x.id === body.boardId)) return problem(res, 400, '版块不存在。');
+            const user = users.find((u) => u.id === body.userId);
+            if (!user || user.state !== 1) return problem(res, 400, '用户不存在或已禁用。');
+            if (!forumBoardManagers.some((x) => x.boardId === body.boardId && x.userId === body.userId)) {
+                forumBoardManagers.push({
+                    boardId: body.boardId, userId: user.id, account: user.account, nickname: user.name,
+                    createdAt: new Date().toISOString()
+                });
+            }
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/forum/board-managers/') && req.method === 'DELETE') {
+            const parts = path.split('/'), boardId = parts[4], userId = parts[5];
+            const index = forumBoardManagers.findIndex((x) => x.boardId === boardId && x.userId === userId);
+            if (index >= 0) forumBoardManagers.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/forum/topics' && req.method === 'GET') {
+            const status = shortOrNull(query.status);
+            const list = forumTopics
+                .filter((x) => (!query.boardId || x.boardId === query.boardId) &&
+                    (!query.authorId || x.authorId === query.authorId) &&
+                    (!query.keyword || x.title.includes(query.keyword)) &&
+                    (status === null || x.status === status))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/forum\/topics\/[^/]+$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req), row = forumTopics.find((x) => x.id === path.split('/')[4]);
+
+            if ([1, 2, 3].indexOf(Number(body.status)) === -1) return problem(res, 400, '主题状态无效。');
+            if (!row) return problem(res, 404, '主题不存在。');
+            row.status = Number(body.status);
+            row.isTop = body.isTop === true;
+            row.isEssence = body.isEssence === true;
+            // 与 blog 改状态一样是 Task（200 空 body），不是删除的 204
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/forum/topics/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), index = forumTopics.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '主题不存在。');
+            forumTopics.splice(index, 1);
+            removeBy(forumReplies, 'topicId', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/forum/replies' && req.method === 'GET') {
+            return send(res, 200, forumReplies.filter((x) => !query.topicId || x.topicId === query.topicId)
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        }
+        if (path.startsWith('/admin/forum/replies/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), root = forumReplies.find((x) => x.id === id);
+            if (root) {
+                dropCommentSubtree(forumReplies, id);
+                const own = forumReplies.filter((x) => x.topicId === root.topicId)
+                    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+                const topic = forumTopics.find((x) => x.id === root.topicId);
+                if (topic) {
+                    topic.replyCount = own.length;
+                    topic.lastReplyAt = own.length ? own[own.length - 1].createdAt : null;
+                }
+            }
+            return send(res, 204, null);
+        }
+
+        // ===== Space 管理端：只有删除，没有状态端点；keyword 命中 Content =====
+        if (path === '/admin/space/posts' && req.method === 'GET') {
+            const visibility = shortOrNull(query.visibility);
+            const list = spacePosts
+                .filter((x) => (!query.userId || x.userId === query.userId) &&
+                    (!query.keyword || x.content.includes(query.keyword)) &&
+                    (visibility === null || x.visibility === visibility))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (path.startsWith('/admin/space/posts/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), index = spacePosts.findIndex((x) => x.id === id);
+            if (index < 0) return problem(res, 404, '动态不存在。');
+            spacePosts.splice(index, 1);
+            removeBy(spaceComments, 'postId', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/space/comments' && req.method === 'GET') {
+            return send(res, 200, spaceComments.filter((x) => !query.postId || x.postId === query.postId)
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        }
+        if (path.startsWith('/admin/space/comments/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), target = spaceComments.find((x) => x.id === id);
+            if (target) {
+                dropCommentSubtree(spaceComments, id);
+                const post = spacePosts.find((x) => x.id === target.postId);
+                if (post) post.commentCount = spaceComments.filter((x) => x.postId === post.id).length;
+            }
+            return send(res, 204, null);
+        }
+
+        // ===== Social 管理端：两张分页列表都带服务端解析好的姓名，写操作只有解除好友 =====
+        if (path === '/admin/social/friends' && req.method === 'GET') {
+            return send(res, 200, page(socialFriends
+                .filter((x) => !query.userId || x.userId === query.userId)
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)), query));
+        }
+        if (path === '/admin/social/requests' && req.method === 'GET') {
+            const status = shortOrNull(query.status);
+            return send(res, 200, page(socialRequests
+                .filter((x) => (status === null || x.status === status) &&
+                    (!query.userId || x.fromUserId === query.userId || x.toUserId === query.userId))
+                .slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)), query));
+        }
+        if (path === '/admin/social/friends' && req.method === 'DELETE') {
+            const { userId, friendId } = query;
+            const kept = socialFriends.filter((x) =>
+                !((x.userId === userId && x.friendId === friendId) || (x.userId === friendId && x.friendId === userId)));
+            socialFriends.splice(0, socialFriends.length, ...kept);
+            return send(res, 204, null);
         }
     }
 

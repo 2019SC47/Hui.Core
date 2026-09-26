@@ -1,4 +1,12 @@
+using Hui.Core.Paging;
+
 namespace Hui.Core.CloudDisk;
+
+public sealed class DiskEntryQuery : PageRequest
+{
+    public Guid? ParentId { get; set; }
+    public string? Keyword { get; set; }
+}
 
 public sealed class DiskEntryDto
 {

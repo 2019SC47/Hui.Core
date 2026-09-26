@@ -9,6 +9,13 @@ public sealed class PodcastQuery : PageRequest
     public string? Keyword { get; set; }
 }
 
+public sealed class PodcastCategoryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}
+
 public class PodcastDto
 {
     public Guid Id { get; set; }

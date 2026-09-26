@@ -236,6 +236,11 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 
 Video 第一版复用 Storage 保存公开视频文件和封面，不做服务端转码。
 
+- `GET /api/v1/videos/categories`：启用的视频分类，按 `sort / name` 排序。
+- `categoryId` 保存时必须指向启用分类；为空表示未分类。
+- 管理端：`GET /api/v1/admin/video/categories`、`POST /api/v1/admin/video/categories/save`、`DELETE /api/v1/admin/video/categories/{id}`。
+- 已被视频使用的分类不能删除，可直接停用。
+
 用户端：
 
 - `GET /api/v1/videos`：公开视频分页，支持关键词、作者、分类和排序。
@@ -278,6 +283,11 @@ Podcast 使用“专辑 + 单集”模型。专辑不直接保存音频地址，
 - `GET /api/v1/podcasts/subscriptions`：我的订阅。
 
 播客封面和单集音频继续复用 Storage，并分别维护 `file_relation(podcast)`、`file_relation(podcast-episode)`。第一版不做 RSS 抓取、音频转码和付费内容。
+
+- `GET /api/v1/podcasts/categories`：启用的播客分类，按 `sort / name` 排序。
+- `categoryId` 保存时必须指向启用分类；为空表示未分类。
+- 管理端：`GET /api/v1/admin/podcast/categories`、`POST /api/v1/admin/podcast/categories/save`、`DELETE /api/v1/admin/podcast/categories/{id}`。
+- 已被播客使用的分类不能删除，可直接停用。
 
 ## Member 余额、积分与签到
 
@@ -443,6 +453,18 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 ## CloudDisk 容量
 
+网盘目录：
+
+- `GET /api/v1/disk/entries?parentId=`：兼容原数组接口，目录始终排在文件前面。
+- `GET /api/v1/disk/entries/page?pageIndex=1&pageSize=20&parentId=&keyword=`：分页查询当前目录，支持名称搜索，目录优先、同类型按名称排序。
+
+网盘文件下载和公开分享文件下载均支持 HTTP Range，可用于视频 / 音频拖动播放。
+
+分享地址配置：
+
+- `cloud_disk.public_base_url`：例如 `https://files.example.com`。
+- 配置后 `DiskShareDto.shareUrl` 返回绝对地址；未配置或配置无效时继续返回 `/api/v1/disk/public/{token}` 相对地址。
+
 `GET /api/v1/disk/usage` 返回：
 
 ```text
@@ -456,6 +478,7 @@ remainingBytes
 
 - `cloud_disk.default_quota_bytes`：普通会员，默认 5GB。
 - `cloud_disk.super_member_quota_bytes`：超级会员，默认 100GB。
+- `cloud_disk.public_base_url`：公开分享访问根地址，默认空。
 
 文件上传和物理文件登记都会在写入前校验剩余容量。
 

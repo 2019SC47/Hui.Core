@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { Pointer } from '@element-plus/icons-vue';
 
 import UserBadge from '@/components/UserBadge.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
-import { formatRelativeTime } from '@/utils/format';
+import { formatCount, formatRelativeTime } from '@/utils/format';
 import { useAuthStore } from '@/stores/auth';
 
 interface CommentItem {
@@ -13,17 +14,29 @@ interface CommentItem {
   replyUserId: string | null;
   content: string;
   createdAt: string;
+  /** 视频评论带互动字段；Blog / Forum 评论缺省，此时不渲染点赞与置顶 */
+  likeCount?: number;
+  liked?: boolean;
+  isTop?: boolean;
+  isAuthor?: boolean;
 }
 
-const props = defineProps<{
-  comments: CommentItem[];
-  /** 输入框关闭时置 true（如主题已关闭） */
-  readonly?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    comments: CommentItem[];
+    /** 输入框关闭时置 true（如主题已关闭） */
+    readonly?: boolean;
+    /** 观者是内容作者，可置顶 / 取消置顶 */
+    canTop?: boolean;
+  }>(),
+  { readonly: false, canTop: false },
+);
 
 const emit = defineEmits<{
   add: [payload: { parentId: string | null; replyUserId: string | null; content: string }];
   remove: [commentId: string];
+  like: [commentId: string];
+  top: [payload: { commentId: string; isTop: boolean }];
 }>();
 
 const auth = useAuthStore();
@@ -75,9 +88,31 @@ async function submit() {
         <div class="comment-item">
           <UserBadge :user-id="comment.userId" :size="30" />
           <div class="comment-main">
-            <div class="comment-content">{{ comment.content }}</div>
+            <div class="comment-content">
+              <span v-if="comment.isTop" class="flag top">置顶</span>
+              <span v-if="comment.isAuthor" class="flag up">UP</span>
+              {{ comment.content }}
+            </div>
             <div class="comment-meta">
               <span>{{ formatRelativeTime(comment.createdAt) }}</span>
+              <button
+                v-if="typeof comment.likeCount === 'number'"
+                type="button"
+                class="link-btn"
+                :class="{ liked: comment.liked }"
+                @click="emit('like', comment.id)"
+              >
+                <el-icon><Pointer /></el-icon>
+                <span>{{ comment.likeCount ? formatCount(comment.likeCount) : '赞' }}</span>
+              </button>
+              <button
+                v-if="canTop"
+                type="button"
+                class="link-btn"
+                @click="emit('top', { commentId: comment.id, isTop: !comment.isTop })"
+              >
+                {{ comment.isTop ? '取消置顶' : '置顶' }}
+              </button>
               <button type="button" class="link-btn" @click="setReplyTarget(comment)">回复</button>
               <button
                 v-if="auth.userId === comment.userId"
@@ -104,6 +139,16 @@ async function submit() {
               </div>
               <div class="comment-meta">
                 <span>{{ formatRelativeTime(child.createdAt) }}</span>
+                <button
+                  v-if="typeof child.likeCount === 'number'"
+                  type="button"
+                  class="link-btn"
+                  :class="{ liked: child.liked }"
+                  @click="emit('like', child.id)"
+                >
+                  <el-icon><Pointer /></el-icon>
+                  <span>{{ child.likeCount ? formatCount(child.likeCount) : '赞' }}</span>
+                </button>
                 <button type="button" class="link-btn" @click="setReplyTarget(child)">回复</button>
                 <button
                   v-if="auth.userId === child.userId"
@@ -185,6 +230,27 @@ async function submit() {
   word-break: break-word;
 }
 
+/* UP 标记与置顶标记只在接口返回对应字段时出现（视频评论） */
+.flag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 17px;
+  vertical-align: 1px;
+}
+
+.flag.up {
+  background: var(--el-color-primary);
+  color: #fff;
+}
+
+.flag.top {
+  background: var(--bg-active);
+  color: var(--el-color-primary);
+}
+
 .reply-to {
   display: inline-flex;
   align-items: center;
@@ -205,6 +271,9 @@ async function submit() {
 }
 
 .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   padding: 0;
   border: none;
   background: transparent;
@@ -214,6 +283,10 @@ async function submit() {
 }
 
 .link-btn:hover {
+  color: var(--el-color-primary);
+}
+
+.link-btn.liked {
   color: var(--el-color-primary);
 }
 

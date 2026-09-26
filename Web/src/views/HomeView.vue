@@ -149,6 +149,8 @@ onMounted(() => {
 .home {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 .page-content {
@@ -159,6 +161,14 @@ onMounted(() => {
   max-width: 1500px;
   margin: 0 auto;
   padding: 16px 24px 40px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .page-content {
+    padding: 12px 14px 30px;
+    gap: 14px;
+  }
 }
 
 .search-hint {

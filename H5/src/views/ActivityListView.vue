@@ -47,7 +47,10 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     <div class="activity-body">
       <div class="activity-filter">
         <span>{{ meta.title }}</span>
-        <span v-if="loaded" class="activity-filter-count num">{{ totalCount }} 条</span>
+        <div class="activity-filter-right">
+          <router-link v-if="kind === 'favorites'" class="folder-manage" :to="{ name: 'favorite-folders' }">收藏夹</router-link>
+          <span v-if="loaded" class="activity-filter-count num">{{ totalCount }} 条</span>
+        </div>
       </div>
 
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
@@ -109,5 +112,18 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
   color: var(--h5-text-tertiary);
   font-weight: 400;
   font-size: 12px;
+}
+
+.activity-filter-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.folder-manage {
+  color: var(--h5-primary);
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
 }
 </style>

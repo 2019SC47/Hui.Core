@@ -23,6 +23,8 @@ export interface UserContentActivityDto {
   authorName: string | null;
   authorAvatar: string | null;
   publishedAt: string | null;
+  progressSeconds: number | null;
+  durationSeconds: number | null;
 }
 
 export interface FavoriteFolderDto {

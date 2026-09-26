@@ -27,7 +27,7 @@ import {
 
 import FavPanel from '@/components/FavPanel.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
-import { hotSearchWords } from '@/mock/portal';
+import { getHotSearch } from '@/api/modules/search';
 import { getReceivedRequests } from '@/api/modules/social';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
@@ -171,12 +171,16 @@ const placeholder = ref('');
 let timer: number | undefined;
 
 onMounted(() => {
-  let index = 0;
-  placeholder.value = hotSearchWords[0]?.keyword ?? '';
-  timer = window.setInterval(() => {
-    index = (index + 1) % hotSearchWords.length;
-    placeholder.value = hotSearchWords[index].keyword;
-  }, 4000);
+  void getHotSearch(10).then((words) => {
+    const keywords = words.map((item) => item.keyword).filter(Boolean);
+    if (!keywords.length) return;
+    let index = 0;
+    placeholder.value = keywords[0] ?? '';
+    timer = window.setInterval(() => {
+      index = (index + 1) % keywords.length;
+      placeholder.value = keywords[index] ?? '';
+    }, 4000);
+  }).catch(() => {});
 });
 
 onBeforeUnmount(() => window.clearInterval(timer));
@@ -200,6 +204,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
             :key="item.name"
             type="button"
             class="nav-item"
+            :title="item.name"
             @click="handleNav(item.name)"
           >
             <el-icon :size="15"><component :is="item.icon" /></el-icon>
@@ -224,7 +229,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
         <nav class="quick-entries">
           <template v-for="entry in quickEntries" :key="entry.name">
             <div v-if="entry.name === '收藏'" class="fav-wrap">
-              <button type="button" class="entry-item">
+              <button type="button" class="entry-item" :title="entry.name">
                 <el-icon :size="18"><component :is="entry.icon" /></el-icon>
                 <span>{{ entry.name }}</span>
               </button>
@@ -232,7 +237,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
                 <FavPanel />
               </div>
             </div>
-            <button v-else type="button" class="entry-item" @click="goEntry(entry)">
+            <button v-else type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
               <el-icon :size="18"><component :is="entry.icon" /></el-icon>
               <span>{{ entry.name }}</span>
             </button>
@@ -323,24 +328,29 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 20px;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   max-width: 1500px;
   height: 100%;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 16px;
+  box-sizing: border-box;
 }
 
 .left {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 10px;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .logo {
   display: flex;
   align-items: center;
   color: inherit;
+  flex-shrink: 0;
 }
 
 .nav-items {
@@ -353,7 +363,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border: none;
   background: transparent;
   border-radius: 6px;
@@ -374,10 +384,11 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .search-box {
   display: flex;
   align-items: center;
-  flex: 1;
+  flex: 1 1 200px;
+  min-width: 150px;
   max-width: 440px;
   height: 40px;
-  margin: 0 auto;
+  margin: 0 8px;
   padding: 0 4px 0 0;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color);
@@ -392,6 +403,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 
 .search-box input {
   flex: 1;
+  min-width: 0;
   height: 100%;
   padding: 0 14px;
   border: none;
@@ -425,7 +437,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
   flex-shrink: 0;
   margin-left: auto;
 }
@@ -592,13 +604,50 @@ onBeforeUnmount(() => window.clearInterval(timer));
   border-color: rgba(255, 255, 255, 0.9);
 }
 
-@media (max-width: 1280px) {
-  .nav-items .nav-item span {
-    display: none;
+@media (max-width: 1600px) {
+  .header-inner {
+    padding: 0 12px;
+    gap: 8px;
   }
 
   .quick-entries .entry-item span {
     display: none;
+  }
+
+  .quick-entries .entry-item {
+    padding: 6px 7px;
+  }
+}
+
+@media (max-width: 1440px) {
+  .nav-items .nav-item:nth-child(n+5) {
+    display: none;
+  }
+
+  /* 紧凑隐藏低频入口 */
+  .quick-entries .entry-item:nth-child(1),
+  .quick-entries .entry-item:nth-child(3),
+  .quick-entries .entry-item:nth-child(4),
+  .quick-entries .entry-item:nth-child(5) {
+    display: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .nav-items .nav-item span {
+    display: none;
+  }
+
+  .nav-items .nav-item:nth-child(n+4) {
+    display: none;
+  }
+
+  .upload-btn span {
+    display: none;
+  }
+
+  .upload-btn {
+    padding: 8px 10px;
   }
 }
 

@@ -269,6 +269,14 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
+            <router-link class="row" :to="{ name: 'favorite-folders' }">
+              <van-icon name="records-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">收藏夹</p>
+                <p class="row__desc">给文章、主题、动态和视频分组整理</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
             <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'likes' } }">
               <van-icon name="like-o" size="20" class="row-icon" />
               <div class="row__main">

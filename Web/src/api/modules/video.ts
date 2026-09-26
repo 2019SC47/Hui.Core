@@ -34,6 +34,13 @@ export async function addPlay(id: string): Promise<void> {
   await http.post<void, void>(`/v1/videos/${id}/play`);
 }
 
+export async function saveProgress(
+  id: string,
+  input: import('@/types/video').SaveVideoProgressInput,
+): Promise<void> {
+  await http.post<void, void>(`/v1/videos/${id}/progress`, input);
+}
+
 export async function toggleLike(id: string): Promise<ToggleVideoResultDto> {
   return await http.post<ToggleVideoResultDto, ToggleVideoResultDto>(`/v1/videos/${id}/like`);
 }

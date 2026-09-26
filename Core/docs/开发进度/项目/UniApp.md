@@ -387,7 +387,7 @@
 - [ ] 微信登录（`sys_user_other_account`）接口确定后补小程序端入口。
 - [ ] 正文 Markdown 渲染。
 - [x] Chat HTTP 基础版已接入：TabBar 增加“消息”，支持会话、联系人私聊、好友多选建群、公开聊天室分页/加入、历史消息分页、文本发送与已读上报。
-- [ ] Chat SignalR 实时推送、图片/文件消息后续增强；当前先保留 HTTP 可用链路。
+- [x] Chat H5 构建已接 SignalR：详情页消费 `MessageCreated`，会话页消费 `SessionChanged`；非 H5 端继续保留 HTTP 刷新链路。图片 / 文件消息仍按各端支持情况继续增强。
 - [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
@@ -404,7 +404,7 @@
 - [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
 - [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
 - [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
-- [ ] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）尚未开始。
+- [x] Chat SignalR 已接入 H5 构建，`use-chat-hub.ts` 统一维护连接、重连与会话事件；博客 Markdown 组件也已存在，后续只按实际正文契约继续收口，不再按“未开始”处理。
 - [ ] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）是下一个成体系的客户端任务：会员中心资产 / 签到 + `pages/mall/*` 十页 + 余额支付，尚未开工，接口以 Core Mall / Member 模块为准。
 
 ## 全站 Search 接入（2026-09-26）

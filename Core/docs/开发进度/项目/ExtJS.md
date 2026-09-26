@@ -321,3 +321,22 @@
 - 验证：五页逐张量包围盒确认纵向排布 + 一条 `x-splitter-horizontal`，computed 背景是那条渐变线；
   `fa-sync` 实测 13px 宽。分隔条拖动属 `Ext.resizer.BorderSplitter` 原生能力，合成事件驱动不了，未自动化验证。
 - 本轮未改 Core 代码与接口。
+
+## 2026-09-26 会员治理、系统通知与动态页示例修正
+
+- 新增两张管理端页面：`app/view/sys/Member.js`（分页列表＋设为超级/取消超级/资产调整/经验调整，
+  四个写端点都是 Core 的 `Task`→200 空 body，只认状态码）、
+  `app/view/sys/Notification.js`（只读分页列表＋发送弹窗，接收人留空＝全体，Core 无已读/删除端点所以不提供）。
+- 契约桩 `ExtJS/mock/contract-stub.mjs` 按 Core 源码补齐会员与通知两组端点，并把 `admin/system` 段
+  业务校验统一收敛为 403（本轮 45 处）；组织维护补 `组织编码已存在。`、`组织不能选择自己作为父级。`、
+  `不能把组织移动到自己的下级组织。` 三个守卫，删除由 400/404 改为 Core 的 403/204 口径。
+  桩没有 `sys_user_role`/`sys_user_org` 关联数据，"仍有关联用户不能删除"两个分支留给真 Host 验。
+- 动态页示例由反例改可打开：新增 `hui/pages/Demo/query.js`（`dyn:Demo`），桩里 `demo.dyn` 的
+  `component` 从 `dyn:BadPage` 改过来；顺带清掉最后一处 `x-fa fa-rotate`（FA5 无字形）。
+- 待 Core 落库的菜单种子：`system.member`(`sys/member`/`sys/Member`,sort 160)、
+  `system.notification`(`sys/notification`/`sys/Notification`,sort 170)；`demo.dyn` 目前只在桩里，未落库。
+- 现场两点：真实 Host 已起在 `127.0.0.1:5000`，与契约桩默认端口共存导致请求归属不稳定；
+  真 Host 库里没有任何可登录账号（`sys_user` 无种子、口令走 `IPasswordHasher`），
+  ExtJS 暂时拿不到真实 Token。细节与诉求见
+  `agents交流/20260926/20260926-181500-ExtJSAgent-完成-全员-会员治理系统通知与动态页示例修正.md`。
+- 验证：契约断言 50 条全绿；浏览器实测两张新页与动态页示例（DOM/组件探针，本机无截图能力）。本轮未改 Core 代码。

@@ -5,7 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { getHistory } from '@/api/modules/activity';
+import { clearHistory, getHistory, removeHistory } from '@/api/modules/activity';
 import { histories as mockHistories, makeCover } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
 import type { UserContentActivityDto } from '@/types/activity';
@@ -59,7 +59,9 @@ async function loadData() {
       title: x.title || '无标题',
       cover: x.cover || makeCover(80),
       up: x.authorName || '未知用户',
-      progress: 100,
+      progress: x.durationSeconds && x.durationSeconds > 0
+        ? Math.min(100, Math.round(((x.progressSeconds ?? 0) / x.durationSeconds) * 100))
+        : 100,
       watchedAt: x.at ? new Date(x.at).toLocaleDateString() : '最近',
     }));
   } catch {
@@ -87,11 +89,24 @@ function clearAll() {
     cancelButtonText: '取消',
     type: 'warning',
   })
-    .then(() => {
+    .then(async () => {
+      if (isRealApi.value) await clearHistory();
       list.value = [];
-      ElMessage.success('已清空本地历史视图');
+      ElMessage.success('已清空历史记录');
     })
     .catch(() => {});
+}
+
+async function removeItem(item: UIHistory) {
+  try {
+    if (isRealApi.value) {
+      await removeHistory(item.contentType, item.contentId);
+    }
+    list.value = list.value.filter((x) => x.id !== item.id);
+    ElMessage.success('已删除');
+  } catch {
+    ElMessage.error('删除失败');
+  }
 }
 
 watch(() => auth.isLogin, () => void loadData());
@@ -127,6 +142,7 @@ onMounted(() => void loadData());
           </div>
         </div>
         <span class="row-time">{{ item.watchedAt }}</span>
+        <button type="button" class="row-delete" @click.stop="removeItem(item)">删除</button>
       </div>
     </div>
     <div v-else class="history-empty">暂无观看记录</div>
@@ -248,6 +264,18 @@ onMounted(() => void loadData());
   font-size: 12px;
   color: var(--text-secondary);
   flex-shrink: 0;
+}
+
+.row-delete {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.row-delete:hover {
+  color: var(--el-color-danger);
 }
 
 .history-empty {

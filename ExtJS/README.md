@@ -54,11 +54,17 @@ ExtJS/
 > 保持旧快照，页面看起来"改了没反应"。改 scss 必须重启 `app watch`（它启动时全量编一次 Sass）。
 > `sencha ant sass` 只写 production 通道，对开发预览无效。
 
-Core Host 没起时，用契约桩占住 5000 端口（数据在内存里，重启即恢复出厂样例）：
+Core Host 没起或还没有可登录账号时，用契约桩做页面验证，**固定占 5001**（5000 留给真实 Host）：
 
 ```bat
-node ..\mock\contract-stub.mjs 5000
+node ..\mock\contract-stub.mjs 5001
 ```
+
+> ⚠️ 桩的端口是命令行第一个参数，`appconfig.js` 的 `auth.baseUrl` 要跟着对得上。
+> 不要为了省事把桩再起在 5000：`Hui.Core.HttpApi.Host` 绑 `127.0.0.1:5000`、桩绑 `0.0.0.0:5000`，
+> Windows 允许这两条绑定共存，浏览器解析 `localhost` 命中谁不确定，实测里同一段操作会一会儿拿到桩的
+> 中文 problem+json、一会儿拿到 Host 的 `title:"Unauthorized"`，数据与错误码莫名切换就是这来的。
+> `auth.mode='mock'` 才用 app 内置假数据，日常开发也直接跑桩，保持只有一条生产代码路径。
 
 桩只实现 `Hui` 用到的接口，形状严格照 Core 源码：分页入参 `pageIndex/pageSize`、
 返回 `{items,totalCount,pageIndex,pageSize}`、`save` 返回裸 GUID 字符串、`DELETE` 返回 204、
@@ -240,7 +246,7 @@ DELETE {baseUrl}admin/system/menus/{id}                 → 204；有子菜单�
   - `dyn:<名称>` → 运行期脚本页，加载 `pages/<名称>/query.js`，调用全局工厂 `<名称>_Query(tabConfig)`。
     新增页面不必重启 watch、不必进 manifest，刷新即用；`<名称>` 限定为标识符（同时是目录名和 window 键名）。
 
-动态页写法（`pages/SysMenu/query.js` 为样例）：
+动态页写法（最小范例 `pages/Demo/query.js`，实战范例 `pages/SysMenu/query.js`）：
 
 ```js
 var SysMenu_Query = function (tabConfig) {

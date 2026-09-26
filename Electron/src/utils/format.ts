@@ -85,3 +85,13 @@ export function formatCount(value: number): string {
   return String(value);
 }
 
+
+/** 视频时长角标：不足一小时 mm:ss，超过一小时补小时位 */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const hour = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hour > 0 ? `${hour}:${pad(minutes)}:${pad(rest)}` : `${pad(minutes)}:${pad(rest)}`;
+}

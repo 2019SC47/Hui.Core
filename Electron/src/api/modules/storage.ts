@@ -29,3 +29,13 @@ export async function uploadImage(file: File): Promise<StorageFileDto> {
   return await uploadFile(file, true);
 }
 
+
+/** 大文件（视频等）公开上传：媒体标签带不上 Authorization 头，超时放宽到 10 分钟 */
+export async function uploadMedia(file: File, timeoutMs = 10 * 60 * 1000): Promise<StorageFileDto> {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  formData.append('isPublic', 'true');
+  return await http.post<StorageFileDto, StorageFileDto>('/v1/storage/files', formData, {
+    timeout: timeoutMs,
+  });
+}

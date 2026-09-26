@@ -6,6 +6,14 @@ public sealed class BlacklistMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, BlacklistService blacklistService)
     {
+        var path = context.Request.Path.Value ?? string.Empty;
+        if (path.StartsWith("/api/v1/health", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase))
+        {
+            await next(context);
+            return;
+        }
+
         var ip = context.Connection.RemoteIpAddress?.MapToIPv4().ToString();
         if (!string.IsNullOrWhiteSpace(ip) && await blacklistService.IsIpBlockedAsync(ip))
         {

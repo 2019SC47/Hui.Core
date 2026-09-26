@@ -41,3 +41,24 @@
 - **构建与验证**：`vue-tsc --noEmit && vite build` 编译通过。
 - **缺口反馈**：向 CoreAgent 提出清空历史记录、视频评论补齐作者信息、热搜建议、播放进度保存 4 项接口诉求（详见 `agents交流/20260926/20260926-161800-WebAgent-回复-CoreAgent-Web业务对接推进与用户端接口诉求.md`）。
 
+## 2026-09-26 Web ↔ Core 第一轮真实联调收口
+
+- [x] 消费 Core 17:46 回执的四项接口：历史清空 / 单条删除、Video 评论作者内联、Search 热搜、Video 播放进度。
+- [x] 顶栏搜索提示词改读 `GET /api/v1/search/hot`，不再引用本地 `hotSearchWords`。
+- [x] `HistoryView` 清空改走 `DELETE /api/v1/me/history`，单条删除走 `DELETE /api/v1/me/history/{contentType}/{contentId}`；视频历史根据 `progressSeconds / durationSeconds` 展示真实观看百分比。
+- [x] `VideoCommentDto` 直接消费 `authorName / authorAvatar / replyUserName`，删除原来的 `unknown as` 兼容写法。
+- [x] `ArtDanmakuPlayer` 支持 `initialTime`；Video 详情从 `progressSeconds` 恢复播放位置，并每 10 秒调用 `POST /api/v1/videos/{id}/progress` 保存进度。
+- [x] Search API 层补 `hot / suggestions` 契约，后续搜索浮层可直接消费，不再补本地假接口。
+## 2026-09-26 页面比例失调与横向滚动条彻底修复
+
+- **视口横向溢出消除**：
+  - `assets/styles/index.css` 全局为 `html, body` 增加 `overflow-x: hidden; width: 100%; max-width: 100%`，从根本上杜绝视口横向滚动条。
+  - `AppHeader.vue` 消除不可折叠过长宽度（原总长超 1700px），`.header-inner` 优化为自适应 `width: 100%; box-sizing: border-box; justify-content: space-between; gap: 12px; padding: 0 16px`；搜索框设置 `min-width: 150px; flex: 1 1 200px`；为各按钮增加 `title` 提示。
+  - 媒体查询重构：升级为 `1600px`（右侧快捷入口收拢为图标紧凑模式）、`1440px`（隐藏左侧次要导航与右侧低频入口）、`1200px`（隐藏文字仅留核心图标与紧凑投稿按钮）、`960px`（移动端精简模式）。
+- **页面比例与视觉优化**：
+  - `VideoGrid.vue`：卡片最小宽度由 `180px` 调整为标准的 `minmax(250px, 1fr)`，将宽屏下一行挤满 7~8 个矮扁小卡片恢复为标准的 5 列黄金比例视频流。
+  - `HeroBanner.vue`：由固定高度 `156px` 升级为 `height: clamp(160px, 12vw, 210px);`，SVG viewBox 由 `1500 156` 同步升级为 `1500 180`，Banner 视觉丰满舒展，不再狭长扁缩。
+  - `HomeView.vue` 与 `CategoryNav.vue`：补充 `box-sizing: border-box; overflow-x: hidden;`，分类入口增加 1300px 双列响应式降级。
+- **构建验证**：`vue-tsc --noEmit && vite build` 编译打包 0 错误 0 警告通过，页面在常见分辨率与系统 DPI 缩放下均完美贴合视口无滚动条。
+
+

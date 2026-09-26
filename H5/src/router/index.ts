@@ -216,6 +216,16 @@ const router = createRouter({
       component: () => import('@/views/ActivityListView.vue'),
     },
     {
+      path: '/me/favorite-folders',
+      name: 'favorite-folders',
+      component: () => import('@/views/FavoriteFoldersView.vue'),
+    },
+    {
+      path: '/me/favorite-folders/:id',
+      name: 'favorite-folder-detail',
+      component: () => import('@/views/FavoriteFolderDetailView.vue'),
+    },
+    {
       path: '/me/replies',
       name: 'me-replies',
       component: () => import('@/views/MyReplyListView.vue'),

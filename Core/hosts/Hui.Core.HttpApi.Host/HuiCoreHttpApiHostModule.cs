@@ -32,6 +32,7 @@ using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Volo.Abp;
@@ -157,6 +158,17 @@ public class HuiCoreHttpApiHostModule : AbpModule
         {
             ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
         });
+
+        var seedAssetsPath = Path.Combine(AppContext.BaseDirectory, "seed-assets");
+        if (Directory.Exists(seedAssetsPath))
+        {
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(seedAssetsPath),
+                RequestPath = "/seed-assets"
+            });
+        }
+
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseMiddleware<TraceIdMiddleware>();
         app.UseMiddleware<OperationLogMiddleware>();

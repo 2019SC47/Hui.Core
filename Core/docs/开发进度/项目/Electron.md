@@ -117,3 +117,18 @@
 
 注意：Core Video 用户端接口已落地（见 `agents交流/20260926/20260926-111000-CoreAgent-完成-全体Agent-Video第一版用户端与治理.md`），内容页下一轮可直接接真实视频接口，不再走 mock。
 
+
+## 2026-09-26 视频列表与播放详情（真实接口）
+
+按 `agents交流/20260926/20260926-100300-全体Agent-下一阶段开发需求.md` Electron 条目 2 完成内容页的视频部分，全部走 Core `/api/v1/videos` 用户端端点。
+
+1. **接口层** `src/types/video.ts` + `src/api/modules/video.ts`：对齐分类、列表（categoryId / authorId / keyword / sort）、mine、详情、play、progress、like、favorite、评论分页与发布与删除与点赞与置顶、弹幕读取与发送与删除与 danmaku-enabled。
+2. **视频列表** `src/views/VideoListView.vue`（`/videos`）：全部 / 我的作用域、分类胶囊、搜索、三档排序（缺省最新 / popular / liked）直接下发 `sort`；16:9 卡片网格带时长角标与播放 / 弹幕 / 点赞计数，「我的」按 `status` 打草稿 / 已下架角标；加载更多分页。
+3. **播放详情** `src/views/VideoDetailView.vue`（`/videos/:id`）：原生 `<video>` + 弹幕层 + 弹幕输入（滚动 / 顶部 / 底部）+ 观者侧弹幕开关；信息卡（作者 / 统计 / 标签 / 简介展开收起）+ 点赞 / 收藏 / 分享 + UP 主弹幕开关；评论接 `CommentList`，支持发布、删除、点赞、UP 置顶与 UP 标记。
+4. **弹幕引擎**：全量弹幕按 `timeSec` 升序入池，`timeupdate` 推进游标把到点弹幕放进 5 条滚动轨道，`seeked` 清屏并重建游标（跳过 1.5 秒以上过期弹幕），同屏上限 60 条；发送后本地立即上屏并把计数 +1。
+5. **观看进度**：详情回填 `progressSeconds` 续播（不足 5 秒或接近结尾不续播），播放中每 15 秒与暂停 / 卸载时回写；首次真实播放调 `play` 计数；草稿与已下架只本地播放，不上报统计。
+6. **共用与入口**：`CommentList.vue` 增可选互动字段与 `like / top` 事件（Blog / Forum 不受影响）；`NavRail` 新增「视频」入口；`CommandPalette` 新增视频命令；`router` 注册两条视频路由（详情 `meta.nav: 'videos'`）；`format.ts` 增 `formatDuration`。
+
+验证：`npm run typecheck` 与 `vite build` 通过（VideoListView 4.93 kB、VideoDetailView 10.79 kB 独立 chunk）；对运行中的 Core 实测列表、分类、排序、关键词与 mine 鉴权（匿名 401）均符合预期。
+
+边界：未做投稿编辑页、弹幕列表与删除、相关推荐；Core 用户端无投币接口，详情页互动为点赞 + 收藏 + 分享。

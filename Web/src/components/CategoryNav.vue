@@ -235,7 +235,22 @@ function handleDemo(name: string) {
   color: var(--el-color-primary);
 }
 
-@media (max-width: 1100px) {
+.zone-nav {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1300px) {
+  .entry-grid {
+    grid-template-columns: repeat(2, auto);
+    gap: 8px 14px;
+  }
+}
+
+@media (max-width: 1050px) {
   .entry-grid {
     display: none;
   }

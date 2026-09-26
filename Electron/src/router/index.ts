@@ -82,6 +82,19 @@ const router = createRouter({
           meta: { title: '播客详情', nav: 'player' },
         },
         {
+          path: 'videos',
+          name: 'videos',
+          component: () => import('@/views/VideoListView.vue'),
+          meta: { title: '视频' },
+        },
+        {
+          path: 'videos/:id',
+          name: 'video-detail',
+          component: () => import('@/views/VideoDetailView.vue'),
+          // 详情页仍归属侧边栏「视频」入口，导航高亮按 meta.nav 归位
+          meta: { title: '视频详情', nav: 'videos' },
+        },
+        {
           path: 'settings',
           name: 'settings',
           component: () => import('@/views/SettingsView.vue'),

@@ -9,7 +9,7 @@
  */
 import http from 'node:http';
 
-const port = Number(process.argv[2] || 5000);
+const port = Number(process.argv[2] || 5001);
 const origin = 'http://localhost:1841';
 
 const users = [];
@@ -586,7 +586,7 @@ const menus = [
     menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 40),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
-    menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
+    menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:Demo', 'x-fa fa-bolt', 20)
 ];
 
 function menu(id, parentId, code, name, route, component, icon, sort) {

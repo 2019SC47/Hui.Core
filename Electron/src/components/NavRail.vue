@@ -5,6 +5,7 @@ import {
   ChatDotRound,
   ChatLineSquare,
   Compass,
+  Film,
   Headset,
   Reading,
   Setting,
@@ -25,6 +26,7 @@ const navItems = [
   { name: 'contacts', label: '联系人', icon: User },
   { name: 'dynamic', label: '动态', icon: Compass },
   { name: 'player', label: '播放器', icon: Headset },
+  { name: 'videos', label: '视频', icon: Film },
   { name: 'blog', label: '博客', icon: Reading },
   { name: 'forum', label: '论坛', icon: ChatLineSquare },
 ] as const;

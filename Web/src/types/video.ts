@@ -39,6 +39,7 @@ export interface VideoDetailDto extends VideoDto {
   danmakuEnabled: boolean;
   liked: boolean;
   favorited: boolean;
+  progressSeconds: number | null;
 }
 
 export interface ToggleVideoResultDto {
@@ -57,6 +58,9 @@ export interface VideoCommentDto {
   userId: string;
   parentId: string | null;
   replyUserId: string | null;
+  authorName: string | null;
+  authorAvatar: string | null;
+  replyUserName: string | null;
   content: string;
   likeCount: number;
   liked: boolean;
@@ -68,6 +72,11 @@ export interface VideoCommentDto {
 export interface AddVideoCommentInput {
   parentId?: string | null;
   content: string;
+}
+
+export interface SaveVideoProgressInput {
+  seconds: number;
+  durationSeconds: number;
 }
 
 export interface VideoDanmakuDto {

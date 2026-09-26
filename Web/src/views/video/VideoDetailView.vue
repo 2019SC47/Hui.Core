@@ -14,6 +14,7 @@ import {
   addPlay,
   getComments,
   getVideo,
+  saveProgress,
   toggleFavorite as apiToggleFavorite,
   toggleLike as apiToggleLike,
 } from '@/api/modules/video';
@@ -56,6 +57,8 @@ const commentContent = ref('');
 const submitting = ref(false);
 const loading = ref(false);
 const demoPlaying = ref(false);
+const progressSeconds = ref(0);
+let lastProgressSecond = -1;
 
 const related = computed(() => {
   const numId = Number(route.params.id);
@@ -119,6 +122,8 @@ async function loadData() {
     };
     liked.value = data.liked;
     favorited.value = data.favorited;
+    progressSeconds.value = data.progressSeconds ?? 0;
+    lastProgressSecond = -1;
 
     // 上报播放与浏览事件
     void addPlay(data.id);
@@ -129,7 +134,7 @@ async function loadData() {
       const commentRes = await getComments(data.id, { pageIndex: 1, pageSize: 50 });
       comments.value = commentRes.items.map((c: VideoCommentDto) => ({
         id: c.id,
-        author: (c as unknown as { authorName?: string }).authorName || (c.userId === auth.userId ? (auth.account || '我') : '用户'),
+        author: c.authorName || (c.userId === auth.userId ? (auth.account || '我') : '用户'),
         content: c.content,
         createdAt: c.createdAt,
       }));
@@ -201,7 +206,7 @@ async function submitComment() {
       const newComment = await addComment(video.value.id, { content: text });
       comments.value.unshift({
         id: newComment.id,
-        author: auth.account || '我',
+        author: newComment.authorName || auth.account || '我',
         content: newComment.content,
         createdAt: newComment.createdAt,
       });
@@ -226,6 +231,19 @@ async function submitComment() {
   submitting.value = false;
 }
 
+function handleProgress(currentTime: number, duration: number) {
+  if (!isRealApi.value || !auth.isLogin || !video.value) return;
+  const second = Math.floor(currentTime);
+  if (second === lastProgressSecond || second % 10 !== 0) return;
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  lastProgressSecond = second;
+  progressSeconds.value = second;
+  void saveProgress(video.value.id, {
+    seconds: second,
+    durationSeconds: Math.floor(duration),
+  });
+}
+
 watch(() => route.params.id, () => void loadData());
 onMounted(() => void loadData());
 </script>
@@ -239,6 +257,8 @@ onMounted(() => void loadData());
           :url="video.videoUrl"
           :poster="video.cover"
           :video-id="isRealApi ? video.id : ''"
+          :initial-time="progressSeconds"
+          @timeupdate="handleProgress"
           @danmaku-sent="video.danmakuCount++"
         />
       </div>
@@ -248,6 +268,8 @@ onMounted(() => void loadData());
           :poster="video.cover"
           :video-id="isRealApi ? video.id : ''"
           :autoplay="true"
+          :initial-time="progressSeconds"
+          @timeupdate="handleProgress"
           @danmaku-sent="video.danmakuCount++"
         />
       </div>

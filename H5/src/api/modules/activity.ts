@@ -4,7 +4,9 @@ import type { PageResult } from '@/types/api';
 import type {
   ActivityQueryInput,
   DraftQueryInput,
+  FavoriteFolderDto,
   ReplyQueryInput,
+  SaveFavoriteFolderInput,
   UserContentActivityDto,
   UserDraftCountDto,
   UserDraftDto,
@@ -29,6 +31,40 @@ export async function getFavorites(
     '/v1/me/favorites',
     { params: input },
   );
+}
+
+export async function getFavoriteFolders(): Promise<FavoriteFolderDto[]> {
+  return await http.get<FavoriteFolderDto[], FavoriteFolderDto[]>('/v1/me/favorite-folders');
+}
+
+export async function createFavoriteFolder(input: SaveFavoriteFolderInput): Promise<string> {
+  return await http.post<string, string>('/v1/me/favorite-folders', input);
+}
+
+export async function updateFavoriteFolder(id: string, input: SaveFavoriteFolderInput): Promise<void> {
+  await http.put<void, void>(`/v1/me/favorite-folders/${id}`, input);
+}
+
+export async function deleteFavoriteFolder(id: string): Promise<void> {
+  await http.delete<void, void>(`/v1/me/favorite-folders/${id}`);
+}
+
+export async function getFavoriteFolderItems(
+  id: string,
+  input: ActivityQueryInput,
+): Promise<PageResult<UserContentActivityDto>> {
+  return await http.get<PageResult<UserContentActivityDto>, PageResult<UserContentActivityDto>>(
+    `/v1/me/favorite-folders/${id}/items`,
+    { params: input },
+  );
+}
+
+export async function addFavoriteFolderItem(id: string, contentType: string, contentId: string): Promise<void> {
+  await http.post<void, void>(`/v1/me/favorite-folders/${id}/items`, { contentType, contentId });
+}
+
+export async function removeFavoriteFolderItem(id: string, contentType: string, contentId: string): Promise<void> {
+  await http.delete<void, void>(`/v1/me/favorite-folders/${id}/items/${contentType}/${contentId}`);
 }
 
 /** 浏览历史由 recommend_event 的 view / dwell 去重而来，同一内容只出最近一次 */

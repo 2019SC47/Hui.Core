@@ -18,6 +18,25 @@ export interface UserContentActivityDto {
   authorName: string | null;
   authorAvatar: string | null;
   publishedAt: string | null;
+  progressSeconds?: number | null;
+  durationSeconds?: number | null;
+}
+
+export interface FavoriteFolderDto {
+  id: string;
+  name: string;
+  description: string | null;
+  isPublic: boolean;
+  count: number;
+  cover: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
+export interface SaveFavoriteFolderInput {
+  name: string;
+  description?: string;
+  isPublic: boolean;
 }
 
 export interface UserReplyDto {
@@ -59,6 +78,7 @@ export interface UserDraftCountDto {
 export interface ActivityQueryInput {
   pageIndex: number;
   pageSize: number;
+  contentType?: string;
 }
 
 export interface ReplyQueryInput extends ActivityQueryInput {

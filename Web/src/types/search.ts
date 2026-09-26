@@ -20,3 +20,8 @@ export interface SearchHistoryDto {
   keyword: string;
   searchedAt: string;
 }
+
+export interface HotSearchDto {
+  keyword: string;
+  count: number;
+}

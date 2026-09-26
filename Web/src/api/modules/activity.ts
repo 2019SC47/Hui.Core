@@ -116,6 +116,16 @@ export async function getHistoryCounts(): Promise<UserContentActivityCountDto> {
   return await http.get<UserContentActivityCountDto, UserContentActivityCountDto>('/v1/me/history/counts');
 }
 
+export async function clearHistory(): Promise<void> {
+  await http.delete<void, void>('/v1/me/history');
+}
+
+export async function removeHistory(contentType: string, contentId: string): Promise<void> {
+  await http.delete<void, void>(
+    `/v1/me/history/${encodeURIComponent(contentType)}/${encodeURIComponent(contentId)}`,
+  );
+}
+
 export async function getReplies(
   input: UserReplyQuery = {},
 ): Promise<PageResult<UserReplyDto>> {

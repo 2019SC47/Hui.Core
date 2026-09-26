@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import {
   ChatDotRound,
   Compass,
+  Film,
   Headset,
   Moon,
   Reading,
@@ -79,6 +80,14 @@ const allCommands: CommandItem[] = [
     subtitle: '查看博文与专栏列表',
     icon: Reading,
     action: () => void router.push({ name: 'blog' }),
+  },
+  {
+    id: 'nav-videos',
+    category: '导航',
+    title: '前往 视频中心',
+    subtitle: '浏览视频、弹幕与评论',
+    icon: Film,
+    action: () => void router.push({ name: 'videos' }),
   },
   {
     id: 'nav-settings',

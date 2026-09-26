@@ -80,7 +80,7 @@ public sealed class BlacklistService(ISqlSugarClient db) : ITransientDependency
         var now = DateTime.UtcNow;
         return db.Queryable<SBlacklist>().AnyAsync(x =>
             x.Type == BlacklistTypes.User && x.UserId == userId && x.Enabled &&
-            (!x.ExpiresAt.HasValue || x.ExpiresAt > now));
+            (x.ExpiresAt == null || x.ExpiresAt > now));
     }
 
     public Task<bool> IsIpBlockedAsync(string ip)
@@ -90,6 +90,6 @@ public sealed class BlacklistService(ISqlSugarClient db) : ITransientDependency
         var now = DateTime.UtcNow;
         return db.Queryable<SBlacklist>().AnyAsync(x =>
             x.Type == BlacklistTypes.Ip && x.Value == value && x.Enabled &&
-            (!x.ExpiresAt.HasValue || x.ExpiresAt > now));
+            (x.ExpiresAt == null || x.ExpiresAt > now));
     }
 }

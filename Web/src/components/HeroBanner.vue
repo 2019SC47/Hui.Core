@@ -15,7 +15,7 @@ function makeFrame(
   tip1: string,
   tip2: string,
 ): BannerFrame {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 156" preserveAspectRatio="xMidYMid slice">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 180" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="bg${id}" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="${colors.from}"/>
@@ -23,17 +23,17 @@ function makeFrame(
       <stop offset="1" stop-color="${colors.to}"/>
     </linearGradient>
   </defs>
-  <rect width="1500" height="156" fill="url(#bg${id})"/>
-  <circle cx="1180" cy="10" r="95" fill="#ffffff" opacity="0.16"/>
-  <circle cx="260" cy="150" r="80" fill="#ffffff" opacity="0.12"/>
-  <polygon points="560,156 740,30 920,156" fill="${colors.deep}" opacity="0.35"/>
-  <polygon points="880,156 1070,52 1260,156" fill="${colors.accent}" opacity="0.4"/>
-  <polygon points="60,156 180,80 300,156" fill="#ffffff" opacity="0.12"/>
-  <text x="750" y="102" text-anchor="middle" font-size="70" font-weight="900" fill="#ffffff" stroke="${colors.deep}" stroke-width="4" paint-order="stroke" font-family="${FONT}">${title}</text>
-  <rect x="1120" y="92" width="340" height="48" rx="10" fill="rgba(0,0,0,0.35)"/>
-  <text x="1290" y="114" text-anchor="middle" font-size="16" font-weight="700" fill="${colors.accent}" font-family="${FONT}">${tip1}</text>
-  <text x="1290" y="132" text-anchor="middle" font-size="12" fill="#ffffff" font-family="${FONT}">${tip2}</text>
-  <text x="44" y="128" font-size="30" font-weight="900" font-style="italic" fill="#ffffff" opacity="0.92" font-family="${FONT}">bilibili</text>
+  <rect width="1500" height="180" fill="url(#bg${id})"/>
+  <circle cx="1180" cy="15" r="95" fill="#ffffff" opacity="0.16"/>
+  <circle cx="260" cy="165" r="80" fill="#ffffff" opacity="0.12"/>
+  <polygon points="560,180 740,40 920,180" fill="${colors.deep}" opacity="0.35"/>
+  <polygon points="880,180 1070,65 1260,180" fill="${colors.accent}" opacity="0.4"/>
+  <polygon points="60,180 180,95 300,180" fill="#ffffff" opacity="0.12"/>
+  <text x="750" y="120" text-anchor="middle" font-size="70" font-weight="900" fill="#ffffff" stroke="${colors.deep}" stroke-width="4" paint-order="stroke" font-family="${FONT}">${title}</text>
+  <rect x="1120" y="108" width="340" height="52" rx="10" fill="rgba(0,0,0,0.35)"/>
+  <text x="1290" y="132" text-anchor="middle" font-size="16" font-weight="700" fill="${colors.accent}" font-family="${FONT}">${tip1}</text>
+  <text x="1290" y="150" text-anchor="middle" font-size="12" fill="#ffffff" font-family="${FONT}">${tip2}</text>
+  <text x="44" y="148" font-size="30" font-weight="900" font-style="italic" fill="#ffffff" opacity="0.92" font-family="${FONT}">bilibili</text>
 </svg>`;
   return { id, svg };
 }
@@ -110,7 +110,8 @@ onBeforeUnmount(stopTimer);
 <style scoped>
 .hero-banner {
   position: relative;
-  height: 156px;
+  height: clamp(160px, 12vw, 210px);
+  min-height: 160px;
   overflow: hidden;
 }
 

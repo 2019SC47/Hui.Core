@@ -16,19 +16,21 @@ const props = withDefaults(
     videoId?: string;
     danmakuEnabled?: boolean;
     autoplay?: boolean;
+    initialTime?: number;
   }>(),
   {
     poster: '',
     videoId: '',
     danmakuEnabled: true,
     autoplay: false,
+    initialTime: 0,
   },
 );
 
 const emit = defineEmits<{
   (e: 'play'): void;
   (e: 'pause'): void;
-  (e: 'timeupdate', currentTime: number): void;
+  (e: 'timeupdate', currentTime: number, duration: number): void;
   (e: 'danmaku-sent', danmaku: VideoDanmakuDto): void;
 }>();
 
@@ -141,9 +143,14 @@ function initPlayer() {
 
   artInstance.on('play', () => emit('play'));
   artInstance.on('pause', () => emit('pause'));
+  artInstance.on('video:loadedmetadata', () => {
+    if (artInstance && props.initialTime > 0 && props.initialTime < artInstance.duration) {
+      artInstance.currentTime = props.initialTime;
+    }
+  });
   artInstance.on('video:timeupdate', () => {
     if (artInstance) {
-      emit('timeupdate', artInstance.currentTime);
+      emit('timeupdate', artInstance.currentTime, artInstance.duration);
     }
   });
 }

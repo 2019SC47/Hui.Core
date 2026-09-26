@@ -2,15 +2,17 @@ using System.Text.Json;
 using Npgsql;
 
 const string defaultDatabaseName = "aster";
-var sourceConfigPath = args.Length > 0
-    ? Path.GetFullPath(args[0])
+var positionalArgs = args.Where(x => !x.StartsWith("--", StringComparison.Ordinal)).ToArray();
+var sourceConfigPath = positionalArgs.Length > 0
+    ? Path.GetFullPath(positionalArgs[0])
     : Path.GetFullPath(Path.Combine(Environment.CurrentDirectory,
         "..", "..", "Hui.Api.Core", "Hui.Core.Api.Integrate", "AppConfig", "dbconn.Development.json"));
-var databaseName = args.Length > 1 ? args[1].Trim() : defaultDatabaseName;
-var sqlDirectory = args.Length > 2
-    ? Path.GetFullPath(args[2])
+var databaseName = positionalArgs.Length > 1 ? positionalArgs[1].Trim() : defaultDatabaseName;
+var sqlDirectory = positionalArgs.Length > 2
+    ? Path.GetFullPath(positionalArgs[2])
     : Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "sql"));
 var configureHostSecrets = args.Any(x => string.Equals(x, "--configure-host", StringComparison.OrdinalIgnoreCase));
+var runSeedScripts = args.Any(x => string.Equals(x, "--seed", StringComparison.OrdinalIgnoreCase));
 var onlyScript = args.FirstOrDefault(x => x.StartsWith("--only=", StringComparison.OrdinalIgnoreCase))?
     .Split('=', 2)[1]
     .Trim();
@@ -246,6 +248,41 @@ if (scripts.Length == 0)
 {
     Console.WriteLine("No pending database scripts.");
 }
+
+if (runSeedScripts)
+{
+    var seedDirectory = Path.Combine(sqlDirectory, "seed");
+    if (!Directory.Exists(seedDirectory))
+    {
+        Console.Error.WriteLine($"Seed directory not found: {seedDirectory}");
+        return 1;
+    }
+
+    var seedScripts = Directory.GetFiles(seedDirectory, "*.sql")
+        .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    await using var seedTransaction = await targetConnection.BeginTransactionAsync();
+    try
+    {
+        foreach (var path in seedScripts)
+        {
+            var sql = await File.ReadAllTextAsync(path);
+            await using var command = new NpgsqlCommand(sql, targetConnection, seedTransaction);
+            command.CommandTimeout = 120;
+            await command.ExecuteNonQueryAsync();
+            Console.WriteLine($"Seeded: {Path.GetFileName(path)}");
+        }
+
+        await seedTransaction.CommitAsync();
+    }
+    catch
+    {
+        await seedTransaction.RollbackAsync();
+        throw;
+    }
+}
+
 Console.WriteLine(tableCount == 0 ? "Database initialization completed." : "Database upgrade completed.");
 return 0;
 

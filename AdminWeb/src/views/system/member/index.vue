@@ -223,7 +223,7 @@ async function submitAdjust() {
   }
 
   await adjustMemberGrowthApi({
-    memberId: currentMember.value.id,
+    memberId: (currentMember.value.id || currentMember.value.userId)!,
     deltaExp: adjustForm.deltaExp,
     reason: adjustForm.reason
   })

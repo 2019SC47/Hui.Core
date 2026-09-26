@@ -25,6 +25,12 @@ for (let i = 1; i <= 58; i++) {
     });
 }
 
+// Core 列表 DTO 的取名口径：Nickname ?? Name ?? Account
+const userNameOf = (id) => {
+    const user = users.find((u) => u.id === id);
+    return user ? (user.name || user.account) : null;
+};
+
 const orgs = [
     { id: 'o-root', parentId: null, code: 'NBDL', name: '宁波港东南物流集团', type: '总公司', sort: 10, enabled: true, remark: null },
     { id: 'o-tech', parentId: 'o-root', code: 'RD', name: '研发中心', type: '事业群', sort: 20, enabled: true, remark: null },
@@ -476,12 +482,6 @@ for (let i = 0; i < 30; i++) {
     }
     spacePosts[i].commentCount = spaceComments.filter((x) => x.postId === spacePosts[i].id).length;
 }
-
-const userNameOf = (id) => {
-    const user = users.find((u) => u.id === id);
-    // Core 的取名口径：Nickname ?? Name ?? Account
-    return user ? (user.name || user.account) : null;
-};
 
 const socialFriends = [];
 for (let i = 0; i < 20; i++) {

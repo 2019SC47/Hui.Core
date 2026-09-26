@@ -657,6 +657,32 @@ let systemMenus: MenuItem[] = [
         sort: 9,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-content-forum-board',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '论坛版块',
+        code: 'content:forum-board',
+        route: '/content/forum-board',
+        component: 'content/forum-board/index',
+        icon: 'Menu',
+        sort: 10,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-forum-topic',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '论坛主题',
+        code: 'content:forum-topic',
+        route: '/content/forum-topic',
+        component: 'content/forum-topic/index',
+        icon: 'ChatLineRound',
+        sort: 11,
+        visible: true,
+        enabled: true
       }
     ]
   },

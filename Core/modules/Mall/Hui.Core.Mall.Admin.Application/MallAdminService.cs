@@ -1,6 +1,8 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Mall;
 using Hui.Core.Mall.Entities;
+using Hui.Core.Member;
+using Hui.Core.Member.Entities;
 using Hui.Core.Paging;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -431,6 +433,157 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         }
     }
 
+    public async Task<PageResult<MallAfterSaleDto>> GetAfterSalesAsync(MallAfterSaleAdminQuery input)
+    {
+        var query = db.Queryable<MallAfterSale, MallOrder>((a, o) => new object[] { JoinType.Inner, a.OrderId == o.Id })
+            .WhereIF(!string.IsNullOrWhiteSpace(input.OrderNo), (a, o) => o.OrderNo.Contains(input.OrderNo!))
+            .WhereIF(input.UserId.HasValue, (a, o) => a.UserId == input.UserId)
+            .WhereIF(input.Type.HasValue, (a, o) => a.Type == input.Type)
+            .WhereIF(input.Status.HasValue, (a, o) => a.Status == input.Status)
+            .OrderBy((a, o) => a.CreatedAt, OrderByType.Desc)
+            .Select((a, o) => new MallAfterSaleDto
+            {
+                Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
+                RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
+                HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<MallAfterSaleDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<MallAfterSaleDetailDto?> GetAfterSaleAsync(Guid id)
+    {
+        var item = await db.Queryable<MallAfterSale, MallOrder>((a, o) => new object[] { JoinType.Inner, a.OrderId == o.Id })
+            .Where((a, o) => a.Id == id)
+            .Select((a, o) => new MallAfterSaleDetailDto
+            {
+                Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
+                RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
+                HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
+            }).FirstAsync();
+        if (item == null) return null;
+        item.Refunds = await db.Queryable<MallRefund>().Where(x => x.AfterSaleId == id)
+            .OrderBy(x => x.RefundedAt)
+            .Select(x => new MallRefundDto
+            {
+                Id = x.Id, Provider = x.Provider, Amount = x.Amount,
+                TransactionNo = x.TransactionNo, RefundedAt = x.RefundedAt
+            }).ToListAsync();
+        return item;
+    }
+
+    public async Task ApproveAfterSaleAsync(Guid id, HandleMallAfterSaleInput input)
+    {
+        var affected = await db.Updateable<MallAfterSale>().SetColumns(x => new MallAfterSale
+        {
+            Status = MallAfterSaleStatuses.Approved,
+            AdminRemark = Normalize(input.Remark),
+            HandledAt = DateTime.UtcNow
+        }).Where(x => x.Id == id && x.Status == MallAfterSaleStatuses.Pending).ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("当前售后状态不能通过审核。");
+    }
+
+    public async Task RejectAfterSaleAsync(Guid id, HandleMallAfterSaleInput input)
+    {
+        var affected = await db.Updateable<MallAfterSale>().SetColumns(x => new MallAfterSale
+        {
+            Status = MallAfterSaleStatuses.Rejected,
+            AdminRemark = Normalize(input.Remark),
+            HandledAt = DateTime.UtcNow
+        }).Where(x => x.Id == id && x.Status == MallAfterSaleStatuses.Pending).ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("当前售后状态不能驳回。");
+    }
+
+    public async Task RefundAfterSaleAsync(Guid id)
+    {
+        var afterSale = await db.Queryable<MallAfterSale>().Where(x => x.Id == id).FirstAsync();
+        if (afterSale == null) throw new UserFriendlyException("售后申请不存在。");
+        if (afterSale.Status != MallAfterSaleStatuses.Approved)
+            throw new UserFriendlyException("售后申请尚未审核通过。");
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == afterSale.OrderId).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        var payments = await db.Queryable<MallPayment>()
+            .Where(x => x.OrderId == order.Id && x.Status == MallPaymentStatuses.Paid)
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync();
+        if (payments.Count == 0) throw new UserFriendlyException("订单没有可退款的支付记录。");
+        var refundAmount = payments.Sum(x => x.Amount);
+        if (refundAmount != afterSale.RefundAmount)
+            throw new UserFriendlyException("订单支付金额已变化，请重新核对售后申请。");
+        var items = await db.Queryable<MallOrderItem>().Where(x => x.OrderId == order.Id).ToListAsync();
+        var quantityMap = items.ToDictionary(x => x.SkuId, x => x.Quantity);
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var afterSaleAffected = await db.Updateable<MallAfterSale>().SetColumns(x => new MallAfterSale
+            {
+                Status = MallAfterSaleStatuses.Refunded,
+                RefundedAt = now
+            }).Where(x => x.Id == id && x.Status == MallAfterSaleStatuses.Approved).ExecuteCommandAsync();
+            if (afterSaleAffected == 0) throw new UserFriendlyException("售后状态已变化，请刷新后重试。");
+
+            var orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+            {
+                RefundedAmount = refundAmount,
+                PaymentStatus = MallPaymentStatuses.Refunded,
+                OrderStatus = MallOrderStatuses.Refunded
+            }).Where(x => x.Id == order.Id && x.OrderStatus != MallOrderStatuses.Refunded).ExecuteCommandAsync();
+            if (orderAffected == 0) throw new UserFriendlyException("订单状态已变化，请刷新后重试。");
+
+            if (order.OrderStatus == MallOrderStatuses.PendingFinalPayment)
+            {
+                var released = await MallStockCommands.ReleaseAsync(db, quantityMap);
+                if (released != quantityMap.Count) throw new UserFriendlyException("订单锁定库存状态异常，退款失败。");
+            }
+            else
+            {
+                var restored = await MallStockCommands.RestockAsync(db, quantityMap);
+                if (restored != quantityMap.Count) throw new UserFriendlyException("订单库存状态异常，退款失败。");
+            }
+
+            var balanceRefund = payments.Where(x => x.Provider == "balance").Sum(x => x.Amount);
+            if (balanceRefund > 0)
+            {
+                await db.Updateable<MemberAccount>()
+                    .SetColumns(x => new MemberAccount { Balance = x.Balance + balanceRefund, UpdatedAt = now })
+                    .Where(x => x.UserId == order.UserId)
+                    .ExecuteCommandAsync();
+                var account = await db.Queryable<MemberAccount>().Where(x => x.UserId == order.UserId).FirstAsync();
+                if (account == null) throw new UserFriendlyException("会员账户不存在，退款失败。");
+                await db.Insertable(new MemberAccountFlow
+                {
+                    Id = IdGenerator.New(), UserId = order.UserId, AssetType = MemberAssetTypes.Balance,
+                    ChangeAmount = balanceRefund, BalanceAfter = account.Balance,
+                    BizType = MemberAccountBizTypes.Refund, BizId = order.Id,
+                    Remark = $"商城订单退款 {order.OrderNo}", CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+
+            await db.Insertable(payments.Select(payment => new MallRefund
+            {
+                Id = IdGenerator.New(), AfterSaleId = id, OrderId = order.Id, PaymentId = payment.Id,
+                Provider = payment.Provider, Amount = payment.Amount,
+                TransactionNo = $"REF-{IdGenerator.New():N}", RefundedAt = now
+            }).ToList()).ExecuteCommandAsync();
+            var paymentIds = payments.Select(x => x.Id).ToList();
+            await db.Updateable<MallPayment>()
+                .SetColumns(x => x.Status == MallPaymentStatuses.Refunded)
+                .Where(x => paymentIds.Contains(x.Id))
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
     private async Task ConsumeLockedStockAsync(List<MallOrderItem> items)
     {
         var quantityMap = items.ToDictionary(x => x.SkuId, x => x.Quantity);
@@ -464,7 +617,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
         MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
         MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
-        PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
+        PaidAmount = order.PaidAmount, RefundedAmount = order.RefundedAmount,
+        OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
         PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt,
         FinalPayStartAt = order.FinalPayStartAt, FinalPayEndAt = order.FinalPayEndAt,
         CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt

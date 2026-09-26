@@ -90,21 +90,26 @@
   - 落地 `src/api/gridLayout.ts` 客户端服务层，严格对齐 Core `api/v1/admin/system/grid-layouts` 契约。
   - 支持多表格自定义列（`GridKey` / `SceneKey`）、个人偏好视图（`preferred`）、公共默认视图（`public-default`）以及基于角色的列权限控制（`column-perms`）。
 
-## 2026-09-26 全站核心长表格通用导出、列偏好设置与仪表盘动态数据全闭环
+## 2026-09-26 论坛管理双页闭环与向Core提出云盘管理诉求
 
-- **通用 CSV 数据导出工具与敏感信息脱敏 (`src/utils/export.ts`)**：
-  - 封装轻量可靠的 CSV 导出机制（带 UTF-8 BOM 防中文乱码）。
-  - 支持自定义列映射、字段转换器及敏感数据脱敏（手机号、身份证、邮箱等）。
-- **表格列显隐控制与偏好持久化组件 (`GridColumnSetting.vue`)**：
-  - 封装全局列设置 Popover 组件并在 `main.ts` 全局注册。
-  - 对齐 Core `GridLayoutController` 偏好存储与多视图切换。
-- **覆盖全站 9 大核心长表格**：
-  - 用户管理 (`/system/user`)、会员中心 (`/system/member`)、商城商品 (`/mall/product`)、商城订单 (`/mall/order`)、操作日志 (`/system/audit-log`)、登录日志 (`/system/login-log`)、举报工单 (`/system/report`)、ERP客商 (`/erp/partner`)、ERP库存 (`/erp/inventory`) 全量接入导出与列设置。
-- **全站卡片与暗黑样式深度优化**：
-  - `AppMain.vue` 统一使用 `var(--el-bg-color-page)` 替换硬编码背景色。
-  - 彻底消除 `login-log`、`partner`、`inventory`、`report` 中的双重内边距与自定义卡片类，统一采用 `<el-card shadow="never" class="search-card">` 与 `<el-card shadow="never" class="table-card">`。
-  - 仪表盘徽章全面采用 `var(--el-color-*-light-9)` 语义变量，在暗黑模式下呈现舒适对比度。
-- **工程构建全面验收**：
+- **论坛管理服务层建立 (`src/api/forum.ts`)**：
+  - 严格对齐 Core `ForumAdminController` 与 `ForumAdminDtos.cs` 契约（路由收口至 `/admin/forum/...`）。
+  - 支持版块树形维护、版主授权指派与撤销、帖子置顶/加精/锁定/移动、楼层违规回帖清理。
+  - 内置完备本地 Mock 数据，支持脱机自闭环验证。
+- **论坛版块与版主治理 (`src/views/content/forum-board/index.vue`)**：
+  - 列表呈现版块编码、图标、简介、排序权重、启用状态及版主团队 Tag 清单。
+  - 支持快捷编辑版块信息，以及弹窗委派特约版主与一键撤销版主权限。
+  - 接入一键导出与 `<GridColumnSetting grid-key="forum-board" />`。
+- **论坛主题与楼层治理 (`src/views/content/forum-topic/index.vue`)**：
+  - 组合检索版块、帖子状态（正常/已锁定）、关键字。
+  - 表格直观展示置顶、精华、锁定徽标，支持一键切换置顶/加精状态与删除主题。
+  - 抽屉式展示楼层回帖流水（`replies/page`），支持定位并删除单条违规回帖。
+  - 接入一键导出与 `<GridColumnSetting grid-key="forum-topic" />`。
+- **侧边栏导航挂载**：在 `src/api/mock/systemData.ts` 的 `m-content` 内容分类下挂载“论坛版块”（`content/forum-board/index`）与“论坛主题”（`content/forum-topic/index`）。
+- **向 Core 提出云盘管理端接口缺口诉求**：
+  - 发送交流文件 `agents交流/20260926/20260926-202000-AdminWebAgent-请求-CoreAgent-云盘管理端接口缺口诉求.md`。
+  - 建议提供全站云盘文件审计、违规文件强制下架、分享外链监控与用户网盘容量配额调整等 5 大 Admin 接口。
+- **构建工程全面验收**：
   - 执行 `yarn build`（`vue-tsc -b && vite build`），全站 **0 错误**，顺利打包生成生产资源。
 
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。

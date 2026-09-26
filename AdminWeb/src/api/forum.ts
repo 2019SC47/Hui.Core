@@ -1,168 +1,295 @@
 import { get, post, put, del } from '@/utils/request'
-import type { PagedRequest, PagedResult } from '@/types/api'
+import type { PagedResult, PagedRequest } from '@/types/api'
 
 const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 // -------------------------------------------------------------
-// 1. 论坛版块管理 (/api/v1/admin/forum/boards)
+// 1. 版块模型
 // -------------------------------------------------------------
 export interface ForumBoardItem {
   id: string
+  parentId?: string | null
+  code: string
   name: string
-  description?: string
-  icon?: string
+  description?: string | null
+  icon?: string | null
   sort: number
   enabled: boolean
-  topicCount?: number
+  children?: ForumBoardItem[]
 }
 
-export interface ForumBoardSaveInput {
+export interface SaveForumBoardInput {
   id?: string | null
+  parentId?: string | null
+  code: string
   name: string
-  description?: string
-  icon?: string
+  description?: string | null
+  icon?: string | null
   sort: number
   enabled: boolean
 }
 
 // -------------------------------------------------------------
-// 2. 论坛主题管理 (/api/v1/admin/forum/topics)
+// 2. 版主模型
+// -------------------------------------------------------------
+export interface ForumBoardManagerItem {
+  boardId: string
+  userId: string
+  account: string
+  nickname?: string | null
+  createdAt: string
+}
+
+export interface SaveForumBoardManagerInput {
+  boardId: string
+  userId: string
+}
+
+// -------------------------------------------------------------
+// 3. 帖子主题模型
 // -------------------------------------------------------------
 export interface ForumTopicItem {
   id: string
   boardId: string
   boardName?: string
   authorId: string
-  authorName?: string
+  authorName: string
   title: string
-  content?: string
-  status: number // 1: published(正常), 2: hidden(隐藏), 3: closed(已关闭)
+  status: number // 0: 正常, 1: 锁定不可回复, 2: 审核中, 9: 软删除
   isTop: boolean
-  lastReplyAt?: string
-  createdAt: string
+  isEssence: boolean
   viewCount: number
   replyCount: number
   likeCount: number
   favoriteCount: number
+  lastReplyAt?: string | null
+  createdAt: string
 }
 
 export interface ForumTopicQueryRequest extends PagedRequest {
-  keyword?: string
   boardId?: string
   authorId?: string
   status?: number
+  keyword?: string
 }
 
-export interface ForumTopicUpdateInput {
+export interface ChangeForumTopicInput {
   status: number
   isTop: boolean
+  isEssence: boolean
 }
 
 // -------------------------------------------------------------
-// 3. 论坛回帖审核管理 (/api/v1/admin/forum/replies)
+// 4. 回帖模型
 // -------------------------------------------------------------
 export interface ForumReplyItem {
   id: string
   topicId: string
-  topicTitle?: string
+  userId: string
+  userName?: string
   parentId?: string | null
   replyUserId?: string | null
-  replyUserName?: string
-  userId: string
-  userName: string
   content: string
   createdAt: string
 }
 
-// Mock 数据源
+export interface ForumReplyQueryRequest extends PagedRequest {
+  topicId?: string
+}
+
+// ====================== MOCK 桩数据 ======================
 let mockBoards: ForumBoardItem[] = [
-  { id: 'fb-1', name: '技术交流', description: 'C#、.NET、前端技术与架构讨论', icon: 'ChatLineRound', sort: 10, enabled: true, topicCount: 42 },
-  { id: 'fb-2', name: '问答互助', description: '开发答疑、Bug 排查与最佳实践', icon: 'QuestionFilled', sort: 20, enabled: true, topicCount: 28 },
-  { id: 'fb-3', name: '站务公告', description: '平台运维公告、版本发布说明', icon: 'Notification', sort: 30, enabled: true, topicCount: 8 }
+  {
+    id: 'f-bd-1',
+    parentId: null,
+    code: 'GENERAL',
+    name: '综合茶水间',
+    description: '日常畅聊、ACG杂谈、生活分享与趣事互动专区',
+    icon: 'CoffeeCup',
+    sort: 1,
+    enabled: true
+  },
+  {
+    id: 'f-bd-2',
+    parentId: null,
+    code: 'TECH',
+    name: '技术研讨工坊',
+    description: '.NET 10、ABP Framework、微服务与前端现代化工程架构探讨',
+    icon: 'Monitor',
+    sort: 2,
+    enabled: true
+  },
+  {
+    id: 'f-bd-3',
+    parentId: null,
+    code: 'GAME',
+    name: '游戏前沿评测',
+    description: '主机端游评测、Steam特惠、独立游戏开发与MOD分享',
+    icon: 'SwitchButton',
+    sort: 3,
+    enabled: true
+  },
+  {
+    id: 'f-bd-4',
+    parentId: null,
+    code: 'FEEDBACK',
+    name: '产品建议与反馈',
+    description: '平台功能建议、体验吐槽与缺陷快速报障通道',
+    icon: 'ChatDotRound',
+    sort: 4,
+    enabled: true
+  }
+]
+
+let mockManagers: ForumBoardManagerItem[] = [
+  {
+    boardId: 'f-bd-1',
+    userId: '018f0000-0000-7000-8000-000000000001',
+    account: 'admin',
+    nickname: '超级管理员',
+    createdAt: '2026-09-01 10:00:00'
+  },
+  {
+    boardId: 'f-bd-2',
+    userId: '018f0000-0000-7000-8000-000000000002',
+    account: 'developer',
+    nickname: '架构师林克',
+    createdAt: '2026-09-10 14:30:00'
+  }
 ]
 
 let mockTopics: ForumTopicItem[] = [
   {
-    id: 'ft-1',
-    boardId: 'fb-1',
-    boardName: '技术交流',
+    id: 'f-top-1',
+    boardId: 'f-bd-1',
+    boardName: '综合茶水间',
     authorId: '018f0000-0000-7000-8000-000000000001',
-    authorName: '系统管理员',
-    title: '【讨论】大家在实际业务中更倾向原生 SQL 还是 ORM 表达式树？',
-    content: '在现代高并发与业务敏捷迭代之间，团队的技术选型如何权衡？欢迎深入交流...',
-    status: 1,
+    authorName: '超级管理员',
+    title: '【社区规范】Aster 统一平台论坛发帖与发言基本公约 (2026修订版)',
+    status: 0,
     isTop: true,
-    lastReplyAt: '2026-09-25 12:00:00',
-    createdAt: '2026-09-24 18:00:00',
-    viewCount: 480,
-    replyCount: 18,
-    likeCount: 24,
-    favoriteCount: 16
+    isEssence: true,
+    viewCount: 3820,
+    replyCount: 46,
+    likeCount: 289,
+    favoriteCount: 112,
+    lastReplyAt: '2026-09-26 12:30:00',
+    createdAt: '2026-09-01 08:00:00'
   },
   {
-    id: 'ft-2',
-    boardId: 'fb-2',
-    boardName: '问答互助',
+    id: 'f-top-2',
+    boardId: 'f-bd-2',
+    boardName: '技术研讨工坊',
     authorId: '018f0000-0000-7000-8000-000000000002',
-    authorName: '开发测试员',
-    title: '关于 Vite 6 动态路由与 KeepAlive 缓存组件命名的常见踩坑点',
-    content: '当路由配置的 component 与组件内部 name 不匹配时，缓存无法生效...',
-    status: 1,
+    authorName: '架构师林克',
+    title: '深度解析 .NET 10 + ABP 10.6.1 在单仓库高吞吐场景下的连接池调优实践',
+    status: 0,
+    isTop: true,
+    isEssence: true,
+    viewCount: 1540,
+    replyCount: 28,
+    likeCount: 198,
+    favoriteCount: 88,
+    lastReplyAt: '2026-09-26 14:15:00',
+    createdAt: '2026-09-20 16:20:00'
+  },
+  {
+    id: 'f-top-3',
+    boardId: 'f-bd-3',
+    boardName: '游戏前沿评测',
+    authorId: '018f0000-0000-7000-8000-000000000003',
+    authorName: '星际旅者',
+    title: '《Aster: 虚空之裔》封闭内测全流程上手评测与操作手感分析',
+    status: 0,
     isTop: false,
-    lastReplyAt: '2026-09-25 09:30:00',
-    createdAt: '2026-09-25 09:00:00',
-    viewCount: 210,
-    replyCount: 6,
-    likeCount: 12,
-    favoriteCount: 8
+    isEssence: true,
+    viewCount: 890,
+    replyCount: 14,
+    likeCount: 76,
+    favoriteCount: 32,
+    lastReplyAt: '2026-09-25 18:40:00',
+    createdAt: '2026-09-24 10:10:00'
+  },
+  {
+    id: 'f-top-4',
+    boardId: 'f-bd-1',
+    boardName: '综合茶水间',
+    authorId: '018f0000-0000-7000-8000-000000000004',
+    authorName: '违规小号01',
+    title: '引流加微信免费领礼包【已被系统锁定】',
+    status: 1, // 锁定
+    isTop: false,
+    isEssence: false,
+    viewCount: 120,
+    replyCount: 2,
+    likeCount: 0,
+    favoriteCount: 0,
+    lastReplyAt: '2026-09-26 09:00:00',
+    createdAt: '2026-09-26 08:50:00'
   }
 ]
 
 let mockReplies: ForumReplyItem[] = [
   {
-    id: 'fr-1',
-    topicId: 'ft-1',
-    topicTitle: '【讨论】大家在实际业务中更倾向原生 SQL 还是 ORM 表达式树？',
+    id: 'f-rep-1',
+    topicId: 'f-top-1',
     userId: '018f0000-0000-7000-8000-000000000002',
-    userName: '开发测试员',
-    content: '普通 CRUD 强烈推荐 SqlSugar 强类型语法，复杂多表统计可以手写高性能 SQL。',
-    createdAt: '2026-09-25 11:30:00'
+    userName: '架构师林克',
+    content: '支持社区规范，营造良好技术与交流氛围！',
+    createdAt: '2026-09-01 09:12:00'
+  },
+  {
+    id: 'f-rep-2',
+    topicId: 'f-top-1',
+    userId: '018f0000-0000-7000-8000-000000000003',
+    userName: '星际旅者',
+    content: '收到，会严格遵守版规发帖。',
+    createdAt: '2026-09-01 10:30:00'
+  },
+  {
+    id: 'f-rep-3',
+    topicId: 'f-top-4',
+    userId: '018f0000-0000-7000-8000-000000000004',
+    userName: '违规小号01',
+    content: '扫码加QQ群获取外挂资源',
+    createdAt: '2026-09-26 08:52:00'
   }
 ]
 
-// 接口方法
-export async function getAdminForumBoardsApi(): Promise<ForumBoardItem[]> {
+// ====================== 接口服务层 ======================
+
+// 1. 版块
+export function getForumBoardsApi(): Promise<ForumBoardItem[]> {
   if (isMock) {
     return Promise.resolve([...mockBoards])
   }
   return get<ForumBoardItem[]>('/admin/forum/boards')
 }
 
-export async function saveAdminForumBoardApi(data: ForumBoardSaveInput): Promise<string> {
+export function saveForumBoardApi(data: SaveForumBoardInput): Promise<string> {
   if (isMock) {
     if (data.id) {
       const idx = mockBoards.findIndex(b => b.id === data.id)
       if (idx !== -1) {
-        mockBoards[idx] = { ...mockBoards[idx], ...data, id: mockBoards[idx].id }
+        mockBoards[idx] = {
+          ...mockBoards[idx],
+          ...data,
+          id: data.id
+        }
         return Promise.resolve(data.id)
       }
     }
-    const newId = `fb-${Date.now()}`
+    const newId = `f-bd-${Date.now().toString().slice(-4)}`
     mockBoards.push({
-      id: newId,
-      name: data.name,
-      description: data.description,
-      icon: data.icon,
-      sort: data.sort,
-      enabled: data.enabled,
-      topicCount: 0
+      ...data,
+      id: newId
     })
     return Promise.resolve(newId)
   }
   return post<string>('/admin/forum/boards/save', data)
 }
 
-export async function deleteAdminForumBoardApi(id: string): Promise<void> {
+export function deleteForumBoardApi(id: string): Promise<void> {
   if (isMock) {
     mockBoards = mockBoards.filter(b => b.id !== id)
     return Promise.resolve()
@@ -170,64 +297,108 @@ export async function deleteAdminForumBoardApi(id: string): Promise<void> {
   return del<void>(`/admin/forum/boards/${id}`)
 }
 
-export async function getAdminForumTopicsApi(params: ForumTopicQueryRequest): Promise<PagedResult<ForumTopicItem>> {
+// 2. 版主
+export function getForumBoardManagersApi(boardId?: string): Promise<ForumBoardManagerItem[]> {
+  if (isMock) {
+    if (boardId) {
+      return Promise.resolve(mockManagers.filter(m => m.boardId === boardId))
+    }
+    return Promise.resolve([...mockManagers])
+  }
+  return get<ForumBoardManagerItem[]>('/admin/forum/board-managers', { boardId })
+}
+
+export function saveForumBoardManagerApi(data: SaveForumBoardManagerInput): Promise<void> {
+  if (isMock) {
+    const exists = mockManagers.some(m => m.boardId === data.boardId && m.userId === data.userId)
+    if (!exists) {
+      mockManagers.push({
+        boardId: data.boardId,
+        userId: data.userId,
+        account: `user_${data.userId.slice(0, 6)}`,
+        nickname: `版主用户`,
+        createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
+      })
+    }
+    return Promise.resolve()
+  }
+  return post<void>('/admin/forum/board-managers', data)
+}
+
+export function deleteForumBoardManagerApi(boardId: string, userId: string): Promise<void> {
+  if (isMock) {
+    mockManagers = mockManagers.filter(m => !(m.boardId === boardId && m.userId === userId))
+    return Promise.resolve()
+  }
+  return del<void>(`/admin/forum/board-managers/${boardId}/${userId}`)
+}
+
+// 3. 帖子主题
+export function getForumTopicsApi(params: ForumTopicQueryRequest): Promise<PagedResult<ForumTopicItem>> {
   if (isMock) {
     let list = [...mockTopics]
-    if (params.keyword) {
-      const kw = params.keyword.toLowerCase()
-      list = list.filter(t => t.title.toLowerCase().includes(kw))
-    }
     if (params.boardId) {
       list = list.filter(t => t.boardId === params.boardId)
     }
+    if (params.keyword) {
+      const kw = params.keyword.toLowerCase()
+      list = list.filter(t => t.title.toLowerCase().includes(kw) || t.authorName.toLowerCase().includes(kw))
+    }
     if (params.status !== undefined && params.status !== null) {
-      list = list.filter(t => t.status === Number(params.status))
+      list = list.filter(t => t.status === params.status)
     }
     const pageIndex = params.pageIndex || 1
     const pageSize = params.pageSize || 20
     const start = (pageIndex - 1) * pageSize
     return Promise.resolve({
       totalCount: list.length,
-      pageIndex,
-      pageSize,
       items: list.slice(start, start + pageSize)
     })
   }
   return get<PagedResult<ForumTopicItem>>('/admin/forum/topics', params as Record<string, unknown>)
 }
 
-export async function updateAdminForumTopicApi(id: string, data: ForumTopicUpdateInput): Promise<void> {
+export function changeForumTopicApi(id: string, data: ChangeForumTopicInput): Promise<void> {
   if (isMock) {
-    const item = mockTopics.find(t => t.id === id)
-    if (item) {
-      item.status = data.status
-      item.isTop = data.isTop
+    const idx = mockTopics.findIndex(t => t.id === id)
+    if (idx !== -1) {
+      mockTopics[idx] = {
+        ...mockTopics[idx],
+        ...data
+      }
     }
     return Promise.resolve()
   }
   return put<void>(`/admin/forum/topics/${id}`, data)
 }
 
-export async function deleteAdminForumTopicApi(id: string): Promise<void> {
+export function deleteForumTopicApi(id: string): Promise<void> {
   if (isMock) {
     mockTopics = mockTopics.filter(t => t.id !== id)
-    mockReplies = mockReplies.filter(r => r.topicId !== id)
     return Promise.resolve()
   }
   return del<void>(`/admin/forum/topics/${id}`)
 }
 
-export async function getAdminForumRepliesApi(topicId?: string): Promise<ForumReplyItem[]> {
+// 4. 回帖楼层
+export function getForumRepliesPageApi(params: ForumReplyQueryRequest): Promise<PagedResult<ForumReplyItem>> {
   if (isMock) {
-    if (topicId) {
-      return Promise.resolve(mockReplies.filter(r => r.topicId === topicId))
+    let list = [...mockReplies]
+    if (params.topicId) {
+      list = list.filter(r => r.topicId === params.topicId)
     }
-    return Promise.resolve([...mockReplies])
+    const pageIndex = params.pageIndex || 1
+    const pageSize = params.pageSize || 20
+    const start = (pageIndex - 1) * pageSize
+    return Promise.resolve({
+      totalCount: list.length,
+      items: list.slice(start, start + pageSize)
+    })
   }
-  return get<ForumReplyItem[]>(`/admin/forum/replies${topicId ? `?topicId=${topicId}` : ''}`)
+  return get<PagedResult<ForumReplyItem>>('/admin/forum/replies/page', params as Record<string, unknown>)
 }
 
-export async function deleteAdminForumReplyApi(id: string): Promise<void> {
+export function deleteForumReplyApi(id: string): Promise<void> {
   if (isMock) {
     mockReplies = mockReplies.filter(r => r.id !== id)
     return Promise.resolve()

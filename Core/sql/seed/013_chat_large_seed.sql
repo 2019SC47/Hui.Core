@@ -9,16 +9,28 @@ create temp table seed_private_session (
     seq integer not null
 ) on commit drop;
 
-with candidates as (
+with private_plan(community_code, target_count) as (
+    values
+    ('gintama',59),('naruto',68),('onepiece',29),('league',29),('gta',20),('rdr',20),
+    ('witcher',10),('cyberpunk',10),('nba',59),('threebody',29),('marvel',23),('dc',16),
+    ('breakingbad',10),('pirates',8)
+), candidates as (
     select a.community_code,
            a.user_id user_a,
            b.user_id user_b,
-           row_number() over(order by a.community_code, a.sort_no, b.sort_no) seq
+           row_number() over(partition by a.community_code order by a.sort_no, b.sort_no) pair_no
       from seed_character_user a
       join seed_character_user b on b.community_code = a.community_code
                                 and b.sort_no > a.sort_no
+), picked_local as (
+    select c.community_code, c.user_a, c.user_b, c.pair_no
+      from candidates c
+      join private_plan p on p.community_code = c.community_code
+     where c.pair_no <= p.target_count
 ), picked as (
-    select * from candidates where seq <= 390
+    select community_code, user_a, user_b,
+           row_number() over(order by community_code, pair_no) seq
+      from picked_local
 ), inserted as (
     insert into chat_session
         (id, type, private_key, name, is_public, owner_id, member_count, message_count, created_at, updated_at)

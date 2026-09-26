@@ -90,5 +90,37 @@ public class MallAdminController(MallAdminService service) : AbpControllerBase
         await service.ShipOrderAsync(id, input);
         return NoContent();
     }
+
+    [HttpGet("after-sales")]
+    public Task<PageResult<MallAfterSaleDto>> GetAfterSalesAsync([FromQuery] MallAfterSaleAdminQuery input) =>
+        service.GetAfterSalesAsync(input);
+
+    [HttpGet("after-sales/{id:guid}")]
+    public async Task<ActionResult<MallAfterSaleDetailDto>> GetAfterSaleAsync(Guid id)
+    {
+        var item = await service.GetAfterSaleAsync(id);
+        return item == null ? NotFound() : Ok(item);
+    }
+
+    [HttpPost("after-sales/{id:guid}/approve")]
+    public async Task<IActionResult> ApproveAfterSaleAsync(Guid id, HandleMallAfterSaleInput input)
+    {
+        await service.ApproveAfterSaleAsync(id, input);
+        return NoContent();
+    }
+
+    [HttpPost("after-sales/{id:guid}/reject")]
+    public async Task<IActionResult> RejectAfterSaleAsync(Guid id, HandleMallAfterSaleInput input)
+    {
+        await service.RejectAfterSaleAsync(id, input);
+        return NoContent();
+    }
+
+    [HttpPost("after-sales/{id:guid}/refund")]
+    public async Task<IActionResult> RefundAfterSaleAsync(Guid id)
+    {
+        await service.RefundAfterSaleAsync(id);
+        return NoContent();
+    }
 }
 

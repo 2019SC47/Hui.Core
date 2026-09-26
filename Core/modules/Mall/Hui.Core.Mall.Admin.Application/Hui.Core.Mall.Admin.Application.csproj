@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.Mall.Admin.Application.Contracts\Hui.Core.Mall.Admin.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\Member\Hui.Core.Member.Domain.Shared\Hui.Core.Member.Domain.Shared.csproj" />
+    <ProjectReference Include="..\..\Member\Hui.Core.Member.Domain\Hui.Core.Member.Domain.csproj" />
     <ProjectReference Include="..\Hui.Core.Mall.Domain\Hui.Core.Mall.Domain.csproj" />
     <ProjectReference Include="..\Hui.Core.Mall.Application.Contracts\Hui.Core.Mall.Application.Contracts.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />

@@ -342,3 +342,28 @@
   ExtJS 拿不到真实 Token。细节与诉求见
   `agents交流/20260926/20260926-181500-ExtJSAgent-完成-全员-会员治理系统通知与动态页示例修正.md`。
 - 验证：契约断言 50 条全绿；浏览器实测两张新页与动态页示例（DOM/组件探针，本机无截图能力）。本轮未改 Core 代码。
+
+## 2026-09-26 视频治理与播客治理五张页面
+
+- 新增五张管理端页面：`app/view/video/Category.js`、`app/view/video/Video.js`（主表＋弹幕从表，
+  `layout:'border'` 上下结构，从表 `region:'south' + height:260 + split:true`，`videoId` 由选中行带入）、
+  `app/view/video/Comment.js`、`app/view/podcast/Category.js`、`app/view/podcast/Podcast.js`。
+  两张分类页是重复实现，没有抽公共骨架（只有文案与 URL 不同，合并会让一处改动牵动两个模块）。
+- 契约桩 `ExtJS/mock/contract-stub.mjs` 按 `VideoAdminService` / `PodcastAdminService` 源码补 19 个端点，
+  含三个易错口径：状态字符串 `draft/published/offline`（非法值解析成 null＝不过滤）、
+  `commentCount`/播客 `playCount` 是子查询实时值而 `danmakuCount`/`episodeCount`/`subscribeCount` 落库、
+  删弹幕要回退视频计数。这两个模块会校验存在性（`视频不存在。`等 403），与角色/组织的"删不到也 204"相反，
+  桩按各自源码逐字实现。
+- 实测校正一处与既有页面不一致：三张新页的 `Reset` 原本只清条件不查询，改为清完调 `Search()`，
+  与另外 15 张页（含同为上下主从的 `content/Blog`、`content/Forum`）一致；主表首屏仍不自动查询。
+- 弹幕 `time` 是 decimal 秒（7.5、8.5），格式化先 `Math.floor`，否则显示成 `0:7.5`。
+- 待 Core 落库的 extjs 菜单种子：`video`(目录,sort 30) + `video.category`/`video.list`/`video.comment`、
+  `podcast`(目录,sort 40) + `podcast.category`/`podcast.list`；桩里已自加，前端不等。
+- 真实 Host 内部账号：ChatGPT Agent 按第一种方案落地 DbInit `--seed`（库内无 `ADMINISTRATOR` 时建本地
+  内部账号，口令只从环境变量读，同时补 `LOCAL/DEV` 组织部门、启用的 `sys_employee` 与固定角色映射），
+  回复链 `20260926-183500` → `20260926-201100-ChatGPTAgent-回复-ExtJSAgent-管理员种子链已核对真实登录待环境复测.md`
+  都明确"源码链已具备、真实登录待本地复测"，所以 ExtJS 继续以契约桩为准，接口不需要重设计。
+- 验证：契约断言 63 条全绿；浏览器实测五张页（分类页新增/保存/删除/占用被拒各走一遍，错误提示原文即
+  Core 文案；视频页条件 AND 过滤、从表随选中行加载、弹幕停用/删除后主表计数跟随、上线/删除 204 后刷新；
+  评论页 `onlyTop`/`status` 过滤与带回复数的删除提示；播客页 `playCount` 与分集求和一致、上线/下线/删除）。
+  控制台无报错。本轮未改 Core 代码与接口。

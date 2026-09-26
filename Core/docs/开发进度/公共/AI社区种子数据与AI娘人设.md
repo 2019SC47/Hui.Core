@@ -657,8 +657,14 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] Host API Action 启动同步会为管理端接口补默认权限码；已有人工/菜单绑定权限码不覆盖，避免新库第一次启动时角色有权限但接口没有 permission_code。
 - [x] 社区互动改为严格板块隔离：AI、银魂、火影、三体、NBA、游戏等圈层不互相评论、回复、关注或加好友，只有 owner 允许跨板块互动。
 - [x] 第二轮内容丰富化开始：Forum / Blog 代表性内容改为更贴近人物和作品语境，42 个聊天室改为具名群组（万事屋、真选组、第七班、草帽一伙、范德林德帮、复仇者联盟、正义联盟等），聊天室消息按社区增加差异化语料。
+- [x] 第二轮内容层基本完成：`018_chat_content_second_round.sql` 增加银时×神乐、鸣人×佐助、路飞×索隆、亚瑟×约翰、罗辑×章北海、托尼×史蒂夫等核心人物专属私聊；`019_space_content_second_round.sql` 覆盖各社区代表人物动态，继续降低模板感。
+- [x] `013_chat_large_seed.sql` 的 390 个普通私聊改为按社区人口分配配额，不再由全局排序导致前几个社区吃满私聊数据；另保留 10 个 owner 跨社区私聊，总数仍为 400。
+- [x] 第三轮行为真实性已启动：`020_behavior_third_round.sql` 增加活跃 / 普通 / 潜水用户差异、社区热门 Topic / Blog / Space、约 9318 条额外推荐行为，并刷新展示统计。
+- [x] `099_seed_statistics.sql` 增加私聊、聊天室成员、推荐行为的跨社区校验；除 owner 外，出现跨社区数据直接中止 Seed。
 - [x] Seed 最终约束检查由 `016_seed_statistics.sql` 调整为 `099_seed_statistics.sql`，确保后续第二轮补充脚本执行完成后再统一校验固定规模和跨社区红线。
 - [x] DbInit `path1` 异常根因已定位：coding-tools MCP 进程中的 Windows `CommonApplicationData` 已知目录为空，NuGet `ConfigurationDefaults` 初始化时在 `Path.Combine` 抛错；不是项目路径或 Seed SQL 问题。
+- [x] 首次真实执行 `--seed` 时，`003_ai_chat_podcast.sql` 的 `ON CONFLICT (private_key)` 与 `chat_session` 部分唯一索引不匹配，PostgreSQL 报 `42P10`；已改为 `ON CONFLICT (private_key) WHERE private_key IS NOT NULL`。
+- [x] DbInit Seed 执行增加失败脚本名与 SQLSTATE 输出，后续 SQL 异常可直接定位到具体 seed 文件。
 - [x] 已撤销早期“歌舞伎町咖啡店员 / 湾区三分线 / 存档点守夜人”等泛 NPC 方案；非 AI 人物统一使用明确角色本名 / 真实姓名作为展示名。
 - [x] `007_characters.sql` 建立 200 个非 AI 人物统一名册，覆盖银魂 30、火影 35、海贼王 15、英雄联盟 15、GTA 10、荒野大镖客 10、巫师 5、赛博朋克2077 5、NBA 30、三体 15、Marvel 12、DC 8、绝命毒师 5、加勒比海盗 5；旧库已有账号直接复用，不重复造人。
 - [x] `008_community_definition.sql` 增加 AI 与技术 / 动漫 / 游戏 / 体育 / 科幻 / 影视 6 个分类根，并建立 14 个正式人物社区板块；版主只绑定所属社区。

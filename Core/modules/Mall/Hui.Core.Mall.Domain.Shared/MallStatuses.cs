@@ -21,6 +21,7 @@ public static class MallOrderStatuses
     public const short Shipped = 3;
     public const short Completed = 4;
     public const short Canceled = 5;
+    public const short Refunded = 6;
 }
 
 public static class MallPaymentStatuses
@@ -28,6 +29,7 @@ public static class MallPaymentStatuses
     public const short Unpaid = 0;
     public const short Partial = 1;
     public const short Paid = 2;
+    public const short Refunded = 3;
 }
 
 public static class MallPreorderStatuses
@@ -44,5 +46,20 @@ public static class MallPaymentStages
     public const string Full = "FULL";
     public const string Deposit = "DEPOSIT";
     public const string Final = "FINAL";
+}
+
+public static class MallAfterSaleTypes
+{
+    public const short Refund = 0;
+    public const short ReturnRefund = 1;
+}
+
+public static class MallAfterSaleStatuses
+{
+    public const short Pending = 0;
+    public const short Approved = 1;
+    public const short Rejected = 2;
+    public const short Refunded = 3;
+    public const short Canceled = 4;
 }
 

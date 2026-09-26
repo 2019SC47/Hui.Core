@@ -122,6 +122,7 @@ public class MallOrder
     [SugarColumn(ColumnName = "total_amount")] public decimal TotalAmount { get; set; }
     [SugarColumn(ColumnName = "payable_amount")] public decimal PayableAmount { get; set; }
     [SugarColumn(ColumnName = "paid_amount")] public decimal PaidAmount { get; set; }
+    [SugarColumn(ColumnName = "refunded_amount")] public decimal RefundedAmount { get; set; }
     [SugarColumn(ColumnName = "order_status")] public short OrderStatus { get; set; }
     [SugarColumn(ColumnName = "payment_status")] public short PaymentStatus { get; set; }
     [SugarColumn(ColumnName = "preorder_status")] public short PreorderStatus { get; set; }
@@ -180,5 +181,36 @@ public class MallDelivery
     [SugarColumn(ColumnName = "tracking_no")] public string TrackingNo { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "shipped_at")] public DateTime ShippedAt { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}
+
+[SugarTable("mall_after_sale")]
+public class MallAfterSale
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "after_sale_no")] public string AfterSaleNo { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "order_id")] public Guid OrderId { get; set; }
+    [SugarColumn(ColumnName = "user_id")] public Guid UserId { get; set; }
+    [SugarColumn(ColumnName = "type")] public short Type { get; set; }
+    [SugarColumn(ColumnName = "status")] public short Status { get; set; }
+    [SugarColumn(ColumnName = "reason")] public string Reason { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "refund_amount")] public decimal RefundAmount { get; set; }
+    [SugarColumn(ColumnName = "admin_remark", IsNullable = true)] public string? AdminRemark { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "handled_at", IsNullable = true)] public DateTime? HandledAt { get; set; }
+    [SugarColumn(ColumnName = "refunded_at", IsNullable = true)] public DateTime? RefundedAt { get; set; }
+    [SugarColumn(ColumnName = "canceled_at", IsNullable = true)] public DateTime? CanceledAt { get; set; }
+}
+
+[SugarTable("mall_refund")]
+public class MallRefund
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "after_sale_id")] public Guid AfterSaleId { get; set; }
+    [SugarColumn(ColumnName = "order_id")] public Guid OrderId { get; set; }
+    [SugarColumn(ColumnName = "payment_id")] public Guid PaymentId { get; set; }
+    [SugarColumn(ColumnName = "provider")] public string Provider { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "amount")] public decimal Amount { get; set; }
+    [SugarColumn(ColumnName = "transaction_no", IsNullable = true)] public string? TransactionNo { get; set; }
+    [SugarColumn(ColumnName = "refunded_at")] public DateTime RefundedAt { get; set; }
 }
 

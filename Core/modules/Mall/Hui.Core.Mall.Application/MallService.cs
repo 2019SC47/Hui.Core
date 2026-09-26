@@ -336,6 +336,93 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
     public Task DeleteAddressAsync(Guid id, Guid userId) => db.Deleteable<MallAddress>()
         .Where(x => x.Id == id && x.UserId == userId).ExecuteCommandAsync();
 
+    public async Task<MallOrderPreviewDto> PreviewOrderAsync(PreviewMallOrderInput input, Guid userId)
+    {
+        var itemInputs = input.Items.GroupBy(x => x.SkuId).Select(x => new CreateMallOrderItemInput
+        {
+            SkuId = x.Key,
+            Quantity = x.Sum(v => v.Quantity)
+        }).ToList();
+        if (itemInputs.Count == 0) throw new UserFriendlyException("订单商品不能为空。");
+
+        var skuIds = itemInputs.Select(x => x.SkuId).ToList();
+        var rows = await db.Queryable<MallSku, MallProduct>((sku, product) => new object[] { JoinType.Inner, sku.ProductId == product.Id })
+            .Where((sku, product) => skuIds.Contains(sku.Id) && sku.Enabled && product.Status == MallProductStatuses.OnSale)
+            .Select((sku, product) => new MallOrderSourceRow
+            {
+                SkuId = sku.Id, ProductId = product.Id, ProductName = product.Name, SkuName = sku.SkuName,
+                Cover = product.Cover, SpecJson = sku.SpecValuesJson, Price = sku.Price, Stock = sku.Stock,
+                LockedStock = sku.LockedStock, SaleType = product.SaleType, DepositAmount = sku.DepositAmount,
+                FinalAmount = sku.FinalAmount, FinalPayStart = sku.FinalPayStart, FinalPayEnd = sku.FinalPayEnd
+            }).ToListAsync();
+        if (rows.Count != skuIds.Count) throw new UserFriendlyException("部分商品不存在或已下架。");
+
+        var rowMap = rows.ToDictionary(x => x.SkuId);
+        foreach (var item in itemInputs)
+        {
+            var source = rowMap[item.SkuId];
+            if (source.Stock - source.LockedStock < item.Quantity)
+                throw new UserFriendlyException($"{source.ProductName} 库存不足。");
+        }
+
+        var saleTypes = rows.Select(x => x.SaleType).Distinct().ToList();
+        if (saleTypes.Count > 1) throw new UserFriendlyException("普通商品和预售商品请分开下单。");
+        var saleType = saleTypes[0];
+        var isPreorder = saleType == MallSaleTypes.Preorder;
+        DateTime? finalPayStartAt = null;
+        DateTime? finalPayEndAt = null;
+        if (isPreorder)
+        {
+            if (rows.Any(x => !x.DepositAmount.HasValue || !x.FinalAmount.HasValue))
+                throw new UserFriendlyException("预售商品定金或尾款配置不完整。");
+            if (rows.Any(x => !x.FinalPayStart.HasValue || !x.FinalPayEnd.HasValue))
+                throw new UserFriendlyException("预售商品尾款支付时间配置不完整。");
+            finalPayStartAt = rows.Max(x => x.FinalPayStart!.Value);
+            finalPayEndAt = rows.Min(x => x.FinalPayEnd!.Value);
+            if (finalPayStartAt >= finalPayEndAt)
+                throw new UserFriendlyException("订单商品的尾款支付时间没有重叠，请分开下单。");
+        }
+
+        var benefit = await GetMemberBenefitAsync(userId);
+        var items = itemInputs.Select(x =>
+        {
+            var source = rowMap[x.SkuId];
+            var memberPrice = CalculateMemberPrice(source.Price, source.DepositAmount, source.SaleType, benefit.DiscountRate);
+            return new MallOrderPreviewItemDto
+            {
+                ProductId = source.ProductId,
+                SkuId = source.SkuId,
+                ProductName = source.ProductName,
+                SkuName = source.SkuName,
+                Cover = source.Cover,
+                SpecJson = source.SpecJson,
+                OriginalUnitPrice = source.Price,
+                PayUnitPrice = memberPrice,
+                DiscountAmount = (source.Price - memberPrice) * x.Quantity,
+                DepositAmount = source.DepositAmount,
+                FinalAmount = isPreorder ? memberPrice - source.DepositAmount!.Value : source.FinalAmount,
+                Quantity = x.Quantity,
+                AvailableStock = source.Stock - source.LockedStock,
+                TotalAmount = memberPrice * x.Quantity
+            };
+        }).ToList();
+        var originalAmount = items.Sum(x => x.OriginalUnitPrice * x.Quantity);
+        var totalAmount = items.Sum(x => x.TotalAmount);
+        return new MallOrderPreviewDto
+        {
+            MemberLevel = benefit.Level,
+            MemberDiscountRate = benefit.DiscountRate,
+            OriginalAmount = originalAmount,
+            MemberDiscountAmount = originalAmount - totalAmount,
+            TotalAmount = totalAmount,
+            PayableAmount = isPreorder ? items.Sum(x => x.DepositAmount!.Value * x.Quantity) : totalAmount,
+            SaleType = saleType,
+            FinalPayStartAt = finalPayStartAt,
+            FinalPayEndAt = finalPayEndAt,
+            Items = items
+        };
+    }
+
     public async Task<Guid> CreateOrderAsync(CreateMallOrderInput input, Guid userId)
     {
         var address = await db.Queryable<MallAddress>().Where(x => x.Id == input.AddressId && x.UserId == userId).FirstAsync();
@@ -464,6 +551,7 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         var orders = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         var result = orders.Select(MapOrder).ToList();
         await FillOrderItemsAsync(result);
+        await FillOrderAfterSalesAsync(result, userId);
         return new PageResult<MallOrderDto>(result, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -476,7 +564,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
             MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
             MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
-            PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
+            PaidAmount = order.PaidAmount, RefundedAmount = order.RefundedAmount,
+            OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
             PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt,
             FinalPayStartAt = order.FinalPayStartAt, FinalPayEndAt = order.FinalPayEndAt,
             CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
@@ -485,7 +574,10 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         };
         var list = new List<MallOrderDto> { dto };
         await FillOrderItemsAsync(list);
+        await FillOrderAfterSalesAsync(list, userId);
         dto.Items = list[0].Items;
+        dto.AfterSaleType = list[0].AfterSaleType;
+        dto.AfterSaleStatus = list[0].AfterSaleStatus;
         dto.Delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id)
             .Select(x => new MallDeliveryDto { Company = x.Company, TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt }).FirstAsync();
         return dto;
@@ -640,6 +732,153 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         }
     }
 
+    public async Task PaySimulatedAsync(Guid id, Guid userId)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == id && x.UserId == userId).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        if (order.OrderStatus is not (MallOrderStatuses.PendingPayment or MallOrderStatuses.PendingFinalPayment))
+            throw new UserFriendlyException("当前订单状态不能支付。");
+        var now = DateTime.UtcNow;
+        if (order.OrderStatus == MallOrderStatuses.PendingPayment && order.ExpireAt.HasValue && order.ExpireAt <= now)
+            throw new UserFriendlyException("订单已超时，请刷新订单状态。");
+
+        var stage = order.PreorderStatus switch
+        {
+            MallPreorderStatuses.None => MallPaymentStages.Full,
+            MallPreorderStatuses.DepositPending => MallPaymentStages.Deposit,
+            MallPreorderStatuses.WaitingFinal or MallPreorderStatuses.FinalPending => MallPaymentStages.Final,
+            _ => throw new UserFriendlyException("当前预售状态不能支付。")
+        };
+        if (stage == MallPaymentStages.Final)
+        {
+            if (order.FinalPayStartAt.HasValue && now < order.FinalPayStartAt.Value)
+                throw new UserFriendlyException("尚未到尾款支付时间。");
+            if (order.FinalPayEndAt.HasValue && now > order.FinalPayEndAt.Value)
+                throw new UserFriendlyException("尾款支付时间已结束，请刷新订单状态。");
+        }
+        var amount = order.PayableAmount;
+        var items = await db.Queryable<MallOrderItem>().Where(x => x.OrderId == id).ToListAsync();
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var newPaidAmount = order.PaidAmount + amount;
+            int affected;
+            if (stage == MallPaymentStages.Full)
+            {
+                affected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PaidAt = now
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment && x.PaymentStatus == MallPaymentStatuses.Unpaid).ExecuteCommandAsync();
+            }
+            else if (stage == MallPaymentStages.Deposit)
+            {
+                var finalAmount = items.Sum(x => (x.FinalAmount ?? 0) * x.Quantity);
+                affected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PayableAmount = finalAmount, PaymentStatus = MallPaymentStatuses.Partial,
+                    OrderStatus = MallOrderStatuses.PendingFinalPayment, PreorderStatus = MallPreorderStatuses.WaitingFinal,
+                    PaidAt = now, ExpireAt = order.FinalPayEndAt
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment && x.PaymentStatus == MallPaymentStatuses.Unpaid).ExecuteCommandAsync();
+            }
+            else
+            {
+                affected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PreorderStatus = MallPreorderStatuses.Completed,
+                    PaidAt = now
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingFinalPayment && x.PaymentStatus == MallPaymentStatuses.Partial).ExecuteCommandAsync();
+            }
+            if (affected == 0) throw new UserFriendlyException("订单状态已变化，请刷新后重试。");
+
+            await db.Insertable(new MallPayment
+            {
+                Id = IdGenerator.New(), OrderId = id, Stage = stage, Provider = "simulated",
+                TransactionNo = $"SIM-{IdGenerator.New():N}", Amount = amount,
+                Status = MallPaymentStatuses.Paid, PaidAt = now, CreatedAt = now
+            }).ExecuteCommandAsync();
+            if (stage is MallPaymentStages.Full or MallPaymentStages.Final)
+                await ConsumeLockedStockAsync(items);
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<PageResult<MallAfterSaleDto>> GetAfterSalesAsync(MallAfterSaleQuery input, Guid userId)
+    {
+        var query = db.Queryable<MallAfterSale, MallOrder>((a, o) => new object[] { JoinType.Inner, a.OrderId == o.Id })
+            .Where((a, o) => a.UserId == userId)
+            .WhereIF(input.Status.HasValue, (a, o) => a.Status == input.Status)
+            .OrderBy((a, o) => a.CreatedAt, OrderByType.Desc)
+            .Select((a, o) => new MallAfterSaleDto
+            {
+                Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
+                RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
+                HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<MallAfterSaleDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<MallAfterSaleDetailDto?> GetAfterSaleAsync(Guid id, Guid userId)
+    {
+        var item = await db.Queryable<MallAfterSale, MallOrder>((a, o) => new object[] { JoinType.Inner, a.OrderId == o.Id })
+            .Where((a, o) => a.Id == id && a.UserId == userId)
+            .Select((a, o) => new MallAfterSaleDetailDto
+            {
+                Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
+                RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
+                HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
+            }).FirstAsync();
+        if (item == null) return null;
+        item.Refunds = await db.Queryable<MallRefund>().Where(x => x.AfterSaleId == id)
+            .OrderBy(x => x.RefundedAt)
+            .Select(x => new MallRefundDto { Id = x.Id, Provider = x.Provider, Amount = x.Amount, TransactionNo = x.TransactionNo, RefundedAt = x.RefundedAt })
+            .ToListAsync();
+        return item;
+    }
+
+    public async Task<Guid> CreateAfterSaleAsync(Guid orderId, CreateMallAfterSaleInput input, Guid userId)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == orderId && x.UserId == userId).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        if (order.OrderStatus is not (MallOrderStatuses.PendingFinalPayment or MallOrderStatuses.PendingShipment or MallOrderStatuses.Shipped or MallOrderStatuses.Completed))
+            throw new UserFriendlyException("当前订单状态不能申请售后。");
+        var refundAmount = order.PaidAmount - order.RefundedAmount;
+        if (refundAmount <= 0) throw new UserFriendlyException("当前订单没有可退款金额。");
+        if (await db.Queryable<MallAfterSale>().AnyAsync(x => x.OrderId == orderId && (x.Status == MallAfterSaleStatuses.Pending || x.Status == MallAfterSaleStatuses.Approved)))
+            throw new UserFriendlyException("该订单已有处理中的售后申请。");
+
+        var id = IdGenerator.New();
+        var now = DateTime.UtcNow;
+        await db.Insertable(new MallAfterSale
+        {
+            Id = id, AfterSaleNo = $"A{now:yyyyMMddHHmmss}{id.ToString("N")[..8].ToUpperInvariant()}",
+            OrderId = orderId, UserId = userId,
+            Type = order.OrderStatus is MallOrderStatuses.Shipped or MallOrderStatuses.Completed ? MallAfterSaleTypes.ReturnRefund : MallAfterSaleTypes.Refund,
+            Status = MallAfterSaleStatuses.Pending, Reason = input.Reason.Trim(), RefundAmount = refundAmount, CreatedAt = now
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public async Task CancelAfterSaleAsync(Guid id, Guid userId)
+    {
+        var affected = await db.Updateable<MallAfterSale>().SetColumns(x => new MallAfterSale
+        {
+            Status = MallAfterSaleStatuses.Canceled, CanceledAt = DateTime.UtcNow
+        }).Where(x => x.Id == id && x.UserId == userId && x.Status == MallAfterSaleStatuses.Pending).ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("当前售后状态不能取消。");
+    }
+
     private async Task<MallSku> GetSaleSkuAsync(Guid skuId)
     {
         var sku = await db.Queryable<MallSku, MallProduct>((item, product) => new object[] { JoinType.Inner, item.ProductId == product.Id })
@@ -657,12 +896,31 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         foreach (var order in orders) order.Items = groups.GetValueOrDefault(order.Id) ?? [];
     }
 
+    private async Task FillOrderAfterSalesAsync(List<MallOrderDto> orders, Guid userId)
+    {
+        if (orders.Count == 0) return;
+        var orderIds = orders.Select(x => x.Id).ToList();
+        var rows = await db.Queryable<MallAfterSale>()
+            .Where(x => x.UserId == userId && orderIds.Contains(x.OrderId))
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new { x.OrderId, x.Type, x.Status })
+            .ToListAsync();
+        var map = rows.GroupBy(x => x.OrderId).ToDictionary(x => x.Key, x => x.First());
+        foreach (var order in orders)
+        {
+            if (!map.TryGetValue(order.Id, out var afterSale)) continue;
+            order.AfterSaleType = afterSale.Type;
+            order.AfterSaleStatus = afterSale.Status;
+        }
+    }
+
     private static MallOrderDto MapOrder(MallOrder order) => new()
     {
         Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
         MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
         MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
-        PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
+        PaidAmount = order.PaidAmount, RefundedAmount = order.RefundedAmount,
+        OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
         PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt,
         FinalPayStartAt = order.FinalPayStartAt, FinalPayEndAt = order.FinalPayEndAt,
         CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt

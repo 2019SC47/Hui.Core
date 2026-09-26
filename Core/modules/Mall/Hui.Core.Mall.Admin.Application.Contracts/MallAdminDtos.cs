@@ -87,3 +87,16 @@ public sealed class ShipMallOrderInput
     [Required, StringLength(100)] public string TrackingNo { get; set; } = string.Empty;
 }
 
+public sealed class MallAfterSaleAdminQuery : PageRequest
+{
+    public string? OrderNo { get; set; }
+    public Guid? UserId { get; set; }
+    public short? Type { get; set; }
+    public short? Status { get; set; }
+}
+
+public sealed class HandleMallAfterSaleInput
+{
+    [StringLength(500)] public string? Remark { get; set; }
+}
+

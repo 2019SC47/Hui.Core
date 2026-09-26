@@ -208,7 +208,7 @@ insert into chat_session
 select session_id, 'private', private_key, false, owner_id, 2, 0,
        timestamptz '2026-09-03 20:00:00+08', timestamptz '2026-09-20 22:00:00+08'
   from sessions
-on conflict (private_key) do update
+on conflict (private_key) where private_key is not null do update
 set updated_at = excluded.updated_at;
 
 with targets(account) as (

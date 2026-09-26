@@ -70,6 +70,11 @@ public class MallController(MallService service) : AbpControllerBase
     }
 
     [Authorize]
+    [HttpPost("orders/preview")]
+    public Task<MallOrderPreviewDto> PreviewOrderAsync(PreviewMallOrderInput input) =>
+        service.PreviewOrderAsync(input, GetUserId());
+
+    [Authorize]
     [HttpPost("orders")]
     public Task<Guid> CreateOrderAsync(CreateMallOrderInput input) => service.CreateOrderAsync(input, GetUserId());
 
@@ -106,6 +111,40 @@ public class MallController(MallService service) : AbpControllerBase
     public async Task<IActionResult> PayWithBalanceAsync(Guid id)
     {
         await service.PayWithBalanceAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("orders/{id:guid}/pay-simulated")]
+    public async Task<IActionResult> PaySimulatedAsync(Guid id)
+    {
+        await service.PaySimulatedAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpGet("after-sales")]
+    public Task<PageResult<MallAfterSaleDto>> GetAfterSalesAsync([FromQuery] MallAfterSaleQuery input) =>
+        service.GetAfterSalesAsync(input, GetUserId());
+
+    [Authorize]
+    [HttpGet("after-sales/{id:guid}")]
+    public async Task<ActionResult<MallAfterSaleDetailDto>> GetAfterSaleAsync(Guid id)
+    {
+        var item = await service.GetAfterSaleAsync(id, GetUserId());
+        return item == null ? NotFound() : Ok(item);
+    }
+
+    [Authorize]
+    [HttpPost("orders/{id:guid}/after-sales")]
+    public Task<Guid> CreateAfterSaleAsync(Guid id, CreateMallAfterSaleInput input) =>
+        service.CreateAfterSaleAsync(id, input, GetUserId());
+
+    [Authorize]
+    [HttpPost("after-sales/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelAfterSaleAsync(Guid id)
+    {
+        await service.CancelAfterSaleAsync(id, GetUserId());
         return NoContent();
     }
 

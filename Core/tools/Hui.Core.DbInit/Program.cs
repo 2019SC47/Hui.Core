@@ -142,7 +142,8 @@ var upgradeScripts = new[]
     "050_search.sql",
     "051_extjs_content_menu_second.sql",
     "052_video_play_progress.sql",
-    "053_chat_voice_recall.sql"
+    "053_chat_voice_recall.sql",
+    "054_mall_checkout_aftersale.sql"
 };
 
 var historyTableExists = false;
@@ -272,11 +273,20 @@ if (runSeedScripts)
 
         foreach (var path in seedScripts)
         {
-            var sql = await File.ReadAllTextAsync(path);
-            await using var command = new NpgsqlCommand(sql, targetConnection, seedTransaction);
-            command.CommandTimeout = 120;
-            await command.ExecuteNonQueryAsync();
-            Console.WriteLine($"Seeded: {Path.GetFileName(path)}");
+            var seedFileName = Path.GetFileName(path);
+            try
+            {
+                var sql = await File.ReadAllTextAsync(path);
+                await using var command = new NpgsqlCommand(sql, targetConnection, seedTransaction);
+                command.CommandTimeout = 120;
+                await command.ExecuteNonQueryAsync();
+                Console.WriteLine($"Seeded: {seedFileName}");
+            }
+            catch (PostgresException ex)
+            {
+                Console.Error.WriteLine($"Seed failed: {seedFileName} [{ex.SqlState}] {ex.MessageText}");
+                throw;
+            }
         }
 
         await seedTransaction.CommitAsync();

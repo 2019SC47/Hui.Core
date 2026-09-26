@@ -17,6 +17,8 @@ public sealed class OperationLogDto
 {
     public Guid Id { get; set; }
     public Guid? UserId { get; set; }
+    public string? UserAccount { get; set; }
+    public string? UserName { get; set; }
     public Guid? EmployeeId { get; set; }
     public Guid? OrgId { get; set; }
     public string Method { get; set; } = string.Empty;

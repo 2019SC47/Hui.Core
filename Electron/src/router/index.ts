@@ -35,22 +35,38 @@ const router = createRouter({
         {
           path: 'blog',
           name: 'blog',
-          component: () => import('@/views/ComingSoonView.vue'),
-          meta: {
-            title: '博客',
-            stage: '第四阶段（内容与播放器）',
-            detail: '博客列表与阅读页尚未接入，接口见 docs/Blog接口对接.md',
-          },
+          component: () => import('@/views/BlogListView.vue'),
+          meta: { title: '博客' },
+        },
+        {
+          path: 'blog/edit/:id?',
+          name: 'blog-edit',
+          component: () => import('@/views/BlogEditView.vue'),
+          meta: { title: '写博客', nav: 'blog' },
+        },
+        {
+          path: 'blog/:id',
+          name: 'blog-detail',
+          component: () => import('@/views/BlogDetailView.vue'),
+          meta: { title: '博客详情', nav: 'blog' },
         },
         {
           path: 'forum',
           name: 'forum',
-          component: () => import('@/views/ComingSoonView.vue'),
-          meta: {
-            title: '论坛',
-            stage: '第四阶段（内容与播放器）',
-            detail: '论坛版块与主题页尚未接入，接口见 docs/Forum接口对接.md',
-          },
+          component: () => import('@/views/ForumHomeView.vue'),
+          meta: { title: '论坛' },
+        },
+        {
+          path: 'forum/edit',
+          name: 'forum-edit',
+          component: () => import('@/views/ForumEditView.vue'),
+          meta: { title: '发帖', nav: 'forum' },
+        },
+        {
+          path: 'forum/topic/:id',
+          name: 'forum-topic',
+          component: () => import('@/views/ForumTopicView.vue'),
+          meta: { title: '主题详情', nav: 'forum' },
         },
         {
           path: 'player',

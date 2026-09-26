@@ -24,6 +24,9 @@ public class UserController(UserService service) : AbpControllerBase
     [HttpPost("save")]
     public Task<Guid> SaveAsync(SaveUserInput input) => service.SaveAsync(input);
 
+    [HttpPost("{id:guid}/reset-password")]
+    public Task ResetPasswordAsync(Guid id, ResetUserPasswordInput input) => service.ResetPasswordAsync(id, input);
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteAsync(Guid id)
     {

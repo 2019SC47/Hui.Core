@@ -286,7 +286,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
             MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
             PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
-            PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
+            PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt,
+            FinalPayStartAt = order.FinalPayStartAt, FinalPayEndAt = order.FinalPayEndAt,
+            CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
             ReceiverName = order.ReceiverName, ReceiverPhone = order.ReceiverPhone, ReceiverAddress = order.ReceiverAddress,
             Remark = order.Remark
         };
@@ -320,26 +322,27 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         var now = DateTime.UtcNow;
         if (order.OrderStatus == MallOrderStatuses.PendingPayment && order.ExpireAt.HasValue && order.ExpireAt <= now)
             throw new UserFriendlyException("订单已超时，不能确认支付。");
+        if (stage == MallPaymentStages.Final)
+        {
+            if (order.FinalPayStartAt.HasValue && now < order.FinalPayStartAt.Value)
+                throw new UserFriendlyException("尚未到尾款支付时间。");
+            if (order.FinalPayEndAt.HasValue && now > order.FinalPayEndAt.Value)
+                throw new UserFriendlyException("尾款支付时间已结束。");
+        }
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Insertable(new MallPayment
-            {
-                Id = IdGenerator.New(), OrderId = id, Stage = stage, Provider = input.Provider.Trim(),
-                TransactionNo = Normalize(input.TransactionNo), Amount = input.Amount, Status = MallPaymentStatuses.Paid,
-                PaidAt = now, CreatedAt = now
-            }).ExecuteCommandAsync();
             var newPaidAmount = order.PaidAmount + input.Amount;
             int orderAffected;
             if (!isPreorder || stage == MallPaymentStages.Full)
             {
-                await ConsumeLockedStockAsync(items);
                 orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
                 {
                     PaidAmount = newPaidAmount, PayableAmount = order.TotalAmount, PaymentStatus = MallPaymentStatuses.Paid,
                     OrderStatus = MallOrderStatuses.PendingShipment, PaidAt = now
                 }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment &&
-                            x.PaymentStatus == MallPaymentStatuses.Unpaid).ExecuteCommandAsync();
+                            x.PaymentStatus == MallPaymentStatuses.Unpaid &&
+                            (!x.ExpireAt.HasValue || x.ExpireAt > now)).ExecuteCommandAsync();
             }
             else if (stage == MallPaymentStages.Deposit)
             {
@@ -348,14 +351,14 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 {
                     PaidAmount = newPaidAmount, PayableAmount = finalAmount, PaymentStatus = MallPaymentStatuses.Partial,
                     OrderStatus = MallOrderStatuses.PendingFinalPayment, PreorderStatus = MallPreorderStatuses.WaitingFinal,
-                    PaidAt = now, ExpireAt = null
+                    PaidAt = now, ExpireAt = order.FinalPayEndAt
                 }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment &&
                             x.PaymentStatus == MallPaymentStatuses.Unpaid &&
-                            x.PreorderStatus == MallPreorderStatuses.DepositPending).ExecuteCommandAsync();
+                            x.PreorderStatus == MallPreorderStatuses.DepositPending &&
+                            (!x.ExpireAt.HasValue || x.ExpireAt > now)).ExecuteCommandAsync();
             }
             else
             {
-                await ConsumeLockedStockAsync(items);
                 orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
                 {
                     PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
@@ -363,10 +366,21 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                     PaidAt = now
                 }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingFinalPayment &&
                             x.PaymentStatus == MallPaymentStatuses.Partial &&
-                            (x.PreorderStatus == MallPreorderStatuses.WaitingFinal || x.PreorderStatus == MallPreorderStatuses.FinalPending))
+                            (x.PreorderStatus == MallPreorderStatuses.WaitingFinal || x.PreorderStatus == MallPreorderStatuses.FinalPending) &&
+                            (!x.FinalPayStartAt.HasValue || x.FinalPayStartAt <= now) &&
+                            (!x.FinalPayEndAt.HasValue || x.FinalPayEndAt >= now))
                     .ExecuteCommandAsync();
             }
             if (orderAffected == 0) throw new UserFriendlyException("订单状态已变化，请刷新后重试。");
+
+            await db.Insertable(new MallPayment
+            {
+                Id = IdGenerator.New(), OrderId = id, Stage = stage, Provider = input.Provider.Trim(),
+                TransactionNo = Normalize(input.TransactionNo), Amount = input.Amount, Status = MallPaymentStatuses.Paid,
+                PaidAt = now, CreatedAt = now
+            }).ExecuteCommandAsync();
+            if (stage is MallPaymentStages.Full or MallPaymentStages.Final)
+                await ConsumeLockedStockAsync(items);
             await unitOfWork.CommitAsync();
         }
         catch
@@ -401,11 +415,13 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                     Company = input.Company.Trim(), TrackingNo = input.TrackingNo.Trim(), ShippedAt = now
                 }).Where(x => x.Id == delivery.Id).ExecuteCommandAsync();
             }
-            await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+            var orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
             {
                 OrderStatus = MallOrderStatuses.Shipped,
                 ShippedAt = now
-            }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingShipment)
+                .ExecuteCommandAsync();
+            if (orderAffected == 0) throw new UserFriendlyException("订单状态已变化，请刷新后重试。");
             await unitOfWork.CommitAsync();
         }
         catch
@@ -417,21 +433,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 
     private async Task ConsumeLockedStockAsync(List<MallOrderItem> items)
     {
-        var skuIds = items.Select(x => x.SkuId).ToList();
         var quantityMap = items.ToDictionary(x => x.SkuId, x => x.Quantity);
-        var skus = await db.Queryable<MallSku>().Where(x => skuIds.Contains(x.Id)).ToListAsync();
-        if (skus.Count != skuIds.Count || skus.Any(x => x.Stock < quantityMap[x.Id] || x.LockedStock < quantityMap[x.Id]))
-            throw new UserFriendlyException("库存状态异常，支付确认失败。");
-        foreach (var sku in skus)
-        {
-            var quantity = quantityMap[sku.Id];
-            sku.Stock -= quantity;
-            sku.LockedStock -= quantity;
-            sku.SoldCount += quantity;
-        }
-        await db.Updateable(skus)
-            .UpdateColumns(x => new { x.Stock, x.LockedStock, x.SoldCount })
-            .ExecuteCommandAsync();
+        var consumed = await MallStockCommands.ConsumeAsync(db, quantityMap);
+        if (consumed != quantityMap.Count) throw new UserFriendlyException("库存状态异常，支付确认失败。");
     }
 
     private static void ValidatePaymentAmount(MallOrder order, List<MallOrderItem> items, string stage, decimal amount)
@@ -461,7 +465,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
         MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
         PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
-        PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
+        PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt,
+        FinalPayStartAt = order.FinalPayStartAt, FinalPayEndAt = order.FinalPayEndAt,
+        CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
     };
 
     private static MallOrderItemDto MapOrderItem(MallOrderItem item) => new()

@@ -38,6 +38,27 @@ public sealed class OperationLogService(ISqlSugarClient db) : ITransientDependen
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var userIds = items.Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value).Distinct().ToList();
+        if (userIds.Count > 0)
+        {
+            var users = await db.Queryable<SUser>()
+                .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+                .Where((user, info) => userIds.Contains(user.Id))
+                .Select((user, info) => new
+                {
+                    user.Id,
+                    user.Account,
+                    Name = info.Nickname ?? info.Name ?? user.Account
+                })
+                .ToListAsync();
+            var userMap = users.ToDictionary(x => x.Id);
+            foreach (var item in items)
+            {
+                if (!item.UserId.HasValue || !userMap.TryGetValue(item.UserId.Value, out var user)) continue;
+                item.UserAccount = user.Account;
+                item.UserName = user.Name;
+            }
+        }
         return new PageResult<OperationLogDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

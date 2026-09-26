@@ -11,7 +11,6 @@ namespace Hui.Core.Member;
 public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
     private const int CheckinExperience = 10;
-    private const int ExperiencePerLevel = 100;
 
     public async Task<MemberProfileDto> GetProfileAsync(Guid userId)
     {
@@ -83,7 +82,7 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
                 : 1;
             var totalCount = (profile?.TotalCheckinCount ?? 0) + 1;
             var experience = (profile?.Experience ?? 0) + CheckinExperience;
-            var growthLevel = GetGrowthLevel(experience);
+            var growthLevel = MemberGrowthRules.GetLevel(experience);
             var isSuper = IsActiveSuper(profile);
             var pointsGained = await GetCheckinPointsAsync(isSuper);
             var account = await db.Queryable<MemberAccount>().Where(x => x.UserId == userId).FirstAsync();
@@ -218,13 +217,11 @@ public sealed class MemberService(ISqlSugarClient db, IUnitOfWork unitOfWork) : 
             CheckedInToday = profile?.LastCheckinDate == today,
             Experience = profile?.Experience ?? 0,
             GrowthLevel = profile?.GrowthLevel ?? 1,
-            NextLevelExperience = GetGrowthLevel(profile?.Experience ?? 0) * ExperiencePerLevel,
+            NextLevelExperience = MemberGrowthRules.GetLevel(profile?.Experience ?? 0) * MemberGrowthRules.ExperiencePerLevel,
             Balance = account?.Balance ?? 0,
             Points = account?.Points ?? 0
         };
     }
-
-    private static int GetGrowthLevel(int experience) => Math.Max(1, experience / ExperiencePerLevel + 1);
 
     private async Task<long> GetCheckinPointsAsync(bool isSuper)
     {

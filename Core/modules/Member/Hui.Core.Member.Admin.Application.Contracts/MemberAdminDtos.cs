@@ -37,3 +37,9 @@ public sealed class AdjustMemberAccountInput
     public decimal Amount { get; set; }
     public string? Remark { get; set; }
 }
+
+public sealed class AdjustMemberGrowthInput
+{
+    public int DeltaExperience { get; set; }
+    public string? Remark { get; set; }
+}

@@ -166,4 +166,49 @@ public sealed class MemberAdminService(ISqlSugarClient db, IUnitOfWork unitOfWor
             throw;
         }
     }
+
+    public async Task AdjustGrowthAsync(Guid userId, AdjustMemberGrowthInput input)
+    {
+        if (input.DeltaExperience == 0) throw new UserFriendlyException("经验值调整不能为 0。");
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == userId)) throw new UserFriendlyException("用户不存在。");
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var profile = await db.Queryable<MemberProfile>().Where(x => x.UserId == userId).FirstAsync();
+            if (profile == null)
+            {
+                if (input.DeltaExperience < 0) throw new UserFriendlyException("经验值不足。");
+                await db.Insertable(new MemberProfile
+                {
+                    UserId = userId,
+                    Level = MemberLevels.Normal,
+                    Experience = input.DeltaExperience,
+                    GrowthLevel = MemberGrowthRules.GetLevel(input.DeltaExperience),
+                    CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+            else
+            {
+                var newExperience = profile.Experience + input.DeltaExperience;
+                if (newExperience < 0) throw new UserFriendlyException("经验值不足。");
+                await db.Updateable<MemberProfile>()
+                    .SetColumns(x => new MemberProfile
+                    {
+                        Experience = newExperience,
+                        GrowthLevel = MemberGrowthRules.GetLevel(newExperience),
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.UserId == userId)
+                    .ExecuteCommandAsync();
+            }
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
 }

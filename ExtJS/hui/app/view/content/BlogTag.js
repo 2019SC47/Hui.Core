@@ -11,7 +11,7 @@ Ext.define('Hui.view.content.BlogTag', {
     padding: 0,
     bodyPadding: 0,
 
-    requires: ['Hui.util.Api', 'Hui.util.GridCrud', 'Hui.component.ClearText'],
+    requires: ['Hui.util.Api', 'Hui.util.GridCrud', 'Hui.component.ClearText', 'Hui.component.PagingBar'],
 
     cls: 'hui-page',
     layout: 'fit',

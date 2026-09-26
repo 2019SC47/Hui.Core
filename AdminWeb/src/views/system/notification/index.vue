@@ -1,99 +1,225 @@
 <template>
   <div class="notification-container">
-    <el-row :gutter="16">
-      <!-- 发送表单 -->
-      <el-col :xs="24" :lg="14">
-        <div class="panel-card">
-          <div class="table-toolbar">
-            <div class="toolbar-title">
-              <span class="main-title">发送系统通知</span>
-              <span class="sub-title">面向用户推送站内通知；用户 ID 留空时向全体启用用户广播</span>
-            </div>
-          </div>
+    <el-tabs v-model="activeTab" class="notification-tabs">
+      <!-- Tab 1: 发送系统通知 -->
+      <el-tab-pane label="发送系统通知" name="send">
+        <el-row :gutter="16">
+          <el-col :xs="24" :lg="14">
+            <div class="panel-card">
+              <div class="table-toolbar">
+                <div class="toolbar-title">
+                  <span class="main-title">新建系统通知</span>
+                  <span class="sub-title">面向用户推送站内通知；用户 ID 留空时向全体启用用户广播</span>
+                </div>
+              </div>
 
-          <el-form
-            ref="formRef"
-            :model="form"
-            :rules="rules"
-            label-width="90px"
-            label-position="right"
-          >
-            <el-form-item label="接收用户" prop="userId">
-              <el-input
-                v-model="form.userId"
-                placeholder="留空则广播给全体启用用户，可填入指定用户 ID"
-                clearable
-                maxlength="64"
+              <el-form
+                ref="formRef"
+                :model="form"
+                :rules="rules"
+                label-width="90px"
+                label-position="right"
+              >
+                <el-form-item label="接收用户" prop="userId">
+                  <el-input
+                    v-model="form.userId"
+                    placeholder="留空则广播给全体启用用户，可填入指定用户 ID"
+                    clearable
+                    maxlength="64"
+                  />
+                  <div class="field-tip">填入用户 ID 时仅推送给该用户；留空表示全量广播。</div>
+                </el-form-item>
+                <el-form-item label="通知标题" prop="title">
+                  <el-input
+                    v-model="form.title"
+                    placeholder="请输入通知标题"
+                    maxlength="100"
+                    show-word-limit
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item label="通知内容" prop="content">
+                  <el-input
+                    v-model="form.content"
+                    type="textarea"
+                    :rows="6"
+                    maxlength="1000"
+                    show-word-limit
+                    placeholder="请输入通知正文内容"
+                  />
+                </el-form-item>
+                <el-form-item>
+                  <el-button type="primary" :loading="submitting" :icon="Promotion" @click="handleSubmit">
+                    发送通知
+                  </el-button>
+                  <el-button :icon="Refresh" @click="handleReset">清空</el-button>
+                </el-form-item>
+              </el-form>
+
+              <el-alert
+                v-if="lastResult"
+                :title="lastResult"
+                type="success"
+                :closable="false"
+                show-icon
+                class="result-alert"
               />
-              <div class="field-tip">填入用户 ID 时仅推送给该用户；留空表示全量广播。</div>
-            </el-form-item>
-            <el-form-item label="通知标题" prop="title">
+            </div>
+          </el-col>
+
+          <!-- 通知类型参考 -->
+          <el-col :xs="24" :lg="10">
+            <div class="panel-card">
+              <div class="table-toolbar">
+                <div class="toolbar-title">
+                  <span class="main-title">通知类型参考</span>
+                  <span class="sub-title">sys_notification.type 取值，业务消息由各模块自动产生</span>
+                </div>
+              </div>
+              <el-table :data="notificationTypes" border size="small" style="width: 100%">
+                <el-table-column prop="code" label="类型" width="140">
+                  <template #default="{ row }">
+                    <el-tag size="small" :type="row.tag">{{ row.code }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="desc" label="说明" min-width="180" />
+              </el-table>
+            </div>
+          </el-col>
+        </el-row>
+      </el-tab-pane>
+
+      <!-- Tab 2: 通知发送流水与审计 -->
+      <el-tab-pane label="通知历史流水" name="history">
+        <div class="panel-card">
+          <!-- 筛选栏 -->
+          <el-form :inline="true" :model="queryParam" class="filter-form">
+            <el-form-item label="关键词">
               <el-input
-                v-model="form.title"
-                placeholder="请输入通知标题"
-                maxlength="100"
-                show-word-limit
+                v-model="queryParam.keyword"
+                placeholder="标题 / 内容"
                 clearable
+                style="width: 180px"
+                @keyup.enter="handleSearchHistory"
               />
             </el-form-item>
-            <el-form-item label="通知内容" prop="content">
+            <el-form-item label="用户 ID">
               <el-input
-                v-model="form.content"
-                type="textarea"
-                :rows="6"
-                maxlength="1000"
-                show-word-limit
-                placeholder="请输入通知正文内容"
+                v-model="queryParam.userId"
+                placeholder="接收人 ID"
+                clearable
+                style="width: 180px"
+                @keyup.enter="handleSearchHistory"
               />
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" :loading="submitting" :icon="Promotion" @click="handleSubmit">
-                发送通知
-              </el-button>
-              <el-button :icon="Refresh" @click="handleReset">清空</el-button>
+              <el-button type="primary" :icon="Search" @click="handleSearchHistory">查询</el-button>
+              <el-button :icon="Refresh" @click="handleResetHistory">重置</el-button>
             </el-form-item>
           </el-form>
 
-          <el-alert
-            v-if="lastResult"
-            :title="lastResult"
-            type="success"
-            :closable="false"
-            show-icon
-            class="result-alert"
-          />
-        </div>
-      </el-col>
-
-      <!-- 通知类型参考 -->
-      <el-col :xs="24" :lg="10">
-        <div class="panel-card">
-          <div class="table-toolbar">
-            <div class="toolbar-title">
-              <span class="main-title">通知类型参考</span>
-              <span class="sub-title">sys_notification.type 取值，业务消息由各模块自动产生</span>
-            </div>
-          </div>
-          <el-table :data="notificationTypes" border size="small" style="width: 100%">
-            <el-table-column prop="code" label="类型" width="150">
+          <!-- 数据表格 -->
+          <el-table v-loading="loadingHistory" :data="historyList" border stripe style="width: 100%">
+            <el-table-column label="接收人" width="160">
               <template #default="{ row }">
-                <el-tag size="small" :type="row.tag">{{ row.code }}</el-tag>
+                <span>{{ row.userName || row.userId || '全体广播' }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="desc" label="说明" min-width="180" />
+            <el-table-column prop="title" label="通知标题" min-width="180" show-overflow-tooltip>
+              <template #default="{ row }">
+                <strong>{{ row.title }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column prop="content" label="通知内容" min-width="260" show-overflow-tooltip>
+              <template #default="{ row }">
+                <span>{{ row.content || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="阅读状态" width="120" align="center">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.isRead ? 'success' : 'info'" effect="plain">
+                  {{ row.isRead ? '已读' : '未读' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="readAt" label="阅读时间" width="160" align="center">
+              <template #default="{ row }">
+                <span>{{ row.readAt || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="createdAt" label="发送时间" width="160" align="center" />
+            <el-table-column label="操作" width="90" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="handleViewDetail(row as any)">
+                  详情
+                </el-button>
+              </template>
+            </el-table-column>
+            <template #empty>
+              <ErrorState v-if="loadErrorHistory" @retry="loadHistory" />
+              <EmptyState v-else description="暂无系统通知记录" />
+            </template>
           </el-table>
+
+          <!-- 分页栏 -->
+          <div class="pagination-wrapper">
+            <el-pagination
+              v-model:current-page="queryParam.pageIndex"
+              v-model:page-size="queryParam.pageSize"
+              :total="totalHistory"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next, jumper"
+              @size-change="loadHistory"
+              @current-change="loadHistory"
+            />
+          </div>
         </div>
-      </el-col>
-    </el-row>
+      </el-tab-pane>
+    </el-tabs>
+
+    <!-- 详情弹窗 -->
+    <el-dialog v-model="detailVisible" title="通知明细快照" width="500px">
+      <el-descriptions v-if="currentNotification" :column="1" border size="default">
+        <el-descriptions-item label="接收用户">
+          {{ currentNotification.userName }} (<code>{{ currentNotification.userId }}</code>)
+        </el-descriptions-item>
+        <el-descriptions-item label="通知标题">
+          {{ currentNotification.title }}
+        </el-descriptions-item>
+        <el-descriptions-item label="正文内容">
+          <div class="detail-content-text">{{ currentNotification.content || '无正文' }}</div>
+        </el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag size="small" :type="currentNotification.isRead ? 'success' : 'info'">
+            {{ currentNotification.isRead ? '已读' : '未读' }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="阅读时间">
+          {{ currentNotification.readAt || '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="发送时间">
+          {{ currentNotification.createdAt }}
+        </el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { Promotion, Refresh } from '@element-plus/icons-vue'
+import { ref, reactive, watch } from 'vue'
+import { Promotion, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { sendSystemNotificationApi, type SendNotificationInput } from '@/api/notification'
+import {
+  sendSystemNotificationApi,
+  getAdminNotificationsApi,
+  type SendNotificationInput,
+  type AdminNotificationItem,
+  type AdminNotificationQuery
+} from '@/api/notification'
 
+const activeTab = ref<'send' | 'history'>('send')
+
+// 发送表单
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const lastResult = ref('')
@@ -121,6 +247,21 @@ const notificationTypes: Array<{
   { code: 'follow', desc: '被其他用户关注时推送', tag: 'info' },
   { code: 'friend-request', desc: '好友申请相关通知', tag: 'primary' }
 ]
+
+// 历史流水
+const loadingHistory = ref(false)
+const loadErrorHistory = ref(false)
+const historyList = ref<AdminNotificationItem[]>([])
+const totalHistory = ref(0)
+const detailVisible = ref(false)
+const currentNotification = ref<AdminNotificationItem | null>(null)
+
+const queryParam = reactive<AdminNotificationQuery>({
+  keyword: '',
+  userId: '',
+  pageIndex: 1,
+  pageSize: 20
+})
 
 async function handleSubmit() {
   if (!formRef.value) return
@@ -160,6 +301,48 @@ function handleReset() {
   lastResult.value = ''
   formRef.value?.clearValidate()
 }
+
+async function loadHistory() {
+  loadingHistory.value = true
+  loadErrorHistory.value = false
+  try {
+    const res = await getAdminNotificationsApi({
+      keyword: queryParam.keyword || undefined,
+      userId: queryParam.userId || undefined,
+      pageIndex: queryParam.pageIndex,
+      pageSize: queryParam.pageSize
+    })
+    historyList.value = res.items
+    totalHistory.value = res.totalCount
+  } catch {
+    loadErrorHistory.value = true
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+function handleSearchHistory() {
+  queryParam.pageIndex = 1
+  loadHistory()
+}
+
+function handleResetHistory() {
+  queryParam.keyword = ''
+  queryParam.userId = ''
+  queryParam.pageIndex = 1
+  loadHistory()
+}
+
+function handleViewDetail(row: AdminNotificationItem) {
+  currentNotification.value = row
+  detailVisible.value = true
+}
+
+watch(activeTab, val => {
+  if (val === 'history' && historyList.value.length === 0) {
+    loadHistory()
+  }
+})
 </script>
 
 <style scoped>
@@ -167,12 +350,16 @@ function handleReset() {
   padding: 16px;
 }
 
+.notification-tabs {
+  background: var(--el-bg-color);
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-light);
+}
+
 .panel-card {
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-  height: 100%;
+  padding: 4px;
 }
 
 .table-toolbar {
@@ -203,6 +390,22 @@ function handleReset() {
 }
 
 .result-alert {
-  margin-top: 8px;
+  margin-top: 12px;
+}
+
+.filter-form {
+  margin-bottom: 16px;
+}
+
+.pagination-wrapper {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.detail-content-text {
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-height: 1.6;
 }
 </style>

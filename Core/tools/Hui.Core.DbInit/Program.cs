@@ -133,7 +133,8 @@ var upgradeScripts = new[]
     "045_cloud_disk_list_share_url.sql",
     "046_media_categories.sql",
     "047_mall_order_expire_job.sql",
-    "048_extjs_content_menu.sql"
+    "048_extjs_content_menu.sql",
+    "049_mall_preorder_final_window.sql"
 };
 
 var historyTableExists = false;

@@ -19,6 +19,13 @@ public class UserDto
     public string? Avatar { get; set; }
     public DateTime? LastLoginAt { get; set; }
     public string? Remark { get; set; }
+    public List<string> RoleNames { get; set; } = [];
+    public List<string> OrgNames { get; set; } = [];
+}
+
+public sealed class ResetUserPasswordInput
+{
+    public string NewPassword { get; set; } = string.Empty;
 }
 
 public sealed class SaveUserInput

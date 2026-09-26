@@ -40,7 +40,57 @@ public sealed class UserService(
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0)
+        {
+            var userIds = items.Select(x => x.Id).ToList();
+            var roleRows = await db.Queryable<SUserRole, SRole>((userRole, role) => new object[]
+                {
+                    JoinType.Inner, userRole.RoleId == role.Id
+                })
+                .Where((userRole, role) => userIds.Contains(userRole.UserId))
+                .Select((userRole, role) => new { userRole.UserId, role.Name })
+                .ToListAsync();
+            var orgRows = await db.Queryable<SUserOrg, SOrg>((userOrg, org) => new object[]
+                {
+                    JoinType.Inner, userOrg.OrgId == org.Id
+                })
+                .Where((userOrg, org) => userIds.Contains(userOrg.UserId))
+                .Select((userOrg, org) => new { userOrg.UserId, org.Name })
+                .ToListAsync();
+            var roleMap = roleRows.GroupBy(x => x.UserId).ToDictionary(x => x.Key, x => x.Select(v => v.Name).Distinct().ToList());
+            var orgMap = orgRows.GroupBy(x => x.UserId).ToDictionary(x => x.Key, x => x.Select(v => v.Name).Distinct().ToList());
+            foreach (var item in items)
+            {
+                item.RoleNames = roleMap.GetValueOrDefault(item.Id) ?? [];
+                item.OrgNames = orgMap.GetValueOrDefault(item.Id) ?? [];
+            }
+        }
         return new PageResult<UserDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task ResetPasswordAsync(Guid id, ResetUserPasswordInput input)
+    {
+        var password = input.NewPassword.Trim();
+        if (password.Length < 8) throw new UserFriendlyException("新密码至少 8 位。");
+        var user = await db.Queryable<SUser>().Where(x => x.Id == id).FirstAsync();
+        if (user == null) throw new UserFriendlyException("用户不存在。");
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var passwordHash = passwordHasher.HashPassword(user, password);
+            await db.Updateable<SUser>()
+                .SetColumns(x => new SUser { PasswordHash = passwordHash, UpdatedAt = DateTime.UtcNow })
+                .Where(x => x.Id == id)
+                .ExecuteCommandAsync();
+            await db.Deleteable<SRefreshToken>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<UserDetailDto?> GetAsync(Guid id)

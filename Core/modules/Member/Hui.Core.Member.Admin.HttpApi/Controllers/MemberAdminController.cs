@@ -21,4 +21,7 @@ public class MemberAdminController(MemberAdminService service) : AbpControllerBa
 
     [HttpPost("{userId:guid}/account/adjust")]
     public Task AdjustAccountAsync(Guid userId, AdjustMemberAccountInput input) => service.AdjustAccountAsync(userId, input);
+
+    [HttpPost("{userId:guid}/growth/adjust")]
+    public Task AdjustGrowthAsync(Guid userId, AdjustMemberGrowthInput input) => service.AdjustGrowthAsync(userId, input);
 }

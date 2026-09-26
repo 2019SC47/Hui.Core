@@ -661,6 +661,59 @@ let systemMenus: MenuItem[] = [
     ]
   },
   {
+    id: 'm-mall',
+    parentId: null,
+    systemCode: 'Admin',
+    name: '商城管理',
+    code: 'mall',
+    route: '/mall',
+    icon: 'ShoppingCart',
+    sort: 4,
+    visible: true,
+    enabled: true,
+    children: [
+      {
+        id: 'm-mall-product',
+        parentId: 'm-mall',
+        systemCode: 'Admin',
+        name: '商品与规格',
+        code: 'mall:product',
+        route: '/mall/product',
+        component: 'mall/product/index',
+        icon: 'Goods',
+        sort: 1,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-mall-order',
+        parentId: 'm-mall',
+        systemCode: 'Admin',
+        name: '订单与履约',
+        code: 'mall:order',
+        route: '/mall/order',
+        component: 'mall/order/index',
+        icon: 'Tickets',
+        sort: 2,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-mall-category',
+        parentId: 'm-mall',
+        systemCode: 'Admin',
+        name: '分类与IP专区',
+        code: 'mall:category',
+        route: '/mall/category',
+        component: 'mall/category/index',
+        icon: 'CollectionTag',
+        sort: 3,
+        visible: true,
+        enabled: true
+      }
+    ]
+  },
+  {
     id: 'm-social',
     parentId: null,
     systemCode: 'Admin',
@@ -668,7 +721,7 @@ let systemMenus: MenuItem[] = [
     code: 'social',
     route: '/social',
     icon: 'Share',
-    sort: 4,
+    sort: 5,
     visible: true,
     enabled: true,
     children: [

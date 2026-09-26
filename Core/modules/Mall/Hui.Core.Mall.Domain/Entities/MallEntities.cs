@@ -127,6 +127,8 @@ public class MallOrder
     [SugarColumn(ColumnName = "preorder_status")] public short PreorderStatus { get; set; }
     [SugarColumn(ColumnName = "remark", IsNullable = true)] public string? Remark { get; set; }
     [SugarColumn(ColumnName = "expire_at", IsNullable = true)] public DateTime? ExpireAt { get; set; }
+    [SugarColumn(ColumnName = "final_pay_start_at", IsNullable = true)] public DateTime? FinalPayStartAt { get; set; }
+    [SugarColumn(ColumnName = "final_pay_end_at", IsNullable = true)] public DateTime? FinalPayEndAt { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "paid_at", IsNullable = true)] public DateTime? PaidAt { get; set; }
     [SugarColumn(ColumnName = "shipped_at", IsNullable = true)] public DateTime? ShippedAt { get; set; }

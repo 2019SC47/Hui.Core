@@ -11,9 +11,9 @@ public sealed class MallOrderExpireJob(ISqlSugarClient db, IUnitOfWork unitOfWor
     {
         var now = DateTime.UtcNow;
         var orderIds = await db.Queryable<MallOrder>()
-            .Where(x => x.OrderStatus == MallOrderStatuses.PendingPayment &&
-                        x.PaymentStatus == MallPaymentStatuses.Unpaid &&
-                        x.ExpireAt.HasValue && x.ExpireAt <= now)
+            .Where(x => x.ExpireAt.HasValue && x.ExpireAt <= now &&
+                        ((x.OrderStatus == MallOrderStatuses.PendingPayment && x.PaymentStatus == MallPaymentStatuses.Unpaid) ||
+                         (x.OrderStatus == MallOrderStatuses.PendingFinalPayment && x.PaymentStatus == MallPaymentStatuses.Partial)))
             .OrderBy(x => x.ExpireAt)
             .Select(x => x.Id)
             .Take(200)
@@ -26,9 +26,9 @@ public sealed class MallOrderExpireJob(ISqlSugarClient db, IUnitOfWork unitOfWor
             var affected = await db.Updateable<MallOrder>()
                 .SetColumns(x => new MallOrder { OrderStatus = MallOrderStatuses.Canceled, CanceledAt = now })
                 .Where(x => orderIds.Contains(x.Id) &&
-                            x.OrderStatus == MallOrderStatuses.PendingPayment &&
-                            x.PaymentStatus == MallPaymentStatuses.Unpaid &&
-                            x.ExpireAt.HasValue && x.ExpireAt <= now)
+                            x.ExpireAt.HasValue && x.ExpireAt <= now &&
+                            ((x.OrderStatus == MallOrderStatuses.PendingPayment && x.PaymentStatus == MallPaymentStatuses.Unpaid) ||
+                             (x.OrderStatus == MallOrderStatuses.PendingFinalPayment && x.PaymentStatus == MallPaymentStatuses.Partial)))
                 .ExecuteCommandAsync(cancellationToken);
             if (affected == 0)
             {
@@ -47,17 +47,12 @@ public sealed class MallOrderExpireJob(ISqlSugarClient db, IUnitOfWork unitOfWor
                 .ToListAsync(cancellationToken);
             var quantityMap = items.GroupBy(x => x.SkuId)
                 .ToDictionary(x => x.Key, x => x.Sum(v => v.Quantity));
-            var skuIds = quantityMap.Keys.ToList();
-            var skus = skuIds.Count == 0
-                ? []
-                : await db.Queryable<MallSku>().Where(x => skuIds.Contains(x.Id)).ToListAsync(cancellationToken);
-            if (skus.Count != skuIds.Count || skus.Any(x => x.LockedStock < quantityMap[x.Id]))
+            if (quantityMap.Count > 0)
             {
-                throw new InvalidOperationException("商城超时订单锁定库存状态异常。");
+                var released = await MallStockCommands.ReleaseAsync(db, quantityMap);
+                if (released != quantityMap.Count)
+                    throw new InvalidOperationException("商城超时订单锁定库存状态异常。");
             }
-            foreach (var sku in skus) sku.LockedStock -= quantityMap[sku.Id];
-            if (skus.Count > 0)
-                await db.Updateable(skus).UpdateColumns(x => new { x.LockedStock }).ExecuteCommandAsync(cancellationToken);
             await unitOfWork.CommitAsync();
         }
         catch

@@ -5,6 +5,8 @@ import { useRouter } from 'vue-router';
 
 import * as blogApi from '@/api/modules/blog';
 import * as forumApi from '@/api/modules/forum';
+import * as mallApi from '@/api/modules/mall';
+import * as memberApi from '@/api/modules/member';
 import * as podcastApi from '@/api/modules/podcast';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
@@ -28,6 +30,12 @@ const blogCount = ref(0);
 const videoCount = ref(0);
 /** 播客订阅数，入口副标题用 */
 const subscribeCount = ref(0);
+/** 会员资产概要：余额 / 积分 / 今日签到，会员中心入口副标题用 */
+const member = ref<{ balance: number; points: number; checkedInToday: boolean } | null>(null);
+/** 购物车件数，入口角标用 */
+const cartCount = ref(0);
+/** 商品收藏数，入口副标题用 */
+const favoriteCount = ref(0);
 
 const profile = computed(() => profileStore.profile);
 
@@ -56,6 +64,22 @@ async function load() {
     blogCount.value = blogPage.totalCount;
     videoCount.value = videoPage.totalCount;
     subscribeCount.value = subscribePage.totalCount;
+
+    // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
+    const [memberProfile, cart, favoritePage] = await Promise.all([
+      memberApi.getProfile().catch(() => null),
+      mallApi.getCart().catch(() => []),
+      mallApi.getFavorites(1, 1).catch(() => null),
+    ]);
+    if (memberProfile) {
+      member.value = {
+        balance: memberProfile.balance,
+        points: memberProfile.points,
+        checkedInToday: memberProfile.checkedInToday,
+      };
+    }
+    cartCount.value = cart.length;
+    favoriteCount.value = favoritePage?.totalCount ?? 0;
   } catch {
     error.value = true;
   } finally {
@@ -279,6 +303,66 @@ function goHome(tab?: 'topics') {
             </router-link>
           </div>
 
+          <h2 class="section-head profile-next">会员商城</h2>
+          <div class="row-list">
+            <router-link class="row" :to="{ name: 'member' }">
+              <i class="iconfont icon-gerenzhongxin row-icon" />
+              <div class="row__main">
+                <p class="row__title">会员中心</p>
+                <p class="row__desc">
+                  {{
+                    member
+                      ? `余额 ¥${member.balance.toFixed(2)} · ${member.points} 积分 · ${member.checkedInToday ? '今日已签到' : '今天还没签到'}`
+                      : '余额、积分、成长等级与每日签到'
+                  }}
+                </p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'mall-orders' }">
+              <van-icon name="send-gift-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的订单</p>
+                <p class="row__desc">查看订单状态、付款与确认收货</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'mall-cart' }">
+              <van-badge :content="cartCount || ''">
+                <van-icon name="shopping-cart-o" size="20" class="row-icon" />
+              </van-badge>
+              <div class="row__main">
+                <p class="row__title">购物车</p>
+                <p class="row__desc">{{ cartCount ? `${cartCount} 件待结算` : '还没有加购商品' }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'mall-favorites' }">
+              <van-icon name="like-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的收藏</p>
+                <p class="row__desc">{{ favoriteCount ? `收藏了 ${favoriteCount} 件商品` : '还没有收藏商品' }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'mall-addresses' }">
+              <van-icon name="location-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">收货地址</p>
+                <p class="row__desc">管理下单用的收货人、电话与地址</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'mall' }">
+              <i class="iconfont icon-shangcheng row-icon" />
+              <div class="row__main">
+                <p class="row__title">去逛逛会员商城</p>
+                <p class="row__desc">IP 专区、新品首发与预售定金</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+          </div>
+
           <van-button class="profile-logout" block round @click="onLogout">退出登录</van-button>
         </div>
       </template>
@@ -448,6 +532,10 @@ function goHome(tab?: 'topics') {
 .row-icon {
   flex: none;
   color: var(--h5-text-secondary);
+}
+
+i.iconfont.row-icon {
+  font-size: 20px;
 }
 
 .row-arrow {

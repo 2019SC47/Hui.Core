@@ -160,8 +160,10 @@ function closeForm(): void {
   formVisible.value = false;
 }
 
-function onDefaultChange(event: { detail: { value: boolean } }): void {
-  form.isDefault = event.detail.value;
+/** uni 的类型声明覆盖不到 switch 的 change 事件，只能从 Event 上取 detail。 */
+function onDefaultChange(event: Event): void {
+  const switchEvent = event as unknown as { detail: { value: boolean } };
+  form.isDefault = switchEvent.detail.value;
 }
 
 async function save(): Promise<void> {

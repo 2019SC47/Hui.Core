@@ -107,6 +107,65 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/member',
+      name: 'member',
+      component: () => import('@/views/MemberCenterView.vue'),
+    },
+    {
+      path: '/member/flows',
+      name: 'member-flows',
+      component: () => import('@/views/MemberFlowListView.vue'),
+    },
+    {
+      path: '/mall',
+      name: 'mall',
+      component: () => import('@/views/MallHomeView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/mall/products',
+      name: 'mall-products',
+      component: () => import('@/views/MallProductListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/mall/product/:id',
+      name: 'mall-product',
+      component: () => import('@/views/MallProductDetailView.vue'),
+      // 商品详情匿名可看，收藏/加购/下单再走登录闸
+      meta: { anonymous: true },
+    },
+    {
+      path: '/mall/favorites',
+      name: 'mall-favorites',
+      component: () => import('@/views/MallFavoriteView.vue'),
+    },
+    {
+      path: '/mall/cart',
+      name: 'mall-cart',
+      component: () => import('@/views/MallCartView.vue'),
+    },
+    {
+      path: '/mall/confirm',
+      name: 'mall-confirm',
+      component: () => import('@/views/MallOrderConfirmView.vue'),
+    },
+    {
+      path: '/mall/addresses',
+      name: 'mall-addresses',
+      component: () => import('@/views/MallAddressListView.vue'),
+    },
+    {
+      path: '/mall/orders',
+      name: 'mall-orders',
+      component: () => import('@/views/MallOrderListView.vue'),
+    },
+    {
+      path: '/mall/order/:id',
+      name: 'mall-order-detail',
+      component: () => import('@/views/MallOrderDetailView.vue'),
+    },
+    {
       path: '/user/:userId',
       name: 'user-home',
       component: () => import('@/views/UserHomeView.vue'),

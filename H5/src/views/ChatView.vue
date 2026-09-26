@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
 import * as chatApi from '@/api/modules/chat';
 import * as socialApi from '@/api/modules/social';
 import StateBlock from '@/components/StateBlock.vue';
+import { useChatHub } from '@/composables/useChatHub';
 import type { ChatRoomDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
 import { byIndexName, indexKey } from '@/utils/pinyin';
@@ -146,7 +147,23 @@ watch(activeTab, (tab) => {
   if (tab === 2 && rooms.value.length === 0) void loadRooms(true);
 });
 
-onMounted(load);
+// 任意会话来消息时 Core 推 SessionChanged，这里静默重拉会话列表刷新未读与排序
+const hub = useChatHub({
+  onSessionChanged: () => {
+    void chatApi.getSessions().then((list) => {
+      sessions.value = list;
+    }, () => undefined);
+  },
+});
+
+onMounted(() => {
+  load();
+  void hub.listen();
+});
+
+onBeforeUnmount(() => {
+  void hub.stop();
+});
 </script>
 
 <template>

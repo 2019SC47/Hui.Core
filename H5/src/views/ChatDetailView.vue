@@ -219,7 +219,7 @@ function onPushed(message: ChatMessageDto) {
   if (atBottom) void scrollBottom();
 }
 
-const hub = useChatHub(onPushed);
+const hub = useChatHub({ onMessage: onPushed });
 
 onMounted(() => {
   void loadFirst();

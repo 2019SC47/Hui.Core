@@ -26,6 +26,12 @@
       </state-block>
     </view>
 
+    <view class="entry" hover-class="hui-press" @tap="goMall">
+      <view class="hui-glyph is-sm entry__glyph icon-shangcheng" />
+      <text class="entry__text">进入商城逛周边</text>
+      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
+    </view>
+
     <view class="entry" hover-class="hui-press" @tap="goMine">
       <view class="hui-icon is-sm entry__icon hui-icon--user" />
       <text class="entry__text">前往「我的」查看 Token 与登录状态</text>
@@ -41,7 +47,7 @@ import { checkHealth } from '@/api/system';
 import { API_BASE_URL, ENV_NAME } from '@/config';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
-import { switchTab } from '@/utils/navigate';
+import { navigateTo, switchTab } from '@/utils/navigate';
 
 type BlockState = 'ready' | 'loading' | 'empty' | 'error';
 
@@ -61,6 +67,10 @@ async function probeHealth(): Promise<void> {
     healthState.value = 'error';
     console.warn('[健康检查] 失败', error);
   }
+}
+
+function goMall(): void {
+  navigateTo('/pages/mall/index');
 }
 
 function goMine(): void {
@@ -168,6 +178,12 @@ onShow(probeHealth);
   &__icon {
     flex-shrink: 0;
     margin-right: $hui-spacing-sm;
+  }
+
+  &__glyph {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-sm;
+    color: $hui-color-primary-text;
   }
 
   &__text {

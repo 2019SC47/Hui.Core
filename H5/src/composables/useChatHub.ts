@@ -6,11 +6,18 @@ import type { ChatMessageDto } from '@/types/chat';
 /** 相对路径经 Vite 代理或站点同源转发到 Core Host 的 /hubs/chat */
 const HUB_URL = import.meta.env.VITE_CHAT_HUB || '/hubs/chat';
 
+export interface ChatHubHandlers {
+  /** 已 JoinSession 的会话有新消息时推送完整消息 */
+  onMessage?: (message: ChatMessageDto) => void;
+  /** 任意成员会话来消息即推送 sessionId（不要求在页内），会话列表用于刷新未读与排序 */
+  onSessionChanged?: (sessionId: string) => void;
+}
+
 /**
- * 聊天实时推送：Core 的 ChatHub 在消息落库后向会话分组发 MessageCreated。
+ * 聊天实时推送：Core 的 ChatHub 在消息落库后向会话分组发 MessageCreated、向成员发 SessionChanged。
  * 只负责连接与分组，页面继续用 REST 拉历史，推送断开时退化为「刷新可见」而不是报错。
  */
-export function useChatHub(onMessage: (message: ChatMessageDto) => void) {
+export function useChatHub(handlers: ChatHubHandlers) {
   const auth = useAuthStore();
   let connection: signalR.HubConnection | null = null;
   let sessionId = '';
@@ -21,7 +28,12 @@ export function useChatHub(onMessage: (message: ChatMessageDto) => void) {
       .withAutomaticReconnect([0, 2000, 5000, 10000])
       .configureLogging(signalR.LogLevel.None)
       .build();
-    conn.on('MessageCreated', onMessage);
+    if (handlers.onMessage) {
+      conn.on('MessageCreated', handlers.onMessage);
+    }
+    if (handlers.onSessionChanged) {
+      conn.on('SessionChanged', handlers.onSessionChanged);
+    }
     // 重连后是一条全新的连接，不重新入组就再也收不到推送
     conn.onreconnected(() => {
       if (sessionId) void conn.invoke('JoinSession', sessionId).catch(() => undefined);
@@ -29,17 +41,32 @@ export function useChatHub(onMessage: (message: ChatMessageDto) => void) {
     return conn;
   }
 
+  async function ensureConnected(): Promise<signalR.HubConnection> {
+    if (!connection) connection = build();
+    if (connection.state === signalR.HubConnectionState.Disconnected) {
+      await connection.start();
+    }
+    return connection;
+  }
+
+  /** 会话列表页：只保持在线收 SessionChanged，不进具体会话组 */
+  async function listen(): Promise<void> {
+    if (!auth.isLogin) return;
+    try {
+      await ensureConnected();
+    } catch {
+      // 连不上就保留 REST 通道，不打断页面
+      await stop();
+    }
+  }
+
   async function join(nextSessionId: string): Promise<void> {
     if (!auth.isLogin) return;
     sessionId = nextSessionId;
-    if (!connection) connection = build();
     try {
-      if (connection.state === signalR.HubConnectionState.Disconnected) {
-        await connection.start();
-      }
-      await connection.invoke('JoinSession', sessionId);
+      const conn = await ensureConnected();
+      await conn.invoke('JoinSession', sessionId);
     } catch {
-      // 连不上就保留 REST 通道，不打断页面
       await stop();
     }
   }
@@ -51,5 +78,5 @@ export function useChatHub(onMessage: (message: ChatMessageDto) => void) {
     if (conn) await conn.stop().catch(() => undefined);
   }
 
-  return { join, stop };
+  return { join, listen, stop };
 }

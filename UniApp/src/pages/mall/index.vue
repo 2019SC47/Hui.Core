@@ -149,7 +149,7 @@ async function loadHome(): Promise<void> {
     ips.value = ipList;
     recommended.value = recommendPage.items;
     latest.value = latestPage.items;
-    state.value = recommendedPage.items.length || latestPage.items.length ? 'ready' : 'empty';
+    state.value = recommendPage.items.length || latestPage.items.length ? 'ready' : 'empty';
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';

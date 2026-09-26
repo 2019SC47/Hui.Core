@@ -237,6 +237,8 @@ import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { API_BASE_URL, ENV_NAME } from '@/config';
 import { getProfile, type UserProfile } from '@/api/user';
+import { getMemberProfile } from '@/api/member';
+import { formatMoney } from '@/utils/mall';
 import { useNotificationBadge } from '@/composables/use-notification-badge';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
@@ -251,6 +253,7 @@ const users = useUsersStore();
 const { unreadCount, refreshBadge } = useNotificationBadge();
 const refreshing = ref(false);
 const profile = ref<UserProfile | null>(null);
+const memberBrief = ref('');
 const minePagePath = '/pages/mine/mine';
 
 const accessTokenMask = computed(() => maskToken(authStore.accessToken));
@@ -493,10 +496,23 @@ async function onLogout(): Promise<void> {
   showToast('已退出登录');
 }
 
+/** 会员中心副标题只展示服务端摘要，拿不到时留空而不是显示假数据。 */
+async function loadMemberBrief(): Promise<void> {
+  try {
+    const member = await getMemberProfile();
+    memberBrief.value = `¥${formatMoney(member.balance)} · ${member.points} 积分 · ${member.checkedInToday ? '已签到' : '未签到'}`;
+  } catch {
+    memberBrief.value = '';
+  }
+}
+
 /** 编辑资料返回后要立刻看到新的昵称头像，所以每次显示都重新拉。 */
 onShow(() => {
   if (authStore.isLogin) {
     void loadProfile();
+    void loadMemberBrief();
+  } else {
+    memberBrief.value = '';
   }
 
   void refreshBadge();

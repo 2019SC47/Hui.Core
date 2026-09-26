@@ -12,8 +12,10 @@ const emit = defineEmits<{ expired: [] }>();
 
 const payable = computed(() => props.order.orderStatus === 0 || props.order.orderStatus === 1);
 
-/** 待付款才有倒计时；付定金后 expireAt 由 Core 置 null */
-const deadline = computed(() => (props.order.orderStatus === 0 ? props.order.expireAt : null));
+/** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间 */
+const deadline = computed(() =>
+  props.order.orderStatus === 0 || props.order.orderStatus === 1 ? props.order.expireAt : null,
+);
 const { remaining } = useCountdown(() => deadline.value, () => emit('expired'));
 
 const payLabel = computed(() => {

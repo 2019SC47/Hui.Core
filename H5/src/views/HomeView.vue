@@ -50,6 +50,15 @@ onMounted(reload);
         <van-icon name="arrow" class="home-entry-arrow" />
       </router-link>
 
+      <router-link class="row-list home-entry" :to="{ name: 'mall' }">
+        <i class="iconfont icon-shangcheng home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">会员商城</p>
+          <p class="row__desc">IP 好物与预售定金，余额积分一站结算</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
           :loading="!loaded && !error"
@@ -95,6 +104,10 @@ onMounted(reload);
 .home-entry-icon {
   flex: none;
   color: var(--h5-text-secondary);
+}
+
+i.iconfont.home-entry-icon {
+  font-size: 20px;
 }
 
 .home-entry-arrow {

@@ -171,8 +171,14 @@ export interface MallOrderDto {
   orderStatus: number;
   paymentStatus: number;
   preorderStatus: number;
-  /** ISO UTC；付定金后置 null */
+  /** ISO UTC；预售单付定金后 Core 将其改写为尾款截止时间，由超时 Job 关闭 */
   expireAt: string | null;
+  /**
+   * 订单级尾款窗口（Core 049 收口：多 SKU 预售取时间窗交集，无交集服务端要求拆单）。
+   * 非预售订单为 null。
+   */
+  finalPayStartAt: string | null;
+  finalPayEndAt: string | null;
   createdAt: string;
   shippedAt: string | null;
   items: MallOrderItemDto[];

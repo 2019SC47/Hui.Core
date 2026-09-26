@@ -20,6 +20,9 @@
   --h5-warning: #ff9800;
   --h5-warning-soft: #fff6e6;
 
+  /* 超级会员身份色：深色实底 hero，与主色 hero 区分层级，不做渐变 */
+  --h5-member-super: #3b3745;
+
   --h5-radius-card: 8px;
   --h5-radius-chip: 4px;
   --h5-radius-sheet: 10px;

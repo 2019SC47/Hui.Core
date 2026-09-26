@@ -90,9 +90,10 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
+import { onHide, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import { createPrivate, joinRoom, listRooms, listSessions, type ChatRoom, type ChatSession } from '@/api/chat';
 import { listFriends, type Friend } from '@/api/social';
+import { useChatHub } from '@/composables/use-chat-hub';
 import { requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { toastError } from '@/utils/ui';
@@ -212,9 +213,34 @@ function toRooms(): void {
   navigateTo('/pages/chat/rooms');
 }
 
+/** 任意成员会话来消息时 Core 推 SessionChanged，这里静默重拉会话列表刷新未读与排序，不进具体会话组。 */
+const hub = useChatHub({
+  onSessionChanged: () => {
+    void listSessions().then(
+      (list) => {
+        sessions.value = list;
+      },
+      () => undefined
+    );
+  },
+});
+
 onShow(() => {
-  if (!requireLogin()) return;
+  if (!requireLogin()) {
+    hubStop();
+    return;
+  }
   void loadCurrent();
+  void hub.listen();
+});
+
+// 详情页会在同一个页面栈里再开一条连接，列表页隐藏时先断开，避免两条连接叠加
+function hubStop(): void {
+  void hub.stop();
+}
+
+onHide(() => {
+  hubStop();
 });
 
 onPullDownRefresh(async () => {

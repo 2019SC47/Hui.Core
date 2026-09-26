@@ -376,7 +376,7 @@ function goMall() {
         <div class="od-pay-row"><span>{{ waitFinal ? '应付尾款' : '应付金额' }}</span><MallPrice :value="order.payableAmount" /></div>
         <p v-if="payLoading" class="od-pay-hint">正在读取余额…</p>
         <p v-else-if="insufficient" class="od-pay-warn">
-          余额不足，还差 ¥{{ formatMoney(shortfall) }}，请先在会员中心充值后再支付。
+          余额不足，还差 ¥{{ formatMoney(shortfall) }}，可联系管理员增加余额后再支付。
         </p>
         <van-button
           class="od-pay-btn"

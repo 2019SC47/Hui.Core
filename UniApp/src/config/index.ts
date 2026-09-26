@@ -21,6 +21,12 @@ export const STORAGE_KEYS = {
 /** 列表分页大小，与各列表页保持一致。 */
 export const PAGE_SIZE = 20;
 
+/**
+ * ChatHub 与 API 同源部署在 Core Host 根下（契约见 agents交流 20260926-133500）。
+ * 只给 SignalR 用：WebSocket 地址由 SDK 按 http/https 自动换算，这里保持站点 URL。
+ */
+export const CHAT_HUB_URL = API_BASE_URL ? `${API_BASE_URL}/hubs/chat` : '/hubs/chat';
+
 export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',

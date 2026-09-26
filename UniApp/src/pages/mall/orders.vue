@@ -116,17 +116,21 @@ function statusChipClass(status: number): string {
   return 'is-warn';
 }
 
+/** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间。 */
 function countdownText(order: MallOrder): string {
-  if (order.orderStatus !== ORDER_STATUS.pendingPayment || !order.expireAt) {
+  const payableStage = order.orderStatus === ORDER_STATUS.pendingPayment || order.orderStatus === ORDER_STATUS.pendingFinal;
+  if (!payableStage || !order.expireAt) {
     return '';
   }
 
   const left = (Date.parse(order.expireAt) - nowTick.value) / 1000;
   if (left <= 0) {
-    return '关闭中...';
+    return '处理中...';
   }
 
-  return `${formatCountdown(left)} 后关闭`;
+  const suffix = order.orderStatus === ORDER_STATUS.pendingFinal ? ' 后尾款截止' : ' 后关闭';
+
+  return `${formatCountdown(left)}${suffix}`;
 }
 
 async function reload(): Promise<void> {
@@ -154,7 +158,7 @@ function startTicker(): void {
 
     const hasExpired = items.value.some(
       (order) =>
-        order.orderStatus === ORDER_STATUS.pendingPayment &&
+        (order.orderStatus === ORDER_STATUS.pendingPayment || order.orderStatus === ORDER_STATUS.pendingFinal) &&
         order.expireAt &&
         Date.parse(order.expireAt) <= nowTick.value
     );

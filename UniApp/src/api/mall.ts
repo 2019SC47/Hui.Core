@@ -180,7 +180,8 @@ export interface OrderDelivery {
 
 /**
  * payableAmount 是当前阶段待付：普通单等于 totalAmount；预售定金阶段是定金合计，
- * 付完定金后是尾款合计。expireAt 仅未付款阶段有值，付定金后为 null。
+ * 付完定金后是尾款合计。expireAt 待付款时为创建+30分钟；预售付完定金后 Core 把它
+ * 改写为尾款截止时间（不是 null），尾款超期由服务端 Job 取消，前端不本地改状态。
  */
 export interface MallOrder {
   id: string;
@@ -196,6 +197,9 @@ export interface MallOrder {
   paymentStatus: number;
   preorderStatus: number;
   expireAt: string | null;
+  /** 订单级预售尾款窗口（多 SKU 为交集，无交集服务端要求拆单）；非预售为 null，ISO UTC。 */
+  finalPayStartAt: string | null;
+  finalPayEndAt: string | null;
   createdAt: string;
   shippedAt: string | null;
   items: MallOrderItem[];

@@ -12,7 +12,7 @@
           <text class="status__hint">{{ statusHint }}</text>
           <view v-if="countdown" class="status__countdown">
             <view class="hui-icon is-sm status__clock hui-icon--clock is-inverse" />
-            <text>{{ countdown }} 后订单自动关闭</text>
+            <text>{{ countdown }}{{ countdownSuffix }}</text>
           </view>
         </view>
 
@@ -83,6 +83,9 @@
             <text class="amount__label">{{ stagePayLabel }}</text>
             <text class="amount__pay">{{ formatMoney(order.payableAmount) }}</text>
           </view>
+          <text v-if="order.orderStatus === ORDER_STATUS.pendingFinal && finalWindowText" class="amount__window">
+            尾款支付时间 {{ finalWindowText }}
+          </text>
         </view>
 
         <view v-if="order.delivery" class="card">
@@ -120,8 +123,14 @@
 
         <view v-if="showActions" class="bar">
           <view v-if="canCancel" class="bar__ghost" hover-class="hui-press" @tap="cancel">取消订单</view>
-          <view v-if="canPay" class="bar__main" hover-class="hui-press-dark" @tap="pay">
-            {{ order.orderStatus === ORDER_STATUS.pendingFinal ? `余额付尾款 ${formatMoney(order.payableAmount)}` : `余额支付 ${formatMoney(order.payableAmount)}` }}
+          <view
+            v-if="canPay"
+            class="bar__main"
+            :class="{ 'is-off': finalWindowBlocked }"
+            :hover-class="finalWindowBlocked ? '' : 'hui-press-dark'"
+            @tap="pay"
+          >
+            {{ payButtonText }}
           </view>
           <view v-if="canComplete" class="bar__main" hover-class="hui-press-dark" @tap="complete">确认收货</view>
         </view>
@@ -140,13 +149,12 @@ import {
   payWithBalance,
   ORDER_STATUS,
   ORDER_STATUS_TEXT,
-  PREORDER_STATUS_TEXT,
   type MallOrderDetail,
 } from '@/api/mall';
 import { getMemberAccount } from '@/api/member';
 import { ApiError } from '@/api/types';
 import { formatTime, toFileUrl } from '@/utils/format';
-import { discountText, formatCountdown, formatMoney } from '@/utils/mall';
+import { discountText, finalPayWindowText, formatCountdown, formatMoney } from '@/utils/mall';
 import { navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import type { ListState } from '@/composables/use-paged-list';
@@ -181,9 +189,17 @@ const statusHint = computed(() => {
     case ORDER_STATUS.pendingPayment:
       return '请在倒计时结束前用余额支付，超时订单将自动关闭并释放库存';
     case ORDER_STATUS.pendingFinal: {
-      const phase = PREORDER_STATUS_TEXT[order.value.preorderStatus] ?? '尾款进行中';
+      if (finalWaitingStart.value) {
+        return `尚未到尾款支付时间${finalWindowText.value ? `（${finalWindowText.value}）` : ''}。`;
+      }
+      if (finalExpired.value) {
+        return '尾款支付时间已结束，请刷新订单状态。';
+      }
+      if (finalWindowText.value) {
+        return `尾款支付时间 ${finalWindowText.value}，尾款支付后等待发货`;
+      }
 
-      return `${phase}，尾款支付后等待发货`;
+      return '尾款进行中，尾款支付后等待发货';
     }
     case ORDER_STATUS.pendingShipment:
       return '商家正在备货，请耐心等待发货';
@@ -198,15 +214,72 @@ const statusHint = computed(() => {
   }
 });
 
+/** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间。 */
 const countdown = computed(() => {
   const data = order.value;
-  if (!data || data.orderStatus !== ORDER_STATUS.pendingPayment || !data.expireAt) {
+  const payableStage = data?.orderStatus === ORDER_STATUS.pendingPayment || data?.orderStatus === ORDER_STATUS.pendingFinal;
+  if (!data || !payableStage || !data.expireAt) {
     return '';
   }
 
   const left = (Date.parse(data.expireAt) - nowTick.value) / 1000;
 
   return left > 0 ? formatCountdown(left) : '00:00';
+});
+
+const countdownSuffix = computed(() =>
+  order.value?.orderStatus === ORDER_STATUS.pendingFinal ? ' 后尾款截止' : ' 后订单自动关闭'
+);
+
+/** 尾款窗口按订单级快照判定；按钮只作提示性禁用，最终以服务端校验兜底。 */
+const finalWaitingStart = computed(() => {
+  const data = order.value;
+
+  return (
+    !!data &&
+    data.orderStatus === ORDER_STATUS.pendingFinal &&
+    !!data.finalPayStartAt &&
+    nowTick.value < Date.parse(data.finalPayStartAt)
+  );
+});
+
+const finalExpired = computed(() => {
+  const data = order.value;
+
+  return (
+    !!data &&
+    data.orderStatus === ORDER_STATUS.pendingFinal &&
+    !!data.finalPayEndAt &&
+    nowTick.value > Date.parse(data.finalPayEndAt)
+  );
+});
+
+const finalWindowBlocked = computed(() => finalWaitingStart.value || finalExpired.value);
+
+const finalWindowText = computed(() => {
+  const data = order.value;
+
+  return data ? finalPayWindowText(data.finalPayStartAt, data.finalPayEndAt) : '';
+});
+
+const payButtonText = computed(() => {
+  const data = order.value;
+  if (!data) {
+    return '';
+  }
+
+  if (data.orderStatus === ORDER_STATUS.pendingFinal) {
+    if (finalWaitingStart.value) {
+      return '尾款未开放';
+    }
+    if (finalExpired.value) {
+      return '尾款已截止';
+    }
+
+    return `余额付尾款 ${formatMoney(data.payableAmount)}`;
+  }
+
+  return `余额支付 ${formatMoney(data.payableAmount)}`;
 });
 
 const isPreorder = computed(() => {
@@ -297,6 +370,11 @@ async function pay(): Promise<void> {
     return;
   }
 
+  if (finalWindowBlocked.value) {
+    showToast(finalWaitingStart.value ? '尚未到尾款支付时间。' : '尾款支付时间已结束，请刷新订单状态。');
+    return;
+  }
+
   busy.value = true;
   try {
     const account = await getMemberAccount();
@@ -373,12 +451,11 @@ function startTicker(): void {
   timer = setInterval(() => {
     nowTick.value = Date.now();
 
-    const expired =
-      order.value?.orderStatus === ORDER_STATUS.pendingPayment &&
-      order.value.expireAt &&
-      Date.parse(order.value.expireAt) <= nowTick.value;
+    // 待付款与待付尾款都按 expireAt 判到期；到期只刷新取服务端最终状态，超时关闭由服务端 Job 执行，不本地置为已取消。
+    const payableStage =
+      order.value?.orderStatus === ORDER_STATUS.pendingPayment || order.value?.orderStatus === ORDER_STATUS.pendingFinal;
+    const expired = payableStage && !!order.value?.expireAt && Date.parse(order.value.expireAt) <= nowTick.value;
 
-    // 倒计时结束只刷新取服务端最终状态，不在本地把订单改成已取消。
     if (expired && !expiredRefreshed) {
       expiredRefreshed = true;
       void loadOrder();
@@ -689,6 +766,13 @@ onHide(stopTicker);
     font-weight: $hui-font-weight-semibold;
     color: $hui-color-primary-text;
   }
+
+  &__window {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-warning;
+  }
 }
 
 .info {
@@ -739,6 +823,10 @@ onHide(stopTicker);
     color: $hui-text-color-inverse;
     background: $hui-color-primary;
     border-radius: $hui-radius-pill;
+
+    &.is-off {
+      background: $hui-text-color-disabled;
+    }
   }
 }
 </style>

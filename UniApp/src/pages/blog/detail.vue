@@ -23,9 +23,7 @@
           </view>
           <image v-if="post.cover" class="article__cover" :src="toFileUrl(post.cover)" mode="widthFix" />
           <view class="article__content">
-            <text v-for="(paragraph, index) in paragraphs" :key="index" class="article__p">{{
-              paragraph
-            }}</text>
+            <markdown-body :content="post.content" />
           </view>
           <view v-if="post.tags.length" class="article__tags">
             <text v-for="tag in post.tags" :key="tag.id" class="article__tag hui-chip is-accent is-pill">{{ tag.name }}</text>
@@ -202,8 +200,6 @@ const likingId = ref('');
 const users = useUsersStore();
 
 const isAuthor = computed(() => Boolean(post.value?.authorId) && post.value?.authorId === currentUserId());
-
-const paragraphs = computed(() => post.value?.content.split(/\n{2,}/).filter(Boolean) ?? []);
 
 const replyLabel = computed(() => (replyTarget.value ? users.nameOf(replyTarget.value.userId) : ''));
 

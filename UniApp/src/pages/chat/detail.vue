@@ -9,7 +9,7 @@
     </view>
 
     <state-block :state="state" :error-text="errorText" empty-text="还没有消息" empty-hint="在下方输入内容，发送第一条消息" @retry="loadFirst">
-      <scroll-view class="messages" scroll-y :scroll-top="scrollTop">
+      <scroll-view class="messages" scroll-y :scroll-top="scrollTop" @scroll="onScroll">
         <view v-if="!finished" class="messages__more" hover-class="hui-press" @tap="loadOlder">
           <text class="messages__more-text">{{ loadingMore ? '加载中…' : '查看更早消息' }}</text>
         </view>
@@ -45,9 +45,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { computed, getCurrentInstance, nextTick, ref } from 'vue';
+import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app';
 import { listMessages, markRead, sendText, type ChatMessage } from '@/api/chat';
+import { useChatHub } from '@/composables/use-chat-hub';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { formatTime } from '@/utils/format';
@@ -67,14 +68,41 @@ const pageIndex = ref(1);
 const scrollTop = ref(0);
 const userId = computed(() => currentUserId());
 
-/** 服务端消息时间是 UTC，按设备时区取本地日期，避免跨零点时分组错位。 */
+const instance = getCurrentInstance();
+/** scroll-view 视口高度，用于判断是否贴底；小程序滚动事件只给内容高度和 scrollTop。 */
+let viewportHeight = 0;
+const atBottom = ref(true);
+
+/**
+ * 服务端消息时间是 UTC，按设备时区取本地日期，避免跨零点时分组错位。
+ */
 function dayOf(value: string): string {
   return formatTime(value).slice(0, 10);
+}
+
+function measureViewport(): void {
+  uni
+    .createSelectorQuery()
+    .in(instance)
+    .select('.messages')
+    .boundingClientRect((rect) => {
+      const height = Array.isArray(rect) ? rect[0]?.height : rect?.height;
+      if (height) {
+        viewportHeight = height;
+      }
+    })
+    .exec();
+}
+
+function onScroll(event: { detail: { scrollTop: number; scrollHeight: number } }): void {
+  const { scrollTop: top, scrollHeight } = event.detail;
+  atBottom.value = scrollHeight - top - viewportHeight < 120;
 }
 
 async function scrollBottom(): Promise<void> {
   await nextTick();
   scrollTop.value += 999999;
+  atBottom.value = true;
 }
 
 async function loadFirst(): Promise<void> {
@@ -134,6 +162,27 @@ function toMembers(): void {
   navigateTo(`/pages/chat/members?${query}`);
 }
 
+/**
+ * 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来：
+ * 按 id 去重、非本人消息补 markRead、只有贴底时才跟随滚动。
+ */
+function onPushed(message: ChatMessage): void {
+  if (message.sessionId !== sessionId.value) return;
+  if (messages.value.some((item) => item.id === message.id)) return;
+
+  const shouldFollow = atBottom.value;
+  messages.value.push(message);
+  totalCount.value += 1;
+  finished.value = messages.value.length >= totalCount.value;
+  if (state.value === 'empty') state.value = 'ready';
+  if (message.senderId !== userId.value) {
+    void markRead(sessionId.value, message.id).catch(() => undefined);
+  }
+  if (shouldFollow) void scrollBottom();
+}
+
+const hub = useChatHub({ onMessage: onPushed });
+
 onLoad((options) => {
   if (!requireLogin()) return;
   sessionId.value = options?.sessionId ?? '';
@@ -144,6 +193,24 @@ onLoad((options) => {
     return;
   }
   void loadFirst();
+});
+
+// onLoad 与首次 onShow 都会走，入组统一放这里，从成员页返回时也会重新入组
+onShow(() => {
+  if (sessionId.value) void hub.join(sessionId.value);
+});
+
+onReady(() => {
+  measureViewport();
+});
+
+// 断开支链：会话不可见时不占用推送组，也不与列表页叠连接
+onHide(() => {
+  void hub.stop();
+});
+
+onUnload(() => {
+  void hub.stop();
 });
 </script>
 

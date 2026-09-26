@@ -204,7 +204,7 @@ async function doCheckin() {
 }
 
 .mc-hero--super {
-  background: #3b3745;
+  background: var(--h5-member-super);
 }
 
 .mc-hero-top {

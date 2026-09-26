@@ -51,6 +51,10 @@ public class SpaceController(SpaceService service) : AbpControllerBase
     [HttpPost("posts/{postId:guid}/like")]
     public Task<ToggleSpaceLikeDto> ToggleLikeAsync(Guid postId) => service.ToggleLikeAsync(postId, GetUserId());
 
+    [Authorize]
+    [HttpPost("posts/{postId:guid}/favorite")]
+    public Task<ToggleSpaceFavoriteDto> ToggleFavoriteAsync(Guid postId) => service.ToggleFavoriteAsync(postId, GetUserId());
+
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
 
     private Guid? TryGetUserId()

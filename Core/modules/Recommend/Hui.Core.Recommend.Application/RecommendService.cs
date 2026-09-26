@@ -1,7 +1,13 @@
 using System.Text;
+using Hui.Core.Blog.Entities;
+using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Paging;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Social.Entities;
+using Hui.Core.Space.Entities;
+using Hui.Core.System.Entities;
+using Hui.Core.Video.Entities;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
@@ -68,17 +74,38 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var diversified = ApplyDiversity(ranked);
         var page = diversified.Skip(offset).Take(pageSize).ToList();
         var nextOffset = offset + page.Count;
-        return new RecommendFeedDto
+        var authorMap = await GetAuthorMapAsync(page.Select(x => x.Item.AuthorId));
+        var items = page.Select(x =>
         {
-            Items = page.Select(x => new RecommendItemDto
+            var author = x.Item.AuthorId.HasValue
+                ? authorMap.GetValueOrDefault(x.Item.AuthorId.Value)
+                : null;
+            return new RecommendItemDto
             {
                 ContentType = x.Item.ContentType,
                 ContentId = x.Item.ContentId,
+                Title = x.Item.Title,
+                Summary = x.Item.Summary,
+                Cover = x.Item.Cover,
+                AuthorId = x.Item.AuthorId,
+                AuthorName = author?.Name,
+                AuthorAvatar = author?.Avatar,
+                PublishedAt = x.Item.PublishedAt,
                 Reason = x.Reason
-            }).ToList(),
+            };
+        }).ToList();
+        return new RecommendFeedDto
+        {
+            Items = items,
             NextCursor = nextOffset < diversified.Count ? EncodeCursor(nextOffset) : null
         };
     }
+
+    public Task<PageResult<UserContentActivityDto>> GetLikesAsync(UserContentActivityQuery input, Guid userId) =>
+        GetActivityAsync(input, userId, false);
+
+    public Task<PageResult<UserContentActivityDto>> GetFavoritesAsync(UserContentActivityQuery input, Guid userId) =>
+        GetActivityAsync(input, userId, true);
 
     public async Task AddEventsAsync(RecommendEventBatchInput input, Guid userId)
     {
@@ -122,6 +149,167 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
             EventType = RecommendEventTypes.Hide
         }]
     }, userId);
+
+    private async Task<PageResult<UserContentActivityDto>> GetActivityAsync(
+        UserContentActivityQuery input,
+        Guid userId,
+        bool favorites)
+    {
+        var totalCount = favorites
+            ? (long)await db.Queryable<BlogFavorite>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<ForumTopicFavorite>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<SpaceFavorite>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<VideoFavorite>().CountAsync(x => x.UserId == userId)
+            : (long)await db.Queryable<BlogLike>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<ForumTopicLike>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<SpaceLike>().CountAsync(x => x.UserId == userId) +
+              await db.Queryable<VideoLike>().CountAsync(x => x.UserId == userId);
+
+        var skipLong = (long)(input.PageIndex - 1) * input.PageSize;
+        if (skipLong >= totalCount || skipLong > int.MaxValue)
+        {
+            return new PageResult<UserContentActivityDto>([], totalCount, input.PageIndex, input.PageSize);
+        }
+
+        var skip = (int)skipLong;
+        var rowLimit = (int)Math.Min(skipLong + input.PageSize, int.MaxValue);
+        var rows = favorites
+            ? await GetFavoriteRowsAsync(userId, rowLimit)
+            : await GetLikeRowsAsync(userId, rowLimit);
+        var pageRows = rows
+            .OrderByDescending(x => x.At)
+            .Skip(skip)
+            .Take(input.PageSize)
+            .ToList();
+        var items = await FillActivityItemsAsync(pageRows);
+        return new PageResult<UserContentActivityDto>(items, totalCount, input.PageIndex, input.PageSize);
+    }
+
+    private async Task<List<ActivityRow>> GetLikeRowsAsync(Guid userId, int rowLimit)
+    {
+        var rows = await db.Queryable<BlogLike>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Blog, ContentId = x.PostId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync();
+        rows.AddRange(await db.Queryable<ForumTopicLike>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Forum, ContentId = x.TopicId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        rows.AddRange(await db.Queryable<SpaceLike>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Space, ContentId = x.PostId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        rows.AddRange(await db.Queryable<VideoLike>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Video, ContentId = x.VideoId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        return rows;
+    }
+
+    private async Task<List<ActivityRow>> GetFavoriteRowsAsync(Guid userId, int rowLimit)
+    {
+        var rows = await db.Queryable<BlogFavorite>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Blog, ContentId = x.PostId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync();
+        rows.AddRange(await db.Queryable<ForumTopicFavorite>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Forum, ContentId = x.TopicId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        rows.AddRange(await db.Queryable<SpaceFavorite>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Space, ContentId = x.PostId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        rows.AddRange(await db.Queryable<VideoFavorite>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Video, ContentId = x.VideoId, At = x.CreatedAt })
+            .Take(rowLimit)
+            .ToListAsync());
+        return rows;
+    }
+
+    private async Task<List<UserContentActivityDto>> FillActivityItemsAsync(List<ActivityRow> rows)
+    {
+        if (rows.Count == 0) return [];
+
+        var contentIds = rows.Select(x => x.ContentId).Distinct().ToList();
+        var contentMap = (await db.Queryable<RecommendItem>()
+                .Where(x => contentIds.Contains(x.ContentId))
+                .ToListAsync())
+            .ToDictionary(x => (x.ContentType, x.ContentId));
+        var authorMap = await GetAuthorMapAsync(contentMap.Values.Where(x => x.Enabled).Select(x => x.AuthorId));
+
+        return rows.Select(row =>
+        {
+            if (!contentMap.TryGetValue((row.ContentType, row.ContentId), out var content) || !content.Enabled)
+            {
+                return new UserContentActivityDto
+                {
+                    ContentType = row.ContentType,
+                    ContentId = row.ContentId,
+                    At = row.At,
+                    Available = false
+                };
+            }
+
+            var author = content.AuthorId.HasValue
+                ? authorMap.GetValueOrDefault(content.AuthorId.Value)
+                : null;
+            return new UserContentActivityDto
+            {
+                ContentType = row.ContentType,
+                ContentId = row.ContentId,
+                At = row.At,
+                Available = true,
+                Title = content.Title,
+                Summary = content.Summary,
+                Cover = content.Cover,
+                AuthorId = content.AuthorId,
+                AuthorName = author?.Name,
+                AuthorAvatar = author?.Avatar,
+                PublishedAt = content.PublishedAt
+            };
+        }).ToList();
+    }
+
+    private async Task<Dictionary<Guid, AuthorDisplay>> GetAuthorMapAsync(IEnumerable<Guid?> authorIds)
+    {
+        var ids = authorIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
+        if (ids.Count == 0) return [];
+
+        var users = await db.Queryable<SUser, SUserInfo>((user, info) => new object[]
+            {
+                JoinType.Left, user.Id == info.UserId
+            })
+            .Where((user, info) => ids.Contains(user.Id))
+            .Select((user, info) => new AuthorRow
+            {
+                Id = user.Id,
+                Account = user.Account,
+                Name = info.Name,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        return users.ToDictionary(
+            x => x.Id,
+            x => new AuthorDisplay(x.Nickname ?? x.Name ?? x.Account, x.Avatar));
+    }
 
     private static decimal GetScore(
         RecommendItem item,
@@ -271,4 +459,22 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         public decimal Score { get; init; }
         public string Reason { get; init; } = string.Empty;
     }
+
+    private sealed class ActivityRow
+    {
+        public string ContentType { get; set; } = string.Empty;
+        public Guid ContentId { get; set; }
+        public DateTime At { get; set; }
+    }
+
+    private sealed class AuthorRow
+    {
+        public Guid Id { get; set; }
+        public string Account { get; set; } = string.Empty;
+        public string? Name { get; set; }
+        public string? Nickname { get; set; }
+        public string? Avatar { get; set; }
+    }
+
+    private sealed record AuthorDisplay(string Name, string? Avatar);
 }

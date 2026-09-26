@@ -82,6 +82,8 @@ public sealed class SpaceService(
         {
             post.Liked = await db.Queryable<SpaceLike>()
                 .AnyAsync(x => x.PostId == id && x.UserId == viewerId.Value);
+            post.Favorited = await db.Queryable<SpaceFavorite>()
+                .AnyAsync(x => x.PostId == id && x.UserId == viewerId.Value);
         }
         return post;
     }
@@ -163,7 +165,13 @@ public sealed class SpaceService(
                 .ToList();
             await storageService.SyncRelationsAsync(StorageBizTypes.SpacePostImage, id, imageFileIds, userId);
 
-            await SyncRecommendItemAsync(id, userId, input.Visibility == SpaceVisibility.Public, now);
+            await SyncRecommendItemAsync(
+                id,
+                userId,
+                input.Visibility == SpaceVisibility.Public,
+                now,
+                content,
+                images.FirstOrDefault());
 
             await unitOfWork.CommitAsync();
             return id;
@@ -351,6 +359,45 @@ public sealed class SpaceService(
         }
     }
 
+    public async Task<ToggleSpaceFavoriteDto> ToggleFavoriteAsync(Guid postId, Guid userId)
+    {
+        if (!await CanViewAsync(postId, userId))
+        {
+            throw new UserFriendlyException("动态不存在或无权查看。");
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var exists = await db.Queryable<SpaceFavorite>()
+                .AnyAsync(x => x.PostId == postId && x.UserId == userId);
+            if (exists)
+            {
+                await db.Deleteable<SpaceFavorite>()
+                    .Where(x => x.PostId == postId && x.UserId == userId)
+                    .ExecuteCommandAsync();
+            }
+            else
+            {
+                await db.Insertable(new SpaceFavorite
+                {
+                    PostId = postId,
+                    UserId = userId,
+                    CreatedAt = DateTime.UtcNow
+                }).ExecuteCommandAsync();
+            }
+
+            var count = await db.Queryable<SpaceFavorite>().CountAsync(x => x.PostId == postId);
+            await unitOfWork.CommitAsync();
+            return new ToggleSpaceFavoriteDto { Active = !exists, Count = count };
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
     private async Task<bool> CanViewAsync(Guid postId, Guid? viewerId)
     {
         return await db.Queryable<SpacePost>().AnyAsync(x => x.Id == postId &&
@@ -399,6 +446,7 @@ public sealed class SpaceService(
                 .ExecuteCommandAsync();
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<SpaceFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync(StorageBizTypes.SpacePostImage, postId);
             await db.Deleteable<SpacePost>().Where(x => x.Id == postId).ExecuteCommandAsync();
@@ -411,7 +459,13 @@ public sealed class SpaceService(
         }
     }
 
-    private async Task SyncRecommendItemAsync(Guid postId, Guid authorId, bool enabled, DateTime now)
+    private async Task SyncRecommendItemAsync(
+        Guid postId,
+        Guid authorId,
+        bool enabled,
+        DateTime now,
+        string content,
+        string? cover)
     {
         var item = await db.Queryable<RecommendItem>()
             .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
@@ -436,6 +490,8 @@ public sealed class SpaceService(
                 ContentType = RecommendContentTypes.Space,
                 ContentId = postId,
                 AuthorId = authorId,
+                Summary = BuildRecommendSummary(content),
+                Cover = cover,
                 PublishedAt = now,
                 Enabled = true
             }).ExecuteCommandAsync();
@@ -446,11 +502,20 @@ public sealed class SpaceService(
             .SetColumns(x => new RecommendItem
             {
                 AuthorId = authorId,
+                Summary = BuildRecommendSummary(content),
+                Cover = cover,
                 Enabled = true,
                 UpdatedAt = now
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+    }
+
+    private static string? BuildRecommendSummary(string content)
+    {
+        var value = content.Trim();
+        if (value.Length == 0) return null;
+        return value.Length <= 300 ? value : value[..300];
     }
 
     private static List<Guid> GetCommentTreeIds(List<SpaceComment> comments, Guid rootId)

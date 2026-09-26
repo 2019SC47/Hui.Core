@@ -23,6 +23,7 @@ public class SpacePostDto
 public sealed class SpacePostDetailDto : SpacePostDto
 {
     public bool Liked { get; set; }
+    public bool Favorited { get; set; }
 }
 
 public sealed class SaveSpacePostInput
@@ -56,6 +57,12 @@ public sealed class AddSpaceCommentInput
 }
 
 public sealed class ToggleSpaceLikeDto
+{
+    public bool Active { get; set; }
+    public int Count { get; set; }
+}
+
+public sealed class ToggleSpaceFavoriteDto
 {
     public bool Active { get; set; }
     public int Count { get; set; }

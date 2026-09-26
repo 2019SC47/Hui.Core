@@ -8,7 +8,12 @@ public class SGridLayout
     [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
     [SugarColumn(ColumnName = "user_id")] public Guid UserId { get; set; }
     [SugarColumn(ColumnName = "menu_code")] public string MenuCode { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "layout_key")] public string LayoutKey { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "columns", ColumnDataType = "jsonb")] public string Columns { get; set; } = "[]";
+    [SugarColumn(ColumnName = "grid_key")] public string GridKey { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "scene_key")] public string SceneKey { get; set; } = "DEFAULT";
+    [SugarColumn(ColumnName = "layout_name")] public string LayoutName { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "scope_type")] public string ScopeType { get; set; } = "U";
+    [SugarColumn(ColumnName = "layout_json", ColumnDataType = "jsonb")] public string LayoutJson { get; set; } = "{}";
+    [SugarColumn(ColumnName = "is_public_default")] public bool IsPublicDefault { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "updated_at")] public DateTime UpdatedAt { get; set; }
 }

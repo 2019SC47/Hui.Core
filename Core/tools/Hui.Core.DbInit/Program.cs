@@ -116,7 +116,8 @@ var upgradeScripts = new[]
     "028_report.sql",
     "029_system_resource_config.sql",
     "030_admin_permission_security.sql",
-    "031_system_foundation_finish.sql"
+    "031_system_foundation_finish.sql",
+    "032_grid_layout_full.sql"
 };
 
 var historyTableExists = false;

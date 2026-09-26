@@ -8,6 +8,7 @@
 - [x] 登录、注册、Refresh、内部登录增加按 IP 分钟级限流，参数统一由 `sys_config` 维护。
 - [x] Menu / Org 保存增加下级节点循环校验。
 - [x] `030_admin_permission_security.sql` 已执行到本机 `aster`；同时修正 ExtJS `system.menu -> dyn:SysMenu`。
+- [x] GridLayout 从最小三接口升级为完整模块：个人多方案、我的默认、管理员方案、全局默认、角色列权限；新增 `LAYOUT_ADMINISTRATOR` 固定角色，`032_grid_layout_full.sql` 已应用。
 
 ## 2026-09-26 基础模块收尾
 

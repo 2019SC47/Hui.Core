@@ -487,6 +487,45 @@ let systemMenus: MenuItem[] = [
         sort: 11,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-sys-report',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '举报治理',
+        code: 'system:report',
+        route: '/system/report',
+        component: 'system/report/index',
+        icon: 'Warning',
+        sort: 12,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-login-log',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '登录日志',
+        code: 'system:login-log',
+        route: '/system/login-log',
+        component: 'system/login-log/index',
+        icon: 'Key',
+        sort: 13,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-sys-notification',
+        parentId: 'm-sys',
+        systemCode: 'Admin',
+        name: '系统通知',
+        code: 'system:notification',
+        route: '/system/notification',
+        component: 'system/notification/index',
+        icon: 'Bell',
+        sort: 14,
+        visible: true,
+        enabled: true
       }
     ]
   },

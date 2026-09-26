@@ -11,20 +11,63 @@ namespace Hui.Core.System.Controllers;
 [Route("api/v1/admin/system/grid-layouts")]
 public class GridLayoutController(GridLayoutService service) : AbpControllerBase
 {
-    [HttpGet]
-    public Task<List<GridLayoutDto>> GetListAsync(string menuCode, string? layoutKey = null) =>
-        service.GetListAsync(GetUserId(), menuCode, layoutKey);
+    [HttpGet("context")]
+    public Task<GridLayoutContextDto> GetContextAsync(string menuCode) =>
+        service.GetContextAsync(GetUserId(), menuCode);
 
-    [HttpPost("save")]
-    public Task<Guid> SaveAsync(SaveGridLayoutInput input) => service.SaveAsync(GetUserId(), input);
+    [HttpPost("layouts")]
+    public Task<Guid> CreateAsync(CreateGridLayoutInput input) => service.CreateAsync(GetUserId(), input);
 
-    [HttpDelete]
-    public async Task<IActionResult> DeleteAsync(string menuCode, string layoutKey)
+    [HttpPut("layouts/{layoutCode:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid layoutCode, UpdateGridLayoutInput input)
     {
-        if (await service.DeleteAsync(GetUserId(), menuCode, layoutKey) == 0)
-        {
-            return Problem(statusCode: StatusCodes.Status404NotFound, title: "还没有保存过该表格的列布局。");
-        }
+        await service.UpdateAsync(GetUserId(), layoutCode, input);
+        return NoContent();
+    }
+
+    [HttpDelete("layouts/{layoutCode:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid layoutCode)
+    {
+        await service.DeleteAsync(GetUserId(), layoutCode);
+        return NoContent();
+    }
+
+    [HttpPost("preferred")]
+    public async Task<IActionResult> SetPreferredAsync(SetGridLayoutPointerInput input)
+    {
+        await service.SetPreferredAsync(GetUserId(), input);
+        return NoContent();
+    }
+
+    [HttpDelete("preferred")]
+    public async Task<IActionResult> ClearPreferredAsync(string menuCode, string gridKey, string? sceneKey = null)
+    {
+        await service.ClearPreferredAsync(GetUserId(), menuCode, gridKey, sceneKey);
+        return NoContent();
+    }
+
+    [HttpPost("public-default")]
+    public async Task<IActionResult> SetPublicDefaultAsync(SetGridLayoutPointerInput input)
+    {
+        await service.SetPublicDefaultAsync(GetUserId(), input);
+        return NoContent();
+    }
+
+    [HttpDelete("public-default")]
+    public async Task<IActionResult> ClearPublicDefaultAsync(string menuCode, string gridKey, string? sceneKey = null)
+    {
+        await service.ClearPublicDefaultAsync(GetUserId(), menuCode, gridKey, sceneKey);
+        return NoContent();
+    }
+
+    [HttpGet("column-perms")]
+    public Task<GridColumnPermConfigDto> GetColumnPermsAsync(string menuCode, string gridKey, string? sceneKey = null) =>
+        service.GetColumnPermsAsync(menuCode, gridKey, sceneKey);
+
+    [HttpPost("column-perms")]
+    public async Task<IActionResult> SaveColumnPermsAsync(SaveGridColumnPermInput input)
+    {
+        await service.SaveColumnPermsAsync(GetUserId(), input);
         return NoContent();
     }
 

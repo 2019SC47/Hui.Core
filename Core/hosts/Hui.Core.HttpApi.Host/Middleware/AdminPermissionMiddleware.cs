@@ -53,12 +53,15 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
 
     private static bool IsBootstrapEndpoint(HttpContext context)
     {
+        if (context.Request.Path.StartsWithSegments("/api/v1/admin/system/grid-layouts", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
         if (!HttpMethods.IsGet(context.Request.Method)) return false;
         var path = context.Request.Path.Value ?? string.Empty;
         return path.Equals("/api/v1/admin/system/menus/systems", StringComparison.OrdinalIgnoreCase) ||
                path.Equals("/api/v1/admin/system/menus/my-tree", StringComparison.OrdinalIgnoreCase) ||
-               path.Equals("/api/v1/admin/system/menus/my-permissions", StringComparison.OrdinalIgnoreCase) ||
-               path.StartsWith("/api/v1/admin/system/grid-layouts", StringComparison.OrdinalIgnoreCase);
+               path.Equals("/api/v1/admin/system/menus/my-permissions", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsAdministratorSetupEndpoint(PathString path) =>

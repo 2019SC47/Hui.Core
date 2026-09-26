@@ -113,13 +113,17 @@ Workflow 当前暂停，管理端 Workflow 路由暂不纳入本轮全局动态�
 
 ## Grid 列布局
 
-ExtJS 管理端列布局只做“一人一表一布局”，不做方案集、公共方案和列权限：
+Grid 布局使用 `menuCode + gridKey + sceneKey` 定位表格场景，支持个人多方案、我的默认、管理员方案、全局默认和角色列权限。
 
-- `GET /api/v1/admin/system/grid-layouts?menuCode=&layoutKey=`：读取当前用户布局。`layoutKey` 可不传，用于一次读取当前菜单全部布局。
-- `POST /api/v1/admin/system/grid-layouts/save`：按 `userId + menuCode + layoutKey` 保存或覆盖。
-- `DELETE /api/v1/admin/system/grid-layouts?menuCode=&layoutKey=`：删除当前用户布局。
+- `GET /api/v1/admin/system/grid-layouts/context?menuCode=`：一次返回当前菜单的可见方案、默认指向、适用列权限和 `isLayoutAdmin`。
+- `POST /api/v1/admin/system/grid-layouts/layouts`：创建个人或管理员方案。
+- `PUT /api/v1/admin/system/grid-layouts/layouts/{layoutCode}`：修改名称和/或布局 JSON。
+- `DELETE /api/v1/admin/system/grid-layouts/layouts/{layoutCode}`：删除方案。
+- `POST / DELETE /api/v1/admin/system/grid-layouts/preferred`：维护当前用户默认方案。
+- `POST / DELETE /api/v1/admin/system/grid-layouts/public-default`：布局管理员维护全局默认方案。
+- `GET / POST /api/v1/admin/system/grid-layouts/column-perms`：读取和保存角色×列权限；保留角色 `*` 表示全局列显示限制。
 
-`columns` 必须是 JSON 数组，Core 只保存原文，不解析列属性。接口永远使用当前 JWT 用户，不接受代他人读写的 `userId`。
+个人方案每个表格场景最多 5 套。布局 JSON 固定 `schemaVersion=1`，且至少保留一个可见数据列。普通内部用户可维护自己的个人方案；`ADMINISTRATOR / LAYOUT_ADMINISTRATOR` 可维护管理员方案、全局默认和列权限。
 
 ## 登录与 Token
 
@@ -152,16 +156,6 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 - `birthday`：不能晚于当天。
 
 空白字符串保存时统一转为 `null`。
-
-## Grid 列布局
-
-内部管理端的 Grid 列布局按当前登录用户隔离。第一版只做“一人一表一布局”，不做多方案、公共方案和列权限。
-
-- `GET /api/v1/admin/system/grid-layouts?menuCode=...&layoutKey=...`：读取当前用户布局；`layoutKey` 可不传，此时返回该菜单下全部布局。
-- `POST /api/v1/admin/system/grid-layouts/save`：按 `userId + menuCode + layoutKey` 保存或覆盖。
-- `DELETE /api/v1/admin/system/grid-layouts?menuCode=...&layoutKey=...`：删除当前用户布局，前端恢复代码默认布局。
-- `columns` 必须是 JSON 数组，Core 只负责持久化，不解析列属性。
-- 用户身份只从 JWT 获取，不接受客户端传入 `userId`。
 
 ## Blog 我的文章
 

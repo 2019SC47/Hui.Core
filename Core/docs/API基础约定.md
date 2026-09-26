@@ -203,6 +203,16 @@ Steam Catalog 的 `price_change_number` 只是变化标记，不作为实际价�
 - `GET /api/v1/recommend/home`：首页推荐流。item 保留 `contentType / contentId / reason`，并直接返回 `title / summary / cover / authorId / authorName / authorAvatar / publishedAt`，客户端不再按内容类型逐条查详情。
 - `GET /api/v1/me/likes`：跨 Blog / Forum / Space / Video 分页查询当前用户点赞记录，按操作时间倒序。
 - `GET /api/v1/me/favorites`：跨 Blog / Forum / Space / Video 分页查询当前用户收藏记录，按操作时间倒序。
+- `GET /api/v1/me/favorite-folders`：当前用户收藏夹列表。
+- `POST /api/v1/me/favorite-folders`：新建收藏夹。
+- `PUT / DELETE /api/v1/me/favorite-folders/{id}`：修改、删除收藏夹。
+- `GET /api/v1/me/favorite-folders/{id}/items`：收藏夹内容分页。
+- `POST /api/v1/me/favorite-folders/{id}/items`：把已收藏内容加入收藏夹。
+- `DELETE /api/v1/me/favorite-folders/{id}/items/{contentType}/{contentId}`：从收藏夹移除内容，不取消原业务收藏。
+- `GET /api/v1/me/replies`：聚合当前用户在 Blog / Forum / Space / Video 发出的回复，支持 `contentType` 筛选。
+- `GET /api/v1/me/replies/counts`：回复总数和各内容类型数量。
+
+收藏夹只做分组，不替换 Blog / Forum / Space / Video 原有收藏关系。同一内容可进入多个收藏夹；取消原业务收藏时，同步清理当前用户该内容的全部收藏夹归属。`contentType` 当前支持 `blog / forum / space / video`。
 
 个人记录 item 统一返回 `contentType / contentId / at / available` 和内容摘要字段。内容已下架、隐藏或推荐索引已失效时，`available=false`，此时不返回旧标题、封面和作者展示信息。
 

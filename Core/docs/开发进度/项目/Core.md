@@ -17,6 +17,7 @@
 - [x] Chat 补批量邀请、踢人和当前成员群昵称维护。
 - [x] Forum 版块补订阅、今日主题数和最后回复时间；`040_forum_board_subscribe.sql` 已应用。
 - [x] Recommend 首页补齐展示摘要与作者信息；新增跨模块“我的点赞 / 我的收藏”，Space 补收藏，Video 接推荐索引；`042_recommend_display_activity.sql` 已应用。
+- [x] Web 收藏夹 CRUD、收藏夹内容分页、跨模块我的回复聚合；`043_favorite_folder_user_replies.sql` 已应用。
 
 ## 2026-09-26 基础模块收尾
 

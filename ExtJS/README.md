@@ -132,6 +132,29 @@ Core 只按原文存 jsonb，不解析内部结构；`id` 由前端 `GridLayoutM
 - `sceneKey` 缺省双方都是大写 `DEFAULT`；`layoutJson` 要求 `schemaVersion=1` 且**至少一个 `hidden:false`**。
 - 列权限的"共同可见列"校验按**本次提交里出现的角色**算，所以轻量入口（只提交 `*` 层）不会牵连角色行。
 
+内容治理与举报（Core 管理端，除 reports 外路由不在 `admin/system` 下；契约桩 51 条断言 + 页面逐张实测）：
+
+```
+GET    {baseUrl}admin/system/reports?pageIndex=&pageSize=&targetType=&status=&reporterUserId=
+  200: PageResult { items: ReportDto[], totalCount, pageIndex, pageSize }，服务端按 createdAt 倒序
+PUT    {baseUrl}admin/system/reports/{id}/handle      body { status: 1|2, result? } → 204
+  400: 不支持的举报处理状态。/ 举报不存在或已处理。（只改待处理行，重复提交会被挡）
+GET    {baseUrl}admin/blog/posts?keyword=&authorId=&status=     → PageResult，keyword 命中标题/摘要，**不返回作者名**
+PUT    {baseUrl}admin/blog/posts/{id}/status          body { status: 0|1|2 } → 200 空 body
+DELETE {baseUrl}admin/blog/posts/{id}                 → 204，级联清评论
+GET    {baseUrl}admin/blog/comments?postId=           → 裸数组无分页；DELETE comments/{id} 连子树并回算 CommentCount
+GET    {baseUrl}admin/forum/topics?boardId=&authorId=&status=&keyword=  → PageResult，status 只有 1/2/3
+PUT    {baseUrl}admin/forum/topics/{id}               body { status, isTop, isEssence } **三字段一体** → 200 空 body
+GET    {baseUrl}admin/space/posts?userId=&visibility=&keyword=  → PageResult，keyword 命中正文；该模块管理端只有删除
+GET    {baseUrl}admin/social/friends?userId=                    → PageResult，服务端已把双方姓名解好
+GET    {baseUrl}admin/social/requests?status=&userId=           → 同上，userId 命中发起方或接收方；管理端只读
+DELETE {baseUrl}admin/social/friends?userId=&friendId=          → 204，双向解除
+```
+
+状态常量**各模块自己一套，不要复用**：`BlogPostStatus` 0 草稿/1 已发布/2 已隐藏、
+`ForumTopicStatus` 1 已发布/2 已隐藏/3 已关闭（**没有 0**）、`SpaceVisibility` 0 公开/1 仅自己/2 好友可见、
+`FriendRequestStatus` 0 待处理/1 已接受/2 已拒绝、`ReportStatuses` 0 待处理/1 已处理/2 不予处理。
+
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 
 业务页写法（参照 `ERP_A/WEBAPP/Pages/Mw/**/query.js`，`sys/Org` 已按此收敛为单文件）：
@@ -234,6 +257,7 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 | `Hui.component.PagingBar` | 中文分页栏 + 每页条数 | Ext 7 本地数据必须配 `pageSize` + `proxy:{type:'memory',enablePaging:true}` 才会按 `start/limit` 切片 |
 | `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
 | `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
+| `Hui.util.UserNames` | 把 userId 显示成姓名 + 查询条的用户下拉 | 内容治理几张表服务端不 join 作者名（Core 事实），必须前端映射；`combo()` **返回组件实例**，返回配置对象会让页面拿到的变量没有 `getValue`，`beforeload` 抛错后列表一条请求都不发 |
 | `Hui.util.GridLayoutManager` + `Hui.plugin.GridLayout` | 列布局模块（`ptype: 'pLayout'`），移植 ERP_A 同名片段 | 引擎管列身份与方案 json，插件管生命周期/列头菜单/编辑守卫。入口是**点击列头右端下拉触发器**（`.x-column-header-trigger`），菜单里出「布局：当前方案」和「保存布局」两个子菜单；`menuCode` 在 `init` 时取不到父组件，必须放到 `afterrender` 解析 |
 
 主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
@@ -274,9 +298,13 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 列布局套整个不生效，只弹一句"列布局加载失败" | 插件 `init` 时组件树还没挂好，`grid.up('panel')` 取不到页签的 `menuCode`，`Ext.raise` 又发生在动态页工厂的回调里，异常被 `loadScript` 吞掉，页签只剩空白；身份解析要挪到 `afterrender` |
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 | 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
+| 列表页点了"搜索"一条请求都不发，也没有报错 | 公共件返回**配置对象**却被页面当组件实例用（`Hui.util.UserNames.combo()` 早期写法）：`GetSearch()` 里 `getValue` 不存在 → `store` 的 `beforeload` 抛错静默中止加载，Ext 既不弹错也不发请求。工厂方法要么返回实例，要么命名成 `xxxConfig` |
 
 未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**真实 Host 联调**（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
-双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
+双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源、举报治理，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。
+内容治理第一批已接四张：`content/Blog`、`content/Forum`、`content/Space`、`content/Social`（路由在 `admin/blog` 等模块前缀下）。
+尚未接：Blog 标签与论坛版块/版主维护（配置类页面，第二批）、`mall / members / video / podcast / games / storage / workflow / chat` 各模块管理端、
+系统通知（Core 管理端只有发送口，查不到发过的记录，等接口补齐再做）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

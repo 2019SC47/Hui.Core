@@ -39,12 +39,11 @@ Ext.define('Hui.util.UserNames', {
     },
 
     /**
-     * 查询条用的用户下拉：本地过滤，绑定后由 fillCombo 灌数据
-     * @param {Object} config 覆盖默认配置，通常只给 name/fieldLabel/width/emptyText
+     * 查询条用的用户下拉（返回组件实例，页面直接塞进 items）：本地过滤，数据由 fillCombo 灌
+     * @param {Object} config 覆盖默认配置，通常只给 name/width/emptyText
      */
     combo: function (config) {
-        return Ext.apply({
-            xtype: 'combobox',
+        return Ext.create('Ext.form.field.ComboBox', Ext.apply({
             editable: true,
             forceSelection: true,
             queryMode: 'local',
@@ -58,7 +57,7 @@ Ext.define('Hui.util.UserNames', {
                 fields: ['value', 'text'],
                 data: []
             }
-        }, config || {});
+        }, config || {}));
     },
 
     //下拉数据只装一次，多个下拉共用同一份记录

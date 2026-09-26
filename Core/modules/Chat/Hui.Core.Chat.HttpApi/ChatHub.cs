@@ -15,10 +15,12 @@ public class ChatHub : Hub
         this.presence = presence;
     }
 
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
-        presence.Connected(GetUserId(), Context.ConnectionId);
-        return base.OnConnectedAsync();
+        var userId = GetUserId();
+        presence.Connected(userId, Context.ConnectionId);
+        await Groups.AddToGroupAsync(Context.ConnectionId, GetUserGroup(userId));
+        await base.OnConnectedAsync();
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)
@@ -42,6 +44,7 @@ public class ChatHub : Hub
     }
 
     internal static string GetGroup(Guid sessionId) => $"chat:{sessionId:N}";
+    internal static string GetUserGroup(Guid userId) => $"chat-user:{userId:N}";
 
     private Guid GetUserId()
     {

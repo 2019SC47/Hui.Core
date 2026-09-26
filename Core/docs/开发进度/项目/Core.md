@@ -22,6 +22,7 @@
 - [x] Web 收藏夹 CRUD、收藏夹内容分页、跨模块我的回复聚合；`043_favorite_folder_user_replies.sql` 已应用。
 - [x] 浏览历史读取：复用 Recommend `view / dwell` 事件，按内容去重并返回最近访问时间，无新增表。
 - [x] Web 草稿箱聚合：统一读取 Blog / Video 草稿和分类数量；保存、删除、继续编辑继续走原模块接口。
+- [x] Chat SignalR 服务端链路补齐：连接自动加入用户组，消息继续向会话组推送 `MessageCreated`，同时向全部会话成员推送 `SessionChanged(sessionId)`，用于未读数和会话列表实时刷新；Chat HttpApi 编译 0 警告 0 错误。
 
 ## 2026-09-26 基础模块收尾
 
@@ -103,6 +104,9 @@
 - System：新增 `sys_grid_layout` 与最小三接口，按当前用户保存 ExtJS Grid 列顺序/宽度/显隐 JSON，不做多方案与列权限。
 - System：新增 `system.cleanup`，每天清理过期 Refresh Token、旧操作日志和旧登录日志；日志保留天数走 `sys_config`。
 - DbInit：新增 `sys_schema_migration` 执行历史。老库已建立 28 条 baseline，031 已执行；再次运行 DbInit 显示 `No pending database scripts`。`024_workflow.sql` 已从自动升级链移除。
+- Chat：SignalR 除会话内 `MessageCreated` 外，新增用户级 `SessionChanged(sessionId)`；用户不在聊天页时也能实时刷新最后消息、未读数和会话排序。
+- Mall：新增 `MallOrderExpireJob`，复用现有 Job/Quartz。每次最多关闭 200 条超过 `ExpireAt` 且仍未支付的订单，并同步释放 SKU 锁定库存；`047_mall_order_expire_job.sql` 默认每分钟执行一次。
+- 当前环境再次遇到已知 NuGet assets `path1` 问题，Mall Application 无法完成 restore/build，`047` 也因此未通过 DbInit 执行；代码 Diff 检查已通过，待环境恢复后补验证与落库。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

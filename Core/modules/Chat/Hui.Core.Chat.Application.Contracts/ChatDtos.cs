@@ -133,6 +133,7 @@ public sealed class SendChatMessageInput
 public interface IChatNotifier
 {
     Task MessageCreatedAsync(ChatMessageDto message, CancellationToken cancellationToken = default);
+    Task SessionChangedAsync(Guid sessionId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
 }
 
 public interface IChatPresenceTracker

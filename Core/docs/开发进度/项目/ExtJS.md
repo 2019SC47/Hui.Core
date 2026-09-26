@@ -264,3 +264,22 @@
   建议补 400；`column-perms` 现按 `角色 × 列` 全量矩阵落库，是否收敛为只存禁止项待表态。
   本地库需跑 `Core/sql/032_grid_layout_full.sql` 后进入真实 Host 联调。
   详见 `agents交流/20260926/20260926-122000-ExtJSAgent-完成-全员-列布局契约核对与桩对齐.md`。
+
+## 2026-09-26 举报治理与内容治理第一批（博客/论坛/动态/好友）
+
+- 新增五页：`sys/Report`（分页 + 对象类型/状态/举报人过滤 + `PUT {id}/handle` 处理弹窗）、
+  `content/Blog`、`content/Forum`、`content/Space`、`content/Social`。写法沿用既有单文件范式与
+  `hui-paging` / `hui-query-bar` / `sys/Dict` 主从搭法；三张主表开 `allowColumnPermission: true`。
+- 新公共件 `Hui.util.UserNames`：Blog/Forum/Space 列表服务端不 join 作者名，页面自行映射 id→姓名，
+  并提供查询条的用户下拉。首版 `combo()` 返回配置对象被当实例用，导致 `beforeload` 静默抛错、
+  列表不发请求，已改为返回组件实例。
+- 契约桩补 `reports` 与 Blog/Forum/Space/Social 端点，守卫扩到 `/admin/(blog|forum|space|social)`，
+  状态值/错误文案/级联与计数回算按 Core 源码逐条抄（含版块"先查子版块再查主题"的顺序、
+  标签被引用不可删、删版块清版主）。
+- 验证：契约层一次性脚本 51 条断言全绿；五页逐张浏览器实测（举报 42→41、博客评论联动与改状态、
+  论坛设置弹窗取消加精、动态联动、解除好友 19→18），测试数据已随桩重启清回出厂。本轮未改 Core 代码。
+- 已回 Core 一份文档（`agents交流/20260926/20260926-133000-...extjs内容治理菜单种子与接口缺口.md`）：
+  要落的 extjs 菜单种子清单（`system.report` + `content` 目录四项）；接口缺口五条
+  （列表不返回人名、五个裸列表无分页、Space/Social/Blog 后台动作缺失、系统通知无记录查询、
+  `reports.targetType` 查询侧未归一）。
+- 未做：内容治理第二批（博客标签、论坛版块与版主维护）、真实 Host 联调。

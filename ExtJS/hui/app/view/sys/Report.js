@@ -13,7 +13,6 @@ Ext.define('Hui.view.sys.Report', {
     bodyPadding: 0,
 
     requires: [
-        'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Hui.util.UserNames',
@@ -195,8 +194,8 @@ Ext.define('Hui.view.sys.Report', {
                 dataIndex: 'status',
                 width: 90,
                 renderer: function (value) {
-                    return '<span class="hui-tag ' + (value === 0 ? 'hui-tag-warn">待处理' :
-                        value === 1 ? 'hui-tag-ok">已处理' : 'hui-tag-off">不予处理') + '</span>';
+                    return '<span class="hui-tag ' + (value === 0 ? 'hui-tag-warn' : value === 1 ? 'hui-tag-ok' : 'hui-tag-off') +
+                        '">' + statusText[value] + '</span>';
                 }
             }, {
                 text: '处理结果',

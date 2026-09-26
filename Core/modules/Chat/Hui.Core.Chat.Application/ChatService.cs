@@ -524,6 +524,11 @@ public sealed class ChatService(
 
         var dto = (await FillMessageUsersAsync([message]))[0];
         await notifier.MessageCreatedAsync(dto);
+        var memberIds = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId)
+            .Select(x => x.UserId)
+            .ToListAsync();
+        await notifier.SessionChangedAsync(sessionId, memberIds);
         return dto;
     }
 

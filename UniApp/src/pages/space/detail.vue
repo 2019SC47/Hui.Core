@@ -81,6 +81,7 @@
           </view>
           <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
           <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggleLike" />
+          <state-icon name="collect" :active="post.favorited" :count="favoriteCount" @tap="toggleFavorite" />
         </view>
 
         <view v-if="inputFocused" class="composer">
@@ -122,6 +123,7 @@ import {
   deletePost,
   getPost,
   listComments,
+  toggleFavorite as requestFavorite,
   toggleLike as requestLike,
   type SpaceComment,
   type SpacePostDetail,
@@ -158,6 +160,8 @@ const inputFocused = ref(false);
 const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<SpaceComment | null>(null);
+/** 详情接口只给 `favorited` 不给收藏数，所以收藏数在用户点过一次之后才显示。 */
+const favoriteCount = ref<number>();
 
 /** 「是否本人」只用于界面入口，权限仍由服务端判定。 */
 function isMine(userId?: string): boolean {
@@ -200,6 +204,7 @@ function ensureUsers(): void {
 
 async function loadAll(): Promise<void> {
   state.value = 'loading';
+  favoriteCount.value = undefined;
   try {
     post.value = await getPost(postId.value);
     await loadComments(true);
@@ -260,6 +265,21 @@ async function toggleLike(): Promise<void> {
     const result = await requestLike(postId.value);
     post.value.liked = result.active;
     post.value.likeCount = result.count;
+  } catch (error) {
+    toastError(error, '操作失败');
+  }
+}
+
+async function toggleFavorite(): Promise<void> {
+  if (!requireLogin() || !post.value) {
+    return;
+  }
+
+  try {
+    const result = await requestFavorite(postId.value);
+    post.value.favorited = result.active;
+    favoriteCount.value = result.count;
+    showToast(result.active ? '已收藏' : '已取消收藏', 'success');
   } catch (error) {
     toastError(error, '操作失败');
   }

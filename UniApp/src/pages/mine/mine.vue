@@ -49,6 +49,16 @@
         <text class="nav__text">我的动态</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goActivity('likes')">
+        <view class="hui-icon nav__icon hui-icon--like" />
+        <text class="nav__text">我的点赞</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goActivity('favorites')">
+        <view class="hui-icon nav__icon hui-icon--collect" />
+        <text class="nav__text">我的收藏</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goBoards">
         <view class="hui-icon nav__icon hui-icon--forum" />
         <text class="nav__text">论坛专区</text>
@@ -76,6 +86,11 @@
       <view class="nav__row" hover-class="hui-press" @tap="goFindUsers">
         <view class="hui-icon nav__icon hui-icon--user-add" />
         <text class="nav__text">发现用户</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goDiscover">
+        <view class="hui-icon nav__icon hui-icon--hot" />
+        <text class="nav__text">推荐内容</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goBlocks">
@@ -336,6 +351,19 @@ function goFriendRequests(): void {
 function goFindUsers(): void {
   if (requireLogin()) {
     navigateTo('/pages/social/find');
+  }
+}
+
+function goDiscover(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/discover/index');
+  }
+}
+
+/** `kind` 只决定初始页签，页面内切换不再回传，所以入口拼在 query 上。 */
+function goActivity(kind: 'likes' | 'favorites'): void {
+  if (requireLogin()) {
+    navigateTo(`/pages/me/activity?kind=${kind}`);
   }
 }
 

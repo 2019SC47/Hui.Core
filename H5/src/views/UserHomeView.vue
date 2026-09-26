@@ -3,17 +3,24 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
+import * as blogApi from '@/api/modules/blog';
+import * as chatApi from '@/api/modules/chat';
 import * as forumApi from '@/api/modules/forum';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
 import AuthorLine from '@/components/AuthorLine.vue';
+import BlogPostCard from '@/components/BlogPostCard.vue';
 import PostCard from '@/components/PostCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
+import UserHomeHeader from '@/components/UserHomeHeader.vue';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
+import { useProfileStore } from '@/stores/profile';
+import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
+import type { FollowStateDto } from '@/types/social';
 import type { SpacePostDto } from '@/types/space';
 
 const route = useRoute();
@@ -21,16 +28,38 @@ const router = useRouter();
 const requireLogin = useRequireLogin();
 const auth = useAuthStore();
 const authors = useAuthorStore();
+const profileStore = useProfileStore();
 
 const userId = route.params.userId as string;
-const activeTab = ref(0);
+/** 老项目 space 的页签含博客与动态；我的页面的入口用 ?tab= 深链 */
+const activeTab = ref(route.query.tab === 'topics' ? 1 : route.query.tab === 'blogs' ? 2 : 0);
 const stats = ref<{ followingCount: number; followerCount: number } | null>(null);
-const following = ref(false);
+const followState = ref<FollowStateDto | null>(null);
 const followBusy = ref(false);
+const chatBusy = ref(false);
 
 const isMe = computed(() => auth.userId === userId);
 const author = computed(() => authors.pick(userId));
 const displayName = computed(() => author.value?.nickname || author.value?.account || '社区用户');
+
+/** 老项目 space 首页有三级关注文案：互相关注 / 已关注 / 被关注 / 关注 */
+const following = computed(() => followState.value?.isFollowing ?? false);
+const followedBy = computed(() => followState.value?.isFollowedBy ?? false);
+const followText = computed(() => {
+  if (following.value && followedBy.value) {
+    return '互相关注';
+  }
+  if (following.value) {
+    return '已关注';
+  }
+  if (followedBy.value) {
+    return '被关注';
+  }
+  return '关注';
+});
+
+/** Core 只在 /profile 返回 bio，他人主页没有公开简介字段，因此签名行只对本人出现 */
+const remark = computed(() => (isMe.value ? profileStore.profile?.bio?.trim() ?? '' : ''));
 
 const posts = usePagedList<SpacePostDto>((pageIndex, pageSize) =>
   spaceApi.getPosts({ pageIndex, pageSize, userId }),
@@ -38,23 +67,49 @@ const posts = usePagedList<SpacePostDto>((pageIndex, pageSize) =>
 const topics = usePagedList<ForumTopicDto>((pageIndex, pageSize) =>
   forumApi.getTopics({ pageIndex, pageSize, authorId: userId }),
 );
+const blogs = usePagedList<BlogPostDto>((pageIndex, pageSize) =>
+  blogApi.getPosts({ pageIndex, pageSize, authorId: userId }),
+);
+
+/** 主题与博客接口只给 userId，作者昵称头像要靠批量用户接口补齐 */
+watch(
+  () => [topics.items.value, blogs.items.value] as const,
+  ([topicList, blogList]) => {
+    void authors
+      .ensure([
+        ...topicList.map((topic) => topic.authorId),
+        ...blogList.map((post) => post.authorId),
+      ])
+      .catch(() => undefined);
+  },
+  { deep: true },
+);
 
 onMounted(async () => {
   void authors.ensure([userId]).catch(() => undefined);
   stats.value = await socialApi.getFollowStats(userId).catch(() => null);
+  if (isMe.value && auth.isLogin) {
+    void profileStore.load().catch(() => undefined);
+  }
   // follow-state 需登录，匿名浏览主页时不请求，避免被 401 刷新流程打断
   if (!isMe.value && auth.isLogin) {
-    const state = await socialApi.getFollowState(userId).catch(() => null);
-    following.value = state?.isFollowing ?? false;
+    followState.value = await socialApi.getFollowState(userId).catch(() => null);
   }
   void posts.reload();
+  ensureTabLoaded(activeTab.value);
 });
 
-watch(activeTab, (tab) => {
+/** 主题与博客只在切到页签或深链进入时才请求 */
+function ensureTabLoaded(tab: number) {
   if (tab === 1 && !topics.loaded.value) {
     void topics.reload();
   }
-});
+  if (tab === 2 && !blogs.loaded.value) {
+    void blogs.reload();
+  }
+}
+
+watch(activeTab, ensureTabLoaded);
 
 async function toggleFollow() {
   if (followBusy.value || !requireLogin()) {
@@ -64,16 +119,31 @@ async function toggleFollow() {
   try {
     if (following.value) {
       await socialApi.unfollow(userId);
-      following.value = false;
       showToast('已取消关注');
     } else {
       await socialApi.follow(userId);
-      following.value = true;
       showToast('已关注');
     }
-    stats.value = await socialApi.getFollowStats(userId);
+    // Core 没有 Toggle 与单向查询，操作后重新读关注关系与计数
+    followState.value = await socialApi.getFollowState(userId).catch(() => followState.value);
+    stats.value = await socialApi.getFollowStats(userId).catch(() => stats.value);
   } finally {
     followBusy.value = false;
+  }
+}
+
+async function openChat() {
+  if (chatBusy.value || !requireLogin()) {
+    return;
+  }
+  chatBusy.value = true;
+  try {
+    const sessionId = await chatApi.createPrivate(userId);
+    void router.push({ name: 'chat-detail', params: { sessionId } });
+  } catch {
+    // 失败提示由 http 拦截器统一 toast
+  } finally {
+    chatBusy.value = false;
   }
 }
 
@@ -90,111 +160,108 @@ function openFollowList(type: 'following' | 'followers') {
     <van-nav-bar class="nav-overlay" title="个人主页" left-arrow fixed />
     <header class="cover cover--nav user-cover" />
 
-    <section class="sheet user-sheet">
-      <div class="user-avatar">
-        <van-image
-          v-if="author?.avatar"
-          class="avatar-ring"
-          round
-          width="64"
-          height="64"
-          :src="author.avatar"
-          fit="cover"
-        />
-        <span v-else class="avatar-fb avatar-ring user-avatar-fallback">
-          {{ displayName.slice(0, 1) }}
-        </span>
-      </div>
-
-      <header class="user-head">
-        <div class="user-info">
-          <h1 class="user-name">{{ displayName }}</h1>
-          <span class="chip user-account">{{ author?.account ? `@${author.account}` : '用户' }}</span>
-        </div>
-        <van-button
-          v-if="!isMe"
-          class="user-follow"
-          round
-          :type="following ? 'default' : 'primary'"
-          :loading="followBusy"
-          @click="toggleFollow"
-        >
-          {{ following ? '已关注' : '关注' }}
-        </van-button>
-      </header>
-
-      <div v-if="stats" class="stat-row user-stats">
-        <button type="button" class="stat" @click="openFollowList('following')">
-          <b class="num">{{ stats.followingCount }}</b>
-          关注
-        </button>
-        <button type="button" class="stat" @click="openFollowList('followers')">
-          <b class="num">{{ stats.followerCount }}</b>
-          粉丝
-        </button>
-      </div>
-    </section>
+    <UserHomeHeader
+      :display-name="displayName"
+      :account="author?.account ?? ''"
+      :user-id="userId"
+      :avatar="author?.avatar ?? ''"
+      :following-count="stats?.followingCount ?? null"
+      :follower-count="stats?.followerCount ?? null"
+      :post-count="posts.loaded.value ? posts.totalCount.value : null"
+      :remark="remark"
+      :is-me="isMe"
+      :is-following="following"
+      :follow-text="followText"
+      :follow-busy="followBusy"
+      :chat-busy="chatBusy"
+      @toggle-follow="toggleFollow"
+      @open-chat="openChat"
+      @open-follow-list="openFollowList"
+    />
 
     <main class="user-main">
       <van-tabs v-model:active="activeTab" shrink line-width="20">
         <van-tab title="动态" />
         <van-tab title="主题" />
+        <van-tab title="文章" />
       </van-tabs>
 
       <div class="user-body">
-      <template v-if="activeTab === 0">
-        <StateBlock
-          :loading="!posts.loaded.value && !posts.error.value"
-          :error="posts.error.value && !posts.items.value.length"
-          :empty="posts.loaded.value && !posts.error.value && posts.items.value.length === 0"
-          empty-text="还没有发布过动态"
-          @retry="posts.reload"
-        >
-          <van-list
-            v-model:loading="posts.loading.value"
-            v-model:error="posts.error.value"
-            class="card-list"
-            :immediate-check="false"
-            :finished="posts.finished.value"
-            error-text="加载失败，点击重试"
-            finished-text="没有更多了"
-            @load="posts.load"
+        <template v-if="activeTab === 0">
+          <StateBlock
+            :loading="!posts.loaded.value && !posts.error.value"
+            :error="posts.error.value && !posts.items.value.length"
+            :empty="posts.loaded.value && !posts.error.value && posts.items.value.length === 0"
+            empty-text="还没有发布过动态"
+            @retry="posts.reload"
           >
-            <PostCard v-for="post in posts.items.value" :key="post.id" :post="post" />
-          </van-list>
-        </StateBlock>
-      </template>
-
-      <template v-else>
-        <StateBlock
-          :loading="!topics.loaded.value && !topics.error.value"
-          :error="topics.error.value && !topics.items.value.length"
-          :empty="topics.loaded.value && !topics.error.value && topics.items.value.length === 0"
-          empty-text="还没有发布过主题"
-          @retry="topics.reload"
-        >
-          <van-list
-            v-model:loading="topics.loading.value"
-            v-model:error="topics.error.value"
-            class="card-list"
-            :immediate-check="false"
-            :finished="topics.finished.value"
-            error-text="加载失败，点击重试"
-            finished-text="没有更多了"
-            @load="topics.load"
-          >
-            <router-link
-              v-for="topic in topics.items.value"
-              :key="topic.id"
-              class="user-topic-card card"
-              :to="{ name: 'topic-detail', params: { id: topic.id } }"
+            <van-list
+              v-model:loading="posts.loading.value"
+              v-model:error="posts.error.value"
+              class="card-list"
+              :immediate-check="false"
+              :finished="posts.finished.value"
+              error-text="加载失败，点击重试"
+              finished-text="没有更多了"
+              @load="posts.load"
             >
-              <h2 class="user-topic-title">{{ topic.title }}</h2>
-              <AuthorLine :user-id="topic.authorId" :created-at="topic.createdAt" :link="false" />
-            </router-link>
-          </van-list>
-        </StateBlock>
-      </template>
+              <PostCard v-for="post in posts.items.value" :key="post.id" :post="post" />
+            </van-list>
+          </StateBlock>
+        </template>
+
+        <template v-else-if="activeTab === 1">
+          <StateBlock
+            :loading="!topics.loaded.value && !topics.error.value"
+            :error="topics.error.value && !topics.items.value.length"
+            :empty="topics.loaded.value && !topics.error.value && topics.items.value.length === 0"
+            empty-text="还没有发布过主题"
+            @retry="topics.reload"
+          >
+            <van-list
+              v-model:loading="topics.loading.value"
+              v-model:error="topics.error.value"
+              class="card-list"
+              :immediate-check="false"
+              :finished="topics.finished.value"
+              error-text="加载失败，点击重试"
+              finished-text="没有更多了"
+              @load="topics.load"
+            >
+              <router-link
+                v-for="topic in topics.items.value"
+                :key="topic.id"
+                class="user-topic-card card"
+                :to="{ name: 'topic-detail', params: { id: topic.id } }"
+              >
+                <h2 class="user-topic-title">{{ topic.title }}</h2>
+                <AuthorLine :user-id="topic.authorId" :created-at="topic.createdAt" :link="false" />
+              </router-link>
+            </van-list>
+          </StateBlock>
+        </template>
+        <template v-else>
+          <StateBlock
+            :loading="!blogs.loaded.value && !blogs.error.value"
+            :error="blogs.error.value && !blogs.items.value.length"
+            :empty="blogs.loaded.value && !blogs.error.value && blogs.items.value.length === 0"
+            empty-text="还没有发布过文章"
+            @retry="blogs.reload"
+          >
+            <van-list
+              v-model:loading="blogs.loading.value"
+              v-model:error="blogs.error.value"
+              class="user-blog-list"
+              :immediate-check="false"
+              :finished="blogs.finished.value"
+              error-text="加载失败，点击重试"
+              finished-text="没有更多了"
+              @load="blogs.load"
+            >
+              <BlogPostCard v-for="post in blogs.items.value" :key="post.id" :post="post" />
+            </van-list>
+          </StateBlock>
+        </template>
       </div>
     </main>
   </div>
@@ -203,75 +270,13 @@ function openFollowList(type: 'following' | 'followers') {
 <style scoped>
 .user-page {
   min-height: 100%;
-  padding-bottom: var(--h5-gap-xl);
+  padding-bottom: var(--h5-page-bottom);
   background: var(--h5-bg);
 }
 
-/* 封面带只提供品牌渐变底色，压图面板与浮出头像负责层次 */
+/* 封面带只提供品牌底色，压图面板与浮出头像负责层次 */
 .user-cover {
   min-height: var(--h5-cover);
-}
-
-.user-avatar {
-  position: absolute;
-  top: -40px;
-  left: var(--h5-gap-md);
-}
-
-.user-avatar :deep(.van-image) {
-  display: block;
-}
-
-.user-avatar-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  font-size: 26px;
-}
-
-.user-head {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-md);
-  /* 头像浮在面板外，正文只保留等宽缩进 */
-  min-height: 48px;
-  padding-left: 76px;
-}
-
-.user-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.user-name {
-  margin: 0;
-  overflow: hidden;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 26px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.user-account {
-  max-width: 100%;
-  margin-top: var(--h5-gap-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.user-follow {
-  flex: none;
-  min-width: 76px;
-}
-
-.user-stats {
-  margin-top: var(--h5-gap-md);
-  padding-top: var(--h5-gap-sm);
-  border-top: 1px solid var(--h5-hairline);
 }
 
 .user-main {
@@ -291,6 +296,26 @@ function openFollowList(type: 'following' | 'followers') {
   padding: var(--h5-gap-md);
   color: inherit;
   text-decoration: none;
+}
+
+/* 博客行是通栏结构，放进主页内容区时补一层卡片边界 */
+.user-blog-list {
+  overflow: hidden;
+  background: var(--h5-card);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-card);
+}
+
+.user-blog-list :deep(.blog-item:last-child) {
+  border-bottom: 0;
+}
+
+.user-blog-list :deep(.van-list__loading),
+.user-blog-list :deep(.van-list__finished-text),
+.user-blog-list :deep(.van-list__error-text) {
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 40px;
 }
 
 .user-topic-card:active {

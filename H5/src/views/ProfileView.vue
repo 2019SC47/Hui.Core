@@ -3,6 +3,11 @@ import { showConfirmDialog, showToast } from 'vant';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import * as blogApi from '@/api/modules/blog';
+import * as forumApi from '@/api/modules/forum';
+import * as socialApi from '@/api/modules/social';
+import * as spaceApi from '@/api/modules/space';
+import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
 
@@ -12,6 +17,11 @@ const profileStore = useProfileStore();
 
 const loading = ref(false);
 const error = ref(false);
+/** 老项目 hero 下的四列统计：动态 / 关注 / 粉丝（等级无接口，不做） */
+const counts = ref<{ posts: number; following: number; followers: number } | null>(null);
+const topicCount = ref(0);
+/** Core 的 /blog/mine 含草稿与隐藏文章，只取总数做入口副标题 */
+const blogCount = ref(0);
 
 const profile = computed(() => profileStore.profile);
 
@@ -20,6 +30,22 @@ async function load() {
   error.value = false;
   try {
     await profileStore.load(true);
+    const data = profileStore.profile;
+    const userId = data?.userId ?? auth.userId;
+    const [postPage, topicPage, stats, blogPage] = await Promise.all([
+      // 只要总数，取最小页；老项目这两个数字分别通向动态与主题列表
+      spaceApi.getPosts({ pageIndex: 1, pageSize: 1, userId }),
+      forumApi.getTopics({ pageIndex: 1, pageSize: 1, authorId: userId }),
+      socialApi.getFollowStats(userId),
+      blogApi.getMine(1, 1),
+    ]);
+    counts.value = {
+      posts: postPage.totalCount,
+      following: stats.followingCount,
+      followers: stats.followerCount,
+    };
+    topicCount.value = topicPage.totalCount;
+    blogCount.value = blogPage.totalCount;
   } catch {
     error.value = true;
   } finally {
@@ -45,11 +71,19 @@ async function onLogout() {
   showToast('已退出登录');
   await router.replace({ name: 'login' });
 }
+
+function goHome(tab?: 'topics') {
+  void router.push({
+    name: 'user-home',
+    params: { userId: auth.userId },
+    query: tab ? { tab } : {},
+  });
+}
 </script>
 
 <template>
   <div class="profile-page">
-    <header class="cover cover--slim">
+    <header class="cover profile-cover">
       <div class="page-head">
         <h1 class="page-title">我的</h1>
       </div>
@@ -58,25 +92,77 @@ async function onLogout() {
     <StateBlock :loading="loading" :error="error" :empty="!profile" @retry="load">
       <template v-if="profile">
         <section class="sheet profile-sheet">
-          <van-image
-            v-if="profile.avatar"
-            class="avatar-ring"
-            round
-            width="56"
-            height="56"
-            :src="profile.avatar"
-            fit="cover"
-          />
-          <div v-else class="avatar-fb avatar-ring profile-avatar-fallback">
-            {{ (profile.nickname || profile.account).slice(0, 1) }}
+          <div class="profile-avatar">
+            <van-image
+              v-if="profile.avatar"
+              class="avatar-ring"
+              round
+              width="64"
+              height="64"
+              :src="profile.avatar"
+              fit="cover"
+            />
+            <span v-else class="avatar-fb avatar-ring profile-avatar-fallback">
+              {{ (profile.nickname || profile.account).slice(0, 1) }}
+            </span>
           </div>
-          <div class="profile-names">
-            <p class="profile-nickname">{{ profile.nickname || profile.account }}</p>
+
+          <header class="profile-tags">
+            <h1 class="profile-name">{{ profile.nickname || profile.account }}</h1>
             <span class="chip profile-account">@{{ profile.account }}</span>
+          </header>
+
+          <p v-if="profile.bio" class="profile-remark">{{ profile.bio }}</p>
+
+          <!-- 老项目 user-info-col-s：数字在上、标签在下，列间竖细线；未就绪显示 - 不显示 0 -->
+          <div class="stat-row profile-stats">
+            <button type="button" class="stat" @click="goHome()">
+              <b class="num">{{ counts?.posts ?? '-' }}</b>
+              动态
+            </button>
+            <button
+              type="button"
+              class="stat"
+              @click="router.push({ name: 'user-follow-list', params: { userId: profile.userId, type: 'following' } })"
+            >
+              <b class="num">{{ counts?.following ?? '-' }}</b>
+              关注
+            </button>
+            <button
+              type="button"
+              class="stat"
+              @click="router.push({ name: 'user-follow-list', params: { userId: profile.userId, type: 'followers' } })"
+            >
+              <b class="num">{{ counts?.followers ?? '-' }}</b>
+              粉丝
+            </button>
           </div>
         </section>
 
         <div class="profile-content">
+          <!-- 老项目 card-info 首行：两格入口 + 1px 竖分割线 -->
+          <div class="duo">
+            <button type="button" class="duo__cell" @click="goHome()">
+              <van-icon name="orders-o" size="22" class="duo__icon" />
+              <span class="duo__main">
+                <span class="duo__title">我的动态</span>
+                <span class="duo__sub">{{ counts ? `${counts.posts} 条` : '加载中' }}</span>
+              </span>
+              <van-icon name="arrow" class="duo__arrow" />
+            </button>
+            <div class="duo__split" />
+            <button type="button" class="duo__cell" @click="goHome('topics')">
+              <van-icon name="edit" size="22" class="duo__icon" />
+              <span class="duo__main">
+                <span class="duo__title">我的主题</span>
+                <span class="duo__sub">{{
+                  counts ? (topicCount ? `${topicCount} 篇` : '还没有发布') : '加载中'
+                }}</span>
+              </span>
+              <van-icon name="arrow" class="duo__arrow" />
+            </button>
+          </div>
+
           <h2 class="section-head">账号信息</h2>
           <div class="row-list">
             <div class="row">
@@ -87,28 +173,41 @@ async function onLogout() {
             </div>
             <div class="row">
               <div class="row__main">
-                <p class="row__title">个性签名</p>
-                <p class="row__desc">{{ profile.bio || '还没有签名' }}</p>
-              </div>
-            </div>
-            <div class="row">
-              <div class="row__main">
                 <p class="row__title">语言</p>
               </div>
               <span class="row__aside">{{ profile.language || '默认' }}</span>
+            </div>
+            <div class="row">
+              <div class="row__main">
+                <p class="row__title">UID</p>
+              </div>
+              <span class="row__aside">{{ profile.userId.slice(0, 8) }}</span>
             </div>
           </div>
 
           <h2 class="section-head profile-next">我的内容</h2>
           <div class="row-list">
-            <router-link
-              class="row"
-              :to="{ name: 'user-home', params: { userId: profile.userId } }"
-            >
+            <router-link class="row" :to="{ name: 'user-home', params: { userId: profile.userId } }">
               <van-icon name="manager-o" size="20" class="row-icon" />
               <div class="row__main">
                 <p class="row__title">个人主页</p>
-                <p class="row__desc">查看我发布的动态与主题</p>
+                <p class="row__desc">查看我发布的动态、主题与文章</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'blog', query: { scope: 'mine' } }">
+              <van-icon name="notes-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的博客</p>
+                <p class="row__desc">{{ blogCount ? `${blogCount} 篇文章与草稿` : '还没有写过文章' }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'blog', query: { scope: 'favorites' } }">
+              <van-icon name="star-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">文章收藏</p>
+                <p class="row__desc">查看我收藏过的博客</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
@@ -128,54 +227,151 @@ async function onLogout() {
   background: var(--h5-bg);
 }
 
-.profile-sheet {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-md);
+.profile-cover {
+  min-height: var(--h5-cover);
+  padding-bottom: 36px;
 }
 
-.profile-sheet :deep(.van-image) {
-  flex: none;
+/* 居中浮出头像，统计与签名依次向下（老项目 user-info 结构） */
+.profile-sheet {
+  padding-bottom: var(--h5-gap-lg);
+  text-align: center;
+}
+
+.profile-avatar {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.profile-avatar :deep(.van-image) {
+  display: block;
 }
 
 .profile-avatar-fallback {
   display: flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--h5-avatar-lg);
-  height: var(--h5-avatar-lg);
-  font-size: 22px;
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
 }
 
-.profile-names {
+.profile-tags {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--h5-gap-sm);
   min-width: 0;
+  padding-top: var(--h5-gap-xl);
 }
 
-.profile-nickname {
+.profile-name {
   margin: 0;
   overflow: hidden;
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 24px;
+  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .profile-account {
-  max-width: 100%;
-  margin-top: var(--h5-gap-xs);
+  flex: none;
+  max-width: 40%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.profile-remark {
+  margin: var(--h5-gap-sm) auto 0;
+  max-width: 22em;
+  color: var(--h5-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.profile-stats {
+  margin-top: var(--h5-gap-md);
+  padding-top: var(--h5-gap-sm);
+  border-top: 1px solid var(--h5-hairline);
+}
+
 .profile-content {
-  padding: var(--h5-gap-lg) var(--h5-gap-lg) 0;
+  padding: 0 var(--h5-gap-lg);
+}
+
+.duo {
+  display: flex;
+  align-items: stretch;
+  margin-top: var(--h5-gap-lg);
+  overflow: hidden;
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
+}
+
+.duo__cell {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  min-height: 60px;
+  padding: var(--h5-gap-md);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.duo__cell:active {
+  background: var(--h5-fill);
+}
+
+.duo__split {
+  flex: none;
+  width: 1px;
+  margin: 14px 0;
+  background: var(--h5-hairline);
+}
+
+.duo__icon {
+  flex: none;
+  color: var(--h5-text-secondary);
+}
+
+.duo__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.duo__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.duo__sub {
+  overflow: hidden;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duo__arrow {
+  flex: none;
+  color: var(--h5-text-tertiary);
+  font-size: 13px;
 }
 
 .profile-content .section-head {
-  margin-bottom: var(--h5-gap-sm);
+  margin: var(--h5-gap-lg) 0 var(--h5-gap-sm);
   font-size: 14px;
 }
 

@@ -36,6 +36,15 @@ onMounted(reload);
     </header>
 
     <div class="page page--flush">
+      <router-link class="row-list home-entry" :to="{ name: 'blog' }">
+        <van-icon name="notes-o" size="20" class="home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">博客</p>
+          <p class="row__desc">看长文章，也可按标签和关键词检索</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
           :loading="!loaded && !error"
@@ -61,3 +70,31 @@ onMounted(reload);
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 博客专区入口：复用全局 row 基元，和动态列表保持同一行高语言 */
+.home-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-md);
+  margin-bottom: var(--h5-gap-md);
+  padding: 10px var(--h5-gap-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-entry:active {
+  background: var(--h5-fill);
+}
+
+.home-entry-icon {
+  flex: none;
+  color: var(--h5-text-secondary);
+}
+
+.home-entry-arrow {
+  flex: none;
+  color: var(--van-gray-7);
+  font-size: 14px;
+}
+</style>

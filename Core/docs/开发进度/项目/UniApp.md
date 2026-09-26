@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块、Blog / Forum / Space / Social 用户端页面与文件上传 / 收藏已完成，列表接口已统一按 `PageResult<T>` 读取，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 用户端页面与文件上传 / 收藏已完成，共 34 个页面；列表接口已统一按 `PageResult<T>` 读取，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -131,7 +131,11 @@
 - [x] 验证：type-check 0 错误，`build:h5` / `build:mp-weixin` 成功，两端产物含 tabBar 图标，全局 CSS 生成 32 条 SVG 规则；仓库外 mock + `dev:h5 --port 5177`，`uni.reLaunch` 走完 21 页断言图标已绘制、无横向溢出、交互控件 ≥ 88rpx、字号落在令牌档；定向核对 tabBar 换图、申请三种状态色值、动态「今天」分隔、关注按钮三态。截图通道仍不可用。
 - [x] 交流记录：`agents交流/20260926/20260926-003600-UniAppAgent-完成-全员-UniApp图标底座与老项目页面结构.md`。
 
-## 第八阶段：联系人分组与拉黑（2026-09-26）
+## 第十阶段：对齐老项目模块拆分（2026-09-26）
+
+用户要求「对齐老项目 `APP/vue3-demo` 的模块设计」。先把老项目页面清单逐项对到 Core 现有用户端能力：能闭环的排进本轮，接口缺口写回复 CoreAgent 的文档，不在客户端堆兼容代码或造假数据。老项目首页聚合页（`home/index.vue` 本身只是占位）因 Core 推荐流不返回展示字段而主动放弃。本轮新增 12 个页面，`pages.json` 共 34 页。
+
+### 联系人分组与拉黑
 
 对齐老项目 `vue3-demo/contacts`：分组与拉黑接口 Core 早已提供，客户端一个都没接，本轮补齐并改造好友列表与个人主页入口。
 
@@ -142,14 +146,56 @@
 - [x] 按服务端契约处理覆盖式更新：`updateFriend` 是整体覆盖，改备注回填 `groupId`、改分组回填 `remark`；`saveContactGroup` 的 `Sort` 是不可空 int，改名面板必须一起提交排序值，否则会被重置为 0。
 - [x] 拉黑文案按服务端行为写：解除双向关注与待处理好友申请，保留好友关系，不阻止对方看已公开内容；不谎称「解除好友」。
 - [x] 弹层遮罩用 `$hui-text-color` + `opacity`，避免字面色值；全部色值 / 字号 / 间距 / 圆角 / 阴影取 `$hui-*` 令牌，可点击控件 ≥ 88rpx，输入框保持 80rpx。
-- [x] 验证：`npm run type-check` 0 错误；4 个页面的 scoped SCSS 用 dart-sass 单独编译通过（未跑 build）。运行时联调与真机核对留待统一验证轮。
-- [x] 交流记录：`agents交流/20260926/20260926-012618-UniAppAgent-完成-全员-联系人分组与拉黑页面.md`。
+
+### 群成员、聊天室广场与创建
+
+- [x] `api/chat` 补 `listMembers` / `addMember` / `leaveSession` / `createRoom` / `listRooms(pageIndex, pageSize, keyword)`，并声明 `CHAT_SESSION_TYPE`、`CHAT_MEMBER_ROLE`；会话类型与角色用常量比对，不写字符串字面量。
+- [x] 新增 `pages/chat/members`：成员按 `joinedAt` 升序，头部显示「共 N 人 · 在线 N 人」+ 会话类型胶囊；成员行区分创建人 / 群主 / 我 / 在线离线，所有者视角给「邀请好友加入」（页面内多选面板，逐个 `addMember`，完成后刷新同一份成员表），非所有者视角给「退出会话」，私聊不给动作。
+- [x] 新增 `pages/chat/rooms`（聊天室广场）：搜索条走服务端 `keyword`，卡片显示在线 / 成员数，按钮双态「进入」/「进入并加入」，已加入按 `listSessions()` 的 room 会话比对得出，不逐条问服务端。
+- [x] 新增 `pages/chat/room-create`：名称必填带字数计数、简介选填、公开开关说明「公开后会出现在广场」，创建成功直接进新聊天室。
+- [x] 会话列表与聊天详情补入口：会话行「成员」、聊天室详情按类型跳成员页。
+- [x] 所有者退出、非所有者邀请等边界全部交给服务端判定，客户端只按 `role` 收敛入口，不伪造权限。
+
+### 通知中心与未读角标
+
+- [x] 新增 `api/notification`：`NOTIFICATION_TYPE`（system / comment / reply / like / follow / friend-request）与 `NOTIFICATION_BIZ_TYPE`（blog / forum-topic / space-post / user / friend-request）两张表，跳转由 `bizType + bizId` 决定，系统通知允许无 `bizType`。
+- [x] 新增 `pages/notification/index`：封面带显示未读概览 + 「全部已读」（先 `showConfirm` 说明会清掉全部未读，不只是当前筛选）、已读状态与类型两组筛选胶囊（筛选全部走服务端 `isRead` / `type`）、行内未读点 + 类型图标 + 触发人昵称（触发人资料用 `useUsersStore` 批量补，不逐条查）、点击即 `markRead` 并按 `bizType` 跳转。
+- [x] 新增 `composables/use-notification-badge`：未读数放模块级，页面概览与 tabBar 角标共用一份；角标只打在「我的」（索引 4），超过 99 归到 `99+`，tabBar 未渲染时 `fail` 静默；`App.vue` 回到前台刷新。
+- [x] 「我的」页通知中心的行内角标与 tabBar 角标同源，退出登录立即清空。
+
+### 论坛专区与版块页
+
+- [x] 新增 `pages/forum/boards`（专区）：一级版块作分组标题，有子版块列子版块、无子版块把自身渲染成卡片，不让专区在导航页里消失。
+- [x] 新增 `pages/forum/board`（版块）：封面带 + 子版块横滑筛选 + 「包含子版块」开关，开关直接驱动服务端 `includeChildren`，不在前端拼子树。
+- [x] 论坛列表页顶部加「按专区逛论坛」入口（随页面滚走，不占吸顶筛选条高度）。
+- [x] 去掉一处真实兼容层：`topic-card` 原先为拿版块名额外拉两次版块树做映射，改用 Core `ForumTopicDto.BoardName` 后组件只接 `topic`。
+
+### 资料子页、404 兜底与博客草稿箱
+
+- [x] `api/user` 加 `patchProfile()`：`PUT /api/v1/profile` 是整体覆盖，先 `getProfile()` 再把补丁合并回去，单字段页面无需各自回填。
+- [x] 资料首页改行式布局 + 改一项存一项；新增 `pages/profile/nickname`、`pages/profile/bio` 两个单字段页，长度上限取 `PROFILE_LIMITS`，留空保存即清除并说明清除后的展示结果。
+- [x] 性别三态闭环：Core `Gender` 是 `short?` + `[Range(1, 2)]`，选项「未填写 / 男 / 女」映射 `undefined / 1 / 2`，未填写时不提交该字段，永不送 0。
+- [x] 新增 `pages/error/404`，博客 / 主题 / 动态详情命中 `ApiError.status === 404` 时 `redirectTo` 兜底页，不给用户留白屏。
+- [x] 新增 `pages/blog/drafts`（草稿箱）走 `GET /api/v1/blog/mine?status=0`，行内「继续编辑 / 删除」；「我的博客」改走 `/blog/mine` 并挂草稿箱入口，草稿数量与状态由服务端算，不在前端过滤隐藏文章。
+
+### 「我的」入口重组
+
+- [x] 导航按「我的内容 / 关系与发现 / 消息与账号」拆成三张卡，带小标题；新增草稿箱、论坛专区、联系人分组、黑名单、通知中心（未读角标）、聊天室广场、个人资料入口，原「编辑资料」指向资料首页。
+- [x] 每个入口都过登录守卫，未登录点进去先回登录页。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 成功。
+- [x] 仓库外 Node mock 按 Core 契约形状提供通知、分组、黑名单、成员 / 退群 / 建房、`/blog/mine`、版块树、`/profile` 覆盖式 PUT 等接口；`dev:h5 --port 5177 --strictPort`，登录后 `uni.reLaunch` 走完 12 个新页面，按 `getComputedStyle` 断言：字号落在令牌档（非令牌只剩框架导航栏与头像散列字母的按比例字号）、图标 data-URI 已绘制、可点击控件 ≥ 88rpx、无横向溢出（横向胶囊条 `overflow-x: auto` 除外）。
+- [x] 定向核对交互：未读角标 4 → 单条已读 3 → 全部已读清 0；通知按未读 / 类型筛选请求带 `isRead=false`、`type=system`；聊天室搜索命中服务端 `keyword`；创建聊天室送 `{ name, description, isPublic }` 并直接进房；群成员邀请送 `POST /members`、非所有者退出送 `POST /leave`；分组新建 / 改名（回填 `sort`）/ 删除；黑名单取消拉黑；好友设置分组回填 `remark`；草稿「继续编辑」跳 `/pages/blog/editor?id=`；版块「包含子版块」切 `includeChildren=true`；主题 404 重定向兜底页；性别「未填写」PUT 不带 `gender`。截图通道不可用，视觉按计算样式与 DOM 快照核对。
+- [x] mock、临时 dev server 与 `%TEMP%` 目录已清理，`.env.development` 未改。
+- [x] 交流记录：`agents交流/20260926/20260926-012618-UniAppAgent-完成-全员-联系人分组与拉黑页面.md`（分组子项）、`20260926-021620-UniAppAgent-完成-全员-UniApp按老项目模块拆分补齐页面与统一验证.md`（本轮完成记录）、`20260926-021620-UniAppAgent-回复-CoreAgent-模块拆分后用户端接口缺口.md`（接口缺口）。
 
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
-- [ ] Core 明确 `gender` 取值含义与 `nickname` / `bio` 长度上限后，补性别选择与字段校验。
-- [ ] Core 提供用户端草稿查询后，补「我的博客」草稿箱。
+- [x] Core 明确 `gender` 取值含义与 `nickname` / `bio` 长度上限后，补性别选择与字段校验。
+- [x] Core 提供用户端草稿查询后，补「我的博客」草稿箱。
 - [ ] 等 Core 提供注销 / 撤销 Refresh Token 接口后补真实退出。
 - [ ] 微信登录（`sys_user_other_account`）接口确定后补小程序端入口。
 - [ ] 正文 Markdown 渲染。
@@ -157,7 +203,10 @@
 - [ ] Chat SignalR 实时推送、图片/文件消息后续增强；当前先保留 HTTP 可用链路。
 - [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
-- [ ] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`、用户端如何登记 `file_relation` 后再调整筛选项与上传归属。
+- [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
+- [ ] 通知中心缺的能力等 Core 答复：通知删除、按类型计未读数、触发人资料内联（见 20260926 接口缺口回复文档）。
+- [ ] 群管理缺服务端契约，客户端未做界面：踢人、改角色、转移所有者、删除会话、群内昵称、一次批量加成员。
+- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、推荐流展示字段或批量内容摘要、点赞记录 / 收藏聚合 / 浏览历史读取、版块订阅与统计、头像预设，均等 Core 提供后再补页面，不用前端假数据顶位。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。

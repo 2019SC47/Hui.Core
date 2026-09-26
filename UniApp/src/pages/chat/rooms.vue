@@ -1,5 +1,22 @@
 <template>
   <view class="rooms">
+    <view class="search">
+      <view class="hui-icon is-sm search__icon hui-icon--search" />
+      <input
+        v-model="keywordInput"
+        class="search__input"
+        type="text"
+        placeholder="按聊天室名称搜索"
+        placeholder-class="search__placeholder"
+        confirm-type="search"
+        @confirm="applySearch"
+      />
+      <view v-if="keywordInput" class="search__clear" hover-class="hui-press" @tap="clearSearch">
+        <view class="hui-icon is-xs hui-icon--close" />
+      </view>
+      <view class="search__action" hover-class="hui-press" @tap="applySearch">搜索</view>
+    </view>
+
     <view class="rooms__bar">
       <view class="rooms__create" hover-class="hui-press" @tap="toCreate">
         <view class="hui-icon is-xs rooms__create-icon hui-icon--plus" />
@@ -10,7 +27,7 @@
     <state-block
       :state="state"
       :error-text="errorText"
-      empty-text="暂无公开聊天室"
+      :empty-text="keyword ? '没有匹配的聊天室' : '暂无公开聊天室'"
       empty-hint="公开聊天室会在这里出现，也可以自己创建一个"
       @retry="reload"
     >
@@ -55,10 +72,22 @@ import { toastError } from '@/utils/ui';
 
 const joinedIds = ref<string[]>([]);
 const busyId = ref('');
+const keywordInput = ref('');
+const keyword = ref('');
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList((pageIndex, pageSize) =>
-  listRooms(pageIndex, pageSize)
+  listRooms(pageIndex, pageSize, keyword.value || undefined)
 );
+
+function applySearch(): void {
+  keyword.value = keywordInput.value.trim();
+  void reload();
+}
+
+function clearSearch(): void {
+  keywordInput.value = '';
+  applySearch();
+}
 
 function isJoined(sessionId: string): boolean {
   return joinedIds.value.includes(sessionId);
@@ -166,6 +195,50 @@ onReachBottom(() => {
     font-size: $hui-font-size-xs;
     text-align: center;
     color: $hui-text-color-secondary;
+  }
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  height: $hui-tap-height;
+  margin: $hui-spacing-xs $hui-gap-page-x 0;
+  padding: 0 $hui-spacing-sm;
+  background: $hui-bg-color-page;
+  border: 2rpx solid transparent;
+  border-radius: $hui-radius-pill;
+
+  &__icon {
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__input {
+    flex: 1;
+    height: 100%;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+  }
+
+  &__placeholder {
+    color: $hui-text-color-placeholder;
+  }
+
+  &__clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $hui-tap-height;
+    height: 100%;
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 0 0 $hui-spacing-sm;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary-text;
+    border-left: $hui-hairline;
   }
 }
 

@@ -51,11 +51,11 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / forum / space / social / storage / user / system）
+├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / notification / storage / user / system）
 ├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、space-post-card 动态卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
-├─ composables/  use-paged-list 列表分页与三态
+├─ composables/  use-paged-list 列表分页与三态、use-notification-badge 未读数与 tabBar 角标
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 收藏）/ forum（论坛 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 好友申请）/ profile（编辑资料）/ mine / index（环境诊断）/ login
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
@@ -90,10 +90,12 @@ src
 | 博客列表 | `pages/blog/index` | 关键字搜索、标签筛选、触底分页、下拉刷新、发布入口（TabBar 启动页） |
 | 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、点赞 / 收藏、作者编辑与删除 |
 | 编辑 | `pages/blog/editor` | 新增与编辑共用表单、存草稿 / 发布、标签多选、字段级校验 |
-| 我的博客 | `pages/blog/mine` | 按 `authorId` 查询本人已发布文章，编辑 / 删除 |
+| 我的博客 | `pages/blog/mine` | `GET /api/v1/blog/mine` 查本人文章，编辑 / 删除，顶部挂草稿箱入口 |
+| 草稿箱 | `pages/blog/drafts` | `/blog/mine?status=0`，行内继续编辑 / 删除 |
 | 收藏的博客 | `pages/blog/favorites` | `GET /api/v1/blog/favorites` 分页，显示「收藏于 X 前」 |
 
 - 列表接口在页面 `onShow` 重新拉第一页，发布或点赞后返回列表不会看到旧数据。
+- 「我的博客」与草稿箱都走 `/blog/mine`，服务端只放行草稿与已发布两种状态，隐藏文章属管理端能力，客户端不做本地过滤。
 - 评论展示压平为两级，提交时 `parentId` 指向被回复的根评论，与服务端评论树语义一致；删除一级评论按服务端语义连带整棵回复树。
 - 正文按纯文本 `\n\n` 分段渲染，没有引入 Markdown 依赖。
 - 用户 Id 取登录 / 刷新接口返回的 `TokenDto.userId`，存在本地会话里（`aster:user-id`），只用于「是否本人」的界面判断，权限仍由服务端决定。
@@ -106,7 +108,9 @@ src
 - `GET /api/v1/users/batch?ids=`：匿名可访问，单次最多 200 个 ID。列表页按页收集作者 ID 后一次查询，缓存落在 `src/stores/users.ts`，同一个 ID 不会重复请求；禁止逐个作者调用单用户接口。
 - 昵称优先级：`nickname > account > 未知用户`；无头像时用 `user-avatar` 的首字圆形占位，不留空白。
 - Core 返回的 `avatar` 是站内相对地址，`toFileUrl` 统一补 `API_BASE_URL`，小程序 `image` 组件不认相对路径。
-- `GET /api/v1/profile` 渲染「我的」头部；`PUT /api/v1/profile` 是整行覆盖，编辑页会回填未在界面上暴露的字段（姓名、性别、语言），避免保存时把它们清空。
+- `GET /api/v1/profile` 渲染「我的」头部与资料首页；`PUT /api/v1/profile` 是整体覆盖，单字段页面一律走 `patchProfile()`：先取当前资料，再合并补丁提交，未暴露的字段按原值回填，避免保存昵称时把性别、生日清掉。
+- 资料拆成三页：`pages/profile/edit`（头像 / 生日 / 性别 + 跳转）、`pages/profile/nickname`、`pages/profile/bio`，改一项存一项，长度上限取 `PROFILE_LIMITS`（`name / nickname 100`、`bio 500`、`language 20`）。
+- 性别对齐服务端 `short?` + `[Range(1, 2)]`：选项「未填写 / 男 / 女」映射 `undefined / 1 / 2`，选「未填写」时该字段不出现在请求体里，永不上送 0。
 - 编辑资料返回后「我的」与博客列表通过缓存合并（`users.merge`）立即显示新昵称、新头像，不额外发批量请求。
 
 ## Forum 用户端
@@ -116,6 +120,9 @@ src
 | 页面 | 路径 | 能力 |
 |---|---|---|
 | 论坛 | `pages/forum/index` | 版块筛选、标题搜索、触底分页、下拉刷新、发帖入口（TabBar 页） |
+| 论坛 | `pages/forum/index` | 版块筛选、标题搜索、触底分页、下拉刷新、发帖入口、顶部「按专区逛论坛」入口（TabBar 页） |
+| 专区 | `pages/forum/boards` | `/boards/tree` 按一级版块分组，有子版块列子版块，无子版块把专区自身渲染成卡片 |
+| 版块 | `pages/forum/board` | 版块封面带 + 子版块横滑筛选 + 「包含子版块」开关（服务端 `includeChildren`），分页取该版块主题 |
 | 主题详情 | `pages/forum/detail` | 正文分段、分页回复树、点赞 / 收藏、作者编辑与删除 |
 | 发帖 | `pages/forum/post` | 版块选择、新建与编辑共用表单、字段级校验 |
 | 我的主题 | `pages/forum/mine` | 按 `authorId` 查询本人主题，编辑 / 删除 |
@@ -123,7 +130,7 @@ src
 
 - 状态常量对齐服务端 `ForumTopicStatus`（`1 已发布`、`2 隐藏`、`3 已关闭`）。隐藏主题服务端不会返回，客户端不再判一次。
 - 关闭主题仍可读正文与历史回复，底部输入口换成「主题已关闭，仅可查看回复」，不在客户端复制拒绝逻辑去抢先提示。
-- 版块用 `/boards/tree`，`flattenBoards` 压平成一行并保留层级（子级用描边样式弱化），发帖页同一份数据用于版块选择。
+- 版块名直接用列表接口内联的 `ForumTopicDto.BoardName`，`topic-card` 不再拉版块树做映射；发帖页的版块选择才用 `/boards/tree`，`flattenBoards` 压平成一行并保留层级（子级用描边样式弱化）。
 - 列表排序完全交给服务端的「置顶 → 最后回复 → 创建时间」，客户端不重排。
 - 回复按 `createdAt + id` 升序分页，客户端按页累积，`parentId` 保持服务端语义；升序让一级回复先于其回复，已加载部分始终自成完整的两级树。删除一级回复按服务端语义连带整棵回复树，回复数按子树节点数扣减。
 - 新增与删除回复只发一个请求并本地改列表，不重取分页（重取会退化成只剩第一页）。
@@ -166,19 +173,51 @@ src
 
 ## Social 社交（用户端）
 
-只使用 `/api/v1/social/...`。联系人分组与拉黑接口存在但还没有用户端入口。
+只使用 `/api/v1/social/...`。联系人分组与拉黑已接用户端。
 
 | 页面 | 路径 | 能力 |
 |---|---|---|
 | 发现用户 | `pages/social/find` | 关键字搜索分页、关注 / 取关、加好友申请、`好友 / 已关注你` 标记 |
 | 关注 / 粉丝 | `pages/social/follow` | 同一页按 `type` 切换，触底分页，显示账号与关注时间 |
-| 好友 | `pages/social/friends` | 备注修改、删除好友 |
+| 好友 | `pages/social/friends` | 分组筛选条（全部 / 各分组 / 未分组，带组内计数）、行内「更多」面板：设置分组、修改备注、发送消息、删除好友、拉黑 |
+| 联系人分组 | `pages/social/groups` | 分组列表（序号 + 组内好友数 + 排序值）、FAB 新建、行内改名 / 删除 |
+| 黑名单 | `pages/social/blocks` | 拉黑名单列表 + 取消拉黑，顶部说明服务端真实连带效果 |
 | 好友申请 | `pages/social/requests` | 收到的（接受 / 拒绝）与发出的（状态） |
 
 - 关注状态用 `GET /api/v1/social/users/{userId}/follow-state`（需登录）取初始态，`isFollowing` 驱动按钮、`isFollowedBy` 驱动 `已关注你` 标记；关注 / 取关两个方法都无响应体，成功后本地翻转标记并刷新计数。游客不发这个请求，由登录守卫在点击时接管。
-- `PUT /friends/{friendId}` 是整体覆盖，提交备注时必须回填原 `groupId`，否则分组会被清空。
+- `PUT /friends/{friendId}` 是整体覆盖，提交备注时必须回填原 `groupId`，改分组时回填原 `remark`，否则另一侧会被清空。
+- 分组 `POST /groups/save` 新建与改名共用：带 `id` 是更新，名称唯一由服务端校验；`Sort` 是不可空 int，改名面板必须把原排序值一起提交，否则会被重置。删除分组会把组内好友变成未分组，不影响好友关系。
+- 拉黑解除双向关注与待处理好友申请，但保留好友关系、不阻止对方看已公开内容，文案按服务端行为写，不谎称「解除好友」。
+- 组内好友数按已加载的 `listFriends()` 在前端统计，不逐组查服务端。
 - `follow-stats` 的计数不区分被禁用用户，可能大于列表长度，界面按接口原值显示。
-- 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称与头像，直接并入 users 缓存，不再发批量用户请求；好友列表与好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
+- 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称与头像，直接并入 users 缓存，不再发批量用户请求；好友、分组、黑名单与好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
+
+## Chat 与聊天室（用户端）
+
+只使用 `/api/v1/chat/...`。会话类型对齐服务端 `ChatSessionTypes`（`private / group / room`），成员角色 `owner / member`，界面按这两个枚举决定给什么动作。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 会话列表 | `pages/chat/index` | 私聊 / 群聊 / 聊天室混排、未读数、成员入口（TabBar 页） |
+| 聊天详情 | `pages/chat/detail` | 升序历史消息分页、文本发送、按天 `time-split` 分组、已读上报、媒体消息走受权代理地址 |
+| 建群 | `pages/chat/group` | 好友多选建群 |
+| 会话成员 | `pages/chat/members` | 成员按 `joinedAt` 升序、`共 N 人 · 在线 N 人`、创建人 / 群主 / 我 / 在线离线标记；所有者→邀请好友（面板多选，逐个 `POST /members`），非所有者→`POST /leave`，私聊不给动作 |
+| 聊天室广场 | `pages/chat/rooms` | 服务端 `keyword` 搜索公开聊天室、`进入` / `进入并加入` 双态、已加入按 `listSessions()` 的 room 会话比对 |
+| 创建聊天室 | `pages/chat/room-create` | 名称必填带计数、简介选填、公开开关，成功直接进房 |
+
+- 权限判定交给服务端：所有者退出、非所有者邀请都会被接口拒绝，客户端只按 `role` 收敛入口，不复制权限逻辑。
+- 聊天室列表只有服务端放行的公开房间，成员数与在线数取接口原值，客户端不估算。
+
+## 通知中心与未读角标
+
+- 通知类型对齐服务端 `NotificationTypes`（`system / comment / reply / like / follow / friend-request`），跳转按 `bizType + bizId` 决定；`bizType` 取值来自 `blog / forum-topic / space-post / user / friend-request`，系统通知可以没有 `bizType`，此时只标已读不跳转。
+- 已读只有「单条 `POST /notifications/{id}/read`」和「全部 `POST /notifications/read-all`」两种，后者不区分当前筛选，操作前用 `showConfirm` 说清范围。
+- 未读数与 tabBar 角标共用 `composables/use-notification-badge` 的模块级状态：`App` 回到前台、「我的」页显示、单条已读、全部已读刷的是同一份，避免页面数字和角标互相对不上。角标只打在「我的」（索引 4），超过 99 归 `99+`，tabBar 未渲染时静默失败。
+- 触发人昵称走 `users` 批量缓存补齐：服务端不返回触发人资料，客户端也不逐条查单用户。
+
+## 内容不存在
+
+博客、主题、动态三个详情页命中 `ApiError.status === 404` 时 `redirectTo` 到 `pages/error/404`，给「返回上一页 / 回首页」两个出口，不留白屏。
 
 ## 视觉与交互约定
 
@@ -203,15 +242,21 @@ src
 
 - 动态详情权限：`GET /space/posts/{id}` 不可见时返回裸 `NotFound()`，没有 `problem+json`，客户端只能显示「请求失败（HTTP 404）」；同一语义在评论和点赞里是 400 + 明确文案。已请 Core 统一口径。
 - 第三方资料：System 只有 `GET /api/v1/profile` 查自己，别人的主页只能拿到昵称、账号、头像，性别 / 生日 / 简介无接口可查。
-- 联系人分组与拉黑：接口已有，用户端还没有交互。
 - 「拒绝好友申请」与「接受」共用一个处理分支，尚未端到端验证过一次拒绝。
-- 论坛版块筛选：`topics?boardId=` 只匹配该版块本身，父分类点进去大概率为空；主题列表也不带版块名，版块标签依赖额外的 `/boards/tree` 查询。已在 `agents交流/20260925/20260925-172812-...md` 请 Core 确认口径，客户端不用多次查询拼分页。
 - 分页直达最新：Forum 回复、Space 评论都是升序分页，最新评论在最后一页，客户端只能逐页触底才能看到；缺少「取最后 N 条」或倒序参数时，详情页只能默认展示最早一批。
 - Blog 评论仍是裸数组（`GET /api/v1/blog/posts/{postId}/comments`），Forum / Space 同类接口已改 `PageResult`，长评论文章会一次拉全量，客户端要维持两套读法。
-- 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址或下载约定，聊天图片 / 网盘文件类场景还没法接。
-- 注销：Core 暂未提供登出 / 撤销 Refresh Token 接口，`logout()` 只清理本地会话。
-- 草稿箱：用户端列表接口固定只返回已发布文章，「存草稿」后没有查询入口，等待 Core 支持作者查询草稿。
-- 资料字段口径：`gender` 的取值含义（0/1/2 分别代表什么）和 `nickname` / `bio` 的长度上限在文档里没有写，编辑页暂时不暴露性别选择，长度按 32 / 200 自限，需 Core 明确。
+- 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址或下载约定，网盘文件类场景还没法接。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
-- 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位。
-- TabBar 当前为纯文字，图标资源确定后在 `src/pages.json` 的 `tabBar.list` 补 `iconPath` / `selectedIconPath`，图标放 `src/static`。
+- 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位，消息靠下拉与触底刷新。
+
+## 等 Core 补的接口能力
+
+老项目 `APP/vue3-demo` 里剩下这些页面接不了，缺口已写进 `agents交流/20260926/` 回复 CoreAgent 的文档；在 Core 提供之前，客户端不用假数据或本地统计顶位。
+
+- 内容发现：推荐流不返回展示字段、没有按内容 ID 批量取摘要的能力，首页聚合页与「按人推荐」做不了。
+- 记录类列表：点赞记录、跨模块收藏聚合、Space 动态收藏、浏览历史读取，都只有写入侧接口。
+- 会话与群管理：会话改名 / 置顶 / 免打扰，群内踢人 / 改角色 / 转移所有者 / 删除会话 / 群内昵称 / 一次批量加成员。
+- 通知：缺删除单条与按类型计未读数；触发人资料不内联，列表每页都要再发一次批量用户请求。
+- 版块：没有订阅关系与版块统计（主题数 / 今日贴数），专区页只能展示名称与简介。
+- 社交：`GET /friends`、`GET /blocks` 不分页，好友量大时无法增量取；缺「按用户 ID 查与我的单双向关系」的轻量接口，个人主页要先拉全量好友判断。
+- 其他：`SaveContactGroupInput.Sort` 不可空导致改名必须回填排序值；头像没有预设列表，客户端只能上传或手填地址。

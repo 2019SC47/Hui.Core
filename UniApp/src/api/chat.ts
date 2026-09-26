@@ -87,8 +87,13 @@ export function createGroup(name: string, memberIds: string[]): Promise<string> 
   return post<string>(API_PATHS.chat.groups, { name, memberIds });
 }
 
-export function listRooms(pageIndex: number, pageSize: number): Promise<PageResult<ChatRoom>> {
-  return get<PageResult<ChatRoom>>(API_PATHS.chat.rooms, { pageIndex, pageSize });
+/** 服务端只返回公开聊天室，按成员数、创建时间倒序，keyword 命中名称。 */
+export function listRooms(
+  pageIndex: number,
+  pageSize: number,
+  keyword?: string
+): Promise<PageResult<ChatRoom>> {
+  return get<PageResult<ChatRoom>>(API_PATHS.chat.rooms, { pageIndex, pageSize, keyword });
 }
 
 export function joinRoom(sessionId: string): Promise<void> {

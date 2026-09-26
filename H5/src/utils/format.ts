@@ -37,3 +37,21 @@ export function formatTime(value: string | null): string {
   const md = `${date.getMonth() + 1}-${pad(date.getDate())}`;
   return date.getFullYear() === new Date(now).getFullYear() ? md : `${date.getFullYear()}-${md}`;
 }
+
+/** 聊天时间分隔条：当天与昨天带上时分，更早退回日期 */
+export function formatChatTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const now = new Date();
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (date.toDateString() === now.toDateString()) {
+    return `今天 ${clock}`;
+  }
+  if (date.toDateString() === new Date(now.getTime() - DAY).toDateString()) {
+    return `昨天 ${clock}`;
+  }
+  const md = `${date.getMonth() + 1}月${date.getDate()}日`;
+  return date.getFullYear() === now.getFullYear() ? md : `${date.getFullYear()}年${md}`;
+}

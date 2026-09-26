@@ -3,7 +3,7 @@
     <view class="board__cover" />
 
     <view class="board__head">
-      <text class="board__name hui-ellipsis">{{ title }}</text>
+      <text class="board__name hui-ellipsis">{{ title || '版块' }}</text>
       <text v-if="description" class="board__desc hui-clamp-2">{{ description }}</text>
 
       <scroll-view v-if="chips.length > 1" class="sub-bar" scroll-x :show-scrollbar="false">
@@ -101,7 +101,12 @@ watch(title, (value) => {
 // 整页作者 ID 合并成一次批量查询，卡片只负责展示。
 watch(items, (list) => users.ensure(list.map((topic) => topic.authorId)), { immediate: true });
 
+/** 缺 boardId 时不能退化成全站列表，所以重载前先确认参数。 */
 async function reload(): Promise<void> {
+  if (!boardId.value) {
+    return;
+  }
+
   await load(true).catch(() => undefined);
 }
 
@@ -114,8 +119,10 @@ function selectBoard(id: string): void {
   void reload();
 }
 
-function changeInclude(event: { detail: { value: boolean } }): void {
-  includeChildren.value = event.detail.value;
+/** uni 的类型声明覆盖不到 switch 的 change 事件，只能从 Event 上取 detail。 */
+function changeInclude(event: Event): void {
+  const switchEvent = event as unknown as { detail: { value: boolean } };
+  includeChildren.value = switchEvent.detail.value;
   void reload();
 }
 
@@ -153,9 +160,7 @@ onLoad((query) => {
 
 /** 发帖、回复之后回到版块要能看到最新内容。 */
 onShow(() => {
-  if (boardId.value) {
-    void reload();
-  }
+  void reload();
 });
 
 onPullDownRefresh(async () => {

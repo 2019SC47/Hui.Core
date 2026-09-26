@@ -5,13 +5,21 @@ import { showToast } from 'vant';
 
 import * as chatApi from '@/api/modules/chat';
 import * as storageApi from '@/api/modules/storage';
+import ChatBubble from '@/components/ChatBubble.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
-import type { ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import { useAuthorStore } from '@/stores/authors';
+import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import { formatChatTime } from '@/utils/format';
+
+/** 老项目 chatList 的时间分隔阈值：首条或相邻消息间隔超过 5 分钟才插入时间条 */
+const TIME_SPLIT = 5 * 60 * 1000;
+const ROLE_NAMES: Record<string, string> = { owner: '群主', admin: '管理员' };
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const authors = useAuthorStore();
 const sessionId = computed(() => route.params.sessionId as string);
 const sessions = ref<ChatSessionDto[]>([]);
 const messages = ref<ChatMessageDto[]>([]);
@@ -26,10 +34,41 @@ const messageBox = ref<HTMLElement | null>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const imageUrls = ref<Record<string, string>>({});
+const members = ref<ChatMemberDto[]>([]);
+const membersPopup = ref(false);
 let pageIndex = 1;
 
 const session = computed(() => sessions.value.find((item) => item.id === sessionId.value));
 const title = computed(() => session.value?.name || (session.value?.type === 'private' ? '私聊' : '聊天'));
+const isGroup = computed(() => session.value?.type !== 'private');
+
+function isMine(message: ChatMessageDto): boolean {
+  return message.senderId === auth.userId;
+}
+
+function nameOf(message: ChatMessageDto): string {
+  const author = authors.pick(message.senderId);
+  return message.senderName || author?.nickname || author?.account || '用户';
+}
+
+function avatarOf(message: ChatMessageDto): string {
+  return message.senderAvatar || authors.pick(message.senderId)?.avatar || '';
+}
+
+/** 自己的头像接口不随消息返回，缺省时用账号首字母 */
+function initialOf(message: ChatMessageDto): string {
+  const name = isMine(message) ? auth.account : nameOf(message);
+  return (name || '?').slice(0, 1).toUpperCase();
+}
+
+function showTimeSplit(index: number): boolean {
+  if (index === 0) {
+    return true;
+  }
+  const prev = new Date(messages.value[index - 1].createdAt).getTime();
+  const current = new Date(messages.value[index].createdAt).getTime();
+  return current - prev >= TIME_SPLIT;
+}
 
 async function scrollBottom() {
   await nextTick();
@@ -49,6 +88,10 @@ async function hydrateImages(rows: ChatMessageDto[]) {
   }));
 }
 
+function ensureAuthors(rows: ChatMessageDto[]) {
+  void authors.ensure(rows.map((message) => message.senderId)).catch(() => undefined);
+}
+
 async function loadFirst() {
   loading.value = true;
   failed.value = false;
@@ -58,6 +101,7 @@ async function loadFirst() {
     messages.value = [...result.items].reverse();
     pageIndex = 1;
     finished.value = result.items.length >= result.totalCount;
+    ensureAuthors(messages.value);
     const latest = messages.value[messages.value.length - 1];
     if (latest && latest.senderId !== auth.userId) {
       void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
@@ -74,16 +118,27 @@ async function loadFirst() {
 async function loadMore() {
   if (loadingMore.value || finished.value) return;
   loadingMore.value = true;
+  const box = messageBox.value;
+  const prevHeight = box?.scrollHeight ?? 0;
+  const prevTop = box?.scrollTop ?? 0;
   try {
     const result = await chatApi.getMessages(sessionId.value, pageIndex + 1, 30);
     const older = [...result.items].reverse();
     messages.value.unshift(...older);
     pageIndex = result.pageIndex;
     finished.value = messages.value.length >= result.totalCount;
+    ensureAuthors(older);
     void hydrateImages(older);
+    // 顶部插入历史消息会把可视内容往下推，补回高度差才不会跳到底部
+    await nextTick();
+    if (box) box.scrollTop = prevTop + box.scrollHeight - prevHeight;
   } finally {
     loadingMore.value = false;
   }
+}
+
+function onScroll() {
+  if ((messageBox.value?.scrollTop ?? 0) <= 10) void loadMore();
 }
 
 async function send() {
@@ -137,6 +192,12 @@ async function downloadFile(message: ChatMessageDto) {
   }
 }
 
+async function openMembers() {
+  membersPopup.value = true;
+  if (members.value.length) return;
+  members.value = await chatApi.getMembers(sessionId.value).catch(() => []);
+}
+
 onMounted(loadFirst);
 onBeforeUnmount(() => {
   Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
@@ -145,45 +206,83 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="chat-detail">
-    <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="router.back()" />
+    <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="router.back()">
+      <template #right>
+        <van-icon name="friends-o" size="20" class="nav-members" @click="openMembers" />
+      </template>
+    </van-nav-bar>
 
     <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadFirst">
-      <div ref="messageBox" class="message-box">
-        <button v-if="!finished" type="button" class="load-more" :disabled="loadingMore" @click="loadMore">
+      <div ref="messageBox" class="message-box" @scroll.passive="onScroll">
+        <button v-if="!finished" type="button" class="history-hint" :disabled="loadingMore" @click="loadMore">
           {{ loadingMore ? '加载中…' : '查看更早消息' }}
         </button>
-        <div
-          v-for="message in messages"
-          :key="message.id"
-          class="message-row"
-          :class="{ mine: message.senderId === auth.userId }"
-        >
-          <div class="message-bubble">
-            <span v-if="message.senderId !== auth.userId" class="message-name">{{ message.senderName || '用户' }}</span>
-            <img
-              v-if="message.messageType === 'image' && imageUrls[message.id]"
-              class="message-image"
-              :src="imageUrls[message.id]"
-              :alt="message.content || '图片'"
-            />
-            <span v-else-if="message.messageType === 'image'">图片加载中…</span>
-            <button v-else-if="message.messageType === 'file'" type="button" class="file-message" @click="downloadFile(message)">
-              <van-icon name="description" /> {{ message.content || '附件' }}
-            </button>
-            <span v-else>{{ message.content }}</span>
-          </div>
-        </div>
+
+        <template v-for="(message, index) in messages" :key="message.id">
+          <div v-if="showTimeSplit(index)" class="time-split">{{ formatChatTime(message.createdAt) }}</div>
+          <ChatBubble
+            :message="message"
+            :mine="isMine(message)"
+            :show-name="isGroup"
+            :name="nameOf(message)"
+            :avatar="avatarOf(message)"
+            :initial="initialOf(message)"
+            :image-url="imageUrls[message.id]"
+            @download="downloadFile"
+          />
+        </template>
       </div>
     </StateBlock>
 
     <div class="composer">
       <input ref="imageInput" hidden type="file" accept="image/*" @change="sendUpload($event, 'image')" />
       <input ref="fileInput" hidden type="file" @change="sendUpload($event, 'file')" />
-      <van-button size="small" plain :loading="uploading" @click="imageInput?.click()">图片</van-button>
-      <van-button size="small" plain :loading="uploading" @click="fileInput?.click()">文件</van-button>
-      <van-field v-model="draft" autosize rows="1" type="textarea" maxlength="1000" placeholder="发消息" @keyup.enter.exact.prevent="send" />
-      <van-button type="primary" size="small" :loading="sending" :disabled="!draft.trim()" @click="send">发送</van-button>
+      <div class="send-row">
+        <button type="button" class="tool-btn" :disabled="uploading" aria-label="发送图片" @click="imageInput?.click()">
+          <van-icon name="photo-o" />
+        </button>
+        <div class="input-shell">
+          <van-field
+            v-model="draft"
+            autosize
+            rows="1"
+            type="textarea"
+            maxlength="1000"
+            placeholder="发送消息"
+            @keyup.enter.exact.prevent="send"
+          />
+        </div>
+        <button type="button" class="tool-btn" :disabled="uploading" aria-label="发送文件" @click="fileInput?.click()">
+          <van-icon name="attach" />
+        </button>
+        <button type="button" class="send-btn" :disabled="!draft.trim() || sending" @click="send">发送</button>
+      </div>
     </div>
+
+    <van-popup v-model:show="membersPopup" position="bottom" round :style="{ maxHeight: '62%' }">
+      <div class="members-panel">
+        <div class="members-head">
+          <b>会话成员</b>
+          <span class="members-count">{{ members.length }} 人</span>
+        </div>
+        <div v-if="members.length" class="member-grid">
+          <div v-for="member in members" :key="member.userId" class="member-cell">
+            <van-image
+              v-if="member.avatar"
+              round
+              width="36"
+              height="36"
+              fit="cover"
+              :src="member.avatar"
+            />
+            <span v-else class="member-avatar avatar-fb">{{ (member.name || member.userId).slice(0, 1) }}</span>
+            <span class="member-name">{{ member.nickname || member.name || '用户' }}</span>
+            <span v-if="ROLE_NAMES[member.role]" class="member-role">{{ ROLE_NAMES[member.role] }}</span>
+          </div>
+        </div>
+        <p v-else class="members-empty">暂无成员信息</p>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -195,87 +294,176 @@ onBeforeUnmount(() => {
   background: var(--h5-bg);
 }
 
+.nav-members {
+  color: var(--h5-text-secondary);
+}
+
 .message-box {
-  height: calc(100vh - 112px);
-  padding: var(--h5-gap-md) var(--h5-gap-lg) 20px;
+  flex: 1;
+  min-height: 0;
+  padding: var(--h5-gap-sm) 0 var(--h5-gap-md);
   overflow-y: auto;
 }
 
-.load-more {
+.history-hint {
   display: block;
-  margin: 0 auto var(--h5-gap-md);
-  padding: 6px 12px;
+  margin: 0 auto var(--h5-gap-sm);
+  padding: 4px 12px;
   border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: rgb(24 25 28 / 6%);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* 时间分隔：居中细字，两侧留出头像通道 */
+.time-split {
+  padding: 0 32px var(--h5-gap-sm);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.composer {
+  border-top: 1px solid var(--h5-hairline);
+  background: var(--h5-card);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.send-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--h5-gap-sm);
+  padding: 8px 12px;
+}
+
+.tool-btn {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--h5-fill);
+  color: var(--h5-text-secondary);
+  font-size: 18px;
+}
+
+/* 视觉 32px，热区外扩到 44px，满足规范的可点击区域下限 */
+.tool-btn::after,
+.send-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.tool-btn:active {
+  opacity: 0.7;
+}
+
+.input-shell {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--h5-radius-pill);
+  background: var(--h5-fill);
+}
+
+.input-shell :deep(.van-field) {
+  --van-cell-vertical-padding: 6px;
+  --van-cell-horizontal-padding: 12px;
+
+  padding: 0;
   background: transparent;
+}
+
+.input-shell :deep(.van-field__body) {
+  padding: var(--h5-gap-xs) 12px;
+}
+
+.send-btn {
+  position: relative;
+  flex: none;
+  min-width: 60px;
+  height: 32px;
+  padding: 0 var(--h5-gap-md);
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
+  font-size: 14px;
+}
+
+.send-btn:disabled {
+  background: var(--h5-border);
+  color: var(--h5-text-tertiary);
+}
+
+.members-panel {
+  padding: var(--h5-gap-lg) var(--h5-gap-lg) calc(var(--h5-gap-lg) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.members-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--h5-gap-md);
+  font-size: 16px;
+}
+
+.members-count {
   color: var(--h5-text-tertiary);
   font-size: 12px;
 }
 
-.message-row {
+.member-grid {
   display: flex;
-  margin: var(--h5-gap-sm) 0;
+  flex-wrap: wrap;
 }
 
-.message-row.mine {
-  justify-content: flex-end;
-}
-
-.message-bubble {
-  max-width: 76%;
-  padding: 9px 11px;
-  border-radius: var(--h5-radius-card);
-  background: var(--h5-card);
-  color: var(--h5-text);
-  font-size: 14px;
-  line-height: 22px;
-  word-break: break-word;
-}
-
-/* 自己发出的消息用品牌浅底，全页强调色仍只有粉一个色系 */
-.message-row.mine .message-bubble {
-  background: var(--h5-primary-soft);
-}
-
-.message-name {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--h5-text-tertiary);
-  font-size: 11px;
-}
-
-.message-image {
-  display: block;
-  max-width: 220px;
-  max-height: 280px;
-  border-radius: var(--h5-radius-chip);
-  object-fit: contain;
-}
-
-.file-message {
-  display: inline-flex;
+/* 老项目群成员每行五列 */
+.member-cell {
+  display: flex;
+  flex: 0 0 20%;
   align-items: center;
-  gap: var(--h5-gap-xs);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--h5-text);
-  text-align: left;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--h5-gap-sm) 0;
 }
 
-.composer {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--h5-gap-sm);
-  min-height: 56px;
-  padding: var(--h5-gap-sm) var(--h5-gap-md) calc(var(--h5-gap-sm) + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--h5-border);
-  background: var(--h5-card);
+.member-avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
 }
 
-.composer :deep(.van-field) {
-  flex: 1;
-  padding: 7px 10px;
-  border-radius: var(--h5-radius-card);
-  background: var(--h5-fill);
+.member-name {
+  max-width: 90%;
+  overflow: hidden;
+  color: var(--h5-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-role {
+  color: var(--h5-primary);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.members-empty {
+  margin: 0;
+  padding: var(--h5-gap-xl) 0;
+  color: var(--h5-text-tertiary);
+  font-size: 13px;
+  text-align: center;
 }
 </style>

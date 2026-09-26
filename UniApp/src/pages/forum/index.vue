@@ -1,5 +1,12 @@
 <template>
   <view class="forum">
+    <view class="zone-entry" hover-class="hui-press" @tap="toBoards">
+      <view class="hui-icon is-sm zone-entry__icon hui-icon--forum" />
+      <text class="zone-entry__title hui-ellipsis">按专区逛论坛</text>
+      <text class="zone-entry__more">全部专区</text>
+      <view class="hui-icon is-sm zone-entry__arrow hui-icon--chevron-right" />
+    </view>
+
     <view class="forum__header">
       <view class="search" :class="{ 'search--focus': focused === 'search' }">
         <view class="hui-icon is-sm search__icon hui-icon--search" />
@@ -134,6 +141,10 @@ function toPost(): void {
   }
 }
 
+function toBoards(): void {
+  navigateTo('/pages/forum/boards');
+}
+
 /** 每次显示都重新拉第一页：发布、回复之后回到列表要能看到最新状态。 */
 onShow(async () => {
   void reload();
@@ -172,6 +183,39 @@ onReachBottom(() => {
     padding: $hui-spacing-sm 0;
     background: $hui-bg-color;
     border-bottom: $hui-hairline;
+  }
+}
+
+/* 专区入口随页面滚走，不占用吸顶筛选条的高度 */
+.zone-entry {
+  display: flex;
+  align-items: center;
+  height: $hui-tap-height;
+  margin: $hui-spacing-sm $hui-gap-page-x 0;
+  padding: 0 $hui-spacing-base;
+  background: $hui-bg-color;
+  border-radius: $hui-radius-base;
+
+  &__icon {
+    margin-right: $hui-spacing-sm;
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
+
+  &__more {
+    margin-right: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__arrow {
+    opacity: 0.4;
   }
 }
 

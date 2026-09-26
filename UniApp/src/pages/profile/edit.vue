@@ -71,13 +71,14 @@ import {
   getProfile,
   patchProfile,
   PROFILE_LIMITS,
+  USER_GENDER,
   USER_GENDER_TEXT,
   type UpdateProfileInput,
   type UserProfile,
 } from '@/api/user';
 import { uploadImage } from '@/api/storage';
 import { useUsersStore } from '@/stores/users';
-import { requireLogin } from '@/utils/auth-guard';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { toFileUrl } from '@/utils/format';
 import { promptText, showConfirm, toastError, showToast } from '@/utils/ui';
@@ -94,23 +95,16 @@ const uploading = ref(false);
 const firstShow = ref(true);
 
 const genderOptions = ['未填写', '男', '女'];
+const genderValues: Array<number | undefined> = [undefined, USER_GENDER.male, USER_GENDER.female];
 
 const avatarPreview = computed(() => toFileUrl(profile.value?.avatar));
 const avatarLetter = computed(() => (profile.value?.nickname || profile.value?.account || '我').slice(0, 1));
 
 const birthdayValue = computed(() => formatDateOnly(profile.value?.birthday));
-const genderIndex = computed(() => genderOptionIndexOf(profile.value?.gender));
+const genderIndex = computed(() => genderValues.indexOf(profile.value?.gender));
 const genderText = computed(() => (profile.value?.gender ? USER_GENDER_TEXT[profile.value.gender] ?? '未填写' : '未填写'));
 
 const today = computed(() => formatDateOnly(new Date().toISOString()));
-
-function genderOptionIndexOf(gender?: number): number {
-  if (gender === 1) {
-    return 1;
-  }
-
-  return gender === 2 ? 2 : 0;
-}
 
 function formatDateOnly(value?: string): string {
   if (!value) {
@@ -261,7 +255,7 @@ function onGenderChange(event: { detail: { value: string } }): void {
   }
 
   // 选项 0 表示未填写：服务端 Range(1,2) 不接受 0，只能不提交。
-  void save({ gender: index === 0 ? undefined : index });
+  void save({ gender: genderValues[index] });
 }
 
 function openNickname(): void {
@@ -281,6 +275,10 @@ onShow(() => {
       state.value = 'empty';
       return;
     }
+  }
+
+  if (!currentUserId()) {
+    return;
   }
 
   if (profile.value) {

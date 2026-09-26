@@ -48,6 +48,29 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/blog',
+      name: 'blog',
+      component: () => import('@/views/BlogListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/blog/new',
+      name: 'blog-new',
+      component: () => import('@/views/BlogEditView.vue'),
+    },
+    {
+      path: '/blog/:id/edit',
+      name: 'blog-edit',
+      component: () => import('@/views/BlogEditView.vue'),
+    },
+    {
+      path: '/blog/:id',
+      name: 'blog-detail',
+      component: () => import('@/views/BlogDetailView.vue'),
+      // Core 的草稿只有作者本人可读，详情页按登录态由后端判断可见性
+      meta: { anonymous: true },
+    },
+    {
       path: '/user/:userId',
       name: 'user-home',
       component: () => import('@/views/UserHomeView.vue'),

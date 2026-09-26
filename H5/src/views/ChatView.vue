@@ -8,6 +8,7 @@ import * as socialApi from '@/api/modules/social';
 import StateBlock from '@/components/StateBlock.vue';
 import type { ChatRoomDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
+import { byIndexName, indexKey } from '@/utils/pinyin';
 
 const router = useRouter();
 const activeTab = ref(0);
@@ -33,6 +34,30 @@ const empty = computed(() => {
 function friendName(friend: FriendDto): string {
   return friend.remark || friend.nickname || friend.name || friend.account;
 }
+
+/** 老项目通讯录结构：联系人按拼音首字母分组，索引栏 + 分组锚点 + 通栏行 */
+const friendGroups = computed(() => {
+  const groups = new Map<string, FriendDto[]>();
+  const rows = [...friends.value].sort((a, b) => byIndexName(friendName(a), friendName(b)));
+  for (const friend of rows) {
+    const key = indexKey(friendName(friend));
+    const bucket = groups.get(key);
+    if (bucket) {
+      bucket.push(friend);
+    } else {
+      groups.set(key, [friend]);
+    }
+  }
+  // 索引栏字母顺序固定，非字母（数字、符号）统一排到最后
+  return [...groups.entries()].sort(([left], [right]) => {
+    if (left === '#' || right === '#') {
+      return left === right ? 0 : left === '#' ? 1 : -1;
+    }
+    return left.localeCompare(right);
+  });
+});
+
+const friendLetters = computed(() => friendGroups.value.map(([letter]) => letter));
 
 function sessionName(session: ChatSessionDto): string {
   return session.name || (session.type === 'private' ? '私聊' : '群聊');
@@ -166,22 +191,28 @@ onMounted(load);
         </button>
       </div>
 
-      <div v-else-if="activeTab === 1" class="chat-list">
-        <button
-          v-for="friend in friends"
-          :key="friend.userId"
-          type="button"
-          class="chat-row"
-          :disabled="busy"
-          @click="openPrivate(friend)"
-        >
-          <van-image v-if="friend.avatar" round width="44" height="44" :src="friend.avatar" />
-          <span v-else class="chat-avatar">{{ friendName(friend).slice(0, 1) }}</span>
-          <span class="chat-main">
-            <span class="chat-name">{{ friendName(friend) }}</span>
-            <span class="chat-preview">@{{ friend.account }}</span>
-          </span>
-        </button>
+      <div v-else-if="activeTab === 1" class="contacts">
+        <van-index-bar :index-list="friendLetters" :sticky="false">
+          <div v-for="[letter, group] in friendGroups" :key="letter" class="contacts-group">
+            <van-index-anchor :index="letter" />
+            <button
+              v-for="friend in group"
+              :key="friend.userId"
+              type="button"
+              class="contact-row"
+              :disabled="busy"
+              @click="openPrivate(friend)"
+            >
+              <van-image v-if="friend.avatar" round width="36" height="36" fit="cover" :src="friend.avatar" />
+              <span v-else class="contact-avatar">{{ friendName(friend).slice(0, 1) }}</span>
+              <span class="chat-main">
+                <span class="contact-name">{{ friendName(friend) }}</span>
+                <span class="chat-preview">@{{ friend.account }}</span>
+              </span>
+              <van-icon name="chat-o" class="contact-icon" />
+            </button>
+          </div>
+        </van-index-bar>
       </div>
 
       <div v-else class="chat-list">
@@ -363,5 +394,89 @@ onMounted(load);
 .room-more {
   width: calc(100% - var(--h5-gap-lg) * 2);
   margin: var(--h5-gap-md) var(--h5-gap-lg);
+}
+
+/* 通讯录：索引栏贴右侧，分组锚点与通栏行都是白底无分隔线 */
+.contacts {
+  margin-top: var(--h5-gap-md);
+  background: var(--h5-card);
+}
+
+.contacts :deep(.van-index-bar__index) {
+  min-width: 20px;
+  padding: 0 4px 0 6px;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.contacts :deep(.van-index-bar__sidebar) {
+  margin: var(--h5-gap-md) 0;
+}
+
+.contacts :deep(.van-index-anchor) {
+  height: auto;
+  padding: 7px 0 var(--h5-gap-xs) var(--h5-gap-lg);
+  background: transparent;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.contacts-group {
+  background: var(--h5-card);
+}
+
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-md);
+  width: 100%;
+  min-height: 52px;
+  padding: 8px var(--h5-gap-lg);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.contact-row:active {
+  background: var(--h5-fill);
+}
+
+.contacts :deep(.van-image) {
+  flex: none;
+}
+
+.contact-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.contact-name {
+  overflow: hidden;
+  color: var(--h5-text);
+  font-size: 16px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-icon {
+  flex: none;
+  margin-left: auto;
+  color: var(--van-gray-7);
+  font-size: 18px;
 }
 </style>

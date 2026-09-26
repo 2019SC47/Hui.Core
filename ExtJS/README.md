@@ -180,8 +180,37 @@ DELETE {baseUrl}admin/social/friends?userId=&friendId=          → 204，双向
 `ForumTopicStatus` 1 已发布/2 已隐藏/3 已关闭（**没有 0**）、`SpaceVisibility` 0 公开/1 仅自己/2 好友可见、
 `FriendRequestStatus` 0 待处理/1 已接受/2 已拒绝、`ReportStatuses` 0 待处理/1 已处理/2 不予处理。
 
-mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
+视频与播客治理（Core 管理端 `admin/video` / `admin/podcast`，契约桩 63 条断言 + 五张页面逐张实测）：
 
+```
+GET    {baseUrl}admin/video/categories                      → 裸数组按 sort/name 升序，字段只有 id/name/sort/enabled
+POST   {baseUrl}admin/video/categories/save                 body { id?, name, sort, enabled } → 200 裸 GUID
+DELETE {baseUrl}admin/video/categories/{id}                 → 204；403 视频分类正在使用，不能删除。
+GET    {baseUrl}admin/video/videos?keyword=&status=&categoryId=   → PageResult，createdAt 倒序，作者名在 `authorName`
+PUT    {baseUrl}admin/video/videos/{id}/status              body { status: 'draft'|'published'|'offline' } → 204
+DELETE {baseUrl}admin/video/videos/{id}                     → 204，级联清评论/点赞/弹幕/收藏/进度与推荐项
+GET    {baseUrl}admin/video/comments?keyword=&videoId=&status=&onlyTop=  → PageResult，status 只有 normal|hidden
+PUT    {baseUrl}admin/video/comments/{id}/top               body { isTop } → 204
+POST   {baseUrl}admin/video/comments/{id}/status            body { status } → 204（显隐是 POST，置顶是 PUT）
+DELETE {baseUrl}admin/video/comments/{id}                   → 204，连子回复一起删并清其点赞
+GET    {baseUrl}admin/video/danmaku?videoId=&mode=&enabled=&keyword=  → PageResult，`time` 是 decimal 秒
+PUT    {baseUrl}admin/video/danmaku/{id}/enabled            body { enabled } → 204
+DELETE {baseUrl}admin/video/danmaku/{id}                    → 204，同时把所属视频的 danmakuCount 减 1
+GET    {baseUrl}admin/podcast/categories（save / {id} 同视频分类同形）
+GET    {baseUrl}admin/podcast/podcasts?keyword=&status=&categoryId=   → PageResult，playCount = 该播客分集 play_count 求和
+PUT    {baseUrl}admin/podcast/podcasts/{id}/status          body { status } → 204
+DELETE {baseUrl}admin/podcast/podcasts/{id}                 → 204，级联清分集/订阅/文件关联
+```
+
+- 状态是字符串进出、库里存 short：`draft/published/offline`，Core 的 `Hidden` 对外叫 `offline`。
+  **非法值会解析成 null，等于"不过滤"**，所以前端下拉只给"全部 + 三个合法值"，不拼自由文本。
+- 这两个模块**会校验记录存在性**（与角色/组织相反）：`视频不存在。/ 评论不存在。/ 弹幕不存在。/
+  播客不存在。/ 视频分类不存在。`，一律 403；分类名另有非空、≤80 字、重名三条。
+- `commentCount`（视频）与 `playCount`（播客）是子查询实时值，`danmakuCount`/`episodeCount`/`subscribeCount`
+  是落库字段。删弹幕会让 `danmakuCount` 回退，所以页面删完弹幕连主表一起重载。
+- `PUT videos/{id}/status` 会顺带同步 `recommend_item`（发布→enabled、下线→关），管理端不用再调推荐接口。
+
+mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 业务页写法（参照 `ERP_A/WEBAPP/Pages/Mw/**/query.js`，`sys/Org` 已按此收敛为单文件）：
 
 - 一页一文件：页面根组件的 `initComponent` 内按 `//#region` 分区顺序写——数据加载 → 依赖候选 →
@@ -339,9 +368,9 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**真实 Host 联调**（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
 双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源、举报治理，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。
 内容治理已接六张：`content/Blog`、`content/BlogTag`、`content/Forum`、`content/ForumBoard`、`content/Space`、`content/Social`（路由在 `admin/blog`、`admin/forum` 等模块前缀下）。
-尚未接：`mall / members / video / podcast / games / storage / workflow / chat` 各模块管理端、
-系统通知（Core 已在 2026-09-26 14:25 补上 `GET admin/system/notifications` 分页与接收人/时间/关键词过滤，
-页面尚未开工）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
+会员治理 `sys/Member`、系统通知 `sys/Notification`，以及视频治理三张（`video/Category`、`video/Video`、`video/Comment`）
+与播客治理两张（`podcast/Category`、`podcast/Podcast`，路由在 `admin/video`、`admin/podcast`）已接。
+尚未接：`mall / games / storage / workflow / chat` 各模块管理端。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

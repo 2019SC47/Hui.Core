@@ -1,4 +1,5 @@
 using Hui.Core.Paging;
+using System.ComponentModel.DataAnnotations;
 
 namespace Hui.Core.Space.Posts;
 
@@ -31,6 +32,8 @@ public sealed class SpacePostDetailDto : SpacePostDto
 public sealed class SaveSpacePostInput
 {
     public Guid? Id { get; set; }
+
+    [StringLength(SpacePostLimits.ContentMaxLength)]
     public string Content { get; set; } = string.Empty;
     public short Visibility { get; set; } = SpaceVisibility.Public;
     public List<string> Images { get; set; } = [];

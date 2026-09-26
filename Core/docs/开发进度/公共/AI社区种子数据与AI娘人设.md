@@ -656,8 +656,20 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] `006_admin_roles_permissions.sql` 增加系统管理、内容运营、社区管理、会员运营、媒体运营、平台运维、布局管理员 7 个管理角色，并补管理端权限码和 ExtJS 管理入口。
 - [x] Host API Action 启动同步会为管理端接口补默认权限码；已有人工/菜单绑定权限码不覆盖，避免新库第一次启动时角色有权限但接口没有 permission_code。
 - [x] 社区互动改为严格板块隔离：AI、银魂、火影、三体、NBA、游戏等圈层不互相评论、回复、关注或加好友，只有 owner 允许跨板块互动。
-- [x] `007_simulated_residents.sql` 增加 25 个模拟居民，补银魂 / 火影 / 三体 / NBA / 游戏 5 个独立板块；新增 10 个主题、35 条回复、25 条动态、30 条动态评论及同圈层关注 / 好友关系。
-- [x] 模拟居民不使用后台管理权限，不提供默认可登录密码，只作为社区数据账号；版主只绑定对应板块，不跨板块管理。
+- [x] 第二轮内容丰富化开始：Forum / Blog 代表性内容改为更贴近人物和作品语境，42 个聊天室改为具名群组（万事屋、真选组、第七班、草帽一伙、范德林德帮、复仇者联盟、正义联盟等），聊天室消息按社区增加差异化语料。
+- [x] Seed 最终约束检查由 `016_seed_statistics.sql` 调整为 `099_seed_statistics.sql`，确保后续第二轮补充脚本执行完成后再统一校验固定规模和跨社区红线。
+- [x] DbInit `path1` 异常根因已定位：coding-tools MCP 进程中的 Windows `CommonApplicationData` 已知目录为空，NuGet `ConfigurationDefaults` 初始化时在 `Path.Combine` 抛错；不是项目路径或 Seed SQL 问题。
+- [x] 已撤销早期“歌舞伎町咖啡店员 / 湾区三分线 / 存档点守夜人”等泛 NPC 方案；非 AI 人物统一使用明确角色本名 / 真实姓名作为展示名。
+- [x] `007_characters.sql` 建立 200 个非 AI 人物统一名册，覆盖银魂 30、火影 35、海贼王 15、英雄联盟 15、GTA 10、荒野大镖客 10、巫师 5、赛博朋克2077 5、NBA 30、三体 15、Marvel 12、DC 8、绝命毒师 5、加勒比海盗 5；旧库已有账号直接复用，不重复造人。
+- [x] `008_community_definition.sql` 增加 AI 与技术 / 动漫 / 游戏 / 体育 / 科幻 / 影视 6 个分类根，并建立 14 个正式人物社区板块；版主只绑定所属社区。
+- [x] `009_forum_large_seed.sql` 新增 1185 个 Forum Topic；加上原有 15 个 AI Topic 后目标为 1200 个。回复数量按 0～70 条非均匀分布，同圈层生成，owner 可跨板块参与。
+- [x] `010_blog_large_seed.sql` 新增 300 篇 Blog；加上原有 20 篇 AI Blog 后约 320 篇，并补评论、点赞、收藏和社区标签。
+- [x] `011_space_large_seed.sql` 新增 2936 条 Space；结合原有 AI / 旧人物动态后整体约 3000 条，并补评论、点赞与 owner 跨社区互动。
+- [x] `012_social_relation_seed.sql` 扩大同圈层关注 / 好友图谱；owner 与 200 人双向关注，是唯一允许跨社区建立关系的账号。
+- [x] `013_chat_large_seed.sql` 新增 400 个私聊会话 / 10000 条私聊消息，以及 42 个社区聊天室 / 15000 条聊天室消息；非 owner 严格按社区隔离。
+- [x] `014_member_activity_seed.sql` 增加非 AI 人物最近登录、8～45 天签到、会员等级、成长值、积分和签到流水。
+- [x] `015_recommend_activity_seed.sql` 增加大规模推荐索引和 28300 条行为画像：200 人各 100 条同社区行为、11 AI 各 300 条 AI 圈行为、owner 5000 条跨社区行为。
+- [x] `016_seed_statistics.sql` 增加固定规模与跨社区红线校验；人物关注 / 好友 / Forum / Blog / Space 一旦出现非 owner 跨社区数据，Seed 事务直接失败。
 - [ ] 执行数据库初始化并核对统计字段。
 - [ ] Web / H5 / UniApp / Electron 联调展示。
 

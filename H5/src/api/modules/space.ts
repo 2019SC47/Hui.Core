@@ -12,6 +12,8 @@ import type {
 
 /** 对齐 Core/modules/Space 用户端 Controller（/api/v1/space） */
 
+export const SPACE_CONTENT_MAX_LENGTH = 500;
+
 export async function getPosts(input: SpacePostQueryInput): Promise<PageResult<SpacePostDto>> {
   return await http.get<PageResult<SpacePostDto>, PageResult<SpacePostDto>>('/v1/space/posts', {
     params: input,

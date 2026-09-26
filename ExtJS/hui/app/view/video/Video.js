@@ -382,6 +382,7 @@ Ext.define('Hui.view.video.Video', {
             S_Keyword.reset();
             S_Status.setValue('');
             S_Category.setValue('');
+            Search();
         }
 
         function LoadCategories() {

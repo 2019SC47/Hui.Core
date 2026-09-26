@@ -78,6 +78,21 @@ POST /api/v1/chat/groups
 }
 ```
 
+### 修改群资料
+
+```http
+PUT /api/v1/chat/sessions/{sessionId}
+```
+
+```json
+{
+  "name": "新的群名称",
+  "avatar": "/api/v1/storage/files/.../content"
+}
+```
+
+第一版仅群主可修改群聊名称和头像。暂不增加群管理员和转让群主。
+
 ### 创建聊天室
 
 ```http
@@ -156,16 +171,44 @@ POST /api/v1/chat/sessions/{sessionId}/messages
 }
 ```
 
-图片 / 文件使用：
+图片 / 文件 / 语音使用：
 
 ```text
 image
 file
+voice
 ```
 
-并提供 `fileUrl`。
+三种媒体消息都提供 `fileUrl`。语音继续复用 Storage 私有文件上传与 Chat 附件授权代理，不增加独立上传通道。
+
+语音额外提供：
+
+```json
+{
+  "messageType": "voice",
+  "fileUrl": "/api/v1/storage/files/{fileId}/content",
+  "durationSeconds": 8
+}
+```
+
+`durationSeconds` 必须大于 0，消息 DTO 原样返回给客户端显示时长。
 
 第一版不支持用户主动发送 `system` 类型消息。
+
+### 撤回消息
+
+```http
+POST /api/v1/chat/sessions/{sessionId}/messages/{messageId}/recall
+```
+
+规则：
+
+- 只能撤回自己发送的消息。
+- 当前撤回窗口固定为 2 分钟，由服务端校验。
+- 撤回后消息记录保留，`messageType` 变为 `recalled`。
+- 正文、附件地址、语音时长和引用关系清空。
+- 对应 `file_relation(chat-message)` 同步解除。
+- 重复撤回已经撤回的消息按幂等处理。
 
 ### 标记已读
 
@@ -207,7 +250,10 @@ SignalR 连接建立后会记录用户在线状态；调用 `JoinSession(session
 
 ```text
 MessageCreated
+MessageRecalled
 ```
+
+`MessageRecalled` 携带撤回后的 `ChatMessageDto`。客户端按消息 Id 把当前气泡替换为撤回占位，不需要轮询历史列表。
 
 发送流程：
 
@@ -234,8 +280,9 @@ DELETE /api/v1/admin/chat/sessions/{id}
 ## 5. 第一版限制
 
 - 单个群聊 / 聊天室最多 200 个成员。
-- 暂不做消息撤回、编辑历史、逐消息已读成员列表。
-- 暂不做语音、视频通话。
+- 已支持本人消息 2 分钟内撤回；暂不做消息编辑历史、逐消息已读成员列表。
+- 已支持语音消息；暂不做语音 / 视频通话。
+- 群资料当前只支持群主修改名称和头像，暂不做群管理员和群主转让。
 - 暂不做 Redis Backplane；当前单 Host SignalR 即可。
 - 当前在线状态使用单 Host 内存 PresenceTracker。
 - 多实例部署时再把 PresenceTracker 和 SignalR Backplane 切到 Redis；HTTP / SignalR 契约不变。

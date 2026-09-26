@@ -18,6 +18,9 @@ export const SPACE_VISIBILITY_TEXT: Record<number, string> = {
 /** 服务端写死「动态最多上传 9 张图片。」 */
 export const SPACE_MAX_IMAGES = 9;
 
+/** 对齐 Core SpacePostLimits.ContentMaxLength。 */
+export const SPACE_CONTENT_MAX_LENGTH = 500;
+
 export interface SpacePostQuery {
   pageIndex: number;
   pageSize: number;

@@ -1,5 +1,6 @@
 using Hui.Core.Paging;
 using Hui.Core.Space.Posts;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Mvc;
@@ -17,7 +18,9 @@ public class SpaceController(SpaceService service) : AbpControllerBase
     public async Task<ActionResult<SpacePostDetailDto>> GetPostAsync(Guid id)
     {
         var post = await service.GetAsync(id, TryGetUserId());
-        return post == null ? NotFound() : Ok(post);
+        return post == null
+            ? Problem(statusCode: StatusCodes.Status404NotFound, title: "Not Found", detail: "动态不存在或无权查看。")
+            : Ok(post);
     }
 
     [Authorize]

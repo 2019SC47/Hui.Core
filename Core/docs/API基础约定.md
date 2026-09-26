@@ -265,6 +265,21 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 
 拼音、Elasticsearch、向量搜索和 AI 搜索继续后置。
 
+## Space 动态
+
+- 动态正文最多 500 个字符，后端统一使用 `SpacePostLimits.ContentMaxLength`。
+- 动态允许正文为空但带图片；正文和图片不能同时为空。
+- 单条动态最多 9 张图片。
+- `GET /api/v1/space/posts/{id}` 在内容不存在或当前用户无权查看时返回标准 `application/problem+json` 404，`detail` 为“动态不存在或无权查看。”。
+
+## Storage 业务关系边界
+
+用户端不开放通用 `POST /storage/relations/attach` 一类“客户端自行声明业务关系”的接口。
+
+`file_relation` 由对应业务 Service 在保存业务数据时维护，例如 Blog / Space / Video / Podcast / Chat。业务模块自己校验当前用户是否有权关联目标 `bizId`，Storage 不承担不同业务的归属规则。
+
+CloudDisk 使用自己的网盘目录 / 文件关系，不要求客户端额外登记 `file_relation`。Forum 等后续需要正文附件时，也应由 Forum Service 在发布 / 编辑时同步关系，而不是由客户端直接写 Storage 关系。
+
 ## Mall 订单时间与库存
 
 - `MallOrderDto` 返回 `expireAt / finalPayStartAt / finalPayEndAt`。

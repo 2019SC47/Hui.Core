@@ -23,6 +23,9 @@ public class ChatMessage
     [SugarColumn(ColumnName = "file_url", IsNullable = true)]
     public string? FileUrl { get; set; }
 
+    [SugarColumn(ColumnName = "duration_seconds", IsNullable = true)]
+    public int? DurationSeconds { get; set; }
+
     [SugarColumn(ColumnName = "reply_message_id", IsNullable = true)]
     public Guid? ReplyMessageId { get; set; }
 

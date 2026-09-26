@@ -243,6 +243,7 @@ Ext.define('Hui.view.podcast.Podcast', {
             S_Keyword.reset();
             S_Status.reset();
             S_Category.setValue('');
+            Search();
         }
 
         function LoadCategories() {

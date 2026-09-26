@@ -8,13 +8,14 @@
           class="writer__input"
           placeholder="此刻的想法…"
           placeholder-class="writer__placeholder"
+          :maxlength="SPACE_CONTENT_MAX_LENGTH"
           auto-height
           @focus="focused = 'content'"
           @blur="focused = ''"
         />
         <view class="writer__foot">
           <text class="writer__tip">文字与图片不能同时为空。</text>
-          <text class="writer__counter">{{ form.content.length }} 字</text>
+          <text class="writer__counter">{{ form.content.length }}/{{ SPACE_CONTENT_MAX_LENGTH }} 字</text>
         </view>
       </view>
     </view>
@@ -74,7 +75,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { SPACE_MAX_IMAGES, SPACE_VISIBILITY, getPost, savePost } from '@/api/space';
+import {
+  SPACE_CONTENT_MAX_LENGTH,
+  SPACE_MAX_IMAGES,
+  SPACE_VISIBILITY,
+  getPost,
+  savePost,
+} from '@/api/space';
 import { uploadImage } from '@/api/storage';
 import { chooseImage } from '@/utils/upload';
 import { navigateBack } from '@/utils/navigate';
@@ -168,6 +175,10 @@ async function submit(): Promise<void> {
   const content = form.content.trim();
   if (!content && !form.images.length) {
     showToast('动态内容和图片不能同时为空');
+    return;
+  }
+  if (content.length > SPACE_CONTENT_MAX_LENGTH) {
+    showToast(`动态正文最多 ${SPACE_CONTENT_MAX_LENGTH} 个字符`);
     return;
   }
 

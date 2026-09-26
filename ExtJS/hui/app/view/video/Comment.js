@@ -223,6 +223,7 @@ Ext.define('Hui.view.video.Comment', {
             S_Keyword.reset();
             S_Status.reset();
             S_OnlyTop.setValue(false);
+            Search();
         }
 
         // 三个写端点都返回 Task（204 空 body），成功判据只看状态码

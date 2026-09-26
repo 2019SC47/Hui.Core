@@ -186,6 +186,47 @@ public sealed class ChatService(
     public Task<Guid> CreateGroupAsync(CreateGroupChatInput input, Guid userId) =>
         CreateMultiUserSessionAsync(ChatSessionTypes.Group, input.Name, input.Avatar, null, false, null, null, input.MemberIds, userId);
 
+    public async Task UpdateGroupAsync(Guid sessionId, UpdateGroupChatInput input, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type != ChatSessionTypes.Group)
+        {
+            throw new UserFriendlyException("只有群聊支持修改群名称和头像。");
+        }
+        await EnsureOwnerAsync(session, userId);
+
+        var name = input.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new UserFriendlyException("群名称不能为空。");
+        }
+        if (name.Length > 100)
+        {
+            throw new UserFriendlyException("群名称最多 100 个字符。");
+        }
+        var avatar = string.IsNullOrWhiteSpace(input.Avatar) ? null : input.Avatar.Trim();
+        if (avatar?.Length > 500)
+        {
+            throw new UserFriendlyException("群头像地址最多 500 个字符。");
+        }
+
+        await db.Updateable<ChatSession>()
+            .SetColumns(x => new ChatSession
+            {
+                Name = name,
+                Avatar = avatar,
+                UpdatedAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == sessionId)
+            .ExecuteCommandAsync();
+
+        var memberIds = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId)
+            .Select(x => x.UserId)
+            .ToListAsync();
+        await notifier.SessionChangedAsync(sessionId, memberIds);
+    }
+
     public Task<Guid> CreateRoomAsync(CreateRoomInput input, Guid userId) =>
         CreateMultiUserSessionAsync(
             ChatSessionTypes.Room,
@@ -462,6 +503,7 @@ public sealed class ChatService(
             MessageType = input.MessageType.Trim().ToLowerInvariant(),
             Content = input.Content?.Trim(),
             FileUrl = input.FileUrl?.Trim(),
+            DurationSeconds = input.MessageType == ChatMessageTypes.Voice ? input.DurationSeconds : null,
             ReplyMessageId = input.ReplyMessageId,
             CreatedAt = DateTime.UtcNow
         };
@@ -524,6 +566,79 @@ public sealed class ChatService(
 
         var dto = (await FillMessageUsersAsync([message]))[0];
         await notifier.MessageCreatedAsync(dto);
+        var memberIds = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId)
+            .Select(x => x.UserId)
+            .ToListAsync();
+        await notifier.SessionChangedAsync(sessionId, memberIds);
+        return dto;
+    }
+
+    public async Task<ChatMessageDto> RecallAsync(Guid sessionId, Guid messageId, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        var message = await db.Queryable<ChatMessage>()
+            .Where(x => x.Id == messageId && x.SessionId == sessionId)
+            .FirstAsync();
+        if (message == null)
+        {
+            throw new UserFriendlyException("消息不存在。");
+        }
+        if (message.SenderId != userId)
+        {
+            throw new UserFriendlyException("只能撤回自己发送的消息。");
+        }
+        if (message.MessageType == ChatMessageTypes.Recalled)
+        {
+            var current = (await FillMessageUsersAsync([message]))[0];
+            return current;
+        }
+        if (DateTime.UtcNow - message.CreatedAt > TimeSpan.FromMinutes(ChatLimits.MessageRecallMinutes))
+        {
+            throw new UserFriendlyException($"消息发送超过 {ChatLimits.MessageRecallMinutes} 分钟，不能撤回。");
+        }
+
+        Guid? relationId = null;
+        if (TryGetStorageFileId(message.FileUrl, out var fileId))
+        {
+            relationId = (await storageService.GetRelationsAsync(ChatMessageFileBizType, sessionId, messageId))
+                .FirstOrDefault(x => x.FileId == fileId)?.Id;
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Updateable<ChatMessage>()
+                .SetColumns(x => new ChatMessage
+                {
+                    MessageType = ChatMessageTypes.Recalled,
+                    Content = null,
+                    FileUrl = null,
+                    DurationSeconds = null,
+                    ReplyMessageId = null
+                })
+                .Where(x => x.Id == messageId && x.SessionId == sessionId)
+                .ExecuteCommandAsync();
+            if (relationId.HasValue)
+            {
+                await storageService.DetachAsync(relationId.Value);
+            }
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+
+        message.MessageType = ChatMessageTypes.Recalled;
+        message.Content = null;
+        message.FileUrl = null;
+        message.DurationSeconds = null;
+        message.ReplyMessageId = null;
+
+        var dto = (await FillMessageUsersAsync([message]))[0];
+        await notifier.MessageRecalledAsync(dto);
         var memberIds = await db.Queryable<ChatMember>()
             .Where(x => x.SessionId == sessionId)
             .Select(x => x.UserId)
@@ -618,6 +733,14 @@ public sealed class ChatService(
         {
             throw new UserFriendlyException("名称不能为空。");
         }
+        if (name.Trim().Length > 100)
+        {
+            throw new UserFriendlyException("名称最多 100 个字符。");
+        }
+        if (!string.IsNullOrWhiteSpace(avatar) && avatar.Trim().Length > 500)
+        {
+            throw new UserFriendlyException("头像地址最多 500 个字符。");
+        }
 
         var normalizedBizType = string.IsNullOrWhiteSpace(bizType) ? null : bizType.Trim().ToLowerInvariant();
         if ((normalizedBizType == null) != !bizId.HasValue)
@@ -709,7 +832,7 @@ public sealed class ChatService(
     private static void ValidateMessage(SendChatMessageInput input)
     {
         input.MessageType = input.MessageType.Trim().ToLowerInvariant();
-        if (input.MessageType is not ChatMessageTypes.Text and not ChatMessageTypes.Image and not ChatMessageTypes.File)
+        if (input.MessageType is not ChatMessageTypes.Text and not ChatMessageTypes.Image and not ChatMessageTypes.File and not ChatMessageTypes.Voice)
         {
             throw new UserFriendlyException("不支持的消息类型。");
         }
@@ -719,7 +842,11 @@ public sealed class ChatService(
         }
         if (input.MessageType != ChatMessageTypes.Text && string.IsNullOrWhiteSpace(input.FileUrl))
         {
-            throw new UserFriendlyException("图片/文件消息必须提供文件地址。");
+            throw new UserFriendlyException("图片/文件/语音消息必须提供文件地址。");
+        }
+        if (input.MessageType == ChatMessageTypes.Voice && (!input.DurationSeconds.HasValue || input.DurationSeconds.Value <= 0))
+        {
+            throw new UserFriendlyException("语音消息必须提供有效时长。");
         }
     }
 
@@ -779,6 +906,7 @@ public sealed class ChatService(
         FileUrl = TryGetStorageFileId(message.FileUrl, out _)
             ? $"/api/v1/chat/sessions/{message.SessionId}/messages/{message.Id}/file"
             : message.FileUrl,
+        DurationSeconds = message.DurationSeconds,
         ReplyMessageId = message.ReplyMessageId,
         CreatedAt = message.CreatedAt
     };

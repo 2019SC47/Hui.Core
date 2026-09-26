@@ -22,6 +22,10 @@ public class ChatController(ChatService service) : AbpControllerBase
     [HttpPost("groups")]
     public Task<Guid> CreateGroupAsync(CreateGroupChatInput input) => service.CreateGroupAsync(input, GetUserId());
 
+    [HttpPut("sessions/{sessionId:guid}")]
+    public Task UpdateGroupAsync(Guid sessionId, UpdateGroupChatInput input) =>
+        service.UpdateGroupAsync(sessionId, input, GetUserId());
+
     [HttpPost("rooms")]
     public Task<Guid> CreateRoomAsync(CreateRoomInput input) => service.CreateRoomAsync(input, GetUserId());
 
@@ -72,6 +76,10 @@ public class ChatController(ChatService service) : AbpControllerBase
 
     [HttpPost("sessions/{sessionId:guid}/messages")]
     public Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input) => service.SendAsync(sessionId, input, GetUserId());
+
+    [HttpPost("sessions/{sessionId:guid}/messages/{messageId:guid}/recall")]
+    public Task<ChatMessageDto> RecallAsync(Guid sessionId, Guid messageId) =>
+        service.RecallAsync(sessionId, messageId, GetUserId());
 
     [HttpGet("sessions/{sessionId:guid}/messages/{messageId:guid}/file")]
     public async Task<IActionResult> DownloadAttachmentAsync(Guid sessionId, Guid messageId)

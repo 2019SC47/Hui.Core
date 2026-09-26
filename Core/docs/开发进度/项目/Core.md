@@ -34,6 +34,8 @@
 - [x] Search 补热搜与输入联想：复用 `search_history` 聚合热词，并从历史关键词与公开内容标题提供轻量联想，不增加独立热榜表。
 - [x] 浏览历史补清空与单条删除；Video 历史补播放进度回填。
 - [x] Video 补播放进度保存/恢复与评论作者信息内联；`052_video_play_progress.sql` 已应用到本机 `aster`。
+- [x] Chat 增加语音消息、2 分钟消息撤回、群主修改群名称 / 头像；新增 `053_chat_voice_recall.sql` 保存语音时长字段，已注册 DbInit 升级链。
+- [x] Space 动态正文上限统一为 500 字符，详情不存在 / 无权查看统一返回 problem+json 404；Storage 明确不开放用户端通用 `file_relation attach`。
 - [x] Search 已接入主 Host；`050_search.sql` 已注册 DbInit 升级链。
 - [x] ExtJS 内容治理第二批菜单种子已补：博客标签、版块与版主；`051_extjs_content_menu_second.sql` 已注册升级链。
 - [x] API 状态码口径确认：业务异常继续使用 ABP 默认 403，模型参数验证 400，不增加自定义错误码映射。

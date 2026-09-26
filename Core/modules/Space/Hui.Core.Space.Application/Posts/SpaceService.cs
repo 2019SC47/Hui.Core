@@ -104,6 +104,10 @@ public sealed class SpaceService(
         {
             throw new UserFriendlyException("动态内容和图片不能同时为空。");
         }
+        if (content.Length > SpacePostLimits.ContentMaxLength)
+        {
+            throw new UserFriendlyException($"动态正文最多 {SpacePostLimits.ContentMaxLength} 个字符。");
+        }
         if (images.Count > 9)
         {
             throw new UserFriendlyException("动态最多上传 9 张图片。");

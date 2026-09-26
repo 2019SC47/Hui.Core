@@ -62,6 +62,7 @@ public sealed class ChatMessageDto
     public string MessageType { get; set; } = string.Empty;
     public string? Content { get; set; }
     public string? FileUrl { get; set; }
+    public int? DurationSeconds { get; set; }
     public Guid? ReplyMessageId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
@@ -97,6 +98,12 @@ public sealed class CreateGroupChatInput
     public List<Guid> MemberIds { get; set; } = [];
 }
 
+public sealed class UpdateGroupChatInput
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Avatar { get; set; }
+}
+
 public sealed class CreateRoomInput
 {
     public string Name { get; set; } = string.Empty;
@@ -127,12 +134,14 @@ public sealed class SendChatMessageInput
     public string MessageType { get; set; } = ChatMessageTypes.Text;
     public string? Content { get; set; }
     public string? FileUrl { get; set; }
+    public int? DurationSeconds { get; set; }
     public Guid? ReplyMessageId { get; set; }
 }
 
 public interface IChatNotifier
 {
     Task MessageCreatedAsync(ChatMessageDto message, CancellationToken cancellationToken = default);
+    Task MessageRecalledAsync(ChatMessageDto message, CancellationToken cancellationToken = default);
     Task SessionChangedAsync(Guid sessionId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
 }
 

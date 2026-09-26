@@ -1,3 +1,13 @@
+# 用户端 file_relation 边界
+
+用户端不提供通用 `file_relation attach` 接口。
+
+业务文件关系由对应业务 Service 在保存业务数据时同步，例如 Blog、Space、Video、Podcast、Chat。客户端只负责上传文件并把文件地址交给业务接口，不能自行声明任意 `bizType / bizId` 关系。
+
+CloudDisk 使用自己的目录和文件记录，不依赖客户端补 `file_relation`。
+
+Forum 等需要正文附件的模块，后续也应由对应 Service 处理关系，不把业务鉴权下沉给 Storage。
+
 # Storage 与 CloudDisk 接口对接
 
 两套文件体系完全独立。

@@ -467,3 +467,10 @@
 - [x] 搜索结果只跳转 UniApp 当前已有的用户、博客、论坛、动态页面；Video / Game 等没有客户端页面的类型不造假路由。（主控后补：视频 / 播客页上线后已回填 `video` / `podcast` 结果路由与「视频」页签。）
 
 验证：该会话当时 `UniApp/node_modules` 缺 `vue-tsc` 未跑正式检查；后续第二十阶段已复跑 `type-check` / `build:h5` / `build:mp-weixin` 全绿。
+
+## Space 正文长度与 404 口径收口（2026-09-26）
+
+- [x] `api/space.ts` 增加 `SPACE_CONTENT_MAX_LENGTH = 500`，和 Core 常量一致。
+- [x] `pages/space/post` 的 textarea、计数器和提交前校验全部统一使用该常量。
+- [x] README 更新动态详情 404 口径：不存在 / 无权查看返回标准 problem+json 404。
+- [x] `npm run type-check`、`npm run build:h5`、`npm run build:mp-weixin` 均通过。

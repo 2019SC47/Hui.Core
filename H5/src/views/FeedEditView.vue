@@ -51,6 +51,10 @@ async function submit() {
     showToast('说点什么吧');
     return;
   }
+  if (content.value.trim().length > spaceApi.SPACE_CONTENT_MAX_LENGTH) {
+    showToast(`动态正文最多 ${spaceApi.SPACE_CONTENT_MAX_LENGTH} 个字符`);
+    return;
+  }
   if (images.value.some((item) => item.status === 'uploading')) {
     showToast('图片还在上传');
     return;
@@ -95,7 +99,7 @@ async function submit() {
         type="textarea"
         rows="6"
         autosize
-        maxlength="500"
+        :maxlength="spaceApi.SPACE_CONTENT_MAX_LENGTH"
         show-word-limit
         placeholder="分享你的想法"
       />

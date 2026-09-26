@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -14,27 +15,32 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 {
     public async Task<PageResult<BlogAdminPostDto>> GetPostsAsync(BlogAdminPostQuery input)
     {
-        var query = db.Queryable<BlogPost>()
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x =>
-                x.Title.Contains(input.Keyword!) || x.Summary!.Contains(input.Keyword!))
-            .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
-            .WhereIF(input.Status.HasValue, x => x.Status == input.Status)
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new BlogAdminPostDto
+        var query = db.Queryable<BlogPost, SUser, SUserInfo>((post, user, info) => new object[]
             {
-                Id = x.Id,
-                AuthorId = x.AuthorId,
-                Title = x.Title,
-                Summary = x.Summary,
-                Cover = x.Cover,
-                Status = x.Status,
-                PublishedAt = x.PublishedAt,
-                ViewCount = x.ViewCount,
-                CommentCount = x.CommentCount,
-                LikeCount = x.LikeCount,
-                FavoriteCount = x.FavoriteCount,
-                CreatedAt = x.CreatedAt,
-                UpdatedAt = x.UpdatedAt
+                JoinType.Inner, post.AuthorId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (post, user, info) =>
+                post.Title.Contains(input.Keyword!) || post.Summary!.Contains(input.Keyword!))
+            .WhereIF(input.AuthorId.HasValue, (post, user, info) => post.AuthorId == input.AuthorId)
+            .WhereIF(input.Status.HasValue, (post, user, info) => post.Status == input.Status)
+            .OrderBy((post, user, info) => post.CreatedAt, OrderByType.Desc)
+            .Select((post, user, info) => new BlogAdminPostDto
+            {
+                Id = post.Id,
+                AuthorId = post.AuthorId,
+                AuthorName = info.Nickname ?? info.Name ?? user.Account,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
+                Status = post.Status,
+                PublishedAt = post.PublishedAt,
+                ViewCount = post.ViewCount,
+                CommentCount = post.CommentCount,
+                LikeCount = post.LikeCount,
+                FavoriteCount = post.FavoriteCount,
+                CreatedAt = post.CreatedAt,
+                UpdatedAt = post.UpdatedAt
             });
 
         RefAsync<int> total = 0;
@@ -150,6 +156,26 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             Content = x.Content,
             CreatedAt = x.CreatedAt
         }).ToListAsync();
+
+    public async Task<PageResult<BlogAdminCommentDto>> GetCommentsPageAsync(BlogAdminCommentQuery input)
+    {
+        var query = db.Queryable<BlogComment>()
+            .WhereIF(input.PostId.HasValue, x => x.PostId == input.PostId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new BlogAdminCommentDto
+            {
+                Id = x.Id,
+                PostId = x.PostId,
+                UserId = x.UserId,
+                ParentId = x.ParentId,
+                ReplyUserId = x.ReplyUserId,
+                Content = x.Content,
+                CreatedAt = x.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<BlogAdminCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task DeleteCommentAsync(Guid id)
     {

@@ -23,6 +23,10 @@ public class SpaceAdminController(SpaceAdminService service) : AbpControllerBase
     [HttpGet("comments")]
     public Task<List<SpaceAdminCommentDto>> GetCommentsAsync(Guid? postId) => service.GetCommentsAsync(postId);
 
+    [HttpGet("comments/page")]
+    public Task<PageResult<SpaceAdminCommentDto>> GetCommentsPageAsync([FromQuery] SpaceAdminCommentQuery input) =>
+        service.GetCommentsPageAsync(input);
+
     [HttpDelete("comments/{id:guid}")]
     public async Task<IActionResult> DeleteCommentAsync(Guid id)
     {

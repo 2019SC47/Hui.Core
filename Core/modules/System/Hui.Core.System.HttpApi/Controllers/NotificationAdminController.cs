@@ -10,6 +10,10 @@ namespace Hui.Core.System.Controllers;
 [Route("api/v1/admin/system/notifications")]
 public class NotificationAdminController(NotificationService service) : AbpControllerBase
 {
+    [HttpGet]
+    public Task<Hui.Core.Paging.PageResult<AdminNotificationDto>> GetListAsync([FromQuery] AdminNotificationQuery input) =>
+        service.GetAdminListAsync(input);
+
     [HttpPost]
     public Task<int> SendAsync(SendSystemNotificationInput input) => service.SendSystemAsync(input);
 }

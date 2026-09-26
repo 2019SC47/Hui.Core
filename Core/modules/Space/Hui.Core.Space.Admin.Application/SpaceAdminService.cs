@@ -2,6 +2,7 @@ using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Space.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp.DependencyInjection;
@@ -12,21 +13,26 @@ public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
 {
     public async Task<PageResult<SpaceAdminPostDto>> GetPostsAsync(SpaceAdminPostQuery input)
     {
-        var query = db.Queryable<SpacePost>()
-            .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId)
-            .WhereIF(input.Visibility.HasValue, x => x.Visibility == input.Visibility)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Content.Contains(input.Keyword!))
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new SpaceAdminPostDto
+        var query = db.Queryable<SpacePost, SUser, SUserInfo>((post, user, info) => new object[]
             {
-                Id = x.Id,
-                UserId = x.UserId,
-                Content = x.Content,
-                Visibility = x.Visibility,
-                CommentCount = x.CommentCount,
-                LikeCount = x.LikeCount,
-                CreatedAt = x.CreatedAt,
-                UpdatedAt = x.UpdatedAt
+                JoinType.Inner, post.UserId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .WhereIF(input.UserId.HasValue, (post, user, info) => post.UserId == input.UserId)
+            .WhereIF(input.Visibility.HasValue, (post, user, info) => post.Visibility == input.Visibility)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (post, user, info) => post.Content.Contains(input.Keyword!))
+            .OrderBy((post, user, info) => post.CreatedAt, OrderByType.Desc)
+            .Select((post, user, info) => new SpaceAdminPostDto
+            {
+                Id = post.Id,
+                UserId = post.UserId,
+                UserName = info.Nickname ?? info.Name ?? user.Account,
+                Content = post.Content,
+                Visibility = post.Visibility,
+                CommentCount = post.CommentCount,
+                LikeCount = post.LikeCount,
+                CreatedAt = post.CreatedAt,
+                UpdatedAt = post.UpdatedAt
             });
 
         RefAsync<int> total = 0;
@@ -48,6 +54,26 @@ public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             CreatedAt = x.CreatedAt
         })
         .ToListAsync();
+
+    public async Task<PageResult<SpaceAdminCommentDto>> GetCommentsPageAsync(SpaceAdminCommentQuery input)
+    {
+        var query = db.Queryable<SpaceComment>()
+            .WhereIF(input.PostId.HasValue, x => x.PostId == input.PostId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new SpaceAdminCommentDto
+            {
+                Id = x.Id,
+                PostId = x.PostId,
+                UserId = x.UserId,
+                ParentId = x.ParentId,
+                ReplyUserId = x.ReplyUserId,
+                Content = x.Content,
+                CreatedAt = x.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SpaceAdminCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task DeletePostAsync(Guid id)
     {

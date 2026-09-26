@@ -9,6 +9,38 @@ namespace Hui.Core.System.Notifications;
 
 public sealed class NotificationService(ISqlSugarClient db) : ITransientDependency
 {
+    public async Task<PageResult<AdminNotificationDto>> GetAdminListAsync(AdminNotificationQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        var query = db.Queryable<SNotification, SUser, SUserInfo>((notification, user, info) => new object[]
+            {
+                JoinType.Inner, notification.UserId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .Where((notification, user, info) => notification.Type == NotificationTypes.System)
+            .WhereIF(input.UserId.HasValue, (notification, user, info) => notification.UserId == input.UserId)
+            .WhereIF(input.From.HasValue, (notification, user, info) => notification.CreatedAt >= input.From)
+            .WhereIF(input.To.HasValue, (notification, user, info) => notification.CreatedAt <= input.To)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), (notification, user, info) =>
+                notification.Title.Contains(keyword!) || notification.Content!.Contains(keyword!) ||
+                user.Account.Contains(keyword!) || info.Nickname!.Contains(keyword!))
+            .OrderBy((notification, user, info) => notification.CreatedAt, OrderByType.Desc)
+            .Select((notification, user, info) => new AdminNotificationDto
+            {
+                Id = notification.Id,
+                UserId = notification.UserId,
+                UserName = info.Nickname ?? info.Name ?? user.Account,
+                Title = notification.Title,
+                Content = notification.Content,
+                IsRead = notification.IsRead,
+                ReadAt = notification.ReadAt,
+                CreatedAt = notification.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<AdminNotificationDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<NotificationDto>> GetListAsync(NotificationQuery input, Guid userId)
     {
         var query = db.Queryable<SNotification>()

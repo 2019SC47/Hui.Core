@@ -207,6 +207,7 @@ import {
 } from '@/api/report'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<ReportItem[]>([])
 const total = ref(0)
@@ -276,10 +277,13 @@ function getStatusLabel(status: number): string {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getReportsApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

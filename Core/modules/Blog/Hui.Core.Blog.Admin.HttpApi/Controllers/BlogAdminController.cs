@@ -26,6 +26,10 @@ public class BlogAdminController(BlogAdminService service) : AbpControllerBase
     [HttpGet("comments")]
     public Task<List<BlogAdminCommentDto>> GetCommentsAsync(Guid? postId) => service.GetCommentsAsync(postId);
 
+    [HttpGet("comments/page")]
+    public Task<PageResult<BlogAdminCommentDto>> GetCommentsPageAsync([FromQuery] BlogAdminCommentQuery input) =>
+        service.GetCommentsPageAsync(input);
+
     [HttpDelete("comments/{id:guid}")]
     public async Task<IActionResult> DeleteCommentAsync(Guid id)
     {

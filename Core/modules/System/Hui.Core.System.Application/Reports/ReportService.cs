@@ -41,8 +41,11 @@ public sealed class ReportService(ISqlSugarClient db) : ITransientDependency
 
     public async Task<PageResult<ReportDto>> GetListAsync(ReportQuery input)
     {
+        var targetType = string.IsNullOrWhiteSpace(input.TargetType)
+            ? null
+            : input.TargetType.Trim().ToLowerInvariant();
         var query = db.Queryable<SReport>()
-            .WhereIF(!string.IsNullOrWhiteSpace(input.TargetType), x => x.TargetType == input.TargetType)
+            .WhereIF(targetType != null, x => x.TargetType == targetType)
             .WhereIF(input.Status.HasValue, x => x.Status == input.Status)
             .WhereIF(input.ReporterUserId.HasValue, x => x.ReporterUserId == input.ReporterUserId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)

@@ -468,7 +468,7 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
             MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
             PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
-            PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
+            PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
             ReceiverName = order.ReceiverName, ReceiverPhone = order.ReceiverPhone, ReceiverAddress = order.ReceiverAddress,
             Remark = order.Remark
         };
@@ -630,7 +630,7 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
         MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
         PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
-        PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
+        PreorderStatus = order.PreorderStatus, ExpireAt = order.ExpireAt, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
     };
 
     private static MallOrderItemDto MapOrderItem(MallOrderItem item) => new()

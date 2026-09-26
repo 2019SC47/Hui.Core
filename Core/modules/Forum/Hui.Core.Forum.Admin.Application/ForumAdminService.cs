@@ -177,27 +177,32 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
 
     public async Task<PageResult<ForumAdminTopicDto>> GetTopicsAsync(ForumAdminTopicQuery input)
     {
-        var query = db.Queryable<ForumTopic>()
-            .WhereIF(input.BoardId.HasValue, x => x.BoardId == input.BoardId)
-            .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
-            .WhereIF(input.Status.HasValue, x => x.Status == input.Status)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Title.Contains(input.Keyword!))
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new ForumAdminTopicDto
+        var query = db.Queryable<ForumTopic, SUser, SUserInfo>((topic, user, info) => new object[]
             {
-                Id = x.Id,
-                BoardId = x.BoardId,
-                AuthorId = x.AuthorId,
-                Title = x.Title,
-                Status = x.Status,
-                IsTop = x.IsTop,
-                IsEssence = x.IsEssence,
-                ViewCount = x.ViewCount,
-                ReplyCount = x.ReplyCount,
-                LikeCount = x.LikeCount,
-                FavoriteCount = x.FavoriteCount,
-                LastReplyAt = x.LastReplyAt,
-                CreatedAt = x.CreatedAt
+                JoinType.Inner, topic.AuthorId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .WhereIF(input.BoardId.HasValue, (topic, user, info) => topic.BoardId == input.BoardId)
+            .WhereIF(input.AuthorId.HasValue, (topic, user, info) => topic.AuthorId == input.AuthorId)
+            .WhereIF(input.Status.HasValue, (topic, user, info) => topic.Status == input.Status)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (topic, user, info) => topic.Title.Contains(input.Keyword!))
+            .OrderBy((topic, user, info) => topic.CreatedAt, OrderByType.Desc)
+            .Select((topic, user, info) => new ForumAdminTopicDto
+            {
+                Id = topic.Id,
+                BoardId = topic.BoardId,
+                AuthorId = topic.AuthorId,
+                AuthorName = info.Nickname ?? info.Name ?? user.Account,
+                Title = topic.Title,
+                Status = topic.Status,
+                IsTop = topic.IsTop,
+                IsEssence = topic.IsEssence,
+                ViewCount = topic.ViewCount,
+                ReplyCount = topic.ReplyCount,
+                LikeCount = topic.LikeCount,
+                FavoriteCount = topic.FavoriteCount,
+                LastReplyAt = topic.LastReplyAt,
+                CreatedAt = topic.CreatedAt
             });
 
         RefAsync<int> total = 0;
@@ -268,6 +273,26 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             Content = x.Content,
             CreatedAt = x.CreatedAt
         }).ToListAsync();
+
+    public async Task<PageResult<ForumAdminReplyDto>> GetRepliesPageAsync(ForumAdminReplyQuery input)
+    {
+        var query = db.Queryable<ForumReply>()
+            .WhereIF(input.TopicId.HasValue, x => x.TopicId == input.TopicId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ForumAdminReplyDto
+            {
+                Id = x.Id,
+                TopicId = x.TopicId,
+                UserId = x.UserId,
+                ParentId = x.ParentId,
+                ReplyUserId = x.ReplyUserId,
+                Content = x.Content,
+                CreatedAt = x.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ForumAdminReplyDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task DeleteReplyAsync(Guid id)
     {

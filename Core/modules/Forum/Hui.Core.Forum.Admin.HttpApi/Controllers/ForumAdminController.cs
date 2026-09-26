@@ -52,6 +52,10 @@ public class ForumAdminController(ForumAdminService service) : AbpControllerBase
     [HttpGet("replies")]
     public Task<List<ForumAdminReplyDto>> GetRepliesAsync(Guid? topicId) => service.GetRepliesAsync(topicId);
 
+    [HttpGet("replies/page")]
+    public Task<PageResult<ForumAdminReplyDto>> GetRepliesPageAsync([FromQuery] ForumAdminReplyQuery input) =>
+        service.GetRepliesPageAsync(input);
+
     [HttpDelete("replies/{id:guid}")]
     public async Task<IActionResult> DeleteReplyAsync(Guid id)
     {

@@ -13,6 +13,7 @@ public sealed class BlogAdminPostDto
 {
     public Guid Id { get; set; }
     public Guid AuthorId { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Summary { get; set; }
     public string? Cover { get; set; }
@@ -24,6 +25,11 @@ public sealed class BlogAdminPostDto
     public int FavoriteCount { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class BlogAdminCommentQuery : PageRequest
+{
+    public Guid? PostId { get; set; }
 }
 
 public sealed class ChangeBlogStatusInput

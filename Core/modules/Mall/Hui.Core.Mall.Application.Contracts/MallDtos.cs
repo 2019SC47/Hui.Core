@@ -153,6 +153,7 @@ public class MallOrderDto
     public short OrderStatus { get; set; }
     public short PaymentStatus { get; set; }
     public short PreorderStatus { get; set; }
+    public DateTime? ExpireAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ShippedAt { get; set; }
     public List<MallOrderItemDto> Items { get; set; } = [];

@@ -54,6 +54,7 @@ public sealed class ForumAdminTopicDto
     public Guid Id { get; set; }
     public Guid BoardId { get; set; }
     public Guid AuthorId { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public short Status { get; set; }
     public bool IsTop { get; set; }
@@ -64,6 +65,11 @@ public sealed class ForumAdminTopicDto
     public int FavoriteCount { get; set; }
     public DateTime? LastReplyAt { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public sealed class ForumAdminReplyQuery : PageRequest
+{
+    public Guid? TopicId { get; set; }
 }
 
 public sealed class ChangeForumTopicInput

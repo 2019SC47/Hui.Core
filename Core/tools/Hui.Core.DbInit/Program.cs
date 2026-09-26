@@ -131,7 +131,9 @@ var upgradeScripts = new[]
     "043_favorite_folder_user_replies.sql",
     "044_blog_comment_like.sql",
     "045_cloud_disk_list_share_url.sql",
-    "046_media_categories.sql"
+    "046_media_categories.sql",
+    "047_mall_order_expire_job.sql",
+    "048_extjs_content_menu.sql"
 };
 
 var historyTableExists = false;

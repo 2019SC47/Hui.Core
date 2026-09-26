@@ -9,6 +9,26 @@ public sealed class NotificationQuery : PageRequest
     public string? Type { get; set; }
 }
 
+public sealed class AdminNotificationQuery : PageRequest
+{
+    public Guid? UserId { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+    public string? Keyword { get; set; }
+}
+
+public sealed class AdminNotificationDto
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Content { get; set; }
+    public bool IsRead { get; set; }
+    public DateTime? ReadAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 public sealed class NotificationDto
 {
     public Guid Id { get; set; }

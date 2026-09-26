@@ -211,6 +211,11 @@ const router = createRouter({
       component: () => import('@/views/ChatSettingsView.vue'),
     },
     {
+      path: '/notifications',
+      name: 'notifications',
+      component: () => import('@/views/NotificationListView.vue'),
+    },
+    {
       path: '/me/:kind(likes|favorites|history)',
       name: 'me-activity',
       component: () => import('@/views/ActivityListView.vue'),

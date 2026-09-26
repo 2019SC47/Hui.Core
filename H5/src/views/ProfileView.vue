@@ -7,6 +7,7 @@ import * as blogApi from '@/api/modules/blog';
 import * as forumApi from '@/api/modules/forum';
 import * as mallApi from '@/api/modules/mall';
 import * as memberApi from '@/api/modules/member';
+import * as notificationApi from '@/api/modules/notification';
 import * as podcastApi from '@/api/modules/podcast';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
@@ -36,6 +37,8 @@ const member = ref<{ balance: number; points: number; checkedInToday: boolean } 
 const cartCount = ref(0);
 /** 商品收藏数，入口副标题用 */
 const favoriteCount = ref(0);
+/** 通知未读数，通知中心入口角标与副标题用 */
+const unreadCount = ref(0);
 
 const profile = computed(() => profileStore.profile);
 
@@ -66,10 +69,11 @@ async function load() {
     subscribeCount.value = subscribePage.totalCount;
 
     // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
-    const [memberProfile, cart, favoritePage] = await Promise.all([
+    const [memberProfile, cart, favoritePage, unread] = await Promise.all([
       memberApi.getProfile().catch(() => null),
       mallApi.getCart().catch(() => []),
       mallApi.getFavorites(1, 1).catch(() => null),
+      notificationApi.getUnreadCount().catch(() => 0),
     ]);
     if (memberProfile) {
       member.value = {
@@ -80,6 +84,7 @@ async function load() {
     }
     cartCount.value = cart.length;
     favoriteCount.value = favoritePage?.totalCount ?? 0;
+    unreadCount.value = unread;
   } catch {
     error.value = true;
   } finally {
@@ -229,6 +234,18 @@ function goHome(tab?: 'topics') {
 
           <h2 class="section-head profile-next">我的内容</h2>
           <div class="row-list">
+            <router-link class="row" :to="{ name: 'notifications' }">
+              <van-badge :content="unreadCount || ''">
+                <i class="iconfont icon-xiaoxi row-icon" />
+              </van-badge>
+              <div class="row__main">
+                <p class="row__title">通知中心</p>
+                <p class="row__desc">
+                  {{ unreadCount ? `${unreadCount} 条未读` : '点赞、评论、关注与系统消息' }}
+                </p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
             <router-link class="row" :to="{ name: 'user-home', params: { userId: profile.userId } }">
               <van-icon name="manager-o" size="20" class="row-icon" />
               <div class="row__main">

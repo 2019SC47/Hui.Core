@@ -2,6 +2,10 @@
   <view class="detail">
     <view class="detail__bar">
       <text class="detail__title hui-ellipsis">{{ title || '会话' }}</text>
+      <view class="detail__more" hover-class="hui-press" @tap="toSettings">
+        <text class="detail__more-text">设置</text>
+        <view class="hui-icon is-sm hui-icon--setting" />
+      </view>
       <view class="detail__more" hover-class="hui-press" @tap="toMembers">
         <text class="detail__more-text">成员</text>
         <view class="hui-icon is-sm hui-icon--more" />
@@ -18,8 +22,15 @@
             v-if="index === 0 || dayOf(messages[index - 1].createdAt) !== dayOf(message.createdAt)"
             :label="dayOf(message.createdAt)"
           />
-          <view class="message" :class="{ 'message--mine': message.senderId === userId }">
-            <view class="message__bubble" :class="{ 'message__bubble--bare': isRenderedImage(message) }">
+          <view v-if="message.messageType === 'recalled'" class="recalled">
+            <text class="recalled__text">{{ messagePreviewText(message) }}</text>
+          </view>
+          <view v-else class="message" :class="{ 'message--mine': message.senderId === userId }">
+            <view
+              class="message__bubble"
+              :class="{ 'message__bubble--bare': isRenderedImage(message) }"
+              @longpress="onMessageLongPress(message)"
+            >
               <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
               <image
                 v-if="isRenderedImage(message)"
@@ -37,6 +48,19 @@
                 <view class="hui-icon is-sm message__file-icon hui-icon--doc" />
                 <text class="message__file-name">{{ message.content || '附件' }}</text>
               </view>
+              <view
+                v-else-if="message.messageType === 'voice'"
+                class="message__voice"
+                :style="{ minWidth: voiceWidth(message) }"
+                hover-class="hui-press"
+                @tap="playVoice(message)"
+              >
+                <view
+                  class="hui-icon is-sm message__voice-icon"
+                  :class="playingId === message.id ? 'hui-icon--pause' : 'hui-icon--play'"
+                />
+                <text class="message__voice-duration">{{ formatDuration(message.durationSeconds) }}</text>
+              </view>
               <text v-else class="message__text">{{ message.messageType === 'image' ? '[图片]' : message.content }}</text>
             </view>
           </view>
@@ -49,7 +73,14 @@
       </scroll-view>
     </state-block>
 
+    <view v-if="recording" class="recording">
+      <text class="recording__text">录音中 {{ formatDuration(elapsedSeconds) }} · 点按结束并发送</text>
+    </view>
+
     <view class="composer">
+      <view class="composer__attach" hover-class="hui-press" @tap="toggleRecord">
+        <view class="hui-icon is-sm" :class="recording ? 'hui-icon--close' : 'hui-icon--audio'" />
+      </view>
       <view class="composer__attach" hover-class="hui-press" @tap="openAttach">
         <view class="hui-icon is-sm hui-icon--plus" />
       </view>
@@ -71,13 +102,23 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, ref } from 'vue';
 import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app';
-import { downloadAttachment, listMessages, markRead, sendMedia, sendText, type ChatMessage } from '@/api/chat';
+import {
+  downloadAttachment,
+  listMessages,
+  markRead,
+  recallMessage,
+  sendMedia,
+  sendText,
+  sendVoice,
+  type ChatMessage,
+} from '@/api/chat';
 import { uploadPrivateFile } from '@/api/storage';
 import { chooseFiles } from '@/platform';
 import { useChatHub } from '@/composables/use-chat-hub';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { canRecall, messagePreviewText, toDurationSeconds } from '@/utils/chat-message';
 import { navigateTo } from '@/utils/navigate';
-import { formatTime } from '@/utils/format';
+import { formatDuration, formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
 import { chooseImage } from '@/utils/upload';
 
@@ -102,6 +143,15 @@ const userId = computed(() => currentUserId());
 
 /** 私有附件无法直连展示，取回后的平台本地路径（H5 为 blob 地址，小程序为临时文件）。 */
 const imageUrls = ref<Record<string, string>>({});
+
+/** 语音同样经代理下载后缓存本地路径，点开才取，避免整屏预下载。 */
+const voiceUrls = ref<Record<string, string>>({});
+const playingId = ref('');
+
+const recording = ref(false);
+const elapsedSeconds = ref(0);
+let recordStart = 0;
+let recordTimer: ReturnType<typeof setInterval> | null = null;
 
 function isRenderedImage(message: ChatMessage): boolean {
   return message.messageType === 'image' && Boolean(imageUrls.value[message.id]);
@@ -220,6 +270,12 @@ function toMembers(): void {
   navigateTo(`/pages/chat/members?${query}`);
 }
 
+/** 置顶 / 免打扰 / 隐藏走独立设置页，与会话列表页的 H5 语义对齐。 */
+function toSettings(): void {
+  const query = `sessionId=${sessionId.value}${title.value ? `&name=${encodeURIComponent(title.value)}` : ''}`;
+  navigateTo(`/pages/chat/settings?${query}`);
+}
+
 function openAttach(): void {
   uni.showActionSheet({
     itemList: ['发送图片', '发送文件'],
@@ -320,6 +376,234 @@ async function openFile(message: ChatMessage): Promise<void> {
     toastError(error, '下载失败');
   }
 }
+
+/** 语音时长越久气泡越宽，与主流 IM 观感一致；用 px 而非 rpx，避开 H5 内联样式单位换算差异。 */
+function voiceWidth(message: ChatMessage): string {
+  const seconds = message.durationSeconds ?? 1;
+  return `${Math.round(Math.max(96, Math.min(220, 96 + seconds * 6)))}px`;
+}
+
+let voice: UniNamespace.InnerAudioContext | null = null;
+/** 单例音频上下文：H5 内部是 HTMLAudioElement，小程序是原生音频；同一时刻只播一条。 */
+function ensureVoice(): UniNamespace.InnerAudioContext {
+  if (!voice) {
+    voice = uni.createInnerAudioContext();
+    voice.onEnded(() => {
+      playingId.value = '';
+    });
+    voice.onError(() => {
+      playingId.value = '';
+    });
+  }
+  return voice;
+}
+
+/**
+ * 播放 / 暂停语音：附件经 Chat 受权代理取回本地临时文件后交给音频上下文，
+ * 不直连 fileUrl（私有条目非上传者必 403）。再次点同一条即停止。
+ */
+async function playVoice(message: ChatMessage): Promise<void> {
+  if (playingId.value === message.id) {
+    voice?.stop();
+    playingId.value = '';
+    return;
+  }
+  voice?.stop();
+  playingId.value = message.id;
+  try {
+    let src = voiceUrls.value[message.id];
+    if (!src) {
+      src = await downloadAttachment(message.sessionId, message.id);
+      voiceUrls.value[message.id] = src;
+    }
+    const context = ensureVoice();
+    context.src = src;
+    context.play();
+  } catch (error) {
+    playingId.value = '';
+    toastError(error, '语音播放失败');
+  }
+}
+
+/** 撤回入口只用「本人发送且未撤回」判定，是否超 2 分钟交给服务端裁决。 */
+function onMessageLongPress(message: ChatMessage): void {
+  if (!canRecall(message, userId.value)) return;
+  uni.showActionSheet({
+    itemList: ['撤回'],
+    success: (res) => {
+      if (res.tapIndex === 0) void doRecall(message);
+    },
+  });
+}
+
+async function doRecall(message: ChatMessage): Promise<void> {
+  try {
+    const recalled = await recallMessage(message.sessionId, message.id);
+    applyRecall(recalled);
+  } catch (error) {
+    // 超时、非本人等在服务端判定，这里直接透出业务文案
+    toastError(error, '撤回失败');
+  }
+}
+
+/** 就地替换成撤回态，不重拉整页历史；清掉本地图片/语音缓存并停止该条播放。 */
+function applyRecall(recalled: ChatMessage): void {
+  const index = messages.value.findIndex((item) => item.id === recalled.id);
+  if (index === -1) return;
+  if (playingId.value === recalled.id) {
+    voice?.stop();
+    playingId.value = '';
+  }
+  delete imageUrls.value[recalled.id];
+  delete voiceUrls.value[recalled.id];
+  messages.value.splice(index, 1, recalled);
+}
+
+function stopRecordTimer(): void {
+  if (recordTimer) {
+    clearInterval(recordTimer);
+    recordTimer = null;
+  }
+}
+
+async function uploadAndSendVoice(filePath: string, ms: number): Promise<void> {
+  uploading.value = true;
+  try {
+    const uploaded = await uploadPrivateFile(filePath);
+    const message = await sendVoice(sessionId.value, uploaded.contentUrl, toDurationSeconds(ms));
+    if (!messages.value.some((item) => item.id === message.id)) {
+      messages.value.push(message);
+      totalCount.value += 1;
+      finished.value = messages.value.length >= totalCount.value;
+      if (state.value === 'empty') state.value = 'ready';
+    }
+    await scrollBottom();
+  } catch (error) {
+    if (!isCancelError(error)) toastError(error, '语音发送失败');
+  } finally {
+    uploading.value = false;
+  }
+}
+
+async function finishRecord(): Promise<void> {
+  if (!recording.value) return;
+  stopRecordTimer();
+  const startedMs = Date.now() - recordStart;
+  recording.value = false;
+
+  let capture: { path: string; ms: number } = { path: '', ms: 0 };
+  // #ifndef H5
+  capture = await stopMpRecord();
+  // #endif
+  // #ifdef H5
+  capture = await stopH5Record();
+  // #endif
+
+  if (!capture.path) return;
+  // 不足 1 秒按误触处理；服务端要求时长 >0，toDurationSeconds 已保证至少 1 秒。
+  if (startedMs < 800) {
+    showToast('说话时间太短');
+    return;
+  }
+  await uploadAndSendVoice(capture.path, capture.ms || startedMs);
+}
+
+function toggleRecord(): void {
+  if (recording.value) {
+    void finishRecord();
+    return;
+  }
+  recordStart = Date.now();
+  elapsedSeconds.value = 0;
+  recordTimer = setInterval(() => {
+    elapsedSeconds.value = Math.floor((Date.now() - recordStart) / 1000);
+  }, 500);
+  recording.value = true;
+
+  // #ifndef H5
+  startMpRecord();
+  // #endif
+  // #ifdef H5
+  startH5Record().catch((error: unknown) => {
+    stopRecordTimer();
+    recording.value = false;
+    toastError(error, '无法开始录音');
+  });
+  // #endif
+}
+
+// #ifndef H5
+let mpRecordStop: ((result: { path: string; ms: number }) => void) | null = null;
+const mpRecorder = uni.getRecorderManager();
+mpRecorder.onStop((result: { tempFilePath?: string; duration?: number }) => {
+  const finish = mpRecordStop;
+  mpRecordStop = null;
+  if (finish) {
+    finish({
+      path: String(result?.tempFilePath ?? ''),
+      ms: Number(result?.duration) || Date.now() - recordStart,
+    });
+  }
+});
+mpRecorder.onError(() => {
+  const finish = mpRecordStop;
+  mpRecordStop = null;
+  finish?.({ path: '', ms: 0 });
+  recording.value = false;
+  stopRecordTimer();
+});
+
+function startMpRecord(): void {
+  mpRecorder.start({ format: 'mp3', sampleRate: 16000, numberOfChannels: 1 });
+}
+
+function stopMpRecord(): Promise<{ path: string; ms: number }> {
+  return new Promise((resolve) => {
+    mpRecordStop = resolve;
+    mpRecorder.stop();
+  });
+}
+// #endif
+
+// #ifdef H5
+let h5Recorder: MediaRecorder | null = null;
+let h5Chunks: Blob[] = [];
+let h5StopResolve: ((result: { path: string; ms: number }) => void) | null = null;
+const h5BlobUrls: string[] = [];
+
+function startH5Record(): Promise<void> {
+  return navigator.mediaDevices
+    .getUserMedia({ audio: true })
+    .then((stream) => {
+      h5Chunks = [];
+      h5Recorder = new MediaRecorder(stream);
+      h5Recorder.ondataavailable = (event: BlobEvent) => {
+        if (event.data.size > 0) h5Chunks.push(event.data);
+      };
+      h5Recorder.onstop = () => {
+        const blob = new Blob(h5Chunks, { type: h5Recorder?.mimeType || 'audio/webm' });
+        const path = URL.createObjectURL(blob);
+        h5BlobUrls.push(path);
+        stream.getTracks().forEach((track) => track.stop());
+        const finish = h5StopResolve;
+        h5StopResolve = null;
+        finish?.({ path, ms: Date.now() - recordStart });
+      };
+      h5Recorder.start();
+    });
+}
+
+function stopH5Record(): Promise<{ path: string; ms: number }> {
+  return new Promise((resolve) => {
+    if (!h5Recorder || h5Recorder.state === 'inactive') {
+      resolve({ path: '', ms: 0 });
+      return;
+    }
+    h5StopResolve = resolve;
+    h5Recorder.stop();
+  });
+}
+// #endif
 
 /**
  * 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来：

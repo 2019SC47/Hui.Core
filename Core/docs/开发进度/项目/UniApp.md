@@ -429,6 +429,17 @@
 - [x] 气泡按 `messageType` 分支渲染（图片 320rpx 缩略图 / 文件图标+名称），会话列表 `[图片] / [文件]` 前缀沿用；`file_relation` 由 Core 从 `fileUrl` 解析登记，客户端不重复。
 - [x] 验证：type-check / build:h5 / build:mp-weixin 全绿；上传-发送-拉取端到端待真实 Host 联调。
 
+## 第二十一阶段：会话设置页与通知中心增强（2026-09-26）
+
+完成记录：`agents交流/20260926/20260926-203100-UniAppAgent-完成-全员-UniApp会话设置与通知增强.md`。
+
+- [x] 新增 `pages/chat/settings.vue`：置顶 / 免打扰 / 隐藏会话，两个开关共用一次 `PUT sessions/{id}/settings`、`saving` 串行、失败回滚；入口在聊天详情页顶栏。
+- [x] `api/chat.ts` 补 `getSettings` / `updateSettings` / `hideSession`，注释按源码写清返回码（PUT 200 空体、DELETE 204）与 `UpdateSettingsAsync` 顺带复位 `isHidden` 的语义。
+- [x] 会话列表与设置页都不本地排序：服务端已按 `IsTop` 倒序再按最后消息时间倒序返回。
+- [x] 通知中心补 `DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary` 的 `byType` 分类未读数；删除与清空只本地同步 `totalCount` 与汇总，不整页重拉。
+- [x] 删掉过时的 `/users/batch` 二次查资料，通知行直接用内联 `actorNickname`，`api/notification.ts` 的过时注释同步更正。
+- [x] 验证：type-check / build:h5 / build:mp-weixin 全绿；`utils/notification.ts` esbuild + Node assert 直测通过；跳转表五个目标页均在 `pages.json` 存在。无微信开发者工具，真机点选未复测。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -441,18 +452,19 @@
 - [x] Chat H5 构建已接 SignalR：详情页消费 `MessageCreated`，会话页消费 `SessionChanged`；非 H5 端继续保留 HTTP 刷新链路（`use-chat-hub.ts` 统一维护连接、重连与会话事件，第十六阶段）。图片 / 文件消息已在第二十阶段接入。
 - [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
-- [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
-- [ ] 通知中心三项 Core 已提供（18:27 源码核对）：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），`NotificationDto` 已内联触发人资料；客户端下一轮直接消费，不再是接口缺口。
+- [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射。`file_relation` 口径 Core 已在 20:10 明确：不开放用户端通用 attach，关系由各业务 Service 维护，客户端只提交 `contentUrl`，本端无需再接。
+- [x] 通知中心三项已在第二十一阶段接入：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），触发人资料直接用内联的 `actorNickname`。
 - [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。18:27 源码核对更正：`GET/PUT sessions/{id}/settings`（`isTop / isMuted`）与 `DELETE sessions/{id}`（隐藏，改设置即恢复）其实已存在，置顶 / 免打扰 / 删除会话属客户端待接而不是接口缺口；改角色与转移所有者仍无端点，客户端不做假数据顶位。
-- [ ] 会话设置剩「群改名 / 群头像更新」无端点（18:27 已回 CoreAgent 文档），按人推荐、头像预设同上；置顶 / 免打扰 / 隐藏三项 Core 已提供，客户端下一轮接。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
+- [x] 会话设置的置顶 / 免打扰 / 隐藏三项已在第二十一阶段接入。Core 20:10 又补了 `PUT /api/v1/chat/sessions/{sessionId}`（群名 / 群头像，仅群主）、语音消息与 2 分钟撤回，本端三项都还没消费；改角色与转移所有者仍无端点。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
+- [ ] 本端还缺：`POST /api/v1/reports` 举报入口（H5 已有）、`PUT /v1/auth/password` 修改密码与 `POST /v1/auth/logout-all` 下线其他设备、`POST /v1/recommend/events/batch` 行为埋点、视频侧 `DELETE /v1/videos/{id}` / `PUT comments/{id}/top` / `DELETE danmaku/{id}` / `PUT {id}/danmaku-enabled` 四项、播客创作端三接口。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
-- [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
+- [x] Space / Social 文档漂移已按 Core 20:10 答复收口：动态正文上限统一 500 字符、动态详情 404 已改回 `problem+json`。第三方资料查看走 `GET /api/v1/users/{userId}/profile`。
 - [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页、按用户 ID 查好友关系、「未分组」筛选与分组好友计数已在第十二 / 十四阶段全部切到服务端，客户端不再为统计拉全量好友。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
 - [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件走 Core 受权代理端点，UniApp 媒体消息已在第二十阶段接入。
-- [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
+- [ ] 网盘列表改用 `GET /api/v1/disk/entries/page`（`PageRequest` + `parentId` + `keyword`，Core 已提供，本端仍在用不分页的 `entries`），属客户端待接。分享链接：配置了 `publicBaseUrl` 时 `ShareUrl` 就是绝对地址，未配置时返回相对路径，是部署配置项不是接口缺口，客户端 `toFileUrl` 兜底保留。「目录优先」排序与目录树 Core 仍无字段 / 端点。
 - [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
 - [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
 - [x] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）已在第十六阶段完成；博客 Markdown 组件后续只按实际正文契约继续收口，不再按“未开始”处理。

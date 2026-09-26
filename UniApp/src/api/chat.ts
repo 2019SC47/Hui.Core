@@ -30,6 +30,8 @@ export interface ChatMessage {
   messageType: string;
   content?: string;
   fileUrl?: string;
+  /** 服务端仅语音消息返回正整数秒；非语音类型服务端会强制置空。 */
+  durationSeconds?: number;
   replyMessageId?: string;
   createdAt: string;
 }
@@ -45,6 +47,9 @@ export interface ChatSession {
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
+  /** 服务端按 IsTop 倒序返回会话，客户端不要再自行排序。 */
+  isTop: boolean;
+  isMuted: boolean;
   lastMessage?: ChatMessage;
 }
 
@@ -120,6 +125,22 @@ export function sendMedia(
 }
 
 /**
+ * 语音消息：音频同样先走私有上传拿到 contentUrl，再带 durationSeconds 发送。
+ * 服务端要求 voice 的 durationSeconds 必须有值且 > 0（非 voice 会被强制置 null）。
+ */
+export function sendVoice(sessionId: string, fileUrl: string, durationSeconds: number): Promise<ChatMessage> {
+  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType: 'voice', fileUrl, durationSeconds });
+}
+
+/**
+ * 撤回：成功返回 200 + 撤回后的 ChatMessageDto（messageType=recalled，内容/附件/时长已清空）。
+ * 仅发送者本人可撤回、超 2 分钟或消息不存在由服务端判定并抛业务错误；已撤回再调幂等返回当前 DTO。
+ */
+export function recallMessage(sessionId: string, messageId: string): Promise<ChatMessage> {
+  return post<ChatMessage>(API_PATHS.chat.recall(sessionId, messageId));
+}
+
+/**
  * 附件走 Chat 的受权代理端点（校验会话成员后回源私有文件），返回平台本地临时路径；
  * 不直连 Storage contentUrl，因为私有附件只有上传者能取，其他成员会 403。
  */
@@ -154,6 +175,38 @@ export function updateMyNickname(sessionId: string, nickname: string): Promise<v
 /** 所有者不能直接退群，服务端会返回提示，界面按此收敛入口。 */
 export function leaveSession(sessionId: string): Promise<void> {
   return post<void>(API_PATHS.chat.leave(sessionId));
+}
+
+/** 服务端 ChatSessionSettingsDto：只有置顶与免打扰两项；隐藏不作为状态返回，改设置即恢复。 */
+export interface ChatSessionSettings {
+  isTop: boolean;
+  isMuted: boolean;
+}
+
+export function getSettings(sessionId: string): Promise<ChatSessionSettings> {
+  return get<ChatSessionSettings>(API_PATHS.chat.sessionSettings(sessionId));
+}
+
+/**
+ * PUT 成功返回 200 空响应体，置顶与免打扰必须整对提交；
+ * 服务端 UpdateSettingsAsync 会顺带把该成员的 isHidden 置回 false（改设置即恢复被隐藏的会话）。
+ */
+export function updateSettings(sessionId: string, input: ChatSessionSettings): Promise<void> {
+  return put<void>(API_PATHS.chat.sessionSettings(sessionId), { ...input });
+}
+
+/**
+ * 群名 / 群头像：PUT /sessions/{id}，控制器裸 Task 返回 → 成功是 200 空响应体。
+ * 服务端只对 type=group 生效且仅群主可改；name trim 后非空且 ≤100。
+ * 服务端用整行覆盖：avatar 传空即清空群头像，所以改群名时必须把当前 avatar 一起带上。
+ */
+export function updateGroupProfile(sessionId: string, name: string, avatar?: string): Promise<void> {
+  return put<void>(API_PATHS.chat.session(sessionId), { name, avatar });
+}
+
+/** 隐藏会话：DELETE 返回 204。只置成员行 IsHidden 并清置顶与未读，会话和消息不删，收到新消息会自动取消隐藏。 */
+export function hideSession(sessionId: string): Promise<void> {
+  return del<void>(API_PATHS.chat.session(sessionId));
 }
 
 export function createRoom(input: CreateChatRoomInput): Promise<string> {

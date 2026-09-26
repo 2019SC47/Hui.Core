@@ -1,16 +1,50 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
+import * as notificationApi from '@/api/modules/notification';
 import * as spaceApi from '@/api/modules/space';
 import PostCard from '@/components/PostCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
+import { useRequireLogin } from '@/composables/useRequireLogin';
+import { useAuthStore } from '@/stores/auth';
 import type { SpacePostDto } from '@/types/space';
+
+const router = useRouter();
+const auth = useAuthStore();
+const requireLogin = useRequireLogin();
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<SpacePostDto>((pageIndex, pageSize) => spaceApi.getPosts({ pageIndex, pageSize }));
 
-onMounted(reload);
+/** 通知未读数：null 表示未登录或没取到，此时不显示提醒也不按 0 处理 */
+const unread = ref<number | null>(null);
+
+async function loadUnread() {
+  if (!auth.isLogin) {
+    unread.value = null;
+    return;
+  }
+  try {
+    unread.value = await notificationApi.getUnreadCount();
+  } catch {
+    // 角标只是提醒，失败保留上一次结果，不打断首页浏览
+  }
+}
+
+/** 首页匿名可浏览，未登录点铃铛先引导登录，而不是进通知页再被路由弹走 */
+function openNotifications() {
+  if (!requireLogin()) {
+    return;
+  }
+  void router.push({ name: 'notifications' });
+}
+
+onMounted(() => {
+  void reload();
+  void loadUnread();
+});
 </script>
 
 <template>
@@ -18,7 +52,14 @@ onMounted(reload);
     <header class="cover cover--slim">
       <div class="page-head">
         <h1 class="page-title">首页</h1>
-        <span v-if="totalCount" class="page-count num">{{ totalCount }} 条动态</span>
+        <div class="home-head-side">
+          <span v-if="totalCount" class="page-count num">{{ totalCount }} 条动态</span>
+          <button type="button" class="home-bell" @click="openNotifications">
+            <van-badge :dot="Boolean(unread)">
+              <i class="iconfont icon-xiaoxi home-bell-icon" />
+            </van-badge>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -95,6 +136,37 @@ onMounted(reload);
 </template>
 
 <style scoped>
+.home-head-side {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+}
+
+/* 主色封面上的提醒点换成白色，否则和底色同色看不见 */
+.home-bell {
+  --van-badge-dot-color: var(--h5-on-cover);
+
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--h5-on-cover);
+}
+
+.home-bell:active {
+  opacity: 0.75;
+}
+
+.home-bell-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* 博客专区入口：复用全局 row 基元，和动态列表保持同一行高语言 */
 .home-entry {
   display: flex;

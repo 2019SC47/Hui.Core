@@ -119,9 +119,7 @@ function sessionName(session: ChatSession): string {
 function preview(session: ChatSession): string {
   const message = session.lastMessage;
   if (!message) return '暂无消息';
-  if (message.messageType === 'image') return '[图片]';
-  if (message.messageType === 'file') return '[文件]';
-  return message.content || '';
+  return messagePreviewText(message);
 }
 
 function friendName(friend: Friend): string {

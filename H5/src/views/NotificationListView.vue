@@ -1,0 +1,405 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { showConfirmDialog, showToast } from 'vant';
+
+import * as notificationApi from '@/api/modules/notification';
+import NotificationRow from '@/components/NotificationRow.vue';
+import StateBlock from '@/components/StateBlock.vue';
+import { useNavBack } from '@/composables/useNavBack';
+import { usePagedList } from '@/composables/usePagedList';
+import type { NotificationDto, NotificationUnreadSummaryDto } from '@/types/notification';
+import {
+  NOTIFICATION_TYPE_OPTIONS,
+  notificationTarget,
+  notificationTypeLabel,
+  notificationUnread,
+} from '@/utils/notification';
+
+type ReadFilter = 'all' | 'unread';
+
+const router = useRouter();
+const goBack = useNavBack();
+
+const readFilter = ref<ReadFilter>('all');
+const typeFilter = ref('');
+const summary = ref<NotificationUnreadSummaryDto | null>(null);
+/** 全部已读与清空已读共用一个开关，避免两个破坏性操作同时发出去 */
+const busy = ref(false);
+
+const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh, drop } =
+  usePagedList<NotificationDto>((pageIndex, pageSize) =>
+    // Core 的可选筛选参数不传时必须整个省略，空串会被当成一个筛选值
+    notificationApi.getNotifications({
+      pageIndex,
+      pageSize,
+      isRead: readFilter.value === 'unread' ? false : undefined,
+      type: typeFilter.value || undefined,
+    }),
+  );
+
+const unreadTotal = computed(() => notificationUnread(summary.value, ''));
+/** null 表示还没成功拿到未读汇总，此时概览提示可重试，而不是当成没有未读 */
+const unreadKnown = computed(() => summary.value !== null);
+const activeTypeLabel = computed(() => notificationTypeLabel(typeFilter.value));
+
+const listLabel = computed(() => {
+  const parts: string[] = [];
+  if (readFilter.value === 'unread') {
+    parts.push('未读');
+  }
+  if (typeFilter.value) {
+    parts.push(activeTypeLabel.value);
+  }
+  return parts.length ? `${parts.join('')}通知` : '全部通知';
+});
+
+const summaryText = computed(() => {
+  if (!unreadKnown.value) {
+    return '未读数量暂未获取，下拉可重试';
+  }
+  return unreadTotal.value ? `${unreadTotal.value} 条未读` : '通知都已读过';
+});
+
+const emptyText = computed(() => {
+  if (readFilter.value === 'unread') {
+    return '没有未读通知';
+  }
+  return typeFilter.value ? `还没有${activeTypeLabel.value}通知` : '还没有收到通知';
+});
+
+/** 未读页签下带上未读数，用户不用切页签就知道有多少条没看 */
+const unreadTabTitle = computed(() =>
+  unreadTotal.value ? `未读 ${unreadTotal.value}` : '未读',
+);
+
+watch([readFilter, typeFilter], () => void reload());
+
+onMounted(() => {
+  void reload();
+  void loadSummary();
+});
+
+async function loadSummary() {
+  try {
+    summary.value = await notificationApi.getUnreadSummary();
+  } catch {
+    // 汇总请求已静默失败，保留上一次结果，不打断正在翻列表的动作
+  }
+}
+
+function unreadOf(type: string): number {
+  return notificationUnread(summary.value, type);
+}
+
+/** 下拉同时刷新列表与未读汇总，概览提示里的「下拉可重试」靠这个闭环 */
+async function refreshAll() {
+  await refresh();
+  await loadSummary();
+}
+
+function canOpen(item: NotificationDto): boolean {
+  return notificationTarget(item.bizType, item.bizId) !== null;
+}
+
+function pickRead(value: number | string) {
+  const next = value === 'unread' ? 'unread' : 'all';
+  if (readFilter.value === next) {
+    return;
+  }
+  readFilter.value = next;
+}
+
+function pickType(value: string) {
+  if (typeFilter.value === value) {
+    return;
+  }
+  typeFilter.value = value;
+}
+
+/** 点一行：先就地标记已读，再去详情页；没有详情页的类型只标已读 */
+function open(item: NotificationDto) {
+  const target = notificationTarget(item.bizType, item.bizId);
+  if (!item.isRead) {
+    // 不等待标记请求，否则有详情页的行要点两下才跳得过去
+    void markAsRead(item);
+  }
+  if (target) {
+    void router.push(target);
+  }
+}
+
+async function markAsRead(item: NotificationDto) {
+  item.isRead = true;
+  try {
+    await notificationApi.markRead(item.id);
+    if (readFilter.value === 'unread') {
+      drop((row) => row.id === item.id);
+    }
+  } catch {
+    // 失败提示由 http 层统一 Toast，这里只回滚本地状态
+    item.isRead = false;
+  } finally {
+    await loadSummary();
+  }
+}
+
+async function remove(item: NotificationDto) {
+  try {
+    await showConfirmDialog({ title: '删除通知', message: '仅删除这一条通知。' });
+  } catch {
+    return;
+  }
+  await notificationApi.removeNotification(item.id);
+  const wasUnread = !item.isRead;
+  drop((row) => row.id === item.id);
+  if (wasUnread) {
+    await loadSummary();
+  }
+}
+
+async function readAll() {
+  if (busy.value) {
+    return;
+  }
+  if (unreadKnown.value && !unreadTotal.value) {
+    showToast('已经全部读过了');
+    return;
+  }
+  try {
+    await showConfirmDialog({
+      title: '全部标记为已读',
+      message: '会清掉你所有的未读通知，不只是当前筛选出来的这些。',
+    });
+  } catch {
+    return;
+  }
+
+  busy.value = true;
+  try {
+    await notificationApi.markAllRead();
+    // 本地改状态而不是整页重拉：重拉只剩第一页，用户翻到的位置会丢
+    items.value.forEach((item) => {
+      item.isRead = true;
+    });
+    if (readFilter.value === 'unread') {
+      drop(() => true);
+    }
+    showToast('已全部标记为已读');
+  } finally {
+    busy.value = false;
+    await loadSummary();
+  }
+}
+
+async function clearRead() {
+  if (busy.value) {
+    return;
+  }
+  try {
+    await showConfirmDialog({
+      title: '清空已读通知',
+      message: '只删除已经读过的通知，未读的会保留。',
+      confirmButtonText: '清空',
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+
+  busy.value = true;
+  try {
+    await notificationApi.clearRead();
+    // 未读页签里没有已读行，本地无需动列表
+    if (readFilter.value === 'all') {
+      drop((item) => item.isRead);
+    }
+    showToast('已清空读过的通知');
+    await loadSummary();
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="notif-page">
+    <van-nav-bar title="通知中心" left-arrow fixed placeholder @click-left="goBack">
+      <template #right>
+        <span class="nav-action" :class="{ 'nav-action--disabled': busy }" @click="readAll">全部已读</span>
+      </template>
+    </van-nav-bar>
+
+    <div class="notif-head card">
+      <van-tabs :active="readFilter" shrink line-width="20" @update:active="pickRead">
+        <van-tab name="all" title="全部" />
+        <van-tab name="unread" :title="unreadTabTitle" />
+      </van-tabs>
+
+      <div class="notif-types">
+        <button
+          v-for="option in NOTIFICATION_TYPE_OPTIONS"
+          :key="option.value"
+          type="button"
+          class="chip notif-type-chip"
+          :class="{ 'chip--accent': typeFilter === option.value }"
+          @click="pickType(option.value)"
+        >
+          {{ option.label }}
+          <span v-if="unreadOf(option.value)" class="num notif-type-count">{{ unreadOf(option.value) }}</span>
+        </button>
+      </div>
+
+      <p class="notif-summary">{{ summaryText }}</p>
+    </div>
+
+    <div class="notif-body card">
+      <div class="notif-filter">
+        <span>{{ listLabel }}</span>
+        <div class="notif-filter-side">
+          <span v-if="loaded" class="notif-filter-count num">{{ totalCount }} 条</span>
+          <button
+            v-if="readFilter === 'all' && loaded && totalCount > 0"
+            type="button"
+            class="notif-clear"
+            :disabled="busy"
+            @click="clearRead"
+          >
+            清空已读
+          </button>
+        </div>
+      </div>
+
+      <van-pull-refresh v-model="refreshing" @refresh="refreshAll">
+        <StateBlock
+          :loading="!loaded && !error"
+          :error="error && !items.length"
+          :empty="loaded && !error && items.length === 0"
+          :empty-text="emptyText"
+          @retry="reload"
+        >
+          <van-list
+            v-model:loading="loading"
+            v-model:error="error"
+            class="notif-list"
+            :immediate-check="false"
+            :finished="finished"
+            error-text="加载失败，点击重试"
+            finished-text="没有更多了"
+            @load="load"
+          >
+            <NotificationRow
+              v-for="item in items"
+              :key="item.id"
+              :item="item"
+              :linkable="canOpen(item)"
+              @open="open(item)"
+              @remove="remove(item)"
+            />
+          </van-list>
+        </StateBlock>
+      </van-pull-refresh>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.notif-page {
+  min-height: 100%;
+  padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-page-bottom);
+  background: var(--h5-bg);
+}
+
+.notif-head {
+  overflow: hidden;
+  padding: var(--h5-gap-xs) 0 var(--h5-gap-sm);
+}
+
+.notif-head :deep(.van-tabs__wrap) {
+  padding: 0 var(--h5-gap-sm);
+}
+
+.notif-types {
+  display: flex;
+  gap: var(--h5-gap-sm);
+  overflow-x: auto;
+  padding: var(--h5-gap-md) var(--h5-gap-md) 0;
+  white-space: nowrap;
+}
+
+.notif-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  flex: none;
+  min-height: 32px;
+  padding: 3px 12px;
+  border: 0;
+  background: var(--h5-fill);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.notif-type-chip:active {
+  opacity: 0.75;
+}
+
+.notif-type-count {
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
+.chip--accent .notif-type-count {
+  color: var(--h5-on-cover);
+}
+
+.notif-summary {
+  margin: var(--h5-gap-sm) var(--h5-gap-md) 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.notif-body {
+  margin-top: var(--h5-gap-md);
+  overflow: hidden;
+}
+
+.notif-filter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-sm);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.notif-filter-side {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-md);
+}
+
+.notif-filter-count {
+  color: var(--h5-text-tertiary);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.notif-clear {
+  border: 0;
+  background: none;
+  color: var(--h5-danger);
+  font: inherit;
+  font-size: 13px;
+}
+
+.notif-clear:active {
+  opacity: 0.7;
+}
+
+.notif-clear:disabled {
+  color: var(--h5-text-tertiary);
+}
+</style>

@@ -8,6 +8,8 @@ import type { ChatMessage } from '@/api/chat';
 export interface ChatHubHandlers {
   /** 已 JoinSession 的会话有新消息时推送完整消息 */
   onMessage?: (message: ChatMessage) => void;
+  /** 会话内消息被撤回时向会话分组推送撤回后的完整消息（messageType=recalled） */
+  onMessageRecalled?: (message: ChatMessage) => void;
   /** 任意成员会话来消息即推送 sessionId（不要求在页内），会话列表用于刷新未读与排序 */
   onSessionChanged?: (sessionId: string) => void;
 }
@@ -46,6 +48,9 @@ export function useChatHub(handlers: ChatHubHandlers): ChatHub {
 
     if (handlers.onMessage) {
       conn.on('MessageCreated', handlers.onMessage);
+    }
+    if (handlers.onMessageRecalled) {
+      conn.on('MessageRecalled', handlers.onMessageRecalled);
     }
     if (handlers.onSessionChanged) {
       conn.on('SessionChanged', handlers.onSessionChanged);

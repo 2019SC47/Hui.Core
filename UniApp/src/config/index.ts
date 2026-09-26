@@ -40,7 +40,10 @@ export const API_PATHS = {
     suggestions: '/api/v1/search/suggestions',
   },
   notificationUnreadCount: '/api/v1/notifications/unread-count',
+  notificationUnreadSummary: '/api/v1/notifications/unread-summary',
+  notificationItem: (id: string) => `/api/v1/notifications/${id}`,
   notificationRead: (id: string) => `/api/v1/notifications/${id}/read`,
+  notificationDeleteRead: '/api/v1/notifications/read',
   notificationReadAll: '/api/v1/notifications/read-all',
   profile: '/api/v1/profile',
   usersBatch: '/api/v1/users/batch',
@@ -202,7 +205,11 @@ export const API_PATHS = {
     member: (sessionId: string, userId: string) => `/api/v1/chat/sessions/${sessionId}/members/${userId}`,
     myMemberNickname: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/members/me/nickname`,
     leave: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/leave`,
+    session: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}`,
+    sessionSettings: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/settings`,
     read: (sessionId: string, messageId: string) => `/api/v1/chat/sessions/${sessionId}/read/${messageId}`,
+    recall: (sessionId: string, messageId: string) =>
+      `/api/v1/chat/sessions/${sessionId}/messages/${messageId}/recall`,
     attachment: (sessionId: string, messageId: string) =>
       `/api/v1/chat/sessions/${sessionId}/messages/${messageId}/file`,
   },

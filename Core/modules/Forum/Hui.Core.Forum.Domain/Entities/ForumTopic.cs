@@ -26,6 +26,9 @@ public class ForumTopic
     [SugarColumn(ColumnName = "is_top")]
     public bool IsTop { get; set; }
 
+    [SugarColumn(ColumnName = "is_essence")]
+    public bool IsEssence { get; set; }
+
     [SugarColumn(ColumnName = "view_count")]
     public int ViewCount { get; set; }
 

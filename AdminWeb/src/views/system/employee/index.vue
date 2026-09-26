@@ -128,7 +128,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无符合条件的员工记录" />
+          <EmptyState description="暂无符合条件的员工记录" />
         </template>
       </el-table>
 

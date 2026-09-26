@@ -126,7 +126,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无符合条件的即时聊天会话" />
+          <EmptyState description="暂无符合条件的即时聊天会话" />
         </template>
       </el-table>
 
@@ -219,7 +219,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="该会话暂无发言记录" />
+          <EmptyState description="该会话暂无发言记录" />
         </template>
       </el-table>
 

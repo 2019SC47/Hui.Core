@@ -10,8 +10,11 @@ import router from './router'
 import { setupRouterGuards } from './router/guards'
 import { setupDirectives } from './directives'
 import { useAppStore } from './stores/app'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 import 'normalize.css'
+import '@/assets/iconfont/iconfont.css'
 import '@/assets/styles/index.scss'
 
 const app = createApp(App)
@@ -31,6 +34,10 @@ setupRouterGuards(router)
 app.use(router)
 
 setupDirectives(app)
+
+// 统一 Empty / Error 状态组件，供各业务页直接使用
+app.component('EmptyState', EmptyState)
+app.component('ErrorState', ErrorState)
 
 app.use(ElementPlus)
 

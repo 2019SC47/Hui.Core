@@ -135,7 +135,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无符合条件的用户数据" />
+          <EmptyState description="暂无符合条件的用户数据" />
         </template>
       </el-table>
 

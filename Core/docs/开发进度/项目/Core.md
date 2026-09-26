@@ -9,6 +9,7 @@
 - [x] Menu / Org 保存增加下级节点循环校验。
 - [x] `030_admin_permission_security.sql` 已执行到本机 `aster`；同时修正 ExtJS `system.menu -> dyn:SysMenu`。
 - [x] GridLayout 从最小三接口升级为完整模块：个人多方案、我的默认、管理员方案、全局默认、角色列权限；新增 `LAYOUT_ADMINISTRATOR` 固定角色，`032_grid_layout_full.sql` 已应用。
+- [x] Forum 专区增强：主题支持 `sort=lastReply|createdAt`、`isEssence` 筛选；版块返回 `topicCount / replyCount`；版主可设置精华，`033_forum_section_enhance.sql` 已应用。
 
 ## 2026-09-26 基础模块收尾
 

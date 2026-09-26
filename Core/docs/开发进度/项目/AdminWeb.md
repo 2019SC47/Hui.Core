@@ -7,6 +7,13 @@
 - `v-permission` 支持 Core 管理员通配符 `*`。
 - 后续页面只读 Pinia 内存缓存，不再按菜单重复请求权限。
 
+## 2026-09-26 治理三页
+
+- 举报治理 `/system/report`：`src/api/report.ts` + 工单表格/详情抽屉/处理弹窗，按目标类型与处理状态筛选，处理动作受 `system.report.handle` 控制。
+- 登录日志 `/system/login-log`：`src/api/loginLog.ts` + 账号/登录端/结果/时间范围筛选与详情抽屉。
+- 系统通知 `/system/notification`：`src/api/notification.ts` + 发送表单（用户 ID 留空即全体广播）与接收人数回显。
+- 三个菜单项已挂入 `src/api/mock/systemData.ts` 的 `m-sys` 下。
+
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。
 # 内部认证补充
 
@@ -141,6 +148,10 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
     - 对齐 Core `021_game.sql` 与 Steam 目录同步 Job，提炼自老版 Hui-Web `Game` 模块。
     - 落地 `src/api/game.ts` 与 `src/views/content/game/index.vue`。
     - 支持 PC/PS5/Xbox/Switch 发行平台标识、Steam AppID、原价与折扣现价、关注热度台账，以及触发 Steam 目录增量同步 Job。
+- [x] **平台治理能力补齐（举报 / 登录日志 / 系统通知）**：
+  - **举报治理 (`/system/report`)**：对接 Core `/api/v1/admin/system/reports`，落地 `src/api/report.ts` 与 `src/views/system/report/index.vue`，支持按目标类型与处理状态筛选、工单详情与处置结论流转。
+  - **登录日志 (`/system/login-log`)**：对接 Core `/api/v1/admin/system/login-logs`，落地 `src/api/loginLog.ts` 与 `src/views/system/login-log/index.vue`，支持账号、登录端、结果与时间范围过滤。
+  - **系统通知 (`/system/notification`)**：对接 Core `/api/v1/admin/system/notifications`，落地 `src/api/notification.ts` 与 `src/views/system/notification/index.vue`，支持定向或全量广播并回显实际接收人数。
 
 ## 下一步
 

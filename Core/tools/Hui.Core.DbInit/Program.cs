@@ -117,7 +117,8 @@ var upgradeScripts = new[]
     "029_system_resource_config.sql",
     "030_admin_permission_security.sql",
     "031_system_foundation_finish.sql",
-    "032_grid_layout_full.sql"
+    "032_grid_layout_full.sql",
+    "033_forum_section_enhance.sql"
 };
 
 var historyTableExists = false;

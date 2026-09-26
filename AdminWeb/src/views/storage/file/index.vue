@@ -101,7 +101,7 @@
             </el-table-column>
 
             <template #empty>
-              <el-empty description="存储池中暂无文件记录" />
+              <EmptyState description="存储池中暂无文件记录" />
             </template>
           </el-table>
 
@@ -190,7 +190,7 @@
             </el-table-column>
 
             <template #empty>
-              <el-empty description="暂无业务关联记录" />
+              <EmptyState description="暂无业务关联记录" />
             </template>
           </el-table>
 

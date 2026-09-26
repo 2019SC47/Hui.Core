@@ -93,7 +93,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="当前组织下暂无部门数据" />
+          <EmptyState description="当前组织下暂无部门数据" />
         </template>
       </el-table>
     </div>

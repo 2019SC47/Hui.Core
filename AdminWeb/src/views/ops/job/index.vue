@@ -134,7 +134,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无定时调度任务" />
+          <EmptyState description="暂无定时调度任务" />
         </template>
       </el-table>
 
@@ -276,7 +276,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无该任务的执行历史" />
+          <EmptyState description="暂无该任务的执行历史" />
         </template>
       </el-table>
 

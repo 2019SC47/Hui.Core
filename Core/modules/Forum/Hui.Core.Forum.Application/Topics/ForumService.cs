@@ -43,19 +43,43 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         return new PageResult<ForumFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
-    public Task<List<ForumBoardDto>> GetBoardsAsync() => db.Queryable<ForumBoard>()
-        .Where(x => x.Enabled)
-        .OrderBy(x => x.Sort)
-        .Select(x => new ForumBoardDto
+    public async Task<List<ForumBoardDto>> GetBoardsAsync()
+    {
+        var boards = await db.Queryable<ForumBoard>()
+            .Where(x => x.Enabled)
+            .OrderBy(x => x.Sort)
+            .Select(x => new ForumBoardDto
+            {
+                Id = x.Id,
+                ParentId = x.ParentId,
+                Code = x.Code,
+                Name = x.Name,
+                Description = x.Description,
+                Icon = x.Icon,
+                Sort = x.Sort
+            }).ToListAsync();
+        if (boards.Count == 0) return boards;
+
+        var boardIds = boards.Select(x => x.Id).ToList();
+        var stats = await db.Queryable<ForumTopic>()
+            .Where(x => boardIds.Contains(x.BoardId) &&
+                (x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed))
+            .GroupBy(x => x.BoardId)
+            .Select(x => new
+            {
+                BoardId = x.BoardId,
+                TopicCount = SqlFunc.AggregateCount(x.Id),
+                ReplyCount = SqlFunc.AggregateSum(x.ReplyCount)
+            }).ToListAsync();
+        var statsMap = stats.ToDictionary(x => x.BoardId);
+        foreach (var board in boards)
         {
-            Id = x.Id,
-            ParentId = x.ParentId,
-            Code = x.Code,
-            Name = x.Name,
-            Description = x.Description,
-            Icon = x.Icon,
-            Sort = x.Sort
-        }).ToListAsync();
+            if (!statsMap.TryGetValue(board.Id, out var stat)) continue;
+            board.TopicCount = stat.TopicCount;
+            board.ReplyCount = stat.ReplyCount;
+        }
+        return boards;
+    }
 
     public async Task<List<ForumBoardTreeDto>> GetBoardTreeAsync()
     {
@@ -68,7 +92,9 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             Name = x.Name,
             Description = x.Description,
             Icon = x.Icon,
-            Sort = x.Sort
+            Sort = x.Sort,
+            TopicCount = x.TopicCount,
+            ReplyCount = x.ReplyCount
         });
 
         var roots = new List<ForumBoardTreeDto>();
@@ -101,10 +127,16 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             .WhereIF(boardIds != null, x => boardIds!.Contains(x.BoardId))
             .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Title.Contains(input.Keyword!))
-            .OrderBy(x => x.IsTop, OrderByType.Desc)
-            .OrderBy(x => x.LastReplyAt, OrderByType.Desc)
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new ForumTopicDto
+            .WhereIF(input.IsEssence.HasValue, x => x.IsEssence == input.IsEssence.Value);
+
+        query = query.OrderBy(x => x.IsTop, OrderByType.Desc);
+        query = string.Equals(input.Sort, "createdAt", StringComparison.OrdinalIgnoreCase)
+            ? query.OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            : query.OrderBy(x => x.LastReplyAt, OrderByType.Desc)
+                .OrderBy(x => x.CreatedAt, OrderByType.Desc);
+        query = query.OrderBy(x => x.Id, OrderByType.Desc);
+
+        var projected = query.Select(x => new ForumTopicDto
             {
                 Id = x.Id,
                 BoardId = x.BoardId,
@@ -112,6 +144,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 Title = x.Title,
                 Status = x.Status,
                 IsTop = x.IsTop,
+                IsEssence = x.IsEssence,
                 ViewCount = x.ViewCount,
                 ReplyCount = x.ReplyCount,
                 LikeCount = x.LikeCount,
@@ -122,7 +155,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             });
 
         RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var items = await projected.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillBoardNamesAsync(items);
         return new PageResult<ForumTopicDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
@@ -142,6 +175,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 Content = x.Content,
                 Status = x.Status,
                 IsTop = x.IsTop,
+                IsEssence = x.IsEssence,
                 ViewCount = x.ViewCount,
                 ReplyCount = x.ReplyCount,
                 LikeCount = x.LikeCount,
@@ -269,6 +303,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             {
                 Status = input.Status,
                 IsTop = input.IsTop,
+                IsEssence = input.IsEssence,
                 UpdatedAt = DateTime.UtcNow
             })
             .Where(x => x.Id == id)

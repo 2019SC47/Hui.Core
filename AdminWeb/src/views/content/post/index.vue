@@ -142,7 +142,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无符合条件的内容数据" />
+          <EmptyState description="暂无符合条件的内容数据" />
         </template>
       </el-table>
 

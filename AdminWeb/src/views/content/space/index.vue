@@ -127,7 +127,7 @@
         </el-table-column>
 
         <template #empty>
-          <el-empty description="暂无符合条件的动态内容" />
+          <EmptyState description="暂无符合条件的动态内容" />
         </template>
       </el-table>
 
@@ -181,7 +181,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="该动态暂无评论" />
+          <EmptyState description="该动态暂无评论" />
         </template>
       </el-table>
     </el-drawer>

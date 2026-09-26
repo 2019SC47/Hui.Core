@@ -5,7 +5,8 @@
       v-if="!hasChildren(item)"
       :index="resolvePath(item.route)"
     >
-      <el-icon v-if="item.icon">
+      <i v-if="isIconfont(item.icon)" class="iconfont" :class="item.icon" />
+      <el-icon v-else-if="item.icon">
         <component :is="item.icon" />
       </el-icon>
       <template #title>
@@ -20,7 +21,8 @@
       teleported
     >
       <template #title>
-        <el-icon v-if="item.icon">
+        <i v-if="isIconfont(item.icon)" class="iconfont" :class="item.icon" />
+        <el-icon v-else-if="item.icon">
           <component :is="item.icon" />
         </el-icon>
         <span>{{ item.name }}</span>
@@ -46,6 +48,11 @@ const props = defineProps<{
 function hasChildren(menu: MenuItem): boolean {
   if (!menu.children || menu.children.length === 0) return false
   return menu.children.some(c => c.visible && c.enabled)
+}
+
+// 业务图标统一走 common/iconfont，约定以 icon- 前缀区分 Element Plus 图标组件
+function isIconfont(icon?: string): boolean {
+  return !!icon && icon.startsWith('icon-')
 }
 
 function resolvePath(routePath: string): string {

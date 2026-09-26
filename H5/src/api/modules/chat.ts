@@ -74,9 +74,11 @@ export async function sendMedia(
   });
 }
 
-export async function downloadAttachment(fileUrl: string): Promise<Blob> {
-  const url = fileUrl.startsWith('/api/') ? fileUrl.slice(4) : fileUrl;
-  return await http.get<Blob, Blob>(url, { responseType: 'blob' });
+/** 附件走 Chat 受权代理（会话成员可取）；Storage content 端点对非上传者 403，群聊成员会全挂 */
+export async function downloadAttachment(sessionId: string, messageId: string): Promise<Blob> {
+  return await http.get<Blob, Blob>(`/v1/chat/sessions/${sessionId}/messages/${messageId}/file`, {
+    responseType: 'blob',
+  });
 }
 
 export async function markRead(sessionId: string, messageId: string): Promise<void> {

@@ -50,6 +50,13 @@ export interface VideoDetailDto extends VideoDto {
   danmakuEnabled: boolean;
   liked: boolean;
   favorited: boolean;
+  /** 登录时 Core 回填的上次播放进度（秒），无记录为 null，匿名恒为 null */
+  progressSeconds: number | null;
+}
+
+export interface SaveVideoProgressInput {
+  seconds: number;
+  durationSeconds: number;
 }
 
 export interface VideoMineQueryInput {
@@ -76,8 +83,13 @@ export interface VideoCommentDto {
   id: string;
   videoId: string;
   userId: string;
+  /** Core 已内联评论作者昵称头像，H5 不再为评论作者打 /users/batch */
+  authorName: string | null;
+  authorAvatar: string | null;
   parentId: string | null;
   replyUserId: string | null;
+  /** 被回复人昵称，同页作者已并入同一批回填，缺失只可能是用户已注销 */
+  replyUserName: string | null;
   content: string;
   likeCount: number;
   liked: boolean;

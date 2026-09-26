@@ -9,9 +9,12 @@
 import { computed } from 'vue';
 import { useUsersStore } from '@/stores/users';
 
-const props = withDefaults(defineProps<{ userId?: string; size?: number }>(), {
+const props = withDefaults(defineProps<{ userId?: string; size?: number; src?: string; name?: string }>(), {
   userId: '',
   size: 56,
+  /** 服务端内联作者资料（已拼绝对地址的头像、显示名）时直传，不再依赖 users 缓存。 */
+  src: '',
+  name: '',
 });
 
 const users = useUsersStore();
@@ -24,8 +27,8 @@ const TINTS = [
   { bg: '#f2f0f7', fg: '#5a4d72' },
 ];
 
-const avatar = computed(() => users.avatarOf(props.userId));
-const letter = computed(() => users.nameOf(props.userId).slice(0, 1));
+const avatar = computed(() => props.src || users.avatarOf(props.userId));
+const letter = computed(() => (props.name || users.nameOf(props.userId)).slice(0, 1));
 
 const tintColor = computed(() => {
   const id = props.userId || '';

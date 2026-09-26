@@ -24,3 +24,11 @@ export interface StorageFile {
 export function uploadImage(filePath: string): Promise<StorageFile> {
   return uploadFile<StorageFile>({ filePath, formData: { isPublic: 'true' } });
 }
+
+/**
+ * 聊天等协作附件上传成私有文件：读取走 Chat 等模块的受权代理（带 Authorization 的下载请求），
+ * 公开文件端点不校验上传者之外的访问者，不能用。
+ */
+export function uploadPrivateFile(filePath: string): Promise<StorageFile> {
+  return uploadFile<StorageFile>({ filePath, formData: { isPublic: 'false' } });
+}

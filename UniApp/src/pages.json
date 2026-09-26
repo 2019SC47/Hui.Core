@@ -131,6 +131,52 @@
       }
     },
     {
+      "path": "pages/podcast/index",
+      "style": {
+        "navigationBarTitleText": "播客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/detail",
+      "style": {
+        "navigationBarTitleText": "播客详情",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/video/index",
+      "style": {
+        "navigationBarTitleText": "视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/video/detail",
+      "style": {
+        "navigationBarTitleText": "视频详情"
+      }
+    },
+    {
+      "path": "pages/video/mine",
+      "style": {
+        "navigationBarTitleText": "我的视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/video/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/social/follow",
       "style": {
         "navigationBarTitleText": "关注"

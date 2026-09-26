@@ -7,12 +7,13 @@ export interface PageRequest {
 /**
  * Core 在列表与详情里内联的作者字段。博客 / 论坛的主题用 `authorId`，
  * 动态用 `userId`，昵称头像一律叫 `authorName` / `authorAvatar`。
+ * Video 等集群无作者资料时直接下发 null，这里放宽空值形态。
  */
 export interface InlinedAuthorFields {
   authorId?: string;
   userId?: string;
-  authorName?: string;
-  authorAvatar?: string;
+  authorName?: string | null;
+  authorAvatar?: string | null;
 }
 
 export interface PageResult<T> {

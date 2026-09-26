@@ -7,6 +7,8 @@ declare module 'axios' {
   export interface AxiosRequestConfig {
     /** 认证接口自身失败时直接走业务处理，不触发 401 刷新重放 */
     skipAuthRefresh?: boolean;
+    /** 后台补报类请求（如播放进度）失败时保持静默，不弹 Toast 打断当前操作 */
+    silentError?: boolean;
   }
 }
 
@@ -74,7 +76,9 @@ http.interceptors.response.use(
   (response) => response.data,
   async (error) => {
     if (!error.response) {
-      showToast('网络异常，请稍后重试');
+      if (!error.config?.silentError) {
+        showToast('网络异常，请稍后重试');
+      }
       return Promise.reject(error);
     }
 
@@ -82,10 +86,14 @@ http.interceptors.response.use(
     const config: import('axios').InternalAxiosRequestConfig = error.config;
 
     if (status === 401) {
-      if (config?.skipAuthRefresh) {
+      if (config?.skipAuthRefresh || config?.silentError) {
         return Promise.reject(error);
       }
       return handleUnauthorized(config);
+    }
+
+    if (config?.silentError) {
+      return Promise.reject(error);
     }
 
     const traceId = headers?.['x-trace-id'];

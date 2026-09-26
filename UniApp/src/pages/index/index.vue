@@ -38,6 +38,18 @@
       <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
     </view>
 
+    <view class="entry" hover-class="hui-press" @tap="goVideo">
+      <view class="hui-icon is-sm entry__icon hui-icon--video" />
+      <text class="entry__text">看视频发弹幕</text>
+      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
+    </view>
+
+    <view class="entry" hover-class="hui-press" @tap="goPodcast">
+      <view class="hui-icon is-sm entry__icon hui-icon--audio" />
+      <text class="entry__text">听播客专辑与单集</text>
+      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
+    </view>
+
     <view class="entry" hover-class="hui-press" @tap="goMine">
       <view class="hui-icon is-sm entry__icon hui-icon--user" />
       <text class="entry__text">前往「我的」查看 Token 与登录状态</text>
@@ -81,6 +93,14 @@ function goMall(): void {
 
 function goSearch(): void {
   navigateTo('/pages/search/index');
+}
+
+function goPodcast(): void {
+  navigateTo('/pages/podcast/index');
+}
+
+function goVideo(): void {
+  navigateTo('/pages/video/index');
 }
 
 function goMine(): void {

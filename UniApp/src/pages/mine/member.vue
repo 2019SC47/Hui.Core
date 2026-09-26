@@ -2,7 +2,7 @@
   <view class="page">
     <state-block :state="state" :error-text="errorText" empty-text="暂无会员数据" @retry="loadAll">
       <template v-if="profile">
-        <view class="asset">
+        <view class="asset" :class="{ 'asset--super': profile.isSuper }">
           <view class="asset__level">
             <text class="asset__level-text">{{ profile.isSuper ? '超级会员' : '普通会员' }}</text>
             <text v-if="profile.isSuper && profile.superExpiresAt" class="asset__level-expire">
@@ -203,6 +203,25 @@ onShow(() => {
   background: $hui-bg-color;
   border-radius: $hui-radius-lg;
   box-shadow: $hui-shadow-card;
+
+  &--super {
+    background: $hui-member-super;
+
+    .asset__level-text,
+    .asset__value {
+      color: $hui-text-color-inverse;
+    }
+
+    .asset__level-expire,
+    .asset__label,
+    .growth__text {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .growth__bar {
+      background: rgba(255, 255, 255, 0.22);
+    }
+  }
 
   &__level {
     display: flex;

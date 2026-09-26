@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -12,15 +12,14 @@ import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
-import { useAuthorStore } from '@/stores/authors';
 import type { FollowStateDto } from '@/types/social';
 import type { VideoCommentDto, VideoDanmakuDto, VideoDetailDto } from '@/types/video';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
+import { resolveResumeSeconds, shouldReportProgress } from '@/utils/videoProgress';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const authors = useAuthorStore();
 const goBack = useNavBack();
 const requireLogin = useRequireLogin();
 
@@ -44,6 +43,11 @@ const showDanmaku = ref(true);
 const danmakuDraft = ref('');
 const danmakuSending = ref(false);
 const pool = ref<VideoDanmakuDto[]>([]);
+
+/** 上一次成功上报的播放位置（秒），0 表示从头看起且尚未上报 */
+let lastReportedSeconds = 0;
+const resumeTip = ref('');
+let resumeTipTimer = 0;
 
 interface FlyingDanmaku {
   key: string;
@@ -70,10 +74,7 @@ const timers = new Set<number>();
 
 const isMine = computed(() => video.value?.authorId === auth.userId);
 const danmakuVisible = computed(() => showDanmaku.value && (video.value?.danmakuEnabled ?? false));
-const replyName = computed(() => {
-  const target = replyTo.value?.userId ? authors.pick(replyTo.value.userId) : undefined;
-  return target?.nickname || target?.account || '';
-});
+const replyName = computed(() => replyTo.value?.authorName ?? '');
 const followText = computed(() => {
   if (followState.value?.isFollowing && followState.value.isFollowedBy) {
     return '互相关注';
@@ -101,16 +102,6 @@ const {
   videoApi.getComments(videoId, pageIndex, pageSize),
 );
 
-watch(
-  comments,
-  (list) => {
-    void authors
-      .ensure(list.flatMap((comment) => [comment.userId, comment.replyUserId ?? '']))
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
-
 function spawn(item: VideoDanmakuDto) {
   const mode = item.mode === 1 || item.mode === 2 ? item.mode : 0;
   const flyingItem: FlyingDanmaku = {
@@ -133,7 +124,15 @@ function spawn(item: VideoDanmakuDto) {
 /** 全量弹幕按 timeSec 升序，播放进度推进时把到点的放进轨道 */
 function onTimeUpdate() {
   const element = videoEl.value;
-  if (!element || !danmakuVisible.value) {
+  if (!element) {
+    return;
+  }
+  const sec = Math.floor(element.currentTime);
+  // 进度上报不受弹幕显隐影响，先报再走弹幕循环
+  if (auth.isLogin && video.value?.status === 1 && shouldReportProgress(sec, lastReportedSeconds)) {
+    sendProgress(sec);
+  }
+  if (!danmakuVisible.value) {
     return;
   }
   const current = element.currentTime;
@@ -143,15 +142,70 @@ function onTimeUpdate() {
   }
 }
 
+/** 播放位置跳到 time 之后：弹幕池游标推进，此前的历史弹幕不再补放 */
+function syncPoolCursor(time: number) {
+  const next = pool.value.findIndex((row) => row.timeSec > time);
+  poolCursor = next < 0 ? pool.value.length : next;
+}
+
 /** 拖动进度条后旧弹幕不再属于当前时间轴，清空并从新位置重新起播 */
 function onSeeked() {
   const element = videoEl.value;
   if (!element) {
     return;
   }
-  const next = pool.value.findIndex((row) => row.timeSec > element.currentTime);
-  poolCursor = next < 0 ? pool.value.length : next;
+  syncPoolCursor(element.currentTime);
   clearFlying();
+}
+
+function sendProgress(seconds: number) {
+  const duration = video.value?.durationSeconds ?? 0;
+  lastReportedSeconds = seconds;
+  void videoApi
+    .saveProgress(videoId, { seconds, durationSeconds: duration })
+    .catch(() => undefined);
+}
+
+/** 暂停 / 离开页面时补报当前位置；同一秒重复上报挡住 */
+function flushProgress() {
+  const element = videoEl.value;
+  if (!element || !auth.isLogin || video.value?.status !== 1) {
+    return;
+  }
+  const sec = Math.floor(element.currentTime);
+  if (sec > 0 && sec !== lastReportedSeconds) {
+    sendProgress(sec);
+  }
+}
+
+function onLoadedMetadata() {
+  const element = videoEl.value;
+  if (!element || !video.value) {
+    return;
+  }
+  const target = resolveResumeSeconds(video.value.progressSeconds, video.value.durationSeconds);
+  if (target == null) {
+    return;
+  }
+  element.currentTime = target;
+  lastReportedSeconds = target;
+  syncPoolCursor(target);
+  resumeTip.value = `已从 ${formatDuration(target)} 继续播放`;
+  resumeTipTimer = window.setTimeout(() => {
+    resumeTip.value = '';
+  }, 6000);
+}
+
+function dismissResumeTip() {
+  window.clearTimeout(resumeTipTimer);
+  resumeTip.value = '';
+}
+
+/** 播完把进度钉在片尾，下次进来按新片播 */
+function onEnded() {
+  if (auth.isLogin && video.value?.status === 1) {
+    sendProgress(video.value.durationSeconds);
+  }
 }
 
 function clearFlying() {
@@ -223,6 +277,8 @@ async function load() {
       // 播放计数与弹幕都只在已发布状态下有效，草稿预览不打点
       void videoApi.addPlay(videoId).catch(() => undefined);
       pool.value = await videoApi.getDanmaku(videoId).catch(() => []);
+      // 弹幕池可能晚于续播 seek 到达，按当前进度补一次游标，避免进页瞬间爆历史弹幕
+      syncPoolCursor(videoEl.value?.currentTime ?? 0);
     }
   } catch {
     error.value = true;
@@ -233,12 +289,11 @@ async function load() {
 
 onMounted(load);
 
-onBeforeUnmount(clearFlying);
-
-function commentName(comment: VideoCommentDto) {
-  const target = comment.replyUserId ? authors.pick(comment.replyUserId) : undefined;
-  return target?.nickname || target?.account || '';
-}
+onBeforeUnmount(() => {
+  flushProgress();
+  window.clearTimeout(resumeTipTimer);
+  clearFlying();
+});
 
 function startReply(comment: VideoCommentDto) {
   if (!requireLogin()) {
@@ -422,6 +477,9 @@ async function removeVideo() {
             controls
             @timeupdate="onTimeUpdate"
             @seeked="onSeeked"
+            @loadedmetadata="onLoadedMetadata"
+            @pause="flushProgress"
+            @ended="onEnded"
           />
           <div v-if="danmakuVisible" ref="layerEl" class="danmaku-layer">
             <span
@@ -431,6 +489,10 @@ async function removeVideo() {
               :class="item.mode === 0 ? 'danmaku--scroll' : item.mode === 1 ? 'danmaku--top' : 'danmaku--bottom'"
               :style="styleFor(item)"
             >{{ item.content }}</span>
+          </div>
+          <div v-if="resumeTip" class="resume-tip">
+            <span>{{ resumeTip }}</span>
+            <van-icon name="cross" class="resume-tip-close" @click="dismissResumeTip" />
           </div>
         </div>
 
@@ -532,7 +594,12 @@ async function removeVideo() {
               <ul class="comment-list">
                 <li v-for="comment in comments" :key="comment.id" class="comment-item">
                   <div class="comment-head">
-                    <AuthorLine :user-id="comment.userId" :link="false" />
+                    <AuthorLine
+                      :user-id="comment.userId"
+                      :name="comment.authorName"
+                      :avatar="comment.authorAvatar"
+                      :link="false"
+                    />
                     <span v-if="comment.isTop" class="chip chip--accent comment-flag">置顶</span>
                     <span v-if="comment.isAuthor" class="chip comment-flag">UP</span>
                     <button
@@ -553,7 +620,7 @@ async function removeVideo() {
                     </button>
                   </div>
                   <p class="comment-text">
-                    <span v-if="comment.replyUserId" class="comment-reply">回复 {{ commentName(comment) }}：</span>
+                    <span v-if="comment.replyUserName" class="comment-reply">回复 {{ comment.replyUserName }}：</span>
                     {{ comment.content }}
                   </p>
                   <div class="comment-tools">
@@ -694,6 +761,30 @@ async function removeVideo() {
   to {
     transform: translateX(calc(-100% - var(--layer-w, 0px)));
   }
+}
+
+/* 续播轻提示：压在原生控制条上方，本体不吃点击，只有关闭钮可点 */
+.resume-tip {
+  position: absolute;
+  bottom: 56px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  max-width: calc(100% - 16px);
+  padding: 6px 10px;
+  border-radius: var(--h5-radius-pill);
+  background: rgb(24 25 28 / 72%);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+
+.resume-tip-close {
+  flex: none;
+  padding: 2px;
+  pointer-events: auto;
 }
 
 .danmaku-bar {

@@ -107,6 +107,8 @@ export const API_PATHS = {
     likes: '/api/v1/me/likes',
     favorites: '/api/v1/me/favorites',
     history: '/api/v1/me/history',
+    historyItem: (contentType: string, contentId: string) =>
+      `/api/v1/me/history/${contentType}/${contentId}`,
     replies: '/api/v1/me/replies',
     replyCounts: '/api/v1/me/replies/counts',
     drafts: '/api/v1/me/drafts',
@@ -146,6 +148,30 @@ export const API_PATHS = {
     account: '/api/v1/member/account',
     flows: '/api/v1/member/account/flows',
   },
+  podcast: {
+    categories: '/api/v1/podcasts/categories',
+    list: '/api/v1/podcasts',
+    detail: (id: string) => `/api/v1/podcasts/${id}`,
+    episodes: (id: string) => `/api/v1/podcasts/${id}/episodes`,
+    play: (episodeId: string) => `/api/v1/podcasts/episodes/${episodeId}/play`,
+    subscribe: (id: string) => `/api/v1/podcasts/${id}/subscribe`,
+    subscriptions: '/api/v1/podcasts/subscriptions',
+  },
+  video: {
+    categories: '/api/v1/videos/categories',
+    list: '/api/v1/videos',
+    detail: (id: string) => `/api/v1/videos/${id}`,
+    mine: '/api/v1/videos/mine',
+    favorites: '/api/v1/videos/favorites',
+    play: (id: string) => `/api/v1/videos/${id}/play`,
+    progress: (id: string) => `/api/v1/videos/${id}/progress`,
+    like: (id: string) => `/api/v1/videos/${id}/like`,
+    favorite: (id: string) => `/api/v1/videos/${id}/favorite`,
+    comments: (videoId: string) => `/api/v1/videos/${videoId}/comments`,
+    comment: (id: string) => `/api/v1/videos/comments/${id}`,
+    commentLike: (id: string) => `/api/v1/videos/comments/${id}/like`,
+    danmaku: (videoId: string) => `/api/v1/videos/${videoId}/danmaku`,
+  },
   shop: {
     categories: '/api/v1/mall/categories',
     ips: '/api/v1/mall/ips',
@@ -177,5 +203,7 @@ export const API_PATHS = {
     myMemberNickname: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/members/me/nickname`,
     leave: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/leave`,
     read: (sessionId: string, messageId: string) => `/api/v1/chat/sessions/${sessionId}/read/${messageId}`,
+    attachment: (sessionId: string, messageId: string) =>
+      `/api/v1/chat/sessions/${sessionId}/messages/${messageId}/file`,
   },
 } as const;

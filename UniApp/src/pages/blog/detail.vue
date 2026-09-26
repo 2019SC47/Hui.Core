@@ -528,14 +528,6 @@ onReachBottom(() => {
     margin-top: $hui-spacing-md;
   }
 
-  &__p {
-    display: block;
-    margin-bottom: $hui-spacing-base;
-    font-size: $hui-font-size-md;
-    line-height: $hui-line-height-loose;
-    color: $hui-text-color;
-  }
-
   &__tags {
     display: flex;
     flex-wrap: wrap;

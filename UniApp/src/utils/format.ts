@@ -1,7 +1,7 @@
 import { API_BASE_URL } from '@/config';
 
-/** Core 返回的文件地址是站内相对路径，小程序 image 组件只认绝对地址。 */
-export function toFileUrl(url?: string): string {
+/** Core 返回的文件地址是站内相对路径，小程序 image 组件只认绝对地址；内联作者字段的 null 与空串同等处理。 */
+export function toFileUrl(url?: string | null): string {
   if (!url) {
     return '';
   }
@@ -73,6 +73,25 @@ export function timeAgo(value?: string): string {
   }
 
   return `${date.getMonth() + 1}-${pad(date.getDate())}`;
+}
+
+/** 计数展示：过万折算，与 H5 端 formatCount 同一口径。 */
+export function formatCount(value: number): string {
+  if (value >= 10000) {
+    return `${(value / 10000).toFixed(1)} 万`;
+  }
+
+  return String(value ?? 0);
+}
+
+/** 音频时长：不足一小时收进 mm:ss，过小时补 h:mm:ss。 */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const hour = Math.floor(total / 3600);
+  const minute = Math.floor((total % 3600) / 60);
+  const second = total % 60;
+
+  return hour > 0 ? `${hour}:${pad(minute)}:${pad(second)}` : `${pad(minute)}:${pad(second)}`;
 }
 
 /** 距将来某个时间点还剩多久，用于分享链接到期这类倒计时文案。 */

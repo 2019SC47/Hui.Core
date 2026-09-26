@@ -75,6 +75,15 @@ export async function getHistory(input: ActivityQueryInput): Promise<PageResult<
   );
 }
 
+/** Core 的删除端点返回 200 空响应（非 204），axios 视为成功即可 */
+export async function removeHistory(contentType: string, contentId: string): Promise<void> {
+  await http.delete<void, void>(`/v1/me/history/${contentType}/${contentId}`);
+}
+
+export async function clearHistory(): Promise<void> {
+  await http.delete<void, void>('/v1/me/history');
+}
+
 export async function getReplies(input: ReplyQueryInput): Promise<PageResult<UserReplyDto>> {
   return await http.get<PageResult<UserReplyDto>, PageResult<UserReplyDto>>('/v1/me/replies', {
     params: input,

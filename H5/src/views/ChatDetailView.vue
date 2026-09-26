@@ -81,7 +81,7 @@ async function hydrateImages(rows: ChatMessageDto[]) {
     message.messageType === 'image' && message.fileUrl && !imageUrls.value[message.id]);
   await Promise.all(targets.map(async (message) => {
     try {
-      const blob = await chatApi.downloadAttachment(message.fileUrl!);
+      const blob = await chatApi.downloadAttachment(sessionId.value, message.id);
       imageUrls.value[message.id] = URL.createObjectURL(blob);
     } catch {
       // 单张图片读取失败不影响文本消息浏览。
@@ -181,7 +181,7 @@ async function sendUpload(event: Event, messageType: 'image' | 'file') {
 async function downloadFile(message: ChatMessageDto) {
   if (!message.fileUrl) return;
   try {
-    const blob = await chatApi.downloadAttachment(message.fileUrl);
+    const blob = await chatApi.downloadAttachment(sessionId.value, message.id);
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;

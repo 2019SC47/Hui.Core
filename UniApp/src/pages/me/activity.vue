@@ -16,6 +16,15 @@
     <view class="notice">
       <view class="hui-icon is-xs notice__icon hui-icon--clock" />
       <text class="notice__text">{{ noticeText }}</text>
+      <text
+        v-if="kind === 'history' && totalCount > 0"
+        class="notice__clear"
+        :class="{ 'notice__clear--busy': clearing }"
+        hover-class="hui-press"
+        @tap="clearAllHistory"
+      >
+        清空全部
+      </text>
     </view>
 
     <view v-if="kind === 'favorites'" class="folder-entry" hover-class="hui-press" @tap="toFolders">
@@ -39,10 +48,10 @@
           :author-name="item.authorName"
           :time-text="atText(item)"
           :available="item.available"
-          :actionable="canFolder(item)"
-          action-text="收进夹"
-          :acting="addingKey === itemKey(item)"
-          @action="openPicker(item)"
+          :actionable="kind === 'history' || canFolder(item)"
+          :action-text="kind === 'history' ? '移除' : '收进夹'"
+          :acting="deletingKey === itemKey(item) || addingKey === itemKey(item)"
+          @action="onCardAction(item)"
         />
         <view v-if="loadingMore" class="activity__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="activity__hint">没有更多了</view>
@@ -86,10 +95,12 @@ import { computed, ref } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import {
   addFavoriteFolderItem,
+  clearHistory,
   listFavoriteFolders,
   listMyFavorites,
   listMyHistory,
   listMyLikes,
+  removeHistory,
   type ContentActivity,
   type FavoriteFolder,
 } from '@/api/recommend';
@@ -98,7 +109,7 @@ import { useUsersStore } from '@/stores/users';
 import { requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { timeAgo } from '@/utils/format';
-import { showToast, toastError } from '@/utils/ui';
+import { showConfirm, showToast, toastError } from '@/utils/ui';
 
 type ActivityKind = 'likes' | 'favorites' | 'history';
 
@@ -136,8 +147,8 @@ function atText(item: ContentActivity): string {
   return `${ACTION_TEXT[kind.value]} ${timeAgo(item.at)}`;
 }
 
-const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
-  async (pageIndex, pageSize) => {
+const { items, state, errorText, loadingMore, finished, totalCount, replaceItems, load, loadMore } =
+  usePagedList(async (pageIndex, pageSize) => {
     const query = { pageIndex, pageSize };
     const result =
       kind.value === 'likes'
@@ -149,8 +160,7 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
     users.seedAuthors(result.items);
 
     return result;
-  }
-);
+  });
 
 async function reload(): Promise<void> {
   try {
@@ -227,6 +237,66 @@ async function addToFolder(folder: FavoriteFolder): Promise<void> {
     toastError(error, '收录失败');
   } finally {
     addingId.value = '';
+  }
+}
+
+const deletingKey = ref('');
+const clearing = ref(false);
+
+/** 历史行尾动作是移除记录，其余页签仍是收藏夹入口，共用一个卡片动作入口分派。 */
+function onCardAction(item: ContentActivity): void {
+  if (kind.value === 'history') {
+    void removeHistoryRow(item);
+    return;
+  }
+
+  openPicker(item);
+}
+
+/** 单删只影响这一条浏览记录；成功后本地移除该行并同步总数，不整页重拉。 */
+async function removeHistoryRow(item: ContentActivity): Promise<void> {
+  const key = itemKey(item);
+  if (deletingKey.value) {
+    return;
+  }
+
+  const confirmed = await showConfirm('仅移除这条浏览记录，点赞与收藏不受影响。', '移除浏览记录');
+  if (!confirmed) {
+    return;
+  }
+
+  deletingKey.value = key;
+  try {
+    await removeHistory(item.contentType, item.contentId);
+    totalCount.value = Math.max(0, totalCount.value - 1);
+    replaceItems(items.value.filter((row) => itemKey(row) !== key));
+    showToast('已移除', 'success');
+  } catch (error) {
+    toastError(error, '移除失败');
+  } finally {
+    deletingKey.value = '';
+  }
+}
+
+async function clearAllHistory(): Promise<void> {
+  if (clearing.value) {
+    return;
+  }
+
+  const confirmed = await showConfirm('清空后不再保留任何浏览记录，点赞与收藏不受影响。', '清空浏览历史');
+  if (!confirmed) {
+    return;
+  }
+
+  clearing.value = true;
+  try {
+    await clearHistory();
+    showToast('已清空', 'success');
+    await reload();
+  } catch (error) {
+    toastError(error, '清空失败');
+  } finally {
+    clearing.value = false;
   }
 }
 
@@ -331,6 +401,23 @@ onReachBottom(() => {
     font-size: $hui-font-size-xs;
     line-height: $hui-line-height-base;
     color: $hui-text-color-secondary;
+  }
+
+  /* 清空是不可逆动作，用危险色与正文区分，点击前必过确认框 */
+  &__clear {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    min-height: $hui-tap-height;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-danger;
+    border-radius: $hui-radius-sm;
+
+    &--busy {
+      color: $hui-text-color-disabled;
+    }
   }
 }
 

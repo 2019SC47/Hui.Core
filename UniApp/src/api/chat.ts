@@ -1,5 +1,6 @@
 import { API_PATHS } from '@/config';
 import { del, get, post, put } from '@/utils/request';
+import { downloadFile } from '@/utils/upload';
 import type { PageResult } from '@/api/types';
 
 /** 服务端 ChatSessionTypes：私聊、群聊、聊天室。退群与加成员只对后两者开放。 */
@@ -106,6 +107,24 @@ export function listMessages(sessionId: string, pageIndex: number, pageSize: num
 
 export function sendText(sessionId: string, content: string): Promise<ChatMessage> {
   return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType: 'text', content });
+}
+
+/** 图片/文件消息：fileUrl 传 Storage 返回的 contentUrl，服务端解析 fileId 并登记 file_relation；content 仅作展示名。 */
+export function sendMedia(
+  sessionId: string,
+  messageType: 'image' | 'file',
+  fileUrl: string,
+  content?: string
+): Promise<ChatMessage> {
+  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType, fileUrl, content });
+}
+
+/**
+ * 附件走 Chat 的受权代理端点（校验会话成员后回源私有文件），返回平台本地临时路径；
+ * 不直连 Storage contentUrl，因为私有附件只有上传者能取，其他成员会 403。
+ */
+export function downloadAttachment(sessionId: string, messageId: string): Promise<string> {
+  return downloadFile(API_PATHS.chat.attachment(sessionId, messageId));
 }
 
 export function markRead(sessionId: string, messageId: string): Promise<void> {

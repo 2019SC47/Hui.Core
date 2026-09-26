@@ -19,16 +19,40 @@
             :label="dayOf(message.createdAt)"
           />
           <view class="message" :class="{ 'message--mine': message.senderId === userId }">
-            <view class="message__bubble">
+            <view class="message__bubble" :class="{ 'message__bubble--bare': isRenderedImage(message) }">
               <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
-              <text class="message__text">{{ message.messageType === 'text' ? message.content : message.messageType === 'image' ? '[图片]' : '[文件]' }}</text>
+              <image
+                v-if="isRenderedImage(message)"
+                class="message__image"
+                :src="imageUrls[message.id]"
+                mode="widthFix"
+                @tap="previewImage(message)"
+              />
+              <view
+                v-else-if="message.messageType === 'file'"
+                class="message__file"
+                hover-class="hui-press"
+                @tap="openFile(message)"
+              >
+                <view class="hui-icon is-sm message__file-icon hui-icon--doc" />
+                <text class="message__file-name">{{ message.content || '附件' }}</text>
+              </view>
+              <text v-else class="message__text">{{ message.messageType === 'image' ? '[图片]' : message.content }}</text>
             </view>
           </view>
         </template>
+        <view v-if="uploading" class="message message--mine">
+          <view class="message__bubble">
+            <text class="message__text">上传中…</text>
+          </view>
+        </view>
       </scroll-view>
     </state-block>
 
     <view class="composer">
+      <view class="composer__attach" hover-class="hui-press" @tap="openAttach">
+        <view class="hui-icon is-sm hui-icon--plus" />
+      </view>
       <textarea
         v-model="draft"
         class="composer__input"
@@ -47,12 +71,19 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, ref } from 'vue';
 import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app';
-import { listMessages, markRead, sendText, type ChatMessage } from '@/api/chat';
+import { downloadAttachment, listMessages, markRead, sendMedia, sendText, type ChatMessage } from '@/api/chat';
+import { uploadPrivateFile } from '@/api/storage';
+import { chooseFiles } from '@/platform';
 import { useChatHub } from '@/composables/use-chat-hub';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
+import { chooseImage } from '@/utils/upload';
+
+/** 大小上限按移动端流量取的经验值，远低于 Storage 210MB 请求限制。 */
+const IMAGE_MAX_SIZE = 10 * 1024 * 1024;
+const FILE_MAX_SIZE = 50 * 1024 * 1024;
 
 const sessionId = ref('');
 const title = ref('');
@@ -61,12 +92,20 @@ const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
 const draft = ref('');
 const sending = ref(false);
+const uploading = ref(false);
 const loadingMore = ref(false);
 const finished = ref(false);
 const totalCount = ref(0);
 const pageIndex = ref(1);
 const scrollTop = ref(0);
 const userId = computed(() => currentUserId());
+
+/** 私有附件无法直连展示，取回后的平台本地路径（H5 为 blob 地址，小程序为临时文件）。 */
+const imageUrls = ref<Record<string, string>>({});
+
+function isRenderedImage(message: ChatMessage): boolean {
+  return message.messageType === 'image' && Boolean(imageUrls.value[message.id]);
+}
 
 const instance = getCurrentInstance();
 /** scroll-view 视口高度，用于判断是否贴底；小程序滚动事件只给内容高度和 scrollTop。 */
@@ -105,6 +144,22 @@ async function scrollBottom(): Promise<void> {
   atBottom.value = true;
 }
 
+/** 图片消息经 Chat 受权代理取回本地路径后才能渲染，单张失败不影响其余消息浏览。 */
+async function hydrateImages(rows: ChatMessage[]): Promise<void> {
+  const targets = rows.filter(
+    (message) => message.messageType === 'image' && message.fileUrl && !imageUrls.value[message.id]
+  );
+  await Promise.all(
+    targets.map(async (message) => {
+      try {
+        imageUrls.value[message.id] = await downloadAttachment(message.sessionId, message.id);
+      } catch {
+        // 保留 [图片] 占位即可，不弹错打断会话
+      }
+    })
+  );
+}
+
 async function loadFirst(): Promise<void> {
   state.value = 'loading';
   try {
@@ -116,6 +171,7 @@ async function loadFirst(): Promise<void> {
     state.value = messages.value.length ? 'ready' : 'empty';
     const latest = messages.value[messages.value.length - 1];
     if (latest && latest.senderId !== userId.value) void markRead(sessionId.value, latest.id).catch(() => undefined);
+    void hydrateImages(messages.value);
     await scrollBottom();
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
@@ -128,10 +184,12 @@ async function loadOlder(): Promise<void> {
   loadingMore.value = true;
   try {
     const result = await listMessages(sessionId.value, pageIndex.value + 1, 30);
-    messages.value.unshift(...[...result.items].reverse());
+    const older = [...result.items].reverse();
+    messages.value.unshift(...older);
     pageIndex.value = result.pageIndex;
     totalCount.value = result.totalCount;
     finished.value = messages.value.length >= result.totalCount;
+    void hydrateImages(older);
   } catch (error) {
     toastError(error, '加载失败');
   } finally {
@@ -162,6 +220,107 @@ function toMembers(): void {
   navigateTo(`/pages/chat/members?${query}`);
 }
 
+function openAttach(): void {
+  uni.showActionSheet({
+    itemList: ['发送图片', '发送文件'],
+    success: (res) => {
+      void pickAndSend(res.tapIndex === 0 ? 'image' : 'file');
+    },
+  });
+}
+
+/** H5 的 blob 路径查不到大小，查询失败按 0 放行，交由大小上限只在小程序端生效。 */
+function fileSizeOf(filePath: string): Promise<number> {
+  return new Promise((resolve) => {
+    uni.getFileInfo({
+      filePath,
+      success: (res) => resolve(res.size ?? 0),
+      fail: () => resolve(0),
+    });
+  });
+}
+
+function isCancelError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /cancel|取消|未选择/i.test(message);
+}
+
+async function pickAndSend(kind: 'image' | 'file'): Promise<void> {
+  if (uploading.value) return;
+  uploading.value = true;
+  try {
+    let filePath = '';
+    let fileName = '';
+    if (kind === 'image') {
+      const [path] = await chooseImage(1);
+      filePath = path ?? '';
+      fileName = '图片';
+      if (filePath && (await fileSizeOf(filePath)) > IMAGE_MAX_SIZE) {
+        showToast('图片超过 10MB');
+        return;
+      }
+    } else {
+      const [file] = await chooseFiles(1);
+      filePath = file?.path ?? '';
+      fileName = file?.name || '附件';
+      if (!filePath) return;
+      if (file.size > FILE_MAX_SIZE) {
+        showToast('文件超过 50MB');
+        return;
+      }
+    }
+
+    const uploaded = await uploadPrivateFile(filePath);
+    const message = await sendMedia(sessionId.value, kind, uploaded.contentUrl, fileName);
+    if (!messages.value.some((item) => item.id === message.id)) {
+      messages.value.push(message);
+      totalCount.value += 1;
+      finished.value = messages.value.length >= totalCount.value;
+      if (state.value === 'empty') state.value = 'ready';
+    }
+    if (kind === 'image') await hydrateImages([message]);
+    await scrollBottom();
+  } catch (error) {
+    if (!isCancelError(error)) toastError(error, '附件发送失败');
+  } finally {
+    uploading.value = false;
+  }
+}
+
+function previewImage(message: ChatMessage): void {
+  const url = imageUrls.value[message.id];
+  if (url) uni.previewImage({ urls: [url] });
+}
+
+/** 附件同样经 Chat 受权代理取回：H5 交给浏览器下载，小程序用系统文档预览。 */
+async function openFile(message: ChatMessage): Promise<void> {
+  if (!message.fileUrl) return;
+  uni.showLoading({ title: '下载中', mask: true });
+  try {
+    const filePath = await downloadAttachment(message.sessionId, message.id);
+    uni.hideLoading();
+    // #ifdef H5
+    const link = document.createElement('a');
+    link.href = filePath;
+    link.download = message.content || '附件';
+    link.click();
+    // #endif
+
+    // #ifndef H5
+    uni.openDocument({
+      filePath,
+      showMenu: true,
+      fail: () => {
+        showToast('已保存到本地，该平台不支持预览此类型文件');
+      },
+    });
+    // #endif
+  } catch (error) {
+    uni.hideLoading();
+    toastError(error, '下载失败');
+  }
+}
+
 /**
  * 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来：
  * 按 id 去重、非本人消息补 markRead、只有贴底时才跟随滚动。
@@ -175,6 +334,7 @@ function onPushed(message: ChatMessage): void {
   totalCount.value += 1;
   finished.value = messages.value.length >= totalCount.value;
   if (state.value === 'empty') state.value = 'ready';
+  void hydrateImages([message]);
   if (message.senderId !== userId.value) {
     void markRead(sessionId.value, message.id).catch(() => undefined);
   }
@@ -211,6 +371,9 @@ onHide(() => {
 
 onUnload(() => {
   void hub.stop();
+  // #ifdef H5
+  Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
+  // #endif
 });
 </script>
 
@@ -300,6 +463,43 @@ onUnload(() => {
     border-color: $hui-color-primary;
   }
 
+  &__bubble--bare {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  &__bubble--bare &__sender {
+    padding: $hui-spacing-sm $hui-spacing-base 0;
+  }
+
+  &__image {
+    display: block;
+    width: 320rpx;
+    max-width: 100%;
+  }
+
+  &__file {
+    display: flex;
+    align-items: center;
+    max-width: 440rpx;
+  }
+
+  &__file-icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__file-name {
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color;
+    word-break: break-all;
+  }
+
+  &--mine &__file-name {
+    color: $hui-text-color-inverse;
+  }
+
   &__sender {
     display: block;
     margin-bottom: $hui-spacing-xs;
@@ -341,6 +541,20 @@ onUnload(() => {
     line-height: $hui-line-height-base;
     background: $hui-bg-color-page;
     border-radius: $hui-radius-pill;
+    box-sizing: border-box;
+  }
+
+  &__attach {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: $hui-tap-height;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-xs;
+    background: $hui-bg-color-page;
+    border: $hui-hairline;
+    border-radius: 50%;
     box-sizing: border-box;
   }
 

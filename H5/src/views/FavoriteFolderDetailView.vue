@@ -79,7 +79,7 @@ onMounted(loadFolder);
 
     <van-action-sheet v-model:show="pickerVisible" title="从我的收藏中添加">
       <div class="picker-body">
-        <StateBlock :loading="candidateLoading" :empty="!candidateLoading && candidates.length === 0" empty-text="没有可添加的收藏">
+        <StateBlock :loading="candidateLoading" :error="false" :empty="!candidateLoading && candidates.length === 0" empty-text="没有可添加的收藏">
           <button v-for="item in candidates" :key="`${item.contentType}-${item.contentId}`" class="candidate-row" @click="add(item)">
             <span>{{ item.title || '未命名内容' }}</span><small>{{ item.contentType }}</small>
           </button>

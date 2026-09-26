@@ -49,6 +49,22 @@
         <text class="nav__text">我的动态</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goPodcastSubs">
+        <view class="hui-icon nav__icon hui-icon--audio" />
+        <text class="nav__text">我的播客</text>
+        <text v-if="podcastBrief" class="nav__sub hui-ellipsis">{{ podcastBrief }}</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMyVideos">
+        <view class="hui-icon nav__icon hui-icon--video" />
+        <text class="nav__text">我的视频</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goVideoFavorites">
+        <view class="hui-icon nav__icon hui-icon--collect" />
+        <text class="nav__text">视频收藏</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goActivity('likes')">
         <view class="hui-icon nav__icon hui-icon--like" />
         <text class="nav__text">我的点赞</text>
@@ -238,6 +254,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { API_BASE_URL, ENV_NAME } from '@/config';
 import { getProfile, type UserProfile } from '@/api/user';
 import { getMemberProfile } from '@/api/member';
+import { listSubscriptions } from '@/api/podcast';
 import { formatMoney } from '@/utils/mall';
 import { useNotificationBadge } from '@/composables/use-notification-badge';
 import { PLATFORM } from '@/platform';
@@ -254,6 +271,8 @@ const { unreadCount, refreshBadge } = useNotificationBadge();
 const refreshing = ref(false);
 const profile = ref<UserProfile | null>(null);
 const memberBrief = ref('');
+/** 播客订阅摘要，入口副标题用；取 subscriptions 最小页的总数，不拉整列表。 */
+const podcastBrief = ref('');
 const minePagePath = '/pages/mine/mine';
 
 const accessTokenMask = computed(() => maskToken(authStore.accessToken));
@@ -423,6 +442,24 @@ function goMySpace(): void {
   }
 }
 
+function goPodcastSubs(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/podcast/index?scope=subscriptions');
+  }
+}
+
+function goMyVideos(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/video/mine');
+  }
+}
+
+function goVideoFavorites(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/video/favorites');
+  }
+}
+
 function goFriends(): void {
   if (requireLogin()) {
     navigateTo('/pages/social/friends');
@@ -506,13 +543,25 @@ async function loadMemberBrief(): Promise<void> {
   }
 }
 
+/** 播客入口副标题对齐 H5：有订阅报数量，没有提示去订阅。 */
+async function loadPodcastBrief(): Promise<void> {
+  try {
+    const page = await listSubscriptions(1, 1);
+    podcastBrief.value = page.totalCount ? `订阅了 ${page.totalCount} 个专辑` : '还没有订阅播客';
+  } catch {
+    podcastBrief.value = '';
+  }
+}
+
 /** 编辑资料返回后要立刻看到新的昵称头像，所以每次显示都重新拉。 */
 onShow(() => {
   if (authStore.isLogin) {
     void loadProfile();
     void loadMemberBrief();
+    void loadPodcastBrief();
   } else {
     memberBrief.value = '';
+    podcastBrief.value = '';
   }
 
   void refreshBadge();

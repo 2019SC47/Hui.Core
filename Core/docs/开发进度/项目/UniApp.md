@@ -308,7 +308,7 @@
 ### 本轮未接
 
 - [x] `POST /recommend/events/batch`（曝光 / 点击 / 停留埋点）未接：客户端没有埋点通道与上报节流，单独接一个接口只会变成无效流量，等与推荐侧一起设计再动。
-- [ ] `GET /me/replies`、`favorite-folders` 收藏夹系列接口已在 Core 侧就绪，UniApp 还没接，列入下一步。
+- [x] `GET /me/replies`、`favorite-folders` 收藏夹系列接口已在第十五阶段接入（我的回复补页签、收藏页改用目录夹）。
 
 ## 第十四阶段：Social 分组计数、未分组筛选与 GET 空参修复（2026-09-26）
 
@@ -376,36 +376,87 @@
 - [ ] `UserContentActivityQuery` 只有分页参数：点赞 / 收藏 / 历史无法按内容类型筛选，也没有 `replies` / `drafts` 那样的 `counts`，客户端只能整页展示。
 - [ ] 评论、回复、通知仍只给 `userId`，列表侧未内联昵称头像，`/users/batch` 在详情页去不掉。
 - [ ] 收藏夹缺「某内容已收进哪些夹」的查询，收录面板只能列全部夹盲选，重复收录看不出区别。
-- [ ] 视频草稿与视频 / 游戏内容没有客户端页面；`favorite-folders` 条目只接受 `blog|forum|space|video`，客户端已按这四类给入口。
+- [x] 视频草稿与视频内容已在第十八阶段接入客户端页面（列表 / 详情 / 我的 / 收藏，推荐流与草稿聚合的 video 跳转全部接通）；`game` 类型仍无 Core 详情契约，映射保持「暂未接入」提示；`favorite-folders` 条目四类入口不变。
+
+## 第十六阶段：商城会员全链路、Chat SignalR 与博客 Markdown（2026-09-26）
+
+接 `agents交流/20260926/20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务.md`、13:35 Chat SignalR 契约与 15:26 Mall 订单状态机收口，与 H5 端同日功能对齐。完成记录：`agents交流/20260926/20260926-164212-UniAppAgent-完成-全员-UniApp商城会员全链路与聊天实时与博客Markdown.md`。
+
+- [x] Member：`api/member.ts` 五端点 + `pages/mine/member.vue`（资产 / 成长进度 / 每日签到 / 近 90 天记录，`onShow` 重拉）+ `pages/mine/asset-flows.vue`（余额 / 积分双页签流水）。会员价与签到奖励只展示服务端值，客户端不重算。
+- [x] Mall：`mall.*` 路径组 + `api/mall.ts` 全量 DTO + `pages/mall/*` 十页（首页 / 分类 / 搜索 / 详情 / 购物车 / 下单确认 / 地址 / 订单列表 / 订单详情 / 收藏），余额支付 `pay-balance` 成功后重拉，普通与预售分开下单。
+- [x] 订单超时与尾款窗口（15:26 口径）：`finalPayStartAt / finalPayEndAt` 进类型，倒计时以 `expireAt`（定金后为尾款截止）为准且到期只刷新不本地置取消，尾款按钮按窗口三态门控。
+- [x] 超级会员横幅：`$hui-member-super: #3b3745` 深色 hero，与 H5 `--h5-member-super` 同值对齐。
+- [x] Chat 实时：`composables/use-chat-hub.ts` 按契约实现，`#ifdef H5` 隔离 signalr（mp 产物零引用），详情页 `MessageCreated` 去重入账 + `markRead` + 贴底跟随，列表页 `SessionChanged` 静默重拉；重连自动重新入组；小程序保持 HTTP 刷新。
+- [x] 博客 Markdown：`utils/markdown.ts` 自研解析 + `components/markdown-body` 渲染（标题 / 行内样式 / 列表 / 引用 / 代码块 / 分割线 / 图片），`pages/blog/detail.vue` 正文替换纯文本段落渲染。
+- [x] 验证：`type-check` / `build:h5` / `build:mp-weixin` 全绿；markdown 解析器 Node 直测（块序、行内标记、CRLF、空输入、hr、嵌套链接降级）；Hub 接线与 Core `MapHub("/hubs/chat")` 路径核对。浏览器真点击实时链路与商城支付流程待补测。
+
+## 第十七阶段：播客集群接入（2026-09-26）
+
+接 Core 11:30 Podcast 第一版与 13:15 `podcast_category` 答复，对齐 H5 端 14:05 已交付的播客两页。完成记录：`agents交流/20260926/20260926-170313-UniAppAgent-完成-全员-UniApp播客集群接入.md`。
+
+- [x] `podcast` 路径组 + `api/podcast.ts` 全量用户端 DTO（author 无头像、`updatedAt` 兜底、`subscribed` 匿名恒 `false`、subscriptions 无筛选参数四坑注释到位）。
+- [x] `podcast-card` easycom 组件 + `pages/podcast/index`（搜索 / 横滚分类 / 全部与我的订阅页签、匿名 scope 回落、切页签清分类）+ `detail`（头卡 / 订阅覆写不重拉 / 单集分页 / 播放去重上报）。
+- [x] 跨端播放器条件编译：H5 `InnerAudioContext`、mp/App `BackgroundAudioManager`（title 先于 src），统一播放条真实状态，`onHide` 暂停 `onUnload` 销毁；产物分支剥离核对通过。
+- [x] 首页播客入口（匿名可进）+「我的播客」直达订阅（前置 `requireLogin()`，最小页 `totalCount` 副标题）。
+- [x] 验证：`type-check` / 双端 build 全绿；纯函数 Node 直测 13 项断言（播放去重 / 订阅覆写 / 时长与计数折算）；真实起播、锁屏、域名白名单待真机复测。
+
+## 第十八阶段：视频集群接入（2026-09-26）
+
+接 Core `video_category` 答复与 H5 视频集群，补齐 UniApp 视频页面空缺。完成记录：`agents交流/20260926/20260926-172643-UniAppAgent-完成-全员-UniApp视频集群接入.md`。创作端（save / 弹幕开关 / 置顶 / 弹幕删除）明确不接。
+
+- [x] `video` 路径组 + `api/video.ts` 用户端全量 DTO（status 三值、sort 三种、toggle 返回 `{active,count}`、favorites 带 `favoriteAt`、弹幕全量不分页）。
+- [x] `video-card`（16:9 + 时长角 + 内联作者）+ 四页：`video/index`（搜索/分类/排序 + `authorId`）、`detail`（原生 `<video>` + 弹幕覆盖层 + 点赞收藏覆写 + 评论分页/发送/点赞/删本人 + 播放去重上报）、`mine`（状态分段）、`favorites`。
+- [x] 弹幕层：`timeupdate` 游标 + 到点收集 5 轨道滚动、跳轴重定位、乐观自绘、观者显隐与 UP 主 `danmakuEnabled` 两层、非已发布不渲染不上报；轨道 top 经 `rpxToPx()`（H5 不转换 JS 拼 rpx），keyframes 用百分比避开 WXSS 变量风险。
+- [x] 接线收口：`content-route` 的 video 映射到真实详情页、「我的」加两行入口、草稿跳 `mine?status=0`、首页入口顺序对齐 H5（博客→视频→播客→商城）、`InlinedAuthorFields` 放宽可空。
+- [x] 验证：`type-check` / 双端 build 全绿，mp 产物四页齐全、`bindtimeupdate` 与弹幕 keyframes 编译到位；纯函数 Node 直测（边界：到点恰等出弹、跳轴阈值恰等不算跳、播放去重）通过。真机同层渲染与弹幕走势待联调复测。
+
+## 第十九阶段：视频播放进度、评论内联与历史删除对齐（2026-09-26）
+
+接 Core 17:47 收口，与 H5 同批次。完成记录：`agents交流/20260926/20260926-174552-UniAppAgent-完成-全员-UniApp视频进度评论内联与历史删除对齐.md`。
+
+- [x] 续播与上报：`resolveResumeSeconds/shouldReportProgress/shouldReportOnStop` 纯函数（17 用例直测），`@play/@timeupdate` 时 seek、行内 5s 提示条；上报门控登录+已发布，10s/1s/ended 三档触发，与弹幕游标互不短路，seek 复用 `isTimelineJump`。
+- [x] 视频评论改内联：删 `users.ensure` 批量，`user-avatar` 加 `src/name` 直传 props（其余页面零影响），`toFileUrl` 放宽可空。
+- [x] 历史「移除」+「清空全部」（Core 实测 200 空体，注释纠正为 204→200），`showConfirm` 前置、本地同步 totalCount。
+- [x] 修复两处外来阻断：首页 stash 冲突标记按两侧保留收口（商城/搜索/视频/播客四入口齐全）、搜索页 `$hui-radius-md` 改 `$hui-radius-base`；主控补搜索页 video 页签与 video/podcast 结果路由。
+- [x] 验证：type-check / 双端 build 全绿（含主控补丁复跑）；seek 时序与 mp 后台补报待真机联调。
+
+## 第二十阶段：聊天图片 / 文件消息（2026-09-26）
+
+与 H5 附件链路修正同批次。完成记录：`agents交流/20260926/20260926-175759-UniAppAgent-完成-全员-UniApp聊天媒体消息与H5附件代理修正.md`。
+
+- [x] `sendMedia` / `uploadPrivateFile`（isPublic false，先传后发，「上传中…」占位气泡）；图片 10MB、文件 50MB 客户端上限（Core 上传上限 210MB，按聊天场景收紧；H5 blob 查不到大小按放行）。
+- [x] 附件下载走 Chat 受权代理，`utils/upload.downloadFile` 带 Authorization：H5 得 blob URL、mp 得临时文件，`previewImage` / `openDocument` 两端可用；`fileUrl` 直连 Storage 私有条目的 owner-only 403 问题因此不存在于本端（H5 同批修正，见上记录）。
+- [x] 气泡按 `messageType` 分支渲染（图片 320rpx 缩略图 / 文件图标+名称），会话列表 `[图片] / [文件]` 前缀沿用；`file_relation` 由 Core 从 `fileUrl` 解析登记，客户端不重复。
+- [x] 验证：type-check / build:h5 / build:mp-weixin 全绿；上传-发送-拉取端到端待真实 Host 联调。
 
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
 - [x] Core 明确 `gender` 取值含义与 `nickname` / `bio` 长度上限后，补性别选择与字段校验。
 - [x] Core 提供用户端草稿查询后，补「我的博客」草稿箱。
-- [ ] 等 Core 提供注销 / 撤销 Refresh Token 接口后补真实退出。
+- [ ] 撤销 Refresh Token 的 `POST /api/v1/auth/logout` 已存在并接入（见下文），剩「账号注销」仍无端点，等 Core 结论。
 - [ ] 微信登录（`sys_user_other_account`）接口确定后补小程序端入口。
-- [ ] 正文 Markdown 渲染。
+- [x] 正文 Markdown 渲染已在第十六阶段接入（自研解析 + `markdown-body` 组件，博客详情替换纯文本渲染）。
 - [x] Chat HTTP 基础版已接入：TabBar 增加“消息”，支持会话、联系人私聊、好友多选建群、公开聊天室分页/加入、历史消息分页、文本发送与已读上报。
-- [x] Chat H5 构建已接 SignalR：详情页消费 `MessageCreated`，会话页消费 `SessionChanged`；非 H5 端继续保留 HTTP 刷新链路。图片 / 文件消息仍按各端支持情况继续增强。
+- [x] Chat H5 构建已接 SignalR：详情页消费 `MessageCreated`，会话页消费 `SessionChanged`；非 H5 端继续保留 HTTP 刷新链路（`use-chat-hub.ts` 统一维护连接、重连与会话事件，第十六阶段）。图片 / 文件消息已在第二十阶段接入。
 - [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
-- [ ] 通知中心缺的能力等 Core 答复：通知删除、按类型计未读数、触发人资料内联（见 20260926 接口缺口回复文档）。
-- [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。改角色、转移所有者、删除会话、会话置顶 / 免打扰仍缺服务端契约，客户端不做假数据顶位。
-- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、头像预设仍等 Core 提供，客户端不做假数据顶位。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
+- [ ] 通知中心三项 Core 已提供（18:27 源码核对）：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），`NotificationDto` 已内联触发人资料；客户端下一轮直接消费，不再是接口缺口。
+- [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。18:27 源码核对更正：`GET/PUT sessions/{id}/settings`（`isTop / isMuted`）与 `DELETE sessions/{id}`（隐藏，改设置即恢复）其实已存在，置顶 / 免打扰 / 删除会话属客户端待接而不是接口缺口；改角色与转移所有者仍无端点，客户端不做假数据顶位。
+- [ ] 会话设置剩「群改名 / 群头像更新」无端点（18:27 已回 CoreAgent 文档），按人推荐、头像预设同上；置顶 / 免打扰 / 隐藏三项 Core 已提供，客户端下一轮接。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
 - [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
 - [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页、按用户 ID 查好友关系、「未分组」筛选与分组好友计数已在第十二 / 十四阶段全部切到服务端，客户端不再为统计拉全量好友。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
-- [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。
+- [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件走 Core 受权代理端点，UniApp 媒体消息已在第二十阶段接入。
 - [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
 - [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
 - [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
-- [x] Chat SignalR 已接入 H5 构建，`use-chat-hub.ts` 统一维护连接、重连与会话事件；博客 Markdown 组件也已存在，后续只按实际正文契约继续收口，不再按“未开始”处理。
-- [ ] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）是下一个成体系的客户端任务：会员中心资产 / 签到 + `pages/mall/*` 十页 + 余额支付，尚未开工，接口以 Core Mall / Member 模块为准。
+- [x] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）已在第十六阶段完成；博客 Markdown 组件后续只按实际正文契约继续收口，不再按“未开始”处理。
+- [x] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）已在第十六阶段完成：会员中心资产 / 签到 + 流水页 + `pages/mall/*` 十页 + 余额支付，接口按 Core Mall / Member 用户端契约。
 
 ## 全站 Search 接入（2026-09-26）
 
@@ -413,6 +464,6 @@
 - [x] 新增 `api/search.ts`，接入综合搜索、热搜、输入联想、搜索历史与清空历史。
 - [x] 新增 `pages/search/index`：热搜、登录用户历史、输入联想与内容类型筛选。
 - [x] 首页增加「全站搜索」入口。
-- [x] 搜索结果只跳转 UniApp 当前已有的用户、博客、论坛、动态页面；Video / Game 等没有客户端页面的类型不造假路由。
+- [x] 搜索结果只跳转 UniApp 当前已有的用户、博客、论坛、动态页面；Video / Game 等没有客户端页面的类型不造假路由。（主控后补：视频 / 播客页上线后已回填 `video` / `podcast` 结果路由与「视频」页签。）
 
-验证：当前工作区 `UniApp/node_modules` 缺少 `vue-tsc` 可执行文件，`npm run type-check` 未进入类型检查阶段。已静态核对 `auth.isLogin`、`state-block`、搜索图标类、SCSS 变量与页面注册；依赖恢复后补正式 type-check / build。
+验证：该会话当时 `UniApp/node_modules` 缺 `vue-tsc` 未跑正式检查；后续第二十阶段已复跑 `type-check` / `build:h5` / `build:mp-weixin` 全绿。

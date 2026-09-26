@@ -5,6 +5,7 @@ import type {
   AddVideoCommentInput,
   AddVideoDanmakuInput,
   SaveVideoInput,
+  SaveVideoProgressInput,
   VideoCategoryDto,
   VideoCommentDto,
   VideoDanmakuDto,
@@ -63,6 +64,11 @@ export async function addPlay(id: string): Promise<void> {
   await http.post<void, void>(`/v1/videos/${id}/play`);
 }
 
+/** 登录用户的播放进度补报：Core 按 (userId, videoId) upsert 并把 seconds 钳制到 duration；失败静默 */
+export async function saveProgress(id: string, input: SaveVideoProgressInput): Promise<void> {
+  await http.post<void, void>(`/v1/videos/${id}/progress`, input, { silentError: true });
+}
+
 export async function toggleLike(id: string): Promise<ToggleResultDto> {
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/videos/${id}/like`);
 }
@@ -71,7 +77,7 @@ export async function toggleFavorite(id: string): Promise<ToggleResultDto> {
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/videos/${id}/favorite`);
 }
 
-/** 评论按 IsTop desc + CreatedAt asc + Id asc 分页 */
+/** 评论按 IsTop desc + CreatedAt asc + Id asc 分页，作者与被回复人昵称头像由 Core 内联返回 */
 export async function getComments(
   videoId: string,
   pageIndex: number,

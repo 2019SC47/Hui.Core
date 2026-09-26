@@ -111,14 +111,19 @@ function selectType(key: string): void {
   reload();
 }
 
-/** 博客草稿回写作页继续编辑；视频草稿还没有客户端页面，只提示不给假链接。 */
+/** 博客草稿回写作页继续编辑；视频创作端不在 UniApp 范围，跳到「我的视频」草稿页签只读查看。 */
 function openDraft(draft: { contentType: string; contentId: string }): void {
-  if (draft.contentType !== RECOMMEND_CONTENT_TYPE.blog) {
-    showToast(`${typeText(draft.contentType)}草稿暂未接入客户端`);
+  if (draft.contentType === RECOMMEND_CONTENT_TYPE.blog) {
+    navigateTo(`/pages/blog/editor?id=${draft.contentId}`);
     return;
   }
 
-  navigateTo(`/pages/blog/editor?id=${draft.contentId}`);
+  if (draft.contentType === RECOMMEND_CONTENT_TYPE.video) {
+    navigateTo('/pages/video/mine?status=0');
+    return;
+  }
+
+  showToast(`${typeText(draft.contentType)}草稿暂未接入客户端`);
 }
 
 onLoad(() => {

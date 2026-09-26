@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
+import { showConfirmDialog } from 'vant';
 
 import * as activityApi from '@/api/modules/activity';
 import ActivityRow from '@/components/ActivityRow.vue';
@@ -27,7 +28,7 @@ const kind = computed<Kind>(() => {
 });
 const meta = computed(() => kinds[kind.value]);
 
-const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
+const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh, drop } =
   usePagedList<UserContentActivityDto>((pageIndex, pageSize) => {
     const input = { pageIndex, pageSize };
     if (kind.value === 'favorites') {
@@ -38,6 +39,26 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     }
     return activityApi.getLikes(input);
   });
+
+async function removeHistoryRow(item: UserContentActivityDto) {
+  try {
+    await showConfirmDialog({ title: '删除记录', message: '仅删除这条浏览记录。' });
+  } catch {
+    return;
+  }
+  await activityApi.removeHistory(item.contentType, item.contentId);
+  drop((row) => row.contentType === item.contentType && row.contentId === item.contentId);
+}
+
+async function clearAllHistory() {
+  try {
+    await showConfirmDialog({ title: '清空浏览记录', message: '清空后不可恢复。' });
+  } catch {
+    return;
+  }
+  await activityApi.clearHistory();
+  await reload();
+}
 </script>
 
 <template>
@@ -47,9 +68,17 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     <div class="activity-body">
       <div class="activity-filter">
         <span>{{ meta.title }}</span>
-        <div class="activity-filter-right">
+        <div class="activity-filter-side">
           <router-link v-if="kind === 'favorites'" class="folder-manage" :to="{ name: 'favorite-folders' }">收藏夹</router-link>
           <span v-if="loaded" class="activity-filter-count num">{{ totalCount }} 条</span>
+          <button
+            v-if="kind === 'history' && totalCount > 0"
+            type="button"
+            class="activity-clear"
+            @click="clearAllHistory"
+          >
+            清空全部
+          </button>
         </div>
       </div>
 
@@ -76,6 +105,8 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
               :key="`${item.contentType}-${item.contentId}`"
               :item="item"
               :action="meta.action"
+              :deletable="kind === 'history'"
+              @remove="removeHistoryRow(item)"
             />
           </van-list>
         </StateBlock>
@@ -108,16 +139,22 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
   font-weight: 600;
 }
 
+.activity-filter-side {
+  display: flex;
+  align-items: baseline;
+  gap: var(--h5-gap-md);
+}
+
 .activity-filter-count {
   color: var(--h5-text-tertiary);
   font-weight: 400;
   font-size: 12px;
 }
 
-.activity-filter-right {
+.activity-filter-side {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--h5-gap-md);
 }
 
 .folder-manage {
@@ -125,5 +162,16 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
   font-size: 13px;
   font-weight: 400;
   text-decoration: none;
+}
+
+.activity-clear {
+  border: 0;
+  background: none;
+  color: var(--h5-danger);
+  font-size: 13px;
+}
+
+.activity-clear:active {
+  opacity: 0.7;
 }
 </style>

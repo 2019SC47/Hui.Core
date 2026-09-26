@@ -11,6 +11,11 @@ const props = defineProps<{
   item: UserContentActivityDto;
   /** 记录动作的中文前缀：点赞于 / 收藏于 / 访问于 */
   action: string;
+  /** 仅浏览历史开启：左滑出删除钮，likes / favorites 没有单条删除接口 */
+  deletable?: boolean;
+}>();
+const emit = defineEmits<{
+  remove: [];
 }>();
 
 const target = computed(() =>
@@ -23,34 +28,41 @@ const hasCover = computed(() => props.item.available && Boolean(props.item.cover
 </script>
 
 <template>
-  <component
-    :is="target ? RouterLink : 'div'"
-    class="activity-item"
-    :class="{ 'activity-item--off': !item.available, 'activity-item--wide': !hasCover }"
-    v-bind="target ? { to: target } : {}"
-  >
-    <div class="activity-main">
-      <h2 class="activity-title">{{ item.available ? item.title || '未命名内容' : '内容已下架或已删除' }}</h2>
-      <p v-if="item.available && item.summary" class="activity-summary">{{ item.summary }}</p>
-      <div class="activity-foot">
-        <AuthorLine
-          v-if="hasAuthor"
-          :user-id="item.authorId ?? ''"
-          :name="item.authorName"
-          :avatar="item.authorAvatar"
-          :link="false"
-        />
-        <span class="chip activity-type">{{ contentTypeLabel(item.contentType) }}</span>
-        <span class="activity-time">{{ action }} {{ timeText }}</span>
+  <van-swipe-cell :disable-swipe="!deletable">
+    <component
+      :is="target ? RouterLink : 'div'"
+      class="activity-item"
+      :class="{ 'activity-item--off': !item.available, 'activity-item--wide': !hasCover }"
+      v-bind="target ? { to: target } : {}"
+    >
+      <div class="activity-main">
+        <h2 class="activity-title">{{ item.available ? item.title || '未命名内容' : '内容已下架或已删除' }}</h2>
+        <p v-if="item.available && item.summary" class="activity-summary">{{ item.summary }}</p>
+        <div class="activity-foot">
+          <AuthorLine
+            v-if="hasAuthor"
+            :user-id="item.authorId ?? ''"
+            :name="item.authorName"
+            :avatar="item.authorAvatar"
+            :link="false"
+          />
+          <span class="chip activity-type">{{ contentTypeLabel(item.contentType) }}</span>
+          <span class="activity-time">{{ action }} {{ timeText }}</span>
+        </div>
       </div>
-    </div>
-    <van-image
-      v-if="item.available && item.cover"
-      class="activity-cover"
-      :src="item.cover"
-      fit="cover"
-    />
-  </component>
+      <van-image
+        v-if="item.available && item.cover"
+        class="activity-cover"
+        :src="item.cover"
+        fit="cover"
+      />
+    </component>
+    <template #right>
+      <van-button v-if="deletable" square type="danger" class="activity-del" @click="emit('remove')">
+        删除
+      </van-button>
+    </template>
+  </van-swipe-cell>
 </template>
 
 <style scoped>
@@ -145,5 +157,9 @@ const hasCover = computed(() => props.item.available && Boolean(props.item.cover
   height: 63px;
   border-radius: var(--h5-radius-card);
   background: var(--h5-fill);
+}
+
+.activity-del {
+  height: 100%;
 }
 </style>

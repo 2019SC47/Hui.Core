@@ -2,7 +2,7 @@ import { API_PATHS, PAGE_SIZE } from '@/config';
 import { get, post, put, del } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
-/** 服务端 RecommendContentTypes；视频 / 游戏内容 UniApp 还没有详情页，跳不动时只提示。 */
+/** 服务端 RecommendContentTypes；游戏内容 UniApp 还没有详情页，跳不动时只提示。 */
 export const RECOMMEND_CONTENT_TYPE = {
   blog: 'blog',
   forum: 'forum',
@@ -82,6 +82,16 @@ export function listMyFavorites(
 /** 浏览历史复用同一套展示摘要，`at` 是最后一次浏览时间；服务端按内容去重，没有查询侧的内容类型筛选。 */
 export function listMyHistory(query: { pageIndex: number; pageSize: number }): Promise<PageResult<ContentActivity>> {
   return get<PageResult<ContentActivity>>(API_PATHS.me.history, { ...query });
+}
+
+/** 移除单个内容的浏览记录，服务端幂等，成功 200 空体；只删历史，不动点赞 / 收藏。 */
+export function removeHistory(contentType: string, contentId: string): Promise<void> {
+  return del<void>(API_PATHS.me.historyItem(contentType, contentId));
+}
+
+/** 清空全部浏览历史，成功 200 空体；收藏 / 点赞记录不受影响。 */
+export function clearHistory(): Promise<void> {
+  return del<void>(API_PATHS.me.history);
 }
 
 /** 我的回复：`target*` 是被回复的内容与作者，`content` 是本人当时写的原文。 */

@@ -204,7 +204,7 @@ Ext.define('Hui.view.sys.Org', {
                 items: [{
                     xtype: 'button',
                     text: '刷新',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     handler: loadData
                 }, '->', {
                     xtype: 'button',

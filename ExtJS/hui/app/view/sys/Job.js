@@ -213,7 +213,7 @@ Ext.define('Hui.view.sys.Job', {
                     handler: deleteRows
                 }), Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: ReloadGrid
                 })]
@@ -322,7 +322,7 @@ Ext.define('Hui.view.sys.Job', {
                     margin: '0 6 0 0'
                 }, S_LogFailed, '->', Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: function () {
                         LoadLogs(currentJob && currentJob.id);

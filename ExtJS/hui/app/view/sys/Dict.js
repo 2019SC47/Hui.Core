@@ -130,7 +130,7 @@ Ext.define('Hui.view.sys.Dict', {
                     handler: deleteType
                 }), Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: LoadTypes
                 })]
@@ -146,9 +146,10 @@ Ext.define('Hui.view.sys.Dict', {
         var s_grid = Ext.create('Ext.grid.Panel', {
             title: '字典项',
             cls: 'hui-erp-grid',
-            region: 'east',
+            region: 'south',
             split: true,
-            width: 520,
+            height: 280,
+            minHeight: 140,
             border: false,
             sortableColumns: false,
             store: s_store,
@@ -162,7 +163,7 @@ Ext.define('Hui.view.sys.Dict', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
-                emptyText: '先在左侧选中一个字典',
+                emptyText: '先在上方选中一个字典',
                 enableTextSelection: true
             },
             columns: [{
@@ -286,7 +287,7 @@ Ext.define('Hui.view.sys.Dict', {
 
         function addItem() {
             if (!currentType) {
-                Ext.toast('先在左侧选中一个字典');
+                Ext.toast('先在上方选中一个字典');
                 return;
             }
             Hui.util.GridCrud.insertRow(s_grid, {

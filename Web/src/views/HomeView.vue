@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import CategoryNav from '@/components/CategoryNav.vue';
 import HeroBanner from '@/components/HeroBanner.vue';
 import VideoGrid from '@/components/VideoGrid.vue';
-import { categories, videos } from '@/mock/portal';
+import { search } from '@/api/modules/search';
+import { getVideos } from '@/api/modules/video';
+import { categories, makeCover, videos as mockVideos } from '@/mock/portal';
+import type { VideoItem } from '@/types/portal';
+import type { VideoDto } from '@/types/video';
 
 const route = useRoute();
 
@@ -20,34 +24,109 @@ function readCategory(): string {
 const activeCategory = ref(readCategory());
 const keyword = ref(readKeyword());
 const visibleCount = ref(24);
+const realSearchResults = ref<VideoItem[] | null>(null);
+const realHomeVideos = ref<VideoItem[]>([]);
+
+function formatSeconds(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+async function trySearch(kw: string) {
+  if (!kw.trim()) {
+    realSearchResults.value = null;
+    return;
+  }
+  try {
+    const res = await search({ keyword: kw.trim(), pageIndex: 1, pageSize: 50 });
+    if (res && res.items && res.items.length > 0) {
+      realSearchResults.value = res.items.map((x) => ({
+        id: x.id,
+        title: x.title,
+        cover: x.cover || makeCover(85),
+        duration: '03:30',
+        up: x.author || 'PEMS 创作者',
+        publishDate: x.time ? new Date(x.time).toLocaleDateString() : '最近',
+        playCount: 100,
+        danmakuCount: 0,
+        likeCount: 0,
+        categoryId: 'rec',
+      }));
+      return;
+    }
+  } catch {
+    /* fallback to mock */
+  }
+  realSearchResults.value = null;
+}
+
+async function loadRealHomeVideos() {
+  try {
+    const res = await getVideos({ pageIndex: 1, pageSize: 20 });
+    if (res && res.items && res.items.length > 0) {
+      realHomeVideos.value = res.items.map((v: VideoDto) => ({
+        id: v.id,
+        title: v.title,
+        cover: v.cover || makeCover(90),
+        duration: formatSeconds(v.durationSeconds),
+        up: v.authorName || '创作者',
+        publishDate: v.publishedAt ? new Date(v.publishedAt).toLocaleDateString() : '最近',
+        playCount: v.playCount,
+        danmakuCount: v.danmakuCount,
+        likeCount: v.likeCount,
+        categoryId: 'rec',
+      }));
+    }
+  } catch {
+    /* fallback */
+  }
+}
 
 watch(
   () => [route.query.kw, route.query.cat],
   () => {
     keyword.value = readKeyword();
     activeCategory.value = readCategory();
+    if (keyword.value) {
+      void trySearch(keyword.value);
+    } else {
+      realSearchResults.value = null;
+    }
   },
+  { immediate: true },
 );
 
 watch([activeCategory, keyword], () => {
   visibleCount.value = 24;
 });
 
+const allVideos = computed(() => {
+  return [...realHomeVideos.value, ...mockVideos];
+});
+
 const filtered = computed(() => {
   if (keyword.value) {
-    return videos.filter((video) => video.title.includes(keyword.value));
+    if (realSearchResults.value !== null) {
+      return realSearchResults.value;
+    }
+    return allVideos.value.filter((video) => video.title.includes(keyword.value));
   }
   if (activeCategory.value === 'hot') {
-    return [...videos].sort((a, b) => b.playCount - a.playCount);
+    return [...allVideos.value].sort((a, b) => b.playCount - a.playCount);
   }
   if (activeCategory.value === 'rec') {
-    return videos;
+    return allVideos.value;
   }
-  return videos.filter((video) => video.categoryId === activeCategory.value);
+  return allVideos.value.filter((video) => video.categoryId === activeCategory.value);
 });
 
 const visibleVideos = computed(() => filtered.value.slice(0, visibleCount.value));
 const hasMore = computed(() => filtered.value.length > visibleCount.value);
+
+onMounted(() => {
+  void loadRealHomeVideos();
+});
 </script>
 
 <template>

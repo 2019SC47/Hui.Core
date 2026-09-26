@@ -1,85 +1,269 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Clock, Delete, EditPen, FolderAdd, View } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { favoriteFolders, favoriteItems } from '@/mock/favorites';
+import {
+  createFavoriteFolder,
+  deleteFavoriteFolder,
+  getFavoriteFolderItems,
+  getFavoriteFolders,
+  getFavorites,
+  removeFavoriteFolderItem,
+  updateFavoriteFolder,
+} from '@/api/modules/activity';
+import { favoriteFolders as mockFolders, favoriteItems as mockItems } from '@/mock/favorites';
 import { makeCover } from '@/mock/portal';
+import { useAuthStore } from '@/stores/auth';
+import type { FavoriteFolderDto, UserContentActivityDto } from '@/types/activity';
 import type { FavFolder, FavVideo } from '@/types/portal';
 
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
 
-const folders = ref<FavFolder[]>(favoriteFolders.map((f) => ({ ...f })));
-const itemsMap = ref<Record<number, FavVideo[]>>({});
-for (const [key, list] of Object.entries(favoriteItems)) {
-  itemsMap.value[Number(key)] = list.map((v) => ({ ...v }));
+interface UIItem {
+  id: string;
+  folderId?: string;
+  contentType: string;
+  contentId: string;
+  title: string;
+  cover: string;
+  up: string;
+  playCount?: number;
+  duration?: string;
+  favAt?: string;
 }
 
-const activeId = ref(Number(route.query.folder) || 0);
+interface UIFolder {
+  id: string;
+  name: string;
+  count: number;
+  isPublic: boolean;
+  desc?: string;
+  updatedAt?: string;
+}
+
+const folders = ref<UIFolder[]>([]);
+const items = ref<UIItem[]>([]);
+const totalCount = ref(0);
+const activeId = ref(String(route.query.folder || '0'));
 const dialogVisible = ref(false);
 const newName = ref('');
+const loading = ref(false);
+const isRealApi = ref(false);
 
 const current = computed(() => folders.value.find((f) => f.id === activeId.value) ?? null);
-
-const items = computed(() =>
-  activeId.value === 0
-    ? Object.values(itemsMap.value).flat()
-    : (itemsMap.value[activeId.value] ?? []),
-);
-
-const totalCount = computed(() => Object.values(itemsMap.value).reduce((sum, list) => sum + list.length, 0));
-
-function countOf(id: number) {
-  return itemsMap.value[id]?.length ?? 0;
-}
 
 function formatCount(count: number) {
   return count >= 10000 ? `${(count / 10000).toFixed(1)}万` : String(count);
 }
 
-function openFolder(id: number) {
+function initMock() {
+  isRealApi.value = false;
+  folders.value = mockFolders.map((f) => ({
+    id: String(f.id),
+    name: f.name,
+    count: f.count,
+    isPublic: f.isPublic ?? false,
+    desc: f.desc,
+    updatedAt: f.updatedAt,
+  }));
+  renderMockItems();
+}
+
+function renderMockItems() {
+  if (activeId.value === '0') {
+    const all: UIItem[] = [];
+    for (const [key, list] of Object.entries(mockItems)) {
+      for (const v of list) {
+        all.push({
+          id: `${key}-${v.id}`,
+          folderId: key,
+          contentType: 'video',
+          contentId: String(v.id),
+          title: v.title,
+          cover: v.cover,
+          up: v.up,
+          playCount: v.playCount,
+          duration: v.duration,
+          favAt: v.favAt,
+        });
+      }
+    }
+    items.value = all;
+    totalCount.value = all.length;
+  } else {
+    const list = mockItems[Number(activeId.value)] ?? [];
+    items.value = list.map((v) => ({
+      id: `${activeId.value}-${v.id}`,
+      folderId: activeId.value,
+      contentType: 'video',
+      contentId: String(v.id),
+      title: v.title,
+      cover: v.cover,
+      up: v.up,
+      playCount: v.playCount,
+      duration: v.duration,
+      favAt: v.favAt,
+    }));
+  }
+}
+
+async function loadData() {
+  if (!auth.isLogin) {
+    initMock();
+    return;
+  }
+
+  loading.value = true;
+  try {
+    const realFolders = await getFavoriteFolders();
+    isRealApi.value = true;
+    folders.value = realFolders.map((f: FavoriteFolderDto) => ({
+      id: f.id,
+      name: f.name,
+      count: f.count,
+      isPublic: f.isPublic,
+      desc: f.description || '',
+      updatedAt: f.updatedAt ? new Date(f.updatedAt).toLocaleDateString() : '最近',
+    }));
+    await loadItems();
+  } catch {
+    initMock();
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadItems() {
+  if (!isRealApi.value) {
+    renderMockItems();
+    return;
+  }
+
+  loading.value = true;
+  try {
+    if (activeId.value === '0') {
+      const res = await getFavorites({ pageIndex: 1, pageSize: 50 });
+      items.value = res.items.map((x: UserContentActivityDto) => ({
+        id: `${x.contentType}-${x.contentId}`,
+        contentType: x.contentType,
+        contentId: x.contentId,
+        title: x.title || '无标题',
+        cover: x.cover || makeCover(70),
+        up: x.authorName || '未知用户',
+        favAt: x.at ? new Date(x.at).toLocaleDateString() : undefined,
+      }));
+      totalCount.value = res.totalCount;
+    } else {
+      const res = await getFavoriteFolderItems(activeId.value, { pageIndex: 1, pageSize: 50 });
+      items.value = res.items.map((x: UserContentActivityDto) => ({
+        id: `${activeId.value}-${x.contentId}`,
+        folderId: activeId.value,
+        contentType: x.contentType,
+        contentId: x.contentId,
+        title: x.title || '无标题',
+        cover: x.cover || makeCover(70),
+        up: x.authorName || '未知用户',
+        favAt: x.at ? new Date(x.at).toLocaleDateString() : undefined,
+      }));
+    }
+  } catch {
+    renderMockItems();
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openFolder(id: string) {
   activeId.value = id;
+  if (isRealApi.value) {
+    void loadItems();
+  } else {
+    renderMockItems();
+  }
 }
 
-function openVideo(item: FavVideo) {
-  router.push(`/video/${item.id}`);
+function openItem(item: UIItem) {
+  if (item.contentType === 'video') {
+    router.push(`/video/${item.contentId}`);
+  } else if (item.contentType === 'blog') {
+    router.push(`/blog/${item.contentId}`);
+  } else if (item.contentType === 'forum') {
+    router.push(`/forum/topic/${item.contentId}`);
+  } else if (item.contentType === 'space') {
+    router.push(`/space/${item.contentId}`);
+  } else {
+    router.push(`/video/${item.contentId}`);
+  }
 }
 
-async function removeItem(item: FavVideo) {
-  const folderId = activeId.value === 0 ? item.folderId : activeId.value;
+async function removeItem(item: UIItem) {
+  if (isRealApi.value) {
+    try {
+      if (activeId.value !== '0') {
+        await removeFavoriteFolderItem(activeId.value, item.contentType, item.contentId);
+      }
+      ElMessage.success('已移出收藏');
+      await loadItems();
+      await loadData();
+    } catch {
+      ElMessage.error('移出失败');
+    }
+    return;
+  }
+
+  const folderId = activeId.value === '0' ? item.folderId : activeId.value;
   if (!folderId) return;
-  const list = itemsMap.value[folderId];
-  if (!list) return;
-  itemsMap.value[folderId] = list.filter((v) => v.id !== item.id);
+  const numId = Number(folderId);
+  if (mockItems[numId]) {
+    mockItems[numId] = mockItems[numId].filter((v) => String(v.id) !== item.contentId);
+  }
+  renderMockItems();
   ElMessage.success('已取消收藏');
 }
 
-function createFolder() {
-  if (!newName.value.trim()) {
+async function createFolder() {
+  const name = newName.value.trim();
+  if (!name) {
     ElMessage.warning('请输入收藏夹名称');
     return;
   }
-  const id = Math.max(0, ...folders.value.map((f) => f.id)) + 1;
+
+  if (isRealApi.value) {
+    try {
+      const newId = await createFavoriteFolder({ name, isPublic: false });
+      ElMessage.success('收藏夹已创建');
+      newName.value = '';
+      dialogVisible.value = false;
+      await loadData();
+      activeId.value = newId;
+      await loadItems();
+    } catch {
+      ElMessage.error('创建失败');
+    }
+    return;
+  }
+
+  const id = String(Date.now());
   folders.value.push({
     id,
-    name: newName.value.trim(),
+    name,
     count: 0,
-    cover: makeCover(60 + id),
-    desc: '新建收藏夹',
     isPublic: false,
+    desc: '新建收藏夹',
     updatedAt: '刚刚',
   });
-  itemsMap.value[id] = [];
   newName.value = '';
   dialogVisible.value = false;
   activeId.value = id;
   ElMessage.success('收藏夹已创建');
 }
 
-async function renameFolder(folder: FavFolder) {
+async function renameFolder(folder: UIFolder) {
   try {
     const { value } = await ElMessageBox.prompt('修改收藏夹名称', '重命名', {
       inputValue: folder.name,
@@ -89,16 +273,27 @@ async function renameFolder(folder: FavFolder) {
     });
     const name = String(value ?? '').trim();
     if (!name) return;
-    folder.name = name;
-    ElMessage.success('已重命名');
+
+    if (isRealApi.value) {
+      await updateFavoriteFolder(folder.id, {
+        name,
+        isPublic: folder.isPublic,
+        description: folder.desc,
+      });
+      ElMessage.success('已重命名');
+      await loadData();
+    } else {
+      folder.name = name;
+      ElMessage.success('已重命名');
+    }
   } catch {
     /* 取消编辑 */
   }
 }
 
-async function removeFolder(folder: FavFolder) {
+async function removeFolder(folder: UIFolder) {
   try {
-    await ElMessageBox.confirm(`删除「${folder.name}」会同时移除其中 ${countOf(folder.id)} 个内容，确定删除吗？`, '提示', {
+    await ElMessageBox.confirm(`确定删除收藏夹「${folder.name}」吗？`, '提示', {
       confirmButtonText: '删除',
       cancelButtonText: '取消',
       type: 'warning',
@@ -106,11 +301,36 @@ async function removeFolder(folder: FavFolder) {
   } catch {
     return;
   }
+
+  if (isRealApi.value) {
+    try {
+      await deleteFavoriteFolder(folder.id);
+      ElMessage.success('收藏夹已删除');
+      if (activeId.value === folder.id) activeId.value = '0';
+      await loadData();
+    } catch {
+      ElMessage.error('删除失败');
+    }
+    return;
+  }
+
   folders.value = folders.value.filter((f) => f.id !== folder.id);
-  delete itemsMap.value[folder.id];
-  if (activeId.value === folder.id) activeId.value = 0;
+  if (activeId.value === folder.id) activeId.value = '0';
+  renderMockItems();
   ElMessage.success('收藏夹已删除');
 }
+
+watch(
+  () => route.query.folder,
+  (val) => {
+    activeId.value = String(val || '0');
+    void loadItems();
+  },
+);
+
+onMounted(() => {
+  void loadData();
+});
 </script>
 
 <template>
@@ -125,7 +345,7 @@ async function removeFolder(folder: FavFolder) {
 
     <div class="fav-layout">
       <aside class="folder-side">
-        <button type="button" class="folder-item" :class="{ active: activeId === 0 }" @click="openFolder(0)">
+        <button type="button" class="folder-item" :class="{ active: activeId === '0' }" @click="openFolder('0')">
           <span class="folder-name">全部收藏</span>
           <span class="folder-count">{{ totalCount }}</span>
         </button>
@@ -138,7 +358,7 @@ async function removeFolder(folder: FavFolder) {
           @click="openFolder(folder.id)"
         >
           <span class="folder-name">{{ folder.name }}</span>
-          <span class="folder-count">{{ countOf(folder.id) }}</span>
+          <span class="folder-count">{{ folder.count }}</span>
         </button>
       </aside>
 
@@ -165,13 +385,13 @@ async function removeFolder(folder: FavFolder) {
         </div>
 
         <div v-if="items.length" class="item-grid">
-          <div v-for="item in items" :key="`${item.folderId}-${item.id}`" class="item-card">
-            <div class="cover-wrap" @click="openVideo(item)">
+          <div v-for="item in items" :key="`${item.folderId || 'all'}-${item.id}`" class="item-card">
+            <div class="cover-wrap" @click="openItem(item)">
               <img class="item-cover" :src="item.cover" :alt="item.title" />
               <span v-if="item.duration" class="item-duration">{{ item.duration }}</span>
               <button type="button" class="remove-btn" title="取消收藏" @click.stop="removeItem(item)">×</button>
             </div>
-            <div class="item-title" @click="openVideo(item)">{{ item.title }}</div>
+            <div class="item-title" @click="openItem(item)">{{ item.title }}</div>
             <div class="item-meta">
               <span class="item-up">{{ item.up }}</span>
               <span v-if="item.playCount" class="item-play">

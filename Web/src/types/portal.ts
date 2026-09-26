@@ -11,7 +11,7 @@ export interface Banner {
 }
 
 export interface VideoItem {
-  id: number;
+  id: number | string;
   title: string;
   cover: string;
   duration: string;
@@ -118,7 +118,7 @@ export interface HistoryItem {
 
 /** 收藏夹：desc / isPublic / updatedAt 为收藏夹页专用，顶栏 FavPanel 只用前四个字段 */
 export interface FavFolder {
-  id: number;
+  id: number | string;
   name: string;
   count: number;
   cover: string;
@@ -128,14 +128,14 @@ export interface FavFolder {
 }
 
 export interface FavVideo {
-  id: number;
+  id: number | string;
   title: string;
   cover: string;
   up: string;
   duration?: string;
   playCount?: number;
   favAt?: string;
-  folderId?: number;
+  folderId?: number | string;
 }
 
 export interface VipBenefit {

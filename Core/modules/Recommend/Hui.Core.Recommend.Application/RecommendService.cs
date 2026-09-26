@@ -397,8 +397,23 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var rows = await query
             .OrderBy(x => x.At, OrderByType.Desc)
             .ToPageListAsync(input.PageIndex, input.PageSize);
-        return new PageResult<UserContentActivityDto>(
-            await FillActivityItemsAsync(rows), total, input.PageIndex, input.PageSize);
+        var items = await FillActivityItemsAsync(rows);
+        await FillVideoProgressAsync(items, userId);
+        return new PageResult<UserContentActivityDto>(items, total, input.PageIndex, input.PageSize);
+    }
+
+    public Task ClearHistoryAsync(Guid userId) => db.Deleteable<RecommendEvent>()
+        .Where(x => x.UserId == userId &&
+            (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell))
+        .ExecuteCommandAsync();
+
+    public Task RemoveHistoryAsync(string contentType, Guid contentId, Guid userId)
+    {
+        var type = NormalizeFavoriteContentType(contentType);
+        return db.Deleteable<RecommendEvent>()
+            .Where(x => x.UserId == userId && x.ContentType == type && x.ContentId == contentId &&
+                (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell))
+            .ExecuteCommandAsync();
     }
 
     public async Task AddEventsAsync(RecommendEventBatchInput input, Guid userId)
@@ -596,6 +611,27 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
                 PublishedAt = content.PublishedAt
             };
         }).ToList();
+    }
+
+    private async Task FillVideoProgressAsync(IReadOnlyCollection<UserContentActivityDto> items, Guid userId)
+    {
+        var videoIds = items
+            .Where(x => x.ContentType == RecommendContentTypes.Video)
+            .Select(x => x.ContentId)
+            .Distinct()
+            .ToList();
+        if (videoIds.Count == 0) return;
+
+        var progresses = await db.Queryable<VideoPlayProgress>()
+            .Where(x => x.UserId == userId && videoIds.Contains(x.VideoId))
+            .ToListAsync();
+        var map = progresses.ToDictionary(x => x.VideoId);
+        foreach (var item in items.Where(x => x.ContentType == RecommendContentTypes.Video))
+        {
+            if (!map.TryGetValue(item.ContentId, out var progress)) continue;
+            item.ProgressSeconds = progress.Seconds;
+            item.DurationSeconds = progress.DurationSeconds;
+        }
     }
 
     private async Task<bool> IsFavoritedAsync(string contentType, Guid contentId, Guid userId) => contentType switch

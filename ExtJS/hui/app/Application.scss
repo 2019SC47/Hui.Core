@@ -168,6 +168,12 @@ body {
     background: #fff;
 }
 
+/* 主从上下结构中间的分隔条：Ext 的 splitter 自身完全透明，只画一条居中的细线，
+   8px 的拖动热区保持不变。 */
+.hui-page .x-splitter-horizontal {
+    background-image: linear-gradient(to bottom, transparent 3px, #d9dee3 3px, #d9dee3 4px, transparent 4px);
+}
+
 .hui-page-head {
     padding: 8px 10px 7px;
     border-bottom: 1px solid #e5e5e5;

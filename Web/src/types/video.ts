@@ -87,3 +87,27 @@ export interface AddVideoDanmakuInput {
   color?: string;
   mode?: number;
 }
+
+export interface VideoMineQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  status?: number;
+  keyword?: string;
+}
+
+export interface SaveVideoInput {
+  id?: string;
+  title: string;
+  cover?: string | null;
+  description?: string | null;
+  videoUrl: string;
+  durationSeconds: number;
+  categoryId?: string | null;
+  tags?: string[];
+  status?: number;
+  danmakuEnabled?: boolean;
+}
+
+export interface SetVideoCommentTopInput {
+  isTop: boolean;
+}

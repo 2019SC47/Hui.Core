@@ -157,7 +157,7 @@ Ext.define('Hui.view.sys.Department', {
                     handler: deleteRows
                 }), Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: LoadAll
                 })]
@@ -202,7 +202,7 @@ Ext.define('Hui.view.sys.Department', {
                 // 照 ESMS extend/TreeExpandBar：工具按钮只给图标 + tooltip，带文字在 280px 宽的树栏里太挤
                 items: [{
                     xtype: 'button',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     tooltip: '刷新组织与部门',
                     handler: LoadAll
                 }, {

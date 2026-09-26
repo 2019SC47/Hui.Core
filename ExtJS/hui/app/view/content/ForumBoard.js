@@ -91,7 +91,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             region: 'center',
             cls: 'hui-erp-grid',
             border: false,
-            margin: '0 6 0 0',
+            margin: '0 0 6 0',
             sortableColumns: false,
             store: m_store,
             selModel: {
@@ -169,7 +169,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             sortableColumns: false,
             store: b_store,
             viewConfig: {
-                emptyText: '左侧选中一个版块',
+                emptyText: '上方选中一个版块',
                 stripeRows: true,
                 enableTextSelection: true
             },
@@ -316,7 +316,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             var board = m_grid.getSelectionModel().getLastSelected();
 
             if (!board) {
-                Ext.toast('先在左侧选中一个版块');
+                Ext.toast('先在上方选中一个版块');
                 return;
             }
             Hui.util.Api.request({
@@ -379,7 +379,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             }),
             reloadBtn = Ext.create('Ext.button.Button', {
                 text: '重载',
-                iconCls: 'x-fa fa-rotate',
+                iconCls: 'x-fa fa-sync',
                 ui: 'default-toolbar',
                 handler: function () {
                     LoadBoards(false);
@@ -429,8 +429,9 @@ Ext.define('Hui.view.content.ForumBoard', {
 
         me.items = [m_grid, {
             xtype: 'panel',
-            region: 'east',
-            width: 380,
+            region: 'south',
+            height: 260,
+            minHeight: 140,
             split: true,
             cls: 'hui-grid-card',
             border: false,

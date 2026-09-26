@@ -81,6 +81,13 @@ public class UserContentActivityController(RecommendService service) : AbpContro
     [HttpGet("history/counts")]
     public Task<UserContentActivityCountDto> GetHistoryCountsAsync() => service.GetHistoryCountsAsync(GetUserId());
 
+    [HttpDelete("history")]
+    public Task ClearHistoryAsync() => service.ClearHistoryAsync(GetUserId());
+
+    [HttpDelete("history/{contentType}/{contentId:guid}")]
+    public Task RemoveHistoryAsync(string contentType, Guid contentId) =>
+        service.RemoveHistoryAsync(contentType, contentId, GetUserId());
+
     [HttpGet("drafts")]
     public Task<PageResult<UserDraftDto>> GetDraftsAsync([FromQuery] UserDraftQuery input) =>
         service.GetDraftsAsync(input, GetUserId());

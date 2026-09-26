@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.HttpApi\Hui.Core.Podcast.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.Admin.HttpApi\Hui.Core.Podcast.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Recommend\Hui.Core.Recommend.HttpApi\Hui.Core.Recommend.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Search\Hui.Core.Search.HttpApi\Hui.Core.Search.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.HttpApi\Hui.Core.Workflow.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.Admin.HttpApi\Hui.Core.Workflow.Admin.HttpApi.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />

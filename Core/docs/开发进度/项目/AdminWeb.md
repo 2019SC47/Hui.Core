@@ -98,18 +98,12 @@
 - **表格列显隐控制与偏好持久化组件 (`GridColumnSetting.vue`)**：
   - 封装全局列设置 Popover 组件并在 `main.ts` 全局注册。
   - 对齐 Core `GridLayoutController` 偏好存储与多视图切换。
-- **覆盖全站 8 大核心长表格**：
-  - 用户管理 (`/system/user`)：导出用户名单、动态显隐列。
-  - 会员中心 (`/system/member`)：导出会员资产权益、动态显隐列。
-  - 商品管理 (`/mall/product`)：导出商品台账、动态显隐列。
-  - 订单履约 (`/mall/order`)：导出订单与支付记录、动态显隐列。
-  - 操作日志 (`/system/audit-log`)：导出审计追踪流水、动态显隐列。
-  - 登录日志 (`/system/login-log`)：导出安全审计日志、动态显隐列。
-  - ERP 供应链客商 (`/erp/partner`)：导出伙伴档案（带手机脱敏）、动态显隐列。
-  - ERP 物资库存台账 (`/erp/inventory`)：导出库存水位清单、动态显隐列。
-- **运营大屏指标真实/Mock 动态聚合**：
-  - 重构 `src/views/dashboard/index.vue`，动态并发拉取会员、订单、风控工单、调度任务数据。
-  - 自动汇总商城流水金额、待发货订单数、待审举报件数、运行中作业数。
+- **覆盖全站 9 大核心长表格**：
+  - 用户管理 (`/system/user`)、会员中心 (`/system/member`)、商城商品 (`/mall/product`)、商城订单 (`/mall/order`)、操作日志 (`/system/audit-log`)、登录日志 (`/system/login-log`)、举报工单 (`/system/report`)、ERP客商 (`/erp/partner`)、ERP库存 (`/erp/inventory`) 全量接入导出与列设置。
+- **全站卡片与暗黑样式深度优化**：
+  - `AppMain.vue` 统一使用 `var(--el-bg-color-page)` 替换硬编码背景色。
+  - 彻底消除 `login-log`、`partner`、`inventory`、`report` 中的双重内边距与自定义卡片类，统一采用 `<el-card shadow="never" class="search-card">` 与 `<el-card shadow="never" class="table-card">`。
+  - 仪表盘徽章全面采用 `var(--el-color-*-light-9)` 语义变量，在暗黑模式下呈现舒适对比度。
 - **工程构建全面验收**：
   - 执行 `yarn build`（`vue-tsc -b && vite build`），全站 **0 错误**，顺利打包生成生产资源。
 

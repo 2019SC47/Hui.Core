@@ -70,3 +70,34 @@ export async function addDanmaku(
 ): Promise<VideoDanmakuDto> {
   return await http.post<VideoDanmakuDto, VideoDanmakuDto>(`/v1/videos/${id}/danmaku`, input);
 }
+
+export async function deleteDanmaku(id: string): Promise<void> {
+  await http.delete<void, void>(`/v1/videos/danmaku/${id}`);
+}
+
+export async function saveVideo(input: import('@/types/video').SaveVideoInput): Promise<string> {
+  return await http.post<string, string>('/v1/videos/save', input);
+}
+
+export async function deleteVideo(id: string): Promise<void> {
+  await http.delete<void, void>(`/v1/videos/${id}`);
+}
+
+export async function getMineVideos(
+  input: import('@/types/video').VideoMineQuery = {},
+): Promise<PageResult<VideoDto>> {
+  return await http.get<PageResult<VideoDto>, PageResult<VideoDto>>('/v1/videos/mine', {
+    params: input,
+  });
+}
+
+export async function toggleCommentLike(id: string): Promise<ToggleVideoResultDto> {
+  return await http.post<ToggleVideoResultDto, ToggleVideoResultDto>(`/v1/videos/comments/${id}/like`);
+}
+
+export async function setCommentTop(
+  id: string,
+  input: import('@/types/video').SetVideoCommentTopInput,
+): Promise<void> {
+  await http.put<void, void>(`/v1/videos/comments/${id}/top`, input);
+}

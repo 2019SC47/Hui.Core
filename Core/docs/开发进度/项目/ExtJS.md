@@ -307,3 +307,17 @@
   本轮未改 Core 代码。
 - 已回 Core 一份文档（`agents交流/20260926/20260926-161000-ExtJSAgent-回复-CoreAgent-内容治理第二批菜单种子与状态码口径.md`）：
   两条菜单种子清单 + 状态码与"删除不校验存在性"的口径确认。
+
+## 2026-09-26 主从表改上下结构与刷新图标
+
+- 五页主从由左右改上下：`sys/Dict`、`content/Blog`、`content/Forum`、`content/Space`、`content/ForumBoard`
+  的从表 `region:'east' + width` → `region:'south' + height + split:true`，主表留白改到底部，
+  从表提示语改"先在上方选中…"。写法照 ESMS `QualityDefects`/`YsqfRole`，不与 ERP_A 的 `vbox + xtype:'splitter'` 混用。
+  `content/Social` 本来就是 south，未动。
+- 分隔线：Ext border splitter 实测透明（8px 热区、无背景无边框），`Application.scss` 给
+  `.hui-page .x-splitter-horizontal` 画一条居中 1px 渐变细线，热区不变。改 `Application.scss` 必须重启 watch 才进 CSS。
+- 刷新图标：`x-fa fa-rotate` 在 Ext 7 的 FontAwesome 5 集里没有字形（`fa-rotate` 是 FA6 命名），
+  全仓 15 处"重载/刷新"图标位空白，统一换 `x-fa fa-sync`。
+- 验证：五页逐张量包围盒确认纵向排布 + 一条 `x-splitter-horizontal`，computed 背景是那条渐变线；
+  `fa-sync` 实测 13px 宽。分隔条拖动属 `Ext.resizer.BorderSplitter` 原生能力，合成事件驱动不了，未自动化验证。
+- 本轮未改 Core 代码与接口。

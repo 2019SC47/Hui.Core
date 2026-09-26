@@ -79,6 +79,8 @@ Electron / WPF 等桌面客户端在开发态仍走各自的本地代理，不�
 
 生产响应不返回堆栈信息。错误响应包含 `traceId`，用于和服务端日志关联。
 
+业务规则拒绝继续沿用 ABP 默认异常映射：`UserFriendlyException / IBusinessException` 返回 403；模型校验、`[Range]`、必填等参数验证返回 400。Host 不额外覆盖成一套自定义状态码规则，客户端不要把业务提示绑定到单一 400 状态。
+
 ## 日志
 
 Host 使用 Serilog 结构化日志。
@@ -241,6 +243,21 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 浏览历史不新增独立表。现有 Recommend 行为事件已经记录访问行为，读取时只保留每个内容最近一次 `view / dwell`；内容失效时继续按个人记录约定返回 `available=false`。
 
 草稿聚合只负责统一读取。保存、删除和继续编辑仍走 Blog / Video 自己的接口，避免绕过各模块已有的标签、评论、Storage 和推荐索引清理逻辑。Space 当前没有草稿状态，不在聚合范围内。
+
+## Search 全站搜索
+
+第一版直接使用 PostgreSQL，不引入 Elasticsearch、向量检索或新的统一内容索引表。
+
+- `GET /api/v1/search?keyword=&contentType=&pageIndex=&pageSize=`：全站搜索。
+- `contentType` 支持 `user / blog / forum / space / video / podcast / game / mall`；不传时综合搜索。
+- Blog / Forum / Space / Video 复用 `recommend_item` 读模型；User / Podcast / Game / Mall 直接查询各自主表。
+- 结果统一返回 `id / type / title / summary / cover / authorId / author / time`。
+- 综合搜索按内容时间倒序，第一版不增加复杂相关性算法。
+- 登录用户执行搜索时自动记录关键词历史；匿名搜索不记录。
+- `GET /api/v1/search/history?limit=20`：最近搜索历史。
+- `DELETE /api/v1/search/history`：清空当前用户搜索历史。
+
+热门搜索词、拼音、Elasticsearch、向量搜索和 AI 搜索继续后置。
 
 ## Mall 订单时间与库存
 

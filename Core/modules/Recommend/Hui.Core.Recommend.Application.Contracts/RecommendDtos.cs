@@ -46,6 +46,8 @@ public sealed class UserContentActivityDto
     public string? AuthorName { get; set; }
     public string? AuthorAvatar { get; set; }
     public DateTime? PublishedAt { get; set; }
+    public int? ProgressSeconds { get; set; }
+    public int? DurationSeconds { get; set; }
 }
 
 public sealed class FavoriteFolderDto

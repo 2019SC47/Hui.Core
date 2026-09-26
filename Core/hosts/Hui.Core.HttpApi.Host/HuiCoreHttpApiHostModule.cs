@@ -24,6 +24,7 @@ using Hui.Core.Mall;
 using Hui.Core.Mall.Admin;
 using Hui.Core.Podcast.Admin;
 using Hui.Core.Recommend;
+using Hui.Core.Search;
 using Hui.Core.Workflow;
 using Hui.Core.Workflow.Admin;
 using Hui.Core.System;
@@ -71,6 +72,7 @@ namespace Hui.Core.HttpApi.Host;
     typeof(MallAdminHttpApiModule),
     typeof(PodcastAdminHttpApiModule),
     typeof(RecommendHttpApiModule),
+    typeof(SearchHttpApiModule),
     typeof(WorkflowHttpApiModule),
     typeof(WorkflowAdminHttpApiModule)
 )]

@@ -30,6 +30,11 @@
 - [x] 新增 `system.cleanup`，每天 03:00 清理过期 Refresh Token、超期操作日志和登录日志；日志默认保留 180 天，走 `sys_config`。
 - [x] DbInit 新增 `sys_schema_migration` 执行历史，普通升级跳过已执行 SQL；`--only=` 继续允许显式重跑。
 - [x] `031_system_foundation_finish.sql` 已应用到本机 `aster`；Workflow SQL 继续冻结。
+- [x] Search 第一版：综合搜索与按 `contentType` 搜索覆盖 User / Blog / Forum / Space / Video / Podcast / Game / Mall；登录用户搜索历史支持读取与清空，不引入 Elasticsearch。
+- [x] Search 已接入主 Host；`050_search.sql` 已注册 DbInit 升级链。
+- [x] ExtJS 内容治理第二批菜单种子已补：博客标签、版块与版主；`051_extjs_content_menu_second.sql` 已注册升级链。
+- [x] API 状态码口径确认：业务异常继续使用 ABP 默认 403，模型参数验证 400，不增加自定义错误码映射。
+- [ ] 当前本机 NuGet `project.assets.json / path1` 异常重新出现，Search 项目 restore/build 与 DbInit 重编被环境阻断，因此 `050/051` 尚未实际落库。源码、Host 引用与升级链已完成。
 
 - Social 的关注列表、粉丝列表改为标准分页 `PageResult<FollowUserDto>`，支持 `pageIndex/pageSize`，并增加稳定排序；Social HttpApi 编译通过。
 - Social 增加 `GET /api/v1/social/users/{userId}/follow-state`，解决 H5 / UniApp 个人主页无法确认关注状态的问题。
@@ -114,7 +119,11 @@
 - ExtJS 内容治理：`048_extjs_content_menu.sql` 已补举报治理与内容治理菜单并落库；Blog/Forum/Space 管理列表直接返回作者名，评论/回帖新增兼容式分页接口；系统通知补管理端分页，Report `targetType` 查询统一小写归一。
 - 用户内容聚合：点赞/收藏/浏览历史补 `contentType` 筛选和 `/counts`；收藏夹补 `by-content` 查询；Blog 评论、Forum 回复、Space 评论补作者昵称头像。
 - System / Member 管理端：管理员可重置用户密码并撤销 Refresh Token；用户列表返回角色名 / 组织名；操作日志返回操作人账号 / 姓名；会员新增经验值人工调整并自动重算成长等级。
-- 当前仍有部分项目的 NuGet `project.assets.json / path1` 异常：DbInit 无法重新编译，因此 `049` 待环境恢复后执行；Member 用户端完整 HttpApi build 同样被旧 assets 挡住。相关 System、Member Admin、Mall、Mall Admin 均已完成针对性编译。
+- NuGet `project.assets.json / path1` 已定位为 MCP 命令环境缺少 Windows `ProgramFiles / ProgramFiles(x86)` 等变量，不是仓库资产损坏。补齐环境后 Search / DbInit restore 与 build 均恢复正常。
+- Search 第一版已加入 `Hui.Core.sln` 的 `modules/Search` 分组并接入主 Host；Search HttpApi 与主 Host 编译通过。
+- DbInit 已正式执行 `050_search.sql / 051_extjs_content_menu_second.sql`；当前 `aster` 共 98 张 public 表，再次运行返回 `No pending database scripts`。
+- Host 已从正确 ContentRoot 启动并正常启动 Quartz；当前 MCP 执行器仍禁止访问 localhost，因此请求级 HTTP 冒烟只能留给可访问本机端口的执行环境。
+- Core 源码再次扫描未发现 `TODO / NotImplemented / mock` 后端桩；本轮同时核对 Storage 200MB multipart 余量、Job 在线配置/立即执行/日志能力，未发现需要继续扩展的明确缺口。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

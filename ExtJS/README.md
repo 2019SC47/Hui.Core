@@ -207,6 +207,14 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   表单只出现在弹窗里（字段多时才用）。首张按此写的是 `pages/SysMenu/query.js`。
   唯一的例外是 `sys/Department`：部门是层级数据，按需求做成**左树（组织当根 + 其下部门混排）+ 右侧直属下级列表**，
   右侧仍是行内编辑 grid 那一套，增删改照样走 `GridCrud`，描述行只标"当前节点的直属下级 N 个"。
+- **主从两表一律上下结构**，不做左右分栏：根面板 `layout: 'border'`，主表 `region: 'center'`，
+  从表 `region: 'south', split: true, height: 260~300, minHeight: 140`，主表 `margin: '0 0 6 0'`。
+  这是 ESMS 主从页的原始写法（`QualityDefects`、`YsqfRole` 都是 center + south + `split: true`；
+  ERP_A `FlowRoleDef` 用 vbox + `xtype:'splitter'`，本项目不混用）。Ext 的 border splitter 本身**完全透明**
+  （8px 热区、无背景无边框），所以 `Application.scss` 里给 `.hui-page .x-splitter-horizontal` 画了一条
+  居中 1px 细线（`linear-gradient` 在 3~4px 处上色），热区不变。
+  已按此收敛：`sys/Dict`、`content/Blog`、`content/Forum`、`content/Space`、`content/ForumBoard`；
+  `content/Social`（好友 + 申请）本来就是 south。从表面板里的提示语跟着改成"先在上方选中…"。
 - 需要列布局的表格挂 `plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }]`，
   `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍；同一页面多张表必须各给不同 `layoutKey`。
   列权限要页面显式开闸：`allowColumnPermission: true`（总闸，关掉连数据都不取）
@@ -311,6 +319,7 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 只有某个框缺下边框，隔壁同样写法却正常 | 多半是亚像素落点：1.5 倍 DPR 下框顶部落在 130.5 设备像素，1px 边被抗锯齿摊到相邻两像素就"看不见"。让落点回到整数设备像素（这里给容器 `padding` 补 1px）即可，别去改边框颜色或加阴影。**注意 Ext 的 `padding` 配置会写成内联样式，CSS 类盖不住，必须改组件配置** |
 | 树工具条那排按钮又宽又挤 | 参考项目的展开/折叠条（ESMS `extend/TreeExpandBar`）是**纯图标 + tooltip**，不带 `text`；加上文字在 280px 宽的西栏里就撑成三条长块 |
 | border 布局页面顶部透出一块主色蓝 | Ext 自带规则 `div.x-border-layout-ct { background: 主色 }` 是给视口顶层用的，页面根面板 `layout:'border'` 的 body 也带这个 class，透明工具条把它透了出来；`Application.scss` 里 `.hui-page .x-panel-body.x-border-layout-ct { background: #fff }` 已收口，别去给工具条加底色 |
+| 纯图标按钮位置空白，带文字的按钮却"看着正常" | `x-fa fa-rotate` 在 Ext 7 自带的 FontAwesome **5** 里没有字形（`fa-rotate` 是 FA6 的名字，FA5 只有 `fa-rotate-90/180/270` 这类旋转工具类），图标位什么都不画，带文字的按钮只是把空白遮住了。刷新/重载统一用 `x-fa fa-sync`。**取证方法**：往 body 里塞 `<span class="x-fa fa-xxx">` 量 `getBoundingClientRect()`，没字形的是 0×0 |
 | 行内编辑一点开整个表格报错、编辑器不出来 | `beforeedit` 在**网格和插件上是同一个签名** `(editor, context, eOpts)`，grid 的 `relayEvents` 不削参数；`context` 是 `Ext.grid.CellContext`，列在 `context.column` 上（**不是 `col`**）。写成 `function (context)` 会让第一个参数变成插件实例，任何单元格编辑都抛 `reading 'dataIndex'` |
 | 业务校验失败前端弹"请求失败 (403)" | `UserFriendlyException` 在 ABP 里默认就是 403，只有 `[Range]`/必填这类参数校验才是 400。`Hui.util.Api.buildError` 会优先取 problem+json 的 `title`，正常显示中文文案；自己按 400/403 分支时别把它当权限错误 |
 | 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |

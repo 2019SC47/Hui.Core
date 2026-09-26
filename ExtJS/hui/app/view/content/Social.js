@@ -164,7 +164,7 @@ Ext.define('Hui.view.content.Social', {
                     }
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: function () {
                         m_store.loadPage(m_store.currentPage);

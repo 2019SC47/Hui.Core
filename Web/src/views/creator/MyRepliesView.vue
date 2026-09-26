@@ -1,15 +1,34 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ChatLineSquare, Delete } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { myReplies } from '@/mock/creator';
+import { getReplies, getReplyCounts } from '@/api/modules/activity';
+import { deleteComment as deleteBlogComment } from '@/api/modules/blog';
+import { deleteReply as deleteForumReply } from '@/api/modules/forum';
+import { deleteComment as deleteSpaceComment } from '@/api/modules/space';
+import { deleteComment as deleteVideoComment } from '@/api/modules/video';
+import { myReplies as mockReplies } from '@/mock/creator';
 import { videos } from '@/mock/portal';
-import type { MyReply } from '@/types/portal';
+import { useAuthStore } from '@/stores/auth';
+import type { UserReplyDto } from '@/types/activity';
 
 const router = useRouter();
+const auth = useAuthStore();
+
+interface UIReply {
+  id: string;
+  targetType: string;
+  targetId: string;
+  targetTitle: string;
+  targetAuthor: string;
+  content: string;
+  likeCount: number;
+  replyCount: number;
+  createdAt: string;
+}
 
 const typeTabs = [
   { key: 'all', label: '全部' },
@@ -19,38 +38,115 @@ const typeTabs = [
   { key: 'dynamic', label: '动态' },
 ];
 
-const typeLabel: Record<MyReply['targetType'], string> = {
+const typeLabel: Record<string, string> = {
   video: '视频',
   blog: '博客',
   forum: '论坛',
   dynamic: '动态',
+  space: '动态',
 };
 
-const list = ref<MyReply[]>(myReplies.map((r) => ({ ...r })));
+const list = ref<UIReply[]>([]);
+const counts = ref<Record<string, number>>({});
 const activeType = ref('all');
+const isRealApi = ref(false);
+const loading = ref(false);
 
-const filtered = computed(() =>
-  activeType.value === 'all' ? list.value : list.value.filter((r) => r.targetType === activeType.value),
-);
+const filtered = computed(() => {
+  if (activeType.value === 'all') return list.value;
+  return list.value.filter((r) => r.targetType === activeType.value || (r.targetType === 'space' && activeType.value === 'dynamic'));
+});
 
 function countOf(key: string) {
-  return key === 'all' ? list.value.length : list.value.filter((r) => r.targetType === key).length;
+  if (isRealApi.value && counts.value[key] !== undefined) {
+    return counts.value[key];
+  }
+  return key === 'all'
+    ? list.value.length
+    : list.value.filter((r) => r.targetType === key || (r.targetType === 'space' && key === 'dynamic')).length;
 }
 
-function openTarget(item: MyReply) {
-  if (item.targetType !== 'video') {
-    ElMessage.info('该来源暂无详情入口');
-    return;
-  }
-  const video = videos.find((v) => v.title === item.targetTitle);
-  if (!video) {
-    ElMessage.info('该来源暂无详情入口');
-    return;
-  }
-  router.push(`/video/${video.id}`);
+function initMock() {
+  isRealApi.value = false;
+  list.value = mockReplies.map((r) => ({
+    id: String(r.id),
+    targetType: r.targetType,
+    targetId: String(r.id),
+    targetTitle: r.targetTitle,
+    targetAuthor: r.targetAuthor,
+    content: r.content,
+    likeCount: r.likeCount,
+    replyCount: r.replyCount,
+    createdAt: r.createdAt,
+  }));
 }
 
-async function removeReply(item: MyReply) {
+async function loadData() {
+  if (!auth.isLogin) {
+    initMock();
+    return;
+  }
+
+  loading.value = true;
+  try {
+    const res = await getReplies({
+      contentType: activeType.value === 'all' ? undefined : (activeType.value === 'dynamic' ? 'space' : activeType.value),
+      pageIndex: 1,
+      pageSize: 50,
+    });
+    isRealApi.value = true;
+    list.value = res.items.map((x: UserReplyDto) => ({
+      id: x.id,
+      targetType: x.contentType,
+      targetId: x.targetId,
+      targetTitle: x.targetTitle || '查看详情',
+      targetAuthor: x.targetAuthorName || '作者',
+      content: x.content,
+      likeCount: x.likeCount,
+      replyCount: x.replyCount,
+      createdAt: x.createdAt ? new Date(x.createdAt).toLocaleDateString() : '最近',
+    }));
+
+    try {
+      const countRes = await getReplyCounts();
+      counts.value = {
+        all: countRes.totalCount,
+        ...countRes.byType,
+      };
+      if (counts.value.space !== undefined) {
+        counts.value.dynamic = counts.value.space;
+      }
+    } catch {
+      /* ignore count error */
+    }
+  } catch {
+    initMock();
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openTarget(item: UIReply) {
+  if (item.targetType === 'video') {
+    if (isRealApi.value) {
+      router.push(`/video/${item.targetId}`);
+    } else {
+      const video = videos.find((v) => v.title === item.targetTitle);
+      if (video) router.push(`/video/${video.id}`);
+      else ElMessage.info('未找到对应视频');
+    }
+  } else if (item.targetType === 'blog') {
+    router.push(`/blog/${item.targetId}`);
+  } else if (item.targetType === 'forum') {
+    router.push(`/forum/topic/${item.targetId}`);
+  } else if (item.targetType === 'space' || item.targetType === 'dynamic') {
+    router.push(`/space/${item.targetId}`);
+  } else {
+    ElMessage.info('该来源暂无详情入口');
+  }
+}
+
+async function removeReply(item: UIReply) {
   try {
     await ElMessageBox.confirm('删除后不可恢复，确定删除这条回复吗？', '提示', {
       confirmButtonText: '删除',
@@ -60,9 +156,39 @@ async function removeReply(item: MyReply) {
   } catch {
     return;
   }
+
+  if (isRealApi.value) {
+    try {
+      if (item.targetType === 'video') {
+        await deleteVideoComment(item.id);
+      } else if (item.targetType === 'blog') {
+        await deleteBlogComment(item.id);
+      } else if (item.targetType === 'forum') {
+        await deleteForumReply(item.id);
+      } else if (item.targetType === 'space') {
+        await deleteSpaceComment(item.id);
+      }
+      ElMessage.success('已删除');
+      await loadData();
+    } catch {
+      ElMessage.error('删除失败');
+    }
+    return;
+  }
+
   list.value = list.value.filter((r) => r.id !== item.id);
   ElMessage.success('已删除');
 }
+
+watch(activeType, () => {
+  if (isRealApi.value) {
+    void loadData();
+  }
+});
+
+onMounted(() => {
+  void loadData();
+});
 </script>
 
 <template>

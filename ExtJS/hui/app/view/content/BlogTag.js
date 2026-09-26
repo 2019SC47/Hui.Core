@@ -187,7 +187,7 @@ Ext.define('Hui.view.content.BlogTag', {
             }),
             reloadBtn = Ext.create('Ext.button.Button', {
                 text: '重载',
-                iconCls: 'x-fa fa-rotate',
+                iconCls: 'x-fa fa-sync',
                 ui: 'default-toolbar',
                 handler: LoadAll
             });

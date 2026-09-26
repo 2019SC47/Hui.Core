@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Star, VideoPlay } from '@element-plus/icons-vue';
@@ -7,71 +7,235 @@ import { Star, VideoPlay } from '@element-plus/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import VideoCard from '@/components/VideoCard.vue';
+import { reportRecommendEvents } from '@/api/modules/activity';
+import {
+  addComment,
+  addPlay,
+  getComments,
+  getVideo,
+  toggleFavorite as apiToggleFavorite,
+  toggleLike as apiToggleLike,
+} from '@/api/modules/video';
 import { findVideoDetail, relatedVideos, videoComments } from '@/mock/media';
 import { useAuthStore } from '@/stores/auth';
 import { formatCount, formatRelativeTime } from '@/utils/format';
-import type { MediaComment } from '@/types/portal';
-
-/**
- * 视频详情页（M7 mock）：Core 暂无 Video 模块，
- * 视频元数据、评论与互动都来自本地 mock，页面明确标注「示例」。
- */
+import type { VideoCommentDto, VideoDetailDto } from '@/types/video';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
-const videoId = computed(() => {
-  const id = Number(route.params.id);
-  return Number.isFinite(id) ? id : 0;
-});
-const video = computed(() => findVideoDetail(videoId.value));
-const related = computed(() => (video.value ? relatedVideos(video.value.categoryId, video.value.id) : []));
+interface UIVideo {
+  id: string;
+  title: string;
+  cover: string;
+  videoUrl?: string;
+  up: string;
+  publishDate: string;
+  playCount: number;
+  danmakuCount: number;
+  likeCount: number;
+  desc: string;
+  tags: string[];
+}
 
+interface UIComment {
+  id: string;
+  author: string;
+  content: string;
+  createdAt: string;
+}
+
+const isRealApi = ref(false);
+const video = ref<UIVideo | null>(null);
 const liked = ref(false);
 const favorited = ref(false);
-const comments = ref<MediaComment[]>([...videoComments]);
+const comments = ref<UIComment[]>([]);
 const commentContent = ref('');
 const submitting = ref(false);
+const loading = ref(false);
+
+const related = computed(() => {
+  const numId = Number(route.params.id);
+  return Number.isFinite(numId) ? relatedVideos('knowledge', numId) : relatedVideos('knowledge', 101);
+});
+
+function initMock(idNum: number) {
+  isRealApi.value = false;
+  const mock = findVideoDetail(idNum);
+  if (!mock) {
+    video.value = null;
+    return;
+  }
+  video.value = {
+    id: String(mock.id),
+    title: mock.title,
+    cover: mock.cover,
+    videoUrl: '',
+    up: mock.up,
+    publishDate: mock.publishDate,
+    playCount: mock.playCount,
+    danmakuCount: mock.danmakuCount,
+    likeCount: mock.likeCount,
+    desc: mock.desc,
+    tags: mock.tags,
+  };
+  comments.value = videoComments.map((c) => ({
+    id: String(c.id),
+    author: c.author,
+    content: c.content,
+    createdAt: c.createdAt,
+  }));
+}
+
+async function loadData() {
+  const paramId = String(route.params.id || '');
+  if (!paramId) return;
+
+  const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramId);
+  if (!isGuid) {
+    initMock(Number(paramId) || 101);
+    return;
+  }
+
+  loading.value = true;
+  try {
+    const data: VideoDetailDto = await getVideo(paramId);
+    isRealApi.value = true;
+    video.value = {
+      id: data.id,
+      title: data.title,
+      cover: data.cover || '',
+      videoUrl: data.videoUrl,
+      up: data.authorName || '创作者',
+      publishDate: data.publishedAt ? new Date(data.publishedAt).toLocaleDateString() : '最近',
+      playCount: data.playCount,
+      danmakuCount: data.danmakuCount,
+      likeCount: data.likeCount,
+      desc: data.description || '',
+      tags: data.tags || [],
+    };
+    liked.value = data.liked;
+    favorited.value = data.favorited;
+
+    // 上报播放与浏览事件
+    void addPlay(data.id);
+    void reportRecommendEvents([{ contentType: 'video', contentId: data.id, eventType: 'view' }]);
+
+    // 读取真实评论
+    try {
+      const commentRes = await getComments(data.id, { pageIndex: 1, pageSize: 50 });
+      comments.value = commentRes.items.map((c: VideoCommentDto) => ({
+        id: c.id,
+        author: (c as unknown as { authorName?: string }).authorName || (c.userId === auth.userId ? (auth.account || '我') : '用户'),
+        content: c.content,
+        createdAt: c.createdAt,
+      }));
+    } catch {
+      /* ignore comment list error */
+    }
+  } catch {
+    initMock(101);
+  } finally {
+    loading.value = false;
+  }
+}
 
 function notifyDemo() {
   ElMessage.info('示例视频，暂无真实播放源');
 }
 
-function toggleLike() {
+async function toggleLike() {
+  if (!video.value) return;
+  if (isRealApi.value) {
+    if (!auth.isLogin) {
+      ElMessage.warning('请先登录');
+      return;
+    }
+    try {
+      const res = await apiToggleLike(video.value.id);
+      liked.value = res.active;
+      video.value.likeCount = res.count;
+    } catch {
+      ElMessage.error('操作失败');
+    }
+    return;
+  }
   liked.value = !liked.value;
 }
 
-function toggleFavorite() {
+async function toggleFavorite() {
   if (!auth.isLogin) {
     ElMessage.warning('请先登录');
     router.push({ path: '/login', query: { redirect: route.fullPath } });
     return;
   }
+  if (!video.value) return;
+
+  if (isRealApi.value) {
+    try {
+      const res = await apiToggleFavorite(video.value.id);
+      favorited.value = res.active;
+      ElMessage.success(res.active ? '收藏成功' : '已取消收藏');
+    } catch {
+      ElMessage.error('操作失败');
+    }
+    return;
+  }
   favorited.value = !favorited.value;
 }
 
-function submitComment() {
+async function submitComment() {
   const text = commentContent.value.trim();
-  if (!text || submitting.value) return;
+  if (!text || submitting.value || !video.value) return;
+
+  if (isRealApi.value) {
+    if (!auth.isLogin) {
+      ElMessage.warning('请先登录');
+      return;
+    }
+    submitting.value = true;
+    try {
+      const newComment = await addComment(video.value.id, { content: text });
+      comments.value.unshift({
+        id: newComment.id,
+        author: auth.account || '我',
+        content: newComment.content,
+        createdAt: newComment.createdAt,
+      });
+      commentContent.value = '';
+      ElMessage.success('评论已发布');
+    } catch {
+      ElMessage.error('发布失败');
+    } finally {
+      submitting.value = false;
+    }
+    return;
+  }
+
   submitting.value = true;
   comments.value.unshift({
     id: `local-${Date.now()}`,
     author: auth.isLogin ? auth.account || '我' : '我',
-    parentId: null,
     content: text,
     createdAt: new Date().toISOString(),
   });
   commentContent.value = '';
   submitting.value = false;
 }
+
+watch(() => route.params.id, () => void loadData());
+onMounted(() => void loadData());
 </script>
 
 <template>
   <PageContainer>
-    <StateEmpty v-if="!video" description="视频不存在（示例数据）" />
+    <StateEmpty v-if="!video" description="视频不存在" />
     <template v-else>
-      <section class="player-shell" :style="{ backgroundImage: `url(${video.cover})` }" @click="notifyDemo">
+      <div v-if="video.videoUrl" class="player-wrapper">
+        <video :src="video.videoUrl" controls class="real-player" />
+      </div>
+      <section v-else class="player-shell" :style="{ backgroundImage: `url(${video.cover})` }" @click="notifyDemo">
         <div class="player-mask">
           <el-icon :size="52"><VideoPlay /></el-icon>
           <p class="player-tip">示例视频，暂无真实播放源</p>
@@ -79,7 +243,7 @@ function submitComment() {
       </section>
 
       <section class="video-card">
-        <span class="demo-tag">示例</span>
+        <span v-if="!isRealApi" class="demo-tag">示例</span>
         <h1 class="video-title">{{ video.title }}</h1>
         <div class="video-meta">
           <span class="up">{{ video.up }}</span>
@@ -90,16 +254,16 @@ function submitComment() {
 
         <div class="video-actions">
           <button type="button" class="action-btn" :class="{ active: liked }" @click="toggleLike">
-            点赞 {{ formatCount(video.likeCount + (liked ? 1 : 0)) }}
+            点赞 {{ formatCount(video.likeCount + (!isRealApi && liked ? 1 : 0)) }}
           </button>
           <button type="button" class="action-btn" :class="{ active: favorited }" @click="toggleFavorite">
             <el-icon :size="14"><Star /></el-icon>
-            收藏
+            {{ favorited ? '已收藏' : '收藏' }}
           </button>
         </div>
 
         <p class="video-desc">{{ video.desc }}</p>
-        <div class="video-tags">
+        <div v-if="video.tags && video.tags.length" class="video-tags">
           <span v-for="tag in video.tags" :key="tag" class="tag-chip">{{ tag }}</span>
         </div>
       </section>
@@ -112,10 +276,10 @@ function submitComment() {
             type="textarea"
             :rows="3"
             maxlength="300"
-            placeholder="示例评论，仅保存在本地"
+            :placeholder="isRealApi ? '发一条友善的评论吧' : '示例评论，仅保存在本地'"
           />
           <div class="editor-actions">
-            <el-button type="primary" size="small" :disabled="!commentContent.trim()" @click="submitComment">
+            <el-button type="primary" size="small" :disabled="!commentContent.trim()" :loading="submitting" @click="submitComment">
               发布评论
             </el-button>
           </div>
@@ -142,6 +306,20 @@ function submitComment() {
 </template>
 
 <style scoped>
+.player-wrapper {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+}
+
+.real-player {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .player-shell {
   position: relative;
   aspect-ratio: 16 / 9;

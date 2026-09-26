@@ -154,7 +154,7 @@ Ext.define('Hui.view.content.Forum', {
             region: 'center',
             cls: 'hui-erp-grid',
             border: false,
-            margin: '0 6 0 0',
+            margin: '0 0 6 0',
             sortableColumns: false,
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
             store: m_store,
@@ -248,7 +248,7 @@ Ext.define('Hui.view.content.Forum', {
                     handler: Reset
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: function () {
                         LoadBoards();
@@ -266,17 +266,17 @@ Ext.define('Hui.view.content.Forum', {
 
         var s_grid = Ext.create('Ext.grid.Panel', {
             title: '回帖',
-            region: 'east',
+            region: 'south',
             split: true,
-            width: 440,
-            minWidth: 320,
+            height: 300,
+            minHeight: 150,
             cls: 'hui-erp-grid',
             border: false,
             sortableColumns: false,
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
-                emptyText: '先在左侧选中一个主题',
+                emptyText: '先在上方选中一个主题',
                 stripeRows: true,
                 enableTextSelection: true
             },

@@ -105,7 +105,7 @@ Ext.define('Hui.view.content.Space', {
             region: 'center',
             cls: 'hui-erp-grid',
             border: false,
-            margin: '0 6 0 0',
+            margin: '0 0 6 0',
             sortableColumns: false,
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
             store: m_store,
@@ -178,7 +178,7 @@ Ext.define('Hui.view.content.Space', {
                     handler: Reset
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '重载',
-                    iconCls: 'x-fa fa-rotate',
+                    iconCls: 'x-fa fa-sync',
                     ui: 'default-toolbar',
                     handler: ReloadGrid
                 })]
@@ -193,17 +193,17 @@ Ext.define('Hui.view.content.Space', {
 
         var s_grid = Ext.create('Ext.grid.Panel', {
             title: '评论',
-            region: 'east',
+            region: 'south',
             split: true,
-            width: 420,
-            minWidth: 300,
+            height: 280,
+            minHeight: 140,
             cls: 'hui-erp-grid',
             border: false,
             sortableColumns: false,
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
-                emptyText: '先在左侧选中一条动态',
+                emptyText: '先在上方选中一条动态',
                 stripeRows: true,
                 enableTextSelection: true
             },

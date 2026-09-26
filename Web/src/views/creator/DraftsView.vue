@@ -1,14 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, EditPen } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { drafts } from '@/mock/creator';
-import type { DraftItem } from '@/types/portal';
+import { getDraftCounts, getDrafts } from '@/api/modules/activity';
+import { deletePost as deleteBlog } from '@/api/modules/blog';
+import { deleteVideo } from '@/api/modules/video';
+import { drafts as mockDrafts } from '@/mock/creator';
+import { makeCover } from '@/mock/portal';
+import { useAuthStore } from '@/stores/auth';
+import type { UserDraftDto } from '@/types/activity';
 
 const router = useRouter();
+const auth = useAuthStore();
+
+interface UIDraft {
+  id: string;
+  type: string;
+  contentId: string;
+  title: string;
+  summary: string;
+  cover: string;
+  status: string;
+  reason?: string;
+  updatedAt: string;
+}
 
 const typeTabs = [
   { key: 'all', label: '全部' },
@@ -17,33 +35,96 @@ const typeTabs = [
   { key: 'dynamic', label: '动态' },
 ];
 
-const typeLabel: Record<DraftItem['type'], string> = {
+const typeLabel: Record<string, string> = {
   video: '视频',
   blog: '博客',
   dynamic: '动态',
+  space: '动态',
 };
 
-const list = ref<DraftItem[]>(drafts.map((d) => ({ ...d })));
+const list = ref<UIDraft[]>([]);
+const counts = ref<Record<string, number>>({});
 const activeType = ref('all');
+const isRealApi = ref(false);
+const loading = ref(false);
 
-const filtered = computed(() =>
-  activeType.value === 'all' ? list.value : list.value.filter((d) => d.type === activeType.value),
-);
+const filtered = computed(() => {
+  if (activeType.value === 'all') return list.value;
+  return list.value.filter((d) => d.type === activeType.value);
+});
 
 function countOf(key: string) {
+  if (isRealApi.value && counts.value[key] !== undefined) {
+    return counts.value[key];
+  }
   return key === 'all' ? list.value.length : list.value.filter((d) => d.type === key).length;
 }
 
-function continueEdit(item: DraftItem) {
-  if (item.type === 'blog') {
-    router.push('/blog/edit');
-    ElMessage.info('已打开博客编辑器（演示草稿内容不自动带入）');
-    return;
-  }
-  ElMessage.info(`${typeLabel[item.type]}草稿编辑器待接入`);
+function initMock() {
+  isRealApi.value = false;
+  list.value = mockDrafts.map((d) => ({
+    id: String(d.id),
+    type: d.type,
+    contentId: String(d.id),
+    title: d.title,
+    summary: d.summary,
+    cover: d.cover,
+    status: d.status,
+    reason: d.reason,
+    updatedAt: d.updatedAt,
+  }));
 }
 
-async function removeDraft(item: DraftItem) {
+async function loadData() {
+  if (!auth.isLogin) {
+    initMock();
+    return;
+  }
+
+  loading.value = true;
+  try {
+    const res = await getDrafts({
+      contentType: activeType.value === 'all' ? undefined : activeType.value,
+      pageIndex: 1,
+      pageSize: 50,
+    });
+    isRealApi.value = true;
+    list.value = res.items.map((x: UserDraftDto) => ({
+      id: `${x.contentType}-${x.contentId}`,
+      type: x.contentType,
+      contentId: x.contentId,
+      title: x.title,
+      summary: x.summary || '暂无摘要',
+      cover: x.cover || makeCover(50),
+      status: '未提交',
+      updatedAt: x.updatedAt ? new Date(x.updatedAt).toLocaleDateString() : '最近',
+    }));
+
+    try {
+      const countRes = await getDraftCounts();
+      counts.value = {
+        all: countRes.totalCount,
+        ...countRes.byType,
+      };
+    } catch {
+      /* ignore counts error */
+    }
+  } catch {
+    initMock();
+  } finally {
+    loading.value = false;
+  }
+}
+
+function continueEdit(item: UIDraft) {
+  if (item.type === 'blog') {
+    router.push(`/blog/edit/${item.contentId}`);
+    return;
+  }
+  ElMessage.info(`${typeLabel[item.type] || item.type}草稿编辑器待接入`);
+}
+
+async function removeDraft(item: UIDraft) {
   try {
     await ElMessageBox.confirm(`删除「${item.title}」后不可恢复，确定删除吗？`, '提示', {
       confirmButtonText: '删除',
@@ -53,9 +134,35 @@ async function removeDraft(item: DraftItem) {
   } catch {
     return;
   }
+
+  if (isRealApi.value) {
+    try {
+      if (item.type === 'blog') {
+        await deleteBlog(item.contentId);
+      } else if (item.type === 'video') {
+        await deleteVideo(item.contentId);
+      }
+      ElMessage.success('草稿已删除');
+      await loadData();
+    } catch {
+      ElMessage.error('删除失败');
+    }
+    return;
+  }
+
   list.value = list.value.filter((d) => d.id !== item.id);
   ElMessage.success('草稿已删除');
 }
+
+watch(activeType, () => {
+  if (isRealApi.value) {
+    void loadData();
+  }
+});
+
+onMounted(() => {
+  void loadData();
+});
 </script>
 
 <template>

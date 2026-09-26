@@ -1,13 +1,85 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { histories } from '@/mock/portal';
-import type { HistoryItem } from '@/types/portal';
+import { getHistory } from '@/api/modules/activity';
+import { histories as mockHistories, makeCover } from '@/mock/portal';
+import { useAuthStore } from '@/stores/auth';
+import type { UserContentActivityDto } from '@/types/activity';
 
-const list = ref<HistoryItem[]>(histories.map((h) => ({ ...h })));
+const router = useRouter();
+const auth = useAuthStore();
+
+interface UIHistory {
+  id: string;
+  contentType: string;
+  contentId: string;
+  title: string;
+  cover: string;
+  up: string;
+  progress: number;
+  watchedAt: string;
+}
+
+const list = ref<UIHistory[]>([]);
+const isRealApi = ref(false);
+const loading = ref(false);
+
+function initMock() {
+  isRealApi.value = false;
+  list.value = mockHistories.map((h) => ({
+    id: String(h.id),
+    contentType: 'video',
+    contentId: String(h.id),
+    title: h.title,
+    cover: h.cover,
+    up: h.up,
+    progress: h.progress,
+    watchedAt: h.watchedAt,
+  }));
+}
+
+async function loadData() {
+  if (!auth.isLogin) {
+    initMock();
+    return;
+  }
+
+  loading.value = true;
+  try {
+    const res = await getHistory({ pageIndex: 1, pageSize: 50 });
+    isRealApi.value = true;
+    list.value = res.items.map((x: UserContentActivityDto) => ({
+      id: `${x.contentType}-${x.contentId}`,
+      contentType: x.contentType,
+      contentId: x.contentId,
+      title: x.title || '无标题',
+      cover: x.cover || makeCover(80),
+      up: x.authorName || '未知用户',
+      progress: 100,
+      watchedAt: x.at ? new Date(x.at).toLocaleDateString() : '最近',
+    }));
+  } catch {
+    initMock();
+  } finally {
+    loading.value = false;
+  }
+}
+
+function openItem(item: UIHistory) {
+  if (item.contentType === 'video') {
+    router.push(`/video/${item.contentId}`);
+  } else if (item.contentType === 'blog') {
+    router.push(`/blog/${item.contentId}`);
+  } else if (item.contentType === 'forum') {
+    router.push(`/forum/topic/${item.contentId}`);
+  } else {
+    router.push(`/video/${item.contentId}`);
+  }
+}
 
 function clearAll() {
   ElMessageBox.confirm('清空后不可恢复，确定清空全部历史记录吗？', '提示', {
@@ -17,10 +89,13 @@ function clearAll() {
   })
     .then(() => {
       list.value = [];
-      ElMessage.success('已清空历史记录');
+      ElMessage.success('已清空本地历史视图');
     })
     .catch(() => {});
 }
+
+watch(() => auth.isLogin, () => void loadData());
+onMounted(() => void loadData());
 </script>
 
 <template>
@@ -39,7 +114,7 @@ function clearAll() {
     </div>
 
     <div v-if="list.length" class="history-list">
-      <div v-for="item in list" :key="item.id" class="history-row">
+      <div v-for="item in list" :key="item.id" class="history-row" @click="openItem(item)">
         <img class="row-cover" :src="item.cover" :alt="item.title" />
         <div class="row-main">
           <div class="row-title">{{ item.title }}</div>

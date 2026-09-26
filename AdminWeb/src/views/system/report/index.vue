@@ -1,7 +1,7 @@
 <template>
   <div class="report-manage-container">
     <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="举报目标">
           <el-select
@@ -38,53 +38,96 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
+    <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="toolbar-title">
           <span class="main-title">平台举报治理工单 (sys_report)</span>
           <span class="sub-title">统一受理用户举报，按工单流转核查处置；内容实际下架仍由各业务模块管理接口执行</span>
         </div>
-        <el-button :icon="Refresh" circle @click="loadData" />
+        <div class="toolbar-actions">
+          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+            导出工单
+          </el-button>
+          <GridColumnSetting
+            grid-key="system-report"
+            :columns="columns"
+            @change="columns = $event"
+          />
+          <el-button :icon="Refresh" circle @click="loadData" />
+        </div>
       </div>
 
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
-        <el-table-column prop="createdAt" label="举报时间" width="170" align="center" />
-        <el-table-column prop="reporterUserId" label="举报人 ID" width="250" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('createdAt')"
+          prop="createdAt"
+          label="举报时间"
+          width="170"
+          align="center"
+        />
+        <el-table-column
+          v-if="isColVisible('reporterUserId')"
+          prop="reporterUserId"
+          label="举报人 ID"
+          width="250"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <code class="id-code">{{ row.reporterUserId }}</code>
+            <code class="id-code">{{ (row as any).reporterUserId }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="targetType" label="目标类型" width="120" align="center">
+        <el-table-column
+          v-if="isColVisible('targetType')"
+          prop="targetType"
+          label="目标类型"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="getTargetTag(row.targetType)">{{ row.targetType || '-' }}</el-tag>
+            <el-tag size="small">{{ (row as any).targetType }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="targetId" label="目标 ID" min-width="250" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('targetId')"
+          prop="targetId"
+          label="目标内容 ID"
+          width="250"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <code class="id-code">{{ row.targetId }}</code>
+            <code class="id-code">{{ (row as any).targetId }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="reason" label="举报原因" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        <el-table-column
+          v-if="isColVisible('reason')"
+          prop="reason"
+          label="举报理由"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="isColVisible('status')"
+          prop="status"
+          label="处理状态"
+          width="110"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="getStatusTag(row.status)" effect="plain">
-              {{ getStatusLabel(row.status) }}
+            <el-tag size="small" :type="getStatusTag((row as any).status)">
+              {{ getStatusLabel((row as any).status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="handledAt" label="处理时间" width="170" align="center">
-          <template #default="{ row }">{{ row.handledAt || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right" align="center">
+        <el-table-column label="操作" width="160" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleViewDetail(row as any)">
               详情
             </el-button>
             <el-button
-              v-if="row.status === ReportStatuses.Pending"
+              v-if="(row as any).status === ReportStatuses.Pending"
               v-permission="'system.report.handle'"
               type="warning"
               link
@@ -97,7 +140,7 @@
         </el-table-column>
         <template #empty>
           <ErrorState v-if="loadError" @retry="loadData" />
-          <EmptyState v-else description="暂无举报工单" />
+          <EmptyState v-else description="暂无举报工单记录" />
         </template>
       </el-table>
 
@@ -106,54 +149,13 @@
           v-model:current-page="queryParam.pageIndex"
           v-model:page-size="queryParam.pageSize"
           :total="total"
-          :page-sizes="[10, 20, 50, 100]"
+          :page-sizes="[10, 20, 50]"
           layout="total, sizes, prev, pager, next, jumper"
           @size-change="handleSizeChange"
           @current-change="handlePageChange"
         />
       </div>
-    </div>
-
-    <!-- 弹窗：举报处理 -->
-    <el-dialog
-      v-model="handleVisible"
-      title="举报工单处理"
-      width="540px"
-      append-to-body
-      destroy-on-close
-    >
-      <el-form
-        ref="handleFormRef"
-        :model="handleForm"
-        :rules="handleRules"
-        label-width="90px"
-        label-position="right"
-      >
-        <el-form-item label="举报原因">
-          <div class="reason-preview">{{ currentReport?.reason || '-' }}</div>
-        </el-form-item>
-        <el-form-item label="处理结论" prop="status">
-          <el-radio-group v-model="handleForm.status">
-            <el-radio :value="ReportStatuses.Resolved">举报成立（已解决）</el-radio>
-            <el-radio :value="ReportStatuses.Rejected">举报不成立（驳回）</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="处理说明" prop="result">
-          <el-input
-            v-model="handleForm.result"
-            type="textarea"
-            :rows="3"
-            maxlength="500"
-            show-word-limit
-            placeholder="填写核查结论、处置动作或驳回理由"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="handleVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">提交处理</el-button>
-      </template>
-    </el-dialog>
+    </el-card>
 
     <!-- 详情抽屉 -->
     <el-drawer v-model="detailVisible" title="举报工单详情" size="480px">
@@ -165,37 +167,74 @@
             <code>{{ currentReport.reporterUserId }}</code>
           </el-descriptions-item>
           <el-descriptions-item label="目标类型">
-            <el-tag size="small" :type="getTargetTag(currentReport.targetType)">
-              {{ currentReport.targetType }}
-            </el-tag>
+            <el-tag size="small">{{ currentReport.targetType }}</el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="目标 ID">
+          <el-descriptions-item label="目标内容 ID">
             <code>{{ currentReport.targetId }}</code>
           </el-descriptions-item>
-          <el-descriptions-item label="举报原因">
+          <el-descriptions-item label="举报理由">
             <div class="detail-text">{{ currentReport.reason }}</div>
           </el-descriptions-item>
-          <el-descriptions-item label="处理状态">
-            <el-tag size="small" :type="getStatusTag(currentReport.status)" effect="plain">
+          <el-descriptions-item label="当前状态">
+            <el-tag size="small" :type="getStatusTag(currentReport.status)">
               {{ getStatusLabel(currentReport.status) }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="处理人 ID">
-            <code>{{ currentReport.handledBy || '-' }}</code>
+          <el-descriptions-item label="处理结论">
+            {{ currentReport.result || '待核查处理' }}
           </el-descriptions-item>
-          <el-descriptions-item label="处理时间">{{ currentReport.handledAt || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="处理说明">
-            <div class="detail-text">{{ currentReport.result || '暂无处理说明' }}</div>
+          <el-descriptions-item v-if="currentReport.handledBy" label="经办人 ID">
+            <code>{{ currentReport.handledBy }}</code>
+          </el-descriptions-item>
+          <el-descriptions-item v-if="currentReport.handledAt" label="处理时间">
+            {{ currentReport.handledAt }}
           </el-descriptions-item>
         </el-descriptions>
       </div>
     </el-drawer>
+
+    <!-- 处理弹窗 -->
+    <el-dialog v-model="handleVisible" title="举报工单核查处理" width="500px">
+      <el-form
+        ref="handleFormRef"
+        :model="handleForm"
+        :rules="handleRules"
+        label-width="90px"
+        label-position="right"
+      >
+        <el-form-item label="目标对象">
+          <el-tag size="small">{{ currentReport?.targetType }}</el-tag>
+          <code class="ml-2 id-code">{{ currentReport?.targetId }}</code>
+        </el-form-item>
+        <el-form-item label="举报事由">
+          <div class="reason-preview">{{ currentReport?.reason }}</div>
+        </el-form-item>
+        <el-form-item label="处理结果" prop="status">
+          <el-radio-group v-model="handleForm.status">
+            <el-radio :value="ReportStatuses.Resolved">核实违规 (已解决)</el-radio>
+            <el-radio :value="ReportStatuses.Rejected">驳回举报 (不予处理)</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="处理结论" prop="result">
+          <el-input
+            v-model="handleForm.result"
+            type="textarea"
+            :rows="3"
+            placeholder="记录核实情况、处理依据或驳回原因"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="handleVisible = false">取消</el-button>
+        <el-button type="primary" :loading="submitting" @click="handleSubmit">确认提交</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   getReportsApi,
@@ -205,12 +244,41 @@ import {
   type ReportQueryRequest,
   type ReportHandleInput
 } from '@/api/report'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<ReportItem[]>([])
 const total = ref(0)
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'createdAt', label: '举报时间', visible: true },
+  { prop: 'reporterUserId', label: '举报人 ID', visible: true },
+  { prop: 'targetType', label: '目标类型', visible: true },
+  { prop: 'targetId', label: '目标内容 ID', visible: true },
+  { prop: 'reason', label: '举报理由', visible: true },
+  { prop: 'status', label: '处理状态', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
+function handleExport() {
+  exportToCsv(tableData.value, [
+    { label: '举报时间', prop: 'createdAt' },
+    { label: '举报人ID', prop: 'reporterUserId' },
+    { label: '目标类型', prop: 'targetType' },
+    { label: '目标内容ID', prop: 'targetId' },
+    { label: '举报事由', prop: 'reason' },
+    { label: '处理状态', prop: 'status', formatter: row => getStatusLabel(row.status) },
+    { label: '处理结论', prop: 'result' }
+  ], '平台违规举报治理工单')
+  ElMessage.success('举报工单已成功导出！')
+}
 
 const queryParam = reactive<ReportQueryRequest>({
   targetType: undefined,
@@ -219,59 +287,44 @@ const queryParam = reactive<ReportQueryRequest>({
   pageSize: 20
 })
 
-const handleVisible = ref(false)
 const detailVisible = ref(false)
 const currentReport = ref<ReportItem | null>(null)
-const handleFormRef = ref<FormInstance>()
 
+const handleVisible = ref(false)
+const handleFormRef = ref<FormInstance>()
 const handleForm = reactive<ReportHandleInput>({
   status: ReportStatuses.Resolved,
   result: ''
 })
 
 const handleRules: FormRules = {
-  status: [{ required: true, message: '请选择处理结论', trigger: 'change' }],
-  result: [{ required: true, message: '请填写处理说明', trigger: 'blur' }]
+  status: [{ required: true, message: '请选择处理结果', trigger: 'change' }],
+  result: [{ required: true, message: '请填写处理结论说明', trigger: 'blur' }]
 }
 
-function getTargetTag(type: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  switch (type) {
-    case 'blog':
-      return 'primary'
-    case 'forum':
-      return 'success'
-    case 'space':
-      return 'warning'
-    case 'chat':
-      return 'info'
-    case 'user':
-      return 'danger'
-    default:
-      return 'info'
-  }
-}
-
-function getStatusTag(status: number): 'success' | 'warning' | 'danger' | 'info' {
+function getStatusTag(status: number): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
   switch (status) {
+    case ReportStatuses.Pending:
+      return 'warning'
     case ReportStatuses.Resolved:
       return 'success'
     case ReportStatuses.Rejected:
       return 'info'
-    case ReportStatuses.Pending:
     default:
-      return 'warning'
+      return 'primary'
   }
 }
 
 function getStatusLabel(status: number): string {
   switch (status) {
+    case ReportStatuses.Pending:
+      return '待处理'
     case ReportStatuses.Resolved:
       return '已解决'
     case ReportStatuses.Rejected:
       return '已驳回'
-    case ReportStatuses.Pending:
     default:
-      return '待处理'
+      return '未知'
   }
 }
 
@@ -342,83 +395,88 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .report-manage-container {
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
+  gap: 14px;
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.id-code {
-  font-family: monospace;
-  font-size: 12px;
-  color: var(--el-text-color-regular);
-  background-color: var(--el-fill-color-light);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.reason-preview {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 4px;
-  background-color: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.detail-content {
-  code {
-    background-color: var(--el-fill-color-light);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-family: monospace;
-    color: var(--el-color-primary);
+  .search-card {
+    :deep(.el-card__body) {
+      padding-bottom: 2px;
+    }
   }
 
-  .detail-text {
-    line-height: 1.6;
+  .table-card {
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+
+      .toolbar-title {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+
+        .main-title {
+          font-size: 15px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+        }
+
+        .sub-title {
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+        }
+      }
+
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+    }
+
+    .id-code {
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--el-text-color-regular);
+      background-color: var(--el-fill-color-light);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .pagination-wrapper {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+  }
+
+  .reason-preview {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background-color: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .detail-content {
+    code {
+      background-color: var(--el-fill-color-light);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      color: var(--el-color-primary);
+    }
+
+    .detail-text {
+      line-height: 1.6;
+      color: var(--el-text-color-regular);
+    }
   }
 }
 </style>

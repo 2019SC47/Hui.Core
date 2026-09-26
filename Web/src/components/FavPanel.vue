@@ -1,28 +1,102 @@
 <script setup lang="ts">
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { favFolders, favVideos } from '@/mock/portal';
+import { getFavoriteFolders, getFavorites } from '@/api/modules/activity';
+import { favFolders as mockFolders, favVideos as mockVideos, makeCover } from '@/mock/portal';
+import { useAuthStore } from '@/stores/auth';
+import type { FavoriteFolderDto, UserContentActivityDto } from '@/types/activity';
 
 const router = useRouter();
+const auth = useAuthStore();
 
-function openFolder(id: number) {
-  router.push({ path: '/favorites', query: { folder: String(id) } });
+interface PanelFolder {
+  id: string;
+  name: string;
+  count: number;
+  cover: string;
 }
 
-function openVideo(id: number) {
-  router.push(`/video/${id}`);
+interface PanelItem {
+  id: string;
+  contentType: string;
+  contentId: string;
+  title: string;
+  cover: string;
+  up: string;
+}
+
+const folders = ref<PanelFolder[]>(
+  mockFolders.map((f) => ({ id: String(f.id), name: f.name, count: f.count, cover: f.cover })),
+);
+const recentItems = ref<PanelItem[]>(
+  mockVideos.map((v) => ({
+    id: String(v.id),
+    contentType: 'video',
+    contentId: String(v.id),
+    title: v.title,
+    cover: v.cover,
+    up: v.up,
+  })),
+);
+
+async function loadData() {
+  if (!auth.isLogin) return;
+  try {
+    const realFolders = await getFavoriteFolders();
+    if (realFolders && realFolders.length > 0) {
+      folders.value = realFolders.slice(0, 4).map((f: FavoriteFolderDto) => ({
+        id: f.id,
+        name: f.name,
+        count: f.count,
+        cover: f.cover || makeCover(60),
+      }));
+    }
+    const realFavs = await getFavorites({ pageIndex: 1, pageSize: 3 });
+    if (realFavs && realFavs.items.length > 0) {
+      recentItems.value = realFavs.items.map((x: UserContentActivityDto) => ({
+        id: `${x.contentType}-${x.contentId}`,
+        contentType: x.contentType,
+        contentId: x.contentId,
+        title: x.title || '无标题',
+        cover: x.cover || makeCover(70),
+        up: x.authorName || '未知用户',
+      }));
+    }
+  } catch {
+    /* fallback to mock */
+  }
+}
+
+function openFolder(id: string) {
+  router.push({ path: '/favorites', query: { folder: id } });
+}
+
+function openItem(item: PanelItem) {
+  if (item.contentType === 'video') {
+    router.push(`/video/${item.contentId}`);
+  } else if (item.contentType === 'blog') {
+    router.push(`/blog/${item.contentId}`);
+  } else if (item.contentType === 'forum') {
+    router.push(`/forum/topic/${item.contentId}`);
+  } else {
+    router.push(`/video/${item.contentId}`);
+  }
 }
 
 function openAll() {
   router.push('/favorites');
 }
+
+watch(() => auth.isLogin, () => void loadData());
+onMounted(() => void loadData());
 </script>
 
 <template>
   <div class="fav-panel">
     <div class="panel-head">我的收藏</div>
     <button
-      v-for="folder in favFolders"
+      v-for="folder in folders"
       :key="folder.id"
       type="button"
       class="fav-row"
@@ -39,16 +113,16 @@ function openAll() {
 
     <div class="panel-head">最近收藏</div>
     <button
-      v-for="video in favVideos"
-      :key="video.id"
+      v-for="item in recentItems"
+      :key="item.id"
       type="button"
       class="fav-row"
-      @click="openVideo(video.id)"
+      @click="openItem(item)"
     >
-      <img class="row-cover" :src="video.cover" :alt="video.title" />
+      <img class="row-cover" :src="item.cover" :alt="item.title" />
       <span class="row-main">
-        <span class="row-name">{{ video.title }}</span>
-        <span class="row-sub">{{ video.up }}</span>
+        <span class="row-name">{{ item.title }}</span>
+        <span class="row-sub">{{ item.up }}</span>
       </span>
     </button>
 

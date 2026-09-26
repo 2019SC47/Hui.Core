@@ -6,16 +6,24 @@ export interface OperationLogItem {
   userId?: string
   userName?: string
   userAccount?: string
-  module: string
-  action: string
-  httpMethod: string
-  requestUrl: string
+  employeeId?: string
+  orgId?: string
+  module?: string
+  action?: string
+  httpMethod?: string
+  method?: string
+  requestUrl?: string
+  path?: string
   clientIp?: string
+  ip?: string
+  userAgent?: string
+  statusCode?: number
   durationMs: number
   success: boolean
   errorMessage?: string
   traceId?: string
-  creationTime: string
+  creationTime?: string
+  createdAt?: string
 }
 
 export interface OperationLogQueryRequest {
@@ -119,5 +127,13 @@ export function getOperationLogsApi(params: OperationLogQueryRequest): Promise<P
     })
   }
 
-  return get<PagedResult<OperationLogItem>>('/api/v1/admin/system/audit-logs', { params })
+  return get<PagedResult<OperationLogItem>>('/admin/system/operation-logs', {
+    keyword: params.keyword,
+    method: params.httpMethod,
+    success: params.success,
+    startAt: params.startDate,
+    endAt: params.endDate,
+    pageIndex: params.pageIndex,
+    pageSize: params.pageSize
+  } as Record<string, unknown>)
 }

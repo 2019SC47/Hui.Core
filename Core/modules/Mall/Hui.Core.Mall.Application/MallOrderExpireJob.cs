@@ -1,4 +1,5 @@
 using Hui.Core.Job;
+using Hui.Core.UnitOfWork;
 using SqlSugar;
 
 namespace Hui.Core.Mall;
@@ -8,51 +9,54 @@ public sealed class MallOrderExpireJob(ISqlSugarClient db, IUnitOfWork unitOfWor
     public override async Task ExecuteAsync(ScheduledJobContext context, CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var orders = await db.Queryable<MallOrder>()
+        var orderIds = await db.Queryable<MallOrder>()
             .Where(x => x.OrderStatus == MallOrderStatuses.PendingPayment &&
                         x.PaymentStatus == MallPaymentStatuses.Unpaid &&
                         x.ExpireAt.HasValue && x.ExpireAt <= now)
             .OrderBy(x => x.ExpireAt)
+            .Select(x => x.Id)
             .Take(200)
             .ToListAsync(cancellationToken);
-
-        foreach (var order in orders)
-        {
-            await CancelExpiredOrderAsync(order, now, cancellationToken);
-        }
-    }
-
-    private async Task CancelExpiredOrderAsync(MallOrder order, DateTime now, CancellationToken cancellationToken)
-    {
-        var items = await db.Queryable<MallOrderItem>()
-            .Where(x => x.OrderId == order.Id)
-            .ToListAsync(cancellationToken);
-        if (items.Count == 0) return;
+        if (orderIds.Count == 0) return;
 
         await unitOfWork.BeginAsync();
         try
         {
             var affected = await db.Updateable<MallOrder>()
                 .SetColumns(x => new MallOrder { OrderStatus = MallOrderStatuses.Canceled, CanceledAt = now })
-                .Where(x => x.Id == order.Id &&
+                .Where(x => orderIds.Contains(x.Id) &&
                             x.OrderStatus == MallOrderStatuses.PendingPayment &&
                             x.PaymentStatus == MallPaymentStatuses.Unpaid &&
                             x.ExpireAt.HasValue && x.ExpireAt <= now)
                 .ExecuteCommandAsync(cancellationToken);
             if (affected == 0)
             {
-                await unitOfWork.RollbackAsync();
+                await unitOfWork.CommitAsync();
                 return;
             }
 
-            foreach (var item in items)
+            var canceledIds = await db.Queryable<MallOrder>()
+                .Where(x => orderIds.Contains(x.Id) &&
+                            x.OrderStatus == MallOrderStatuses.Canceled &&
+                            x.CanceledAt == now)
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken);
+            var items = await db.Queryable<MallOrderItem>()
+                .Where(x => canceledIds.Contains(x.OrderId))
+                .ToListAsync(cancellationToken);
+            var quantityMap = items.GroupBy(x => x.SkuId)
+                .ToDictionary(x => x.Key, x => x.Sum(v => v.Quantity));
+            var skuIds = quantityMap.Keys.ToList();
+            var skus = skuIds.Count == 0
+                ? []
+                : await db.Queryable<MallSku>().Where(x => skuIds.Contains(x.Id)).ToListAsync(cancellationToken);
+            if (skus.Count != skuIds.Count || skus.Any(x => x.LockedStock < quantityMap[x.Id]))
             {
-                var stockAffected = await db.Updateable<MallSku>()
-                    .SetColumns(x => new MallSku { LockedStock = x.LockedStock - item.Quantity })
-                    .Where(x => x.Id == item.SkuId && x.LockedStock >= item.Quantity)
-                    .ExecuteCommandAsync(cancellationToken);
-                if (stockAffected == 0) throw new InvalidOperationException($"订单 {order.OrderNo} 的锁定库存状态异常。");
+                throw new InvalidOperationException("商城超时订单锁定库存状态异常。");
             }
+            foreach (var sku in skus) sku.LockedStock -= quantityMap[sku.Id];
+            if (skus.Count > 0)
+                await db.Updateable(skus).UpdateColumns(x => new { x.LockedStock }).ExecuteCommandAsync(cancellationToken);
             await unitOfWork.CommitAsync();
         }
         catch

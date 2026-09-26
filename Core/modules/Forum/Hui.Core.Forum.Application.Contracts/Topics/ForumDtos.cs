@@ -8,6 +8,8 @@ public sealed class ForumTopicQuery : PageRequest
     public bool IncludeChildren { get; set; }
     public Guid? AuthorId { get; set; }
     public string? Keyword { get; set; }
+    public string? Sort { get; set; }
+    public bool? IsEssence { get; set; }
 }
 
 public sealed class ForumFavoriteDto : ForumTopicDto
@@ -24,6 +26,8 @@ public class ForumBoardDto
     public string? Description { get; set; }
     public string? Icon { get; set; }
     public int Sort { get; set; }
+    public int TopicCount { get; set; }
+    public int ReplyCount { get; set; }
 }
 
 public sealed class ForumBoardTreeDto : ForumBoardDto
@@ -40,6 +44,7 @@ public class ForumTopicDto
     public string Title { get; set; } = string.Empty;
     public short Status { get; set; }
     public bool IsTop { get; set; }
+    public bool IsEssence { get; set; }
     public int ViewCount { get; set; }
     public int ReplyCount { get; set; }
     public int LikeCount { get; set; }
@@ -97,4 +102,5 @@ public sealed class ModerateForumTopicInput
 {
     public short Status { get; set; }
     public bool IsTop { get; set; }
+    public bool IsEssence { get; set; }
 }

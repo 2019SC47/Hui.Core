@@ -191,6 +191,7 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
                 Title = x.Title,
                 Status = x.Status,
                 IsTop = x.IsTop,
+                IsEssence = x.IsEssence,
                 ViewCount = x.ViewCount,
                 ReplyCount = x.ReplyCount,
                 LikeCount = x.LikeCount,
@@ -218,6 +219,7 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             {
                 Status = input.Status,
                 IsTop = input.IsTop,
+                IsEssence = input.IsEssence,
                 UpdatedAt = DateTime.UtcNow
             })
             .Where(x => x.Id == id)

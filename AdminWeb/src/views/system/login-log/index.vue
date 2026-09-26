@@ -102,6 +102,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无登录日志" />
+        </template>
       </el-table>
 
       <div class="pagination-wrapper">
@@ -161,6 +165,7 @@ import {
 } from '@/api/loginLog'
 
 const loading = ref(false)
+const loadError = ref(false)
 const tableData = ref<LoginLogItem[]>([])
 const total = ref(0)
 const dateRange = ref<[string, string] | null>(null)
@@ -180,10 +185,13 @@ const currentLog = ref<LoginLogItem | null>(null)
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getLoginLogsApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

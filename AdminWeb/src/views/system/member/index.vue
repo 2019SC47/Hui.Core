@@ -103,6 +103,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无会员数据" />
+        </template>
       </el-table>
 
       <div class="pagination-container">
@@ -151,6 +155,7 @@ import {
 } from '@/api/member'
 
 const loading = ref(false)
+const loadError = ref(false)
 const memberList = ref<MemberListItem[]>([])
 const totalCount = ref(0)
 
@@ -174,6 +179,7 @@ const adjustForm = reactive({
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getMemberListApi({
       ...queryForm,
@@ -182,6 +188,8 @@ async function fetchData() {
     })
     memberList.value = res.items
     totalCount.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

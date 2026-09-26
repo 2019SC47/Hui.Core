@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.Mall.Application.Contracts\Hui.Core.Mall.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Mall.Domain\Hui.Core.Mall.Domain.csproj" />
+    <ProjectReference Include="..\..\Member\Hui.Core.Member.Domain.Shared\Hui.Core.Member.Domain.Shared.csproj" />
     <ProjectReference Include="..\..\Member\Hui.Core.Member.Domain\Hui.Core.Member.Domain.csproj" />
     <ProjectReference Include="..\..\Job\Hui.Core.Job.Domain.Shared\Hui.Core.Job.Domain.Shared.csproj" />
     <ProjectReference Include="..\..\System\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />

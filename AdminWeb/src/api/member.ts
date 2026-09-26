@@ -2,19 +2,28 @@ import { get, post } from '@/utils/request'
 import type { PagedResult } from '@/types/api'
 
 export interface MemberListItem {
-  id: string
+  id?: string
   userId: string
   account: string
-  nickname: string
+  nickname?: string
   avatar?: string
-  memberType: 'Normal' | 'Vip' | 'SVip'
+  memberType?: 'Normal' | 'Vip' | 'SVip'
+  level?: string
+  isSuper?: boolean
+  superExpiresAt?: string
   growthLevel: number
   experience: number
-  checkinDays: number
+  checkinDays?: number
+  totalCheckinCount?: number
+  continuousCheckinDays?: number
   lastCheckinAt?: string
+  lastCheckinDate?: string
   expireAt?: string
-  state: number
-  creationTime: string
+  state?: number
+  balance?: number
+  points?: number
+  creationTime?: string
+  createdAt?: string
 }
 
 export interface MemberQueryRequest {
@@ -78,7 +87,7 @@ export function getMemberListApi(params: MemberQueryRequest): Promise<PagedResul
     let list = [...mockMembers]
     if (params.keyword) {
       const kw = params.keyword.toLowerCase()
-      list = list.filter(m => m.account.toLowerCase().includes(kw) || m.nickname.toLowerCase().includes(kw))
+      list = list.filter(m => m.account.toLowerCase().includes(kw) || (m.nickname && m.nickname.toLowerCase().includes(kw)))
     }
     if (params.memberType) {
       list = list.filter(m => m.memberType === params.memberType)
@@ -95,7 +104,7 @@ export function getMemberListApi(params: MemberQueryRequest): Promise<PagedResul
     })
   }
 
-  return get<PagedResult<MemberListItem>>('/api/v1/admin/members', { params })
+  return get<PagedResult<MemberListItem>>('/admin/members', params as Record<string, unknown>)
 }
 
 export function adjustMemberGrowthApi(data: { memberId: string; deltaExp: number; reason: string }): Promise<void> {
@@ -108,5 +117,5 @@ export function adjustMemberGrowthApi(data: { memberId: string; deltaExp: number
     return Promise.resolve()
   }
 
-  return post<void>(`/api/v1/admin/members/${data.memberId}/adjust-growth`, data)
+  return post<void>(`/admin/members/${data.memberId}/account/adjust`, { assetType: 'Balance', amount: data.deltaExp, remark: data.reason })
 }

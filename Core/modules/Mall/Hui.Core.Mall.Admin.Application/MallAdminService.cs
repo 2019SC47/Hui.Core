@@ -318,6 +318,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             throw new UserFriendlyException("当前预售订单需要支付尾款。");
         ValidatePaymentAmount(order, items, stage, input.Amount);
         var now = DateTime.UtcNow;
+        if (order.OrderStatus == MallOrderStatuses.PendingPayment && order.ExpireAt.HasValue && order.ExpireAt <= now)
+            throw new UserFriendlyException("订单已超时，不能确认支付。");
         await unitOfWork.BeginAsync();
         try
         {
@@ -328,35 +330,43 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 PaidAt = now, CreatedAt = now
             }).ExecuteCommandAsync();
             var newPaidAmount = order.PaidAmount + input.Amount;
+            int orderAffected;
             if (!isPreorder || stage == MallPaymentStages.Full)
             {
                 await ConsumeLockedStockAsync(items);
-                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
                 {
                     PaidAmount = newPaidAmount, PayableAmount = order.TotalAmount, PaymentStatus = MallPaymentStatuses.Paid,
                     OrderStatus = MallOrderStatuses.PendingShipment, PaidAt = now
-                }).Where(x => x.Id == id).ExecuteCommandAsync();
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment &&
+                            x.PaymentStatus == MallPaymentStatuses.Unpaid).ExecuteCommandAsync();
             }
             else if (stage == MallPaymentStages.Deposit)
             {
                 var finalAmount = items.Sum(x => (x.FinalAmount ?? 0) * x.Quantity);
-                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
                 {
                     PaidAmount = newPaidAmount, PayableAmount = finalAmount, PaymentStatus = MallPaymentStatuses.Partial,
                     OrderStatus = MallOrderStatuses.PendingFinalPayment, PreorderStatus = MallPreorderStatuses.WaitingFinal,
                     PaidAt = now, ExpireAt = null
-                }).Where(x => x.Id == id).ExecuteCommandAsync();
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingPayment &&
+                            x.PaymentStatus == MallPaymentStatuses.Unpaid &&
+                            x.PreorderStatus == MallPreorderStatuses.DepositPending).ExecuteCommandAsync();
             }
             else
             {
                 await ConsumeLockedStockAsync(items);
-                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
                 {
                     PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
                     OrderStatus = MallOrderStatuses.PendingShipment, PreorderStatus = MallPreorderStatuses.Completed,
                     PaidAt = now
-                }).Where(x => x.Id == id).ExecuteCommandAsync();
+                }).Where(x => x.Id == id && x.OrderStatus == MallOrderStatuses.PendingFinalPayment &&
+                            x.PaymentStatus == MallPaymentStatuses.Partial &&
+                            (x.PreorderStatus == MallPreorderStatuses.WaitingFinal || x.PreorderStatus == MallPreorderStatuses.FinalPending))
+                    .ExecuteCommandAsync();
             }
+            if (orderAffected == 0) throw new UserFriendlyException("订单状态已变化，请刷新后重试。");
             await unitOfWork.CommitAsync();
         }
         catch

@@ -3,21 +3,29 @@ import type { PagedResult } from '@/types/api'
 
 export interface GameListItem {
   id: string
-  title: string
+  title?: string
+  name?: string
+  nameEn?: string
   coverUrl?: string
+  cover?: string
+  banner?: string
   developer?: string
   publisher?: string
   releaseDate?: string
   steamAppId?: number
-  platforms: string[]
-  originalPrice: number
-  currentPrice: number
-  discountRate: number
-  followersCount: number
-  status: 'online' | 'offline'
+  platforms?: string[] | { platform: string }[]
+  originalPrice?: number
+  currentPrice?: number
+  discountRate?: number
+  followersCount?: number
+  followCount?: number
+  status?: 'online' | 'offline'
+  enabled?: boolean
   syncSource?: 'steam' | 'manual'
   lastSyncAt?: string
-  creationTime: string
+  lastSyncedAt?: string
+  creationTime?: string
+  createdAt?: string
 }
 
 export interface GameQueryRequest {
@@ -92,10 +100,10 @@ export function getGameListApi(params: GameQueryRequest): Promise<PagedResult<Ga
     let list = [...mockGames]
     if (params.keyword) {
       const kw = params.keyword.toLowerCase()
-      list = list.filter(g => g.title.toLowerCase().includes(kw) || (g.developer && g.developer.toLowerCase().includes(kw)))
+      list = list.filter(g => ((g.title || g.name) && (g.title || g.name)!.toLowerCase().includes(kw)) || (g.developer && g.developer.toLowerCase().includes(kw)))
     }
     if (params.platform) {
-      list = list.filter(g => g.platforms.includes(params.platform!))
+      list = list.filter(g => Array.isArray(g.platforms) && g.platforms.some((p: any) => typeof p === 'string' ? p === params.platform : p.platform === params.platform))
     }
     if (params.status) {
       list = list.filter(g => g.status === params.status)
@@ -109,7 +117,7 @@ export function getGameListApi(params: GameQueryRequest): Promise<PagedResult<Ga
     })
   }
 
-  return get<PagedResult<GameListItem>>('/api/v1/admin/games', { params })
+  return get<PagedResult<GameListItem>>('/admin/games', params as Record<string, unknown>)
 }
 
 export function saveGameApi(data: Partial<GameListItem>): Promise<string> {
@@ -117,12 +125,12 @@ export function saveGameApi(data: Partial<GameListItem>): Promise<string> {
     const newId = data.id || `game-${Date.now()}`
     return Promise.resolve(newId)
   }
-  return post<string>('/api/v1/admin/games/save', data)
+  return post<string>('/admin/games/save', data)
 }
 
 export function syncSteamCatalogApi(): Promise<void> {
   if (import.meta.env.VITE_USE_MOCK === 'true') {
     return Promise.resolve()
   }
-  return post<void>('/api/v1/admin/games/sync-steam')
+  return post<void>('/admin/games/sync-steam')
 }

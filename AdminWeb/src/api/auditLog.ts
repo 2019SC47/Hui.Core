@@ -107,10 +107,10 @@ export function getOperationLogsApi(params: OperationLogQueryRequest): Promise<P
     let list = [...mockLogs]
     if (params.keyword) {
       const kw = params.keyword.toLowerCase()
-      list = list.filter(l => l.action.toLowerCase().includes(kw) || l.module.toLowerCase().includes(kw) || (l.userName && l.userName.toLowerCase().includes(kw)))
+      list = list.filter(l => (l.action && l.action.toLowerCase().includes(kw)) || (l.module && l.module.toLowerCase().includes(kw)) || (l.userName && l.userName.toLowerCase().includes(kw)))
     }
     if (params.module) {
-      list = list.filter(l => l.module.includes(params.module!))
+      list = list.filter(l => l.module && l.module.includes(params.module!))
     }
     if (params.httpMethod) {
       list = list.filter(l => l.httpMethod === params.httpMethod)

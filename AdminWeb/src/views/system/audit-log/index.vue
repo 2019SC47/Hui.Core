@@ -95,6 +95,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无操作日志" />
+        </template>
       </el-table>
 
       <div class="pagination-container">
@@ -150,6 +154,7 @@ import { Search, Refresh } from '@element-plus/icons-vue'
 import { getOperationLogsApi, type OperationLogItem, type OperationLogQueryRequest } from '@/api/auditLog'
 
 const loading = ref(false)
+const loadError = ref(false)
 const logList = ref<OperationLogItem[]>([])
 const totalCount = ref(0)
 
@@ -170,6 +175,7 @@ const currentDetail = ref<OperationLogItem | null>(null)
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getOperationLogsApi({
       ...queryForm,
@@ -178,6 +184,8 @@ async function fetchData() {
     })
     logList.value = res.items
     totalCount.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

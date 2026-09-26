@@ -1,0 +1,89 @@
+/** 对齐 Core/modules/Video 用户端 DTO（/api/v1/videos，见 VideoDtos.cs） */
+
+export interface VideoCategoryDto {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+export interface VideoQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  categoryId?: string;
+  authorId?: string;
+  keyword?: string;
+  sort?: string;
+}
+
+export interface VideoDto {
+  id: string;
+  title: string;
+  cover: string | null;
+  durationSeconds: number;
+  authorId: string;
+  authorName: string | null;
+  authorAvatar: string | null;
+  categoryId: string | null;
+  publishedAt: string | null;
+  playCount: number;
+  danmakuCount: number;
+  likeCount: number;
+  favoriteCount: number;
+  status: number;
+}
+
+export interface VideoDetailDto extends VideoDto {
+  description: string | null;
+  videoUrl: string;
+  tags: string[];
+  danmakuEnabled: boolean;
+  liked: boolean;
+  favorited: boolean;
+}
+
+export interface ToggleVideoResultDto {
+  active: boolean;
+  count: number;
+}
+
+export interface VideoCommentQuery {
+  pageIndex?: number;
+  pageSize?: number;
+}
+
+export interface VideoCommentDto {
+  id: string;
+  videoId: string;
+  userId: string;
+  parentId: string | null;
+  replyUserId: string | null;
+  content: string;
+  likeCount: number;
+  liked: boolean;
+  isAuthor: boolean;
+  isTop: boolean;
+  createdAt: string;
+}
+
+export interface AddVideoCommentInput {
+  parentId?: string | null;
+  content: string;
+}
+
+export interface VideoDanmakuDto {
+  id: string;
+  videoId: string;
+  userId: string;
+  timeSec: number;
+  content: string;
+  color: string;
+  mode: number;
+  createdAt: string;
+}
+
+export interface AddVideoDanmakuInput {
+  timeSec: number;
+  content: string;
+  color?: string;
+  mode?: number;
+}

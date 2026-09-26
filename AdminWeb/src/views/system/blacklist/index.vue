@@ -85,6 +85,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无黑名单记录" />
+        </template>
       </el-table>
 
       <!-- 分页栏 -->
@@ -186,6 +190,7 @@ import {
 } from '@/api/blacklist'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<BlacklistItem[]>([])
 const total = ref(0)
@@ -252,11 +257,13 @@ function setExpirePreset(hours: number) {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getBlacklistApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false

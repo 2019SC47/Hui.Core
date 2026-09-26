@@ -1,4 +1,5 @@
 using Hui.Core.Job;
+using Hui.Core.Mall.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 

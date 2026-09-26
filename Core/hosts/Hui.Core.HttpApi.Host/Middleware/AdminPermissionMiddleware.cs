@@ -57,7 +57,8 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
         var path = context.Request.Path.Value ?? string.Empty;
         return path.Equals("/api/v1/admin/system/menus/systems", StringComparison.OrdinalIgnoreCase) ||
                path.Equals("/api/v1/admin/system/menus/my-tree", StringComparison.OrdinalIgnoreCase) ||
-               path.Equals("/api/v1/admin/system/menus/my-permissions", StringComparison.OrdinalIgnoreCase);
+               path.Equals("/api/v1/admin/system/menus/my-permissions", StringComparison.OrdinalIgnoreCase) ||
+               path.StartsWith("/api/v1/admin/system/grid-layouts", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsAdministratorSetupEndpoint(PathString path) =>

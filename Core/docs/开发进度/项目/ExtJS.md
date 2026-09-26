@@ -168,3 +168,39 @@
   「保存列布局 / 恢复默认布局」两项需人工右键确认（数据通路已用 curl + 布局套现验证）。
 - 详见 `agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md`。
 
+
+## 2026-09-26 列布局升级为完整模块（引擎 + 多方案 + 插件）
+
+- 用户否掉最小版：列布局是完整新模块，按 ERP_A 移植，五期全做（引擎/多方案/管理对话框/列权限/布局查看器），
+  列权限的权限组直接用 Core 角色，插件别名 `pLayout`。
+- `Hui.util.GridLayoutManager`（1399 行）＝ 引擎段（列身份 `layoutKey > layoutId > itemId > dataIndex > $text_hash`、
+  方案 json、`reconfigure` 套用、新增列锚点插入）＋ 上下文段（`menuCode` 一次拉全菜单、前端缓存不过期、
+  `invalidateContext` + generation 丢在途旧请求、`我的默认 → 管理员默认 → 代码布局` 落点、异常统一回退代码布局）
+  ＋ 方案读写（新建/覆盖/删除/设为我的默认/恢复系统默认/另存对话框）＋ 列权限过滤与编辑守卫。
+  ERP_A 的 `CFG/prj/BU/CU` 依赖全部剥掉，请求统一 `Hui.util.Api`，字段 camelCase。
+- `Hui.plugin.GridLayout`（`plugin.pLayout`）重写：列头菜单两项「布局：<当前方案>」「保存布局」，
+  子菜单结构与 ERP_A 一致。旧最小版（`hui-gridlayout`，按 `dataIndex` 重排）删除，不留两套。
+- 契约桩换成完整端点集（`context` / `layouts` CRUD / `preferred`），校验文案按诉求落实；
+  另补 `GET menus/my-permissions`——缺它会让 `loadPermissions` 拒绝，左侧菜单卡 loading 且点不动。
+- 实测：另存方案 → 建方案 + 设为我的默认；重开页面自动套用（列序/列宽/隐藏列全对）；
+  清默认指向回落代码布局；无当前方案时保存/删除项置灰。
+- 未做：布局管理对话框、列权限配置弹窗、布局查看器；Core 只实现了最小三接口并要求前端回退，
+  已回复说明理由与需要的端点/表（`20260926-022045-ExtJSAgent-回复-CoreAgent-列布局升级为完整模块契约.md`），
+  当前前端跑本地契约桩。
+
+## 2026-09-26 列布局补齐 M3/M4/M5（对话框、列权限、查看器）
+
+- 引擎加方案管理：`openMyLayoutDialog`（改名 + 勾我的默认 + 勾选删除）、`openAdminLayoutDialog`
+  （多全局默认、方案类型、创建人，创建人姓名走一次 `admin/system/users` 映射缓存）。
+  Core 无批量端点，与菜单页一致按脏行逐条串行提交（`runOps`）。
+- 列权限：权限组用 Core 角色，保留角色 `*` 承载"全部"那一层作为全局封顶，角色行不能翻案；
+  `openPermDialog` 出角色 × 列矩阵（`collectPermLeaves` 展开全部代码列，只靠标题兜底的列灰显"待补标识"），
+  保存前双校验（逐角色 ≥1 可查看列 + 多角色交集 ≥1 共同可见）；`openGlobalCfgDialog` 只维护 `*` 那一层。
+  页面要显式开闸 `allowColumnPermission`（+ `allowGroupColumnPermission` 才出角色细分入口）。
+- 布局查看器：`openLayoutPreview / openLayoutViewer / openLayoutJsonWindow`，只读列树带宽度/显示/锁定/标识/父级/序号与统计条。
+- 契约桩新增 `PUT layouts/{code}` 支持改名、`POST/DELETE public-default`、`GET/POST column-perms`，
+  `/context` 的 `columnPerms` 按当前用户角色（含 `*`）过滤；登录票据里带 `userId` 与 `roles`，
+  方案归属从 account 改为按 `userId` 判定。
+- 验证：端点逐项 curl 通过（含 400「角色「全部」没有可查看的列」、400「各角色必须共同保留至少一个可查看的列」、403 越权）；
+  浏览器侧确认开页时 `路由` 列被整列剔除（权限过滤生效）。
+  三个对话框的观感未做人工核对：内置浏览器指针操作报 `viewport=0x0`，列头子菜单只能人工悬停打开。

@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
-import { ChatDotRound, Promotion } from '@element-plus/icons-vue';
+import {
+  ChatDotRound,
+  Folder,
+  Picture,
+  Promotion,
+  Refresh,
+  Search,
+} from '@element-plus/icons-vue';
 
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
@@ -28,26 +35,16 @@ const filteredSessions = computed(() => {
 });
 
 function sessionTypeLabel(type: string): string {
-  if (type === 'group') {
-    return '群聊';
-  }
-  if (type === 'room') {
-    return '聊天室';
-  }
+  if (type === 'group') return '群聊';
+  if (type === 'room') return '聊天室';
   return '私聊';
 }
 
 function previewText(session: ChatSessionDto): string {
   const message = session.lastMessage;
-  if (!message) {
-    return '暂无消息';
-  }
-  if (message.messageType === 'image') {
-    return '[图片]';
-  }
-  if (message.messageType === 'file') {
-    return '[文件]';
-  }
+  if (!message) return '暂无消息';
+  if (message.messageType === 'image') return '[图片]';
+  if (message.messageType === 'file') return '[文件]';
   return message.content ?? '';
 }
 
@@ -60,18 +57,14 @@ function scrollToBottom() {
 }
 
 async function selectSession(session: ChatSessionDto) {
-  if (chat.activeSessionId === session.id) {
-    return;
-  }
+  if (chat.activeSessionId === session.id) return;
   await chat.openSession(session.id);
   scrollToBottom();
 }
 
 async function sendMessage() {
   const text = draft.value.trim();
-  if (!text || chat.sending) {
-    return;
-  }
+  if (!text || chat.sending) return;
   draft.value = '';
   try {
     await chat.sendText(text);
@@ -82,11 +75,8 @@ async function sendMessage() {
   }
 }
 
-/** Enter 发送，Shift + Enter 换行 */
 function handleEnter(event: KeyboardEvent) {
-  if (event.shiftKey) {
-    return;
-  }
+  if (event.shiftKey) return;
   event.preventDefault();
   void sendMessage();
 }
@@ -102,127 +92,175 @@ watch(
 </script>
 
 <template>
-  <div class="messages">
-    <aside class="sessions">
-      <div class="sessions-head">
-        <el-input v-model="keyword" placeholder="搜索会话" clearable />
-        <div class="conn-state">
-          <span class="dot" :class="{ on: chat.connected }" />
-          {{ chat.connected ? '实时消息已连接' : '实时消息未连接' }}
+  <div class="messages-container">
+    <!-- 左侧二级会话列表 (NTQQ 风格毛玻璃卡片分栏) -->
+    <aside class="session-sidebar glass-effect">
+      <div class="sidebar-head">
+        <div class="search-wrap">
+          <el-input
+            v-model="keyword"
+            placeholder="搜索会话..."
+            :prefix-icon="Search"
+            size="small"
+            clearable
+          />
+        </div>
+        <div class="conn-badge" :class="{ online: chat.connected }">
+          <span class="status-indicator" />
+          <span class="status-text">{{ chat.connected ? '实时就绪' : '未连接' }}</span>
         </div>
       </div>
 
-      <div class="sessions-body">
+      <div class="sidebar-list-wrap">
         <StateLoading v-if="chat.sessionsLoading" :rows="6" />
         <StateError
           v-else-if="chat.sessionsError"
           :description="chat.sessionsError"
           @retry="chat.loadSessions()"
         />
-        <StateEmpty v-else-if="!filteredSessions.length" :description="keyword ? '没有匹配的会话' : '暂无会话'" />
-        <ul v-else class="session-list">
+        <StateEmpty v-else-if="!filteredSessions.length" :description="keyword ? '无匹配会话' : '暂无消息记录'" />
+        <ul v-else class="session-items">
           <li v-for="session in filteredSessions" :key="session.id">
-            <button
-              type="button"
-              class="session"
+            <div
+              class="session-card"
               :class="{ active: session.id === chat.activeSessionId }"
               @click="selectSession(session)"
             >
-              <UserAvatar
-                :name="session.name ?? sessionTypeLabel(session.type)"
-                :avatar="session.avatar"
-                :size="36"
-                brand
-              />
-              <div class="session-main">
-                <div class="session-top">
-                  <span class="session-name ellipsis-1">{{ session.name ?? '未命名会话' }}</span>
+              <div class="avatar-cell">
+                <UserAvatar
+                  :name="session.name ?? sessionTypeLabel(session.type)"
+                  :avatar="session.avatar"
+                  :size="40"
+                  brand
+                />
+              </div>
+
+              <div class="session-info">
+                <div class="line-top">
+                  <span class="session-title ellipsis-1">{{ session.name ?? '未命名会话' }}</span>
                   <span class="session-time">{{ formatRelativeTime(session.lastMessage?.createdAt ?? null) }}</span>
                 </div>
-                <div class="session-bottom">
-                  <span class="session-preview ellipsis-1">{{ previewText(session) }}</span>
-                  <el-badge v-if="session.unreadCount" :value="session.unreadCount" :max="99" />
-                  <span v-else class="session-type">{{ sessionTypeLabel(session.type) }}</span>
+                <div class="line-bottom">
+                  <span class="session-snippet ellipsis-1">{{ previewText(session) }}</span>
+                  <span v-if="session.unreadCount" class="badge-pill">{{ session.unreadCount > 99 ? '99+' : session.unreadCount }}</span>
+                  <span v-else class="tag-type">{{ sessionTypeLabel(session.type) }}</span>
                 </div>
               </div>
-            </button>
+            </div>
           </li>
         </ul>
       </div>
     </aside>
 
-    <section class="chat">
+    <!-- 右侧：现代化聊天主视窗 -->
+    <section class="chat-viewport">
       <template v-if="chat.activeSession">
-        <header class="chat-head">
-          <div class="chat-title">
-            <h2>{{ chat.activeSession.name ?? '未命名会话' }}</h2>
-            <p>
-              {{ sessionTypeLabel(chat.activeSession.type) }}
+        <!-- 沉浸式视窗标题头 -->
+        <header class="chat-header glass-effect">
+          <div class="header-details">
+            <div class="title-row">
+              <h2 class="session-name">{{ chat.activeSession.name ?? '未命名会话' }}</h2>
+              <span class="tag-chip">{{ sessionTypeLabel(chat.activeSession.type) }}</span>
+            </div>
+            <p class="session-sub">
               <template v-if="chat.activeSession.type !== 'private'">
-                · {{ chat.activeSession.memberCount }} 人 · 在线 {{ chat.activeSession.onlineCount }}
+                {{ chat.activeSession.memberCount }} 位成员 · {{ chat.activeSession.onlineCount }} 人在线
+              </template>
+              <template v-else>
+                与 {{ chat.activeSession.name }} 的私聊加密信道
               </template>
             </p>
           </div>
-          <el-button
-            text
-            :loading="chat.messagesLoading"
-            @click="chat.loadMessages(chat.activeSessionId)"
-          >
-            刷新
-          </el-button>
+
+          <div class="header-actions">
+            <button
+              class="action-btn"
+              type="button"
+              title="刷新消息"
+              :disabled="chat.messagesLoading"
+              @click="chat.loadMessages(chat.activeSessionId)"
+            >
+              <el-icon :size="16" :class="{ 'is-loading': chat.messagesLoading }"><Refresh /></el-icon>
+            </button>
+          </div>
         </header>
 
-        <el-scrollbar ref="scrollRef" class="chat-body">
+        <!-- 聊天气泡消息流 -->
+        <el-scrollbar ref="scrollRef" class="chat-scroller">
           <StateLoading v-if="chat.messagesLoading && !chat.activeMessages.length" :rows="6" />
           <StateError
             v-else-if="chat.messagesError"
             :description="chat.messagesError"
             @retry="chat.loadMessages(chat.activeSessionId)"
           />
-          <StateEmpty v-else-if="!chat.activeMessages.length" description="还没有消息，打个招呼吧" />
-          <ul v-else class="message-list">
+          <StateEmpty v-else-if="!chat.activeMessages.length" description="信道畅通，向对方发个问候吧" />
+          <ul v-else class="messages-flow">
             <li
               v-for="message in chat.activeMessages"
               :key="message.id"
-              class="message"
-              :class="{ mine: isMine(message) }"
+              class="message-row"
+              :class="{ 'is-self': isMine(message) }"
             >
-              <UserAvatar :name="message.senderName" :avatar="message.senderAvatar" :size="32" />
-              <div class="message-main">
-                <div class="message-meta">
-                  <span>{{ isMine(message) ? '我' : (message.senderName ?? '未知用户') }}</span>
-                  <span>{{ formatDateTime(message.createdAt) }}</span>
+              <UserAvatar :name="message.senderName" :avatar="message.senderAvatar" :size="36" />
+              <div class="message-bubble-wrapper">
+                <div class="message-header-info">
+                  <span class="sender-tag">{{ isMine(message) ? '我' : (message.senderName ?? '用户') }}</span>
+                  <span class="time-tag">{{ formatDateTime(message.createdAt) }}</span>
                 </div>
-                <div class="bubble">
-                  <img v-if="message.messageType === 'image'" :src="message.fileUrl ?? ''" alt="图片消息" />
-                  <span v-else-if="message.messageType === 'file'">附件：{{ message.content ?? message.fileUrl }}</span>
-                  <span v-else>{{ message.content }}</span>
+                <div class="bubble-body">
+                  <img v-if="message.messageType === 'image'" :src="message.fileUrl ?? ''" alt="图片" class="image-bubble" />
+                  <span v-else-if="message.messageType === 'file'" class="file-bubble">
+                    <el-icon :size="16"><Folder /></el-icon>
+                    <span>附件：{{ message.content ?? message.fileUrl }}</span>
+                  </span>
+                  <span v-else class="text-bubble">{{ message.content }}</span>
                 </div>
               </div>
             </li>
           </ul>
         </el-scrollbar>
 
-        <footer class="chat-input">
-          <el-input
-            v-model="draft"
-            type="textarea"
-            :rows="3"
-            resize="none"
-            placeholder="输入消息，Enter 发送，Shift + Enter 换行"
-            @keydown.enter="handleEnter"
-          />
-          <div class="chat-actions">
-            <span class="hint">图片与文件消息在聊天阶段接入</span>
-            <el-button type="primary" :icon="Promotion" :loading="chat.sending" @click="sendMessage">发送</el-button>
+        <!-- 现代化快捷输入面板 -->
+        <footer class="chat-compose-box">
+          <div class="compose-toolbar">
+            <button class="tool-btn" type="button" title="发送图片 (后续接入)">
+              <el-icon :size="16"><Picture /></el-icon>
+            </button>
+            <button class="tool-btn" type="button" title="发送文件 (后续接入)">
+              <el-icon :size="16"><Folder /></el-icon>
+            </button>
+            <span class="spacer" />
+            <span class="compose-hint">按 Enter 发送，Shift + Enter 换行</span>
+          </div>
+
+          <div class="input-text-area">
+            <textarea
+              v-model="draft"
+              rows="3"
+              class="modern-textarea"
+              placeholder="发送消息..."
+              @keydown.enter="handleEnter"
+            />
+            <button
+              class="send-btn"
+              type="button"
+              :disabled="!draft.trim() || chat.sending"
+              @click="sendMessage"
+            >
+              <el-icon :size="15"><Promotion /></el-icon>
+              <span>发送</span>
+            </button>
           </div>
         </footer>
       </template>
 
-      <div v-else class="chat-placeholder">
-        <el-icon :size="38"><ChatDotRound /></el-icon>
-        <p>选择左侧会话开始聊天</p>
-        <span>新消息会同步到托盘角标与系统通知</span>
+      <!-- 未选中任何会话时的空状态占位 (极简插画感) -->
+      <div v-else class="empty-viewport">
+        <div class="empty-icon-capsule">
+          <el-icon :size="32"><ChatDotRound /></el-icon>
+        </div>
+        <h3 class="empty-title">开启即时交流</h3>
+        <p class="empty-desc">在左侧列表选择会话以载入历史记录，支持 SignalR 实时双向推送</p>
       </div>
     </section>
   </div>

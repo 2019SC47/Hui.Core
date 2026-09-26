@@ -153,6 +153,14 @@ function handleCommand(command: string) {
     router.push('/friends');
     return;
   }
+  if (command === 'favorites') {
+    router.push('/favorites');
+    return;
+  }
+  if (command === 'drafts') {
+    router.push('/creator/drafts');
+    return;
+  }
   if (command === 'logout') {
     void handleLogout();
   }
@@ -274,6 +282,8 @@ onBeforeUnmount(() => window.clearInterval(timer));
                 </span>
               </el-dropdown-item>
               <el-dropdown-item command="home-page">我的主页</el-dropdown-item>
+              <el-dropdown-item command="favorites">我的收藏</el-dropdown-item>
+              <el-dropdown-item command="drafts">草稿箱</el-dropdown-item>
               <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>

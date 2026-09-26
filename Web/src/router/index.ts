@@ -53,6 +53,18 @@ const router = createRouter({
           meta: { title: '创作中心' },
         },
         {
+          path: 'creator/drafts',
+          name: 'creator-drafts',
+          component: () => import('@/views/creator/DraftsView.vue'),
+          meta: { title: '草稿箱', requiresAuth: true },
+        },
+        {
+          path: 'creator/replies',
+          name: 'creator-replies',
+          component: () => import('@/views/creator/MyRepliesView.vue'),
+          meta: { title: '我的回复', requiresAuth: true },
+        },
+        {
           path: 'forum',
           name: 'forum',
           component: () => import('@/views/forum/ForumHomeView.vue'),

@@ -90,16 +90,35 @@ POST   {baseUrl}admin/system/roles/save   body: SaveRoleInput；含 fixedRoleIds
 DELETE {baseUrl}admin/system/roles/{id}   → 204
 ```
 
-列布局持久化（**Core 尚未实现，前端与契约桩已按此拟定形状接线**，诉求见
+列布局（**Core 尚未实现，前端与契约桩已按此拟定形状接线**，完整诉求见
 `agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md`）：
 
 ```
-GET    {baseUrl}admin/system/grid-layouts?menuCode=&layoutKey= → [{ id, menuCode, layoutKey, columns, updatedAt }]
-POST   {baseUrl}admin/system/grid-layouts/save  body { menuCode, layoutKey, columns } → 200 裸 GUID（按用户+菜单+表 upsert）
-DELETE {baseUrl}admin/system/grid-layouts?menuCode=&layoutKey= → 204；没有记录 404
+GET    {baseUrl}admin/system/grid-layouts/context?menuCode=
+  200: { isLayoutAdmin, layouts[], preferreds[], publicDefaults[], columnPerms[] }
+       layouts[] = { gridKey, sceneKey, layoutCode, layoutName, scopeType('U'|'P'),
+                     layoutJson, ownerUserId, isOwner }
+       preferreds[] / publicDefaults[] = { gridKey, sceneKey, layoutCode }   // 默认指向行，不含 json
+       columnPerms[] = { gridKey, sceneKey, columnId, canView, canEdit }     // 只回当前用户角色适用的行
+POST   {baseUrl}admin/system/grid-layouts/layouts        body { menuCode, gridKey, sceneKey, layoutName, scopeType, layoutJson } → 200 裸 GUID
+PUT    {baseUrl}admin/system/grid-layouts/layouts/{code} body { layoutJson?, layoutName? } → 204（缺省字段不动，改名与改内容共用）
+DELETE {baseUrl}admin/system/grid-layouts/layouts/{code} → 204；不存在 404
+POST   {baseUrl}admin/system/grid-layouts/preferred      body { menuCode, gridKey, sceneKey, layoutCode } → 204
+DELETE {baseUrl}admin/system/grid-layouts/preferred?menuCode=&gridKey=&sceneKey= → 204（幂等，"恢复系统默认"就是清指向）
+POST   {baseUrl}admin/system/grid-layouts/public-default body { menuCode, gridKey, sceneKey, layoutCode } → 204（仅管理员方案）
+DELETE {baseUrl}admin/system/grid-layouts/public-default?menuCode=&gridKey=&sceneKey= → 204
+GET    {baseUrl}admin/system/grid-layouts/column-perms?menuCode=&gridKey=&sceneKey=
+  200: { roles: [{ roleId, roleName }], perms: [{ roleId, columnId, canView, canEdit }] }
+       roles 首位固定是保留角色 `*`（显示为"全部"），承载全局列显示那一层
+POST   {baseUrl}admin/system/grid-layouts/column-perms   body { menuCode, gridKey, sceneKey, rows[] } → 204（按角色整层覆盖）
 ```
 
-`columns` 是 `[{ dataIndex, seq, width, hidden }]`，Core 只按原文存 jsonb，不解析内部结构。
+`layoutJson` 是 `{ schemaVersion: 1, columns: [{ id, parentId, index, width, hidden, locked }] }`，
+Core 只按原文存 jsonb，不解析内部结构；`id` 由前端 `GridLayoutManager.getColumnIdentity` 生成，
+优先级 `layoutKey > layoutId > itemId > dataIndex > $text_<hash>`。
+个人方案上限 5、同名 400、全隐藏列 400、非本人/非布局管理员的写操作 403，均已在契约桩落实。
+列权限的权限组就是 Core 角色（`sys_role.id`），多角色取**最严格**：任一行 `canView:false` 即禁看，
+`*` 那一层是全局封顶，角色行不能翻案。
 
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 
@@ -118,8 +137,12 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   顶部一条 `hui-query-bar` 工具栏 `[过滤控件…, 搜索, '->', 新增, 保存, 删除, …]`。
   两个参考项目的 Pages 里 **0 处** `ui:'footer'` 底部工具栏，也没有"左树 + 右侧大表单 + 描述文案行"这种结构；
   表单只出现在弹窗里（字段多时才用）。首张按此写的是 `pages/SysMenu/query.js`。
-- 需要列布局持久化的表格挂 `plugins: [{ ptype: 'hui-gridlayout', layoutKey: 'm_grid' }]`，
-  `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍。
+- 需要列布局的表格挂 `plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }]`，
+  `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍；同一页面多张表必须各给不同 `layoutKey`。
+  列权限要页面显式开闸：`allowColumnPermission: true`（总闸，关掉连数据都不取）
+  + `allowGroupColumnPermission: true`（出「列权限配置...」按角色细分，否则只出「列显示配置...」）。
+  列头右端触发器的菜单结构：`布局：<当前方案>`（我的方案 / 管理员方案 / 原始布局 / 恢复系统默认 / 管理布局 / 查看当前布局）、
+  `保存布局`（保存当前 / 另存为新布局 / 删除当前）。复杂表可 `allowLayoutSwitch: false` 禁运行期切换。
 - 三张样板页（`sys/User`、`sys/Role`、`sys/Org`）与动态页都是这一套单文件写法，没有 `ViewController`。
 
 菜单契约（Core System 模块，已对齐）：
@@ -183,7 +206,7 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 | `Hui.component.PagingBar` | 中文分页栏 + 每页条数 | Ext 7 本地数据必须配 `pageSize` + `proxy:{type:'memory',enablePaging:true}` 才会按 `start/limit` 切片 |
 | `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
 | `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
-| `Hui.plugin.GridLayout` | 列布局持久化（`ptype: 'hui-gridlayout'`） | 页面只给 `layoutKey`，`menuCode` 从所在页签向上取；列头右键菜单出「保存列布局 / 恢复默认布局」；只存有 `dataIndex` 的列，勾选列与填充列不参与重排。接口待 Core 落地，见 `admin/system/grid-layouts` |
+| `Hui.util.GridLayoutManager` + `Hui.plugin.GridLayout` | 列布局模块（`ptype: 'pLayout'`），移植 ERP_A 同名片段 | 引擎管列身份与方案 json，插件管生命周期/列头菜单/编辑守卫。入口是**点击列头右端下拉触发器**（`.x-column-header-trigger`），菜单里出「布局：当前方案」和「保存布局」两个子菜单；`menuCode` 在 `init` 时取不到父组件，必须放到 `afterrender` 解析 |
 
 主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
 现代化只在 `Application.scss` 做薄层覆盖：顶部品牌色、紧凑间距、Tab、Grid、表单和状态色。
@@ -218,11 +241,11 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |
 | 同一个 `query.js` 每次点菜单都重新下载 | `Ext.Loader.loadScript`（build 21662 行）内部不去重，加载状态要外壳自己记账（先查 `window[名称 + '_Query']`） |
 | 脚本 URL 不存在时页面既不报错也不出面板 | `loadScript` 失败只回调 `onError`，不抛异常；外壳落到"页面不可用"视图并写明是脚本没拉到还是没按约定定义工厂 |
-| 列布局套用整个不生效，只弹一句"列布局加载失败" | `Ext.grid.header.Container` **没有** `indexOf`（那是 `Ext.data.NodeInterface` 的方法），索引要从 `headerCt.items.indexOf(header)` 取，`headerCt.move()` 可以直接收组件当第一参；异常被 promise 链的 `catch` 当成加载失败吞了，排错看真实调用栈 |
-| 套用布局后勾选列跑到中间 | 勾选列、填充列没有 `dataIndex`，不能和数据列一起换位；重排只在"当前占据数据列的那些下标"之间做 |
+| 列布局套整个不生效，只弹一句"列布局加载失败" | 插件 `init` 时组件树还没挂好，`grid.up('panel')` 取不到页签的 `menuCode`，`Ext.raise` 又发生在动态页工厂的回调里，异常被 `loadScript` 吞掉，页签只剩空白；身份解析要挪到 `afterrender` |
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
+| 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局持久化的**服务端**（前端插件已就绪，等 Core 出 `admin/system/grid-layouts`）、字典/部门/员工/系统配置/登录日志等待办页面。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，等 Core 落地 `admin/system/grid-layouts`）、字典/部门/员工/系统配置/登录日志等待办页面。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

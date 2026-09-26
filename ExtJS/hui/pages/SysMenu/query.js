@@ -52,7 +52,7 @@ var SysMenu_Query = function (tabConfig) {
             ignoreRightMouseSelection: true
         },
         plugins: [
-            { ptype: 'hui-gridlayout', layoutKey: 'm_grid' },
+            { ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true, allowGroupColumnPermission: true },
             { ptype: 'cellediting', clicksToEdit: 1 }
         ],
         features: [{

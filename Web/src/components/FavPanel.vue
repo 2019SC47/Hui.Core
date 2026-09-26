@@ -1,10 +1,20 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { useRouter } from 'vue-router';
 
 import { favFolders, favVideos } from '@/mock/portal';
 
-function onPick(name: string) {
-  ElMessage.info(`「${name}」为演示数据`);
+const router = useRouter();
+
+function openFolder(id: number) {
+  router.push({ path: '/favorites', query: { folder: String(id) } });
+}
+
+function openVideo(id: number) {
+  router.push(`/video/${id}`);
+}
+
+function openAll() {
+  router.push('/favorites');
 }
 </script>
 
@@ -16,7 +26,7 @@ function onPick(name: string) {
       :key="folder.id"
       type="button"
       class="fav-row"
-      @click="onPick(folder.name)"
+      @click="openFolder(folder.id)"
     >
       <img class="row-cover" :src="folder.cover" :alt="folder.name" />
       <span class="row-main">
@@ -33,7 +43,7 @@ function onPick(name: string) {
       :key="video.id"
       type="button"
       class="fav-row"
-      @click="onPick(video.title)"
+      @click="openVideo(video.id)"
     >
       <img class="row-cover" :src="video.cover" :alt="video.title" />
       <span class="row-main">
@@ -41,6 +51,10 @@ function onPick(name: string) {
         <span class="row-sub">{{ video.up }}</span>
       </span>
     </button>
+
+    <div class="panel-divider" />
+
+    <button type="button" class="panel-more" @click="openAll">查看全部收藏</button>
   </div>
 </template>
 
@@ -109,5 +123,20 @@ function onPick(name: string) {
 .row-sub {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.panel-more {
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.panel-more:hover {
+  background: var(--el-color-primary-light-9);
 }
 </style>

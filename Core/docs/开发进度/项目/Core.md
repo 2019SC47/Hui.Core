@@ -9,6 +9,13 @@
 - [x] Menu / Org 保存增加下级节点循环校验。
 - [x] `030_admin_permission_security.sql` 已执行到本机 `aster`；同时修正 ExtJS `system.menu -> dyn:SysMenu`。
 
+## 2026-09-26 基础模块收尾
+
+- [x] 新增 `sys_grid_layout` 与用户列布局 GET / save / DELETE 三端点，只做一人一表一布局。
+- [x] 新增 `system.cleanup`，每天 03:00 清理过期 Refresh Token、超期操作日志和登录日志；日志默认保留 180 天，走 `sys_config`。
+- [x] DbInit 新增 `sys_schema_migration` 执行历史，普通升级跳过已执行 SQL；`--only=` 继续允许显式重跑。
+- [x] `031_system_foundation_finish.sql` 已应用到本机 `aster`；Workflow SQL 继续冻结。
+
 - Social 的关注列表、粉丝列表改为标准分页 `PageResult<FollowUserDto>`，支持 `pageIndex/pageSize`，并增加稳定排序；Social HttpApi 编译通过。
 - Social 增加 `GET /api/v1/social/users/{userId}/follow-state`，解决 H5 / UniApp 个人主页无法确认关注状态的问题。
 - 重新确认 Steam 官方接口：Game 目录同步继续使用 `IStoreService/GetAppList/v1`，支持分页与增量同步；旧 `ISteamApps/GetAppList/v2` 不再使用。
@@ -74,6 +81,9 @@
 - Forum：主题查询支持 `includeChildren=true`，父版块可直接分页查询全部启用子版块主题；Topic DTO 补 `boardName`。
 - Storage：头像、博客封面、动态图片保存时自动维护 `file_relation`；新增 `storage.orphan.cleanup` 独立 Job，清理 24 小时前仍未关联的孤儿文件。
 - SQL：本机 `aster` 已单独执行 `026_storage_business_relation.sql`，回填历史头像/封面/动态图 relation 并登记 Storage 孤儿清理任务；未执行 Workflow SQL。
+- System：新增 `sys_grid_layout` 与最小三接口，按当前用户保存 ExtJS Grid 列顺序/宽度/显隐 JSON，不做多方案与列权限。
+- System：新增 `system.cleanup`，每天清理过期 Refresh Token、旧操作日志和旧登录日志；日志保留天数走 `sys_config`。
+- DbInit：新增 `sys_schema_migration` 执行历史。老库已建立 28 条 baseline，031 已执行；再次运行 DbInit 显示 `No pending database scripts`。`024_workflow.sql` 已从自动升级链移除。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

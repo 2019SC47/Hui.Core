@@ -15,6 +15,12 @@ function formatCount(count: number) {
   return count >= 10000 ? `${(count / 10000).toFixed(1)}万` : String(count);
 }
 
+const subNav = [
+  { to: '/creator', label: '内容管理' },
+  { to: '/creator/drafts', label: '草稿箱' },
+  { to: '/creator/replies', label: '我的回复' },
+];
+
 function statusClass(status: string) {
   if (status === '已发布') return 'published';
   if (status === '审核中') return 'reviewing';
@@ -25,6 +31,12 @@ function statusClass(status: string) {
 <template>
   <PageContainer>
     <h1 class="page-title">创作中心</h1>
+
+    <nav class="sub-nav">
+      <router-link v-for="item in subNav" :key="item.to" :to="item.to" class="sub-link">
+        {{ item.label }}
+      </router-link>
+    </nav>
 
     <div class="stat-grid">
       <div v-for="stat in statCards" :key="stat.key" class="stat-card">
@@ -63,6 +75,34 @@ function statusClass(status: string) {
   margin: 0 0 16px;
   font-size: 22px;
   color: var(--text-primary);
+}
+
+.sub-nav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sub-link {
+  padding: 6px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-regular);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sub-link:hover {
+  border-color: var(--el-color-primary-light-3);
+  color: var(--el-color-primary);
+}
+
+.sub-link.router-link-exact-active {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-weight: 600;
 }
 
 .stat-grid {

@@ -111,6 +111,16 @@ Workflow 当前暂停，管理端 Workflow 路由暂不纳入本轮全局动态�
 - `security.auth.refresh_per_minute`
 - `security.auth.internal_per_minute`
 
+## Grid 列布局
+
+ExtJS 管理端列布局只做“一人一表一布局”，不做方案集、公共方案和列权限：
+
+- `GET /api/v1/admin/system/grid-layouts?menuCode=&layoutKey=`：读取当前用户布局。`layoutKey` 可不传，用于一次读取当前菜单全部布局。
+- `POST /api/v1/admin/system/grid-layouts/save`：按 `userId + menuCode + layoutKey` 保存或覆盖。
+- `DELETE /api/v1/admin/system/grid-layouts?menuCode=&layoutKey=`：删除当前用户布局。
+
+`columns` 必须是 JSON 数组，Core 只保存原文，不解析列属性。接口永远使用当前 JWT 用户，不接受代他人读写的 `userId`。
+
 ## 登录与 Token
 
 当前认证采用 JWT Access Token + Refresh Token：
@@ -142,6 +152,16 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 - `birthday`：不能晚于当天。
 
 空白字符串保存时统一转为 `null`。
+
+## Grid 列布局
+
+内部管理端的 Grid 列布局按当前登录用户隔离。第一版只做“一人一表一布局”，不做多方案、公共方案和列权限。
+
+- `GET /api/v1/admin/system/grid-layouts?menuCode=...&layoutKey=...`：读取当前用户布局；`layoutKey` 可不传，此时返回该菜单下全部布局。
+- `POST /api/v1/admin/system/grid-layouts/save`：按 `userId + menuCode + layoutKey` 保存或覆盖。
+- `DELETE /api/v1/admin/system/grid-layouts?menuCode=...&layoutKey=...`：删除当前用户布局，前端恢复代码默认布局。
+- `columns` 必须是 JSON 数组，Core 只负责持久化，不解析列属性。
+- 用户身份只从 JWT 获取，不接受客户端传入 `userId`。
 
 ## Blog 我的文章
 
@@ -224,5 +244,20 @@ quotaBytes
 remainingBytes
 ```
 
-默认配额由 Host `CloudDisk` 配置：普通会员 5GB，超级会员 100GB。文件上传和物理文件登记都会在写入前校验剩余容量。
+默认配额由 `sys_config` 维护：
+
+- `cloud_disk.default_quota_bytes`：普通会员，默认 5GB。
+- `cloud_disk.super_member_quota_bytes`：超级会员，默认 100GB。
+
+文件上传和物理文件登记都会在写入前校验剩余容量。
+
+## 系统清理
+
+`system.cleanup` 默认每天 03:00 执行一次：
+
+- 删除已过期 Refresh Token。
+- 清理超过 `system.operation_log.retention_days` 的操作日志。
+- 清理超过 `system.login_log.retention_days` 的登录日志。
+
+两个日志保留天数默认都是 180 天，由 `sys_config` 维护。
 

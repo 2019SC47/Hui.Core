@@ -110,22 +110,66 @@ var upgradeScripts = new[]
     "021_game.sql",
     "022_recommend.sql",
     "023_storage_upload.sql",
-    "024_workflow.sql",
     "025_cloud_disk_share_recycle.sql",
     "026_storage_business_relation.sql",
     "027_notification_login_log.sql",
     "028_report.sql",
     "029_system_resource_config.sql",
-    "030_admin_permission_security.sql"
+    "030_admin_permission_security.sql",
+    "031_system_foundation_finish.sql"
 };
 
+var historyTableExists = false;
+await using (var historyExistsCommand = new NpgsqlCommand(
+    "select to_regclass('public.sys_schema_migration') is not null",
+    targetConnection))
+{
+    historyTableExists = Convert.ToBoolean(await historyExistsCommand.ExecuteScalarAsync());
+}
+
+await using (var createHistoryCommand = new NpgsqlCommand(
+    "create table if not exists sys_schema_migration (script_name varchar(255) primary key, applied_at timestamptz not null)",
+    targetConnection))
+{
+    await createHistoryCommand.ExecuteNonQueryAsync();
+}
+
+if (tableCount > 0 && !historyTableExists)
+{
+    var baselineScripts = baseScripts
+        .Concat(upgradeScripts.TakeWhile(x => !string.Equals(x, "031_system_foundation_finish.sql", StringComparison.OrdinalIgnoreCase)))
+        .ToArray();
+    foreach (var script in baselineScripts)
+    {
+        await using var baselineCommand = new NpgsqlCommand(
+            "insert into sys_schema_migration (script_name, applied_at) values (@name, now()) on conflict do nothing",
+            targetConnection);
+        baselineCommand.Parameters.AddWithValue("name", script);
+        await baselineCommand.ExecuteNonQueryAsync();
+    }
+    Console.WriteLine($"Migration history initialized with {baselineScripts.Length} baseline scripts.");
+}
+
+var appliedScripts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+await using (var historyCommand = new NpgsqlCommand(
+    "select script_name from sys_schema_migration",
+    targetConnection))
+await using (var reader = await historyCommand.ExecuteReaderAsync())
+{
+    while (await reader.ReadAsync())
+    {
+        appliedScripts.Add(reader.GetString(0));
+    }
+}
+
+var registeredScripts = baseScripts.Concat(upgradeScripts).ToArray();
 var scripts = tableCount == 0
-    ? baseScripts.Concat(upgradeScripts).ToArray()
+    ? registeredScripts
     : upgradeScripts;
 
 if (!string.IsNullOrWhiteSpace(onlyScript))
 {
-    if (!scripts.Contains(onlyScript, StringComparer.OrdinalIgnoreCase))
+    if (!registeredScripts.Contains(onlyScript, StringComparer.OrdinalIgnoreCase))
     {
         Console.Error.WriteLine($"Script is not registered: {onlyScript}");
         return 1;
@@ -133,6 +177,10 @@ if (!string.IsNullOrWhiteSpace(onlyScript))
 
     scripts = [onlyScript];
     Console.WriteLine($"Only applying: {onlyScript}");
+}
+else
+{
+    scripts = scripts.Where(x => !appliedScripts.Contains(x)).ToArray();
 }
 
 if (tableCount > 0)
@@ -155,6 +203,13 @@ try
         await using var command = new NpgsqlCommand(sql, targetConnection, transaction);
         command.CommandTimeout = 120;
         await command.ExecuteNonQueryAsync();
+
+        await using var historyInsertCommand = new NpgsqlCommand(
+            "insert into sys_schema_migration (script_name, applied_at) values (@name, now()) on conflict do nothing",
+            targetConnection,
+            transaction);
+        historyInsertCommand.Parameters.AddWithValue("name", script);
+        await historyInsertCommand.ExecuteNonQueryAsync();
         Console.WriteLine($"Applied: {script}");
     }
 
@@ -166,6 +221,10 @@ catch
     throw;
 }
 
+if (scripts.Length == 0)
+{
+    Console.WriteLine("No pending database scripts.");
+}
 Console.WriteLine(tableCount == 0 ? "Database initialization completed." : "Database upgrade completed.");
 return 0;
 

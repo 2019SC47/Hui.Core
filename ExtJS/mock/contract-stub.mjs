@@ -75,9 +75,14 @@ const apiActions = [
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
-// Core 暂无用户偏好接口；列布局按 (用户, menuCode, layoutKey) 一套，见
-// agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md
-const gridLayouts = [];
+// 列布局三表语义：方案 + 我的默认指向（管理员方案的全局默认直接标在方案行上）。
+// 契约见 agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md
+const layouts = [];
+const preferreds = [];
+const columnPerms = [];
+const MAX_PERSONAL_LAYOUTS = 5;
+// 列权限的"全部"层：Core 侧建议用保留角色 id 或独立表，语义与 ERP_A 的 GROUP_ID=0 一致
+const ALL_ROLE = { roleId: '*', roleName: '全部' };
 
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
@@ -260,22 +265,49 @@ function upsertMenu(body) {
     return created.id;
 }
 
-function upsertMenuLayout(user, body) {
-    const menuCode = (body.menuCode || '').trim(),
-        layoutKey = (body.layoutKey || '').trim();
+function isLayoutAdmin(user) {
+    // Core 侧由角色判定；桩里固定 hui 为布局管理员，用于验证管理员方案与保存范围分支
+    return user.account === 'hui';
+}
 
-    if (!menuCode || !layoutKey) return 'EMPTY_KEYS';
-    if (!Array.isArray(body.columns)) return 'BAD_COLUMNS';
+function validateLayoutBody(body) {
+    if (!body.menuCode || !body.gridKey) return '菜单编码与表格键不能为空。';
+    if (!body.layoutName || !String(body.layoutName).trim()) return '布局名称不能为空。';
+    if (String(body.layoutName).trim().length > 200) return '布局名称长度不能超过 200。';
+    return validateLayoutJson(body.layoutJson);
+}
 
-    const found = gridLayouts.find((x) => x.account === user.account && x.menuCode === menuCode && x.layoutKey === layoutKey);
-    if (found) {
-        found.columns = body.columns;
-        found.updatedAt = new Date().toISOString();
-        return found.id;
+function findLayout(layoutCode) {
+    return layouts.find((x) => x.layoutCode === layoutCode);
+}
+
+// 覆盖/删除资格：个人方案只有本人，管理员方案要布局管理员
+function mayWriteLayout(user, row) {
+    if (!row) return '布局不存在或已被删除。';
+    if (row.scopeType === 'P') return isLayoutAdmin(user) ? null : '仅布局管理员可维护管理员方案。';
+    return row.ownerUserId === user.userId ? null : '只能维护本人创建的布局方案。';
+}
+
+function personalLayoutCount(user, body) {
+    return layouts.filter((x) => x.scopeType === 'U' && x.ownerUserId === user.userId &&
+        x.menuCode === body.menuCode && x.gridKey === body.gridKey && x.sceneKey === (body.sceneKey || 'DEFAULT')).length;
+}
+
+function validateLayoutJson(layoutJson) {
+    let layout;
+    try {
+        layout = JSON.parse(layoutJson);
+    } catch (e) {
+        return '布局内容格式不正确。';
     }
-    const created = { id: guid(), account: user.account, menuCode, layoutKey, columns: body.columns, updatedAt: new Date().toISOString() };
-    gridLayouts.push(created);
-    return created.id;
+    if (layout.schemaVersion !== 1 || !Array.isArray(layout.columns)) return '布局内容格式不正确。';
+    if (!layout.columns.some((column) => column.hidden === false)) return '至少保留一个可见数据列。';
+    return null;
+}
+
+// 默认指向行：全局默认落在方案行标记上，个人默认是独立指向表
+function scopeOf(query) {
+    return { menuCode: query.menuCode, gridKey: query.gridKey, sceneKey: query.sceneKey || 'DEFAULT' };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -306,7 +338,10 @@ const server = http.createServer(async (req, res) => {
         if (!account) return problem(res, 401, '登录票据无效或已过期');
         tickets.delete(body.loginTicket);
         const accessToken = guid();
-        tokens.set(accessToken, { account, orgId: body.orgId });
+        const owner = users.find((u) => u.account === account);
+        // 列权限以角色为权限组：桩里给 hui 全部启用角色，其余账号只给只读类角色
+        const memberRoles = (account === 'hui' ? roles : roles.filter((r) => !r.enabled)).filter((r) => r.enabled).map((r) => r.id);
+        tokens.set(accessToken, { account, userId: owner ? owner.id : guid(), orgId: body.orgId, roles: memberRoles });
         return send(res, 200, {
             userId: 'u-1', platform: 'internal', employeeId: 'e-1', orgId: body.orgId,
             topDeptId: 'd-1', deptId: 'd-1', tokenType: 'Bearer', accessToken, expiresIn: 3600,
@@ -318,6 +353,12 @@ const server = http.createServer(async (req, res) => {
         return problem(res, 401, '桩未实现刷新，请重新登录');
     }
 
+    // Core MenuController.my-permissions：当前用户权限码清单，'*' 表示全部
+    if (path === '/admin/system/menus/my-permissions') {
+        const user = internalUser(req);
+        if (!user) return problem(res, 401, '未登录');
+        return send(res, 200, user.account === 'hui' ? ['*'] : ['system.user.view', 'system.org.view', 'system.menu.view']);
+    }
     if (path === '/admin/system/menus/my-tree') {
         if (!internalUser(req)) return problem(res, 401, '未登录');
         return send(res, 200, menuTree(null));
@@ -376,30 +417,182 @@ const server = http.createServer(async (req, res) => {
             menus.splice(index, 1);
             return send(res, 204, null);
         }
-        if (path === '/admin/system/grid-layouts' && req.method === 'GET') {
+        if (path === '/admin/system/grid-layouts/context' && req.method === 'GET') {
             const user = internalUser(req);
-            const mine = gridLayouts.filter((x) => x.account === user.account &&
-                (!query.menuCode || x.menuCode === query.menuCode) &&
-                (!query.layoutKey || x.layoutKey === query.layoutKey));
+            if (!query.menuCode) return problem(res, 400, '菜单编码不能为空。');
 
-            return send(res, 200, mine.map((x) => ({
-                id: x.id, menuCode: x.menuCode, layoutKey: x.layoutKey, columns: x.columns, updatedAt: x.updatedAt
-            })));
+            const mine = layouts.filter((x) => x.menuCode === query.menuCode);
+            return send(res, 200, {
+                isLayoutAdmin: isLayoutAdmin(user),
+                layouts: mine.map((x) => ({
+                    gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode,
+                    layoutName: x.layoutName, scopeType: x.scopeType, layoutJson: x.layoutJson,
+                    ownerUserId: x.ownerUserId, isOwner: x.ownerUserId === user.userId
+                })),
+                preferreds: preferreds.filter((x) => x.menuCode === query.menuCode && x.userId === user.userId)
+                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode })),
+                publicDefaults: mine.filter((x) => x.isPublicDefault)
+                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode })),
+                columnPerms: columnPerms.filter((x) => x.menuCode === query.menuCode &&
+                    (x.roleId === '*' || user.roles.indexOf(x.roleId) !== -1))
+                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
+            });
         }
-        if (path === '/admin/system/grid-layouts/save' && req.method === 'POST') {
-            const result = upsertMenuLayout(internalUser(req), await readBody(req));
+        if (path === '/admin/system/grid-layouts/layouts' && req.method === 'POST') {
+            const user = internalUser(req), body = await readBody(req),
+                sceneKey = body.sceneKey || 'DEFAULT',
+                scopeType = body.scopeType === 'P' ? 'P' : 'U';
 
-            if (result === 'EMPTY_KEYS') return problem(res, 400, '菜单编码与表格键不能为空。');
-            if (result === 'BAD_COLUMNS') return problem(res, 400, '列布局内容格式不正确。');
-            return send(res, 200, result);
+            const invalid = validateLayoutBody(body);
+            if (invalid) return problem(res, 400, invalid);
+            if (scopeType === 'P' && !isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可保存管理员方案。');
+            if (scopeType === 'U' && personalLayoutCount(user, body) >= MAX_PERSONAL_LAYOUTS) {
+                return problem(res, 400, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
+            }
+            if (layouts.some((x) => x.menuCode === body.menuCode && x.gridKey === body.gridKey &&
+                x.sceneKey === sceneKey && x.layoutName === String(body.layoutName).trim())) {
+                return problem(res, 400, '同名布局已存在，请换个名称。');
+            }
+
+            const row = {
+                layoutCode: guid(), menuCode: body.menuCode, gridKey: body.gridKey, sceneKey,
+                layoutName: String(body.layoutName).trim(), scopeType, layoutJson: body.layoutJson,
+                ownerUserId: user.userId, isPublicDefault: false, updatedAt: new Date().toISOString()
+            };
+            layouts.push(row);
+            return send(res, 200, row.layoutCode);
         }
-        if (path === '/admin/system/grid-layouts' && req.method === 'DELETE') {
-            const user = internalUser(req);
-            const index = gridLayouts.findIndex((x) => x.account === user.account &&
-                x.menuCode === query.menuCode && x.layoutKey === query.layoutKey);
+        if (path.startsWith('/admin/system/grid-layouts/layouts/') && req.method === 'DELETE') {
+            const user = internalUser(req),
+                row = findLayout(path.split('/').pop()),
+                denied = mayWriteLayout(user, row);
 
-            if (index < 0) return problem(res, 404, '还没有保存过该表格的列布局。');
-            gridLayouts.splice(index, 1);
+            if (denied) return problem(res, row ? 403 : 404, denied);
+
+            layouts.splice(layouts.indexOf(row), 1);
+            row.isPublicDefault = false;
+            preferreds.splice(0, preferreds.length, ...preferreds.filter((x) => x.layoutCode !== row.layoutCode));
+            return send(res, 204, null);
+        }
+        // 覆盖方案内容与改名共用 PUT，缺省的字段不动
+        if (path.startsWith('/admin/system/grid-layouts/layouts/') && req.method === 'PUT') {
+            const user = internalUser(req),
+                row = findLayout(path.split('/').pop()),
+                denied = mayWriteLayout(user, row),
+                body = await readBody(req);
+
+            if (denied) return problem(res, row ? 403 : 404, denied);
+
+            if (body.layoutJson !== undefined) {
+                const invalid = validateLayoutJson(body.layoutJson);
+                if (invalid) return problem(res, 400, invalid);
+                row.layoutJson = body.layoutJson;
+            }
+            if (typeof body.layoutName === 'string') {
+                const name = body.layoutName.trim();
+                if (!name) return problem(res, 400, '布局名称不能为空。');
+                if (layouts.some((x) => x !== row && x.menuCode === row.menuCode && x.gridKey === row.gridKey &&
+                    x.sceneKey === row.sceneKey && x.layoutName === name)) {
+                    return problem(res, 400, '同名布局已存在，请换个名称。');
+                }
+                row.layoutName = name;
+            }
+            row.updatedAt = new Date().toISOString();
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/grid-layouts/preferred' && req.method === 'POST') {
+            const user = internalUser(req), body = await readBody(req),
+                row = findLayout(body.layoutCode);
+
+            if (!row) return problem(res, 404, '布局不存在或已被删除。');
+            if (row.menuCode !== body.menuCode || row.gridKey !== body.gridKey ||
+                row.sceneKey !== (body.sceneKey || 'DEFAULT')) return problem(res, 400, '布局与当前表格不匹配。');
+
+            const found = preferreds.find((x) => x.userId === user.userId && x.menuCode === row.menuCode &&
+                x.gridKey === row.gridKey && x.sceneKey === row.sceneKey);
+
+            if (found) {
+                found.layoutCode = row.layoutCode;
+            } else {
+                preferreds.push({ userId: user.userId, menuCode: row.menuCode, gridKey: row.gridKey, sceneKey: row.sceneKey, layoutCode: row.layoutCode });
+            }
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/grid-layouts/preferred' && req.method === 'DELETE') {
+            const user = internalUser(req), scope = scopeOf(query),
+                index = preferreds.findIndex((x) => x.userId === user.userId && x.menuCode === scope.menuCode &&
+                    x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey);
+
+            // 没有指向时按幂等处理，恢复系统默认不该因为"本来就没设过"而报错
+            if (index >= 0) preferreds.splice(index, 1);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/grid-layouts/public-default' && req.method === 'POST') {
+            const user = internalUser(req), body = await readBody(req),
+                row = findLayout(body.layoutCode);
+
+            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
+            if (!row) return problem(res, 404, '布局不存在或已被删除。');
+            if (row.scopeType !== 'P') return problem(res, 400, '仅管理员方案可设为全局默认。');
+
+            layouts.forEach((x) => {
+                if (x.menuCode === row.menuCode && x.gridKey === row.gridKey && x.sceneKey === row.sceneKey) {
+                    x.isPublicDefault = x === row;
+                }
+            });
+            return send(res, 204, null);
+        }
+        if (path === '/admin/system/grid-layouts/public-default' && req.method === 'DELETE') {
+            const user = internalUser(req), scope = scopeOf(query);
+
+            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
+            layouts.forEach((x) => {
+                if (x.menuCode === scope.menuCode && x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey) {
+                    x.isPublicDefault = false;
+                }
+            });
+            return send(res, 204, null);
+        }
+        // 列权限：以 Core 角色为权限组，'*' 是全局那一层；只存禁止项也能表达，但矩阵整存更简单
+        if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'GET') {
+            const scope = scopeOf(query);
+            if (!scope.menuCode || !scope.gridKey) return problem(res, 400, '菜单编码与表格键不能为空。');
+
+            return send(res, 200, {
+                roles: [ALL_ROLE].concat(roles.map((r) => ({ roleId: r.id, roleName: r.name }))),
+                perms: columnPerms.filter((x) => x.menuCode === scope.menuCode &&
+                    x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey)
+            });
+        }
+        if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'POST') {
+            const user = internalUser(req), body = await readBody(req), scope = scopeOf(body);
+
+            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可维护列权限。');
+            if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 400, '列权限内容不能为空。');
+
+            const byRole = {};
+            body.rows.forEach((row) => {
+                (byRole[row.roleId] || (byRole[row.roleId] = [])).push(row);
+            });
+            const empty = Object.keys(byRole).find((roleId) => !byRole[roleId].some((row) => row.canView));
+            if (empty) {
+                const name = empty === '*' ? '全部' : (roles.find((r) => r.id === empty) || {}).name || empty;
+                return problem(res, 400, `角色「${name}」没有可查看的列，至少需要保留一个。`);
+            }
+            //多角色取交集后仍要至少一列共同可见，否则挂多个角色时整表无列
+            const roleIds = Object.keys(byRole);
+            const common = byRole[roleIds[0]].filter((row) => row.canView).filter((row) => roleIds.every((roleId) =>
+                byRole[roleId].some((candidate) => candidate.columnId === row.columnId && candidate.canView)));
+            if (common.length === 0) return problem(res, 400, '各角色必须共同保留至少一个可查看的列。');
+
+            const stored = body.rows.map((row) => ({
+                menuCode: scope.menuCode, gridKey: scope.gridKey, sceneKey: scope.sceneKey,
+                roleId: row.roleId, columnId: row.columnId, canView: row.canView !== false, canEdit: row.canEdit !== false
+            }));
+            const savedKeys = Object.keys(byRole);
+            columnPerms.splice(0, columnPerms.length, ...columnPerms.filter((x) => !(x.menuCode === scope.menuCode &&
+                x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey && savedKeys.indexOf(x.roleId) !== -1)));
+            columnPerms.push(...stored);
             return send(res, 204, null);
         }
         // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装

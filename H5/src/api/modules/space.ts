@@ -53,3 +53,8 @@ export async function deleteComment(id: string): Promise<void> {
 export async function toggleLike(postId: string): Promise<ToggleResultDto> {
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/space/posts/${postId}/like`);
 }
+
+/** 收藏与点赞分开计数，Core 会把这条记录同步进 /api/v1/me/favorites 聚合 */
+export async function toggleFavorite(postId: string): Promise<ToggleResultDto> {
+  return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/space/posts/${postId}/favorite`);
+}

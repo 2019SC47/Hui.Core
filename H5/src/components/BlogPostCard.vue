@@ -27,7 +27,7 @@ const statusLabel = computed(() => {
       <h2 class="blog-title">{{ post.title }}</h2>
       <p v-if="post.summary" class="blog-summary">{{ post.summary }}</p>
       <div class="blog-foot">
-        <AuthorLine :user-id="post.authorId" :link="false" />
+        <AuthorLine :user-id="post.authorId" :name="post.authorName" :avatar="post.authorAvatar" :link="false" />
         <span v-if="statusLabel" class="chip blog-status">{{ statusLabel }}</span>
         <span class="blog-time">{{ timeText }}</span>
       </div>

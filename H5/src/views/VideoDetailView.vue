@@ -215,7 +215,6 @@ async function load() {
   error.value = false;
   try {
     video.value = await videoApi.getVideo(videoId);
-    void authors.ensure([video.value.authorId]).catch(() => undefined);
     if (!isMine.value && auth.isLogin) {
       followState.value = await socialApi.getFollowState(video.value.authorId).catch(() => null);
     }
@@ -456,7 +455,13 @@ async function removeVideo() {
 
         <header class="detail-card card">
           <div class="detail-head">
-            <AuthorLine :user-id="video.authorId" :created-at="video.publishedAt ?? undefined" :link="false" />
+            <AuthorLine
+              :user-id="video.authorId"
+              :name="video.authorName"
+              :avatar="video.authorAvatar"
+              :created-at="video.publishedAt ?? undefined"
+              :link="false"
+            />
             <button
               v-if="!isMine"
               type="button"

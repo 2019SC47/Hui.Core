@@ -52,16 +52,16 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / disk / notification / storage / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
-├─ composables/  use-paged-list 列表分页与三态、use-notification-badge 未读数与 tabBar 角标
+├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / disk / recommend / notification / storage / user / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、content-card 推荐与互动条目的通用内容卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
+├─ composables/  use-paged-list 页码分页与三态、use-cursor-list 游标（`nextCursor`）加载与三态、use-notification-badge 未读数与 tabBar 角标
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ discover（推荐内容）/ me（我的点赞与收藏）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
 ├─ styles/       iconfont.scss（同步产物，内嵌 woff2 base64，勿手改）
-└─ utils/        request / token（会话存储与过期）/ auth-guard / format / storage / upload / navigate / ui
+└─ utils/        request / token（会话存储与过期）/ auth-guard / format / storage / upload / navigate / ui / content-route（`contentType` → 详情页路径）
 scripts/
 └─ sync-iconfont.mjs  从仓库根 common/iconfont 生成 src/styles/iconfont.scss
 ```
@@ -73,6 +73,7 @@ scripts/
 - 错误按 HTTP 状态码处理，兼容 `application/problem+json` 与 ABP 的 `error.message` / `error.details`，统一转成 `ApiError`（含 `status`、`code`、`traceId`）。
 - 每个响应的 `X-Trace-Id` 会被读取，出错时落到控制台，便于对服务端日志。
 - 分页字段与 Core 对齐：请求 `pageIndex` / `pageSize`，返回 `items` / `totalCount` / `pageIndex` / `pageSize`，类型在 `src/api/types.ts`。
+- 可选筛选参数（`keyword` / `tagId` / `groupId` / `ungrouped` …）为空就不带：`uni.request` 会把 `undefined` 序列化成 `key=`，服务端对 `Guid?` / `bool` 的空串绑定不可靠，所以 `get()` 统一剔除 `undefined` / `null` / 空串，「不筛选」在报文上表现为参数缺失。
 
 ## 登录与 Token
 
@@ -158,6 +159,29 @@ scripts/
 - 顺序即服务端「按收藏时间倒序」的结果，客户端不重排；隐藏主题由服务端过滤，本地不再判断。
 - 复用 `post-card` / `topic-card`，收藏时间作为卡片下方的一行说明，入口在「我的」页。
 
+## 发现与推荐流（用户端）
+
+只使用 `/api/v1/recommend/...`。接口定义在 `src/api/recommend.ts`，路径在 `API_PATHS.recommend`。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 推荐内容 | `pages/discover/index` | `GET /recommend/home` 游标加载、下拉刷新、触底续拉、行内「不感兴趣」、类型与推荐原因胶囊、作者头像昵称与时间 |
+
+- 返回结构是 `{items, nextCursor}` 而不是 `PageResult`：没有总条数，也没有页码，到底只看 `nextCursor` 为空。分页状态因此走 `composables/use-cursor-list`，与页码版 `use-paged-list` 分工不同，不是同一个 composable 的两种模式。
+- 游标是服务端给出的 base64 串（含 `=` 填充），请求侧不交给各端行为不一致的查询串序列化，`listHome()` 自己拼 URL 并对游标做 `encodeURIComponent`，保证服务端拿到的就是它上一次下发的原值。
+- 条目自带 `title / summary / cover / authorId / authorName / authorAvatar / publishedAt / reason`，展示不再依赖批量用户接口；作者资料仍并入 `users` 缓存（`users.merge`），让 `user-avatar` 的首字与底色占位继续可用。
+- `contentType` 对齐 `RECOMMEND_CONTENT_TYPES`（`blog / forum / space / video / game`）。跳转集中在 `utils/content-route.ts`，只映射已有详情页的三种；视频与游戏还没有客户端页面，命中时给一句提示而不是伪造跳转。
+- 「不感兴趣」是 `POST /recommend/items/{contentType}/{contentId}/hide`，成功后按当前列表本地过滤（`replaceItems`），不重拉整页；进行中锁住按钮避免重复提交。
+- 推荐页需要登录，`onShow` 里按登录态决定是否加载：登录守卫跳转登录页是异步的，回到本页时本地状态已经翻转，只看 `onLoad` 会漏掉这次刷新。
+
+## 我的点赞与收藏
+
+- `GET /api/v1/me/likes`、`GET /api/v1/me/favorites` 是跨内容类型的聚合列表（Blog / Forum / Space / Video），返回普通 `PageResult`，条目在原内容字段之上多 `available`（内容是否仍可见）与 `at`（本人点赞 / 收藏的时间）。
+- 与上面的「收藏列表」不冲突：`/blog/favorites`、`/forum/favorites` 是各模块自己的收藏页，`me/favorites` 是把所有类型收在一起的总览，两者入口都在「我的」页。
+- 一页两签：`pages/me/activity?kind=likes|favorites`，`kind` 只决定初始页签，页内切签不再回传 query；切换即按新类型重拉第一页。
+- 统一用 `content-card` 渲染，与推荐页共用同一张卡片：`available === false` 显示「已失效」胶囊并把标题换成提示文案，点击只提示不再跳转。时间行展示的是 `at`（我做这件事的时间），不是内容的发布时间。
+- 点赞与收藏的 Toggle 仍在各自内容详情页（博客详情、主题详情、动态详情），聚合页只做展示与跳转，不在这里做取消。
+
 ## Space 动态（用户端）
 
 只使用 `/api/v1/space/...`，管理端 `/api/v1/admin/space/...` 不在客户端调用。契约以 `Core/modules/Space` 源码为准，`../docs/Space接口对接.md` 尚未同步（缺响应形状与错误文案）。
@@ -165,7 +189,7 @@ scripts/
 | 页面 | 路径 | 能力 |
 |---|---|---|
 | 动态 | `pages/space/index` | 服务端判定可见范围的动态流、触底分页、下拉刷新、发布入口（TabBar 页） |
-| 动态详情 | `pages/space/detail` | 全文与图片大图预览、分页评论树、点赞、作者编辑与删除 |
+| 动态详情 | `pages/space/detail` | 全文与图片大图预览、分页评论树、点赞 / 收藏、作者编辑与删除 |
 | 发布 / 编辑 | `pages/space/post` | ≤9 图真实上传、可见范围选择、新建与编辑共用表单 |
 | 个人主页 | `pages/space/user` | 资料、关注 / 粉丝 / 动态计数、关注按钮与 `已关注你` 标记、该用户可见动态；「更多」面板给发消息、加好友 / 删除好友、关注 / 取消关注、拉黑；本人多一个编辑资料入口 |
 
@@ -174,6 +198,7 @@ scripts/
 - 新增与删除评论都只发一个请求并在本地改列表，不重取分页：重取会退化成只剩第一页，丢掉已累积的页。
 - 动态不可见或不存在时，评论接口抛「动态不存在或无权查看。」（400），不再返回空数组。
 - 点赞接口返回 `{active,count}`，计数直接采用服务端结果。
+- 收藏走 `POST /space/posts/{id}/favorite`，同样是 Toggle 且返回 `{active,count}`；详情接口只下发 `favorited`、不下发收藏总数，所以收藏数在用户点过一次之后才显示，不预填 0 冒充。
 - `posts/save` 与新增评论返回裸 Guid，删除返回 204，客户端不期待响应体。
 - 动态没有浏览量字段，界面不显示「N 阅读」。
 - 动态正文服务端为 `text` 无长度上限，输入框因此不设 `maxlength`；评论列宽 `varchar(1000)`，输入框按 1000 限。
@@ -186,8 +211,8 @@ scripts/
 |---|---|---|
 | 发现用户 | `pages/social/find` | 关键字搜索分页、关注 / 取关、加好友申请、`好友 / 已关注你` 标记 |
 | 关注 / 粉丝 | `pages/social/follow` | 同一页按 `type` 切换，触底分页，显示账号与关注时间；条目按服务端内联的 `isFollowing` / `isFollowedBy` 直接给「关注」按钮或「互相关注」标记 |
-| 好友 | `pages/social/friends` | `GET /friends/page` 服务端分页 + 分组筛选条（带 `groupId` 请求），行内「更多」面板：设置分组、修改备注、发送消息、删除好友、拉黑 |
-| 联系人分组 | `pages/social/groups` | 分组列表（序号 + 组内好友数 + 排序值）、FAB 新建、行内改名 / 删除 |
+| 好友 | `pages/social/friends` | `GET /friends/page` 服务端分页 + 分组筛选条（带计数，选分组发 `groupId`、选未分组发 `ungrouped=true`），行内「更多」面板：设置分组、修改备注、发送消息、删除好友、拉黑 |
+| 联系人分组 | `pages/social/groups` | `GET /groups/summary` 一次拿分组列表（含组内好友数）与未分组人数、「N 位好友还没有分组」直达好友页未分组档位、FAB 新建、行内改名 / 删除 |
 | 黑名单 | `pages/social/blocks` | `GET /blocks/page` 按拉黑时间倒序分页 + 取消拉黑，顶部说明服务端真实连带效果 |
 | 好友申请 | `pages/social/requests` | 收到的（接受 / 拒绝）与发出的（状态） |
 
@@ -198,7 +223,8 @@ scripts/
 - `follow-stats` 的计数不区分被禁用用户，可能大于列表长度，界面按接口原值显示。
 - 好友关系是两条独立有向记录，判断「是否好友」用 `GET /social/friends/{userId}/state` 单条查询，个人主页的动作面板靠它决定「加好友 / 删除好友」，不再进页就拉一次全量好友。
 - 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称、头像与服务端内联的 `isFollowing` / `isFollowedBy`，直接并入 users 缓存，不再发批量用户请求；`undefined`（匿名）与 `false`（未关注）含义不同，不能按 `false` 渲染按钮。
-- 好友与黑名单走服务端分页后，只有分组管理页还需要一次全量好友来统计组内人数：服务端既不返回分组计数，也没有「未分组」筛选语义（`groupId` 缺省即不筛选），所以「未分组」这一档只在分组页做，好友页筛选条不带它。
+- 好友与黑名单都走服务端分页。组内人数与未分组人数由 `GET /social/groups/summary` 内联，好友页筛选条直接带计数，「未分组」档位走 `ungrouped=true`（服务端此时忽略 `groupId`），客户端不再为了统计拉一次全量好友。
+- 全量 `GET /social/friends` 只剩建群、会话列表与群邀请三处用得到：那里要的是可勾选的完整名单，不是分页展示。
 - 分组、好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
 
 ## Chat 与聊天室（用户端）
@@ -281,13 +307,21 @@ scripts/
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
 - 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位，消息靠下拉与触底刷新。
 
+## Core 已提供、客户端待接的能力
+
+这些接口已经在 Core 侧落地，只是 UniApp 还没消费；不是缺口，排进后续轮次即可。
+
+- 我的回复与收藏目录：`GET /api/v1/me/replies`（+ `/me/replies/counts`，按 `contentType` 筛选）、`/api/v1/me/favorite-folders`（目录 CRUD、目录内条目分页、条目加入 / 移出）。收藏目前是扁平列表，未按目录分组。
+- 浏览历史与草稿聚合：`GET /api/v1/me/history`（`UserContentActivityDto` 同形状，`available` 标内容是否仍可见）、`GET /api/v1/me/drafts`（+ `/counts`，聚合 Blog / Video 草稿，只读）。
+- 内容列表作者资料内联：Blog / Forum / Space / Video 的列表与详情现在直接带 `authorName / authorAvatar`，客户端可以省掉按页收集 ID 再发 `/users/batch` 的那一跳；`users` 缓存仍需保留给通知触发人与只拿到 ID 的场景。
+- Blog 评论点赞：`POST /api/v1/blog/comments/{id}/like`，评论 DTO 已带 `likeCount / liked`，博客详情页的评论区还没放按钮。
+- 推荐行为上报：`POST /api/v1/recommend/events/batch`。客户端还没有浏览行为的采集与节流口径，先不为了接接口造一套假数据。
+
 ## 等 Core 补的接口能力
 
 老项目 `APP/vue3-demo` 里剩下这些页面接不了，缺口已写进 `agents交流/20260926/` 回复 CoreAgent 的文档；在 Core 提供之前，客户端不用假数据或本地统计顶位。
 
-- 内容发现与记录聚合：Core 已提供 `GET /recommend/home`（内联展示字段）与 `GET /me/likes` / `GET /me/favorites`（聚合 Blog / Forum / Space / Video），UniApp 尚未接进首页与「我的」页；浏览历史仍只有写入侧接口。
-- 会话与群管理：会话改名 / 置顶 / 免打扰，群内改角色 / 转移所有者 / 删除会话。踢人、一次批量加成员、本人群内昵称已在本轮接完。
+- 会话与群管理：会话改名 / 置顶 / 免打扰，群内改角色 / 转移所有者 / 删除会话。踢人、一次批量加成员、本人群内昵称、分组计数与未分组筛选已接完。
 - 通知：缺删除单条与按类型计未读数；触发人资料不内联，列表每页都要再发一次批量用户请求。
 - 网盘：条目列表不分页、不搜索，没有目录树接口，服务端排序是「条目类型 → 名称」且文件在前；分享 `ShareUrl` 只给相对路径，客户端只能拼 API 地址，缺公网域名配置。
-- 社交：好友分组计数没有接口，`groupId` 过滤也没有「未分组」语义（缺省即不筛选），分组管理页仍要靠一次全量好友做统计。
 - 其他：头像没有预设列表，客户端只能上传或手填地址。`SaveContactGroupInput.Sort` 已改可选，改名不必再回填排序值。

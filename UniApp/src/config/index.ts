@@ -100,7 +100,7 @@ export const API_PATHS = {
     friendsPage: '/api/v1/social/friends/page',
     friend: (friendId: string) => `/api/v1/social/friends/${friendId}`,
     friendState: (userId: string) => `/api/v1/social/friends/${userId}/state`,
-    groups: '/api/v1/social/groups',
+    groupsSummary: '/api/v1/social/groups/summary',
     saveGroup: '/api/v1/social/groups/save',
     group: (id: string) => `/api/v1/social/groups/${id}`,
     blocks: '/api/v1/social/blocks',

@@ -9,6 +9,7 @@ import type {
   VideoDanmakuDto,
   VideoDetailDto,
   VideoDto,
+  VideoFavoriteDto,
   VideoMineQueryInput,
   VideoQueryInput,
 } from '@/types/video';
@@ -30,6 +31,17 @@ export async function getMine(
   return await http.get<PageResult<VideoDto>, PageResult<VideoDto>>('/v1/videos/mine', {
     params: input,
   });
+}
+
+/** 收藏列表只出已发布视频，按收藏时间倒序，形状与 Blog 的收藏列表一致 */
+export async function getFavorites(
+  pageIndex: number,
+  pageSize: number,
+): Promise<PageResult<VideoFavoriteDto>> {
+  return await http.get<PageResult<VideoFavoriteDto>, PageResult<VideoFavoriteDto>>(
+    '/v1/videos/favorites',
+    { params: { pageIndex, pageSize } },
+  );
 }
 
 export async function saveVideo(input: SaveVideoInput): Promise<string> {

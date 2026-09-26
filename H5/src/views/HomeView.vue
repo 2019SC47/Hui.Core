@@ -1,27 +1,14 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue';
+import { onMounted } from 'vue';
 
 import * as spaceApi from '@/api/modules/space';
 import PostCard from '@/components/PostCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
-import { useAuthorStore } from '@/stores/authors';
 import type { SpacePostDto } from '@/types/space';
 
-const authors = useAuthorStore();
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<SpacePostDto>((pageIndex, pageSize) => spaceApi.getPosts({ pageIndex, pageSize }));
-
-// 作者信息批量补齐，失败不影响正文浏览
-watch(
-  items,
-  (posts) => {
-    void authors
-      .ensure(posts.map((post) => post.userId))
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
 
 onMounted(reload);
 </script>

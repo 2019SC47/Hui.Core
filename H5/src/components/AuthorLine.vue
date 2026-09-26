@@ -4,15 +4,26 @@ import { computed } from 'vue';
 import { useAuthorStore } from '@/stores/authors';
 import { formatTime } from '@/utils/format';
 
-const props = withDefaults(defineProps<{ userId: string; createdAt?: string; link?: boolean }>(), {
-  createdAt: '',
-  link: true,
-});
+const props = withDefaults(
+  defineProps<{
+    userId: string;
+    /** Core 的内容列表与详情已内联作者昵称头像，传入即不再打批量接口 */
+    name?: string | null;
+    avatar?: string | null;
+    createdAt?: string;
+    link?: boolean;
+  }>(),
+  { name: '', avatar: '', createdAt: '', link: true },
+);
 
 const authors = useAuthorStore();
 
-const author = computed(() => authors.pick(props.userId));
-const name = computed(() => author.value?.nickname || author.value?.account || '社区用户');
+// 评论、回复、聊天这类只有 userId 的场景才回退到批量缓存
+const cached = computed(() => (props.name ? null : authors.pick(props.userId)));
+const name = computed(
+  () => props.name || cached.value?.nickname || cached.value?.account || '社区用户',
+);
+const avatar = computed(() => props.avatar || cached.value?.avatar || '');
 const initial = computed(() => name.value.slice(0, 1));
 </script>
 
@@ -23,14 +34,7 @@ const initial = computed(() => name.value.slice(0, 1));
     :class="{ 'author-line--plain': !link }"
     :to="link ? { name: 'user-home', params: { userId } } : undefined"
   >
-    <van-image
-      v-if="author?.avatar"
-      round
-      width="28"
-      height="28"
-      :src="author.avatar"
-      fit="cover"
-    />
+    <van-image v-if="avatar" round width="28" height="28" :src="avatar" fit="cover" />
     <span v-else class="avatar-fb author-avatar-fallback">{{ initial }}</span>
     <span class="author-name">{{ name }}</span>
     <span v-if="createdAt" class="author-time">{{ formatTime(createdAt) }}</span>

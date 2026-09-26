@@ -20,6 +20,9 @@ export interface BlogTagDto {
 export interface BlogPostDto {
   id: string;
   authorId: string;
+  /** Core 在分页后批量回填，列表与详情都直接可渲染 */
+  authorName: string | null;
+  authorAvatar: string | null;
   title: string;
   summary: string | null;
   cover: string | null;
@@ -69,6 +72,8 @@ export interface BlogCommentDto {
   content: string;
   /** 楼中楼回复数，Core 用子查询给出 */
   replyCount: number;
+  likeCount: number;
+  liked: boolean;
   createdAt: string;
 }
 

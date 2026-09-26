@@ -71,7 +71,6 @@ async function load() {
   error.value = false;
   try {
     topic.value = await forumApi.getTopic(topicId);
-    void authors.ensure([topic.value.authorId]).catch(() => undefined);
     await reloadReplies();
   } catch {
     error.value = true;
@@ -191,7 +190,12 @@ async function removeReply(reply: ForumReplyDto) {
             <span v-if="topic.isEssence" class="chip chip--accent">精华</span>
           </div>
           <h1 class="topic-h1">{{ topic.title }}</h1>
-          <AuthorLine :user-id="topic.authorId" :created-at="topic.createdAt" />
+          <AuthorLine
+            :user-id="topic.authorId"
+            :name="topic.authorName"
+            :avatar="topic.authorAvatar"
+            :created-at="topic.createdAt"
+          />
           <div class="topic-content">{{ topic.content }}</div>
           <div class="tools topic-meta">
             <span class="metric">

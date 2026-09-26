@@ -76,6 +76,13 @@ export interface ContactGroup {
   id: string;
   name: string;
   sort: number;
+  /** 组内好友数由服务端直接给出，客户端不再拉全量好友统计。 */
+  friendCount: number;
+}
+
+export interface ContactGroupSummary {
+  ungroupedCount: number;
+  groups: ContactGroup[];
 }
 
 export interface BlockedUser {
@@ -134,21 +141,19 @@ export function getFollowStats(userId: string): Promise<FollowStats> {
   return get<FollowStats>(API_PATHS.social.followStats(userId));
 }
 
-/** 服务端按 `remark → nickname` 升序；不分组筛选时 groupId 不出现在请求里。 */
+/** 服务端按 `remark → nickname` 升序；不筛选分组时 `groupId` 与 `ungrouped` 都不出现在请求里。 */
 export interface FriendPageQuery {
   pageIndex: number;
   pageSize: number;
   groupId?: string;
+  /** `true` 只查未分组好友，服务端此时忽略 `groupId`。 */
+  ungrouped?: boolean;
 }
 
 export function listFriends(): Promise<Friend[]> {
   return get<Friend[]>(API_PATHS.social.friends);
 }
 
-/**
- * 好友分页。服务端把 `groupId` 缺省视为不筛选，因此「未分组」这一档无法用它表达，
- * 只能由分组管理页按全量数组统计，等 Core 支持后再接回筛选条。
- */
 export function listFriendsPage(query: FriendPageQuery): Promise<PageResult<Friend>> {
   return get<PageResult<Friend>>(API_PATHS.social.friendsPage, { ...query });
 }
@@ -189,8 +194,9 @@ export function handleFriendRequest(id: string, action: 'accept' | 'reject'): Pr
   return post<void>(API_PATHS.social.requestAction(id, action));
 }
 
-export function listContactGroups(): Promise<ContactGroup[]> {
-  return get<ContactGroup[]>(API_PATHS.social.groups);
+/** 分组列表 + 未分组好友数，一次请求拿全，替代按全量好友做统计。 */
+export function getGroupSummary(): Promise<ContactGroupSummary> {
+  return get<ContactGroupSummary>(API_PATHS.social.groupsSummary);
 }
 
 /** 新建与改名共用 save 接口：带 id 为更新，不带为新建，名称重复由服务端报错。 */

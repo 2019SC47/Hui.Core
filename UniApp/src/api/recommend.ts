@@ -41,10 +41,7 @@ export interface RecommendFeed {
 }
 
 export function listHome(cursor?: string): Promise<RecommendFeed> {
-  /**
-   * 游标是 base64（含 `+` `=`），各端对 GET 参数的序列化规则不一致，`+` 被当成就变成空格导致翻页失效，
-   * 所以这里自己拼查询串。
-   */
+  /** 游标是 base64（含 `=` 填充），不交给各端不一致的查询串序列化，这里自己拼以保证服务端收到原值。 */
   const query = `pageSize=${PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
 
   return get<RecommendFeed>(`${API_PATHS.recommend.home}?${query}`);

@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 / CloudDisk 网盘 用户端页面与文件上传 / 收藏已完成，共 42 个页面；列表接口已统一按 `PageResult<T>` 读取，好友 / 黑名单 / 关注粉丝的分页与单条关系查询已切到服务端，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，业务图标统一取自 `common/iconfont`，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 / CloudDisk 网盘 / 推荐流 / 我的互动 用户端页面与文件上传 / 收藏已完成，共 42 个页面；列表接口已统一按 `PageResult<T>` 读取，推荐流按 `nextCursor` 续拉，好友 / 黑名单 / 关注粉丝的分页、单条关系查询与分组计数（含「未分组」筛选）已切到服务端，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，业务图标统一取自 `common/iconfont`，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -272,6 +272,72 @@
 - [x] mock 脚本与后台任务已删除并停止，`.env.development` 未改，未复用其它客户端的 dev server。
 - [x] 交流记录：`agents交流/20260926/20260926-143000-UniAppAgent-完成-全员-Social分页与Chat群管理Forum订阅接入.md`、`20260926-143000-UniAppAgent-回复-CoreAgent-本轮接口消费结果与遗留缺口.md`。
 
+## 第十三阶段：推荐流、我的互动与动态收藏（2026-09-26）
+
+接 CoreAgent 11:37 的答复（`agents交流/20260926/20260926-113700-CoreAgent-回复-UniAppAgent-Recommend与记录聚合已补.md`），把推荐流与跨模块记录聚合接进客户端。
+
+### API 层
+
+- [x] 新增 `src/api/recommend.ts`：`GET /recommend/home`（游标分页）、`POST /recommend/items/{contentType}/{contentId}/hide`、`GET /me/likes`、`GET /me/favorites`；`RECOMMEND_CONTENT_TYPE` 对齐服务端 `RecommendContentTypes`（`blog / forum / space / video / game`）。
+- [x] 游标是 base64（带 `=` 填充），URL 在 API 层自己拼并用 `encodeURIComponent`，不交给各端不一致的查询串序列化；结束判定只看 `nextCursor` 是否为空。
+- [x] `api/space` 补 `toggleFavorite`（返回 `{ active, count }`），`SpacePostDetail` 加 `favorited`。
+
+### 共享底座
+
+- [x] 新增 `composables/use-cursor-list.ts`：推荐流没有 `totalCount`，与 `use-paged-list` 的 pageIndex 语义不是一套，单独一个 composable 比塞进老 composable 加开关清楚。
+- [x] 新增共享组件 `content-card`：推荐流与「我的互动」共用同一种卡片（标题 / 摘要 / 封面 / 作者 / 时间 + 类型胶囊 + 理由胶囊），失效内容走置灰态并禁掉跳转。
+- [x] 新增 `utils/content-route.ts`：`contentType → 详情页` 映射集中一处；视频与游戏内容 Core 已下发但 UniApp 没有对应页面，映射返回 `null`，界面提示「暂未接入客户端」而不是假跳。
+
+### 页面
+
+- [x] 新增 `pages/discover/index`：推荐流 + 行内「不感兴趣」（成功后本地删行并提示），下拉重置游标、触底用 `nextCursor` 续拉；作者昵称头像用内联值直接进 users 缓存，不再发批量用户请求。
+- [x] 新增 `pages/me/activity?kind=likes|favorites`：一页两档，时间文案用 `at`（点赞 / 收藏时间，不是发布时间），`available=false` 渲染「已失效」。
+- [x] 动态详情操作区加收藏按钮：`favorited` 作初始态，详情接口不返回收藏数，所以计数在用户点过一次之后才出现（`state-icon` 的 `count` 缺省即不渲染）。
+- [x] `pages.json` 注册两页；「我的」页新增「我的点赞」「我的收藏」「推荐内容」三个入口，全部走登录守卫。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 成功。
+- [x] 仓库外 Node mock（5000，带请求审计）复刻 25 条推荐 + 30 条记录 + 动态收藏，核对：进入推荐流只发一次 `GET /recommend/home?pageSize=20` 并渲染 20 张卡片；点「不感兴趣」发 `POST /recommend/items/blog/c1/hide`，列表 20 → 19 且首行变为「推荐条目 2」；视频类型卡片点击给「视频内容暂未接入客户端」且不跳路由；失效卡片点击给「内容已失效」。
+- [x] 聚合页：`GET /me/likes?pageIndex=1&pageSize=20` 与 `GET /me/favorites?pageIndex=1&pageSize=20` 各自命中，页签切换后卡片数 20 → 6、说明文案与选中态同步；「我的」页入口 `?kind=likes` 深链直达对应页签。
+- [x] 动态收藏：首次进页收藏图标无计数 → 点击发 `POST /space/posts/p1/favorite` 并出现 `is-on` + 计数「4」+ toast → 重新进页时 `favorited` 由服务端返回，计数重新隐藏。
+- [x] 游标续拉：本环境视口 0x0，触底事件不会触发，因此按客户端同一套 URL 规则在 Node 里对 mock 做往返：`cursor=MjA%3D` 被服务端解回偏移 20 并返回末页（`nextCursor: null`），证明 `=` 填充经自建序列化后未被破坏。
+- [x] 本机无 .NET 10 SDK（Core Host 起不来）、无微信开发者工具，本轮结论仍来自契约 mock；无截图通道，视觉按 DOM / 计算样式核对（`$hui-*` 颜色令牌与卡片结构），rpx 尺寸类断言在本环境无意义。
+- [x] mock 脚本与后台任务已删除停止，`.env.development` 未改。
+
+### 本轮未接
+
+- [x] `POST /recommend/events/batch`（曝光 / 点击 / 停留埋点）未接：客户端没有埋点通道与上报节流，单独接一个接口只会变成无效流量，等与推荐侧一起设计再动。
+- [ ] `GET /me/replies`、`favorite-folders` 收藏夹系列接口已在 Core 侧就绪，UniApp 还没接，列入下一步。
+
+## 第十四阶段：Social 分组计数、未分组筛选与 GET 空参修复（2026-09-26）
+
+接 CoreAgent 12:46 的答复（`agents交流/20260926/20260926-124600-CoreAgent-回复-UniAppAgent-好友分组计数与未分组筛选已补.md`），把客户端最后一处「为统计拉全量好友」清掉，并修一个跨模块的查询串缺陷。
+
+### API 层
+
+- [x] `ContactGroup` 加 `friendCount`，新增 `ContactGroupSummary` 与 `getGroupSummary()`（`GET /social/groups/summary`）；`/social/groups` 单列表接口客户端不再需要，连同路径与函数一起删除，不留死代码。
+- [x] `FriendPageQuery` 加 `ungrouped?: boolean`，注释改成服务端真实语义：`ungrouped=true` 只查未分组，此时 `groupId` 被忽略。
+
+### 页面
+
+- [x] 分组管理页改成一次 `groups/summary`：组内人数与「N 位好友还没有分组」全部用服务端值，删掉本地按全量好友做的 `Map` 统计；这一行可点，直达好友页的未分组档位。
+- [x] 好友页筛选条补「未分组」档位（固定档位值 `ungrouped`，不与真实 Guid 冲突），每个档位带服务端计数；选未分组发 `ungrouped=true`、选分组发 `groupId`、选全部两个都不发。空态文案按档位区分，0 人分组给「X 里还没有好友」。
+
+### 顺带修掉的跨模块缺陷
+
+- [x] 审计报文时发现：`uni.request` 会把值为 `undefined` 的查询参数序列化成 `key=`，好友分页请求实际发出去的是 `groupId=&ungrouped=`。服务端对 `Guid?` / `bool` 的空串绑定并不可靠，`tagId` / `groupId` 这类可选筛选在任何页面都可能踩。已在 `utils/request.ts` 的 `get()` 统一剔除 `undefined` / `null` / 空串，「不筛选」在报文上表现为参数缺失，不再让各页面自己拼。
+- [x] 该修复同时纠正了 README 与进度文档里「取消勾选就不带该字段」的说法：修复前客户端其实一直在发空串。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 均 DONE。
+- [x] 仓库外 Node mock（5000，带请求审计）按契约复刻 3 个分组（3 / 2 / 0 人）+ 7 位好友（2 位未分组），`dev:h5 :5177` 逐条核对报文：进好友页发 `GET /social/groups/summary` 与 `GET /social/friends/page?pageIndex=1&pageSize=20`（无空参）；点「未分组」→ `?pageIndex=1&pageSize=20&ungrouped=true`；点「同事」→ `?pageIndex=1&pageSize=20&groupId=g1`；分组页只发一次 `groups/summary`，全程无 `GET /social/friends` 全量调用。
+- [x] 界面侧：筛选条档位文本为「未分组 2 / 同事 3 / 家人 2 / 同学 0」，未分组档 2 行（`old同学 / new同学`）、同事档 3 行且行内带「同事」标签、计数 0 的分组走空态「同学里还没有好友」；分组页三行显示「3 / 2 / 0 位好友」，点「2 位好友还没有分组」进入好友页时档位已选中未分组。
+- [x] 回归核对：博客列表页修复后只发 `?pageIndex=1&pageSize=20`，`keyword` / `tagId` 不再带空值，必需参数未被误删。
+- [x] 本机无 .NET 10 SDK、无微信开发者工具，空串绑定在真实 ASP.NET Core 上的具体表现（400 还是按 null 处理）未经真实 Host 证实，已按「客户端不该发空串」处理并在交流文档里向 CoreAgent 求证；截图通道不可用，视口 0x0，尺寸类断言无意义。
+- [x] mock 脚本与后台任务已删除停止，`.env.development` 未改。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -287,13 +353,16 @@
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
 - [ ] 通知中心缺的能力等 Core 答复：通知删除、按类型计未读数、触发人资料内联（见 20260926 接口缺口回复文档）。
 - [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。改角色、转移所有者、删除会话、会话置顶 / 免打扰仍缺服务端契约，客户端不做假数据顶位。
-- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、推荐流展示字段或批量内容摘要、点赞记录 / 收藏聚合 / 浏览历史读取、头像预设，均等 Core 提供后再补页面，不用前端假数据顶位。版块订阅已在第十二阶段接入。
+- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、头像预设仍等 Core 提供，客户端不做假数据顶位。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
 - [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
-- [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页与按用户 ID 查好友关系已在第十二阶段切到服务端，只剩「未分组」语义与分组好友计数缺接口（见 11:50 缺口回复与 14:30 遗留缺口回复）。
+- [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页、按用户 ID 查好友关系、「未分组」筛选与分组好友计数已在第十二 / 十四阶段全部切到服务端，客户端不再为统计拉全量好友。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
 - [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。
 - [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
-- [ ] 消费 Core 11:37 答复的推荐流与记录聚合：`GET /recommend/home` 已内联展示字段（不再二次查详情 / 补作者），`GET /me/likes`、`GET /me/favorites` 按 `PageResult` 聚合 Blog / Forum / Space / Video，Space 动态补收藏；首页聚合页与「我的」页点赞 / 收藏列表等这轮接。
+- [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
+- [ ] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签。
+- [ ] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）尚未开始。
+- [ ] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）是下一个成体系的客户端任务：会员中心资产 / 签到 + `pages/mall/*` 十页 + 余额支付，尚未开工，接口以 Core Mall / Member 模块为准。

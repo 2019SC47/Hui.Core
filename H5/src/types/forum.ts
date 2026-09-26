@@ -32,6 +32,9 @@ export interface ForumTopicDto {
   id: string;
   boardId: string;
   authorId: string;
+  /** Core 在分页后批量回填，列表与详情都直接可渲染 */
+  authorName: string | null;
+  authorAvatar: string | null;
   title: string;
   /** 1=已发布 2=隐藏 3=已关闭 */
   status: number;

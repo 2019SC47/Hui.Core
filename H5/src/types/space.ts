@@ -9,6 +9,9 @@ export interface SpacePostQueryInput {
 export interface SpacePostDto {
   id: string;
   userId: string;
+  /** Core 在分页后批量回填，列表与详情都直接可渲染 */
+  authorName: string | null;
+  authorAvatar: string | null;
   content: string;
   /** 0=公开 1=仅自己 2=好友可见 */
   visibility: number;
@@ -21,6 +24,7 @@ export interface SpacePostDto {
 
 export interface SpacePostDetailDto extends SpacePostDto {
   liked: boolean;
+  favorited: boolean;
 }
 
 export interface SaveSpacePostInput {

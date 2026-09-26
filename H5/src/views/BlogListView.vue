@@ -8,7 +8,6 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
-import { useAuthorStore } from '@/stores/authors';
 import type { BlogPostDto, BlogSort, BlogTagDto } from '@/types/blog';
 
 type Scope = 'all' | 'mine' | 'favorites';
@@ -16,7 +15,6 @@ type Scope = 'all' | 'mine' | 'favorites';
 const route = useRoute();
 const router = useRouter();
 const goBack = useNavBack();
-const authors = useAuthorStore();
 const requireLogin = useRequireLogin();
 
 /** 老项目把博客列表、我的博客、收藏做成三个入口；这里用一个页面 + query 承接 */
@@ -53,16 +51,6 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
       sortBy: sort.value,
     });
   });
-
-watch(
-  items,
-  (posts) => {
-    void authors
-      .ensure(posts.map((post) => post.authorId))
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
 
 onMounted(() => {
   void blogApi

@@ -18,6 +18,9 @@ export interface VideoDto {
   cover: string | null;
   durationSeconds: number;
   authorId: string;
+  /** Core 在分页后批量回填，列表与详情都直接可渲染 */
+  authorName: string | null;
+  authorAvatar: string | null;
   categoryId: string | null;
   publishedAt: string | null;
   playCount: number;
@@ -26,6 +29,11 @@ export interface VideoDto {
   favoriteCount: number;
   /** 0=草稿 1=已发布 2=已下架，列表接口只出 1（或作者本人） */
   status: number;
+}
+
+/** GET /api/v1/videos/favorites 在 VideoDto 之上带收藏时间 */
+export interface VideoFavoriteDto extends VideoDto {
+  favoriteAt: string;
 }
 
 export interface VideoDetailDto extends VideoDto {

@@ -147,8 +147,22 @@ export function request<T>(options: RequestOptions): Promise<T> {
   return sendRequest<T>(options);
 }
 
+/**
+ * 未选的筛选条件不出现在查询串里。uni.request 会把 undefined 序列化成 `key=`，
+ * 而服务端对 `Guid?` / `bool` 的空串绑定并不可靠，缺省才是「不筛选」。
+ */
+function toQuery(params?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!params) {
+    return undefined;
+  }
+
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
+  );
+}
+
 export function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
-  return request<T>({ url, method: 'GET', data: params });
+  return request<T>({ url, method: 'GET', data: toQuery(params) });
 }
 
 export function post<T>(url: string, data?: Record<string, unknown>): Promise<T> {

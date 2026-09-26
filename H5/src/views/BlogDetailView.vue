@@ -116,7 +116,7 @@ const {
   blogApi.getComments(postId, commentQuery(pageIndex, pageSize)),
 );
 
-// 楼层根评论 + 已展开的楼内回复一起批量补作者信息
+// 楼层根评论 + 已展开的楼内回复只有 userId，作者信息批量补齐；文章作者由接口内联
 watch(
   [comments, floors],
   () => {
@@ -188,7 +188,6 @@ async function load() {
   error.value = false;
   try {
     post.value = await blogApi.getPost(postId);
-    void authors.ensure([post.value.authorId]).catch(() => undefined);
     if (!isMine.value && auth.isLogin) {
       followState.value = await socialApi.getFollowState(post.value.authorId).catch(() => null);
     }
@@ -252,6 +251,23 @@ async function submitComment() {
     }
   } finally {
     submitting.value = false;
+  }
+}
+
+/** 点赞按 id 记忙态，防止连点；Core 返回翻转后的状态与总数，本地直接覆写 */
+const commentLikeBusy = ref('');
+
+async function toggleCommentLike(comment: BlogCommentDto) {
+  if (!requireLogin() || commentLikeBusy.value) {
+    return;
+  }
+  commentLikeBusy.value = comment.id;
+  try {
+    const result = await blogApi.toggleCommentLike(comment.id);
+    comment.liked = result.active;
+    comment.likeCount = result.count;
+  } finally {
+    commentLikeBusy.value = '';
   }
 }
 
@@ -387,7 +403,13 @@ function openList(scope: 'mine' | 'favorites') {
       <article v-if="post" class="post-body">
         <header class="post-card card">
           <div class="post-head">
-            <AuthorLine :user-id="post.authorId" :created-at="post.publishedAt ?? post.createdAt" :link="false" />
+            <AuthorLine
+              :user-id="post.authorId"
+              :name="post.authorName"
+              :avatar="post.authorAvatar"
+              :created-at="post.publishedAt ?? post.createdAt"
+              :link="false"
+            />
             <button
               v-if="!isMine"
               type="button"
@@ -487,6 +509,15 @@ function openList(scope: 'mine' | 'favorites') {
                   <div class="comment-tools">
                     <button type="button" class="comment-reply-btn" @click="startReply(comment)">回复</button>
                     <button
+                      type="button"
+                      class="comment-like"
+                      :class="{ 'comment-like--on': comment.liked }"
+                      @click="toggleCommentLike(comment)"
+                    >
+                      <van-icon :name="comment.liked ? 'like' : 'like-o'" size="14" />
+                      <span v-if="comment.likeCount" class="num">{{ comment.likeCount }}</span>
+                    </button>
+                    <button
                       v-if="comment.replyCount"
                       type="button"
                       class="comment-floor-btn"
@@ -517,6 +548,15 @@ function openList(scope: 'mine' | 'favorites') {
                       <div class="comment-tools">
                         <button type="button" class="comment-reply-btn" @click="startReply(reply, comment)">
                           回复
+                        </button>
+                        <button
+                          type="button"
+                          class="comment-like"
+                          :class="{ 'comment-like--on': reply.liked }"
+                          @click="toggleCommentLike(reply)"
+                        >
+                          <van-icon :name="reply.liked ? 'like' : 'like-o'" size="14" />
+                          <span v-if="reply.likeCount" class="num">{{ reply.likeCount }}</span>
                         </button>
                         <span class="comment-time">{{ formatTime(reply.createdAt) }}</span>
                       </div>
@@ -811,6 +851,26 @@ function openList(scope: 'mine' | 'favorites') {
 }
 
 .comment-reply-btn:active {
+  color: var(--h5-primary);
+}
+
+/* 评论点赞：数量只在有点赞时出现，避免整排 0 */
+.comment-like {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+.comment-like:active {
+  opacity: 0.7;
+}
+
+.comment-like--on {
   color: var(--h5-primary);
 }
 

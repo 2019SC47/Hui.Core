@@ -74,6 +74,11 @@ export async function deleteComment(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/blog/comments/${id}`);
 }
 
+/** 评论点赞返回翻转后的状态与总数，与文章点赞互不影响 */
+export async function toggleCommentLike(id: string): Promise<ToggleResultDto> {
+  return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/blog/comments/${id}/like`);
+}
+
 export async function toggleLike(postId: string): Promise<ToggleResultDto> {
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/blog/posts/${postId}/like`);
 }

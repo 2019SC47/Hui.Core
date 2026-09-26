@@ -8,19 +8,22 @@ import VideoCard from '@/components/VideoCard.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
-import { useAuthorStore } from '@/stores/authors';
-import type { VideoDto, VideoSort } from '@/types/video';
+import type { VideoDto, VideoFavoriteDto, VideoSort } from '@/types/video';
+
+type Scope = 'all' | 'mine' | 'favorites';
 
 const route = useRoute();
 const router = useRouter();
 const goBack = useNavBack();
-const authors = useAuthorStore();
 const requireLogin = useRequireLogin();
 
-/** Core 的 mine 端点要登录，匿名访问列表只有「全部」 */
-const scope = computed(() => (String(route.query.scope ?? '') === 'mine' ? 'mine' : 'all'));
+/** Core 的 mine / favorites 端点要登录，匿名访问列表只有「全部」 */
+const scope = computed<Scope>(() => {
+  const value = String(route.query.scope ?? '');
+  return value === 'mine' || value === 'favorites' ? value : 'all';
+});
 const keyword = ref('');
-/** 排序直接对应 Core 的 sort：缺省最新发布、popular 播放量、liked 点赞数 */
+/** 排序直接对应 Core 的 sort：缺省最新发布、popular 播放量、liked 点赞数；收藏走 Core 的收藏时间倒序 */
 const sort = ref<VideoSort>('latest');
 
 const sorts: { value: VideoSort; label: string }[] = [
@@ -34,6 +37,9 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     if (scope.value === 'mine') {
       return videoApi.getMine({ pageIndex, pageSize, keyword: keyword.value.trim() || undefined });
     }
+    if (scope.value === 'favorites') {
+      return videoApi.getFavorites(pageIndex, pageSize);
+    }
     return videoApi.getVideos({
       pageIndex,
       pageSize,
@@ -42,39 +48,44 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     });
   });
 
-watch(
-  items,
-  (videos) => {
-    void authors
-      .ensure(videos.map((video) => video.authorId))
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
-
 watch([scope, sort], () => void reload());
 
-const activeIndex = computed(() => (scope.value === 'mine' ? 1 : 0));
-const listLabel = computed(() => (scope.value === 'mine' ? '我的视频' : '全部视频'));
-const emptyText = computed(() =>
-  scope.value === 'mine' ? '还没有投稿过视频' : '还没有可用的视频',
+const activeIndex = computed(() =>
+  scope.value === 'mine' ? 1 : scope.value === 'favorites' ? 2 : 0,
 );
+const listLabel = computed(() => {
+  if (scope.value === 'mine') {
+    return '我的视频';
+  }
+  return scope.value === 'favorites' ? '我的收藏' : '全部视频';
+});
+const emptyText = computed(() => {
+  if (scope.value === 'mine') {
+    return '还没有投稿过视频';
+  }
+  return scope.value === 'favorites' ? '还没有收藏任何视频' : '还没有可用的视频';
+});
 
 function selectScope(index: number) {
-  const next = index === 1 ? 'mine' : 'all';
+  const next: Scope = index === 1 ? 'mine' : index === 2 ? 'favorites' : 'all';
   if (next === scope.value) {
     return;
   }
-  if (next === 'mine' && !requireLogin()) {
+  if (next !== 'all' && !requireLogin()) {
     return;
   }
-  void router.replace({ name: 'video', query: next === 'mine' ? { scope: 'mine' } : {} });
+  void router.replace({ name: 'video', query: next === 'all' ? {} : { scope: next } });
 }
 
 function goPublish() {
   if (requireLogin()) {
     void router.push({ name: 'video-new' });
   }
+}
+
+/** 分页器只按 VideoDto 收口，收藏页签的行由 Core 多带 favoriteAt */
+function collectedAt(video: VideoDto): string {
+  return scope.value === 'favorites' ? (video as VideoFavoriteDto).favoriteAt : '';
 }
 </script>
 
@@ -98,6 +109,7 @@ function goPublish() {
       <van-tabs :active="activeIndex" shrink line-width="20" @update:active="selectScope">
         <van-tab title="全部" />
         <van-tab title="我的" />
+        <van-tab title="收藏" />
       </van-tabs>
     </div>
 
@@ -137,7 +149,12 @@ function goPublish() {
             finished-text="没有更多了"
             @load="load"
           >
-            <VideoCard v-for="video in items" :key="video.id" :video="video" />
+            <VideoCard
+              v-for="video in items"
+              :key="video.id"
+              :video="video"
+              :collected-at="collectedAt(video)"
+            />
           </van-list>
         </StateBlock>
       </van-pull-refresh>

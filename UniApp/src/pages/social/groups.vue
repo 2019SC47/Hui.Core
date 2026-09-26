@@ -14,14 +14,17 @@
       empty-hint="点右下角 + 新建第一个分组，再到好友的「更多」里设置分组"
       @retry="loadAll"
     >
-      <text v-if="ungroupedCount" class="groups__stat">{{ ungroupedCount }} 位好友还没有分组</text>
+      <view v-if="ungroupedCount" class="groups__stat" hover-class="hui-press" @tap="toUngrouped">
+        <text>{{ ungroupedCount }} 位好友还没有分组</text>
+        <view class="hui-icon is-xs groups__stat-icon hui-icon--chevron-right" />
+      </view>
       <view class="groups__list">
         <view v-for="(group, index) in list" :key="group.id" class="row">
           <view class="row__index">{{ index + 1 }}</view>
           <view class="row__main">
             <text class="row__name hui-ellipsis">{{ group.name }}</text>
             <view class="row__tags">
-              <text class="hui-chip is-pill">{{ friendCount(group.id) }} 位好友</text>
+              <text class="hui-chip is-pill">{{ group.friendCount }} 位好友</text>
               <text class="hui-chip is-pill row__tag">排序 {{ group.sort }}</text>
             </view>
           </view>
@@ -84,21 +87,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import {
   deleteContactGroup,
-  listContactGroups,
-  listFriends,
+  getGroupSummary,
   saveContactGroup,
   type ContactGroup,
-  type Friend,
 } from '@/api/social';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { navigateTo } from '@/utils/navigate';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 
-const friends = ref<Friend[]>([]);
 const list = ref<ContactGroup[]>([]);
+const ungroupedCount = ref(0);
 const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
 
@@ -110,42 +112,21 @@ const submitting = ref(false);
 /** 只做视觉焦点态：小程序 input 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
-/**
- * 组内好友数与未分组人数按已加载的好友全量统计：
- * `/groups` 不返回 friendCount，好友页改走分页后也只有这里能拿到完整名单。
- */
-const countByGroup = computed(() => {
-  const counts = new Map<string, number>();
-  friends.value.forEach((friend) => {
-    if (friend.groupId) {
-      counts.set(friend.groupId, (counts.get(friend.groupId) ?? 0) + 1);
-    }
-  });
-
-  return counts;
-});
-
-const ungroupedCount = computed(() => {
-  const known = new Set(list.value.map((group) => group.id));
-
-  return friends.value.filter((friend) => !friend.groupId || !known.has(friend.groupId)).length;
-});
-
-function friendCount(groupId: string): number {
-  return countByGroup.value.get(groupId) ?? 0;
-}
-
 async function loadAll(): Promise<void> {
   state.value = 'loading';
   try {
-    const [groups, rows] = await Promise.all([listContactGroups(), listFriends()]);
-    list.value = groups;
-    friends.value = rows;
-    state.value = groups.length ? 'ready' : 'empty';
+    const summary = await getGroupSummary();
+    list.value = summary.groups;
+    ungroupedCount.value = summary.ungroupedCount;
+    state.value = summary.groups.length ? 'ready' : 'empty';
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
   }
+}
+
+function toUngrouped(): void {
+  navigateTo('/pages/social/friends?group=ungrouped');
 }
 
 function openEditor(group: ContactGroup | null): void {
@@ -194,10 +175,9 @@ async function submit(): Promise<void> {
 }
 
 async function remove(group: ContactGroup): Promise<void> {
-  const count = friendCount(group.id);
   const accepted = await showConfirm(
-    count
-      ? `删除「${group.name}」后，组内 ${count} 位好友会变成未分组，好友关系不受影响。`
+    group.friendCount
+      ? `删除「${group.name}」后，组内 ${group.friendCount} 位好友会变成未分组，好友关系不受影响。`
       : `删除「${group.name}」后无法恢复。`,
     '删除分组'
   );
@@ -257,11 +237,19 @@ onShow(() => {
     color: $hui-color-primary-text;
   }
 
+  /* 这一行可点到好友页的未分组档位，所以取强调文字色而不是次要灰 */
   &__stat {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     padding: $hui-spacing-base $hui-gap-page-x 0;
     font-size: $hui-font-size-xs;
-    color: $hui-text-color-secondary;
+    color: $hui-color-primary-text;
+  }
+
+  &__stat-icon {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
   }
 
   &__list {

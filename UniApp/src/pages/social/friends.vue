@@ -12,6 +12,7 @@
             @tap="selectGroup(filter.key)"
           >
             <text>{{ filter.name }}</text>
+            <text v-if="filter.count !== undefined" class="group-bar__count">{{ filter.count }}</text>
           </view>
 
           <view class="hui-chip is-pill is-outline group-bar__item" hover-class="hui-press" @tap="toGroups">
@@ -30,8 +31,8 @@
     <state-block
       :state="state"
       :error-text="errorText"
-      :empty-text="activeGroupId ? `${activeGroupName}里还没有好友` : '还没有好友'"
-      :empty-hint="activeGroupId ? '在好友的「更多」里可以设置分组' : '在发现页向认识的人发起好友申请'"
+      :empty-text="emptyText"
+      :empty-hint="emptyHint"
       @retry="reload"
     >
       <view class="friends__list">
@@ -108,12 +109,12 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
+import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { createPrivate } from '@/api/chat';
 import {
   blockUser,
   deleteFriend,
-  listContactGroups,
+  getGroupSummary,
   listFriendsPage,
   updateFriend,
   type ContactGroup,
@@ -128,9 +129,13 @@ import { promptText, showConfirm, showToast, toastError } from '@/utils/ui';
 const OPTION_ROWS_BEFORE_SCROLL = 6;
 const OPTION_ROW_HEIGHT = 96;
 
+/** 未分组不是一个分组 ID，用固定档位值表示，避免和真实 Guid 撞车。 */
+const UNGROUPED_KEY = 'ungrouped';
+
 const users = useUsersStore();
 
 const groups = ref<ContactGroup[]>([]);
+const ungroupedCount = ref(0);
 const activeGroupId = ref('');
 const busy = ref(false);
 
@@ -139,10 +144,12 @@ const sheetMode = ref<'actions' | 'group'>('actions');
 
 const { items, state, errorText, loadingMore, finished, totalCount, load, loadMore } = usePagedList(
   async (pageIndex, pageSize) => {
+    const isUngrouped = activeGroupId.value === UNGROUPED_KEY;
     const result = await listFriendsPage({
       pageIndex,
       pageSize,
-      groupId: activeGroupId.value || undefined,
+      groupId: !isUngrouped && activeGroupId.value ? activeGroupId.value : undefined,
+      ungrouped: isUngrouped || undefined,
     });
 
     seedUsers(result.items);
@@ -152,14 +159,31 @@ const { items, state, errorText, loadingMore, finished, totalCount, load, loadMo
 
 const groupNameMap = computed(() => new Map(groups.value.map((group) => [group.id, group.name])));
 
-/** 筛选档位一律走服务端 groupId：没有 groupCount 接口，组内人数只在分组管理页按全量统计。 */
+/** 筛选档位一律走服务端：分组传 groupId、未分组传 ungrouped，人数取 groups/summary 的内联计数。 */
 const groupFilters = computed(() => [
-  { key: '', name: '全部' },
-  ...groups.value.map((group) => ({ key: group.id, name: group.name })),
+  { key: '', name: '全部', count: undefined as number | undefined },
+  { key: UNGROUPED_KEY, name: '未分组', count: ungroupedCount.value },
+  ...groups.value.map((group) => ({ key: group.id, name: group.name, count: group.friendCount })),
 ]);
 
-const activeGroupName = computed(() =>
-  activeGroupId.value ? groupNameMap.value.get(activeGroupId.value) ?? '分组' : '全部好友'
+const activeGroupName = computed(() => {
+  if (activeGroupId.value === UNGROUPED_KEY) {
+    return '未分组';
+  }
+
+  return activeGroupId.value ? groupNameMap.value.get(activeGroupId.value) ?? '分组' : '全部好友';
+});
+
+const emptyText = computed(() => {
+  if (!activeGroupId.value) {
+    return '还没有好友';
+  }
+
+  return activeGroupId.value === UNGROUPED_KEY ? '好友都已经分组' : `${activeGroupName.value}里还没有好友`;
+});
+
+const emptyHint = computed(() =>
+  activeGroupId.value ? '在好友的「更多」里可以设置分组' : '在发现页向认识的人发起好友申请'
 );
 
 const groupOptions = computed(() => [
@@ -194,9 +218,11 @@ function seedUsers(friends: Friend[]): void {
 
 async function loadGroups(): Promise<void> {
   try {
-    groups.value = await listContactGroups();
+    const summary = await getGroupSummary();
+    groups.value = summary.groups;
+    ungroupedCount.value = summary.ungroupedCount;
   } catch {
-    /* 分组只影响标签显示，失败不阻断好友列表 */
+    /* 分组只影响筛选条与标签显示，失败不阻断好友列表 */
   }
 }
 
@@ -204,7 +230,7 @@ async function reload(): Promise<void> {
   await loadGroups();
 
   // 分组可能在管理页被删除，选中的档位不存在时退回全部，避免列表恒空。
-  if (activeGroupId.value && !groupNameMap.value.has(activeGroupId.value)) {
+  if (activeGroupId.value && activeGroupId.value !== UNGROUPED_KEY && !groupNameMap.value.has(activeGroupId.value)) {
     activeGroupId.value = '';
   }
 
@@ -348,6 +374,13 @@ async function block(friend: Friend): Promise<void> {
 
 let loaded = false;
 
+/** 分组管理页的「N 位好友还没有分组」直接带档位进来。 */
+onLoad((query) => {
+  if (query?.group === 'ungrouped') {
+    activeGroupId.value = UNGROUPED_KEY;
+  }
+});
+
 onShow(() => {
   if (!loaded) {
     loaded = true;
@@ -445,6 +478,12 @@ onReachBottom(() => {
   /* 入口项与筛选项同排，用 is-outline 描边 + 图标区分，避免被当成筛选误点 */
   &__entry-icon {
     margin-right: $hui-spacing-xs;
+  }
+
+  /* 人数跟随档位文字取色，选中态是粉底白字，不能写成灰色 */
+  &__count {
+    margin-left: $hui-spacing-xs;
+    font-weight: $hui-font-weight-medium;
   }
 }
 

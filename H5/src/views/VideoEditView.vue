@@ -29,6 +29,9 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const coverItems = ref<UploaderFileListItem[]>([]);
 let previewUrl = '';
 
+/** 对齐 Core 的 Storage:Ftp:MaxFileSizeMb 默认 200MB；传输层 210MB 只是余量，超业务上限服务端仍会拒 */
+const MAX_VIDEO_MB = 200;
+
 onMounted(async () => {
   if (!videoId) {
     return;
@@ -67,6 +70,11 @@ onBeforeUnmount(() => {
 async function onFileChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) {
+    return;
+  }
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+    showToast(`视频超过 ${MAX_VIDEO_MB}MB，请压缩后再投稿`);
+    (event.target as HTMLInputElement).value = '';
     return;
   }
   uploading.value = true;
@@ -211,6 +219,7 @@ async function save(status: number) {
         <p class="write-hint">
           {{ durationSeconds ? `时长 ${formatDuration(durationSeconds)}` : '时长从文件元数据自动读取' }}
           <span v-if="loading"> · 视频信息读取中…</span>
+          <span v-else> · 单个文件不超过 {{ MAX_VIDEO_MB }}MB</span>
         </p>
       </div>
 

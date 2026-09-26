@@ -17,7 +17,13 @@ const visibilityLabel = computed(() => {
 <template>
   <router-link class="post-card card" :to="{ name: 'feed-detail', params: { id: post.id } }">
     <div class="post-head">
-      <AuthorLine :user-id="post.userId" :created-at="post.createdAt" :link="false" />
+      <AuthorLine
+        :user-id="post.userId"
+        :name="post.authorName"
+        :avatar="post.authorAvatar"
+        :created-at="post.createdAt"
+        :link="false"
+      />
       <span v-if="visibilityLabel" class="chip post-visibility">{{ visibilityLabel }}</span>
     </div>
     <p class="post-content">{{ post.content }}</p>

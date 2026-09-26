@@ -19,7 +19,6 @@ import VideoCard from '@/components/VideoCard.vue';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
-import { useAuthorStore } from '@/stores/authors';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
 import type { FollowStateDto } from '@/types/social';
@@ -31,7 +30,6 @@ const route = useRoute();
 const router = useRouter();
 const requireLogin = useRequireLogin();
 const auth = useAuthStore();
-const authors = useAuthorStore();
 
 const userId = route.params.userId as string;
 /** 老项目 space 的页签含博客与动态；我的页面的入口用 ?tab= 深链 */
@@ -49,8 +47,10 @@ const followBusy = ref(false);
 const chatBusy = ref(false);
 
 const isMe = computed(() => auth.userId === userId);
-const author = computed(() => authors.pick(userId));
-const displayName = computed(() => author.value?.nickname || author.value?.account || '社区用户');
+/** 公开资料是主页唯一的作者来源，匿名也能读，不再打批量用户接口 */
+const displayName = computed(
+  () => publicProfile.value?.nickname || publicProfile.value?.account || '社区用户',
+);
 
 /** 老项目 space 首页有三级关注文案：互相关注 / 已关注 / 被关注 / 关注 */
 const following = computed(() => followState.value?.isFollowing ?? false);
@@ -96,23 +96,7 @@ const videos = usePagedList<VideoDto>((pageIndex, pageSize) =>
   videoApi.getVideos({ pageIndex, pageSize, authorId: userId }),
 );
 
-/** 主题、博客、视频接口只给 userId，作者昵称头像要靠批量用户接口补齐 */
-watch(
-  () => [topics.items.value, blogs.items.value, videos.items.value] as const,
-  ([topicList, blogList, videoList]) => {
-    void authors
-      .ensure([
-        ...topicList.map((topic) => topic.authorId),
-        ...blogList.map((post) => post.authorId),
-        ...videoList.map((video) => video.authorId),
-      ])
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
-
 onMounted(async () => {
-  void authors.ensure([userId]).catch(() => undefined);
   void userApi.getPublicProfile(userId).then((data) => {
     publicProfile.value = data;
   });
@@ -195,9 +179,9 @@ function openProfileEdit() {
 
     <UserHomeHeader
       :display-name="displayName"
-      :account="author?.account ?? ''"
+      :account="publicProfile?.account ?? ''"
       :user-id="userId"
-      :avatar="author?.avatar ?? ''"
+      :avatar="publicProfile?.avatar ?? ''"
       :following-count="stats?.followingCount ?? null"
       :follower-count="stats?.followerCount ?? null"
       :post-count="posts.loaded.value ? posts.totalCount.value : null"
@@ -272,7 +256,13 @@ function openProfileEdit() {
                 :to="{ name: 'topic-detail', params: { id: topic.id } }"
               >
                 <h2 class="user-topic-title">{{ topic.title }}</h2>
-                <AuthorLine :user-id="topic.authorId" :created-at="topic.createdAt" :link="false" />
+                <AuthorLine
+                  :user-id="topic.authorId"
+                  :name="topic.authorName"
+                  :avatar="topic.authorAvatar"
+                  :created-at="topic.createdAt"
+                  :link="false"
+                />
               </router-link>
             </van-list>
           </StateBlock>

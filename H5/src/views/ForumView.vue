@@ -6,13 +6,11 @@ import * as forumApi from '@/api/modules/forum';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
-import { useAuthorStore } from '@/stores/authors';
 import type { ForumTopicDto } from '@/types/forum';
 import { formatTime } from '@/utils/format';
 import { flattenBoards, type BoardOption } from '@/utils/forum';
 
 const router = useRouter();
-const authors = useAuthorStore();
 
 const boards = ref<BoardOption[]>([]);
 const activeBoard = ref('');
@@ -46,16 +44,6 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
       isEssence: essenceOnly.value ? true : undefined,
     }),
   );
-
-watch(
-  items,
-  (topics) => {
-    void authors
-      .ensure(topics.map((topic) => topic.authorId))
-      .catch(() => undefined);
-  },
-  { deep: true },
-);
 
 watch([activeBoard, sort, essenceOnly], () => void reload());
 
@@ -168,7 +156,12 @@ function goPublish() {
               :to="{ name: 'topic-detail', params: { id: topic.id } }"
             >
               <div class="topic-user">
-                <AuthorLine :user-id="topic.authorId" :link="false" />
+                <AuthorLine
+                  :user-id="topic.authorId"
+                  :name="topic.authorName"
+                  :avatar="topic.authorAvatar"
+                  :link="false"
+                />
                 <template v-if="topic.isTop || topic.isEssence">
                   <span v-if="topic.isTop" class="chip chip--accent topic-flag">置顶</span>
                   <span v-if="topic.isEssence" class="chip chip--accent topic-flag">精华</span>

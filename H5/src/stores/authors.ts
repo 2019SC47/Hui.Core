@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import * as userApi from '@/api/modules/user';
 import type { UserBriefDto } from '@/types/user';
 
-/** Core 的帖子 / 主题接口只返回 userId，作者昵称头像统一走批量接口缓存 */
+/** 评论 / 回复 / 聊天消息这类只回 userId 的接口，作者昵称头像统一走批量接口缓存 */
 const BATCH_LIMIT = 100;
 
 export const useAuthorStore = defineStore('authors', {

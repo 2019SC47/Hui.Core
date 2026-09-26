@@ -5,9 +5,15 @@ import type { VideoDto } from '@/types/video';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
 import AuthorLine from './AuthorLine.vue';
 
-const props = defineProps<{ video: VideoDto }>();
+const props = withDefaults(
+  defineProps<{ video: VideoDto; collectedAt?: string }>(),
+  { collectedAt: '' },
+);
 
-const timeText = computed(() => formatTime(props.video.publishedAt));
+/** 收藏页签传收藏时间，其余列表显示发布时间 */
+const timeText = computed(() =>
+  formatTime(props.collectedAt || props.video.publishedAt),
+);
 const durationText = computed(() => formatDuration(props.video.durationSeconds));
 /** Core 的 status 只有作者本人能看到非 1，「我的视频」列表必须区分草稿与下架 */
 const statusLabel = computed(() => {
@@ -31,7 +37,7 @@ const statusLabel = computed(() => {
     <div class="video-body">
       <h2 class="video-title">{{ video.title }}</h2>
       <div class="video-foot">
-        <AuthorLine :user-id="video.authorId" :link="false" />
+        <AuthorLine :user-id="video.authorId" :name="video.authorName" :avatar="video.authorAvatar" :link="false" />
         <span class="video-time">{{ timeText }}</span>
       </div>
       <div class="video-metrics">

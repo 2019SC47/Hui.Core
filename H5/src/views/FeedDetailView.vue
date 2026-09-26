@@ -27,6 +27,7 @@ const error = ref(false);
 const draft = ref('');
 const submitting = ref(false);
 const liking = ref(false);
+const favoriting = ref(false);
 
 const isMine = ref(false);
 
@@ -69,7 +70,6 @@ async function load() {
   try {
     post.value = await spaceApi.getPost(postId);
     isMine.value = post.value.userId === auth.userId;
-    void authors.ensure([post.value.userId]).catch(() => undefined);
     await reloadComments();
   } catch {
     error.value = true;
@@ -121,6 +121,21 @@ async function toggleLike() {
   }
 }
 
+/** Core 的收藏计数不在动态 DTO 里，只翻转图标状态，不显示总数 */
+async function toggleFavorite() {
+  if (!post.value || favoriting.value || !requireLogin()) {
+    return;
+  }
+  favoriting.value = true;
+  try {
+    const result = await spaceApi.toggleFavorite(postId);
+    post.value.favorited = result.active;
+    showToast(result.active ? '已收藏' : '已取消收藏');
+  } finally {
+    favoriting.value = false;
+  }
+}
+
 async function removePost() {
   try {
     await showConfirmDialog({ title: '删除动态', message: '删除后不可恢复。' });
@@ -158,7 +173,12 @@ async function removeComment(comment: SpaceCommentDto) {
       <article v-if="post" class="detail-body">
         <header class="detail-card card">
           <div class="detail-head">
-            <AuthorLine :user-id="post.userId" :created-at="post.createdAt" />
+            <AuthorLine
+              :user-id="post.userId"
+              :name="post.authorName"
+              :avatar="post.authorAvatar"
+              :created-at="post.createdAt"
+            />
             <span v-if="visibilityLabel" class="chip detail-visibility">{{ visibilityLabel }}</span>
           </div>
           <p class="detail-content">{{ post.content }}</p>
@@ -242,6 +262,15 @@ async function removeComment(comment: SpaceCommentDto) {
       <button class="detail-like" :class="{ 'detail-like--on': post.liked }" type="button" @click="toggleLike">
         <van-icon :name="post.liked ? 'like' : 'like-o'" size="20" />
         <span class="num">{{ post.likeCount }}</span>
+      </button>
+      <button
+        class="detail-like"
+        :class="{ 'detail-like--on': post.favorited }"
+        type="button"
+        :aria-label="post.favorited ? '取消收藏' : '收藏'"
+        @click="toggleFavorite"
+      >
+        <van-icon :name="post.favorited ? 'star' : 'star-o'" size="20" />
       </button>
       <van-button class="detail-send" round type="primary" :loading="submitting" @click="submitComment">
         发送

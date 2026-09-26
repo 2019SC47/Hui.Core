@@ -23,6 +23,6 @@ const tabsStore = useTabsStore()
   overflow-y: auto;
   padding: 16px;
   position: relative;
-  background-color: #f3f4f6;
+  background-color: var(--el-bg-color-page);
 }
 </style>

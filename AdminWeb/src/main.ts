@@ -12,6 +12,7 @@ import { setupDirectives } from './directives'
 import { useAppStore } from './stores/app'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
+import GridColumnSetting from '@/components/common/GridColumnSetting.vue'
 
 import 'normalize.css'
 import '@/assets/iconfont/iconfont.css'
@@ -35,9 +36,10 @@ app.use(router)
 
 setupDirectives(app)
 
-// 统一 Empty / Error 状态组件，供各业务页直接使用
+// 统一 Empty / Error / GridColumnSetting 全局公共组件
 app.component('EmptyState', EmptyState)
 app.component('ErrorState', ErrorState)
+app.component('GridColumnSetting', GridColumnSetting)
 
 app.use(ElementPlus)
 

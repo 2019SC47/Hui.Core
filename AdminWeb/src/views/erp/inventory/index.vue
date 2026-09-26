@@ -1,7 +1,7 @@
 <template>
   <div class="inventory-manage-container">
     <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="物资分类">
           <el-select v-model="queryParam.category" placeholder="全部类别" clearable style="width: 140px" @change="loadData">
@@ -32,16 +32,24 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
+    <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="toolbar-title">
           <span class="main-title">物资资产与库存台账 (ERP Store)</span>
           <span class="sub-title">生产原材料、重型制造装备与核心备件出入库台账，支持安全库存水位动态预警</span>
         </div>
         <div class="toolbar-actions">
+          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+            导出台账
+          </el-button>
+          <GridColumnSetting
+            grid-key="erp-inventory"
+            :columns="columns"
+            @change="columns = $event"
+          />
           <el-button type="primary" :icon="Plus" @click="handleCreate">
             入库登记新物资
           </el-button>
@@ -55,46 +63,92 @@
         border
         style="width: 100%"
       >
-        <el-table-column prop="materialCode" label="物资编码" width="150" align="center">
+        <el-table-column
+          v-if="isColVisible('materialCode')"
+          prop="materialCode"
+          label="物资编码"
+          width="150"
+          align="center"
+        >
           <template #default="{ row }">
-            <code class="font-mono text-sm font-semibold">{{ row.materialCode }}</code>
+            <code class="font-mono text-sm font-semibold">{{ (row as any).materialCode }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="物资与设备名称" min-width="220" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('name')"
+          prop="name"
+          label="物资与设备名称"
+          min-width="220"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <span class="font-medium text-gray-900">{{ row.name }}</span>
+            <span class="font-medium">{{ (row as any).name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="spec" label="规格型号" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="category" label="分类" width="120" align="center">
+        <el-table-column
+          v-if="isColVisible('spec')"
+          prop="spec"
+          label="规格型号"
+          min-width="180"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="isColVisible('category')"
+          prop="category"
+          label="分类"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="getCategoryTag(row.category)">
-              {{ getCategoryLabel(row.category) }}
+            <el-tag size="small" :type="getCategoryTag((row as any).category)">
+              {{ getCategoryLabel((row as any).category) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="实物库存量" width="160" align="center">
+        <el-table-column
+          v-if="isColVisible('quantity')"
+          label="实物库存量"
+          width="160"
+          align="center"
+        >
           <template #default="{ row }">
             <div class="stock-cell">
-              <span class="stock-qty">{{ row.quantity }}</span>
-              <span class="stock-unit text-xs text-gray-500">{{ row.unit }}</span>
-              <el-tag size="small" :type="getStatusTag(row.stockStatus)" class="ml-1">
-                {{ getStatusLabel(row.stockStatus) }}
+              <span class="stock-qty">{{ (row as any).quantity }}</span>
+              <span class="stock-unit text-xs">{{ (row as any).unit }}</span>
+              <el-tag size="small" :type="getStatusTag((row as any).stockStatus)" class="ml-1">
+                {{ getStatusLabel((row as any).stockStatus) }}
               </el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="minSafetyStock" label="安全警戒线下限" width="130" align="center">
+        <el-table-column
+          v-if="isColVisible('minSafetyStock')"
+          prop="minSafetyStock"
+          label="安全警戒线下限"
+          width="130"
+          align="center"
+        >
           <template #default="{ row }">
-            <span class="text-xs text-gray-600 font-mono">{{ row.minSafetyStock }} {{ row.unit }}</span>
+            <span class="text-xs font-mono">{{ (row as any).minSafetyStock }} {{ (row as any).unit }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="库位坐标" min-width="170" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('location')"
+          label="库位坐标"
+          min-width="170"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <span class="text-xs">{{ row.warehouseCode }} · {{ row.locationCode }}</span>
+            <span class="text-xs">{{ (row as any).warehouseCode }} · {{ (row as any).locationCode }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" width="160" align="center" />
+        <el-table-column
+          v-if="isColVisible('updatedAt')"
+          prop="updatedAt"
+          label="更新时间"
+          width="160"
+          align="center"
+        />
         <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
@@ -105,6 +159,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无库存物资台账数据" />
+        </template>
       </el-table>
 
       <!-- 分页栏 -->
@@ -119,7 +177,7 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 弹窗：出入库 / 盘点登记 -->
     <el-dialog
@@ -182,7 +240,7 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="库位坐标" prop="locationCode">
-              <el-input v-model="formData.locationCode" placeholder="如: LOC-A-12" />
+              <el-input v-model="formData.locationCode" placeholder="如: LOC-A-01" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -197,7 +255,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Plus, Search, Refresh } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getInventoriesApi,
@@ -207,11 +265,46 @@ import {
   type InventoryQueryRequest,
   type InventorySaveInput
 } from '@/api/inventory'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<InventoryItem[]>([])
 const total = ref(0)
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'materialCode', label: '物资编码', visible: true },
+  { prop: 'name', label: '物资与设备名称', visible: true },
+  { prop: 'spec', label: '规格型号', visible: true },
+  { prop: 'category', label: '分类', visible: true },
+  { prop: 'quantity', label: '实物库存量', visible: true },
+  { prop: 'minSafetyStock', label: '安全下限', visible: true },
+  { prop: 'location', label: '库位坐标', visible: true },
+  { prop: 'updatedAt', label: '更新时间', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
+function handleExport() {
+  exportToCsv(tableData.value, [
+    { label: '物资编码', prop: 'materialCode' },
+    { label: '物资名称', prop: 'name' },
+    { label: '规格型号', prop: 'spec' },
+    { label: '分类', prop: 'category', formatter: row => getCategoryLabel(row.category) },
+    { label: '实物库存量', prop: 'quantity', formatter: row => `${row.quantity} ${row.unit}` },
+    { label: '安全库存下限', prop: 'minSafetyStock', formatter: row => `${row.minSafetyStock} ${row.unit}` },
+    { label: '库存状态', prop: 'stockStatus', formatter: row => getStatusLabel(row.stockStatus) },
+    { label: '仓库编码', prop: 'warehouseCode' },
+    { label: '库位编码', prop: 'locationCode' },
+    { label: '更新时间', prop: 'updatedAt' }
+  ], 'ERP物资资产与库存台账')
+  ElMessage.success('库存台账已成功导出！')
+}
 
 const queryParam = reactive<InventoryQueryRequest>({
   pageIndex: 1,
@@ -302,11 +395,13 @@ function getStatusLabel(status: string): string {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getInventoriesApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false
@@ -389,65 +484,69 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .inventory-manage-container {
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
+  gap: 14px;
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
+  .search-card {
+    :deep(.el-card__body) {
+      padding-bottom: 2px;
+    }
+  }
 
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
+  .table-card {
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
 
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+      .toolbar-title {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
 
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
+        .main-title {
+          font-size: 15px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+        }
 
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
+        .sub-title {
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+        }
+      }
 
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
-}
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+    }
 
-.stock-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
+    .stock-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
 
-.stock-qty {
-  font-weight: 700;
-  font-family: monospace;
-}
+      .stock-qty {
+        font-weight: 700;
+        font-family: monospace;
+      }
 
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
+      .stock-unit {
+        color: var(--el-text-color-secondary);
+      }
+    }
+
+    .pagination-wrapper {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+  }
 }
 </style>

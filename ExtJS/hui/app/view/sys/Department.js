@@ -456,7 +456,7 @@ Ext.define('Hui.view.sys.Department', {
             });
         }
 
-        m_grid.on('beforeedit', function (context) {
+        m_grid.on('beforeedit', function (editor, context) {
             if (context.column.dataIndex === 'parentId') {
                 fillParentCandidates(context.record);
             }

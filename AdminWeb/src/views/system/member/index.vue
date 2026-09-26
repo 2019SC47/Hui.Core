@@ -31,26 +31,45 @@
           <span class="table-title">会员中心与资产权益治理</span>
           <el-tag size="small" type="success" effect="plain">积分/余额账户与超级会员权限</el-tag>
         </div>
+        <div class="right-actions">
+          <el-button :icon="Download" :disabled="!memberList.length" @click="handleExport">
+            导出数据
+          </el-button>
+          <GridColumnSetting
+            grid-key="system-member"
+            :columns="columns"
+            @change="columns = $event"
+          />
+        </div>
       </div>
 
       <el-table v-loading="loading" :data="memberList" border stripe style="width: 100%;">
-        <el-table-column label="会员信息" min-width="190">
+        <el-table-column
+          v-if="isColVisible('memberInfo')"
+          label="会员信息"
+          min-width="190"
+        >
           <template #default="{ row }">
             <div class="member-user-cell">
-              <el-avatar :size="36" :src="row.avatar" />
+              <el-avatar :size="36" :src="(row as any).avatar" />
               <div class="member-user-info">
-                <span class="member-nick">{{ row.nickname || row.account }}</span>
-                <span class="member-acc">@{{ row.account }}</span>
+                <span class="member-nick">{{ (row as any).nickname || (row as any).account }}</span>
+                <span class="member-acc">@{{ (row as any).account }}</span>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="平台身份" width="130" align="center">
+        <el-table-column
+          v-if="isColVisible('platformRole')"
+          label="平台身份"
+          width="130"
+          align="center"
+        >
           <template #default="{ row }">
             <el-tooltip
-              v-if="row.isSuper"
-              :content="`超级会员到期：${row.superExpiresAt || '永久有效'}`"
+              v-if="(row as any).isSuper"
+              :content="`超级会员到期：${(row as any).superExpiresAt || '永久有效'}`"
               placement="top"
             >
               <el-tag size="small" type="danger" effect="dark" style="cursor: pointer;">
@@ -58,7 +77,7 @@
               </el-tag>
             </el-tooltip>
             <el-tag
-              v-else-if="row.level === 'vip' || row.memberType === 'Vip'"
+              v-else-if="(row as any).level === 'vip' || (row as any).memberType === 'Vip'"
               size="small"
               type="warning"
               effect="dark"
@@ -71,42 +90,62 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="账户资产" width="160">
+        <el-table-column
+          v-if="isColVisible('assets')"
+          label="账户资产"
+          width="160"
+        >
           <template #default="{ row }">
             <div class="asset-cell">
               <div class="asset-item balance">
                 <span class="label">余额:</span>
-                <span class="val">￥{{ (row.balance ?? 0).toFixed(2) }}</span>
+                <span class="val">￥{{ ((row as any).balance ?? 0).toFixed(2) }}</span>
               </div>
               <div class="asset-item points">
                 <span class="label">积分:</span>
-                <span class="val">{{ row.points ?? 0 }} pts</span>
+                <span class="val">{{ (row as any).points ?? 0 }} pts</span>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="成长等级 (Level)" width="150" align="center">
+        <el-table-column
+          v-if="isColVisible('growth')"
+          label="成长等级 (Level)"
+          width="150"
+          align="center"
+        >
           <template #default="{ row }">
             <div class="level-cell">
-              <el-tag size="small" type="primary" effect="plain">Lv.{{ row.growthLevel }}</el-tag>
-              <span class="exp-text">{{ row.experience }} 经验</span>
+              <el-tag size="small" type="primary" effect="plain">Lv.{{ (row as any).growthLevel }}</el-tag>
+              <span class="exp-text">{{ (row as any).experience }} 经验</span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="签到统计" width="140" align="center">
+        <el-table-column
+          v-if="isColVisible('checkin')"
+          label="签到统计"
+          width="140"
+          align="center"
+        >
           <template #default="{ row }">
             <div class="checkin-cell">
-              <span>累计 <strong>{{ row.totalCheckinCount || row.checkinDays || 0 }}</strong> 天</span>
-              <span class="sub-text">连签 {{ row.continuousCheckinDays || 0 }} 天</span>
+              <span>累计 <strong>{{ (row as any).totalCheckinCount || (row as any).checkinDays || 0 }}</strong> 天</span>
+              <span class="sub-text">连签 {{ (row as any).continuousCheckinDays || 0 }} 天</span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="lastCheckinAt" label="最后签到" width="160" align="center">
+        <el-table-column
+          v-if="isColVisible('lastCheckin')"
+          prop="lastCheckinAt"
+          label="最后签到"
+          width="160"
+          align="center"
+        >
           <template #default="{ row }">
-            <span class="time-text">{{ row.lastCheckinAt || row.lastCheckinDate || '无记录' }}</span>
+            <span class="time-text">{{ (row as any).lastCheckinAt || (row as any).lastCheckinDate || '无记录' }}</span>
           </template>
         </el-table-column>
 
@@ -233,7 +272,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getMemberListApi,
@@ -244,12 +283,47 @@ import {
   type MemberListItem,
   type MemberQueryRequest
 } from '@/api/member'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
 const memberList = ref<MemberListItem[]>([])
 const totalCount = ref(0)
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'memberInfo', label: '会员信息', visible: true },
+  { prop: 'platformRole', label: '平台身份', visible: true },
+  { prop: 'assets', label: '账户资产', visible: true },
+  { prop: 'growth', label: '成长等级', visible: true },
+  { prop: 'checkin', label: '签到统计', visible: true },
+  { prop: 'lastCheckin', label: '最后签到', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
+function handleExport() {
+  exportToCsv(memberList.value, [
+    { label: '会员账号', prop: 'account' },
+    { label: '用户昵称', prop: 'nickname' },
+    {
+      label: '会员级别',
+      prop: 'level',
+      formatter: row => row.isSuper ? 'SVIP超级会员' : (row.level === 'vip' ? 'VIP会员' : '普通用户')
+    },
+    { label: '账户余额', prop: 'balance', formatter: row => `￥${(row.balance ?? 0).toFixed(2)}` },
+    { label: '成长积分', prop: 'points' },
+    { label: '成长等级', prop: 'growthLevel', formatter: row => `Lv.${row.growthLevel ?? 1}` },
+    { label: '当前经验', prop: 'experience' },
+    { label: '总签到天数', prop: 'totalCheckinCount' },
+    { label: '最后签到时间', prop: 'lastCheckinAt' }
+  ], '会员资产与权益明细')
+  ElMessage.success('会员数据已成功导出！')
+}
 
 const queryForm = reactive<MemberQueryRequest>({
   keyword: '',
@@ -451,6 +525,12 @@ onMounted(() => {
           color: var(--el-text-color-primary);
         }
       }
+
+      .right-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
     }
 
     .member-user-cell {
@@ -538,4 +618,3 @@ onMounted(() => {
   }
 }
 </style>
-

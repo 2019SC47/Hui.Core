@@ -112,6 +112,16 @@ public sealed class AddChatMemberInput
     public Guid UserId { get; set; }
 }
 
+public sealed class AddChatMembersInput
+{
+    public List<Guid> UserIds { get; set; } = [];
+}
+
+public sealed class UpdateChatMemberNicknameInput
+{
+    public string? Nickname { get; set; }
+}
+
 public sealed class SendChatMessageInput
 {
     public string MessageType { get; set; } = ChatMessageTypes.Text;

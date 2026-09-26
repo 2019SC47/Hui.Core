@@ -468,7 +468,8 @@ function upsertDepartment(body) {
     if (!code || !name) return 'EMPTY';
     const org = orgs.find((x) => x.id === body.orgId);
     if (!org || !org.enabled) return 'NO_ORG';
-    if (parentId === body.id) return 'SELF_PARENT';
+    // 新建时 body.id 是 null，不先判空会把 null === null 当成"自己当自己父级"
+    if (body.id && parentId === body.id) return 'SELF_PARENT';
     if (parentId) {
         const parent = departments.find((x) => x.id === parentId);
         if (!parent || parent.orgId !== body.orgId) return 'BAD_PARENT';

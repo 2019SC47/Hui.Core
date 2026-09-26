@@ -296,7 +296,7 @@ Ext.define('Hui.view.sys.Dict', {
 
         function buildTypePayload(record) {
             return {
-                id: record.get('id') || null,
+                id: Hui.util.GridCrud.idOf(record),
                 code: (record.get('code') || '').trim(),
                 name: (record.get('name') || '').trim(),
                 description: (record.get('description') || '').trim() || null,
@@ -307,7 +307,7 @@ Ext.define('Hui.view.sys.Dict', {
 
         function buildItemPayload(record) {
             return {
-                id: record.get('id') || null,
+                id: Hui.util.GridCrud.idOf(record),
                 typeId: currentType ? currentType.id : record.get('typeId'),
                 key: (record.get('key') || '').trim(),
                 value: (record.get('value') || '').trim(),
@@ -385,7 +385,7 @@ Ext.define('Hui.view.sys.Dict', {
 
         // 主子表关联：选中字典才拉明细，未保存的新行不参与联动
         m_grid.on('selectionchange', function (selModel, selected) {
-            var id = selected.length ? selected[0].get('id') : null;
+            var id = selected.length ? Hui.util.GridCrud.idOf(selected[0]) : null;
 
             currentType = id ? findType(id) : null;
             LoadItems(id);

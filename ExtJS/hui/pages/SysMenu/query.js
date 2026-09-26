@@ -201,7 +201,7 @@ var SysMenu_Query = function (tabConfig) {
 
     function buildPayload(record) {
         return {
-            id: record.get('id') || null,
+            id: Hui.util.GridCrud.idOf(record),
             parentId: record.get('parentId') || null,
             systemCode: systemCode,
             code: (record.get('code') || '').trim(),

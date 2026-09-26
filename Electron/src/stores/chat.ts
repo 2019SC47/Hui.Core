@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 
 import * as chatApi from '@/api/modules/chat';
 import * as hub from '@/api/chatHub';
+import * as storageApi from '@/api/modules/storage';
 import { onNotificationClicked, setTrayBadge, showNotification } from '@/platform/desktop';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
@@ -24,6 +25,12 @@ interface ChatState {
   messagesError: string;
   connected: boolean;
   sending: boolean;
+  /** 当前引用回复的原消息，发送成功后清空 */
+  replyTo: ChatMessageDto | null;
+  /** 图片 / 文件上传发送中 */
+  uploading: boolean;
+  /** 系统通知点击后要定位的会话 */
+  pendingFocusSessionId: string;
 }
 
 export const useChatStore = defineStore('chat', {
@@ -37,6 +44,9 @@ export const useChatStore = defineStore('chat', {
     messagesError: '',
     connected: false,
     sending: false,
+    replyTo: null,
+    uploading: false,
+    pendingFocusSessionId: '',
   }),
   getters: {
     unreadTotal: (state) => state.sessions.reduce((total, session) => total + session.unreadCount, 0),
@@ -101,6 +111,9 @@ export const useChatStore = defineStore('chat', {
       this.activeSessionId = '';
       this.sessionsError = '';
       this.messagesError = '';
+      this.replyTo = null;
+      this.uploading = false;
+      this.pendingFocusSessionId = '';
       await setTrayBadge(0);
     },
     /** 打开会话：清未读 → 加入 SignalR 组 → 拉历史消息 → 上报已读 */
@@ -110,6 +123,7 @@ export const useChatStore = defineStore('chat', {
         return;
       }
       this.activeSessionId = sessionId;
+      this.replyTo = null;
       session.unreadCount = 0;
       this.syncBadge();
       await this.connect();
@@ -156,10 +170,42 @@ export const useChatStore = defineStore('chat', {
       }
       this.sending = true;
       try {
-        const message = await chatApi.sendMessage(sessionId, { messageType: 'text', content: text });
+        const message = await chatApi.sendMessage(sessionId, {
+          messageType: 'text',
+          content: text,
+          replyMessageId: this.replyTo?.id ?? null,
+        });
         this.appendMessage(message);
+        this.replyTo = null;
       } finally {
         this.sending = false;
+      }
+    },
+    setReplyTo(message: ChatMessageDto) {
+      this.replyTo = message;
+    },
+    clearReplyTo() {
+      this.replyTo = null;
+    },
+    /** 图片 / 文件消息：先传 Storage 拿 contentUrl，再按 Chat 契约发送 */
+    async sendAttachment(file: File, messageType: 'image' | 'file') {
+      const sessionId = this.activeSessionId;
+      if (!sessionId || !file) {
+        return;
+      }
+      this.uploading = true;
+      try {
+        const stored = await storageApi.uploadFile(file, true);
+        const message = await chatApi.sendMessage(sessionId, {
+          messageType,
+          content: messageType === 'file' ? file.name : null,
+          fileUrl: stored.contentUrl,
+          replyMessageId: this.replyTo?.id ?? null,
+        });
+        this.appendMessage(message);
+        this.replyTo = null;
+      } finally {
+        this.uploading = false;
       }
     },
     /** HTTP 返回与 SignalR 推送会各来一次，按 Id 去重 */
@@ -216,16 +262,23 @@ export const useChatStore = defineStore('chat', {
       if (!app.notifications || document.hasFocus()) {
         return;
       }
+      // 记住来源会话，用户点击系统通知时直接定位到该会话
+      this.pendingFocusSessionId = message.sessionId;
       await showNotification({
         title: session?.name ?? '新消息',
         body: `${message.senderName ?? ''}：${previewMessage(message)}`.replace(/^：/, ''),
       });
     },
-    /** 点击系统通知后主进程已唤起窗口，这里把界面切到消息页 */
+    /** 点击系统通知后主进程已唤起窗口，这里切到消息页并打开来源会话 */
     async focusMessages() {
       const { default: router } = await import('@/router');
+      const sessionId = this.pendingFocusSessionId;
+      this.pendingFocusSessionId = '';
       if (router.currentRoute.value.name !== 'messages') {
         await router.push({ name: 'messages' });
+      }
+      if (sessionId) {
+        await this.openSession(sessionId);
       }
     },
   },

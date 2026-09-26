@@ -121,7 +121,8 @@ var upgradeScripts = new[]
     "033_forum_section_enhance.sql",
     "034_game_community.sql",
     "035_video.sql",
-    "036_video_admin_governance.sql"
+    "036_video_admin_governance.sql",
+    "037_podcast.sql"
 };
 
 var historyTableExists = false;

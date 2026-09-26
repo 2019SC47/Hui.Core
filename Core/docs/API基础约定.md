@@ -218,6 +218,22 @@ Video 第一版复用 Storage 保存公开视频文件和封面，不做服务�
 
 视频状态只保留 `draft / published / offline`，当前不引入“审核中 / 驳回”等审核流程状态。
 
+## Podcast 播客
+
+Podcast 使用“专辑 + 单集”模型。专辑不直接保存音频地址，音频 URL、时长和播放量属于单集。
+
+- `GET /api/v1/podcasts`：公开专辑分页，可按分类、关键词筛选。
+- `GET /api/v1/podcasts/{id}`：专辑详情。
+- `GET /api/v1/podcasts/{id}/episodes`：单集分页。
+- `POST /api/v1/podcasts/save`：创建或编辑自己的专辑。
+- `POST /api/v1/podcasts/{id}/episodes/save`：创建或编辑自己的单集。
+- `DELETE /api/v1/podcasts/{id}/episodes/{episodeId}`：删除自己的单集。
+- `POST /api/v1/podcasts/episodes/{id}/play`：增加单集播放量。
+- `POST /api/v1/podcasts/{id}/subscribe`：订阅 / 取消订阅。
+- `GET /api/v1/podcasts/subscriptions`：我的订阅。
+
+播客封面和单集音频继续复用 Storage，并分别维护 `file_relation(podcast)`、`file_relation(podcast-episode)`。第一版不做 RSS 抓取、音频转码和付费内容。
+
 ## Storage 业务关联
 
 头像、博客封面、动态图片保存时由对应业务服务自动维护 `file_relation`：

@@ -14,6 +14,7 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
+import { readClipboardImage } from '@/platform/desktop';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import type { ChatMessageDto, ChatSessionDto } from '@/types/chat';
@@ -25,6 +26,9 @@ const auth = useAuthStore();
 const keyword = ref('');
 const draft = ref('');
 const scrollRef = ref<{ setScrollTop: (top: number) => void } | null>(null);
+const imageInputRef = ref<HTMLInputElement | null>(null);
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const isDragging = ref(false);
 
 const filteredSessions = computed(() => {
   const text = keyword.value.trim().toLowerCase();
@@ -79,6 +83,102 @@ function handleEnter(event: KeyboardEvent) {
   if (event.shiftKey) return;
   event.preventDefault();
   void sendMessage();
+}
+
+async function sendAttachment(file: File, messageType: 'image' | 'file') {
+  if (chat.uploading) return;
+  try {
+    await chat.sendAttachment(file, messageType);
+    scrollToBottom();
+  } catch {
+    // http 层已弹出具体错误，这里只需避免未处理 rejection
+  }
+}
+
+function openImagePicker() {
+  imageInputRef.value?.click();
+}
+
+function openFilePicker() {
+  fileInputRef.value?.click();
+}
+
+function onImagePicked(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (file) void sendAttachment(file, 'image');
+}
+
+function onFilePicked(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (file) void sendAttachment(file, 'file');
+}
+
+function dataUrlToFile(dataUrl: string, filename: string): File | null {
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(dataUrl);
+  if (!match) return null;
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return new File([bytes], filename, { type: match[1] });
+}
+
+/** 输入框粘贴：优先取事件携带的图片，桌面端再兜底读系统剪贴板位图（截图工具） */
+async function handlePaste(event: ClipboardEvent) {
+  const pasted = Array.from(event.clipboardData?.files ?? []).find((file) =>
+    file.type.startsWith('image/'),
+  );
+  if (pasted) {
+    event.preventDefault();
+    await sendAttachment(pasted, 'image');
+    return;
+  }
+  const dataUrl = await readClipboardImage();
+  const file = dataUrl ? dataUrlToFile(dataUrl, 'clipboard-image.png') : null;
+  if (file) {
+    event.preventDefault();
+    await sendAttachment(file, 'image');
+  }
+}
+
+/** 聊天窗口拖拽：图片走 image 消息，其余按文件消息发送 */
+async function handleDrop(event: DragEvent) {
+  isDragging.value = false;
+  const files = Array.from(event.dataTransfer?.files ?? []);
+  if (!files.length) return;
+  for (const file of files) {
+    await sendAttachment(file, file.type.startsWith('image/') ? 'image' : 'file');
+  }
+}
+
+function senderLabel(message: ChatMessageDto): string {
+  return isMine(message) ? '我' : message.senderName ?? '用户';
+}
+
+function messagePreview(message: ChatMessageDto): string {
+  if (message.messageType === 'image') return '[图片]';
+  if (message.messageType === 'file') return `[文件] ${message.content ?? ''}`.trim();
+  return message.content ?? '';
+}
+
+function quotedMessage(message: ChatMessageDto): ChatMessageDto | null {
+  if (!message.replyMessageId) return null;
+  return chat.activeMessages.find((item) => item.id === message.replyMessageId) ?? null;
+}
+
+function quotedOwner(message: ChatMessageDto): string {
+  const quoted = quotedMessage(message);
+  return quoted ? senderLabel(quoted) : '原消息';
+}
+
+function quotedText(message: ChatMessageDto): string {
+  const quoted = quotedMessage(message);
+  return quoted ? messagePreview(quoted) : '原消息不在当前记录中';
 }
 
 watch(
@@ -153,7 +253,13 @@ watch(
     </aside>
 
     <!-- 右侧：现代化聊天主视窗 -->
-    <section class="chat-viewport">
+    <section
+      class="chat-viewport"
+      :class="{ 'drag-active': isDragging }"
+      @dragover.prevent="isDragging = true"
+      @dragleave="isDragging = false"
+      @drop.prevent="handleDrop"
+    >
       <template v-if="chat.activeSession">
         <!-- 沉浸式视窗标题头 -->
         <header class="chat-header glass-effect">
@@ -204,10 +310,22 @@ watch(
               <UserAvatar :name="message.senderName" :avatar="message.senderAvatar" :size="36" />
               <div class="message-bubble-wrapper">
                 <div class="message-header-info">
-                  <span class="sender-tag">{{ isMine(message) ? '我' : (message.senderName ?? '用户') }}</span>
+                  <span class="sender-tag">{{ senderLabel(message) }}</span>
                   <span class="time-tag">{{ formatDateTime(message.createdAt) }}</span>
+                  <button
+                    class="quote-btn"
+                    type="button"
+                    title="引用回复"
+                    @click="chat.setReplyTo(message)"
+                  >
+                    引用
+                  </button>
                 </div>
                 <div class="bubble-body">
+                  <div v-if="message.replyMessageId" class="quote-box">
+                    <span class="quote-owner">{{ quotedOwner(message) }}：</span>
+                    <span class="quote-text ellipsis-1">{{ quotedText(message) }}</span>
+                  </div>
                   <img v-if="message.messageType === 'image'" :src="message.fileUrl ?? ''" alt="图片" class="image-bubble" />
                   <span v-else-if="message.messageType === 'file'" class="file-bubble">
                     <el-icon :size="16"><Folder /></el-icon>
@@ -222,15 +340,39 @@ watch(
 
         <!-- 现代化快捷输入面板 -->
         <footer class="chat-compose-box">
+          <!-- 引用回复条 -->
+          <div v-if="chat.replyTo" class="reply-strip">
+            <span class="reply-label">引用 {{ senderLabel(chat.replyTo) }}：</span>
+            <span class="reply-preview ellipsis-1">{{ messagePreview(chat.replyTo) }}</span>
+            <button class="reply-close" type="button" title="取消引用" @click="chat.clearReplyTo()">
+              ✕
+            </button>
+          </div>
+
           <div class="compose-toolbar">
-            <button class="tool-btn" type="button" title="发送图片 (后续接入)">
+            <button
+              class="tool-btn"
+              type="button"
+              title="发送图片"
+              :disabled="chat.uploading"
+              @click="openImagePicker"
+            >
               <el-icon :size="16"><Picture /></el-icon>
             </button>
-            <button class="tool-btn" type="button" title="发送文件 (后续接入)">
+            <button
+              class="tool-btn"
+              type="button"
+              title="发送文件"
+              :disabled="chat.uploading"
+              @click="openFilePicker"
+            >
               <el-icon :size="16"><Folder /></el-icon>
             </button>
+            <input ref="imageInputRef" type="file" accept="image/*" hidden @change="onImagePicked" />
+            <input ref="fileInputRef" type="file" hidden @change="onFilePicked" />
             <span class="spacer" />
-            <span class="compose-hint">按 Enter 发送，Shift + Enter 换行</span>
+            <span v-if="chat.uploading" class="compose-hint">上传中…</span>
+            <span v-else class="compose-hint">Enter 发送 · Shift+Enter 换行 · 支持粘贴 / 拖拽图片与文件</span>
           </div>
 
           <div class="input-text-area">
@@ -240,11 +382,12 @@ watch(
               class="modern-textarea"
               placeholder="发送消息..."
               @keydown.enter="handleEnter"
+              @paste="handlePaste"
             />
             <button
               class="send-btn"
               type="button"
-              :disabled="!draft.trim() || chat.sending"
+              :disabled="!draft.trim() || chat.sending || chat.uploading"
               @click="sendMessage"
             >
               <el-icon :size="15"><Promotion /></el-icon>
@@ -417,6 +560,25 @@ watch(
   flex: 1;
   min-width: 0;
   background: var(--bg-panel);
+  position: relative;
+}
+
+/* 拖拽文件到聊天区的高亮反馈 */
+.chat-viewport.drag-active::after {
+  content: '松开发送到当前会话';
+  position: absolute;
+  inset: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--el-color-primary);
+  border-radius: 14px;
+  background: var(--bg-active);
+  color: var(--el-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .chat-header {
@@ -555,6 +717,54 @@ watch(
   gap: 6px;
 }
 
+/* 引用回复 */
+.quote-btn {
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 10px;
+  color: var(--text-placeholder);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+
+.message-row:hover .quote-btn {
+  opacity: 1;
+}
+
+.quote-btn:hover {
+  background: var(--bg-hover);
+  color: var(--el-color-primary);
+}
+
+.quote-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  margin-bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.message-row.is-self .quote-box {
+  background: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.quote-owner {
+  flex: none;
+}
+
+.quote-text {
+  min-width: 0;
+}
+
 /* 输入控制区 */
 .chat-compose-box {
   display: flex;
@@ -562,6 +772,43 @@ watch(
   border-top: 1px solid var(--border-line);
   background: var(--bg-panel);
   padding: 10px 18px 14px;
+}
+
+/* 引用回复条 */
+.reply-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 6px;
+  background: var(--bg-panel-subtle);
+  font-size: 12px;
+}
+
+.reply-label {
+  flex: none;
+  color: var(--el-color-primary);
+}
+
+.reply-preview {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+.reply-close {
+  flex: none;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-placeholder);
+  cursor: pointer;
+}
+
+.reply-close:hover {
+  color: var(--text-primary);
 }
 
 .compose-toolbar {
@@ -588,6 +835,11 @@ watch(
 .tool-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
+}
+
+.tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .spacer {

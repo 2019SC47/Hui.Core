@@ -1,0 +1,26 @@
+import http from '@/api/http';
+
+/** 对齐 Core/modules/Storage 用户端 Controller（/api/v1/storage），聊天附件走这里上传 */
+
+export interface StorageFileDto {
+  id: string;
+  originalName: string;
+  storedName: string;
+  extension?: string | null;
+  contentType?: string | null;
+  fileSize: number;
+  fileHash?: string | null;
+  ftpServerCode: string;
+  ftpPath: string;
+  isPublic: boolean;
+  contentUrl: string;
+  createdAt: string;
+}
+
+/** 聊天图片 / 文件先传 Storage 拿 contentUrl，再随 Chat 消息发送 */
+export async function uploadFile(file: File, isPublic = false): Promise<StorageFileDto> {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  formData.append('isPublic', isPublic ? 'true' : 'false');
+  return await http.post<StorageFileDto, StorageFileDto>('/v1/storage/files', formData);
+}

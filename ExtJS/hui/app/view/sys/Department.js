@@ -234,7 +234,7 @@ Ext.define('Hui.view.sys.Department', {
 
         function buildPayload(record) {
             return {
-                id: record.get('id') || null,
+                id: Hui.util.GridCrud.idOf(record),
                 orgId: record.get('orgId'),
                 parentId: record.get('parentId') || null,
                 code: (record.get('code') || '').trim(),

@@ -95,3 +95,25 @@
 
 边界：单集暂无真实音频源（Core 无 Podcast / Storage 无音频文件），播放为进度联动而非发声；`url` 真实播放链路已就绪，接口落地后填 `url` 即可。下一轮：博客 / 论坛 / 视频内容页、Chat 图片与文件消息。
 
+
+## 2026-09-26 Chat 图片 / 文件 / 引用消息与桌面发送能力
+
+按需求文档 Electron 条目 3、4 完成：
+
+1. **图片 / 文件消息发送**：
+   - 新增 `src/api/modules/storage.ts`（对齐 `/v1/storage/files`，FormData 上传拿 `contentUrl`）。
+   - `stores/chat.ts` 新增 `sendAttachment(file, messageType)`：先传 Storage 再按 Chat 契约发消息（file 类型 content 带原始文件名），`uploading` 状态驱动工具栏与发送按钮。
+   - `MessagesView` 工具栏图片 / 文件按钮由「后续接入」改为真实文件选择发送。
+2. **剪贴板与拖拽发送**：
+   - `platform/desktop.ts` 新增 `readClipboardImage()`（桥接 preload `clipboard.readImage`，浏览器态返回 null）。
+   - 输入框粘贴：优先取事件携带图片，桌面端兜底读系统剪贴板位图（截图工具复制场景）；聊天窗口整体支持拖拽文件，图片走 image 消息、其余走 file 消息，拖拽时显示虚线高亮遮罩。
+3. **引用消息**：
+   - chat store 新增 `replyTo` 状态与 `setReplyTo / clearReplyTo`，`sendText / sendAttachment` 均携带 `replyMessageId`，发送成功或切换会话即清空。
+   - 消息气泡 hover 显示「引用」按钮；输入区上方显示引用条（可取消）；被引用消息在气泡内显示引用块，原消息不在已加载记录时显示占位文案。
+4. **通知点击定位会话**：
+   - `chat.notify` 记录来源会话 `pendingFocusSessionId`；`focusMessages` 切到消息页后直接 `openSession` 打开会话（清未读、拉历史）。
+
+验证：`npm run typecheck`、`npm run build:renderer` 通过，零错误。
+
+注意：Core Video 用户端接口已落地（见 `agents交流/20260926/20260926-111000-CoreAgent-完成-全体Agent-Video第一版用户端与治理.md`），内容页下一轮可直接接真实视频接口，不再走 mock。
+

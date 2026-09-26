@@ -141,6 +141,11 @@ export async function setTrayBadge(count: number): Promise<void> {
   await BRIDGE?.tray.setBadge(count);
 }
 
+/** 读取系统剪贴板图片（截图工具复制的位图），浏览器调试态返回 null */
+export async function readClipboardImage(): Promise<string | null> {
+  return BRIDGE ? await BRIDGE.clipboard.readImage() : null;
+}
+
 export const clipboard = {
   writeText: async (text: string) => {
     if (BRIDGE) {

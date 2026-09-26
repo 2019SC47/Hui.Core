@@ -22,6 +22,9 @@
 - Social 增加 `GET /api/v1/social/users/{userId}/follow-state`，解决 H5 / UniApp 个人主页无法确认关注状态的问题。
 - 重新确认 Steam 官方接口：Game 目录同步继续使用 `IStoreService/GetAppList/v1`，支持分页与增量同步；旧 `ISteamApps/GetAppList/v2` 不再使用。
 - Steam Catalog 运行参数改由 `sys_config` 维护：`game.steam.base_url`、`game.steam.catalog.max_results`；API Key 继续放服务端 Secret。用户 Steam 账号绑定与用户数据继续后置。
+- Game 已扩展为“游戏百科 + 社区入口”：详情返回关注数、平台映射、论坛版块 / 聊天室入口；新增独立 Game Admin 模块维护百科资料与平台映射，`034_game_community.sql` 已应用。
+- Video 第一版已接入 Host：公开视频、我的稿件、发布编辑删除、点赞收藏、评论回复、评论点赞/置顶、弹幕和弹幕开关；管理端补视频、评论、弹幕治理，`035_video.sql`、`036_video_admin_governance.sql` 已应用。
+- Podcast 第一版已接入 Host：专辑列表/详情、单集分页、创作者维护、播放计数、订阅和我的订阅；封面/音频复用 Storage，`037_podcast.sql` 已应用。
 - 新增 `docs/设计/Steam接口对接确认.md`。
 - Forum 用户端主题回复改为 `PageResult` 标准分页，支持 `pageIndex/pageSize`；排序使用 `CreatedAt + Id`，避免同时间回复导致分页顺序不稳定。
 - Forum HttpApi 已做一次 `--no-restore` 编译验证，当前被既有 Recommend.Domain 缺失 `project.assets.json` 阻断，未继续反复编译。

@@ -63,6 +63,17 @@
   - **侧边栏导航与路由挂载**：在 `src/api/mock/systemData.ts` 注册 `m-mall`（商城管理）大类及其 3 个子菜单，图标及路由映射规范挂载。
 - **构建工程验证**：全量执行 `yarn build`（`vue-tsc -b && vite build`），TypeScript 类型检查与生产打包产物生成均顺利通过，**0 错误**。
 
+## 2026-09-26 全站状态闭环收口与 AdminWeb 综合开发路线升级
+
+- **全站状态与暗黑模式全面收口**：
+  - 对即时聊天与会话治理（`src/views/social/chat/index.vue`）和作业调度中心（`src/views/ops/job/index.vue`）进行现代结构重构，消除硬编码白色卡片，全面统一采用 `el-card shadow="never"` 结构与自适应主题变量。
+  - 补充主表格及抽屉日志表格的 `loadError` / `logsLoadError` 与 `<ErrorState>` 失败重试机制，全站 100% 页面实现空状态与异常恢复闭环。
+- **AdminWeb 综合开发路线全景重构**：
+  - 全面更新 [`docs/开发路线-AdminWeb.md`](file:///d:/Project/PEMS/docs/开发路线-AdminWeb.md)。
+  - 系统盘点 13 大业务域、30+ 现代管理模块的落地现状与技术规约。
+  - 明确划分“阶段四：生产真接口冒烟联调与数据流转闭环”与“阶段五：全景运营仪表盘与智能分析看板”的长期演进路线。
+- **构建验证**：全量执行 `yarn build`，TypeScript 类型检查 **0 错误**，生产资源正常构建。
+
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。
 # 内部认证补充
 

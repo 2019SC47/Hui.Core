@@ -24,7 +24,18 @@
 - [x] 新增余额支付，余额扣减、资产流水、支付记录和订单状态同事务。
 - [x] 管理端会员列表返回余额、积分，并支持后台调整余额 / 积分。
 - [x] SQL 为 `041_member_account_mall_benefit.sql`，已注册 DbInit。
-- [ ] 最终 Host 编译仍受本机 NuGet `project.assets.json / path1` 异常阻塞；`Member.Application.Contracts` 与 `Member.Domain` 已通过 `--no-restore` 编译。
+- [x] Mall 用户端 / 管理端 HttpApi 已完成针对性编译，0 warning / 0 error。
+
+## 2026-09-26 订单状态机与库存并发收口
+
+- [x] 下单锁库存改为 PostgreSQL 条件批量更新，避免并发下单读旧值后覆盖 `locked_stock` 导致超卖。
+- [x] 主动取消、超时取消、余额支付、后台确认支付统一使用订单旧状态条件抢占，失败方整笔事务回滚。
+- [x] 库存释放 / 消耗使用原子批量更新，不循环单条写库；同 SKU 多订单并发不会覆盖库存值。
+- [x] 发货增加订单状态条件更新，避免并发发货出现物流信息与订单状态半成功。
+- [x] 预售订单下单时快照尾款时间窗；多 SKU 取时间窗交集，无交集拒绝合并下单。
+- [x] 定金支付后 `ExpireAt` 切到尾款截止时间；未到开始时间不能付尾款，超过截止时间由超时任务取消并释放锁定库存。
+- [x] 订单 DTO 返回 `expireAt / finalPayStartAt / finalPayEndAt`，客户端可直接展示定金 / 尾款倒计时。
+- [ ] `049_mall_preorder_final_window.sql` 已注册 DbInit，但本机 DbInit 的 `project.assets.json / path1` 损坏，当前尚未落库。Mall 两套 HttpApi 编译均已通过。
 
 积分抵现、消费返积分暂未加入。
 

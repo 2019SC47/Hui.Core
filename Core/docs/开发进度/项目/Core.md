@@ -107,9 +107,11 @@
 - Chat：SignalR 除会话内 `MessageCreated` 外，新增用户级 `SessionChanged(sessionId)`；用户不在聊天页时也能实时刷新最后消息、未读数和会话排序。
 - Mall：新增 `MallOrderExpireJob`，复用现有 Job/Quartz。每次最多关闭 200 条超过 `ExpireAt` 且仍未支付的订单，并同步释放 SKU 锁定库存；`047_mall_order_expire_job.sql` 默认每分钟执行一次。
 - Mall：订单 DTO 补 `expireAt`；余额支付、人工确认支付、用户取消与超时关闭统一增加旧状态条件更新，支付/取消并发冲突时整笔事务回滚。
+- Mall：下单预占、取消释放、支付扣减改为原子条件批量更新，修复并发覆盖 `locked_stock` 的超卖风险；预售订单新增尾款时间窗快照，定金后 `ExpireAt` 切到尾款截止时间，超期自动取消并释放库存。Mall / Mall Admin HttpApi 编译 0 warning / 0 error；`049_mall_preorder_final_window.sql` 已注册但尚未落库。
 - ExtJS 内容治理：`048_extjs_content_menu.sql` 已补举报治理与内容治理菜单并落库；Blog/Forum/Space 管理列表直接返回作者名，评论/回帖新增兼容式分页接口；系统通知补管理端分页，Report `targetType` 查询统一小写归一。
 - 用户内容聚合：点赞/收藏/浏览历史补 `contentType` 筛选和 `/counts`；收藏夹补 `by-content` 查询；Blog 评论、Forum 回复、Space 评论补作者昵称头像。
-- 当前环境再次遇到已知 NuGet assets `path1` 问题，Mall Application 无法完成 restore/build，`047` 也因此未通过 DbInit 执行；代码 Diff 检查已通过，待环境恢复后补验证与落库。
+- System / Member 管理端：管理员可重置用户密码并撤销 Refresh Token；用户列表返回角色名 / 组织名；操作日志返回操作人账号 / 姓名；会员新增经验值人工调整并自动重算成长等级。
+- 当前仍有部分项目的 NuGet `project.assets.json / path1` 异常：DbInit 无法重新编译，因此 `049` 待环境恢复后执行；Member 用户端完整 HttpApi build 同样被旧 assets 挡住。相关 System、Member Admin、Mall、Mall Admin 均已完成针对性编译。
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

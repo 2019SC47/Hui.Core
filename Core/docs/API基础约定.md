@@ -242,6 +242,21 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 
 草稿聚合只负责统一读取。保存、删除和继续编辑仍走 Blog / Video 自己的接口，避免绕过各模块已有的标签、评论、Storage 和推荐索引清理逻辑。Space 当前没有草稿状态，不在聚合范围内。
 
+## Mall 订单时间与库存
+
+- `MallOrderDto` 返回 `expireAt / finalPayStartAt / finalPayEndAt`。
+- 普通订单和预售定金阶段默认 30 分钟未支付自动取消。
+- 预售定金支付成功后，`expireAt` 切换为尾款截止时间；尾款仅允许在 `finalPayStartAt ~ finalPayEndAt` 内支付。
+- 多 SKU 预售订单使用各 SKU 尾款时间窗的交集；没有重叠时间窗时必须拆单。
+- 库存预占、释放和支付扣减由服务端原子处理，客户端不得自行推断库存状态。
+
+## System / Member 管理端补充
+
+- `POST /api/v1/admin/system/users/{id}/reset-password`：管理员重置用户密码，请求体 `{ newPassword }`，至少 8 位；成功后撤销该用户现有 Refresh Token。Core 不提供固定默认密码。
+- `GET /api/v1/admin/system/users`：`UserDto` 增加 `roleNames / orgNames`。
+- `GET /api/v1/admin/system/operation-logs`：增加 `userAccount / userName`。
+- `POST /api/v1/admin/members/{userId}/growth/adjust`：按 `deltaExperience` 调整经验值并重算成长等级；经验值不能调整为负数。
+
 ## Video 视频
 
 Video 第一版复用 Storage 保存公开视频文件和封面，不做服务端转码。

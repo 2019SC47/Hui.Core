@@ -314,7 +314,7 @@ for (let i = 0; i < 64; i++) {
 }
 
 // ===== 内容治理四模块（字段与 Blog/Forum/Space/Social 的 Admin.Application DTO 对齐）=====
-// 注意：Blog/Forum/Space 的列表服务端不 join 作者名，桩也不给，免得前端依赖不存在的字段
+// Blog/Forum 列表 DTO 带 authorName、Space 带 userName，都是服务端 join 出来的，前端不要自己映射
 const blogTagNames = ['技术', '产品', '随笔', '行业观察', '读书', '摄影', '出行', '已废弃'];
 const blogTags = blogTagNames.map((name, i) => ({
     id: `bt-${i + 1}`, name, sort: (i + 1) * 10, enabled: i !== blogTagNames.length - 1
@@ -330,6 +330,7 @@ for (let i = 0; i < 30; i++) {
     blogPosts.push({
         id: `bp-${String(i + 1).padStart(3, '0')}`,
         authorId: author.id,
+        authorName: userNameOf(author.id),
         title: `关于${blogTagNames[i % blogTagNames.length]}的第 ${i + 1} 篇长文`,
         summary: i % 5 === 0 ? null : '草稿式摘要，用来看列表页是否会被撑高。',
         cover: i % 3 === 0 ? '/uploads/cover/' + (i + 1) + '.jpg' : null,
@@ -402,6 +403,7 @@ for (let i = 0; i < 24; i++) {
         id: `ft-${String(i + 1).padStart(3, '0')}`,
         boardId: board.id,
         authorId: author.id,
+        authorName: userNameOf(author.id),
         title: `[${board.name}] 求助：并发下 ${i + 1} 号问题复现`,
         status,
         isTop: i % 11 === 0,
@@ -460,6 +462,7 @@ for (let i = 0; i < 30; i++) {
     spacePosts.push({
         id: `sp-${String(i + 1).padStart(3, '0')}`,
         userId: poster.id,
+        userName: userNameOf(poster.id),
         content: `随手记 ${i + 1}：${i % 3 === 0 ? '加班到十一点，食堂的牛肉面收摊了。' : '把旧报告的口径重新核了一遍。'}`,
         visibility: i % 7 === 0 ? 2 : (i % 5 === 0 ? 1 : 0),
         commentCount: 0,

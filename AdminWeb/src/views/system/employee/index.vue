@@ -128,7 +128,8 @@
         </el-table-column>
 
         <template #empty>
-          <EmptyState description="暂无符合条件的员工记录" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无符合条件的员工记录" />
         </template>
       </el-table>
 
@@ -288,6 +289,7 @@ import {
 } from '@/api/internalOrg'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const tableData = ref<EmployeeItem[]>([])
 const total = ref<number>(0)
 const orgList = ref<OrgItem[]>([])
@@ -332,10 +334,13 @@ const formRules: FormRules = {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getEmployeesApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

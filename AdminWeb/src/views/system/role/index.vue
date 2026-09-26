@@ -88,7 +88,8 @@
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState description="暂无角色数据" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无角色数据" />
         </template>
       </el-table>
     </div>
@@ -186,6 +187,7 @@ import {
 } from '@/api/system'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const roleList = ref<RoleItem[]>([])
 const fixedRoles = ref<FixedRoleItem[]>([])
 
@@ -232,10 +234,13 @@ function getFixedRoleName(id: string): string {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const [roles, frs] = await Promise.all([getRolesApi(), getFixedRolesApi()])
     roleList.value = roles
     fixedRoles.value = frs
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

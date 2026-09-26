@@ -93,7 +93,8 @@
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState description="当前组织下暂无部门数据" />
+          <ErrorState v-if="loadError" @retry="loadDepartments" />
+          <EmptyState v-else description="当前组织下暂无部门数据" />
         </template>
       </el-table>
     </div>
@@ -157,6 +158,7 @@ import {
 } from '@/api/internalOrg'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const orgList = ref<OrgItem[]>([])
 const selectedOrgId = ref<string>('')
 const deptTree = ref<DepartmentItem[]>([])
@@ -184,8 +186,11 @@ const formRules: FormRules = {
 
 async function loadDepartments() {
   loading.value = true
+  loadError.value = false
   try {
     deptTree.value = await getDepartmentsApi(selectedOrgId.value)
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

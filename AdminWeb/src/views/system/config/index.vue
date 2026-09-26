@@ -88,6 +88,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无系统配置" />
+        </template>
       </el-table>
     </div>
 
@@ -172,6 +176,7 @@ import {
 } from '@/api/config'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const rawList = ref<ConfigItem[]>([])
 
@@ -228,9 +233,11 @@ const filteredData = computed(() => {
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     rawList.value = await getConfigsApi(filters.groupCode || undefined)
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false

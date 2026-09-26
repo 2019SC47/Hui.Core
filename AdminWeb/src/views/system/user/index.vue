@@ -135,7 +135,8 @@
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState description="暂无符合条件的用户数据" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无符合条件的用户数据" />
         </template>
       </el-table>
 
@@ -322,6 +323,7 @@ import {
 } from '@/api/system'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const tableData = ref<UserListItem[]>([])
 const total = ref<number>(0)
 
@@ -372,10 +374,13 @@ const formRules: FormRules = {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getUsersApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }

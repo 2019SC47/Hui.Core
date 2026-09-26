@@ -103,6 +103,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无 API 端点记录" />
+        </template>
       </el-table>
     </div>
 
@@ -181,6 +185,7 @@ interface TableActionItem extends ApiActionItem {
 }
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const rawList = ref<TableActionItem[]>([])
 
@@ -235,10 +240,12 @@ const filteredData = computed(() => {
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getApiActionsApi()
     rawList.value = res.map(i => ({ ...i, _switchLoading: false }))
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false

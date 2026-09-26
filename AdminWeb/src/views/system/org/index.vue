@@ -72,6 +72,10 @@
             </div>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无组织架构数据" />
+        </template>
       </el-table>
     </div>
 
@@ -157,6 +161,7 @@ import {
 } from '@/api/internalOrg'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const isExpandedAll = ref(true)
 const tableRef = ref<TableInstance>()
@@ -212,10 +217,12 @@ const treeSelectOptions = computed(() => filterSelfTree(tableData.value, formDat
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getOrgsApi()
     tableData.value = res
   } catch (error) {
+    loadError.value = true
     console.error(error)
   } finally {
     loading.value = false

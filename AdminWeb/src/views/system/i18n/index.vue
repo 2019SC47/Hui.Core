@@ -86,6 +86,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="fetchData" />
+          <EmptyState v-else description="暂无多语言词条" />
+        </template>
       </el-table>
 
       <!-- 分页栏 -->
@@ -169,6 +173,7 @@ import {
 } from '@/api/i18n'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<I18nResourceItem[]>([])
 const total = ref(0)
@@ -217,11 +222,13 @@ function getSystemTag(code: string): 'primary' | 'success' | 'warning' | 'info' 
 
 async function fetchData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getI18nListApi(queryForm)
     tableData.value = res.items
     total.value = res.totalCount
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false

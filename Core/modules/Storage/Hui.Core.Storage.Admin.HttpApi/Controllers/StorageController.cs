@@ -10,9 +10,12 @@ namespace Hui.Core.Storage.Controllers;
 [Route("api/v1/storage")]
 public class StorageController(StorageService service) : AbpControllerBase
 {
+    private const long UploadRequestLimit = 210L * 1024 * 1024;
+
     [Authorize]
     [HttpPost("files")]
-    [RequestSizeLimit(209_715_200)]
+    [RequestSizeLimit(UploadRequestLimit)]
+    [RequestFormLimits(MultipartBodyLengthLimit = UploadRequestLimit)]
     public async Task<FileStorageDto> UploadAsync(
         [FromForm] IFormFile file,
         [FromForm] bool isPublic = false,
@@ -37,7 +40,7 @@ public class StorageController(StorageService service) : AbpControllerBase
         if (!file.IsPublic && file.CreatedBy != GetUserId()) return Forbid();
 
         var stream = await service.OpenReadAsync(file);
-        return File(stream, file.ContentType ?? "application/octet-stream", file.OriginalName, enableRangeProcessing: false);
+        return File(stream, file.ContentType ?? "application/octet-stream", enableRangeProcessing: true);
     }
 
     private Guid GetUserId()

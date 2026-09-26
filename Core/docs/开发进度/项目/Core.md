@@ -18,6 +18,7 @@
 - [x] Forum 版块补订阅、今日主题数和最后回复时间；`040_forum_board_subscribe.sql` 已应用。
 - [x] Recommend 首页补齐展示摘要与作者信息；新增跨模块“我的点赞 / 我的收藏”，Space 补收藏，Video 接推荐索引；`042_recommend_display_activity.sql` 已应用。
 - [x] Blog / Forum / Space / Video 内容 DTO 统一返回作者昵称头像；Blog 评论补点赞与点赞状态，`044_blog_comment_like.sql` 已应用。
+- [x] Storage 媒体内容支持 Range；Social 补未分组筛选与分组人数；Video 补我的收藏分页。
 - [x] Web 收藏夹 CRUD、收藏夹内容分页、跨模块我的回复聚合；`043_favorite_folder_user_replies.sql` 已应用。
 - [x] 浏览历史读取：复用 Recommend `view / dwell` 事件，按内容去重并返回最近访问时间，无新增表。
 - [x] Web 草稿箱聚合：统一读取 Blog / Video 草稿和分类数量；保存、删除、继续编辑继续走原模块接口。

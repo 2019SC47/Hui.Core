@@ -24,6 +24,11 @@ public class VideoController(VideoService service) : AbpControllerBase
     public Task<PageResult<VideoDto>> GetMineAsync([FromQuery] VideoMineQuery input) => service.GetMineAsync(input, GetUserId());
 
     [Authorize]
+    [HttpGet("favorites")]
+    public Task<PageResult<VideoFavoriteDto>> GetFavoritesAsync([FromQuery] PageRequest input) =>
+        service.GetFavoritesAsync(input, GetUserId());
+
+    [Authorize]
     [HttpPost("save")]
     public Task<Guid> SaveAsync(SaveVideoInput input) => service.SaveAsync(input, GetUserId());
 

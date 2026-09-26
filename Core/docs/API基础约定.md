@@ -241,6 +241,7 @@ Video 第一版复用 Storage 保存公开视频文件和封面，不做服务�
 - `GET /api/v1/videos`：公开视频分页，支持关键词、作者、分类和排序。
 - `GET /api/v1/videos/{id}`：视频详情。
 - `GET /api/v1/videos/mine`：当前用户稿件。
+- `GET /api/v1/videos/favorites`：当前用户收藏的视频分页，返回 `favoriteAt`。
 - `POST /api/v1/videos/save`：新建或编辑自己的视频。
 - `DELETE /api/v1/videos/{id}`：删除自己的视频。
 - `POST /api/v1/videos/{id}/play`：增加播放次数。
@@ -349,6 +350,10 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 ## Storage 业务关联
 
+`GET /api/v1/storage/files/{id}/content` 支持 HTTP Range，并按内容响应，不再强制 attachment；可直接用于公开图片、音频和视频的浏览器内联读取与拖动播放。
+
+`POST /api/v1/storage/files` 的 multipart / request 传输上限为 210MB，给 multipart 边界保留余量；实际文件大小仍由 `Storage:Ftp:MaxFileSizeMb` 校验，默认 200MB。
+
 头像、博客封面、动态图片保存时由对应业务服务自动维护 `file_relation`：
 
 - `avatar`
@@ -394,9 +399,11 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 原 `GET /api/v1/social/friends`、`GET /api/v1/social/blocks` 数组接口继续保留兼容已有客户端。
 
-- `GET /api/v1/social/friends/page`：好友分页，支持 `groupId`。
+- `GET /api/v1/social/friends/page`：好友分页，支持 `groupId`；`ungrouped=true` 查询未分组好友，此时忽略 `groupId`。
 - `GET /api/v1/social/blocks/page`：黑名单分页。
 - `GET /api/v1/social/friends/{userId}/state`：查询当前用户与目标用户是否为好友。
+- `GET /api/v1/social/groups`：分组项直接返回 `friendCount`。
+- `GET /api/v1/social/groups/summary`：一次返回分组列表和 `ungroupedCount`。
 - 关注 / 粉丝分页在带登录态时返回 `isFollowing / isFollowedBy`；匿名访问时两个字段为 null。
 
 联系人分组保存时 `sort` 为可选字段。更新分组只改名称时不会把原排序重置成 0。

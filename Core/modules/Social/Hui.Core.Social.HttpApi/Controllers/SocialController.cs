@@ -52,6 +52,9 @@ public class SocialController(SocialService service) : AbpControllerBase
     [HttpGet("groups")]
     public Task<List<ContactGroupDto>> GetGroupsAsync() => service.GetGroupsAsync(GetUserId());
 
+    [HttpGet("groups/summary")]
+    public Task<ContactGroupSummaryDto> GetGroupSummaryAsync() => service.GetGroupSummaryAsync(GetUserId());
+
     [HttpPost("groups/save")]
     public Task<Guid> SaveGroupAsync(SaveContactGroupInput input) => service.SaveGroupAsync(input, GetUserId());
 

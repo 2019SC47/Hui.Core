@@ -38,6 +38,7 @@ public sealed class FollowUserQuery : PageRequest
 public sealed class FriendPageQuery : PageRequest
 {
     public Guid? GroupId { get; set; }
+    public bool Ungrouped { get; set; }
 }
 
 public sealed class BlockPageQuery : PageRequest
@@ -102,6 +103,13 @@ public sealed class ContactGroupDto
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public int Sort { get; set; }
+    public int FriendCount { get; set; }
+}
+
+public sealed class ContactGroupSummaryDto
+{
+    public int UngroupedCount { get; set; }
+    public List<ContactGroupDto> Groups { get; set; } = [];
 }
 
 public sealed class SaveContactGroupInput

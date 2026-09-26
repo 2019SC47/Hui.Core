@@ -57,6 +57,34 @@ public sealed class VideoService(
         return new PageResult<VideoDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<PageResult<VideoFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
+    {
+        var query = db.Queryable<VideoFavorite>()
+            .InnerJoin<VideoInfo>((favorite, video) => favorite.VideoId == video.Id)
+            .Where((favorite, video) => favorite.UserId == userId && video.Status == VideoStatuses.Published)
+            .OrderBy((favorite, video) => favorite.CreatedAt, OrderByType.Desc)
+            .Select((favorite, video) => new VideoFavoriteDto
+            {
+                Id = video.Id,
+                Title = video.Title,
+                Cover = video.Cover,
+                DurationSeconds = video.DurationSeconds,
+                AuthorId = video.AuthorId,
+                CategoryId = video.CategoryId,
+                PublishedAt = video.PublishedAt,
+                PlayCount = video.PlayCount,
+                DanmakuCount = video.DanmakuCount,
+                LikeCount = video.LikeCount,
+                FavoriteCount = video.FavoriteCount,
+                Status = video.Status,
+                FavoriteAt = favorite.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillAuthorsAsync(items);
+        return new PageResult<VideoFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<VideoDetailDto?> GetAsync(Guid id, Guid? userId)
     {
         var currentUserId = userId ?? Guid.Empty;

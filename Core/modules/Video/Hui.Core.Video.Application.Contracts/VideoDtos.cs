@@ -35,6 +35,11 @@ public class VideoDto
     public short Status { get; set; }
 }
 
+public sealed class VideoFavoriteDto : VideoDto
+{
+    public DateTime FavoriteAt { get; set; }
+}
+
 public sealed class VideoDetailDto : VideoDto
 {
     public string? Description { get; set; }

@@ -75,7 +75,8 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             .InnerJoin<SUser>((friend, user) => friend.FriendId == user.Id)
             .LeftJoin<SUserInfo>((friend, user, info) => user.Id == info.UserId)
             .Where((friend, user, info) => friend.UserId == userId)
-            .WhereIF(input.GroupId.HasValue, (friend, user, info) => friend.GroupId == input.GroupId)
+            .WhereIF(input.GroupId.HasValue && !input.Ungrouped, (friend, user, info) => friend.GroupId == input.GroupId)
+            .WhereIF(input.Ungrouped, (friend, user, info) => friend.GroupId == null)
             .OrderBy((friend, user, info) => friend.Remark)
             .OrderBy((friend, user, info) => info.Nickname)
             .Select((friend, user, info) => new FriendDto
@@ -201,8 +202,26 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
         .Where(x => x.UserId == userId)
         .OrderBy(x => x.Sort)
         .OrderBy(x => x.Name)
-        .Select(x => new ContactGroupDto { Id = x.Id, Name = x.Name, Sort = x.Sort })
+        .Select(x => new ContactGroupDto
+        {
+            Id = x.Id,
+            Name = x.Name,
+            Sort = x.Sort,
+            FriendCount = SqlFunc.Subqueryable<SocialFriend>()
+                .Where(friend => friend.UserId == userId && friend.GroupId == x.Id)
+                .Count()
+        })
         .ToListAsync();
+
+    public async Task<ContactGroupSummaryDto> GetGroupSummaryAsync(Guid userId)
+    {
+        return new ContactGroupSummaryDto
+        {
+            Groups = await GetGroupsAsync(userId),
+            UngroupedCount = await db.Queryable<SocialFriend>()
+                .CountAsync(x => x.UserId == userId && x.GroupId == null)
+        };
+    }
 
     public async Task<Guid> SaveGroupAsync(SaveContactGroupInput input, Guid userId)
     {

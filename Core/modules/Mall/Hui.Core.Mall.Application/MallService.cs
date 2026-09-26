@@ -1,6 +1,9 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Mall.Entities;
+using Hui.Core.Member;
+using Hui.Core.Member.Entities;
 using Hui.Core.Paging;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -81,6 +84,12 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var benefit = await GetMemberBenefitAsync(userId);
+        foreach (var item in items)
+        {
+            item.MemberDiscountRate = benefit.DiscountRate;
+            item.MinMemberPrice = CalculateMemberPrice(item.MinPrice, item.MinDepositAmount, item.SaleType, benefit.DiscountRate);
+        }
         return new PageResult<MallProductDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -116,6 +125,9 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                     .Where(f => f.ProductId == item.Id && f.UserId == currentUserId).Any()
             }).FirstAsync();
         if (product == null) return null;
+        var benefit = await GetMemberBenefitAsync(userId);
+        product.MemberDiscountRate = benefit.DiscountRate;
+        product.MinMemberPrice = CalculateMemberPrice(product.MinPrice, product.MinDepositAmount, product.SaleType, benefit.DiscountRate);
         product.Skus = await db.Queryable<MallSku>()
             .Where(x => x.ProductId == id && x.Enabled)
             .OrderBy(x => x.Sort)
@@ -125,6 +137,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 SkuName = x.SkuName,
                 SpecValuesJson = x.SpecValuesJson,
                 Price = x.Price,
+                MemberPrice = x.Price,
+                MemberDiscountRate = 1m,
                 OriginalPrice = x.OriginalPrice,
                 AvailableStock = x.Stock - x.LockedStock,
                 SoldCount = x.SoldCount,
@@ -133,12 +147,17 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 FinalPayStart = x.FinalPayStart,
                 FinalPayEnd = x.FinalPayEnd
             }).ToListAsync();
+        foreach (var sku in product.Skus)
+        {
+            sku.MemberDiscountRate = benefit.DiscountRate;
+            sku.MemberPrice = CalculateMemberPrice(sku.Price, sku.DepositAmount, product.SaleType, benefit.DiscountRate);
+        }
         return product;
     }
 
     public async Task<List<MallCartDto>> GetCartAsync(Guid userId)
     {
-        return await db.Queryable<MallCart, MallSku, MallProduct>((cart, sku, product) => new object[]
+        var items = await db.Queryable<MallCart, MallSku, MallProduct>((cart, sku, product) => new object[]
             {
                 JoinType.Inner, cart.SkuId == sku.Id,
                 JoinType.Inner, sku.ProductId == product.Id
@@ -155,11 +174,20 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 SkuName = sku.SkuName,
                 Cover = product.Cover,
                 Price = sku.Price,
+                MemberPrice = sku.Price,
+                MemberDiscountRate = 1m,
                 Quantity = cart.Quantity,
                 AvailableStock = sku.Stock - sku.LockedStock,
                 SaleType = product.SaleType,
                 DepositAmount = sku.DepositAmount
             }).ToListAsync();
+        var benefit = await GetMemberBenefitAsync(userId);
+        foreach (var item in items)
+        {
+            item.MemberDiscountRate = benefit.DiscountRate;
+            item.MemberPrice = CalculateMemberPrice(item.Price, item.DepositAmount, item.SaleType, benefit.DiscountRate);
+        }
+        return items;
     }
 
     public async Task SaveCartAsync(SaveMallCartInput input, Guid userId)
@@ -233,6 +261,12 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var benefit = await GetMemberBenefitAsync(userId);
+        foreach (var item in items)
+        {
+            item.MemberDiscountRate = benefit.DiscountRate;
+            item.MinMemberPrice = CalculateMemberPrice(item.MinPrice, item.MinDepositAmount, item.SaleType, benefit.DiscountRate);
+        }
         return new PageResult<MallProductDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -335,9 +369,19 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         var isPreorder = saleTypes[0] == MallSaleTypes.Preorder;
         if (isPreorder && rows.Any(x => !x.DepositAmount.HasValue || !x.FinalAmount.HasValue))
             throw new UserFriendlyException("预售商品定金或尾款配置不完整。");
+        var benefit = await GetMemberBenefitAsync(userId);
         var orderId = IdGenerator.New();
         var now = DateTime.UtcNow;
-        var totalAmount = itemInputs.Sum(x => rowMap[x.SkuId].Price * x.Quantity);
+        var originalAmount = itemInputs.Sum(x => rowMap[x.SkuId].Price * x.Quantity);
+        var itemPrices = itemInputs.ToDictionary(x => x.SkuId, x =>
+        {
+            var source = rowMap[x.SkuId];
+            var memberPrice = CalculateMemberPrice(source.Price, source.DepositAmount, source.SaleType, benefit.DiscountRate);
+            var finalAmount = isPreorder ? memberPrice - source.DepositAmount!.Value : source.FinalAmount;
+            return new MallItemPrice(memberPrice, finalAmount);
+        });
+        var totalAmount = itemInputs.Sum(x => itemPrices[x.SkuId].PayUnitPrice * x.Quantity);
+        var memberDiscountAmount = originalAmount - totalAmount;
         var payableAmount = isPreorder
             ? itemInputs.Sum(x => rowMap[x.SkuId].DepositAmount!.Value * x.Quantity)
             : totalAmount;
@@ -350,6 +394,10 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             ReceiverName = address.ReceiverName,
             ReceiverPhone = address.Phone,
             ReceiverAddress = BuildAddress(address),
+            OriginalAmount = originalAmount,
+            MemberDiscountAmount = memberDiscountAmount,
+            MemberLevel = benefit.Level,
+            MemberDiscountRate = benefit.DiscountRate,
             TotalAmount = totalAmount,
             PayableAmount = payableAmount,
             PaidAmount = 0,
@@ -363,12 +411,15 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         var items = itemInputs.Select(x =>
         {
             var source = rowMap[x.SkuId];
+            var price = itemPrices[x.SkuId];
             return new MallOrderItem
             {
                 Id = IdGenerator.New(), OrderId = orderId, ProductId = source.ProductId, SkuId = source.SkuId,
                 ProductName = source.ProductName, SkuName = source.SkuName, Cover = source.Cover, SpecJson = source.SpecJson,
-                UnitPrice = source.Price, DepositAmount = source.DepositAmount, FinalAmount = source.FinalAmount,
-                Quantity = x.Quantity, TotalAmount = source.Price * x.Quantity
+                OriginalUnitPrice = source.Price, PayUnitPrice = price.PayUnitPrice,
+                DiscountAmount = (source.Price - price.PayUnitPrice) * x.Quantity,
+                UnitPrice = price.PayUnitPrice, DepositAmount = source.DepositAmount, FinalAmount = price.FinalAmount,
+                Quantity = x.Quantity, TotalAmount = price.PayUnitPrice * x.Quantity
             };
         }).ToList();
 
@@ -413,7 +464,9 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         if (order == null) return null;
         var dto = new MallOrderDetailDto
         {
-            Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+            Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
+            MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
+            MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
             PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
             PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
             ReceiverName = order.ReceiverName, ReceiverPhone = order.ReceiverPhone, ReceiverAddress = order.ReceiverAddress,
@@ -468,6 +521,92 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         if (affected == 0) throw new UserFriendlyException("当前订单状态不能确认收货。");
     }
 
+    public async Task PayWithBalanceAsync(Guid id, Guid userId)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == id && x.UserId == userId).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        if (order.OrderStatus is not (MallOrderStatuses.PendingPayment or MallOrderStatuses.PendingFinalPayment))
+            throw new UserFriendlyException("当前订单状态不能支付。");
+
+        var stage = order.PreorderStatus switch
+        {
+            MallPreorderStatuses.None => MallPaymentStages.Full,
+            MallPreorderStatuses.DepositPending => MallPaymentStages.Deposit,
+            MallPreorderStatuses.WaitingFinal or MallPreorderStatuses.FinalPending => MallPaymentStages.Final,
+            _ => throw new UserFriendlyException("当前预售状态不能支付。")
+        };
+        var amount = order.PayableAmount;
+        if (amount <= 0) throw new UserFriendlyException("当前订单无需支付。");
+        var items = await db.Queryable<MallOrderItem>().Where(x => x.OrderId == id).ToListAsync();
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var affected = await db.Updateable<MemberAccount>()
+                .SetColumns(x => new MemberAccount { Balance = x.Balance - amount, UpdatedAt = now })
+                .Where(x => x.UserId == userId && x.Balance >= amount)
+                .ExecuteCommandAsync();
+            if (affected == 0) throw new UserFriendlyException("账户余额不足。");
+
+            var account = await db.Queryable<MemberAccount>().Where(x => x.UserId == userId).FirstAsync();
+            await db.Insertable(new MemberAccountFlow
+            {
+                Id = IdGenerator.New(),
+                UserId = userId,
+                AssetType = MemberAssetTypes.Balance,
+                ChangeAmount = -amount,
+                BalanceAfter = account.Balance,
+                BizType = MemberAccountBizTypes.MallOrder,
+                BizId = order.Id,
+                Remark = $"商城订单 {order.OrderNo}",
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(new MallPayment
+            {
+                Id = IdGenerator.New(), OrderId = id, Stage = stage, Provider = "balance", Amount = amount,
+                Status = MallPaymentStatuses.Paid, PaidAt = now, CreatedAt = now
+            }).ExecuteCommandAsync();
+
+            var newPaidAmount = order.PaidAmount + amount;
+            if (stage == MallPaymentStages.Full)
+            {
+                await ConsumeLockedStockAsync(items);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PaidAt = now
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            else if (stage == MallPaymentStages.Deposit)
+            {
+                var finalAmount = items.Sum(x => (x.FinalAmount ?? 0) * x.Quantity);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PayableAmount = finalAmount, PaymentStatus = MallPaymentStatuses.Partial,
+                    OrderStatus = MallOrderStatuses.PendingFinalPayment, PreorderStatus = MallPreorderStatuses.WaitingFinal,
+                    PaidAt = now, ExpireAt = null
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            else
+            {
+                await ConsumeLockedStockAsync(items);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PreorderStatus = MallPreorderStatuses.Completed,
+                    PaidAt = now
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
     private async Task<MallSku> GetSaleSkuAsync(Guid skuId)
     {
         var sku = await db.Queryable<MallSku, MallProduct>((item, product) => new object[] { JoinType.Inner, item.ProductId == product.Id })
@@ -487,7 +626,9 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     private static MallOrderDto MapOrder(MallOrder order) => new()
     {
-        Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+        Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
+        MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
+        MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
         PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
         PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
     };
@@ -495,9 +636,57 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
     private static MallOrderItemDto MapOrderItem(MallOrderItem item) => new()
     {
         ProductId = item.ProductId, SkuId = item.SkuId, ProductName = item.ProductName, SkuName = item.SkuName,
-        Cover = item.Cover, SpecJson = item.SpecJson, UnitPrice = item.UnitPrice, DepositAmount = item.DepositAmount,
+        Cover = item.Cover, SpecJson = item.SpecJson, OriginalUnitPrice = item.OriginalUnitPrice,
+        PayUnitPrice = item.PayUnitPrice, DiscountAmount = item.DiscountAmount,
+        UnitPrice = item.UnitPrice, DepositAmount = item.DepositAmount,
         FinalAmount = item.FinalAmount, Quantity = item.Quantity, TotalAmount = item.TotalAmount
     };
+
+    private async Task ConsumeLockedStockAsync(List<MallOrderItem> items)
+    {
+        var skuIds = items.Select(x => x.SkuId).ToList();
+        var quantityMap = items.ToDictionary(x => x.SkuId, x => x.Quantity);
+        var skus = await db.Queryable<MallSku>().Where(x => skuIds.Contains(x.Id)).ToListAsync();
+        if (skus.Count != skuIds.Count || skus.Any(x => x.Stock < quantityMap[x.Id] || x.LockedStock < quantityMap[x.Id]))
+            throw new UserFriendlyException("库存状态异常，支付失败。");
+        foreach (var sku in skus)
+        {
+            var quantity = quantityMap[sku.Id];
+            sku.Stock -= quantity;
+            sku.LockedStock -= quantity;
+            sku.SoldCount += quantity;
+        }
+        await db.Updateable(skus).UpdateColumns(x => new { x.Stock, x.LockedStock, x.SoldCount }).ExecuteCommandAsync();
+    }
+
+    private async Task<MemberBenefit> GetMemberBenefitAsync(Guid? userId)
+    {
+        var isSuper = false;
+        if (userId.HasValue)
+        {
+            var profile = await db.Queryable<MemberProfile>().Where(x => x.UserId == userId.Value).FirstAsync();
+            isSuper = profile?.Level == MemberLevels.Super &&
+                (!profile.SuperExpiresAt.HasValue || profile.SuperExpiresAt > DateTime.UtcNow);
+        }
+        var level = isSuper ? MemberLevels.Super : MemberLevels.Normal;
+        var key = isSuper ? "member.super.mall_discount" : "member.normal.mall_discount";
+        var value = await db.Queryable<SConfig>()
+            .Where(x => x.ConfigKey == key && x.Enabled)
+            .Select(x => x.ConfigValue)
+            .FirstAsync();
+        var rate = decimal.TryParse(value, out var configuredRate) && configuredRate > 0 && configuredRate <= 1
+            ? configuredRate
+            : isSuper ? 0.95m : 1m;
+        return new MemberBenefit(level, rate);
+    }
+
+    private static decimal CalculateMemberPrice(decimal price, decimal? depositAmount, short saleType, decimal rate)
+    {
+        var discounted = decimal.Round(price * rate, 2, MidpointRounding.AwayFromZero);
+        if (saleType == MallSaleTypes.Preorder && depositAmount.HasValue)
+            return Math.Max(depositAmount.Value, discounted);
+        return discounted;
+    }
 
     private static string BuildAddress(MallAddress address) =>
         string.Join(" ", new[] { address.Province, address.City, address.District, address.Detail }.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -521,5 +710,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         public DateTime? FinalPayStart { get; set; }
         public DateTime? FinalPayEnd { get; set; }
     }
+
+    private sealed record MemberBenefit(string Level, decimal DiscountRate);
+    private sealed record MallItemPrice(decimal PayUnitPrice, decimal? FinalAmount);
 }
 

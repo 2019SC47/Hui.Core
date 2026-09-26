@@ -101,6 +101,14 @@ public class MallController(MallService service) : AbpControllerBase
         return NoContent();
     }
 
+    [Authorize]
+    [HttpPost("orders/{id:guid}/pay-balance")]
+    public async Task<IActionResult> PayWithBalanceAsync(Guid id)
+    {
+        await service.PayWithBalanceAsync(id, GetUserId());
+        return NoContent();
+    }
+
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
     private Guid? TryGetUserId()
     {

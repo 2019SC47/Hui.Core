@@ -14,7 +14,8 @@
 
 ## 验证
 
-- Core Host restore / build：通过。
+- Core Host restore：通过。
+- 本轮 System / Social / Chat / Blog / Podcast Admin 均已在编译链中成功产出；随后全量 Host build 被并发 Mall 模块 `MallAddressDto` 继承 sealed 类型的 `CS0509` 阻塞，不属于本轮改动。
 - DbInit build：通过。
 
 Workflow 与 Steam 用户绑定仍未推进。

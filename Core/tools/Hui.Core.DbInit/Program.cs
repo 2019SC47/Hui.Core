@@ -123,8 +123,10 @@ var upgradeScripts = new[]
     "035_video.sql",
     "036_video_admin_governance.sql",
     "037_podcast.sql",
-    "038_chat_session_settings.sql"
-    ,"039_mall.sql"
+    "038_chat_session_settings.sql",
+    "039_mall.sql",
+    "040_forum_board_subscribe.sql",
+    "041_member_account_mall_benefit.sql"
 };
 
 var historyTableExists = false;

@@ -5,6 +5,7 @@ public static class RecommendContentTypes
     public const string Blog = "blog";
     public const string Forum = "forum";
     public const string Space = "space";
+    public const string Video = "video";
     public const string Game = "game";
 }
 

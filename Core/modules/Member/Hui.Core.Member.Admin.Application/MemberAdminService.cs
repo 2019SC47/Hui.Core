@@ -1,13 +1,15 @@
+using Hui.Core.Identifiers;
 using Hui.Core.Member.Entities;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
+using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Member.Admin;
 
-public sealed class MemberAdminService(ISqlSugarClient db) : ITransientDependency
+public sealed class MemberAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
     public async Task<PageResult<MemberAdminDto>> GetListAsync(MemberAdminQuery input)
     {
@@ -15,15 +17,16 @@ public sealed class MemberAdminService(ISqlSugarClient db) : ITransientDependenc
         var query = db.Queryable<SUser>()
             .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
             .LeftJoin<MemberProfile>((user, info, member) => user.Id == member.UserId)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (user, info, member) =>
+            .LeftJoin<MemberAccount>((user, info, member, account) => user.Id == account.UserId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (user, info, member, account) =>
                 user.Account.Contains(input.Keyword!) || user.LoginName.Contains(input.Keyword!) || info.Nickname!.Contains(input.Keyword!))
-            .WhereIF(input.Level == MemberLevels.Super, (user, info, member) =>
+            .WhereIF(input.Level == MemberLevels.Super, (user, info, member, account) =>
                 member.Level == MemberLevels.Super && (!member.SuperExpiresAt.HasValue || member.SuperExpiresAt > now))
-            .WhereIF(input.Level == MemberLevels.Normal, (user, info, member) =>
+            .WhereIF(input.Level == MemberLevels.Normal, (user, info, member, account) =>
                 SqlFunc.IsNull(member.Level, MemberLevels.Normal) != MemberLevels.Super ||
                 (member.SuperExpiresAt.HasValue && member.SuperExpiresAt <= now))
-            .OrderBy((user, info, member) => user.CreatedAt, OrderByType.Desc)
-            .Select((user, info, member) => new MemberAdminDto
+            .OrderBy((user, info, member, account) => user.CreatedAt, OrderByType.Desc)
+            .Select((user, info, member, account) => new MemberAdminDto
             {
                 UserId = user.Id,
                 Account = user.Account,
@@ -34,7 +37,9 @@ public sealed class MemberAdminService(ISqlSugarClient db) : ITransientDependenc
                 ContinuousCheckinDays = member.ContinuousCheckinDays,
                 LastCheckinDate = member.LastCheckinDate,
                 Experience = member.Experience,
-                GrowthLevel = member.GrowthLevel
+                GrowthLevel = member.GrowthLevel,
+                Balance = account.Balance,
+                Points = account.Points
             });
 
         RefAsync<int> total = 0;
@@ -92,5 +97,73 @@ public sealed class MemberAdminService(ISqlSugarClient db) : ITransientDependenc
             })
             .Where(x => x.UserId == userId)
             .ExecuteCommandAsync();
+    }
+
+    public async Task AdjustAccountAsync(Guid userId, AdjustMemberAccountInput input)
+    {
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == userId)) throw new UserFriendlyException("用户不存在。");
+        var assetType = input.AssetType.Trim().ToUpperInvariant();
+        if (assetType is not (MemberAssetTypes.Balance or MemberAssetTypes.Points))
+            throw new UserFriendlyException("资产类型无效。");
+        if (input.Amount == 0) throw new UserFriendlyException("调整金额不能为 0。");
+        if (assetType == MemberAssetTypes.Points && decimal.Truncate(input.Amount) != input.Amount)
+            throw new UserFriendlyException("积分调整必须为整数。");
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var account = await db.Queryable<MemberAccount>().Where(x => x.UserId == userId).FirstAsync();
+            if (account == null)
+            {
+                if (input.Amount < 0) throw new UserFriendlyException("账户余额不足。");
+                account = new MemberAccount
+                {
+                    UserId = userId,
+                    Balance = assetType == MemberAssetTypes.Balance ? input.Amount : 0,
+                    Points = assetType == MemberAssetTypes.Points ? (long)input.Amount : 0,
+                    CreatedAt = now
+                };
+                await db.Insertable(account).ExecuteCommandAsync();
+            }
+            else if (assetType == MemberAssetTypes.Balance)
+            {
+                var amount = input.Amount;
+                var affected = await db.Updateable<MemberAccount>()
+                    .SetColumns(x => new MemberAccount { Balance = x.Balance + amount, UpdatedAt = now })
+                    .Where(x => x.UserId == userId && (amount > 0 || x.Balance >= -amount))
+                    .ExecuteCommandAsync();
+                if (affected == 0) throw new UserFriendlyException("账户余额不足。");
+            }
+            else
+            {
+                var pointsAmount = (long)input.Amount;
+                var affected = await db.Updateable<MemberAccount>()
+                    .SetColumns(x => new MemberAccount { Points = x.Points + pointsAmount, UpdatedAt = now })
+                    .Where(x => x.UserId == userId && (pointsAmount > 0 || x.Points >= -pointsAmount))
+                    .ExecuteCommandAsync();
+                if (affected == 0) throw new UserFriendlyException("账户积分不足。");
+            }
+
+            var updated = await db.Queryable<MemberAccount>().Where(x => x.UserId == userId).FirstAsync();
+            var balanceAfter = assetType == MemberAssetTypes.Balance ? updated.Balance : updated.Points;
+            await db.Insertable(new MemberAccountFlow
+            {
+                Id = IdGenerator.New(),
+                UserId = userId,
+                AssetType = assetType,
+                ChangeAmount = input.Amount,
+                BalanceAfter = balanceAfter,
+                BizType = MemberAccountBizTypes.Admin,
+                Remark = string.IsNullOrWhiteSpace(input.Remark) ? "管理员调整" : input.Remark.Trim(),
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 }

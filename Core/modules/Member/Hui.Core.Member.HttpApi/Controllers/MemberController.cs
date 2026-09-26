@@ -18,6 +18,13 @@ public class MemberController(MemberService service) : AbpControllerBase
     [HttpGet("checkins")]
     public Task<List<MemberCheckinDto>> GetCheckinsAsync(int days = 30) => service.GetRecentCheckinsAsync(GetUserId(), days);
 
+    [HttpGet("account")]
+    public Task<MemberAccountDto> GetAccountAsync() => service.GetAccountAsync(GetUserId());
+
+    [HttpGet("account/flows")]
+    public Task<Hui.Core.Paging.PageResult<MemberAccountFlowDto>> GetAccountFlowsAsync([FromQuery] MemberAccountFlowQuery input) =>
+        service.GetAccountFlowsAsync(input, GetUserId());
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

@@ -40,6 +40,8 @@ public class MallProductDto
     public string? Cover { get; set; }
     public short SaleType { get; set; }
     public decimal MinPrice { get; set; }
+    public decimal MinMemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; } = 1m;
     public decimal? MinDepositAmount { get; set; }
     public int SoldCount { get; set; }
     public bool IsRecommend { get; set; }
@@ -59,6 +61,8 @@ public sealed class MallSkuDto
     public string SkuName { get; set; } = string.Empty;
     public string? SpecValuesJson { get; set; }
     public decimal Price { get; set; }
+    public decimal MemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; } = 1m;
     public decimal? OriginalPrice { get; set; }
     public int AvailableStock { get; set; }
     public int SoldCount { get; set; }
@@ -83,6 +87,8 @@ public sealed class MallCartDto
     public string SkuName { get; set; } = string.Empty;
     public string? Cover { get; set; }
     public decimal Price { get; set; }
+    public decimal MemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; } = 1m;
     public int Quantity { get; set; }
     public int AvailableStock { get; set; }
     public short SaleType { get; set; }
@@ -137,6 +143,10 @@ public class MallOrderDto
 {
     public Guid Id { get; set; }
     public string OrderNo { get; set; } = string.Empty;
+    public decimal OriginalAmount { get; set; }
+    public decimal MemberDiscountAmount { get; set; }
+    public string MemberLevel { get; set; } = "normal";
+    public decimal MemberDiscountRate { get; set; } = 1m;
     public decimal TotalAmount { get; set; }
     public decimal PayableAmount { get; set; }
     public decimal PaidAmount { get; set; }
@@ -165,6 +175,9 @@ public sealed class MallOrderItemDto
     public string SkuName { get; set; } = string.Empty;
     public string? Cover { get; set; }
     public string? SpecJson { get; set; }
+    public decimal OriginalUnitPrice { get; set; }
+    public decimal PayUnitPrice { get; set; }
+    public decimal DiscountAmount { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal? FinalAmount { get; set; }

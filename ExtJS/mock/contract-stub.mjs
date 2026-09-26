@@ -179,6 +179,69 @@ for (let i = 0; i < 64; i++) {
     });
 }
 
+const httpMethods = ['GET', 'POST', 'PUT', 'DELETE'];
+const opPaths = [
+    '/api/v1/admin/system/users/save', '/api/v1/admin/system/users/00000000-0000-0000-0000-000000000002',
+    '/api/v1/admin/system/orgs', '/api/v1/admin/system/departments/save',
+    '/api/v1/admin/system/menus/my-tree', '/api/v1/admin/system/dicts/type/save',
+    '/api/v1/admin/system/configs/save', '/api/v1/admin/system/grid-layouts/layouts',
+    '/api/v1/admin/system/employees', '/api/v1/admin/jobs/logs'
+];
+const operationLogs = [];
+for (let i = 0; i < 90; i++) {
+    const who = users[i % users.length];
+    const success = i % 8 !== 0;
+
+    operationLogs.push({
+        id: `ol-${String(i + 1).padStart(3, '0')}`,
+        userId: who.id,
+        employeeId: i % 8 === 0 ? null : `emp-${String((i % 46) + 1).padStart(3, '0')}`,
+        orgId: i % 5 === 0 ? 'o-zs' : 'o-root',
+        method: httpMethods[i % httpMethods.length],
+        path: opPaths[i % opPaths.length],
+        statusCode: success ? (i % 3 === 0 ? 204 : 200) : (i % 16 === 0 ? 500 : 400),
+        success,
+        durationMs: 3 + ((i * 37) % 900),
+        ip: `10.${8 + (i % 4)}.${(i * 7) % 250}.${11 + (i % 180)}`,
+        userAgent: i % 4 === 0 ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' : null,
+        traceId: `tr-${(1000 + i).toString(16)}`,
+        createdAt: new Date(Date.now() - i * 23 * 60000).toISOString()
+    });
+}
+
+const blacklists = [
+    { id: 'bl-1', type: 'user', userId: '00000000-0000-0000-0000-000000000041', value: null, reason: '连续暴力破解', expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(), enabled: true, createdAt: new Date(Date.now() - 3 * 86400000).toISOString() },
+    { id: 'bl-2', type: 'ip', userId: null, value: '203.0.113.77', reason: '扫描后台路径', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 12 * 86400000).toISOString() },
+    { id: 'bl-3', type: 'ip', userId: null, value: '198.51.100.24', reason: '刷接口', expiresAt: new Date(Date.now() - 86400000).toISOString(), enabled: false, createdAt: new Date(Date.now() - 40 * 86400000).toISOString() },
+    { id: 'bl-4', type: 'device', userId: null, value: 'dev-8f21-c4', reason: '共享设备异常登录', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 6 * 86400000).toISOString() },
+    { id: 'bl-5', type: 'user', userId: '00000000-0000-0000-0000-000000000044', value: null, reason: '离职未回收', expiresAt: null, enabled: false, createdAt: new Date(Date.now() - 80 * 86400000).toISOString() }
+];
+
+const i18nLanguages = ['zh-CN', 'en'];
+const i18nKeys = [
+    ['common.save', '保存', 'Save'], ['common.delete', '删除', 'Delete'], ['common.search', '查询', 'Search'],
+    ['common.confirm', '确定', 'Confirm'], ['common.cancel', '取消', 'Cancel'], ['common.export', '导出', 'Export'],
+    ['sys.user.title', '用户管理', 'Users'], ['sys.user.account', '账号', 'Account'],
+    ['sys.department.title', '部门管理', 'Departments'], ['sys.dict.title', '字典管理', 'Dictionaries'],
+    ['job.title', '定时任务', 'Scheduled jobs'], ['job.runNow', '立即执行', 'Run now'],
+    ['error.unauthorized', '登录状态已失效', 'Session expired'], ['error.forbidden', '没有权限', 'Forbidden']
+];
+const i18nResources = [];
+for (const systemCode of ['extjs', 'adminweb']) {
+    i18nKeys.forEach((entry, i) => {
+        i18nLanguages.forEach((language, li) => {
+            i18nResources.push({
+                id: `i18n-${systemCode}-${i}-${li}`,
+                systemCode,
+                resourceKey: entry[0],
+                language,
+                value: li === 0 ? entry[1] : entry[2],
+                updatedAt: new Date(Date.now() - (i + 1) * 36 * 60000).toISOString()
+            });
+        });
+    });
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -190,6 +253,10 @@ const menus = [
     menu('m-dict', 'm-sys', 'system.dict', '字典管理', 'sys/dict', 'sys/Dict', 'x-fa fa-book', 70),
     menu('m-cfg', 'm-sys', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 80),
     menu('m-loginlog', 'm-sys', 'system.loginlog', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-history', 90),
+    menu('m-oplog', 'm-sys', 'system.operationlog', '操作日志', 'sys/operation-log', 'sys/OperationLog', 'x-fa fa-clipboard-list', 100),
+    menu('m-blacklist', 'm-sys', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 110),
+    menu('m-apiaction', 'm-sys', 'system.apiaction', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 120),
+    menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 130),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
@@ -966,6 +1033,125 @@ const server = http.createServer(async (req, res) => {
                 return true;
             });
             return send(res, 200, page(filtered, query));
+        }
+
+        // ===== 操作日志：Core OperationLogController，只读分页 =====
+        if (path === '/admin/system/operation-logs' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim();
+            const filtered = operationLogs.filter((x) => {
+                if (query.orgId && x.orgId !== query.orgId) return false;
+                if (query.method && x.method !== query.method) return false;
+                if (query.success !== undefined && query.success !== '' && String(x.success) !== query.success) return false;
+                if (keyword && !`${x.path}${x.ip}${x.traceId}`.includes(keyword)) return false;
+                if (query.startAt && x.createdAt < query.startAt) return false;
+                if (query.endAt && x.createdAt > query.endAt) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+
+        // ===== 黑名单：Core BlacklistController，分页 + save + 删除 =====
+        if (path === '/admin/system/blacklist' && req.method === 'GET') {
+            const filtered = blacklists.filter((x) => {
+                if (query.type && x.type !== query.type) return false;
+                if (query.enabled !== undefined && query.enabled !== '' && String(x.enabled) !== query.enabled) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+        if (path === '/admin/system/blacklist/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                type = (body.type || '').trim(),
+                value = (body.value || '').trim() || null;
+
+            if (!['user', 'ip', 'device'].includes(type)) return problem(res, 400, '不支持的黑名单类型。');
+            if (type === 'user' && !users.some((u) => u.id === body.userId)) return problem(res, 400, '用户不存在。');
+            if (type !== 'user' && !value) return problem(res, 400, '黑名单值不能为空。');
+            const duplicate = blacklists.some((x) => x.id !== body.id && x.type === type
+                && (type === 'user' ? x.userId === body.userId : x.value === value));
+            if (duplicate) return problem(res, 400, '相同黑名单记录已存在。');
+
+            if (body.id) {
+                const found = blacklists.find((x) => x.id === body.id);
+                if (!found) return problem(res, 404, '黑名单记录不存在。');
+                Object.assign(found, {
+                    type, userId: type === 'user' ? body.userId : null, value: type === 'user' ? null : value,
+                    reason: (body.reason || '').trim() || null, expiresAt: body.expiresAt || null, enabled: body.enabled !== false
+                });
+                return send(res, 200, found.id);
+            }
+            const created = {
+                id: guid(), type, userId: type === 'user' ? body.userId : null, value: type === 'user' ? null : value,
+                reason: (body.reason || '').trim() || null, expiresAt: body.expiresAt || null,
+                enabled: body.enabled !== false, createdAt: new Date().toISOString()
+            };
+            blacklists.unshift(created);
+            return send(res, 200, created.id);
+        }
+        if (path.startsWith('/admin/system/blacklist/') && req.method === 'DELETE') {
+            const index = blacklists.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '黑名单记录不存在。');
+            blacklists.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 接口权限项：Core ApiActionController，结构只读，只能改标注 =====
+        if (path === '/admin/system/api-actions/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                found = apiActions.find((x) => x.id === body.id);
+            if (!found) return problem(res, 400, '接口动作不存在，请重新同步接口。');
+            Object.assign(found, {
+                name: (body.name || '').trim() || found.name,
+                permissionCode: (body.permissionCode || '').trim() || null,
+                enabled: body.enabled !== false
+            });
+            return send(res, 204, null);
+        }
+
+        // ===== 多语言资源：Core I18nAdminController，分页 + save + 删除 =====
+        if (path === '/admin/system/i18n' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim().toLowerCase();
+            const filtered = i18nResources.filter((x) => {
+                if (query.systemCode && x.systemCode !== query.systemCode) return false;
+                if (query.language && x.language !== query.language) return false;
+                if (keyword && !`${x.resourceKey}${x.value}`.toLowerCase().includes(keyword)) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+        if (path === '/admin/system/i18n/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                resourceKey = (body.resourceKey || '').trim(),
+                value = (body.value || '').trim();
+
+            if (!resourceKey || !value) return problem(res, 400, '资源 Key 和文本不能为空。');
+            if (!body.systemCode) return problem(res, 400, 'systemCode 不能为空。');
+            if (!body.language) return problem(res, 400, 'language 不能为空。');
+            if (i18nResources.some((x) => x.id !== body.id && x.systemCode === body.systemCode
+                && x.language === body.language && x.resourceKey === resourceKey)) {
+                return problem(res, 400, '相同系统、语言和 Key 的资源已存在。');
+            }
+            if (body.id) {
+                const found = i18nResources.find((x) => x.id === body.id);
+                if (!found) return problem(res, 404, '资源不存在。');
+                Object.assign(found, {
+                    systemCode: body.systemCode, resourceKey, language: body.language, value,
+                    updatedAt: new Date().toISOString()
+                });
+                return send(res, 200, found.id);
+            }
+            const created = {
+                id: guid(), systemCode: body.systemCode, resourceKey, language: body.language, value,
+                updatedAt: new Date().toISOString()
+            };
+            i18nResources.unshift(created);
+            return send(res, 200, created.id);
+        }
+        if (path.startsWith('/admin/system/i18n/') && req.method === 'DELETE') {
+            const index = i18nResources.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '资源不存在。');
+            i18nResources.splice(index, 1);
+            return send(res, 204, null);
         }
 
         // 角色：Core RoleController 的 GET 返回全量 List<RoleDto>，没有分页包装

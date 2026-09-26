@@ -13,6 +13,9 @@
 - [x] 用户端契约补强：公开用户资料、关注/粉丝列表关系态、通知分类未读与删除、Chat 会话置顶/免打扰/隐藏及消息类型时间过滤。
 - [x] Podcast 管理端治理：分页、上下架、删除。
 - [x] Blog 列表增加 `latest / hot / mostViewed` 排序；评论增加 `parentId / rootOnly / authorOnly / replyCount / newest|oldest`。
+- [x] Social 补齐好友关系状态、好友分页、黑名单分页；联系人分组更新时 `sort` 改为可选。
+- [x] Chat 补批量邀请、踢人和当前成员群昵称维护。
+- [x] Forum 版块补订阅、今日主题数和最后回复时间；`040_forum_board_subscribe.sql` 已应用。
 
 ## 2026-09-26 基础模块收尾
 

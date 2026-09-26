@@ -18,4 +18,7 @@ public class MemberAdminController(MemberAdminService service) : AbpControllerBa
 
     [HttpDelete("super/{userId:guid}")]
     public Task SetNormalAsync(Guid userId) => service.SetNormalAsync(userId);
+
+    [HttpPost("{userId:guid}/account/adjust")]
+    public Task AdjustAccountAsync(Guid userId, AdjustMemberAccountInput input) => service.AdjustAccountAsync(userId, input);
 }

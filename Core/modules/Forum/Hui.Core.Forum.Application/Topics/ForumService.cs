@@ -43,7 +43,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         return new PageResult<ForumFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
-    public async Task<List<ForumBoardDto>> GetBoardsAsync()
+    public async Task<List<ForumBoardDto>> GetBoardsAsync(Guid? viewerId = null)
     {
         var boards = await db.Queryable<ForumBoard>()
             .Where(x => x.Enabled)
@@ -69,21 +69,41 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             {
                 BoardId = x.BoardId,
                 TopicCount = SqlFunc.AggregateCount(x.Id),
-                ReplyCount = SqlFunc.AggregateSum(x.ReplyCount)
+                ReplyCount = SqlFunc.AggregateSum(x.ReplyCount),
+                LastReplyAt = SqlFunc.AggregateMax(x.LastReplyAt)
             }).ToListAsync();
+        var today = DateTime.UtcNow.Date;
+        var todayStats = await db.Queryable<ForumTopic>()
+            .Where(x => boardIds.Contains(x.BoardId) && x.CreatedAt >= today &&
+                (x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed))
+            .GroupBy(x => x.BoardId)
+            .Select(x => new { BoardId = x.BoardId, Count = SqlFunc.AggregateCount(x.Id) })
+            .ToListAsync();
+        var subscribedIds = viewerId.HasValue
+            ? (await db.Queryable<ForumBoardSubscribe>()
+                .Where(x => x.UserId == viewerId.Value && boardIds.Contains(x.BoardId))
+                .Select(x => x.BoardId)
+                .ToListAsync()).ToHashSet()
+            : null;
         var statsMap = stats.ToDictionary(x => x.BoardId);
+        var todayMap = todayStats.ToDictionary(x => x.BoardId, x => x.Count);
         foreach (var board in boards)
         {
-            if (!statsMap.TryGetValue(board.Id, out var stat)) continue;
-            board.TopicCount = stat.TopicCount;
-            board.ReplyCount = stat.ReplyCount;
+            if (statsMap.TryGetValue(board.Id, out var stat))
+            {
+                board.TopicCount = stat.TopicCount;
+                board.ReplyCount = stat.ReplyCount;
+                board.LastReplyAt = stat.LastReplyAt;
+            }
+            board.TodayPostCount = todayMap.GetValueOrDefault(board.Id);
+            board.Subscribed = subscribedIds == null ? null : subscribedIds.Contains(board.Id);
         }
         return boards;
     }
 
-    public async Task<List<ForumBoardTreeDto>> GetBoardTreeAsync()
+    public async Task<List<ForumBoardTreeDto>> GetBoardTreeAsync(Guid? viewerId = null)
     {
-        var boards = await GetBoardsAsync();
+        var boards = await GetBoardsAsync(viewerId);
         var nodes = boards.ToDictionary(x => x.Id, x => new ForumBoardTreeDto
         {
             Id = x.Id,
@@ -94,7 +114,10 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             Icon = x.Icon,
             Sort = x.Sort,
             TopicCount = x.TopicCount,
-            ReplyCount = x.ReplyCount
+            ReplyCount = x.ReplyCount,
+            TodayPostCount = x.TodayPostCount,
+            LastReplyAt = x.LastReplyAt,
+            Subscribed = x.Subscribed
         });
 
         var roots = new List<ForumBoardTreeDto>();
@@ -110,6 +133,38 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             }
         }
         return roots;
+    }
+
+    public async Task SubscribeBoardAsync(Guid boardId, Guid userId)
+    {
+        if (!await db.Queryable<ForumBoard>().AnyAsync(x => x.Id == boardId && x.Enabled))
+        {
+            throw new UserFriendlyException("版块不存在或已停用。");
+        }
+        if (await db.Queryable<ForumBoardSubscribe>().AnyAsync(x => x.BoardId == boardId && x.UserId == userId)) return;
+        await db.Insertable(new ForumBoardSubscribe
+        {
+            BoardId = boardId,
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow
+        }).ExecuteCommandAsync();
+    }
+
+    public Task UnsubscribeBoardAsync(Guid boardId, Guid userId) => db.Deleteable<ForumBoardSubscribe>()
+        .Where(x => x.BoardId == boardId && x.UserId == userId)
+        .ExecuteCommandAsync();
+
+    public async Task<List<ForumBoardDto>> GetSubscribedBoardsAsync(Guid userId)
+    {
+        var ids = await db.Queryable<ForumBoardSubscribe>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => x.BoardId)
+            .ToListAsync();
+        if (ids.Count == 0) return [];
+        var boards = await GetBoardsAsync(userId);
+        var map = boards.ToDictionary(x => x.Id);
+        return ids.Where(map.ContainsKey).Select(id => map[id]).ToList();
     }
 
     public async Task<PageResult<ForumTopicDto>> GetTopicsAsync(ForumTopicQuery input)

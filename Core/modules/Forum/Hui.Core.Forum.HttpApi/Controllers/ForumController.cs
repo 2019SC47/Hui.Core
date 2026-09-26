@@ -11,10 +11,26 @@ namespace Hui.Core.Forum.Controllers;
 public class ForumController(ForumService service) : AbpControllerBase
 {
     [HttpGet("boards")]
-    public Task<List<ForumBoardDto>> GetBoardsAsync() => service.GetBoardsAsync();
+    public Task<List<ForumBoardDto>> GetBoardsAsync() => service.GetBoardsAsync(TryGetUserId());
 
     [HttpGet("boards/tree")]
-    public Task<List<ForumBoardTreeDto>> GetBoardTreeAsync() => service.GetBoardTreeAsync();
+    public Task<List<ForumBoardTreeDto>> GetBoardTreeAsync() => service.GetBoardTreeAsync(TryGetUserId());
+
+    [Authorize]
+    [HttpPost("boards/{boardId:guid}/subscribe")]
+    public Task SubscribeBoardAsync(Guid boardId) => service.SubscribeBoardAsync(boardId, GetUserId());
+
+    [Authorize]
+    [HttpDelete("boards/{boardId:guid}/subscribe")]
+    public async Task<IActionResult> UnsubscribeBoardAsync(Guid boardId)
+    {
+        await service.UnsubscribeBoardAsync(boardId, GetUserId());
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpGet("boards/subscribed")]
+    public Task<List<ForumBoardDto>> GetSubscribedBoardsAsync() => service.GetSubscribedBoardsAsync(GetUserId());
 
     [HttpGet("topics")]
     public Task<PageResult<ForumTopicDto>> GetTopicsAsync([FromQuery] ForumTopicQuery input) => service.GetTopicsAsync(input);

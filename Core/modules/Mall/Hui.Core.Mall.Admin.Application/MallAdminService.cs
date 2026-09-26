@@ -282,7 +282,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         if (order == null) return null;
         var dto = new MallOrderDetailDto
         {
-            Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+            Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
+            MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
+            MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
             PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
             PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
             ReceiverName = order.ReceiverName, ReceiverPhone = order.ReceiverPhone, ReceiverAddress = order.ReceiverAddress,
@@ -445,7 +447,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 
     private static MallOrderDto MapOrder(MallOrder order) => new()
     {
-        Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+        Id = order.Id, OrderNo = order.OrderNo, OriginalAmount = order.OriginalAmount,
+        MemberDiscountAmount = order.MemberDiscountAmount, MemberLevel = order.MemberLevel,
+        MemberDiscountRate = order.MemberDiscountRate, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
         PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
         PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
     };
@@ -453,7 +457,9 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
     private static MallOrderItemDto MapOrderItem(MallOrderItem item) => new()
     {
         ProductId = item.ProductId, SkuId = item.SkuId, ProductName = item.ProductName, SkuName = item.SkuName,
-        Cover = item.Cover, SpecJson = item.SpecJson, UnitPrice = item.UnitPrice, DepositAmount = item.DepositAmount,
+        Cover = item.Cover, SpecJson = item.SpecJson, OriginalUnitPrice = item.OriginalUnitPrice,
+        PayUnitPrice = item.PayUnitPrice, DiscountAmount = item.DiscountAmount,
+        UnitPrice = item.UnitPrice, DepositAmount = item.DepositAmount,
         FinalAmount = item.FinalAmount, Quantity = item.Quantity, TotalAmount = item.TotalAmount
     };
 

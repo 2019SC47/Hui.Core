@@ -162,6 +162,12 @@ body {
     border-bottom: 0 !important;
 }
 
+/* Ext 给顶层 border 容器铺了主色底（`div.x-border-layout-ct`，视口用的），页面级 border 面板的 body
+   也带这个 class，透明工具条会把蓝底透出来。页面内这一层回到白底，视口那层不在 .hui-page 里，不受影响。 */
+.hui-page .x-panel-body.x-border-layout-ct {
+    background: #fff;
+}
+
 .hui-page-head {
     padding: 8px 10px 7px;
     border-bottom: 1px solid #e5e5e5;

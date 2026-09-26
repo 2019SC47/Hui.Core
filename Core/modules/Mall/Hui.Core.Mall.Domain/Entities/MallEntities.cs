@@ -115,6 +115,10 @@ public class MallOrder
     [SugarColumn(ColumnName = "receiver_name")] public string ReceiverName { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "receiver_phone")] public string ReceiverPhone { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "receiver_address")] public string ReceiverAddress { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "original_amount")] public decimal OriginalAmount { get; set; }
+    [SugarColumn(ColumnName = "member_discount_amount")] public decimal MemberDiscountAmount { get; set; }
+    [SugarColumn(ColumnName = "member_level")] public string MemberLevel { get; set; } = "normal";
+    [SugarColumn(ColumnName = "member_discount_rate")] public decimal MemberDiscountRate { get; set; } = 1m;
     [SugarColumn(ColumnName = "total_amount")] public decimal TotalAmount { get; set; }
     [SugarColumn(ColumnName = "payable_amount")] public decimal PayableAmount { get; set; }
     [SugarColumn(ColumnName = "paid_amount")] public decimal PaidAmount { get; set; }
@@ -141,6 +145,9 @@ public class MallOrderItem
     [SugarColumn(ColumnName = "sku_name")] public string SkuName { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "cover", IsNullable = true)] public string? Cover { get; set; }
     [SugarColumn(ColumnName = "spec_json", IsNullable = true)] public string? SpecJson { get; set; }
+    [SugarColumn(ColumnName = "original_unit_price")] public decimal OriginalUnitPrice { get; set; }
+    [SugarColumn(ColumnName = "pay_unit_price")] public decimal PayUnitPrice { get; set; }
+    [SugarColumn(ColumnName = "discount_amount")] public decimal DiscountAmount { get; set; }
     [SugarColumn(ColumnName = "unit_price")] public decimal UnitPrice { get; set; }
     [SugarColumn(ColumnName = "deposit_amount", IsNullable = true)] public decimal? DepositAmount { get; set; }
     [SugarColumn(ColumnName = "final_amount", IsNullable = true)] public decimal? FinalAmount { get; set; }

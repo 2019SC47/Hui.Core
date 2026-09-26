@@ -21,10 +21,19 @@ public sealed class MemberAdminDto
     public DateOnly? LastCheckinDate { get; set; }
     public int Experience { get; set; }
     public int GrowthLevel { get; set; } = 1;
+    public decimal Balance { get; set; }
+    public long Points { get; set; }
 }
 
 public sealed class SetSuperMemberInput
 {
     public Guid UserId { get; set; }
     public DateTime? ExpiresAt { get; set; }
+}
+
+public sealed class AdjustMemberAccountInput
+{
+    public string AssetType { get; set; } = MemberAssetTypes.Balance;
+    public decimal Amount { get; set; }
+    public string? Remark { get; set; }
 }

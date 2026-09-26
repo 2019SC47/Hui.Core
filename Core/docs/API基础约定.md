@@ -175,6 +175,12 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 
 `ForumTopicDto` / `ForumTopicDetailDto` / 收藏条目统一返回 `boardName`。客户端不需要为了显示版块名称重复查询版块树。
 
+版块 DTO 同时返回 `topicCount / replyCount / todayPostCount / lastReplyAt`。带登录态时还返回可空 `subscribed`。
+
+- `POST /api/v1/forum/boards/{id}/subscribe`：订阅版块。
+- `DELETE /api/v1/forum/boards/{id}/subscribe`：取消订阅。
+- `GET /api/v1/forum/boards/subscribed`：当前用户订阅的版块。
+
 ## Game 游戏百科
 
 Game 当前定位为“游戏百科 + 社区入口”，Steam 用户账号、用户游戏库等个人数据继续后置。
@@ -235,6 +241,39 @@ Podcast 使用“专辑 + 单集”模型。专辑不直接保存音频地址，
 - `GET /api/v1/podcasts/subscriptions`：我的订阅。
 
 播客封面和单集音频继续复用 Storage，并分别维护 `file_relation(podcast)`、`file_relation(podcast-episode)`。第一版不做 RSS 抓取、音频转码和付费内容。
+
+## Member 余额、积分与签到
+
+会员成长值 `Experience` 与可消费积分 `Points` 分离。成长值继续用于成长等级，积分记录在 `member_account`。
+
+- `GET /api/v1/member/account`：查询当前用户余额和积分。
+- `GET /api/v1/member/account/flows`：分页查询余额 / 积分流水，可按 `BALANCE / POINTS` 筛选。
+- `POST /api/v1/member/checkin`：签到同时增加成长值与积分；积分数量按当前会员类型读取系统配置。
+- `POST /api/v1/admin/members/{userId}/account/adjust`：管理端调整余额或积分，必须记录资产流水。
+
+当前配置：
+
+- `member.normal.checkin_points`：普通会员签到积分，默认 10。
+- `member.super.checkin_points`：超级会员签到积分，默认 20。
+- `member.normal.mall_discount`：普通会员商城折扣率，默认 1.00。
+- `member.super.mall_discount`：超级会员商城折扣率，默认 0.95。
+
+余额和积分不能扣成负数。余额支付、后台资产调整和签到积分写入均与资产流水处于同一数据库事务。
+
+## Mall 会员价与余额支付
+
+Mall 商品基础价格仍只维护一套 SKU 价格。会员价由 Core 根据当前有效会员类型和 `sys_config` 中的折扣率计算，客户端不传结算价格。
+
+- 商品列表、详情和购物车返回原价、会员价和会员折扣率。
+- 创建订单时重新计算会员价，并把 `memberLevel / memberDiscountRate / originalAmount / memberDiscountAmount` 固化到订单快照。
+- 订单行保存 `originalUnitPrice / payUnitPrice / discountAmount`，历史订单不受后续会员到期或折扣配置修改影响。
+- 普通商品按会员折扣直接计算应付价。
+- 预售商品定金保持 SKU 配置金额不变，会员优惠从尾款中扣减；折后总价最低不低于定金。
+- `POST /api/v1/mall/orders/{id}/pay-balance`：使用会员账户余额支付当前订单阶段。
+- 普通订单余额支付为全款；预售订单按定金、尾款阶段分别扣款。
+- `mall_payment` 使用 `(order_id, stage)` 唯一约束，避免同一阶段并发重复支付。
+
+积分当前只支持获取、查询、流水和后台调整，暂不参与商城抵现。
 
 ## Mall 商城
 
@@ -306,6 +345,25 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `GET /api/v1/chat/sessions/{id}/messages` 支持 `messageType / from / to` 可选过滤。
 
 会话列表返回 `isTop / isMuted`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto.senderName / senderAvatar` 由服务端填充，可直接使用。
+
+群聊 / 聊天室补充：
+
+- `POST /api/v1/chat/sessions/{id}/members/batch`：群主批量邀请成员，一次事务批量写入。
+- `DELETE /api/v1/chat/sessions/{id}/members/{userId}`：群主移除成员，不能移除自己这个所有者。
+- `PUT /api/v1/chat/sessions/{id}/members/me/nickname`：当前成员修改自己的群昵称。
+
+第一版仍不做群角色编辑和群主转让；有真实页面需求时再补。
+
+## Social 好友与关注
+
+原 `GET /api/v1/social/friends`、`GET /api/v1/social/blocks` 数组接口继续保留兼容已有客户端。
+
+- `GET /api/v1/social/friends/page`：好友分页，支持 `groupId`。
+- `GET /api/v1/social/blocks/page`：黑名单分页。
+- `GET /api/v1/social/friends/{userId}/state`：查询当前用户与目标用户是否为好友。
+- 关注 / 粉丝分页在带登录态时返回 `isFollowing / isFollowedBy`；匿名访问时两个字段为 null。
+
+联系人分组保存时 `sort` 为可选字段。更新分组只改名称时不会把原排序重置成 0。
 
 ## 通知
 

@@ -28,6 +28,9 @@ public class ForumBoardDto
     public int Sort { get; set; }
     public int TopicCount { get; set; }
     public int ReplyCount { get; set; }
+    public int TodayPostCount { get; set; }
+    public DateTime? LastReplyAt { get; set; }
+    public bool? Subscribed { get; set; }
 }
 
 public sealed class ForumBoardTreeDto : ForumBoardDto

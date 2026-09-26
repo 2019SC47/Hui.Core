@@ -16,13 +16,13 @@
           <text v-if="timeText" class="content-card__time">{{ timeText }}</text>
         </view>
         <view
-          v-if="hideable"
-          class="content-card__hide"
-          :class="{ 'content-card__hide--busy': hiding }"
+          v-if="actionable"
+          class="content-card__action"
+          :class="{ 'content-card__action--busy': acting }"
           hover-class="hui-press"
-          @tap.stop="emit('hide')"
+          @tap.stop="emit('action')"
         >
-          {{ hiding ? '处理中…' : '不感兴趣' }}
+          {{ acting ? '处理中…' : actionText }}
         </view>
       </view>
     </view>
@@ -51,11 +51,13 @@ const props = defineProps<{
   /** 推荐流给推荐理由，聚合列表给内容类型以外的补充说明。 */
   tagText?: string;
   available?: boolean;
-  hideable?: boolean;
-  hiding?: boolean;
+  /** 行尾的次要动作，语义由页面决定：推荐流是「不感兴趣」，收藏夹是「移出」。 */
+  actionable?: boolean;
+  actionText?: string;
+  acting?: boolean;
 }>();
 
-const emit = defineEmits<{ hide: [] }>();
+const emit = defineEmits<{ action: [] }>();
 
 const typeText = computed(() => RECOMMEND_CONTENT_TYPE_TEXT[props.contentType] ?? '内容');
 
@@ -173,7 +175,7 @@ function open(): void {
     color: $hui-text-color-secondary;
   }
 
-  &__hide {
+  &__action {
     flex-shrink: 0;
     margin-left: $hui-spacing-sm;
     padding: 0 $hui-spacing-sm;

@@ -192,12 +192,13 @@ const threads = computed<CommentThread[]>(() => {
 
 const replyLabel = computed(() => (replyTarget.value ? users.nameOf(replyTarget.value.userId) : ''));
 
+/** 详情内联了作者昵称头像，评论人仍按一次批量请求获取；已查过的 ID 由缓存拦下。 */
 function ensureUsers(): void {
-  const ids: Array<string | undefined> = [];
   if (post.value) {
-    ids.push(post.value.userId);
+    users.seedAuthors([post.value]);
   }
 
+  const ids: Array<string | undefined> = [];
   comments.value.forEach((item) => ids.push(item.userId, item.replyUserId));
   users.ensure(ids);
 }

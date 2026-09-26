@@ -65,6 +65,15 @@
                   </view>
                 </view>
                 <text class="comment__content">{{ thread.content }}</text>
+                <view class="comment__ops">
+                  <view class="comment__like" :class="{ 'is-on': thread.liked }" hover-class="hui-press" @tap.stop="likeComment(thread.id)">
+                    <view
+                      class="hui-icon is-xs comment__like-icon hui-icon--like"
+                      :class="{ 'is-on': thread.liked }"
+                    />
+                    <text class="comment__like-count">{{ thread.likeCount }}</text>
+                  </view>
+                </view>
               </view>
             </view>
 
@@ -89,6 +98,15 @@
                     </view>
                   </view>
                   <text class="comment__content">{{ reply.content }}</text>
+                  <view class="comment__ops">
+                    <view class="comment__like" :class="{ 'is-on': reply.liked }" hover-class="hui-press" @tap.stop="likeComment(reply.id)">
+                      <view
+                        class="hui-icon is-xs comment__like-icon hui-icon--like"
+                        :class="{ 'is-on': reply.liked }"
+                      />
+                      <text class="comment__like-count">{{ reply.likeCount }}</text>
+                    </view>
+                  </view>
                 </view>
               </view>
             </view>
@@ -146,6 +164,7 @@ import {
   deletePost,
   getPost,
   listComments,
+  toggleCommentLike,
   toggleFavorite,
   toggleLike,
   type BlogComment,
@@ -178,6 +197,7 @@ const inputFocused = ref(false);
 const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
+const likingId = ref('');
 
 const users = useUsersStore();
 
@@ -210,13 +230,13 @@ const threads = computed<CommentThread[]>(() => {
   return roots.map((root) => ({ ...root, replies: replies.get(root.id) ?? [] }));
 });
 
-/** 作者与评论人的昵称头像按一次批量请求获取；已查过的 ID 由缓存拦下。 */
+/** 详情内联了作者昵称头像，评论人仍按一次批量请求获取；已查过的 ID 由缓存拦下。 */
 function ensureUsers(): void {
-  const ids: Array<string | undefined> = [];
   if (post.value) {
-    ids.push(post.value.authorId);
+    users.seedAuthors([post.value]);
   }
 
+  const ids: Array<string | undefined> = [];
   comments.value.forEach((item) => {
     ids.push(item.userId, item.replyUserId);
   });
@@ -321,6 +341,10 @@ async function submitComment(): Promise<void> {
       parentId: parent?.id,
       replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
       content,
+      replyCount: 0,
+      // 新评论还没有人回复，也还没被任何人点赞。
+      likeCount: 0,
+      liked: false,
       createdAt: new Date().toISOString(),
     });
     ensureUsers();
@@ -367,6 +391,29 @@ async function removeComment(target: BlogComment): Promise<void> {
     showToast('已删除', 'success');
   } catch (error) {
     toastError(error, '删除失败');
+  }
+}
+
+/** 点赞结果一律用服务端返回值，本地不自加自减；threads 是计算属性里的拷贝，所以只改 comments.value 的原对象。 */
+async function likeComment(commentId: string): Promise<void> {
+  if (!requireLogin() || likingId.value) {
+    return;
+  }
+
+  const target = comments.value.find((item) => item.id === commentId);
+  if (!target) {
+    return;
+  }
+
+  likingId.value = commentId;
+  try {
+    const result = await toggleCommentLike(commentId);
+    target.liked = result.active;
+    target.likeCount = result.count;
+  } catch (error) {
+    toastError(error, '点赞失败');
+  } finally {
+    likingId.value = '';
   }
 }
 
@@ -634,6 +681,37 @@ onReachBottom(() => {
     font-size: $hui-font-size-base;
     line-height: $hui-line-height-base;
     color: $hui-text-color;
+  }
+
+  &__ops {
+    display: flex;
+    align-items: center;
+    margin-bottom: $hui-spacing-sm;
+  }
+
+  &__like {
+    display: flex;
+    align-items: center;
+    /* 点赞是可以独立按的控件，按高度够 88rpx，不跟正文抢点击区域。 */
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-xs;
+    margin-left: -$hui-spacing-xs;
+    border-radius: $hui-radius-sm;
+
+    /* 图标的实心强调态由全局 .hui-icon--like.is-on 负责，这里只把数字跟着变色。 */
+    &.is-on .comment__like-count {
+      color: $hui-color-primary-text;
+      font-weight: $hui-font-weight-medium;
+    }
+  }
+
+  &__like-icon {
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__like-count {
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__replies {

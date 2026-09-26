@@ -24,6 +24,9 @@ export interface BlogTag {
 export interface BlogPost {
   id: string;
   authorId: string;
+  /** 列表与详情都由服务端内联作者资料，客户端不再为每页补发 `/users/batch`。 */
+  authorName?: string;
+  authorAvatar?: string;
   title: string;
   summary?: string;
   cover?: string;
@@ -61,6 +64,9 @@ export interface BlogComment {
   parentId?: string;
   replyUserId?: string;
   content: string;
+  replyCount: number;
+  likeCount: number;
+  liked: boolean;
   createdAt: string;
 }
 
@@ -122,6 +128,11 @@ export function deleteComment(id: string): Promise<void> {
 
 export function toggleLike(postId: string): Promise<BlogToggleResult> {
   return post<BlogToggleResult>(API_PATHS.blog.like(postId));
+}
+
+/** 评论点赞与文章点赞同一套返回：active 是本人最新状态，count 是服务端最新总数。 */
+export function toggleCommentLike(commentId: string): Promise<BlogToggleResult> {
+  return post<BlogToggleResult>(API_PATHS.blog.commentLike(commentId));
 }
 
 export function toggleFavorite(postId: string): Promise<BlogToggleResult> {

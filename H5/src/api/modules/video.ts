@@ -5,6 +5,7 @@ import type {
   AddVideoCommentInput,
   AddVideoDanmakuInput,
   SaveVideoInput,
+  VideoCategoryDto,
   VideoCommentDto,
   VideoDanmakuDto,
   VideoDetailDto,
@@ -15,6 +16,11 @@ import type {
 } from '@/types/video';
 
 /** 对齐 Core/modules/Video 用户端 Controller（/api/v1/videos）；上下架与治理走 /api/v1/admin/videos，不在 H5 调用 */
+
+/** 分类只出启用项，匿名可读 */
+export async function getCategories(): Promise<VideoCategoryDto[]> {
+  return await http.get<VideoCategoryDto[], VideoCategoryDto[]>('/v1/videos/categories');
+}
 
 export async function getVideos(input: VideoQueryInput): Promise<PageResult<VideoDto>> {
   return await http.get<PageResult<VideoDto>, PageResult<VideoDto>>('/v1/videos', { params: input });

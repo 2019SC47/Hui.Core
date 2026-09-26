@@ -4,6 +4,17 @@ export interface PageRequest {
   pageSize: number;
 }
 
+/**
+ * Core 在列表与详情里内联的作者字段。博客 / 论坛的主题用 `authorId`，
+ * 动态用 `userId`，昵称头像一律叫 `authorName` / `authorAvatar`。
+ */
+export interface InlinedAuthorFields {
+  authorId?: string;
+  userId?: string;
+  authorName?: string;
+  authorAvatar?: string;
+}
+
 export interface PageResult<T> {
   items: T[];
   totalCount: number;

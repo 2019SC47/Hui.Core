@@ -166,8 +166,7 @@ watch(title, (value) => {
   }
 });
 
-// 整页作者 ID 合并成一次批量查询，卡片只负责展示。
-watch(items, (list) => users.ensure(list.map((topic) => topic.authorId)), { immediate: true });
+watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 /** 缺 boardId 时不能退化成全站列表，所以重载前先确认参数。 */
 async function reload(): Promise<void> {

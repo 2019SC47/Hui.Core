@@ -20,9 +20,10 @@
           :tag-text="item.reason"
           :time-text="timeAgo(item.publishedAt)"
           available
-          hideable
-          :hiding="hidingId === hideKey(item)"
-          @hide="hide(item)"
+          actionable
+          action-text="不感兴趣"
+          :acting="hidingId === hideKey(item)"
+          @action="hide(item)"
         />
         <view v-if="loadingMore" class="discover__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="discover__hint">没有更多推荐了，稍后再来看看</view>
@@ -51,20 +52,11 @@ const { items, state, errorText, loadingMore, finished, load, loadMore, replaceI
   async (cursor) => {
     const feed = await listHome(cursor);
 
-    seedAuthors(feed.items);
+    users.seedAuthors(feed.items);
 
     return feed;
   }
 );
-
-/** 卡片内联了作者昵称与头像，直接进缓存复用头像组件，不再发一次批量用户请求。 */
-function seedAuthors(list: RecommendItem[]): void {
-  list.forEach((item) => {
-    if (item.authorId) {
-      users.merge({ id: item.authorId, account: '', nickname: item.authorName, avatar: item.authorAvatar });
-    }
-  });
-}
 
 function hideKey(item: RecommendItem): string {
   return `${item.contentType}:${item.contentId}`;

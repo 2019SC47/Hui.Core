@@ -271,6 +271,36 @@
       }
     },
     {
+      "path": "pages/me/replies",
+      "style": {
+        "navigationBarTitleText": "我的回复",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/me/drafts",
+      "style": {
+        "navigationBarTitleText": "我的草稿",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/me/folders",
+      "style": {
+        "navigationBarTitleText": "收藏夹"
+      }
+    },
+    {
+      "path": "pages/me/folder",
+      "style": {
+        "navigationBarTitleText": "收藏夹",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/profile/edit",
       "style": {
         "navigationBarTitleText": "编辑资料"

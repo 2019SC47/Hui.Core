@@ -26,7 +26,7 @@
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goDrafts">
         <view class="hui-icon nav__icon hui-icon--edit" />
-        <text class="nav__text">草稿箱</text>
+        <text class="nav__text">全部草稿</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goMyTopics">
@@ -57,6 +57,21 @@
       <view class="nav__row" hover-class="hui-press" @tap="goActivity('favorites')">
         <view class="hui-icon nav__icon hui-icon--collect" />
         <text class="nav__text">我的收藏</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goFolders">
+        <view class="hui-icon nav__icon hui-icon--folder" />
+        <text class="nav__text">收藏夹</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goActivity('history')">
+        <view class="hui-icon nav__icon hui-icon--clock" />
+        <text class="nav__text">浏览历史</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goReplies">
+        <view class="hui-icon nav__icon hui-icon--comment" />
+        <text class="nav__text">我的回复</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goBoards">
@@ -262,7 +277,7 @@ function goMyPosts(): void {
 
 function goDrafts(): void {
   if (requireLogin()) {
-    navigateTo('/pages/blog/drafts');
+    navigateTo('/pages/me/drafts');
   }
 }
 
@@ -361,9 +376,21 @@ function goDiscover(): void {
 }
 
 /** `kind` 只决定初始页签，页面内切换不再回传，所以入口拼在 query 上。 */
-function goActivity(kind: 'likes' | 'favorites'): void {
+function goActivity(kind: 'likes' | 'favorites' | 'history'): void {
   if (requireLogin()) {
     navigateTo(`/pages/me/activity?kind=${kind}`);
+  }
+}
+
+function goFolders(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/me/folders');
+  }
+}
+
+function goReplies(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/me/replies');
   }
 }
 

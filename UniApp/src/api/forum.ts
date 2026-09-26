@@ -62,6 +62,9 @@ export interface ForumTopic {
   /** 列表接口内联的版块名，卡片直接展示，不再拉版块树做映射。 */
   boardName: string;
   authorId: string;
+  /** 主题列表与详情都内联作者资料，卡片不再为这一页补发 `/users/batch`。 */
+  authorName?: string;
+  authorAvatar?: string;
   title: string;
   status: number;
   isTop: boolean;

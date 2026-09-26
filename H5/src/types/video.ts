@@ -12,6 +12,13 @@ export interface VideoQueryInput {
   sort?: VideoSort;
 }
 
+/** Core 的 `video_category`，只出启用项且按 sort 升序、同 sort 按名称 */
+export interface VideoCategoryDto {
+  id: string;
+  name: string;
+  sort: number;
+}
+
 export interface VideoDto {
   id: string;
   title: string;

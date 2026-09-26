@@ -56,7 +56,7 @@ src
 ├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、content-card 推荐与互动条目的通用内容卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
 ├─ composables/  use-paged-list 页码分页与三态、use-cursor-list 游标（`nextCursor`）加载与三态、use-notification-badge 未读数与 tabBar 角标
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ discover（推荐内容）/ me（我的点赞与收藏）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ discover（推荐内容）/ me（我的互动三签 / 我的回复 / 我的草稿 / 收藏夹目录 / 夹内条目）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
@@ -93,7 +93,7 @@ scripts/
 | 页面 | 路径 | 能力 |
 |---|---|---|
 | 博客列表 | `pages/blog/index` | 关键字搜索、标签筛选、触底分页、下拉刷新、发布入口（TabBar 启动页） |
-| 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、点赞 / 收藏、作者编辑与删除 |
+| 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、评论点赞、文章点赞 / 收藏、作者编辑与删除 |
 | 编辑 | `pages/blog/editor` | 新增与编辑共用表单、存草稿 / 发布、标签多选、字段级校验 |
 | 我的博客 | `pages/blog/mine` | `GET /api/v1/blog/mine` 查本人文章，编辑 / 删除，顶部挂草稿箱入口 |
 | 草稿箱 | `pages/blog/drafts` | `/blog/mine?status=0`，行内继续编辑 / 删除 |
@@ -110,7 +110,8 @@ scripts/
 
 契约见 `../docs/System用户端接口对接.md`。
 
-- `GET /api/v1/users/batch?ids=`：匿名可访问，单次最多 200 个 ID。列表页按页收集作者 ID 后一次查询，缓存落在 `src/stores/users.ts`，同一个 ID 不会重复请求；禁止逐个作者调用单用户接口。
+- `GET /api/v1/users/batch?ids=`：匿名可访问，单次最多 200 个 ID。缓存落在 `src/stores/users.ts`，同一个 ID 不会重复请求；禁止逐个作者调用单用户接口。
+- Blog / Forum / Space 的列表与详情现在内联 `authorName / authorAvatar`，页面把条目直接交给 `users.seedAuthors()` 入缓存，卡片照旧按 `userId` 取名，这一页就不再发批量请求；`ensure()` 只留给评论人 / 回复人 / 通知触发人这类服务端仍只给 `userId` 的场景（`seedAuthors` 会一并置位去重标记）。
 - 昵称优先级：`nickname > account > 未知用户`；无头像时用 `user-avatar` 的首字圆形占位，不留空白。
 - Core 返回的 `avatar` 是站内相对地址，`toFileUrl` 统一补 `API_BASE_URL`，小程序 `image` 组件不认相对路径。
 - `GET /api/v1/profile` 渲染「我的」头部与资料首页；`PUT /api/v1/profile` 是整体覆盖，单字段页面一律走 `patchProfile()`：先取当前资料，再合并补丁提交，未暴露的字段按原值回填，避免保存昵称时把性别、生日清掉。
@@ -174,13 +175,22 @@ scripts/
 - 「不感兴趣」是 `POST /recommend/items/{contentType}/{contentId}/hide`，成功后按当前列表本地过滤（`replaceItems`），不重拉整页；进行中锁住按钮避免重复提交。
 - 推荐页需要登录，`onShow` 里按登录态决定是否加载：登录守卫跳转登录页是异步的，回到本页时本地状态已经翻转，只看 `onLoad` 会漏掉这次刷新。
 
-## 我的点赞与收藏
+## 「我的」聚合页
 
-- `GET /api/v1/me/likes`、`GET /api/v1/me/favorites` 是跨内容类型的聚合列表（Blog / Forum / Space / Video），返回普通 `PageResult`，条目在原内容字段之上多 `available`（内容是否仍可见）与 `at`（本人点赞 / 收藏的时间）。
-- 与上面的「收藏列表」不冲突：`/blog/favorites`、`/forum/favorites` 是各模块自己的收藏页，`me/favorites` 是把所有类型收在一起的总览，两者入口都在「我的」页。
-- 一页两签：`pages/me/activity?kind=likes|favorites`，`kind` 只决定初始页签，页内切签不再回传 query；切换即按新类型重拉第一页。
-- 统一用 `content-card` 渲染，与推荐页共用同一张卡片：`available === false` 显示「已失效」胶囊并把标题换成提示文案，点击只提示不再跳转。时间行展示的是 `at`（我做这件事的时间），不是内容的发布时间。
-- 点赞与收藏的 Toggle 仍在各自内容详情页（博客详情、主题详情、动态详情），聚合页只做展示与跳转，不在这里做取消。
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 我的互动 | `pages/me/activity` | 点赞 / 收藏 / 浏览历史三签（`?kind=likes\|favorites\|history`），时间行带动作动词，收藏页签多「收藏夹目录」入口与行内「收进夹」 |
+| 我的回复 | `pages/me/replies` | 全部 / 博客 / 论坛 / 动态 / 视频页签带服务端计数，行内展示被回复内容引用、本人原文与点赞 / 回复数 |
+| 我的草稿 | `pages/me/drafts` | 全部 / 博客 / 视频页签带计数，博客草稿跳编辑器，视频草稿只提示 |
+| 收藏夹 | `pages/me/folders` | 目录列表（服务端条目数 / 封面 / 公开态 / 更新时间）、新建与改名面板、删除二次确认 |
+| 收藏夹内容 | `pages/me/folder` | 头部目录信息、`?id=&name=` 条目分页、行内「移出」 |
+
+- `GET /api/v1/me/likes`、`/me/favorites`、`/me/history` 是跨内容类型的聚合列表（Blog / Forum / Space / Video），返回普通 `PageResult`，条目在原内容字段之上多 `available`（内容是否仍可见）与 `at`（本人点赞 / 收藏 / 最后浏览的时间）。服务端查询只有分页参数，所以这三页不做内容类型筛选，也不在前端过滤分页结果。
+- `/me/replies`（+ `/me/replies/counts`）与 `/me/drafts`（+ `/me/drafts/counts`）支持 `contentType` 筛选；「全部」档而是不带该参数，不是发空串。草稿服务端只聚合 Blog 与 Video。
+- 与「收藏列表」不冲突：`/blog/favorites`、`/forum/favorites` 是各模块自己的收藏页，`me/favorites` 是所有类型的总览，`favorite-folders` 是收藏之下的二级目录。
+- 统一用 `content-card` 渲染：`available === false` 显示「已失效」胶囊并把标题换成提示文案，点击只提示不再跳转。行尾动作位现在是通用插槽（`actionable` / `action-text` / `acting` / `@action`），推荐页是「不感兴趣」、收藏页是「收进夹」、夹内条目是「移出」。
+- 收藏夹语义：条目必须先在业务侧收藏过才能入夹（服务端判），从夹里移出不会取消原收藏；`PUT /me/favorite-folders/{id}` 是整体覆盖，改名时描述与公开态一起回填。只有 `blog / forum / space / video` 能入夹，失效行与游戏内容不给动作入口。
+- 点赞与收藏的 Toggle 仍在各自内容详情页（博客详情、主题详情、动态详情），聚合页只做展示与跳转。
 
 ## Space 动态（用户端）
 
@@ -302,7 +312,6 @@ scripts/
 - 第三方资料：System 只有 `GET /api/v1/profile` 查自己，别人的主页只能拿到昵称、账号、头像，性别 / 生日 / 简介无接口可查。
 - 「拒绝好友申请」与「接受」共用一个处理分支，尚未端到端验证过一次拒绝。
 - 分页直达最新：Forum 回复、Space 评论都是升序分页，最新评论在最后一页，客户端只能逐页触底才能看到；缺少「取最后 N 条」或倒序参数时，详情页只能默认展示最早一批。
-- Blog 评论仍是裸数组（`GET /api/v1/blog/posts/{postId}/comments`），Forum / Space 同类接口已改 `PageResult`，长评论文章会一次拉全量，客户端要维持两套读法。
 - 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址；网盘的下载走带 `Authorization` 的内容接口可以绕开，但网盘里的图片没法像博客封面那样直接 `<image>` 预览。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
 - 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位，消息靠下拉与触底刷新。
@@ -311,10 +320,7 @@ scripts/
 
 这些接口已经在 Core 侧落地，只是 UniApp 还没消费；不是缺口，排进后续轮次即可。
 
-- 我的回复与收藏目录：`GET /api/v1/me/replies`（+ `/me/replies/counts`，按 `contentType` 筛选）、`/api/v1/me/favorite-folders`（目录 CRUD、目录内条目分页、条目加入 / 移出）。收藏目前是扁平列表，未按目录分组。
-- 浏览历史与草稿聚合：`GET /api/v1/me/history`（`UserContentActivityDto` 同形状，`available` 标内容是否仍可见）、`GET /api/v1/me/drafts`（+ `/counts`，聚合 Blog / Video 草稿，只读）。
-- 内容列表作者资料内联：Blog / Forum / Space / Video 的列表与详情现在直接带 `authorName / authorAvatar`，客户端可以省掉按页收集 ID 再发 `/users/batch` 的那一跳；`users` 缓存仍需保留给通知触发人与只拿到 ID 的场景。
-- Blog 评论点赞：`POST /api/v1/blog/comments/{id}/like`，评论 DTO 已带 `likeCount / liked`，博客详情页的评论区还没放按钮。
+- 我的回复、收藏夹目录、浏览历史、草稿聚合与内容列表的内联作者资料已在第十五阶段接完（见上面的「『我的』聚合页」与 System 一节）；Blog 评论列表仍是裸数组，见上面的接口缺口。
 - 推荐行为上报：`POST /api/v1/recommend/events/batch`。客户端还没有浏览行为的采集与节流口径，先不为了接接口造一套假数据。
 
 ## 等 Core 补的接口能力
@@ -322,6 +328,8 @@ scripts/
 老项目 `APP/vue3-demo` 里剩下这些页面接不了，缺口已写进 `agents交流/20260926/` 回复 CoreAgent 的文档；在 Core 提供之前，客户端不用假数据或本地统计顶位。
 
 - 会话与群管理：会话改名 / 置顶 / 免打扰，群内改角色 / 转移所有者 / 删除会话。踢人、一次批量加成员、本人群内昵称、分组计数与未分组筛选已接完。
+- 「我的」聚合仍不齐：`GET /me/likes`、`/me/favorites`、`/me/history` 只有分页参数，不能按 `contentType` 筛选，也没有 `/me/replies/counts` 那样的分类型计数，三页只能整页展示；评论、回复、通知的列表仍只给 `userId`，详情页去不掉 `/users/batch`。
+- 收藏夹缺「某内容已收进哪些夹」的查询，收录面板只能列出全部收藏夹盲选，重复收录在界面上看不出来。
 - 通知：缺删除单条与按类型计未读数；触发人资料不内联，列表每页都要再发一次批量用户请求。
 - 网盘：条目列表不分页、不搜索，没有目录树接口，服务端排序是「条目类型 → 名称」且文件在前；分享 `ShareUrl` 只给相对路径，客户端只能拼 API 地址，缺公网域名配置。
 - 其他：头像没有预设列表，客户端只能上传或手填地址。`SaveContactGroupInput.Sort` 已改可选，改名不必再回填排序值。

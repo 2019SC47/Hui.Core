@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showToast, type UploaderFileListItem } from 'vant';
 
 import * as storageApi from '@/api/modules/storage';
 import * as videoApi from '@/api/modules/video';
 import { useNavBack } from '@/composables/useNavBack';
+import type { VideoCategoryDto } from '@/types/video';
 import { formatDuration } from '@/utils/format';
 
 const route = useRoute();
@@ -21,6 +22,8 @@ const durationSeconds = ref(0);
 const cover = ref('');
 const tagInput = ref('');
 const tags = ref<string[]>([]);
+const categories = ref<VideoCategoryDto[]>([]);
+const categoryId = ref('');
 const danmakuEnabled = ref(true);
 const uploading = ref(false);
 const saving = ref(false);
@@ -33,6 +36,16 @@ let previewUrl = '';
 const MAX_VIDEO_MB = 200;
 
 onMounted(async () => {
+  void videoApi
+    .getCategories()
+    .then((list) => {
+      categories.value = list;
+      // Core 只接受启用中的分类，草稿里的旧 id 要先清掉，否则保存会被服务端拒
+      if (categoryId.value && !list.some((item) => item.id === categoryId.value)) {
+        categoryId.value = '';
+      }
+    })
+    .catch(() => undefined);
   if (!videoId) {
     return;
   }
@@ -46,6 +59,7 @@ onMounted(async () => {
     durationSeconds.value = item.durationSeconds;
     cover.value = item.cover ?? '';
     tags.value = [...item.tags];
+    categoryId.value = item.categoryId ?? '';
     danmakuEnabled.value = item.danmakuEnabled;
     if (cover.value) {
       coverItems.value = [{ url: cover.value, status: 'done', message: '' }];
@@ -153,6 +167,10 @@ function removeTag(tag: string) {
   tags.value = tags.value.filter((item) => item !== tag);
 }
 
+function selectCategory(id: string) {
+  categoryId.value = categoryId.value === id ? '' : id;
+}
+
 async function save(status: number) {
   if (!title.value.trim()) {
     showToast('先给视频起个标题');
@@ -175,6 +193,7 @@ async function save(status: number) {
       description: description.value.trim() || null,
       videoUrl: videoUrl.value,
       durationSeconds: durationSeconds.value,
+      categoryId: categoryId.value || null,
       tags: tags.value,
       status,
       danmakuEnabled: danmakuEnabled.value,
@@ -245,6 +264,23 @@ async function save(status: number) {
             {{ tag }} ×
           </button>
         </div>
+      </div>
+
+      <div v-if="categories.length" class="write-block">
+        <p class="write-label">分类</p>
+        <div class="write-cats">
+          <button
+            v-for="cat in categories"
+            :key="cat.id"
+            type="button"
+            class="chip write-cat"
+            :class="{ 'chip--accent': categoryId === cat.id }"
+            @click="selectCategory(cat.id)"
+          >
+            {{ cat.name }}
+          </button>
+        </div>
+        <p class="write-hint">{{ categoryId ? '再点一次取消' : '不选即未分类' }}</p>
       </div>
 
       <van-cell class="write-switch" title="允许弹幕" label="关闭后本条视频不再展示与接收弹幕">
@@ -334,11 +370,18 @@ async function save(status: number) {
   margin-top: var(--h5-gap-sm);
 }
 
-.write-tag {
+.write-tag,
+.write-cat {
   min-height: 32px;
   padding: 0 var(--h5-gap-md);
   border: 0;
   font-size: 13px;
+}
+
+.write-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--h5-gap-sm);
 }
 
 .write-switch {

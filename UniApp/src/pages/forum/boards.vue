@@ -17,6 +17,9 @@
           <view class="group__head">
             <view class="group__bar" />
             <text class="group__name hui-ellipsis">{{ group.name }}</text>
+            <text v-if="group.boards.length > 1" class="group__count">
+              {{ group.topicCount }} 主题 · {{ group.replyCount }} 回复
+            </text>
           </view>
 
           <view class="group__grid">
@@ -29,6 +32,7 @@
             >
               <text class="cell__name hui-ellipsis">{{ board.name }}</text>
               <text class="cell__desc hui-clamp-2">{{ board.description || '还没有简介，进去看看大家在聊什么' }}</text>
+              <text class="cell__count">{{ board.topicCount ?? 0 }} 主题 · {{ board.replyCount ?? 0 }} 回复</text>
             </view>
           </view>
         </view>
@@ -54,11 +58,17 @@ const errorText = ref('加载失败');
 
 /** 没有子版块的专区自身就是一张卡片，不能在导航页里直接消失。 */
 const groups = computed(() =>
-  tree.value.map((section) => ({
-    id: section.id,
-    name: section.name,
-    boards: section.children.length ? section.children : [section],
-  }))
+  tree.value.map((section) => {
+    const boards = section.children.length ? section.children : [section];
+
+    return {
+      id: section.id,
+      name: section.name,
+      boards,
+      topicCount: boards.reduce((total, board) => total + (board.topicCount ?? 0), 0),
+      replyCount: boards.reduce((total, board) => total + (board.replyCount ?? 0), 0),
+    };
+  })
 );
 
 async function loadBoards(): Promise<void> {
@@ -171,6 +181,13 @@ onLoad(() => {
     color: $hui-text-color;
   }
 
+  &__count {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
   &__grid {
     display: flex;
     flex-wrap: wrap;
@@ -205,6 +222,13 @@ onLoad(() => {
     font-size: $hui-font-size-xs;
     line-height: $hui-line-height-base;
     color: $hui-text-color-secondary;
+  }
+
+  &__count {
+    display: block;
+    margin-top: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-primary-text;
   }
 }
 </style>

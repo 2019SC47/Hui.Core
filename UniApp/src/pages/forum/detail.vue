@@ -8,8 +8,9 @@
     >
       <view v-if="topic" class="detail__body">
         <view class="article">
-          <view v-if="topic.isTop || isClosed" class="article__flags">
+          <view v-if="topic.isTop || topic.isEssence || isClosed" class="article__flags">
             <text v-if="topic.isTop" class="hui-chip is-top">置顶</text>
+            <text v-if="topic.isEssence" class="hui-chip is-warn">精华</text>
             <text v-if="isClosed" class="hui-chip is-outline">已关闭回复</text>
           </view>
           <text class="article__title">{{ topic.title }}</text>

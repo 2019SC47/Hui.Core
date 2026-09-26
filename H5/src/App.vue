@@ -37,15 +37,35 @@ function onPublishSelect(_action: { name?: string }, index: number) {
       <RouterView />
     </main>
     <van-tabbar v-if="showTabbar" :model-value="activeTab" route safe-area-inset-bottom>
-      <van-tabbar-item name="home" replace to="/home" icon="wap-home-o">首页</van-tabbar-item>
-      <van-tabbar-item name="forum" replace to="/forum" icon="todo-list-o">论坛</van-tabbar-item>
+      <van-tabbar-item name="home" replace to="/home">
+        <template #icon="props">
+          <i class="iconfont tab-icon" :class="props.active ? 'icon-shouyeshouye-active' : 'icon-shouyeshouye'" />
+        </template>
+        首页
+      </van-tabbar-item>
+      <van-tabbar-item name="forum" replace to="/forum">
+        <template #icon="props">
+          <i class="iconfont tab-icon" :class="props.active ? 'icon-xianliaoshequ-active' : 'icon-xianliaoshequ'" />
+        </template>
+        论坛
+      </van-tabbar-item>
       <van-tabbar-item class="tab-publish" @click="openPublish">
         <template #icon>
           <span class="publish-knob"><van-icon name="plus" /></span>
         </template>
       </van-tabbar-item>
-      <van-tabbar-item name="chat" replace to="/chat" icon="chat-o">消息</van-tabbar-item>
-      <van-tabbar-item name="profile" replace to="/profile" icon="contact">我的</van-tabbar-item>
+      <van-tabbar-item name="chat" replace to="/chat">
+        <template #icon="props">
+          <i class="iconfont tab-icon" :class="props.active ? 'icon-tongxunlu-active' : 'icon-tongxunlu'" />
+        </template>
+        消息
+      </van-tabbar-item>
+      <van-tabbar-item name="profile" replace to="/profile">
+        <template #icon="props">
+          <i class="iconfont tab-icon" :class="props.active ? 'icon-gerenzhongxin-active' : 'icon-gerenzhongxin'" />
+        </template>
+        我的
+      </van-tabbar-item>
     </van-tabbar>
 
     <van-action-sheet
@@ -88,5 +108,11 @@ function onPublishSelect(_action: { name?: string }, index: number) {
 .tab-publish :deep(.van-tabbar-item__icon) {
   margin-bottom: 0;
   line-height: 0;
+}
+
+/* .iconfont 基类固定 16px，页签图标跟随 Vant 的图标档位 */
+.tab-icon {
+  font-size: var(--van-tabbar-item-icon-size);
+  line-height: 1;
 }
 </style>

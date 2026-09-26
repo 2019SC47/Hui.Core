@@ -217,6 +217,30 @@
       }
     },
     {
+      "path": "pages/disk/index",
+      "style": {
+        "navigationBarTitleText": "我的网盘"
+      }
+    },
+    {
+      "path": "pages/disk/recycle",
+      "style": {
+        "navigationBarTitleText": "回收站"
+      }
+    },
+    {
+      "path": "pages/disk/shares",
+      "style": {
+        "navigationBarTitleText": "我的分享"
+      }
+    },
+    {
+      "path": "pages/disk/share",
+      "style": {
+        "navigationBarTitleText": "生成分享链接"
+      }
+    },
+    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"

@@ -406,15 +406,16 @@ function openList(scope: 'mine' | 'favorites') {
       <template #description>
         <div class="share-extra">
           <button type="button" class="share-extra-btn" @click="toggleFavorite">
-            <van-icon :name="post?.favorited ? 'star' : 'star-o'" size="20" />
+            <i class="iconfont share-extra-icon"
+              :class="post?.favorited ? 'icon-xiangqingye-shoucangchenggong' : 'icon-shoucang'" />
             <span>{{ post?.favorited ? '已收藏' : '收藏' }}</span>
           </button>
           <button type="button" class="share-extra-btn" @click="openAuthor">
-            <van-icon name="user-o" size="20" />
+            <i class="iconfont share-extra-icon icon-yonghu" />
             <span>作者主页</span>
           </button>
           <button type="button" class="share-extra-btn share-extra-btn--danger" @click="openReport">
-            <van-icon name="warning-o" size="20" />
+            <i class="iconfont share-extra-icon icon-jubao" />
             <span>举报</span>
           </button>
         </div>
@@ -724,5 +725,9 @@ function openList(scope: 'mine' | 'favorites') {
 
 .share-extra-btn--danger {
   color: var(--h5-danger);
+}
+
+.share-extra-icon {
+  font-size: 20px;
 }
 </style>

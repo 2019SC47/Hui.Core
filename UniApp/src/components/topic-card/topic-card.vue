@@ -3,6 +3,7 @@
     <view class="topic-card__head">
       <view class="topic-card__flags">
         <text v-if="topic.isTop" class="topic-card__flag hui-chip is-top">置顶</text>
+        <text v-if="topic.isEssence" class="topic-card__flag hui-chip is-warn">精华</text>
         <text v-if="topic.status === FORUM_TOPIC_STATUS.closed" class="topic-card__flag hui-chip is-outline">已关闭</text>
       </view>
       <text class="topic-card__title">{{ topic.title }}</text>

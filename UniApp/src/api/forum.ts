@@ -17,7 +17,18 @@ export interface ForumTopicQuery {
   includeChildren?: boolean;
   authorId?: string;
   keyword?: string;
+  /** 服务端默认按最后回复时间倒序，只有显式传 createdAt 才按发帖时间。 */
+  sort?: ForumTopicSort;
+  isEssence?: boolean;
 }
+
+export type ForumTopicSort = 'lastReply' | 'createdAt';
+
+/** 排序选项直接对应服务端 ForumTopicQuery.Sort 的两种取值。 */
+export const FORUM_TOPIC_SORTS: Array<{ value: ForumTopicSort; label: string }> = [
+  { value: 'lastReply', label: '最新回复' },
+  { value: 'createdAt', label: '最新发布' },
+];
 
 export interface ForumBoard {
   id: string;
@@ -27,6 +38,9 @@ export interface ForumBoard {
   description?: string;
   icon?: string;
   sort: number;
+  /** 只有版块树接口内联统计，扁平版块列表没有这两个字段。 */
+  topicCount?: number;
+  replyCount?: number;
 }
 
 export interface ForumBoardTree extends ForumBoard {
@@ -47,6 +61,7 @@ export interface ForumTopic {
   title: string;
   status: number;
   isTop: boolean;
+  isEssence: boolean;
   viewCount: number;
   replyCount: number;
   likeCount: number;

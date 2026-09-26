@@ -12,6 +12,19 @@ export function toFileUrl(url?: string): string {
 function pad(value: number): string {
   return value < 10 ? `0${value}` : String(value);
 }
+
+/** 网盘用的字节数展示：10 以下保留一位小数，其余取整，单位按需进阶。 */
+export function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) {
+    return '0 B';
+  }
+
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const level = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / 1024 ** level;
+
+  return `${value < 10 && level > 0 ? value.toFixed(1) : Math.round(value)} ${units[level]}`;
+}
 function toDate(value?: string): Date | null {
   if (!value) {
     return null;
@@ -22,8 +35,7 @@ function toDate(value?: string): Date | null {
   return Number.isNaN(timestamp) ? null : new Date(timestamp);
 }
 
-/** 完整时间，用于详情与评论。服务端返回 UTC，这里按设备时区展示。 */
-export function formatTime(value?: string): string {
+/** 完整时间，用于详情与评论。服务端返回 UTC，这里按设备时区展示。 */export function formatTime(value?: string): string {
   const date = toDate(value);
 
   if (!date) {

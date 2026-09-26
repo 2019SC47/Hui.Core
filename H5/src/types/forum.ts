@@ -6,8 +6,11 @@ export interface ForumBoardDto {
   code: string;
   name: string;
   description: string | null;
+  /** Core 定义为图标 class / 标识，不是图片 URL，统一按 common/iconfont 的类名使用 */
   icon: string | null;
   sort: number;
+  topicCount: number;
+  replyCount: number;
 }
 
 export interface ForumBoardTreeDto extends ForumBoardDto {
@@ -20,6 +23,9 @@ export interface ForumTopicQueryInput {
   boardId?: string;
   authorId?: string;
   keyword?: string;
+  /** 'lastReply'（默认，置顶优先）/ 'createdAt' */
+  sort?: string;
+  isEssence?: boolean;
 }
 
 export interface ForumTopicDto {
@@ -30,6 +36,7 @@ export interface ForumTopicDto {
   /** 1=已发布 2=隐藏 3=已关闭 */
   status: number;
   isTop: boolean;
+  isEssence: boolean;
   viewCount: number;
   replyCount: number;
   likeCount: number;

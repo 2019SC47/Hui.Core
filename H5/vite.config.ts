@@ -26,6 +26,12 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_PROXY_TARGET || 'http://localhost:5000',
           changeOrigin: true,
         },
+        // ChatHub 走 WebSocket，代理不升级会把实时连接退化成握手失败
+        '/hubs': {
+          target: env.VITE_PROXY_TARGET || 'http://localhost:5000',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
   };

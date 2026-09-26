@@ -35,6 +35,21 @@ export const API_PATHS = {
   storage: {
     files: '/api/v1/storage/files',
   },
+  disk: {
+    entries: '/api/v1/disk/entries',
+    folders: '/api/v1/disk/folders',
+    files: '/api/v1/disk/files',
+    fileContent: (id: string) => `/api/v1/disk/files/${id}/content`,
+    entry: (id: string) => `/api/v1/disk/entries/${id}`,
+    renameEntry: (id: string) => `/api/v1/disk/entries/${id}/rename`,
+    moveEntry: (id: string) => `/api/v1/disk/entries/${id}/move`,
+    recycleBin: '/api/v1/disk/recycle-bin',
+    recycleEntry: (id: string) => `/api/v1/disk/recycle-bin/${id}`,
+    restoreEntry: (id: string) => `/api/v1/disk/recycle-bin/${id}/restore`,
+    shares: '/api/v1/disk/shares',
+    share: (id: string) => `/api/v1/disk/shares/${id}`,
+    usage: '/api/v1/disk/usage',
+  },
   blog: {
     posts: '/api/v1/blog/posts',
     mine: '/api/v1/blog/mine',

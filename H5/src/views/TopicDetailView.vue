@@ -186,6 +186,10 @@ async function removeReply(reply: ForumReplyDto) {
     <StateBlock :loading="loading" :error="error" :empty="!topic" @retry="load">
       <article v-if="topic" class="topic-body">
         <header class="topic-card card">
+          <div v-if="topic.isTop || topic.isEssence" class="topic-flags">
+            <span v-if="topic.isTop" class="chip chip--accent">置顶</span>
+            <span v-if="topic.isEssence" class="chip chip--accent">精华</span>
+          </div>
           <h1 class="topic-h1">{{ topic.title }}</h1>
           <AuthorLine :user-id="topic.authorId" :created-at="topic.createdAt" />
           <div class="topic-content">{{ topic.content }}</div>
@@ -303,6 +307,12 @@ async function removeReply(reply: ForumReplyDto) {
 .topic-card,
 .reply-card {
   padding: var(--h5-gap-md);
+}
+
+.topic-flags {
+  display: flex;
+  gap: var(--h5-gap-sm);
+  margin-bottom: var(--h5-gap-sm);
 }
 
 .topic-h1 {

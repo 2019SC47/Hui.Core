@@ -14,6 +14,8 @@ onShow(() => {
 </script>
 
 <style lang="scss">
+@import './styles/iconfont.scss';
+
 /* 全局基线：页面底色、正文尺寸与行高，页面内只覆盖差异部分 */
 page {
   background-color: $hui-bg-color-page;
@@ -75,6 +77,37 @@ page {
 @each $icon-name, $icon-path in $hui-icons {
   .hui-icon--#{$icon-name} {
     background-image: hui-icon-url($icon-name);
+  }
+}
+
+/*
+ * 业务图标：来自仓库根 common/iconfont（见 npm run sync:iconfont），
+ * 大小由字号决定、颜色继承文本 color，所以能直接和文字排在同一行。
+ */
+.hui-glyph {
+  flex-shrink: 0;
+  font-family: 'iconfont' !important;
+  font-size: $hui-font-size-lg;
+  font-style: normal;
+  font-weight: $hui-font-weight-regular;
+  line-height: 1;
+  text-align: center;
+  -webkit-font-smoothing: antialiased;
+
+  &.is-xs {
+    font-size: $hui-font-size-xs;
+  }
+
+  &.is-sm {
+    font-size: $hui-font-size-base;
+  }
+
+  &.is-md {
+    font-size: $hui-font-size-xl;
+  }
+
+  &.is-lg {
+    font-size: 48rpx;
   }
 }
 

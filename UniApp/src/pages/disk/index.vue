@@ -1,0 +1,763 @@
+<template>
+  <view class="disk">
+    <view class="band">
+      <view class="band__head">
+        <view class="band__title">
+          <text class="band__title-text">{{ usage ? formatBytes(usage.totalBytes) : '—' }}</text>
+          <text class="band__title-sub">/ {{ usage ? formatBytes(usage.quotaBytes) : '—' }}</text>
+        </view>
+        <view class="band__ops">
+          <view class="band__op" hover-class="hui-press" @tap="openRecycle">
+            <view class="hui-icon is-sm band__op-icon hui-icon--trash" />
+            <text class="band__op-text">回收站</text>
+          </view>
+          <view class="band__op" hover-class="hui-press" @tap="openShares">
+            <view class="hui-glyph is-sm band__op-icon icon-fenxiang" />
+            <text class="band__op-text">我的分享</text>
+          </view>
+        </view>
+      </view>
+      <view class="band__bar">
+        <view class="band__bar-fill" :style="{ width: usedPercent }" />
+      </view>
+      <text class="band__hint">
+        {{ usage ? `${usage.fileCount} 个文件 · 剩余 ${formatBytes(usage.remainingBytes)}` : '容量信息加载中' }}
+      </text>
+    </view>
+
+    <view v-if="parentId" class="up" hover-class="hui-press" @tap="goUp">
+      <view class="hui-icon is-sm up__icon hui-icon--back" />
+      <text class="up__text">返回上级目录</text>
+    </view>
+
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      empty-text="这个目录还是空的"
+      empty-hint="点右下角 + 上传文件或新建目录"
+      @retry="loadAll"
+    >
+      <view class="list">
+        <view v-for="entry in entries" :key="entry.id" class="row" hover-class="hui-press" @tap="open(entry)">
+          <view class="row__icon">
+            <view class="hui-icon is-md" :class="iconClassOf(entry)" />
+          </view>
+          <view class="row__main">
+            <text class="row__name hui-ellipsis">{{ entry.name }}</text>
+            <view class="row__tags">
+              <text class="hui-chip is-pill">{{ isFolder(entry) ? '目录' : formatBytes(entry.fileSize) }}</text>
+              <text class="hui-chip is-pill row__tag">{{ timeAgo(entry.createdAt) }}</text>
+            </view>
+          </view>
+          <view class="row__more" hover-class="hui-press" @tap.stop="actionEntry = entry">
+            <view class="hui-glyph is-sm icon-gengduo" />
+          </view>
+        </view>
+      </view>
+    </state-block>
+
+    <view class="fab" hover-class="hui-press-dark" @tap="createOpen = true">
+      <view class="hui-icon is-md is-inverse hui-icon--plus" />
+    </view>
+
+    <view v-if="createOpen || actionEntry || moveTarget" class="sheet">
+      <view class="sheet__scrim" @tap="closeSheets" />
+      <view class="sheet__panel">
+        <template v-if="createOpen">
+          <text class="sheet__title">{{ folderName || '网盘根目录' }}</text>
+          <view class="sheet__item" hover-class="hui-press" @tap="pickAndUpload">
+            <view class="hui-icon sheet__item-icon hui-icon--upload" />
+            <text class="sheet__item-text">上传文件</text>
+          </view>
+          <view class="sheet__item" hover-class="hui-press" @tap="createNewFolder">
+            <view class="hui-icon sheet__item-icon hui-icon--folder" />
+            <text class="sheet__item-text">新建目录</text>
+          </view>
+        </template>
+
+        <template v-else-if="actionEntry">
+          <text class="sheet__title hui-ellipsis">{{ actionEntry.name }}</text>
+          <view v-if="!isFolder(actionEntry)" class="sheet__item" hover-class="hui-press" @tap="download(actionEntry)">
+            <view class="hui-icon sheet__item-icon hui-icon--download" />
+            <text class="sheet__item-text">下载</text>
+          </view>
+          <view class="sheet__item" hover-class="hui-press" @tap="rename(actionEntry)">
+            <view class="hui-icon sheet__item-icon hui-icon--edit" />
+            <text class="sheet__item-text">重命名</text>
+          </view>
+          <view class="sheet__item" hover-class="hui-press" @tap="startMove(actionEntry)">
+            <view class="hui-glyph sheet__item-icon icon-jianqiewenjian" />
+            <text class="sheet__item-text">移动到</text>
+          </view>
+          <view class="sheet__item" hover-class="hui-press" @tap="share(actionEntry)">
+            <view class="hui-glyph sheet__item-icon icon-fenxiang" />
+            <text class="sheet__item-text">生成分享链接</text>
+          </view>
+          <view class="sheet__item is-danger" hover-class="hui-press" @tap="remove(actionEntry)">
+            <view class="hui-glyph sheet__item-icon icon-shanchu" />
+            <text class="sheet__item-text">删除</text>
+          </view>
+        </template>
+
+        <template v-else-if="moveTarget">
+          <text class="sheet__title">把「{{ moveTarget.name }}」移到：{{ moveFolderName }}</text>
+          <view class="list is-inset">
+            <view v-if="movePath.length" class="row" hover-class="hui-press" @tap="moveUpLevel">
+              <view class="row__icon">
+                <view class="hui-icon is-md hui-icon--back" />
+              </view>
+              <view class="row__main">
+                <text class="row__name">返回上级</text>
+              </view>
+            </view>
+            <view
+              v-for="folder in moveFolders"
+              :key="folder.id"
+              class="row"
+              hover-class="hui-press"
+              @tap="enterMoveFolder(folder)"
+            >
+              <view class="row__icon">
+                <view class="hui-icon is-md hui-icon--folder" />
+              </view>
+              <view class="row__main">
+                <text class="row__name hui-ellipsis">{{ folder.name }}</text>
+              </view>
+              <view class="hui-icon is-sm row__chevron hui-icon--chevron-right" />
+            </view>
+          </view>
+          <view class="sheet__foot">
+            <view class="sheet__ghost" hover-class="hui-press" @tap="closeSheets">取消</view>
+            <view
+              class="sheet__submit"
+              :class="{ 'sheet__submit--busy': submitting }"
+              hover-class="hui-press-dark"
+              @tap="confirmMove"
+            >
+              {{ submitting ? '移动中…' : '移到此处' }}
+            </view>
+          </view>
+        </template>
+
+        <view v-if="!moveTarget" class="sheet__cancel" hover-class="hui-press" @tap="closeSheets">取消</view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { onLoad, onShow } from '@dcloudio/uni-app';
+import {
+  DISK_ENTRY_TYPE,
+  DISK_NAME_MAX_LENGTH,
+  createFolder,
+  deleteEntry,
+  downloadEntry,
+  getUsage,
+  listEntries,
+  moveEntry,
+  renameEntry,
+  sortFoldersFirst,
+  uploadDiskFile,
+  type DiskEntry,
+  type DiskUsage,
+} from '@/api/disk';
+import { chooseFiles, type PickedFile } from '@/platform';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
+import { formatBytes, timeAgo } from '@/utils/format';
+import { navigateTo } from '@/utils/navigate';
+import { hideLoading, promptText, showConfirm, showLoading, showToast, toastError } from '@/utils/ui';
+
+const parentId = ref('');
+const folderName = ref('');
+const entries = ref<DiskEntry[]>([]);
+const usage = ref<DiskUsage | null>(null);
+const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
+const errorText = ref('加载失败');
+
+const createOpen = ref(false);
+const actionEntry = ref<DiskEntry | null>(null);
+const moveTarget = ref<DiskEntry | null>(null);
+/** 移动面板当前所在路径，空数组即根目录。 */
+const movePath = ref<Array<{ id: string; name: string }>>([]);
+const moveFolders = ref<DiskEntry[]>([]);
+const submitting = ref(false);
+
+const moveParentId = computed(() => movePath.value[movePath.value.length - 1]?.id ?? '');
+const moveFolderName = computed(() => movePath.value[movePath.value.length - 1]?.name ?? '根目录');
+
+const usedPercent = computed(() => {
+  const quota = usage.value?.quotaBytes ?? 0;
+  if (!quota) {
+    return '0%';
+  }
+
+  return `${Math.min(100, Math.round(((usage.value?.totalBytes ?? 0) / quota) * 100))}%`;
+});
+
+function isFolder(entry: DiskEntry): boolean {
+  return entry.entryType === DISK_ENTRY_TYPE.folder;
+}
+
+/** 私有文件的地址需要带 Token 的请求，image 组件直接显示不了，所以列表只用类型图标。 */
+function iconClassOf(entry: DiskEntry): string {
+  if (isFolder(entry)) {
+    return 'hui-icon--folder';
+  }
+
+  const kind = (entry.contentType ?? entry.name).toLowerCase();
+
+  if (kind.includes('image') || /\.(png|jpe?g|gif|webp|bmp)$/.test(kind)) {
+    return 'hui-icon--image';
+  }
+
+  if (kind.includes('video') || /\.(mp4|mov|mkv|avi|webm)$/.test(kind)) {
+    return 'hui-icon--video';
+  }
+
+  if (kind.includes('audio') || /\.(mp3|m4a|wav|flac|aac)$/.test(kind)) {
+    return 'hui-icon--audio';
+  }
+
+  return 'hui-icon--doc';
+}
+
+async function loadAll(): Promise<void> {
+  state.value = 'loading';
+  try {
+    const [rows, quota] = await Promise.all([listEntries(parentId.value || undefined), getUsage()]);
+    entries.value = sortFoldersFirst(rows);
+    usage.value = quota;
+    state.value = rows.length ? 'ready' : 'empty';
+  } catch (error) {
+    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
+    state.value = 'error';
+  }
+}
+
+function closeSheets(): void {
+  createOpen.value = false;
+  actionEntry.value = null;
+  moveTarget.value = null;
+}
+
+function open(entry: DiskEntry): void {
+  if (!isFolder(entry)) {
+    void download(entry);
+    return;
+  }
+
+  navigateTo(`/pages/disk/index?parentId=${entry.id}&name=${encodeURIComponent(entry.name)}`);
+}
+
+function goUp(): void {
+  navigateBackSafely();
+}
+
+function openRecycle(): void {
+  navigateTo('/pages/disk/recycle');
+}
+
+function openShares(): void {
+  navigateTo('/pages/disk/shares');
+}
+
+function share(entry: DiskEntry): void {
+  closeSheets();
+  navigateTo(`/pages/disk/share?entryId=${entry.id}&entryType=${entry.entryType}&name=${encodeURIComponent(entry.name)}`);
+}
+
+async function pickAndUpload(): Promise<void> {
+  let files: PickedFile[];
+  try {
+    files = await chooseFiles(9);
+  } catch (error) {
+    toastError(error, '选择文件失败');
+    return;
+  }
+
+  createOpen.value = false;
+  for (let index = 0; index < files.length; index += 1) {
+    showLoading(`上传中 ${index + 1}/${files.length}`);
+    try {
+      await uploadDiskFile(files[index].path, parentId.value || undefined);
+    } catch (error) {
+      hideLoading();
+      toastError(error, '上传失败');
+      await loadAll();
+      return;
+    }
+  }
+
+  hideLoading();
+  showToast(`已上传 ${files.length} 个文件`, 'success');
+  await loadAll();
+}
+
+async function createNewFolder(): Promise<void> {
+  const name = (await promptText('新建目录', `目录名称，最多 ${DISK_NAME_MAX_LENGTH} 字`))?.trim();
+  if (!name) {
+    return;
+  }
+
+  createOpen.value = false;
+  try {
+    await createFolder(name, parentId.value || undefined);
+    showToast('已创建', 'success');
+    await loadAll();
+  } catch (error) {
+    toastError(error, '创建失败');
+  }
+}
+
+async function download(entry: DiskEntry): Promise<void> {
+  showLoading('下载中');
+  try {
+    const filePath = await downloadEntry(entry);
+    hideLoading();
+    openDownloaded(entry, filePath);
+  } catch (error) {
+    hideLoading();
+    toastError(error, '下载失败');
+  }
+}
+
+/** H5 拿到的是 blob 地址，交给浏览器下载；小程序用系统文档预览。 */
+function openDownloaded(entry: DiskEntry, filePath: string): void {
+  // #ifdef H5
+  const link = document.createElement('a');
+  link.href = filePath;
+  link.download = entry.name;
+  link.click();
+  // #endif
+
+  // #ifndef H5
+  uni.openDocument({
+    filePath,
+    showMenu: true,
+    fail: () => {
+      showToast('已保存到本地，该平台不支持预览此类型文件');
+    },
+  });
+  // #endif
+}
+
+async function rename(entry: DiskEntry): Promise<void> {
+  const name = (await promptText(`重命名「${entry.name}」`, `新名称，最多 ${DISK_NAME_MAX_LENGTH} 字`))?.trim();
+  if (!name) {
+    return;
+  }
+
+  actionEntry.value = null;
+  try {
+    await renameEntry(entry.id, name);
+    showToast('已重命名', 'success');
+    await loadAll();
+  } catch (error) {
+    toastError(error, '重命名失败');
+  }
+}
+
+async function startMove(entry: DiskEntry): Promise<void> {
+  moveTarget.value = entry;
+  movePath.value = [];
+  await loadMoveFolders();
+}
+
+async function loadMoveFolders(): Promise<void> {
+  try {
+    const rows = await listEntries(moveParentId.value || undefined);
+    // 不能把条目移进自己，服务端同样会拒绝这种请求。
+    moveFolders.value = sortFoldersFirst(rows).filter(
+      (folder) => isFolder(folder) && folder.id !== moveTarget.value?.id
+    );
+  } catch (error) {
+    toastError(error, '读取目录失败');
+  }
+}
+
+function enterMoveFolder(folder: DiskEntry): void {
+  movePath.value = [...movePath.value, { id: folder.id, name: folder.name }];
+  void loadMoveFolders();
+}
+
+function moveUpLevel(): void {
+  movePath.value = movePath.value.slice(0, -1);
+  void loadMoveFolders();
+}
+
+async function confirmMove(): Promise<void> {
+  const entry = moveTarget.value;
+  if (!entry || submitting.value) {
+    return;
+  }
+
+  submitting.value = true;
+  try {
+    await moveEntry(entry.id, moveParentId.value || undefined);
+    showToast('已移动', 'success');
+    moveTarget.value = null;
+    await loadAll();
+  } catch (error) {
+    toastError(error, '移动失败');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function remove(entry: DiskEntry): Promise<void> {
+  actionEntry.value = null;
+  const accepted = await showConfirm(
+    isFolder(entry)
+      ? `删除「${entry.name}」会把目录内所有条目一起放进回收站，可在回收站整体还原。`
+      : `「${entry.name}」会进入回收站，随时可以还原。`,
+    '删除'
+  );
+  if (!accepted) {
+    return;
+  }
+
+  try {
+    await deleteEntry(entry.id);
+    showToast('已移入回收站', 'success');
+    await loadAll();
+  } catch (error) {
+    toastError(error, '删除失败');
+  }
+}
+
+function navigateBackSafely(): void {
+  const pages = getCurrentPages();
+  if (pages.length > 1) {
+    uni.navigateBack();
+    return;
+  }
+
+  uni.reLaunch({ url: '/pages/disk/index' });
+}
+
+onLoad((query) => {
+  parentId.value = String(query?.parentId ?? '');
+  folderName.value = query?.name ? decodeURIComponent(String(query.name)) : '';
+  uni.setNavigationBarTitle({ title: folderName.value || '我的网盘' });
+});
+
+let loaded = false;
+
+onShow(() => {
+  if (!loaded) {
+    loaded = true;
+    if (!requireLogin()) {
+      return;
+    }
+  }
+
+  if (currentUserId()) {
+    void loadAll();
+  }
+});
+</script>
+
+<style lang="scss" scoped>
+.disk {
+  min-height: 100vh;
+  padding-bottom: 200rpx;
+  background: $hui-bg-color-page;
+}
+
+.band {
+  padding: $hui-spacing-base $hui-gap-page-x $hui-spacing-sm;
+  background: $hui-bg-color;
+  border-bottom: $hui-hairline;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__title {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  &__title-text {
+    font-size: $hui-font-size-xl;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__title-sub {
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__ops {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  &__op {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    padding: 0 $hui-spacing-xs;
+  }
+
+  &__op-icon {
+    margin-right: 6rpx;
+  }
+
+  &__op-text {
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__bar {
+    height: 12rpx;
+    margin-top: $hui-spacing-sm;
+    background: $hui-bg-color-subtle;
+    border-radius: $hui-radius-pill;
+    overflow: hidden;
+  }
+
+  &__bar-fill {
+    height: 100%;
+    background: $hui-color-primary;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__hint {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.up {
+  display: flex;
+  align-items: center;
+  height: $hui-tap-height;
+  padding: 0 $hui-gap-page-x;
+  background: $hui-bg-color;
+  border-bottom: $hui-hairline;
+
+  &__icon {
+    margin-right: $hui-spacing-xs;
+  }
+
+  &__text {
+    font-size: $hui-font-size-base;
+    color: $hui-color-primary-text;
+  }
+}
+
+.list {
+  margin: $hui-spacing-sm $hui-gap-page-x 0;
+  background: $hui-bg-color;
+  border: $hui-hairline;
+  border-radius: $hui-radius-lg;
+  overflow: hidden;
+
+  &.is-inset {
+    max-height: 520rpx;
+    margin: 0;
+    overflow-y: auto;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-height: calc(#{$hui-tap-height} + #{$hui-spacing-sm});
+  padding: $hui-spacing-sm $hui-spacing-base;
+  border-bottom: $hui-hairline;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 72rpx;
+    height: 72rpx;
+    background: $hui-bg-color-subtle;
+    border-radius: $hui-radius-base;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+    margin-left: $hui-spacing-sm;
+  }
+
+  &__name {
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    line-height: $hui-line-height-tight;
+    color: $hui-text-color;
+  }
+
+  &__tags {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-xs;
+  }
+
+  &__tag {
+    margin-left: $hui-spacing-xs;
+  }
+
+  &__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: $hui-tap-height;
+    height: $hui-tap-height;
+    color: $hui-text-color-secondary;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    color: $hui-text-color-placeholder;
+  }
+}
+
+.fab {
+  position: fixed;
+  right: $hui-gap-page-x;
+  bottom: calc(80rpx + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104rpx;
+  height: 104rpx;
+  color: $hui-text-color-inverse;
+  background: $hui-color-primary;
+  border-radius: 50%;
+  box-shadow: $hui-shadow-fab;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+
+  /* 令牌里没有遮罩色，用正文深色 + 透明度压暗背景，不新写字面色值 */
+  &__scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background: $hui-text-color;
+    opacity: 0.42;
+  }
+
+  &__panel {
+    position: relative;
+    width: 100%;
+    padding: $hui-spacing-base $hui-gap-page-x;
+    padding-bottom: calc(#{$hui-spacing-base} + env(safe-area-inset-bottom));
+    background: $hui-bg-color;
+    border-radius: $hui-radius-xl $hui-radius-xl 0 0;
+    box-shadow: $hui-shadow-pop;
+  }
+
+  &__title {
+    display: block;
+    margin-bottom: $hui-spacing-sm;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    height: $hui-tap-height;
+    border-bottom: $hui-hairline;
+
+    &.is-danger {
+      color: $hui-color-danger;
+
+      .sheet__item-text {
+        color: $hui-color-danger;
+      }
+    }
+  }
+
+  &__item-icon {
+    flex-shrink: 0;
+    width: 48rpx;
+    margin-right: $hui-spacing-sm;
+  }
+
+  &__item-text {
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: $hui-spacing-base;
+  }
+
+  &__ghost {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-sm;
+    padding: 0 $hui-spacing-sm;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color-secondary;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    min-width: 200rpx;
+    padding: 0 $hui-spacing-lg;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color-inverse;
+    background: $hui-color-primary;
+    border-radius: $hui-radius-pill;
+
+    &--busy {
+      background: $hui-color-primary-dark;
+    }
+  }
+
+  &__cancel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color-secondary;
+  }
+}
+</style>

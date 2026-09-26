@@ -6,6 +6,13 @@
       <text class="board__name hui-ellipsis">{{ title || '版块' }}</text>
       <text v-if="description" class="board__desc hui-clamp-2">{{ description }}</text>
 
+      <view v-if="stats.length" class="board__stats">
+        <text v-for="stat in stats" :key="stat.label" class="hui-chip board__stat">
+          <text class="board__stat-value">{{ stat.value }}</text>
+          <text class="board__stat-label">{{ stat.label }}</text>
+        </text>
+      </view>
+
       <scroll-view v-if="chips.length > 1" class="sub-bar" scroll-x :show-scrollbar="false">
         <view class="sub-bar__inner">
           <view
@@ -31,11 +38,13 @@
       </view>
     </view>
 
+    <topic-filter-bar class="board__filter" :sort="sort" :essence-only="essenceOnly" @change="applyFilter" />
+
     <state-block
       :state="state"
       :error-text="errorText"
-      empty-text="这个版块还没有主题"
-      empty-hint="关掉「包含子版块」换个范围，或点右下角发第一个"
+      :empty-text="essenceOnly ? '这个版块还没有精华主题' : '这个版块还没有主题'"
+      :empty-hint="essenceOnly ? '取消「只看精华」看看全部主题' : '关掉「包含子版块」换个范围，或点右下角发第一个'"
       @retry="reload"
     >
       <view class="list">
@@ -54,7 +63,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard } from '@/api/forum';
+import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard, type ForumTopicSort } from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { requireLogin } from '@/utils/auth-guard';
@@ -69,6 +78,8 @@ const boardId = ref('');
 const entryName = ref('');
 const boards = ref<FlatForumBoard[]>([]);
 const includeChildren = ref(true);
+const sort = ref<ForumTopicSort>('lastReply');
+const essenceOnly = ref(false);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList((pageIndex, pageSize) =>
   listTopics({
@@ -77,12 +88,27 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
     boardId: boardId.value,
     // 叶子版块带 includeChildren 服务端也只是多一个空条件，所以不必等版块树加载完再决定
     includeChildren: includeChildren.value || undefined,
+    sort: sort.value,
+    // 服务端把 isEssence 缺省视为不筛选，取消勾选时不能传 false。
+    isEssence: essenceOnly.value ? true : undefined,
   })
 );
 
 const currentBoard = computed(() => boards.value.find((board) => board.id === boardId.value) ?? null);
 const title = computed(() => currentBoard.value?.name ?? entryName.value);
 const description = computed(() => currentBoard.value?.description?.trim() ?? '');
+/** 统计只在版块树上返回，选中的子版块没有数据时整行隐藏而不是显示 0。 */
+const stats = computed(() => {
+  const board = currentBoard.value;
+  if (!board || board.topicCount === undefined || board.replyCount === undefined) {
+    return [];
+  }
+
+  return [
+    { label: '主题', value: board.topicCount },
+    { label: '回复', value: board.replyCount },
+  ];
+});
 const subBoards = computed(() => boards.value.filter((board) => board.parentId === rootBoardId.value));
 const hasSubBoards = computed(() => boards.value.some((board) => board.parentId === boardId.value));
 
@@ -116,6 +142,16 @@ function selectBoard(id: string): void {
   }
 
   boardId.value = id;
+  void reload();
+}
+
+function applyFilter(value: { sort: ForumTopicSort; essenceOnly: boolean }): void {
+  if (value.sort === sort.value && value.essenceOnly === essenceOnly.value) {
+    return;
+  }
+
+  sort.value = value.sort;
+  essenceOnly.value = value.essenceOnly;
   void reload();
 }
 
@@ -207,6 +243,29 @@ onReachBottom(() => {
     color: $hui-text-color-secondary;
   }
 
+  &__stats {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-sm;
+  }
+
+  &__stat {
+    margin-right: $hui-spacing-xs;
+    height: $hui-control-height;
+    padding: 0 $hui-spacing-base;
+  }
+
+  &__stat-value {
+    margin-right: 6rpx;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-color-primary-text;
+  }
+
+  &__stat-label {
+    font-size: $hui-font-size-xs;
+  }
+
   &__option {
     display: flex;
     align-items: center;
@@ -234,6 +293,14 @@ onReachBottom(() => {
       font-size: $hui-font-size-xs;
       color: $hui-text-color-secondary;
     }
+  }
+
+  /* 子组件根节点：筛选条做成和头部卡片同宽的一层，避免和主题列表贴成一片 */
+  &__filter {
+    margin: $hui-spacing-sm $hui-gap-page-x 0;
+    border-radius: $hui-radius-lg;
+    box-shadow: $hui-shadow-card;
+    overflow: hidden;
   }
 }
 

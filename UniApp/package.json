@@ -10,7 +10,8 @@
     "build:h5:test": "uni build --mode test",
     "build:mp-weixin": "uni build -p mp-weixin",
     "build:mp-weixin:test": "uni build -p mp-weixin --mode test",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "vue-tsc --noEmit",
+    "sync:iconfont": "node scripts/sync-iconfont.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5020420260813003",

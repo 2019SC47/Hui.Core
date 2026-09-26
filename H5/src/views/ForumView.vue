@@ -17,8 +17,12 @@ const authors = useAuthorStore();
 const boards = ref<BoardOption[]>([]);
 const activeBoard = ref('');
 const keyword = ref('');
+/** Core 只认两种排序：lastReply（默认，置顶优先）与 createdAt */
+const sort = ref<'lastReply' | 'createdAt'>('lastReply');
+const essenceOnly = ref(false);
 
 const boardNames = computed(() => new Map(boards.value.map((board) => [board.id, board.name])));
+const activeBoardOption = computed(() => boards.value.find((board) => board.id === activeBoard.value));
 
 /** 版块树展开后是"父 / 子"路径，封面与标签只取末级名 */
 function leafName(path: string | undefined) {
@@ -38,6 +42,8 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
       pageSize,
       boardId: activeBoard.value || undefined,
       keyword: keyword.value.trim() || undefined,
+      sort: sort.value,
+      isEssence: essenceOnly.value ? true : undefined,
     }),
   );
 
@@ -51,7 +57,29 @@ watch(
   { deep: true },
 );
 
-watch(activeBoard, () => void reload());
+watch([activeBoard, sort, essenceOnly], () => void reload());
+
+/** 版块统计来自接口的 topicCount / replyCount，未选版块时只报版块数 */
+const coverStats = computed(() => {
+  const board = activeBoardOption.value;
+  if (board) {
+    return [
+      { value: totalCount.value, label: '主题' },
+      { value: board.replyCount, label: '回复' },
+    ];
+  }
+  return [
+    { value: totalCount.value, label: '主题' },
+    { value: boards.value.length, label: '个版块' },
+  ];
+});
+
+const summaryText = computed(() => {
+  if (keyword.value) return `搜索：${keyword.value}`;
+  const scope = activeBoardName.value ? '该版块下的主题' : '全部主题';
+  const order = sort.value === 'createdAt' ? '按最新发布排序' : '按最新回复排序';
+  return `${scope}，${order}${essenceOnly.value ? '，只看精华' : ''}`;
+});
 
 onMounted(async () => {
   const tree = await forumApi.getBoardTree().catch(() => []);
@@ -71,15 +99,16 @@ function goPublish() {
       <div class="forum-id">
         <h1 class="page-title">{{ coverTitle }}</h1>
         <p class="forum-meta">
-          <span class="num">{{ totalCount }}</span> 主题 · <span class="num">{{ boards.length }}</span> 个版块
+          <template v-for="(stat, index) in coverStats" :key="stat.label">
+            <span v-if="index"> · </span>
+            <span class="num">{{ stat.value }}</span> {{ stat.label }}
+          </template>
         </p>
       </div>
     </header>
 
     <section class="sheet forum-sheet">
-      <p class="forum-summary">
-        {{ keyword ? `搜索：${keyword}` : activeBoardName ? '该版块下的全部主题，按最新回复排序' : '选择版块或直接搜索主题标题' }}
-      </p>
+      <p class="forum-summary">{{ summaryText }}</p>
       <van-search
         v-model="keyword"
         class="forum-search"
@@ -106,6 +135,21 @@ function goPublish() {
           <van-tab title="全部" name="" />
           <van-tab v-for="board in boards" :key="board.id" :title="leafName(board.name)" :name="board.id" />
         </van-tabs>
+
+        <div class="forum-tools">
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'lastReply' }"
+            @click="sort = 'lastReply'">
+            最新回复
+          </button>
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'createdAt' }"
+            @click="sort = 'createdAt'">
+            最新发布
+          </button>
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': essenceOnly }"
+            @click="essenceOnly = !essenceOnly">
+            只看精华
+          </button>
+        </div>
       </div>
 
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
@@ -134,7 +178,10 @@ function goPublish() {
             >
               <div class="topic-user">
                 <AuthorLine :user-id="topic.authorId" :link="false" />
-                <span v-if="topic.isTop" class="chip chip--accent topic-flag">置顶</span>
+                <template v-if="topic.isTop || topic.isEssence">
+                  <span v-if="topic.isTop" class="chip chip--accent topic-flag">置顶</span>
+                  <span v-if="topic.isEssence" class="chip chip--accent topic-flag">精华</span>
+                </template>
                 <span v-else-if="boardNames.get(topic.boardId)" class="chip topic-flag">{{
                   leafName(boardNames.get(topic.boardId))
                 }}</span>
@@ -281,6 +328,27 @@ function goPublish() {
 /* 通栏扁平行 + hairline 分隔，替代上一版的独立卡片 */
 .topic-list {
   background: var(--h5-card);
+}
+
+/* 排序与精华筛选：一行细胶囊，选中态用强调色 chip */
+.forum-tools {
+  display: flex;
+  gap: var(--h5-gap-sm);
+  padding: var(--h5-gap-sm) var(--h5-gap-lg);
+  border-bottom: 1px solid var(--h5-hairline);
+}
+
+/* 可点的 chip 要够高，与本页 32px 动作按钮同档 */
+.forum-tool {
+  padding: 3px 12px;
+  min-height: 32px;
+  border: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.forum-tool:active {
+  opacity: 0.7;
 }
 
 .topic-list :deep(.van-list__loading),

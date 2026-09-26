@@ -49,13 +49,15 @@
           </view>
         </view>
       </scroll-view>
+
+      <topic-filter-bar class="forum__filter" :sort="sort" :essence-only="essenceOnly" @change="applyFilter" />
     </view>
 
     <state-block
       :state="state"
       :error-text="errorText"
-      empty-text="该版块还没有主题"
-      empty-hint="换个版块看看，或点击右下角发第一个主题"
+      :empty-text="essenceOnly ? '这里还没有精华主题' : '该版块还没有主题'"
+      :empty-hint="essenceOnly ? '取消「只看精华」看看全部主题' : '换个版块看看，或点击右下角发第一个主题'"
       @retry="reload"
     >
       <view class="list">
@@ -79,7 +81,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard } from '@/api/forum';
+import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard, type ForumTopicSort } from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { navigateTo } from '@/utils/navigate';
@@ -91,6 +93,8 @@ const boards = ref<FlatForumBoard[]>([]);
 const keywordInput = ref('');
 const keyword = ref('');
 const activeBoardId = ref('');
+const sort = ref<ForumTopicSort>('lastReply');
+const essenceOnly = ref(false);
 /** 只做视觉焦点态：小程序 input 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
@@ -102,6 +106,9 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
     pageSize,
     boardId: activeBoardId.value || undefined,
     keyword: keyword.value || undefined,
+    sort: sort.value,
+    // 服务端把 isEssence 缺省视为不筛选，取消勾选时不能传 false。
+    isEssence: essenceOnly.value ? true : undefined,
   })
 );
 
@@ -128,6 +135,16 @@ function selectBoard(boardId: string): void {
   }
 
   activeBoardId.value = boardId;
+  void reload();
+}
+
+function applyFilter(value: { sort: ForumTopicSort; essenceOnly: boolean }): void {
+  if (value.sort === sort.value && value.essenceOnly === essenceOnly.value) {
+    return;
+  }
+
+  sort.value = value.sort;
+  essenceOnly.value = value.essenceOnly;
   void reload();
 }
 
@@ -183,6 +200,11 @@ onReachBottom(() => {
     padding: $hui-spacing-sm 0;
     background: $hui-bg-color;
     border-bottom: $hui-hairline;
+  }
+
+  /* 子组件根节点吃掉本页的左右留白 */
+  &__filter {
+    padding: 0 $hui-gap-page-x;
   }
 }
 

@@ -6,6 +6,7 @@ import { showToast } from 'vant';
 import * as chatApi from '@/api/modules/chat';
 import * as storageApi from '@/api/modules/storage';
 import ChatBubble from '@/components/ChatBubble.vue';
+import { useChatHub } from '@/composables/useChatHub';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
@@ -198,8 +199,30 @@ async function openMembers() {
   members.value = await chatApi.getMembers(sessionId.value).catch(() => []);
 }
 
-onMounted(loadFirst);
+/** 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来，按 id 去重 */
+function onPushed(message: ChatMessageDto) {
+  if (message.sessionId !== sessionId.value) return;
+  if (messages.value.some((item) => item.id === message.id)) return;
+
+  const box = messageBox.value;
+  const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  messages.value.push(message);
+  ensureAuthors([message]);
+  void hydrateImages([message]);
+  if (message.senderId !== auth.userId) {
+    void chatApi.markRead(sessionId.value, message.id).catch(() => undefined);
+  }
+  if (atBottom) void scrollBottom();
+}
+
+const hub = useChatHub(onPushed);
+
+onMounted(() => {
+  void loadFirst();
+  void hub.join(sessionId.value);
+});
 onBeforeUnmount(() => {
+  void hub.stop();
   Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
 });
 </script>

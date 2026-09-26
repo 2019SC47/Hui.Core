@@ -86,6 +86,25 @@
     </view>
 
     <view class="nav">
+      <text class="nav__caption">网盘文件</text>
+      <view class="nav__row" hover-class="hui-press" @tap="goDisk">
+        <view class="hui-icon nav__icon hui-icon--folder" />
+        <text class="nav__text">我的网盘</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goShares">
+        <view class="hui-glyph nav__glyph icon-fenxiang" />
+        <text class="nav__text">我的分享</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goRecycleBin">
+        <view class="hui-glyph nav__glyph icon-shanchu" />
+        <text class="nav__text">回收站</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+    </view>
+
+    <view class="nav">
       <text class="nav__caption">消息与账号</text>
       <view class="nav__row" hover-class="hui-press" @tap="goNotifications">
         <view class="hui-icon nav__icon hui-icon--bell" />
@@ -239,6 +258,24 @@ function goBoards(): void {
 function goContactGroups(): void {
   if (requireLogin()) {
     navigateTo('/pages/social/groups');
+  }
+}
+
+function goDisk(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/disk/index');
+  }
+}
+
+function goShares(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/disk/shares');
+  }
+}
+
+function goRecycleBin(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/disk/recycle');
   }
 }
 
@@ -447,6 +484,14 @@ onShow(() => {
     width: 36rpx;
     height: 36rpx;
     margin-right: $hui-spacing-sm;
+  }
+
+  /* iconfont 字形按字号缩放，和 hui-icon 的 36rpx 图形保持同一视觉重量 */
+  &__glyph {
+    width: 36rpx;
+    margin-right: $hui-spacing-sm;
+    font-size: 36rpx;
+    color: $hui-text-color-secondary;
   }
 
   &__text {

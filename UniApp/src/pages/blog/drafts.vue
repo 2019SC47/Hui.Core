@@ -47,7 +47,7 @@ const { items, state, errorText, loadingMore, finished, load, loadMore, replaceI
   (pageIndex, pageSize) => listMine({ pageIndex, pageSize, status: BLOG_STATUS.draft })
 );
 
-watch(items, (list) => users.ensure(list.map((post) => post.authorId)), { immediate: true });
+watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 async function reload(): Promise<void> {
   await load(true).catch(() => undefined);

@@ -27,6 +27,9 @@ export interface SpacePostQuery {
 export interface SpacePost {
   id: string;
   userId: string;
+  /** 动态列表与详情都内联作者资料，身份以 userId 为准，这两个字段只用于展示。 */
+  authorName?: string;
+  authorAvatar?: string;
   content: string;
   visibility: number;
   commentCount: number;

@@ -121,8 +121,8 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
   })
 );
 
-// 整页作者 ID 合并成一次批量查询，卡片只负责展示。
-watch(items, (list) => users.ensure(list.map((topic) => topic.authorId)), { immediate: true });
+// 主题列表已内联作者昵称头像，直接进缓存，不再按页发批量用户请求。
+watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 async function reload(): Promise<void> {
   await load(true).catch(() => undefined);

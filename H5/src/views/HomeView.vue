@@ -41,6 +41,15 @@ onMounted(reload);
         <van-icon name="arrow" class="home-entry-arrow" />
       </router-link>
 
+      <router-link class="row-list home-entry" :to="{ name: 'podcast' }">
+        <van-icon name="music-o" size="20" class="home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">播客</p>
+          <p class="row__desc">按专辑听单集，可订阅追更</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
           :loading="!loaded && !error"

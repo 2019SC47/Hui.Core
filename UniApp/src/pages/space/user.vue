@@ -119,7 +119,7 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
   }
 );
 
-watch(items, (list) => users.ensure(list.map((post) => post.userId)), { immediate: true });
+watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 const isSelf = computed(() => Boolean(userId.value) && userId.value === currentUserId());
 const account = computed(() => users.profiles[userId.value]?.account ?? '');

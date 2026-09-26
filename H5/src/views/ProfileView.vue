@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 
 import * as blogApi from '@/api/modules/blog';
 import * as forumApi from '@/api/modules/forum';
+import * as podcastApi from '@/api/modules/podcast';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
 import * as videoApi from '@/api/modules/video';
@@ -25,6 +26,8 @@ const topicCount = ref(0);
 const blogCount = ref(0);
 /** /videos/mine 含草稿，与博客入口同样只取总数 */
 const videoCount = ref(0);
+/** 播客订阅数，入口副标题用 */
+const subscribeCount = ref(0);
 
 const profile = computed(() => profileStore.profile);
 
@@ -35,13 +38,14 @@ async function load() {
     await profileStore.load(true);
     const data = profileStore.profile;
     const userId = data?.userId ?? auth.userId;
-    const [postPage, topicPage, stats, blogPage, videoPage] = await Promise.all([
+    const [postPage, topicPage, stats, blogPage, videoPage, subscribePage] = await Promise.all([
       // 只要总数，取最小页；老项目这两个数字分别通向动态与主题列表
       spaceApi.getPosts({ pageIndex: 1, pageSize: 1, userId }),
       forumApi.getTopics({ pageIndex: 1, pageSize: 1, authorId: userId }),
       socialApi.getFollowStats(userId),
       blogApi.getMine(1, 1),
       videoApi.getMine({ pageIndex: 1, pageSize: 1 }),
+      podcastApi.getSubscriptions(1, 1),
     ]);
     counts.value = {
       posts: postPage.totalCount,
@@ -51,6 +55,7 @@ async function load() {
     topicCount.value = topicPage.totalCount;
     blogCount.value = blogPage.totalCount;
     videoCount.value = videoPage.totalCount;
+    subscribeCount.value = subscribePage.totalCount;
   } catch {
     error.value = true;
   } finally {
@@ -224,11 +229,51 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
-            <router-link class="row" :to="{ name: 'blog', query: { scope: 'favorites' } }">
+            <router-link class="row" :to="{ name: 'podcast', query: { scope: 'subscriptions' } }">
+              <van-icon name="music-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的播客</p>
+                <p class="row__desc">{{ subscribeCount ? `订阅了 ${subscribeCount} 个专辑` : '还没有订阅播客' }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'favorites' } }">
               <van-icon name="star-o" size="20" class="row-icon" />
               <div class="row__main">
-                <p class="row__title">文章收藏</p>
-                <p class="row__desc">查看我收藏过的博客</p>
+                <p class="row__title">我的收藏</p>
+                <p class="row__desc">文章、主题、动态与视频的收藏记录</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'likes' } }">
+              <van-icon name="like-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的点赞</p>
+                <p class="row__desc">点赞过哪些内容</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'history' } }">
+              <van-icon name="clock-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">浏览记录</p>
+                <p class="row__desc">最近看过的内容，同一内容只留最后一次</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'me-replies' }">
+              <van-icon name="chat-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的回复</p>
+                <p class="row__desc">发出去的评论与回复</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'me-drafts' }">
+              <van-icon name="document-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">草稿箱</p>
+                <p class="row__desc">没写完的文章与视频，点进去继续编辑</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

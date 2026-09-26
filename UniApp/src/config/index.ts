@@ -58,6 +58,7 @@ export const API_PATHS = {
     savePost: '/api/v1/blog/posts/save',
     comments: (postId: string) => `/api/v1/blog/posts/${postId}/comments`,
     comment: (id: string) => `/api/v1/blog/comments/${id}`,
+    commentLike: (id: string) => `/api/v1/blog/comments/${id}/like`,
     like: (postId: string) => `/api/v1/blog/posts/${postId}/like`,
     favorite: (postId: string) => `/api/v1/blog/posts/${postId}/favorite`,
     tags: '/api/v1/blog/tags',
@@ -93,6 +94,16 @@ export const API_PATHS = {
   me: {
     likes: '/api/v1/me/likes',
     favorites: '/api/v1/me/favorites',
+    history: '/api/v1/me/history',
+    replies: '/api/v1/me/replies',
+    replyCounts: '/api/v1/me/replies/counts',
+    drafts: '/api/v1/me/drafts',
+    draftCounts: '/api/v1/me/drafts/counts',
+    folders: '/api/v1/me/favorite-folders',
+    folder: (id: string) => `/api/v1/me/favorite-folders/${id}`,
+    folderItems: (id: string) => `/api/v1/me/favorite-folders/${id}/items`,
+    folderItem: (id: string, contentType: string, contentId: string) =>
+      `/api/v1/me/favorite-folders/${id}/items/${contentType}/${contentId}`,
   },
   social: {
     users: '/api/v1/social/users',

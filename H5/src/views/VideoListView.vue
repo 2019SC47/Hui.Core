@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import * as videoApi from '@/api/modules/video';
@@ -8,7 +8,7 @@ import VideoCard from '@/components/VideoCard.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
-import type { VideoDto, VideoFavoriteDto, VideoSort } from '@/types/video';
+import type { VideoCategoryDto, VideoDto, VideoFavoriteDto, VideoSort } from '@/types/video';
 
 type Scope = 'all' | 'mine' | 'favorites';
 
@@ -23,6 +23,9 @@ const scope = computed<Scope>(() => {
   return value === 'mine' || value === 'favorites' ? value : 'all';
 });
 const keyword = ref('');
+/** 分类只作用于「全部」：Core 的 mine / favorites 端点不接受 categoryId */
+const categories = ref<VideoCategoryDto[]>([]);
+const categoryId = ref('');
 /** 排序直接对应 Core 的 sort：缺省最新发布、popular 播放量、liked 点赞数；收藏走 Core 的收藏时间倒序 */
 const sort = ref<VideoSort>('latest');
 
@@ -31,6 +34,15 @@ const sorts: { value: VideoSort; label: string }[] = [
   { value: 'popular', label: '最热' },
   { value: 'liked', label: '点赞最多' },
 ];
+
+onMounted(() => {
+  void videoApi
+    .getCategories()
+    .then((list) => {
+      categories.value = list;
+    })
+    .catch(() => undefined);
+});
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<VideoDto>((pageIndex, pageSize) => {
@@ -44,20 +56,27 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
       pageIndex,
       pageSize,
       keyword: keyword.value.trim() || undefined,
+      categoryId: categoryId.value || undefined,
       sort: sort.value,
     });
   });
 
-watch([scope, sort], () => void reload());
+watch([scope, sort, categoryId], () => void reload());
 
 const activeIndex = computed(() =>
   scope.value === 'mine' ? 1 : scope.value === 'favorites' ? 2 : 0,
+);
+const categoryName = computed(
+  () => categories.value.find((item) => item.id === categoryId.value)?.name ?? '',
 );
 const listLabel = computed(() => {
   if (scope.value === 'mine') {
     return '我的视频';
   }
-  return scope.value === 'favorites' ? '我的收藏' : '全部视频';
+  if (scope.value === 'favorites') {
+    return '我的收藏';
+  }
+  return categoryName.value || '全部视频';
 });
 const emptyText = computed(() => {
   if (scope.value === 'mine') {
@@ -74,7 +93,12 @@ function selectScope(index: number) {
   if (next !== 'all' && !requireLogin()) {
     return;
   }
+  categoryId.value = '';
   void router.replace({ name: 'video', query: next === 'all' ? {} : { scope: next } });
+}
+
+function selectCategory(id: string) {
+  categoryId.value = categoryId.value === id ? '' : id;
 }
 
 function goPublish() {
@@ -106,6 +130,18 @@ function collectedAt(video: VideoDto): string {
         @search="reload"
         @clear="reload"
       />
+      <div v-if="scope === 'all' && categories.length" class="video-cats">
+        <button
+          v-for="cat in categories"
+          :key="cat.id"
+          type="button"
+          class="chip video-cat"
+          :class="{ 'chip--accent': categoryId === cat.id }"
+          @click="selectCategory(cat.id)"
+        >
+          {{ cat.name }}
+        </button>
+      </div>
       <van-tabs :active="activeIndex" shrink line-width="20" @update:active="selectScope">
         <van-tab title="全部" />
         <van-tab title="我的" />
@@ -181,6 +217,18 @@ function collectedAt(video: VideoDto): string {
 
 .video-head :deep(.van-tabs__wrap) {
   padding: 0 var(--h5-gap-sm);
+}
+
+/* 分类横滚胶囊：只在「全部」作用域出现，再点一次取消筛选 */
+.video-cats {
+  display: flex;
+  gap: var(--h5-gap-sm);
+  overflow-x: auto;
+  padding: 0 var(--h5-gap-md) var(--h5-gap-sm);
+}
+
+.video-cat {
+  flex: none;
 }
 
 .video-head :deep(.van-tabs__nav) {

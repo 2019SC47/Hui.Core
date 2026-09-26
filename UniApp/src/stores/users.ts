@@ -1,17 +1,43 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { listUsersByIds, USER_BATCH_SIZE, type PublicUser } from '@/api/user';
+import type { InlinedAuthorFields } from '@/api/types';
 import { toFileUrl } from '@/utils/format';
 
 /**
  * 作者 / 评论人昵称头像缓存。
- * 列表页按页收集 ID 后一次性查询，避免逐个用户发请求。
+ * 列表与详情内联了作者资料时用 seedAuthors 直接入缓存，
+ * 只有评论 / 回复 / 通知这类只给 userId 的场景才走 ensure 批量查询。
  */
 export const useUsersStore = defineStore('users', () => {
   const profiles = ref<Record<string, PublicUser>>({});
 
   // Core 只返回存在且启用的用户，缺失 ID 无法靠 profiles 判断是否查过，单独记录。
   const requested = new Set<string>();
+
+  /**
+   * 服务端把作者昵称与头像内联进了列表 / 详情，写进缓存后组件照旧按 userId 取名，
+   * 这一页就不必再发一次 `/users/batch`。
+   * 内联字段没有账号名，保留批量接口给过的值，避免把 account 洗成空串。
+   */
+  function seedAuthors(items: readonly InlinedAuthorFields[]): void {
+    items.forEach((item) => {
+      const id = item.authorId ?? item.userId;
+      if (!id || (!item.authorName && !item.authorAvatar)) {
+        return;
+      }
+
+      const previous = profiles.value[id];
+
+      profiles.value[id] = {
+        id,
+        account: previous?.account || '',
+        nickname: item.authorName || previous?.nickname,
+        avatar: item.authorAvatar || previous?.avatar,
+      };
+      requested.add(id);
+    });
+  }
 
   function ensure(userIds: Array<string | undefined>): void {
     const pending: string[] = [];
@@ -58,5 +84,5 @@ export const useUsersStore = defineStore('users', () => {
     requested.add(user.id);
   }
 
-  return { profiles, ensure, merge, nameOf, avatarOf };
+  return { profiles, seedAuthors, ensure, merge, nameOf, avatarOf };
 });

@@ -256,13 +256,13 @@ const threads = computed<ReplyThread[]>(() => {
   return roots.map((root) => ({ ...root, children: children.get(root.id) ?? [] }));
 });
 
-/** 作者与回复人的昵称头像按一次批量请求获取；已查过的 ID 由缓存拦下。 */
+/** 详情内联了作者昵称头像，回复人仍按一次批量请求获取；已查过的 ID 由缓存拦下。 */
 function ensureUsers(): void {
-  const ids: Array<string | undefined> = [];
   if (topic.value) {
-    ids.push(topic.value.authorId);
+    users.seedAuthors([topic.value]);
   }
 
+  const ids: Array<string | undefined> = [];
   replies.value.forEach((item) => {
     ids.push(item.userId, item.replyUserId);
   });

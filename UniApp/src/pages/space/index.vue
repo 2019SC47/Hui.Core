@@ -45,7 +45,7 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
   listPosts({ pageIndex, pageSize })
 );
 
-watch(items, (list) => users.ensure(list.map((post) => post.userId)), { immediate: true });
+watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 /** 纯展示层按天分组：日期直接取列表项自带的 createdAt，不新增任何数据请求。 */
 const dayGroups = computed(() => {

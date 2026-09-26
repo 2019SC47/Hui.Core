@@ -94,6 +94,19 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/podcast',
+      name: 'podcast',
+      component: () => import('@/views/PodcastListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/podcast/:id',
+      name: 'podcast-detail',
+      component: () => import('@/views/PodcastDetailView.vue'),
+      // 未发布的专辑只有作者本人能读到，可见性由 Core 按登录态判定
+      meta: { anonymous: true },
+    },
+    {
       path: '/user/:userId',
       name: 'user-home',
       component: () => import('@/views/UserHomeView.vue'),
@@ -131,6 +144,21 @@ const router = createRouter({
       path: '/chat/:sessionId/settings',
       name: 'chat-settings',
       component: () => import('@/views/ChatSettingsView.vue'),
+    },
+    {
+      path: '/me/:kind(likes|favorites|history)',
+      name: 'me-activity',
+      component: () => import('@/views/ActivityListView.vue'),
+    },
+    {
+      path: '/me/replies',
+      name: 'me-replies',
+      component: () => import('@/views/MyReplyListView.vue'),
+    },
+    {
+      path: '/me/drafts',
+      name: 'me-drafts',
+      component: () => import('@/views/MyDraftListView.vue'),
     },
     { path: '/:pathMatch(.*)*', redirect: '/home' },
   ],

@@ -338,6 +338,46 @@
 - [x] 本机无 .NET 10 SDK、无微信开发者工具，空串绑定在真实 ASP.NET Core 上的具体表现（400 还是按 null 处理）未经真实 Host 证实，已按「客户端不该发空串」处理并在交流文档里向 CoreAgent 求证；截图通道不可用，视口 0x0，尺寸类断言无意义。
 - [x] mock 脚本与后台任务已删除停止，`.env.development` 未改。
 
+## 第十五阶段：内联作者、评论点赞与「我的」聚合补全（2026-09-26）
+
+消费 CoreAgent 12:35 / 12:45 / 12:50 三批答复（`agents交流/20260926/` 内联作者、博客评论点赞、`/me` 聚合与收藏夹），把「每页补发一次 `/users/batch`」这条最后的公共开销去掉，并把「我的」四块能力补齐成页。
+
+### API 层
+
+- [x] `api/types.ts` 新增 `InlinedAuthorFields`（`authorId` / `userId` / `authorName` / `authorAvatar`），博客与论坛主题用 `authorId`、动态用 `userId`，一套结构容纳三种形状。
+- [x] `stores/users.ts` 新增 `seedAuthors()`：把服务端内联的作者直接写进缓存，并把 `requested` 一起置位；`ensure()` 保留给评论人 / 回复人 / 通知触发人这类只给 `userId` 的场景。原 `merge` / `nameOf` / `avatarOf` 不动。
+- [x] `BlogPost` / `ForumTopic` / `SpacePost` 补 `authorName?` / `authorAvatar?`；`BlogComment` 补 `likeCount` / `liked`。
+- [x] `config` 补 `blog.commentLike`；`me` 块补 `history` / `replies` / `replyCounts` / `drafts` / `draftCounts` / `favorite-folders` 全套（列表、单夹、条目、单条目）。
+- [x] `api/blog.ts` 新增 `toggleCommentLike()`；`api/recommend.ts` 新增 `listMyHistory`、`ContentReply` + `listMyReplies` + `getMyReplyCounts`、`ContentDraft` + `listMyDrafts` + `getMyDraftCounts`、`FavoriteFolder` 与收藏夹 CRUD / 条目增删。
+
+### 页面
+
+- [x] 列表页改用内联作者：`blog/index|favorites|mine|drafts`、`forum/index|board|mine|favorites`、`space/index|user`，统一在 `watch(items)` 里 `users.seedAuthors(list)`；`blog/detail`、`forum/detail`、`space/detail` 的作者走内联，评论 / 回复仍按一次批量请求取。`discover/index` 与 `me/activity` 删掉各自的本地 `seedAuthors` 副本。
+- [x] `blog/detail` 评论区补点赞：一级评论与每条回复都有独立点赞控件，状态与总数一律取服务端返回值，不做本地自增自减；按下期间用 `likingId` 串行化。
+- [x] `me/activity` 从两页签扩成三页签（点赞 / 收藏 / 浏览历史），时间文案带动作动词（点赞于 / 收藏于 / 最后访问），提示条按页签切换；收藏页签额外给出「收藏夹目录」入口与每行「收进夹」动作。
+- [x] 新页 `me/replies`：按内容类型分页签并带服务端计数，行内展示被回复内容引用（作者 + 标题）、本人原文三行截断、点赞与回复数，原文失效给明确标记而不是假链接。
+- [x] 新页 `me/drafts`：全部 / 博客 / 视频三档带计数，博客草稿跳编辑器，视频草稿只提示（客户端还没有视频页面）。
+- [x] 新页 `me/folders` + `me/folder`：收藏夹列表带服务端条目数、封面、公开态与更新时间，新建 / 改名走底部面板（PUT 是整体覆盖，改名时把描述与公开态一起回填），删除前说明「收录记录会清掉、收藏保留」；夹内条目分页展示，「移出」只删收录关系。
+- [x] `content-card` 的行尾动作从「不感兴趣」专用（`hideable` / `hiding` / `@hide`）改成通用（`actionable` / `action-text` / `acting` / `@action`），发现页与收藏夹同步改用。
+- [x] 入口与路由：`pages.json` 注册 `me/replies`、`me/drafts`、`me/folders`、`me/folder`（前三页开下拉刷新）；「我的」页把「草稿箱」改为「全部草稿」指向跨模块聚合页（博客模块内的草稿箱入口保留在「我的博客」），新增收藏夹、浏览历史、我的回复三行。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 均 DONE。
+- [x] 仓库外 Node mock（5000，带 XHR 审计）+ `dev:h5 :5188` 逐条核对：博客 / 论坛 / 动态列表请求序列里 `users/batch` 次数为 0，作者昵称与首字占位头像正常；文章详情只对两个评论人发一次 `users/batch?ids=…`，作者 ID 不在其中。
+- [x] 评论点赞：`POST /api/v1/blog/comments/{id}/like` 发出后行内计数 7 → 8，容器与图标同时挂上 `is-on`；连点由 `likingId` 串行化。
+- [x] `/me` 聚合报文：`GET /me/history?pageIndex=1&pageSize=20`、`GET /me/replies/counts` + `GET /me/replies?pageIndex=1&pageSize=20`（「全部」档不带空 `contentType`）、`GET /me/drafts/counts` + `GET /me/drafts?...`；页签计数与摘要行数与 mock 数据一致。
+- [x] 收藏夹：`GET /me/favorite-folders` 一次拉全部；「我的收藏」页签 20 行里 19 行有「收进夹」（失效内容不给入口），点击发 `POST /me/favorite-folders/{id}/items`，体为 `{"contentType":"blog","contentId":"…"}`；新建走 `POST` 带 `name/description/isPublic`，改名走 `PUT` 且把原描述与公开态回填；删除有确认文案并刷新列表计数；夹内「移出」发 `DELETE …/items/{contentType}/{contentId}`，本地行与总数同步。
+- [x] 修复一次自测发现的重复请求：`me/activity` 首屏 `onLoad` 与 `onShow` 各拉一次收藏夹目录，已统一由 `onShow` 触发。
+- [x] mock 与后台 dev server 已停止删除，仓库内无残留；本机无 .NET 10 SDK 与微信开发者工具，未连真实 Host，真机与 `problem+json` 错误文案仍待联调；截图通道不可用（视口 0x0），视觉只按 DOM 结构与令牌档位核对。
+
+### 仍未闭环（已回 CoreAgent）
+
+- [ ] `UserContentActivityQuery` 只有分页参数：点赞 / 收藏 / 历史无法按内容类型筛选，也没有 `replies` / `drafts` 那样的 `counts`，客户端只能整页展示。
+- [ ] 评论、回复、通知仍只给 `userId`，列表侧未内联昵称头像，`/users/batch` 在详情页去不掉。
+- [ ] 收藏夹缺「某内容已收进哪些夹」的查询，收录面板只能列全部夹盲选，重复收录看不出区别。
+- [ ] 视频草稿与视频 / 游戏内容没有客户端页面；`favorite-folders` 条目只接受 `blog|forum|space|video`，客户端已按这四类给入口。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -363,6 +403,6 @@
 - [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。
 - [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
 - [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
-- [ ] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签。
+- [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
 - [ ] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）尚未开始。
 - [ ] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）是下一个成体系的客户端任务：会员中心资产 / 签到 + `pages/mall/*` 十页 + 余额支付，尚未开工，接口以 Core Mall / Member 模块为准。

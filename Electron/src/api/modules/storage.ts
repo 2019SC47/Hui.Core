@@ -24,3 +24,8 @@ export async function uploadFile(file: File, isPublic = false): Promise<StorageF
   formData.append('isPublic', isPublic ? 'true' : 'false');
   return await http.post<StorageFileDto, StorageFileDto>('/v1/storage/files', formData);
 }
+/** 上传公开图片（博客封面/头像等） */
+export async function uploadImage(file: File): Promise<StorageFileDto> {
+  return await uploadFile(file, true);
+}
+

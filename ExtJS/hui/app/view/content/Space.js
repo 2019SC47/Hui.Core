@@ -64,7 +64,7 @@ Ext.define('Hui.view.content.Space', {
         //#region 主表：动态
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 20,
-            fields: ['id', 'userId', 'content', 'visibility', 'commentCount', 'likeCount', 'createdAt', 'updatedAt'],
+            fields: ['id', 'userId', 'userName', 'content', 'visibility', 'commentCount', 'likeCount', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/space/posts'),
@@ -122,11 +122,9 @@ Ext.define('Hui.view.content.Space', {
                 renderer: dateText
             }, {
                 text: '发布人',
-                dataIndex: 'userId',
+                dataIndex: 'userName',
                 width: 110,
-                renderer: function (value) {
-                    return Ext.String.htmlEncode(Hui.util.UserNames.text(value));
-                }
+                tooltip: 'userName'
             }, {
                 text: '正文',
                 dataIndex: 'content',
@@ -342,8 +340,8 @@ Ext.define('Hui.view.content.Space', {
 
         me.on('afterRender', function () {
             Hui.util.UserNames.fillCombo(S_User);
+            // 列表发布人名由 DTO 直接给，只有评论子表的 userId 需要映射
             Hui.util.UserNames.load(function () {
-                m_grid.getView().refresh();
                 s_grid.getView().refresh();
             });
         }, me, { single: true });

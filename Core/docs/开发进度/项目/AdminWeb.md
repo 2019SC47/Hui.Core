@@ -14,6 +14,21 @@
 - 系统通知 `/system/notification`：`src/api/notification.ts` + 发送表单（用户 ID 留空即全体广播）与接收人数回显。
 - 三个菜单项已挂入 `src/api/mock/systemData.ts` 的 `m-sys` 下。
 
+## 2026-09-26 状态组件统一、API契约核对与内容治理四页接入
+
+- **全局状态组件统一**：封装 `EmptyState.vue` 与 `ErrorState.vue` 并于 `main.ts` 全局注册。全面替换全站所有系统管理与业务管理表格的空数据与异常占位，统一提供加载重试与优雅提示。
+- **Core 真实接口契约对齐**：
+  - 修正操作日志接口路由为 `/admin/system/operation-logs`，移除二次拼接 `/api/v1` 的路径冗余，适配 Core `OperationLogDto`。
+  - 修正游戏管理 `/admin/games` 与会员治理 `/admin/members` 请求端点，适配 Core DTO 字段。
+  - 视频与播客服务层与契约层（`src/api/video.ts`、`src/api/podcast.ts`）严格对齐 Core `VideoAdminController` 与 `PodcastAdminController`。
+- **内容治理四页落地**：
+  - 视频管理（`/content/video`）：视频检索、审核状态流转、下架与删除、多维度播放与互动指标展示。
+  - 视频评论（`/content/video-comment`）：评论检索、置顶/取消置顶、审核状态标记与违规评论清理。
+  - 弹幕管理（`/content/danmaku`）：弹幕文本与时间轴检索、弹幕开关禁用与违规弹幕删除。
+  - 播客管理（`/content/podcast`）：播客节目检索、分类与订阅数统计、上下架审核与删除。
+  - 统一挂载至内容管理菜单（`m-content`），并在侧边栏展示。
+- **统一图标源**：全站新增业务图标统一优先使用 `common/iconfont`。
+
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。
 # 内部认证补充
 

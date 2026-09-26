@@ -1594,7 +1594,7 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/reports' && req.method === 'GET') {
             const status = shortOrNull(query.status);
             const list = reports
-                .filter((x) => (!query.targetType || x.targetType === query.targetType) &&
+                .filter((x) => (!query.targetType || x.targetType === String(query.targetType).toLowerCase()) &&
                     (status === null || x.status === status) &&
                     (!query.reporterUserId || x.reporterUserId === query.reporterUserId))
                 .slice()
@@ -1605,8 +1605,9 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), parts = path.split('/'), body = await readBody(req),
                 row = reports.find((x) => x.id === parts[4]);
 
+            // HandleReportInput 上有 [Range]，越界先被 ABP 参数校验拦成 400；service 里的同名文案走 403
             if (body.status !== 1 && body.status !== 2) return problem(res, 400, '不支持的举报处理状态。');
-            if (!row || row.status !== 0) return problem(res, 400, '举报不存在或已处理。');
+            if (!row || row.status !== 0) return problem(res, 403, '举报不存在或已处理。');
             row.status = body.status;
             row.result = body.result && String(body.result).trim() ? String(body.result).trim() : null;
             row.handledBy = user.userId;
@@ -1630,17 +1631,18 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req), status = Number(body.status),
                 row = blogPosts.find((x) => x.id === path.split('/')[4]);
 
-            if ([0, 1, 2].indexOf(status) === -1) return problem(res, 400, '无效的博客状态。');
-            if (!row) return problem(res, 404, '博客不存在。');
+            if ([0, 1, 2].indexOf(status) === -1) return problem(res, 403, '无效的博客状态。');
+            if (!row) return problem(res, 403, '博客不存在。');
+            // Core 首次发布时补 PublishedAt
+            if (status === 1 && !row.publishedAt) row.publishedAt = new Date().toISOString();
             row.status = status;
             // Core 这个 action 返回 Task（200 空 body），与删除的 204 不同
             return send(res, 200, null);
         }
         if (path.startsWith('/admin/blog/posts/') && req.method === 'DELETE') {
-            const id = path.split('/').pop(), index = blogPosts.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '博客不存在。');
-            // Core 级联删评论/点赞/收藏/标签关联，桩同口径
-            blogPosts.splice(index, 1);
+            const id = path.split('/').pop();
+            // Core 级联删评论/点赞/收藏/标签关联，且不校验博客是否存在
+            removeBy(blogPosts, 'id', id);
             removeBy(blogComments, 'postId', id);
             removeBy(blogPostTags, 'postId', id);
             return send(res, 204, null);
@@ -1664,23 +1666,25 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/blog/tags/save' && req.method === 'POST') {
             const body = await readBody(req), name = String(body.name || '').trim();
-            if (!name) return problem(res, 400, '标签名称不能为空。');
-            if (blogTags.some((x) => x.name === name && x.id !== body.id)) return problem(res, 400, '标签名称已存在。');
+            // Core 用 UserFriendlyException 抛业务校验，ABP 默认映射 403，不是 400
+            if (!name) return problem(res, 403, '标签名称不能为空。');
+            if (blogTags.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '标签名称已存在。');
 
-            const found = body.id ? blogTags.find((x) => x.id === body.id) : null;
+            // Core 的口径是 id = input.Id ?? New()，给了不存在的 id 也会按该 id 落一行
+            const id = body.id || guid();
+            const found = blogTags.find((x) => x.id === id);
             if (found) {
                 Object.assign(found, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
                 return send(res, 200, found.id);
             }
-            const row = { id: guid(), name, sort: Number(body.sort || 0), enabled: body.enabled !== false };
-            blogTags.push(row);
-            return send(res, 200, row.id);
+            blogTags.push({ id, name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+            return send(res, 200, id);
         }
         if (path.startsWith('/admin/blog/tags/') && req.method === 'DELETE') {
-            const id = path.split('/').pop(), index = blogTags.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '标签不存在。');
-            if (blogPostTags.some((x) => x.tagId === id)) return problem(res, 400, '标签仍被博客使用，不能删除。');
-            blogTags.splice(index, 1);
+            const id = path.split('/').pop();
+            // Core 不校验标签是否存在，只有被引用这一条会失败
+            if (blogPostTags.some((x) => x.tagId === id)) return problem(res, 403, '标签仍被博客使用，不能删除。');
+            removeBy(blogTags, 'id', id);
             return send(res, 204, null);
         }
 
@@ -1691,33 +1695,33 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/forum/boards/save' && req.method === 'POST') {
             const body = await readBody(req),
                 code = String(body.code || '').trim(), name = String(body.name || '').trim();
-            if (!code || !name) return problem(res, 400, '版块编码和名称不能为空。');
-            if (body.id && body.parentId === body.id) return problem(res, 400, '不能选择自己作为父版块。');
-            if (forumBoards.some((x) => x.code === code && x.id !== body.id)) return problem(res, 400, '版块编码已存在。');
-            if (body.parentId && !forumBoards.some((x) => x.id === body.parentId)) return problem(res, 400, '父版块不存在。');
+            if (!code || !name) return problem(res, 403, '版块编码和名称不能为空。');
+            if (body.id && body.parentId === body.id) return problem(res, 403, '不能选择自己作为父版块。');
+            if (forumBoards.some((x) => x.code === code && x.id !== body.id)) return problem(res, 403, '版块编码已存在。');
+            if (body.parentId && !forumBoards.some((x) => x.id === body.parentId)) return problem(res, 403, '父版块不存在。');
             if (body.id && body.parentId && isBoardDescendant(body.parentId, body.id)) {
-                return problem(res, 400, '不能把版块移动到自己的子级下面。');
+                return problem(res, 403, '不能把版块移动到自己的子级下面。');
             }
 
             const patch = {
                 code, name, parentId: body.parentId || null, description: body.description ?? null,
                 icon: body.icon ?? null, sort: Number(body.sort || 0), enabled: body.enabled !== false
             };
-            const found = body.id ? forumBoards.find((x) => x.id === body.id) : null;
-            if (found) {
-                Object.assign(found, patch);
-                return send(res, 200, found.id);
+            // Core 更新走 Updateable，给了不存在的 id 只影响 0 行并把该 id 原样返回，不会新建
+            if (body.id) {
+                const found = forumBoards.find((x) => x.id === body.id);
+                if (found) Object.assign(found, patch);
+                return send(res, 200, body.id);
             }
             const row = Object.assign({ id: guid() }, patch);
             forumBoards.push(row);
             return send(res, 200, row.id);
         }
         if (path.startsWith('/admin/forum/boards/') && req.method === 'DELETE' && !path.includes('managers')) {
-            const id = path.split('/').pop(), index = forumBoards.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '版块不存在。');
-            if (forumBoards.some((x) => x.parentId === id)) return problem(res, 400, '请先删除子版块。');
-            if (forumTopics.some((x) => x.boardId === id)) return problem(res, 400, '版块下已有主题，不能删除。');
-            forumBoards.splice(index, 1);
+            const id = path.split('/').pop();
+            if (forumBoards.some((x) => x.parentId === id)) return problem(res, 403, '请先删除子版块。');
+            if (forumTopics.some((x) => x.boardId === id)) return problem(res, 403, '版块下已有主题，不能删除。');
+            removeBy(forumBoards, 'id', id);
             // Core 删版块时同事务清掉该版块的版主
             removeBy(forumBoardManagers, 'boardId', id);
             return send(res, 204, null);
@@ -1728,9 +1732,10 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/forum/board-managers' && req.method === 'POST') {
             const body = await readBody(req);
-            if (!forumBoards.some((x) => x.id === body.boardId)) return problem(res, 400, '版块不存在。');
+            if (!forumBoards.some((x) => x.id === body.boardId)) return problem(res, 403, '版块不存在。');
             const user = users.find((u) => u.id === body.userId);
-            if (!user || user.state !== 1) return problem(res, 400, '用户不存在或已禁用。');
+            if (!user || user.state !== 1) return problem(res, 403, '用户不存在或已禁用。');
+            // Core 对已存在的绑定直接 return，重复添加不报错
             if (!forumBoardManagers.some((x) => x.boardId === body.boardId && x.userId === body.userId)) {
                 forumBoardManagers.push({
                     boardId: body.boardId, userId: user.id, account: user.account, nickname: user.name,
@@ -1759,18 +1764,19 @@ const server = http.createServer(async (req, res) => {
         if (/^\/admin\/forum\/topics\/[^/]+$/.test(path) && req.method === 'PUT') {
             const body = await readBody(req), row = forumTopics.find((x) => x.id === path.split('/')[4]);
 
-            if ([1, 2, 3].indexOf(Number(body.status)) === -1) return problem(res, 400, '主题状态无效。');
-            if (!row) return problem(res, 404, '主题不存在。');
-            row.status = Number(body.status);
-            row.isTop = body.isTop === true;
-            row.isEssence = body.isEssence === true;
+            if ([1, 2, 3].indexOf(Number(body.status)) === -1) return problem(res, 403, '主题状态无效。');
+            if (row) {
+                row.status = Number(body.status);
+                row.isTop = body.isTop === true;
+                row.isEssence = body.isEssence === true;
+            }
+            // Core 不校验主题是否存在，Updateable 影响 0 行也返回成功
             // 与 blog 改状态一样是 Task（200 空 body），不是删除的 204
             return send(res, 200, null);
         }
         if (path.startsWith('/admin/forum/topics/') && req.method === 'DELETE') {
-            const id = path.split('/').pop(), index = forumTopics.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '主题不存在。');
-            forumTopics.splice(index, 1);
+            const id = path.split('/').pop();
+            removeBy(forumTopics, 'id', id);
             removeBy(forumReplies, 'topicId', id);
             return send(res, 204, null);
         }
@@ -1805,9 +1811,9 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, page(list, query));
         }
         if (path.startsWith('/admin/space/posts/') && req.method === 'DELETE') {
-            const id = path.split('/').pop(), index = spacePosts.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '动态不存在。');
-            spacePosts.splice(index, 1);
+            const id = path.split('/').pop();
+            // Core 不校验动态是否存在，删不存在的 id 同样 204
+            removeBy(spacePosts, 'id', id);
             removeBy(spaceComments, 'postId', id);
             return send(res, 204, null);
         }

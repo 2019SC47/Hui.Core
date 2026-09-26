@@ -109,6 +109,28 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
     public Task<PageResult<UserContentActivityDto>> GetFavoritesAsync(UserContentActivityQuery input, Guid userId) =>
         GetActivityAsync(input, userId, true);
 
+    public Task<UserContentActivityCountDto> GetLikeCountsAsync(Guid userId) => GetActivityCountsAsync(userId, false);
+
+    public Task<UserContentActivityCountDto> GetFavoriteCountsAsync(Guid userId) => GetActivityCountsAsync(userId, true);
+
+    public async Task<UserContentActivityCountDto> GetHistoryCountsAsync(Guid userId)
+    {
+        var rows = await db.Queryable<RecommendEvent>()
+            .Where(x => x.UserId == userId &&
+                (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell))
+            .GroupBy(x => new { x.ContentType, x.ContentId })
+            .Select(x => new ActivityRow { ContentType = x.ContentType, ContentId = x.ContentId })
+            .ToListAsync();
+        var result = new UserContentActivityCountDto
+        {
+            TotalCount = rows.Count,
+            ByType = rows.GroupBy(x => x.ContentType).ToDictionary(x => x.Key, x => (long)x.Count())
+        };
+        foreach (var type in new[] { RecommendContentTypes.Blog, RecommendContentTypes.Forum, RecommendContentTypes.Space, RecommendContentTypes.Video })
+            result.ByType.TryAdd(type, 0);
+        return result;
+    }
+
     public async Task<List<FavoriteFolderDto>> GetFavoriteFoldersAsync(Guid userId)
     {
         var folders = await db.Queryable<ContentFavoriteFolder>()
@@ -203,6 +225,20 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
             .Select(x => new ActivityRow { ContentType = x.ContentType, ContentId = x.ContentId, At = x.CreatedAt })
             .ToPageListAsync(input.PageIndex, input.PageSize);
         return new PageResult<UserContentActivityDto>(await FillActivityItemsAsync(rows), total, input.PageIndex, input.PageSize);
+    }
+
+    public Task<List<Guid>> GetFavoriteFolderIdsByContentAsync(string contentType, Guid contentId, Guid userId)
+    {
+        var type = NormalizeFavoriteContentType(contentType);
+        return db.Queryable<ContentFavoriteFolderItem, ContentFavoriteFolder>((item, folder) => new object[]
+            {
+                JoinType.Inner, item.FolderId == folder.Id
+            })
+            .Where((item, folder) => item.UserId == userId && folder.UserId == userId &&
+                item.ContentType == type && item.ContentId == contentId)
+            .OrderBy((item, folder) => item.CreatedAt)
+            .Select((item, folder) => item.FolderId)
+            .ToListAsync();
     }
 
     public async Task AddFavoriteFolderItemAsync(Guid folderId, AddFavoriteFolderItemInput input, Guid userId)
@@ -340,9 +376,11 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
 
     public async Task<PageResult<UserContentActivityDto>> GetHistoryAsync(UserContentActivityQuery input, Guid userId)
     {
+        var type = string.IsNullOrWhiteSpace(input.ContentType) ? null : NormalizeFavoriteContentType(input.ContentType);
         var query = db.Queryable<RecommendEvent>()
             .Where(x => x.UserId == userId &&
                 (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell))
+            .WhereIF(type != null, x => x.ContentType == type)
             .GroupBy(x => new { x.ContentType, x.ContentId })
             .Select(x => new ActivityRow
             {
@@ -411,15 +449,9 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         Guid userId,
         bool favorites)
     {
-        var totalCount = favorites
-            ? (long)await db.Queryable<BlogFavorite>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<ForumTopicFavorite>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<SpaceFavorite>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<VideoFavorite>().CountAsync(x => x.UserId == userId)
-            : (long)await db.Queryable<BlogLike>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<ForumTopicLike>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<SpaceLike>().CountAsync(x => x.UserId == userId) +
-              await db.Queryable<VideoLike>().CountAsync(x => x.UserId == userId);
+        var type = string.IsNullOrWhiteSpace(input.ContentType) ? null : NormalizeFavoriteContentType(input.ContentType);
+        var counts = await GetActivityCountsAsync(userId, favorites);
+        var totalCount = type == null ? counts.TotalCount : counts.ByType.GetValueOrDefault(type);
 
         var skipLong = (long)(input.PageIndex - 1) * input.PageSize;
         if (skipLong >= totalCount || skipLong > int.MaxValue)
@@ -430,8 +462,8 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var skip = (int)skipLong;
         var rowLimit = (int)Math.Min(skipLong + input.PageSize, int.MaxValue);
         var rows = favorites
-            ? await GetFavoriteRowsAsync(userId, rowLimit)
-            : await GetLikeRowsAsync(userId, rowLimit);
+            ? await GetFavoriteRowsAsync(userId, rowLimit, type)
+            : await GetLikeRowsAsync(userId, rowLimit, type);
         var pageRows = rows
             .OrderByDescending(x => x.At)
             .Skip(skip)
@@ -441,27 +473,48 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         return new PageResult<UserContentActivityDto>(items, totalCount, input.PageIndex, input.PageSize);
     }
 
-    private async Task<List<ActivityRow>> GetLikeRowsAsync(Guid userId, int rowLimit)
+    private async Task<UserContentActivityCountDto> GetActivityCountsAsync(Guid userId, bool favorites)
     {
-        var rows = await db.Queryable<BlogLike>()
+        var result = new UserContentActivityCountDto();
+        result.ByType[RecommendContentTypes.Blog] = favorites
+            ? await db.Queryable<BlogFavorite>().CountAsync(x => x.UserId == userId)
+            : await db.Queryable<BlogLike>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Forum] = favorites
+            ? await db.Queryable<ForumTopicFavorite>().CountAsync(x => x.UserId == userId)
+            : await db.Queryable<ForumTopicLike>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Space] = favorites
+            ? await db.Queryable<SpaceFavorite>().CountAsync(x => x.UserId == userId)
+            : await db.Queryable<SpaceLike>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Video] = favorites
+            ? await db.Queryable<VideoFavorite>().CountAsync(x => x.UserId == userId)
+            : await db.Queryable<VideoLike>().CountAsync(x => x.UserId == userId);
+        result.TotalCount = result.ByType.Values.Sum();
+        return result;
+    }
+
+    private async Task<List<ActivityRow>> GetLikeRowsAsync(Guid userId, int rowLimit, string? contentType)
+    {
+        var rows = contentType is null or RecommendContentTypes.Blog
+            ? await db.Queryable<BlogLike>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Blog, ContentId = x.PostId, At = x.CreatedAt })
             .Take(rowLimit)
-            .ToListAsync();
-        rows.AddRange(await db.Queryable<ForumTopicLike>()
+            .ToListAsync()
+            : [];
+        if (contentType is null or RecommendContentTypes.Forum) rows.AddRange(await db.Queryable<ForumTopicLike>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Forum, ContentId = x.TopicId, At = x.CreatedAt })
             .Take(rowLimit)
             .ToListAsync());
-        rows.AddRange(await db.Queryable<SpaceLike>()
+        if (contentType is null or RecommendContentTypes.Space) rows.AddRange(await db.Queryable<SpaceLike>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Space, ContentId = x.PostId, At = x.CreatedAt })
             .Take(rowLimit)
             .ToListAsync());
-        rows.AddRange(await db.Queryable<VideoLike>()
+        if (contentType is null or RecommendContentTypes.Video) rows.AddRange(await db.Queryable<VideoLike>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Video, ContentId = x.VideoId, At = x.CreatedAt })
@@ -470,27 +523,29 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         return rows;
     }
 
-    private async Task<List<ActivityRow>> GetFavoriteRowsAsync(Guid userId, int rowLimit)
+    private async Task<List<ActivityRow>> GetFavoriteRowsAsync(Guid userId, int rowLimit, string? contentType)
     {
-        var rows = await db.Queryable<BlogFavorite>()
+        var rows = contentType is null or RecommendContentTypes.Blog
+            ? await db.Queryable<BlogFavorite>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Blog, ContentId = x.PostId, At = x.CreatedAt })
             .Take(rowLimit)
-            .ToListAsync();
-        rows.AddRange(await db.Queryable<ForumTopicFavorite>()
+            .ToListAsync()
+            : [];
+        if (contentType is null or RecommendContentTypes.Forum) rows.AddRange(await db.Queryable<ForumTopicFavorite>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Forum, ContentId = x.TopicId, At = x.CreatedAt })
             .Take(rowLimit)
             .ToListAsync());
-        rows.AddRange(await db.Queryable<SpaceFavorite>()
+        if (contentType is null or RecommendContentTypes.Space) rows.AddRange(await db.Queryable<SpaceFavorite>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Space, ContentId = x.PostId, At = x.CreatedAt })
             .Take(rowLimit)
             .ToListAsync());
-        rows.AddRange(await db.Queryable<VideoFavorite>()
+        if (contentType is null or RecommendContentTypes.Video) rows.AddRange(await db.Queryable<VideoFavorite>()
             .Where(x => x.UserId == userId)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ActivityRow { ContentType = RecommendContentTypes.Video, ContentId = x.VideoId, At = x.CreatedAt })

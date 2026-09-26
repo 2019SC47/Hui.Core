@@ -24,6 +24,13 @@ public sealed class RecommendItemDto
 
 public sealed class UserContentActivityQuery : PageRequest
 {
+    public string? ContentType { get; set; }
+}
+
+public sealed class UserContentActivityCountDto
+{
+    public long TotalCount { get; set; }
+    public Dictionary<string, long> ByType { get; set; } = [];
 }
 
 public sealed class UserContentActivityDto

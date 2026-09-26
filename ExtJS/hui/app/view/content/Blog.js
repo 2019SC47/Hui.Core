@@ -66,7 +66,7 @@ Ext.define('Hui.view.content.Blog', {
         //#region 主表：文章
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 20,
-            fields: ['id', 'authorId', 'title', 'summary', 'cover', 'status', 'publishedAt',
+            fields: ['id', 'authorId', 'authorName', 'title', 'summary', 'cover', 'status', 'publishedAt',
                 'viewCount', 'commentCount', 'likeCount', 'favoriteCount', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -125,11 +125,9 @@ Ext.define('Hui.view.content.Blog', {
                 tooltip: 'title'
             }, {
                 text: '作者',
-                dataIndex: 'authorId',
+                dataIndex: 'authorName',
                 width: 110,
-                renderer: function (value) {
-                    return Ext.String.htmlEncode(Hui.util.UserNames.text(value));
-                }
+                tooltip: 'authorName'
             }, {
                 text: '状态',
                 dataIndex: 'status',
@@ -431,8 +429,8 @@ Ext.define('Hui.view.content.Blog', {
 
         me.on('afterRender', function () {
             Hui.util.UserNames.fillCombo(S_Author);
+            // 列表作者名由 DTO 直接给，只有评论子表的 userId 需要映射
             Hui.util.UserNames.load(function () {
-                m_grid.getView().refresh();
                 s_grid.getView().refresh();
             });
         }, me, { single: true });

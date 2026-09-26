@@ -74,3 +74,14 @@ export function formatClock(seconds: number): string {
   const rest = total % 60;
   return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
 }
+
+/** 数字缩写（B 站口径）：12000 → 1.2万 */
+export function formatCount(value: number): string {
+  if (value >= 10000) {
+    const wan = value / 10000;
+    const text = wan >= 100 ? String(Math.round(wan)) : wan.toFixed(1).replace(/\.0$/, '');
+    return `${text}万`;
+  }
+  return String(value);
+}
+

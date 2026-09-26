@@ -14,12 +14,22 @@ public class UserContentActivityController(RecommendService service) : AbpContro
     public Task<PageResult<UserContentActivityDto>> GetLikesAsync([FromQuery] UserContentActivityQuery input) =>
         service.GetLikesAsync(input, GetUserId());
 
+    [HttpGet("likes/counts")]
+    public Task<UserContentActivityCountDto> GetLikeCountsAsync() => service.GetLikeCountsAsync(GetUserId());
+
     [HttpGet("favorites")]
     public Task<PageResult<UserContentActivityDto>> GetFavoritesAsync([FromQuery] UserContentActivityQuery input) =>
         service.GetFavoritesAsync(input, GetUserId());
 
+    [HttpGet("favorites/counts")]
+    public Task<UserContentActivityCountDto> GetFavoriteCountsAsync() => service.GetFavoriteCountsAsync(GetUserId());
+
     [HttpGet("favorite-folders")]
     public Task<List<FavoriteFolderDto>> GetFavoriteFoldersAsync() => service.GetFavoriteFoldersAsync(GetUserId());
+
+    [HttpGet("favorite-folders/by-content")]
+    public Task<List<Guid>> GetFavoriteFolderIdsByContentAsync([FromQuery] string contentType, [FromQuery] Guid contentId) =>
+        service.GetFavoriteFolderIdsByContentAsync(contentType, contentId, GetUserId());
 
     [HttpPost("favorite-folders")]
     public Task<Guid> CreateFavoriteFolderAsync(SaveFavoriteFolderInput input) =>
@@ -67,6 +77,9 @@ public class UserContentActivityController(RecommendService service) : AbpContro
     [HttpGet("history")]
     public Task<PageResult<UserContentActivityDto>> GetHistoryAsync([FromQuery] UserContentActivityQuery input) =>
         service.GetHistoryAsync(input, GetUserId());
+
+    [HttpGet("history/counts")]
+    public Task<UserContentActivityCountDto> GetHistoryCountsAsync() => service.GetHistoryCountsAsync(GetUserId());
 
     [HttpGet("drafts")]
     public Task<PageResult<UserDraftDto>> GetDraftsAsync([FromQuery] UserDraftQuery input) =>

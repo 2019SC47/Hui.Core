@@ -112,7 +112,7 @@ Ext.define('Hui.view.content.Forum', {
         //#region 主表：主题
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 20,
-            fields: ['id', 'boardId', 'authorId', 'title', 'status', 'isTop', 'isEssence',
+            fields: ['id', 'boardId', 'authorId', 'authorName', 'title', 'status', 'isTop', 'isEssence',
                 'viewCount', 'replyCount', 'likeCount', 'favoriteCount', 'lastReplyAt', 'createdAt'],
             proxy: {
                 type: 'ajax',
@@ -186,11 +186,9 @@ Ext.define('Hui.view.content.Forum', {
                 renderer: boardText
             }, {
                 text: '作者',
-                dataIndex: 'authorId',
+                dataIndex: 'authorName',
                 width: 106,
-                renderer: function (value) {
-                    return Ext.String.htmlEncode(Hui.util.UserNames.text(value));
-                }
+                tooltip: 'authorName'
             }, {
                 text: '状态',
                 dataIndex: 'status',
@@ -503,8 +501,8 @@ Ext.define('Hui.view.content.Forum', {
         me.on('afterRender', function () {
             LoadBoards();
             Hui.util.UserNames.fillCombo(S_Author);
+            // 列表作者名由 DTO 直接给，只有回帖子表的 userId 需要映射
             Hui.util.UserNames.load(function () {
-                m_grid.getView().refresh();
                 s_grid.getView().refresh();
             });
         }, me, { single: true });

@@ -41,6 +41,8 @@ public sealed class SpaceCommentDto
     public Guid Id { get; set; }
     public Guid PostId { get; set; }
     public Guid UserId { get; set; }
+    public string? AuthorName { get; set; }
+    public string? AuthorAvatar { get; set; }
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;

@@ -390,6 +390,22 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0)
+        {
+            var userIds = items.Select(x => x.UserId).Distinct().ToList();
+            var users = await db.Queryable<SUser>()
+                .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+                .Where((user, info) => userIds.Contains(user.Id))
+                .Select((user, info) => new { user.Id, Name = info.Nickname ?? info.Name ?? user.Account, info.Avatar })
+                .ToListAsync();
+            var userMap = users.ToDictionary(x => x.Id);
+            foreach (var item in items)
+            {
+                if (!userMap.TryGetValue(item.UserId, out var user)) continue;
+                item.AuthorName = user.Name;
+                item.AuthorAvatar = user.Avatar;
+            }
+        }
         return new PageResult<ForumReplyDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

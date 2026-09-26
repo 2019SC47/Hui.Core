@@ -14,6 +14,7 @@
       empty-hint="点右下角 + 新建第一个分组，再到好友的「更多」里设置分组"
       @retry="loadAll"
     >
+      <text v-if="ungroupedCount" class="groups__stat">{{ ungroupedCount }} 位好友还没有分组</text>
       <view class="groups__list">
         <view v-for="(group, index) in list" :key="group.id" class="row">
           <view class="row__index">{{ index + 1 }}</view>
@@ -109,7 +110,10 @@ const submitting = ref(false);
 /** 只做视觉焦点态：小程序 input 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
-/** 组内好友数在前端按已加载的好友列表统计，不逐个分组查库。 */
+/**
+ * 组内好友数与未分组人数按已加载的好友全量统计：
+ * `/groups` 不返回 friendCount，好友页改走分页后也只有这里能拿到完整名单。
+ */
 const countByGroup = computed(() => {
   const counts = new Map<string, number>();
   friends.value.forEach((friend) => {
@@ -119,6 +123,12 @@ const countByGroup = computed(() => {
   });
 
   return counts;
+});
+
+const ungroupedCount = computed(() => {
+  const known = new Set(list.value.map((group) => group.id));
+
+  return friends.value.filter((friend) => !friend.groupId || !known.has(friend.groupId)).length;
 });
 
 function friendCount(groupId: string): number {
@@ -167,7 +177,7 @@ async function submit(): Promise<void> {
 
   submitting.value = true;
   try {
-    // 保存接口是整体覆盖，改名时排序值也要一起提交，否则会被重置。
+    // 排序值现在可省略（不传即保留原值），本面板始终展示排序，所以照常提交用户改后的数。
     await saveContactGroup({
       id: editing.value?.id,
       name,
@@ -245,6 +255,13 @@ onShow(() => {
     font-size: $hui-font-size-xs;
     line-height: $hui-line-height-base;
     color: $hui-color-primary-text;
+  }
+
+  &__stat {
+    display: block;
+    padding: $hui-spacing-base $hui-gap-page-x 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__list {

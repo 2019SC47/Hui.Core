@@ -17,6 +17,7 @@ export function usePagedList<T>(
   const finished = ref(false);
   const errorText = ref('加载失败');
   const pageIndex = ref(1);
+  const totalCount = ref(0);
 
   async function load(reset: boolean): Promise<void> {
     if (!reset && (finished.value || loadingMore.value)) {
@@ -35,6 +36,7 @@ export function usePagedList<T>(
       const result = await fetcher(pageIndex.value, PAGE_SIZE);
 
       items.value = reset ? result.items : [...items.value, ...result.items];
+      totalCount.value = result.totalCount;
       finished.value = items.value.length >= result.totalCount || result.items.length === 0;
       state.value = items.value.length ? 'ready' : 'empty';
       pageIndex.value += 1;
@@ -67,5 +69,5 @@ export function usePagedList<T>(
     state.value = next.length ? 'ready' : 'empty';
   }
 
-  return { items, state, loadingMore, finished, errorText, load, loadMore, replaceItems };
+  return { items, state, loadingMore, finished, errorText, totalCount, pageIndex, load, loadMore, replaceItems };
 }

@@ -13,7 +13,7 @@ import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
-import type { BlogCommentDto, BlogPostDetailDto } from '@/types/blog';
+import type { BlogCommentDto, BlogCommentSort, BlogPostDetailDto } from '@/types/blog';
 import type { FollowStateDto } from '@/types/social';
 import { formatTime } from '@/utils/format';
 
@@ -44,6 +44,8 @@ const reportActions = [
 ];
 /** 老项目 replyPopup 的"回复某条"落到扁平输入框占位上 */
 const replyTo = ref<BlogCommentDto | null>(null);
+/** 楼层归属：回复楼中楼时挂到根评论，否则 Core 会按 ParentId 开出一个新楼层 */
+const replyParentId = ref<string | null>(null);
 const followState = ref<FollowStateDto | null>(null);
 
 const isMine = computed(() => post.value?.authorId === auth.userId);
@@ -70,28 +72,116 @@ const replyName = computed(() => {
   return author?.nickname || author?.account || '';
 });
 
+/** Core 的楼中楼要按 parentId 单独分页，展开过的楼层各记一份游标 */
+type Floor = {
+  open: boolean;
+  items: BlogCommentDto[];
+  pageIndex: number;
+  loading: boolean;
+  finished: boolean;
+  error: boolean;
+};
+
+const FLOOR_PAGE_SIZE = 10;
+const floors = ref<Record<string, Floor>>({});
+/** 评论排序：oldest 是 Core 默认（升序），newest 新评论在前 */
+const commentSort = ref<BlogCommentSort>('oldest');
+const commentSorts: { value: BlogCommentSort; label: string }[] = [
+  { value: 'oldest', label: '最早' },
+  { value: 'newest', label: '最新' },
+];
+const authorOnly = ref(false);
+
+function commentQuery(pageIndex: number, pageSize: number, parentId?: string) {
+  return {
+    pageIndex,
+    pageSize,
+    sortBy: commentSort.value,
+    parentId,
+    rootOnly: !parentId,
+    authorOnly: authorOnly.value,
+  };
+}
+
 const {
   items: comments,
   loading: commentsLoading,
   finished: commentsFinished,
   error: commentsError,
   loaded: commentsLoaded,
-  totalCount: commentTotal,
   load: loadComments,
   reload: reloadComments,
   drop: dropComment,
-} = usePagedList<BlogCommentDto>((pageIndex, pageSize) => blogApi.getComments(postId, pageIndex, pageSize));
+} = usePagedList<BlogCommentDto>((pageIndex, pageSize) =>
+  blogApi.getComments(postId, commentQuery(pageIndex, pageSize)),
+);
 
-// 评论按时间升序分页，作者信息随页批量补齐
+// 楼层根评论 + 已展开的楼内回复一起批量补作者信息
 watch(
-  comments,
-  (list) => {
+  [comments, floors],
+  () => {
+    const list = [...comments.value, ...Object.values(floors.value).flatMap((floor) => floor.items)];
     void authors
       .ensure(list.flatMap((comment) => [comment.userId, comment.replyUserId ?? '']))
       .catch(() => undefined);
   },
   { deep: true },
 );
+
+watch([commentSort, authorOnly], () => {
+  floors.value = {};
+  void reloadComments();
+});
+
+function floorOf(rootId: string) {
+  const existing = floors.value[rootId];
+  if (existing) {
+    return existing;
+  }
+  const created: Floor = { open: false, items: [], pageIndex: 0, loading: false, finished: false, error: false };
+  floors.value[rootId] = created;
+  return created;
+}
+
+async function loadFloor(root: BlogCommentDto) {
+  const floor = floorOf(root.id);
+  if (floor.loading || floor.finished) {
+    return;
+  }
+  floor.loading = true;
+  floor.error = false;
+  try {
+    const page = await blogApi.getComments(
+      postId,
+      commentQuery(floor.pageIndex + 1, FLOOR_PAGE_SIZE, root.id),
+    );
+    floor.items.push(...page.items);
+    floor.pageIndex = page.pageIndex;
+    floor.finished = page.items.length === 0 || floor.items.length >= page.totalCount;
+  } catch {
+    floor.error = true;
+  } finally {
+    floor.loading = false;
+  }
+}
+
+/** 收起时保留已加载的回复，再次展开不重复请求 */
+function toggleFloor(root: BlogCommentDto) {
+  const floor = floorOf(root.id);
+  floor.open = !floor.open;
+  if (floor.open && !floor.items.length) {
+    void loadFloor(root);
+  }
+}
+
+async function resetFloor(root: BlogCommentDto) {
+  const floor = floorOf(root.id);
+  floor.items = [];
+  floor.pageIndex = 0;
+  floor.finished = false;
+  floor.error = false;
+  await loadFloor(root);
+}
 
 async function load() {
   loading.value = true;
@@ -117,15 +207,17 @@ function commentName(comment: BlogCommentDto) {
   return target?.nickname || target?.account || '';
 }
 
-function startReply(comment: BlogCommentDto) {
+function startReply(comment: BlogCommentDto, root?: BlogCommentDto) {
   if (!requireLogin()) {
     return;
   }
   replyTo.value = comment;
+  replyParentId.value = root?.id ?? comment.id;
 }
 
 function cancelReply() {
   replyTo.value = null;
+  replyParentId.value = null;
 }
 
 async function submitComment() {
@@ -137,18 +229,26 @@ async function submitComment() {
     showToast('说点什么吧');
     return;
   }
+  const parentFloorId = replyParentId.value;
   submitting.value = true;
   try {
     await blogApi.addComment(postId, {
       content,
-      parentId: replyTo.value?.id ?? null,
+      parentId: parentFloorId,
       replyUserId: replyTo.value?.userId ?? null,
     });
     draft.value = '';
     replyTo.value = null;
-    await reloadComments({ keepDepth: true });
+    replyParentId.value = null;
     if (post.value) {
-      post.value.commentCount = commentTotal.value;
+      // Core 的 addComment 只回 Id，评论数按本地增量维护，避免重新请求详情把浏览量也加一次
+      post.value.commentCount += 1;
+    }
+    await reloadComments({ keepDepth: true });
+    const floor = parentFloorId ? floors.value[parentFloorId] : undefined;
+    const root = parentFloorId ? comments.value.find((item) => item.id === parentFloorId) : undefined;
+    if (floor?.open && root) {
+      await resetFloor(root);
     }
   } finally {
     submitting.value = false;
@@ -229,16 +329,25 @@ async function removePost() {
   goBack();
 }
 
-async function removeComment(comment: BlogCommentDto) {
+async function removeComment(comment: BlogCommentDto, root?: BlogCommentDto) {
   try {
     await showConfirmDialog({ title: '删除评论', message: '删除后不可恢复。' });
   } catch {
     return;
   }
   await blogApi.deleteComment(comment.id);
-  dropComment((item) => item.id === comment.id);
+  if (root) {
+    const floor = floorOf(root.id);
+    floor.items = floor.items.filter((item) => item.id !== comment.id);
+    root.replyCount = Math.max(0, root.replyCount - 1);
+    floor.finished = root.replyCount <= floor.items.length;
+  } else {
+    dropComment((item) => item.id === comment.id);
+    delete floors.value[comment.id];
+  }
   if (post.value) {
-    post.value.commentCount = commentTotal.value;
+    // Core 删除根评论会连带整棵子楼，本地按已知的直接回复数一起扣
+    post.value.commentCount = Math.max(0, post.value.commentCount - 1 - comment.replyCount);
   }
 }
 
@@ -323,8 +432,31 @@ function openList(scope: 'mine' | 'favorites') {
             <small class="num">共 {{ post.commentCount }} 条</small>
           </h2>
           <div class="post-card card">
-            <p v-if="commentsLoaded && !commentsLoading && !comments.length && !commentsError" class="comment-empty">
-              还没有评论，来说两句
+            <div class="comment-filters">
+              <button
+                v-for="item in commentSorts"
+                :key="item.value"
+                type="button"
+                class="chip comment-filter"
+                :class="{ 'chip--accent': commentSort === item.value }"
+                @click="commentSort = item.value"
+              >
+                {{ item.label }}
+              </button>
+              <button
+                type="button"
+                class="chip comment-filter comment-filter--right"
+                :class="{ 'chip--accent': authorOnly }"
+                @click="authorOnly = !authorOnly"
+              >
+                只看作者
+              </button>
+            </div>
+            <p
+              v-if="commentsLoaded && !commentsLoading && !comments.length && !commentsError"
+              class="comment-empty"
+            >
+              {{ authorOnly ? '作者还没有回复过评论' : '还没有评论，来说两句' }}
             </p>
             <van-list
               v-else
@@ -354,8 +486,49 @@ function openList(scope: 'mine' | 'favorites') {
                   </p>
                   <div class="comment-tools">
                     <button type="button" class="comment-reply-btn" @click="startReply(comment)">回复</button>
+                    <button
+                      v-if="comment.replyCount"
+                      type="button"
+                      class="comment-floor-btn"
+                      @click="toggleFloor(comment)"
+                    >
+                      {{ floors[comment.id]?.open ? '收起回复' : `查看 ${comment.replyCount} 条回复` }}
+                    </button>
                     <span class="comment-time">{{ formatTime(comment.createdAt) }}</span>
                   </div>
+
+                  <ul v-if="floors[comment.id]?.open" class="comment-sub">
+                    <li v-for="reply in floors[comment.id]?.items" :key="reply.id" class="comment-sub-item">
+                      <div class="comment-head">
+                        <AuthorLine :user-id="reply.userId" :created-at="reply.createdAt" :link="false" />
+                        <button
+                          v-if="reply.userId === auth.userId"
+                          class="comment-delete"
+                          type="button"
+                          @click="removeComment(reply, comment)"
+                        >
+                          删除
+                        </button>
+                      </div>
+                      <p class="comment-text">
+                        <span v-if="reply.replyUserId" class="comment-reply">回复 {{ commentName(reply) }}：</span>
+                        {{ reply.content }}
+                      </p>
+                      <div class="comment-tools">
+                        <button type="button" class="comment-reply-btn" @click="startReply(reply, comment)">
+                          回复
+                        </button>
+                        <span class="comment-time">{{ formatTime(reply.createdAt) }}</span>
+                      </div>
+                    </li>
+                    <li v-if="floors[comment.id]?.loading" class="comment-sub-foot">加载中…</li>
+                    <li v-else-if="floors[comment.id]?.error" class="comment-sub-foot">
+                      <button type="button" @click="loadFloor(comment)">回复加载失败，点击重试</button>
+                    </li>
+                    <li v-else-if="!floors[comment.id]?.finished" class="comment-sub-foot">
+                      <button type="button" @click="loadFloor(comment)">查看更多回复</button>
+                    </li>
+                  </ul>
                 </li>
               </ul>
             </van-list>
@@ -543,6 +716,31 @@ function openList(scope: 'mine' | 'favorites') {
   text-align: center;
 }
 
+/* 评论筛选条：对应 Core 的 sortBy 与 authorOnly */
+.comment-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  padding-bottom: var(--h5-gap-md);
+  border-bottom: 1px solid var(--h5-hairline);
+}
+
+.comment-filter {
+  min-height: 32px;
+  padding: 3px 12px;
+  border: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.comment-filter:active {
+  opacity: 0.7;
+}
+
+.comment-filter--right {
+  margin-left: auto;
+}
+
 .comment-list {
   margin: 0;
   padding: 0;
@@ -552,10 +750,6 @@ function openList(scope: 'mine' | 'favorites') {
 .comment-item {
   padding: var(--h5-gap-md) 0;
   border-bottom: 1px solid var(--h5-hairline);
-}
-
-.comment-item:first-child {
-  padding-top: 0;
 }
 
 .comment-item:last-child {
@@ -622,6 +816,55 @@ function openList(scope: 'mine' | 'favorites') {
 
 .comment-time {
   color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+/* 楼层入口：只有 Core 回了 replyCount 才出现 */
+.comment-floor-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--h5-primary);
+  font-size: 12px;
+}
+
+.comment-floor-btn:active {
+  opacity: 0.7;
+}
+
+.comment-sub {
+  margin: var(--h5-gap-sm) 0 0;
+  padding: var(--h5-gap-xs) var(--h5-gap-md);
+  list-style: none;
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-fill);
+}
+
+.comment-sub-item {
+  padding: var(--h5-gap-sm) 0;
+}
+
+.comment-sub-item + .comment-sub-item {
+  border-top: 1px solid var(--h5-hairline);
+}
+
+.comment-sub-item .comment-text,
+.comment-sub-item .comment-tools {
+  padding-left: 0;
+}
+
+.comment-sub-foot {
+  padding: var(--h5-gap-xs) 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+
+.comment-sub-foot button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--h5-primary);
   font-size: 12px;
 }
 

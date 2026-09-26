@@ -4,6 +4,7 @@ import type { PageResult, ToggleResultDto } from '@/types/api';
 import type {
   AddBlogCommentInput,
   BlogCommentDto,
+  BlogCommentQueryInput,
   BlogFavoriteDto,
   BlogPostDetailDto,
   BlogPostDto,
@@ -54,15 +55,14 @@ export async function deletePost(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/blog/posts/${id}`);
 }
 
-/** 评论按 CreatedAt + Id 升序分页 */
+/** 评论分页：Core 支持 sortBy(newest|缺省oldest) / parentId / rootOnly / authorOnly，都不传即全量升序 */
 export async function getComments(
   postId: string,
-  pageIndex: number,
-  pageSize: number,
+  input: BlogCommentQueryInput,
 ): Promise<PageResult<BlogCommentDto>> {
   return await http.get<PageResult<BlogCommentDto>, PageResult<BlogCommentDto>>(
     `/v1/blog/posts/${postId}/comments`,
-    { params: { pageIndex, pageSize } },
+    { params: input },
   );
 }
 

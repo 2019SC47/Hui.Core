@@ -24,7 +24,15 @@ export interface ChatSessionDto {
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
+  isTop: boolean;
+  isMuted: boolean;
   lastMessage?: ChatMessageDto | null;
+}
+
+/** GET / PUT settings 请求与响应同形；PUT 成功时 Core 会连带把 isHidden 复位 */
+export interface ChatSessionSettings {
+  isTop: boolean;
+  isMuted: boolean;
 }
 
 export interface ChatMemberDto {

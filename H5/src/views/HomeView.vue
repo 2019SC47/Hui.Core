@@ -45,6 +45,15 @@ onMounted(reload);
         <van-icon name="arrow" class="home-entry-arrow" />
       </router-link>
 
+      <router-link class="row-list home-entry" :to="{ name: 'video' }">
+        <van-icon name="video-o" size="20" class="home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">视频</p>
+          <p class="row__desc">看视频发弹幕，支持最热与点赞排序</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
           :loading="!loaded && !error"

@@ -1,11 +1,15 @@
 /** 与 Core/modules/Blog 用户端 Controller（/api/v1/blog）一一对应 */
 
+/** Core 列表只认三种排序：缺省（最新发布）、hot（点赞+评论热度）、mostViewed（浏览量） */
+export type BlogSort = 'latest' | 'hot' | 'mostViewed';
+
 export interface BlogPostQueryInput {
   pageIndex?: number;
   pageSize?: number;
   keyword?: string;
   tagId?: string;
   authorId?: string;
+  sortBy?: BlogSort;
 }
 
 export interface BlogTagDto {
@@ -41,6 +45,21 @@ export interface BlogFavoriteDto extends BlogPostDto {
   favoriteAt: string;
 }
 
+/** 评论排序：newest（新→旧）/ 缺省 oldest（旧→新，Core 默认按 CreatedAt + Id 升序） */
+export type BlogCommentSort = 'newest' | 'oldest';
+
+export interface BlogCommentQueryInput {
+  pageIndex?: number;
+  pageSize?: number;
+  sortBy?: BlogCommentSort;
+  /** 只取某条下的楼中楼回复 */
+  parentId?: string;
+  /** 只看一层主评论（不含楼中楼） */
+  rootOnly?: boolean;
+  /** 只看作者本人的评论 */
+  authorOnly?: boolean;
+}
+
 export interface BlogCommentDto {
   id: string;
   postId: string;
@@ -48,6 +67,8 @@ export interface BlogCommentDto {
   parentId: string | null;
   replyUserId: string | null;
   content: string;
+  /** 楼中楼回复数，Core 用子查询给出 */
+  replyCount: number;
   createdAt: string;
 }
 

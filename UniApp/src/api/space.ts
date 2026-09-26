@@ -39,6 +39,7 @@ export interface SpacePost {
 
 export interface SpacePostDetail extends SpacePost {
   liked: boolean;
+  favorited: boolean;
 }
 
 export interface SpaceComment {
@@ -107,4 +108,9 @@ export function deleteComment(id: string): Promise<void> {
 
 export function toggleLike(postId: string): Promise<SpaceLikeResult> {
   return post<SpaceLikeResult>(API_PATHS.space.like(postId));
+}
+
+/** 收藏是同一个接口切换开 / 关，返回 `count` 是服务端动态的收藏总数（详情接口不返回这个数）。 */
+export function toggleFavorite(postId: string): Promise<SpaceLikeResult> {
+  return post<SpaceLikeResult>(API_PATHS.space.favorite(postId));
 }

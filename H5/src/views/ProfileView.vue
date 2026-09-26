@@ -7,6 +7,7 @@ import * as blogApi from '@/api/modules/blog';
 import * as forumApi from '@/api/modules/forum';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
+import * as videoApi from '@/api/modules/video';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
@@ -22,6 +23,8 @@ const counts = ref<{ posts: number; following: number; followers: number } | nul
 const topicCount = ref(0);
 /** Core 的 /blog/mine 含草稿与隐藏文章，只取总数做入口副标题 */
 const blogCount = ref(0);
+/** /videos/mine 含草稿，与博客入口同样只取总数 */
+const videoCount = ref(0);
 
 const profile = computed(() => profileStore.profile);
 
@@ -32,12 +35,13 @@ async function load() {
     await profileStore.load(true);
     const data = profileStore.profile;
     const userId = data?.userId ?? auth.userId;
-    const [postPage, topicPage, stats, blogPage] = await Promise.all([
+    const [postPage, topicPage, stats, blogPage, videoPage] = await Promise.all([
       // 只要总数，取最小页；老项目这两个数字分别通向动态与主题列表
       spaceApi.getPosts({ pageIndex: 1, pageSize: 1, userId }),
       forumApi.getTopics({ pageIndex: 1, pageSize: 1, authorId: userId }),
       socialApi.getFollowStats(userId),
       blogApi.getMine(1, 1),
+      videoApi.getMine({ pageIndex: 1, pageSize: 1 }),
     ]);
     counts.value = {
       posts: postPage.totalCount,
@@ -46,6 +50,7 @@ async function load() {
     };
     topicCount.value = topicPage.totalCount;
     blogCount.value = blogPage.totalCount;
+    videoCount.value = videoPage.totalCount;
   } catch {
     error.value = true;
   } finally {
@@ -165,6 +170,14 @@ function goHome(tab?: 'topics') {
 
           <h2 class="section-head">账号信息</h2>
           <div class="row-list">
+            <router-link class="row" :to="{ name: 'profile-edit' }">
+              <van-icon name="contact" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">编辑资料</p>
+                <p class="row__desc">昵称、名字、性别、生日、简介与头像</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
             <div class="row">
               <div class="row__main">
                 <p class="row__title">用户名</p>
@@ -200,6 +213,14 @@ function goHome(tab?: 'topics') {
               <div class="row__main">
                 <p class="row__title">我的博客</p>
                 <p class="row__desc">{{ blogCount ? `${blogCount} 篇文章与草稿` : '还没有写过文章' }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'video', query: { scope: 'mine' } }">
+              <van-icon name="video-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的视频</p>
+                <p class="row__desc">{{ videoCount ? `${videoCount} 个投稿与草稿` : '还没有投过稿' }}</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

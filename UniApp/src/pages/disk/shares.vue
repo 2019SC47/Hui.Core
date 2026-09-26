@@ -38,7 +38,7 @@ import { ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { DISK_ENTRY_TYPE, listShares, revokeShare, type DiskShare } from '@/api/disk';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
-import { formatTime, timeAgo, toFileUrl } from '@/utils/format';
+import { formatTime, timeUntil, toFileUrl } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 
 const list = ref<DiskShare[]>([]);
@@ -55,7 +55,7 @@ function expireText(share: DiskShare): string {
     return '长期有效';
   }
 
-  return isExpired(share) ? `已于 ${formatTime(share.expiresAt)} 过期` : `${timeAgo(share.expiresAt)}到期`;
+  return isExpired(share) ? `已于 ${formatTime(share.expiresAt)} 过期` : `${timeUntil(share.expiresAt)}到期`;
 }
 
 async function loadAll(): Promise<void> {

@@ -39,10 +39,12 @@ export function showConfirm(content: string, title = '提示'): Promise<boolean>
 }
 
 /** 单行输入；取消返回 null，确认返回输入值。平台不支持输入框时退化成普通确认框。 */
-export function promptText(title: string, placeholder: string): Promise<string | null> {
+export function promptText(title: string, placeholder: string, initial = ''): Promise<string | null> {
   return new Promise((resolve) => {
     uni.showModal({
       title,
+      // 可编辑模式下 content 就是输入框初值，重命名这类改已有值的场景不必让用户重打一遍。
+      content: initial,
       editable: true,
       placeholderText: placeholder,
       success: (result) => resolve(result.confirm ? result.content ?? '' : null),

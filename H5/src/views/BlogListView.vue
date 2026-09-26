@@ -9,7 +9,7 @@ import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthorStore } from '@/stores/authors';
-import type { BlogPostDto, BlogTagDto } from '@/types/blog';
+import type { BlogPostDto, BlogSort, BlogTagDto } from '@/types/blog';
 
 type Scope = 'all' | 'mine' | 'favorites';
 
@@ -28,6 +28,14 @@ const scope = computed<Scope>(() => {
 const keyword = ref('');
 const tagId = ref('');
 const tags = ref<BlogTagDto[]>([]);
+/** 排序只对「全部」作用域生效，我的 / 收藏走各自固定序 */
+const sort = ref<BlogSort>('latest');
+
+const sorts: { value: BlogSort; label: string }[] = [
+  { value: 'latest', label: '最新' },
+  { value: 'hot', label: '最热' },
+  { value: 'mostViewed', label: '最多浏览' },
+];
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<BlogPostDto>((pageIndex, pageSize) => {
@@ -37,7 +45,13 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     if (scope.value === 'favorites') {
       return blogApi.getFavorites(pageIndex, pageSize);
     }
-    return blogApi.getPosts({ pageIndex, pageSize, keyword: keyword.value || undefined, tagId: tagId.value || undefined });
+    return blogApi.getPosts({
+      pageIndex,
+      pageSize,
+      keyword: keyword.value || undefined,
+      tagId: tagId.value || undefined,
+      sortBy: sort.value,
+    });
   });
 
 watch(
@@ -60,7 +74,7 @@ onMounted(() => {
   void reload();
 });
 
-watch(scope, () => {
+watch([scope, sort], () => {
   void reload();
 });
 
@@ -146,6 +160,18 @@ const emptyText = computed(() => {
       <div class="blog-filter">
         <span>{{ listLabel }}</span>
         <span v-if="loaded" class="blog-filter-count num">{{ totalCount }} 篇</span>
+      </div>
+      <div v-if="scope === 'all'" class="blog-tools">
+        <button
+          v-for="item in sorts"
+          :key="item.value"
+          type="button"
+          class="chip blog-tool"
+          :class="{ 'chip--accent': sort === item.value }"
+          @click="sort = item.value"
+        >
+          {{ item.label }}
+        </button>
       </div>
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
@@ -239,5 +265,25 @@ const emptyText = computed(() => {
 .blog-filter-count {
   color: var(--h5-text-tertiary);
   font-size: 12px;
+}
+
+/* 排序胶囊：只对「全部」作用域生效，Core 认 latest / hot / mostViewed */
+.blog-tools {
+  display: flex;
+  gap: var(--h5-gap-sm);
+  padding: var(--h5-gap-sm) var(--h5-gap-lg);
+  border-bottom: 1px solid var(--h5-hairline);
+}
+
+.blog-tool {
+  min-height: 32px;
+  padding: 3px 12px;
+  border: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.blog-tool:active {
+  opacity: 0.7;
 }
 </style>

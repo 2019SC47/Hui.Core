@@ -63,7 +63,7 @@
         <text class="sheet__title hui-ellipsis">{{ users.nameOf(userId) }}</text>
         <text class="sheet__sub hui-ellipsis">@{{ account }}</text>
         <view class="sheet__item" hover-class="hui-press" @tap="sendMessage">发送消息</view>
-        <view v-if="friend" class="sheet__item" hover-class="hui-press" @tap="removeFriend">删除好友</view>
+        <view v-if="isFriend" class="sheet__item" hover-class="hui-press" @tap="removeFriend">删除好友</view>
         <view v-else class="sheet__item" hover-class="hui-press" @tap="addFriend">加好友</view>
         <view v-if="followState" class="sheet__item" hover-class="hui-press" @tap="toggleFollow">
           {{ followState.isFollowing ? '取消关注' : '关注' }}
@@ -85,12 +85,11 @@ import {
   followUser,
   getFollowState,
   getFollowStats,
-  listFriends,
+  getFriendState,
   sendFriendRequest,
   unfollowUser,
   type FollowState,
   type FollowStats,
-  type Friend,
 } from '@/api/social';
 import { listPosts } from '@/api/space';
 import { usePagedList } from '@/composables/use-paged-list';
@@ -104,7 +103,7 @@ const users = useUsersStore();
 const userId = ref('');
 const stats = ref<FollowStats | null>(null);
 const followState = ref<FollowState | null>(null);
-const friend = ref<Friend | null>(null);
+const isFriend = ref(false);
 const moreOpen = ref(false);
 const busy = ref(false);
 /** 打开私聊与关注按钮共用 busy 会让头部按钮误显示「处理中」，单独一档。 */
@@ -193,22 +192,20 @@ async function toggleFollow(): Promise<void> {
   }
 }
 
-/** 没有按用户查好友关系的接口，用好友列表判定入口显示「加好友」还是「删除好友」。 */
-async function loadFriend(): Promise<void> {
+/** 好友关系用单条查询判定入口显示「加好友」还是「删除好友」，不再拉全量好友列表。 */
+async function loadFriendState(): Promise<void> {
   if (isSelf.value || !currentUserId()) {
-    friend.value = null;
+    isFriend.value = false;
     return;
   }
 
   try {
-    const friends = await listFriends();
-    friends.forEach((item) =>
-      users.merge({ id: item.userId, account: item.account, nickname: item.nickname, avatar: item.avatar })
-    );
-    friend.value = friends.find((item) => item.userId === userId.value) ?? null;
+    isFriend.value = (await getFriendState(userId.value)).isFriend;
   } catch {
-    friend.value = null;
+    isFriend.value = false;
   }
+
+  users.ensure([userId.value]);
 }
 
 function goBack(): void {
@@ -253,7 +250,7 @@ async function addFriend(): Promise<void> {
 
 async function removeFriend(): Promise<void> {
   moreOpen.value = false;
-  if (!friend.value) {
+  if (!isFriend.value) {
     return;
   }
 
@@ -263,7 +260,7 @@ async function removeFriend(): Promise<void> {
 
   try {
     await deleteFriend(userId.value);
-    friend.value = null;
+    isFriend.value = false;
     showToast('已删除', 'success');
   } catch (error) {
     toastError(error, '删除失败');
@@ -309,7 +306,7 @@ onLoad((options) => {
   users.ensure([userId.value]);
   void loadStats();
   void loadFollowState();
-  void loadFriend();
+  void loadFriendState();
   void reload();
 });
 
@@ -317,7 +314,7 @@ onPullDownRefresh(async () => {
   await reload();
   void loadStats();
   void loadFollowState();
-  void loadFriend();
+  void loadFriendState();
   uni.stopPullDownRefresh();
 });
 

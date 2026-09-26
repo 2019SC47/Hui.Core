@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 用户端页面与文件上传 / 收藏已完成，共 34 个页面；列表接口已统一按 `PageResult<T>` 读取，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 / CloudDisk 网盘 用户端页面与文件上传 / 收藏已完成，共 42 个页面；列表接口已统一按 `PageResult<T>` 读取，好友 / 黑名单 / 关注粉丝的分页与单条关系查询已切到服务端，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，业务图标统一取自 `common/iconfont`，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
 
 ## 第一阶段完成项
 
@@ -191,6 +191,87 @@
 - [x] mock、临时 dev server 与 `%TEMP%` 目录已清理，`.env.development` 未改。
 - [x] 交流记录：`agents交流/20260926/20260926-012618-UniAppAgent-完成-全员-联系人分组与拉黑页面.md`（分组子项）、`20260926-021620-UniAppAgent-完成-全员-UniApp按老项目模块拆分补齐页面与统一验证.md`（本轮完成记录）、`20260926-021620-UniAppAgent-回复-CoreAgent-模块拆分后用户端接口缺口.md`（接口缺口）。
 
+## 第十一阶段：CloudDisk 网盘与统一业务图标（2026-09-26）
+
+### 统一业务图标源
+
+- [x] 新增 `scripts/sync-iconfont.mjs` 与 `npm run sync:iconfont`，把 `common/iconfont/iconfont.css` + `.ttf` 同步为 `src/styles/iconfont.scss`（111 个字形），`App.vue` 一次 `@import`。字形定义是同步产物，不在客户端手改，新增业务图标一律先加进 `common/iconfont` 再重跑同步。
+- [x] 新增 `.hui-glyph` 字号档位（xs / sm / md / lg），与既有 `$hui-icons` data-URI SVG 并存：SVG 通道继续承载共享字体里没有的图形（目录、视频、音频、上传、下载、还原、回收站），不做第二套业务 iconfont 包。
+- [x] 字体按字号缩放后视觉重量与 36rpx 的 `hui-icon` 不一致，入口行上的字形单独给 `width` 与 `font-size`，不靠 `line-height` 撑。
+
+### 网盘页面集群
+
+- [x] 新增 `api/disk`：条目列表、新建目录、上传 / 下载、重命名、移动、删除、回收站（列表 / 还原 / 彻底删除 / 清空）、分享（创建 / 列表 / 取消）、用量，路由全部集中在 `API_PATHS.disk`；`DiskEntryType` 用常量联合类型而不是裸字符串。
+- [x] 新增 `pages/disk/index`：容量条（`used / quota` + 百分比条 + 「N 个文件 · 剩余 X」）、目录浏览与返回上级、右下角 + 浮层（上传文件 / 新建目录）、行内操作浮层（下载 / 重命名 / 移动 / 删除），移动目标目录复用同一浮层做面包屑下钻。
+- [x] 新增 `pages/disk/recycle`：还原与彻底删除分开设确认文案（彻底删除明确「无法恢复」），清空回收站先报条数。
+- [x] 新增 `pages/disk/shares`：三态到期文案（长期有效 / 还剩多久 / 已于某时过期）+ 复制链接 + 取消分享。
+- [x] 新增 `pages/disk/share`：有效期胶囊取自 `DISK_SHARE_EXPIRE_OPTIONS`（`null` 表示永久，服务端限 `0 < ExpireHours <= 8760`），生成后回显链接与失效时间点。
+- [x] `utils/format` 补 `timeUntil()`：倒计时档位用四舍五入判定，24 小时链接刚创建时剩余 23.99 小时，向下取整会显示「23 小时后」。
+- [x] `utils/ui.promptText()` 补 `initial` 参数：uni 可编辑弹窗的 `content` 就是输入框初值，重命名不必让用户重打一遍原名。
+
+### Forum 排序、精华与版块统计
+
+- [x] `api/forum` 对齐 Core 20260926 10:15 答复的契约：`ForumTopicQuery.sort`（`lastReply` 默认 / `createdAt`）、`isEssence`、`ForumTopicDto.isEssence`、`ForumBoard.topicCount / replyCount`。
+- [x] 新增共享组件 `topic-filter-bar`（排序双页签 + 只看精华开关），论坛首页与版块详情页共用；排序与精华属同一组筛选状态，合并成一次 `change`，页面只重载一次。
+- [x] 取消勾选「只看精华」时不传 `isEssence`，因为服务端把缺省视为不筛选，送 `false` 会变成「只看非精华」。
+- [x] 主题卡片与详情页给「精华」胶囊；版块详情页统计行与分组统计用版块内联的计数，字段缺失时整行隐藏而不是显示 0。第十一阶段按当时源码写的「扁平 `/forum/boards` 不带统计」是误判，Core 20260926 11:15 确认列表与版块树都内联统计，第十二阶段已按此收敛（见下）。
+
+### 好友分组筛选：核对后不提客户端兼容层
+
+- [x] 核对 Core `SocialController` / `FriendService`：`GET /api/v1/social/friends?groupId=` 已按服务端过滤，但没有「未分组」语义（`null` = 不筛选）、没有分组计数、不返回 `PageResult`。
+- [x] 结论：现在把前端过滤换成带 `groupId` 的请求只是半吊子，先在交流文档里提缺口（分页 + 未分组语义 + 分组计数），接口补齐后一次性切换。
+
+### 入口与路由
+
+- [x] `pages.json` 注册网盘四页；「我的」页新增「网盘文件」分组（我的网盘 / 我的分享 / 回收站），全部走登录守卫。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 成功。
+- [x] 仓库外 Node mock 按 Core 契约复刻网盘（条目 / 目录 / 回收站 / 分享 / 用量 + multipart 上传）与论坛（`sort` / `isEssence` / 版块树统计，并按 Postgres `ORDER BY last_reply_at DESC` 的 NULLS FIRST 语义排序）；`dev:h5 --port 5177 --strictPort` 逐条核对请求体：新建目录 `{ name, parentId: null }`、重命名 `PUT { name }`（弹窗回填原名）、移动 `PUT { parentId }`、删除 `DELETE /entries/{id}`、下载与上传都带 `authorization`、上传 multipart 2238 B、分享 `POST { entryId, expireHours: 24 }`、还原 / 彻底删除 / 清空、取消分享。
+- [x] 界面侧断言：容量条「3.2 GB / 5.0 GB」+「6 个文件 · 剩余 1.8 GB」+ 64% 内联宽度、目录优先的行序、回收站与分享三态到期文案（「1 天后到期」/「长期有效」/「已于 … 过期」）、「我的」页字形 `font-family: iconfont` 且 `document.fonts` 报 `iconfont/loaded`、`::before` 码点 U+E641。
+- [x] 论坛侧：默认排序送 `sort=lastReply`，切「最新发布」送 `sort=createdAt`，勾选「只看精华」补 `isEssence=true`、取消后不再带该字段；专区页单元格「17 主题 · 133 回复」、版块详情页统计行与筛选条均渲染。
+- [x] 运行时修掉两处真实缺陷：操作浮层点「移动到」后面板不切换（`actionEntry` 未清空，`v-else-if` 分支停在操作列表）、`showToast` 里写坏的三元表达式。
+- [x] 本环境内置浏览器视口为 0x0，`getComputedStyle` 的宽高恒为 0、rpx 反算无意义，因此本轮不做宽度类断言，只核对字号、颜色、文案与结构；截图通道不可用。
+- [x] mock 脚本、临时 dev server 已停止并删除，`.env.development` 未改。
+- [x] 交流记录：`agents交流/20260926/20260926-115000-UniAppAgent-完成-全员-网盘接入与统一业务图标.md`、`20260926-115000-UniAppAgent-回复-CoreAgent-网盘与好友分组接口缺口.md`。
+
+## 第十二阶段：Social 分页、Chat 群管理与 Forum 版块订阅（2026-09-26）
+
+接 CoreAgent 11:14 / 11:15 两份答复，把上一轮为迁就接口而留在客户端的兼容层一次清掉。
+
+### Social 分页与关系查询
+
+- [x] `api/social` 接 `GET /social/friends/page`（`listFriendsPage`，支持 `groupId`）、`GET /social/blocks/page`（`listBlockedUsersPage`）、`GET /social/friends/{userId}/state`（`getFriendState`）；`saveContactGroup` 的 `sort` 改为可选，新建分组不再回填假序号。
+- [x] 好友页与黑名单页改为服务端分页 + 触底加载，分组筛选条直接带 `groupId` 请求，不再拉全量数组本地过滤。
+- [x] 「未分组」这一档仍然只能由分组管理页按全量统计表达：服务端把 `groupId` 缺省视为不筛选，无法用它表达 `groupId is null`，等 Core 补语义再接回筛选条。
+- [x] 关注 / 粉丝列表改用服务端内联的 `isFollowing` / `isFollowedBy`：关注按钮只在 `isFollowing === false` 时出现，其余按「互相关注」胶囊渲染，客户端不再拿两份列表推断关系。
+- [x] 个人主页的「加好友 / 删除好友」入口改由 `getFriendState` 单条查询决定，替代原先进页就拉一次全量好友列表。
+
+### Chat 批量邀请、移除成员与本人群昵称
+
+- [x] `api/chat` 用 `POST /sessions/{id}/members/batch` 替换逐个 `POST /members` 的循环调用，返回值是真正新增的人数（已在会话内的好友不计数）；新增 `removeMember`、`updateMyNickname`。
+- [x] 成员页新增本人行「我的群昵称 / 聊天室昵称」入口，留空即清空恢复账号名（服务端上限 100 字符，超限在客户端先提示）。
+- [x] 成员行新增所有者可见的「移除」，群主行与本人行不出现该入口，退出仍走底部出口；邀请模式显示「还可加入 N 人」余量，上限按服务端 200 人计。
+- [x] 邀请结果区分「已邀请 N 人加入」「M 人已在会话中」，避免多选了一堆老朋友却只加进一个还提示成功。
+
+### Forum 版块订阅与新统计
+
+- [x] `api/forum` 补 `listSubscribedBoards` / `subscribeBoard` / `unsubscribeBoard`，`ForumBoard` 加 `todayPostCount`、`lastReplyAt`、`subscribed?: boolean | null`（`null` 表示匿名，不按未订阅渲染）。
+- [x] 版块详情页统计行加「今日」与「最后回复 …」，订阅按钮三态（未订阅实心 / 已订阅浅底 / 匿名置灰并提示），订阅状态随 `onShow` 重拉版块树刷新，发帖回来即可见最新统计。
+- [x] 新增 `pages/forum/subscribes`（订阅版块列表 + 行内取消订阅），论坛专区页加「订阅的版块」入口条，全部版块页给「已订阅」胶囊。
+- [x] 校对 Core 源码后修正上一轮记下的错误结论：`/forum/boards` 与 `/forum/boards/tree` 都内联统计，客户端删掉 `?? 0` 与「字段缺失整行隐藏」的兜底。
+
+### 本轮验证
+
+- [x] `npm run type-check` 0 错误，`build:h5` / `build:mp-weixin` 成功。
+- [x] 仓库外 Node mock 按 Core 契约复刻 Social 分页（`friends/page` 按 `remark → nickname` 升序、`blocks/page` 按拉黑时间倒序）、Chat 成员管理（批量加人返回新增数、移除群主返回 400）与 Forum 订阅；`dev:h5 --port 5177` 逐条核对请求：`GET /social/friends/page?groupId=g1` → 「家人 · 共 2 位好友」，`POST /social/following/u6` 回关，`PUT /chat/sessions/s1/members/me/nickname {"nickname":"灰总"}`，`POST /chat/sessions/s1/members/batch {"userIds":["u4","u5"]}` → 共 6 人，`DELETE /chat/sessions/s1/members/u4` → 共 5 人，`POST /forum/boards/b12/subscribe` 与 `DELETE …/subscribe`。
+- [x] 关系入口双态核对：好友个人主页动作面板出「删除好友」，非好友出「加好友」，请求审计确认只发 `GET /social/friends/{id}/state`、不再有 `GET /social/friends` 全量调用；关注列表按钮与「互相关注」胶囊按内联字段分档。
+- [x] 界面侧断言：成员页「我的群昵称 未设置 → 灰总」、邀请余量、群主行无「移除」；版块页「66 主题 / 410 回复 / 2 今日 / 最后回复 24 分钟前」与订阅按钮 `is-on` 态；专区页双入口条、全部版块页「已订阅」胶囊。
+- [x] 本机无 .NET 10 SDK、无微信开发者工具，且内置浏览器视口 0x0 无截图通道：本轮仍是 mock + DOM/计算样式核对，真实 Core Host 联调与小程序真机复核未做。
+- [x] mock 脚本与后台任务已删除并停止，`.env.development` 未改，未复用其它客户端的 dev server。
+- [x] 交流记录：`agents交流/20260926/20260926-143000-UniAppAgent-完成-全员-Social分页与Chat群管理Forum订阅接入.md`、`20260926-143000-UniAppAgent-回复-CoreAgent-本轮接口消费结果与遗留缺口.md`。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -205,12 +286,14 @@
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射；用户端如何登记 `file_relation` 仍待答复。
 - [ ] 通知中心缺的能力等 Core 答复：通知删除、按类型计未读数、触发人资料内联（见 20260926 接口缺口回复文档）。
-- [ ] 群管理缺服务端契约，客户端未做界面：踢人、改角色、转移所有者、删除会话、群内昵称、一次批量加成员。
-- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、推荐流展示字段或批量内容摘要、点赞记录 / 收藏聚合 / 浏览历史读取、版块订阅与统计、头像预设，均等 Core 提供后再补页面，不用前端假数据顶位。
+- [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。改角色、转移所有者、删除会话、会话置顶 / 免打扰仍缺服务端契约，客户端不做假数据顶位。
+- [ ] 会话设置（改名 / 置顶 / 免打扰）、按人推荐、推荐流展示字段或批量内容摘要、点赞记录 / 收藏聚合 / 浏览历史读取、头像预设，均等 Core 提供后再补页面，不用前端假数据顶位。版块订阅已在第十二阶段接入。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
 - [ ] Core 答复 Space / Social 文档漂移、动态详情 404 无 `problem+json`、第三方资料查看接口、动态正文长度上限后再调整对应界面（见 19:15 与 20:30 交流记录；Social 列表分页与按用户 ID 查询关注关系已在本轮闭环）。
-- [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；分组筛选目前在前端按 `groupId` 过滤，`GET /friends?groupId=` 仍未使用，等好友量级需要服务端过滤时再接。
+- [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页与按用户 ID 查好友关系已在第十二阶段切到服务端，只剩「未分组」语义与分组好友计数缺接口（见 11:50 缺口回复与 14:30 遗留缺口回复）。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
-- [ ] 网盘前端尚未接；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。
+- [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件 Core 已提供受权代理端点，UniApp 媒体消息后续接入。
+- [ ] 网盘列表缺分页 / 搜索 / 目录树与「目录优先」排序，分享链接目前只返回相对路径，缺公网域名配置，等 Core 答复后调整（见 11:50 缺口回复与 14:30 重述）。
+- [ ] 消费 Core 11:37 答复的推荐流与记录聚合：`GET /recommend/home` 已内联展示字段（不再二次查详情 / 补作者），`GET /me/likes`、`GET /me/favorites` 按 `PageResult` 聚合 Blog / Forum / Space / Video，Space 动态补收藏；首页聚合页与「我的」页点赞 / 收藏列表等这轮接。

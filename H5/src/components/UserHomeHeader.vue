@@ -11,6 +11,8 @@ const props = defineProps<{
   followerCount: number | null;
   postCount: number | null;
   remark: string;
+  genderLabel: string;
+  joinedLabel: string;
   isMe: boolean;
   isFollowing: boolean;
   followText: string;
@@ -21,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggleFollow: [];
   openChat: [];
+  openEditProfile: [];
   openFollowList: [type: 'following' | 'followers'];
 }>();
 
@@ -89,6 +92,8 @@ const remarkLong = computed(() => props.remark.length > 42);
     <div class="user-info">
       <span class="chip user-account">{{ account ? `@${account}` : '用户' }}</span>
       <span class="chip">UID:{{ userId.slice(0, 8) }}</span>
+      <span v-if="genderLabel" class="chip">{{ genderLabel }}</span>
+      <span v-if="joinedLabel" class="chip">{{ joinedLabel }}</span>
       <van-button
         v-if="!isMe"
         class="user-chat"
@@ -98,6 +103,9 @@ const remarkLong = computed(() => props.remark.length > 42);
         @click="emit('openChat')"
       >
         私信
+      </van-button>
+      <van-button v-else class="user-chat" round size="small" @click="emit('openEditProfile')">
+        编辑资料
       </van-button>
     </div>
   </section>
@@ -187,6 +195,7 @@ const remarkLong = computed(() => props.remark.length > 42);
 
 .user-info {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--h5-gap-sm);
   margin-top: var(--h5-gap-md);

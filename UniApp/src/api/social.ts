@@ -34,6 +34,9 @@ export interface FollowUser {
   nickname?: string;
   avatar?: string;
   followedAt: string;
+  /** 登录态由服务端内联；匿名访问时这两个字段不下发，不能按 false 处理。 */
+  isFollowing?: boolean;
+  isFollowedBy?: boolean;
 }
 
 export interface FollowStats {
@@ -131,8 +134,33 @@ export function getFollowStats(userId: string): Promise<FollowStats> {
   return get<FollowStats>(API_PATHS.social.followStats(userId));
 }
 
+/** 服务端按 `remark → nickname` 升序；不分组筛选时 groupId 不出现在请求里。 */
+export interface FriendPageQuery {
+  pageIndex: number;
+  pageSize: number;
+  groupId?: string;
+}
+
 export function listFriends(): Promise<Friend[]> {
   return get<Friend[]>(API_PATHS.social.friends);
+}
+
+/**
+ * 好友分页。服务端把 `groupId` 缺省视为不筛选，因此「未分组」这一档无法用它表达，
+ * 只能由分组管理页按全量数组统计，等 Core 支持后再接回筛选条。
+ */
+export function listFriendsPage(query: FriendPageQuery): Promise<PageResult<Friend>> {
+  return get<PageResult<Friend>>(API_PATHS.social.friendsPage, { ...query });
+}
+
+/** 单条好友关系查询：个人主页判断「是否好友」用这个，不拉全量好友。 */
+export interface FriendState {
+  userId: string;
+  isFriend: boolean;
+}
+
+export function getFriendState(userId: string): Promise<FriendState> {
+  return get<FriendState>(API_PATHS.social.friendState(userId));
 }
 
 /** PUT 为整体覆盖，remark / groupId 传空即清空。 */
@@ -177,6 +205,13 @@ export function deleteContactGroup(id: string): Promise<void> {
 
 export function listBlockedUsers(): Promise<BlockedUser[]> {
   return get<BlockedUser[]>(API_PATHS.social.blocks);
+}
+
+/** 黑名单按拉黑时间倒序分页。 */
+export function listBlockedUsersPage(
+  query: { pageIndex: number; pageSize: number }
+): Promise<PageResult<BlockedUser>> {
+  return get<PageResult<BlockedUser>>(API_PATHS.social.blocksPage, { ...query });
 }
 
 /**

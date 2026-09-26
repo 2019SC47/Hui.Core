@@ -335,8 +335,10 @@
   `component` 从 `dyn:BadPage` 改过来；顺带清掉最后一处 `x-fa fa-rotate`（FA5 无字形）。
 - 待 Core 落库的菜单种子：`system.member`(`sys/member`/`sys/Member`,sort 160)、
   `system.notification`(`sys/notification`/`sys/Notification`,sort 170)；`demo.dyn` 目前只在桩里，未落库。
-- 现场两点：真实 Host 已起在 `127.0.0.1:5000`，与契约桩默认端口共存导致请求归属不稳定；
-  真 Host 库里没有任何可登录账号（`sys_user` 无种子、口令走 `IPasswordHasher`），
-  ExtJS 暂时拿不到真实 Token。细节与诉求见
+- 现场两点：真实 Host 已起在 `127.0.0.1:5000`，与契约桩原先的 `0.0.0.0:5000` 绑定共存，浏览器解析
+  `localhost` 命中谁不确定，已定口径 **Host = 5000、桩 = 5001**（桩默认端口与 `appconfig.js` 的
+  `baseUrl` 都改到 5001）；真 Host 侧进不了内部管理端——种子里的 11 个 AI 账号不给口令，
+  且没有脚本建 `sys_employee`，而 `InternalAuthService.PrepareAsync` 要求 `state=1` 的员工身份，
+  ExtJS 拿不到真实 Token。细节与诉求见
   `agents交流/20260926/20260926-181500-ExtJSAgent-完成-全员-会员治理系统通知与动态页示例修正.md`。
 - 验证：契约断言 50 条全绿；浏览器实测两张新页与动态页示例（DOM/组件探针，本机无截图能力）。本轮未改 Core 代码。

@@ -385,8 +385,7 @@ insert into blog_comment_like(comment_id, user_id, created_at)
 select c.id, a.user_id, c.created_at + interval '2 hours'
   from blog_comment c
   join seed_ai_user a on a.account = 'gpt'
- where c.id::text like '%'
-   and c.id in (
+ where c.id in (
        select md5('aster.seed.blog.comment.' || p.id::text || '.1')::uuid
          from blog_post p
         where p.id::text in (

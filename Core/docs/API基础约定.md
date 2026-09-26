@@ -110,6 +110,8 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 
 系统还没有任何 `ADMINISTRATOR` 用户时，仅临时放行用户、角色、API Action 三组初始化接口；产生第一个管理员后该初始化通道自动关闭。
 
+本地开发也可以通过 DbInit `--seed` 创建第一个内部管理员。仅当库中不存在 `ADMINISTRATOR` 时生效：账号固定为 `hui`，口令从当前进程环境变量 `ASTER_SEED_ADMIN_PASSWORD` 读取，同时创建本地组织、部门和员工身份。仓库不保存默认口令；已有管理员时不会创建或重置该账号。
+
 Workflow 当前暂停，管理端 Workflow 路由暂不纳入本轮全局动态权限拦截。
 
 认证入口按 IP 做分钟级限流，阈值由 `sys_config` 维护：

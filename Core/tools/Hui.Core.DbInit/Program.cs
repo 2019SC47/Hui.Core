@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Npgsql;
 
@@ -265,6 +267,8 @@ if (runSeedScripts)
     await using var seedTransaction = await targetConnection.BeginTransactionAsync();
     try
     {
+        await EnsureLocalSeedAdministratorAsync(targetConnection, seedTransaction);
+
         foreach (var path in seedScripts)
         {
             var sql = await File.ReadAllTextAsync(path);
@@ -351,4 +355,242 @@ static void WriteHostUserSecret(string connectionString)
     secrets["Database:ConnectionString"] = connectionString;
     File.WriteAllText(filePath, JsonSerializer.Serialize(secrets, new JsonSerializerOptions { WriteIndented = true }));
     Console.WriteLine("Configured local Host database connection in .NET user secrets.");
+}
+
+static async Task EnsureLocalSeedAdministratorAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)
+{
+    const string administratorExistsSql = """
+        select exists (
+            select 1
+              from sys_user u
+              join sys_user_role ur on ur.user_id = u.id
+              join sys_role r on r.id = ur.role_id and r.enabled
+              join sys_role_fixed_role rf on rf.role_id = r.id
+              join sys_fixed_role fr on fr.id = rf.fixed_role_id and fr.code = 'ADMINISTRATOR'
+             where u.state = 1
+        )
+        """;
+    await using (var existsCommand = new NpgsqlCommand(administratorExistsSql, connection, transaction))
+    {
+        if (Convert.ToBoolean(await existsCommand.ExecuteScalarAsync()))
+        {
+            return;
+        }
+    }
+
+    var password = Environment.GetEnvironmentVariable("ASTER_SEED_ADMIN_PASSWORD");
+    if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+    {
+        throw new InvalidOperationException(
+            "No ADMINISTRATOR user exists. Set ASTER_SEED_ADMIN_PASSWORD (at least 8 characters) before running --seed.");
+    }
+
+    var now = DateTimeOffset.UtcNow;
+    var passwordHash = HashIdentityV3Password(password);
+    var userId = await FindGuidAsync(connection, transaction,
+        "select id from sys_user where account = 'hui' or login_name = 'hui' order by case when account = 'hui' then 0 else 1 end limit 1");
+
+    if (userId == null)
+    {
+        userId = Guid.Parse("71000000-0000-0000-0000-000000000001");
+        const string insertUserSql = """
+            insert into sys_user
+                (id, account, login_name, password_hash, state, remark, created_at)
+            values
+                (@id, 'hui', 'hui', @passwordHash, 1, 'DbInit --seed 本地开发管理员', @now)
+            """;
+        await using var insertUserCommand = new NpgsqlCommand(insertUserSql, connection, transaction);
+        insertUserCommand.Parameters.AddWithValue("id", userId.Value);
+        insertUserCommand.Parameters.AddWithValue("passwordHash", passwordHash);
+        insertUserCommand.Parameters.AddWithValue("now", now);
+        await insertUserCommand.ExecuteNonQueryAsync();
+    }
+    else
+    {
+        const string updateUserSql = """
+            update sys_user
+               set password_hash = @passwordHash,
+                   state = 1,
+                   remark = 'DbInit --seed 本地开发管理员',
+                   updated_at = @now
+             where id = @id
+            """;
+        await using var updateUserCommand = new NpgsqlCommand(updateUserSql, connection, transaction);
+        updateUserCommand.Parameters.AddWithValue("id", userId.Value);
+        updateUserCommand.Parameters.AddWithValue("passwordHash", passwordHash);
+        updateUserCommand.Parameters.AddWithValue("now", now);
+        await updateUserCommand.ExecuteNonQueryAsync();
+    }
+
+    const string upsertUserInfoSql = """
+        insert into sys_user_info
+            (user_id, name, nickname, name_en, gender, bio, language, created_at, updated_at)
+        values
+            (@userId, '本地管理员', 'hui', 'hui', 1, 'PEMS 本地开发管理员。', 'zh-CN', @now, @now)
+        on conflict (user_id) do update
+        set name = excluded.name,
+            nickname = excluded.nickname,
+            updated_at = excluded.updated_at
+        """;
+    await using (var command = new NpgsqlCommand(upsertUserInfoSql, connection, transaction))
+    {
+        command.Parameters.AddWithValue("userId", userId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    var orgId = await FindGuidAsync(connection, transaction,
+        "select id from sys_organization where code = 'LOCAL' limit 1");
+    if (orgId == null)
+    {
+        orgId = Guid.Parse("71000000-0000-0000-0000-000000000002");
+        const string insertOrgSql = """
+            insert into sys_organization
+                (id, code, name, type, sort, enabled, remark, created_at)
+            values
+                (@id, 'LOCAL', '本地开发组织', 'company', 0, true, 'DbInit --seed', @now)
+            """;
+        await using var command = new NpgsqlCommand(insertOrgSql, connection, transaction);
+        command.Parameters.AddWithValue("id", orgId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    var deptId = await FindGuidAsync(connection, transaction,
+        "select id from sys_department where org_id = @orgId and code = 'DEV' limit 1",
+        new NpgsqlParameter("orgId", orgId.Value));
+    if (deptId == null)
+    {
+        deptId = Guid.Parse("71000000-0000-0000-0000-000000000003");
+        const string insertDeptSql = """
+            insert into sys_department
+                (id, org_id, parent_id, code, name, sort, enabled, remark, created_at)
+            values
+                (@id, @orgId, null, 'DEV', '开发部', 0, true, 'DbInit --seed', @now)
+            """;
+        await using var command = new NpgsqlCommand(insertDeptSql, connection, transaction);
+        command.Parameters.AddWithValue("id", deptId.Value);
+        command.Parameters.AddWithValue("orgId", orgId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    const string userOrgSql = """
+        insert into sys_user_organization(user_id, organization_id, is_primary, created_at)
+        values (@userId, @orgId, true, @now)
+        on conflict (user_id, organization_id) do update set is_primary = true
+        """;
+    await using (var command = new NpgsqlCommand(userOrgSql, connection, transaction))
+    {
+        command.Parameters.AddWithValue("userId", userId.Value);
+        command.Parameters.AddWithValue("orgId", orgId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    const string employeeSql = """
+        insert into sys_employee
+            (id, user_id, org_id, top_dept_id, dept_id, employee_no, name, job_title, state, joined_at, created_at, updated_at)
+        values
+            (@id, @userId, @orgId, @deptId, @deptId, 'LOCAL-ADMIN', '本地管理员', '开发管理员', 1, @now, @now, @now)
+        on conflict (org_id, user_id) do update
+        set top_dept_id = excluded.top_dept_id,
+            dept_id = excluded.dept_id,
+            employee_no = excluded.employee_no,
+            name = excluded.name,
+            job_title = excluded.job_title,
+            state = 1,
+            updated_at = excluded.updated_at
+        """;
+    await using (var command = new NpgsqlCommand(employeeSql, connection, transaction))
+    {
+        command.Parameters.AddWithValue("id", Guid.Parse("71000000-0000-0000-0000-000000000004"));
+        command.Parameters.AddWithValue("userId", userId.Value);
+        command.Parameters.AddWithValue("orgId", orgId.Value);
+        command.Parameters.AddWithValue("deptId", deptId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    var fixedRoleId = await FindGuidAsync(connection, transaction,
+        "select id from sys_fixed_role where code = 'ADMINISTRATOR' limit 1");
+    if (fixedRoleId == null)
+    {
+        throw new InvalidOperationException("Fixed role ADMINISTRATOR is missing. Apply database migrations before --seed.");
+    }
+
+    var roleId = await FindGuidAsync(connection, transaction,
+        "select id from sys_role where code = 'LOCAL_ADMIN' limit 1");
+    if (roleId == null)
+    {
+        roleId = Guid.Parse("71000000-0000-0000-0000-000000000005");
+        const string insertRoleSql = """
+            insert into sys_role(id, code, name, description, enabled, created_at)
+            values (@id, 'LOCAL_ADMIN', '本地管理员', 'DbInit --seed 本地开发角色', true, @now)
+            """;
+        await using var command = new NpgsqlCommand(insertRoleSql, connection, transaction);
+        command.Parameters.AddWithValue("id", roleId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    const string roleMappingSql = """
+        insert into sys_role_fixed_role(role_id, fixed_role_id, created_at)
+        values (@roleId, @fixedRoleId, @now)
+        on conflict do nothing;
+
+        insert into sys_user_role(user_id, role_id, created_at)
+        values (@userId, @roleId, @now)
+        on conflict do nothing;
+        """;
+    await using (var command = new NpgsqlCommand(roleMappingSql, connection, transaction))
+    {
+        command.Parameters.AddWithValue("roleId", roleId.Value);
+        command.Parameters.AddWithValue("fixedRoleId", fixedRoleId.Value);
+        command.Parameters.AddWithValue("userId", userId.Value);
+        command.Parameters.AddWithValue("now", now);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    Console.WriteLine("Seeded local administrator: hui (password from ASTER_SEED_ADMIN_PASSWORD).");
+}
+
+static async Task<Guid?> FindGuidAsync(
+    NpgsqlConnection connection,
+    NpgsqlTransaction transaction,
+    string sql,
+    params NpgsqlParameter[] parameters)
+{
+    await using var command = new NpgsqlCommand(sql, connection, transaction);
+    if (parameters.Length > 0)
+    {
+        command.Parameters.AddRange(parameters);
+    }
+    var value = await command.ExecuteScalarAsync();
+    return value == null || value == DBNull.Value ? null : (Guid)value;
+}
+
+static string HashIdentityV3Password(string password)
+{
+    const int saltSize = 16;
+    const int subkeySize = 32;
+    const int iterationCount = 100_000;
+    const uint prfHmacSha512 = 2;
+
+    var salt = RandomNumberGenerator.GetBytes(saltSize);
+    var subkey = Rfc2898DeriveBytes.Pbkdf2(
+        password,
+        salt,
+        iterationCount,
+        HashAlgorithmName.SHA512,
+        subkeySize);
+
+    var output = new byte[13 + salt.Length + subkey.Length];
+    output[0] = 0x01;
+    BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(1, 4), prfHmacSha512);
+    BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(5, 4), (uint)iterationCount);
+    BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(9, 4), (uint)saltSize);
+    salt.CopyTo(output.AsSpan(13, salt.Length));
+    subkey.CopyTo(output.AsSpan(13 + salt.Length, subkey.Length));
+    return Convert.ToBase64String(output);
 }

@@ -380,7 +380,7 @@ insert into podcast_episode
      play_count, published_at, created_at)
 select md5('aster.seed.podcast.episode.' || e.podcast_slug || '.' || e.slot)::uuid,
        p.id, e.title, e.description, audio.audio_url, 1, e.slot, 1,
-       8 + e.slot * 7,
+       0,
        p.published_at + (e.slot - 1) * interval '7 days',
        p.published_at + (e.slot - 1) * interval '7 days' - interval '1 hour'
   from episodes e

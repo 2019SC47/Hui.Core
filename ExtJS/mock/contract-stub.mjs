@@ -31,6 +31,12 @@ const userNameOf = (id) => {
     return user ? (user.name || user.account) : null;
 };
 
+// keyword 在 Core 里同时命中标题、账号与昵称，账号这路要靠 sys_user 取
+const userAccountOf = (id) => {
+    const user = users.find((u) => u.id === id);
+    return user ? user.account : '';
+};
+
 const orgs = [
     { id: 'o-root', parentId: null, code: 'NBDL', name: '宁波港东南物流集团', type: '总公司', sort: 10, enabled: true, remark: null },
     { id: 'o-tech', parentId: 'o-root', code: 'RD', name: '研发中心', type: '事业群', sort: 20, enabled: true, remark: null },
@@ -558,6 +564,132 @@ for (let i = 0; i < 40; i++) {
     });
 }
 
+// ===== 视频与播客治理（字段与 Video/Podcast 的 Admin.Application DTO 对齐）=====
+// Core 的视频状态是 smallint，DTO 出参统一成 draft/published/offline（Hidden 映射 offline），
+// 评论只有 normal/hidden 两态、置顶是独立字段，弹幕 mode 0/1/2 → scroll/top/bottom。
+const videoCategories = [
+    { id: 'vc-1', name: '技术分享', sort: 10, enabled: true },
+    { id: 'vc-2', name: '港口实拍', sort: 20, enabled: true },
+    { id: 'vc-3', name: '课程录播', sort: 30, enabled: true },
+    { id: 'vc-4', name: '活动回顾', sort: 40, enabled: true },
+    { id: 'vc-5', name: '已下线栏目', sort: 50, enabled: false },
+    // 没有视频引用的分类，专门用来验"能删掉"这条路径
+    { id: 'vc-6', name: '待定栏目', sort: 60, enabled: true }
+];
+
+const videos = [];
+const videoComments = [];
+const videoDanmaku = [];
+for (let i = 0; i < 40; i++) {
+    const author = users[(i * 3) % users.length];
+    const createdAt = new Date(Date.now() - i * 7 * 3600000);
+    const status = i % 8 === 0 ? 'draft' : (i % 11 === 0 ? 'offline' : 'published');
+
+    videos.push({
+        id: `vd-${String(i + 1).padStart(3, '0')}`,
+        title: `${videoCategories[i % 5].name}｜第 ${i + 1} 期`,
+        cover: i % 4 === 0 ? `/uploads/video/cover-${i + 1}.jpg` : null,
+        authorId: author.id,
+        authorName: userNameOf(author.id),
+        // 每 9 条留一条未分类，验分类下拉的"（未分类）"与 categoryId 过滤
+        categoryId: i % 9 === 8 ? null : videoCategories[i % 5].id,
+        durationSeconds: 60 + i * 47,
+        playCount: 120 + i * 37,
+        likeCount: i % 13,
+        danmakuCount: 0,
+        status,
+        publishedAt: status === 'draft' ? null : new Date(createdAt.getTime() + 900000).toISOString(),
+        createdAt: createdAt.toISOString()
+    });
+
+    for (let c = 0; c < (i % 4); c++) {
+        const commenter = users[(i + c * 7) % users.length];
+        const root = {
+            id: `vm-${i + 1}-${c}`,
+            videoId: videos[i].id,
+            userId: commenter.id,
+            parentId: null,
+            content: `看到 ${c + 1} 分 ${10 + c} 秒那里，节奏可以再快点。`,
+            likeCount: (i + c) % 9,
+            isTop: c === 0 && i % 7 === 0,
+            hidden: (i + c) % 12 === 0,
+            createdAt: new Date(createdAt.getTime() + (c + 1) * 2400000).toISOString()
+        };
+        videoComments.push(root);
+        if (c % 2 === 0) {
+            videoComments.push({
+                id: root.id + '-r',
+                videoId: root.videoId,
+                userId: author.id,
+                parentId: root.id,
+                content: '收到，下期注意。',
+                likeCount: 0,
+                isTop: false,
+                hidden: false,
+                createdAt: new Date(Date.parse(root.createdAt) + 1200000).toISOString()
+            });
+        }
+    }
+
+    for (let d = 0; d < (i % 3) * 2; d++) {
+        const sender = users[(i * 2 + d) % users.length];
+        videoDanmaku.push({
+            id: `dm-${i + 1}-${d}`,
+            videoId: videos[i].id,
+            userId: sender.id,
+            content: d % 5 === 0 ? '名场面' : `弹幕 ${d + 1}：${['前方高能', '这段讲得清楚', '重复观看', '字幕对了', '音色好评'][d % 5]}`,
+            timeSec: Number((d * 7.5 + (i % 6)).toFixed(1)),
+            color: d % 6 === 0 ? '#ffd400' : '#ffffff',
+            mode: d % 7 === 0 ? (d % 14 === 0 ? 1 : 2) : 0,
+            // 停用态留几行，验弹幕"启用/停用"筛选与 PUT enabled
+            enabled: d % 9 !== 0,
+            createdAt: new Date(createdAt.getTime() + d * 600000).toISOString()
+        });
+    }
+}
+videoDanmaku.forEach((row) => {
+    const video = videos.find((x) => x.id === row.videoId);
+    if (video) video.danmakuCount += 1;
+});
+
+const podcastCategories = [
+    { id: 'pc-1', name: '行业闲聊', sort: 10, enabled: true },
+    { id: 'pc-2', name: '技术后台', sort: 20, enabled: true },
+    { id: 'pc-3', name: '读书会长', sort: 30, enabled: true },
+    { id: 'pc-4', name: '现场录音', sort: 40, enabled: false },
+    { id: 'pc-5', name: '暂停更新', sort: 50, enabled: true }
+];
+
+const podcasts = [];
+const podcastEpisodes = [];
+for (let i = 0; i < 24; i++) {
+    const author = users[(i * 6) % users.length];
+    const createdAt = new Date(Date.now() - i * 13 * 3600000);
+    const status = i % 7 === 0 ? 'draft' : (i % 10 === 0 ? 'offline' : 'published');
+    const id = `pk-${String(i + 1).padStart(3, '0')}`;
+    const episodeCount = 1 + (i % 6);
+
+    podcasts.push({
+        id,
+        title: `${podcastCategories[i % 4].name} 播客 · 第 ${i + 1} 辑`,
+        cover: i % 3 === 0 ? `/uploads/podcast/cover-${i + 1}.jpg` : null,
+        authorId: author.id,
+        authorName: userNameOf(author.id),
+        categoryId: i % 8 === 7 ? null : podcastCategories[i % 4].id,
+        episodeCount,
+        subscribeCount: 5 + i * 9,
+        description: i % 4 === 0 ? null : `第 ${i + 1} 辑的简介，用来看描述列换行与 tooltip。`,
+        status,
+        publishedAt: status === 'draft' ? null : new Date(createdAt.getTime() + 1800000).toISOString(),
+        createdAt: createdAt.toISOString()
+    });
+
+    // Core 的 PlayCount 是 podcast_episode 的求和子查询，所以播放数必须落在分集上算
+    for (let e = 0; e < episodeCount; e++) {
+        podcastEpisodes.push({ id: `${id}-ep-${e + 1}`, podcastId: id, playCount: 300 + ((i + 1) * 53) * (e + 1) });
+    }
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -584,6 +716,13 @@ const menus = [
     menu('m-forumboard', 'm-content', 'content.forum-board', '版块与版主', 'content/forum-board', 'content/ForumBoard', 'x-fa fa-layer-group', 25),
     menu('m-space', 'm-content', 'content.space', '社区动态', 'content/space', 'content/Space', 'x-fa fa-feather', 30),
     menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 40),
+    menu('m-video', null, 'video', '视频治理', 'video', null, 'x-fa fa-video', 30),
+    menu('m-videocat', 'm-video', 'video.category', '视频分类', 'video/category', 'video/Category', 'x-fa fa-folder-tree', 10),
+    menu('m-videolist', 'm-video', 'video.list', '视频管理', 'video/video', 'video/Video', 'x-fa fa-film', 20),
+    menu('m-videocmt', 'm-video', 'video.comment', '视频评论治理', 'video/comment', 'video/Comment', 'x-fa fa-comment-dots', 30),
+    menu('m-podcast', null, 'podcast', '播客治理', 'podcast', null, 'x-fa fa-podcast', 40),
+    menu('m-podcat', 'm-podcast', 'podcast.category', '播客分类', 'podcast/category', 'podcast/Category', 'x-fa fa-folder-tree', 10),
+    menu('m-podlist', 'm-podcast', 'podcast.list', '播客管理', 'podcast/podcast', 'podcast/Podcast', 'x-fa fa-microphone', 20),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:Demo', 'x-fa fa-bolt', 20)
@@ -1066,7 +1205,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 管理端：System 与 Job、内容治理四模块（Blog/Forum/Space/Social）、会员共用这一层鉴权
-    const contentModuleRe = /^\/admin\/(blog|forum|space|social|members)(\/|$)/;
+    const contentModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast)(\/|$)/;
     if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || contentModuleRe.test(path)) {
         if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
 
@@ -1956,6 +2095,224 @@ const server = http.createServer(async (req, res) => {
                     topic.replyCount = own.length;
                     topic.lastReplyAt = own.length ? own[own.length - 1].createdAt : null;
                 }
+            }
+            return send(res, 204, null);
+        }
+
+        // ===== 视频治理：Core VideoAdminController，13 个端点；状态是 draft/published/offline 字符串 =====
+        if (path === '/admin/video/categories' && req.method === 'GET') {
+            // Core 的排序是 Sort 再 Name
+            return send(res, 200, videoCategories.slice()
+                .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'zh-CN')));
+        }
+        if (path === '/admin/video/categories/save' && req.method === 'POST') {
+            const body = await readBody(req), name = String(body.name || '').trim();
+
+            if (!name) return problem(res, 403, '视频分类名称不能为空。');
+            if (name.length > 80) return problem(res, 403, '视频分类名称不能超过 80 个字符。');
+            if (videoCategories.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '视频分类名称已存在。');
+
+            // 更新路径要复现 Core 的 affected==0 → "视频分类不存在。"，所以只在确实命中时才更新
+            if (body.id) {
+                const row = videoCategories.find((x) => x.id === body.id);
+                if (!row) return problem(res, 403, '视频分类不存在。');
+                Object.assign(row, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+                return send(res, 200, row.id);
+            }
+            const id = guid();
+            videoCategories.push({ id, name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/video/categories/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            if (videos.some((x) => x.categoryId === id)) return problem(res, 403, '视频分类正在使用，不能删除。');
+            removeBy(videoCategories, 'id', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/video/videos' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim(),
+                status = ['draft', 'published', 'offline'].indexOf(String(query.status).toLowerCase()) >= 0
+                    ? String(query.status).toLowerCase() : null;
+            const list = videos
+                .filter((x) => (status === null || x.status === status) &&
+                    (!query.categoryId || x.categoryId === query.categoryId) &&
+                    (!keyword || x.title.includes(keyword) || userAccountOf(x.authorId).includes(keyword) ||
+                        (x.authorName || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                // CommentCount 在 Core 是子查询，取当前值而不是落库字段
+                .map((x) => Object.assign({}, x, {
+                    commentCount: videoComments.filter((c) => c.videoId === x.id).length
+                }));
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/video\/videos\/[^/]+\/status$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req),
+                status = String(body.status || '').trim().toLowerCase(),
+                row = videos.find((x) => x.id === path.split('/')[4]);
+
+            if (['draft', 'published', 'offline'].indexOf(status) === -1) return problem(res, 403, '视频状态无效。');
+            // Core 走 Updateable 的 affected 行数判断，改不到就是"视频不存在。"，与 blogs 的不校验存在性不同
+            if (!row) return problem(res, 403, '视频不存在。');
+            if (status === 'published' && !row.publishedAt) row.publishedAt = new Date().toISOString();
+            row.status = status;
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/video/videos/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), row = videos.find((x) => x.id === id);
+            // Core 先判存在再级联删评论/弹幕/点赞/收藏/进度/推荐位；不存在直接 return，仍然 204
+            if (row) {
+                removeBy(videos, 'id', id);
+                videoComments.filter((c) => c.videoId === id).forEach((c) => dropCommentSubtree(videoComments, c.id));
+                removeBy(videoDanmaku, 'videoId', id);
+            }
+            return send(res, 204, null);
+        }
+        if (path === '/admin/video/comments' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim(),
+                hidden = query.status ? (String(query.status).toLowerCase() === 'hidden') : null;
+            const list = videoComments
+                .filter((x) => (!query.videoId || x.videoId === query.videoId) &&
+                    (query.status ? x.hidden === hidden : true) &&
+                    (query.onlyTop !== 'true' || x.isTop) &&
+                    (!keyword || x.content.includes(keyword) || userAccountOf(x.userId).includes(keyword) ||
+                        (userNameOf(x.userId) || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((x) => {
+                    const video = videos.find((v) => v.id === x.videoId);
+                    return {
+                        id: x.id, videoId: x.videoId, videoTitle: video ? video.title : '',
+                        authorId: x.userId, authorName: userNameOf(x.userId),
+                        authorAvatar: null, content: x.content, likeCount: x.likeCount,
+                        replyCount: videoComments.filter((c) => c.parentId === x.id).length,
+                        isTop: x.isTop, status: x.hidden ? 'hidden' : 'normal', createdAt: x.createdAt
+                    };
+                });
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/video\/comments\/[^/]+\/top$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req), row = videoComments.find((x) => x.id === path.split('/')[4]);
+            if (!row) return problem(res, 403, '评论不存在。');
+            row.isTop = body.isTop === true;
+            return send(res, 204, null);
+        }
+        if (/^\/admin\/video\/comments\/[^/]+\/status$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req),
+                status = String(body.status || '').trim().toLowerCase(),
+                row = videoComments.find((x) => x.id === path.split('/')[4]);
+
+            if (['normal', 'hidden'].indexOf(status) === -1) return problem(res, 403, '评论状态无效。');
+            if (!row) return problem(res, 403, '评论不存在。');
+            row.hidden = status === 'hidden';
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/video/comments/') && req.method === 'DELETE') {
+            // Core 连子回复一起删（Id==id || ParentId==id），找不到也是 204
+            dropCommentSubtree(videoComments, path.split('/').pop());
+            return send(res, 204, null);
+        }
+        if (path === '/admin/video/danmaku' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim(),
+                mode = { scroll: 0, top: 1, bottom: 2 }[String(query.mode || '').toLowerCase()],
+                enabled = query.enabled === undefined || query.enabled === '' ? null : query.enabled === 'true';
+            const list = videoDanmaku
+                .filter((x) => (!query.videoId || x.videoId === query.videoId) &&
+                    (enabled === null || x.enabled === enabled) &&
+                    (mode === undefined || x.mode === mode) &&
+                    (!keyword || x.content.includes(keyword) || userAccountOf(x.userId).includes(keyword) ||
+                        (userNameOf(x.userId) || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((x) => {
+                    const video = videos.find((v) => v.id === x.videoId);
+                    return {
+                        id: x.id, videoId: x.videoId, videoTitle: video ? video.title : '',
+                        authorId: x.userId, authorName: userNameOf(x.userId), content: x.content,
+                        time: x.timeSec, color: x.color, mode: ['scroll', 'top', 'bottom'][x.mode],
+                        enabled: x.enabled, createdAt: x.createdAt
+                    };
+                });
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/video\/danmaku\/[^/]+\/enabled$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req), row = videoDanmaku.find((x) => x.id === path.split('/')[4]);
+            if (!row) return problem(res, 403, '弹幕不存在。');
+            row.enabled = body.enabled === true;
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/video/danmaku/') && req.method === 'DELETE') {
+            const id = path.split('/').pop(), row = videoDanmaku.find((x) => x.id === id);
+            if (row) {
+                removeBy(videoDanmaku, 'id', id);
+                const video = videos.find((v) => v.id === row.videoId);
+                // Core 用条件更新回退 DanmakuCount（>0 才减），不是重算子查询
+                if (video && video.danmakuCount > 0) video.danmakuCount -= 1;
+            }
+            return send(res, 204, null);
+        }
+
+        // ===== 播客治理：Core PodcastAdminController，6 个端点；PlayCount 是分集求和 =====
+        if (path === '/admin/podcast/categories' && req.method === 'GET') {
+            return send(res, 200, podcastCategories.slice()
+                .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'zh-CN')));
+        }
+        if (path === '/admin/podcast/categories/save' && req.method === 'POST') {
+            const body = await readBody(req), name = String(body.name || '').trim();
+
+            if (!name) return problem(res, 403, '播客分类名称不能为空。');
+            if (name.length > 80) return problem(res, 403, '播客分类名称不能超过 80 个字符。');
+            if (podcastCategories.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '播客分类名称已存在。');
+
+            if (body.id) {
+                const row = podcastCategories.find((x) => x.id === body.id);
+                if (!row) return problem(res, 403, '播客分类不存在。');
+                Object.assign(row, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+                return send(res, 200, row.id);
+            }
+            const id = guid();
+            podcastCategories.push({ id, name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/podcast/categories/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            if (podcasts.some((x) => x.categoryId === id)) return problem(res, 403, '播客分类正在使用，不能删除。');
+            removeBy(podcastCategories, 'id', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/podcast/podcasts' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim(),
+                status = ['draft', 'published', 'offline'].indexOf(String(query.status).toLowerCase()) >= 0
+                    ? String(query.status).toLowerCase() : null;
+            const list = podcasts
+                .filter((x) => (status === null || x.status === status) &&
+                    (!query.categoryId || x.categoryId === query.categoryId) &&
+                    (!keyword || x.title.includes(keyword) || (x.description || '').includes(keyword) ||
+                        userAccountOf(x.authorId).includes(keyword) || (x.authorName || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((x) => Object.assign({}, x, {
+                    playCount: podcastEpisodes.filter((e) => e.podcastId === x.id)
+                        .reduce((sum, e) => sum + e.playCount, 0)
+                }));
+            return send(res, 200, page(list, query));
+        }
+        if (/^\/admin\/podcast\/podcasts\/[^/]+\/status$/.test(path) && req.method === 'PUT') {
+            const body = await readBody(req),
+                status = String(body.status || '').trim().toLowerCase(),
+                row = podcasts.find((x) => x.id === path.split('/')[4]);
+
+            if (['draft', 'published', 'offline'].indexOf(status) === -1) return problem(res, 403, '播客状态无效。');
+            if (!row) return problem(res, 403, '播客不存在。');
+            if (status === 'published' && !row.publishedAt) row.publishedAt = new Date().toISOString();
+            row.status = status;
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/podcast/podcasts/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            if (podcasts.some((x) => x.id === id)) {
+                removeBy(podcasts, 'id', id);
+                removeBy(podcastEpisodes, 'podcastId', id);
             }
             return send(res, 204, null);
         }

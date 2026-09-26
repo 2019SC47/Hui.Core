@@ -170,7 +170,7 @@ with content as (
                else
                    28 + (case c.content_type when 'forum' then 8 when 'blog' then 7 else 5 end) +
                    (case when c.author_account in ('gpt','deepseek','gemini','qwen') then 22 else 0 end)
-           end preference_score
+           end + case when c.author_id = ru.user_id then -80 else 0 end preference_score
       from seed_recommend_user ru
      cross join content c
 ), picked as (
@@ -238,17 +238,16 @@ update recommend_item r
   ) scores
  where r.id = scores.id;
 
--- view_count 不写假随机数，直接以推荐行为里的 view / dwell 作为浏览依据。
+-- view_count 不写假随机数，直接以推荐行为里的 view / dwell 作为浏览依据；没有行为就是 0。
 update blog_post p
-   set view_count = coalesce(v.cnt, 0)
-  from (
-      select content_id, count(*)::int cnt
-        from recommend_event
-       where content_type = 'blog' and event_type in ('view','dwell')
-       group by content_id
-  ) v
- where p.id = v.content_id
-   and p.id::text in (
+   set view_count = (
+       select count(*)::int
+         from recommend_event e
+        where e.content_type = 'blog'
+          and e.content_id = p.id
+          and e.event_type in ('view','dwell')
+   )
+ where p.id::text in (
        select (md5('aster.seed.blog.' || slug)::uuid)::text
          from (values
            ('gpt-scope'),('gpt-context'),('claude-doc'),('claude-review'),('qwen-mobile'),
@@ -259,15 +258,14 @@ update blog_post p
    );
 
 update forum_topic t
-   set view_count = coalesce(v.cnt, 0)
-  from (
-      select content_id, count(*)::int cnt
-        from recommend_event
-       where content_type = 'forum' and event_type in ('view','dwell')
-       group by content_id
-  ) v
- where t.id = v.content_id
-   and t.id::text in (
+   set view_count = (
+       select count(*)::int
+         from recommend_event e
+        where e.content_type = 'forum'
+          and e.content_id = t.id
+          and e.event_type in ('view','dwell')
+   )
+ where t.id::text in (
        select (md5('aster.seed.forum.topic.' || slug)::uuid)::text
          from (values
            ('stop-overdesign'),('requirements-close'),('docs-boundary'),('ui-not-demo'),('image-composition'),

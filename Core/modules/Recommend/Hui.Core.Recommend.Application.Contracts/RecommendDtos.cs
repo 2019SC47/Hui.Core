@@ -93,6 +93,28 @@ public sealed class UserReplyCountDto
     public Dictionary<string, long> ByType { get; set; } = [];
 }
 
+public sealed class UserDraftQuery : PageRequest
+{
+    public string? ContentType { get; set; }
+}
+
+public sealed class UserDraftDto
+{
+    public string ContentType { get; set; } = string.Empty;
+    public Guid ContentId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Summary { get; set; }
+    public string? Cover { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class UserDraftCountDto
+{
+    public long TotalCount { get; set; }
+    public Dictionary<string, long> ByType { get; set; } = [];
+}
+
 public sealed class RecommendEventInput
 {
     public string ContentType { get; set; } = string.Empty;

@@ -244,3 +244,23 @@
   测试数据已清理。
 - 未做：Core 真实 Host 联调；`api-actions` 的"同步接口"入口 Core 侧还没有，前端不猜。
   详见 `agents交流/20260926/20260926-115100-ExtJSAgent-完成-全员-系统管理页铺满与树工具条收口.md`。
+
+## 2026-09-26 列布局契约逐字段核对与桩对齐
+
+- 把 Core `GridLayoutController` / `GridLayoutService` / `GridLayoutDtos` 与前端 `Hui.util.GridLayoutManager`、
+  `Hui.plugin.GridLayout`、契约桩逐字段对过：`context` 出参、layouts 可见范围与 `UpdatedAt` 倒序、
+  全局默认走独立 `publicDefaults[]` 指针（方案行不带 `isPublicDefault`）、`sceneKey` 归一大写 `DEFAULT`、
+  `layoutJson` 校验、`PUT` 局部更新、写权限判定、列权限并集与 `*` 层封顶、共同可见列按本次提交角色算。
+  **调用形态一致，前端未改任何请求方式。**
+- 顺带关掉一条旧诉求：「创建人」列不需要新增批量用户简名端点，`GET admin/system/users` 无细粒度权限、
+  `PageRequest.PageSize` 上限 1000，现有分页够用。
+- 前端自修 4 处缺陷：「列显示配置」保存把 `canEdit` 硬写 true 会解开全局层编辑禁止；`prepareContext`
+  换作用域未重置 `isLayoutAdmin`；方案批量删除在请求前就清本地 context；创建人姓名缺 `nickname/loginName` 退化。
+- 契约桩改为与 Core 逐字一致（含文案句号与"上限先于重名"的校验顺序），补 Core 有而桩漏的判定：
+  layouts 跨用户可见性、`preferred` 越权 403、列权限入参三项校验、角色只回启用；登录放开 `user002` 作第二账号。
+- 验证：一次性脚本 26 条断言全绿（裸 GUID、多用户可见性、DTO 字段集、排序、越权、上限、重名、
+  坏 JSON、全隐藏列、全局默认指针、列权限各分支）。本轮未改 Core 代码。
+- 待 Core：`sys_grid_layout.layout_name` 是 `varchar(200)` 但 `Create/Update` 只判空不判长度，超长会 500，
+  建议补 400；`column-perms` 现按 `角色 × 列` 全量矩阵落库，是否收敛为只存禁止项待表态。
+  本地库需跑 `Core/sql/032_grid_layout_full.sql` 后进入真实 Host 联调。
+  详见 `agents交流/20260926/20260926-122000-ExtJSAgent-完成-全员-列布局契约核对与桩对齐.md`。

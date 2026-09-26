@@ -5,6 +5,7 @@ using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
+using Hui.Core.System.Entities;
 using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -50,6 +51,7 @@ public sealed class BlogService(
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillTagsAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<BlogPostDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -80,6 +82,7 @@ public sealed class BlogService(
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillTagsAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<BlogFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -129,6 +132,7 @@ public sealed class BlogService(
         RefAsync<int> total = 0;
         var items = await projection.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillTagsAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<BlogPostDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -162,6 +166,7 @@ public sealed class BlogService(
         }
 
         post.Tags = await GetPostTagsAsync(id);
+        await FillAuthorsAsync([post]);
         if (userId.HasValue)
         {
             post.Liked = await db.Queryable<BlogLike>().AnyAsync(x => x.PostId == id && x.UserId == userId.Value);
@@ -291,7 +296,7 @@ public sealed class BlogService(
         await DeletePostDataAsync(id);
     }
 
-    public async Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, BlogCommentQuery input)
+    public async Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, BlogCommentQuery input, Guid? viewerId)
     {
         var post = await db.Queryable<BlogPost>()
             .Where(x => x.Id == postId && x.Status == BlogPostStatus.Published)
@@ -319,6 +324,8 @@ public sealed class BlogService(
                 .OrderBy(x => x.Id);
         }
 
+        var currentUserId = viewerId ?? Guid.Empty;
+        var hasUser = viewerId.HasValue;
         var projection = query.Select(x => new BlogCommentDto
         {
             Id = x.Id,
@@ -328,6 +335,9 @@ public sealed class BlogService(
             ReplyUserId = x.ReplyUserId,
             Content = x.Content,
             ReplyCount = SqlFunc.Subqueryable<BlogComment>().Where(reply => reply.ParentId == x.Id).Count(),
+            LikeCount = SqlFunc.Subqueryable<BlogCommentLike>().Where(like => like.CommentId == x.Id).Count(),
+            Liked = hasUser && SqlFunc.Subqueryable<BlogCommentLike>()
+                .Where(like => like.CommentId == x.Id && like.UserId == currentUserId).Any(),
             CreatedAt = x.CreatedAt
         });
 
@@ -412,6 +422,7 @@ public sealed class BlogService(
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<BlogCommentLike>().Where(x => deleteIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<BlogComment>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
             await db.Updateable<BlogPost>()
                 .SetColumns(x => x.CommentCount == x.CommentCount - deleteIds.Count)
@@ -424,6 +435,35 @@ public sealed class BlogService(
             await unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    public async Task<ToggleBlogResultDto> ToggleCommentLikeAsync(Guid commentId, Guid userId)
+    {
+        var exists = await db.Queryable<BlogComment, BlogPost>((comment, post) => comment.PostId == post.Id)
+            .Where((comment, post) => comment.Id == commentId && post.Status == BlogPostStatus.Published)
+            .AnyAsync();
+        if (!exists) throw new UserFriendlyException("评论不存在或博客未发布。");
+
+        var active = !await db.Queryable<BlogCommentLike>()
+            .AnyAsync(x => x.CommentId == commentId && x.UserId == userId);
+        if (active)
+        {
+            await db.Insertable(new BlogCommentLike
+            {
+                CommentId = commentId,
+                UserId = userId,
+                CreatedAt = DateTime.UtcNow
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Deleteable<BlogCommentLike>()
+                .Where(x => x.CommentId == commentId && x.UserId == userId)
+                .ExecuteCommandAsync();
+        }
+
+        var count = await db.Queryable<BlogCommentLike>().CountAsync(x => x.CommentId == commentId);
+        return new ToggleBlogResultDto { Active = active, Count = count };
     }
 
     public Task<List<BlogTagDto>> GetTagsAsync() => db.Queryable<BlogTag>()
@@ -513,12 +553,20 @@ public sealed class BlogService(
 
     private async Task DeletePostDataAsync(Guid postId)
     {
+        var commentIds = await db.Queryable<BlogComment>()
+            .Where(x => x.PostId == postId)
+            .Select(x => x.Id)
+            .ToListAsync();
         await unitOfWork.BeginAsync();
         try
         {
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
                 .ExecuteCommandAsync();
+            if (commentIds.Count > 0)
+            {
+                await db.Deleteable<BlogCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
+            }
             await db.Deleteable<BlogComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
@@ -611,6 +659,30 @@ public sealed class BlogService(
             {
                 post.Tags = postTags;
             }
+        }
+    }
+
+    private async Task FillAuthorsAsync<T>(IReadOnlyCollection<T> posts) where T : BlogPostDto
+    {
+        var authorIds = posts.Select(x => x.AuthorId).Distinct().ToList();
+        if (authorIds.Count == 0) return;
+
+        var authors = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => authorIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        var map = authors.ToDictionary(x => x.Id);
+        foreach (var post in posts)
+        {
+            if (!map.TryGetValue(post.AuthorId, out var author)) continue;
+            post.AuthorName = author.Name;
+            post.AuthorAvatar = author.Avatar;
         }
     }
 

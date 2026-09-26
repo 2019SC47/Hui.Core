@@ -24,6 +24,8 @@ public class BlogPostDto
 {
     public Guid Id { get; set; }
     public Guid AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public string? AuthorAvatar { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Summary { get; set; }
     public string? Cover { get; set; }
@@ -71,6 +73,8 @@ public sealed class BlogCommentDto
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
     public int ReplyCount { get; set; }
+    public int LikeCount { get; set; }
+    public bool Liked { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 

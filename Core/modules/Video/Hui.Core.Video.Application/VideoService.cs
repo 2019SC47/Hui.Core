@@ -4,6 +4,7 @@ using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Storage.Files;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Video.Entities;
 using SqlSugar;
@@ -37,6 +38,7 @@ public sealed class VideoService(
 
         RefAsync<int> total = 0;
         var items = await query.Select(ToDtoExpression()).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillAuthorsAsync(items);
         return new PageResult<VideoDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -51,6 +53,7 @@ public sealed class VideoService(
             .OrderBy(x => x.CreatedAt, OrderByType.Desc);
         RefAsync<int> total = 0;
         var items = await query.Select(ToDtoExpression()).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillAuthorsAsync(items);
         return new PageResult<VideoDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -83,6 +86,7 @@ public sealed class VideoService(
         if (item == null) return null;
         var tags = await db.Queryable<VideoInfo>().Where(x => x.Id == id).Select(x => x.Tags).FirstAsync();
         item.Tags = DeserializeTags(tags);
+        await FillAuthorsAsync([item]);
         return item;
     }
 
@@ -510,7 +514,31 @@ public sealed class VideoService(
         return row;
     }
 
-    private static System.Linq.Expressions.Expression<Func<VideoInfo, VideoDto>> ToDtoExpression() => x => new VideoDto
+    private async Task FillAuthorsAsync<T>(IReadOnlyCollection<T> videos) where T : VideoDto
+    {
+        var authorIds = videos.Select(x => x.AuthorId).Distinct().ToList();
+        if (authorIds.Count == 0) return;
+
+        var authors = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => authorIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        var map = authors.ToDictionary(x => x.Id);
+        foreach (var video in videos)
+        {
+            if (!map.TryGetValue(video.AuthorId, out var author)) continue;
+            video.AuthorName = author.Name;
+            video.AuthorAvatar = author.Avatar;
+        }
+    }
+
+    private static global::System.Linq.Expressions.Expression<Func<VideoInfo, VideoDto>> ToDtoExpression() => x => new VideoDto
     {
         Id = x.Id, Title = x.Title, Cover = x.Cover, DurationSeconds = x.DurationSeconds,
         AuthorId = x.AuthorId, CategoryId = x.CategoryId, PublishedAt = x.PublishedAt,

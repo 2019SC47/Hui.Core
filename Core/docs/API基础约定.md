@@ -211,12 +211,19 @@ Steam Catalog 的 `price_change_number` 只是变化标记，不作为实际价�
 - `DELETE /api/v1/me/favorite-folders/{id}/items/{contentType}/{contentId}`：从收藏夹移除内容，不取消原业务收藏。
 - `GET /api/v1/me/replies`：聚合当前用户在 Blog / Forum / Space / Video 发出的回复，支持 `contentType` 筛选。
 - `GET /api/v1/me/replies/counts`：回复总数和各内容类型数量。
+- `GET /api/v1/me/history`：读取当前用户浏览历史。复用 Recommend 的 `view / dwell` 事件，按 `contentType + contentId` 去重并取最后一次访问时间，按时间倒序分页。
+- `GET /api/v1/me/drafts`：聚合当前用户 Blog / Video 草稿，支持 `contentType=blog|video`，按最后更新时间倒序。
+- `GET /api/v1/me/drafts/counts`：草稿总数和各内容类型数量。
 
 收藏夹只做分组，不替换 Blog / Forum / Space / Video 原有收藏关系。同一内容可进入多个收藏夹；取消原业务收藏时，同步清理当前用户该内容的全部收藏夹归属。`contentType` 当前支持 `blog / forum / space / video`。
 
 个人记录 item 统一返回 `contentType / contentId / at / available` 和内容摘要字段。内容已下架、隐藏或推荐索引已失效时，`available=false`，此时不返回旧标题、封面和作者展示信息。
 
 Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；作者昵称和头像按当前页实时批量读取，避免用户修改资料后长期显示旧信息。
+
+浏览历史不新增独立表。现有 Recommend 行为事件已经记录访问行为，读取时只保留每个内容最近一次 `view / dwell`；内容失效时继续按个人记录约定返回 `available=false`。
+
+草稿聚合只负责统一读取。保存、删除和继续编辑仍走 Blog / Video 自己的接口，避免绕过各模块已有的标签、评论、Storage 和推荐索引清理逻辑。Space 当前没有草稿状态，不在聚合范围内。
 
 ## Video 视频
 

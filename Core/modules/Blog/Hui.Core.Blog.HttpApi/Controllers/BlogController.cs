@@ -44,7 +44,7 @@ public class BlogController(BlogService service) : AbpControllerBase
 
     [HttpGet("posts/{postId:guid}/comments")]
     public Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, [FromQuery] BlogCommentQuery input) =>
-        service.GetCommentsAsync(postId, input);
+        service.GetCommentsAsync(postId, input, TryGetUserId());
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/comments")]
@@ -58,6 +58,11 @@ public class BlogController(BlogService service) : AbpControllerBase
         await service.DeleteCommentAsync(id, GetUserId());
         return NoContent();
     }
+
+    [Authorize]
+    [HttpPost("comments/{id:guid}/like")]
+    public Task<ToggleBlogResultDto> ToggleCommentLikeAsync(Guid id) =>
+        service.ToggleCommentLikeAsync(id, GetUserId());
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/like")]

@@ -109,12 +109,20 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 
     public async Task DeletePostAsync(Guid id)
     {
+        var commentIds = await db.Queryable<BlogComment>()
+            .Where(x => x.PostId == id)
+            .Select(x => x.Id)
+            .ToListAsync();
         await unitOfWork.BeginAsync();
         try
         {
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == id)
                 .ExecuteCommandAsync();
+            if (commentIds.Count > 0)
+            {
+                await db.Deleteable<BlogCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
+            }
             await db.Deleteable<BlogComment>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == id).ExecuteCommandAsync();
@@ -157,6 +165,7 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<BlogCommentLike>().Where(x => ids.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<BlogComment>().Where(x => ids.Contains(x.Id)).ExecuteCommandAsync();
             await db.Updateable<BlogPost>()
                 .SetColumns(x => x.CommentCount == x.CommentCount - ids.Count)

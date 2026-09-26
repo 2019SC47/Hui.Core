@@ -490,7 +490,7 @@ function findLayout(layoutCode) {
 function mayWriteLayout(user, row) {
     if (!row) return '布局不存在或已被删除。';
     if (row.scopeType === 'P') return isLayoutAdmin(user) ? null : '仅布局管理员可维护管理员方案。';
-    return row.ownerUserId === user.userId ? null : '只能维护本人创建的布局方案。';
+    return row.ownerUserId === user.userId ? null : '只能修改自己的个人布局。';
 }
 
 function personalLayoutCount(user, body) {
@@ -671,7 +671,9 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/internal/auth/prepare' && req.method === 'POST') {
         const body = await readBody(req);
-        if (body.account !== 'hui' || body.password !== '123456') return problem(res, 401, '账号或密码不正确');
+        // hui 是布局管理员；user002 无角色、非管理员，用来验跨用户的布局可见性与越权分支
+        const loginAccounts = ['hui', 'user002'];
+        if (!loginAccounts.includes(body.account) || body.password !== '123456') return problem(res, 401, '账号或密码不正确');
         const ticket = guid();
         tickets.set(ticket, body.account);
         return send(res, 200, {
@@ -774,7 +776,10 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req);
             if (!query.menuCode) return problem(res, 400, '菜单编码不能为空。');
 
-            const mine = layouts.filter((x) => x.menuCode === query.menuCode);
+            // 与 Core 同口径：只回本人的个人方案与全部管理员方案，最近改动的排在前
+            const mine = layouts.filter((x) => x.menuCode === query.menuCode &&
+                (x.ownerUserId === user.userId || x.scopeType === 'P'))
+                .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
             return send(res, 200, {
                 isLayoutAdmin: isLayoutAdmin(user),
                 layouts: mine.map((x) => ({
@@ -788,7 +793,7 @@ const server = http.createServer(async (req, res) => {
                     .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode })),
                 columnPerms: columnPerms.filter((x) => x.menuCode === query.menuCode &&
                     (x.roleId === '*' || user.roles.indexOf(x.roleId) !== -1))
-                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
+                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, roleId: x.roleId, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
             });
         }
         if (path === '/admin/system/grid-layouts/layouts' && req.method === 'POST') {
@@ -860,6 +865,9 @@ const server = http.createServer(async (req, res) => {
             if (!row) return problem(res, 404, '布局不存在或已被删除。');
             if (row.menuCode !== body.menuCode || row.gridKey !== body.gridKey ||
                 row.sceneKey !== (body.sceneKey || 'DEFAULT')) return problem(res, 400, '布局与当前表格不匹配。');
+            if (row.scopeType === 'U' && row.ownerUserId !== user.userId) {
+                return problem(res, 403, '不能使用其他用户的个人布局。');
+            }
 
             const found = preferreds.find((x) => x.userId === user.userId && x.menuCode === row.menuCode &&
                 x.gridKey === row.gridKey && x.sceneKey === row.sceneKey);
@@ -912,9 +920,11 @@ const server = http.createServer(async (req, res) => {
             if (!scope.menuCode || !scope.gridKey) return problem(res, 400, '菜单编码与表格键不能为空。');
 
             return send(res, 200, {
-                roles: [ALL_ROLE].concat(roles.map((r) => ({ roleId: r.id, roleName: r.name }))),
+                // Core 只把启用角色交给配置弹窗，"全部"那一层固定排首位
+                roles: [ALL_ROLE].concat(roles.filter((r) => r.enabled).map((r) => ({ roleId: r.id, roleName: r.name }))),
                 perms: columnPerms.filter((x) => x.menuCode === scope.menuCode &&
                     x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey)
+                    .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, roleId: x.roleId, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
             });
         }
         if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'POST') {
@@ -922,6 +932,12 @@ const server = http.createServer(async (req, res) => {
 
             if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可维护列权限。');
             if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 400, '列权限内容不能为空。');
+            if (body.rows.some((row) => !row.roleId)) return problem(res, 400, '角色不能为空。');
+            if (body.rows.some((row) => !row.columnId)) return problem(res, 400, '列标识不能为空。');
+            // Core 只认启用角色与保留的 '*'，其余判无效
+            if (body.rows.some((row) => row.roleId !== '*' && !roles.some((r) => r.id === row.roleId && r.enabled))) {
+                return problem(res, 400, '列权限包含无效角色。');
+            }
 
             const byRole = {};
             body.rows.forEach((row) => {

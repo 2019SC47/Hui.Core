@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -40,6 +41,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillBoardNamesAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<ForumFavoriteDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -212,6 +214,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         RefAsync<int> total = 0;
         var items = await projected.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillBoardNamesAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<ForumTopicDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -246,6 +249,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         }
 
         await FillBoardNamesAsync([topic]);
+        await FillAuthorsAsync([topic]);
 
         if (userId.HasValue)
         {
@@ -691,6 +695,29 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         foreach (var topic in topics)
         {
             if (names.TryGetValue(topic.BoardId, out var name)) topic.BoardName = name;
+        }
+    }
+
+    private async Task FillAuthorsAsync<T>(List<T> topics) where T : ForumTopicDto
+    {
+        if (topics.Count == 0) return;
+        var authorIds = topics.Select(x => x.AuthorId).Distinct().ToList();
+        var authors = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => authorIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        var map = authors.ToDictionary(x => x.Id);
+        foreach (var topic in topics)
+        {
+            if (!map.TryGetValue(topic.AuthorId, out var author)) continue;
+            topic.AuthorName = author.Name;
+            topic.AuthorAvatar = author.Avatar;
         }
     }
 

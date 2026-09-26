@@ -24,6 +24,8 @@ public class VideoDto
     public string? Cover { get; set; }
     public int DurationSeconds { get; set; }
     public Guid AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public string? AuthorAvatar { get; set; }
     public Guid? CategoryId { get; set; }
     public DateTime? PublishedAt { get; set; }
     public int PlayCount { get; set; }

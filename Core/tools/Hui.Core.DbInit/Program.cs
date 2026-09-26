@@ -128,7 +128,8 @@ var upgradeScripts = new[]
     "040_forum_board_subscribe.sql",
     "041_member_account_mall_benefit.sql",
     "042_recommend_display_activity.sql",
-    "043_favorite_folder_user_replies.sql"
+    "043_favorite_folder_user_replies.sql",
+    "044_blog_comment_like.sql"
 };
 
 var historyTableExists = false;

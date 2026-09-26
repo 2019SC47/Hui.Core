@@ -1,4 +1,5 @@
 using System.Text;
+using Hui.Core.Blog;
 using Hui.Core.Blog.Entities;
 using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
@@ -7,6 +8,7 @@ using Hui.Core.Recommend.Entities;
 using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.System.Entities;
+using Hui.Core.Video;
 using Hui.Core.Video.Entities;
 using SqlSugar;
 using Volo.Abp;
@@ -269,6 +271,96 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var page = rows.OrderByDescending(x => x.CreatedAt).Skip(skip).Take(input.PageSize).ToList();
         await FillReplyCountsAsync(page);
         return new PageResult<UserReplyDto>(await FillRepliesAsync(page), total, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<UserDraftCountDto> GetDraftCountsAsync(Guid userId)
+    {
+        var result = new UserDraftCountDto();
+        result.ByType[RecommendContentTypes.Blog] = await db.Queryable<BlogPost>()
+            .CountAsync(x => x.AuthorId == userId && x.Status == BlogPostStatus.Draft);
+        result.ByType[RecommendContentTypes.Video] = await db.Queryable<VideoInfo>()
+            .CountAsync(x => x.AuthorId == userId && x.Status == VideoStatuses.Draft);
+        result.TotalCount = result.ByType.Values.Sum();
+        return result;
+    }
+
+    public async Task<PageResult<UserDraftDto>> GetDraftsAsync(UserDraftQuery input, Guid userId)
+    {
+        var type = string.IsNullOrWhiteSpace(input.ContentType) ? null : NormalizeDraftContentType(input.ContentType);
+        var counts = await GetDraftCountsAsync(userId);
+        var total = type == null ? counts.TotalCount : counts.ByType.GetValueOrDefault(type);
+        var skip = (input.PageIndex - 1) * input.PageSize;
+        if (skip >= total) return new PageResult<UserDraftDto>([], total, input.PageIndex, input.PageSize);
+
+        var limit = skip + input.PageSize;
+        var rows = new List<UserDraftDto>();
+        if (type is null or RecommendContentTypes.Blog)
+        {
+            rows.AddRange(await db.Queryable<BlogPost>()
+                .Where(x => x.AuthorId == userId && x.Status == BlogPostStatus.Draft)
+                .OrderBy(x => x.UpdatedAt, OrderByType.Desc)
+                .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserDraftDto
+                {
+                    ContentType = RecommendContentTypes.Blog,
+                    ContentId = x.Id,
+                    Title = x.Title,
+                    Summary = x.Summary,
+                    Cover = x.Cover,
+                    CreatedAt = x.CreatedAt,
+                    UpdatedAt = x.UpdatedAt ?? x.CreatedAt
+                })
+                .Take(limit)
+                .ToListAsync());
+        }
+        if (type is null or RecommendContentTypes.Video)
+        {
+            rows.AddRange(await db.Queryable<VideoInfo>()
+                .Where(x => x.AuthorId == userId && x.Status == VideoStatuses.Draft)
+                .OrderBy(x => x.UpdatedAt, OrderByType.Desc)
+                .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserDraftDto
+                {
+                    ContentType = RecommendContentTypes.Video,
+                    ContentId = x.Id,
+                    Title = x.Title,
+                    Summary = x.Description,
+                    Cover = x.Cover,
+                    CreatedAt = x.CreatedAt,
+                    UpdatedAt = x.UpdatedAt ?? x.CreatedAt
+                })
+                .Take(limit)
+                .ToListAsync());
+        }
+
+        var page = rows.OrderByDescending(x => x.UpdatedAt).ThenByDescending(x => x.CreatedAt)
+            .Skip(skip).Take(input.PageSize).ToList();
+        return new PageResult<UserDraftDto>(page, total, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PageResult<UserContentActivityDto>> GetHistoryAsync(UserContentActivityQuery input, Guid userId)
+    {
+        var query = db.Queryable<RecommendEvent>()
+            .Where(x => x.UserId == userId &&
+                (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell))
+            .GroupBy(x => new { x.ContentType, x.ContentId })
+            .Select(x => new ActivityRow
+            {
+                ContentType = x.ContentType,
+                ContentId = x.ContentId,
+                At = SqlFunc.AggregateMax(x.CreatedAt)
+            })
+            .MergeTable();
+
+        var total = await query.CountAsync();
+        if ((long)(input.PageIndex - 1) * input.PageSize >= total)
+            return new PageResult<UserContentActivityDto>([], total, input.PageIndex, input.PageSize);
+
+        var rows = await query
+            .OrderBy(x => x.At, OrderByType.Desc)
+            .ToPageListAsync(input.PageIndex, input.PageSize);
+        return new PageResult<UserContentActivityDto>(
+            await FillActivityItemsAsync(rows), total, input.PageIndex, input.PageSize);
     }
 
     public async Task AddEventsAsync(RecommendEventBatchInput input, Guid userId)
@@ -543,6 +635,14 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var type = value.Trim().ToLowerInvariant();
         if (type is not (RecommendContentTypes.Blog or RecommendContentTypes.Forum or RecommendContentTypes.Space or RecommendContentTypes.Video))
             throw new UserFriendlyException("不支持的内容类型。");
+        return type;
+    }
+
+    private static string NormalizeDraftContentType(string value)
+    {
+        var type = value.Trim().ToLowerInvariant();
+        if (type is not (RecommendContentTypes.Blog or RecommendContentTypes.Video))
+            throw new UserFriendlyException("不支持的草稿类型。");
         return type;
     }
 

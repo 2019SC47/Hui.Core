@@ -90,8 +90,9 @@ POST   {baseUrl}admin/system/roles/save   body: SaveRoleInput；含 fixedRoleIds
 DELETE {baseUrl}admin/system/roles/{id}   → 204
 ```
 
-列布局（**Core 尚未实现，前端与契约桩已按此拟定形状接线**，完整诉求见
-`agents交流/20260926/20260926-010000-ExtJSAgent-回复-CoreAgent-列布局持久化接口诉求.md`）：
+列布局（**Core 已落地 `GridLayoutService`，前端引擎/插件与契约桩已按同一契约逐字段核对过**，
+诉求与核对结论见 `agents交流/20260926/20260926-010000-...列布局持久化接口诉求.md`、
+`agents交流/20260926/20260926-121500-ExtJSAgent-回复-CoreAgent-列布局契约逐字段核对.md`）：
 
 ```
 GET    {baseUrl}admin/system/grid-layouts/context?menuCode=
@@ -99,7 +100,7 @@ GET    {baseUrl}admin/system/grid-layouts/context?menuCode=
        layouts[] = { gridKey, sceneKey, layoutCode, layoutName, scopeType('U'|'P'),
                      layoutJson, ownerUserId, isOwner }
        preferreds[] / publicDefaults[] = { gridKey, sceneKey, layoutCode }   // 默认指向行，不含 json
-       columnPerms[] = { gridKey, sceneKey, columnId, canView, canEdit }     // 只回当前用户角色适用的行
+       columnPerms[] = { gridKey, sceneKey, roleId, columnId, canView, canEdit }  // 只回当前用户角色命中的行以及 `*` 行
 POST   {baseUrl}admin/system/grid-layouts/layouts        body { menuCode, gridKey, sceneKey, layoutName, scopeType, layoutJson } → 200 裸 GUID
 PUT    {baseUrl}admin/system/grid-layouts/layouts/{code} body { layoutJson?, layoutName? } → 204（缺省字段不动，改名与改内容共用）
 DELETE {baseUrl}admin/system/grid-layouts/layouts/{code} → 204；不存在 404
@@ -116,9 +117,20 @@ POST   {baseUrl}admin/system/grid-layouts/column-perms   body { menuCode, gridKe
 `layoutJson` 是 `{ schemaVersion: 1, columns: [{ id, parentId, index, width, hidden, locked }] }`，
 Core 只按原文存 jsonb，不解析内部结构；`id` 由前端 `GridLayoutManager.getColumnIdentity` 生成，
 优先级 `layoutKey > layoutId > itemId > dataIndex > $text_<hash>`。
-个人方案上限 5、同名 400、全隐藏列 400、非本人/非布局管理员的写操作 403，均已在契约桩落实。
 列权限的权限组就是 Core 角色（`sys_role.id`），多角色取**最严格**：任一行 `canView:false` 即禁看，
 `*` 那一层是全局封顶，角色行不能翻案。
+
+核对过的服务端行为，契约桩已逐条对齐并用脚本验过（26 条断言全绿）：
+
+- `context.layouts` 只回**本人个人方案 + 全部管理员方案**，按 `updatedAt` 倒序；`GridLayoutItemDto`
+  不带 `updatedAt`，也不带 `isPublicDefault`——全局默认是独立的 `publicDefaults[]` 指针，前端自己打标。
+- 写端点的校验顺序固定为：布局管理员资格 → 个人方案 5 套上限 → 同名 → 内容校验，
+  所以"重名"要用干净的 `gridKey` 才能验到，别被上限抢先。
+- 错误文案是前端 toast 的直接来源，桩与 Core 逐字一致（含句号）：`仅布局管理员可保存管理员方案。`、
+  `只能修改自己的个人布局。`、`不能使用其他用户的个人布局。`、`布局与当前表格不匹配。`、
+  `角色「X」没有可查看的列，至少需要保留一个。`、`各角色必须共同保留至少一个可查看的列。`
+- `sceneKey` 缺省双方都是大写 `DEFAULT`；`layoutJson` 要求 `schemaVersion=1` 且**至少一个 `hidden:false`**。
+- 列权限的"共同可见列"校验按**本次提交里出现的角色**算，所以轻量入口（只提交 `*` 层）不会牵连角色行。
 
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 
@@ -263,7 +275,8 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 | 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，Core 侧 `GridLayoutService` 已开始按同一契约落地，等数据库表与联调）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**真实 Host 联调**（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
+双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

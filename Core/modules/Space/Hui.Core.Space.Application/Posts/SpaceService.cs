@@ -6,6 +6,7 @@ using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
+using Hui.Core.System.Entities;
 using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -46,6 +47,7 @@ public sealed class SpaceService(
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillImagesAsync(items);
+        await FillAuthorsAsync(items);
         return new PageResult<SpacePostDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -78,6 +80,7 @@ public sealed class SpaceService(
         }
 
         post.Images = await GetImagesAsync(id);
+        await FillAuthorsAsync([post]);
         if (viewerId.HasValue)
         {
             post.Liked = await db.Queryable<SpaceLike>()
@@ -430,6 +433,30 @@ public sealed class SpaceService(
             {
                 post.Images = urls;
             }
+        }
+    }
+
+    private async Task FillAuthorsAsync<T>(IReadOnlyCollection<T> posts) where T : SpacePostDto
+    {
+        var userIds = posts.Select(x => x.UserId).Distinct().ToList();
+        if (userIds.Count == 0) return;
+
+        var authors = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        var map = authors.ToDictionary(x => x.Id);
+        foreach (var post in posts)
+        {
+            if (!map.TryGetValue(post.UserId, out var author)) continue;
+            post.AuthorName = author.Name;
+            post.AuthorAvatar = author.Avatar;
         }
     }
 

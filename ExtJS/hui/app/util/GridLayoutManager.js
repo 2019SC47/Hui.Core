@@ -1604,7 +1604,8 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({ url: 'admin/system/users?pageIndex=1&pageSize=1000' }).then(function (page) {
             var map = {};
             Ext.Array.each(page.items || [], function (user) {
-                map[user.id] = user.name || user.account;
+                // Core 的 UserDto.Name 来自 SUserInfo 左连接，可以整列为空，退化到登录名而不是亮 GUID
+                map[user.id] = user.name || user.nickname || user.loginName || user.account;
             });
             me.ownerNames = map;
             callback(map);
@@ -1627,9 +1628,6 @@ Ext.define('Hui.util.GridLayoutManager', {
             if (button !== 'yes') {
                 return;
             }
-            Ext.Array.each(selected, function (layoutCode) {
-                me.clearDeletedLayoutContext(context, layoutCode);
-            });
             me.runOps(Ext.Array.map(selected, function (layoutCode) {
                 return { url: 'admin/system/grid-layouts/layouts/' + layoutCode, method: 'DELETE' };
             }), function (error) {
@@ -1637,6 +1635,10 @@ Ext.define('Hui.util.GridLayoutManager', {
                     Ext.Msg.alert('提示', error.title || 'Grid布局删除失败');
                     return;
                 }
+                // 本地回落要等删除真的成功，否则 403/404 后表格显示的是不存在的方案
+                Ext.Array.each(selected, function (layoutCode) {
+                    me.clearDeletedLayoutContext(context, layoutCode);
+                });
                 me.invalidateContext(context.menuCode);
                 Ext.toast('布局已删除');
                 callback();
@@ -1705,6 +1707,8 @@ Ext.define('Hui.util.GridLayoutManager', {
             context.publicDefaultLayoutCode = null;
             context.baseSignature = null;
             context.layoutAppliedOnce = false;
+            // 管理员身份随上下文下发，作用域换了就不能沿用上一次的结果（context 请求失败时也不该保留旧判定）
+            context.isLayoutAdmin = false;
             //作用域已换，在途的旧场景 apply 回调必须作废，否则它会拿新 context 继续跑完整个应用流程
             context.requestToken++;
             this.buildPermMaps(context, []);
@@ -2417,7 +2421,8 @@ Ext.define('Hui.util.GridLayoutManager', {
                                     roleId: me.allRoleId,
                                     columnId: leaf.columnId,
                                     canView: !!viewRecord.get(leaf.field),
-                                    canEdit: true
+                                    // 这个入口只维护可见性，编辑权沿用全局层既有配置，否则一次保存会静默解开全部编辑禁止
+                                    canEdit: allRules[leaf.columnId] ? allRules[leaf.columnId].canEdit !== false : true
                                 };
                             }), function (row) {
                                 return !!row;

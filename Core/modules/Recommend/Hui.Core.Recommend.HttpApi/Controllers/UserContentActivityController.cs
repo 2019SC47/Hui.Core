@@ -64,6 +64,17 @@ public class UserContentActivityController(RecommendService service) : AbpContro
     [HttpGet("replies/counts")]
     public Task<UserReplyCountDto> GetReplyCountsAsync() => service.GetReplyCountsAsync(GetUserId());
 
+    [HttpGet("history")]
+    public Task<PageResult<UserContentActivityDto>> GetHistoryAsync([FromQuery] UserContentActivityQuery input) =>
+        service.GetHistoryAsync(input, GetUserId());
+
+    [HttpGet("drafts")]
+    public Task<PageResult<UserDraftDto>> GetDraftsAsync([FromQuery] UserDraftQuery input) =>
+        service.GetDraftsAsync(input, GetUserId());
+
+    [HttpGet("drafts/counts")]
+    public Task<UserDraftCountDto> GetDraftCountsAsync() => service.GetDraftCountsAsync(GetUserId());
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

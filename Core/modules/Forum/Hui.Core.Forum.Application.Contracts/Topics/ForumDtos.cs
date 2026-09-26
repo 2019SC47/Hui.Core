@@ -44,6 +44,8 @@ public class ForumTopicDto
     public Guid BoardId { get; set; }
     public string BoardName { get; set; } = string.Empty;
     public Guid AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public string? AuthorAvatar { get; set; }
     public string Title { get; set; } = string.Empty;
     public short Status { get; set; }
     public bool IsTop { get; set; }

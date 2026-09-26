@@ -273,6 +273,115 @@ public sealed class ChatService(
         }
     }
 
+    public async Task<int> AddMembersAsync(Guid sessionId, IReadOnlyCollection<Guid> targetUserIds, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type == ChatSessionTypes.Private)
+        {
+            throw new UserFriendlyException("私聊不能增加成员。");
+        }
+        await EnsureOwnerAsync(session, userId);
+
+        var ids = targetUserIds.Where(x => x != Guid.Empty && x != userId).Distinct().ToList();
+        if (ids.Count == 0) return 0;
+        if (session.MemberCount + ids.Count > 200)
+        {
+            throw new UserFriendlyException("第一版单个群聊/聊天室最多 200 人。");
+        }
+
+        var validUserIds = await db.Queryable<SUser>()
+            .Where(x => ids.Contains(x.Id) && x.State == 1)
+            .Select(x => x.Id)
+            .ToListAsync();
+        if (validUserIds.Count != ids.Count)
+        {
+            throw new UserFriendlyException("邀请列表中存在无效或已禁用用户。");
+        }
+
+        var existingIds = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId && ids.Contains(x.UserId))
+            .Select(x => x.UserId)
+            .ToListAsync();
+        var existingSet = existingIds.ToHashSet();
+        var addIds = ids.Where(x => !existingSet.Contains(x)).ToList();
+        if (addIds.Count == 0) return 0;
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(addIds.Select(id => new ChatMember
+            {
+                SessionId = sessionId,
+                UserId = id,
+                JoinedAt = now
+            }).ToList()).ExecuteCommandAsync();
+            await db.Updateable<ChatSession>()
+                .SetColumns(x => x.MemberCount == x.MemberCount + addIds.Count)
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return addIds.Count;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task RemoveMemberAsync(Guid sessionId, Guid targetUserId, Guid userId)
+    {
+        var session = await GetSessionAsync(sessionId);
+        if (session.Type == ChatSessionTypes.Private)
+        {
+            throw new UserFriendlyException("私聊不能移除成员。");
+        }
+        await EnsureOwnerAsync(session, userId);
+        if (targetUserId == session.OwnerId)
+        {
+            throw new UserFriendlyException("不能移除群主/聊天室创建人。");
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var affected = await db.Deleteable<ChatMember>()
+                .Where(x => x.SessionId == sessionId && x.UserId == targetUserId)
+                .ExecuteCommandAsync();
+            if (affected > 0)
+            {
+                await db.Updateable<ChatSession>()
+                    .SetColumns(x => x.MemberCount == x.MemberCount - 1)
+                    .Where(x => x.Id == sessionId)
+                    .ExecuteCommandAsync();
+            }
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task UpdateMyNicknameAsync(Guid sessionId, string? nickname, Guid userId)
+    {
+        var normalized = string.IsNullOrWhiteSpace(nickname) ? null : nickname.Trim();
+        if (normalized?.Length > 100)
+        {
+            throw new UserFriendlyException("群昵称最多 100 个字符。");
+        }
+        var affected = await db.Updateable<ChatMember>()
+            .SetColumns(x => new ChatMember { Nickname = normalized })
+            .Where(x => x.SessionId == sessionId && x.UserId == userId)
+            .ExecuteCommandAsync();
+        if (affected == 0)
+        {
+            throw new UserFriendlyException("你不是该会话成员。");
+        }
+    }
+
     public async Task JoinRoomAsync(Guid sessionId, Guid userId)
     {
         var session = await GetSessionAsync(sessionId);

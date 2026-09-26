@@ -45,6 +45,21 @@ public class ChatController(ChatService service) : AbpControllerBase
     [HttpPost("sessions/{sessionId:guid}/members")]
     public Task AddMemberAsync(Guid sessionId, AddChatMemberInput input) => service.AddMemberAsync(sessionId, input.UserId, GetUserId());
 
+    [HttpPost("sessions/{sessionId:guid}/members/batch")]
+    public Task<int> AddMembersAsync(Guid sessionId, AddChatMembersInput input) =>
+        service.AddMembersAsync(sessionId, input.UserIds, GetUserId());
+
+    [HttpDelete("sessions/{sessionId:guid}/members/{userId:guid}")]
+    public async Task<IActionResult> RemoveMemberAsync(Guid sessionId, Guid userId)
+    {
+        await service.RemoveMemberAsync(sessionId, userId, GetUserId());
+        return NoContent();
+    }
+
+    [HttpPut("sessions/{sessionId:guid}/members/me/nickname")]
+    public Task UpdateMyNicknameAsync(Guid sessionId, UpdateChatMemberNicknameInput input) =>
+        service.UpdateMyNicknameAsync(sessionId, input.Nickname, GetUserId());
+
     [HttpPost("rooms/{sessionId:guid}/join")]
     public Task JoinRoomAsync(Guid sessionId) => service.JoinRoomAsync(sessionId, GetUserId());
 

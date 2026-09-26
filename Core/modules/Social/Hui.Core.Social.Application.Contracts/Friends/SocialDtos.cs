@@ -27,10 +27,27 @@ public sealed class FollowUserDto
     public string? Nickname { get; set; }
     public string? Avatar { get; set; }
     public DateTime FollowedAt { get; set; }
+    public bool? IsFollowing { get; set; }
+    public bool? IsFollowedBy { get; set; }
 }
 
 public sealed class FollowUserQuery : PageRequest
 {
+}
+
+public sealed class FriendPageQuery : PageRequest
+{
+    public Guid? GroupId { get; set; }
+}
+
+public sealed class BlockPageQuery : PageRequest
+{
+}
+
+public sealed class FriendStateDto
+{
+    public Guid UserId { get; set; }
+    public bool IsFriend { get; set; }
 }
 
 public sealed class FollowStatsDto
@@ -91,7 +108,7 @@ public sealed class SaveContactGroupInput
 {
     public Guid? Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public int Sort { get; set; }
+    public int? Sort { get; set; }
 }
 
 public sealed class BlockedUserDto

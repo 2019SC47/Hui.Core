@@ -42,6 +42,19 @@ function ensureAudio(): HTMLAudioElement {
         usePlayerStore().currentTime = audio.currentTime;
       }
     });
+    // 真实音频元数据优先于接口给的时长，进度条按实际音频长度计算
+    audio.addEventListener('loadedmetadata', () => {
+      const store = usePlayerStore();
+      if (
+        audio &&
+        store.currentTrack &&
+        audio.getAttribute('src') === store.currentTrack.url &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 0
+      ) {
+        store.currentTrack.duration = Math.round(audio.duration);
+      }
+    });
     audio.addEventListener('ended', () => usePlayerStore().next());
   }
   return audio;

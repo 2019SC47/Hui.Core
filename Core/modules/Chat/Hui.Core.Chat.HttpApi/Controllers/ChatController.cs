@@ -28,6 +28,20 @@ public class ChatController(ChatService service) : AbpControllerBase
     [HttpGet("sessions/{sessionId:guid}/members")]
     public Task<List<ChatMemberDto>> GetMembersAsync(Guid sessionId) => service.GetMembersAsync(sessionId, GetUserId());
 
+    [HttpGet("sessions/{sessionId:guid}/settings")]
+    public Task<ChatSessionSettingsDto> GetSettingsAsync(Guid sessionId) => service.GetSettingsAsync(sessionId, GetUserId());
+
+    [HttpPut("sessions/{sessionId:guid}/settings")]
+    public Task UpdateSettingsAsync(Guid sessionId, UpdateChatSessionSettingsInput input) =>
+        service.UpdateSettingsAsync(sessionId, input, GetUserId());
+
+    [HttpDelete("sessions/{sessionId:guid}")]
+    public async Task<IActionResult> HideSessionAsync(Guid sessionId)
+    {
+        await service.HideSessionAsync(sessionId, GetUserId());
+        return NoContent();
+    }
+
     [HttpPost("sessions/{sessionId:guid}/members")]
     public Task AddMemberAsync(Guid sessionId, AddChatMemberInput input) => service.AddMemberAsync(sessionId, input.UserId, GetUserId());
 

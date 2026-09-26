@@ -13,6 +13,8 @@ public sealed class NotificationDto
 {
     public Guid Id { get; set; }
     public Guid? ActorUserId { get; set; }
+    public string? ActorNickname { get; set; }
+    public string? ActorAvatar { get; set; }
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Content { get; set; }
@@ -21,6 +23,12 @@ public sealed class NotificationDto
     public bool IsRead { get; set; }
     public DateTime? ReadAt { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public sealed class NotificationUnreadSummaryDto
+{
+    public int Total { get; set; }
+    public Dictionary<string, int> ByType { get; set; } = [];
 }
 
 public sealed class CreateNotificationInput

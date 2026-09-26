@@ -18,6 +18,9 @@ public class NotificationController(NotificationService service) : AbpController
     [HttpGet("unread-count")]
     public Task<int> GetUnreadCountAsync() => service.GetUnreadCountAsync(GetUserId());
 
+    [HttpGet("unread-summary")]
+    public Task<NotificationUnreadSummaryDto> GetUnreadSummaryAsync() => service.GetUnreadSummaryAsync(GetUserId());
+
     [HttpPost("{id:guid}/read")]
     public async Task<IActionResult> MarkReadAsync(Guid id)
     {
@@ -29,6 +32,20 @@ public class NotificationController(NotificationService service) : AbpController
     public async Task<IActionResult> MarkAllReadAsync()
     {
         await service.MarkAllReadAsync(GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid id)
+    {
+        await service.DeleteAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("read")]
+    public async Task<IActionResult> ClearReadAsync()
+    {
+        await service.ClearReadAsync(GetUserId());
         return NoContent();
     }
 

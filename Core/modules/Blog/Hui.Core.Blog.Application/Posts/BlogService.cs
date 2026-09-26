@@ -91,27 +91,43 @@ public sealed class BlogService(
                 x.Title.Contains(input.Keyword!) || x.Summary!.Contains(input.Keyword!))
             .WhereIF(input.AuthorId.HasValue, x => x.AuthorId == input.AuthorId)
             .WhereIF(input.TagId.HasValue, x => SqlFunc.Subqueryable<BlogPostTag>()
-                .Where(t => t.PostId == x.Id && t.TagId == input.TagId!.Value).Any())
-            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
-            .Select(x => new BlogPostDto
-            {
-                Id = x.Id,
-                AuthorId = x.AuthorId,
-                Title = x.Title,
-                Summary = x.Summary,
-                Cover = x.Cover,
-                Status = x.Status,
-                PublishedAt = x.PublishedAt,
-                ViewCount = x.ViewCount,
-                CommentCount = x.CommentCount,
-                LikeCount = x.LikeCount,
-                FavoriteCount = x.FavoriteCount,
-                CreatedAt = x.CreatedAt,
-                UpdatedAt = x.UpdatedAt
-            });
+                .Where(t => t.PostId == x.Id && t.TagId == input.TagId!.Value).Any());
+
+        switch (input.SortBy?.Trim().ToLowerInvariant())
+        {
+            case "hot":
+                query = query.OrderBy(x => x.LikeCount, OrderByType.Desc)
+                    .OrderBy(x => x.CommentCount, OrderByType.Desc)
+                    .OrderBy(x => x.PublishedAt, OrderByType.Desc);
+                break;
+            case "mostviewed":
+                query = query.OrderBy(x => x.ViewCount, OrderByType.Desc)
+                    .OrderBy(x => x.PublishedAt, OrderByType.Desc);
+                break;
+            default:
+                query = query.OrderBy(x => x.PublishedAt, OrderByType.Desc);
+                break;
+        }
+
+        var projection = query.Select(x => new BlogPostDto
+        {
+            Id = x.Id,
+            AuthorId = x.AuthorId,
+            Title = x.Title,
+            Summary = x.Summary,
+            Cover = x.Cover,
+            Status = x.Status,
+            PublishedAt = x.PublishedAt,
+            ViewCount = x.ViewCount,
+            CommentCount = x.CommentCount,
+            LikeCount = x.LikeCount,
+            FavoriteCount = x.FavoriteCount,
+            CreatedAt = x.CreatedAt,
+            UpdatedAt = x.UpdatedAt
+        });
 
         RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var items = await projection.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillTagsAsync(items);
         return new PageResult<BlogPostDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
@@ -277,28 +293,46 @@ public sealed class BlogService(
 
     public async Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, BlogCommentQuery input)
     {
-        if (!await db.Queryable<BlogPost>().AnyAsync(x => x.Id == postId && x.Status == BlogPostStatus.Published))
+        var post = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == postId && x.Status == BlogPostStatus.Published)
+            .Select(x => new { x.AuthorId })
+            .FirstAsync();
+        if (post == null)
         {
             return new PageResult<BlogCommentDto>([], 0, input.PageIndex, input.PageSize);
         }
 
         var query = db.Queryable<BlogComment>()
             .Where(x => x.PostId == postId)
-            .OrderBy(x => x.CreatedAt)
-            .OrderBy(x => x.Id)
-            .Select(x => new BlogCommentDto
-            {
-                Id = x.Id,
-                PostId = x.PostId,
-                UserId = x.UserId,
-                ParentId = x.ParentId,
-                ReplyUserId = x.ReplyUserId,
-                Content = x.Content,
-                CreatedAt = x.CreatedAt
-            });
+            .WhereIF(input.ParentId.HasValue, x => x.ParentId == input.ParentId)
+            .WhereIF(input.RootOnly, x => x.ParentId == null)
+            .WhereIF(input.AuthorOnly, x => x.UserId == post.AuthorId);
+
+        if (string.Equals(input.SortBy, "newest", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .OrderBy(x => x.Id, OrderByType.Desc);
+        }
+        else
+        {
+            query = query.OrderBy(x => x.CreatedAt)
+                .OrderBy(x => x.Id);
+        }
+
+        var projection = query.Select(x => new BlogCommentDto
+        {
+            Id = x.Id,
+            PostId = x.PostId,
+            UserId = x.UserId,
+            ParentId = x.ParentId,
+            ReplyUserId = x.ReplyUserId,
+            Content = x.Content,
+            ReplyCount = SqlFunc.Subqueryable<BlogComment>().Where(reply => reply.ParentId == x.Id).Count(),
+            CreatedAt = x.CreatedAt
+        });
 
         RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var items = await projection.ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<BlogCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

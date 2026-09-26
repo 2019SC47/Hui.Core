@@ -32,11 +32,50 @@ public sealed class NotificationService(ISqlSugarClient db) : ITransientDependen
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var actorIds = items
+            .Where(x => x.ActorUserId.HasValue)
+            .Select(x => x.ActorUserId!.Value)
+            .Distinct()
+            .ToList();
+        if (actorIds.Count > 0)
+        {
+            var actors = await db.Queryable<SUser>()
+                .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+                .Where((user, info) => actorIds.Contains(user.Id))
+                .Select((user, info) => new
+                {
+                    user.Id,
+                    Nickname = info.Nickname ?? info.Name ?? user.Account,
+                    info.Avatar
+                })
+                .ToListAsync();
+            var actorMap = actors.ToDictionary(x => x.Id);
+            foreach (var item in items)
+            {
+                if (!item.ActorUserId.HasValue || !actorMap.TryGetValue(item.ActorUserId.Value, out var actor)) continue;
+                item.ActorNickname = actor.Nickname;
+                item.ActorAvatar = actor.Avatar;
+            }
+        }
         return new PageResult<NotificationDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
     public Task<int> GetUnreadCountAsync(Guid userId) =>
         db.Queryable<SNotification>().Where(x => x.UserId == userId && !x.IsRead).CountAsync();
+
+    public async Task<NotificationUnreadSummaryDto> GetUnreadSummaryAsync(Guid userId)
+    {
+        var rows = await db.Queryable<SNotification>()
+            .Where(x => x.UserId == userId && !x.IsRead)
+            .GroupBy(x => x.Type)
+            .Select(x => new { Type = x.Type, Count = SqlFunc.AggregateCount(x.Id) })
+            .ToListAsync();
+        return new NotificationUnreadSummaryDto
+        {
+            Total = rows.Sum(x => x.Count),
+            ByType = rows.ToDictionary(x => x.Type, x => x.Count)
+        };
+    }
 
     public async Task MarkReadAsync(Guid id, Guid userId)
     {
@@ -55,6 +94,14 @@ public sealed class NotificationService(ISqlSugarClient db) : ITransientDependen
             .Where(x => x.UserId == userId && !x.IsRead)
             .ExecuteCommandAsync();
     }
+
+    public Task DeleteAsync(Guid id, Guid userId) => db.Deleteable<SNotification>()
+        .Where(x => x.Id == id && x.UserId == userId)
+        .ExecuteCommandAsync();
+
+    public Task ClearReadAsync(Guid userId) => db.Deleteable<SNotification>()
+        .Where(x => x.UserId == userId && x.IsRead)
+        .ExecuteCommandAsync();
 
     public async Task<Guid?> CreateAsync(CreateNotificationInput input)
     {

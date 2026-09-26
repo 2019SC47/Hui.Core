@@ -66,7 +66,8 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
                 Nickname = info.Nickname ?? info.Name ?? user.Account,
                 Avatar = info.Avatar,
                 Gender = info.Gender,
-                Bio = info.Bio
+                Bio = info.Bio,
+                CreatedAt = user.CreatedAt
             })
             .FirstAsync();
 

@@ -1,21 +1,38 @@
-/** Podcast 播客单集与专辑；Core 暂无 Podcast 模块，字段对齐 Web 端 mock 契约，接口落地后替换数据源 */
+/** 对齐 Core/modules/Podcast 用户端 DTO（api/v1/podcasts，见 PodcastDtos.cs） */
 
-export interface PodcastEpisode {
-  id: number;
-  title: string;
-  /** mm:ss */
-  duration: string;
-  publishDate: string;
-  playCount: number;
+export interface PodcastQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  categoryId?: string;
+  keyword?: string;
 }
 
-export interface PodcastItem {
-  id: number;
+export interface PodcastDto {
+  id: string;
   title: string;
+  authorId: string;
   author: string;
-  cover: string;
-  desc: string;
-  categoryId: string;
+  cover: string | null;
+  description: string | null;
+  categoryId: string | null;
   episodeCount: number;
-  updatedAt: string;
+  subscribeCount: number;
+  subscribed: boolean;
+  updatedAt: string | null;
+}
+
+export interface PodcastDetailDto extends PodcastDto {
+  publishedAt: string | null;
+}
+
+export interface PodcastEpisodeDto {
+  id: string;
+  podcastId: string;
+  title: string;
+  description: string | null;
+  durationSeconds: number;
+  audioUrl: string;
+  publishDate: string | null;
+  playCount: number;
+  sort: number;
 }

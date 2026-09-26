@@ -17,6 +17,13 @@ public class SocialController(SocialService service) : AbpControllerBase
     [HttpGet("friends")]
     public Task<List<FriendDto>> GetFriendsAsync(Guid? groupId) => service.GetFriendsAsync(GetUserId(), groupId);
 
+    [HttpGet("friends/page")]
+    public Task<PageResult<FriendDto>> GetFriendsPageAsync([FromQuery] FriendPageQuery input) =>
+        service.GetFriendsPageAsync(GetUserId(), input);
+
+    [HttpGet("friends/{userId:guid}/state")]
+    public Task<FriendStateDto> GetFriendStateAsync(Guid userId) => service.GetFriendStateAsync(userId, GetUserId());
+
     [HttpPut("friends/{friendId:guid}")]
     public Task UpdateFriendAsync(Guid friendId, UpdateFriendInput input) => service.UpdateFriendAsync(friendId, input, GetUserId());
 
@@ -58,6 +65,10 @@ public class SocialController(SocialService service) : AbpControllerBase
     [HttpGet("blocks")]
     public Task<List<BlockedUserDto>> GetBlocksAsync() => service.GetBlocksAsync(GetUserId());
 
+    [HttpGet("blocks/page")]
+    public Task<PageResult<BlockedUserDto>> GetBlocksPageAsync([FromQuery] BlockPageQuery input) =>
+        service.GetBlocksPageAsync(GetUserId(), input);
+
     [HttpPost("blocks/{userId:guid}")]
     public Task BlockAsync(Guid userId) => service.BlockAsync(userId, GetUserId());
 
@@ -80,11 +91,11 @@ public class SocialController(SocialService service) : AbpControllerBase
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/following")]
-    public Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowingAsync(userId, input);
+    public Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowingAsync(userId, input, TryGetUserId());
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/followers")]
-    public Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowersAsync(userId, input);
+    public Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, [FromQuery] FollowUserQuery input) => service.GetFollowersAsync(userId, input, TryGetUserId());
 
     [AllowAnonymous]
     [HttpGet("users/{userId:guid}/follow-stats")]
@@ -95,7 +106,12 @@ public class SocialController(SocialService service) : AbpControllerBase
 
     private Guid GetUserId()
     {
+        return TryGetUserId() ?? throw new UnauthorizedAccessException();
+    }
+
+    private Guid? TryGetUserId()
+    {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
-        return Guid.TryParse(value, out var userId) ? userId : throw new UnauthorizedAccessException();
+        return Guid.TryParse(value, out var userId) ? userId : null;
     }
 }

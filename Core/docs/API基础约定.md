@@ -149,6 +149,8 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 
 `PUT /api/v1/profile` 仍采用整行覆盖语义。客户端未编辑的字段需要回填原值。
 
+`GET /api/v1/users/{userId}/profile` 匿名可读取公开资料，返回账号、昵称、头像、性别、简介和账号创建时间。成长等级属于 Member 模块，不塞进 System 公共资料 DTO。
+
 - `gender`：`null` 未设置、`1` 男、`2` 女。
 - `name / nickname`：最多 100 字符。
 - `avatar / bio`：最多 500 字符。
@@ -234,6 +236,42 @@ Podcast 使用“专辑 + 单集”模型。专辑不直接保存音频地址，
 
 播客封面和单集音频继续复用 Storage，并分别维护 `file_relation(podcast)`、`file_relation(podcast-episode)`。第一版不做 RSS 抓取、音频转码和付费内容。
 
+## Mall 商城
+
+Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车、收藏、收货地址、普通订单和预售订单。
+
+用户端：
+
+- `GET /api/v1/mall/categories`：商城分类。
+- `GET /api/v1/mall/ips`：IP 专区。
+- `GET /api/v1/mall/products`：商品分页，可按分类、IP、关键词、推荐筛选。
+- `GET /api/v1/mall/products/{id}`：商品详情与 SKU。
+- `GET / POST / DELETE /api/v1/mall/cart`：购物车查询、保存和删除。
+- `POST /api/v1/mall/products/{id}/favorite`、`GET /api/v1/mall/favorites`：收藏切换与收藏列表。
+- `GET / POST / DELETE /api/v1/mall/addresses`：收货地址。
+- `POST /api/v1/mall/orders`：创建订单并锁定库存。
+- `GET /api/v1/mall/orders`、`GET /api/v1/mall/orders/{id}`：我的订单。
+- `POST /api/v1/mall/orders/{id}/cancel`：取消待付款订单并释放库存。
+- `POST /api/v1/mall/orders/{id}/complete`：确认收货。
+
+管理端：
+
+- `/api/v1/admin/mall/categories`：分类维护。
+- `/api/v1/admin/mall/ips`：IP 专区维护。
+- `/api/v1/admin/mall/products`：商品维护。
+- `/api/v1/admin/mall/skus`：SKU、价格、库存、预售配置。
+- `/api/v1/admin/mall/orders`：订单查询与详情。
+- `POST /api/v1/admin/mall/orders/{id}/payments/confirm`：第一版人工确认支付，后续支付渠道仍写入 `mall_payment`。
+- `POST /api/v1/admin/mall/orders/{id}/ship`：发货并记录物流。
+
+商品销售类型只保留普通和预售。预售 SKU 保存定金、尾款和尾款时间窗口。订单商品保存名称、规格、图片和价格快照，历史订单不依赖当前商品资料。
+
+管理端：
+
+- `GET /api/v1/admin/podcast/podcasts`：分页治理专辑。
+- `PUT /api/v1/admin/podcast/podcasts/{id}/status`：`draft / published / offline`。
+- `DELETE /api/v1/admin/podcast/podcasts/{id}`：删除专辑、单集、订阅和对应 Storage 业务关联。
+
 ## Storage 业务关联
 
 头像、博客封面、动态图片保存时由对应业务服务自动维护 `file_relation`：
@@ -260,15 +298,29 @@ Podcast 使用“专辑 + 单集”模型。专辑不直接保存音频地址，
 
 客户端不要直接把私有 Storage 地址作为 `<img src>` 或下载链接。Web / H5 应带 Bearer Token 拉取 Blob 后展示或下载。
 
+## Chat 会话设置与消息检索
+
+- `GET /api/v1/chat/sessions/{id}/settings`：当前用户的置顶 / 免打扰设置。
+- `PUT /api/v1/chat/sessions/{id}/settings`：覆盖保存 `isTop / isMuted`。
+- `DELETE /api/v1/chat/sessions/{id}`：只从当前用户会话列表隐藏，不等于退出群聊；收到新消息时自动重新出现。
+- `GET /api/v1/chat/sessions/{id}/messages` 支持 `messageType / from / to` 可选过滤。
+
+会话列表返回 `isTop / isMuted`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto.senderName / senderAvatar` 由服务端填充，可直接使用。
+
 ## 通知
 
 站内通知第一版：
 
 - `GET /api/v1/notifications`：分页查询当前用户通知，可按 `isRead / type` 过滤。
 - `GET /api/v1/notifications/unread-count`：未读数。
+- `GET /api/v1/notifications/unread-summary`：返回总未读数与按通知类型分组的未读数。
 - `POST /api/v1/notifications/{id}/read`：单条已读。
 - `POST /api/v1/notifications/read-all`：全部已读。
+- `DELETE /api/v1/notifications/{id}`：删除自己的单条通知。
+- `DELETE /api/v1/notifications/read`：清理自己的全部已读通知。
 - `POST /api/v1/admin/system/notifications`：管理端发送系统通知；`userId` 为空时发给全部启用用户。
+
+通知列表直接返回 `actorNickname / actorAvatar`，客户端无需再为每页触发人批量查用户。
 
 当前自动产生通知的动作：好友申请、好友申请通过、关注、Blog 评论/回复/点赞、Forum 回复/点赞、Space 评论/回复/点赞。
 

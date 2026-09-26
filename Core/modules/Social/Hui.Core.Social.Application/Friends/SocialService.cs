@@ -69,6 +69,39 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             .ToListAsync();
     }
 
+    public async Task<PageResult<FriendDto>> GetFriendsPageAsync(Guid userId, FriendPageQuery input)
+    {
+        var query = db.Queryable<SocialFriend>()
+            .InnerJoin<SUser>((friend, user) => friend.FriendId == user.Id)
+            .LeftJoin<SUserInfo>((friend, user, info) => user.Id == info.UserId)
+            .Where((friend, user, info) => friend.UserId == userId)
+            .WhereIF(input.GroupId.HasValue, (friend, user, info) => friend.GroupId == input.GroupId)
+            .OrderBy((friend, user, info) => friend.Remark)
+            .OrderBy((friend, user, info) => info.Nickname)
+            .Select((friend, user, info) => new FriendDto
+            {
+                UserId = user.Id,
+                Account = user.Account,
+                Name = info.Name,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar,
+                IsFriend = true,
+                Remark = friend.Remark,
+                GroupId = friend.GroupId,
+                CreatedAt = friend.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<FriendDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<FriendStateDto> GetFriendStateAsync(Guid targetUserId, Guid userId)
+    {
+        var isFriend = await db.Queryable<SocialFriend>()
+            .AnyAsync(x => x.UserId == userId && x.FriendId == targetUserId);
+        return new FriendStateDto { UserId = targetUserId, IsFriend = isFriend };
+    }
+
     public Task<List<FriendRequestDto>> GetReceivedRequestsAsync(Guid userId) => GetRequestsAsync(userId, true);
 
     public Task<List<FriendRequestDto>> GetSentRequestsAsync(Guid userId) => GetRequestsAsync(userId, false);
@@ -187,8 +220,13 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
         var now = DateTime.UtcNow;
         if (input.Id.HasValue)
         {
-            var affected = await db.Updateable<SocialContactGroup>()
-                .SetColumns(x => new SocialContactGroup { Name = name, Sort = input.Sort, UpdatedAt = now })
+            var update = db.Updateable<SocialContactGroup>()
+                .SetColumns(x => new SocialContactGroup { Name = name, UpdatedAt = now });
+            if (input.Sort.HasValue)
+            {
+                update = update.SetColumns(x => new SocialContactGroup { Sort = input.Sort.Value });
+            }
+            var affected = await update
                 .Where(x => x.Id == input.Id.Value && x.UserId == userId)
                 .ExecuteCommandAsync();
             if (affected == 0)
@@ -204,7 +242,7 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             Id = id,
             UserId = userId,
             Name = name,
-            Sort = input.Sort,
+            Sort = input.Sort ?? 0,
             CreatedAt = now
         }).ExecuteCommandAsync();
         return id;
@@ -243,6 +281,26 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             CreatedAt = block.CreatedAt
         })
         .ToListAsync();
+
+    public async Task<PageResult<BlockedUserDto>> GetBlocksPageAsync(Guid userId, BlockPageQuery input)
+    {
+        var query = db.Queryable<SocialBlock>()
+            .InnerJoin<SUser>((block, user) => block.BlockedUserId == user.Id)
+            .LeftJoin<SUserInfo>((block, user, info) => user.Id == info.UserId)
+            .Where((block, user, info) => block.UserId == userId)
+            .OrderBy((block, user, info) => block.CreatedAt, OrderByType.Desc)
+            .Select((block, user, info) => new BlockedUserDto
+            {
+                UserId = user.Id,
+                Account = user.Account,
+                Nickname = info.Nickname,
+                Avatar = info.Avatar,
+                CreatedAt = block.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<BlockedUserDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task BlockAsync(Guid blockedUserId, Guid userId)
     {
@@ -330,7 +388,7 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
         .Where(x => x.FollowerUserId == userId && x.FollowingUserId == followingUserId)
         .ExecuteCommandAsync();
 
-    public async Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, FollowUserQuery input)
+    public async Task<PageResult<FollowUserDto>> GetFollowingAsync(Guid userId, FollowUserQuery input, Guid? viewerId = null)
     {
         var query = db.Queryable<SocialFollow>()
             .InnerJoin<SUser>((follow, user) => follow.FollowingUserId == user.Id)
@@ -349,10 +407,11 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillFollowRelationsAsync(items, viewerId);
         return new PageResult<FollowUserDto>(items, total, input.PageIndex, input.PageSize);
     }
 
-    public async Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, FollowUserQuery input)
+    public async Task<PageResult<FollowUserDto>> GetFollowersAsync(Guid userId, FollowUserQuery input, Guid? viewerId = null)
     {
         var query = db.Queryable<SocialFollow>()
             .InnerJoin<SUser>((follow, user) => follow.FollowerUserId == user.Id)
@@ -371,7 +430,36 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillFollowRelationsAsync(items, viewerId);
         return new PageResult<FollowUserDto>(items, total, input.PageIndex, input.PageSize);
+    }
+
+    private async Task FillFollowRelationsAsync(List<FollowUserDto> items, Guid? viewerId)
+    {
+        if (!viewerId.HasValue || items.Count == 0) return;
+
+        var targetIds = items.Select(x => x.UserId).Distinct().ToList();
+        var relations = await db.Queryable<SocialFollow>()
+            .Where(x =>
+                (x.FollowerUserId == viewerId.Value && targetIds.Contains(x.FollowingUserId)) ||
+                (x.FollowingUserId == viewerId.Value && targetIds.Contains(x.FollowerUserId)))
+            .Select(x => new { x.FollowerUserId, x.FollowingUserId })
+            .ToListAsync();
+
+        var following = relations
+            .Where(x => x.FollowerUserId == viewerId.Value)
+            .Select(x => x.FollowingUserId)
+            .ToHashSet();
+        var followedBy = relations
+            .Where(x => x.FollowingUserId == viewerId.Value)
+            .Select(x => x.FollowerUserId)
+            .ToHashSet();
+
+        foreach (var item in items)
+        {
+            item.IsFollowing = following.Contains(item.UserId);
+            item.IsFollowedBy = followedBy.Contains(item.UserId);
+        }
     }
 
     public async Task<FollowStatsDto> GetFollowStatsAsync(Guid userId)

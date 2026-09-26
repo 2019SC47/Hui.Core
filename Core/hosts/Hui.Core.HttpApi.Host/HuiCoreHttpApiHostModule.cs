@@ -20,6 +20,9 @@ using Hui.Core.Game.Admin;
 using Hui.Core.Video;
 using Hui.Core.Video.Admin;
 using Hui.Core.Podcast;
+using Hui.Core.Mall;
+using Hui.Core.Mall.Admin;
+using Hui.Core.Podcast.Admin;
 using Hui.Core.Recommend;
 using Hui.Core.Workflow;
 using Hui.Core.Workflow.Admin;
@@ -64,6 +67,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(VideoHttpApiModule),
     typeof(VideoAdminHttpApiModule),
     typeof(PodcastHttpApiModule),
+    typeof(MallHttpApiModule),
+    typeof(MallAdminHttpApiModule),
+    typeof(PodcastAdminHttpApiModule),
     typeof(RecommendHttpApiModule),
     typeof(WorkflowHttpApiModule),
     typeof(WorkflowAdminHttpApiModule)

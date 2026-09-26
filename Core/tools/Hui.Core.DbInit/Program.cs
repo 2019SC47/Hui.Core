@@ -122,7 +122,9 @@ var upgradeScripts = new[]
     "034_game_community.sql",
     "035_video.sql",
     "036_video_admin_governance.sql",
-    "037_podcast.sql"
+    "037_podcast.sql",
+    "038_chat_session_settings.sql"
+    ,"039_mall.sql"
 };
 
 var historyTableExists = false;

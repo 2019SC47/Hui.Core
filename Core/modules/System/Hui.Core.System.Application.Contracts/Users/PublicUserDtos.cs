@@ -18,6 +18,7 @@ public sealed class PublicUserProfileDto
     public string? Avatar { get; set; }
     public short? Gender { get; set; }
     public string? Bio { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class ProfileDto

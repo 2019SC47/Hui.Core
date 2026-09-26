@@ -1,0 +1,480 @@
+using Hui.Core.Identifiers;
+using Hui.Core.Mall;
+using Hui.Core.Mall.Entities;
+using Hui.Core.Paging;
+using Hui.Core.UnitOfWork;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.Mall.Admin;
+
+public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+{
+    public Task<List<MallCategoryDto>> GetCategoriesAsync() => db.Queryable<MallCategory>()
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new MallCategoryDto
+        {
+            Id = x.Id, ParentId = x.ParentId, Name = x.Name, Icon = x.Icon, Sort = x.Sort
+        }).ToListAsync();
+
+    public async Task<Guid> SaveCategoryAsync(SaveMallCategoryInput input)
+    {
+        var id = input.Id ?? IdGenerator.New();
+        if (input.ParentId == id) throw new UserFriendlyException("分类上级不能是自己。");
+        if (input.ParentId.HasValue && !await db.Queryable<MallCategory>().AnyAsync(x => x.Id == input.ParentId.Value))
+            throw new UserFriendlyException("上级分类不存在。");
+        if (input.ParentId.HasValue)
+        {
+            var categories = await db.Queryable<MallCategory>().Select(x => new MallCategory { Id = x.Id, ParentId = x.ParentId }).ToListAsync();
+            var parentMap = categories.ToDictionary(x => x.Id, x => x.ParentId);
+            var currentParentId = input.ParentId;
+            while (currentParentId.HasValue)
+            {
+                if (currentParentId == id) throw new UserFriendlyException("分类上级不能形成循环。");
+                currentParentId = parentMap.GetValueOrDefault(currentParentId.Value);
+            }
+        }
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallCategory>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("分类不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallCategory
+            {
+                Id = id, ParentId = input.ParentId, Name = input.Name.Trim(), Icon = Normalize(input.Icon),
+                Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallCategory>().SetColumns(x => new MallCategory
+            {
+                ParentId = input.ParentId, Name = input.Name.Trim(), Icon = Normalize(input.Icon),
+                Sort = input.Sort, Enabled = input.Enabled
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteCategoryAsync(Guid id)
+    {
+        if (await db.Queryable<MallCategory>().AnyAsync(x => x.ParentId == id)) throw new UserFriendlyException("分类存在子分类，不能删除。");
+        if (await db.Queryable<MallProduct>().AnyAsync(x => x.CategoryId == id)) throw new UserFriendlyException("分类已有商品，不能删除。");
+        await db.Deleteable<MallCategory>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    public Task<List<MallIpDto>> GetIpsAsync() => db.Queryable<MallIp>()
+        .OrderBy(x => x.Sort).OrderBy(x => x.Name)
+        .Select(x => new MallIpDto { Id = x.Id, Name = x.Name, Cover = x.Cover, Description = x.Description }).ToListAsync();
+
+    public async Task<Guid> SaveIpAsync(SaveMallIpInput input)
+    {
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallIp>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("IP 专区不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallIp
+            {
+                Id = id, Name = input.Name.Trim(), Cover = Normalize(input.Cover), Description = Normalize(input.Description),
+                Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallIp>().SetColumns(x => new MallIp
+            {
+                Name = input.Name.Trim(), Cover = Normalize(input.Cover), Description = Normalize(input.Description),
+                Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteIpAsync(Guid id)
+    {
+        if (await db.Queryable<MallProduct>().AnyAsync(x => x.IpId == id)) throw new UserFriendlyException("IP 专区已有商品，不能删除。");
+        await db.Deleteable<MallIp>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    public async Task<PageResult<MallProductDto>> GetProductsAsync(MallProductAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        var query = db.Queryable<MallProduct, MallCategory, MallIp>((product, category, ip) => new object[]
+            {
+                JoinType.Inner, product.CategoryId == category.Id,
+                JoinType.Left, product.IpId == ip.Id
+            })
+            .WhereIF(input.CategoryId.HasValue, (product, category, ip) => product.CategoryId == input.CategoryId)
+            .WhereIF(input.IpId.HasValue, (product, category, ip) => product.IpId == input.IpId)
+            .WhereIF(input.Status.HasValue, (product, category, ip) => product.Status == input.Status)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), (product, category, ip) => product.Name.Contains(keyword!))
+            .OrderBy((product, category, ip) => product.UpdatedAt, OrderByType.Desc)
+            .OrderBy((product, category, ip) => product.CreatedAt, OrderByType.Desc)
+            .Select((product, category, ip) => new MallProductDto
+            {
+                Id = product.Id, CategoryId = product.CategoryId, CategoryName = category.Name, IpId = product.IpId,
+                IpName = ip.Name, Name = product.Name, Subtitle = product.Subtitle, Cover = product.Cover,
+                SaleType = product.SaleType,
+                MinPrice = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == product.Id && s.Enabled).Min(s => s.Price),
+                MinDepositAmount = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == product.Id && s.Enabled && s.DepositAmount.HasValue).Min(s => s.DepositAmount),
+                SoldCount = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == product.Id).Sum(s => s.SoldCount),
+                IsRecommend = product.IsRecommend, IsNew = product.IsNew
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<MallProductDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<MallProductDetailDto?> GetProductAsync(Guid id)
+    {
+        var product = await db.Queryable<MallProduct, MallCategory, MallIp>((item, category, ip) => new object[]
+            {
+                JoinType.Inner, item.CategoryId == category.Id,
+                JoinType.Left, item.IpId == ip.Id
+            })
+            .Where((item, category, ip) => item.Id == id)
+            .Select((item, category, ip) => new MallProductDetailDto
+            {
+                Id = item.Id, CategoryId = item.CategoryId, CategoryName = category.Name, IpId = item.IpId,
+                IpName = ip.Name, Name = item.Name, Subtitle = item.Subtitle, Cover = item.Cover,
+                DetailContent = item.DetailContent, SaleType = item.SaleType,
+                MinPrice = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == item.Id && s.Enabled).Min(s => s.Price),
+                MinDepositAmount = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == item.Id && s.Enabled && s.DepositAmount.HasValue).Min(s => s.DepositAmount),
+                SoldCount = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == item.Id).Sum(s => s.SoldCount),
+                IsRecommend = item.IsRecommend, IsNew = item.IsNew
+            }).FirstAsync();
+        if (product == null) return null;
+        product.Skus = await db.Queryable<MallSku>().Where(x => x.ProductId == id).OrderBy(x => x.Sort)
+            .Select(x => new MallSkuDto
+            {
+                Id = x.Id, SkuName = x.SkuName, SpecValuesJson = x.SpecValuesJson, Price = x.Price,
+                OriginalPrice = x.OriginalPrice, AvailableStock = x.Stock - x.LockedStock, SoldCount = x.SoldCount,
+                DepositAmount = x.DepositAmount, FinalAmount = x.FinalAmount, FinalPayStart = x.FinalPayStart, FinalPayEnd = x.FinalPayEnd
+            }).ToListAsync();
+        return product;
+    }
+
+    public async Task<Guid> SaveProductAsync(SaveMallProductInput input)
+    {
+        ValidateProduct(input);
+        if (!await db.Queryable<MallCategory>().AnyAsync(x => x.Id == input.CategoryId)) throw new UserFriendlyException("商品分类不存在。");
+        if (input.IpId.HasValue && !await db.Queryable<MallIp>().AnyAsync(x => x.Id == input.IpId.Value)) throw new UserFriendlyException("IP 专区不存在。");
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallProduct>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("商品不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallProduct
+            {
+                Id = id, CategoryId = input.CategoryId, IpId = input.IpId, Name = input.Name.Trim(),
+                Subtitle = Normalize(input.Subtitle), Cover = Normalize(input.Cover), DetailContent = Normalize(input.DetailContent),
+                SaleType = input.SaleType, Status = input.Status, IsRecommend = input.IsRecommend, IsNew = input.IsNew,
+                Sort = input.Sort, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallProduct>().SetColumns(x => new MallProduct
+            {
+                CategoryId = input.CategoryId, IpId = input.IpId, Name = input.Name.Trim(), Subtitle = Normalize(input.Subtitle),
+                Cover = Normalize(input.Cover), DetailContent = Normalize(input.DetailContent), SaleType = input.SaleType,
+                Status = input.Status, IsRecommend = input.IsRecommend, IsNew = input.IsNew, Sort = input.Sort, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteProductAsync(Guid id)
+    {
+        if (await db.Queryable<MallOrderItem>().AnyAsync(x => x.ProductId == id)) throw new UserFriendlyException("商品已有订单记录，不能删除，可改为下架。");
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<MallFavorite>().Where(x => x.ProductId == id).ExecuteCommandAsync();
+            var skuIds = await db.Queryable<MallSku>().Where(x => x.ProductId == id).Select(x => x.Id).ToListAsync();
+            if (skuIds.Count > 0) await db.Deleteable<MallCart>().Where(x => skuIds.Contains(x.SkuId)).ExecuteCommandAsync();
+            await db.Deleteable<MallSku>().Where(x => x.ProductId == id).ExecuteCommandAsync();
+            await db.Deleteable<MallProduct>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<Guid> SaveSkuAsync(SaveMallSkuInput input)
+    {
+        var product = await db.Queryable<MallProduct>().Where(x => x.Id == input.ProductId).FirstAsync();
+        if (product == null) throw new UserFriendlyException("商品不存在。");
+        if (input.Price < 0) throw new UserFriendlyException("商品价格不能小于 0。");
+        ValidatePreorderSku(product.SaleType, input);
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallSku>().Where(x => x.Id == id && x.ProductId == input.ProductId).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("SKU 不存在。");
+        if (current != null && input.Stock < current.LockedStock) throw new UserFriendlyException("库存不能小于当前已锁定库存。");
+        if (current == null)
+        {
+            await db.Insertable(new MallSku
+            {
+                Id = id, ProductId = input.ProductId, SkuName = input.SkuName.Trim(), SpecValuesJson = Normalize(input.SpecValuesJson),
+                Price = input.Price, OriginalPrice = input.OriginalPrice, Stock = input.Stock, DepositAmount = input.DepositAmount,
+                FinalAmount = input.FinalAmount, FinalPayStart = input.FinalPayStart, FinalPayEnd = input.FinalPayEnd,
+                Enabled = input.Enabled, Sort = input.Sort, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallSku>().SetColumns(x => new MallSku
+            {
+                SkuName = input.SkuName.Trim(), SpecValuesJson = Normalize(input.SpecValuesJson), Price = input.Price,
+                OriginalPrice = input.OriginalPrice, Stock = input.Stock, DepositAmount = input.DepositAmount,
+                FinalAmount = input.FinalAmount, FinalPayStart = input.FinalPayStart, FinalPayEnd = input.FinalPayEnd,
+                Enabled = input.Enabled, Sort = input.Sort, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteSkuAsync(Guid id)
+    {
+        if (await db.Queryable<MallOrderItem>().AnyAsync(x => x.SkuId == id)) throw new UserFriendlyException("SKU 已有订单记录，不能删除，可停用。");
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Deleteable<MallCart>().Where(x => x.SkuId == id).ExecuteCommandAsync();
+            await db.Deleteable<MallSku>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<PageResult<MallOrderDto>> GetOrdersAsync(MallOrderAdminQuery input)
+    {
+        var orderNo = input.OrderNo?.Trim();
+        var query = db.Queryable<MallOrder>()
+            .WhereIF(!string.IsNullOrWhiteSpace(orderNo), x => x.OrderNo.Contains(orderNo!))
+            .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId)
+            .WhereIF(input.OrderStatus.HasValue, x => x.OrderStatus == input.OrderStatus)
+            .WhereIF(input.PaymentStatus.HasValue, x => x.PaymentStatus == input.PaymentStatus)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc);
+        RefAsync<int> total = 0;
+        var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var result = rows.Select(MapOrder).ToList();
+        await FillOrderItemsAsync(result);
+        return new PageResult<MallOrderDto>(result, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<MallOrderDetailDto?> GetOrderAsync(Guid id)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
+        if (order == null) return null;
+        var dto = new MallOrderDetailDto
+        {
+            Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+            PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
+            PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt,
+            ReceiverName = order.ReceiverName, ReceiverPhone = order.ReceiverPhone, ReceiverAddress = order.ReceiverAddress,
+            Remark = order.Remark
+        };
+        var list = new List<MallOrderDto> { dto };
+        await FillOrderItemsAsync(list);
+        dto.Items = list[0].Items;
+        dto.Delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id)
+            .Select(x => new MallDeliveryDto { Company = x.Company, TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt }).FirstAsync();
+        return dto;
+    }
+
+    public async Task ConfirmPaymentAsync(Guid id, ConfirmMallPaymentInput input)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        if (order.OrderStatus == MallOrderStatuses.Canceled || order.OrderStatus == MallOrderStatuses.Completed)
+            throw new UserFriendlyException("当前订单状态不能确认支付。");
+        var stage = input.Stage.Trim().ToUpperInvariant();
+        if (stage is not (MallPaymentStages.Full or MallPaymentStages.Deposit or MallPaymentStages.Final))
+            throw new UserFriendlyException("支付阶段无效。");
+        if (await db.Queryable<MallPayment>().AnyAsync(x => x.OrderId == id && x.Stage == stage && x.Status == MallPaymentStatuses.Paid))
+            throw new UserFriendlyException("该支付阶段已经确认。");
+        var items = await db.Queryable<MallOrderItem>().Where(x => x.OrderId == id).ToListAsync();
+        var isPreorder = order.PreorderStatus != MallPreorderStatuses.None;
+        if (!isPreorder && stage != MallPaymentStages.Full) throw new UserFriendlyException("普通订单只支持全款支付。");
+        if (isPreorder && order.PreorderStatus == MallPreorderStatuses.DepositPending && stage != MallPaymentStages.Deposit)
+            throw new UserFriendlyException("预售订单需要先支付定金。");
+        if (isPreorder && order.PreorderStatus is MallPreorderStatuses.WaitingFinal or MallPreorderStatuses.FinalPending && stage != MallPaymentStages.Final)
+            throw new UserFriendlyException("当前预售订单需要支付尾款。");
+        ValidatePaymentAmount(order, items, stage, input.Amount);
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(new MallPayment
+            {
+                Id = IdGenerator.New(), OrderId = id, Stage = stage, Provider = input.Provider.Trim(),
+                TransactionNo = Normalize(input.TransactionNo), Amount = input.Amount, Status = MallPaymentStatuses.Paid,
+                PaidAt = now, CreatedAt = now
+            }).ExecuteCommandAsync();
+            var newPaidAmount = order.PaidAmount + input.Amount;
+            if (!isPreorder || stage == MallPaymentStages.Full)
+            {
+                await ConsumeLockedStockAsync(items);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PayableAmount = order.TotalAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PaidAt = now
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            else if (stage == MallPaymentStages.Deposit)
+            {
+                var finalAmount = items.Sum(x => (x.FinalAmount ?? 0) * x.Quantity);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PayableAmount = finalAmount, PaymentStatus = MallPaymentStatuses.Partial,
+                    OrderStatus = MallOrderStatuses.PendingFinalPayment, PreorderStatus = MallPreorderStatuses.WaitingFinal,
+                    PaidAt = now, ExpireAt = null
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            else
+            {
+                await ConsumeLockedStockAsync(items);
+                await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+                {
+                    PaidAmount = newPaidAmount, PaymentStatus = MallPaymentStatuses.Paid,
+                    OrderStatus = MallOrderStatuses.PendingShipment, PreorderStatus = MallPreorderStatuses.Completed,
+                    PaidAt = now
+                }).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task ShipOrderAsync(Guid id, ShipMallOrderInput input)
+    {
+        var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
+        if (order == null) throw new UserFriendlyException("订单不存在。");
+        if (order.OrderStatus != MallOrderStatuses.PendingShipment) throw new UserFriendlyException("当前订单状态不能发货。");
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id).FirstAsync();
+            if (delivery == null)
+            {
+                await db.Insertable(new MallDelivery
+                {
+                    Id = IdGenerator.New(), OrderId = id, Company = input.Company.Trim(), TrackingNo = input.TrackingNo.Trim(),
+                    ShippedAt = now, CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+            else
+            {
+                await db.Updateable<MallDelivery>().SetColumns(x => new MallDelivery
+                {
+                    Company = input.Company.Trim(), TrackingNo = input.TrackingNo.Trim(), ShippedAt = now
+                }).Where(x => x.Id == delivery.Id).ExecuteCommandAsync();
+            }
+            await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
+            {
+                OrderStatus = MallOrderStatuses.Shipped,
+                ShippedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task ConsumeLockedStockAsync(List<MallOrderItem> items)
+    {
+        var skuIds = items.Select(x => x.SkuId).ToList();
+        var quantityMap = items.ToDictionary(x => x.SkuId, x => x.Quantity);
+        var skus = await db.Queryable<MallSku>().Where(x => skuIds.Contains(x.Id)).ToListAsync();
+        if (skus.Count != skuIds.Count || skus.Any(x => x.Stock < quantityMap[x.Id] || x.LockedStock < quantityMap[x.Id]))
+            throw new UserFriendlyException("库存状态异常，支付确认失败。");
+        foreach (var sku in skus)
+        {
+            var quantity = quantityMap[sku.Id];
+            sku.Stock -= quantity;
+            sku.LockedStock -= quantity;
+            sku.SoldCount += quantity;
+        }
+        await db.Updateable(skus)
+            .UpdateColumns(x => new { x.Stock, x.LockedStock, x.SoldCount })
+            .ExecuteCommandAsync();
+    }
+
+    private static void ValidatePaymentAmount(MallOrder order, List<MallOrderItem> items, string stage, decimal amount)
+    {
+        var expected = stage switch
+        {
+            MallPaymentStages.Full => order.TotalAmount,
+            MallPaymentStages.Deposit => items.Sum(x => (x.DepositAmount ?? 0) * x.Quantity),
+            MallPaymentStages.Final => items.Sum(x => (x.FinalAmount ?? 0) * x.Quantity),
+            _ => 0
+        };
+        if (expected <= 0 || amount != expected) throw new UserFriendlyException($"支付金额应为 {expected:0.00}。");
+    }
+
+    private async Task FillOrderItemsAsync(List<MallOrderDto> orders)
+    {
+        if (orders.Count == 0) return;
+        var orderIds = orders.Select(x => x.Id).ToList();
+        var items = await db.Queryable<MallOrderItem>().Where(x => orderIds.Contains(x.OrderId)).ToListAsync();
+        var groups = items.GroupBy(x => x.OrderId).ToDictionary(x => x.Key, x => x.Select(MapOrderItem).ToList());
+        foreach (var order in orders) order.Items = groups.GetValueOrDefault(order.Id) ?? [];
+    }
+
+    private static MallOrderDto MapOrder(MallOrder order) => new()
+    {
+        Id = order.Id, OrderNo = order.OrderNo, TotalAmount = order.TotalAmount, PayableAmount = order.PayableAmount,
+        PaidAmount = order.PaidAmount, OrderStatus = order.OrderStatus, PaymentStatus = order.PaymentStatus,
+        PreorderStatus = order.PreorderStatus, CreatedAt = order.CreatedAt, ShippedAt = order.ShippedAt
+    };
+
+    private static MallOrderItemDto MapOrderItem(MallOrderItem item) => new()
+    {
+        ProductId = item.ProductId, SkuId = item.SkuId, ProductName = item.ProductName, SkuName = item.SkuName,
+        Cover = item.Cover, SpecJson = item.SpecJson, UnitPrice = item.UnitPrice, DepositAmount = item.DepositAmount,
+        FinalAmount = item.FinalAmount, Quantity = item.Quantity, TotalAmount = item.TotalAmount
+    };
+
+    private static void ValidateProduct(SaveMallProductInput input)
+    {
+        if (input.SaleType is not (MallSaleTypes.Normal or MallSaleTypes.Preorder)) throw new UserFriendlyException("商品销售类型无效。");
+        if (input.Status is not (MallProductStatuses.Draft or MallProductStatuses.OnSale or MallProductStatuses.OffSale))
+            throw new UserFriendlyException("商品状态无效。");
+    }
+
+    private static void ValidatePreorderSku(short saleType, SaveMallSkuInput input)
+    {
+        if (saleType == MallSaleTypes.Normal) return;
+        if (!input.DepositAmount.HasValue || !input.FinalAmount.HasValue)
+            throw new UserFriendlyException("预售 SKU 必须配置定金和尾款。");
+        if (input.DepositAmount < 0 || input.FinalAmount < 0 || input.DepositAmount + input.FinalAmount != input.Price)
+            throw new UserFriendlyException("预售定金与尾款之和必须等于商品价格。");
+        if (!input.FinalPayStart.HasValue || !input.FinalPayEnd.HasValue || input.FinalPayStart >= input.FinalPayEnd)
+            throw new UserFriendlyException("预售尾款支付时间配置无效。");
+    }
+
+    private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}
+

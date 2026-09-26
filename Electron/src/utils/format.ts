@@ -66,3 +66,11 @@ export function parseClockSeconds(value: string): number {
   }
   return parts.reduce((total, part) => total * 60 + part, 0);
 }
+
+/** 秒数转 mm:ss，用于单集时长展示 */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}

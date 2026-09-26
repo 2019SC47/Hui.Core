@@ -204,3 +204,22 @@
 - 验证：端点逐项 curl 通过（含 400「角色「全部」没有可查看的列」、400「各角色必须共同保留至少一个可查看的列」、403 越权）；
   浏览器侧确认开页时 `路由` 列被整列剔除（权限过滤生效）。
   三个对话框的观感未做人工核对：内置浏览器指针操作报 `viewport=0x0`，列头子菜单只能人工悬停打开。
+
+## 2026-09-26 五张 CRUD 页与行内编辑公共件 GridCrud
+
+- 新增 `sys/Config`（分组行内编辑）、`sys/Dict`（照 ESMS `Pages/Sys/Dic/view.js` 主从两表）、
+  `sys/Employee`（服务端分页 + 弹窗，组织→部门候选联动）、`sys/LoginLog`（只读分页 + 起止日期补到当日末尾）。
+- `sys/Department` 按定案改为左树（组织当根 + 其下部门混排）+ 右侧直属下级行内编辑列表，
+  新增行父级取选中节点，重建树后按 id 找回原选中位置。
+- 新增 `hui/app/util/GridCrud.js`：`insertRow / saveRows / deleteRows`（形态照 ESMS `GU.*`，
+  语义换成 Core：保存 `POST .../save` 一次一条、删除 `DELETE .../{id}` 一次一条，脏行串行发；
+  未落库勾选行只从表里抹掉）。四张行内编辑页（Config / Department / Dict 主从 / `pages/SysMenu`）全部改走它。
+- 实测挖出并修掉三个原有缺陷：`store.getModified()` 在 Ext 7 不存在（改 `getModifiedRecords()`）；
+  `store.insert` 的新行会被 Ext 补占位主键 `extModel189-8`，旧 `record.get('id') || null` 把假主键发出去当更新，
+  "新增后保存"从来没成功过（新增 `GridCrud.idOf` 按 `phantom` 判定）；`VTypes.phone` 本构建不存在会卡死员工表单。
+- 契约桩 `parentId === body.id` 在新建时是 `null === null`，误判"自己当自己父级"，已补判空；
+  Core `DepartmentService.SaveAsync` 用 `input.Id ?? IdGenerator.New()`，不受影响。
+- 验证：六张页面逐页浏览器实测通过（新增拿到真 GUID、改值保存、勾选删除与确认文案、
+  员工分页/过滤/编辑回填/400「当前组织下员工工号已存在。」透传/删除、登录日志过滤翻页、部门树下钻与展开折叠）。
+- 未做：Core 真实 Host 联调（含列布局三表）；部门页在窄屏下的观感未人工核对（内置浏览器截图仍 `viewport=0x0`）。
+  详见 `agents交流/20260926/20260926-114000-ExtJSAgent-完成-全员-CRUD五页与GridCrud公共件.md`。

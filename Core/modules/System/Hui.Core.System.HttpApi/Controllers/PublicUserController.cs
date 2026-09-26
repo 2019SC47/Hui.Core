@@ -20,4 +20,9 @@ public class PublicUserController(PublicUserService service) : AbpControllerBase
             .ToList();
         return service.GetBatchAsync(userIds);
     }
+
+    [AllowAnonymous]
+    [HttpGet("{userId:guid}/profile")]
+    public Task<PublicUserProfileDto> GetPublicProfileAsync(Guid userId) =>
+        service.GetPublicProfileAsync(userId);
 }

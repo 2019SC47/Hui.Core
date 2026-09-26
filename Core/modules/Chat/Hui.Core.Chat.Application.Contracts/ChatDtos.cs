@@ -16,6 +16,8 @@ public sealed class ChatSessionDto
     public int MemberCount { get; set; }
     public int OnlineCount { get; set; }
     public int UnreadCount { get; set; }
+    public bool IsTop { get; set; }
+    public bool IsMuted { get; set; }
     public ChatMessageDto? LastMessage { get; set; }
 }
 
@@ -66,6 +68,21 @@ public sealed class ChatMessageDto
 
 public sealed class ChatMessageQuery : PageRequest
 {
+    public string? MessageType { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+}
+
+public sealed class ChatSessionSettingsDto
+{
+    public bool IsTop { get; set; }
+    public bool IsMuted { get; set; }
+}
+
+public sealed class UpdateChatSessionSettingsInput
+{
+    public bool IsTop { get; set; }
+    public bool IsMuted { get; set; }
 }
 
 public sealed class CreatePrivateChatInput

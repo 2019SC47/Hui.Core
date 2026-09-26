@@ -23,6 +23,15 @@ public class ChatMember
     [SugarColumn(ColumnName = "unread_count")]
     public int UnreadCount { get; set; }
 
+    [SugarColumn(ColumnName = "is_top")]
+    public bool IsTop { get; set; }
+
+    [SugarColumn(ColumnName = "is_muted")]
+    public bool IsMuted { get; set; }
+
+    [SugarColumn(ColumnName = "is_hidden")]
+    public bool IsHidden { get; set; }
+
     [SugarColumn(ColumnName = "joined_at")]
     public DateTime JoinedAt { get; set; }
 }

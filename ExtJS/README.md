@@ -128,8 +128,21 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   表单/树/表格控件 → CRUD 普通函数 → 最后组装 `me.items`。
 - 控件用 `Ext.create` 存进局部变量、事件与 handler 用闭包，不建 `ViewController` / `ViewModel` /
   `reference` / `lookupReference`；CRUD 直接叫 `loadData / add / edit / save / remove`。
-- 公共层只保留 `Hui.util.Api`、`Hui.util.Session`、`PagingBar`、`ClearText`、`TreeExpandBar`，
-  不造 `BasePage`、`StoreFactory`、`CrudMixin`、万能 QueryBuilder。
+- 公共层只保留 `Hui.util.Api`、`Hui.util.Session`、`Hui.util.GridCrud`、`PagingBar`、`ClearText`、`TreeExpandBar`，
+  不造 `BasePage`、`StoreFactory`、`CrudMixin`、万能 QueryBuilder，也不搬参考项目那种上千行的 `GridUtil` 大杂烩。
+- 行内编辑页面的"加一行 / 保存 / 删除"统一走 `Hui.util.GridCrud`（形态照 ESMS 的
+  `GU.insertRow / saveRows / deleteRows`，但请求语义换成 Core 的：保存 `POST .../save` 一次一条、
+  删除 `DELETE .../{id}` 一次一条，脏行按顺序串起来发）。页面只提供 `buildPayload` 与跳过文案：
+  ```js
+  Hui.util.GridCrud.saveRows({ grid: m_grid, url: 'admin/system/departments/save', label: '部门',
+      button: button, reload: LoadAll, buildPayload: buildPayload, validate: fn });
+  Hui.util.GridCrud.deleteRows({ grid: m_grid, url: 'admin/system/departments', label: '部门',
+      prompt: '先勾选要删除的部门', confirmText: '确定删除选中的 {0} 个部门？…', reload: LoadAll });
+  ```
+  ⚠️ 两个坑已经踩过：脏行清单只能取 `store.getModifiedRecords()`（Ext 7 没有 `store.getModified()`）；
+  客户端新行插入后 Ext 会自动补一个占位主键（形如 `extModel189-8`），所以 `buildPayload` 里的 id
+  必须写 `Hui.util.GridCrud.idOf(record)`，不能写 `record.get('id') || null`，否则新增被当成更新不存在的主键。
+  动态页（`pages/**`）拿公共件要先 `Ext.require('Hui.util.GridCrud', …)`，它不在启动依赖里。
 - TreeStore 能用 `proxy` 直连就用；Core 目前只给扁平 `parentId` 列表（无树端点），
   所以组织树保留"接口取平铺 + 前端组装"。
 - 维护类页面默认按 ESMS_CP `Pages/Sys/Menu/view.js` 的**行内编辑 Grid** 写：单张 grid
@@ -137,6 +150,8 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   顶部一条 `hui-query-bar` 工具栏 `[过滤控件…, 搜索, '->', 新增, 保存, 删除, …]`。
   两个参考项目的 Pages 里 **0 处** `ui:'footer'` 底部工具栏，也没有"左树 + 右侧大表单 + 描述文案行"这种结构；
   表单只出现在弹窗里（字段多时才用）。首张按此写的是 `pages/SysMenu/query.js`。
+  唯一的例外是 `sys/Department`：部门是层级数据，按需求做成**左树（组织当根 + 其下部门混排）+ 右侧直属下级列表**，
+  右侧仍是行内编辑 grid 那一套，增删改照样走 `GridCrud`，描述行只标"当前节点的直属下级 N 个"。
 - 需要列布局的表格挂 `plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }]`，
   `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍；同一页面多张表必须各给不同 `layoutKey`。
   列权限要页面显式开闸：`allowColumnPermission: true`（总闸，关掉连数据都不取）
@@ -245,7 +260,7 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 | 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，等 Core 落地 `admin/system/grid-layouts`）、字典/部门/员工/系统配置/登录日志等待办页面。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，Core 侧 `GridLayoutService` 已开始按同一契约落地，等数据库表与联调）、字典/部门/员工/系统配置/登录日志五张页面已按 Core 源码形状写完并跑通契约桩，等 Core 侧正式联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

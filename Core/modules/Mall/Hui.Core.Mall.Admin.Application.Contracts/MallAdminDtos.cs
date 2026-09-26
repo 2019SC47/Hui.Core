@@ -1,0 +1,89 @@
+using System.ComponentModel.DataAnnotations;
+using Hui.Core.Paging;
+using Hui.Core.Mall;
+
+namespace Hui.Core.Mall.Admin;
+
+public sealed class SaveMallCategoryInput
+{
+    public Guid? Id { get; set; }
+    public Guid? ParentId { get; set; }
+    [Required, StringLength(100)] public string Name { get; set; } = string.Empty;
+    [StringLength(255)] public string? Icon { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class SaveMallIpInput
+{
+    public Guid? Id { get; set; }
+    [Required, StringLength(150)] public string Name { get; set; } = string.Empty;
+    [StringLength(1024)] public string? Cover { get; set; }
+    public string? Description { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class MallProductAdminQuery : PageRequest
+{
+    public Guid? CategoryId { get; set; }
+    public Guid? IpId { get; set; }
+    public short? Status { get; set; }
+    public string? Keyword { get; set; }
+}
+
+public sealed class SaveMallProductInput
+{
+    public Guid? Id { get; set; }
+    public Guid CategoryId { get; set; }
+    public Guid? IpId { get; set; }
+    [Required, StringLength(200)] public string Name { get; set; } = string.Empty;
+    [StringLength(300)] public string? Subtitle { get; set; }
+    [StringLength(1024)] public string? Cover { get; set; }
+    public string? DetailContent { get; set; }
+    public short SaleType { get; set; }
+    public short Status { get; set; }
+    public bool IsRecommend { get; set; }
+    public bool IsNew { get; set; }
+    public int Sort { get; set; }
+}
+
+public sealed class SaveMallSkuInput
+{
+    public Guid? Id { get; set; }
+    public Guid ProductId { get; set; }
+    [Required, StringLength(200)] public string SkuName { get; set; } = string.Empty;
+    public string? SpecValuesJson { get; set; }
+    [Range(0, 999999999)] public decimal Price { get; set; }
+    public decimal? OriginalPrice { get; set; }
+    [Range(0, int.MaxValue)] public int Stock { get; set; }
+    public decimal? DepositAmount { get; set; }
+    public decimal? FinalAmount { get; set; }
+    public DateTime? FinalPayStart { get; set; }
+    public DateTime? FinalPayEnd { get; set; }
+    public bool Enabled { get; set; } = true;
+    public int Sort { get; set; }
+}
+
+public sealed class MallOrderAdminQuery : PageRequest
+{
+    public string? OrderNo { get; set; }
+    public Guid? UserId { get; set; }
+    public short? OrderStatus { get; set; }
+    public short? PaymentStatus { get; set; }
+}
+
+public sealed class ConfirmMallPaymentInput
+{
+    [Required] public string Stage { get; set; } = MallPaymentStages.Full;
+    [Required, StringLength(30)] public string Provider { get; set; } = "manual";
+    [StringLength(100)] public string? TransactionNo { get; set; }
+    [Range(0.01, 999999999)] public decimal Amount { get; set; }
+}
+
+public sealed class ShipMallOrderInput
+{
+    [Required, StringLength(100)] public string Company { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string TrackingNo { get; set; } = string.Empty;
+}
+

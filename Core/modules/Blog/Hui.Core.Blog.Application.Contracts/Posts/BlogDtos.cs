@@ -7,6 +7,7 @@ public sealed class BlogPostQuery : PageRequest
     public string? Keyword { get; set; }
     public Guid? TagId { get; set; }
     public Guid? AuthorId { get; set; }
+    public string? SortBy { get; set; }
 }
 
 public sealed class BlogMineQuery : PageRequest
@@ -69,11 +70,16 @@ public sealed class BlogCommentDto
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
+    public int ReplyCount { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
 public sealed class BlogCommentQuery : PageRequest
 {
+    public string? SortBy { get; set; }
+    public Guid? ParentId { get; set; }
+    public bool RootOnly { get; set; }
+    public bool AuthorOnly { get; set; }
 }
 
 public sealed class AddBlogCommentInput

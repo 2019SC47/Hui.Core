@@ -23,7 +23,7 @@ public sealed class ChatService(
     public async Task<List<ChatSessionDto>> GetSessionsAsync(Guid userId)
     {
         var memberships = await db.Queryable<ChatMember>()
-            .Where(x => x.UserId == userId)
+            .Where(x => x.UserId == userId && !x.IsHidden)
             .ToListAsync();
         if (memberships.Count == 0)
         {
@@ -72,7 +72,9 @@ public sealed class ChatService(
                 BizId = session.BizId,
                 MemberCount = session.MemberCount,
                 OnlineCount = presence.GetSessionOnlineCount(session.Id),
-                UnreadCount = membership.UnreadCount
+                UnreadCount = membership.UnreadCount,
+                IsTop = membership.IsTop,
+                IsMuted = membership.IsMuted
             };
 
             if (session.LastMessageId.HasValue && lastMessageMap.TryGetValue(session.LastMessageId.Value, out var message))
@@ -92,8 +94,36 @@ public sealed class ChatService(
         }).ToList();
 
         return result
-            .OrderByDescending(x => x.LastMessage?.CreatedAt ?? DateTime.MinValue)
+            .OrderByDescending(x => x.IsTop)
+            .ThenByDescending(x => x.LastMessage?.CreatedAt ?? DateTime.MinValue)
             .ToList();
+    }
+
+    public async Task<ChatSessionSettingsDto> GetSettingsAsync(Guid sessionId, Guid userId)
+    {
+        var member = await db.Queryable<ChatMember>()
+            .Where(x => x.SessionId == sessionId && x.UserId == userId)
+            .FirstAsync();
+        if (member == null) throw new UserFriendlyException("你不是该会话成员。");
+        return new ChatSessionSettingsDto { IsTop = member.IsTop, IsMuted = member.IsMuted };
+    }
+
+    public async Task UpdateSettingsAsync(Guid sessionId, UpdateChatSessionSettingsInput input, Guid userId)
+    {
+        var affected = await db.Updateable<ChatMember>()
+            .SetColumns(x => new ChatMember { IsTop = input.IsTop, IsMuted = input.IsMuted, IsHidden = false })
+            .Where(x => x.SessionId == sessionId && x.UserId == userId)
+            .ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("你不是该会话成员。");
+    }
+
+    public async Task HideSessionAsync(Guid sessionId, Guid userId)
+    {
+        var affected = await db.Updateable<ChatMember>()
+            .SetColumns(x => new ChatMember { IsHidden = true, IsTop = false, UnreadCount = 0 })
+            .Where(x => x.SessionId == sessionId && x.UserId == userId)
+            .ExecuteCommandAsync();
+        if (affected == 0) throw new UserFriendlyException("你不是该会话成员。");
     }
 
     public async Task<Guid> CreatePrivateAsync(Guid userId, Guid targetUserId)
@@ -118,6 +148,10 @@ public sealed class ChatService(
             .FirstAsync();
         if (existingId != Guid.Empty)
         {
+            await db.Updateable<ChatMember>()
+                .SetColumns(x => new ChatMember { IsHidden = false })
+                .Where(x => x.SessionId == existingId && x.UserId == userId)
+                .ExecuteCommandAsync();
             return existingId;
         }
 
@@ -277,6 +311,9 @@ public sealed class ChatService(
         await EnsureMemberAsync(sessionId, userId);
         var query = db.Queryable<ChatMessage>()
             .Where(x => x.SessionId == sessionId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.MessageType), x => x.MessageType == input.MessageType!.Trim().ToLowerInvariant())
+            .WhereIF(input.From.HasValue, x => x.CreatedAt >= input.From!.Value)
+            .WhereIF(input.To.HasValue, x => x.CreatedAt <= input.To!.Value)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc);
         RefAsync<int> total = 0;
         var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
@@ -357,7 +394,7 @@ public sealed class ChatService(
                 .Where(x => x.Id == sessionId)
                 .ExecuteCommandAsync();
             await db.Updateable<ChatMember>()
-                .SetColumns(x => x.UnreadCount == x.UnreadCount + 1)
+                .SetColumns(x => new ChatMember { UnreadCount = x.UnreadCount + 1, IsHidden = false })
                 .Where(x => x.SessionId == sessionId && x.UserId != userId)
                 .ExecuteCommandAsync();
             await db.Updateable<ChatMember>()

@@ -18,6 +18,52 @@ public class UserContentActivityController(RecommendService service) : AbpContro
     public Task<PageResult<UserContentActivityDto>> GetFavoritesAsync([FromQuery] UserContentActivityQuery input) =>
         service.GetFavoritesAsync(input, GetUserId());
 
+    [HttpGet("favorite-folders")]
+    public Task<List<FavoriteFolderDto>> GetFavoriteFoldersAsync() => service.GetFavoriteFoldersAsync(GetUserId());
+
+    [HttpPost("favorite-folders")]
+    public Task<Guid> CreateFavoriteFolderAsync(SaveFavoriteFolderInput input) =>
+        service.CreateFavoriteFolderAsync(input, GetUserId());
+
+    [HttpPut("favorite-folders/{id:guid}")]
+    public async Task<IActionResult> UpdateFavoriteFolderAsync(Guid id, SaveFavoriteFolderInput input)
+    {
+        await service.UpdateFavoriteFolderAsync(id, input, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("favorite-folders/{id:guid}")]
+    public async Task<IActionResult> DeleteFavoriteFolderAsync(Guid id)
+    {
+        await service.DeleteFavoriteFolderAsync(id, GetUserId());
+        return NoContent();
+    }
+
+    [HttpGet("favorite-folders/{id:guid}/items")]
+    public Task<PageResult<UserContentActivityDto>> GetFavoriteFolderItemsAsync(Guid id, [FromQuery] UserContentActivityQuery input) =>
+        service.GetFavoriteFolderItemsAsync(id, input, GetUserId());
+
+    [HttpPost("favorite-folders/{id:guid}/items")]
+    public async Task<IActionResult> AddFavoriteFolderItemAsync(Guid id, AddFavoriteFolderItemInput input)
+    {
+        await service.AddFavoriteFolderItemAsync(id, input, GetUserId());
+        return NoContent();
+    }
+
+    [HttpDelete("favorite-folders/{id:guid}/items/{contentType}/{contentId:guid}")]
+    public async Task<IActionResult> RemoveFavoriteFolderItemAsync(Guid id, string contentType, Guid contentId)
+    {
+        await service.RemoveFavoriteFolderItemAsync(id, contentType, contentId, GetUserId());
+        return NoContent();
+    }
+
+    [HttpGet("replies")]
+    public Task<PageResult<UserReplyDto>> GetRepliesAsync([FromQuery] UserReplyQuery input) =>
+        service.GetRepliesAsync(input, GetUserId());
+
+    [HttpGet("replies/counts")]
+    public Task<UserReplyCountDto> GetReplyCountsAsync() => service.GetReplyCountsAsync(GetUserId());
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

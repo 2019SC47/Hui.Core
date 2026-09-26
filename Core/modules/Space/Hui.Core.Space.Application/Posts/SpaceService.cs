@@ -376,6 +376,9 @@ public sealed class SpaceService(
                 await db.Deleteable<SpaceFavorite>()
                     .Where(x => x.PostId == postId && x.UserId == userId)
                     .ExecuteCommandAsync();
+                await db.Deleteable<ContentFavoriteFolderItem>()
+                    .Where(x => x.UserId == userId && x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
+                    .ExecuteCommandAsync();
             }
             else
             {
@@ -467,6 +470,7 @@ public sealed class SpaceService(
         string content,
         string? cover)
     {
+        var summary = BuildRecommendSummary(content);
         var item = await db.Queryable<RecommendItem>()
             .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
             .FirstAsync();
@@ -490,7 +494,7 @@ public sealed class SpaceService(
                 ContentType = RecommendContentTypes.Space,
                 ContentId = postId,
                 AuthorId = authorId,
-                Summary = BuildRecommendSummary(content),
+                Summary = summary,
                 Cover = cover,
                 PublishedAt = now,
                 Enabled = true
@@ -502,7 +506,7 @@ public sealed class SpaceService(
             .SetColumns(x => new RecommendItem
             {
                 AuthorId = authorId,
-                Summary = BuildRecommendSummary(content),
+                Summary = summary,
                 Cover = cover,
                 Enabled = true,
                 UpdatedAt = now

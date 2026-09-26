@@ -485,6 +485,9 @@ public sealed class BlogService(
                 if (exists)
                 {
                     await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId && x.UserId == userId).ExecuteCommandAsync();
+                    await db.Deleteable<ContentFavoriteFolderItem>()
+                        .Where(x => x.UserId == userId && x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
+                        .ExecuteCommandAsync();
                     await db.Updateable<BlogPost>().SetColumns(x => x.FavoriteCount == x.FavoriteCount - 1).Where(x => x.Id == postId).ExecuteCommandAsync();
                     active = false;
                 }
@@ -520,6 +523,9 @@ public sealed class BlogService(
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await db.Deleteable<ContentFavoriteFolderItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
+                .ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync(StorageBizTypes.BlogCover, postId);
             await db.Deleteable<BlogPost>().Where(x => x.Id == postId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
@@ -533,6 +539,11 @@ public sealed class BlogService(
 
     private async Task SyncRecommendItemAsync(Guid postId, Guid authorId, bool enabled, DateTime now)
     {
+        var post = await db.Queryable<BlogPost>()
+            .Where(x => x.Id == postId)
+            .FirstAsync();
+        if (post == null) return;
+
         var item = await db.Queryable<RecommendItem>()
             .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
             .FirstAsync();
@@ -548,10 +559,7 @@ public sealed class BlogService(
             return;
         }
 
-        var publishedAt = await db.Queryable<BlogPost>()
-            .Where(x => x.Id == postId)
-            .Select(x => x.PublishedAt)
-            .FirstAsync() ?? now;
+        var publishedAt = post.PublishedAt ?? now;
         if (item == null)
         {
             await db.Insertable(new RecommendItem
@@ -560,6 +568,9 @@ public sealed class BlogService(
                 ContentType = RecommendContentTypes.Blog,
                 ContentId = postId,
                 AuthorId = authorId,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
                 PublishedAt = publishedAt,
                 Enabled = true
             }).ExecuteCommandAsync();
@@ -570,6 +581,9 @@ public sealed class BlogService(
             .SetColumns(x => new RecommendItem
             {
                 AuthorId = authorId,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
                 PublishedAt = publishedAt,
                 Enabled = true,
                 UpdatedAt = now

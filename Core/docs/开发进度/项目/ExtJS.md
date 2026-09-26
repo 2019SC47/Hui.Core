@@ -223,3 +223,24 @@
   员工分页/过滤/编辑回填/400「当前组织下员工工号已存在。」透传/删除、登录日志过滤翻页、部门树下钻与展开折叠）。
 - 未做：Core 真实 Host 联调（含列布局三表）；部门页在窄屏下的观感未人工核对（内置浏览器截图仍 `viewport=0x0`）。
   详见 `agents交流/20260926/20260926-114000-ExtJSAgent-完成-全员-CRUD五页与GridCrud公共件.md`。
+
+## 2026-09-26 系统管理页铺满（操作日志/接口权限项/黑名单/多语言/定时任务）与树工具条收口
+
+- 新增 `sys/OperationLog`（只读分页 + 组织/方法/结果/关键字/起止日期）、`sys/ApiAction`
+  （全量 List + 分组行内编辑，只标注 `name/permissionCode/enabled`，无新增无删除——Core 的 `SaveApiActionInput` 只收这四项）、
+  `sys/Blacklist`（分页 + 弹窗，类型 `user` 选用户、`ip`/`device` 填值，切换类型同步换必填字段）、
+  `sys/I18n`（分页 + 行内编辑 + 按 systemCode 分组，走 `GridCrud`）、
+  `sys/Job`（上方任务行内编辑 + 下方执行日志选中联动，操作列"立即执行"打 `POST admin/jobs/{id}/run`；
+  路由前缀是 `admin/jobs`，Core 的 Job 模块自带控制器，不在 `admin/system` 下）。
+- 契约桩补 `operation-logs` / `blacklist` / `api-actions/save` / `i18n` / `jobs`（含 logs、run）端点与种子、五个菜单项；
+  路由分支守卫改为 `path.startsWith('/admin/system/') || path.startsWith('/admin/jobs')`，否则 `/admin/jobs` 进不去。
+- 树工具条改成 ESMS `extend/TreeExpandBar` 的写法：纯 `iconCls` + `tooltip` 不带文字，
+  展开/折叠用 `tree.expandAll() / collapseAll()`（本版本节点上没有 `expandDeep`）。
+- `Application.scss` 补 `.hui-page .x-panel-body.x-border-layout-ct { background: #fff }`：
+  Ext 自带 `div.x-border-layout-ct { background: 主色 }` 是视口顶层用的，border 布局页面根面板的 body 也带这个 class，
+  透明工具条把蓝底透了出来（`sys/Org`、`sys/Department` 同病，一处收口）。
+- 验证：五张页面逐页浏览器实测通过（操作日志 20/90；接口标注按 id 落库；黑名单类型切换/新增/删除；
+  多语言新增拿真 GUID + 删除；定时任务立即执行后日志 +1、坏 Cron 被 400 挡住且脏行不丢、改对后保存成功、删除回到 6 条）。
+  测试数据已清理。
+- 未做：Core 真实 Host 联调；`api-actions` 的"同步接口"入口 Core 侧还没有，前端不猜。
+  详见 `agents交流/20260926/20260926-115100-ExtJSAgent-完成-全员-系统管理页铺满与树工具条收口.md`。

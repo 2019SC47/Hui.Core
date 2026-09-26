@@ -549,6 +549,9 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 if (exists)
                 {
                     await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == topicId && x.UserId == userId).ExecuteCommandAsync();
+                    await db.Deleteable<ContentFavoriteFolderItem>()
+                        .Where(x => x.UserId == userId && x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
+                        .ExecuteCommandAsync();
                     await db.Updateable<ForumTopic>().SetColumns(x => x.FavoriteCount == x.FavoriteCount - 1).Where(x => x.Id == topicId).ExecuteCommandAsync();
                     active = false;
                 }
@@ -599,6 +602,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             .Where(x => x.Id == topicId)
             .FirstAsync();
         if (topic == null) return;
+        var summary = BuildRecommendSummary(topic.Content);
 
         var item = await db.Queryable<RecommendItem>()
             .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
@@ -612,6 +616,8 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 ContentId = topic.Id,
                 AuthorId = topic.AuthorId,
                 BoardId = topic.BoardId,
+                Title = topic.Title,
+                Summary = summary,
                 PublishedAt = topic.CreatedAt,
                 Enabled = enabled
             }).ExecuteCommandAsync();
@@ -623,11 +629,20 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             {
                 AuthorId = topic.AuthorId,
                 BoardId = topic.BoardId,
+                Title = topic.Title,
+                Summary = summary,
                 Enabled = enabled,
                 UpdatedAt = DateTime.UtcNow
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+    }
+
+    private static string? BuildRecommendSummary(string content)
+    {
+        var value = content.Trim();
+        if (value.Length == 0) return null;
+        return value.Length <= 300 ? value : value[..300];
     }
 
     private Task<bool> CanManageBoardAsync(Guid boardId, Guid userId) => db.Queryable<ForumBoardManager>()

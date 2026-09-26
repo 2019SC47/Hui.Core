@@ -1,4 +1,7 @@
+using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -64,6 +67,42 @@ public sealed class VideoAdminService(
             .Where(x => x.Id == id)
             .ExecuteCommandAsync();
         if (affected == 0) throw new UserFriendlyException("视频不存在。");
+
+        var video = await db.Queryable<VideoInfo>().Where(x => x.Id == id).FirstAsync();
+        var item = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
+            .FirstAsync();
+        if (item == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Video,
+                ContentId = video.Id,
+                AuthorId = video.AuthorId,
+                Title = video.Title,
+                Summary = video.Description,
+                Cover = video.Cover,
+                PublishedAt = video.PublishedAt ?? video.CreatedAt,
+                Enabled = parsed == VideoStatuses.Published
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<RecommendItem>()
+                .SetColumns(x => new RecommendItem
+                {
+                    AuthorId = video.AuthorId,
+                    Title = video.Title,
+                    Summary = video.Description,
+                    Cover = video.Cover,
+                    PublishedAt = video.PublishedAt ?? video.CreatedAt,
+                    Enabled = parsed == VideoStatuses.Published,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == item.Id)
+                .ExecuteCommandAsync();
+        }
     }
 
     public async Task DeleteVideoAsync(Guid id)
@@ -73,6 +112,9 @@ public sealed class VideoAdminService(
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
+                .ExecuteCommandAsync();
             if (commentIds.Count > 0)
                 await db.Deleteable<VideoCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<VideoComment>().Where(x => x.VideoId == id).ExecuteCommandAsync();

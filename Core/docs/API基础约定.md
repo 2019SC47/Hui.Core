@@ -198,6 +198,16 @@ Game 当前定位为“游戏百科 + 社区入口”，Steam 用户账号、用
 
 Steam Catalog 的 `price_change_number` 只是变化标记，不作为实际价格返回；当前不依赖非正式 Steam Store 页面接口补价格。
 
+## Recommend 与个人内容记录
+
+- `GET /api/v1/recommend/home`：首页推荐流。item 保留 `contentType / contentId / reason`，并直接返回 `title / summary / cover / authorId / authorName / authorAvatar / publishedAt`，客户端不再按内容类型逐条查详情。
+- `GET /api/v1/me/likes`：跨 Blog / Forum / Space / Video 分页查询当前用户点赞记录，按操作时间倒序。
+- `GET /api/v1/me/favorites`：跨 Blog / Forum / Space / Video 分页查询当前用户收藏记录，按操作时间倒序。
+
+个人记录 item 统一返回 `contentType / contentId / at / available` 和内容摘要字段。内容已下架、隐藏或推荐索引已失效时，`available=false`，此时不返回旧标题、封面和作者展示信息。
+
+Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；作者昵称和头像按当前页实时批量读取，避免用户修改资料后长期显示旧信息。
+
 ## Video 视频
 
 Video 第一版复用 Storage 保存公开视频文件和封面，不做服务端转码。
@@ -225,6 +235,8 @@ Video 第一版复用 Storage 保存公开视频文件和封面，不做服务�
 - `/api/v1/admin/video/danmaku`：弹幕分页、启停、删除。
 
 视频状态只保留 `draft / published / offline`，当前不引入“审核中 / 驳回”等审核流程状态。
+
+Space 动态同时支持 `POST /api/v1/space/posts/{id}/favorite` 收藏 / 取消收藏；详情返回 `favorited`。Space 首版不在主表冗余收藏计数，toggle 返回的 `count` 直接按收藏关系统计。
 
 ## Podcast 播客
 

@@ -144,7 +144,8 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   必须写 `Hui.util.GridCrud.idOf(record)`，不能写 `record.get('id') || null`，否则新增被当成更新不存在的主键。
   动态页（`pages/**`）拿公共件要先 `Ext.require('Hui.util.GridCrud', …)`，它不在启动依赖里。
 - TreeStore 能用 `proxy` 直连就用；Core 目前只给扁平 `parentId` 列表（无树端点），
-  所以组织树保留"接口取平铺 + 前端组装"。
+  所以组织树保留"接口取平铺 + 前端组装"。树上方那条工具条按 ESMS `extend/TreeExpandBar` 的做法：
+  **只给 `iconCls` + `tooltip`，不给 `text`**，展开/折叠用 `tree.expandAll() / collapseAll()`（本版本节点上没有 `expandDeep`）。
 - 维护类页面默认按 ESMS_CP `Pages/Sys/Menu/view.js` 的**行内编辑 Grid** 写：单张 grid
   （`checkboxmodel` + `cellediting:{clicksToEdit:1}` + 必要时 grouping）+ `hui-paging`，
   顶部一条 `hui-query-bar` 工具栏 `[过滤控件…, 搜索, '->', 新增, 保存, 删除, …]`。
@@ -253,6 +254,8 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 本地过滤后分页栏总数不变 | memory store 的 `getTotalCount()` 不随 `filterBy` 更新；要总数准就在过滤后重新 `setData`，别指望 filter 帮你改统计 |
 | 数组字段（多选）存取 | `tagfield.getValue()` 返回数组，`form.getValues()` 拿到的也是数组；回填走字段自身 `setValue(数组)` 最稳 |
 | 只有某个框缺下边框，隔壁同样写法却正常 | 多半是亚像素落点：1.5 倍 DPR 下框顶部落在 130.5 设备像素，1px 边被抗锯齿摊到相邻两像素就"看不见"。让落点回到整数设备像素（这里给容器 `padding` 补 1px）即可，别去改边框颜色或加阴影。**注意 Ext 的 `padding` 配置会写成内联样式，CSS 类盖不住，必须改组件配置** |
+| 树工具条那排按钮又宽又挤 | 参考项目的展开/折叠条（ESMS `extend/TreeExpandBar`）是**纯图标 + tooltip**，不带 `text`；加上文字在 280px 宽的西栏里就撑成三条长块 |
+| border 布局页面顶部透出一块主色蓝 | Ext 自带规则 `div.x-border-layout-ct { background: 主色 }` 是给视口顶层用的，页面根面板 `layout:'border'` 的 body 也带这个 class，透明工具条把它透了出来；`Application.scss` 里 `.hui-page .x-panel-body.x-border-layout-ct { background: #fff }` 已收口，别去给工具条加底色 |
 | 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |
 | 同一个 `query.js` 每次点菜单都重新下载 | `Ext.Loader.loadScript`（build 21662 行）内部不去重，加载状态要外壳自己记账（先查 `window[名称 + '_Query']`） |
 | 脚本 URL 不存在时页面既不报错也不出面板 | `loadScript` 失败只回调 `onError`，不抛异常；外壳落到"页面不可用"视图并写明是脚本没拉到还是没按约定定义工厂 |
@@ -260,7 +263,7 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 | 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，Core 侧 `GridLayoutService` 已开始按同一契约落地，等数据库表与联调）、字典/部门/员工/系统配置/登录日志五张页面已按 Core 源码形状写完并跑通契约桩，等 Core 侧正式联调。见 `docs/开发路线.md`。
+未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**服务端**（前端引擎/插件/对话框与契约桩已按完整契约就绪，Core 侧 `GridLayoutService` 已开始按同一契约落地，等数据库表与联调）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

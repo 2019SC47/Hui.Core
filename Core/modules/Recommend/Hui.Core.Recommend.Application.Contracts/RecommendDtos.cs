@@ -41,6 +41,58 @@ public sealed class UserContentActivityDto
     public DateTime? PublishedAt { get; set; }
 }
 
+public sealed class FavoriteFolderDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; }
+    public int Count { get; set; }
+    public string? Cover { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class SaveFavoriteFolderInput
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public bool IsPublic { get; set; }
+}
+
+public sealed class AddFavoriteFolderItemInput
+{
+    public string ContentType { get; set; } = string.Empty;
+    public Guid ContentId { get; set; }
+}
+
+public sealed class UserReplyQuery : PageRequest
+{
+    public string? ContentType { get; set; }
+}
+
+public sealed class UserReplyDto
+{
+    public Guid Id { get; set; }
+    public string ContentType { get; set; } = string.Empty;
+    public Guid TargetId { get; set; }
+    public bool Available { get; set; }
+    public string? TargetTitle { get; set; }
+    public Guid? TargetAuthorId { get; set; }
+    public string? TargetAuthorName { get; set; }
+    public string? TargetAuthorAvatar { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public int LikeCount { get; set; }
+    public int ReplyCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class UserReplyCountDto
+{
+    public long TotalCount { get; set; }
+    public Dictionary<string, long> ByType { get; set; } = [];
+}
+
 public sealed class RecommendEventInput
 {
     public string ContentType { get; set; } = string.Empty;

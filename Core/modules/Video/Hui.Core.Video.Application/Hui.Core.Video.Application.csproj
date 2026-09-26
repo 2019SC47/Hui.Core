@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.Video.Application.Contracts\Hui.Core.Video.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Video.Domain\Hui.Core.Video.Domain.csproj" />
+    <ProjectReference Include="..\..\Recommend\Hui.Core.Recommend.Domain\Hui.Core.Recommend.Domain.csproj" />
     <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />

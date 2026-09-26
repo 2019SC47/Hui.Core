@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Recommend;
+using Hui.Core.Recommend.Entities;
 using Hui.Core.Storage.Files;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Video.Entities;
@@ -151,6 +153,15 @@ public sealed class VideoService(
                     .ExecuteCommandAsync();
             }
             await storageService.SyncRelationsAsync("video", id, fileIds, userId);
+            await SyncRecommendItemAsync(
+                id,
+                userId,
+                input.Status == VideoStatuses.Published,
+                publishedAt ?? now,
+                title,
+                NormalizeOptional(input.Description),
+                NormalizeOptional(input.Cover),
+                now);
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -168,6 +179,9 @@ public sealed class VideoService(
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Deleteable<RecommendItem>()
+                .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
+                .ExecuteCommandAsync();
             if (commentIds.Count > 0)
                 await db.Deleteable<VideoCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<VideoComment>().Where(x => x.VideoId == id).ExecuteCommandAsync();
@@ -195,6 +209,51 @@ public sealed class VideoService(
 
     public Task<ToggleVideoResultDto> ToggleLikeAsync(Guid id, Guid userId) => ToggleVideoRelationAsync<VideoLike>(id, userId, true);
     public Task<ToggleVideoResultDto> ToggleFavoriteAsync(Guid id, Guid userId) => ToggleVideoRelationAsync<VideoFavorite>(id, userId, false);
+
+    private async Task SyncRecommendItemAsync(
+        Guid videoId,
+        Guid authorId,
+        bool enabled,
+        DateTime publishedAt,
+        string title,
+        string? summary,
+        string? cover,
+        DateTime now)
+    {
+        var item = await db.Queryable<RecommendItem>()
+            .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == videoId)
+            .FirstAsync();
+        if (item == null)
+        {
+            await db.Insertable(new RecommendItem
+            {
+                Id = IdGenerator.New(),
+                ContentType = RecommendContentTypes.Video,
+                ContentId = videoId,
+                AuthorId = authorId,
+                Title = title,
+                Summary = summary,
+                Cover = cover,
+                PublishedAt = publishedAt,
+                Enabled = enabled
+            }).ExecuteCommandAsync();
+            return;
+        }
+
+        await db.Updateable<RecommendItem>()
+            .SetColumns(x => new RecommendItem
+            {
+                AuthorId = authorId,
+                Title = title,
+                Summary = summary,
+                Cover = cover,
+                PublishedAt = publishedAt,
+                Enabled = enabled,
+                UpdatedAt = now
+            })
+            .Where(x => x.Id == item.Id)
+            .ExecuteCommandAsync();
+    }
 
     public async Task<PageResult<VideoCommentDto>> GetCommentsAsync(Guid videoId, VideoCommentQuery input, Guid? userId)
     {
@@ -419,7 +478,13 @@ public sealed class VideoService(
             else
             {
                 if (active) await db.Insertable(new VideoFavorite { VideoId = id, UserId = userId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
-                else await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id && x.UserId == userId).ExecuteCommandAsync();
+                else
+                {
+                    await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id && x.UserId == userId).ExecuteCommandAsync();
+                    await db.Deleteable<ContentFavoriteFolderItem>()
+                        .Where(x => x.UserId == userId && x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
+                        .ExecuteCommandAsync();
+                }
                 await db.Updateable<VideoInfo>()
                     .SetColumns(x => active ? x.FavoriteCount == x.FavoriteCount + 1 : x.FavoriteCount == x.FavoriteCount - 1)
                     .Where(x => x.Id == id && (active || x.FavoriteCount > 0)).ExecuteCommandAsync();

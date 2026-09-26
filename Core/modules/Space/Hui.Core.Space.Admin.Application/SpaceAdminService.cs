@@ -59,6 +59,7 @@ public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
                 .ExecuteCommandAsync();
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == id).ExecuteCommandAsync();
+            await db.Deleteable<SpaceFavorite>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpacePost>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();

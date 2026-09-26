@@ -242,6 +242,43 @@ for (const systemCode of ['extjs', 'adminweb']) {
     });
 }
 
+const jobClasses = [
+    'Hui.Core.Job.Jobs.CleanupLoginLogJob',
+    'Hui.Core.Job.Jobs.RefreshRecommendCacheJob',
+    'Hui.Core.Job.Jobs.ArchiveOperationLogJob'
+];
+const jobs = [
+    { id: 'j-1', code: 'cleanup-login-log', name: '清理登录日志', jobClass: jobClasses[0], cron: '0 30 3 * * ?', args: '{"keepDays":90}', enabled: true, lastRunAt: new Date(Date.now() - 5 * 3600000).toISOString(), nextRunAt: new Date(Date.now() + 73 * 3600000).toISOString() },
+    { id: 'j-2', code: 'refresh-recommend', name: '刷新推荐缓存', jobClass: jobClasses[1], cron: '0 */10 * * * ?', args: null, enabled: true, lastRunAt: new Date(Date.now() - 12 * 60000).toISOString(), nextRunAt: new Date(Date.now() + 480000).toISOString() },
+    { id: 'j-3', code: 'archive-operation-log', name: '归档操作日志', jobClass: jobClasses[2], cron: '0 0 4 * * 1', args: '{"keepMonths":12}', enabled: false, lastRunAt: new Date(Date.now() - 9 * 86400000).toISOString(), nextRunAt: null },
+    { id: 'j-4', code: 'sync-dict-cache', name: '同步字典缓存', jobClass: jobClasses[1], cron: '0 0/5 * * * ?', args: null, enabled: true, lastRunAt: new Date(Date.now() - 3 * 60000).toISOString(), nextRunAt: new Date(Date.now() + 120000).toISOString() },
+    { id: 'j-5', code: 'purge-expired-blacklist', name: '清理过期黑名单', jobClass: jobClasses[0], cron: '0 15 * * * ?', args: null, enabled: true, lastRunAt: new Date(Date.now() - 46 * 60000).toISOString(), nextRunAt: new Date(Date.now() + 3140000).toISOString() },
+    { id: 'j-6', code: 'rebuild-grid-layout-cache', name: '重建列布局缓存', jobClass: jobClasses[2], cron: 'bad-cron', args: null, enabled: false, lastRunAt: null, nextRunAt: null }
+];
+const jobLogs = [];
+for (let i = 0; i < 48; i++) {
+    const job = jobs[i % jobs.length];
+    const success = i % 6 !== 0;
+    const startedAt = new Date(Date.now() - i * 17 * 60000);
+
+    jobLogs.push({
+        id: `jl-${String(i + 1).padStart(3, '0')}`,
+        jobId: job.id,
+        fireId: `fire-${(10000 + i * 37).toString(16)}`,
+        startedAt: startedAt.toISOString(),
+        finishedAt: new Date(startedAt.getTime() + 400 + (i % 9) * 900).toISOString(),
+        durationMs: 400 + (i % 9) * 900,
+        success,
+        message: success ? `处理 ${20 + i} 行` : (i % 12 === 0 ? '目标表不存在，归档中断。' : '上游 Redis 连接超时。')
+    });
+}
+
+function isCronValid(cron) {
+    const parts = (cron || '').trim().split(/\s+/);
+    if (parts.length !== 5 && parts.length !== 6) return false;
+    return parts.every((part) => /^[\d*?,\/\-LW#A-Z]+$/i.test(part));
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -257,6 +294,7 @@ const menus = [
     menu('m-blacklist', 'm-sys', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 110),
     menu('m-apiaction', 'm-sys', 'system.apiaction', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 120),
     menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 130),
+    menu('m-job', 'm-sys', 'system.job', '定时任务', 'sys/job', 'sys/Job', 'x-fa fa-clock', 140),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:BadPage', 'x-fa fa-bolt', 20)
@@ -678,7 +716,8 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, menuTree(null));
     }
 
-    if (path.startsWith('/admin/system/')) {
+    // Job 模块的管理端点在 admin/jobs 下（不在 admin/system），与 System 共用这一层鉴权
+    if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs')) {
         if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
 
         if (path === '/admin/system/users' && req.method === 'GET') {
@@ -1151,6 +1190,73 @@ const server = http.createServer(async (req, res) => {
             const index = i18nResources.findIndex((x) => x.id === path.split('/').pop());
             if (index < 0) return problem(res, 404, '资源不存在。');
             i18nResources.splice(index, 1);
+            return send(res, 204, null);
+        }
+
+        // ===== 定时任务：Core JobAdminController（路由在 admin/jobs，不在 admin/system 下）=====
+        if (path === '/admin/jobs/logs' && req.method === 'GET') {
+            const filtered = jobLogs.filter((x) => {
+                if (query.jobId && x.jobId !== query.jobId) return false;
+                if (query.success !== undefined && query.success !== '' && String(x.success) !== query.success) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+        if (path === '/admin/jobs' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim().toLowerCase();
+            const filtered = jobs.filter((x) => {
+                if (query.enabled !== undefined && query.enabled !== '' && String(x.enabled) !== query.enabled) return false;
+                if (keyword && !`${x.code}${x.name}${x.jobClass}`.toLowerCase().includes(keyword)) return false;
+                return true;
+            });
+            return send(res, 200, page(filtered, query));
+        }
+        if (path === '/admin/jobs/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                code = (body.code || '').trim(),
+                name = (body.name || '').trim(),
+                jobClass = (body.jobClass || '').trim();
+
+            if (!code || !name || !jobClass) return problem(res, 400, '任务编码、名称、运行类不能为空。');
+            if (!isCronValid(body.cron)) return problem(res, 400, 'Cron 表达式无效。');
+            if (!jobClasses.includes(jobClass)) return problem(res, 400, '运行类不存在或未继承 ScheduledJobBase。');
+            if (jobs.some((x) => x.code === code && x.id !== body.id)) return problem(res, 400, '任务编码已存在。');
+
+            if (body.id) {
+                const found = jobs.find((x) => x.id === body.id);
+                if (!found) return problem(res, 404, '任务不存在。');
+                Object.assign(found, {
+                    code, name, jobClass, cron: (body.cron || '').trim(),
+                    args: (body.args || '').trim() || null, enabled: body.enabled !== false
+                });
+                return send(res, 200, found.id);
+            }
+            const created = {
+                id: guid(), code, name, jobClass, cron: (body.cron || '').trim(),
+                args: (body.args || '').trim() || null, enabled: body.enabled !== false,
+                lastRunAt: null, nextRunAt: null
+            };
+            jobs.push(created);
+            return send(res, 200, created.id);
+        }
+        if (/^\/admin\/jobs\/[^/]+\/run$/.test(path) && req.method === 'POST') {
+            const id = path.split('/')[3],
+                job = jobs.find((x) => x.id === id);
+            if (!job) return problem(res, 404, '任务不存在。');
+            if (!job.enabled) return problem(res, 400, '任务已停用，不能立即执行。');
+            const now = new Date();
+            job.lastRunAt = now.toISOString();
+            jobLogs.unshift({
+                id: guid(), jobId: job.id, fireId: `fire-manual-${Date.now() % 100000}`,
+                startedAt: now.toISOString(), finishedAt: new Date(now.getTime() + 620).toISOString(),
+                durationMs: 620, success: true, message: '手动触发完成。'
+            });
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/jobs/') && req.method === 'DELETE') {
+            const index = jobs.findIndex((x) => x.id === path.split('/').pop());
+            if (index < 0) return problem(res, 404, '任务不存在。');
+            jobs.splice(index, 1);
             return send(res, 204, null);
         }
 

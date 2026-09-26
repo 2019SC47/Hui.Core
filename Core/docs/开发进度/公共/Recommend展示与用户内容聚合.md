@@ -10,4 +10,12 @@
 - Space 增加收藏 / 取消收藏。
 - 不做浏览历史、Web 收藏夹、我的回复、草稿聚合。
 
-验证：完成后只做相关模块 Build、SQL 升级和 Diff 检查，不因 Mall 并发错误反复全量 Host Build。
+完成：
+
+- `GET /api/v1/recommend/home` 已返回标题、摘要、封面、作者和发布时间。
+- `GET /api/v1/me/likes`、`GET /api/v1/me/favorites` 已覆盖 Blog / Forum / Space / Video。
+- Space 已增加收藏 / 取消收藏，详情返回 `favorited`。
+- Video 已接推荐索引同步。
+- `042_recommend_display_activity.sql` 已执行到本机 `aster`。
+
+验证：Recommend HttpApi、Video HttpApi、Video Admin HttpApi、Space HttpApi、Blog HttpApi、Forum HttpApi 均编译通过，0 错误；不因 Mall 并发修改反复执行全量 Host Build。

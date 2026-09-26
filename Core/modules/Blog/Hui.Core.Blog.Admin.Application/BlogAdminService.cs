@@ -82,6 +82,9 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 ContentType = RecommendContentTypes.Blog,
                 ContentId = post.Id,
                 AuthorId = post.AuthorId,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
                 PublishedAt = publishedAt ?? DateTime.UtcNow,
                 Enabled = true
             }).ExecuteCommandAsync();
@@ -91,6 +94,11 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             await db.Updateable<RecommendItem>()
                 .SetColumns(x => new RecommendItem
                 {
+                    AuthorId = post.AuthorId,
+                    Title = post.Title,
+                    Summary = post.Summary,
+                    Cover = post.Cover,
+                    PublishedAt = publishedAt ?? post.CreatedAt,
                     Enabled = status == BlogPostStatus.Published,
                     UpdatedAt = DateTime.UtcNow
                 })

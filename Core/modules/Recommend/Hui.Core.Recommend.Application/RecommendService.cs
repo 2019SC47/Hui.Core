@@ -107,6 +107,170 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
     public Task<PageResult<UserContentActivityDto>> GetFavoritesAsync(UserContentActivityQuery input, Guid userId) =>
         GetActivityAsync(input, userId, true);
 
+    public async Task<List<FavoriteFolderDto>> GetFavoriteFoldersAsync(Guid userId)
+    {
+        var folders = await db.Queryable<ContentFavoriteFolder>()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.CreatedAt)
+            .ToListAsync();
+        if (folders.Count == 0) return [];
+
+        var folderIds = folders.Select(x => x.Id).ToList();
+        var items = await db.Queryable<ContentFavoriteFolderItem>()
+            .Where(x => folderIds.Contains(x.FolderId))
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .ToListAsync();
+        var contentIds = items.Select(x => x.ContentId).Distinct().ToList();
+        var contentMap = contentIds.Count == 0
+            ? new Dictionary<(string, Guid), RecommendItem>()
+            : (await db.Queryable<RecommendItem>().Where(x => contentIds.Contains(x.ContentId)).ToListAsync())
+                .ToDictionary(x => (x.ContentType, x.ContentId));
+
+        return folders.Select(folder =>
+        {
+            var folderItems = items.Where(x => x.FolderId == folder.Id).ToList();
+            var cover = folderItems
+                .Select(x => contentMap.GetValueOrDefault((x.ContentType, x.ContentId)))
+                .FirstOrDefault(x => x is { Enabled: true } && !string.IsNullOrWhiteSpace(x.Cover))?.Cover;
+            return new FavoriteFolderDto
+            {
+                Id = folder.Id,
+                Name = folder.Name,
+                Description = folder.Description,
+                IsPublic = folder.IsPublic,
+                Count = folderItems.Count,
+                Cover = cover,
+                CreatedAt = folder.CreatedAt,
+                UpdatedAt = folder.UpdatedAt
+            };
+        }).ToList();
+    }
+
+    public async Task<Guid> CreateFavoriteFolderAsync(SaveFavoriteFolderInput input, Guid userId)
+    {
+        var name = NormalizeFolderName(input.Name);
+        if (await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.UserId == userId && x.Name == name))
+            throw new UserFriendlyException("收藏夹名称已存在。");
+        var row = new ContentFavoriteFolder
+        {
+            Id = IdGenerator.New(),
+            UserId = userId,
+            Name = name,
+            Description = NormalizeFolderDescription(input.Description),
+            IsPublic = input.IsPublic,
+            CreatedAt = DateTime.UtcNow
+        };
+        await db.Insertable(row).ExecuteCommandAsync();
+        return row.Id;
+    }
+
+    public async Task UpdateFavoriteFolderAsync(Guid id, SaveFavoriteFolderInput input, Guid userId)
+    {
+        var name = NormalizeFolderName(input.Name);
+        if (!await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.Id == id && x.UserId == userId))
+            throw new UserFriendlyException("收藏夹不存在。");
+        if (await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.UserId == userId && x.Id != id && x.Name == name))
+            throw new UserFriendlyException("收藏夹名称已存在。");
+        await db.Updateable<ContentFavoriteFolder>()
+            .SetColumns(x => new ContentFavoriteFolder
+            {
+                Name = name,
+                Description = NormalizeFolderDescription(input.Description),
+                IsPublic = input.IsPublic,
+                UpdatedAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == id && x.UserId == userId)
+            .ExecuteCommandAsync();
+    }
+
+    public async Task DeleteFavoriteFolderAsync(Guid id, Guid userId)
+    {
+        if (!await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.Id == id && x.UserId == userId)) return;
+        await db.Deleteable<ContentFavoriteFolderItem>().Where(x => x.FolderId == id && x.UserId == userId).ExecuteCommandAsync();
+        await db.Deleteable<ContentFavoriteFolder>().Where(x => x.Id == id && x.UserId == userId).ExecuteCommandAsync();
+    }
+
+    public async Task<PageResult<UserContentActivityDto>> GetFavoriteFolderItemsAsync(Guid folderId, UserContentActivityQuery input, Guid userId)
+    {
+        if (!await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.Id == folderId && x.UserId == userId))
+            throw new UserFriendlyException("收藏夹不存在。");
+        var total = await db.Queryable<ContentFavoriteFolderItem>().CountAsync(x => x.FolderId == folderId && x.UserId == userId);
+        var rows = await db.Queryable<ContentFavoriteFolderItem>()
+            .Where(x => x.FolderId == folderId && x.UserId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ActivityRow { ContentType = x.ContentType, ContentId = x.ContentId, At = x.CreatedAt })
+            .ToPageListAsync(input.PageIndex, input.PageSize);
+        return new PageResult<UserContentActivityDto>(await FillActivityItemsAsync(rows), total, input.PageIndex, input.PageSize);
+    }
+
+    public async Task AddFavoriteFolderItemAsync(Guid folderId, AddFavoriteFolderItemInput input, Guid userId)
+    {
+        var contentType = NormalizeFavoriteContentType(input.ContentType);
+        if (input.ContentId == Guid.Empty) throw new UserFriendlyException("内容参数无效。");
+        if (!await db.Queryable<ContentFavoriteFolder>().AnyAsync(x => x.Id == folderId && x.UserId == userId))
+            throw new UserFriendlyException("收藏夹不存在。");
+        if (!await IsFavoritedAsync(contentType, input.ContentId, userId))
+            throw new UserFriendlyException("请先收藏该内容。");
+        if (await db.Queryable<ContentFavoriteFolderItem>().AnyAsync(x => x.FolderId == folderId && x.ContentType == contentType && x.ContentId == input.ContentId)) return;
+        await db.Insertable(new ContentFavoriteFolderItem
+        {
+            FolderId = folderId,
+            ContentType = contentType,
+            ContentId = input.ContentId,
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow
+        }).ExecuteCommandAsync();
+        await db.Updateable<ContentFavoriteFolder>().SetColumns(x => new ContentFavoriteFolder { UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.Id == folderId).ExecuteCommandAsync();
+    }
+
+    public async Task RemoveFavoriteFolderItemAsync(Guid folderId, string contentType, Guid contentId, Guid userId)
+    {
+        var type = NormalizeFavoriteContentType(contentType);
+        await db.Deleteable<ContentFavoriteFolderItem>()
+            .Where(x => x.FolderId == folderId && x.UserId == userId && x.ContentType == type && x.ContentId == contentId)
+            .ExecuteCommandAsync();
+        await db.Updateable<ContentFavoriteFolder>().SetColumns(x => new ContentFavoriteFolder { UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.Id == folderId && x.UserId == userId).ExecuteCommandAsync();
+    }
+
+    public async Task<UserReplyCountDto> GetReplyCountsAsync(Guid userId)
+    {
+        var result = new UserReplyCountDto();
+        result.ByType[RecommendContentTypes.Blog] = await db.Queryable<BlogComment>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Forum] = await db.Queryable<ForumReply>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Space] = await db.Queryable<SpaceComment>().CountAsync(x => x.UserId == userId);
+        result.ByType[RecommendContentTypes.Video] = await db.Queryable<VideoComment>().CountAsync(x => x.UserId == userId);
+        result.TotalCount = result.ByType.Values.Sum();
+        return result;
+    }
+
+    public async Task<PageResult<UserReplyDto>> GetRepliesAsync(UserReplyQuery input, Guid userId)
+    {
+        var type = string.IsNullOrWhiteSpace(input.ContentType) ? null : NormalizeFavoriteContentType(input.ContentType);
+        var counts = await GetReplyCountsAsync(userId);
+        var total = type == null ? counts.TotalCount : counts.ByType.GetValueOrDefault(type);
+        var skip = (input.PageIndex - 1) * input.PageSize;
+        if (skip >= total) return new PageResult<UserReplyDto>([], total, input.PageIndex, input.PageSize);
+        var limit = skip + input.PageSize;
+        var rows = new List<UserReplyRow>();
+        if (type is null or RecommendContentTypes.Blog)
+            rows.AddRange(await db.Queryable<BlogComment>().Where(x => x.UserId == userId).OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserReplyRow { Id = x.Id, ContentType = RecommendContentTypes.Blog, TargetId = x.PostId, Content = x.Content, CreatedAt = x.CreatedAt }).Take(limit).ToListAsync());
+        if (type is null or RecommendContentTypes.Forum)
+            rows.AddRange(await db.Queryable<ForumReply>().Where(x => x.UserId == userId).OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserReplyRow { Id = x.Id, ContentType = RecommendContentTypes.Forum, TargetId = x.TopicId, Content = x.Content, CreatedAt = x.CreatedAt }).Take(limit).ToListAsync());
+        if (type is null or RecommendContentTypes.Space)
+            rows.AddRange(await db.Queryable<SpaceComment>().Where(x => x.UserId == userId).OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserReplyRow { Id = x.Id, ContentType = RecommendContentTypes.Space, TargetId = x.PostId, Content = x.Content, CreatedAt = x.CreatedAt }).Take(limit).ToListAsync());
+        if (type is null or RecommendContentTypes.Video)
+            rows.AddRange(await db.Queryable<VideoComment>().Where(x => x.UserId == userId).OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .Select(x => new UserReplyRow { Id = x.Id, ContentType = RecommendContentTypes.Video, TargetId = x.VideoId, Content = x.Content, LikeCount = x.LikeCount, CreatedAt = x.CreatedAt }).Take(limit).ToListAsync());
+        var page = rows.OrderByDescending(x => x.CreatedAt).Skip(skip).Take(input.PageSize).ToList();
+        await FillReplyCountsAsync(page);
+        return new PageResult<UserReplyDto>(await FillRepliesAsync(page), total, input.PageIndex, input.PageSize);
+    }
+
     public async Task AddEventsAsync(RecommendEventBatchInput input, Guid userId)
     {
         if (input.Events.Count == 0) return;
@@ -287,6 +451,101 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         }).ToList();
     }
 
+    private async Task<bool> IsFavoritedAsync(string contentType, Guid contentId, Guid userId) => contentType switch
+    {
+        RecommendContentTypes.Blog => await db.Queryable<BlogFavorite>().AnyAsync(x => x.PostId == contentId && x.UserId == userId),
+        RecommendContentTypes.Forum => await db.Queryable<ForumTopicFavorite>().AnyAsync(x => x.TopicId == contentId && x.UserId == userId),
+        RecommendContentTypes.Space => await db.Queryable<SpaceFavorite>().AnyAsync(x => x.PostId == contentId && x.UserId == userId),
+        RecommendContentTypes.Video => await db.Queryable<VideoFavorite>().AnyAsync(x => x.VideoId == contentId && x.UserId == userId),
+        _ => false
+    };
+
+    private async Task FillReplyCountsAsync(List<UserReplyRow> rows)
+    {
+        var blogIds = rows.Where(x => x.ContentType == RecommendContentTypes.Blog).Select(x => x.Id).ToList();
+        if (blogIds.Count > 0)
+        {
+            var children = await db.Queryable<BlogComment>().Where(x => x.ParentId.HasValue && blogIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
+            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Blog)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
+        }
+        var forumIds = rows.Where(x => x.ContentType == RecommendContentTypes.Forum).Select(x => x.Id).ToList();
+        if (forumIds.Count > 0)
+        {
+            var children = await db.Queryable<ForumReply>().Where(x => x.ParentId.HasValue && forumIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
+            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Forum)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
+        }
+        var spaceIds = rows.Where(x => x.ContentType == RecommendContentTypes.Space).Select(x => x.Id).ToList();
+        if (spaceIds.Count > 0)
+        {
+            var children = await db.Queryable<SpaceComment>().Where(x => x.ParentId.HasValue && spaceIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
+            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Space)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
+        }
+        var videoIds = rows.Where(x => x.ContentType == RecommendContentTypes.Video).Select(x => x.Id).ToList();
+        if (videoIds.Count > 0)
+        {
+            var children = await db.Queryable<VideoComment>().Where(x => x.ParentId.HasValue && videoIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
+            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Video)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
+        }
+    }
+
+    private async Task<List<UserReplyDto>> FillRepliesAsync(List<UserReplyRow> rows)
+    {
+        if (rows.Count == 0) return [];
+        var targetIds = rows.Select(x => x.TargetId).Distinct().ToList();
+        var contentMap = (await db.Queryable<RecommendItem>().Where(x => targetIds.Contains(x.ContentId)).ToListAsync())
+            .ToDictionary(x => (x.ContentType, x.ContentId));
+        var authorMap = await GetAuthorMapAsync(contentMap.Values.Where(x => x.Enabled).Select(x => x.AuthorId));
+        return rows.Select(row =>
+        {
+            contentMap.TryGetValue((row.ContentType, row.TargetId), out var target);
+            var available = target is { Enabled: true };
+            var author = available && target!.AuthorId.HasValue ? authorMap.GetValueOrDefault(target.AuthorId.Value) : null;
+            return new UserReplyDto
+            {
+                Id = row.Id,
+                ContentType = row.ContentType,
+                TargetId = row.TargetId,
+                Available = available,
+                TargetTitle = available ? target!.Title : null,
+                TargetAuthorId = available ? target!.AuthorId : null,
+                TargetAuthorName = author?.Name,
+                TargetAuthorAvatar = author?.Avatar,
+                Content = row.Content,
+                LikeCount = row.LikeCount,
+                ReplyCount = row.ReplyCount,
+                CreatedAt = row.CreatedAt
+            };
+        }).ToList();
+    }
+
+    private static string NormalizeFolderName(string value)
+    {
+        var name = value.Trim();
+        if (name.Length == 0) throw new UserFriendlyException("收藏夹名称不能为空。");
+        if (name.Length > 50) throw new UserFriendlyException("收藏夹名称不能超过 50 个字符。");
+        return name;
+    }
+
+    private static string? NormalizeFolderDescription(string? value)
+    {
+        var description = value?.Trim();
+        if (string.IsNullOrEmpty(description)) return null;
+        if (description.Length > 200) throw new UserFriendlyException("收藏夹描述不能超过 200 个字符。");
+        return description;
+    }
+
+    private static string NormalizeFavoriteContentType(string value)
+    {
+        var type = value.Trim().ToLowerInvariant();
+        if (type is not (RecommendContentTypes.Blog or RecommendContentTypes.Forum or RecommendContentTypes.Space or RecommendContentTypes.Video))
+            throw new UserFriendlyException("不支持的内容类型。");
+        return type;
+    }
+
     private async Task<Dictionary<Guid, AuthorDisplay>> GetAuthorMapAsync(IEnumerable<Guid?> authorIds)
     {
         var ids = authorIds.Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
@@ -465,6 +724,17 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         public string ContentType { get; set; } = string.Empty;
         public Guid ContentId { get; set; }
         public DateTime At { get; set; }
+    }
+
+    private sealed class UserReplyRow
+    {
+        public Guid Id { get; set; }
+        public string ContentType { get; set; } = string.Empty;
+        public Guid TargetId { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public int LikeCount { get; set; }
+        public int ReplyCount { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     private sealed class AuthorRow

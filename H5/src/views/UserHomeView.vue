@@ -8,32 +8,42 @@ import * as chatApi from '@/api/modules/chat';
 import * as forumApi from '@/api/modules/forum';
 import * as socialApi from '@/api/modules/social';
 import * as spaceApi from '@/api/modules/space';
+import * as userApi from '@/api/modules/user';
+import * as videoApi from '@/api/modules/video';
 import AuthorLine from '@/components/AuthorLine.vue';
 import BlogPostCard from '@/components/BlogPostCard.vue';
 import PostCard from '@/components/PostCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import UserHomeHeader from '@/components/UserHomeHeader.vue';
+import VideoCard from '@/components/VideoCard.vue';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
-import { useProfileStore } from '@/stores/profile';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
 import type { FollowStateDto } from '@/types/social';
 import type { SpacePostDto } from '@/types/space';
+import type { PublicUserProfileDto } from '@/types/user';
+import type { VideoDto } from '@/types/video';
 
 const route = useRoute();
 const router = useRouter();
 const requireLogin = useRequireLogin();
 const auth = useAuthStore();
 const authors = useAuthorStore();
-const profileStore = useProfileStore();
 
 const userId = route.params.userId as string;
 /** 老项目 space 的页签含博客与动态；我的页面的入口用 ?tab= 深链 */
-const activeTab = ref(route.query.tab === 'topics' ? 1 : route.query.tab === 'blogs' ? 2 : 0);
+const activeTab = ref(tabIndex(String(route.query.tab ?? '')));
+
+/** 未知深链值回落到动态，避免下标越界 */
+function tabIndex(tab: string): number {
+  return tab === 'topics' ? 1 : tab === 'blogs' ? 2 : tab === 'videos' ? 3 : 0;
+}
 const stats = ref<{ followingCount: number; followerCount: number } | null>(null);
+/** Core 110500 补的匿名公开资料：简介 / 性别 / 注册时间，本人和他人主页同一个来源 */
+const publicProfile = ref<PublicUserProfileDto | null>(null);
 const followState = ref<FollowStateDto | null>(null);
 const followBusy = ref(false);
 const chatBusy = ref(false);
@@ -58,8 +68,19 @@ const followText = computed(() => {
   return '关注';
 });
 
-/** Core 只在 /profile 返回 bio，他人主页没有公开简介字段，因此签名行只对本人出现 */
-const remark = computed(() => (isMe.value ? profileStore.profile?.bio?.trim() ?? '' : ''));
+const remark = computed(() => publicProfile.value?.bio?.trim() ?? '');
+const genderLabel = computed(() => {
+  const gender = publicProfile.value?.gender;
+  return gender === 1 ? '男' : gender === 2 ? '女' : '';
+});
+const joinedLabel = computed(() => {
+  const value = publicProfile.value?.createdAt;
+  if (!value) {
+    return '';
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()} 年 ${date.getMonth() + 1} 月加入`;
+});
 
 const posts = usePagedList<SpacePostDto>((pageIndex, pageSize) =>
   spaceApi.getPosts({ pageIndex, pageSize, userId }),
@@ -70,15 +91,20 @@ const topics = usePagedList<ForumTopicDto>((pageIndex, pageSize) =>
 const blogs = usePagedList<BlogPostDto>((pageIndex, pageSize) =>
   blogApi.getPosts({ pageIndex, pageSize, authorId: userId }),
 );
+/** 主页只展示已发布视频；草稿走「我的视频」的 scope=mine */
+const videos = usePagedList<VideoDto>((pageIndex, pageSize) =>
+  videoApi.getVideos({ pageIndex, pageSize, authorId: userId }),
+);
 
-/** 主题与博客接口只给 userId，作者昵称头像要靠批量用户接口补齐 */
+/** 主题、博客、视频接口只给 userId，作者昵称头像要靠批量用户接口补齐 */
 watch(
-  () => [topics.items.value, blogs.items.value] as const,
-  ([topicList, blogList]) => {
+  () => [topics.items.value, blogs.items.value, videos.items.value] as const,
+  ([topicList, blogList, videoList]) => {
     void authors
       .ensure([
         ...topicList.map((topic) => topic.authorId),
         ...blogList.map((post) => post.authorId),
+        ...videoList.map((video) => video.authorId),
       ])
       .catch(() => undefined);
   },
@@ -87,10 +113,10 @@ watch(
 
 onMounted(async () => {
   void authors.ensure([userId]).catch(() => undefined);
+  void userApi.getPublicProfile(userId).then((data) => {
+    publicProfile.value = data;
+  });
   stats.value = await socialApi.getFollowStats(userId).catch(() => null);
-  if (isMe.value && auth.isLogin) {
-    void profileStore.load().catch(() => undefined);
-  }
   // follow-state 需登录，匿名浏览主页时不请求，避免被 401 刷新流程打断
   if (!isMe.value && auth.isLogin) {
     followState.value = await socialApi.getFollowState(userId).catch(() => null);
@@ -99,13 +125,16 @@ onMounted(async () => {
   ensureTabLoaded(activeTab.value);
 });
 
-/** 主题与博客只在切到页签或深链进入时才请求 */
+/** 主题、博客与视频只在切到页签或深链进入时才请求 */
 function ensureTabLoaded(tab: number) {
   if (tab === 1 && !topics.loaded.value) {
     void topics.reload();
   }
   if (tab === 2 && !blogs.loaded.value) {
     void blogs.reload();
+  }
+  if (tab === 3 && !videos.loaded.value) {
+    void videos.reload();
   }
 }
 
@@ -153,6 +182,10 @@ function openFollowList(type: 'following' | 'followers') {
     params: { userId, type },
   });
 }
+
+function openProfileEdit() {
+  void router.push({ name: 'profile-edit' });
+}
 </script>
 
 <template>
@@ -169,6 +202,8 @@ function openFollowList(type: 'following' | 'followers') {
       :follower-count="stats?.followerCount ?? null"
       :post-count="posts.loaded.value ? posts.totalCount.value : null"
       :remark="remark"
+      :gender-label="genderLabel"
+      :joined-label="joinedLabel"
       :is-me="isMe"
       :is-following="following"
       :follow-text="followText"
@@ -176,6 +211,7 @@ function openFollowList(type: 'following' | 'followers') {
       :chat-busy="chatBusy"
       @toggle-follow="toggleFollow"
       @open-chat="openChat"
+      @open-edit-profile="openProfileEdit"
       @open-follow-list="openFollowList"
     />
 
@@ -184,6 +220,7 @@ function openFollowList(type: 'following' | 'followers') {
         <van-tab title="动态" />
         <van-tab title="主题" />
         <van-tab title="文章" />
+        <van-tab title="视频" />
       </van-tabs>
 
       <div class="user-body">
@@ -240,7 +277,7 @@ function openFollowList(type: 'following' | 'followers') {
             </van-list>
           </StateBlock>
         </template>
-        <template v-else>
+        <template v-else-if="activeTab === 2">
           <StateBlock
             :loading="!blogs.loaded.value && !blogs.error.value"
             :error="blogs.error.value && !blogs.items.value.length"
@@ -259,6 +296,28 @@ function openFollowList(type: 'following' | 'followers') {
               @load="blogs.load"
             >
               <BlogPostCard v-for="post in blogs.items.value" :key="post.id" :post="post" />
+            </van-list>
+          </StateBlock>
+        </template>
+        <template v-else>
+          <StateBlock
+            :loading="!videos.loaded.value && !videos.error.value"
+            :error="videos.error.value && !videos.items.value.length"
+            :empty="videos.loaded.value && !videos.error.value && videos.items.value.length === 0"
+            empty-text="还没有发布过视频"
+            @retry="videos.reload"
+          >
+            <van-list
+              v-model:loading="videos.loading.value"
+              v-model:error="videos.error.value"
+              class="card-list"
+              :immediate-check="false"
+              :finished="videos.finished.value"
+              error-text="加载失败，点击重试"
+              finished-text="没有更多了"
+              @load="videos.load"
+            >
+              <VideoCard v-for="video in videos.items.value" :key="video.id" :video="video" />
             </van-list>
           </StateBlock>
         </template>

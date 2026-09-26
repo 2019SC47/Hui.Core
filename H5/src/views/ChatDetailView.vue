@@ -199,6 +199,10 @@ async function openMembers() {
   members.value = await chatApi.getMembers(sessionId.value).catch(() => []);
 }
 
+function openSettings() {
+  void router.push({ name: 'chat-settings', params: { sessionId: sessionId.value } });
+}
+
 /** 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来，按 id 去重 */
 function onPushed(message: ChatMessageDto) {
   if (message.sessionId !== sessionId.value) return;
@@ -231,7 +235,10 @@ onBeforeUnmount(() => {
   <div class="chat-detail">
     <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="router.back()">
       <template #right>
-        <van-icon name="friends-o" size="20" class="nav-members" @click="openMembers" />
+        <span class="nav-ops">
+          <van-icon name="friends-o" size="20" class="nav-op" @click="openMembers" />
+          <van-icon name="ellipsis" size="20" class="nav-op" @click="openSettings" />
+        </span>
       </template>
     </van-nav-bar>
 
@@ -317,7 +324,13 @@ onBeforeUnmount(() => {
   background: var(--h5-bg);
 }
 
-.nav-members {
+.nav-ops {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-lg);
+}
+
+.nav-op {
   color: var(--h5-text-secondary);
 }
 

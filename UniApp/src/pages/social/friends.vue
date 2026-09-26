@@ -7,12 +7,11 @@
             v-for="filter in groupFilters"
             :key="filter.key"
             class="hui-chip is-pill group-bar__item"
-            :class="{ 'is-on': activeGroupKey === filter.key }"
+            :class="{ 'is-on': activeGroupId === filter.key }"
             hover-class="hui-press"
             @tap="selectGroup(filter.key)"
           >
             <text>{{ filter.name }}</text>
-            <text class="group-bar__count">{{ filter.count }}</text>
           </view>
 
           <view class="hui-chip is-pill is-outline group-bar__item" hover-class="hui-press" @tap="toGroups">
@@ -25,17 +24,18 @@
           </view>
         </view>
       </scroll-view>
+      <text class="friends__summary">{{ activeGroupName }} · 共 {{ totalCount }} 位好友</text>
     </view>
 
     <state-block
       :state="state"
       :error-text="errorText"
-      empty-text="还没有好友"
-      empty-hint="在发现页向认识的人发起好友申请"
-      @retry="loadAll"
+      :empty-text="activeGroupId ? `${activeGroupName}里还没有好友` : '还没有好友'"
+      :empty-hint="activeGroupId ? '在好友的「更多」里可以设置分组' : '在发现页向认识的人发起好友申请'"
+      @retry="reload"
     >
       <view class="friends__list">
-        <view v-for="item in visibleFriends" :key="item.userId" class="row">
+        <view v-for="item in items" :key="item.userId" class="row">
           <user-avatar class="row__avatar" :user-id="item.userId" :size="72" @tap="openProfile(item.userId)" />
           <view class="row__main" hover-class="hui-press" @tap="openProfile(item.userId)">
             <view class="row__name-line">
@@ -51,9 +51,8 @@
           </view>
         </view>
 
-        <view v-if="state === 'ready' && !visibleFriends.length" class="friends__blank">
-          「{{ activeGroupName }}」里还没有好友，可以在好友的「更多」里设置分组
-        </view>
+        <view v-if="loadingMore" class="friends__hint">加载中…</view>
+        <view v-else-if="finished && items.length" class="friends__hint">没有更多了</view>
       </view>
 
       <view class="friends__foot">
@@ -109,77 +108,58 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
+import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { createPrivate } from '@/api/chat';
 import {
   blockUser,
   deleteFriend,
   listContactGroups,
-  listFriends,
+  listFriendsPage,
   updateFriend,
   type ContactGroup,
   type Friend,
 } from '@/api/social';
+import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { promptText, showConfirm, showToast, toastError } from '@/utils/ui';
 
-/** 未分组筛选项与「未分组」选项共用这个键，空串留给全部。 */
-const UNGROUPED = '__ungrouped__';
 const OPTION_ROWS_BEFORE_SCROLL = 6;
 const OPTION_ROW_HEIGHT = 96;
 
 const users = useUsersStore();
 
-const list = ref<Friend[]>([]);
 const groups = ref<ContactGroup[]>([]);
-const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
-const errorText = ref('加载失败');
-const activeGroupKey = ref('');
+const activeGroupId = ref('');
 const busy = ref(false);
 
 const sheetFriend = ref<Friend | null>(null);
 const sheetMode = ref<'actions' | 'group'>('actions');
 
-const groupNameMap = computed(() => new Map(groups.value.map((group) => [group.id, group.name])));
-
-const groupFilters = computed(() => {
-  const filters = [{ key: '', name: '全部', count: list.value.length }];
-
-  groups.value.forEach((group) => {
-    filters.push({
-      key: group.id,
-      name: group.name,
-      count: list.value.filter((friend) => friend.groupId === group.id).length,
+const { items, state, errorText, loadingMore, finished, totalCount, load, loadMore } = usePagedList(
+  async (pageIndex, pageSize) => {
+    const result = await listFriendsPage({
+      pageIndex,
+      pageSize,
+      groupId: activeGroupId.value || undefined,
     });
-  });
 
-  filters.push({
-    key: UNGROUPED,
-    name: '未分组',
-    count: list.value.filter((friend) => !friend.groupId || !groupNameMap.value.has(friend.groupId)).length,
-  });
-
-  return filters;
-});
-
-const visibleFriends = computed(() =>
-  list.value.filter((friend) => {
-    if (!activeGroupKey.value) {
-      return true;
-    }
-
-    if (activeGroupKey.value === UNGROUPED) {
-      return !friend.groupId || !groupNameMap.value.has(friend.groupId);
-    }
-
-    return friend.groupId === activeGroupKey.value;
-  })
+    seedUsers(result.items);
+    return result;
+  }
 );
 
+const groupNameMap = computed(() => new Map(groups.value.map((group) => [group.id, group.name])));
+
+/** 筛选档位一律走服务端 groupId：没有 groupCount 接口，组内人数只在分组管理页按全量统计。 */
+const groupFilters = computed(() => [
+  { key: '', name: '全部' },
+  ...groups.value.map((group) => ({ key: group.id, name: group.name })),
+]);
+
 const activeGroupName = computed(() =>
-  activeGroupKey.value === UNGROUPED ? '未分组' : groupNameMap.value.get(activeGroupKey.value) ?? ''
+  activeGroupId.value ? groupNameMap.value.get(activeGroupId.value) ?? '分组' : '全部好友'
 );
 
 const groupOptions = computed(() => [
@@ -212,27 +192,36 @@ function seedUsers(friends: Friend[]): void {
   );
 }
 
-async function loadAll(): Promise<void> {
-  state.value = 'loading';
+async function loadGroups(): Promise<void> {
   try {
-    const [friends, contactGroups] = await Promise.all([listFriends(), listContactGroups()]);
-    list.value = friends;
-    groups.value = contactGroups;
-    seedUsers(friends);
+    groups.value = await listContactGroups();
+  } catch {
+    /* 分组只影响标签显示，失败不阻断好友列表 */
+  }
+}
 
-    if (activeGroupKey.value !== UNGROUPED && activeGroupKey.value && !groupNameMap.value.has(activeGroupKey.value)) {
-      activeGroupKey.value = '';
-    }
+async function reload(): Promise<void> {
+  await loadGroups();
 
-    state.value = friends.length ? 'ready' : 'empty';
-  } catch (error) {
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+  // 分组可能在管理页被删除，选中的档位不存在时退回全部，避免列表恒空。
+  if (activeGroupId.value && !groupNameMap.value.has(activeGroupId.value)) {
+    activeGroupId.value = '';
+  }
+
+  try {
+    await load(true);
+  } catch {
+    /* 请求层已提示 */
   }
 }
 
 function selectGroup(key: string): void {
-  activeGroupKey.value = key;
+  if (activeGroupId.value === key) {
+    return;
+  }
+
+  activeGroupId.value = key;
+  void reload();
 }
 
 function openProfile(id: string): void {
@@ -275,7 +264,7 @@ async function applyFriendUpdate(friend: Friend, input: { remark?: string; group
   try {
     await updateFriend(friend.userId, input);
     showToast('已保存', 'success');
-    await loadAll();
+    await reload();
     return true;
   } catch (error) {
     toastError(error, '保存失败');
@@ -332,7 +321,7 @@ async function remove(friend: Friend): Promise<void> {
   try {
     await deleteFriend(friend.userId);
     showToast('已删除', 'success');
-    await loadAll();
+    await reload();
   } catch (error) {
     toastError(error, '删除失败');
   }
@@ -351,7 +340,7 @@ async function block(friend: Friend): Promise<void> {
   try {
     await blockUser(friend.userId);
     showToast('已拉黑', 'success');
-    await loadAll();
+    await reload();
   } catch (error) {
     toastError(error, '操作失败');
   }
@@ -368,13 +357,17 @@ onShow(() => {
   }
 
   if (currentUserId()) {
-    void loadAll();
+    void reload();
   }
 });
 
 onPullDownRefresh(async () => {
-  await loadAll();
+  await reload();
   uni.stopPullDownRefresh();
+});
+
+onReachBottom(() => {
+  void loadMore();
 });
 </script>
 
@@ -392,13 +385,20 @@ onPullDownRefresh(async () => {
     border-bottom: $hui-hairline;
   }
 
+  &__summary {
+    display: block;
+    padding: 0 $hui-gap-page-x $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
   &__list {
     background: $hui-bg-color;
   }
 
-  &__blank {
-    padding: $hui-spacing-xl $hui-gap-page-x;
-    font-size: $hui-font-size-sm;
+  &__hint {
+    padding: $hui-spacing-base $hui-gap-page-x;
+    font-size: $hui-font-size-xs;
     text-align: center;
     color: $hui-text-color-secondary;
   }
@@ -440,13 +440,6 @@ onPullDownRefresh(async () => {
     margin-right: $hui-spacing-sm;
     padding: 0 $hui-spacing-base;
     font-size: $hui-font-size-sm;
-  }
-
-  &__count {
-    margin-left: $hui-spacing-xs;
-    font-size: $hui-font-size-xs;
-    color: inherit;
-    opacity: 0.72;
   }
 
   /* 入口项与筛选项同排，用 is-outline 描边 + 图标区分，避免被当成筛选误点 */

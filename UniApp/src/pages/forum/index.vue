@@ -7,6 +7,13 @@
       <view class="hui-icon is-sm zone-entry__arrow hui-icon--chevron-right" />
     </view>
 
+    <view v-if="myId" class="zone-entry" hover-class="hui-press" @tap="toSubscribes">
+      <view class="hui-icon is-sm zone-entry__icon hui-icon--bell" />
+      <text class="zone-entry__title hui-ellipsis">订阅的版块</text>
+      <text class="zone-entry__more">快速进入</text>
+      <view class="hui-icon is-sm zone-entry__arrow hui-icon--chevron-right" />
+    </view>
+
     <view class="forum__header">
       <view class="search" :class="{ 'search--focus': focused === 'search' }">
         <view class="hui-icon is-sm search__icon hui-icon--search" />
@@ -79,14 +86,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard, type ForumTopicSort } from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { navigateTo } from '@/utils/navigate';
-import { requireLogin } from '@/utils/auth-guard';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { toastError } from '@/utils/ui';
+
+const myId = computed(() => currentUserId());
 
 const boardsLoaded = ref(false);
 const boards = ref<FlatForumBoard[]>([]);
@@ -160,6 +169,10 @@ function toPost(): void {
 
 function toBoards(): void {
   navigateTo('/pages/forum/boards');
+}
+
+function toSubscribes(): void {
+  navigateTo('/pages/forum/subscribes');
 }
 
 /** 每次显示都重新拉第一页：发布、回复之后回到列表要能看到最新状态。 */

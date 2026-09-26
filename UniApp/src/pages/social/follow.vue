@@ -8,13 +8,24 @@
       @retry="reload"
     >
       <view class="follow__list">
-        <view v-for="item in items" :key="item.userId" class="row" hover-class="hui-press" @tap="openProfile(item.userId)">
-          <user-avatar :user-id="item.userId" :size="72" />
-          <view class="row__main">
+        <view v-for="item in items" :key="item.userId" class="row">
+          <user-avatar :user-id="item.userId" :size="72" @tap="openProfile(item.userId)" />
+          <view class="row__main" hover-class="hui-press" @tap="openProfile(item.userId)">
             <text class="row__name hui-ellipsis">{{ users.nameOf(item.userId) }}</text>
             <text class="row__sub hui-ellipsis">@{{ item.account }} · {{ timeAgo(item.followedAt) }}</text>
           </view>
-          <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
+          <!-- 登录态下列表自带关系标记：没关注的粉丝给回关按钮，已互相关注只标状态 -->
+          <view
+            v-if="item.isFollowing === false"
+            class="row__action"
+            :class="{ 'row__action--busy': busyId === item.userId }"
+            hover-class="hui-press"
+            @tap="toggleFollow(item)"
+          >
+            {{ busyId === item.userId ? '处理中…' : '关注' }}
+          </view>
+          <text v-else-if="item.isFollowedBy" class="hui-chip is-pill row__tag">互相关注</text>
+          <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" @tap="openProfile(item.userId)" />
         </view>
       </view>
       <view v-if="loadingMore" class="follow__hint">加载中…</view>
@@ -26,16 +37,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onReachBottom } from '@dcloudio/uni-app';
-import { listFollowers, listFollowings, type FollowUser } from '@/api/social';
+import { followUser, listFollowers, listFollowings, type FollowUser } from '@/api/social';
 import { useUsersStore } from '@/stores/users';
 import { usePagedList } from '@/composables/use-paged-list';
+import { requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
 import { timeAgo } from '@/utils/format';
+import { showToast, toastError } from '@/utils/ui';
 
 const users = useUsersStore();
 
 const userId = ref('');
 const type = ref<'followings' | 'followers'>('followings');
+const busyId = ref('');
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
   (pageIndex, pageSize) =>
@@ -63,6 +77,23 @@ function reload(): void {
 
 function openProfile(id: string): void {
   navigateTo(`/pages/space/user?userId=${id}`);
+}
+
+async function toggleFollow(item: FollowUser): Promise<void> {
+  if (busyId.value || !requireLogin()) {
+    return;
+  }
+
+  busyId.value = item.userId;
+  try {
+    await followUser(item.userId);
+    item.isFollowing = true;
+    showToast('已关注', 'success');
+  } catch (error) {
+    toastError(error, '关注失败');
+  } finally {
+    busyId.value = '';
+  }
 }
 
 onLoad((options) => {
@@ -126,6 +157,30 @@ onReachBottom(() => {
     margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-xs;
     color: $hui-text-color-secondary;
+  }
+
+  &__tag {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+  }
+
+  &__action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-bg-color;
+    background: $hui-color-primary;
+    border-radius: $hui-radius-pill;
+
+    &--busy {
+      color: $hui-text-color-disabled;
+      background: $hui-bg-color-subtle;
+    }
   }
 
   &__arrow {

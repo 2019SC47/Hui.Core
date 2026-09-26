@@ -12,6 +12,20 @@
           <text class="board__stat-label">{{ stat.label }}</text>
         </text>
       </view>
+      <text v-if="lastReplyText" class="board__active">最后回复 {{ lastReplyText }}</text>
+
+      <view v-if="currentBoard" class="board__sub">
+        <view
+          class="sub-btn"
+          :class="{ 'sub-btn--on': subscribed, 'sub-btn--busy': subscribing }"
+          hover-class="hui-press"
+          @tap="toggleSubscribe"
+        >
+          <view v-if="!subscribed" class="hui-icon is-xs is-inverse sub-btn__icon hui-icon--plus" />
+          <text class="sub-btn__text">{{ subscribeText }}</text>
+        </view>
+        <text class="board__sub-hint">{{ subscribeHint }}</text>
+      </view>
 
       <scroll-view v-if="chips.length > 1" class="sub-bar" scroll-x :show-scrollbar="false">
         <view class="sub-bar__inner">
@@ -63,12 +77,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { flattenBoards, getBoardTree, listTopics, type FlatForumBoard, type ForumTopicSort } from '@/api/forum';
+import {
+  flattenBoards,
+  getBoardTree,
+  listTopics,
+  subscribeBoard,
+  unsubscribeBoard,
+  type FlatForumBoard,
+  type ForumTopicSort,
+} from '@/api/forum';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
-import { toastError } from '@/utils/ui';
+import { timeAgo } from '@/utils/format';
+import { showToast, toastError } from '@/utils/ui';
 
 const users = useUsersStore();
 
@@ -80,6 +103,7 @@ const boards = ref<FlatForumBoard[]>([]);
 const includeChildren = ref(true);
 const sort = ref<ForumTopicSort>('lastReply');
 const essenceOnly = ref(false);
+const subscribing = ref(false);
 
 const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList((pageIndex, pageSize) =>
   listTopics({
@@ -97,17 +121,35 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
 const currentBoard = computed(() => boards.value.find((board) => board.id === boardId.value) ?? null);
 const title = computed(() => currentBoard.value?.name ?? entryName.value);
 const description = computed(() => currentBoard.value?.description?.trim() ?? '');
-/** 统计只在版块树上返回，选中的子版块没有数据时整行隐藏而不是显示 0。 */
+/** 版块树按查看者返回统计，子版块节点同样带数据。 */
 const stats = computed(() => {
   const board = currentBoard.value;
-  if (!board || board.topicCount === undefined || board.replyCount === undefined) {
+  if (!board) {
     return [];
   }
 
   return [
     { label: '主题', value: board.topicCount },
     { label: '回复', value: board.replyCount },
+    { label: '今日', value: board.todayPostCount },
   ];
+});
+const lastReplyText = computed(() => {
+  const value = currentBoard.value?.lastReplyAt;
+  return value ? timeAgo(value) : '';
+});
+const subscribed = computed(() => currentBoard.value?.subscribed === true);
+const subscribeText = computed(() => {
+  if (subscribing.value) {
+    return '处理中…';
+  }
+  return subscribed.value ? '已订阅' : '订阅版块';
+});
+const subscribeHint = computed(() => {
+  if (currentBoard.value?.subscribed == null) {
+    return '登录后订阅，可在「我的订阅」快速回到版块';
+  }
+  return subscribed.value ? '取消订阅后不再出现在我的订阅列表' : '订阅后这个版块的更新更容易找到';
 });
 const subBoards = computed(() => boards.value.filter((board) => board.parentId === rootBoardId.value));
 const hasSubBoards = computed(() => boards.value.some((board) => board.parentId === boardId.value));
@@ -172,6 +214,35 @@ function toPost(): void {
   }
 }
 
+async function toggleSubscribe(): Promise<void> {
+  const board = currentBoard.value;
+  if (!board || subscribing.value || !requireLogin()) {
+    return;
+  }
+
+  const next = !subscribed.value;
+  subscribing.value = true;
+  try {
+    // 服务端对重复订阅幂等，取消订阅也不校验记录是否存在，所以只需按结果翻转本地状态。
+    await (next ? subscribeBoard(board.id) : unsubscribeBoard(board.id));
+    board.subscribed = next;
+    showToast(next ? '已订阅' : '已取消订阅', 'success');
+  } catch (error) {
+    toastError(error, next ? '订阅失败' : '取消订阅失败');
+  } finally {
+    subscribing.value = false;
+  }
+}
+
+/** 版块树只提供标题、简介、统计和订阅状态，失败时仍按入口参数看主题列表。 */
+function loadBoards(): void {
+  getBoardTree()
+    .then((tree) => {
+      boards.value = flattenBoards(tree);
+    })
+    .catch(() => undefined);
+}
+
 onLoad((query) => {
   const id = query?.boardId ?? '';
 
@@ -184,18 +255,11 @@ onLoad((query) => {
   rootBoardId.value = id;
   boardId.value = id;
   entryName.value = query?.name ? decodeURIComponent(query.name) : '';
-
-  getBoardTree()
-    .then((tree) => {
-      boards.value = flattenBoards(tree);
-    })
-    .catch(() => {
-      /* 版块树只是标题、简介和子版块导航，失败时仍按入口参数看主题列表 */
-    });
 });
 
-/** 发帖、回复之后回到版块要能看到最新内容。 */
+/** 发帖、回复之后回到版块要能看到最新内容；订阅状态也随树一起刷新。 */
 onShow(() => {
+  loadBoards();
   void reload();
 });
 
@@ -266,6 +330,28 @@ onReachBottom(() => {
     font-size: $hui-font-size-xs;
   }
 
+  &__active {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__sub {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-sm;
+  }
+
+  &__sub-hint {
+    flex: 1;
+    min-width: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+
   &__option {
     display: flex;
     align-items: center;
@@ -301,6 +387,34 @@ onReachBottom(() => {
     border-radius: $hui-radius-lg;
     box-shadow: $hui-shadow-card;
     overflow: hidden;
+  }
+}
+
+.sub-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: $hui-control-height;
+  padding: 0 $hui-spacing-lg;
+  font-size: $hui-font-size-sm;
+  font-weight: $hui-font-weight-medium;
+  color: $hui-text-color-inverse;
+  background: $hui-color-primary;
+  border-radius: $hui-radius-pill;
+
+  &__icon {
+    margin-right: 6rpx;
+  }
+
+  &--on {
+    color: $hui-color-primary-text;
+    background: $hui-color-primary-light;
+  }
+
+  &--busy {
+    color: $hui-text-color-disabled;
+    background: $hui-bg-color-subtle;
   }
 }
 

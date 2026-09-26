@@ -59,6 +59,14 @@
       }
     },
     {
+      "path": "pages/forum/subscribes",
+      "style": {
+        "navigationBarTitleText": "订阅版块",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/forum/board",
       "style": {
         "navigationBarTitleText": "版块",

@@ -8,6 +8,18 @@ export interface UserBriefDto {
   avatar: string;
 }
 
+/** GET /api/v1/users/{userId}/profile 匿名公开资料；成长等级与 IP 归属地 Core 不在这个 DTO 里给 */
+export interface PublicUserProfileDto {
+  userId: string;
+  account: string;
+  nickname: string | null;
+  avatar: string | null;
+  /** 1=男 2=女，null 未设置 */
+  gender: number | null;
+  bio: string | null;
+  createdAt: string;
+}
+
 export interface UserProfileDto {
   userId: string;
   account: string;

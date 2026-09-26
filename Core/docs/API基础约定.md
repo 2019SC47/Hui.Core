@@ -163,9 +163,16 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 
 `GET /api/v1/blog/mine?pageIndex=1&pageSize=20&status=` 查询当前用户自己的博客。
 
+Blog 列表、收藏、详情 DTO 直接返回 `authorName / authorAvatar`。Forum 主题列表、收藏、详情和 Space / Video 列表、详情使用同样字段，客户端不需要再按页调用 `/api/v1/users/batch` 补作者展示信息。
+
 - `status` 不传：草稿和已发布文章。
 - `status=0`：草稿。
 - `status=1`：已发布。
+
+Blog 评论：
+
+- 评论 DTO 返回 `likeCount / liked`；匿名访问时 `liked=false`。
+- `POST /api/v1/blog/comments/{id}/like`：点赞 / 取消点赞评论，返回 `active / count`。
 
 公开 `GET /api/v1/blog/posts` 仍只返回已发布内容。
 

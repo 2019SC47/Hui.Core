@@ -71,6 +71,29 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/video',
+      name: 'video',
+      component: () => import('@/views/VideoListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/video/new',
+      name: 'video-new',
+      component: () => import('@/views/VideoEditView.vue'),
+    },
+    {
+      path: '/video/:id/edit',
+      name: 'video-edit',
+      component: () => import('@/views/VideoEditView.vue'),
+    },
+    {
+      path: '/video/:id',
+      name: 'video-detail',
+      component: () => import('@/views/VideoDetailView.vue'),
+      // 草稿只有作者本人能读到，可见性由 Core 按登录态判定
+      meta: { anonymous: true },
+    },
+    {
       path: '/user/:userId',
       name: 'user-home',
       component: () => import('@/views/UserHomeView.vue'),
@@ -89,6 +112,11 @@ const router = createRouter({
       meta: { tab: 'profile' },
     },
     {
+      path: '/profile/edit',
+      name: 'profile-edit',
+      component: () => import('@/views/ProfileEditView.vue'),
+    },
+    {
       path: '/chat',
       name: 'chat',
       component: () => import('@/views/ChatView.vue'),
@@ -98,6 +126,11 @@ const router = createRouter({
       path: '/chat/:sessionId',
       name: 'chat-detail',
       component: () => import('@/views/ChatDetailView.vue'),
+    },
+    {
+      path: '/chat/:sessionId/settings',
+      name: 'chat-settings',
+      component: () => import('@/views/ChatSettingsView.vue'),
     },
     { path: '/:pathMatch(.*)*', redirect: '/home' },
   ],

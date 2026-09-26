@@ -344,7 +344,7 @@ function openDownloaded(entry: DiskEntry, filePath: string): void {
 }
 
 async function rename(entry: DiskEntry): Promise<void> {
-  const name = (await promptText(`重命名「${entry.name}」`, `新名称，最多 ${DISK_NAME_MAX_LENGTH} 字`))?.trim();
+  const name = (await promptText('重命名', `新名称，最多 ${DISK_NAME_MAX_LENGTH} 字`, entry.name))?.trim();
   if (!name) {
     return;
   }
@@ -360,6 +360,8 @@ async function rename(entry: DiskEntry): Promise<void> {
 }
 
 async function startMove(entry: DiskEntry): Promise<void> {
+  // 操作面板和移动面板共用一个浮层，不清掉 actionEntry 会一直停在操作列表。
+  actionEntry.value = null;
   moveTarget.value = entry;
   movePath.value = [];
   await loadMoveFolders();

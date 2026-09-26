@@ -38,9 +38,13 @@ export interface ForumBoard {
   description?: string;
   icon?: string;
   sort: number;
-  /** 只有版块树接口内联统计，扁平版块列表没有这两个字段。 */
-  topicCount?: number;
-  replyCount?: number;
+  /** 版块列表与版块树都内联统计；统计只算已发布和已关闭主题。 */
+  topicCount: number;
+  replyCount: number;
+  todayPostCount: number;
+  lastReplyAt?: string;
+  /** 登录态由服务端按当前用户填充；匿名访问不下发，不能按未订阅处理。 */
+  subscribed?: boolean | null;
 }
 
 export interface ForumBoardTree extends ForumBoard {
@@ -107,6 +111,20 @@ export interface ForumFavorite extends ForumTopic {
 
 export function getBoardTree(): Promise<ForumBoardTree[]> {
   return get<ForumBoardTree[]>(API_PATHS.forum.boardTree);
+}
+
+/** 订阅列表按订阅时间倒序，且只保留仍然启用的版块。 */
+export function listSubscribedBoards(): Promise<ForumBoard[]> {
+  return get<ForumBoard[]>(API_PATHS.forum.subscribedBoards);
+}
+
+/** 服务端对重复订阅幂等，取消订阅也不校验是否存在。 */
+export function subscribeBoard(boardId: string): Promise<void> {
+  return post<void>(API_PATHS.forum.subscribe(boardId));
+}
+
+export function unsubscribeBoard(boardId: string): Promise<void> {
+  return del<void>(API_PATHS.forum.subscribe(boardId));
 }
 
 export function flattenBoards(nodes: ForumBoardTree[], depth = 0): FlatForumBoard[] {

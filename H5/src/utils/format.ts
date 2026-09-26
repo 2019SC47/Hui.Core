@@ -55,3 +55,23 @@ export function formatChatTime(value: string): string {
   const md = `${date.getMonth() + 1}月${date.getDate()}日`;
   return date.getFullYear() === now.getFullYear() ? md : `${date.getFullYear()}年${md}`;
 }
+
+/** 视频时长角标：不足一小时 mm:ss，超过补小时 */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const hour = Math.floor(total / 3600);
+  const minute = Math.floor((total % 3600) / 60);
+  const second = total % 60;
+  if (hour > 0) {
+    return `${hour}:${pad(minute)}:${pad(second)}`;
+  }
+  return `${pad(minute)}:${pad(second)}`;
+}
+
+/** 播放 / 弹幕计数：列表列宽有限，过万折算 */
+export function formatCount(value: number): string {
+  if (value >= 10000) {
+    return `${(value / 10000).toFixed(1)} 万`;
+  }
+  return String(value ?? 0);
+}

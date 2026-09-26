@@ -20,6 +20,9 @@ export interface FollowUserDto {
   nickname?: string | null;
   avatar?: string | null;
   followedAt: string;
+  /** 带登录态时服务端批量补齐，匿名访问是 null */
+  isFollowing: boolean | null;
+  isFollowedBy: boolean | null;
 }
 
 export interface FriendDto {

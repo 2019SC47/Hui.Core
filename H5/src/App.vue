@@ -16,8 +16,9 @@ const publishActions = [
   { name: '发布动态', icon: 'edit' },
   { name: '发布主题', icon: 'todo-list-o' },
   { name: '写文章', icon: 'notes-o' },
+  { name: '投稿视频', icon: 'video-o' },
 ];
-const publishTargets = ['feed-new', 'topic-new', 'blog-new'] as const;
+const publishTargets = ['feed-new', 'topic-new', 'blog-new', 'video-new'] as const;
 const showPublish = ref(false);
 
 function openPublish() {

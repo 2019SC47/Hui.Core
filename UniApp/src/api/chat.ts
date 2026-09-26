@@ -1,5 +1,5 @@
 import { API_PATHS } from '@/config';
-import { get, post, put } from '@/utils/request';
+import { del, get, post, put } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
 /** 服务端 ChatSessionTypes：私聊、群聊、聊天室。退群与加成员只对后两者开放。 */
@@ -117,9 +117,19 @@ export function listMembers(sessionId: string): Promise<ChatMember[]> {
   return get<ChatMember[]>(API_PATHS.chat.members(sessionId));
 }
 
-/** 加成员仅群聊 / 聊天室可用，且要求会话所有者，非所有者会被服务端拒绝。 */
-export function addMember(sessionId: string, userId: string): Promise<void> {
-  return post<void>(API_PATHS.chat.members(sessionId), { userId });
+/** 加成员仅群聊 / 聊天室可用，且要求会话所有者；返回值是真正新增的人数，已在群里的人不计数。 */
+export function addMembers(sessionId: string, userIds: string[]): Promise<number> {
+  return post<number>(API_PATHS.chat.membersBatch(sessionId), { userIds });
+}
+
+/** 移除成员只对所有者开放，且服务端会拒绝移除群主。 */
+export function removeMember(sessionId: string, userId: string): Promise<void> {
+  return del<void>(API_PATHS.chat.member(sessionId, userId));
+}
+
+/** 群内昵称只有本人能改，传空串即清空恢复为账号名；服务端上限 100 字符。 */
+export function updateMyNickname(sessionId: string, nickname: string): Promise<void> {
+  return put<void>(API_PATHS.chat.myMemberNickname(sessionId), { nickname });
 }
 
 /** 所有者不能直接退群，服务端会返回提示，界面按此收敛入口。 */

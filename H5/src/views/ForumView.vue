@@ -137,18 +137,9 @@ function goPublish() {
         </van-tabs>
 
         <div class="forum-tools">
-          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'lastReply' }"
-            @click="sort = 'lastReply'">
-            最新回复
-          </button>
-          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'createdAt' }"
-            @click="sort = 'createdAt'">
-            最新发布
-          </button>
-          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': essenceOnly }"
-            @click="essenceOnly = !essenceOnly">
-            只看精华
-          </button>
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'lastReply' }" @click="sort = 'lastReply'">最新回复</button>
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': sort === 'createdAt' }" @click="sort = 'createdAt'">最新发布</button>
+          <button type="button" class="chip forum-tool" :class="{ 'chip--accent': essenceOnly }" @click="essenceOnly = !essenceOnly">只看精华</button>
         </div>
       </div>
 

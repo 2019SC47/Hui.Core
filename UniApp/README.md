@@ -25,6 +25,7 @@ npm install
 | `npm run build:mp-weixin:test` | 微信小程序测试构建（读取 `.env.test`） |
 | `npm run build:h5` | H5 生产构建 |
 | `npm run type-check` | `vue-tsc` 类型检查 |
+| `npm run sync:iconfont` | 从仓库根 `common/iconfont/iconfont.css` 重新生成 `src/styles/iconfont.scss`（含内嵌 woff2 base64） |
 
 ## 环境配置
 
@@ -51,15 +52,18 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / notification / storage / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、space-post-card 动态卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
+├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / disk / notification / storage / user / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
 ├─ composables/  use-paged-list 列表分页与三态、use-notification-badge 未读数与 tabBar 角标
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
+├─ styles/       iconfont.scss（同步产物，内嵌 woff2 base64，勿手改）
 └─ utils/        request / token（会话存储与过期）/ auth-guard / format / storage / upload / navigate / ui
+scripts/
+└─ sync-iconfont.mjs  从仓库根 common/iconfont 生成 src/styles/iconfont.scss
 ```
 
 ## 与 Core 的协议约定
@@ -119,10 +123,10 @@ src
 
 | 页面 | 路径 | 能力 |
 |---|---|---|
-| 论坛 | `pages/forum/index` | 版块筛选、标题搜索、触底分页、下拉刷新、发帖入口（TabBar 页） |
-| 论坛 | `pages/forum/index` | 版块筛选、标题搜索、触底分页、下拉刷新、发帖入口、顶部「按专区逛论坛」入口（TabBar 页） |
-| 专区 | `pages/forum/boards` | `/boards/tree` 按一级版块分组，有子版块列子版块，无子版块把专区自身渲染成卡片 |
-| 版块 | `pages/forum/board` | 版块封面带 + 子版块横滑筛选 + 「包含子版块」开关（服务端 `includeChildren`），分页取该版块主题 |
+| 论坛 | `pages/forum/index` | 版块筛选、标题搜索、排序与精华筛选条、触底分页、下拉刷新、发帖入口、顶部「按专区逛论坛」「订阅的版块」两条入口（TabBar 页） |
+| 专区 | `pages/forum/boards` | `/boards/tree` 按一级版块分组，有子版块列子版块，无子版块把专区自身渲染成卡片，单元格与分组显示主题 / 回复计数，已订阅的版块带「已订阅」胶囊 |
+| 版块 | `pages/forum/board` | 版块封面带（主题 / 回复 / 今日 + 最后回复时间）+ 订阅按钮 + 子版块横滑筛选 + 「包含子版块」开关（服务端 `includeChildren`）+ 排序与精华筛选条，分页取该版块主题 |
+| 订阅版块 | `pages/forum/subscribes` | `GET /forum/boards/subscribed` 按订阅时间倒序，行内取消订阅，显示主题 / 回复 / 今日与最近活跃 |
 | 主题详情 | `pages/forum/detail` | 正文分段、分页回复树、点赞 / 收藏、作者编辑与删除 |
 | 发帖 | `pages/forum/post` | 版块选择、新建与编辑共用表单、字段级校验 |
 | 我的主题 | `pages/forum/mine` | 按 `authorId` 查询本人主题，编辑 / 删除 |
@@ -131,7 +135,10 @@ src
 - 状态常量对齐服务端 `ForumTopicStatus`（`1 已发布`、`2 隐藏`、`3 已关闭`）。隐藏主题服务端不会返回，客户端不再判一次。
 - 关闭主题仍可读正文与历史回复，底部输入口换成「主题已关闭，仅可查看回复」，不在客户端复制拒绝逻辑去抢先提示。
 - 版块名直接用列表接口内联的 `ForumTopicDto.BoardName`，`topic-card` 不再拉版块树做映射；发帖页的版块选择才用 `/boards/tree`，`flattenBoards` 压平成一行并保留层级（子级用描边样式弱化）。
-- 列表排序完全交给服务端的「置顶 → 最后回复 → 创建时间」，客户端不重排。
+- 排序与精华筛选由共享组件 `topic-filter-bar` 提供，论坛首页与版块详情页复用：`sort` 取 `lastReply`（默认）/ `createdAt`，顺序仍是服务端的「置顶 → 最后回复 / 创建时间」，客户端不重排。
+- 「只看精华」只在勾选时送 `isEssence=true`，取消勾选是不带该字段：服务端把缺省视为不筛选，送 `false` 会变成「只看非精华」。精华标记读 `ForumTopicDto.isEssence`，卡片与详情页给「精华」胶囊。
+- 主题数 / 回复数 / 今日贴数 / 最后回复时间由服务端在 `/boards` 与 `/boards/tree` 两处都内联，客户端不再拿字段缺失做兜底，也不为了统计额外发请求。
+- 订阅是 `POST` / `DELETE /forum/boards/{boardId}/subscribe`，服务端对重复订阅幂等；`subscribed` 是 `boolean?`，匿名访问不下发，界面按「先登录」渲染而不是当成未订阅。订阅按钮状态随 `onShow` 重拉版块树刷新，所以发帖、回复回版块都能立刻看到最新统计与订阅态。
 - 回复按 `createdAt + id` 升序分页，客户端按页累积，`parentId` 保持服务端语义；升序让一级回复先于其回复，已加载部分始终自成完整的两级树。删除一级回复按服务端语义连带整棵回复树，回复数按子树节点数扣减。
 - 新增与删除回复只发一个请求并本地改列表，不重取分页（重取会退化成只剩第一页）。
 - 详情接口会自增浏览数，界面直接用返回值刷新计数，不做本地 +1。
@@ -160,7 +167,7 @@ src
 | 动态 | `pages/space/index` | 服务端判定可见范围的动态流、触底分页、下拉刷新、发布入口（TabBar 页） |
 | 动态详情 | `pages/space/detail` | 全文与图片大图预览、分页评论树、点赞、作者编辑与删除 |
 | 发布 / 编辑 | `pages/space/post` | ≤9 图真实上传、可见范围选择、新建与编辑共用表单 |
-| 个人主页 | `pages/space/user` | 资料、关注 / 粉丝 / 动态计数、关注按钮与 `已关注你` 标记、该用户可见动态；本人多一个编辑资料入口 |
+| 个人主页 | `pages/space/user` | 资料、关注 / 粉丝 / 动态计数、关注按钮与 `已关注你` 标记、该用户可见动态；「更多」面板给发消息、加好友 / 删除好友、关注 / 取消关注、拉黑；本人多一个编辑资料入口 |
 
 - 可见性（`0 公开 / 1 仅自己 / 2 好友可见`）由服务端判定，客户端不本地过滤，也不在列表里补判断。
 - 评论按 `createdAt + id` 升序分页，页内是**平铺列表**，客户端按页累积后按 `parentId` 回溯一级回复重建成两级树，与 Forum 一致；升序保证一级评论早于其回复，已加载部分始终自成完整的树。删除一级评论连带整棵子树，回复数按子树节点数扣减。
@@ -178,19 +185,21 @@ src
 | 页面 | 路径 | 能力 |
 |---|---|---|
 | 发现用户 | `pages/social/find` | 关键字搜索分页、关注 / 取关、加好友申请、`好友 / 已关注你` 标记 |
-| 关注 / 粉丝 | `pages/social/follow` | 同一页按 `type` 切换，触底分页，显示账号与关注时间 |
-| 好友 | `pages/social/friends` | 分组筛选条（全部 / 各分组 / 未分组，带组内计数）、行内「更多」面板：设置分组、修改备注、发送消息、删除好友、拉黑 |
+| 关注 / 粉丝 | `pages/social/follow` | 同一页按 `type` 切换，触底分页，显示账号与关注时间；条目按服务端内联的 `isFollowing` / `isFollowedBy` 直接给「关注」按钮或「互相关注」标记 |
+| 好友 | `pages/social/friends` | `GET /friends/page` 服务端分页 + 分组筛选条（带 `groupId` 请求），行内「更多」面板：设置分组、修改备注、发送消息、删除好友、拉黑 |
 | 联系人分组 | `pages/social/groups` | 分组列表（序号 + 组内好友数 + 排序值）、FAB 新建、行内改名 / 删除 |
-| 黑名单 | `pages/social/blocks` | 拉黑名单列表 + 取消拉黑，顶部说明服务端真实连带效果 |
+| 黑名单 | `pages/social/blocks` | `GET /blocks/page` 按拉黑时间倒序分页 + 取消拉黑，顶部说明服务端真实连带效果 |
 | 好友申请 | `pages/social/requests` | 收到的（接受 / 拒绝）与发出的（状态） |
 
 - 关注状态用 `GET /api/v1/social/users/{userId}/follow-state`（需登录）取初始态，`isFollowing` 驱动按钮、`isFollowedBy` 驱动 `已关注你` 标记；关注 / 取关两个方法都无响应体，成功后本地翻转标记并刷新计数。游客不发这个请求，由登录守卫在点击时接管。
 - `PUT /friends/{friendId}` 是整体覆盖，提交备注时必须回填原 `groupId`，改分组时回填原 `remark`，否则另一侧会被清空。
-- 分组 `POST /groups/save` 新建与改名共用：带 `id` 是更新，名称唯一由服务端校验；`Sort` 是不可空 int，改名面板必须把原排序值一起提交，否则会被重置。删除分组会把组内好友变成未分组，不影响好友关系。
+- 分组 `POST /groups/save` 新建与改名共用：带 `id` 是更新，名称唯一由服务端校验；`Sort` 已改为可选，缺省排在末尾，客户端不再回填假排序值。删除分组会把组内好友变成未分组，不影响好友关系。
 - 拉黑解除双向关注与待处理好友申请，但保留好友关系、不阻止对方看已公开内容，文案按服务端行为写，不谎称「解除好友」。
-- 组内好友数按已加载的 `listFriends()` 在前端统计，不逐组查服务端。
 - `follow-stats` 的计数不区分被禁用用户，可能大于列表长度，界面按接口原值显示。
-- 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称与头像，直接并入 users 缓存，不再发批量用户请求；好友、分组、黑名单与好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
+- 好友关系是两条独立有向记录，判断「是否好友」用 `GET /social/friends/{userId}/state` 单条查询，个人主页的动作面板靠它决定「加好友 / 删除好友」，不再进页就拉一次全量好友。
+- 关注 / 粉丝列表按 `follow.createdAt + id` 倒序分页且只返回启用用户，条目自带昵称、头像与服务端内联的 `isFollowing` / `isFollowedBy`，直接并入 users 缓存，不再发批量用户请求；`undefined`（匿名）与 `false`（未关注）含义不同，不能按 `false` 渲染按钮。
+- 好友与黑名单走服务端分页后，只有分组管理页还需要一次全量好友来统计组内人数：服务端既不返回分组计数，也没有「未分组」筛选语义（`groupId` 缺省即不筛选），所以「未分组」这一档只在分组页做，好友页筛选条不带它。
+- 分组、好友申请仍是全量数组，页面只有空态与错误态，不做假分页。
 
 ## Chat 与聊天室（用户端）
 
@@ -201,11 +210,13 @@ src
 | 会话列表 | `pages/chat/index` | 私聊 / 群聊 / 聊天室混排、未读数、成员入口（TabBar 页） |
 | 聊天详情 | `pages/chat/detail` | 升序历史消息分页、文本发送、按天 `time-split` 分组、已读上报、媒体消息走受权代理地址 |
 | 建群 | `pages/chat/group` | 好友多选建群 |
-| 会话成员 | `pages/chat/members` | 成员按 `joinedAt` 升序、`共 N 人 · 在线 N 人`、创建人 / 群主 / 我 / 在线离线标记；所有者→邀请好友（面板多选，逐个 `POST /members`），非所有者→`POST /leave`，私聊不给动作 |
+| 会话成员 | `pages/chat/members` | 成员按 `joinedAt` 升序、`共 N 人 · 在线 N 人`、创建人 / 群主 / 我 / 在线离线标记 + 「N 分钟前加入」；本人一行给群昵称入口；所有者→邀请好友（面板多选 + 余量提示，一次 `POST /members/batch`）与行内移除，非所有者→`POST /leave`，私聊不给动作 |
 | 聊天室广场 | `pages/chat/rooms` | 服务端 `keyword` 搜索公开聊天室、`进入` / `进入并加入` 双态、已加入按 `listSessions()` 的 room 会话比对 |
 | 创建聊天室 | `pages/chat/room-create` | 名称必填带计数、简介选填、公开开关，成功直接进房 |
 
 - 权限判定交给服务端：所有者退出、非所有者邀请都会被接口拒绝，客户端只按 `role` 收敛入口，不复制权限逻辑。
+- 邀请是一次 `POST /members/batch`，返回值是真正新增的人数而不是请求人数，所以提示要区分「已邀请 N 人加入」「M 人已在会话中」；服务端单会话上限 200 人，邀请面板按当前成员数先算余量。
+- 移除成员与群内昵称都不返回内容：移除成功后本地删行，昵称 `PUT /members/me/nickname` 传空串即清空恢复账号名（上限 100 字符）。
 - 聊天室列表只有服务端放行的公开房间，成员数与在线数取接口原值，客户端不估算。
 
 ## 通知中心与未读角标
@@ -214,6 +225,26 @@ src
 - 已读只有「单条 `POST /notifications/{id}/read`」和「全部 `POST /notifications/read-all`」两种，后者不区分当前筛选，操作前用 `showConfirm` 说清范围。
 - 未读数与 tabBar 角标共用 `composables/use-notification-badge` 的模块级状态：`App` 回到前台、「我的」页显示、单条已读、全部已读刷的是同一份，避免页面数字和角标互相对不上。角标只打在「我的」（索引 4），超过 99 归 `99+`，tabBar 未渲染时静默失败。
 - 触发人昵称走 `users` 批量缓存补齐：服务端不返回触发人资料，客户端也不逐条查单用户。
+
+## CloudDisk 网盘（用户端）
+
+只使用 `/api/v1/disk/...`，管理端接口不在客户端调用。条目类型对齐服务端 `DiskEntryTypes`（`folder / file`），路径集中在 `API_PATHS.disk`，协议类型在 `src/api/disk.ts`。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 网盘 | `pages/disk/index` | 容量条（已用 / 配额 + 百分比 + 「N 个文件 · 剩余 X」）、目录浏览与返回上级、FAB 上传文件 / 新建目录、行内下载 / 重命名 / 移动 / 删除 |
+| 回收站 | `pages/disk/recycle` | 还原、彻底删除、清空回收站 |
+| 我的分享 | `pages/disk/shares` | 分享列表（复制链接 / 取消）、三态到期文案 |
+| 创建分享 | `pages/disk/share` | 有效期选择、生成后回显链接与失效时间点 |
+
+- 上传是 `POST /api/v1/disk/files` 的 multipart，字段为 `file` + 可选 `parentId`（根目录不带）；一次最多选 9 个，逐个上传并用 loading 报「上传中 i/N」，中途失败即停止并刷新列表，成功的数量在完成后一次性提示，不逐个弹 Toast。
+- 服务端按「条目类型 → 名称」排序且文件排在目录之前，界面不重排；行内的类型胶囊显示「目录」或文件大小，容量数值统一走 `formatBytes`。
+- 重命名 / 新建目录的名称上限 `DISK_NAME_MAX_LENGTH`（60）是客户端自限，服务端只校验「去空格非空 + 同目录不重名」；重命名弹窗回填原名称。
+- 移动目标目录用同页浮层做下钻（面包屑 + 返回上级），只列目录；进入移动面板时会清掉操作面板状态，两个面板共用一个浮层。
+- 删除一律进回收站，确认文案写明条目名与「随时可以还原」；回收站里区分「还原」和「彻底删除」，后者文案明确不可恢复，清空前先报条数。
+- 分享的 `expireHours` 只允许 `0 < x <= 8760`，「永久」是显式送 `expireHours: null`（服务端可空字段，不送 0）；`ShareUrl` 是站内相对路径，展示前经 `toFileUrl` 补全。
+- 到期文案：将来时间用 `timeUntil()`（分钟 / 小时 / 天三档，按四舍五入判定档位），已过期用 `formatTime()` 显示具体时间点，不能拿 `timeAgo()` 处理未来时间（会恒显示「刚刚」）。
+- 下载走 `utils/upload.downloadFile`（`uni.downloadFile`），地址优先用服务端内联的 `contentUrl`、缺失时退回 `GET /api/v1/disk/files/{id}/content`，两者都由 `resolveUrl` 补 API 前缀并带 `Authorization`，不拼公开直链。
 
 ## 内容不存在
 
@@ -226,7 +257,8 @@ src
 - 唯一取值来源是 `src/uni.scss` 的 `$hui-*` 令牌：色板、字阶（24 / 26 / 28 / 30 / 34 / 40 / 44rpx）、间距（4 倍数）、圆角、控件高度、三档阴影。页面里不再写十六进制色值、裸字号和野间距；`pages.json` 的导航与 tabBar 配色也取同一组值。
 - 强调色与 H5 端同为 `#fb7299`。填色（封面带、主按钮、FAB、自己的消息气泡）用 `$hui-color-primary`，白底上的强调文字一律用 `$hui-color-primary-text`（`#d13f6c`），粉字压白底对比度不够。
 - 全局基线在 `App.vue`：`page` 定页面底色、正文 28rpx / 行高 1.6、系统字体栈、去 WebKit 点击高亮。页面只写差异，不重复声明正文样式。
-- 图标不依赖字体和图片目录：`$hui-icons` 存 24×24 路径，`hui-icon-url()` 在编译期拼成 data-URI SVG 背景，配合 `.hui-icon--<name>` 使用，尺寸走 `is-xs / is-sm / is-md / is-lg`，实色底上用 `is-inverse` 反色。data-URI 里拿不到 CSS 变量，颜色必须写成 `%23rrggbb`。
+- 图标有两套通道。业务图标一律走 `common/iconfont`：`npm run sync:iconfont` 把它同步成 `src/styles/iconfont.scss`（内嵌 woff2 base64，微信小程序不能 `@font-face` 引本地字体文件），用法是 `<view class="hui-glyph is-md icon-<name>" />`，`.hui-glyph` 在 `App.vue` 里给字体族与 `is-xs / is-sm / is-md / is-lg` 四档字号（字体按字号缩放，不需要 `is-inverse`）；**字形定义是同步产物，不在客户端改**，缺图标就请 Core 加进 `common/iconfont`，不要再新增第二套业务 iconfont 包。
+- `$hui-icons` 的 data-URI SVG 是图形底座，需要按语义色着色、要实心 / 描边双态、以及共享字体里确实没有的图形（本轮补的 `folder / video / audio / upload / download / undo / trash`）继续用它：`hui-icon-url()` 在编译期拼背景图，配合 `.hui-icon--<name>` 使用，实色底上用 `is-inverse` 反色。data-URI 里拿不到 CSS 变量，颜色必须写成 `%23rrggbb`。
 - 状态标记一律 `.hui-chip`（`is-pill / is-accent / is-solid / is-outline / is-top / is-warn / is-on`），语义色只表达状态；点赞 / 收藏 / 评论等操作统一用 `<state-icon>`，它自带 88rpx 热区和实心选中态；列表按天分组用 `<time-split>`，不要写孤零零一行时间文字。
 - 个人主页与「我的」用主色实色封面带 + 负 `margin-top` 的浮起面板表达层次（规范禁止大面积渐变与玻璃拟态），装饰只靠色块、图标和留白。
 - 按下态用 `hover-class="hui-press"`（浅底）或 `hui-press-dark`（实色控件减不透明度）。**`hover-class` 在 `<text>` 上不生效**（uni-h5 只有少数组件调用 `useHover`，text 渲染成裸 `span`，小程序端同样不接），所以可点击的元素一律写成 `<view>` 或 `<button>`，不要用 `<text>` 当按钮。
@@ -245,7 +277,7 @@ src
 - 「拒绝好友申请」与「接受」共用一个处理分支，尚未端到端验证过一次拒绝。
 - 分页直达最新：Forum 回复、Space 评论都是升序分页，最新评论在最后一页，客户端只能逐页触底才能看到；缺少「取最后 N 条」或倒序参数时，详情页只能默认展示最早一批。
 - Blog 评论仍是裸数组（`GET /api/v1/blog/posts/{postId}/comments`），Forum / Space 同类接口已改 `PageResult`，长评论文章会一次拉全量，客户端要维持两套读法。
-- 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址或下载约定，网盘文件类场景还没法接。
+- 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址；网盘的下载走带 `Authorization` 的内容接口可以绕开，但网盘里的图片没法像博客封面那样直接 `<image>` 预览。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
 - 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位，消息靠下拉与触底刷新。
 
@@ -253,10 +285,9 @@ src
 
 老项目 `APP/vue3-demo` 里剩下这些页面接不了，缺口已写进 `agents交流/20260926/` 回复 CoreAgent 的文档；在 Core 提供之前，客户端不用假数据或本地统计顶位。
 
-- 内容发现：推荐流不返回展示字段、没有按内容 ID 批量取摘要的能力，首页聚合页与「按人推荐」做不了。
-- 记录类列表：点赞记录、跨模块收藏聚合、Space 动态收藏、浏览历史读取，都只有写入侧接口。
-- 会话与群管理：会话改名 / 置顶 / 免打扰，群内踢人 / 改角色 / 转移所有者 / 删除会话 / 群内昵称 / 一次批量加成员。
+- 内容发现与记录聚合：Core 已提供 `GET /recommend/home`（内联展示字段）与 `GET /me/likes` / `GET /me/favorites`（聚合 Blog / Forum / Space / Video），UniApp 尚未接进首页与「我的」页；浏览历史仍只有写入侧接口。
+- 会话与群管理：会话改名 / 置顶 / 免打扰，群内改角色 / 转移所有者 / 删除会话。踢人、一次批量加成员、本人群内昵称已在本轮接完。
 - 通知：缺删除单条与按类型计未读数；触发人资料不内联，列表每页都要再发一次批量用户请求。
-- 版块：没有订阅关系与版块统计（主题数 / 今日贴数），专区页只能展示名称与简介。
-- 社交：`GET /friends`、`GET /blocks` 不分页，好友量大时无法增量取；缺「按用户 ID 查与我的单双向关系」的轻量接口，个人主页要先拉全量好友判断。
-- 其他：`SaveContactGroupInput.Sort` 不可空导致改名必须回填排序值；头像没有预设列表，客户端只能上传或手填地址。
+- 网盘：条目列表不分页、不搜索，没有目录树接口，服务端排序是「条目类型 → 名称」且文件在前；分享 `ShareUrl` 只给相对路径，客户端只能拼 API 地址，缺公网域名配置。
+- 社交：好友分组计数没有接口，`groupId` 过滤也没有「未分组」语义（缺省即不筛选），分组管理页仍要靠一次全量好友做统计。
+- 其他：头像没有预设列表，客户端只能上传或手填地址。`SaveContactGroupInput.Sort` 已改可选，改名不必再回填排序值。

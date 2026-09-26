@@ -10,12 +10,21 @@
         <text class="brief__dot">·</text>
         <text class="brief__stat">在线 {{ onlineCount }} 人</text>
       </view>
+      <view v-if="showNicknameEntry" class="self" hover-class="hui-press" @tap="editMyNickname">
+        <view class="hui-icon is-xs self__icon hui-icon--edit" />
+        <text class="self__label">{{ isRoom ? '聊天室昵称' : '我的群昵称' }}</text>
+        <text class="self__value hui-ellipsis" :class="{ 'self__value--empty': !myNickname }">
+          {{ myNickname || '未设置' }}
+        </text>
+        <view class="hui-icon is-xs self__arrow hui-icon--chevron-right" />
+      </view>
     </view>
 
     <view v-if="inviting" class="pick">
       <view class="pick__head">
         <text class="pick__title">选择要邀请的好友</text>
         <text v-if="pickedIds.length" class="pick__count hui-chip is-pill is-accent">已选 {{ pickedIds.length }}</text>
+        <text class="pick__rest">还可加入 {{ remainingSeats }} 人</text>
       </view>
       <view class="pick__card">
         <checkbox-group @change="changePicked">
@@ -52,7 +61,17 @@
             <view class="row__sub">
               <view class="row__dot" :class="{ 'row__dot--on': member.isOnline }" />
               <text class="row__status">{{ member.isOnline ? '在线' : '离线' }}</text>
+              <text class="row__joined">· {{ timeAgo(member.joinedAt) }}加入</text>
             </view>
+          </view>
+          <view
+            v-if="canRemove(member)"
+            class="row__op"
+            :class="{ 'row__op--busy': removingId === member.userId }"
+            hover-class="hui-press"
+            @tap="remove(member)"
+          >
+            {{ removingId === member.userId ? '移除中…' : '移除' }}
           </view>
         </view>
       </view>
@@ -82,13 +101,15 @@
 import { computed, ref } from 'vue';
 import { onLoad, onPullDownRefresh } from '@dcloudio/uni-app';
 import {
-  addMember,
+  addMembers,
   CHAT_MEMBER_ROLE,
   CHAT_SESSION_TYPE,
   CHAT_SESSION_TYPE_TEXT,
   leaveSession,
   listMembers,
   listSessions,
+  removeMember,
+  updateMyNickname,
   type ChatMember,
   type ChatSession,
 } from '@/api/chat';
@@ -96,7 +117,8 @@ import { listFriends, type Friend } from '@/api/social';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { switchTab } from '@/utils/navigate';
-import { hideLoading, showConfirm, showLoading, showToast, toastError } from '@/utils/ui';
+import { timeAgo } from '@/utils/format';
+import { hideLoading, promptText, showConfirm, showLoading, showToast, toastError } from '@/utils/ui';
 
 const users = useUsersStore();
 
@@ -110,11 +132,19 @@ const errorText = ref('加载失败');
 const inviting = ref(false);
 const invitingBusy = ref(false);
 const pickedIds = ref<string[]>([]);
+const removingId = ref('');
 const myId = computed(() => currentUserId());
+
+/** 服务端第一版限制单个群聊 / 聊天室 200 人，邀请前先按当前成员数算余量。 */
+const MEMBER_LIMIT = 200;
+const remainingSeats = computed(() => Math.max(MEMBER_LIMIT - members.value.length, 0));
 
 const isPrivate = computed(() => session.value?.type === CHAT_SESSION_TYPE.private);
 const isRoom = computed(() => session.value?.type === CHAT_SESSION_TYPE.room);
 const isSessionOwner = computed(() => members.value.some((member) => member.userId === myId.value && member.role === CHAT_MEMBER_ROLE.owner));
+const myMembership = computed(() => members.value.find((member) => member.userId === myId.value));
+const myNickname = computed(() => myMembership.value?.nickname ?? '');
+const showNicknameEntry = computed(() => !isPrivate.value && !!myMembership.value);
 const showFooter = computed(() => (inviting.value || state.value === 'ready') && !isPrivate.value);
 const onlineCount = computed(() => members.value.filter((member) => member.isOnline).length);
 const typeText = computed(() => (session.value ? CHAT_SESSION_TYPE_TEXT[session.value.type] ?? '' : ''));
@@ -129,6 +159,11 @@ const inviteFriends = computed(() => {
 
 function isOwnerMember(member: ChatMember): boolean {
   return member.role === CHAT_MEMBER_ROLE.owner;
+}
+
+/** 服务端只允许所有者移除成员，且不允许移除群主；本人行走底部退出入口。 */
+function canRemove(member: ChatMember): boolean {
+  return isSessionOwner.value && !isOwnerMember(member) && member.userId !== myId.value;
 }
 
 /** 展示优先群内备注，其次服务端算好的展示名。 */
@@ -202,37 +237,76 @@ async function confirmInvite(): Promise<void> {
   if (invitingBusy.value || !pickedIds.value.length) {
     return;
   }
+  if (pickedIds.value.length > remainingSeats.value) {
+    showToast(`单个会话最多 ${MEMBER_LIMIT} 人，请减少选择`);
+    return;
+  }
 
   invitingBusy.value = true;
   showLoading('邀请中…');
   const selectedIds = [...pickedIds.value];
   let added = 0;
-  let firstError: unknown;
   try {
-    // 服务端只有单人加入接口，前端先收好 ID 再串行提交，最后统一刷新一次列表
-    for (const userId of selectedIds) {
-      try {
-        await addMember(sessionId.value, userId);
-        added += 1;
-      } catch (error) {
-        firstError ??= error;
-      }
-    }
-  } finally {
+    const result = await addMembers(sessionId.value, selectedIds);
+    added = result;
+  } catch (error) {
     hideLoading();
     invitingBusy.value = false;
+    toastError(error, '邀请失败');
+    return;
   }
 
+  hideLoading();
+  invitingBusy.value = false;
   await loadAll();
   inviting.value = false;
   pickedIds.value = [];
 
-  const failed = selectedIds.length - added;
-  if (!added && firstError) {
-    toastError(firstError, '邀请失败');
+  const skipped = selectedIds.length - added;
+  showToast(added ? `已邀请 ${added} 人加入${skipped ? `，${skipped} 人已在会话中` : ''}` : '所选好友都已在会话中');
+}
+
+async function remove(member: ChatMember): Promise<void> {
+  if (removingId.value) {
     return;
   }
-  showToast(failed ? `已邀请 ${added} 人，${failed} 人未成功` : `已邀请 ${added} 人加入`, 'success');
+  if (!(await showConfirm(`移除 ${displayName(member)} 后，对方不再接收本会话消息，也不会看到历史记录提示。`, '移除成员'))) {
+    return;
+  }
+
+  removingId.value = member.userId;
+  try {
+    await removeMember(sessionId.value, member.userId);
+    members.value = members.value.filter((row) => row.userId !== member.userId);
+    showToast('已移除', 'success');
+  } catch (error) {
+    toastError(error, '移除失败');
+  } finally {
+    removingId.value = '';
+  }
+}
+
+async function editMyNickname(): Promise<void> {
+  const input = await promptText(isRoom.value ? '聊天室昵称' : '群昵称', '留空则恢复显示账号名', myNickname.value);
+  if (input === null) {
+    return;
+  }
+
+  const nickname = input.trim();
+  if (nickname.length > 100) {
+    showToast('群昵称最多 100 个字符');
+    return;
+  }
+
+  try {
+    await updateMyNickname(sessionId.value, nickname);
+    if (myMembership.value) {
+      myMembership.value.nickname = nickname;
+    }
+    showToast(nickname ? '已设置' : '已清除', 'success');
+  } catch (error) {
+    toastError(error, '设置失败');
+  }
 }
 
 async function leave(): Promise<void> {
@@ -326,6 +400,45 @@ onPullDownRefresh(async () => {
   }
 }
 
+.self {
+  display: flex;
+  align-items: center;
+  margin-top: $hui-spacing-sm;
+  padding-top: $hui-spacing-sm;
+  border-top: $hui-hairline;
+
+  &__icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-xs;
+    opacity: 0.55;
+  }
+
+  &__label {
+    flex-shrink: 0;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__value {
+    flex: 1;
+    min-width: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-sm;
+    text-align: right;
+    color: $hui-text-color;
+
+    &--empty {
+      color: $hui-text-color-placeholder;
+    }
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
+    opacity: 0.4;
+  }
+}
+
 .list {
   margin-top: $hui-spacing-sm;
   background: $hui-bg-color;
@@ -367,6 +480,31 @@ onPullDownRefresh(async () => {
     margin-top: $hui-spacing-xs;
   }
 
+  &__joined {
+    margin-left: 8rpx;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__op {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-control-height;
+    margin-left: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-color-danger;
+    background: $hui-color-danger-light;
+    border-radius: $hui-radius-pill;
+
+    &--busy {
+      color: $hui-text-color-disabled;
+      background: $hui-bg-color-subtle;
+    }
+  }
+
   &__dot {
     width: 12rpx;
     height: 12rpx;
@@ -401,6 +539,13 @@ onPullDownRefresh(async () => {
 
   &__count {
     margin-left: $hui-spacing-xs;
+  }
+
+  &__rest {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__card {

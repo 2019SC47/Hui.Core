@@ -186,6 +186,10 @@ onMounted(load);
           </span>
           <span class="chat-side">
             <van-badge v-if="session.unreadCount" :content="session.unreadCount" max="99" />
+            <span v-if="session.isTop || session.isMuted" class="chat-marks">
+              <span v-if="session.isTop" class="chip chat-mark">置顶</span>
+              <span v-if="session.isMuted" class="chip chat-mark">免打扰</span>
+            </span>
             <span v-if="session.type !== 'private'" class="chat-count">{{ session.onlineCount }}/{{ session.memberCount }}</span>
           </span>
         </button>
@@ -363,6 +367,19 @@ onMounted(load);
   flex-direction: column;
   align-items: flex-end;
   gap: var(--h5-gap-xs);
+}
+
+.chat-marks {
+  display: flex;
+  gap: var(--h5-gap-xs);
+}
+
+/* 列表里的状态标记统一走中性描边，避免和未读红点抢注意力 */
+.chat-mark {
+  padding: 0 5px;
+  border: 1px solid var(--h5-border);
+  font-size: 10px;
+  line-height: 16px;
 }
 
 .chat-count {

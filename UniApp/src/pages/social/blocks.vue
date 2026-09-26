@@ -12,13 +12,14 @@
       :error-text="errorText"
       empty-text="黑名单是空的"
       empty-hint="在好友列表或个人主页的「更多」里，可以把对方加入黑名单"
-      @retry="loadAll"
+      @retry="reload"
     >
+      <text class="blocks__count">共 {{ totalCount }} 人</text>
       <view class="blocks__list">
-        <view v-for="item in list" :key="item.userId" class="row">
+        <view v-for="item in items" :key="item.userId" class="row">
           <user-avatar class="row__avatar" :user-id="item.userId" :size="72" @tap="openProfile(item.userId)" />
           <view class="row__main" hover-class="hui-press" @tap="openProfile(item.userId)">
-            <text class="row__name hui-ellipsis">{{ users.nameOf(item.userId) }}</text>
+            <text class="row__name hui-ellipsis">{{ displayName(item) }}</text>
             <text class="row__sub hui-ellipsis">
               @{{ item.account }} · 拉黑于 {{ timeAgo(item.createdAt) }}
             </text>
@@ -32,6 +33,9 @@
             {{ busyId === item.userId ? '处理中…' : '取消拉黑' }}
           </view>
         </view>
+
+        <view v-if="loadingMore" class="blocks__hint">加载中…</view>
+        <view v-else-if="finished && items.length" class="blocks__hint">没有更多了</view>
       </view>
     </state-block>
   </view>
@@ -39,8 +43,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { onPullDownRefresh, onShow } from '@dcloudio/uni-app';
-import { listBlockedUsers, unblockUser, type BlockedUser } from '@/api/social';
+import { onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
+import { listBlockedUsersPage, unblockUser, type BlockedUser } from '@/api/social';
+import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { navigateTo } from '@/utils/navigate';
@@ -49,10 +54,16 @@ import { showConfirm, showToast, toastError } from '@/utils/ui';
 
 const users = useUsersStore();
 
-const list = ref<BlockedUser[]>([]);
-const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
-const errorText = ref('加载失败');
 const busyId = ref('');
+
+const { items, state, errorText, loadingMore, finished, totalCount, load, loadMore } = usePagedList(
+  async (pageIndex, pageSize) => {
+    const result = await listBlockedUsersPage({ pageIndex, pageSize });
+
+    seedUsers(result.items);
+    return result;
+  }
+);
 
 function displayName(item: BlockedUser): string {
   return users.nameOf(item.userId);
@@ -65,16 +76,11 @@ function seedUsers(items: BlockedUser[]): void {
   );
 }
 
-async function loadAll(): Promise<void> {
-  state.value = 'loading';
+async function reload(): Promise<void> {
   try {
-    const items = await listBlockedUsers();
-    list.value = items;
-    seedUsers(items);
-    state.value = items.length ? 'ready' : 'empty';
-  } catch (error) {
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+    await load(true);
+  } catch {
+    /* 请求层已提示 */
   }
 }
 
@@ -95,7 +101,7 @@ async function unblock(item: BlockedUser): Promise<void> {
   try {
     await unblockUser(item.userId);
     showToast('已取消拉黑', 'success');
-    await loadAll();
+    await reload();
   } catch (error) {
     toastError(error, '操作失败');
   } finally {
@@ -114,13 +120,17 @@ onShow(() => {
   }
 
   if (currentUserId()) {
-    void loadAll();
+    void reload();
   }
 });
 
 onPullDownRefresh(async () => {
-  await loadAll();
+  await reload();
   uni.stopPullDownRefresh();
+});
+
+onReachBottom(() => {
+  void loadMore();
 });
 </script>
 
@@ -151,9 +161,22 @@ onPullDownRefresh(async () => {
     color: $hui-color-primary-text;
   }
 
+  &__count {
+    display: block;
+    padding: $hui-spacing-sm $hui-gap-page-x;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
   &__list {
-    margin-top: $hui-spacing-sm;
     background: $hui-bg-color;
+  }
+
+  &__hint {
+    padding: $hui-spacing-base $hui-gap-page-x;
+    font-size: $hui-font-size-xs;
+    text-align: center;
+    color: $hui-text-color-secondary;
   }
 }
 

@@ -35,7 +35,8 @@ function toDate(value?: string): Date | null {
   return Number.isNaN(timestamp) ? null : new Date(timestamp);
 }
 
-/** 完整时间，用于详情与评论。服务端返回 UTC，这里按设备时区展示。 */export function formatTime(value?: string): string {
+/** 完整时间，用于详情与评论。服务端返回 UTC，这里按设备时区展示。 */
+export function formatTime(value?: string): string {
   const date = toDate(value);
 
   if (!date) {
@@ -72,4 +73,29 @@ export function timeAgo(value?: string): string {
   }
 
   return `${date.getMonth() + 1}-${pad(date.getDate())}`;
+}
+
+/** 距将来某个时间点还剩多久，用于分享链接到期这类倒计时文案。 */
+export function timeUntil(value?: string): string {
+  const date = toDate(value);
+
+  if (!date) {
+    return '';
+  }
+
+  // 档位按四舍五入判定：24 小时链接刚创建时剩余 23.99 小时，向下取整会显示「23 小时后」。
+  const left = date.getTime() - Date.now();
+  const minutes = Math.round(left / 60_000);
+
+  if (minutes < 60) {
+    return `${Math.max(1, minutes)} 分钟后`;
+  }
+
+  const hours = Math.round(left / 3_600_000);
+
+  if (hours < 24) {
+    return `${hours} 小时后`;
+  }
+
+  return `${Math.round(left / 86_400_000)} 天后`;
 }

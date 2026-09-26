@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { showToast } from 'vant';
 
 import * as socialApi from '@/api/modules/social';
 import FollowRow from '@/components/FollowRow.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
+import { useRequireLogin } from '@/composables/useRequireLogin';
+import { useAuthStore } from '@/stores/auth';
 import { formatTime } from '@/utils/format';
 import type { FollowUserDto } from '@/types/social';
 
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
+const requireLogin = useRequireLogin();
+/** 同一时间只允许一行在提交 */
+const followBusy = ref('');
 
 const userId = computed(() => String(route.params.userId || ''));
 /** 老项目把关注 / 粉丝做成导航栏里的页签，两页共用一份顶栏；路由参数是唯一来源 */
@@ -55,6 +62,31 @@ function relationText(item: FollowUserDto) {
 
 function openUser(targetUserId: string) {
   void router.push({ name: 'user-home', params: { userId: targetUserId } });
+}
+
+/** 列表行的关系由服务端批量补齐，操作后本地翻转，不再逐行打 follow-state */
+async function toggleFollow(targetId: string) {
+  if (!requireLogin() || followBusy.value) {
+    return;
+  }
+  const item = active.value.items.value.find((row) => row.userId === targetId);
+  if (!item || item.isFollowing === null) {
+    return;
+  }
+  followBusy.value = targetId;
+  try {
+    if (item.isFollowing) {
+      await socialApi.unfollow(targetId);
+      item.isFollowing = false;
+      showToast('已取消关注');
+    } else {
+      await socialApi.follow(targetId);
+      item.isFollowing = true;
+      showToast('已关注');
+    }
+  } finally {
+    followBusy.value = '';
+  }
 }
 
 ensureLoaded(type.value);
@@ -106,7 +138,10 @@ watch(userId, () => {
           :key="item.userId"
           :item="item"
           :relation="relationText(item)"
+          :show-action="item.isFollowing !== null && item.userId !== auth.userId"
+          :busy="followBusy === item.userId"
           @open="openUser"
+          @toggle="toggleFollow"
         />
       </van-list>
     </StateBlock>

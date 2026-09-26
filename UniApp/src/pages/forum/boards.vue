@@ -32,7 +32,8 @@
             >
               <text class="cell__name hui-ellipsis">{{ board.name }}</text>
               <text class="cell__desc hui-clamp-2">{{ board.description || '还没有简介，进去看看大家在聊什么' }}</text>
-              <text class="cell__count">{{ board.topicCount ?? 0 }} 主题 · {{ board.replyCount ?? 0 }} 回复</text>
+              <text class="cell__count">{{ board.topicCount }} 主题 · {{ board.replyCount }} 回复</text>
+              <text v-if="board.subscribed" class="cell__subscribed hui-chip is-pill is-accent">已订阅</text>
             </view>
           </view>
         </view>
@@ -65,8 +66,8 @@ const groups = computed(() =>
       id: section.id,
       name: section.name,
       boards,
-      topicCount: boards.reduce((total, board) => total + (board.topicCount ?? 0), 0),
-      replyCount: boards.reduce((total, board) => total + (board.replyCount ?? 0), 0),
+      topicCount: boards.reduce((total, board) => total + board.topicCount, 0),
+      replyCount: boards.reduce((total, board) => total + board.replyCount, 0),
     };
   })
 );
@@ -229,6 +230,11 @@ onLoad(() => {
     margin-top: $hui-spacing-sm;
     font-size: $hui-font-size-xs;
     color: $hui-color-primary-text;
+  }
+
+  &__subscribed {
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
   }
 }
 </style>

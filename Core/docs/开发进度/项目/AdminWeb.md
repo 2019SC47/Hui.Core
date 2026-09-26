@@ -74,6 +74,45 @@
   - 明确划分“阶段四：生产真接口冒烟联调与数据流转闭环”与“阶段五：全景运营仪表盘与智能分析看板”的长期演进路线。
 - **构建验证**：全量执行 `yarn build`，TypeScript 类型检查 **0 错误**，生产资源正常构建。
 
+## 2026-09-26 LogicFlow暂缓收起、Dashboard大屏现代化与GridLayout契约对齐
+
+- **LogicFlow 暂缓与极简收口**：
+  - 严格遵照架构原则，暂缓复杂的 LogicFlow 流程编排画布设计器，避免过度设计。
+  - 在 `src/api/mock/systemData.ts` 将 `m-workflow-designer` 侧边栏菜单标记为不可见 (`visible: false`)。
+  - 聚焦待办与审批中心（`/workflow/todo`），保留核心数据流转能力。
+- **现代化运营仪表盘 (`/dashboard`) 全面重构**：
+  - 升级 `src/views/dashboard/index.vue` 为真正连接各业务模块的运营全景大屏。
+  - 呈现四大核心领域指标卡：会员与用户底座、商城履约与流水、风控与举报工单、Quartz 调度作业。
+  - 新增重点待办预警流（待发货订单、待审违规举报、待批协同工单），支持一键穿透直达。
+  - 新增管理直通车金刚区（用户、会员、商品、订单、通知、调度、黑名单、存储一键直达）。
+  - 全面接入 Element Plus 主题自适应变量，完美契合暗黑深色模式与紧凑高密度模式。
+- **对齐 Core 自定义表格列与偏好 (`GridLayoutController`)**：
+  - 落地 `src/api/gridLayout.ts` 客户端服务层，严格对齐 Core `api/v1/admin/system/grid-layouts` 契约。
+  - 支持多表格自定义列（`GridKey` / `SceneKey`）、个人偏好视图（`preferred`）、公共默认视图（`public-default`）以及基于角色的列权限控制（`column-perms`）。
+
+## 2026-09-26 全站核心长表格通用导出、列偏好设置与仪表盘动态数据全闭环
+
+- **通用 CSV 数据导出工具与敏感信息脱敏 (`src/utils/export.ts`)**：
+  - 封装轻量可靠的 CSV 导出机制（带 UTF-8 BOM 防中文乱码）。
+  - 支持自定义列映射、字段转换器及敏感数据脱敏（手机号、身份证、邮箱等）。
+- **表格列显隐控制与偏好持久化组件 (`GridColumnSetting.vue`)**：
+  - 封装全局列设置 Popover 组件并在 `main.ts` 全局注册。
+  - 对齐 Core `GridLayoutController` 偏好存储与多视图切换。
+- **覆盖全站 8 大核心长表格**：
+  - 用户管理 (`/system/user`)：导出用户名单、动态显隐列。
+  - 会员中心 (`/system/member`)：导出会员资产权益、动态显隐列。
+  - 商品管理 (`/mall/product`)：导出商品台账、动态显隐列。
+  - 订单履约 (`/mall/order`)：导出订单与支付记录、动态显隐列。
+  - 操作日志 (`/system/audit-log`)：导出审计追踪流水、动态显隐列。
+  - 登录日志 (`/system/login-log`)：导出安全审计日志、动态显隐列。
+  - ERP 供应链客商 (`/erp/partner`)：导出伙伴档案（带手机脱敏）、动态显隐列。
+  - ERP 物资库存台账 (`/erp/inventory`)：导出库存水位清单、动态显隐列。
+- **运营大屏指标真实/Mock 动态聚合**：
+  - 重构 `src/views/dashboard/index.vue`，动态并发拉取会员、订单、风控工单、调度任务数据。
+  - 自动汇总商城流水金额、待发货订单数、待审举报件数、运行中作业数。
+- **工程构建全面验收**：
+  - 执行 `yarn build`（`vue-tsc -b && vite build`），全站 **0 错误**，顺利打包生成生产资源。
+
 - `POST /api/v1/auth/logout` 现在按 Core 契约提交当前 `refreshToken`，服务端真正撤销 Refresh Token 后再清理本地会话。
 # 内部认证补充
 

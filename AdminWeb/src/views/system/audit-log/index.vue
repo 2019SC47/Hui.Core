@@ -47,11 +47,31 @@
           <span class="table-title">操作日志与安全审计流水</span>
           <el-tag size="small" type="info" effect="plain">自动记录 API 关键变更行为</el-tag>
         </div>
+        <div class="right-actions">
+          <el-button :icon="Download" :disabled="!logList.length" @click="handleExport">
+            导出数据
+          </el-button>
+          <GridColumnSetting
+            grid-key="system-audit-log"
+            :columns="columns"
+            @change="columns = $event"
+          />
+        </div>
       </div>
 
       <el-table v-loading="loading" :data="logList" border stripe style="width: 100%;">
-        <el-table-column prop="creationTime" label="操作时间" width="170" align="center" />
-        <el-table-column label="操作人员" width="160">
+        <el-table-column
+          v-if="isColVisible('creationTime')"
+          prop="creationTime"
+          label="操作时间"
+          width="170"
+          align="center"
+        />
+        <el-table-column
+          v-if="isColVisible('operator')"
+          label="操作人员"
+          width="160"
+        >
           <template #default="{ row }">
             <div class="user-cell">
               <span class="user-name">{{ (row as any).userName }}</span>
@@ -59,9 +79,27 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="module" label="所属模块" width="160" show-overflow-tooltip />
-        <el-table-column prop="action" label="操作动作" width="160" show-overflow-tooltip />
-        <el-table-column prop="httpMethod" label="方法" width="90" align="center">
+        <el-table-column
+          v-if="isColVisible('module')"
+          prop="module"
+          label="所属模块"
+          width="160"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="isColVisible('action')"
+          prop="action"
+          label="操作动作"
+          width="160"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="isColVisible('httpMethod')"
+          prop="httpMethod"
+          label="方法"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
             <el-tag
               size="small"
@@ -72,16 +110,40 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="requestUrl" label="请求路由" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="clientIp" label="客户端 IP" width="130" align="center" />
-        <el-table-column prop="durationMs" label="耗时" width="90" align="center">
+        <el-table-column
+          v-if="isColVisible('requestUrl')"
+          prop="requestUrl"
+          label="请求路由"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          v-if="isColVisible('clientIp')"
+          prop="clientIp"
+          label="客户端 IP"
+          width="130"
+          align="center"
+        />
+        <el-table-column
+          v-if="isColVisible('durationMs')"
+          prop="durationMs"
+          label="耗时"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
             <span :class="(row as any).durationMs > 200 ? 'duration-high' : 'duration-normal'">
               {{ (row as any).durationMs }} ms
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="success" label="状态" width="90" align="center">
+        <el-table-column
+          v-if="isColVisible('success')"
+          prop="success"
+          label="状态"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
             <el-tag size="small" :type="(row as any).success ? 'success' : 'danger'" effect="plain">
               {{ (row as any).success ? '成功' : '失败' }}
@@ -150,13 +212,50 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { getOperationLogsApi, type OperationLogItem, type OperationLogQueryRequest } from '@/api/auditLog'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
 const loadError = ref(false)
 const logList = ref<OperationLogItem[]>([])
 const totalCount = ref(0)
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'creationTime', label: '操作时间', visible: true },
+  { prop: 'operator', label: '操作人员', visible: true },
+  { prop: 'module', label: '所属模块', visible: true },
+  { prop: 'action', label: '操作动作', visible: true },
+  { prop: 'httpMethod', label: '方法', visible: true },
+  { prop: 'requestUrl', label: '请求路由', visible: true },
+  { prop: 'clientIp', label: '客户端 IP', visible: true },
+  { prop: 'durationMs', label: '耗时', visible: true },
+  { prop: 'success', label: '状态', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
+function handleExport() {
+  exportToCsv(logList.value, [
+    { label: '操作时间', prop: 'creationTime' },
+    { label: '操作人', prop: 'userName' },
+    { label: '操作账号', prop: 'userAccount' },
+    { label: '所属模块', prop: 'module' },
+    { label: '执行动作', prop: 'action' },
+    { label: '请求方法', prop: 'httpMethod' },
+    { label: '请求路由', prop: 'requestUrl' },
+    { label: '客户端IP', prop: 'clientIp' },
+    { label: '耗时(ms)', prop: 'durationMs' },
+    { label: '执行结果', prop: 'success', formatter: row => row.success ? '成功' : '失败' },
+    { label: '追踪标识', prop: 'traceId' }
+  ], '系统操作审计日志')
+  ElMessage.success('操作日志已成功导出！')
+}
 
 const queryForm = reactive<OperationLogQueryRequest>({
   keyword: '',
@@ -244,6 +343,12 @@ onMounted(() => {
           font-weight: 600;
           color: var(--el-text-color-primary);
         }
+      }
+
+      .right-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
       }
     }
 

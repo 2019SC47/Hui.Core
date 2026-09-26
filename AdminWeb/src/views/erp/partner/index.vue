@@ -1,7 +1,7 @@
 <template>
   <div class="partner-manage-container">
     <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="客商类型">
           <el-select v-model="queryParam.category" placeholder="全部类型" clearable style="width: 140px" @change="handleSearch">
@@ -32,16 +32,24 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
+    <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
         <div class="toolbar-title">
           <span class="main-title">客商与供应链伙伴管理 (ERP SCM)</span>
           <span class="sub-title">企业上下游合作伙伴、核心供货商与承运服务机构台账，支持信用资质与合作评级跟踪</span>
         </div>
         <div class="toolbar-actions">
+          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+            导出数据
+          </el-button>
+          <GridColumnSetting
+            grid-key="erp-partner"
+            :columns="columns"
+            @change="columns = $event"
+          />
           <el-button type="primary" :icon="Plus" @click="handleCreate">
             录入客商档案
           </el-button>
@@ -55,44 +63,85 @@
         border
         style="width: 100%"
       >
-        <el-table-column prop="code" label="客商编码" width="140" align="center">
+        <el-table-column
+          v-if="isColVisible('code')"
+          prop="code"
+          label="客商编码"
+          width="140"
+          align="center"
+        >
           <template #default="{ row }">
-            <code class="font-mono text-sm font-semibold">{{ row.code }}</code>
+            <code class="font-mono text-sm font-semibold">{{ (row as any).code }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="企业全称" min-width="220" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('name')"
+          prop="name"
+          label="企业全称"
+          min-width="220"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <span class="font-medium text-gray-900">{{ row.name }}</span>
+            <span class="font-medium">{{ (row as any).name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="category" label="伙伴类型" width="120" align="center">
+        <el-table-column
+          v-if="isColVisible('category')"
+          prop="category"
+          label="伙伴类型"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="getCategoryTag(row.category)">
-              {{ getCategoryLabel(row.category) }}
+            <el-tag size="small" :type="getCategoryTag((row as any).category)">
+              {{ getCategoryLabel((row as any).category) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="rating" label="信用评级" width="100" align="center">
+        <el-table-column
+          v-if="isColVisible('rating')"
+          prop="rating"
+          label="信用评级"
+          width="100"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="row.rating.startsWith('A') ? 'success' : 'warning'" effect="plain">
-              {{ row.rating }} 级
+            <el-tag size="small" :type="(row as any).rating.startsWith('A') ? 'success' : 'warning'" effect="plain">
+              {{ (row as any).rating }} 级
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="creditCode" label="统一社会信用代码" width="190" align="center">
+        <el-table-column
+          v-if="isColVisible('creditCode')"
+          prop="creditCode"
+          label="统一社会信用代码"
+          width="190"
+          align="center"
+        >
           <template #default="{ row }">
-            <span class="font-mono text-xs text-gray-600">{{ row.creditCode }}</span>
+            <span class="font-mono text-xs">{{ (row as any).creditCode }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="商务联系人" width="170" show-overflow-tooltip>
+        <el-table-column
+          v-if="isColVisible('contact')"
+          label="商务联系人"
+          width="170"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <span class="text-xs">{{ row.contactPerson }} ({{ row.contactPhone }})</span>
+            <span class="text-xs">{{ (row as any).contactPerson }} ({{ (row as any).contactPhone }})</span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="合作状态" width="110" align="center">
+        <el-table-column
+          v-if="isColVisible('status')"
+          prop="status"
+          label="合作状态"
+          width="110"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" :type="getStatusTag(row.status)">
-              {{ getStatusLabel(row.status) }}
+            <el-tag size="small" :type="getStatusTag((row as any).status)">
+              {{ getStatusLabel((row as any).status) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -106,6 +155,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无客商档案数据" />
+        </template>
       </el-table>
 
       <!-- 分页栏 -->
@@ -120,7 +173,7 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 弹窗：编辑/录入客商档案 -->
     <el-dialog
@@ -202,7 +255,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Plus, Search, Refresh } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getPartnersApi,
@@ -212,11 +265,43 @@ import {
   type PartnerQueryRequest,
   type PartnerSaveInput
 } from '@/api/partner'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const tableData = ref<PartnerItem[]>([])
 const total = ref(0)
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '客商编码', visible: true },
+  { prop: 'name', label: '企业全称', visible: true },
+  { prop: 'category', label: '伙伴类型', visible: true },
+  { prop: 'rating', label: '信用评级', visible: true },
+  { prop: 'creditCode', label: '统一信用代码', visible: true },
+  { prop: 'contact', label: '商务联系人', visible: true },
+  { prop: 'status', label: '合作状态', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
+function handleExport() {
+  exportToCsv(tableData.value, [
+    { label: '客商编码', prop: 'code' },
+    { label: '企业全称', prop: 'name' },
+    { label: '伙伴性质', prop: 'category', formatter: row => getCategoryLabel(row.category) },
+    { label: '信用评级', prop: 'rating', formatter: row => `${row.rating} 级` },
+    { label: '统一社会信用代码', prop: 'creditCode' },
+    { label: '商务联系人', prop: 'contactPerson' },
+    { label: '联系电话', prop: 'contactPhone', mask: 'phone' },
+    { label: '合作状态', prop: 'status', formatter: row => getStatusLabel(row.status) }
+  ], 'ERP客商与供应链伙伴台账')
+  ElMessage.success('客商档案已成功导出！')
+}
 
 const queryParam = reactive<PartnerQueryRequest>({
   pageIndex: 1,
@@ -308,11 +393,13 @@ function getStatusLabel(status: string): string {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getPartnersApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
   } catch (err) {
+    loadError.value = true
     console.error(err)
   } finally {
     loading.value = false
@@ -400,54 +487,54 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .partner-manage-container {
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
+  gap: 14px;
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
+  .search-card {
+    :deep(.el-card__body) {
+      padding-bottom: 2px;
+    }
+  }
 
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
+  .table-card {
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
 
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+      .toolbar-title {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
 
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
+        .main-title {
+          font-size: 15px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+        }
 
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
+        .sub-title {
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+        }
+      }
 
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
-}
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+    }
 
-.pagination-wrapper {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
+    .pagination-wrapper {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+  }
 }
 </style>

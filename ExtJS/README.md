@@ -132,24 +132,43 @@ Core 只按原文存 jsonb，不解析内部结构；`id` 由前端 `GridLayoutM
 - `sceneKey` 缺省双方都是大写 `DEFAULT`；`layoutJson` 要求 `schemaVersion=1` 且**至少一个 `hidden:false`**。
 - 列权限的"共同可见列"校验按**本次提交里出现的角色**算，所以轻量入口（只提交 `*` 层）不会牵连角色行。
 
-内容治理与举报（Core 管理端，除 reports 外路由不在 `admin/system` 下；契约桩 51 条断言 + 页面逐张实测）：
+内容治理与举报（Core 管理端，除 reports 外路由不在 `admin/system` 下；契约桩首批 51 条 + 第二批 52 条断言，页面逐张实测）：
 
 ```
 GET    {baseUrl}admin/system/reports?pageIndex=&pageSize=&targetType=&status=&reporterUserId=
-  200: PageResult { items: ReportDto[], totalCount, pageIndex, pageSize }，服务端按 createdAt 倒序
+  200: PageResult { items: ReportDto[], totalCount, pageIndex, pageSize }，服务端按 createdAt 倒序；
+  targetType 比较前 Core 会 `ToLowerInvariant()`，所以过滤值一律小写
 PUT    {baseUrl}admin/system/reports/{id}/handle      body { status: 1|2, result? } → 204
-  400: 不支持的举报处理状态。/ 举报不存在或已处理。（只改待处理行，重复提交会被挡）
-GET    {baseUrl}admin/blog/posts?keyword=&authorId=&status=     → PageResult，keyword 命中标题/摘要，**不返回作者名**
-PUT    {baseUrl}admin/blog/posts/{id}/status          body { status: 0|1|2 } → 200 空 body
+  400: 入参越界被 `[Range]` 拦成 AbpValidationException；403: 举报不存在或已处理。（只改待处理行，重复提交会被挡）
+GET    {baseUrl}admin/blog/posts?keyword=&authorId=&status=     → PageResult，keyword 命中标题/摘要，作者名在 `authorName`
+PUT    {baseUrl}admin/blog/posts/{id}/status          body { status: 0|1|2 } → 200 空 body；首次发布时服务端补 publishedAt
 DELETE {baseUrl}admin/blog/posts/{id}                 → 204，级联清评论
 GET    {baseUrl}admin/blog/comments?postId=           → 裸数组无分页；DELETE comments/{id} 连子树并回算 CommentCount
-GET    {baseUrl}admin/forum/topics?boardId=&authorId=&status=&keyword=  → PageResult，status 只有 1/2/3
+GET    {baseUrl}admin/blog/tags                       → 裸数组按 sort 升序，字段只有 id/name/sort/enabled（**没有使用计数**）
+POST   {baseUrl}admin/blog/tags/save                  body { id?, name, sort, enabled } → 200 裸 GUID
+DELETE {baseUrl}admin/blog/tags/{id}                  → 204；403 标签仍被博客使用，不能删除。
+GET    {baseUrl}admin/forum/topics?boardId=&authorId=&status=&keyword=  → PageResult，status 只有 1/2/3，作者名在 `authorName`
 PUT    {baseUrl}admin/forum/topics/{id}               body { status, isTop, isEssence } **三字段一体** → 200 空 body
-GET    {baseUrl}admin/space/posts?userId=&visibility=&keyword=  → PageResult，keyword 命中正文；该模块管理端只有删除
+GET    {baseUrl}admin/forum/boards                     → 裸数组按 sort 升序，父子靠扁平 `parentId`，树由前端摊
+POST   {baseUrl}admin/forum/boards/save                body { id?, parentId?, code, name, description?, icon?, sort, enabled } → 200 裸 GUID
+DELETE {baseUrl}admin/forum/boards/{id}                → 204，同事务清掉该版块版主；403 请先删除子版块。/ 版块下已有主题，不能删除。
+GET    {baseUrl}admin/forum/board-managers?boardId=    → 裸数组 createdAt 倒序，服务端 join 出 account/nickname
+POST   {baseUrl}admin/forum/board-managers             body { boardId, userId } → 200 空 body，重复任命幂等
+DELETE {baseUrl}admin/forum/board-managers/{boardId}/{userId} → 204
+GET    {baseUrl}admin/space/posts?userId=&visibility=&keyword=  → PageResult，keyword 命中正文，发布人名在 `userName`；该模块管理端只有删除
 GET    {baseUrl}admin/social/friends?userId=                    → PageResult，服务端已把双方姓名解好
 GET    {baseUrl}admin/social/requests?status=&userId=           → 同上，userId 命中发起方或接收方；管理端只读
 DELETE {baseUrl}admin/social/friends?userId=&friendId=          → 204，双向解除
 ```
+
+业务校验失败一律是 `UserFriendlyException`，ABP 默认映射成 **HTTP 403 + problem+json**，不是 400
+（400 只留给 `[Range]`/必填这类参数校验）。`Hui.util.Api` 只对 401 做特殊处理，所以 403 的 `title` 会原样进 toast；
+桩里内容治理与举报已按 403 落地，`admin/system` 与 `admin/jobs` 那批历史断言仍是 400，等真实 Host 联调时统一。
+
+删除类端点 Core **不校验记录是否存在**（Updateable/Deleteable 影响 0 行也算成功，仍回 204），
+只有带业务前置检查的（标签被引用、版块有子级/主题、举报已处理）才报错。`boards/save` 给了不存在的 `id`
+时 Core 走 Updateable，**不会新建**，只把该 id 原样返回；`tags/save` 相反，`id = input.Id ?? New()`，
+给了陌生 id 会按该 id 落一行。这两个差异前端不用管，但别按"保存必然落库"写断言。
 
 状态常量**各模块自己一套，不要复用**：`BlogPostStatus` 0 草稿/1 已发布/2 已隐藏、
 `ForumTopicStatus` 1 已发布/2 已隐藏/3 已关闭（**没有 0**）、`SpaceVisibility` 0 公开/1 仅自己/2 好友可见、
@@ -257,7 +276,7 @@ POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保�
 | `Hui.component.PagingBar` | 中文分页栏 + 每页条数 | Ext 7 本地数据必须配 `pageSize` + `proxy:{type:'memory',enablePaging:true}` 才会按 `start/limit` 切片 |
 | `Hui.component.ClearText` | 带清除图标的文本框 | trigger 图标类写在 `cls`；`handler` 首参是 field（ESMS 原写法在本项目静默失效） |
 | `Hui.component.TreeExpandBar` | 树全部展开/折叠工具条 | 通过 `up('treepanel')` 定位，不依赖老项目的私有 API 链 |
-| `Hui.util.UserNames` | 把 userId 显示成姓名 + 查询条的用户下拉 | 内容治理几张表服务端不 join 作者名（Core 事实），必须前端映射；`combo()` **返回组件实例**，返回配置对象会让页面拿到的变量没有 `getValue`，`beforeload` 抛错后列表一条请求都不发 |
+| `Hui.util.UserNames` | 把 userId 显示成姓名 + 查询条的用户下拉 | 列表主表的作者名服务端已 join（`authorName`/`userName`），**不要**再前端映射；这里只服务两件事：评论/回帖子表只有 userId，以及"按作者过滤"的下拉。`combo()` **返回组件实例**，返回配置对象会让页面拿到的变量没有 `getValue`，`beforeload` 抛错后列表一条请求都不发 |
 | `Hui.util.GridLayoutManager` + `Hui.plugin.GridLayout` | 列布局模块（`ptype: 'pLayout'`），移植 ERP_A 同名片段 | 引擎管列身份与方案 json，插件管生命周期/列头菜单/编辑守卫。入口是**点击列头右端下拉触发器**（`.x-column-header-trigger`），菜单里出「布局：当前方案」和「保存布局」两个子菜单；`menuCode` 在 `init` 时取不到父组件，必须放到 `afterrender` 解析 |
 
 主题基线：主应用直接使用 `theme-neptune`，与 ERP_A Ext7 保持同一 Classic 基底。
@@ -292,6 +311,8 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 只有某个框缺下边框，隔壁同样写法却正常 | 多半是亚像素落点：1.5 倍 DPR 下框顶部落在 130.5 设备像素，1px 边被抗锯齿摊到相邻两像素就"看不见"。让落点回到整数设备像素（这里给容器 `padding` 补 1px）即可，别去改边框颜色或加阴影。**注意 Ext 的 `padding` 配置会写成内联样式，CSS 类盖不住，必须改组件配置** |
 | 树工具条那排按钮又宽又挤 | 参考项目的展开/折叠条（ESMS `extend/TreeExpandBar`）是**纯图标 + tooltip**，不带 `text`；加上文字在 280px 宽的西栏里就撑成三条长块 |
 | border 布局页面顶部透出一块主色蓝 | Ext 自带规则 `div.x-border-layout-ct { background: 主色 }` 是给视口顶层用的，页面根面板 `layout:'border'` 的 body 也带这个 class，透明工具条把它透了出来；`Application.scss` 里 `.hui-page .x-panel-body.x-border-layout-ct { background: #fff }` 已收口，别去给工具条加底色 |
+| 行内编辑一点开整个表格报错、编辑器不出来 | `beforeedit` 在**网格和插件上是同一个签名** `(editor, context, eOpts)`，grid 的 `relayEvents` 不削参数；`context` 是 `Ext.grid.CellContext`，列在 `context.column` 上（**不是 `col`**）。写成 `function (context)` 会让第一个参数变成插件实例，任何单元格编辑都抛 `reading 'dataIndex'` |
+| 业务校验失败前端弹"请求失败 (403)" | `UserFriendlyException` 在 ABP 里默认就是 403，只有 `[Range]`/必填这类参数校验才是 400。`Hui.util.Api.buildError` 会优先取 problem+json 的 `title`，正常显示中文文案；自己按 400/403 分支时别把它当权限错误 |
 | 动态页打开后没标题，再点一次多出一个同名页签 | `Identifiable.setId` 只做 `this.id = id`（SDK build 23115 行），不会重新登记 ComponentManager，DOM 元素 id 却按新值渲染；于是 `Ext.getCmp(tabId)` 永远查不到已开的页签。页签 `id/title` 必须在 `Ext.create` 的入参里给 |
 | 同一个 `query.js` 每次点菜单都重新下载 | `Ext.Loader.loadScript`（build 21662 行）内部不去重，加载状态要外壳自己记账（先查 `window[名称 + '_Query']`） |
 | 脚本 URL 不存在时页面既不报错也不出面板 | `loadScript` 失败只回调 `onError`，不抛异常；外壳落到"页面不可用"视图并写明是脚本没拉到还是没按约定定义工厂 |
@@ -302,9 +323,10 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 
 未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**真实 Host 联调**（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
 双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源、举报治理，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。
-内容治理第一批已接四张：`content/Blog`、`content/Forum`、`content/Space`、`content/Social`（路由在 `admin/blog` 等模块前缀下）。
-尚未接：Blog 标签与论坛版块/版主维护（配置类页面，第二批）、`mall / members / video / podcast / games / storage / workflow / chat` 各模块管理端、
-系统通知（Core 管理端只有发送口，查不到发过的记录，等接口补齐再做）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
+内容治理已接六张：`content/Blog`、`content/BlogTag`、`content/Forum`、`content/ForumBoard`、`content/Space`、`content/Social`（路由在 `admin/blog`、`admin/forum` 等模块前缀下）。
+尚未接：`mall / members / video / podcast / games / storage / workflow / chat` 各模块管理端、
+系统通知（Core 已在 2026-09-26 14:25 补上 `GET admin/system/notifications` 分页与接收人/时间/关键词过滤，
+页面尚未开工）。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

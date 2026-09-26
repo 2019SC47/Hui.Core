@@ -41,16 +41,18 @@
           <el-tag size="small" type="primary" effect="plain">现货/预售、SKU库存、会员特惠价</el-tag>
         </div>
         <div class="right-actions">
+          <el-button :icon="Download" @click="handleExport">导出商品</el-button>
           <el-button type="primary" :icon="Plus" @click="handleOpenProductEdit()">新增商品</el-button>
+          <GridColumnSetting grid-key="mall-product" v-model:columns="tableColumns" />
         </div>
       </div>
 
       <el-table v-loading="loading" :data="productList" border stripe style="width: 100%;">
-        <el-table-column label="商品封面" width="80" align="center">
+        <el-table-column v-if="isColVisible('cover')" label="商品封面" width="80" align="center">
           <template #default="{ row }">
             <el-image
-              v-if="row.cover"
-              :src="row.cover"
+              v-if="(row as any).cover"
+              :src="(row as any).cover"
               fit="cover"
               style="width: 48px; height: 48px; border-radius: 4px;"
             />
@@ -58,53 +60,53 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="商品名称 / 卖点" min-width="220">
+        <el-table-column v-if="isColVisible('name')" label="商品名称 / 卖点" min-width="220">
           <template #default="{ row }">
             <div class="prod-title-cell">
-              <span class="prod-name">{{ row.name }}</span>
-              <span v-if="row.subtitle" class="prod-sub">{{ row.subtitle }}</span>
+              <span class="prod-name">{{ (row as any).name }}</span>
+              <span v-if="(row as any).subtitle" class="prod-sub">{{ (row as any).subtitle }}</span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="分类 / IP" width="160">
+        <el-table-column v-if="isColVisible('category')" label="分类 / IP" width="160">
           <template #default="{ row }">
             <div class="cat-ip-cell">
-              <el-tag size="small" effect="plain">{{ row.categoryName || '未分类' }}</el-tag>
-              <span v-if="row.ipName" class="ip-tag">{{ row.ipName }}</span>
+              <el-tag size="small" effect="plain">{{ (row as any).categoryName || '未分类' }}</el-tag>
+              <span v-if="(row as any).ipName" class="ip-tag">{{ (row as any).ipName }}</span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="销售模式" width="90" align="center">
+        <el-table-column v-if="isColVisible('saleType')" label="销售模式" width="90" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.saleType === 2 ? 'warning' : 'info'" effect="light">
-              {{ row.saleType === 2 ? '预售' : '现货' }}
+            <el-tag size="small" :type="(row as any).saleType === 2 ? 'warning' : 'info'" effect="light">
+              {{ (row as any).saleType === 2 ? '预售' : '现货' }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="价格体系" width="150">
+        <el-table-column v-if="isColVisible('price')" label="价格体系" width="150">
           <template #default="{ row }">
             <div class="price-cell">
-              <div class="main-price">￥{{ (row.minPrice ?? 0).toFixed(2) }}</div>
-              <div class="member-price">会员: ￥{{ (row.minMemberPrice ?? 0).toFixed(2) }}</div>
+              <div class="main-price">￥{{ ((row as any).minPrice ?? 0).toFixed(2) }}</div>
+              <div class="member-price">会员: ￥{{ ((row as any).minMemberPrice ?? 0).toFixed(2) }}</div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="soldCount" label="已售销量" width="90" align="center" sortable />
+        <el-table-column v-if="isColVisible('soldCount')" prop="soldCount" label="已售销量" width="90" align="center" sortable />
 
-        <el-table-column label="营销属性" width="130" align="center">
+        <el-table-column v-if="isColVisible('tag')" label="营销属性" width="130" align="center">
           <template #default="{ row }">
             <div class="tag-group">
-              <el-tag v-if="row.isRecommend" size="small" type="danger" effect="dark">推荐</el-tag>
-              <el-tag v-if="row.isNew" size="small" type="success" effect="plain">新品</el-tag>
+              <el-tag v-if="(row as any).isRecommend" size="small" type="danger" effect="dark">推荐</el-tag>
+              <el-tag v-if="(row as any).isNew" size="small" type="success" effect="plain">新品</el-tag>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="上架状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('status')" label="上架状态" width="100" align="center">
           <template #default="{ row }">
             <el-switch
               :model-value="(row as any).status === 1"
@@ -291,8 +293,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Search, Refresh, Plus } from '@element-plus/icons-vue'
+import { Search, Refresh, Plus, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { exportToCsv } from '@/utils/export'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import {
   getMallProductsApi,
   getMallProductDetailApi,
@@ -316,6 +320,55 @@ const totalCount = ref(0)
 
 const categoryOptions = ref<MallCategoryItem[]>([])
 const ipOptions = ref<MallIpItem[]>([])
+
+// 表格动态列设置
+const tableColumns = ref<GridColumnItem[]>([
+  { prop: 'cover', label: '商品封面', visible: true },
+  { prop: 'name', label: '商品名称', visible: true },
+  { prop: 'category', label: '分类/IP', visible: true },
+  { prop: 'saleType', label: '销售模式', visible: true },
+  { prop: 'price', label: '价格体系', visible: true },
+  { prop: 'soldCount', label: '已售销量', visible: true },
+  { prop: 'tag', label: '营销属性', visible: true },
+  { prop: 'status', label: '上架状态', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = tableColumns.value.find(c => c.prop === prop)
+  return item ? item.visible !== false : true
+}
+
+function handleExport() {
+  if (!productList.value.length) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+  exportToCsv(
+    productList.value,
+    [
+      { prop: 'id', label: '商品ID' },
+      { prop: 'name', label: '商品名称' },
+      { prop: 'subtitle', label: '副标题卖点' },
+      { prop: 'categoryName', label: '所属分类' },
+      { prop: 'ipName', label: '所属IP' },
+      {
+        prop: 'saleType',
+        label: '销售模式',
+        formatter: val => (val === 2 ? '预售发售' : '现货发售')
+      },
+      { prop: 'minPrice', label: '最低售价(元)' },
+      { prop: 'minMemberPrice', label: '会员特惠价(元)' },
+      { prop: 'soldCount', label: '已售销量' },
+      {
+        prop: 'status',
+        label: '上架状态',
+        formatter: val => (val === 1 ? '已上架' : '已下架')
+      }
+    ],
+    '商品列表'
+  )
+  ElMessage.success('商品数据导出成功')
+}
 
 const queryForm = reactive<MallProductQueryParams>({
   keyword: '',

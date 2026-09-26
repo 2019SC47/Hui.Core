@@ -41,63 +41,67 @@
           <span class="table-title">商城订单履约与支付台账</span>
           <el-tag size="small" type="success" effect="plain">支付核销、物流发货、订单快照全链路</el-tag>
         </div>
+        <div class="right-actions">
+          <el-button :icon="Download" @click="handleExport">导出订单</el-button>
+          <GridColumnSetting grid-key="mall-order" v-model:columns="tableColumns" />
+        </div>
       </div>
 
       <el-table v-loading="loading" :data="orderList" border stripe style="width: 100%;">
-        <el-table-column prop="orderNo" label="订单编号" min-width="160">
+        <el-table-column v-if="isColVisible('orderNo')" prop="orderNo" label="订单编号" min-width="160">
           <template #default="{ row }">
-            <span class="order-no-text">{{ row.orderNo }}</span>
+            <span class="order-no-text">{{ (row as any).orderNo }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="商品摘要" min-width="220">
+        <el-table-column v-if="isColVisible('goods')" label="商品摘要" min-width="220">
           <template #default="{ row }">
-            <div v-if="row.items && row.items.length" class="order-goods-cell">
+            <div v-if="(row as any).items && (row as any).items.length" class="order-goods-cell">
               <el-image
-                v-if="row.items[0].cover"
-                :src="row.items[0].cover"
+                v-if="(row as any).items[0].cover"
+                :src="(row as any).items[0].cover"
                 fit="cover"
                 style="width: 40px; height: 40px; border-radius: 4px; flex-shrink: 0;"
               />
               <div class="goods-info">
-                <span class="name">{{ row.items[0].productName }}</span>
-                <span class="spec">{{ row.items[0].skuName }} × {{ row.items[0].quantity }}</span>
+                <span class="name">{{ (row as any).items[0].productName }}</span>
+                <span class="spec">{{ (row as any).items[0].skuName }} × {{ (row as any).items[0].quantity }}</span>
               </div>
-              <el-tag v-if="row.items.length > 1" size="small" type="info">共{{ row.items.length }}款</el-tag>
+              <el-tag v-if="(row as any).items.length > 1" size="small" type="info">共{{ (row as any).items.length }}款</el-tag>
             </div>
             <span v-else class="text-muted">无明细</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="金额与优惠" width="160">
+        <el-table-column v-if="isColVisible('amount')" label="金额与优惠" width="160">
           <template #default="{ row }">
             <div class="amount-cell">
-              <div class="payable">应付: <strong>￥{{ row.payableAmount.toFixed(2) }}</strong></div>
+              <div class="payable">应付: <strong>￥{{ (row as any).payableAmount.toFixed(2) }}</strong></div>
               <div class="total-origin">
-                原价: ￥{{ row.originalAmount.toFixed(2) }}
-                <span v-if="row.memberDiscountAmount > 0" class="discount">(-￥{{ row.memberDiscountAmount.toFixed(2) }})</span>
+                原价: ￥{{ (row as any).originalAmount.toFixed(2) }}
+                <span v-if="(row as any).memberDiscountAmount > 0" class="discount">(-￥{{ (row as any).memberDiscountAmount.toFixed(2) }})</span>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="支付状态" width="110" align="center">
+        <el-table-column v-if="isColVisible('paymentStatus')" label="支付状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="getPaymentTagType(row.paymentStatus)">
-              {{ getPaymentStatusText(row.paymentStatus) }}
+            <el-tag size="small" :type="getPaymentTagType((row as any).paymentStatus)">
+              {{ getPaymentStatusText((row as any).paymentStatus) }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="履约状态" width="110" align="center">
+        <el-table-column v-if="isColVisible('orderStatus')" label="履约状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag size="small" :type="getOrderTagType(row.orderStatus)" effect="plain">
-              {{ getOrderStatusText(row.orderStatus) }}
+            <el-tag size="small" :type="getOrderTagType((row as any).orderStatus)" effect="plain">
+              {{ getOrderStatusText((row as any).orderStatus) }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="createdAt" label="下单时间" width="165" align="center" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="下单时间" width="165" align="center" />
 
         <el-table-column label="操作" width="220" align="center" fixed="right">
           <template #default="{ row }">
@@ -256,8 +260,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import { exportToCsv } from '@/utils/export'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import {
   getMallOrdersApi,
   getMallOrderDetailApi,
@@ -272,6 +278,55 @@ const loading = ref(false)
 const loadError = ref(false)
 const orderList = ref<MallOrderItem[]>([])
 const totalCount = ref(0)
+
+// 表格动态列设置
+const tableColumns = ref<GridColumnItem[]>([
+  { prop: 'orderNo', label: '订单编号', visible: true },
+  { prop: 'goods', label: '商品摘要', visible: true },
+  { prop: 'amount', label: '金额与优惠', visible: true },
+  { prop: 'paymentStatus', label: '支付状态', visible: true },
+  { prop: 'orderStatus', label: '履约状态', visible: true },
+  { prop: 'createdAt', label: '下单时间', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = tableColumns.value.find(c => c.prop === prop)
+  return item ? item.visible !== false : true
+}
+
+function handleExport() {
+  if (!orderList.value.length) {
+    ElMessage.warning('暂无订单可导出')
+    return
+  }
+  exportToCsv(
+    orderList.value,
+    [
+      { prop: 'orderNo', label: '订单编号' },
+      {
+        prop: 'items',
+        label: '商品摘要',
+        formatter: (_, row) => (row.items && row.items[0] ? `${row.items[0].productName} (${row.items[0].skuName})` : '-')
+      },
+      { prop: 'originalAmount', label: '商品原价(元)' },
+      { prop: 'memberDiscountAmount', label: '会员优惠(元)' },
+      { prop: 'payableAmount', label: '实付金额(元)' },
+      {
+        prop: 'paymentStatus',
+        label: '支付状态',
+        formatter: val => getPaymentStatusText(val)
+      },
+      {
+        prop: 'orderStatus',
+        label: '订单状态',
+        formatter: val => getOrderStatusText(val)
+      },
+      { prop: 'createdAt', label: '下单时间' }
+    ],
+    '商城订单列表'
+  )
+  ElMessage.success('订单列表导出成功')
+}
 
 const queryForm = reactive<MallOrderQueryParams>({
   orderNo: '',

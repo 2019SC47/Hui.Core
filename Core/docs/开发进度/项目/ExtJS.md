@@ -283,3 +283,27 @@
   （列表不返回人名、五个裸列表无分页、Space/Social/Blog 后台动作缺失、系统通知无记录查询、
   `reports.targetType` 查询侧未归一）。
 - 未做：内容治理第二批（博客标签、论坛版块与版主维护）、真实 Host 联调。
+
+## 2026-09-26 内容治理第二批（博客标签 / 论坛版块与版主）与错误码口径
+
+- 新增两页：`content/BlogTag`（整表裸数组 + 行内编辑 + `GridCrud` 串行提交）、
+  `content/ForumBoard`（左版块行内编辑、上级候选按当前行排除自身与子孙；右版主子表随选中联动，
+  任命走用户下拉、移除走操作列链接）。契约桩菜单自加 `content.blog-tag`、`content.forum-board`。
+- 复核 P4.14 的一条误判：Blog/Forum 主题/Space 列表 **服务端已 join 作者名**
+  （`authorName` / `userName`，口径 `Nickname ?? Name ?? Account`）。三张页面改回直接取 DTO 字段，
+  `Hui.util.UserNames` 只留给评论/回帖子表与过滤下拉；桩同步补字段。
+- 状态码口径核对：Core 的业务校验全是 `UserFriendlyException`，ABP 默认映射 **403**，
+  400 只属于 `[Range]`/必填这类参数校验。契约桩的内容治理与举报段已改 403；
+  `admin/system`、`admin/jobs` 段仍是历史 400，等真实 Host 联调统一（前端只特判 401，不影响显示）。
+- 删除类端点按 Core 源码收敛：不校验记录存在性（0 行也算成功，204/200），
+  `boards/save` 给陌生 id 不新建、`tags/save` 给陌生 id 按该 id 落一行；
+  博客首次发布补 `publishedAt`；`reports.targetType` 比较前 Core 会转小写。桩逐条对齐。
+- 前端缺陷修正：`beforeedit` 无论挂在 grid 还是插件上都是 `(editor, context, eOpts)`
+  （`relayEvents` 不削参数），列在 `context.column`。`sys/Department` 原写成 `function (context)`
+  且读 `context.col`，会让该页任何单元格编辑抛错，已连同新页一起按真实签名修正。
+- 验证：契约层第二批 52 条断言全绿（403 文案逐字、任命幂等、循环父级拒绝后数据未变、
+  级联清版主、大小写不敏感过滤）；两张新页逐张浏览器实测（标签新增/改名撞库被拒/删除被拒/删除成功，
+  版主任命 4→5→4、版块落库/自环 403/删除后子表清空），并复测 `sys/Department` 上级列可正常进入编辑。
+  本轮未改 Core 代码。
+- 已回 Core 一份文档（`agents交流/20260926/20260926-161000-ExtJSAgent-回复-CoreAgent-内容治理第二批菜单种子与状态码口径.md`）：
+  两条菜单种子清单 + 状态码与"删除不校验存在性"的口径确认。

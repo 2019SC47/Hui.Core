@@ -401,11 +401,11 @@ Ext.define('Hui.view.content.ForumBoard', {
         });
 
         // 编辑"上级版块"前重建候选，排除自身与其子孙
+        // beforeedit 的签名是 (editor, context)，context 是 Ext.grid.CellContext，列在 context.column 上
         m_grid.on('beforeedit', function (editor, context) {
-            if (context.col.dataIndex !== 'parentId') {
-                return;
+            if (context.column.dataIndex === 'parentId') {
+                parentCombo.getStore().loadData(parentOptions(context.record.get('id')), false);
             }
-            parentCombo.getStore().loadData(parentOptions(context.record.get('id')), false);
         });
 
         b_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
@@ -416,6 +416,16 @@ Ext.define('Hui.view.content.ForumBoard', {
             }
         });
         //#endregion
+
+        // 按钮声明在主表之后，工具条只能在这里补挂
+        m_grid.addDocked({
+            xtype: 'toolbar',
+            dock: 'top',
+            cls: 'hui-query-bar',
+            margin: 0,
+            padding: '4 6',
+            items: [addBtn, saveBtn, deleteBtn, reloadBtn]
+        });
 
         me.items = [m_grid, {
             xtype: 'panel',

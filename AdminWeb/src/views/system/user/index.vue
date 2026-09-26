@@ -1,26 +1,8 @@
 <template>
   <div class="user-container">
-    <!-- 头部信息 -->
-    <div class="page-header">
-      <div class="header-info">
-        <h2 class="page-title">用户管理</h2>
-        <p class="page-desc">维护系统登录账号、个人资料、角色授权及所属组织归属</p>
-      </div>
-      <div class="header-actions">
-        <el-button
-          v-permission="'system.user.save'"
-          type="primary"
-          :icon="Plus"
-          @click="handleCreate"
-        >
-          新增用户
-        </el-button>
-      </div>
-    </div>
-
     <!-- 筛选区 -->
-    <div class="filter-section">
-      <el-form :inline="true" :model="queryParam" class="filter-form">
+    <el-card shadow="never" class="search-card">
+      <el-form :inline="true" :model="queryParam" class="search-form">
         <el-form-item label="关键字">
           <el-input
             v-model="queryParam.keyword"
@@ -46,29 +28,48 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 主表格区 -->
-    <div class="table-wrapper">
+    <el-card shadow="never" class="table-card">
+      <div class="table-header">
+        <div class="left-actions">
+          <span class="table-title">系统用户与凭据台账</span>
+          <el-tag size="small" type="primary" effect="plain">维护登录账号、角色授权及所属组织</el-tag>
+        </div>
+        <div class="right-actions">
+          <el-button :icon="Download" @click="handleExport">导出数据</el-button>
+          <el-button
+            v-permission="'system.user.save'"
+            type="primary"
+            :icon="Plus"
+            @click="handleCreate"
+          >
+            新增用户
+          </el-button>
+          <GridColumnSetting grid-key="system-user" v-model:columns="tableColumns" />
+        </div>
+      </div>
+
       <el-table
         v-loading="loading"
         :data="tableData"
         border
         stripe
-        class="compact-table"
+        style="width: 100%;"
       >
-        <el-table-column prop="account" label="用户账号" width="130">
+        <el-table-column v-if="isColVisible('account')" prop="account" label="用户账号" width="130">
           <template #default="{ row }">
-            <span class="font-mono font-medium text-gray-800">{{ row.account }}</span>
+            <span class="account-code">{{ (row as any).account }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="loginName" label="登录名" width="130" />
-        <el-table-column prop="name" label="用户姓名" width="130" />
-        <el-table-column label="所属组织" min-width="160">
+        <el-table-column v-if="isColVisible('loginName')" prop="loginName" label="登录名" width="130" />
+        <el-table-column v-if="isColVisible('name')" prop="name" label="用户姓名" width="130" />
+        <el-table-column v-if="isColVisible('org')" label="所属组织" min-width="160">
           <template #default="{ row }">
-            <template v-if="row.orgNames && row.orgNames.length">
+            <template v-if="(row as any).orgNames && (row as any).orgNames.length">
               <el-tag
-                v-for="org in row.orgNames"
+                v-for="org in (row as any).orgNames"
                 :key="org"
                 size="small"
                 type="info"
@@ -77,14 +78,14 @@
                 {{ org }}
               </el-tag>
             </template>
-            <span v-else class="text-gray-400 text-xs">未分配</span>
+            <span v-else class="text-muted">未分配</span>
           </template>
         </el-table-column>
-        <el-table-column label="授权角色" min-width="160">
+        <el-table-column v-if="isColVisible('role')" label="授权角色" min-width="160">
           <template #default="{ row }">
-            <template v-if="row.roleNames && row.roleNames.length">
+            <template v-if="(row as any).roleNames && (row as any).roleNames.length">
               <el-tag
-                v-for="role in row.roleNames"
+                v-for="role in (row as any).roleNames"
                 :key="role"
                 size="small"
                 class="mr-1"
@@ -92,18 +93,18 @@
                 {{ role }}
               </el-tag>
             </template>
-            <span v-else class="text-gray-400 text-xs">无角色</span>
+            <span v-else class="text-muted">无角色</span>
           </template>
         </el-table-column>
-        <el-table-column prop="state" label="状态" width="90" align="center">
+        <el-table-column v-if="isColVisible('state')" prop="state" label="状态" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.state === 1 ? 'success' : 'danger'" size="small">
-              {{ row.state === 1 ? '正常' : '锁定' }}
+            <el-tag :type="(row as any).state === 1 ? 'success' : 'danger'" size="small">
+              {{ (row as any).state === 1 ? '正常' : '锁定' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="lastLoginAt" label="最后登录时间" width="160" />
-        <el-table-column label="操作" width="190" fixed="right">
+        <el-table-column v-if="isColVisible('lastLoginAt')" prop="lastLoginAt" label="最后登录时间" width="160" align="center" />
+        <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
             <el-button
               v-permission="'system.user.save'"
@@ -115,7 +116,7 @@
               编辑
             </el-button>
             <el-button
-              v-permission="'system.user.save'"
+              v-permission="'system.user.reset-password'"
               type="warning"
               link
               size="small"
@@ -134,34 +135,12 @@
             </el-button>
           </template>
         </el-table-column>
+
         <template #empty>
           <ErrorState v-if="loadError" @retry="loadData" />
           <EmptyState v-else description="暂无符合条件的用户数据" />
         </template>
       </el-table>
-
-      <!-- 重置密码对话框 -->
-      <el-dialog v-model="resetDialogVisible" title="重置用户登录密码" width="440px" destroy-on-close>
-        <div class="reset-tip text-sm text-gray-500 mb-4">
-          管理员可直接为用户指定新密码，或留空直接重置为系统默认密码 <code>Admin@123</code>。
-        </div>
-        <el-form :model="resetForm" label-width="90px">
-          <el-form-item label="目标用户">
-            <el-input :model-value="`${targetUser?.name || ''} (${targetUser?.account || ''})`" disabled />
-          </el-form-item>
-          <el-form-item label="设置新密码">
-            <el-input
-              v-model="resetForm.newPassword"
-              placeholder="请输入新密码或留空使用默认密码"
-              show-password
-            />
-          </el-form-item>
-        </el-form>
-        <template #footer>
-          <el-button @click="resetDialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="resetting" @click="handleConfirmReset">确定重置</el-button>
-        </template>
-      </el-dialog>
 
       <!-- 分页栏 -->
       <div class="pagination-container">
@@ -175,9 +154,40 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
-    <!-- 用户新增 / 编辑抽屉 (字段丰富，高信息密度分组展示) -->
+    <!-- 管理员重置密码对话框 -->
+    <el-dialog
+      v-model="resetDialogVisible"
+      title="管理员重置用户密码"
+      width="440px"
+      destroy-on-close
+    >
+      <el-form label-position="top">
+        <el-form-item label="目标用户">
+          <el-input :model-value="`${targetUser?.name} (${targetUser?.account})`" disabled />
+        </el-form-item>
+        <el-form-item label="新设登录密码" required>
+          <el-input
+            v-model="resetForm.newPassword"
+            type="password"
+            placeholder="留空则自动重置为默认强密码 [Pems@2026]"
+            show-password
+          />
+          <div class="pwd-tip">
+            留空将统一重置为: <code>Pems@2026</code>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resetDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="resetting" @click="handleConfirmReset">
+          确认重置密码
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 用户新增 / 编辑抽屉 -->
     <el-drawer
       v-model="drawerVisible"
       :title="editingId ? '编辑用户信息' : '新增系统用户'"
@@ -229,17 +239,40 @@
           <el-input
             v-model="formData.password"
             type="password"
+            :placeholder="editingId ? '若不修改请留空' : '默认建议: 123456'"
             show-password
-            :placeholder="editingId ? '留空表示不修改密码' : '请输入初始登录密码'"
           />
         </el-form-item>
 
-        <div class="form-group-title">组织与角色分配</div>
-        <el-form-item label="授权角色">
+        <div class="form-group-title">拓展资料</div>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="用户昵称" prop="nickname">
+              <el-input v-model="formData.nickname" placeholder="显示昵称" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="英文名称" prop="nameEn">
+              <el-input v-model="formData.nameEn" placeholder="英文名 / 拼音" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-form-item label="备注说明" prop="remark">
+          <el-input
+            v-model="formData.remark"
+            type="textarea"
+            :rows="2"
+            placeholder="账号备注说明"
+          />
+        </el-form-item>
+
+        <div class="form-group-title">权限与组织分配</div>
+        <el-form-item label="授权角色" prop="roleIds">
           <el-select
             v-model="formData.roleIds"
             multiple
-            placeholder="请选择分配的角色"
+            placeholder="请分配关联的角色"
             style="width: 100%"
           >
             <el-option
@@ -251,11 +284,11 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="所属组织">
+        <el-form-item label="所属组织" prop="orgs">
           <el-select
             v-model="selectedOrgIds"
             multiple
-            placeholder="请选择归属组织机构"
+            placeholder="可关联多个组织 (首个为主组织)"
             style="width: 100%"
           >
             <el-option
@@ -265,29 +298,6 @@
               :value="org.id"
             />
           </el-select>
-        </el-form-item>
-
-        <div class="form-group-title">个人资料与备注</div>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="昵称" prop="nickname">
-              <el-input v-model="formData.nickname" placeholder="个性昵称" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="英文名称" prop="nameEn">
-              <el-input v-model="formData.nameEn" placeholder="English Name" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-
-        <el-form-item label="备注说明" prop="remark">
-          <el-input
-            v-model="formData.remark"
-            type="textarea"
-            :rows="3"
-            placeholder="个人情况或账号职责说明"
-          />
         </el-form-item>
       </el-form>
 
@@ -305,8 +315,10 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Plus, Search, Refresh } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { exportToCsv } from '@/utils/export'
+import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import {
   getUsersApi,
   getUserDetailApi,
@@ -326,6 +338,55 @@ const loading = ref<boolean>(false)
 const loadError = ref<boolean>(false)
 const tableData = ref<UserListItem[]>([])
 const total = ref<number>(0)
+
+// 表格动态列设置
+const tableColumns = ref<GridColumnItem[]>([
+  { prop: 'account', label: '用户账号', visible: true },
+  { prop: 'loginName', label: '登录名', visible: true },
+  { prop: 'name', label: '用户姓名', visible: true },
+  { prop: 'org', label: '所属组织', visible: true },
+  { prop: 'role', label: '授权角色', visible: true },
+  { prop: 'state', label: '状态', visible: true },
+  { prop: 'lastLoginAt', label: '最后登录', visible: true }
+])
+
+function isColVisible(prop: string): boolean {
+  const item = tableColumns.value.find(c => c.prop === prop)
+  return item ? item.visible !== false : true
+}
+
+function handleExport() {
+  if (!tableData.value.length) {
+    ElMessage.warning('暂无数据可导出')
+    return
+  }
+  exportToCsv(
+    tableData.value,
+    [
+      { prop: 'account', label: '用户账号' },
+      { prop: 'loginName', label: '登录名' },
+      { prop: 'name', label: '真实姓名' },
+      {
+        prop: 'orgNames',
+        label: '所属组织',
+        formatter: val => (Array.isArray(val) ? val.join(' / ') : '')
+      },
+      {
+        prop: 'roleNames',
+        label: '授权角色',
+        formatter: val => (Array.isArray(val) ? val.join(' / ') : '')
+      },
+      {
+        prop: 'state',
+        label: '状态',
+        formatter: val => (val === 1 ? '正常启用' : '锁定停用')
+      },
+      { prop: 'lastLoginAt', label: '最后登录时间' }
+    ],
+    '系统用户列表'
+  )
+  ElMessage.success('用户列表数据已成功导出')
+}
 
 // 重置密码
 const resetDialogVisible = ref<boolean>(false)
@@ -391,7 +452,7 @@ async function loadMetadata() {
     const [roles, orgs] = await Promise.all([getRolesApi(), getOrgsApi()])
     allRoles.value = roles
     allOrgs.value = orgs
-  } catch (err) {
+  } catch {
     // 忽略预加载错误
   }
 }
@@ -440,7 +501,7 @@ async function handleEdit(row: UserListItem) {
     formData.roleIds = detail.roleIds || []
     selectedOrgIds.value = (detail.orgs || []).map(o => o.orgId)
     drawerVisible.value = true
-  } catch (err) {
+  } catch {
     // 拦截器处理
   }
 }
@@ -509,48 +570,48 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .user-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
+  .search-card {
+    :deep(.el-card__body) {
+      padding-bottom: 2px;
     }
   }
 
-  .filter-section {
-    margin-bottom: 16px;
-    .filter-form {
-      :deep(.el-form-item) {
-        margin-bottom: 0;
-        margin-right: 16px;
+  .table-card {
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+
+      .left-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+
+        .table-title {
+          font-size: 15px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+        }
+      }
+
+      .right-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
     }
-  }
 
-  .table-wrapper {
-    .compact-table {
-      width: 100%;
+    .account-code {
+      font-family: monospace;
+      font-weight: 600;
+      color: var(--el-color-primary);
     }
+
     .pagination-container {
       margin-top: 16px;
       display: flex;
@@ -558,21 +619,38 @@ onMounted(() => {
     }
   }
 
+  .pwd-tip {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    margin-top: 4px;
+
+    code {
+      background-color: var(--el-fill-color-light);
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+  }
+
   .drawer-form {
     padding: 0 10px;
 
     .form-group-title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
-      color: #111827;
+      color: var(--el-text-color-primary);
       margin: 16px 0 12px;
       padding-left: 8px;
-      border-left: 3px solid #2563eb;
+      border-left: 3px solid var(--el-color-primary);
 
       &:first-child {
         margin-top: 0;
       }
     }
+  }
+
+  .text-muted {
+    font-size: 12px;
+    color: var(--el-text-color-placeholder);
   }
 
   .mr-1 {

@@ -869,7 +869,7 @@ let systemMenus: MenuItem[] = [
         component: 'workflow/designer/index',
         icon: 'Share',
         sort: 1,
-        visible: true,
+        visible: false,
         enabled: true
       },
       {

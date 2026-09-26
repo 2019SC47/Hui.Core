@@ -107,6 +107,9 @@
 - Chat：SignalR 除会话内 `MessageCreated` 外，新增用户级 `SessionChanged(sessionId)`；用户不在聊天页时也能实时刷新最后消息、未读数和会话排序。
 - Mall：新增 `MallOrderExpireJob`，复用现有 Job/Quartz。每次最多关闭 200 条超过 `ExpireAt` 且仍未支付的订单，并同步释放 SKU 锁定库存；`047_mall_order_expire_job.sql` 默认每分钟执行一次。
 - Mall：订单 DTO 补 `expireAt`；余额支付、人工确认支付、用户取消与超时关闭统一增加旧状态条件更新，支付/取消并发冲突时整笔事务回滚。
+- Mall：库存预占 / 释放 / 消耗已改为 PostgreSQL 原子条件批量更新，避免并发下单覆盖 `locked_stock` 导致超卖；预售订单已快照尾款支付时间窗，多 SKU 取交集，定金支付后 `expireAt` 切到尾款截止时间。
+- DbInit：清理损坏的 `tools/Hui.Core.DbInit/obj` 后恢复正常，补跑 `039_mall.sql / 041_member_account_mall_benefit.sql / 049_mall_preorder_final_window.sql`；当前 `aster` 共 97 张 public 表，再次执行显示 `No pending database scripts`。
+- Host：`Hui.Core.HttpApi.Host` 全量依赖图编译通过，0 warning / 0 error；实际启动后监听 `127.0.0.1:5088` 正常。当前执行沙箱禁止访问 localhost，因此 HTTP 请求级冒烟需在可访问本机端口的环境继续。
 - Mall：下单预占、取消释放、支付扣减改为原子条件批量更新，修复并发覆盖 `locked_stock` 的超卖风险；预售订单新增尾款时间窗快照，定金后 `ExpireAt` 切到尾款截止时间，超期自动取消并释放库存。Mall / Mall Admin HttpApi 编译 0 warning / 0 error；`049_mall_preorder_final_window.sql` 已注册但尚未落库。
 - ExtJS 内容治理：`048_extjs_content_menu.sql` 已补举报治理与内容治理菜单并落库；Blog/Forum/Space 管理列表直接返回作者名，评论/回帖新增兼容式分页接口；系统通知补管理端分页，Report `targetType` 查询统一小写归一。
 - 用户内容聚合：点赞/收藏/浏览历史补 `contentType` 筛选和 `/counts`；收藏夹补 `by-content` 查询；Blog 评论、Forum 回复、Space 评论补作者昵称头像。

@@ -304,6 +304,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 
     public async Task ConfirmPaymentAsync(Guid id, ConfirmMallPaymentInput input)
     {
+        if (await HasActiveAfterSaleAsync(id))
+            throw new UserFriendlyException("订单存在处理中的售后申请，不能继续确认支付。");
         var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
         if (order == null) throw new UserFriendlyException("订单不存在。");
         if (order.OrderStatus == MallOrderStatuses.Canceled || order.OrderStatus == MallOrderStatuses.Completed)
@@ -394,6 +396,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
 
     public async Task ShipOrderAsync(Guid id, ShipMallOrderInput input)
     {
+        if (await HasActiveAfterSaleAsync(id))
+            throw new UserFriendlyException("订单存在处理中的售后申请，不能发货。");
         var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
         if (order == null) throw new UserFriendlyException("订单不存在。");
         if (order.OrderStatus != MallOrderStatuses.PendingShipment) throw new UserFriendlyException("当前订单状态不能发货。");
@@ -590,6 +594,10 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         var consumed = await MallStockCommands.ConsumeAsync(db, quantityMap);
         if (consumed != quantityMap.Count) throw new UserFriendlyException("库存状态异常，支付确认失败。");
     }
+
+    private Task<bool> HasActiveAfterSaleAsync(Guid orderId) => db.Queryable<MallAfterSale>()
+        .AnyAsync(x => x.OrderId == orderId &&
+            (x.Status == MallAfterSaleStatuses.Pending || x.Status == MallAfterSaleStatuses.Approved));
 
     private static void ValidatePaymentAmount(MallOrder order, List<MallOrderItem> items, string stage, decimal amount)
     {

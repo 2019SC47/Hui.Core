@@ -403,10 +403,16 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `GET / POST / DELETE /api/v1/mall/cart`：购物车查询、保存和删除。
 - `POST /api/v1/mall/products/{id}/favorite`、`GET /api/v1/mall/favorites`：收藏切换与收藏列表。
 - `GET / POST / DELETE /api/v1/mall/addresses`：收货地址。
+- `POST /api/v1/mall/orders/preview`：下单前预览。重新校验商品、库存、销售类型、会员折扣与预售尾款时间窗，返回订单金额和商品价格快照，但不锁库存、不创建订单。
 - `POST /api/v1/mall/orders`：创建订单并锁定库存。
 - `GET /api/v1/mall/orders`、`GET /api/v1/mall/orders/{id}`：我的订单。
 - `POST /api/v1/mall/orders/{id}/cancel`：取消待付款订单并释放库存。
 - `POST /api/v1/mall/orders/{id}/complete`：确认收货。
+- `POST /api/v1/mall/orders/{id}/pay-balance`：使用会员余额支付当前阶段。
+- `POST /api/v1/mall/orders/{id}/pay-simulated`：个人测试平台模拟支付，不调用真实支付渠道，仍正常写 `mall_payment` 并驱动订单状态机。
+- `GET /api/v1/mall/after-sales`、`GET /api/v1/mall/after-sales/{id}`：我的售后。
+- `POST /api/v1/mall/orders/{id}/after-sales`：发起整单售后。待发货 / 仅付定金为退款，已发货 / 已完成为退货退款。
+- `POST /api/v1/mall/after-sales/{id}/cancel`：取消待审核售后。
 - 订单 DTO 返回 `expireAt`。普通订单 / 预售定金阶段创建后默认 30 分钟未支付自动关闭；关闭由 `MallOrderExpireJob` 处理并释放锁定库存。
 
 管理端：
@@ -418,8 +424,14 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `/api/v1/admin/mall/orders`：订单查询与详情。
 - `POST /api/v1/admin/mall/orders/{id}/payments/confirm`：第一版人工确认支付，后续支付渠道仍写入 `mall_payment`。
 - `POST /api/v1/admin/mall/orders/{id}/ship`：发货并记录物流。
+- `GET /api/v1/admin/mall/after-sales`、`GET /api/v1/admin/mall/after-sales/{id}`：售后分页和详情。
+- `POST /api/v1/admin/mall/after-sales/{id}/approve`：审核通过。
+- `POST /api/v1/admin/mall/after-sales/{id}/reject`：驳回。
+- `POST /api/v1/admin/mall/after-sales/{id}/refund`：执行退款并关闭售后。
 
 商品销售类型只保留普通和预售。预售 SKU 保存定金、尾款和尾款时间窗口。订单商品保存名称、规格、图片和价格快照，历史订单不依赖当前商品资料。
+
+售后第一版只支持整单退款，不做部分 SKU、部分数量、换货和运费责任。退款按原 `mall_payment` 拆分生成 `mall_refund`：余额支付退回 `member_account` 并写资产流水；模拟支付 / 人工支付只记录退款流水。仅付定金的预售订单退款时释放锁定库存；已全款订单退款时恢复实际库存并回退 SKU 销量。售后处于待审核 / 已通过时，订单禁止继续支付、发货或确认收货。
 
 管理端：
 

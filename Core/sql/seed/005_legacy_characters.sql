@@ -61,7 +61,7 @@ with seed(account, nickname, category, old_uid, old_avatar, bio) as (
 insert into seed_legacy_user(account, user_id, category)
 select s.account, u.id, s.category
   from seed s
-  join sys_user u on u.account = s.account;
+  join inserted u on u.account = s.account;
 
 with seed(account, nickname, bio) as (
     values

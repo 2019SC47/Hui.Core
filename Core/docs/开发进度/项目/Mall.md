@@ -39,3 +39,17 @@
 
 积分抵现、消费返积分暂未加入。
 
+## 2026-09-26 商城接口收口第一轮
+
+- [x] 新增订单确认预览 `POST /api/v1/mall/orders/preview`：校验库存、普通/预售混单、会员价、定金/尾款和尾款时间窗；不锁库存、不落订单。
+- [x] 新增测试平台模拟支付 `POST /api/v1/mall/orders/{id}/pay-simulated`，复用现有普通订单 / 预售定金 / 尾款状态机并写 `mall_payment(provider=simulated)`。
+- [x] 新增整单售后：用户申请、取消、分页、详情；管理端分页、详情、审核通过、驳回、执行退款。
+- [x] 退款按原支付记录拆分生成 `mall_refund`。余额支付退回会员余额并写资产流水；模拟 / 人工支付只记录退款流水。
+- [x] 预售只付定金退款释放锁定库存；已全款订单退款恢复实际库存和 SKU 销量。
+- [x] 售后待审核 / 已通过期间冻结继续支付、后台确认支付、发货和确认收货。
+- [x] 订单 DTO 增加 `refundedAmount / afterSaleType / afterSaleStatus`；订单状态增加 `Refunded=6`，支付状态增加 `Refunded=3`。
+- [x] SQL `054_mall_checkout_aftersale.sql` 已注册 DbInit，并已单独执行到本机 `aster`。
+- [x] Mall 用户端 / 管理端 HttpApi 均编译通过，0 warning / 0 error。
+
+第一版售后不做部分 SKU、部分数量、换货、退货物流和运费责任。后续先做客户端页面，再根据真实交互决定是否继续扩展。
+

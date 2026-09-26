@@ -285,7 +285,7 @@ with roster(account, display_name, community_code, board_code, sort_no) as (
 insert into seed_character_user(account, user_id, display_name, community_code, board_code, sort_no)
 select r.account, u.id, r.display_name, r.community_code, r.board_code, r.sort_no
   from roster r
-  join sys_user u on u.account = r.account;
+  join upsert_user u on u.account = r.account;
 
 insert into sys_user_info(user_id, name, nickname, name_en, bio, language, created_at, updated_at)
 select c.user_id,

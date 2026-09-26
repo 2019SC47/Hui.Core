@@ -663,6 +663,8 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] `099_seed_statistics.sql` 增加私聊、聊天室成员、推荐行为的跨社区校验；除 owner 外，出现跨社区数据直接中止 Seed。
 - [x] Seed 最终约束检查由 `016_seed_statistics.sql` 调整为 `099_seed_statistics.sql`，确保后续第二轮补充脚本执行完成后再统一校验固定规模和跨社区红线。
 - [x] DbInit `path1` 异常根因已定位：coding-tools MCP 进程中的 Windows `CommonApplicationData` 已知目录为空，NuGet `ConfigurationDefaults` 初始化时在 `Path.Combine` 抛错；不是项目路径或 Seed SQL 问题。
+- [x] 修复 `007_characters.sql` PostgreSQL 数据修改 CTE 可见性问题：人物 Upsert 后直接使用 `RETURNING id, account` 填充 `seed_character_user`，不再在同一条 WITH 语句中重新查询 `sys_user`；否则新插入用户不可见，只会得到前序已存在的 29 个旧人物。
+- [x] 同步修复 `005_legacy_characters.sql` 同类问题，保证旧人物临时名册包含本轮 Upsert 的全部角色，后续关系 / Space / 推荐数据不会静默缺失。
 - [x] 首次真实执行 `--seed` 时，`003_ai_chat_podcast.sql` 的 `ON CONFLICT (private_key)` 与 `chat_session` 部分唯一索引不匹配，PostgreSQL 报 `42P10`；已改为 `ON CONFLICT (private_key) WHERE private_key IS NOT NULL`。
 - [x] DbInit Seed 执行增加失败脚本名与 SQLSTATE 输出，后续 SQL 异常可直接定位到具体 seed 文件。
 - [x] 已撤销早期“歌舞伎町咖啡店员 / 湾区三分线 / 存档点守夜人”等泛 NPC 方案；非 AI 人物统一使用明确角色本名 / 真实姓名作为展示名。

@@ -145,32 +145,32 @@ with rooms as (
     insert into chat_session
         (id, type, name, description, is_public, biz_type, biz_id, owner_id,
          member_count, message_count, created_at, updated_at)
-    select md5('aster.seed.chat.room.' || community_code || '.' || room_no)::uuid,
+    select md5('aster.seed.chat.room.' || r.community_code || '.' || r.room_no)::uuid,
            'room',
-           case community_code
-               when 'gintama' then (array['万事屋','真选组屯所','歌舞伎町夜聊']) [room_no]
-               when 'naruto' then (array['木叶村','第七班','忍界任务室']) [room_no]
-               when 'onepiece' then (array['草帽一伙','桑尼号甲板','伟大航路']) [room_no]
-               when 'league' then (array['召唤师峡谷','排位复盘室','英雄闲聊']) [room_no]
-               when 'gta' then (array['洛圣都','抢劫计划室','自由城旧友']) [room_no]
-               when 'rdr' then (array['范德林德帮','营地篝火','西部旅途']) [room_no]
-               when 'witcher' then (array['凯尔莫罕','猎魔委托','大陆酒馆']) [room_no]
-               when 'cyberpunk' then (array['来生酒吧','夜之城佣兵','阿德卡多营地']) [room_no]
-               when 'nba' then (array['NBA 大厅','赛后复盘','更衣室闲聊']) [room_no]
-               when 'threebody' then (array['地球往事','蓝色空间','面壁计划讨论']) [room_no]
-               when 'marvel' then (array['复仇者联盟','纽约任务频道','英雄休息室']) [room_no]
-               when 'dc' then (array['正义联盟','哥谭夜巡','瞭望塔']) [room_no]
-               when 'breakingbad' then (array['阿尔伯克基','洗车店后门','索尔办公室']) [room_no]
-               when 'pirates' then (array['黑珍珠号','托尔图加','海盗议事厅']) [room_no]
-               else community_name || case room_no when 1 then '大厅' when 2 then '闲聊室' else '专题讨论室' end
+           case r.community_code
+               when 'gintama' then (array['万事屋','真选组屯所','歌舞伎町夜聊']) [r.room_no]
+               when 'naruto' then (array['木叶村','第七班','忍界任务室']) [r.room_no]
+               when 'onepiece' then (array['草帽一伙','桑尼号甲板','伟大航路']) [r.room_no]
+               when 'league' then (array['召唤师峡谷','排位复盘室','英雄闲聊']) [r.room_no]
+               when 'gta' then (array['洛圣都','抢劫计划室','自由城旧友']) [r.room_no]
+               when 'rdr' then (array['范德林德帮','营地篝火','西部旅途']) [r.room_no]
+               when 'witcher' then (array['凯尔莫罕','猎魔委托','大陆酒馆']) [r.room_no]
+               when 'cyberpunk' then (array['来生酒吧','夜之城佣兵','阿德卡多营地']) [r.room_no]
+               when 'nba' then (array['NBA 大厅','赛后复盘','更衣室闲聊']) [r.room_no]
+               when 'threebody' then (array['地球往事','蓝色空间','面壁计划讨论']) [r.room_no]
+               when 'marvel' then (array['复仇者联盟','纽约任务频道','英雄休息室']) [r.room_no]
+               when 'dc' then (array['正义联盟','哥谭夜巡','瞭望塔']) [r.room_no]
+               when 'breakingbad' then (array['阿尔伯克基','洗车店后门','索尔办公室']) [r.room_no]
+               when 'pirates' then (array['黑珍珠号','托尔图加','海盗议事厅']) [r.room_no]
+               else r.community_name || case r.room_no when 1 then '大厅' when 2 then '闲聊室' else '专题讨论室' end
            end,
-           community_name || '社区聊天室，仅本社区人物和 owner 参与。',
-           room_no <= 2,
+           r.community_name || '社区聊天室，仅本社区人物和 owner 参与。',
+           r.room_no <= 2,
            'forum-board',
            b.id,
            owner_user.user_id,
            0, 0,
-           timestamptz '2026-05-01 09:00:00+08' + room_seq * interval '2 hours',
+           timestamptz '2026-05-01 09:00:00+08' + r.room_seq * interval '2 hours',
            timestamptz '2026-09-22 22:00:00+08'
       from rooms r
       join seed_community sc on sc.community_code = r.community_code

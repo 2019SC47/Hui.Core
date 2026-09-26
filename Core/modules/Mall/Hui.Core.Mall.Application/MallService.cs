@@ -616,6 +616,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     public async Task CompleteOrderAsync(Guid id, Guid userId)
     {
+        if (await HasActiveAfterSaleAsync(id))
+            throw new UserFriendlyException("订单存在处理中的售后申请，不能确认收货。");
         var affected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder
         {
             OrderStatus = MallOrderStatuses.Completed,
@@ -626,6 +628,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     public async Task PayWithBalanceAsync(Guid id, Guid userId)
     {
+        if (await HasActiveAfterSaleAsync(id))
+            throw new UserFriendlyException("订单存在处理中的售后申请，不能继续支付。");
         var order = await db.Queryable<MallOrder>().Where(x => x.Id == id && x.UserId == userId).FirstAsync();
         if (order == null) throw new UserFriendlyException("订单不存在。");
         if (order.OrderStatus is not (MallOrderStatuses.PendingPayment or MallOrderStatuses.PendingFinalPayment))
@@ -734,6 +738,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     public async Task PaySimulatedAsync(Guid id, Guid userId)
     {
+        if (await HasActiveAfterSaleAsync(id))
+            throw new UserFriendlyException("订单存在处理中的售后申请，不能继续支付。");
         var order = await db.Queryable<MallOrder>().Where(x => x.Id == id && x.UserId == userId).FirstAsync();
         if (order == null) throw new UserFriendlyException("订单不存在。");
         if (order.OrderStatus is not (MallOrderStatuses.PendingPayment or MallOrderStatuses.PendingFinalPayment))
@@ -878,6 +884,10 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         }).Where(x => x.Id == id && x.UserId == userId && x.Status == MallAfterSaleStatuses.Pending).ExecuteCommandAsync();
         if (affected == 0) throw new UserFriendlyException("当前售后状态不能取消。");
     }
+
+    private Task<bool> HasActiveAfterSaleAsync(Guid orderId) => db.Queryable<MallAfterSale>()
+        .AnyAsync(x => x.OrderId == orderId &&
+            (x.Status == MallAfterSaleStatuses.Pending || x.Status == MallAfterSaleStatuses.Approved));
 
     private async Task<MallSku> GetSaleSkuAsync(Guid skuId)
     {

@@ -121,6 +121,13 @@ public sealed class VideoService(
         if (item == null) return null;
         var tags = await db.Queryable<VideoInfo>().Where(x => x.Id == id).Select(x => x.Tags).FirstAsync();
         item.Tags = DeserializeTags(tags);
+        if (userId.HasValue)
+        {
+            item.ProgressSeconds = await db.Queryable<VideoPlayProgress>()
+                .Where(x => x.UserId == userId.Value && x.VideoId == id)
+                .Select(x => (int?)x.Seconds)
+                .FirstAsync();
+        }
         await FillAuthorsAsync([item]);
         return item;
     }
@@ -230,6 +237,7 @@ public sealed class VideoService(
             await db.Deleteable<VideoDanmaku>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoLike>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id).ExecuteCommandAsync();
+            await db.Deleteable<VideoPlayProgress>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoInfo>().Where(x => x.Id == video.Id).ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync("video", id);
             await unitOfWork.CommitAsync();
@@ -247,6 +255,26 @@ public sealed class VideoService(
             .SetColumns(x => x.PlayCount == x.PlayCount + 1)
             .Where(x => x.Id == id && x.Status == VideoStatuses.Published)
             .ExecuteCommandAsync();
+    }
+
+    public async Task SaveProgressAsync(Guid id, SaveVideoProgressInput input, Guid userId)
+    {
+        var video = await db.Queryable<VideoInfo>()
+            .Where(x => x.Id == id && x.Status == VideoStatuses.Published)
+            .Select(x => new { x.Id, x.DurationSeconds })
+            .FirstAsync();
+        if (video == null) throw new UserFriendlyException("视频不存在或未发布。");
+
+        var duration = input.DurationSeconds > 0 ? input.DurationSeconds : video.DurationSeconds;
+        var seconds = duration > 0 ? Math.Min(input.Seconds, duration) : input.Seconds;
+        await db.Storageable(new VideoPlayProgress
+        {
+            UserId = userId,
+            VideoId = id,
+            Seconds = seconds,
+            DurationSeconds = duration,
+            UpdatedAt = DateTime.UtcNow
+        }).WhereColumns(x => new { x.UserId, x.VideoId }).ExecuteCommandAsync();
     }
 
     public Task<ToggleVideoResultDto> ToggleLikeAsync(Guid id, Guid userId) => ToggleVideoRelationAsync<VideoLike>(id, userId, true);
@@ -324,6 +352,7 @@ public sealed class VideoService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillCommentAuthorsAsync(items);
         return new PageResult<VideoCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -350,11 +379,13 @@ public sealed class VideoService(
             ReplyUserId = replyUserId, Content = content, CreatedAt = DateTime.UtcNow
         };
         await db.Insertable(row).ExecuteCommandAsync();
-        return new VideoCommentDto
+        var result = new VideoCommentDto
         {
             Id = row.Id, VideoId = row.VideoId, UserId = row.UserId, ParentId = row.ParentId,
             ReplyUserId = row.ReplyUserId, Content = row.Content, IsAuthor = userId == video.AuthorId, CreatedAt = row.CreatedAt
         };
+        await FillCommentAuthorsAsync([result]);
+        return result;
     }
 
     public async Task DeleteCommentAsync(Guid commentId, Guid userId)
@@ -573,6 +604,39 @@ public sealed class VideoService(
             if (!map.TryGetValue(video.AuthorId, out var author)) continue;
             video.AuthorName = author.Name;
             video.AuthorAvatar = author.Avatar;
+        }
+    }
+
+    private async Task FillCommentAuthorsAsync(IReadOnlyCollection<VideoCommentDto> comments)
+    {
+        var userIds = comments
+            .SelectMany(x => new[] { (Guid?)x.UserId, x.ReplyUserId })
+            .Where(x => x.HasValue)
+            .Select(x => x!.Value)
+            .Distinct()
+            .ToList();
+        if (userIds.Count == 0) return;
+
+        var users = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new
+            {
+                user.Id,
+                Name = info.Nickname ?? info.Name ?? user.Account,
+                Avatar = info.Avatar
+            })
+            .ToListAsync();
+        var map = users.ToDictionary(x => x.Id);
+        foreach (var comment in comments)
+        {
+            if (map.TryGetValue(comment.UserId, out var author))
+            {
+                comment.AuthorName = author.Name;
+                comment.AuthorAvatar = author.Avatar;
+            }
+            if (comment.ReplyUserId.HasValue && map.TryGetValue(comment.ReplyUserId.Value, out var replyUser))
+                comment.ReplyUserName = replyUser.Name;
         }
     }
 

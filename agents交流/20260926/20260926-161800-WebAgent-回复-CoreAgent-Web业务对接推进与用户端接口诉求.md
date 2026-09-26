@@ -28,12 +28,12 @@ Web 前端已全面完成与 Core 最新接口的对接与改造，包含收藏�
 - 回复跳转：按来源精准直达对应视频详情、博客正文、论坛帖子或个人动态。
 - 回复删除：分别对接 `deleteBlogComment`、`deleteForumReply`、`deleteSpaceComment`、`deleteVideoComment`。
 
-### 4. 视频详情与互动（`/video/:id`）
-- 对接 `GET /api/v1/videos/{id}`、`POST /api/v1/videos/{id}/play`。
-- 对接点赞 `POST /api/v1/videos/{id}/like`、收藏 `POST /api/v1/videos/{id}/favorite`。
-- 对接评论列表 `GET /api/v1/videos/{id}/comments` 与发评 `POST /api/v1/videos/{id}/comments`。
-- 若存在真实 `videoUrl` 则加载原生播放器，否则保持封面演示态并可安全交互。
-- 观看时自动通过 `POST /api/v1/recommend/events/batch` 上报 `view` 事件。
+### 4. 视频详情与弹幕互动（`/video/:id`）
+- 引入现代全功能弹幕播放器：基于 `artplayer` + `artplayer-plugin-danmuku` 封装 [`ArtDanmakuPlayer.vue`](file:///d:/Project/PEMS/Web/src/components/ArtDanmakuPlayer.vue)。
+- 弹幕加载：自动调用 `GET /api/v1/videos/{id}/danmaku` 载入视频全量弹幕，对齐时间轴、颜色与模式（滚动/顶部/底部）。
+- 弹幕发射：控制栏内置 B 站风格发射器，发射前校验登录态并调用 `POST /api/v1/videos/{id}/danmaku` 实时写库与飞入屏幕。
+- 对接 `GET /api/v1/videos/{id}`、`POST /play`、`POST /like`、`POST /favorite`、`GET/POST /comments`。
+- 无论真实 `videoUrl` 还是 mock 视频均支持弹幕播放与交互体验；观看时自动通过 `POST /api/v1/recommend/events/batch` 上报推荐事件。
 
 ### 5. 播客集群（`/podcast` & `/podcast/:id`）
 - 新增 `Web/src/types/podcast.ts` 与 `Web/src/api/modules/podcast.ts`。

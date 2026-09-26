@@ -20,6 +20,12 @@ const router = createRouter({
       meta: { tab: 'home', anonymous: true },
     },
     {
+      path: '/search',
+      name: 'search',
+      component: () => import('@/views/SearchView.vue'),
+      meta: { anonymous: true },
+    },
+    {
       path: '/feed/new',
       name: 'feed-new',
       component: () => import('@/views/FeedEditView.vue'),

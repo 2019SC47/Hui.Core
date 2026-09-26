@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 人设图切割工具</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f4f6f8;
+            --panel: #ffffff;
+            --line: #dfe4ea;
+            --text: #1f2937;
+            --muted: #687386;
+            --primary: #315efb;
+            --primary-soft: #eef2ff;
+            --danger: #d92d20;
+            --radius: 8px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-width: 1080px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+            font-size: 14px;
+        }
+
+        button, input, select { font: inherit; }
+
+        button {
+            height: 34px;
+            padding: 0 14px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        button:hover { border-color: #aab4c2; }
+        button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        button.danger { color: var(--danger); }
+        button:disabled { opacity: .45; cursor: default; }
+
+        input, select {
+            width: 100%;
+            height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0 10px;
+            background: #fff;
+            color: var(--text);
+        }
+
+        .page-header {
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            background: #fff;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .title { font-size: 20px; font-weight: 600; }
+        .subtitle { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+        .layout {
+            height: calc(100vh - 64px);
+            display: grid;
+            grid-template-columns: 284px minmax(520px, 1fr) 330px;
+            gap: 12px;
+            padding: 12px;
+        }
+
+        .panel {
+            min-height: 0;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+        }
+
+        .side-panel {
+            padding: 16px;
+            overflow: auto;
+        }
+
+        .section + .section { margin-top: 20px; }
+        .section-title { margin-bottom: 10px; font-weight: 600; }
+        .field + .field { margin-top: 10px; }
+        .field label { display: block; margin-bottom: 6px; color: #4b5563; font-size: 13px; }
+
+        .drop-zone {
+            padding: 18px 12px;
+            border: 1px dashed #aab4c2;
+            border-radius: 8px;
+            background: #fafbfc;
+            text-align: center;
+            color: var(--muted);
+            line-height: 1.7;
+            cursor: pointer;
+        }
+
+        .drop-zone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+        .file-meta { margin-top: 8px; font-size: 12px; color: var(--muted); word-break: break-all; }
+
+        .row { display: flex; gap: 8px; }
+        .row > * { flex: 1; }
+
+        .check-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 32px;
+            color: #4b5563;
+        }
+
+        .check-row input { width: auto; height: auto; }
+
+        .workspace {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .toolbar .spacer { flex: 1; }
+        .toolbar .zoom-label { min-width: 58px; text-align: right; color: var(--muted); font-size: 12px; }
+        .toolbar input[type="range"] { width: 150px; height: auto; padding: 0; }
+
+        .canvas-wrap {
+            position: relative;
+            flex: 1;
+            overflow: auto;
+            background-color: #e9edf2;
+            background-image:
+                linear-gradient(45deg, #dfe4ea 25%, transparent 25%),
+                linear-gradient(-45deg, #dfe4ea 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #dfe4ea 75%),
+                linear-gradient(-45deg, transparent 75%, #dfe4ea 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+
+        .canvas-stage {
+            min-width: 100%;
+            min-height: 100%;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        canvas#imageCanvas {
+            display: block;
+            box-shadow: 0 4px 18px rgba(31, 41, 55, .16);
+            background: #fff;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .empty-hint {
+            align-self: center;
+            color: #667085;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        .selection-info {
+            min-height: 36px;
+            padding: 8px 12px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .preview-box {
+            height: 210px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #eef1f5 25%, transparent 25%),
+                linear-gradient(-45deg, #eef1f5 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #eef1f5 75%),
+                linear-gradient(-45deg, transparent 75%, #eef1f5 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+            overflow: hidden;
+        }
+
+        #previewCanvas { max-width: 100%; max-height: 100%; }
+
+        .crop-list { display: flex; flex-direction: column; gap: 8px; }
+        .crop-item {
+            padding: 10px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: #fff;
+        }
+
+        .crop-item.active { border-color: var(--primary); background: #f8faff; }
+        .crop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .crop-name { font-weight: 600; word-break: break-all; }
+        .crop-type { color: var(--muted); font-size: 12px; }
+        .crop-meta { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+        .crop-actions { display: flex; gap: 6px; margin-top: 8px; }
+        .crop-actions button { height: 28px; padding: 0 9px; font-size: 12px; }
+
+        .notice {
+            padding: 10px 12px;
+            border-radius: 7px;
+            background: #f6f8fb;
+            color: #596579;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .status {
+            max-width: 640px;
+            color: var(--muted);
+            font-size: 12px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+<header class="page-header">
+    <div>
+        <div class="title">AI 人设图切割工具</div>
+        <div class="subtitle">本地离线处理。框选一次，导出头像、Q版头像和表情包。</div>
+    </div>
+    <div id="status" class="status">等待载入图片</div>
+</header>
+
+<main class="layout">
+    <aside class="panel side-panel">
+        <section class="section">
+            <div class="section-title">1. 载入人设图</div>
+            <div id="dropZone" class="drop-zone">
+                拖图片到这里<br>
+                或点击选择 PNG / JPG / WebP
+            </div>
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div id="fileMeta" class="file-meta">未选择图片</div>
+        </section>
+
+        <section class="section">
+            <div class="section-title">2. 裁剪信息</div>
+            <div class="field">
+                <label for="characterName">角色目录名</label>
+                <input id="characterName" placeholder="例如 glm / gemini / qwen">
+            </div>
+            <div class="field">
+                <label for="assetType">资源类型</label>
+                <select id="assetType">
+                    <option value="avatar">正式头像</option>
+                    <option value="chibi">Q版头像</option>
+                    <option value="sticker">表情包</option>
+                </select>
+            </div>
+            <div id="stickerNameField" class="field" hidden>
+                <label for="assetName">表情文件名</label>
+                <input id="assetName" placeholder="例如 happy / thinking / sleepy">
+            </div>
+            <div class="field">
+                <label for="outputSize">导出尺寸</label>
+                <select id="outputSize">
+                    <option value="512">512 × 512</option>
+                    <option value="256">256 × 256</option>
+                    <option value="128">128 × 128</option>
+                    <option value="64">64 × 64</option>
+                </select>
+            </div>
+            <label class="check-row">
+                <input id="squareCrop" type="checkbox" checked>
+                框选时保持 1:1 正方形
+            </label>
+            <div class="row" style="margin-top:10px">
+                <button id="clearSelection">清除框选</button>
+                <button id="addCrop" class="primary">加入切割清单</button>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="section-title">3. 配置复用</div>
+            <div class="row">
+                <button id="exportConfig">导出配置</button>
+                <button id="importConfig">导入配置</button>
+            </div>
+            <input id="configInput" type="file" accept="application/json" hidden>
+            <div class="notice" style="margin-top:10px">
+                同一张设定图可保存裁剪坐标。以后图片没有改版时，重新载入配置即可批量导出。
+            </div>
+        </section>
+    </aside>
+
+    <section class="panel workspace">
+        <div class="toolbar">
+            <button id="fitView">适应窗口</button>
+            <button id="zoom100">100%</button>
+            <span class="spacer"></span>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <input id="zoomRange" type="range" min="50" max="250" value="100" step="10">
+        </div>
+        <div id="canvasWrap" class="canvas-wrap">
+            <div id="canvasStage" class="canvas-stage">
+                <div id="emptyHint" class="empty-hint">
+                    先载入一张完整设定图。<br>
+                    在图片上拖动鼠标框选头像或表情区域。
+                </div>
+                <canvas id="imageCanvas" hidden></canvas>
+            </div>
+        </div>
+        <div id="selectionInfo" class="selection-info">尚未框选</div>
+    </section>
+
+    <aside class="panel side-panel">
+        <section class="section">
+            <div class="section-title">当前预览</div>
+            <div class="preview-box">
+                <canvas id="previewCanvas" width="200" height="200"></canvas>
+            </div>
+            <button id="exportCurrent" style="width:100%;margin-top:10px" disabled>导出当前框选</button>
+        </section>
+
+        <section class="section">
+            <div class="section-title">切割清单 <span id="cropCount" style="color:#687386;font-weight:400">0</span></div>
+            <div id="cropList" class="crop-list"></div>
+        </section>
+
+        <section class="section">
+            <div class="section-title">批量导出</div>
+            <button id="exportFolder" class="primary" style="width:100%">选择目录并导出全部</button>
+            <button id="exportDownloads" style="width:100%;margin-top:8px">全部下载到浏览器</button>
+            <div class="notice" style="margin-top:10px">
+                Edge / Chrome 推荐“选择目录并导出全部”，会自动生成角色目录和 <code>stickers</code> 子目录。若浏览器不支持，则使用普通下载。
+            </div>
+        </section>
+    </aside>
+</main>
+
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+    const els = {
+        fileInput: $('fileInput'), dropZone: $('dropZone'), fileMeta: $('fileMeta'),
+        characterName: $('characterName'), assetType: $('assetType'), assetName: $('assetName'),
+        stickerNameField: $('stickerNameField'), outputSize: $('outputSize'), squareCrop: $('squareCrop'),
+        clearSelection: $('clearSelection'), addCrop: $('addCrop'), exportConfig: $('exportConfig'),
+        importConfig: $('importConfig'), configInput: $('configInput'), fitView: $('fitView'),
+        zoom100: $('zoom100'), zoomRange: $('zoomRange'), zoomLabel: $('zoomLabel'),
+        canvasWrap: $('canvasWrap'), canvasStage: $('canvasStage'), emptyHint: $('emptyHint'),
+        canvas: $('imageCanvas'), selectionInfo: $('selectionInfo'), preview: $('previewCanvas'),
+        exportCurrent: $('exportCurrent'), cropList: $('cropList'), cropCount: $('cropCount'),
+        exportFolder: $('exportFolder'), exportDownloads: $('exportDownloads'), status: $('status')
+    };
+
+    const ctx = els.canvas.getContext('2d');
+    const previewCtx = els.preview.getContext('2d');
+    const state = {
+        image: null,
+        file: null,
+        selection: null,
+        crops: [],
+        activeCropId: null,
+        dragStart: null,
+        dragging: false,
+        fitScale: 1,
+        zoom: 1
+    };
+
+    const typeLabel = { avatar: '正式头像', chibi: 'Q版头像', sticker: '表情包' };
+
+    function setStatus(message) {
+        els.status.textContent = message;
+    }
+
+    function sanitizeName(name) {
+        return (name || '')
+            .replace(/\.[^.]+$/, '')
+            .replace(/[\\/:*?"<>|]/g, '-')
+            .replace(/\s+/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '');
+    }
+
+    function autoCharacterName(fileName) {
+        const base = sanitizeName(fileName);
+        return base
+            .replace(/[-_ ]?(sheet|character|profile|设定图|角色设定|表情包).*$/i, '')
+            .replace(/^-|-$/g, '') || base;
+    }
+
+    function loadImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+            setStatus('请选择有效图片');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const image = new Image();
+            image.onload = () => {
+                state.image = image;
+                state.file = file;
+                state.selection = null;
+                state.activeCropId = null;
+                state.crops = [];
+                state.zoom = 1;
+                els.zoomRange.value = '100';
+                els.characterName.value = autoCharacterName(file.name);
+                els.fileMeta.textContent = `${file.name} · ${image.naturalWidth} × ${image.naturalHeight}`;
+                els.emptyHint.hidden = true;
+                els.canvas.hidden = false;
+                restoreLocalConfig();
+                requestAnimationFrame(fitImageToView);
+                renderCropList();
+                updateSelectionUi();
+                setStatus(`已载入 ${file.name}`);
+            };
+            image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function fitImageToView() {
+        if (!state.image) return;
+        const availableWidth = Math.max(320, els.canvasWrap.clientWidth - 48);
+        const availableHeight = Math.max(320, els.canvasWrap.clientHeight - 48);
+        state.fitScale = Math.min(
+            availableWidth / state.image.naturalWidth,
+            availableHeight / state.image.naturalHeight,
+            1
+        );
+        state.zoom = 1;
+        els.zoomRange.value = '100';
+        resizeCanvas();
+    }
+
+    function resizeCanvas() {
+        if (!state.image) return;
+        const scale = state.fitScale * state.zoom;
+        els.canvas.width = Math.max(1, Math.round(state.image.naturalWidth * scale));
+        els.canvas.height = Math.max(1, Math.round(state.image.naturalHeight * scale));
+        els.canvas.style.width = `${els.canvas.width}px`;
+        els.canvas.style.height = `${els.canvas.height}px`;
+        els.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+        drawCanvas();
+    }
+
+    function drawCanvas() {
+        if (!state.image) return;
+        const scale = state.fitScale * state.zoom;
+        ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+        ctx.drawImage(state.image, 0, 0, els.canvas.width, els.canvas.height);
+
+        state.crops.forEach((crop, index) => {
+            const x = crop.x * scale;
+            const y = crop.y * scale;
+            const w = crop.w * scale;
+            const h = crop.h * scale;
+            ctx.save();
+            ctx.lineWidth = crop.id === state.activeCropId ? 3 : 2;
+            ctx.strokeStyle = crop.id === state.activeCropId ? '#315efb' : 'rgba(49,94,251,.65)';
+            ctx.setLineDash(crop.id === state.activeCropId ? [] : [7, 5]);
+            ctx.strokeRect(x, y, w, h);
+            ctx.fillStyle = 'rgba(49,94,251,.9)';
+            ctx.font = '12px Microsoft YaHei';
+            ctx.fillRect(x, y, 24, 20);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(String(index + 1), x + 7, y + 14);
+            ctx.restore();
+        });
+
+        if (state.selection) {
+            const s = state.selection;
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,.12)';
+            ctx.fillRect(s.x * scale, s.y * scale, s.w * scale, s.h * scale);
+            ctx.strokeStyle = '#d92d20';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(s.x * scale, s.y * scale, s.w * scale, s.h * scale);
+            ctx.restore();
+        }
+    }
+
+    function pointerToImage(event) {
+        const rect = els.canvas.getBoundingClientRect();
+        const scale = state.fitScale * state.zoom;
+        const x = Math.max(0, Math.min(state.image.naturalWidth, (event.clientX - rect.left) / scale));
+        const y = Math.max(0, Math.min(state.image.naturalHeight, (event.clientY - rect.top) / scale));
+        return { x, y };
+    }
+
+    function makeSelection(start, end) {
+        let x1 = start.x;
+        let y1 = start.y;
+        let x2 = end.x;
+        let y2 = end.y;
+
+        if (els.squareCrop.checked) {
+            const sx = x2 >= x1 ? 1 : -1;
+            const sy = y2 >= y1 ? 1 : -1;
+            const maxX = sx > 0 ? state.image.naturalWidth - x1 : x1;
+            const maxY = sy > 0 ? state.image.naturalHeight - y1 : y1;
+            const side = Math.min(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)), maxX, maxY);
+            x2 = x1 + side * sx;
+            y2 = y1 + side * sy;
+        }
+
+        return {
+            x: Math.round(Math.min(x1, x2)),
+            y: Math.round(Math.min(y1, y2)),
+            w: Math.max(1, Math.round(Math.abs(x2 - x1))),
+            h: Math.max(1, Math.round(Math.abs(y2 - y1)))
+        };
+    }
+
+    function updateSelectionUi() {
+        if (!state.selection || !state.image) {
+            els.selectionInfo.textContent = '尚未框选';
+            els.exportCurrent.disabled = true;
+            clearPreview();
+            drawCanvas();
+            return;
+        }
+
+        const s = state.selection;
+        els.selectionInfo.textContent = `x ${s.x} · y ${s.y} · ${s.w} × ${s.h}px`;
+        els.exportCurrent.disabled = false;
+        renderPreview(s);
+        drawCanvas();
+    }
+
+    function clearPreview() {
+        previewCtx.clearRect(0, 0, els.preview.width, els.preview.height);
+    }
+
+    function renderPreview(crop) {
+        if (!state.image || !crop) return;
+        const size = 200;
+        els.preview.width = size;
+        els.preview.height = size;
+        previewCtx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / crop.w, size / crop.h);
+        const dw = crop.w * scale;
+        const dh = crop.h * scale;
+        const dx = (size - dw) / 2;
+        const dy = (size - dh) / 2;
+        previewCtx.drawImage(state.image, crop.x, crop.y, crop.w, crop.h, dx, dy, dw, dh);
+    }
+
+    function nextStickerName() {
+        const count = state.crops.filter(item => item.type === 'sticker').length + 1;
+        return `sticker-${String(count).padStart(2, '0')}`;
+    }
+
+    function resolveAssetName(type) {
+        if (type === 'avatar') return 'avatar';
+        if (type === 'chibi') return 'avatar-chibi';
+        return sanitizeName(els.assetName.value) || nextStickerName();
+    }
+
+    function uniqueName(type, requested) {
+        const existing = new Set(state.crops.filter(item => item.type === type).map(item => item.name));
+        if (!existing.has(requested)) return requested;
+        let i = 2;
+        while (existing.has(`${requested}-${i}`)) i++;
+        return `${requested}-${i}`;
+    }
+
+    function addCurrentCrop() {
+        if (!state.image || !state.selection || state.selection.w < 5 || state.selection.h < 5) {
+            setStatus('请先在图片上框选区域');
+            return;
+        }
+
+        const type = els.assetType.value;
+        const crop = {
+            id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+            type,
+            name: uniqueName(type, resolveAssetName(type)),
+            size: Number(els.outputSize.value),
+            ...state.selection
+        };
+        state.crops.push(crop);
+        state.activeCropId = crop.id;
+        if (type === 'sticker') els.assetName.value = '';
+        saveLocalConfig();
+        renderCropList();
+        drawCanvas();
+        setStatus(`已加入：${crop.name}.png`);
+    }
+
+    function renderCropList() {
+        els.cropCount.textContent = state.crops.length;
+        els.cropList.innerHTML = '';
+        state.crops.forEach((crop, index) => {
+            const item = document.createElement('div');
+            item.className = `crop-item${crop.id === state.activeCropId ? ' active' : ''}`;
+            item.innerHTML = `
+                <div class="crop-head">
+                    <div class="crop-name">${index + 1}. ${escapeHtml(crop.name)}.png</div>
+                    <div class="crop-type">${typeLabel[crop.type]}</div>
+                </div>
+                <div class="crop-meta">${crop.w} × ${crop.h}px → ${crop.size} × ${crop.size}px<br>x ${crop.x} · y ${crop.y}</div>
+                <div class="crop-actions">
+                    <button data-action="view">查看</button>
+                    <button data-action="download">导出</button>
+                    <button data-action="delete" class="danger">删除</button>
+                </div>`;
+            item.querySelector('[data-action="view"]').onclick = () => {
+                state.activeCropId = crop.id;
+                state.selection = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+                renderCropList();
+                updateSelectionUi();
+            };
+            item.querySelector('[data-action="download"]').onclick = () => exportCropDownload(crop);
+            item.querySelector('[data-action="delete"]').onclick = () => {
+                state.crops = state.crops.filter(x => x.id !== crop.id);
+                if (state.activeCropId === crop.id) state.activeCropId = null;
+                saveLocalConfig();
+                renderCropList();
+                drawCanvas();
+            };
+            els.cropList.appendChild(item);
+        });
+    }
+
+    function escapeHtml(value) {
+        const div = document.createElement('div');
+        div.textContent = value;
+        return div.innerHTML;
+    }
+
+    function renderCropCanvas(crop, size) {
+        const output = document.createElement('canvas');
+        output.width = size;
+        output.height = size;
+        const outputCtx = output.getContext('2d');
+        outputCtx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / crop.w, size / crop.h);
+        const dw = crop.w * scale;
+        const dh = crop.h * scale;
+        outputCtx.drawImage(
+            state.image,
+            crop.x, crop.y, crop.w, crop.h,
+            (size - dw) / 2, (size - dh) / 2, dw, dh
+        );
+        return output;
+    }
+
+    function canvasToBlob(canvas) {
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG 生成失败')), 'image/png');
+        });
+    }
+
+    function downloadBlob(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportCropDownload(crop) {
+        if (!state.image) return;
+        const canvas = renderCropCanvas(crop, crop.size);
+        const blob = await canvasToBlob(canvas);
+        const character = sanitizeName(els.characterName.value) || 'character';
+        const prefix = crop.type === 'sticker' ? `${character}-sticker-` : `${character}-`;
+        downloadBlob(blob, `${prefix}${crop.name.replace(/^sticker-/, '')}.png`);
+        setStatus(`已导出 ${crop.name}.png`);
+    }
+
+    async function exportCurrentSelection() {
+        if (!state.selection || !state.image) return;
+        const type = els.assetType.value;
+        const crop = {
+            ...state.selection,
+            type,
+            name: resolveAssetName(type),
+            size: Number(els.outputSize.value)
+        };
+        await exportCropDownload(crop);
+    }
+
+    async function saveBlobToDirectory(directoryHandle, fileName, blob) {
+        const fileHandle = await directoryHandle.getFileHandle(fileName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+    }
+
+    async function exportAllToFolder() {
+        if (!state.image || state.crops.length === 0) {
+            setStatus('切割清单为空');
+            return;
+        }
+        if (!window.showDirectoryPicker) {
+            setStatus('当前浏览器不支持目录写入，请使用“全部下载到浏览器”');
+            return;
+        }
+
+        try {
+            const root = await window.showDirectoryPicker({ mode: 'readwrite' });
+            const characterName = sanitizeName(els.characterName.value) || 'character';
+            const characterDir = await root.getDirectoryHandle(characterName, { create: true });
+            const stickerDir = await characterDir.getDirectoryHandle('stickers', { create: true });
+
+            for (const crop of state.crops) {
+                const canvas = renderCropCanvas(crop, crop.size);
+                const blob = await canvasToBlob(canvas);
+                const targetDir = crop.type === 'sticker' ? stickerDir : characterDir;
+                await saveBlobToDirectory(targetDir, `${crop.name}.png`, blob);
+            }
+            setStatus(`已导出 ${state.crops.length} 个文件到 ${characterName}`);
+        } catch (error) {
+            if (error && error.name === 'AbortError') return;
+            console.error(error);
+            setStatus(`导出失败：${error.message || error}`);
+        }
+    }
+
+    async function exportAllDownloads() {
+        if (!state.image || state.crops.length === 0) {
+            setStatus('切割清单为空');
+            return;
+        }
+        for (let i = 0; i < state.crops.length; i++) {
+            await exportCropDownload(state.crops[i]);
+            await new Promise(resolve => setTimeout(resolve, 120));
+        }
+        setStatus(`已触发 ${state.crops.length} 个下载，请确认浏览器允许多文件下载`);
+    }
+
+    function configPayload() {
+        return {
+            version: 1,
+            sourceFile: state.file ? state.file.name : '',
+            sourceWidth: state.image ? state.image.naturalWidth : 0,
+            sourceHeight: state.image ? state.image.naturalHeight : 0,
+            character: sanitizeName(els.characterName.value),
+            crops: state.crops.map(({ id, ...crop }) => crop)
+        };
+    }
+
+    function exportConfigFile() {
+        if (!state.image) {
+            setStatus('请先载入图片');
+            return;
+        }
+        const data = JSON.stringify(configPayload(), null, 2);
+        const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+        const character = sanitizeName(els.characterName.value) || 'character';
+        downloadBlob(blob, `${character}-crop-config.json`);
+    }
+
+    function applyConfig(config) {
+        if (!config || !Array.isArray(config.crops)) throw new Error('不是有效切割配置');
+        if (state.image && config.sourceWidth && config.sourceHeight &&
+            (config.sourceWidth !== state.image.naturalWidth || config.sourceHeight !== state.image.naturalHeight)) {
+            const proceed = confirm(`配置对应 ${config.sourceWidth}×${config.sourceHeight}，当前图片为 ${state.image.naturalWidth}×${state.image.naturalHeight}。仍然载入吗？`);
+            if (!proceed) return;
+        }
+        if (config.character) els.characterName.value = config.character;
+        state.crops = config.crops.map((crop, index) => ({
+            id: `${Date.now()}-${index}`,
+            type: crop.type || 'sticker',
+            name: sanitizeName(crop.name) || `crop-${index + 1}`,
+            size: Number(crop.size) || 256,
+            x: Number(crop.x) || 0,
+            y: Number(crop.y) || 0,
+            w: Number(crop.w) || 1,
+            h: Number(crop.h) || 1
+        }));
+        state.activeCropId = null;
+        state.selection = null;
+        saveLocalConfig();
+        renderCropList();
+        updateSelectionUi();
+        setStatus(`已载入 ${state.crops.length} 个裁剪区域`);
+    }
+
+    function localConfigKey() {
+        if (!state.file || !state.image) return '';
+        return `pems-ai-cropper:${state.file.name}:${state.image.naturalWidth}x${state.image.naturalHeight}`;
+    }
+
+    function saveLocalConfig() {
+        const key = localConfigKey();
+        if (!key) return;
+        try {
+            localStorage.setItem(key, JSON.stringify(configPayload()));
+        } catch (_) { }
+    }
+
+    function restoreLocalConfig() {
+        const key = localConfigKey();
+        if (!key) return;
+        try {
+            const raw = localStorage.getItem(key);
+            if (raw) applyConfig(JSON.parse(raw));
+        } catch (_) { }
+    }
+
+    els.dropZone.onclick = () => els.fileInput.click();
+    els.fileInput.onchange = event => loadImageFile(event.target.files[0]);
+
+    ['dragenter', 'dragover'].forEach(type => {
+        els.dropZone.addEventListener(type, event => {
+            event.preventDefault();
+            els.dropZone.classList.add('dragover');
+        });
+    });
+    ['dragleave', 'drop'].forEach(type => {
+        els.dropZone.addEventListener(type, event => {
+            event.preventDefault();
+            els.dropZone.classList.remove('dragover');
+        });
+    });
+    els.dropZone.addEventListener('drop', event => loadImageFile(event.dataTransfer.files[0]));
+
+    els.assetType.onchange = () => {
+        const sticker = els.assetType.value === 'sticker';
+        els.stickerNameField.hidden = !sticker;
+        els.outputSize.value = sticker ? '256' : '512';
+    };
+
+    els.characterName.onchange = saveLocalConfig;
+    els.clearSelection.onclick = () => {
+        state.selection = null;
+        state.activeCropId = null;
+        updateSelectionUi();
+        renderCropList();
+    };
+    els.addCrop.onclick = addCurrentCrop;
+    els.exportCurrent.onclick = exportCurrentSelection;
+    els.exportFolder.onclick = exportAllToFolder;
+    els.exportDownloads.onclick = exportAllDownloads;
+    els.exportConfig.onclick = exportConfigFile;
+    els.importConfig.onclick = () => els.configInput.click();
+    els.configInput.onchange = event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try { applyConfig(JSON.parse(reader.result)); }
+            catch (error) { setStatus(`配置载入失败：${error.message}`); }
+            event.target.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+    };
+
+    els.fitView.onclick = fitImageToView;
+    els.zoom100.onclick = () => {
+        state.zoom = 1 / state.fitScale;
+        state.zoom = Math.min(2.5, Math.max(.5, state.zoom));
+        els.zoomRange.value = String(Math.round(state.zoom * 100));
+        resizeCanvas();
+    };
+    els.zoomRange.oninput = () => {
+        state.zoom = Number(els.zoomRange.value) / 100;
+        resizeCanvas();
+    };
+
+    els.canvas.addEventListener('pointerdown', event => {
+        if (!state.image || event.button !== 0) return;
+        state.dragging = true;
+        state.dragStart = pointerToImage(event);
+        state.activeCropId = null;
+        els.canvas.setPointerCapture(event.pointerId);
+        state.selection = { x: state.dragStart.x, y: state.dragStart.y, w: 1, h: 1 };
+        updateSelectionUi();
+    });
+
+    els.canvas.addEventListener('pointermove', event => {
+        if (!state.dragging || !state.image) return;
+        state.selection = makeSelection(state.dragStart, pointerToImage(event));
+        updateSelectionUi();
+    });
+
+    function finishDrag(event) {
+        if (!state.dragging) return;
+        state.dragging = false;
+        try { els.canvas.releasePointerCapture(event.pointerId); } catch (_) { }
+        if (state.selection && (state.selection.w < 5 || state.selection.h < 5)) state.selection = null;
+        updateSelectionUi();
+    }
+
+    els.canvas.addEventListener('pointerup', finishDrag);
+    els.canvas.addEventListener('pointercancel', finishDrag);
+
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            state.selection = null;
+            state.activeCropId = null;
+            updateSelectionUi();
+            renderCropList();
+        }
+        if (event.key === 'Enter' && state.selection && !event.target.matches('input,select,textarea,button')) {
+            addCurrentCrop();
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (state.image && state.zoom === 1) fitImageToView();
+    });
+
+    els.assetType.dispatchEvent(new Event('change'));
+})();
+</script>
+</body>
+</html>

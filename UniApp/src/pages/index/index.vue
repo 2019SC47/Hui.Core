@@ -32,6 +32,12 @@
       <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
     </view>
 
+    <view class="entry" hover-class="hui-press" @tap="goSearch">
+      <view class="hui-icon is-sm entry__icon hui-icon--search" />
+      <text class="entry__text">全站搜索</text>
+      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
+    </view>
+
     <view class="entry" hover-class="hui-press" @tap="goMine">
       <view class="hui-icon is-sm entry__icon hui-icon--user" />
       <text class="entry__text">前往「我的」查看 Token 与登录状态</text>
@@ -71,6 +77,10 @@ async function probeHealth(): Promise<void> {
 
 function goMall(): void {
   navigateTo('/pages/mall/index');
+}
+
+function goSearch(): void {
+  navigateTo('/pages/search/index');
 }
 
 function goMine(): void {

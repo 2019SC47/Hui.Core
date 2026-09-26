@@ -157,6 +157,7 @@ public sealed class VideoAdminService(
             await db.Deleteable<VideoDanmaku>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoLike>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id).ExecuteCommandAsync();
+            await db.Deleteable<VideoPlayProgress>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoInfo>().Where(x => x.Id == id).ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync("video", id);
             await unitOfWork.CommitAsync();

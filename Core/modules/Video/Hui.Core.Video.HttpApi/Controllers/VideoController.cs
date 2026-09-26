@@ -51,6 +51,14 @@ public class VideoController(VideoService service) : AbpControllerBase
     }
 
     [Authorize]
+    [HttpPost("{id:guid}/progress")]
+    public async Task<IActionResult> SaveProgressAsync(Guid id, SaveVideoProgressInput input)
+    {
+        await service.SaveProgressAsync(id, input, GetUserId());
+        return NoContent();
+    }
+
+    [Authorize]
     [HttpPost("{id:guid}/like")]
     public Task<ToggleVideoResultDto> ToggleLikeAsync(Guid id) => service.ToggleLikeAsync(id, GetUserId());
 

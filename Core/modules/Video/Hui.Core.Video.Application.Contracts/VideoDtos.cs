@@ -55,6 +55,13 @@ public sealed class VideoDetailDto : VideoDto
     public bool DanmakuEnabled { get; set; }
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
+    public int? ProgressSeconds { get; set; }
+}
+
+public sealed class SaveVideoProgressInput
+{
+    [Range(0, int.MaxValue)] public int Seconds { get; set; }
+    [Range(0, int.MaxValue)] public int DurationSeconds { get; set; }
 }
 
 public sealed class SaveVideoInput
@@ -86,8 +93,11 @@ public sealed class VideoCommentDto
     public Guid Id { get; set; }
     public Guid VideoId { get; set; }
     public Guid UserId { get; set; }
+    public string? AuthorName { get; set; }
+    public string? AuthorAvatar { get; set; }
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
+    public string? ReplyUserName { get; set; }
     public string Content { get; set; } = string.Empty;
     public int LikeCount { get; set; }
     public bool Liked { get; set; }

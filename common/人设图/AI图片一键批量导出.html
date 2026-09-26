@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 图片一键批量导出</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f4f6f8;
+            --panel: #fff;
+            --line: #dfe4ea;
+            --text: #1f2937;
+            --muted: #667085;
+            --primary: #315efb;
+            --primary-soft: #eef2ff;
+            --success: #16803c;
+            --warn: #b54708;
+            --danger: #d92d20;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font: 14px/1.6 "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+        }
+
+        button, select, input { font: inherit; }
+        button {
+            height: 38px;
+            padding: 0 16px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: #fff;
+            color: var(--text);
+            cursor: pointer;
+        }
+        button:hover { border-color: #aab4c2; }
+        button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        button:disabled { opacity: .45; cursor: default; }
+
+        .page { max-width: 1320px; margin: 0 auto; padding: 24px; }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            gap: 24px;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+        h1 { margin: 0; font-size: 24px; }
+        .sub { margin-top: 6px; color: var(--muted); }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 18px;
+            margin-top: 14px;
+        }
+        .panel-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
+        .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .grow { flex: 1; }
+        .hint { color: var(--muted); font-size: 12px; }
+        .notice {
+            padding: 10px 12px;
+            border-radius: 7px;
+            background: #f7f8fa;
+            color: #596579;
+            font-size: 12px;
+        }
+
+        .drop-zone {
+            border: 1px dashed #9ba7b7;
+            border-radius: 9px;
+            padding: 22px;
+            text-align: center;
+            color: var(--muted);
+            background: #fafbfc;
+            cursor: pointer;
+        }
+        .drop-zone.dragover { border-color: var(--primary); background: var(--primary-soft); }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .stat { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+        .stat b { display: block; font-size: 20px; }
+        .stat span { color: var(--muted); font-size: 12px; }
+
+        .file-list { display: grid; gap: 10px; }
+        .file-row {
+            display: grid;
+            grid-template-columns: 86px minmax(220px, 1fr) 190px 130px 110px;
+            gap: 12px;
+            align-items: center;
+            padding: 10px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+        }
+        .thumb {
+            width: 86px;
+            height: 58px;
+            object-fit: cover;
+            border-radius: 6px;
+            background: #eef1f4;
+        }
+        .file-name { font-weight: 600; word-break: break-all; }
+        .file-meta { color: var(--muted); font-size: 12px; }
+        select {
+            width: 100%;
+            height: 36px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0 9px;
+            background: #fff;
+        }
+        .tag { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 9px; border-radius: 5px; font-size: 12px; }
+        .tag.ok { color: var(--success); background: #ecfdf3; }
+        .tag.warn { color: var(--warn); background: #fff7ed; }
+        .tag.bad { color: var(--danger); background: #fff1f0; }
+
+        .export-bar {
+            position: sticky;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 16px;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, .96);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            box-shadow: 0 -4px 18px rgba(31, 41, 55, .08);
+            backdrop-filter: blur(8px);
+        }
+        .export-bar button.primary { min-width: 180px; height: 42px; font-weight: 600; }
+        .progress { flex: 1; min-width: 240px; }
+        .progress-track { height: 7px; border-radius: 999px; background: #e9edf2; overflow: hidden; }
+        .progress-value { width: 0; height: 100%; background: var(--primary); transition: width .15s ease; }
+        .progress-text { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+        details { margin-top: 12px; }
+        summary { cursor: pointer; color: #475467; }
+        .preset-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+        .preset-table th, .preset-table td { padding: 7px 8px; border-bottom: 1px solid #edf0f3; text-align: left; }
+
+        @media (max-width: 920px) {
+            .page { padding: 14px; }
+            .summary { grid-template-columns: repeat(2, 1fr); }
+            .file-row { grid-template-columns: 72px minmax(160px, 1fr); }
+            .file-row > :nth-child(n+3) { grid-column: 2; }
+            .thumb { width: 72px; height: 52px; }
+        }
+    </style>
+</head>
+<body>
+<main class="page">
+    <div class="header">
+        <div>
+            <h1>AI 图片一键批量导出</h1>
+            <div class="sub">一次选中全部设定图，自动切正式头像、Q版头像和表情包。全程本地处理，不上传图片。</div>
+        </div>
+        <button id="openManual">打开手工切图工具</button>
+    </div>
+
+    <section class="panel">
+        <div class="panel-title">1. 选择设定图</div>
+        <div id="dropZone" class="drop-zone">
+            把 10～11 张最终设定图一起拖进来<br>
+            或点击一次多选 PNG / JPG / WebP
+        </div>
+        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        <div class="summary">
+            <div class="stat"><b id="fileCount">0</b><span>已载入图片</span></div>
+            <div class="stat"><b id="recognizedCount">0</b><span>自动识别角色</span></div>
+            <div class="stat"><b id="assetCount">0</b><span>预计导出 PNG</span></div>
+            <div class="stat"><b id="issueCount">0</b><span>需要检查</span></div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="row" style="margin-bottom:12px">
+            <div class="panel-title" style="margin:0">2. 确认角色</div>
+            <span class="grow"></span>
+            <button id="clearFiles">清空</button>
+        </div>
+        <div id="fileList" class="file-list">
+            <div class="notice">还没有图片。文件名包含 glm、gemini、qwen、千问、deepseek、kimi、grok、claude、gpt、minimax、muse、image2 时会自动匹配。</div>
+        </div>
+
+        <details>
+            <summary>当前内置模板</summary>
+            <table class="preset-table">
+                <thead><tr><th>模板</th><th>用途</th><th>产物</th></tr></thead>
+                <tbody>
+                <tr><td>标准 18 表情</td><td>GLM / Gemini / 千问 / MiniMax / Image2 / DeepSeek / Grok / Claude / GPT</td><td>头像 1 + Q版 1 + 表情 18</td></tr>
+                <tr><td>标准 12 表情</td><td>Muse Spark</td><td>头像 1 + Q版 1 + 表情 12</td></tr>
+                <tr><td>Kimi 特殊版</td><td>Kimi 当前设定图</td><td>头像 1 + Q版 1 + 表情 12</td></tr>
+                </tbody>
+            </table>
+        </details>
+    </section>
+
+    <section class="panel">
+        <div class="panel-title">3. 输出规则</div>
+        <div class="notice">
+            点击“一键导出全部”后只需要选一次输出目录。每个角色自动生成
+            <code>avatar.png</code>、<code>avatar-chibi.png</code> 和 <code>stickers/sticker-01.png...</code>。
+            正式头像 / Q版头像输出 512×512，表情包输出 256×256。
+        </div>
+    </section>
+
+    <div class="export-bar">
+        <button id="exportAll" class="primary" disabled>一键导出全部</button>
+        <button id="downloadFallback" disabled>浏览器批量下载</button>
+        <div class="progress">
+            <div class="progress-track"><div id="progressValue" class="progress-value"></div></div>
+            <div id="progressText" class="progress-text">等待载入图片</div>
+        </div>
+    </div>
+</main>
+
+<script>
+(() => {
+    const $ = id => document.getElementById(id);
+
+    const ROLE_DEFS = [
+        { key: 'glm', label: 'GLM', preset: 'standard18', aliases: ['glm', '智谱', 'zai'] },
+        { key: 'gemini', label: 'Gemini / 哈基米', preset: 'standard18', aliases: ['gemini', '哈基米', 'hakimi'] },
+        { key: 'qwen', label: 'Qwen / 千问大小姐', preset: 'standard18', aliases: ['qwen', '千问', '千文'] },
+        { key: 'minimax', label: 'MiniMax', preset: 'standard18', aliases: ['minimax', 'mini-max', 'mini max'] },
+        { key: 'image2', label: 'Image2', preset: 'standard18', aliases: ['image2', 'image-2'] },
+        { key: 'deepseek', label: 'DeepSeek / 大肥鱼', preset: 'standard18', aliases: ['deepseek', '大肥鱼', 'bigfish'] },
+        { key: 'kimi', label: 'Kimi', preset: 'kimi12', aliases: ['kimi'] },
+        { key: 'grok', label: 'Grok', preset: 'standard18', aliases: ['grok'] },
+        { key: 'claude', label: 'Claude', preset: 'standard18', aliases: ['claude', '克劳德'] },
+        { key: 'gpt', label: 'GPT', preset: 'standard18', aliases: ['gpt', 'chatgpt'] },
+        { key: 'muse-spark', label: 'Muse Spark', preset: 'standard12', aliases: ['muse spark', 'muse-spark', 'musespark', 'muse'] }
+    ];
+
+    const PRESETS = {
+        standard18: {
+            label: '标准 18 表情',
+            avatar: [0.345, 0.045, 0.245, 0.315],
+            chibi: [0.595, 0.045, 0.205, 0.315],
+            grid: [0.345, 0.405, 0.640, 0.525],
+            cols: 6,
+            rows: 3,
+            stickerScale: 0.84,
+            stickerYOffset: -0.04
+        },
+        standard12: {
+            label: '标准 12 表情',
+            avatar: [0.345, 0.045, 0.245, 0.315],
+            chibi: [0.595, 0.045, 0.205, 0.315],
+            grid: [0.345, 0.405, 0.640, 0.355],
+            cols: 6,
+            rows: 2,
+            stickerScale: 0.84,
+            stickerYOffset: -0.04
+        },
+        kimi12: {
+            label: 'Kimi 特殊版',
+            avatar: [0.015, 0.018, 0.350, 0.475],
+            chibi: [0.375, 0.018, 0.285, 0.475],
+            grid: [0.018, 0.555, 0.965, 0.405],
+            cols: 6,
+            rows: 2,
+            stickerScale: 0.80,
+            stickerYOffset: -0.03
+        }
+    };
+
+    const els = {
+        dropZone: $('dropZone'), fileInput: $('fileInput'), fileList: $('fileList'),
+        fileCount: $('fileCount'), recognizedCount: $('recognizedCount'), assetCount: $('assetCount'), issueCount: $('issueCount'),
+        clearFiles: $('clearFiles'), exportAll: $('exportAll'), downloadFallback: $('downloadFallback'),
+        progressValue: $('progressValue'), progressText: $('progressText'), openManual: $('openManual')
+    };
+
+    const state = { items: [] };
+
+    function normalizeName(value) {
+        return (value || '').toLowerCase().replace(/[_.]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function roleByKey(key) {
+        return ROLE_DEFS.find(x => x.key === key) || null;
+    }
+
+    function detectRole(fileName) {
+        const value = normalizeName(fileName.replace(/\.[^.]+$/, ''));
+        // image2 必须优先于 GPT；否则含 OpenAI 的人工命名文件容易误并到 GPT。
+        const ordered = [roleByKey('image2'), ...ROLE_DEFS.filter(x => x.key !== 'image2')];
+        return ordered.find(role => role.aliases.some(alias => value.includes(normalizeName(alias)))) || null;
+    }
+
+    function imageFromFile(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const image = new Image();
+            image.onload = () => {
+                URL.revokeObjectURL(url);
+                resolve(image);
+            };
+            image.onerror = () => {
+                URL.revokeObjectURL(url);
+                reject(new Error(`无法读取 ${file.name}`));
+            };
+            image.src = url;
+        });
+    }
+
+    async function addFiles(fileList) {
+        const files = Array.from(fileList || []).filter(file => file.type.startsWith('image/'));
+        if (!files.length) return;
+
+        const existing = new Set(state.items.map(item => `${item.file.name}:${item.file.size}`));
+        setProgress(0, `正在读取 ${files.length} 张图片…`);
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const id = `${file.name}:${file.size}`;
+            if (existing.has(id)) continue;
+            try {
+                const image = await imageFromFile(file);
+                const detected = detectRole(file.name);
+                state.items.push({
+                    id: `${Date.now()}-${i}-${Math.random().toString(16).slice(2)}`,
+                    file,
+                    image,
+                    previewUrl: URL.createObjectURL(file),
+                    roleKey: detected ? detected.key : '',
+                    autoDetected: !!detected
+                });
+            } catch (error) {
+                console.error(error);
+            }
+            setProgress((i + 1) / files.length, `正在读取 ${i + 1}/${files.length}`);
+        }
+        render();
+        setProgress(0, '图片已载入，确认角色后即可一键导出');
+    }
+
+    function render() {
+        const selectedRoles = state.items.map(x => x.roleKey).filter(Boolean);
+        const roleCounts = selectedRoles.reduce((map, key) => (map[key] = (map[key] || 0) + 1, map), {});
+        const recognized = state.items.filter(x => x.autoDetected && x.roleKey).length;
+        let issueCount = 0;
+        let totalAssets = 0;
+
+        els.fileList.innerHTML = '';
+        if (!state.items.length) {
+            els.fileList.innerHTML = '<div class="notice">还没有图片。一次选中全部成品设定图即可。</div>';
+        }
+
+        state.items.forEach(item => {
+            const role = roleByKey(item.roleKey);
+            const duplicate = item.roleKey && roleCounts[item.roleKey] > 1;
+            const ratio = item.image.naturalWidth / item.image.naturalHeight;
+            const ratioWarn = ratio < 1.35 || ratio > 1.65;
+            const bad = !role || duplicate;
+            if (bad || ratioWarn) issueCount++;
+            if (role) {
+                const preset = PRESETS[role.preset];
+                totalAssets += 2 + preset.cols * preset.rows;
+            }
+
+            const row = document.createElement('div');
+            row.className = 'file-row';
+            row.innerHTML = `
+                <img class="thumb" src="${item.previewUrl}" alt="">
+                <div>
+                    <div class="file-name">${escapeHtml(item.file.name)}</div>
+                    <div class="file-meta">${item.image.naturalWidth} × ${item.image.naturalHeight}</div>
+                </div>
+                <select data-role></select>
+                <div class="file-meta">${role ? escapeHtml(PRESETS[role.preset].label) : '未选择模板'}</div>
+                <span class="tag ${bad ? 'bad' : ratioWarn ? 'warn' : 'ok'}">${bad ? (!role ? '未识别' : '角色重复') : ratioWarn ? '比例异常' : item.autoDetected ? '已识别' : '已指定'}</span>`;
+
+            const select = row.querySelector('[data-role]');
+            select.innerHTML = '<option value="">请选择角色</option>' + ROLE_DEFS.map(roleDef =>
+                `<option value="${roleDef.key}"${roleDef.key === item.roleKey ? ' selected' : ''}>${escapeHtml(roleDef.label)}</option>`
+            ).join('');
+            select.onchange = () => {
+                item.roleKey = select.value;
+                item.autoDetected = false;
+                render();
+            };
+            els.fileList.appendChild(row);
+        });
+
+        els.fileCount.textContent = state.items.length;
+        els.recognizedCount.textContent = recognized;
+        els.assetCount.textContent = totalAssets;
+        els.issueCount.textContent = issueCount;
+        const valid = state.items.length > 0 && state.items.every(item => item.roleKey) &&
+            new Set(state.items.map(item => item.roleKey)).size === state.items.length;
+        els.exportAll.disabled = !valid;
+        els.downloadFallback.disabled = !valid;
+    }
+
+    function escapeHtml(value) {
+        const div = document.createElement('div');
+        div.textContent = value;
+        return div.innerHTML;
+    }
+
+    function setProgress(value, text) {
+        const percent = Math.max(0, Math.min(100, Math.round(value * 100)));
+        els.progressValue.style.width = `${percent}%`;
+        els.progressText.textContent = text;
+    }
+
+    function normalizedRect(image, rect) {
+        return {
+            x: Math.round(rect[0] * image.naturalWidth),
+            y: Math.round(rect[1] * image.naturalHeight),
+            w: Math.round(rect[2] * image.naturalWidth),
+            h: Math.round(rect[3] * image.naturalHeight)
+        };
+    }
+
+    function squareInside(rect, scale = 1, yOffset = 0) {
+        const side = Math.min(rect.w, rect.h) * scale;
+        return {
+            x: rect.x + (rect.w - side) / 2,
+            y: rect.y + (rect.h - side) / 2 + rect.h * yOffset,
+            w: side,
+            h: side
+        };
+    }
+
+    function renderSquare(image, sourceRect, size, options = {}) {
+        const rect = squareInside(sourceRect, options.scale || 1, options.yOffset || 0);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h, 0, 0, size, size);
+        return canvas;
+    }
+
+    function canvasBlob(canvas) {
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG 生成失败')), 'image/png');
+        });
+    }
+
+    function buildAssets(item) {
+        const role = roleByKey(item.roleKey);
+        const preset = PRESETS[role.preset];
+        const image = item.image;
+        const assets = [];
+
+        assets.push({
+            path: 'avatar.png',
+            canvas: renderSquare(image, normalizedRect(image, preset.avatar), 512, { scale: 0.96 })
+        });
+        assets.push({
+            path: 'avatar-chibi.png',
+            canvas: renderSquare(image, normalizedRect(image, preset.chibi), 512, { scale: 0.96 })
+        });
+
+        const grid = normalizedRect(image, preset.grid);
+        const cellW = grid.w / preset.cols;
+        const cellH = grid.h / preset.rows;
+        let index = 1;
+        for (let row = 0; row < preset.rows; row++) {
+            for (let col = 0; col < preset.cols; col++) {
+                const cell = {
+                    x: grid.x + col * cellW,
+                    y: grid.y + row * cellH,
+                    w: cellW,
+                    h: cellH
+                };
+                assets.push({
+                    path: `stickers/sticker-${String(index).padStart(2, '0')}.png`,
+                    canvas: renderSquare(image, cell, 256, {
+                        scale: preset.stickerScale,
+                        yOffset: preset.stickerYOffset
+                    })
+                });
+                index++;
+            }
+        }
+        return assets;
+    }
+
+    async function saveBlob(dir, name, blob) {
+        const handle = await dir.getFileHandle(name, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+    }
+
+    async function exportItemToDirectory(root, item) {
+        const role = roleByKey(item.roleKey);
+        const roleDir = await root.getDirectoryHandle(role.key, { create: true });
+        const stickerDir = await roleDir.getDirectoryHandle('stickers', { create: true });
+        const assets = buildAssets(item);
+        for (const asset of assets) {
+            const blob = await canvasBlob(asset.canvas);
+            if (asset.path.startsWith('stickers/')) {
+                await saveBlob(stickerDir, asset.path.split('/')[1], blob);
+            } else {
+                await saveBlob(roleDir, asset.path, blob);
+            }
+        }
+
+        const manifest = {
+            role: role.key,
+            source: item.file.name,
+            sourceSize: `${item.image.naturalWidth}x${item.image.naturalHeight}`,
+            preset: role.preset,
+            exportedAt: new Date().toISOString(),
+            files: assets.map(x => x.path)
+        };
+        await saveBlob(roleDir, 'manifest.json', new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }));
+        return assets.length;
+    }
+
+    async function exportAll() {
+        if (!state.items.length) return;
+        if (!window.showDirectoryPicker) {
+            alert('当前浏览器不支持直接写入目录，请使用最新版 Edge / Chrome，或点击“浏览器批量下载”。');
+            return;
+        }
+        try {
+            const root = await window.showDirectoryPicker({ mode: 'readwrite' });
+            let done = 0;
+            const total = state.items.length;
+            for (const item of state.items) {
+                const role = roleByKey(item.roleKey);
+                setProgress(done / total, `正在导出 ${role.label}…`);
+                await exportItemToDirectory(root, item);
+                done++;
+            }
+            setProgress(1, `完成：${total} 个角色已全部导出`);
+        } catch (error) {
+            if (error && error.name === 'AbortError') return;
+            console.error(error);
+            setProgress(0, `导出失败：${error.message || error}`);
+        }
+    }
+
+    function downloadBlob(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    async function fallbackDownloads() {
+        let total = 0;
+        state.items.forEach(item => total += buildAssets(item).length);
+        let done = 0;
+        for (const item of state.items) {
+            const role = roleByKey(item.roleKey);
+            for (const asset of buildAssets(item)) {
+                const blob = await canvasBlob(asset.canvas);
+                const flatName = asset.path.replace('stickers/', 'sticker-').replace(/\//g, '-');
+                downloadBlob(blob, `${role.key}-${flatName}`);
+                done++;
+                setProgress(done / total, `正在触发下载 ${done}/${total}`);
+                await new Promise(resolve => setTimeout(resolve, 80));
+            }
+        }
+        setProgress(1, `已触发 ${total} 个下载，请确保浏览器允许多文件下载`);
+    }
+
+    function clearAll() {
+        state.items.forEach(item => URL.revokeObjectURL(item.previewUrl));
+        state.items = [];
+        render();
+        setProgress(0, '等待载入图片');
+        els.fileInput.value = '';
+    }
+
+    els.dropZone.onclick = () => els.fileInput.click();
+    els.fileInput.onchange = event => addFiles(event.target.files);
+    ['dragenter', 'dragover'].forEach(type => {
+        els.dropZone.addEventListener(type, event => {
+            event.preventDefault();
+            els.dropZone.classList.add('dragover');
+        });
+    });
+    ['dragleave', 'drop'].forEach(type => {
+        els.dropZone.addEventListener(type, event => {
+            event.preventDefault();
+            els.dropZone.classList.remove('dragover');
+        });
+    });
+    els.dropZone.addEventListener('drop', event => addFiles(event.dataTransfer.files));
+    els.clearFiles.onclick = clearAll;
+    els.exportAll.onclick = exportAll;
+    els.downloadFallback.onclick = fallbackDownloads;
+    els.openManual.onclick = () => location.href = 'AI图片切割工具.html';
+
+    render();
+})();
+</script>
+</body>
+</html>

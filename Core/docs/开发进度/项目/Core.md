@@ -31,6 +31,9 @@
 - [x] DbInit 新增 `sys_schema_migration` 执行历史，普通升级跳过已执行 SQL；`--only=` 继续允许显式重跑。
 - [x] `031_system_foundation_finish.sql` 已应用到本机 `aster`；Workflow SQL 继续冻结。
 - [x] Search 第一版：综合搜索与按 `contentType` 搜索覆盖 User / Blog / Forum / Space / Video / Podcast / Game / Mall；登录用户搜索历史支持读取与清空，不引入 Elasticsearch。
+- [x] Search 补热搜与输入联想：复用 `search_history` 聚合热词，并从历史关键词与公开内容标题提供轻量联想，不增加独立热榜表。
+- [x] 浏览历史补清空与单条删除；Video 历史补播放进度回填。
+- [x] Video 补播放进度保存/恢复与评论作者信息内联；`052_video_play_progress.sql` 已应用到本机 `aster`。
 - [x] Search 已接入主 Host；`050_search.sql` 已注册 DbInit 升级链。
 - [x] ExtJS 内容治理第二批菜单种子已补：博客标签、版块与版主；`051_extjs_content_menu_second.sql` 已注册升级链。
 - [x] API 状态码口径确认：业务异常继续使用 ABP 默认 403，模型参数验证 400，不增加自定义错误码映射。
@@ -122,6 +125,8 @@
 - NuGet `project.assets.json / path1` 已定位为 MCP 命令环境缺少 Windows `ProgramFiles / ProgramFiles(x86)` 等变量，不是仓库资产损坏。补齐环境后 Search / DbInit restore 与 build 均恢复正常。
 - Search 第一版已加入 `Hui.Core.sln` 的 `modules/Search` 分组并接入主 Host；Search HttpApi 与主 Host 编译通过。
 - DbInit 已正式执行 `050_search.sql / 051_extjs_content_menu_second.sql`；当前 `aster` 共 98 张 public 表，再次运行返回 `No pending database scripts`。
+- DbInit 已执行 `052_video_play_progress.sql`；当前 `aster` 共 99 张 public 表，再次运行返回 `No pending database scripts`。
+- Web 提出的历史删除、Video 评论作者内联、Search 热词/联想、Video 播放进度四项接口缺口已闭环；主 Host 编译通过，ExtJS 反馈的 `VideoPlayProgress` 缺失阻塞已解除。
 - Host 已从正确 ContentRoot 启动并正常启动 Quartz；当前 MCP 执行器仍禁止访问 localhost，因此请求级 HTTP 冒烟只能留给可访问本机端口的执行环境。
 - Core 源码再次扫描未发现 `TODO / NotImplemented / mock` 后端桩；本轮同时核对 Storage 200MB multipart 余量、Job 在线配置/立即执行/日志能力，未发现需要继续扩展的明确缺口。
 

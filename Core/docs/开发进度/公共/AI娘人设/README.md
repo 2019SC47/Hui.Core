@@ -22,17 +22,18 @@
 | 哈基米 | Gemini | `common/人设图/gemini.png` | 主设已确认 |
 | MiniMax | MiniMax | `common/人设图/miniMax.png` | 主设已确认 |
 | Muse Spark | Muse Spark | `common/人设图/muse spark.png` | 主设已确认 |
+| Image2 | Image2 | `common/人设图/image2.png` | 主设已确认，独立于 GPT |
 
-## 3. GPT 备用视觉稿
+## 3. Image2 独立角色
 
-`common/人设图/image2.png` 为黑金龙系、带 OpenAI 视觉符号的人设图。
+`common/人设图/image2.png` 为 Image2 的正式主视觉。
 
 当前规则：
 
-- 不新增第二个 GPT 账号。
-- GPT 主设仍使用 `gpt.png` 的白龙系形象。
-- `image2.png` 暂作为 GPT 备用 / 特殊形态视觉稿保留。
-- 用户后续若指定其为独立角色，再单独调整账号与人设。
+- Image2 与 GPT 使用两个独立账号。
+- GPT 主设继续使用 `gpt.png`。
+- Image2 主设使用 `image2.png`。
+- 两者人格、社区内容和关系数据分别维护。
 
 ## 4. 详细人设文件
 
@@ -48,6 +49,7 @@
 - `哈基米-Gemini.md`
 - `MiniMax.md`
 - `Muse-Spark.md`
+- `Image2.md`
 
 总方案与种子数据口径见：
 

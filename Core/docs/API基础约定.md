@@ -229,6 +229,8 @@ Steam Catalog 的 `price_change_number` 只是变化标记，不作为实际价�
 - `GET /api/v1/me/replies`：聚合当前用户在 Blog / Forum / Space / Video 发出的回复，支持 `contentType` 筛选。
 - `GET /api/v1/me/replies/counts`：回复总数和各内容类型数量。
 - `GET /api/v1/me/history`：读取当前用户浏览历史。复用 Recommend 的 `view / dwell` 事件，按 `contentType + contentId` 去重并取最后一次访问时间，按时间倒序分页。
+- `DELETE /api/v1/me/history`：清空当前用户浏览历史。
+- `DELETE /api/v1/me/history/{contentType}/{contentId}`：删除单条浏览历史。
 - `GET /api/v1/me/drafts`：聚合当前用户 Blog / Video 草稿，支持 `contentType=blog|video`，按最后更新时间倒序。
 - `GET /api/v1/me/drafts/counts`：草稿总数和各内容类型数量。
 
@@ -256,8 +258,10 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 - 登录用户执行搜索时自动记录关键词历史；匿名搜索不记录。
 - `GET /api/v1/search/history?limit=20`：最近搜索历史。
 - `DELETE /api/v1/search/history`：清空当前用户搜索历史。
+- `GET /api/v1/search/hot?limit=10`：按搜索过该关键词的用户数返回热搜词。
+- `GET /api/v1/search/suggestions?keyword=&limit=10`：返回历史关键词与公开内容标题联想。
 
-热门搜索词、拼音、Elasticsearch、向量搜索和 AI 搜索继续后置。
+拼音、Elasticsearch、向量搜索和 AI 搜索继续后置。
 
 ## Mall 订单时间与库存
 
@@ -292,6 +296,7 @@ Video 第一版复用 Storage 保存公开视频文件和封面，不做服务�
 - `POST /api/v1/videos/save`：新建或编辑自己的视频。
 - `DELETE /api/v1/videos/{id}`：删除自己的视频。
 - `POST /api/v1/videos/{id}/play`：增加播放次数。
+- `POST /api/v1/videos/{id}/progress`：保存当前用户播放进度，覆盖保存当前秒数与时长。
 - `POST /api/v1/videos/{id}/like`：点赞 / 取消点赞。
 - `POST /api/v1/videos/{id}/favorite`：收藏 / 取消收藏。
 - `GET / POST /api/v1/videos/{id}/comments`：评论分页 / 评论回复。
@@ -299,6 +304,10 @@ Video 第一版复用 Storage 保存公开视频文件和封面，不做服务�
 - `PUT /api/v1/videos/comments/{id}/top`：UP 主置顶评论。
 - `GET / POST /api/v1/videos/{id}/danmaku`：弹幕全量读取 / 发送。
 - `PUT /api/v1/videos/{id}/danmaku-enabled`：UP 主开关视频弹幕。
+
+视频详情登录后返回 `progressSeconds`；浏览历史中的视频条目返回 `progressSeconds / durationSeconds`。播放进度只保存当前值，不记录播放进度流水。
+
+Video 评论 DTO 返回 `authorName / authorAvatar / replyUserName`，客户端不需要再补查评论用户资料。
 
 管理端：
 

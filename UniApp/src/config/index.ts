@@ -33,6 +33,12 @@ export const API_PATHS = {
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
   notifications: '/api/v1/notifications',
+  search: {
+    root: '/api/v1/search',
+    history: '/api/v1/search/history',
+    hot: '/api/v1/search/hot',
+    suggestions: '/api/v1/search/suggestions',
+  },
   notificationUnreadCount: '/api/v1/notifications/unread-count',
   notificationRead: (id: string) => `/api/v1/notifications/${id}/read`,
   notificationReadAll: '/api/v1/notifications/read-all',

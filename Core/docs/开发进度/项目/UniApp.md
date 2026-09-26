@@ -406,3 +406,13 @@
 - [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
 - [ ] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）尚未开始。
 - [ ] 商城与会员（`20260926-122000-ExtJS-UniApp-H5-商城会员下一阶段任务`）是下一个成体系的客户端任务：会员中心资产 / 签到 + `pages/mall/*` 十页 + 余额支付，尚未开工，接口以 Core Mall / Member 模块为准。
+
+## 全站 Search 接入（2026-09-26）
+
+- [x] `API_PATHS` 增加 Search 根路径、历史、热搜与联想。
+- [x] 新增 `api/search.ts`，接入综合搜索、热搜、输入联想、搜索历史与清空历史。
+- [x] 新增 `pages/search/index`：热搜、登录用户历史、输入联想与内容类型筛选。
+- [x] 首页增加「全站搜索」入口。
+- [x] 搜索结果只跳转 UniApp 当前已有的用户、博客、论坛、动态页面；Video / Game 等没有客户端页面的类型不造假路由。
+
+验证：当前工作区 `UniApp/node_modules` 缺少 `vue-tsc` 可执行文件，`npm run type-check` 未进入类型检查阶段。已静态核对 `auth.isLogin`、`state-block`、搜索图标类、SCSS 变量与页面注册；依赖恢复后补正式 type-check / build。

@@ -521,6 +521,43 @@ for (let i = 0; i < 16; i++) {
     });
 }
 
+// ===== 会员治理（MemberAdminDto：join SUser/SUserInfo/MemberProfile/MemberAccount）=====
+const members = users.map((user, i) => ({
+    userId: user.id,
+    account: user.account,
+    nickname: user.name,
+    level: i % 13 === 0 ? 'super' : 'normal',
+    isSuper: i % 13 === 0,
+    superExpiresAt: i % 13 === 0 ? new Date(Date.now() + (60 - i) * 864e5).toISOString() : null,
+    totalCheckinCount: (i * 7) % 240,
+    continuousCheckinDays: (i * 3) % 12,
+    lastCheckinDate: i % 9 === 0 ? null : new Date(Date.now() - (i % 5) * 864e5).toISOString().slice(0, 10),
+    experience: 120 + i * 37,
+    growthLevel: 1 + (i % 6),
+    balance: Number(((i * 13) % 900 + 20).toFixed(2)),
+    points: (i * 91) % 5000
+}));
+
+// ===== 系统通知（只放 Type=System 的接收记录，管理端按接收记录展示）=====
+const notificationTitles = ['平台维护通知', '内容规范调整', '积分规则变更', '版本更新说明', '账号安全提醒'];
+const notifications = [];
+for (let i = 0; i < 40; i++) {
+    const to = users[(i * 4) % users.length];
+    const createdAt = new Date(Date.now() - i * 5 * 3600000);
+    const isRead = i % 3 !== 0;
+
+    notifications.push({
+        id: `nt-${String(i + 1).padStart(3, '0')}`,
+        userId: to.id,
+        userName: userNameOf(to.id),
+        title: `${notificationTitles[i % notificationTitles.length]} · ${i + 1}`,
+        content: i % 7 === 0 ? null : `第 ${i + 1} 条系统通知正文，用于验证列表列宽与换行表现。`,
+        isRead,
+        readAt: isRead ? new Date(createdAt.getTime() + 36e5).toISOString() : null,
+        createdAt: createdAt.toISOString()
+    });
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -538,6 +575,8 @@ const menus = [
     menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 130),
     menu('m-job', 'm-sys', 'system.job', '定时任务', 'sys/job', 'sys/Job', 'x-fa fa-clock', 140),
     menu('m-report', 'm-sys', 'system.report', '举报治理', 'sys/report', 'sys/Report', 'x-fa fa-flag', 150),
+    menu('m-member', 'm-sys', 'system.member', '会员治理', 'sys/member', 'sys/Member', 'x-fa fa-crown', 160),
+    menu('m-notification', 'm-sys', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 170),
     menu('m-content', null, 'content', '内容治理', 'content', null, 'x-fa fa-newspaper', 20),
     menu('m-blog', 'm-content', 'content.blog', '博客文章', 'content/blog', 'content/Blog', 'x-fa fa-pen-nib', 10),
     menu('m-blogtag', 'm-content', 'content.blog-tag', '博客标签', 'content/blog-tag', 'content/BlogTag', 'x-fa fa-tags', 15),
@@ -709,22 +748,39 @@ function upsertRole(body) {
 
 function upsertOrg(body) {
     if (!body.code || !body.name) return null;
-    if (body.id) {
-        const found = orgs.find((o) => o.id === body.id);
-        if (!found) return null;
-        if (body.parentId === body.id) return 'SELF_PARENT';
-        Object.assign(found, {
-            parentId: body.parentId || null, code: body.code, name: body.name,
-            type: body.type ?? null, sort: body.sort ?? found.sort, enabled: body.enabled ?? true, remark: body.remark ?? null
-        });
-        return found.id;
-    }
-    const created = {
-        id: guid(), parentId: body.parentId || null, code: body.code, name: body.name,
+    const id = body.id || guid();
+    if (body.parentId && body.parentId === id) return 'SELF_PARENT';
+    if (body.parentId && isDescendantOrg(id, body.parentId)) return 'MOVE_DESCENDANT';
+    // Core 的编码唯一性对新增同样生效（新建时 id 是随机 Guid，任何同码记录都会命中）
+    if (orgs.some((o) => o.code === body.code && o.id !== id)) return 'DUP_CODE';
+    const patch = {
+        parentId: body.parentId || null, code: body.code, name: body.name,
         type: body.type ?? null, sort: body.sort ?? 0, enabled: body.enabled ?? true, remark: body.remark ?? null
     };
+    const found = orgs.find((o) => o.id === id);
+    if (found) {
+        if (!body.id) return null;
+        Object.assign(found, patch);
+        return found.id;
+    }
+    const created = { id, ...patch };
     orgs.push(created);
     return created.id;
+}
+
+// Core OrgService.IsDescendantAsync：把组织挂到自己的子孙下会形成环
+function isDescendantOrg(rootId, candidateId) {
+    const map = {};
+    orgs.forEach((o) => { map[o.id] = o; });
+    let currentId = candidateId;
+    const visited = [];
+    while (map[currentId] && map[currentId].parentId) {
+        if (map[currentId].parentId === rootId) return true;
+        if (visited.indexOf(currentId) !== -1) return true;
+        visited.push(currentId);
+        currentId = map[currentId].parentId;
+    }
+    return false;
 }
 
 function upsertMenu(body) {
@@ -1009,8 +1065,8 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, menuTree(null));
     }
 
-    // 管理端：System 与 Job、内容治理四模块（Blog/Forum/Space/Social）共用这一层鉴权
-    const contentModuleRe = /^\/admin\/(blog|forum|space|social)(\/|$)/;
+    // 管理端：System 与 Job、内容治理四模块（Blog/Forum/Space/Social）、会员共用这一层鉴权
+    const contentModuleRe = /^\/admin\/(blog|forum|space|social|members)(\/|$)/;
     if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || contentModuleRe.test(path)) {
         if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
 
@@ -1034,16 +1090,18 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/orgs/save' && req.method === 'POST') {
             const id = upsertOrg(await readBody(req));
-            if (id === 'SELF_PARENT') return problem(res, 400, '上级组织不能选择自己');
+            if (id === 'SELF_PARENT') return problem(res, 403, '组织不能选择自己作为父级。');
+            if (id === 'MOVE_DESCENDANT') return problem(res, 403, '不能把组织移动到自己的下级组织。');
+            if (id === 'DUP_CODE') return problem(res, 403, '组织编码已存在。');
             if (!id) return problem(res, 400, '组织编码与名称为必填项');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/orgs/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = orgs.findIndex((o) => o.id === id);
-            if (index < 0) return problem(res, 404, '组织不存在');
-            if (orgs.some((o) => o.parentId === id)) return problem(res, 400, '存在下级组织，不能删除');
-            orgs.splice(index, 1);
+            // Core 还会查 sys_user_org 抛"组织下仍有关联用户"；mock 没有用户-组织关联数据，该分支留给真机
+            if (orgs.some((o) => o.parentId === id)) return problem(res, 403, '请先删除子组织。');
+            if (index >= 0) orgs.splice(index, 1);
             return send(res, 204, null);
         }
         if (path === '/admin/system/menus' && req.method === 'GET') {
@@ -1051,16 +1109,16 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/menus/save' && req.method === 'POST') {
             const result = upsertMenu(await readBody(req));
-            if (result === 'EMPTY') return problem(res, 400, '菜单编码和名称不能为空。');
-            if (result === 'BAD_PARENT') return problem(res, 400, '父菜单必须属于同一系统。');
-            if (result === 'DUP_CODE') return problem(res, 400, '菜单编码已存在。');
+            if (result === 'EMPTY') return problem(res, 403, '菜单编码和名称不能为空。');
+            if (result === 'BAD_PARENT') return problem(res, 403, '父菜单必须属于同一系统。');
+            if (result === 'DUP_CODE') return problem(res, 403, '菜单编码已存在。');
             return send(res, 200, result);
         }
         if (path.startsWith('/admin/system/menus/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = menus.findIndex((m) => m.id === id);
             if (index < 0) return problem(res, 404, '菜单不存在');
-            if (menus.some((m) => m.parentId === id)) return problem(res, 400, '请先删除子菜单。');
+            if (menus.some((m) => m.parentId === id)) return problem(res, 403, '请先删除子菜单。');
             menus.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1097,11 +1155,11 @@ const server = http.createServer(async (req, res) => {
             if (invalid) return problem(res, 400, invalid);
             if (scopeType === 'P' && !isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可保存管理员方案。');
             if (scopeType === 'U' && personalLayoutCount(user, body) >= MAX_PERSONAL_LAYOUTS) {
-                return problem(res, 400, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
+                return problem(res, 403, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
             }
             if (layouts.some((x) => x.menuCode === body.menuCode && x.gridKey === body.gridKey &&
                 x.sceneKey === sceneKey && x.layoutName === String(body.layoutName).trim())) {
-                return problem(res, 400, '同名布局已存在，请换个名称。');
+                return problem(res, 403, '同名布局已存在，请换个名称。');
             }
 
             const row = {
@@ -1143,7 +1201,7 @@ const server = http.createServer(async (req, res) => {
                 if (!name) return problem(res, 400, '布局名称不能为空。');
                 if (layouts.some((x) => x !== row && x.menuCode === row.menuCode && x.gridKey === row.gridKey &&
                     x.sceneKey === row.sceneKey && x.layoutName === name)) {
-                    return problem(res, 400, '同名布局已存在，请换个名称。');
+                    return problem(res, 403, '同名布局已存在，请换个名称。');
                 }
                 row.layoutName = name;
             }
@@ -1156,7 +1214,7 @@ const server = http.createServer(async (req, res) => {
 
             if (!row) return problem(res, 404, '布局不存在或已被删除。');
             if (row.menuCode !== body.menuCode || row.gridKey !== body.gridKey ||
-                row.sceneKey !== (body.sceneKey || 'DEFAULT')) return problem(res, 400, '布局与当前表格不匹配。');
+                row.sceneKey !== (body.sceneKey || 'DEFAULT')) return problem(res, 403, '布局与当前表格不匹配。');
             if (row.scopeType === 'U' && row.ownerUserId !== user.userId) {
                 return problem(res, 403, '不能使用其他用户的个人布局。');
             }
@@ -1186,7 +1244,7 @@ const server = http.createServer(async (req, res) => {
 
             if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
             if (!row) return problem(res, 404, '布局不存在或已被删除。');
-            if (row.scopeType !== 'P') return problem(res, 400, '仅管理员方案可设为全局默认。');
+            if (row.scopeType !== 'P') return problem(res, 403, '仅管理员方案可设为全局默认。');
 
             layouts.forEach((x) => {
                 if (x.menuCode === row.menuCode && x.gridKey === row.gridKey && x.sceneKey === row.sceneKey) {
@@ -1223,12 +1281,12 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), body = await readBody(req), scope = scopeOf(body);
 
             if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可维护列权限。');
-            if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 400, '列权限内容不能为空。');
+            if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 403, '列权限内容不能为空。');
             if (body.rows.some((row) => !row.roleId)) return problem(res, 400, '角色不能为空。');
             if (body.rows.some((row) => !row.columnId)) return problem(res, 400, '列标识不能为空。');
             // Core 只认启用角色与保留的 '*'，其余判无效
             if (body.rows.some((row) => row.roleId !== '*' && !roles.some((r) => r.id === row.roleId && r.enabled))) {
-                return problem(res, 400, '列权限包含无效角色。');
+                return problem(res, 403, '列权限包含无效角色。');
             }
 
             const byRole = {};
@@ -1238,13 +1296,13 @@ const server = http.createServer(async (req, res) => {
             const empty = Object.keys(byRole).find((roleId) => !byRole[roleId].some((row) => row.canView));
             if (empty) {
                 const name = empty === '*' ? '全部' : (roles.find((r) => r.id === empty) || {}).name || empty;
-                return problem(res, 400, `角色「${name}」没有可查看的列，至少需要保留一个。`);
+                return problem(res, 403, `角色「${name}」没有可查看的列，至少需要保留一个。`);
             }
             //多角色取交集后仍要至少一列共同可见，否则挂多个角色时整表无列
             const roleIds = Object.keys(byRole);
             const common = byRole[roleIds[0]].filter((row) => row.canView).filter((row) => roleIds.every((roleId) =>
                 byRole[roleId].some((candidate) => candidate.columnId === row.columnId && candidate.canView)));
-            if (common.length === 0) return problem(res, 400, '各角色必须共同保留至少一个可查看的列。');
+            if (common.length === 0) return problem(res, 403, '各角色必须共同保留至少一个可查看的列。');
 
             const stored = body.rows.map((row) => ({
                 menuCode: scope.menuCode, gridKey: scope.gridKey, sceneKey: scope.sceneKey,
@@ -1267,7 +1325,7 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/dicts/type/save' && req.method === 'POST') {
             const id = upsertDictType(await readBody(req));
             if (id === 'EMPTY') return problem(res, 400, '字典编码和名称不能为空。');
-            if (id === 'DUP_CODE') return problem(res, 400, '字典编码已存在。');
+            if (id === 'DUP_CODE') return problem(res, 403, '字典编码已存在。');
             if (!id) return problem(res, 404, '字典不存在。');
             return send(res, 200, id);
         }
@@ -1275,7 +1333,7 @@ const server = http.createServer(async (req, res) => {
             const id = upsertDictItem(await readBody(req));
             if (id === 'EMPTY') return problem(res, 400, '字典 Key 与值不能为空。');
             if (id === 'NO_TYPE') return problem(res, 400, '字典不存在。');
-            if (id === 'DUP_KEY') return problem(res, 400, '当前字典中已存在相同 Key。');
+            if (id === 'DUP_KEY') return problem(res, 403, '当前字典中已存在相同 Key。');
             if (!id) return problem(res, 404, '字典项不存在。');
             return send(res, 200, id);
         }
@@ -1283,7 +1341,7 @@ const server = http.createServer(async (req, res) => {
             const id = path.split('/').pop();
             const index = dictTypes.findIndex((x) => x.id === id);
             if (index < 0) return problem(res, 404, '字典不存在。');
-            if (dictItems.some((x) => x.typeId === id)) return problem(res, 400, '请先删除字典项。');
+            if (dictItems.some((x) => x.typeId === id)) return problem(res, 403, '请先删除字典项。');
             dictTypes.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1302,11 +1360,11 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/departments/save' && req.method === 'POST') {
             const id = upsertDepartment(await readBody(req));
             if (id === 'EMPTY') return problem(res, 400, '部门编码和名称不能为空。');
-            if (id === 'NO_ORG') return problem(res, 400, '组织不存在或已禁用。');
-            if (id === 'SELF_PARENT') return problem(res, 400, '部门不能选择自己作为父级。');
-            if (id === 'BAD_PARENT') return problem(res, 400, '父部门必须属于同一组织。');
-            if (id === 'CYCLE') return problem(res, 400, '不能把部门移动到自己的下级部门。');
-            if (id === 'DUP_CODE') return problem(res, 400, '当前组织下部门编码已存在。');
+            if (id === 'NO_ORG') return problem(res, 403, '组织不存在或已禁用。');
+            if (id === 'SELF_PARENT') return problem(res, 403, '部门不能选择自己作为父级。');
+            if (id === 'BAD_PARENT') return problem(res, 403, '父部门必须属于同一组织。');
+            if (id === 'CYCLE') return problem(res, 403, '不能把部门移动到自己的下级部门。');
+            if (id === 'DUP_CODE') return problem(res, 403, '当前组织下部门编码已存在。');
             if (!id) return problem(res, 404, '当前部门不存在或不属于所选组织。');
             return send(res, 200, id);
         }
@@ -1314,8 +1372,8 @@ const server = http.createServer(async (req, res) => {
             const id = path.split('/').pop();
             const index = departments.findIndex((x) => x.id === id);
             if (index < 0) return problem(res, 404, '当前部门不存在或不属于所选组织。');
-            if (departments.some((x) => x.parentId === id)) return problem(res, 400, '请先删除子部门。');
-            if (employees.some((x) => x.deptId === id)) return problem(res, 400, '部门下仍有员工，不能删除。');
+            if (departments.some((x) => x.parentId === id)) return problem(res, 403, '请先删除子部门。');
+            if (employees.some((x) => x.deptId === id)) return problem(res, 403, '部门下仍有员工，不能删除。');
             departments.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1335,11 +1393,11 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/employees/save' && req.method === 'POST') {
             const id = upsertEmployee(await readBody(req));
             if (id === 'EMPTY') return problem(res, 400, '员工工号与姓名不能为空。');
-            if (id === 'NO_USER') return problem(res, 400, '用户不存在或已禁用。');
-            if (id === 'NO_ORG') return problem(res, 400, '组织不存在或已禁用。');
-            if (id === 'NO_DEPT') return problem(res, 400, '当前部门不存在或不属于所选组织。');
-            if (id === 'DUP_NO') return problem(res, 400, '当前组织下员工工号已存在。');
-            if (id === 'DUP_USER') return problem(res, 400, '该用户在当前组织下已存在员工身份。');
+            if (id === 'NO_USER') return problem(res, 403, '用户不存在或已禁用。');
+            if (id === 'NO_ORG') return problem(res, 403, '组织不存在或已禁用。');
+            if (id === 'NO_DEPT') return problem(res, 403, '当前部门不存在或不属于所选组织。');
+            if (id === 'DUP_NO') return problem(res, 403, '当前组织下员工工号已存在。');
+            if (id === 'DUP_USER') return problem(res, 403, '该用户在当前组织下已存在员工身份。');
             if (!id) return problem(res, 404, '员工不存在。');
             return send(res, 200, id);
         }
@@ -1357,8 +1415,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/configs/save' && req.method === 'POST') {
             const id = upsertConfig(await readBody(req));
-            if (id === 'EMPTY_KEY') return problem(res, 400, '配置 Key 不能为空。');
-            if (id === 'DUP_KEY') return problem(res, 400, '配置 Key 已存在。');
+            if (id === 'EMPTY_KEY') return problem(res, 403, '配置 Key 不能为空。');
+            if (id === 'DUP_KEY') return problem(res, 403, '配置 Key 已存在。');
             if (!id) return problem(res, 404, '配置不存在。');
             return send(res, 200, id);
         }
@@ -1411,12 +1469,12 @@ const server = http.createServer(async (req, res) => {
                 type = (body.type || '').trim(),
                 value = (body.value || '').trim() || null;
 
-            if (!['user', 'ip', 'device'].includes(type)) return problem(res, 400, '不支持的黑名单类型。');
-            if (type === 'user' && !users.some((u) => u.id === body.userId)) return problem(res, 400, '用户不存在。');
-            if (type !== 'user' && !value) return problem(res, 400, '黑名单值不能为空。');
+            if (!['user', 'ip', 'device'].includes(type)) return problem(res, 403, '不支持的黑名单类型。');
+            if (type === 'user' && !users.some((u) => u.id === body.userId)) return problem(res, 403, '用户不存在。');
+            if (type !== 'user' && !value) return problem(res, 403, '黑名单值不能为空。');
             const duplicate = blacklists.some((x) => x.id !== body.id && x.type === type
                 && (type === 'user' ? x.userId === body.userId : x.value === value));
-            if (duplicate) return problem(res, 400, '相同黑名单记录已存在。');
+            if (duplicate) return problem(res, 403, '相同黑名单记录已存在。');
 
             if (body.id) {
                 const found = blacklists.find((x) => x.id === body.id);
@@ -1446,7 +1504,7 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/api-actions/save' && req.method === 'POST') {
             const body = await readBody(req),
                 found = apiActions.find((x) => x.id === body.id);
-            if (!found) return problem(res, 400, '接口动作不存在，请重新同步接口。');
+            if (!found) return problem(res, 403, '接口动作不存在，请重新同步接口。');
             Object.assign(found, {
                 name: (body.name || '').trim() || found.name,
                 permissionCode: (body.permissionCode || '').trim() || null,
@@ -1471,12 +1529,12 @@ const server = http.createServer(async (req, res) => {
                 resourceKey = (body.resourceKey || '').trim(),
                 value = (body.value || '').trim();
 
-            if (!resourceKey || !value) return problem(res, 400, '资源 Key 和文本不能为空。');
-            if (!body.systemCode) return problem(res, 400, 'systemCode 不能为空。');
-            if (!body.language) return problem(res, 400, 'language 不能为空。');
+            if (!resourceKey || !value) return problem(res, 403, '资源 Key 和文本不能为空。');
+            if (!body.systemCode) return problem(res, 403, 'systemCode 不能为空。');
+            if (!body.language) return problem(res, 403, 'language 不能为空。');
             if (i18nResources.some((x) => x.id !== body.id && x.systemCode === body.systemCode
                 && x.language === body.language && x.resourceKey === resourceKey)) {
-                return problem(res, 400, '相同系统、语言和 Key 的资源已存在。');
+                return problem(res, 403, '相同系统、语言和 Key 的资源已存在。');
             }
             if (body.id) {
                 const found = i18nResources.find((x) => x.id === body.id);
@@ -1525,10 +1583,10 @@ const server = http.createServer(async (req, res) => {
                 name = (body.name || '').trim(),
                 jobClass = (body.jobClass || '').trim();
 
-            if (!code || !name || !jobClass) return problem(res, 400, '任务编码、名称、运行类不能为空。');
-            if (!isCronValid(body.cron)) return problem(res, 400, 'Cron 表达式无效。');
-            if (!jobClasses.includes(jobClass)) return problem(res, 400, '运行类不存在或未继承 ScheduledJobBase。');
-            if (jobs.some((x) => x.code === code && x.id !== body.id)) return problem(res, 400, '任务编码已存在。');
+            if (!code || !name || !jobClass) return problem(res, 403, '任务编码、名称、运行类不能为空。');
+            if (!isCronValid(body.cron)) return problem(res, 403, 'Cron 表达式无效。');
+            if (!jobClasses.includes(jobClass)) return problem(res, 403, '运行类不存在或未继承 ScheduledJobBase。');
+            if (jobs.some((x) => x.code === code && x.id !== body.id)) return problem(res, 403, '任务编码已存在。');
 
             if (body.id) {
                 const found = jobs.find((x) => x.id === body.id);
@@ -1577,15 +1635,15 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/roles/save' && req.method === 'POST') {
             const id = upsertRole(await readBody(req));
-            if (id === 'DUP_CODE') return problem(res, 400, '角色编码已存在');
+            if (id === 'DUP_CODE') return problem(res, 403, '角色编码已存在。');
             if (!id) return problem(res, 400, '角色编码与名称为必填项');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/roles/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = roles.findIndex((r) => r.id === id);
-            if (index < 0) return problem(res, 404, '角色不存在');
-            roles.splice(index, 1);
+            // Core 查 sys_user_role 后抛 403；mock 没有用户-角色关联数据，该分支只能等真机
+            if (index >= 0) roles.splice(index, 1);
             return send(res, 204, null);
         }
         if (path === '/admin/system/api-actions' && req.method === 'GET') {
@@ -1608,13 +1666,114 @@ const server = http.createServer(async (req, res) => {
                 row = reports.find((x) => x.id === parts[4]);
 
             // HandleReportInput 上有 [Range]，越界先被 ABP 参数校验拦成 400；service 里的同名文案走 403
-            if (body.status !== 1 && body.status !== 2) return problem(res, 400, '不支持的举报处理状态。');
+            if (body.status !== 1 && body.status !== 2) return problem(res, 403, '不支持的举报处理状态。');
             if (!row || row.status !== 0) return problem(res, 403, '举报不存在或已处理。');
             row.status = body.status;
             row.result = body.result && String(body.result).trim() ? String(body.result).trim() : null;
             row.handledBy = user.userId;
             row.handledAt = new Date().toISOString();
             return send(res, 204, null);
+        }
+
+        // ===== 系统通知：管理端只有分页查询与群发，标记已读/删除只在用户端 =====
+        if (path === '/admin/system/notifications' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim();
+            const list = notifications
+                .filter((x) => (!query.userId || x.userId === query.userId) &&
+                    (!query.from || x.createdAt >= new Date(query.from).toISOString()) &&
+                    (!query.to || x.createdAt <= new Date(query.to).toISOString()) &&
+                    (!keyword || x.title.includes(keyword) || (x.content || '').includes(keyword) ||
+                        (x.userName || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (path === '/admin/system/notifications' && req.method === 'POST') {
+            const body = await readBody(req), title = String(body.title || '').trim(),
+                content = body.content && String(body.content).trim() ? String(body.content).trim() : null;
+            // Title 上是 [Required][StringLength(200)]，命中参数校验而不是业务异常，所以是 400
+            if (!title) return problem(res, 400, 'The Title field is required.');
+            if (title.length > 200) return problem(res, 400, 'The field Title must be a string with a maximum length of 200.');
+            if (content && content.length > 500) return problem(res, 400, 'The field Content must be a string with a maximum length of 500.');
+
+            // Core 口径：指定收件人时只发那一个（且要求启用），不指定就发全部启用用户；无人可发返回 0 而不是报错
+            const targets = body.userId
+                ? users.filter((u) => u.id === body.userId && u.state === 1)
+                : users.filter((u) => u.state === 1);
+            const now = new Date().toISOString();
+            targets.forEach((u) => notifications.unshift({
+                id: guid(), userId: u.id, userName: userNameOf(u.id), title, content,
+                isRead: false, readAt: null, createdAt: now
+            }));
+            return send(res, 200, targets.length);
+        }
+
+        // ===== 会员治理：列表按 user.CreatedAt 倒序；isSuper 与 level 是查询后按到期时间算出来的 =====
+        if (path === '/admin/members' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim(), nowIso = new Date().toISOString();
+            const list = members
+                .filter((m) => {
+                    if (keyword && !(m.account.includes(keyword) || m.userId.includes(keyword) ||
+                        (m.nickname || '').includes(keyword))) return false;
+                    const superAlive = m.level === 'super' && (!m.superExpiresAt || m.superExpiresAt > nowIso);
+                    if (query.level === 'super') return superAlive;
+                    if (query.level === 'normal') return !superAlive;
+                    return true;
+                })
+                .map((m) => {
+                    const superAlive = m.level === 'super' && (!m.superExpiresAt || m.superExpiresAt > nowIso);
+                    return Object.assign({}, m, {
+                        isSuper: superAlive,
+                        level: superAlive ? 'super' : 'normal'
+                    });
+                });
+            return send(res, 200, page(list, query));
+        }
+        if (path === '/admin/members/super' && req.method === 'PUT') {
+            const body = await readBody(req), row = members.find((m) => m.userId === body.userId);
+            if (!row) return problem(res, 403, '用户不存在。');
+            if (body.expiresAt && new Date(body.expiresAt).getTime() <= Date.now()) {
+                return problem(res, 403, '超级会员到期时间必须晚于当前时间。');
+            }
+            row.level = 'super';
+            row.superExpiresAt = body.expiresAt || null;
+            // SetSuperAsync 返回 Task，所以是 200 空 body
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/members/super/') && req.method === 'DELETE') {
+            const row = members.find((m) => m.userId === path.split('/').pop());
+            if (row) {
+                row.level = 'normal';
+                row.superExpiresAt = null;
+            }
+            return send(res, 200, null);
+        }
+        if (/^\/admin\/members\/[^/]+\/account\/adjust$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req), row = members.find((m) => m.userId === path.split('/')[3]);
+            const amount = Number(body.amount);
+            if (!row) return problem(res, 403, '用户不存在。');
+            if (body.assetType !== 'BALANCE' && body.assetType !== 'POINTS') return problem(res, 403, '资产类型无效。');
+            if (!amount) return problem(res, 403, '调整金额不能为 0。');
+            if (body.assetType === 'POINTS' && !Number.isInteger(amount)) return problem(res, 403, '积分调整必须为整数。');
+            if (body.assetType === 'BALANCE') {
+                if (amount < 0 && row.balance + amount < 0) return problem(res, 403, '账户余额不足。');
+                row.balance = Number((row.balance + amount).toFixed(2));
+            } else {
+                if (amount < 0 && row.points + amount < 0) return problem(res, 403, '账户积分不足。');
+                row.points += amount;
+            }
+            return send(res, 200, null);
+        }
+        if (/^\/admin\/members\/[^/]+\/growth\/adjust$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req), delta = Number(body.deltaExperience),
+                row = members.find((m) => m.userId === path.split('/')[3]);
+            // Core 先判 delta 再判用户，顺序照抄
+            if (!delta) return problem(res, 403, '经验值调整不能为 0。');
+            if (!row) return problem(res, 403, '用户不存在。');
+            if (row.experience + delta < 0) return problem(res, 403, '经验值不足。');
+            row.experience += delta;
+            row.growthLevel = Math.max(1, Math.trunc(row.experience / 100) + 1);
+            return send(res, 200, null);
         }
 
         // ===== Blog 管理端：keyword 命中 Title/Summary；评论与标签是裸数组（服务端无分页）=====

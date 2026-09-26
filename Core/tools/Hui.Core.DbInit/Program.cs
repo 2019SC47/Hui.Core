@@ -136,7 +136,8 @@ var upgradeScripts = new[]
     "048_extjs_content_menu.sql",
     "049_mall_preorder_final_window.sql",
     "050_search.sql",
-    "051_extjs_content_menu_second.sql"
+    "051_extjs_content_menu_second.sql",
+    "052_video_play_progress.sql"
 };
 
 var historyTableExists = false;

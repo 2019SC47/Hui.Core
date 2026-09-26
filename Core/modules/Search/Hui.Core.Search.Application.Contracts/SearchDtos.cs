@@ -29,3 +29,9 @@ public sealed class SearchHistoryDto
     public string Keyword { get; set; } = string.Empty;
     public DateTime SearchedAt { get; set; }
 }
+
+public sealed class HotSearchDto
+{
+    public string Keyword { get; set; } = string.Empty;
+    public int Count { get; set; }
+}

@@ -23,6 +23,15 @@ onMounted(reload);
     </header>
 
     <div class="page page--flush">
+      <router-link class="row-list home-entry" :to="{ name: 'search' }">
+        <van-icon name="search" size="20" class="home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">全站搜索</p>
+          <p class="row__desc">搜索用户、视频、博客、论坛与播客</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <router-link class="row-list home-entry" :to="{ name: 'blog' }">
         <van-icon name="notes-o" size="20" class="home-entry-icon" />
         <div class="row__main">

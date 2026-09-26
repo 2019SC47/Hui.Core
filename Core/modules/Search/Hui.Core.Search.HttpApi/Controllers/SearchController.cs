@@ -23,6 +23,13 @@ public class SearchController(SearchService service) : AbpControllerBase
     [HttpDelete("history")]
     public Task ClearHistoryAsync() => service.ClearHistoryAsync(GetUserId());
 
+    [HttpGet("hot")]
+    public Task<List<HotSearchDto>> GetHotAsync([Range(1, 20)] int limit = 10) => service.GetHotAsync(limit);
+
+    [HttpGet("suggestions")]
+    public Task<List<string>> GetSuggestionsAsync([FromQuery, Required, StringLength(100)] string keyword, [Range(1, 20)] int limit = 10) =>
+        service.GetSuggestionsAsync(keyword, limit);
+
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
 
     private Guid? TryGetUserId()

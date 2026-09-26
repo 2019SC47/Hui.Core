@@ -1,0 +1,65 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using System.Windows;
+
+namespace Hui.Wpf;
+
+public partial class App : System.Windows.Application
+{
+    private IHost? _host;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            System.Diagnostics.Trace.TraceError(args.Exception.ToString());
+            System.Windows.MessageBox.Show("程序发生异常，请稍后重试。", "Hui", MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            System.Diagnostics.Trace.TraceError(args.Exception.ToString());
+            args.SetObserved();
+        };
+
+        _host = Host.CreateDefaultBuilder()
+            .ConfigureAppConfiguration((_, config) => config.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true))
+            .ConfigureServices((context, services) =>
+            {
+                var baseUrl = context.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:5088/";
+                services.AddSingleton<SessionService>();
+                services.AddSingleton<ThemeService>();
+                services.AddTransient<AuthMessageHandler>();
+                services.AddHttpClient<AuthApiClient>(client => client.BaseAddress = new Uri(baseUrl));
+                services.AddHttpClient<CoreApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddTransient<LoginWindow>();
+                services.AddSingleton<MainWindow>();
+            })
+            .Build();
+
+        await _host.StartAsync();
+
+        var login = _host.Services.GetRequiredService<LoginWindow>();
+        if (login.ShowDialog() != true)
+        {
+            Shutdown();
+            return;
+        }
+
+        _host.Services.GetRequiredService<MainWindow>().Show();
+    }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        if (_host != null)
+        {
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+        base.OnExit(e);
+    }
+}

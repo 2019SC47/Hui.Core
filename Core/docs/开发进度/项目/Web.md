@@ -34,7 +34,7 @@
 - **收藏夹（`/favorites` & `FavPanel.vue`）**：对接 Core 用户内容活动模块，支持命名收藏夹 CRUD（`/api/v1/me/favorite-folders`）、全部收藏分页（`/api/v1/me/favorites`）、收藏夹条目分页（`/items`）及移出收藏。
 - **草稿箱（`/creator/drafts`）**：对接 `/api/v1/me/drafts` 及 `/api/v1/me/drafts/counts`，支持博客与视频草稿区分、继续编辑及真实写库删除（`/api/v1/blog/posts/{id}`、`/api/v1/videos/{id}`）。
 - **我的回复（`/creator/replies`）**：对接 `/api/v1/me/replies` 及 `/api/v1/me/replies/counts`，精准联动跳转博客、论坛、视频、动态正文，支持真实删除评论。
-- **视频详情与播放（`/video/:id`）**：对接 `/api/v1/videos/{id}`、`/play`、`/like`、`/favorite`、`/comments`，支持原生视频播放与推荐浏览事件上报。
+- **视频详情与弹幕播放（`/video/:id`）**：引入 `artplayer` + `artplayer-plugin-danmuku` 封装 [`ArtDanmakuPlayer.vue`](file:///d:/Project/PEMS/Web/src/components/ArtDanmakuPlayer.vue)，对接 `GET/POST /api/v1/videos/{id}/danmaku` 弹幕加载与实时发射，支持防重叠、模式与字色选择；对接 `/api/v1/videos/{id}`、`/play`、`/like`、`/favorite`、`/comments`。
 - **播客集群（`/podcast` & `/podcast/:id`）**：新增 `podcast.ts` API 与类型，对接播客分类、播客分页、播客详情、单集分页、播客订阅及单集播放上报。
 - **全站搜索（`HomeView.vue` & 顶栏）**：新增 `search.ts` API 与类型，接入 Core `/api/v1/search` 综合搜索。
 - **历史记录（`/history`）**：对接 `/api/v1/me/history`。

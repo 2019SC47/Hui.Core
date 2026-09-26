@@ -1,4 +1,19 @@
 # WPF 项目进度
 
-定位：类 QQ / 网易云的现代 Windows 综合客户端。当前处于路线设计阶段。
+定位：类 QQ / 网易云的现代 Windows 综合客户端。
+
+## 第一阶段：现代桌面壳（2026-09-26）
+
+- [x] 新建 `Wpf/Hui.Wpf`，使用 .NET 10 + WPF。
+- [x] Generic Host / DI、`HttpClientFactory`。
+- [x] 登录接口接 `/api/v1/auth/login`，Refresh Token 接 `/api/v1/auth/refresh`，刷新后自动替换新 Token。
+- [x] `AuthMessageHandler` 给 Core 请求自动带 Bearer Token，401 时串行刷新并重放一次请求。
+- [x] 登录窗口与主窗口。
+- [x] 主窗口使用自定义标题栏、左侧导航与轻量返回历史，不引入 Prism 等大型 MVVM / 导航框架。
+- [x] 浅色 / 深色主题切换。
+- [x] 系统托盘图标，双击恢复窗口。
+- [x] Dispatcher 未处理异常与未观察 Task 异常兜底。
+- [x] `dotnet build Hui.Wpf.csproj --no-restore` 通过。
+
+下一阶段再接联系人、用户资料与通知。当前不提前做社交 / Chat / 内容页面。
 

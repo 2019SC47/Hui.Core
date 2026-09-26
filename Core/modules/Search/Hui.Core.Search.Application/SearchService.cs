@@ -63,6 +63,51 @@ public sealed class SearchService(ISqlSugarClient db) : ITransientDependency
         .Where(x => x.UserId == userId)
         .ExecuteCommandAsync();
 
+    public async Task<List<HotSearchDto>> GetHotAsync(int limit)
+    {
+        var rows = await db.Queryable<SearchHistory>()
+            .GroupBy(x => x.Keyword)
+            .OrderBy(x => SqlFunc.AggregateCount(x.UserId), OrderByType.Desc)
+            .OrderBy(x => SqlFunc.AggregateMax(x.SearchedAt), OrderByType.Desc)
+            .Select(x => new HotSearchDto
+            {
+                Keyword = x.Keyword,
+                Count = SqlFunc.AggregateCount(x.UserId)
+            })
+            .Take(limit)
+            .ToListAsync();
+        return rows;
+    }
+
+    public async Task<List<string>> GetSuggestionsAsync(string keyword, int limit)
+    {
+        var value = keyword.Trim();
+        if (string.IsNullOrWhiteSpace(value)) return [];
+
+        var history = await db.Queryable<SearchHistory>()
+            .Where(x => x.Keyword.Contains(value))
+            .GroupBy(x => x.Keyword)
+            .OrderBy(x => SqlFunc.AggregateMax(x.SearchedAt), OrderByType.Desc)
+            .Select(x => x.Keyword)
+            .Take(limit)
+            .ToListAsync();
+        if (history.Count >= limit) return history;
+
+        var remaining = limit - history.Count;
+        var titles = await db.Queryable<RecommendItem>()
+            .Where(x => x.Enabled && x.Title != null && x.Title.Contains(value))
+            .OrderBy(x => x.HotScore, OrderByType.Desc)
+            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
+            .Select(x => x.Title!)
+            .Take(remaining * 2)
+            .ToListAsync();
+        return history.Concat(titles)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(limit)
+            .ToList();
+    }
+
     private async Task<PageResult<SearchItemDto>> SearchAllAsync(string keyword, int pageIndex, int pageSize)
     {
         var take = checked(pageIndex * pageSize);

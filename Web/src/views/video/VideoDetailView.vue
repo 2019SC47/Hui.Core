@@ -7,6 +7,7 @@ import { Star, VideoPlay } from '@element-plus/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import VideoCard from '@/components/VideoCard.vue';
+import ArtDanmakuPlayer from '@/components/ArtDanmakuPlayer.vue';
 import { reportRecommendEvents } from '@/api/modules/activity';
 import {
   addComment,
@@ -54,6 +55,7 @@ const comments = ref<UIComment[]>([]);
 const commentContent = ref('');
 const submitting = ref(false);
 const loading = ref(false);
+const demoPlaying = ref(false);
 
 const related = computed(() => {
   const numId = Number(route.params.id);
@@ -233,12 +235,26 @@ onMounted(() => void loadData());
     <StateEmpty v-if="!video" description="视频不存在" />
     <template v-else>
       <div v-if="video.videoUrl" class="player-wrapper">
-        <video :src="video.videoUrl" controls class="real-player" />
+        <ArtDanmakuPlayer
+          :url="video.videoUrl"
+          :poster="video.cover"
+          :video-id="isRealApi ? video.id : ''"
+          @danmaku-sent="video.danmakuCount++"
+        />
       </div>
-      <section v-else class="player-shell" :style="{ backgroundImage: `url(${video.cover})` }" @click="notifyDemo">
+      <div v-else-if="demoPlaying" class="player-wrapper">
+        <ArtDanmakuPlayer
+          url="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+          :poster="video.cover"
+          :video-id="isRealApi ? video.id : ''"
+          :autoplay="true"
+          @danmaku-sent="video.danmakuCount++"
+        />
+      </div>
+      <section v-else class="player-shell" :style="{ backgroundImage: `url(${video.cover})` }" @click="demoPlaying = true">
         <div class="player-mask">
           <el-icon :size="52"><VideoPlay /></el-icon>
-          <p class="player-tip">示例视频，暂无真实播放源</p>
+          <p class="player-tip">点击播放演示视频（支持完整实时弹幕）</p>
         </div>
       </section>
 

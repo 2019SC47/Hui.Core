@@ -12,7 +12,7 @@ Ext.define('Hui.view.sys.Config', {
     padding: 0,
     bodyPadding: 0,
 
-    requires: ['Hui.util.Api', 'Hui.component.ClearText'],
+    requires: ['Hui.util.Api', 'Hui.util.GridCrud', 'Hui.component.ClearText'],
 
     cls: 'hui-page',
     layout: 'fit',
@@ -187,8 +187,7 @@ Ext.define('Hui.view.sys.Config', {
                 return { value: group };
             }));
 
-            m_store.insert(0, {
-                id: null,
+            Hui.util.GridCrud.insertRow(m_grid, {
                 configKey: '',
                 configValue: '',
                 groupCode: S_Group.getValue() || null,
@@ -196,12 +195,11 @@ Ext.define('Hui.view.sys.Config', {
                 isPublic: false,
                 enabled: true
             });
-            m_grid.scrollTo(0, 0);
         }
 
         function buildPayload(record) {
             return {
-                id: record.get('id') || null,
+                id: Hui.util.GridCrud.idOf(record),
                 configKey: (record.get('configKey') || '').trim(),
                 configValue: (record.get('configValue') || '').trim() || null,
                 groupCode: (record.get('groupCode') || '').trim() || null,
@@ -212,83 +210,29 @@ Ext.define('Hui.view.sys.Config', {
         }
 
         function saveRows(button) {
-            var payloads = [];
-
-            Ext.each(m_store.getModified(), function (record) {
-                var payload = buildPayload(record);
-
-                if (!payload.configKey) {
-                    Ext.toast('新行的配置 Key 必填，已跳过');
-                    return;
+            Hui.util.GridCrud.saveRows({
+                grid: m_grid,
+                url: 'admin/system/configs/save',
+                label: '配置',
+                button: button,
+                reload: LoadAll,
+                buildPayload: buildPayload,
+                validate: function (payload) {
+                    return payload.configKey ? null : '新行的配置 Key 必填，已跳过';
                 }
-                payloads.push(payload);
             });
-
-            if (!payloads.length) {
-                Ext.toast('没有待保存的修改');
-                return;
-            }
-            button.setDisabled(true).setText('保存中...');
-            postRows(payloads).then(function () {
-                Ext.toast('已保存 ' + payloads.length + ' 项');
-                return LoadAll();
-            }).catch(function (error) {
-                Ext.toast(error.title || '保存失败 (' + error.status + ')');
-            }).then(function () {
-                button.setDisabled(false).setText('保存');
-            });
-        }
-
-        // Core 的 configs/save 一次一条，逐条串起来发，避免 Key 唯一校验读到旧快照
-        function postRows(payloads) {
-            var chain = Ext.Promise.resolve();
-
-            Ext.each(payloads, function (payload) {
-                chain = chain.then(function () {
-                    return Hui.util.Api.request({
-                        url: 'admin/system/configs/save',
-                        method: 'POST',
-                        data: payload
-                    });
-                });
-            });
-            return chain;
         }
 
         function deleteRows() {
-            var selected = m_grid.getSelectionModel().getSelection(),
-                saved = Ext.Array.filter(selected, function (record) {
-                    return !!record.get('id');
-                });
-
-            if (!selected.length) {
-                Ext.toast('先勾选要删除的配置');
-                return;
-            }
-            Ext.Msg.confirm('删除配置',
-                '确定删除选中的 ' + selected.length + ' 项配置？',
-                function (choice) {
-                    var chain;
-
-                    if (choice !== 'yes') {
-                        return;
-                    }
-                    chain = Ext.Promise.resolve();
-                    Ext.each(saved, function (record) {
-                        chain = chain.then(function () {
-                            return Hui.util.Api.request({
-                                url: 'admin/system/configs/' + record.get('id'),
-                                method: 'DELETE'
-                            });
-                        });
-                    });
-                    chain.then(function () {
-                        Ext.toast('已删除');
-                        return LoadAll();
-                    }).catch(function (error) {
-                        Ext.toast(error.title || '删除失败 (' + error.status + ')');
-                    });
-                });
+            Hui.util.GridCrud.deleteRows({
+                grid: m_grid,
+                url: 'admin/system/configs',
+                label: '配置',
+                title: '删除配置',
+                prompt: '先勾选要删除的配置',
+                confirmText: '确定删除选中的 {0} 项配置？',
+                reload: LoadAll
+            });
         }
         //#endregion
 

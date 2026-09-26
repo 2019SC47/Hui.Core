@@ -29,7 +29,7 @@ const navItems = [
   { name: 'forum', label: '论坛', icon: ChatLineSquare },
 ] as const;
 
-const activeName = computed(() => route.name as string);
+const activeName = computed(() => (route.meta.nav as string | undefined) ?? (route.name as string));
 
 async function handleCommand(command: string) {
   if (command === 'settings') {

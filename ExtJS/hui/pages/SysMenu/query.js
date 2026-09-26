@@ -183,23 +183,20 @@ var SysMenu_Query = function (tabConfig) {
     }
 
     function addRow() {
-        var record = m_store.insert(0, {
-            id: null,
-            parentId: null,
-            code: '',
-            name: '',
-            route: '',
-            component: '',
-            icon: '',
-            sort: 0,
-            visible: true,
-            enabled: true,
-            parentName: '未保存'
-        })[0];
-
-        // 参照 ERP_A GU.insertRow：只插入并滚到顶部，clicksToEdit 1 让单击即进入编辑
-        m_grid.scrollTo(0, 0);
-        return record;
+        withCrud(function (crud) {
+            crud.insertRow(m_grid, {
+                parentId: null,
+                code: '',
+                name: '',
+                route: '',
+                component: '',
+                icon: '',
+                sort: 0,
+                visible: true,
+                enabled: true,
+                parentName: '未保存'
+            });
+        });
     }
 
     function buildPayload(record) {
@@ -240,88 +237,47 @@ var SysMenu_Query = function (tabConfig) {
         return false;
     }
 
-    function saveRows(button) {
-        var payloads = [];
-
-        Ext.each(m_store.getModified(), function (record) {
-            var payload = buildPayload(record);
-
-            if (!payload.code || !payload.name) {
-                Ext.toast('「' + (payload.name || payload.code || '新行') + '」编码和名称必填，已跳过');
-                return;
-            }
-            if (payload.id && createsCycle(payload)) {
-                Ext.toast('「' + payload.name + '」的上级不能是自己的下级，已跳过');
-                return;
-            }
-            payloads.push(payload);
-        });
-
-        if (!payloads.length) {
-            Ext.toast('没有待保存的修改');
-            return;
-        }
-        button.setDisabled(true).setText('保存中...');
-        postRows(payloads).then(function () {
-            Ext.toast('已保存 ' + payloads.length + ' 项');
-            return LoadAll();
-        }).catch(function (error) {
-            Ext.toast(error.title || '保存失败 (' + error.status + ')');
-        }).then(function () {
-            button.setDisabled(false).setText('保存');
+    // 动态页是运行期才 loadScript 进来的，公共件得先 require 到手再用
+    function withCrud(run) {
+        Ext.require('Hui.util.GridCrud', function () {
+            run(Hui.util.GridCrud);
         });
     }
 
-    // Core 的 menus/save 一次一条，逐条串起来发，避免并发写同一棵树互相看不到
-    function postRows(payloads) {
-        var chain = Ext.Promise.resolve();
-
-        Ext.each(payloads, function (payload) {
-            chain = chain.then(function () {
-                return Hui.util.Api.request({
-                    url: 'admin/system/menus/save',
-                    method: 'POST',
-                    data: payload
-                });
+    function saveRows(button) {
+        withCrud(function (crud) {
+            crud.saveRows({
+                grid: m_grid,
+                url: 'admin/system/menus/save',
+                label: '菜单',
+                button: button,
+                reload: LoadAll,
+                buildPayload: buildPayload,
+                validate: function (payload) {
+                    if (!payload.code || !payload.name) {
+                        return '「' + (payload.name || payload.code || '新行') + '」编码和名称必填，已跳过';
+                    }
+                    if (payload.id && createsCycle(payload)) {
+                        return '「' + payload.name + '」的上级不能是自己的下级，已跳过';
+                    }
+                    return null;
+                }
             });
         });
-        return chain;
     }
 
     function deleteRows() {
-        var selected = m_grid.getSelectionModel().getSelection(),
-            saved = Ext.Array.filter(selected, function (record) {
-                return !!record.get('id');
+        withCrud(function (crud) {
+            crud.deleteRows({
+                grid: m_grid,
+                url: 'admin/system/menus',
+                label: '菜单',
+                title: '删除菜单',
+                prompt: '先勾选要删除的菜单',
+                confirmText: '确定删除选中的 {0} 个菜单？存在子菜单时无法删除。',
+                reload: LoadAll
             });
-
-        if (!selected.length) {
-            Ext.toast('先勾选要删除的菜单');
-            return;
-        }
-        Ext.Msg.confirm('删除菜单',
-            '确定删除选中的 ' + selected.length + ' 个菜单？存在子菜单时无法删除。',
-            function (choice) {
-                var chain;
-
-                if (choice !== 'yes') {
-                    return;
-                }
-                chain = Ext.Promise.resolve();
-                Ext.each(saved, function (record) {
-                    chain = chain.then(function () {
-                        return Hui.util.Api.request({
-                            url: 'admin/system/menus/' + record.get('id'),
-                            method: 'DELETE'
-                        });
-                    });
-                });
-                chain.then(function () {
-                    Ext.toast('已删除');
-                    return LoadAll();
-                }).catch(function (error) {
-                    Ext.toast(error.title || '删除失败 (' + error.status + ')');
-                });
-            });
+        });
     }
 
     // 上级候选要在进入编辑前拿到最新清单，刚新增的菜单也能被选为父级

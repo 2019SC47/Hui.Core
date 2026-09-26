@@ -16,6 +16,9 @@ using Hui.Core.CloudDisk;
 using Hui.Core.Member;
 using Hui.Core.Member.Admin;
 using Hui.Core.Game;
+using Hui.Core.Game.Admin;
+using Hui.Core.Video;
+using Hui.Core.Video.Admin;
 using Hui.Core.Recommend;
 using Hui.Core.Workflow;
 using Hui.Core.Workflow.Admin;
@@ -56,6 +59,9 @@ namespace Hui.Core.HttpApi.Host;
     typeof(MemberHttpApiModule),
     typeof(MemberAdminHttpApiModule),
     typeof(GameHttpApiModule),
+    typeof(GameAdminHttpApiModule),
+    typeof(VideoHttpApiModule),
+    typeof(VideoAdminHttpApiModule),
     typeof(RecommendHttpApiModule),
     typeof(WorkflowHttpApiModule),
     typeof(WorkflowAdminHttpApiModule)

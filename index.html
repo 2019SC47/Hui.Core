@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PEMS 开发入口</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+            color: #1f2937;
+            background: #f5f7fa;
+        }
+        .page {
+            width: min(1080px, calc(100% - 40px));
+            margin: 0 auto;
+            padding: 64px 0;
+        }
+        h1 {
+            margin: 0;
+            font-size: 30px;
+            font-weight: 700;
+        }
+        .sub {
+            margin-top: 10px;
+            color: #6b7280;
+            font-size: 14px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-top: 32px;
+        }
+        .card {
+            display: block;
+            padding: 22px;
+            color: inherit;
+            text-decoration: none;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: #c7d2fe;
+            box-shadow: 0 10px 28px rgba(31, 41, 55, .08);
+        }
+        .name {
+            font-size: 18px;
+            font-weight: 650;
+        }
+        .desc {
+            min-height: 40px;
+            margin-top: 8px;
+            color: #6b7280;
+            font-size: 13px;
+            line-height: 20px;
+        }
+        .url {
+            margin-top: 18px;
+            color: #4f46e5;
+            font-size: 12px;
+        }
+        .footer {
+            margin-top: 26px;
+            color: #9ca3af;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+<main class="page">
+    <h1>PEMS 开发入口</h1>
+    <div class="sub">本地开发项目快捷入口，点击卡片直接打开。</div>
+
+    <section class="grid">
+        <a class="card" href="http://localhost:5000/swagger/index.html" target="_blank">
+            <div class="name">Core API</div>
+            <div class="desc">后端 API 与 Swagger 接口文档。</div>
+            <div class="url">localhost:5000</div>
+        </a>
+
+        <a class="card" href="http://localhost:3000" target="_blank">
+            <div class="name">AdminWeb</div>
+            <div class="desc">Vue 管理平台。</div>
+            <div class="url">localhost:3000</div>
+        </a>
+
+        <a class="card" href="http://localhost:5173" target="_blank">
+            <div class="name">Web</div>
+            <div class="desc">综合内容社区 Web 门户。</div>
+            <div class="url">localhost:5173</div>
+        </a>
+
+        <a class="card" href="http://localhost:5174" target="_blank">
+            <div class="name">H5</div>
+            <div class="desc">移动端 H5 社区。</div>
+            <div class="url">localhost:5174</div>
+        </a>
+
+        <a class="card" href="http://localhost:5175" target="_blank">
+            <div class="name">UniApp H5</div>
+            <div class="desc">UniApp 的 H5 开发运行入口。</div>
+            <div class="url">localhost:5175</div>
+        </a>
+
+        <a class="card" href="http://localhost:1841/hui/" target="_blank">
+            <div class="name">ExtJS</div>
+            <div class="desc">ExtJS 7 企业后台。</div>
+            <div class="url">localhost:1841/hui/</div>
+        </a>
+    </section>
+
+    <div class="footer">Electron 由 start-all.cmd 单独启动，不通过浏览器入口访问。</div>
+</main>
+</body>
+</html>

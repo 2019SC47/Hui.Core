@@ -12,7 +12,7 @@ Ext.define('Hui.view.sys.Department', {
     padding: 0,
     bodyPadding: 0,
 
-    requires: ['Hui.util.Api', 'Hui.component.ClearText'],
+    requires: ['Hui.util.Api', 'Hui.util.GridCrud', 'Hui.component.ClearText'],
 
     cls: 'hui-page',
     layout: 'fit',
@@ -220,11 +220,8 @@ Ext.define('Hui.view.sys.Department', {
         }
 
         function addRow() {
-            var orgId = S_Org.getValue() || (orgs.length ? orgs[0].id : null);
-
-            m_store.insert(0, {
-                id: null,
-                orgId: orgId,
+            Hui.util.GridCrud.insertRow(m_grid, {
+                orgId: S_Org.getValue() || (orgs.length ? orgs[0].id : null),
                 parentId: null,
                 code: '',
                 name: '',
@@ -233,7 +230,6 @@ Ext.define('Hui.view.sys.Department', {
                 remark: null,
                 parentName: '未保存'
             });
-            m_grid.scrollTo(0, 0);
         }
 
         function buildPayload(record) {
@@ -281,86 +277,35 @@ Ext.define('Hui.view.sys.Department', {
         }
 
         function saveRows(button) {
-            var payloads = [];
-
-            Ext.each(m_store.getModified(), function (record) {
-                var payload = buildPayload(record);
-
-                if (!payload.orgId) {
-                    Ext.toast('「' + (payload.name || '新行') + '」缺所属组织，已跳过');
-                    return;
+            Hui.util.GridCrud.saveRows({
+                grid: m_grid,
+                url: 'admin/system/departments/save',
+                label: '部门',
+                button: button,
+                reload: LoadAll,
+                buildPayload: buildPayload,
+                validate: function (payload) {
+                    if (!payload.orgId) {
+                        return '「' + (payload.name || '新行') + '」缺所属组织，已跳过';
+                    }
+                    if (!payload.code || !payload.name) {
+                        return '「' + (payload.name || payload.code || '新行') + '」编码和名称必填，已跳过';
+                    }
+                    return null;
                 }
-                if (!payload.code || !payload.name) {
-                    Ext.toast('「' + (payload.name || payload.code || '新行') + '」编码和名称必填，已跳过');
-                    return;
-                }
-                payloads.push(payload);
             });
-
-            if (!payloads.length) {
-                Ext.toast('没有待保存的修改');
-                return;
-            }
-            button.setDisabled(true).setText('保存中...');
-            postRows(payloads).then(function () {
-                Ext.toast('已保存 ' + payloads.length + ' 项');
-                return LoadAll();
-            }).catch(function (error) {
-                Ext.toast(error.title || '保存失败 (' + error.status + ')');
-            }).then(function () {
-                button.setDisabled(false).setText('保存');
-            });
-        }
-
-        function postRows(payloads) {
-            var chain = Ext.Promise.resolve();
-
-            Ext.each(payloads, function (payload) {
-                chain = chain.then(function () {
-                    return Hui.util.Api.request({
-                        url: 'admin/system/departments/save',
-                        method: 'POST',
-                        data: payload
-                    });
-                });
-            });
-            return chain;
         }
 
         function deleteRows() {
-            var selected = m_grid.getSelectionModel().getSelection(),
-                saved = Ext.Array.filter(selected, function (record) {
-                    return !!record.get('id');
-                });
-
-            if (!selected.length) {
-                Ext.toast('先勾选要删除的部门');
-                return;
-            }
-            Ext.Msg.confirm('删除部门',
-                '确定删除选中的 ' + selected.length + ' 个部门？存在子部门或已挂员工时无法删除。',
-                function (choice) {
-                    var chain;
-
-                    if (choice !== 'yes') {
-                        return;
-                    }
-                    chain = Ext.Promise.resolve();
-                    Ext.each(saved, function (record) {
-                        chain = chain.then(function () {
-                            return Hui.util.Api.request({
-                                url: 'admin/system/departments/' + record.get('id'),
-                                method: 'DELETE'
-                            });
-                        });
-                    });
-                    chain.then(function () {
-                        Ext.toast('已删除');
-                        return LoadAll();
-                    }).catch(function (error) {
-                        Ext.toast(error.title || '删除失败 (' + error.status + ')');
-                    });
-                });
+            Hui.util.GridCrud.deleteRows({
+                grid: m_grid,
+                url: 'admin/system/departments',
+                label: '部门',
+                title: '删除部门',
+                prompt: '先勾选要删除的部门',
+                confirmText: '确定删除选中的 {0} 个部门？存在子部门或已挂员工时无法删除。',
+                reload: LoadAll
+            });
         }
 
         m_grid.on('beforeedit', function (context) {

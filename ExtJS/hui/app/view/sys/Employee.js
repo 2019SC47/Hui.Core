@@ -377,8 +377,7 @@ Ext.define('Hui.view.sys.Employee', {
                     fieldLabel: '岗位'
                 }, {
                     name: 'mobile',
-                    fieldLabel: '手机',
-                    vtype: 'phone'
+                    fieldLabel: '手机'
                 }, {
                     name: 'email',
                     fieldLabel: '邮箱',
@@ -484,6 +483,10 @@ Ext.define('Hui.view.sys.Employee', {
                 return;
             }
             values.id = record ? record.get('id') : null;
+            // disabled 字段不进 getValues，编辑时的 userId 必须从记录上补回来
+            if (record) {
+                values.userId = record.get('userId');
+            }
             // getValues() 对 datefield 返回格式化字符串，存 ISO 必须取字段本身的 Date
             Ext.each(['joinedAt', 'leftAt'], function (name) {
                 var value = form.down('[name=' + name + ']').getValue();

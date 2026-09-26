@@ -12,7 +12,7 @@ Ext.define('Hui.view.sys.Dict', {
     padding: 0,
     bodyPadding: 0,
 
-    requires: ['Hui.util.Api', 'Hui.component.ClearText'],
+    requires: ['Hui.util.Api', 'Hui.util.GridCrud', 'Hui.component.ClearText'],
 
     cls: 'hui-page',
     layout: 'border',
@@ -279,10 +279,9 @@ Ext.define('Hui.view.sys.Dict', {
         }
 
         function addType() {
-            m_store.insert(0, {
-                id: null, code: '', name: '', description: null, sort: 0, enabled: true
+            Hui.util.GridCrud.insertRow(m_grid, {
+                code: '', name: '', description: null, sort: 0, enabled: true
             });
-            m_grid.scrollTo(0, 0);
         }
 
         function addItem() {
@@ -290,147 +289,97 @@ Ext.define('Hui.view.sys.Dict', {
                 Ext.toast('先在左侧选中一个字典');
                 return;
             }
-            s_store.insert(0, {
-                id: null, typeId: currentType.id, key: '', value: '', description: null, sort: 0, enabled: true
+            Hui.util.GridCrud.insertRow(s_grid, {
+                typeId: currentType.id, key: '', value: '', description: null, sort: 0, enabled: true
             });
-            s_grid.scrollTo(0, 0);
+        }
+
+        function buildTypePayload(record) {
+            return {
+                id: record.get('id') || null,
+                code: (record.get('code') || '').trim(),
+                name: (record.get('name') || '').trim(),
+                description: (record.get('description') || '').trim() || null,
+                sort: record.get('sort') || 0,
+                enabled: record.get('enabled') !== false
+            };
+        }
+
+        function buildItemPayload(record) {
+            return {
+                id: record.get('id') || null,
+                typeId: currentType ? currentType.id : record.get('typeId'),
+                key: (record.get('key') || '').trim(),
+                value: (record.get('value') || '').trim(),
+                description: (record.get('description') || '').trim() || null,
+                sort: record.get('sort') || 0,
+                enabled: record.get('enabled') !== false
+            };
         }
 
         function saveTypes(button) {
-            var payloads = [];
-
-            Ext.each(m_store.getModified(), function (record) {
-                var code = (record.get('code') || '').trim(),
-                    name = (record.get('name') || '').trim();
-
-                if (!code || !name) {
-                    Ext.toast('「' + (name || code || '新行') + '」编码和名称必填，已跳过');
-                    return;
+            Hui.util.GridCrud.saveRows({
+                grid: m_grid,
+                url: 'admin/system/dicts/type/save',
+                label: '字典',
+                button: button,
+                reload: LoadTypes,
+                buildPayload: buildTypePayload,
+                validate: function (payload) {
+                    return payload.code && payload.name
+                        ? null
+                        : '「' + (payload.name || payload.code || '新行') + '」编码和名称必填，已跳过';
                 }
-                payloads.push({
-                    id: record.get('id') || null,
-                    code: code,
-                    name: name,
-                    description: (record.get('description') || '').trim() || null,
-                    sort: record.get('sort') || 0,
-                    enabled: record.get('enabled') !== false
-                });
             });
-            runSave(button, 'admin/system/dicts/type/save', payloads, '字典', LoadTypes);
         }
 
         function saveItems(button) {
-            var payloads = [];
-
-            Ext.each(s_store.getModified(), function (record) {
-                var key = (record.get('key') || '').trim(),
-                    value = (record.get('value') || '').trim();
-
-                if (!key || !value) {
-                    Ext.toast('「' + (key || '新行') + '」键与值必填，已跳过');
-                    return;
+            Hui.util.GridCrud.saveRows({
+                grid: s_grid,
+                url: 'admin/system/dicts/item/save',
+                label: '字典项',
+                button: button,
+                reload: function () {
+                    return LoadItems(currentType && currentType.id);
+                },
+                buildPayload: buildItemPayload,
+                validate: function (payload) {
+                    return payload.key && payload.value
+                        ? null
+                        : '「' + (payload.key || '新行') + '」键与值必填，已跳过';
                 }
-                payloads.push({
-                    id: record.get('id') || null,
-                    typeId: currentType ? currentType.id : record.get('typeId'),
-                    key: key,
-                    value: value,
-                    description: (record.get('description') || '').trim() || null,
-                    sort: record.get('sort') || 0,
-                    enabled: record.get('enabled') !== false
-                });
-            });
-            runSave(button, 'admin/system/dicts/item/save', payloads, '字典项', function () {
-                return LoadItems(currentType && currentType.id);
-            });
-        }
-
-        // Core 的一次一条，脏行逐条串行发；按钮在提交期间禁用防重复点击
-        function runSave(button, url, payloads, label, reload) {
-            var chain;
-
-            if (!payloads.length) {
-                Ext.toast('没有待保存的修改');
-                return;
-            }
-            button.setDisabled(true).setText('保存中...');
-            chain = Ext.Promise.resolve();
-            Ext.each(payloads, function (payload) {
-                chain = chain.then(function () {
-                    return Hui.util.Api.request({ url: url, method: 'POST', data: payload });
-                });
-            });
-            chain.then(function () {
-                Ext.toast('已保存 ' + payloads.length + ' 项' + label);
-                return reload();
-            }).catch(function (error) {
-                Ext.toast(error.title || label + '保存失败 (' + error.status + ')');
-            }).then(function () {
-                button.setDisabled(false).setText('保存');
             });
         }
 
         function deleteType() {
-            var selected = m_grid.getSelectionModel().getSelection();
-
-            if (!selected.length) {
-                Ext.toast('先选中要删除的字典');
-                return;
-            }
-            if (!selected[0].get('id')) {
-                m_store.remove(selected[0]);
-                return;
-            }
-            Ext.Msg.confirm('删除字典',
-                '确定删除字典「' + selected[0].get('name') + '」？其下仍有字典项时无法删除。',
-                function (choice) {
-                    if (choice !== 'yes') {
-                        return;
-                    }
-                    Hui.util.Api.request({
-                        url: 'admin/system/dicts/type/' + selected[0].get('id'),
-                        method: 'DELETE'
-                    }).then(function () {
-                        s_store.removeAll();
-                        currentType = null;
-                        Ext.toast('已删除');
-                        return LoadTypes();
-                    }).catch(function (error) {
-                        Ext.toast(error.title || '删除失败 (' + error.status + ')');
-                    });
-                });
+            Hui.util.GridCrud.deleteRows({
+                grid: m_grid,
+                url: 'admin/system/dicts/type',
+                label: '字典',
+                title: '删除字典',
+                prompt: '先选中要删除的字典',
+                confirmText: function (records) {
+                    return '确定删除字典「' + records[0].get('name') + '」？其下仍有字典项时无法删除。';
+                },
+                reload: function () {
+                    s_store.removeAll();
+                    currentType = null;
+                    return LoadTypes();
+                }
+            });
         }
 
         function deleteItems() {
-            var selected = s_grid.getSelectionModel().getSelection(),
-                saved = Ext.Array.filter(selected, function (record) {
-                    return !!record.get('id');
-                }),
-                chain;
-
-            if (!selected.length) {
-                Ext.toast('先勾选要删除的字典项');
-                return;
-            }
-            Ext.Msg.confirm('删除字典项', '确定删除选中的 ' + selected.length + ' 个字典项？', function (choice) {
-                if (choice !== 'yes') {
-                    return;
-                }
-                chain = Ext.Promise.resolve();
-                Ext.each(saved, function (record) {
-                    chain = chain.then(function () {
-                        return Hui.util.Api.request({
-                            url: 'admin/system/dicts/item/' + record.get('id'),
-                            method: 'DELETE'
-                        });
-                    });
-                });
-                chain.then(function () {
-                    Ext.toast('已删除');
+            Hui.util.GridCrud.deleteRows({
+                grid: s_grid,
+                url: 'admin/system/dicts/item',
+                label: '字典项',
+                title: '删除字典项',
+                prompt: '先勾选要删除的字典项',
+                confirmText: '确定删除选中的 {0} 个字典项？',
+                reload: function () {
                     return LoadItems(currentType && currentType.id);
-                }).catch(function (error) {
-                    Ext.toast(error.title || '删除失败 (' + error.status + ')');
-                });
+                }
             });
         }
 

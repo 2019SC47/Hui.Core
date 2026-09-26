@@ -95,6 +95,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无举报工单" />
+        </template>
       </el-table>
 
       <div class="pagination-wrapper">

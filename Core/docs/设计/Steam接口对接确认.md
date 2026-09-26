@@ -82,6 +82,8 @@ IPlayerService/GetBadges
 Steam 游戏目录同步
 game_info / game_platform 落库
 定时增量同步
+Game 游戏百科
+游戏关联论坛版块 / 公开聊天室入口
 ```
 
 暂不继续扩展价格、商店详情、成就、评论等非必要接口。

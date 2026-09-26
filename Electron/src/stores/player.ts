@@ -6,7 +6,7 @@ export interface Track {
   artist: string;
   album: string;
   cover: string;
-  duration: number; // 秒数
+  duration: number; // 秒
   url?: string;
   liked?: boolean;
 }
@@ -20,6 +20,78 @@ interface PlayerState {
   playlist: Track[];
   playMode: 'sequence' | 'loop' | 'random';
   playlistVisible: boolean;
+}
+
+/** 模块级音频引擎：track 带 url 时走真实 <audio> 播放，否则用 ticker 推进进度（mock 单集无音频源） */
+let audio: HTMLAudioElement | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+
+function stopTicker() {
+  if (ticker) {
+    clearInterval(ticker);
+    ticker = null;
+  }
+}
+
+function ensureAudio(): HTMLAudioElement {
+  if (!audio) {
+    audio = new Audio();
+    audio.preload = 'none';
+    audio.addEventListener('timeupdate', () => {
+      if (audio) {
+        usePlayerStore().currentTime = audio.currentTime;
+      }
+    });
+    audio.addEventListener('ended', () => usePlayerStore().next());
+  }
+  return audio;
+}
+
+function applyVolume(element: HTMLAudioElement, volume: number, muted: boolean) {
+  element.volume = (muted ? 0 : volume) / 100;
+}
+
+/** 状态变化后统一同步：播放 / 暂停 / 真实音频 / 模拟进度保持一致 */
+function syncPlayback() {
+  const store = usePlayerStore();
+  stopTicker();
+  const track = store.currentTrack;
+  const element = ensureAudio();
+
+  if (!track?.url || !store.isPlaying) {
+    element.pause();
+  }
+  if (!track || !store.isPlaying) {
+    return;
+  }
+
+  if (track.url) {
+    if (element.getAttribute('src') !== track.url) {
+      element.setAttribute('src', track.url);
+    }
+    applyVolume(element, store.volume, store.isMuted);
+    element.play().catch(() => {
+      // 自动播放被拒或音频加载失败时，UI 与真实状态保持一致
+      store.isPlaying = false;
+    });
+    return;
+  }
+
+  ticker = setInterval(() => {
+    const state = usePlayerStore();
+    const current = state.currentTrack;
+    if (!current) {
+      stopTicker();
+      return;
+    }
+    if (state.currentTime + 1 >= current.duration) {
+      state.currentTime = current.duration;
+      stopTicker();
+      state.next();
+      return;
+    }
+    state.currentTime += 1;
+  }, 1000);
 }
 
 export const usePlayerStore = defineStore('player', {
@@ -78,6 +150,7 @@ export const usePlayerStore = defineStore('player', {
   actions: {
     togglePlay() {
       this.isPlaying = !this.isPlaying;
+      syncPlayback();
     },
     playTrack(track: Track) {
       this.currentTrack = track;
@@ -86,6 +159,13 @@ export const usePlayerStore = defineStore('player', {
       if (!this.playlist.some((t) => t.id === track.id)) {
         this.playlist.push(track);
       }
+      if (track.url && audio) {
+        if (audio.getAttribute('src') !== track.url) {
+          audio.setAttribute('src', track.url);
+        }
+        audio.currentTime = 0;
+      }
+      syncPlayback();
     },
     next() {
       if (!this.playlist.length) return;
@@ -101,6 +181,9 @@ export const usePlayerStore = defineStore('player', {
     },
     seek(seconds: number) {
       this.currentTime = Math.max(0, Math.min(seconds, this.currentTrack?.duration ?? 0));
+      if (audio && this.currentTrack?.url && audio.getAttribute('src') === this.currentTrack.url) {
+        audio.currentTime = this.currentTime;
+      }
     },
     toggleLike() {
       if (this.currentTrack) {
@@ -113,9 +196,15 @@ export const usePlayerStore = defineStore('player', {
     setVolume(val: number) {
       this.volume = val;
       if (val > 0) this.isMuted = false;
+      if (audio) {
+        applyVolume(audio, this.volume, this.isMuted);
+      }
     },
     toggleMute() {
       this.isMuted = !this.isMuted;
+      if (audio) {
+        applyVolume(audio, this.volume, this.isMuted);
+      }
     },
   },
 });

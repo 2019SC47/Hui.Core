@@ -77,7 +77,13 @@ function handlePrimaryChange(value: string | null) {
       </header>
 
       <section class="panel block">
-        <h3>外观</h3>
+        <header class="block-head">
+          <span class="block-icon"><i class="iconfont" :class="app.isDark ? 'icon-Moon' : 'icon-Sun'" /></span>
+          <div class="block-titles">
+            <h3>外观</h3>
+            <p class="block-desc">主题模式与品牌色，切换后立即生效</p>
+          </div>
+        </header>
         <div class="row">
           <span class="label">深色模式</span>
           <el-switch :model-value="app.isDark" @update:model-value="app.toggleDark()" />
@@ -101,7 +107,13 @@ function handlePrimaryChange(value: string | null) {
       </section>
 
       <section class="panel block">
-        <h3>网络</h3>
+        <header class="block-head">
+          <span class="block-icon"><i class="iconfont icon-lianjiehebing" /></span>
+          <div class="block-titles">
+            <h3>网络</h3>
+            <p class="block-desc">Core 接口地址，打包版本请求的实际来源</p>
+          </div>
+        </header>
         <div class="row column">
           <span class="label">Core 接口地址</span>
           <div class="field">
@@ -115,7 +127,13 @@ function handlePrimaryChange(value: string | null) {
       </section>
 
       <section class="panel block">
-        <h3>桌面行为</h3>
+        <header class="block-head">
+          <span class="block-icon"><i class="iconfont icon-renwu" /></span>
+          <div class="block-titles">
+            <h3>桌面行为</h3>
+            <p class="block-desc">托盘、开机自启与桌面通知</p>
+          </div>
+        </header>
         <div class="row">
           <span class="label">关闭窗口时最小化到托盘</span>
           <el-switch
@@ -152,7 +170,13 @@ function handlePrimaryChange(value: string | null) {
       </section>
 
       <section class="panel block">
-        <h3>账号</h3>
+        <header class="block-head">
+          <span class="block-icon"><i class="iconfont icon-yonghu" /></span>
+          <div class="block-titles">
+            <h3>账号</h3>
+            <p class="block-desc">当前登录身份与个人资料</p>
+          </div>
+        </header>
         <div class="row">
           <span class="label">昵称</span>
           <span class="value">{{ auth.displayName }}</span>
@@ -176,7 +200,13 @@ function handlePrimaryChange(value: string | null) {
       </section>
 
       <section class="panel block">
-        <h3>关于</h3>
+        <header class="block-head">
+          <span class="block-icon"><i class="iconfont icon-chakan" /></span>
+          <div class="block-titles">
+            <h3>关于</h3>
+            <p class="block-desc">版本号与运行环境信息</p>
+          </div>
+        </header>
         <div class="row">
           <span class="label">应用</span>
           <span class="value">{{ app.info?.name ?? 'PEMS' }} {{ app.info?.version ?? '' }}</span>
@@ -224,13 +254,43 @@ function handlePrimaryChange(value: string | null) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
+  padding: 16px 18px;
 }
 
-.block h3 {
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.block-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-active);
+  color: var(--el-color-primary);
+}
+
+.block-icon .iconfont {
+  font-size: 17px;
+}
+
+.block-titles h3 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+
+.block-desc {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 .row {
@@ -238,6 +298,13 @@ function handlePrimaryChange(value: string | null) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.row:hover {
+  background: var(--bg-hover);
 }
 
 .row.column {

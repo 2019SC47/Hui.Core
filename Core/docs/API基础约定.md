@@ -173,6 +173,51 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 
 `ForumTopicDto` / `ForumTopicDetailDto` / 收藏条目统一返回 `boardName`。客户端不需要为了显示版块名称重复查询版块树。
 
+## Game 游戏百科
+
+Game 当前定位为“游戏百科 + 社区入口”，Steam 用户账号、用户游戏库等个人数据继续后置。
+
+- `GET /api/v1/games`：游戏百科分页，可按关键词、平台筛选。
+- `GET /api/v1/games/{id}`：百科详情，返回平台映射和 `community`。
+- `POST / DELETE /api/v1/games/{id}/follow`：关注 / 取消关注。
+- `GET /api/v1/games/following`：我的关注。
+- `GET /api/v1/admin/games`：管理端分页查询游戏资料。
+- `GET /api/v1/admin/games/{id}`：管理端详情。
+- `POST /api/v1/admin/games/save`：维护百科资料、平台映射和社区入口。
+- `POST /api/v1/admin/games/sync-steam`：手动执行 Steam Catalog 增量同步。
+
+`community` 当前只保存 `forumBoardId / chatSessionId`，Game 不反向依赖 Forum / Chat 业务服务。客户端拿 ID 跳转现有论坛版块或公开聊天室。
+
+Steam Catalog 的 `price_change_number` 只是变化标记，不作为实际价格返回；当前不依赖非正式 Steam Store 页面接口补价格。
+
+## Video 视频
+
+Video 第一版复用 Storage 保存公开视频文件和封面，不做服务端转码。
+
+用户端：
+
+- `GET /api/v1/videos`：公开视频分页，支持关键词、作者、分类和排序。
+- `GET /api/v1/videos/{id}`：视频详情。
+- `GET /api/v1/videos/mine`：当前用户稿件。
+- `POST /api/v1/videos/save`：新建或编辑自己的视频。
+- `DELETE /api/v1/videos/{id}`：删除自己的视频。
+- `POST /api/v1/videos/{id}/play`：增加播放次数。
+- `POST /api/v1/videos/{id}/like`：点赞 / 取消点赞。
+- `POST /api/v1/videos/{id}/favorite`：收藏 / 取消收藏。
+- `GET / POST /api/v1/videos/{id}/comments`：评论分页 / 评论回复。
+- `POST /api/v1/videos/comments/{id}/like`：评论点赞。
+- `PUT /api/v1/videos/comments/{id}/top`：UP 主置顶评论。
+- `GET / POST /api/v1/videos/{id}/danmaku`：弹幕全量读取 / 发送。
+- `PUT /api/v1/videos/{id}/danmaku-enabled`：UP 主开关视频弹幕。
+
+管理端：
+
+- `/api/v1/admin/video/videos`：视频分页、上下架、删除。
+- `/api/v1/admin/video/comments`：评论分页、置顶、隐藏、删除。
+- `/api/v1/admin/video/danmaku`：弹幕分页、启停、删除。
+
+视频状态只保留 `draft / published / offline`，当前不引入“审核中 / 驳回”等审核流程状态。
+
 ## Storage 业务关联
 
 头像、博客封面、动态图片保存时由对应业务服务自动维护 `file_relation`：

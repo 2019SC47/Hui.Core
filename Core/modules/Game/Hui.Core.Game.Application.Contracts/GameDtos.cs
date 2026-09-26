@@ -19,6 +19,7 @@ public class GameDto
     public string? Publisher { get; set; }
     public DateOnly? ReleaseDate { get; set; }
     public decimal Score { get; set; }
+    public int FollowCount { get; set; }
     public bool Followed { get; set; }
 }
 
@@ -34,4 +35,11 @@ public sealed class GameDetailDto : GameDto
     public string? Description { get; set; }
     public string? OfficialUrl { get; set; }
     public List<GamePlatformDto> Platforms { get; set; } = [];
+    public GameCommunityDto? Community { get; set; }
+}
+
+public sealed class GameCommunityDto
+{
+    public Guid? ForumBoardId { get; set; }
+    public Guid? ChatSessionId { get; set; }
 }

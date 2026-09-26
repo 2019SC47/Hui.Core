@@ -55,12 +55,15 @@ const router = createRouter({
         {
           path: 'player',
           name: 'player',
-          component: () => import('@/views/ComingSoonView.vue'),
-          meta: {
-            title: '播放器',
-            stage: '第四阶段（内容与播放器）',
-            detail: '音视频浏览与网易云风格播放器将在内容阶段实现',
-          },
+          component: () => import('@/views/PodcastListView.vue'),
+          meta: { title: '播放器' },
+        },
+        {
+          path: 'podcast/:id',
+          name: 'podcast-detail',
+          component: () => import('@/views/PodcastDetailView.vue'),
+          // 详情页仍归属侧边栏「播放器」入口，导航高亮与标题栏按 meta.nav 归位
+          meta: { title: '播客详情', nav: 'player' },
         },
         {
           path: 'settings',

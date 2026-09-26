@@ -145,7 +145,7 @@ onMounted(() => {
         <el-button :icon="Refresh" :loading="loading" @click="loadPosts(true)">刷新</el-button>
       </header>
 
-      <section class="composer panel">
+      <section class="composer glass-effect">
         <el-input
           v-model="draft"
           type="textarea"
@@ -170,7 +170,7 @@ onMounted(() => {
       <StateEmpty v-else-if="!posts.length" description="还没有动态，发布第一条吧" />
 
       <ul v-else class="feed">
-        <li v-for="post in posts" :key="post.id" class="post panel">
+        <li v-for="post in posts" :key="post.id" class="post glass-effect">
           <header class="post-head">
             <UserAvatar :name="authorName(post.userId)" :avatar="authorAvatar(post.userId)" :size="38" brand />
             <div class="post-author">
@@ -237,7 +237,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
 }
 
 .composer-actions {
@@ -264,6 +267,15 @@ onMounted(() => {
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
+}
+
+.post:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 .post-head {

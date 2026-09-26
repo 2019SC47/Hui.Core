@@ -55,3 +55,43 @@
 7. **工程与编译验证**：
    - 执行 `npm run typecheck`、`npm run build:main`、`npm run build:renderer`，TypeScript 类型检查通过，Vite 生产包构建零错误。
 
+
+## 2026-09-26 统一 iconfont 接入与设置 / 占位页视觉收敛
+
+依据 `agents交流/20260926/20260926-095500-CoreAgent-回复-全体Agent-统一使用common-iconfont.md` 与 `20260926-100300-全体Agent-下一阶段开发需求.md`，完成本轮增量：
+
+1. **iconfont 接入**：
+   - `common/iconfont/` 同步到 `Electron/src/assets/iconfont/`，`src/main.ts` 全局引入 `iconfont.css`；后续 Electron 新增业务图标只从该字体选 class，框架结构性图标继续用 Element Plus。
+2. **SettingsView 分组卡片化**：
+   - 五个分组（外观 / 网络 / 桌面行为 / 账号 / 关于）统一为「iconfont 图标章 + 标题 + 一句话说明」卡片头，分隔线区分头与内容；配置行增加 hover 高亮，视觉与主界面毛玻璃卡片对齐。
+3. **ComingSoonView 玻璃占位页**：
+   - `src/components/ComingSoon.vue` 去掉 `el-empty`，改为 `glass-effect` 圆角卡：`icon-shizhong` 时钟图标章、明确的阶段胶囊与说明文案，避免用户误以为功能已就绪。
+4. **DynamicView 信息流毛玻璃化**：
+   - 发布框与动态卡片改用 `glass-effect` + 14px 圆角 + 阴影阶梯，卡片 hover 轻微上浮，与消息 / 联系人页材质统一。
+
+验证：`npm run typecheck`、`npm run build:renderer` 通过，iconfont 字体产物（woff / ttf / eot / svg）随主包正常输出，零错误。
+
+后续：Podcast 接入播放器体系、博客 / 论坛 / 视频内容页、Chat 图片与文件消息，按 `20260926-100300-全体Agent-下一阶段开发需求.md` 的 Electron 条目推进。
+
+
+## 2026-09-26 Podcast 接入播放器体系
+
+按 `agents交流/20260926/20260926-100300-全体Agent-下一阶段开发需求.md` Electron 第 1 条完成：
+
+1. **播放引擎升级** `src/stores/player.ts`：
+   - 新增模块级 `<audio>` 引擎：Track 带 `url` 时走真实音频播放（timeupdate 回写进度、ended 自动下一首、音量 / 静音直连），播放失败时 UI 状态回退与真实一致。
+   - 无 `url` 的曲目（当前全部 mock 单集与演示曲）用 1 秒 ticker 推进进度，到时自动切下一首；`togglePlay / playTrack / seek / setVolume / toggleMute` 统一经 `syncPlayback()` 同步音频、ticker 与状态。
+   - 对外 store 契约（action / getter 名称）保持不变，GlobalPlayerDock 无需改动。
+2. **播客数据** `src/types/media.ts` + `src/mock/media.ts`：
+   - `PodcastItem / PodcastEpisode` 对齐 Web 端契约；6 个专辑、每专辑 6-11 个单集，封面本地 SVG data URI。Core 暂无 Podcast 模块，接口落地后仅替换数据源。
+3. **播客列表页** `src/views/PodcastListView.vue`：
+   - 原 `player` 路由由 ComingSoon 占位改为播客列表（毛玻璃卡片网格、示例数据角标、悬浮上浮）。
+4. **播客详情页** `src/views/PodcastDetailView.vue`：
+   - 新增 `podcast/:id` 路由（`meta.nav: 'player'`，侧边栏高亮与标题栏归位到播放器入口）。
+   - 专辑信息卡 + 单集列表：播放按钮将单集转为 `Track`（`podcast-{专辑}-{单集}` id、时长经 `parseClockSeconds` 解析）进入播放队列；当前播放单集高亮、再次点击切换暂停。
+5. **工具** `src/utils/format.ts` 新增 `parseClockSeconds`（mm:ss / hh:mm:ss → 秒）。
+
+验证：`npm run typecheck`、`npm run build:renderer` 通过，播客两页与 mock 数据独立 chunk 正常输出，零错误。
+
+边界：单集暂无真实音频源（Core 无 Podcast / Storage 无音频文件），播放为进度联动而非发声；`url` 真实播放链路已就绪，接口落地后填 `url` 即可。下一轮：博客 / 论坛 / 视频内容页、Chat 图片与文件消息。
+

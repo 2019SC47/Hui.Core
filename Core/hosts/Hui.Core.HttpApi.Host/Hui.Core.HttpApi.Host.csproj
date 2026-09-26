@@ -21,6 +21,9 @@
     <ProjectReference Include="..\..\modules\Member\Hui.Core.Member.HttpApi\Hui.Core.Member.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Member\Hui.Core.Member.Admin.HttpApi\Hui.Core.Member.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Game\Hui.Core.Game.HttpApi\Hui.Core.Game.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Game\Hui.Core.Game.Admin.HttpApi\Hui.Core.Game.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Video\Hui.Core.Video.HttpApi\Hui.Core.Video.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Video\Hui.Core.Video.Admin.HttpApi\Hui.Core.Video.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Recommend\Hui.Core.Recommend.HttpApi\Hui.Core.Recommend.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.HttpApi\Hui.Core.Workflow.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.Admin.HttpApi\Hui.Core.Workflow.Admin.HttpApi.csproj" />

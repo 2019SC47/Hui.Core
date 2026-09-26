@@ -605,6 +605,58 @@ let systemMenus: MenuItem[] = [
         sort: 5,
         visible: true,
         enabled: true
+      },
+      {
+        id: 'm-content-video',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '视频管理',
+        code: 'content:video',
+        route: '/content/video',
+        component: 'content/video/index',
+        icon: 'icon-shipin',
+        sort: 6,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-video-comment',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '视频评论',
+        code: 'content:video-comment',
+        route: '/content/video-comment',
+        component: 'content/video-comment/index',
+        icon: 'icon-pinglun',
+        sort: 7,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-danmaku',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '弹幕管理',
+        code: 'content:danmaku',
+        route: '/content/danmaku',
+        component: 'content/danmaku/index',
+        icon: 'icon-xiaoxi',
+        sort: 8,
+        visible: true,
+        enabled: true
+      },
+      {
+        id: 'm-content-podcast',
+        parentId: 'm-content',
+        systemCode: 'Admin',
+        name: '播客管理',
+        code: 'content:podcast',
+        route: '/content/podcast',
+        component: 'content/podcast/index',
+        icon: 'icon-yy',
+        sort: 9,
+        visible: true,
+        enabled: true
       }
     ]
   },

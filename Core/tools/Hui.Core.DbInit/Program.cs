@@ -118,7 +118,10 @@ var upgradeScripts = new[]
     "030_admin_permission_security.sql",
     "031_system_foundation_finish.sql",
     "032_grid_layout_full.sql",
-    "033_forum_section_enhance.sql"
+    "033_forum_section_enhance.sql",
+    "034_game_community.sql",
+    "035_video.sql",
+    "036_video_admin_governance.sql"
 };
 
 var historyTableExists = false;

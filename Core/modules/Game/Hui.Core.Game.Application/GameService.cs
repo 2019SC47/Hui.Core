@@ -39,6 +39,7 @@ public sealed class GameService(ISqlSugarClient db) : ITransientDependency
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillFollowCountsAsync(items);
         return new PageResult<GameDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -78,6 +79,14 @@ public sealed class GameService(ISqlSugarClient db) : ITransientDependency
                 ExternalId = x.ExternalId,
                 Url = x.Url
             }).ToListAsync();
+        game.Community = await db.Queryable<GameCommunity>()
+            .Where(x => x.GameId == id)
+            .Select(x => new GameCommunityDto
+            {
+                ForumBoardId = x.ForumBoardId,
+                ChatSessionId = x.ChatSessionId
+            }).FirstAsync();
+        await FillFollowCountsAsync([game]);
         return game;
     }
 
@@ -104,21 +113,42 @@ public sealed class GameService(ISqlSugarClient db) : ITransientDependency
         .Where(x => x.GameId == gameId && x.UserId == userId)
         .ExecuteCommandAsync();
 
-    public Task<List<GameDto>> GetFollowingAsync(Guid userId) => db.Queryable<GameFollow>()
-        .InnerJoin<GameInfo>((follow, game) => follow.GameId == game.Id)
-        .Where((follow, game) => follow.UserId == userId && game.Enabled)
-        .OrderBy((follow, game) => follow.CreatedAt, OrderByType.Desc)
-        .Select((follow, game) => new GameDto
+    public async Task<List<GameDto>> GetFollowingAsync(Guid userId)
+    {
+        var items = await db.Queryable<GameFollow>()
+            .InnerJoin<GameInfo>((follow, game) => follow.GameId == game.Id)
+            .Where((follow, game) => follow.UserId == userId && game.Enabled)
+            .OrderBy((follow, game) => follow.CreatedAt, OrderByType.Desc)
+            .Select((follow, game) => new GameDto
+            {
+                Id = game.Id,
+                Name = game.Name,
+                NameEn = game.NameEn,
+                Cover = game.Cover,
+                Banner = game.Banner,
+                Developer = game.Developer,
+                Publisher = game.Publisher,
+                ReleaseDate = game.ReleaseDate,
+                Score = game.Score,
+                Followed = true
+            }).ToListAsync();
+        await FillFollowCountsAsync(items);
+        return items;
+    }
+
+    private async Task FillFollowCountsAsync(List<GameDto> games)
+    {
+        if (games.Count == 0) return;
+        var gameIds = games.Select(x => x.Id).Distinct().ToList();
+        var counts = await db.Queryable<GameFollow>()
+            .Where(x => gameIds.Contains(x.GameId))
+            .GroupBy(x => x.GameId)
+            .Select(x => new { GameId = x.GameId, Count = SqlFunc.AggregateCount(x.UserId) })
+            .ToListAsync();
+        var countMap = counts.ToDictionary(x => x.GameId, x => x.Count);
+        foreach (var game in games)
         {
-            Id = game.Id,
-            Name = game.Name,
-            NameEn = game.NameEn,
-            Cover = game.Cover,
-            Banner = game.Banner,
-            Developer = game.Developer,
-            Publisher = game.Publisher,
-            ReleaseDate = game.ReleaseDate,
-            Score = game.Score,
-            Followed = true
-        }).ToListAsync();
+            game.FollowCount = countMap.GetValueOrDefault(game.Id);
+        }
+    }
 }

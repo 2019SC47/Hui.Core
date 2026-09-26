@@ -57,3 +57,12 @@ export function avatarText(name: string | null | undefined): string {
   const value = (name ?? '').trim();
   return value ? value.slice(0, 1).toUpperCase() : '?';
 }
+
+/** 解析 mm:ss / hh:mm:ss 为秒数，用于把播客单集时长转成播放器 Track.duration */
+export function parseClockSeconds(value: string): number {
+  const parts = value.split(':').map((part) => Number.parseInt(part, 10));
+  if (parts.some((part) => !Number.isFinite(part) || part < 0)) {
+    return 0;
+  }
+  return parts.reduce((total, part) => total * 60 + part, 0);
+}

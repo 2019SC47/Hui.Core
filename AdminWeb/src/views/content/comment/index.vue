@@ -75,7 +75,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无评论数据" />
+          <EmptyState description="暂无评论数据" />
         </template>
       </el-table>
     </div>

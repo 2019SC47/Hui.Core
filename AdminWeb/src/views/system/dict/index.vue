@@ -68,10 +68,9 @@
             </div>
           </div>
 
-          <el-empty
+          <EmptyState
             v-if="filteredTypes.length === 0 && !typesLoading"
             description="无匹配字典类型"
-            :image-size="60"
           />
         </div>
       </div>
@@ -143,7 +142,7 @@
               </template>
             </el-table-column>
             <template #empty>
-              <el-empty :description="activeTypeId ? '当前字典无字典项' : '请先在左侧选择一个字典类型'" />
+              <EmptyState :description="activeTypeId ? '当前字典无字典项' : '请先在左侧选择一个字典类型'" />
             </template>
           </el-table>
         </div>

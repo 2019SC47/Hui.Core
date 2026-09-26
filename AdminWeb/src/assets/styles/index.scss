@@ -60,6 +60,16 @@ html.dark {
   }
 }
 
+/* 统一业务图标源 common/iconfont */
+.iconfont {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 1;
+  color: inherit;
+}
+
 /* 紧凑模式适配 (高信息密度) */
 html.compact-mode {
   --el-font-size-base: 13px;

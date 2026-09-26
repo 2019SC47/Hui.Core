@@ -103,7 +103,7 @@
             </el-table-column>
 
             <template #empty>
-              <el-empty description="暂无符合条件的好友关系记录" />
+              <EmptyState description="暂无符合条件的好友关系记录" />
             </template>
           </el-table>
 
@@ -205,7 +205,7 @@
             </el-table-column>
 
             <template #empty>
-              <el-empty description="暂无好友申请流转记录" />
+              <EmptyState description="暂无好友申请流转记录" />
             </template>
           </el-table>
 

@@ -240,7 +240,7 @@
         </template>
 
         <div v-else class="empty-holder">
-          <el-empty description="请在左侧点击选择要配置的菜单节点" />
+          <EmptyState description="请在左侧点击选择要配置的菜单节点" />
         </div>
       </div>
     </div>

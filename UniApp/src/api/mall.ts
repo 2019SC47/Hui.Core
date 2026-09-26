@@ -1,0 +1,305 @@
+import { API_PATHS } from '@/config';
+import { del, get, post } from '@/utils/request';
+import type { PageResult } from '@/api/types';
+
+/** 商品销售方式：0 普通现货、1 预售（定金 + 尾款）。 */
+export const SALE_TYPE = {
+  normal: 0,
+  preorder: 1,
+} as const;
+
+export const SALE_TYPE_TEXT: Record<number, string> = {
+  [SALE_TYPE.normal]: '现货',
+  [SALE_TYPE.preorder]: '预售',
+};
+
+/** 订单状态：0 待付款、1 待付尾款、2 待发货、3 已发货（待收货）、4 已完成、5 已取消。 */
+export const ORDER_STATUS = {
+  pendingPayment: 0,
+  pendingFinal: 1,
+  pendingShipment: 2,
+  shipped: 3,
+  completed: 4,
+  cancelled: 5,
+} as const;
+
+export const ORDER_STATUS_TEXT: Record<number, string> = {
+  [ORDER_STATUS.pendingPayment]: '待付款',
+  [ORDER_STATUS.pendingFinal]: '待付尾款',
+  [ORDER_STATUS.pendingShipment]: '待发货',
+  [ORDER_STATUS.shipped]: '待收货',
+  [ORDER_STATUS.completed]: '已完成',
+  [ORDER_STATUS.cancelled]: '已取消',
+};
+
+/** 预售阶段：3 与服务端语义等同 2（都是待付尾款），文案统一在「尾款进行中」。 */
+export const PREORDER_STATUS_TEXT: Record<number, string> = {
+  0: '',
+  1: '待付定金',
+  2: '尾款进行中',
+  3: '尾款进行中',
+  4: '尾款已完成',
+};
+
+export interface MallCategory {
+  id: string;
+  parentId: string | null;
+  name: string;
+  icon: string | null;
+  sort: number;
+}
+
+export interface MallIp {
+  id: string;
+  name: string;
+  cover: string | null;
+  description: string | null;
+}
+
+/** 列表 / 收藏里的商品行；会员价、折扣率一律用服务端返回值。 */
+export interface MallProduct {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  ipId: string | null;
+  ipName: string | null;
+  name: string;
+  subtitle: string | null;
+  cover: string | null;
+  saleType: number;
+  minPrice: number;
+  minMemberPrice: number;
+  memberDiscountRate: number;
+  minDepositAmount: number | null;
+  soldCount: number;
+  isRecommend: boolean;
+  isNew: boolean;
+  /** 匿名访问恒 false，未登录时不能当作「未收藏」展示状态。 */
+  favorited: boolean;
+}
+
+/**
+ * SKU 规格。specValuesJson 是 JSON 字符串（如 {"颜色":"黑"}），使用前必须 JSON.parse；
+ * 预售的 memberPrice 是折后总价且不低于定金，尾款看 finalAmount / finalPayStart / finalPayEnd。
+ */
+export interface MallSku {
+  id: string;
+  skuName: string;
+  specValuesJson: string | null;
+  price: number;
+  memberPrice: number;
+  memberDiscountRate: number;
+  originalPrice: number | null;
+  availableStock: number;
+  soldCount: number;
+  depositAmount: number | null;
+  finalAmount: number | null;
+  finalPayStart: string | null;
+  finalPayEnd: string | null;
+}
+
+export interface MallProductDetail extends MallProduct {
+  detailContent: string | null;
+  /** 只含启用 SKU，按 sort 升序。 */
+  skus: MallSku[];
+}
+
+export interface MallProductQuery {
+  pageIndex: number;
+  pageSize: number;
+  categoryId?: string;
+  ipId?: string;
+  keyword?: string;
+  recommend?: boolean;
+}
+
+/** price 是原价口径，memberPrice 才是会员应付；saleType 用于分开结算。 */
+export interface MallCartItem {
+  id: string;
+  productId: string;
+  skuId: string;
+  productName: string;
+  skuName: string;
+  cover: string | null;
+  price: number;
+  memberPrice: number;
+  memberDiscountRate: number;
+  quantity: number;
+  availableStock: number;
+  saleType: number;
+  depositAmount: number | null;
+}
+
+export interface MallAddress {
+  id: string;
+  receiverName: string;
+  phone: string;
+  province: string;
+  city: string;
+  district: string | null;
+  detail: string;
+  postalCode: string | null;
+  isDefault: boolean;
+}
+
+export interface SaveMallAddressInput {
+  id?: string | null;
+  receiverName: string;
+  phone: string;
+  province: string;
+  city: string;
+  district?: string;
+  detail: string;
+  postalCode?: string;
+  isDefault: boolean;
+}
+
+export interface MallOrderItem {
+  productId: string;
+  skuId: string;
+  productName: string;
+  skuName: string;
+  cover: string | null;
+  specJson: string | null;
+  originalUnitPrice: number;
+  payUnitPrice: number;
+  discountAmount: number;
+  /** 展示口径等于 payUnitPrice。 */
+  unitPrice: number;
+  depositAmount: number | null;
+  finalAmount: number | null;
+  quantity: number;
+  totalAmount: number;
+}
+
+export interface OrderDelivery {
+  company: string;
+  trackingNo: string;
+  shippedAt: string;
+}
+
+/**
+ * payableAmount 是当前阶段待付：普通单等于 totalAmount；预售定金阶段是定金合计，
+ * 付完定金后是尾款合计。expireAt 仅未付款阶段有值，付定金后为 null。
+ */
+export interface MallOrder {
+  id: string;
+  orderNo: string;
+  originalAmount: number;
+  memberDiscountAmount: number;
+  memberLevel: 'normal' | 'super';
+  memberDiscountRate: number;
+  totalAmount: number;
+  payableAmount: number;
+  paidAmount: number;
+  orderStatus: number;
+  paymentStatus: number;
+  preorderStatus: number;
+  expireAt: string | null;
+  createdAt: string;
+  shippedAt: string | null;
+  items: MallOrderItem[];
+}
+
+export interface MallOrderDetail extends MallOrder {
+  receiverName: string;
+  receiverPhone: string;
+  /** 服务端拼好的完整地址串，客户端不再拼接省市区。 */
+  receiverAddress: string;
+  remark: string | null;
+  delivery: OrderDelivery | null;
+}
+
+/** 下单只传 skuId 与数量，价格由服务端按下单时刻快照计算。 */
+export interface CreateOrderInput {
+  addressId: string;
+  remark?: string | null;
+  items: Array<{ skuId: string; quantity: number }>;
+}
+
+export function listCategories(): Promise<MallCategory[]> {
+  return get<MallCategory[]>(API_PATHS.shop.categories);
+}
+
+export function listIps(): Promise<MallIp[]> {
+  return get<MallIp[]>(API_PATHS.shop.ips);
+}
+
+/** 只返回在售商品，排序固定 sort desc → isRecommend desc → createdAt desc。 */
+export function listProducts(query: MallProductQuery): Promise<PageResult<MallProduct>> {
+  return get<PageResult<MallProduct>>(API_PATHS.shop.products, { ...query });
+}
+
+/** 非在售商品返回 404。 */
+export function getProduct(id: string): Promise<MallProductDetail> {
+  return get<MallProductDetail>(API_PATHS.shop.product(id));
+}
+
+export function toggleFavorite(productId: string): Promise<{ active: boolean }> {
+  return post<{ active: boolean }>(API_PATHS.shop.favorite(productId));
+}
+
+/** 收藏列表只含仍在售商品，favorited 恒 true。 */
+export function listFavorites(query: { pageIndex: number; pageSize: number }): Promise<PageResult<MallProduct>> {
+  return get<PageResult<MallProduct>>(API_PATHS.shop.favorites, { ...query });
+}
+
+export function getCart(): Promise<MallCartItem[]> {
+  return get<MallCartItem[]>(API_PATHS.shop.cart);
+}
+
+/** (user, sku) upsert，quantity 是绝对数量（覆盖写），超库存报「商品库存不足。」。 */
+export function addToCart(skuId: string, quantity: number): Promise<void> {
+  return post<void>(API_PATHS.shop.cart, { skuId, quantity });
+}
+
+/** 路径参数是 skuId，不是购物车行 id。 */
+export function removeCartItem(skuId: string): Promise<void> {
+  return del<void>(API_PATHS.shop.cartItem(skuId));
+}
+
+/** 默认地址排最前。 */
+export function listAddresses(): Promise<MallAddress[]> {
+  return get<MallAddress[]>(API_PATHS.shop.addresses);
+}
+
+/** 返回新地址（或更新后的）主键；设默认没有独立接口，整行带 isDefault 重提交。 */
+export function saveAddress(input: SaveMallAddressInput): Promise<string> {
+  return post<string>(API_PATHS.shop.saveAddress, { ...input });
+}
+
+export function deleteAddress(id: string): Promise<void> {
+  return del<void>(API_PATHS.shop.address(id));
+}
+
+/** 返回订单 id；普通与预售混单会被服务端拒绝「普通商品和预售商品请分开下单。」。 */
+export function createOrder(input: CreateOrderInput): Promise<string> {
+  return post<string>(API_PATHS.shop.orders, { ...input });
+}
+
+/** status 是单值 0-5，不筛选时省略参数。 */
+export function listOrders(query: {
+  pageIndex: number;
+  pageSize: number;
+  status?: number;
+}): Promise<PageResult<MallOrder>> {
+  return get<PageResult<MallOrder>>(API_PATHS.shop.orders, { ...query });
+}
+
+export function getOrder(id: string): Promise<MallOrderDetail> {
+  return get<MallOrderDetail>(API_PATHS.shop.order(id));
+}
+
+/** 以下三个动作成功都返回 204；状态不满足时服务端返回业务错误文案。 */
+
+export function cancelOrder(id: string): Promise<void> {
+  return post<void>(API_PATHS.shop.cancelOrder(id));
+}
+
+export function completeOrder(id: string): Promise<void> {
+  return post<void>(API_PATHS.shop.completeOrder(id));
+}
+
+export function payWithBalance(id: string): Promise<void> {
+  return post<void>(API_PATHS.shop.payOrder(id));
+}

@@ -82,6 +82,41 @@
     </view>
 
     <view class="nav">
+      <text class="nav__caption">会员与商城</text>
+      <view class="nav__row" hover-class="hui-press" @tap="goMember">
+        <view class="hui-icon nav__icon hui-icon--user" />
+        <text class="nav__text">会员中心</text>
+        <text v-if="memberBrief" class="nav__sub hui-ellipsis">{{ memberBrief }}</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMall">
+        <view class="hui-glyph nav__glyph icon-shangcheng" />
+        <text class="nav__text">商城首页</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMallOrders">
+        <view class="hui-icon nav__icon hui-icon--doc" />
+        <text class="nav__text">我的订单</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMallCart">
+        <view class="hui-icon nav__icon hui-icon--cart" />
+        <text class="nav__text">购物车</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMallFavorites">
+        <view class="hui-icon nav__icon hui-icon--collect" />
+        <text class="nav__text">商品收藏</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMallAddresses">
+        <view class="hui-glyph nav__glyph icon-weizhi" />
+        <text class="nav__text">我的收货地址</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+    </view>
+
+    <view class="nav">
       <text class="nav__caption">关系与发现</text>
       <view class="nav__row" hover-class="hui-press" @tap="goFriends">
         <view class="hui-icon nav__icon hui-icon--users" />
@@ -283,6 +318,40 @@ function goDrafts(): void {
 
 function goBoards(): void {
   navigateTo('/pages/forum/boards');
+}
+
+function goMember(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mine/member');
+  }
+}
+
+function goMall(): void {
+  navigateTo('/pages/mall/index');
+}
+
+function goMallOrders(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mall/orders');
+  }
+}
+
+function goMallCart(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mall/cart');
+  }
+}
+
+function goMallFavorites(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mall/favorites');
+  }
+}
+
+function goMallAddresses(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mall/address');
+  }
 }
 
 function goContactGroups(): void {
@@ -554,6 +623,16 @@ onShow(() => {
     min-width: 0;
     font-size: $hui-font-size-base;
     color: $hui-text-color;
+  }
+
+  /* 行内副标题：余额 / 积分这类实时摘要，超长截断不挤压箭头 */
+  &__sub {
+    flex-shrink: 1;
+    max-width: 320rpx;
+    margin-right: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    text-align: right;
+    color: $hui-text-color-secondary;
   }
 
   &__badge {

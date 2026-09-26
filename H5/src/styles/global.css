@@ -14,6 +14,12 @@
   --h5-border: #e6e8eb;
   --h5-hairline: #eff0f1;
 
+  /* 语义色只用于状态：收入/完成、支出/危险、待付/警示；主强调色仍是唯一的 --h5-primary */
+  --h5-danger: #f0413c;
+  --h5-success: #17a258;
+  --h5-warning: #ff9800;
+  --h5-warning-soft: #fff6e6;
+
   --h5-radius-card: 8px;
   --h5-radius-chip: 4px;
   --h5-radius-sheet: 10px;
@@ -529,4 +535,80 @@ a {
 
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* ===== 商城：价格层级、会员/状态徽章（跨多页复用，配色只取上面令牌） ===== */
+.price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  color: var(--h5-primary);
+  font-weight: 600;
+}
+
+.price__unit {
+  font-size: 12px;
+}
+
+.price__int {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+
+.price__decimal {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price__old {
+  margin-left: var(--h5-gap-xs);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--h5-radius-chip);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.badge--member {
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+}
+
+.badge--sale {
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
+}
+
+.badge--new {
+  background: var(--h5-warning-soft);
+  color: var(--h5-warning);
+}
+
+.badge--state-warn {
+  background: var(--h5-warning-soft);
+  color: var(--h5-warning);
+}
+
+.badge--state-doing {
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+}
+
+.badge--state-done {
+  background: #e8f6ee;
+  color: var(--h5-success);
+}
+
+.badge--state-muted {
+  background: var(--h5-fill);
+  color: var(--h5-text-tertiary);
 }

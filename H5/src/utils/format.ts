@@ -75,3 +75,30 @@ export function formatCount(value: number): string {
   }
   return String(value ?? 0);
 }
+
+/** 金额统一保留两位小数，配合 .num 等宽数字呈现 */
+export function formatMoney(value: number): string {
+  return (Number.isFinite(value) ? value : 0).toFixed(2);
+}
+
+/** 会员折扣徽章文案：rate 直接来自 Core，客户端不再计算折后价 */
+export function formatDiscount(rate: number): string {
+  if (!Number.isFinite(rate) || rate >= 1) {
+    return '';
+  }
+  const tenths = Math.round(rate * 100) / 10;
+  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)} 折`;
+}
+
+/** 精确截止场景（超级到期、尾款时间窗、发货时间）用绝对时间，相对时间不适合 */
+export function formatDateTime(value: string | null, withClock = true): string {
+  if (!value) {
+    return '';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return withClock ? `${ymd} ${pad(date.getHours())}:${pad(date.getMinutes())}` : ymd;
+}

@@ -22,6 +22,14 @@ export interface StorageFile {
  * 所以展示用图片一律上传成公开文件；私有文件只能在自带 Token 的请求里下载。
  */
 export function uploadImage(filePath: string): Promise<StorageFile> {
+  return uploadPublicFile(filePath);
+}
+
+/**
+ * 播客音频同理：InnerAudioContext / BackgroundAudioManager 发不出带 Token 的请求，
+ * 私有文件的 contentUrl 在 StorageController 里会被 401 挡掉，只有公开文件能直接播。
+ */
+export function uploadPublicFile(filePath: string): Promise<StorageFile> {
   return uploadFile<StorageFile>({ filePath, formData: { isPublic: 'true' } });
 }
 

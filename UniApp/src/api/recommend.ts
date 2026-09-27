@@ -1,6 +1,7 @@
 import { API_PATHS, PAGE_SIZE } from '@/config';
 import { get, post, put, del } from '@/utils/request';
 import type { PageResult } from '@/api/types';
+import type { RecommendEventPayload } from '@/utils/recommend-events';
 
 /** 服务端 RecommendContentTypes；游戏内容 UniApp 还没有详情页，跳不动时只提示。 */
 export const RECOMMEND_CONTENT_TYPE = {
@@ -9,6 +10,21 @@ export const RECOMMEND_CONTENT_TYPE = {
   space: 'space',
   video: 'video',
   game: 'game',
+} as const;
+
+/**
+ * 服务端 RecommendEventTypes（RecommendConstants.cs）。
+ * hide 不在这里使用：「不感兴趣」走 hide 端点，服务端已自行记 hide 事件。
+ */
+export const RECOMMEND_EVENT_TYPE = {
+  exposure: 'exposure',
+  click: 'click',
+  view: 'view',
+  dwell: 'dwell',
+  like: 'like',
+  favorite: 'favorite',
+  comment: 'comment',
+  report: 'report',
 } as const;
 
 export const RECOMMEND_CONTENT_TYPE_TEXT: Record<string, string> = {
@@ -50,6 +66,14 @@ export function listHome(cursor?: string): Promise<RecommendFeed> {
 /** 「不感兴趣」按内容维度屏蔽，服务端幂等，成功后本地移掉该行即可。 */
 export function hideItem(contentType: string, contentId: string): Promise<void> {
   return post<void>(API_PATHS.recommend.hide(contentType, contentId));
+}
+
+/**
+ * 批量上报行为事件。端点 [Authorize]，控制器是裸 Task：成功 200 空响应体，
+ * 不把响应体当数据；服务端单次上限 200 条，攒批在 utils/recommend-events.ts。
+ */
+export function reportEvents(events: RecommendEventPayload[]): Promise<void> {
+  return post<void>(API_PATHS.recommend.events, { events });
 }
 
 /** 点赞 / 收藏聚合里的一条，字段与推荐卡片同一套展示摘要。 */

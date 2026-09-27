@@ -203,6 +203,11 @@
         <text class="nav__text">个人资料</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goSecurity">
+        <view class="hui-icon nav__icon hui-icon--lock" />
+        <text class="nav__text">账号安全</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goDiagnose">
         <view class="hui-icon nav__icon hui-icon--refresh" />
         <text class="nav__text">环境诊断</text>
@@ -506,6 +511,12 @@ function goReplies(): void {
 function goProfileEdit(): void {
   if (requireLogin()) {
     navigateTo('/pages/profile/edit');
+  }
+}
+
+function goSecurity(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mine/security');
   }
 }
 

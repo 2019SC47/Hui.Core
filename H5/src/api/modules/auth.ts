@@ -38,3 +38,22 @@ export async function logout(refreshToken: string): Promise<void> {
     { skipAuthRefresh: true },
   );
 }
+
+/**
+ * 改密：需登录，控制器成功返回 NoContent（204）。
+ * Core 的校验是 `[Required]` + `StringLength(128, MinimumLength = 6)`，
+ * 且 AuthService.ChangePasswordAsync 改哈希后会**删除该用户全部 Refresh Token**（AuthService.cs:240-242），
+ * 当前设备的 access token 在有效期内仍可用，下一次刷新必然失败并被登出。
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await http.put<void, void>('/v1/auth/password', { currentPassword, newPassword });
+}
+
+/**
+ * 下线全部设备：需登录，无请求体，成功 204。
+ * 实现是 RevokeAllRefreshTokensAsync，撤销该用户**所有** Refresh Token（含当前设备），
+ * 因此当前设备不是立刻掉线，而是等 access token 过期后无法续期。
+ */
+export async function logoutAll(): Promise<void> {
+  await http.post<void, void>('/v1/auth/logout-all');
+}

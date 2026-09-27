@@ -315,6 +315,12 @@
       }
     },
     {
+      "path": "pages/mine/security",
+      "style": {
+        "navigationBarTitleText": "账号安全"
+      }
+    },
+    {
       "path": "pages/mall/index",
       "style": {
         "navigationBarTitleText": "商城",

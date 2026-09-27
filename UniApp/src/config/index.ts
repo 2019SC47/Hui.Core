@@ -32,6 +32,9 @@ export const API_PATHS = {
   login: '/api/v1/auth/login',
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
+  changePassword: '/api/v1/auth/password',
+  logoutAll: '/api/v1/auth/logout-all',
+  reports: '/api/v1/reports',
   notifications: '/api/v1/notifications',
   search: {
     root: '/api/v1/search',
@@ -51,7 +54,7 @@ export const API_PATHS = {
     files: '/api/v1/storage/files',
   },
   disk: {
-    entries: '/api/v1/disk/entries',
+    entriesPage: '/api/v1/disk/entries/page',
     folders: '/api/v1/disk/folders',
     files: '/api/v1/disk/files',
     fileContent: (id: string) => `/api/v1/disk/files/${id}/content`,
@@ -103,6 +106,7 @@ export const API_PATHS = {
   },
   recommend: {
     home: '/api/v1/recommend/home',
+    events: '/api/v1/recommend/events/batch',
     hide: (contentType: string, contentId: string) =>
       `/api/v1/recommend/items/${contentType}/${contentId}/hide`,
   },
@@ -159,6 +163,10 @@ export const API_PATHS = {
     play: (episodeId: string) => `/api/v1/podcasts/episodes/${episodeId}/play`,
     subscribe: (id: string) => `/api/v1/podcasts/${id}/subscribe`,
     subscriptions: '/api/v1/podcasts/subscriptions',
+    /** 专辑的新建与编辑共用同一个端点，服务端按 body 里的 id 是否为空区分。 */
+    save: '/api/v1/podcasts/save',
+    saveEpisode: (id: string) => `/api/v1/podcasts/${id}/episodes/save`,
+    deleteEpisode: (id: string, episodeId: string) => `/api/v1/podcasts/${id}/episodes/${episodeId}`,
   },
   video: {
     categories: '/api/v1/videos/categories',
@@ -172,8 +180,11 @@ export const API_PATHS = {
     favorite: (id: string) => `/api/v1/videos/${id}/favorite`,
     comments: (videoId: string) => `/api/v1/videos/${videoId}/comments`,
     comment: (id: string) => `/api/v1/videos/comments/${id}`,
+    commentTop: (id: string) => `/api/v1/videos/comments/${id}/top`,
     commentLike: (id: string) => `/api/v1/videos/comments/${id}/like`,
     danmaku: (videoId: string) => `/api/v1/videos/${videoId}/danmaku`,
+    danmakuItem: (id: string) => `/api/v1/videos/danmaku/${id}`,
+    danmakuEnabled: (id: string) => `/api/v1/videos/${id}/danmaku-enabled`,
   },
   shop: {
     categories: '/api/v1/mall/categories',

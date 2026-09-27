@@ -1,0 +1,172 @@
+import type { PageResult } from '@/api/types';
+import type { Podcast } from '@/api/podcast';
+
+/**
+ * Core 的 `PodcastStatuses` 有 Draft / Published / Hidden 三个常量，
+ * 但 `PodcastService.ValidateStatus` 只放行 Draft 与 Published，其余抛「播客状态无效。」，
+ * 专辑与单集的保存共用这条校验，所以创作界面只暴露这两个取值。
+ */
+export const PODCAST_STATUS = {
+  draft: 0,
+  published: 1,
+} as const;
+
+/** 字符串上限与 Core 的 StringLength 完全同口径，服务端文案是「字段超长」类校验错误。 */
+export const TITLE_MAX_LENGTH = 200;
+export const URL_MAX_LENGTH = 1024;
+/** 简介在服务端没有 StringLength，这里只按移动端输入体验设上限，不是服务端约束。 */
+export const DESCRIPTION_MAX_LENGTH = 2000;
+
+export interface PodcastStatusOption {
+  value: number;
+  label: string;
+  hint: string;
+}
+
+/**
+ * 状态选项文案按服务端真实副作用写：
+ * 列表与详情固定过滤 `Status == Published`，草稿只有作者本人能读到。
+ */
+export const PODCAST_STATUS_OPTIONS: PodcastStatusOption[] = [
+  { value: PODCAST_STATUS.draft, label: '草稿', hint: '只有你自己能打开，不出现在全站播客里' },
+  { value: PODCAST_STATUS.published, label: '已发布', hint: '所有人都能搜到、播放并订阅' },
+];
+
+/** 未分类在服务端就是 null，不能造一个假的分类 Id 顶上。 */
+export const NO_CATEGORY_ID = '';
+
+export function optionalText(value: string): string | undefined {
+  const trimmed = value.trim();
+
+  return trimmed ? trimmed : undefined;
+}
+
+/**
+ * 详情页与列表页跳编辑页时可以把已确认的状态带过来（专辑列表的数据源固定是已发布）。
+ * 带不过来就是未知：DTO 不回 status，未知时不能默认成草稿，否则一次编辑就把专辑下架了。
+ */
+export function parseStatusQuery(raw?: string): number | undefined {
+  if (raw === '0') {
+    return PODCAST_STATUS.draft;
+  }
+
+  return raw === '1' ? PODCAST_STATUS.published : undefined;
+}
+
+/** 返回给界面的错误文案，'' 表示通过；文案口径与服务端 UserFriendlyException 对齐。 */
+export function validatePodcastForm(form: {
+  title: string;
+  cover: string;
+  status?: number;
+}): string {
+  const title = form.title.trim();
+
+  if (!title) {
+    return '播客标题不能为空。';
+  }
+
+  if (title.length > TITLE_MAX_LENGTH) {
+    return `播客标题最多 ${TITLE_MAX_LENGTH} 字。`;
+  }
+
+  if (form.cover.trim().length > URL_MAX_LENGTH) {
+    return `封面地址最多 ${URL_MAX_LENGTH} 字。`;
+  }
+
+  if (form.status === undefined) {
+    return '请选择专辑状态。';
+  }
+
+  return '';
+}
+
+export function validateEpisodeForm(form: {
+  title: string;
+  audioUrl: string;
+  status?: number;
+}): string {
+  const title = form.title.trim();
+  const audioUrl = form.audioUrl.trim();
+
+  if (!title || !audioUrl) {
+    return '单集标题和音频地址不能为空。';
+  }
+
+  if (title.length > TITLE_MAX_LENGTH) {
+    return `单集标题最多 ${TITLE_MAX_LENGTH} 字。`;
+  }
+
+  if (audioUrl.length > URL_MAX_LENGTH) {
+    return `音频地址最多 ${URL_MAX_LENGTH} 字。`;
+  }
+
+  if (form.status === undefined) {
+    return '请选择单集状态。';
+  }
+
+  return '';
+}
+
+/** 播放器取不到时长时留 0，界面提示手填，绝不编一个值。 */
+export function toDurationSeconds(raw: unknown): number {
+  const seconds = typeof raw === 'string' ? Number(raw) : Number(raw);
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return 0;
+  }
+
+  return Math.round(seconds);
+}
+
+/** 排序是普通 int，服务端按 sort 倒序展示，这里只保证落库前是合法整数。 */
+export function toSortValue(raw: unknown): number {
+  const sort = typeof raw === 'string' ? Number(raw) : Number(raw);
+
+  return Number.isFinite(sort) ? Math.trunc(sort) : 0;
+}
+
+const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'opus', 'amr', 'mp4'];
+
+/** 只做提示用的宽松判定：文件名后缀不在常见音频格式里时提醒用户，不硬拦。 */
+export function isLikelyAudioFile(fileName: string): boolean {
+  const dotIndex = fileName.lastIndexOf('.');
+
+  if (dotIndex < 0) {
+    return false;
+  }
+
+  return AUDIO_EXTENSIONS.includes(fileName.slice(dotIndex + 1).toLowerCase());
+}
+
+/** 扫描要拉几页：够覆盖服务端匹配总数即可，最多 maxPages 页。 */
+export function scanPageCount(totalCount: number, pageSize: number, maxPages: number): number {
+  if (pageSize <= 0 || totalCount <= 0) {
+    return 1;
+  }
+
+  return Math.min(maxPages, Math.max(1, Math.ceil(totalCount / pageSize)));
+}
+
+/**
+ * 从按 UpdatedAt 倒序的分页结果里挑出我创建的专辑：
+ * 关键词是账号子串匹配，别人的专辑也会进来，只认服务端内联的 authorId；重复 Id 只保留先出现的一条。
+ */
+export function collectMyPodcasts(pages: Array<PageResult<Podcast>>, userId: string): Podcast[] {
+  if (!userId) {
+    return [];
+  }
+
+  const picked: Podcast[] = [];
+  const seen = new Set<string>();
+
+  pages.forEach((page) => {
+    page.items.forEach((podcast) => {
+      if (podcast.authorId === userId && !seen.has(podcast.id)) {
+        seen.add(podcast.id);
+        picked.push(podcast);
+      }
+    });
+  });
+
+  return picked;
+}

@@ -82,6 +82,10 @@
           <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
           <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggleLike" />
           <state-icon name="collect" :active="post.favorited" :count="favoriteCount" @tap="toggleFavorite" />
+          <view class="hui-action-more" hover-class="hui-press" @tap="openReport">
+            <view class="hui-glyph icon-gengduo" />
+            <text class="hui-action-more__text">更多</text>
+          </view>
         </view>
 
         <view v-if="inputFocused" class="composer">
@@ -111,12 +115,20 @@
         </view>
       </view>
     </state-block>
+
+    <report-sheet
+      :open="reportOpen"
+      :target-type="REPORT_TARGET_TYPE.space"
+      :target-id="postId"
+      :title="post?.content"
+      @close="reportOpen = false"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad, onReachBottom } from '@dcloudio/uni-app';
+import { onHide, onLoad, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app';
 import {
   addComment,
   deleteComment,
@@ -129,6 +141,16 @@ import {
   type SpacePostDetail,
 } from '@/api/space';
 import { ApiError } from '@/api/types';
+import { REPORT_TARGET_TYPE } from '@/api/report';
+import { RECOMMEND_CONTENT_TYPE, RECOMMEND_EVENT_TYPE } from '@/api/recommend';
+import { flushRecommendEvents, trackRecommendEvent } from '@/composables/use-recommend-events';
+import {
+  createDwellTracker,
+  pauseDwell,
+  startDwell,
+  takeDwellSeconds,
+} from '@/utils/recommend-events';
+import { canReport } from '@/utils/report';
 import { navigateBack, navigateTo } from '@/utils/navigate';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { timeAgo, toFileUrl } from '@/utils/format';
@@ -160,8 +182,11 @@ const inputFocused = ref(false);
 const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<SpaceComment | null>(null);
+const reportOpen = ref(false);
 /** 详情接口只给 `favorited` 不给收藏数，所以收藏数在用户点过一次之后才显示。 */
 const favoriteCount = ref<number>();
+/** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
+const dwell = createDwellTracker();
 
 /** 「是否本人」只用于界面入口，权限仍由服务端判定。 */
 function isMine(userId?: string): boolean {
@@ -192,6 +217,20 @@ const threads = computed<CommentThread[]>(() => {
 
 const replyLabel = computed(() => (replyTarget.value ? users.nameOf(replyTarget.value.userId) : ''));
 
+/** 举报入口只放在「更多」菜单里，不给每张卡片再铺按钮。 */
+function openReport(): void {
+  if (!canReport(postId.value) || !requireLogin()) {
+    return;
+  }
+
+  uni.showActionSheet({
+    itemList: ['举报该内容'],
+    success: () => {
+      reportOpen.value = true;
+    },
+  });
+}
+
 /** 详情内联了作者昵称头像，评论人仍按一次批量请求获取；已查过的 ID 由缓存拦下。 */
 function ensureUsers(): void {
   if (post.value) {
@@ -210,6 +249,12 @@ async function loadAll(): Promise<void> {
     post.value = await getPost(postId.value);
     await loadComments(true);
     state.value = 'ready';
+    startDwell(dwell, Date.now());
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.space,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.view,
+    });
   } catch (error) {
     // 内容不存在统一跳兜底页，页面内错误态留给网络、权限等其它异常。
     if (error instanceof ApiError && error.status === 404 && !post.value) {
@@ -266,6 +311,14 @@ async function toggleLike(): Promise<void> {
     const result = await requestLike(postId.value);
     post.value.liked = result.active;
     post.value.likeCount = result.count;
+    if (result.active) {
+      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+      trackRecommendEvent({
+        contentType: RECOMMEND_CONTENT_TYPE.space,
+        contentId: postId.value,
+        eventType: RECOMMEND_EVENT_TYPE.like,
+      });
+    }
   } catch (error) {
     toastError(error, '操作失败');
   }
@@ -280,6 +333,13 @@ async function toggleFavorite(): Promise<void> {
     const result = await requestFavorite(postId.value);
     post.value.favorited = result.active;
     favoriteCount.value = result.count;
+    if (result.active) {
+      trackRecommendEvent({
+        contentType: RECOMMEND_CONTENT_TYPE.space,
+        contentId: postId.value,
+        eventType: RECOMMEND_EVENT_TYPE.favorite,
+      });
+    }
     showToast(result.active ? '已收藏' : '已取消收藏', 'success');
   } catch (error) {
     toastError(error, '操作失败');
@@ -351,6 +411,11 @@ async function submitComment(): Promise<void> {
       createdAt: new Date().toISOString(),
     });
     ensureUsers();
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.space,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.comment,
+    });
   } catch (error) {
     toastError(error, '发送失败');
   } finally {
@@ -406,6 +471,31 @@ onLoad((options) => {
 
   postId.value = String(id);
   void loadAll();
+});
+
+/** 离页带走埋点队列；dwell 只在真正离开页面时结算一次，切后台不算读完。 */
+onShow(() => {
+  if (post.value) {
+    startDwell(dwell, Date.now());
+  }
+});
+
+onHide(() => {
+  pauseDwell(dwell, Date.now());
+  void flushRecommendEvents();
+});
+
+onUnload(() => {
+  const seconds = takeDwellSeconds(dwell, Date.now());
+  if (seconds >= 5) {
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.space,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.dwell,
+      value: seconds,
+    });
+  }
+  void flushRecommendEvents();
 });
 </script>
 

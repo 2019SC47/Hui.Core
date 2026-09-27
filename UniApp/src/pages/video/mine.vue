@@ -36,7 +36,15 @@
 
     <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="reload">
       <view class="list">
-        <video-card v-for="video in items" :key="video.id" :video="video" />
+        <!-- 本页只列自己的视频（服务端按登录人过滤），长按即管理入口，不用再逐行判权限 -->
+        <view
+          v-for="video in items"
+          :key="video.id"
+          class="list__row"
+          @longpress="manage(video)"
+        >
+          <video-card :video="video" />
+        </view>
         <view v-if="loadingMore" class="list__hint">加载中…</view>
         <view v-else-if="finished && items.length" class="list__hint">没有更多了</view>
       </view>
@@ -47,11 +55,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
-import { listMyVideos } from '@/api/video';
+import { deleteVideo, listMyVideos, type Video } from '@/api/video';
 import { usePagedList } from '@/composables/use-paged-list';
 import { useUsersStore } from '@/stores/users';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
-import { toastError } from '@/utils/ui';
+import { showConfirm, showToast, toastError } from '@/utils/ui';
 
 /** 状态页签：空串是「全部」档位，不发给服务端；Core 的 status 为 0 草稿 / 1 已发布 / 2 已下架。 */
 type StatusKey = '' | '0' | '1' | '2';
@@ -75,7 +83,7 @@ const keywordInput = ref('');
 const keyword = ref('');
 const statusKey = ref<StatusKey>('');
 
-const { items, state, errorText, loadingMore, finished, load, loadMore } = usePagedList(
+const { items, state, errorText, loadingMore, finished, load, loadMore, replaceItems } = usePagedList(
   (pageIndex, pageSize) =>
     listMyVideos({
       pageIndex,
@@ -110,6 +118,31 @@ function applySearch(): void {
 function clearKeyword(): void {
   keywordInput.value = '';
   applySearch();
+}
+
+/** 长按进管理菜单；服务端 DELETE /videos/{id} 只有作者成功（本页行天然是自己的）。 */
+function manage(video: Video): void {
+  uni.showActionSheet({
+    itemList: ['删除视频'],
+    success: () => {
+      void removeVideo(video);
+    },
+  });
+}
+
+/** 删除成功只摘掉这一行，不整页重拉。 */
+async function removeVideo(video: Video): Promise<void> {
+  if (!(await showConfirm(`删除「${video.title}」后评论、弹幕与播放数据一并清除，不可恢复。`, '删除视频'))) {
+    return;
+  }
+
+  try {
+    await deleteVideo(video.id);
+    replaceItems(items.value.filter((row) => row.id !== video.id));
+    showToast('已删除', 'success');
+  } catch (error) {
+    toastError(error, '删除失败');
+  }
 }
 
 /** 草稿箱跳转带 status=0，直接落到草稿页签。 */

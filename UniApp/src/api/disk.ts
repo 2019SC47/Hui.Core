@@ -1,6 +1,7 @@
 import { API_PATHS } from '@/config';
 import { del, get, post, put } from '@/utils/request';
 import { downloadFile, uploadFile } from '@/utils/upload';
+import type { PageResult } from '@/api/types';
 
 /** 与服务端 DiskEntryTypes 对应：只有目录和文件两种条目。 */
 export const DISK_ENTRY_TYPE = {
@@ -55,16 +56,24 @@ export interface DiskShare {
   createdAt: string;
 }
 
-export function listEntries(parentId?: string): Promise<DiskEntry[]> {
-  return get<DiskEntry[]>(API_PATHS.disk.entries, parentId ? { parentId } : undefined);
-}
+/**
+ * 网盘主列表分页（GET entries/page）。服务端对未加载目录整体按
+ * 「目录优先 + 名称」排序（CloudDiskService.GetListPageAsync），客户端不再二次排序，
+ * 避免给出「全量已排好」的错觉。未选的 parentId / keyword 必须省略而不是传空串，
+ * Core 对 `Guid?` 空串绑定不可靠，空串关键字也会被当成有效过滤值。
+ */
+export function pageEntries(
+  pageIndex: number,
+  pageSize: number,
+  query?: { parentId?: string; keyword?: string }
+): Promise<PageResult<DiskEntry>> {
+  const keyword = query?.keyword?.trim();
 
-/** 服务端按 entryType 字母序返回，file 会排在 folder 前面，展示层需要自己把目录置顶。 */
-export function sortFoldersFirst(entries: DiskEntry[]): DiskEntry[] {
-  return [...entries].sort((current, next) => {
-    const folderGap = Number(next.entryType === DISK_ENTRY_TYPE.folder) - Number(current.entryType === DISK_ENTRY_TYPE.folder);
-
-    return folderGap !== 0 ? folderGap : current.name.localeCompare(next.name, 'zh-Hans-CN');
+  return get<PageResult<DiskEntry>>(API_PATHS.disk.entriesPage, {
+    pageIndex,
+    pageSize,
+    parentId: query?.parentId || undefined,
+    keyword: keyword || undefined,
   });
 }
 
@@ -98,6 +107,7 @@ export function downloadEntry(entry: DiskEntry): Promise<string> {
   return downloadFile(entry.contentUrl ?? API_PATHS.disk.fileContent(entry.id));
 }
 
+/** 回收站服务端只下发「回收根」条目且没有分页契约，维持整表加载；主目录分页不迁移它。 */
 export function listRecycleBin(): Promise<DiskEntry[]> {
   return get<DiskEntry[]>(API_PATHS.disk.recycleBin);
 }

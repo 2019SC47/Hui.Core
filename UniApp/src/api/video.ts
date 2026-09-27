@@ -1,10 +1,10 @@
 import { API_PATHS } from '@/config';
-import { del, get, post } from '@/utils/request';
+import { del, get, post, put } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
 /**
  * 对齐 Core/modules/Video 用户端 Controller（/api/v1/videos）；
- * save（创作）、danmaku-enabled、弹幕删除、评论置顶属于管理 / 创作能力，UniApp 本轮不消费。
+ * save（创作投稿）仍走 H5 创作端，UniApp 不消费。
  */
 
 /** 状态三值：0 草稿、1 已发布、2 已下架；列表只出已发布，详情额外放行作者本人的非发布稿。 */
@@ -211,6 +211,29 @@ export function addVideoComment(
 /** 只能删自己的评论，服务端连带删除其下回复。 */
 export function deleteVideoComment(id: string): Promise<void> {
   return del<void>(API_PATHS.video.comment(id));
+}
+
+/** 删除自己的视频，服务端连带清评论 / 弹幕 / 点赞收藏 / 播放进度与推荐条目；成功 204 空体。 */
+export function deleteVideo(id: string): Promise<void> {
+  return del<void>(API_PATHS.video.detail(id));
+}
+
+/**
+ * 评论置顶是开关不是排名：核心路由为 PUT /api/v1/videos/comments/{id}/top（无视频段），
+ * 取消置顶就是再发一次 isTop: false；只有视频作者可调用，成功 204。
+ */
+export function setVideoCommentTop(commentId: string, isTop: boolean): Promise<void> {
+  return put<void>(API_PATHS.video.commentTop(commentId), { isTop });
+}
+
+/** 只能删自己的弹幕（服务端按弹幕行归属校验），成功 204，服务端同时把 danmakuCount -1。 */
+export function deleteDanmaku(danmakuId: string): Promise<void> {
+  return del<void>(API_PATHS.video.danmakuItem(danmakuId));
+}
+
+/** 视频作者的弹幕总开关，非作者服务端 403；成功 204，本地同步 danmakuEnabled 即可。 */
+export function setDanmakuEnabled(id: string, enabled: boolean): Promise<void> {
+  return put<void>(API_PATHS.video.danmakuEnabled(id), { enabled });
 }
 
 export function toggleVideoCommentLike(id: string): Promise<VideoToggleResult> {

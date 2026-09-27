@@ -10,6 +10,7 @@ import { useChatHub } from '@/composables/useChatHub';
 import type { ChatRoomDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
 import { byIndexName, indexKey } from '@/utils/pinyin';
+import { messagePreview } from '@/utils/chat';
 
 const router = useRouter();
 const activeTab = ref(0);
@@ -199,7 +200,7 @@ onBeforeUnmount(() => {
           <span v-else class="chat-avatar">{{ sessionName(session).slice(0, 1) }}</span>
           <span class="chat-main">
             <span class="chat-name">{{ sessionName(session) }}</span>
-            <span class="chat-preview">{{ session.lastMessage?.content || '暂无消息' }}</span>
+            <span class="chat-preview">{{ messagePreview(session.lastMessage) || '暂无消息' }}</span>
           </span>
           <span class="chat-side">
             <van-badge v-if="session.unreadCount" :content="session.unreadCount" max="99" />

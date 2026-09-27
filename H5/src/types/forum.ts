@@ -11,6 +11,10 @@ export interface ForumBoardDto {
   sort: number;
   topicCount: number;
   replyCount: number;
+  todayPostCount: number;
+  lastReplyAt: string | null;
+  /** 登录且 Core 带 viewer 时下发订阅态；匿名访问为 null，客户端不能当成未订阅写死 */
+  subscribed: boolean | null;
 }
 
 export interface ForumBoardTreeDto extends ForumBoardDto {
@@ -31,6 +35,8 @@ export interface ForumTopicQueryInput {
 export interface ForumTopicDto {
   id: string;
   boardId: string;
+  /** Core 分页后批量回填的版块名 */
+  boardName: string;
   authorId: string;
   /** Core 在分页后批量回填，列表与详情都直接可渲染 */
   authorName: string | null;
@@ -77,4 +83,9 @@ export interface AddForumReplyInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+}
+
+/** GET /v1/forum/favorites 的条目：主题摘要 + 收藏发生时间（Core ForumFavoriteDto） */
+export interface ForumFavoriteDto extends ForumTopicDto {
+  favoriteAt: string;
 }

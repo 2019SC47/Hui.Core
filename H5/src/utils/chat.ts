@@ -1,10 +1,12 @@
-import type { ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
 
 /**
  * 与 Core 保持一致的 Chat 常量与纯逻辑。数值来源：
  * - 撤回窗口 `ChatLimits.MessageRecallMinutes = 2`（Domain.Shared/ChatMessageTypes.cs:15）
  * - 群名 / 群头像校验 `ChatService.UpdateGroupAsync`（ChatService.cs:198-211）
  * - 语音必须有正整数秒 `ChatService.ValidateMessage`（ChatService.cs:847）
+ * - 群昵称上限与空白归一 `ChatService.UpdateMyNicknameAsync`（ChatService.cs:409-424）
+ * - 群规模上限 200 人 `ChatService.AddMembersAsync`（ChatService.cs:328-331）
  */
 
 /** 本地只用来决定「要不要给出撤回入口」，超时的最终判定交给服务端文案，避免设备时钟偏差造成两套行为 */
@@ -16,6 +18,12 @@ export const MAX_VOICE_SECONDS = 60;
 export const GROUP_NAME_MAX = 100;
 
 export const GROUP_AVATAR_MAX = 500;
+
+/** Core 对群昵称的硬上限（ChatService.cs:412），文案与服务端逐字一致 */
+export const GROUP_NICKNAME_MAX = 100;
+
+/** AddMembersAsync 的规模上限（ChatService.cs:328），客户端只用来提示剩余名额，最终判定仍在服务端 */
+export const GROUP_MEMBER_LIMIT = 200;
 
 /** 语音附件的容器候选：MediaRecorder 没有跨浏览器默认值，按顺序取第一个被支持的能力 */
 export const VOICE_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
@@ -118,4 +126,78 @@ export function groupInfoError(name: string, avatar?: string | null): string {
     return `群头像地址最多 ${GROUP_AVATAR_MAX} 个字符。`;
   }
   return '';
+}
+
+/**
+ * 能否管理成员（邀请 / 移除）。口径来自 Core：`AddMembersAsync` / `RemoveMemberAsync`
+ * 只排除 `Type == private`，再走 `EnsureOwnerAsync` 比对 OwnerId（ChatService.cs:320-324、377-381）。
+ * 因此聊天室的所有者同样可管理，判定不能写成 `type === 'group'`。
+ */
+export function canManageMembers(
+  session: Pick<ChatSessionDto, 'type' | 'ownerId'> | null | undefined,
+  currentUserId: string,
+): boolean {
+  return !!session && session.type !== 'private' && !!currentUserId && session.ownerId === currentUserId;
+}
+
+/**
+ * 某成员能否被当前用户移出。群主本人不进移除入口：Core 直接拒绝「不能移除群主/聊天室创建人。」
+ * （ChatService.cs:382-385），入口提前收敛比让用户吃到一次失败请求好。
+ * `role === 'owner'` 与 `userId === ownerId` 两个条件都保留，兼容服务端写入成员角色的历史差异。
+ */
+export function canRemoveMember(
+  member: Pick<ChatMemberDto, 'userId' | 'role'>,
+  session: Pick<ChatSessionDto, 'ownerId'> | null | undefined,
+  manageable: boolean,
+): boolean {
+  if (!manageable) {
+    return false;
+  }
+  return member.role !== 'owner' && member.userId !== session?.ownerId;
+}
+
+/**
+ * 退出入口是否出现：私聊不支持退出，所有者必须先转移所有者，而 Core 没有转移所有者的端点，
+ * 所以群主不给退群入口（ChatService.cs:696-703），也不伪造「转让群主」按钮。
+ */
+export function canLeaveSession(
+  session: Pick<ChatSessionDto, 'type' | 'ownerId'> | null | undefined,
+  currentUserId: string,
+): boolean {
+  return !!session && session.type !== 'private' && !!currentUserId && session.ownerId !== currentUserId;
+}
+
+/** 群昵称校验：只对齐 Core 的长度规则，空串合法（服务端把空白归一成 null 即清除昵称） */
+export function groupNicknameError(nickname: string): string {
+  return nickname.trim().length > GROUP_NICKNAME_MAX ? `群昵称最多 ${GROUP_NICKNAME_MAX} 个字符。` : '';
+}
+
+/**
+ * 待邀请的联系人集合：去掉已经在群里的和自己。
+ * 服务端也会做同样的过滤（ChatService.cs:326、342-347），这里先过滤是为了列表不出现必然无效的候选，
+ * 而不是让用户勾完再收到「新增 0 人」。
+ */
+export function inviteCandidates<T extends { userId: string }>(
+  friends: readonly T[],
+  memberUserIds: readonly string[],
+  currentUserId: string,
+): T[] {
+  const inside = new Set(memberUserIds);
+  return friends.filter((friend) => friend.userId !== currentUserId && !inside.has(friend.userId));
+}
+
+/**
+ * 邀请结果文案：接口返回的是实际新增人数，已在群里的人不计数，
+ * 所以不能写成「已邀请 N 人」以外的成功保证，0 人要说清楚是没加进去而不是请求失败。
+ */
+export function inviteResultText(added: number, selected: number): string {
+  if (added <= 0) {
+    return '所选联系人已在群内，未新增成员';
+  }
+  return added === selected ? `已邀请 ${added} 人加入` : `已邀请 ${added} 人加入，${selected - added} 人已在群内`;
+}
+
+/** 成员写操作后的统一提示：踢人/退群等成功文案集中在这里，视图只决定何时调用 */
+export function removedMemberText(name: string): string {
+  return `${name || '该成员'} 已移出群聊`;
 }

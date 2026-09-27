@@ -195,4 +195,24 @@ page {
     border-bottom: none;
   }
 }
+
+/* 详情页底部操作栏的「更多」入口：竖排图标 + 文字，与 state-icon 同一视觉重量 */
+.hui-action-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: $hui-tap-height;
+  min-height: $hui-tap-height;
+  padding: 0 $hui-spacing-xs;
+  color: $hui-text-color-secondary;
+
+  &__text {
+    margin-top: 2rpx;
+    font-size: $hui-font-size-xs;
+    line-height: 1.2;
+    color: $hui-text-color-secondary;
+  }
+}
 </style>

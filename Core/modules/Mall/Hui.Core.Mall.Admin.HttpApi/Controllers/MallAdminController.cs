@@ -37,6 +37,45 @@ public class MallAdminController(MallAdminService service) : AbpControllerBase
         return NoContent();
     }
 
+    [HttpGet("countries")]
+    public Task<List<MallCountryDto>> GetCountriesAsync() => service.GetCountriesAsync();
+
+    [HttpPost("countries/save")]
+    public Task<Guid> SaveCountryAsync(SaveMallCountryInput input) => service.SaveCountryAsync(input);
+
+    [HttpDelete("countries/{id:guid}")]
+    public async Task<IActionResult> DeleteCountryAsync(Guid id)
+    {
+        await service.DeleteCountryAsync(id);
+        return NoContent();
+    }
+
+    [HttpGet("regions")]
+    public Task<List<MallRegionDto>> GetRegionsAsync([FromQuery] Guid? countryId) => service.GetRegionsAsync(countryId);
+
+    [HttpPost("regions/save")]
+    public Task<Guid> SaveRegionAsync(SaveMallRegionInput input) => service.SaveRegionAsync(input);
+
+    [HttpDelete("regions/{id:guid}")]
+    public async Task<IActionResult> DeleteRegionAsync(Guid id)
+    {
+        await service.DeleteRegionAsync(id);
+        return NoContent();
+    }
+
+    [HttpGet("delivery-companies")]
+    public Task<List<MallDeliveryCompanyDto>> GetDeliveryCompaniesAsync() => service.GetDeliveryCompaniesAsync();
+
+    [HttpPost("delivery-companies/save")]
+    public Task<Guid> SaveDeliveryCompanyAsync(SaveMallDeliveryCompanyInput input) => service.SaveDeliveryCompanyAsync(input);
+
+    [HttpDelete("delivery-companies/{id:guid}")]
+    public async Task<IActionResult> DeleteDeliveryCompanyAsync(Guid id)
+    {
+        await service.DeleteDeliveryCompanyAsync(id);
+        return NoContent();
+    }
+
     [HttpGet("products")]
     public Task<PageResult<MallProductDto>> GetProductsAsync([FromQuery] MallProductAdminQuery input) => service.GetProductsAsync(input);
 

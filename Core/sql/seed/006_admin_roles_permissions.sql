@@ -78,20 +78,23 @@ select r.id, p.perm_code, now()
 on conflict do nothing;
 
 -- 补齐 ExtJS 当前已落地但原菜单脚本尚未覆盖的管理入口。
-insert into sys_menu(id, parent_id, system_code, code, name, route, component, icon, sort, visible, enabled, created_at)
+-- 058 起 business_system_code 已为必填；历史 seed 也要保持新库可直接执行。
+insert into sys_menu(id, parent_id, system_code, business_system_code, code, permission_code, name, route, component, icon, sort, visible, enabled, created_at)
 values
-(md5('aster.seed.menu.content.chat')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'content.chat', '聊天治理', 'content/chat', 'content/Chat', 'x-fa fa-comment-dots', 45, true, true, now()),
-(md5('aster.seed.menu.content.video')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'content.video', '视频管理', 'content/video', 'content/Video', 'x-fa fa-video', 50, true, true, now()),
-(md5('aster.seed.menu.content.podcast')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'content.podcast', '播客管理', 'content/podcast', 'content/Podcast', 'x-fa fa-podcast', 60, true, true, now()),
-(md5('aster.seed.menu.member.root')::uuid, null, 'extjs', 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 30, true, true, now()),
-(md5('aster.seed.menu.member.manage')::uuid, md5('aster.seed.menu.member.root')::uuid, 'extjs', 'member.manage', '会员管理', 'member/manage', 'member/Manage', 'x-fa fa-crown', 10, true, true, now()),
-(md5('aster.seed.menu.system.config')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 60, true, true, now()),
-(md5('aster.seed.menu.system.security')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.security', '安全与日志', 'sys/security', 'sys/Security', 'x-fa fa-shield-alt', 70, true, true, now()),
-(md5('aster.seed.menu.system.notification')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 80, true, true, now()),
-(md5('aster.seed.menu.system.job')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.job', '任务调度', 'sys/job', 'sys/Job', 'x-fa fa-clock', 90, true, true, now()),
-(md5('aster.seed.menu.system.storage')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'system.storage', '存储管理', 'sys/storage', 'sys/Storage', 'x-fa fa-hdd', 100, true, true, now())
+(md5('aster.seed.menu.content.chat')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'community', 'content.chat', 'content.chat', '聊天治理', 'content/chat', 'content/Chat', 'x-fa fa-comment-dots', 45, true, true, now()),
+(md5('aster.seed.menu.content.video')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'community', 'content.video', 'content.video', '视频管理', 'content/video', 'content/Video', 'x-fa fa-video', 50, true, true, now()),
+(md5('aster.seed.menu.content.podcast')::uuid, '0199a2d0-0000-7000-8000-000000000010', 'extjs', 'community', 'content.podcast', 'content.podcast', '播客管理', 'content/podcast', 'content/Podcast', 'x-fa fa-podcast', 60, true, true, now()),
+(md5('aster.seed.menu.member.root')::uuid, null, 'extjs', 'community', 'member', 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 30, true, true, now()),
+(md5('aster.seed.menu.member.manage')::uuid, md5('aster.seed.menu.member.root')::uuid, 'extjs', 'community', 'member.manage', 'member.manage', '会员管理', 'member/manage', 'member/Manage', 'x-fa fa-crown', 10, true, true, now()),
+(md5('aster.seed.menu.system.config')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'platform', 'system.config', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 60, true, true, now()),
+(md5('aster.seed.menu.system.security')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'platform', 'system.security', 'system.security', '安全与日志', 'sys/security', 'sys/Security', 'x-fa fa-shield-alt', 70, true, true, now()),
+(md5('aster.seed.menu.system.notification')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'platform', 'system.notification', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 80, true, true, now()),
+(md5('aster.seed.menu.system.job')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'platform', 'system.job', 'system.job', '任务调度', 'sys/job', 'sys/Job', 'x-fa fa-clock', 90, true, true, now()),
+(md5('aster.seed.menu.system.storage')::uuid, '0199a2d0-0000-7000-8000-000000000001', 'extjs', 'platform', 'system.storage', 'system.storage', '存储管理', 'sys/storage', 'sys/Storage', 'x-fa fa-hdd', 100, true, true, now())
 on conflict (system_code, code) do update
-set name = excluded.name,
+set business_system_code = excluded.business_system_code,
+    permission_code = excluded.permission_code,
+    name = excluded.name,
     route = excluded.route,
     component = excluded.component,
     icon = excluded.icon,

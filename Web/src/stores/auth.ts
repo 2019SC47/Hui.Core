@@ -2,6 +2,12 @@ import { defineStore } from 'pinia';
 
 import * as authApi from '@/api/modules/auth';
 import type { TokenDto } from '@/api/modules/auth';
+import { getProfile } from '@/api/modules/user';
+import { getMemberProfile } from '@/api/modules/member';
+import { getFollowStats } from '@/api/modules/social';
+import type { UserProfileDto } from '@/types/user';
+import type { MemberProfileDto } from '@/types/member';
+import { DEFAULT_AVATAR } from '@/constants/avatar';
 
 // 资源前缀对齐 Core 最新约定（aster），见 agents交流/20260925-123027
 const TOKEN_KEY = 'aster:token';
@@ -9,6 +15,8 @@ const REFRESH_TOKEN_KEY = 'aster:refresh-token';
 const REFRESH_EXPIRES_AT_KEY = 'aster:refresh-expires-at';
 const USER_ID_KEY = 'aster:user-id';
 const ACCOUNT_KEY = 'aster:account';
+const AVATAR_KEY = 'aster:avatar';
+const NICKNAME_KEY = 'aster:nickname';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -17,9 +25,30 @@ export const useAuthStore = defineStore('auth', {
     refreshTokenExpiresAt: localStorage.getItem(REFRESH_EXPIRES_AT_KEY) ?? '',
     userId: localStorage.getItem(USER_ID_KEY) ?? '',
     account: localStorage.getItem(ACCOUNT_KEY) ?? '',
+    avatar: localStorage.getItem(AVATAR_KEY) ?? '',
+    nickname: localStorage.getItem(NICKNAME_KEY) ?? '',
+    profile: null as UserProfileDto | null,
+    member: null as MemberProfileDto | null,
+    growthLevel: 1,
+    isVip: false,
+    vipType: '',
+    followingCount: 0,
+    followerCount: 0,
+    dynamicCount: 0,
+    coins: 0,
+    bCoins: 0,
   }),
   getters: {
     isLogin: (state) => state.token !== '',
+    displayAvatar: (state) => {
+      if (state.avatar) {
+        return state.avatar;
+      }
+      return DEFAULT_AVATAR;
+    },
+    displayName: (state) => {
+      return state.nickname || state.profile?.nickname || state.profile?.name || state.account || 'PEMS用户';
+    },
   },
   actions: {
     async login(account: string, password: string) {
@@ -27,9 +56,8 @@ export const useAuthStore = defineStore('auth', {
       this.applyToken(token);
       this.account = account;
       localStorage.setItem(ACCOUNT_KEY, account);
+      await this.fetchUserInfo();
     },
-    /** 用当前 Refresh Token 换新 Token 并持久化，失败返回 false（旧 Token 已被 Core 轮换作废） */
-    /** Core 注册成功直接返回 TokenDto，无需再调一次登录 */
     async register(loginName: string, password: string, nickname: string) {
       const token = await authApi.register({
         loginName,
@@ -38,7 +66,12 @@ export const useAuthStore = defineStore('auth', {
       });
       this.applyToken(token);
       this.account = loginName;
+      if (nickname.trim()) {
+        this.nickname = nickname.trim();
+        localStorage.setItem(NICKNAME_KEY, this.nickname);
+      }
       localStorage.setItem(ACCOUNT_KEY, loginName);
+      await this.fetchUserInfo();
     },
     async refreshTokens(): Promise<boolean> {
       if (!this.refreshToken) {
@@ -62,6 +95,57 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(REFRESH_EXPIRES_AT_KEY, token.refreshTokenExpiresAt);
       localStorage.setItem(USER_ID_KEY, token.userId);
     },
+    async fetchUserInfo() {
+      if (!this.isLogin) return;
+      try {
+        const profile = await getProfile();
+        this.profile = profile;
+        if (profile.avatar) {
+          this.avatar = profile.avatar;
+          localStorage.setItem(AVATAR_KEY, profile.avatar);
+        }
+        if (profile.nickname || profile.name) {
+          this.nickname = profile.nickname || profile.name || '';
+          localStorage.setItem(NICKNAME_KEY, this.nickname);
+        }
+        if (profile.account) {
+          this.account = profile.account;
+          localStorage.setItem(ACCOUNT_KEY, profile.account);
+        }
+      } catch (err) {
+        console.warn('获取用户资料失败:', err);
+      }
+
+      try {
+        const member = await getMemberProfile();
+        this.member = member;
+        if (member) {
+          this.growthLevel = member.growthLevel || 1;
+          this.isVip = !!member.isSuper;
+          this.vipType = this.isVip ? '年度超大会员' : '正式会员';
+        }
+      } catch {
+        // 会员资料非核心
+      }
+
+      try {
+        if (this.userId) {
+          const stats = await getFollowStats(this.userId);
+          this.followingCount = stats.followingCount ?? 0;
+          this.followerCount = stats.followerCount ?? 0;
+        }
+      } catch {
+        // 社交统计非核心
+      }
+
+      try {
+        const { getMineVideos } = await import('@/api/modules/video');
+        const videosRes = await getMineVideos({ pageIndex: 1, pageSize: 1 });
+        this.dynamicCount = videosRes.totalCount ?? 0;
+      } catch {
+        // 投稿数量非核心
+      }
+    },
     async logout() {
       const refreshToken = this.refreshToken;
       try {
@@ -78,11 +162,25 @@ export const useAuthStore = defineStore('auth', {
       this.refreshTokenExpiresAt = '';
       this.userId = '';
       this.account = '';
+      this.avatar = '';
+      this.nickname = '';
+      this.profile = null;
+      this.member = null;
+      this.growthLevel = 1;
+      this.isVip = false;
+      this.vipType = '';
+      this.followingCount = 0;
+      this.followerCount = 0;
+      this.dynamicCount = 0;
+      this.coins = 0;
+      this.bCoins = 0;
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);
       localStorage.removeItem(REFRESH_EXPIRES_AT_KEY);
       localStorage.removeItem(USER_ID_KEY);
       localStorage.removeItem(ACCOUNT_KEY);
+      localStorage.removeItem(AVATAR_KEY);
+      localStorage.removeItem(NICKNAME_KEY);
     },
   },
 });

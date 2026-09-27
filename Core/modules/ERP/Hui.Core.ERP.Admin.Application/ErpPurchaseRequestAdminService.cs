@@ -1,0 +1,111 @@
+using Hui.Core.ERP.Entities;
+using Hui.Core.Identifiers;
+using Hui.Core.Paging;
+using Hui.Core.System.Entities;
+using Hui.Core.UnitOfWork;
+using SqlSugar;
+using Volo.Abp;
+using Volo.Abp.DependencyInjection;
+
+namespace Hui.Core.ERP.Admin;
+
+public sealed class ErpPurchaseRequestAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+{
+    public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        var status = input.Status?.Trim().ToUpperInvariant();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpPurchaseRequest>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(!string.IsNullOrEmpty(keyword), x => x.RequestNo.Contains(keyword!))
+            .WhereIF(!string.IsNullOrEmpty(status), x => x.Status == status)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new ErpDocumentListDto { Id = x.Id, DocumentNo = x.RequestNo,
+                Status = x.Status, ProjectId = x.ProjectId, CreatedAt = x.CreatedAt, Revision = x.Revision })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpDocumentListDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<ErpPurchaseRequestDetailDto?> GetAsync(Guid orgId, Guid id)
+    {
+        var header = await db.Queryable<ErpPurchaseRequest>().Where(x => x.OrgId == orgId && x.Id == id).FirstAsync();
+        if (header == null) return null;
+        var items = await db.Queryable<ErpPurchaseRequestItem>().Where(x => x.RequestId == id)
+            .OrderBy(x => x.LineNo)
+            .Select(x => new ErpPurchaseRequestItemDto { Id = x.Id, LineNo = x.LineNo,
+                MaterialId = x.MaterialId, MaterialName = x.MaterialName, Specification = x.Specification,
+                UomId = x.UomId, Quantity = x.Quantity, RequiredDate = x.RequiredDate, Remark = x.Remark })
+            .ToListAsync();
+        return new ErpPurchaseRequestDetailDto { Id = id, RequestNo = header.RequestNo,
+            ProjectId = header.ProjectId, ApplicantUserId = header.ApplicantUserId,
+            DepartmentId = header.DepartmentId, RequestDate = header.RequestDate,
+            Reason = header.Reason, Status = header.Status, Revision = header.Revision, Items = items };
+    }
+
+    public async Task<Guid> SaveAsync(Guid orgId, Guid userId, SaveErpPurchaseRequestInput input)
+    {
+        if (input.Items.Count == 0 || input.Items.Any(x => x.Quantity <= 0 || x.RequiredDate == default))
+            throw new UserFriendlyException("请购明细必须填写物料、正数数量和需求日期。");
+        if (string.IsNullOrWhiteSpace(input.Reason)) throw new UserFriendlyException("请购原因不能为空。");
+        if (input.ProjectId.HasValue && !await db.Queryable<ErpProject>()
+                .AnyAsync(x => x.OrgId == orgId && x.Id == input.ProjectId.Value && x.Enabled))
+            throw new UserFriendlyException("项目不在当前组织或已停用。");
+        if (input.DepartmentId.HasValue && !await db.Queryable<SDepartment>()
+                .AnyAsync(x => x.OrgId == orgId && x.Id == input.DepartmentId.Value && x.Enabled))
+            throw new UserFriendlyException("部门不在当前组织或已停用。");
+        var materialIds = input.Items.Select(x => x.MaterialId).Distinct().ToList();
+        var materials = await db.Queryable<ErpMaterial>()
+            .Where(x => x.OrgId == orgId && x.Enabled && materialIds.Contains(x.Id)).ToListAsync();
+        if (materials.Count != materialIds.Count) throw new UserFriendlyException("请购物料不在当前组织或已停用。");
+        var materialMap = materials.ToDictionary(x => x.Id);
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        var items = input.Items.Select((item, index) =>
+        {
+            var material = materialMap[item.MaterialId];
+            return new ErpPurchaseRequestItem { Id = IdGenerator.New(), RequestId = id,
+                LineNo = index + 1, MaterialId = material.Id, MaterialName = material.Name,
+                Specification = material.Specification, UomId = material.BaseUomId,
+                Quantity = item.Quantity, RequiredDate = item.RequiredDate.Date,
+                Remark = string.IsNullOrWhiteSpace(item.Remark) ? null : item.Remark.Trim() };
+        }).ToList();
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            if (input.Id.HasValue)
+            {
+                if (!input.Revision.HasValue) throw new UserFriendlyException("修改请购单需要 revision。");
+                var changed = await db.Updateable<ErpPurchaseRequest>()
+                    .SetColumns(x => new ErpPurchaseRequest { ProjectId = input.ProjectId,
+                        DepartmentId = input.DepartmentId, Reason = input.Reason.Trim(),
+                        Revision = x.Revision + 1, UpdatedAt = now })
+                    .Where(x => x.Id == id && x.OrgId == orgId && x.Status == "DRAFT" && x.Revision == input.Revision.Value)
+                    .ExecuteCommandAsync();
+                if (changed == 0) throw new UserFriendlyException("请购单不存在、已提交或已被其他人修改。");
+                if (await db.Queryable<ErpDocumentRelation>()
+                        .AnyAsync(x => x.OrgId == orgId && x.SourceDocumentId == id && x.VoidedAt == null))
+                    throw new UserFriendlyException("请购单已有下游来源分配，不能改写明细。");
+                await db.Deleteable<ErpPurchaseRequestItem>().Where(x => x.RequestId == id).ExecuteCommandAsync();
+            }
+            else
+            {
+                var header = new ErpPurchaseRequest { Id = id, OrgId = orgId,
+                    RequestNo = $"PR{now:yyyyMMdd}{id.ToString("N")[16..]}", ProjectId = input.ProjectId,
+                    ApplicantUserId = userId, DepartmentId = input.DepartmentId,
+                    RequestDate = now.Date, Reason = input.Reason.Trim(), Status = "DRAFT",
+                    CreatedBy = userId, CreatedAt = now };
+                await db.Insertable(header).ExecuteCommandAsync();
+            }
+            await db.Insertable(items).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+}

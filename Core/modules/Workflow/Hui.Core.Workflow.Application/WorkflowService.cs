@@ -13,7 +13,8 @@ namespace Hui.Core.Workflow;
 public sealed class WorkflowService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    WorkflowGraphEngine graphEngine) : ITransientDependency
+    WorkflowGraphEngine graphEngine,
+    IEnumerable<IWorkflowBusinessHandler> businessHandlers) : IWorkflowService, ITransientDependency
 {
     public async Task<Guid> StartAsync(StartWorkflowInput input, Guid userId)
     {
@@ -29,6 +30,9 @@ public sealed class WorkflowService(
         var title = input.Title.Trim();
         if (string.IsNullOrWhiteSpace(bizType) || string.IsNullOrWhiteSpace(bizId) || string.IsNullOrWhiteSpace(title))
             throw new UserFriendlyException("业务类型、业务主键和标题不能为空。");
+        if (await db.Queryable<WorkflowInstance>().AnyAsync(x =>
+                x.BizType == bizType && x.BizId == bizId && x.Status == WorkflowInstanceStatuses.Running))
+            throw new UserFriendlyException("当前业务已经存在审批中的流程。");
 
         var priority = NormalizePriority(input.Priority);
         var step = graphEngine.FindFirstStep(model.PublishedGraphData, input.Variables);
@@ -61,6 +65,7 @@ public sealed class WorkflowService(
             await db.Insertable(instance).ExecuteCommandAsync();
             if (!step.Ended)
                 await db.Insertable(CreateTask(instance.Id, step, now)).ExecuteCommandAsync();
+            await NotifyBusinessStatusAsync(instance.Id, instance.BizType, instance.BizId, instance.Status, now, userId);
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -216,6 +221,13 @@ public sealed class WorkflowService(
                     })
                     .Where(x => x.Id == instance.Id)
                     .ExecuteCommandAsync();
+                await NotifyBusinessStatusAsync(
+                    instance.Id,
+                    instance.BizType,
+                    instance.BizId,
+                    WorkflowInstanceStatuses.Rejected,
+                    now,
+                    userId);
             }
             else
             {
@@ -235,6 +247,13 @@ public sealed class WorkflowService(
                         })
                         .Where(x => x.Id == instance.Id)
                         .ExecuteCommandAsync();
+                    await NotifyBusinessStatusAsync(
+                        instance.Id,
+                        instance.BizType,
+                        instance.BizId,
+                        WorkflowInstanceStatuses.Approved,
+                        now,
+                        userId);
                 }
                 else
                 {
@@ -250,6 +269,55 @@ public sealed class WorkflowService(
                 }
             }
 
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task CancelAsync(Guid instanceId, Guid userId, string? comment = null)
+    {
+        var instance = await db.Queryable<WorkflowInstance>()
+            .Where(x => x.Id == instanceId)
+            .FirstAsync();
+        if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
+            throw new UserFriendlyException("流程实例不存在或已结束。");
+        if (instance.StarterId != userId)
+            throw new UserFriendlyException("只能撤销自己发起的流程。");
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Updateable<WorkflowInstance>()
+                .SetColumns(x => new WorkflowInstance
+                {
+                    Status = WorkflowInstanceStatuses.Cancelled,
+                    CompletedAt = now
+                })
+                .Where(x => x.Id == instance.Id && x.Status == WorkflowInstanceStatuses.Running)
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowTask>()
+                .SetColumns(x => new WorkflowTask
+                {
+                    Status = WorkflowTaskStatuses.Completed,
+                    Action = "cancel",
+                    Comment = string.IsNullOrWhiteSpace(comment) ? "发起人撤销流程" : comment.Trim(),
+                    OperatorId = userId,
+                    HandledAt = now
+                })
+                .Where(x => x.InstanceId == instance.Id && x.Status == WorkflowTaskStatuses.Pending)
+                .ExecuteCommandAsync();
+            await NotifyBusinessStatusAsync(
+                instance.Id,
+                instance.BizType,
+                instance.BizId,
+                WorkflowInstanceStatuses.Cancelled,
+                now,
+                userId);
             await unitOfWork.CommitAsync();
         }
         catch
@@ -280,6 +348,28 @@ public sealed class WorkflowService(
             .Select(x => new { x.Id, x.Code })
             .ToListAsync();
         return roles.SelectMany(x => new[] { x.Id.ToString(), x.Code }).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private async Task NotifyBusinessStatusAsync(
+        Guid instanceId,
+        string bizType,
+        string bizId,
+        string status,
+        DateTime changedAt,
+        Guid? operatorUserId)
+    {
+        foreach (var handler in businessHandlers.Where(x => x.CanHandle(bizType)))
+        {
+            await handler.HandleStatusChangedAsync(new WorkflowBusinessStatusChangedContext
+            {
+                InstanceId = instanceId,
+                OperatorUserId = operatorUserId,
+                BizType = bizType,
+                BizId = bizId,
+                Status = status,
+                ChangedAt = changedAt
+            });
+        }
     }
 
     private async Task FillStarterInfoAsync(List<WorkflowTaskDto> items)

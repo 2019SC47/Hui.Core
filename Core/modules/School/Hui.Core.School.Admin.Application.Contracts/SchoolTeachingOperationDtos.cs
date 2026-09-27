@@ -1,0 +1,216 @@
+using System.ComponentModel.DataAnnotations;
+using Hui.Core.Paging;
+
+namespace Hui.Core.School.Admin;
+
+public sealed class SchoolClassSessionQuery : SchoolScopedAdminQuery
+{
+    public Guid? TermId { get; set; }
+    public Guid? TeachingClassId { get; set; }
+    public DateOnly? Date { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class SchoolAttendanceQuery : SchoolAdminQuery
+{
+    public Guid? SessionId { get; set; }
+    public Guid? StudentId { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class SchoolLeaveQuery : SchoolScopedAdminQuery
+{
+    public Guid? StudentId { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class SchoolExamQuery : SchoolScopedAdminQuery
+{
+    public Guid? TermId { get; set; }
+    public Guid? TeachingClassId { get; set; }
+    public string? ExamType { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class SchoolCourseGradeQuery : SchoolScopedAdminQuery
+{
+    public Guid? TermId { get; set; }
+    public Guid? TeachingClassId { get; set; }
+    public Guid? StudentId { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed class SchoolClassSessionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public Guid? ScheduleId { get; set; }
+    public DateOnly SessionDate { get; set; }
+    public Guid TeacherId { get; set; }
+    public Guid ClassroomId { get; set; }
+    public int StartSection { get; set; }
+    public int EndSection { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string SourceType { get; set; } = string.Empty;
+    public string? Topic { get; set; }
+}
+
+public sealed class SchoolAttendanceDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? Remark { get; set; }
+    public Guid? RecordedByTeacherId { get; set; }
+    public DateTime RecordedAt { get; set; }
+}
+
+public sealed class SchoolLeaveDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid StudentId { get; set; }
+    public string LeaveType { get; set; } = string.Empty;
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime AppliedAt { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+}
+
+public sealed class SchoolExamDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string ExamType { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public Guid? ClassroomId { get; set; }
+    public Guid? InvigilatorTeacherId { get; set; }
+    public decimal MaxScore { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+public sealed class SchoolCourseGradeDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public Guid StudentId { get; set; }
+    public decimal UsualScore { get; set; }
+    public decimal MidtermScore { get; set; }
+    public decimal FinalScore { get; set; }
+    public decimal TotalScore { get; set; }
+    public decimal? GradePoint { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? PublishedAt { get; set; }
+}
+
+public sealed class SaveSchoolClassSessionInput
+{
+    public Guid? Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public Guid? ScheduleId { get; set; }
+    public DateOnly SessionDate { get; set; }
+    public Guid TeacherId { get; set; }
+    public Guid ClassroomId { get; set; }
+    [Range(1, 30)] public int StartSection { get; set; }
+    [Range(1, 30)] public int EndSection { get; set; }
+    [Required, StringLength(20)] public string Status { get; set; } = "SCHEDULED";
+    [Required, StringLength(20)] public string SourceType { get; set; } = "MANUAL";
+    [StringLength(200)] public string? Topic { get; set; }
+}
+
+public sealed class GenerateSchoolClassSessionsInput
+{
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid? TeachingClassId { get; set; }
+}
+
+public sealed class SaveSchoolAttendanceInput
+{
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    [Required, StringLength(20)] public string Status { get; set; } = "NORMAL";
+    [StringLength(300)] public string? Remark { get; set; }
+    public Guid? RecordedByTeacherId { get; set; }
+}
+
+public sealed class SaveSchoolLeaveInput
+{
+    public Guid SchoolId { get; set; }
+    public Guid StudentId { get; set; }
+    [Required, StringLength(30)] public string LeaveType { get; set; } = "PERSONAL";
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    [Required, StringLength(1000)] public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class ReviewSchoolLeaveInput
+{
+    public Guid ReviewerTeacherId { get; set; }
+    public bool Approved { get; set; }
+    [StringLength(500)] public string? Comment { get; set; }
+}
+
+public sealed class SaveSchoolExamInput
+{
+    public Guid? Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    [Required, StringLength(150)] public string Name { get; set; } = string.Empty;
+    [Required, StringLength(30)] public string ExamType { get; set; } = "FINAL";
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public Guid? ClassroomId { get; set; }
+    public Guid? InvigilatorTeacherId { get; set; }
+    [Range(1, 1000)] public decimal MaxScore { get; set; } = 100;
+    [Required, StringLength(20)] public string Status { get; set; } = "DRAFT";
+}
+
+public sealed class SaveSchoolExamScoreInput
+{
+    public Guid ExamId { get; set; }
+    public Guid StudentId { get; set; }
+    [Range(0, 1000)] public decimal Score { get; set; }
+    [StringLength(300)] public string? Remark { get; set; }
+}
+
+public sealed class SaveSchoolGradeSchemeInput
+{
+    public Guid SchoolId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    [Range(0, 100)] public decimal UsualWeight { get; set; }
+    [Range(0, 100)] public decimal MidtermWeight { get; set; }
+    [Range(0, 100)] public decimal FinalWeight { get; set; }
+}
+
+public class SaveSchoolCourseGradeInput
+{
+    public Guid TeachingClassId { get; set; }
+    public Guid StudentId { get; set; }
+    [Range(0, 100)] public decimal UsualScore { get; set; }
+    [Range(0, 100)] public decimal MidtermScore { get; set; }
+    [Range(0, 100)] public decimal FinalScore { get; set; }
+    [Range(0, 20)] public decimal? GradePoint { get; set; }
+}
+
+public sealed class CorrectSchoolCourseGradeInput : SaveSchoolCourseGradeInput
+{
+    public Guid ChangedByTeacherId { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; } = string.Empty;
+}

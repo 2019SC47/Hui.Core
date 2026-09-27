@@ -7,6 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
+[IgnoreAntiforgeryToken]
 public class AuthController(AuthService authService, LoginLogService loginLogService) : AbpControllerBase
 {
     [AllowAnonymous]

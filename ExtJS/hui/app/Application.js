@@ -65,6 +65,13 @@ Ext.define('Hui.Application', {
         this.currentView = Ext.create('Hui.view.login.Login');
         this.shell.removeAll();
         this.shell.add(this.currentView);
+
+        // 地址栏里的路由要退回首页：下一个账号登录后按旧路由解析会落到"页面不存在"。
+        // 必须走真实 hash 变更而不是 history.replaceState——Ext.util.History 的当前 token 存在内存里，
+        // 只改地址栏不会同步，getToken() 仍返回旧路由
+        if (location.hash && location.hash !== '#/') {
+            location.hash = '#/';
+        }
     },
 
     onAppUpdate: function () {

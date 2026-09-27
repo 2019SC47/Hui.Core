@@ -26,6 +26,11 @@
     <ProjectReference Include="..\..\modules\Video\Hui.Core.Video.Admin.HttpApi\Hui.Core.Video.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Mall\Hui.Core.Mall.HttpApi\Hui.Core.Mall.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Mall\Hui.Core.Mall.Admin.HttpApi\Hui.Core.Mall.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\OA\Hui.Core.OA.HttpApi\Hui.Core.OA.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\OA\Hui.Core.OA.Admin.HttpApi\Hui.Core.OA.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\School\Hui.Core.School.HttpApi\Hui.Core.School.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\School\Hui.Core.School.Admin.HttpApi\Hui.Core.School.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\ERP\Hui.Core.ERP.Admin.HttpApi\Hui.Core.ERP.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.HttpApi\Hui.Core.Podcast.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.Admin.HttpApi\Hui.Core.Podcast.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Recommend\Hui.Core.Recommend.HttpApi\Hui.Core.Recommend.HttpApi.csproj" />
@@ -44,6 +49,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <Content Include="..\..\docs\开发进度\公共\社区角色头像\assets\**\*.*">
+      <Link>seed-assets\characters\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 </Project>
-

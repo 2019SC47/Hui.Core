@@ -53,3 +53,18 @@
 
 第一版售后不做部分 SKU、部分数量、换货、退货物流和运费责任。后续先做客户端页面，再根据真实交互决定是否继续扩展。
 
+## 2026-09-26 商城基础资料与接口收口
+
+- [x] 新增国家基础资料 `mall_country`，支持国家编码、名称、国际区号、排序和启停。
+- [x] 新增三级行政区划 `mall_region`，一张树表覆盖省/州 → 市 → 区县，不拆三张表。
+- [x] 新增物流公司 `mall_delivery_company`，支持编码、名称、官网、物流查询模板、排序和启停。
+- [x] 用户端新增 `GET /mall/countries`、`GET /mall/regions`、`GET /mall/delivery-companies`。
+- [x] 管理端新增国家、行政区划、物流公司查询 / 保存 / 删除接口。
+- [x] 收货地址支持 `countryId / provinceRegionId / cityRegionId / districtRegionId`，服务端校验三级父子关系并保存名称快照；旧客户端继续传省市区文本兼容。
+- [x] 发货支持 `deliveryCompanyId`，同时继续兼容直接传物流公司名称。
+- [x] SQL 为 `055_mall_base_data.sql`，已注册 DbInit；内置中国 / 美国 / 日本 / 韩国及顺丰、京东、中通、圆通、申通、韵达、EMS 基础数据。行政区划不在迁移脚本中硬塞全国数据，后续按需导入。
+- [x] Mall 用户端 HttpApi 针对性编译通过，0 warning / 0 error。
+- [ ] Mall 管理端 HttpApi 与 DbInit 本轮验证被当前 MCP NuGet `Value cannot be null. (Parameter 'path1')` 环境问题阻塞；源码已完成静态核对，待环境恢复后补一次编译与 `055` 单独落库。
+
+商城第一版后端接口至此基本收口。当前不继续增加币种、仓库、商户、支付渠道和运费模板等主数据；商城仍按单平台自营、单币种、SKU 库存模型运行。下一步优先由客户端消费现有接口，再根据真实页面缺口补最小能力。
+

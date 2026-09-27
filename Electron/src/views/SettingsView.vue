@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 
 import { normalizeApiOrigin } from '@/config/runtime';
-import { desktopPlatform, isDesktop, pickDirectory, showNotification } from '@/platform/desktop';
+import type { DesktopUpdateState } from '@shared/bridge';
+import {
+  checkForUpdates,
+  desktopPlatform,
+  installUpdate,
+  isDesktop,
+  onUpdateStateChanged,
+  pickDirectory,
+  showNotification,
+} from '@/platform/desktop';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
@@ -17,6 +26,8 @@ const chat = useChatStore();
 
 const apiOriginInput = ref(app.apiOrigin);
 const savingApiOrigin = ref(false);
+const updateState = ref<DesktopUpdateState>({ status: 'idle' });
+let disposeUpdateState: () => void = () => {};
 
 async function saveApiOrigin() {
   const normalized = normalizeApiOrigin(apiOriginInput.value);
@@ -54,18 +65,68 @@ async function testNotification() {
   ElMessage.success('已发送测试通知');
 }
 
-async function chooseDirectory() {
+/** 下载目录为空时每次下载都会弹保存对话框 */
+async function chooseDownloadDir() {
   const directory = await pickDirectory('选择默认下载目录');
-  if (directory) {
-    ElMessage.success(`已选择：${directory}`);
+  if (!directory) {
+    return;
+  }
+  await app.setDownloadDir(directory);
+  ElMessage.success(`下载目录已设为 ${directory}`);
+}
+
+async function clearDownloadDir() {
+  await app.setDownloadDir('');
+  ElMessage.success('已恢复为每次下载弹出保存对话框');
+}
+
+async function runUpdateCheck() {
+  const state = await checkForUpdates();
+  if (state) {
+    updateState.value = state;
   }
 }
+
+function runInstall() {
+  void installUpdate();
+}
+
+const updateText = computed(() => {
+  const state = updateState.value;
+  if (!state || state.status === 'idle') {
+    return '未检查';
+  }
+  if (state.status === 'checking') {
+    return '正在检查...';
+  }
+  if (state.status === 'available') {
+    return `发现新版本 ${state.version ?? ''}`;
+  }
+  if (state.status === 'downloading') {
+    return `下载中 ${state.percent ?? 0}%`;
+  }
+  if (state.status === 'downloaded') {
+    return '更新已下载，重启后生效';
+  }
+  if (state.status === 'latest') {
+    return '当前已是最新版本';
+  }
+  return state.message || '检查更新失败';
+});
 
 function handlePrimaryChange(value: string | null) {
   if (value) {
     void app.setPrimary(value);
   }
 }
+
+onMounted(() => {
+  disposeUpdateState = onUpdateStateChanged((state) => {
+    updateState.value = state;
+  });
+});
+
+onBeforeUnmount(() => disposeUpdateState());
 </script>
 
 <template>
@@ -161,8 +222,14 @@ function handlePrimaryChange(value: string | null) {
           </div>
         </div>
         <div class="row">
-          <span class="label">测试系统文件选择</span>
-          <el-button size="small" :disabled="!isDesktop" @click="chooseDirectory">选择目录</el-button>
+          <span class="label">默认下载目录</span>
+          <div class="field">
+            <span class="value ellipsis-1">{{ app.downloadDir || '未设置（每次询问）' }}</span>
+            <el-button size="small" :disabled="!isDesktop" @click="chooseDownloadDir">选择</el-button>
+            <el-button size="small" :disabled="!app.downloadDir" @click="clearDownloadDir">
+              清除
+            </el-button>
+          </div>
         </div>
         <p class="tip">
           {{ isDesktop ? '上述能力通过 IPC 白名单通道调用主进程。' : '浏览器调试模式下桌面能力不可用。' }}
@@ -224,7 +291,24 @@ function handlePrimaryChange(value: string | null) {
             {{ app.info ? (app.info.packaged ? ' · 打包版本' : ' · 开发版本') : '' }}
           </span>
         </div>
-        <p class="tip">交互与接口约定见 docs/开发路线-Electron.md 与 docs/UI设计规范.md。</p>
+        <div class="row">
+          <span class="label">检查更新</span>
+          <div class="field">
+            <span class="value">{{ updateText }}</span>
+            <el-button size="small" :disabled="!isDesktop" @click="runUpdateCheck">检查</el-button>
+            <el-button
+              v-if="updateState.status === 'available' || updateState.status === 'downloaded'"
+              size="small"
+              type="primary"
+              @click="runInstall"
+            >
+              {{ updateState.status === 'downloaded' ? '重启安装' : '下载更新' }}
+            </el-button>
+          </div>
+        </div>
+        <p class="tip">
+          更新走 electron-updater，仅打包版本生效。交互与接口约定见 docs/开发路线-Electron.md 与 docs/UI设计规范.md。
+        </p>
       </section>
     </div>
   </div>

@@ -32,6 +32,8 @@ public sealed class GridLayoutPointerDto
 
 public sealed class CreateGridLayoutInput
 {
+    [StringLength(32)] public string? SystemCode { get; set; }
+    [StringLength(32)] public string? BusinessSystemCode { get; set; }
     [Required, StringLength(128)] public string MenuCode { get; set; } = string.Empty;
     [Required, StringLength(128)] public string GridKey { get; set; } = string.Empty;
     [StringLength(64)] public string? SceneKey { get; set; }
@@ -48,6 +50,8 @@ public sealed class UpdateGridLayoutInput
 
 public sealed class SetGridLayoutPointerInput
 {
+    [StringLength(32)] public string? SystemCode { get; set; }
+    [StringLength(32)] public string? BusinessSystemCode { get; set; }
     [Required, StringLength(128)] public string MenuCode { get; set; } = string.Empty;
     [Required, StringLength(128)] public string GridKey { get; set; } = string.Empty;
     [StringLength(64)] public string? SceneKey { get; set; }
@@ -78,6 +82,8 @@ public sealed class GridColumnPermDto
 
 public sealed class SaveGridColumnPermInput
 {
+    [StringLength(32)] public string? SystemCode { get; set; }
+    [StringLength(32)] public string? BusinessSystemCode { get; set; }
     [Required, StringLength(128)] public string MenuCode { get; set; } = string.Empty;
     [Required, StringLength(128)] public string GridKey { get; set; } = string.Empty;
     [StringLength(64)] public string? SceneKey { get; set; }

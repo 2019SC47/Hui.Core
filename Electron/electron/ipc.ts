@@ -16,8 +16,12 @@ import {
   type DesktopAuthTokens,
   type DesktopConfig,
   type DesktopConfigPatch,
+  type DesktopDownloadInput,
   type DesktopNotificationInput,
+  type DesktopUpdateState,
 } from '../shared/bridge';
+import { takeDeepLink } from './deepLink';
+import { checkForUpdates, downloadAndInstall } from './update';
 import { getConfig, patchConfig, readAuth, writeAuth } from './store';
 import { setTrayBadge } from './tray';
 import { getMainWindow, showMainWindow } from './window';
@@ -64,6 +68,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.windowIsMaximized, () => getMainWindow()?.isMaximized() ?? false);
 
   ipcMain.handle(IPC.appInfo, () => appInfo());
+  ipcMain.handle(IPC.deepLinkTake, (): string | null => takeDeepLink());
 
   ipcMain.handle(IPC.configGet, (): DesktopConfig => getConfig());
   ipcMain.handle(IPC.configPatch, (_event, patch: DesktopConfigPatch): DesktopConfig => {
@@ -130,6 +135,22 @@ export function registerIpcHandlers(): void {
     await clipboard.write([new ClipboardItem({ [match[1]]: blob })]);
     return true;
   });
+
+  ipcMain.handle(IPC.shellShowInFolder, (_event, fullPath: string): void => {
+    shell.showItemInFolder(fullPath);
+  });
+
+  /** 带鉴权头的下载交给 Chromium 下载管理器，落盘位置由 download.ts 决定 */
+  ipcMain.handle(IPC.fileDownload, (_event, input: DesktopDownloadInput): void => {
+    const window = getMainWindow();
+    if (!window) {
+      return;
+    }
+    window.webContents.downloadURL(input.url, { headers: input.headers ?? {} });
+  });
+
+  ipcMain.handle(IPC.updateCheck, (): Promise<DesktopUpdateState> => checkForUpdates());
+  ipcMain.handle(IPC.updateInstall, (): Promise<void> => downloadAndInstall());
 
   ipcMain.handle(IPC.dialogSelectDirectory, async (_event, title?: string): Promise<string | null> => {
     const result = await showOpenDialog({

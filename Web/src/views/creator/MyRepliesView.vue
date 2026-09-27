@@ -5,13 +5,14 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { ChatLineSquare, Delete } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import { getReplies, getReplyCounts } from '@/api/modules/activity';
 import { deleteComment as deleteBlogComment } from '@/api/modules/blog';
 import { deleteReply as deleteForumReply } from '@/api/modules/forum';
 import { deleteComment as deleteSpaceComment } from '@/api/modules/space';
 import { deleteComment as deleteVideoComment } from '@/api/modules/video';
-import { myReplies as mockReplies } from '@/mock/creator';
-import { videos } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
 import type { UserReplyDto } from '@/types/activity';
 
@@ -48,107 +49,90 @@ const typeLabel: Record<string, string> = {
 
 const list = ref<UIReply[]>([]);
 const counts = ref<Record<string, number>>({});
+const totalReplyCount = ref(0);
 const activeType = ref('all');
-const isRealApi = ref(false);
 const loading = ref(false);
+const error = ref(false);
 
 const filtered = computed(() => {
   if (activeType.value === 'all') return list.value;
-  return list.value.filter((r) => r.targetType === activeType.value || (r.targetType === 'space' && activeType.value === 'dynamic'));
+  return list.value.filter(
+    (r) => r.targetType === activeType.value || (r.targetType === 'space' && activeType.value === 'dynamic'),
+  );
 });
 
 function countOf(key: string) {
-  if (isRealApi.value && counts.value[key] !== undefined) {
+  if (key === 'all') {
+    return totalReplyCount.value || list.value.length;
+  }
+  if (counts.value[key] !== undefined) {
     return counts.value[key];
   }
-  return key === 'all'
-    ? list.value.length
-    : list.value.filter((r) => r.targetType === key || (r.targetType === 'space' && key === 'dynamic')).length;
-}
-
-function initMock() {
-  isRealApi.value = false;
-  list.value = mockReplies.map((r) => ({
-    id: String(r.id),
-    targetType: r.targetType,
-    targetId: String(r.id),
-    targetTitle: r.targetTitle,
-    targetAuthor: r.targetAuthor,
-    content: r.content,
-    likeCount: r.likeCount,
-    replyCount: r.replyCount,
-    createdAt: r.createdAt,
-  }));
+  return list.value.filter((r) => r.targetType === key || (r.targetType === 'space' && key === 'dynamic')).length;
 }
 
 async function loadData() {
   if (!auth.isLogin) {
-    initMock();
+    list.value = [];
     return;
   }
 
   loading.value = true;
+  error.value = false;
   try {
     const res = await getReplies({
-      contentType: activeType.value === 'all' ? undefined : (activeType.value === 'dynamic' ? 'space' : activeType.value),
+      contentType:
+        activeType.value === 'all' ? undefined : activeType.value === 'dynamic' ? 'space' : activeType.value,
       pageIndex: 1,
       pageSize: 50,
     });
-    isRealApi.value = true;
-    list.value = res.items.map((x: UserReplyDto) => ({
+    list.value = (res.items || []).map((x: UserReplyDto) => ({
       id: x.id,
       targetType: x.contentType,
       targetId: x.targetId,
-      targetTitle: x.targetTitle || '查看详情',
+      targetTitle: x.targetTitle || '主题内容',
       targetAuthor: x.targetAuthorName || '作者',
       content: x.content,
-      likeCount: x.likeCount,
-      replyCount: x.replyCount,
-      createdAt: x.createdAt ? new Date(x.createdAt).toLocaleDateString() : '最近',
+      likeCount: x.likeCount || 0,
+      replyCount: x.replyCount || 0,
+      createdAt: x.createdAt ? x.createdAt.slice(0, 10) : '最近',
     }));
 
     try {
-      const countRes = await getReplyCounts();
-      counts.value = {
-        all: countRes.totalCount,
-        ...countRes.byType,
-      };
-      if (counts.value.space !== undefined) {
-        counts.value.dynamic = counts.value.space;
-      }
+      const c = await getReplyCounts();
+      counts.value = c?.byType || {};
+      totalReplyCount.value = c?.totalCount || 0;
     } catch {
-      /* ignore count error */
+      /* ignore counts error */
     }
   } catch {
-    initMock();
+    list.value = [];
+    error.value = true;
   } finally {
     loading.value = false;
   }
 }
 
-function openTarget(item: UIReply) {
-  if (item.targetType === 'video') {
-    if (isRealApi.value) {
-      router.push(`/video/${item.targetId}`);
-    } else {
-      const video = videos.find((v) => v.title === item.targetTitle);
-      if (video) router.push(`/video/${video.id}`);
-      else ElMessage.info('未找到对应视频');
-    }
-  } else if (item.targetType === 'blog') {
-    router.push(`/blog/${item.targetId}`);
-  } else if (item.targetType === 'forum') {
-    router.push(`/forum/topic/${item.targetId}`);
-  } else if (item.targetType === 'space' || item.targetType === 'dynamic') {
-    router.push(`/space/${item.targetId}`);
-  } else {
-    ElMessage.info('该来源暂无详情入口');
+function handleTabClick(key: string) {
+  activeType.value = key;
+  void loadData();
+}
+
+function openTarget(reply: UIReply) {
+  if (reply.targetType === 'video') {
+    router.push(`/video/${reply.targetId}`);
+  } else if (reply.targetType === 'blog') {
+    router.push(`/blog/${reply.targetId}`);
+  } else if (reply.targetType === 'forum') {
+    router.push(`/forum/topic/${reply.targetId}`);
+  } else if (reply.targetType === 'space' || reply.targetType === 'dynamic') {
+    router.push('/dynamic');
   }
 }
 
-async function removeReply(item: UIReply) {
+async function removeReply(reply: UIReply) {
   try {
-    await ElMessageBox.confirm('删除后不可恢复，确定删除这条回复吗？', '提示', {
+    await ElMessageBox.confirm('确定删除该回复吗？', '删除回复', {
       confirmButtonText: '删除',
       cancelButtonText: '取消',
       type: 'warning',
@@ -157,258 +141,262 @@ async function removeReply(item: UIReply) {
     return;
   }
 
-  if (isRealApi.value) {
-    try {
-      if (item.targetType === 'video') {
-        await deleteVideoComment(item.id);
-      } else if (item.targetType === 'blog') {
-        await deleteBlogComment(item.id);
-      } else if (item.targetType === 'forum') {
-        await deleteForumReply(item.id);
-      } else if (item.targetType === 'space') {
-        await deleteSpaceComment(item.id);
-      }
-      ElMessage.success('已删除');
-      await loadData();
-    } catch {
-      ElMessage.error('删除失败');
+  try {
+    if (reply.targetType === 'blog') {
+      await deleteBlogComment(reply.id);
+    } else if (reply.targetType === 'forum') {
+      await deleteForumReply(reply.id);
+    } else if (reply.targetType === 'space' || reply.targetType === 'dynamic') {
+      await deleteSpaceComment(reply.id);
+    } else if (reply.targetType === 'video') {
+      await deleteVideoComment(reply.id);
     }
-    return;
+    list.value = list.value.filter((r) => r.id !== reply.id);
+    ElMessage.success('已删除');
+  } catch {
+    ElMessage.error('删除失败');
   }
-
-  list.value = list.value.filter((r) => r.id !== item.id);
-  ElMessage.success('已删除');
 }
 
-watch(activeType, () => {
-  if (isRealApi.value) {
-    void loadData();
-  }
-});
+watch(
+  () => auth.isLogin,
+  () => void loadData(),
+);
 
-onMounted(() => {
-  void loadData();
-});
+onMounted(() => void loadData());
 </script>
 
 <template>
   <PageContainer>
-    <div class="head-row">
-      <h1 class="page-title">我的回复</h1>
-      <span class="head-sub">共 {{ list.length }} 条</span>
+    <div class="replies-head">
+      <div class="head-left">
+        <h1 class="page-title">我的回复</h1>
+        <span class="page-sub">查看与管理你在全站发表的所有评论与回复</span>
+      </div>
+      <router-link to="/creator" class="creator-link">返回创作中心</router-link>
     </div>
 
-    <div class="type-bar">
-      <button
-        v-for="tab in typeTabs"
-        :key="tab.key"
-        type="button"
-        class="type-chip"
-        :class="{ active: activeType === tab.key }"
-        @click="activeType = tab.key"
-      >
-        {{ tab.label }}
-        <em class="chip-count">{{ countOf(tab.key) }}</em>
-      </button>
-    </div>
+    <StateEmpty v-if="!auth.isLogin" description="请登录后查看你的发表回复" />
 
-    <div class="reply-card">
-      <div v-for="item in filtered" :key="item.id" class="reply-row">
-        <span class="type-tag" :class="item.targetType">{{ typeLabel[item.targetType] }}</span>
-        <div class="reply-body">
-          <div class="reply-target" @click="openTarget(item)">{{ item.targetTitle }}</div>
-          <div class="reply-from">来自 {{ item.targetAuthor }}</div>
-          <div class="reply-content">{{ item.content }}</div>
-          <div class="reply-meta">
-            <span class="meta-item">
-              <el-icon :size="13"><ChatLineSquare /></el-icon>
-              {{ item.replyCount }} 条回复
-            </span>
-            <span class="meta-item">{{ item.likeCount }} 赞</span>
-            <span class="meta-item">{{ item.createdAt }}</span>
-          </div>
-        </div>
-        <button type="button" class="del-btn" title="删除" @click="removeReply(item)">
-          <el-icon :size="14"><Delete /></el-icon>
+    <template v-else>
+      <div class="type-tabs">
+        <button
+          v-for="tab in typeTabs"
+          :key="tab.key"
+          type="button"
+          class="tab-btn"
+          :class="{ active: activeType === tab.key }"
+          @click="handleTabClick(tab.key)"
+        >
+          <span>{{ tab.label }}</span>
+          <span class="tab-count">{{ countOf(tab.key) }}</span>
         </button>
       </div>
-      <div v-if="!filtered.length" class="reply-empty">暂无回复</div>
-    </div>
+
+      <StateLoading v-if="loading" :rows="3" />
+      <StateError v-else-if="error" message="回复记录加载失败" @retry="loadData" />
+      <StateEmpty v-else-if="!filtered.length" description="暂无发表的回复记录" />
+
+      <div v-else class="reply-list">
+        <div v-for="reply in filtered" :key="reply.id" class="reply-card">
+          <div class="reply-body">
+            <div class="target-row">
+              <span class="target-type">{{ typeLabel[reply.targetType] || reply.targetType }}</span>
+              <span class="target-title" @click="openTarget(reply)">{{ reply.targetTitle }}</span>
+              <span class="target-author">作者：{{ reply.targetAuthor }}</span>
+            </div>
+            <p class="reply-content">{{ reply.content }}</p>
+            <div class="reply-footer">
+              <span class="reply-time">{{ reply.createdAt }}</span>
+              <div class="reply-actions">
+                <button type="button" class="act-btn" @click="openTarget(reply)">
+                  <el-icon :size="13"><ChatLineSquare /></el-icon>
+                  <span>查看原内容</span>
+                </button>
+                <button type="button" class="act-btn danger" @click="removeReply(reply)">
+                  <el-icon :size="13"><Delete /></el-icon>
+                  <span>删除</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
   </PageContainer>
 </template>
 
 <style scoped>
-.head-row {
+.replies-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.head-left {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
-.head-sub {
+.page-sub {
   font-size: 13px;
   color: var(--text-secondary);
 }
 
-.type-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+.creator-link {
+  font-size: 13px;
+  color: var(--el-color-primary);
+  text-decoration: none;
 }
 
-.type-chip {
-  display: inline-flex;
+.creator-link:hover {
+  text-decoration: underline;
+}
+
+.type-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding-bottom: 12px;
+}
+
+.tab-btn {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  border: 1px solid var(--el-border-color-lighter);
+  gap: 6px;
+  padding: 6px 16px;
+  border: 1px solid var(--el-border-color);
   border-radius: 999px;
   background: var(--bg-card);
-  color: var(--text-regular);
+  color: var(--text-secondary);
   font-size: 13px;
   cursor: pointer;
+  transition: all 0.15s;
 }
 
-.type-chip:hover {
-  border-color: var(--el-color-primary-light-3);
+.tab-btn:hover {
   color: var(--el-color-primary);
-}
-
-.type-chip.active {
   border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-weight: 600;
 }
 
-.chip-count {
-  font-size: 12px;
-  font-style: normal;
-  color: var(--text-secondary);
+.tab-btn.active {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #fff;
 }
 
-.type-chip.active .chip-count {
-  color: var(--el-color-primary);
+.tab-count {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.reply-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .reply-card {
+  padding: 16px 20px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  overflow: hidden;
+  border-radius: 12px;
 }
 
-.reply-row {
+.target-row {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 16px 20px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
 }
 
-.reply-row + .reply-row {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
-.type-tag {
-  flex-shrink: 0;
-  padding: 3px 10px;
+.target-type {
+  padding: 1px 8px;
   border-radius: 4px;
-  font-size: 12px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
-.type-tag.video {
-  background: rgba(251, 114, 153, 0.12);
-  color: #fb7299;
-}
-
-.type-tag.blog {
-  background: rgba(35, 173, 229, 0.12);
-  color: #23ade5;
-}
-
-.type-tag.forum {
-  background: rgba(35, 197, 160, 0.12);
-  color: #23c5a0;
-}
-
-.type-tag.dynamic {
-  background: rgba(160, 109, 242, 0.12);
-  color: #a06df2;
-}
-
-.reply-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.reply-target {
-  font-size: 14px;
+.target-title {
   font-weight: 600;
   color: var(--text-primary);
   cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
 }
 
-.reply-target:hover {
+.target-title:hover {
   color: var(--el-color-primary);
 }
 
-.reply-from {
-  margin-top: 3px;
+.target-author {
   font-size: 12px;
   color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .reply-content {
-  margin-top: 8px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-  font-size: 13px;
+  margin: 10px 0 12px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--text-regular);
+  word-break: break-all;
 }
 
-.reply-meta {
+.reply-footer {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 8px;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.reply-time {
   font-size: 12px;
   color: var(--text-secondary);
 }
 
-.meta-item {
-  display: inline-flex;
+.reply-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.act-btn {
+  display: flex;
   align-items: center;
   gap: 4px;
-}
-
-.del-btn {
-  flex-shrink: 0;
-  padding: 6px;
-  border: none;
-  border-radius: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  font-size: 12px;
+  color: var(--text-regular);
   cursor: pointer;
+  transition: all 0.15s;
 }
 
-.del-btn:hover {
-  background: var(--el-color-danger-light-9);
+.act-btn:hover {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+
+.act-btn.danger:hover {
+  border-color: var(--el-color-danger);
   color: var(--el-color-danger);
-}
-
-.reply-empty {
-  padding: 80px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-secondary);
 }
 </style>

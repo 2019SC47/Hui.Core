@@ -15,20 +15,7 @@ export const constantRoutes: RouteRecordRaw[] = [
     path: '/',
     name: 'Layout',
     component: () => import('@/layout/index.vue'),
-    redirect: '/dashboard',
     children: [
-      {
-        path: 'dashboard',
-        name: 'Dashboard',
-        component: () => import('@/views/dashboard/index.vue'),
-        meta: {
-          title: '仪表盘',
-          icon: 'Odometer',
-          affix: true,
-          keepAlive: true,
-          requiresAuth: true
-        }
-      },
       {
         path: 'profile',
         name: 'Profile',

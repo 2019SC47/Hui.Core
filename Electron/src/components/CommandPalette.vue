@@ -1,20 +1,30 @@
-﻿<script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+<script setup lang="ts">
+import { computed, nextTick, onMounted, onUnmounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   ChatDotRound,
+  Bell,
+  Coin,
   Compass,
   Film,
+  FolderOpened,
   Headset,
   Moon,
   Reading,
   Search,
   Setting,
   Sunny,
+  UploadFilled,
   User,
 } from '@element-plus/icons-vue';
 
+import * as searchApi from '@/api/modules/search';
 import { useAppStore } from '@/stores/app';
+import type { SearchItemDto } from '@/types/search';
+import { routeForSearchItem, typeLabel } from '@/utils/search';
+
+/** 搜索结果与命令共用一套键盘导航，结果最多展示 5 条 */
+const MAX_SEARCH_RESULTS = 5;
 
 interface CommandItem {
   id: string;
@@ -39,6 +49,9 @@ const app = useAppStore();
 const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref<HTMLInputElement | null>(null);
+const searchResults = ref<SearchItemDto[]>([]);
+const searchTotal = ref(0);
+let searchTimer: number | undefined;
 
 const allCommands: CommandItem[] = [
   {
@@ -90,6 +103,54 @@ const allCommands: CommandItem[] = [
     action: () => void router.push({ name: 'videos' }),
   },
   {
+    id: 'nav-disk',
+    category: '导航',
+    title: '前往 网盘',
+    subtitle: '云端文件、分享与回收站',
+    icon: FolderOpened,
+    action: () => void router.push({ name: 'disk' }),
+  },
+  {
+    id: 'create-video',
+    category: '创作',
+    title: '视频投稿',
+    subtitle: '上传视频、封面并发布稿件',
+    icon: UploadFilled,
+    action: () => void router.push({ name: 'video-edit' }),
+  },
+  {
+    id: 'nav-me',
+    category: '导航',
+    title: '前往 个人中心',
+    subtitle: '点赞、收藏、历史、回复与草稿',
+    icon: User,
+    action: () => void router.push({ name: 'me' }),
+  },
+  {
+    id: 'nav-member',
+    category: '导航',
+    title: '前往 会员中心',
+    subtitle: '每日签到、成长值与账户流水',
+    icon: Coin,
+    action: () => void router.push({ name: 'member' }),
+  },
+  {
+    id: 'nav-notifications',
+    category: '导航',
+    title: '前往 通知中心',
+    subtitle: '评论、点赞、关注与系统消息',
+    icon: Bell,
+    action: () => void router.push({ name: 'notifications' }),
+  },
+  {
+    id: 'nav-search',
+    category: '导航',
+    title: '打开 搜索中心',
+    subtitle: '热搜、历史与全站检索',
+    icon: Search,
+    action: () => void router.push({ name: 'search' }),
+  },
+  {
     id: 'nav-settings',
     category: '系统',
     title: '打开 偏好设置',
@@ -118,10 +179,59 @@ const filteredCommands = computed(() => {
   );
 });
 
+const searchCommands = computed<CommandItem[]>(() => {
+  const items: CommandItem[] = searchResults.value.map((item) => ({
+    id: `search-${item.type}-${item.id}`,
+    category: `搜索 · ${typeLabel(item.type)}`,
+    title: item.title,
+    subtitle: item.summary ?? '',
+    icon: Search,
+    action: () => void router.push(routeForSearchItem(item, query.value.trim())),
+  }));
+  if (searchTotal.value > searchResults.value.length) {
+    items.push({
+      id: 'search-all',
+      category: '搜索',
+      title: `查看「${query.value.trim()}」的全部 ${searchTotal.value} 条结果`,
+      subtitle: '打开搜索中心',
+      icon: Search,
+      action: () => void router.push({ name: 'search', query: { q: query.value.trim() } }),
+    });
+  }
+  return items;
+});
+
+const visibleItems = computed(() => [...searchCommands.value, ...filteredCommands.value]);
+
+watch(query, (value) => {
+  activeIndex.value = 0;
+  if (searchTimer) {
+    window.clearTimeout(searchTimer);
+  }
+  const keyword = value.trim();
+  if (!keyword) {
+    searchResults.value = [];
+    searchTotal.value = 0;
+    return;
+  }
+  searchTimer = window.setTimeout(async () => {
+    try {
+      const page = await searchApi.search({ keyword, pageIndex: 1, pageSize: MAX_SEARCH_RESULTS });
+      searchResults.value = page.items;
+      searchTotal.value = page.totalCount;
+    } catch {
+      searchResults.value = [];
+      searchTotal.value = 0;
+    }
+  }, 300);
+});
+
 function close() {
   emit('update:visible', false);
   query.value = '';
   activeIndex.value = 0;
+  searchResults.value = [];
+  searchTotal.value = 0;
 }
 
 function selectItem(item: CommandItem) {
@@ -134,18 +244,18 @@ function handleKeydown(e: KeyboardEvent) {
 
   if (e.key === 'ArrowDown') {
     e.preventDefault();
-    if (filteredCommands.value.length > 0) {
-      activeIndex.value = (activeIndex.value + 1) % filteredCommands.value.length;
+    if (visibleItems.value.length > 0) {
+      activeIndex.value = (activeIndex.value + 1) % visibleItems.value.length;
     }
   } else if (e.key === 'ArrowUp') {
     e.preventDefault();
-    if (filteredCommands.value.length > 0) {
+    if (visibleItems.value.length > 0) {
       activeIndex.value =
-        (activeIndex.value - 1 + filteredCommands.value.length) % filteredCommands.value.length;
+        (activeIndex.value - 1 + visibleItems.value.length) % visibleItems.value.length;
     }
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    const item = filteredCommands.value[activeIndex.value];
+    const item = visibleItems.value[activeIndex.value];
     if (item) {
       selectItem(item);
     }
@@ -172,6 +282,12 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKey);
 });
+
+onBeforeUnmount(() => {
+  if (searchTimer) {
+    window.clearTimeout(searchTimer);
+  }
+});
 </script>
 
 <template>
@@ -193,12 +309,12 @@ onUnmounted(() => {
         </div>
 
         <div class="palette-body">
-          <div v-if="!filteredCommands.length" class="empty-hint">
+          <div v-if="!visibleItems.length" class="empty-hint">
             未找到匹配的命令或页面
           </div>
           <div v-else class="command-group">
             <div
-              v-for="(cmd, idx) in filteredCommands"
+              v-for="(cmd, idx) in visibleItems"
               :key="cmd.id"
               class="command-item"
               :class="{ active: activeIndex === idx }"
@@ -249,7 +365,7 @@ onUnmounted(() => {
 .command-palette {
   width: 580px;
   max-width: 90vw;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--border-glass);
   box-shadow: var(--shadow-lg);
   overflow: hidden;

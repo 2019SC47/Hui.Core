@@ -191,6 +191,53 @@ public sealed class StorageService(
         }).ToList()).ExecuteCommandAsync();
     }
 
+    public async Task SyncRelationGroupsAsync(
+        string bizType,
+        Guid bizId,
+        IReadOnlyDictionary<Guid, IReadOnlyCollection<Guid>> fileIdsBySubId,
+        Guid userId)
+    {
+        var normalized = bizType.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalized)) throw new UserFriendlyException("bizType 不能为空。");
+
+        var groups = fileIdsBySubId
+            .Where(x => x.Key != Guid.Empty)
+            .ToDictionary(
+                x => x.Key,
+                x => x.Value.Where(id => id != Guid.Empty).Distinct().ToList());
+        var allFileIds = groups.Values.SelectMany(x => x).Distinct().ToList();
+        if (allFileIds.Count > 0)
+        {
+            var files = await db.Queryable<FileStorage>()
+                .Where(x => allFileIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.CreatedBy })
+                .ToListAsync();
+            if (files.Count != allFileIds.Count)
+                throw new UserFriendlyException("存在无效文件。");
+            if (files.Any(x => x.CreatedBy != userId))
+                throw new UserFriendlyException("只能关联自己上传的文件。");
+        }
+
+        await db.Deleteable<FileRelation>()
+            .Where(x => x.BizType == normalized && x.BizId == bizId && x.BizSubId != null)
+            .ExecuteCommandAsync();
+
+        if (allFileIds.Count == 0) return;
+        var now = DateTime.UtcNow;
+        var rows = groups.SelectMany(group => group.Value.Select((fileId, index) => new FileRelation
+        {
+            Id = IdGenerator.New(),
+            FileId = fileId,
+            BizType = normalized,
+            BizId = bizId,
+            BizSubId = group.Key,
+            Sort = index,
+            CreatedBy = userId,
+            CreatedAt = now
+        })).ToList();
+        if (rows.Count > 0) await db.Insertable(rows).ExecuteCommandAsync();
+    }
+
     public Task RemoveRelationsAsync(string bizType, Guid bizId)
     {
         var normalized = bizType.Trim().ToLowerInvariant();

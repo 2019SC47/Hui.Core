@@ -37,6 +37,7 @@ const emit = defineEmits<{
   remove: [commentId: string];
   like: [commentId: string];
   top: [payload: { commentId: string; isTop: boolean }];
+  report: [commentId: string];
 }>();
 
 const auth = useAuthStore();
@@ -115,6 +116,14 @@ async function submit() {
               </button>
               <button type="button" class="link-btn" @click="setReplyTarget(comment)">回复</button>
               <button
+                v-if="auth.userId !== comment.userId"
+                type="button"
+                class="link-btn"
+                @click="emit('report', comment.id)"
+              >
+                举报
+              </button>
+              <button
                 v-if="auth.userId === comment.userId"
                 type="button"
                 class="link-btn danger"
@@ -150,6 +159,14 @@ async function submit() {
                   <span>{{ child.likeCount ? formatCount(child.likeCount) : '赞' }}</span>
                 </button>
                 <button type="button" class="link-btn" @click="setReplyTarget(child)">回复</button>
+                <button
+                  v-if="auth.userId !== child.userId"
+                  type="button"
+                  class="link-btn"
+                  @click="emit('report', child.id)"
+                >
+                  举报
+                </button>
                 <button
                   v-if="auth.userId === child.userId"
                   type="button"

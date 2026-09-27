@@ -12,24 +12,73 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
 {
     public static List<MenuSystemDto> GetSystems() =>
     [
-        new() { Code = MenuSystemCodes.Admin, Name = "管理端" },
+        new() { Code = MenuSystemCodes.Admin, Name = "AdminWeb" },
         new() { Code = MenuSystemCodes.ExtJs, Name = "ExtJS" },
+        new() { Code = MenuSystemCodes.Web, Name = "Web" },
         new() { Code = MenuSystemCodes.H5, Name = "H5" },
-        new() { Code = MenuSystemCodes.UniApp, Name = "UniApp" }
+        new() { Code = MenuSystemCodes.UniApp, Name = "UniApp" },
+        new() { Code = MenuSystemCodes.Wpf, Name = "WPF" },
+        new() { Code = MenuSystemCodes.Electron, Name = "Electron" }
     ];
 
-    public Task<List<MenuDto>> GetListAsync(string systemCode)
+    public Task<List<BusinessSystemDto>> GetBusinessSystemsAsync() => db.Queryable<SBusinessSystem>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .Select(x => new BusinessSystemDto
+        {
+            Code = x.Code,
+            Name = x.Name,
+            Icon = x.Icon,
+            Description = x.Description,
+            HomeMenuCode = x.HomeMenuCode,
+            Sort = x.Sort
+        }).ToListAsync();
+
+    public async Task<List<BusinessSystemDto>> GetMyBusinessSystemsAsync(string systemCode, Guid userId)
     {
         systemCode = NormalizeSystemCode(systemCode);
+        var menus = await GetListAsync(systemCode);
+        menus = menus.Where(x => x.Enabled && x.Visible).ToList();
+
+        var permCodes = await permissionService.GetPermissionCodesAsync(userId);
+        var allowedBusinessCodes = permCodes.Contains("*")
+            ? menus.Select(x => x.BusinessSystemCode).Distinct().ToList()
+            : menus.Where(x => permCodes.Contains(x.PermissionCode ?? x.Code))
+                .Select(x => x.BusinessSystemCode)
+                .Distinct()
+                .ToList();
+
+        if (allowedBusinessCodes.Count == 0) return [];
+        return await db.Queryable<SBusinessSystem>()
+            .Where(x => x.Enabled && allowedBusinessCodes.Contains(x.Code))
+            .OrderBy(x => x.Sort)
+            .Select(x => new BusinessSystemDto
+            {
+                Code = x.Code,
+                Name = x.Name,
+                Icon = x.Icon,
+                Description = x.Description,
+                HomeMenuCode = x.HomeMenuCode,
+                Sort = x.Sort
+            }).ToListAsync();
+    }
+
+    public Task<List<MenuDto>> GetListAsync(string systemCode, string? businessSystemCode = null)
+    {
+        systemCode = NormalizeSystemCode(systemCode);
+        businessSystemCode = NormalizeOptionalBusinessSystemCode(businessSystemCode);
         return db.Queryable<SMenu>()
             .Where(x => x.SystemCode == systemCode)
+            .WhereIF(!string.IsNullOrWhiteSpace(businessSystemCode), x => x.BusinessSystemCode == businessSystemCode)
             .OrderBy(x => x.Sort)
             .Select(x => new MenuDto
             {
                 Id = x.Id,
                 ParentId = x.ParentId,
                 SystemCode = x.SystemCode,
+                BusinessSystemCode = x.BusinessSystemCode,
                 Code = x.Code,
+                PermissionCode = x.PermissionCode,
                 Name = x.Name,
                 Route = x.Route,
                 Component = x.Component,
@@ -40,14 +89,14 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
             }).ToListAsync();
     }
 
-    public async Task<List<MenuTreeDto>> GetTreeAsync(string systemCode)
+    public async Task<List<MenuTreeDto>> GetTreeAsync(string systemCode, string? businessSystemCode = null)
     {
-        return BuildTree(await GetListAsync(systemCode));
+        return BuildTree(await GetListAsync(systemCode, businessSystemCode));
     }
 
-    public async Task<List<MenuTreeDto>> GetMyTreeAsync(string systemCode, Guid userId)
+    public async Task<List<MenuTreeDto>> GetMyTreeAsync(string systemCode, Guid userId, string? businessSystemCode = null)
     {
-        var menus = await GetListAsync(systemCode);
+        var menus = await GetListAsync(systemCode, businessSystemCode);
         menus = menus.Where(x => x.Enabled && x.Visible).ToList();
 
         var permCodes = await permissionService.GetPermissionCodesAsync(userId);
@@ -57,7 +106,7 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
         }
 
         var allowedIds = menus
-            .Where(x => permCodes.Contains(x.Code))
+            .Where(x => permCodes.Contains(x.PermissionCode ?? x.Code))
             .Select(x => x.Id)
             .ToHashSet();
 
@@ -81,9 +130,15 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
     public async Task<Guid> SaveAsync(SaveMenuInput input)
     {
         var systemCode = NormalizeSystemCode(input.SystemCode);
+        var businessSystemCode = NormalizeRequiredBusinessSystemCode(input.BusinessSystemCode);
         if (string.IsNullOrWhiteSpace(input.Code) || string.IsNullOrWhiteSpace(input.Name))
         {
             throw new UserFriendlyException("菜单编码和名称不能为空。");
+        }
+
+        if (!await db.Queryable<SBusinessSystem>().AnyAsync(x => x.Code == businessSystemCode && x.Enabled))
+        {
+            throw new UserFriendlyException("业务系统不存在或已停用。");
         }
 
         if (input.ParentId.HasValue)
@@ -91,9 +146,9 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
             var parent = await db.Queryable<SMenu>()
                 .Where(x => x.Id == input.ParentId.Value)
                 .FirstAsync();
-            if (parent == null || parent.SystemCode != systemCode)
+            if (parent == null || parent.SystemCode != systemCode || parent.BusinessSystemCode != businessSystemCode)
             {
-                throw new UserFriendlyException("父菜单必须属于同一系统。");
+                throw new UserFriendlyException("父菜单必须属于同一客户端和业务系统。");
             }
             if (input.Id.HasValue &&
                 (input.ParentId.Value == input.Id.Value ||
@@ -118,7 +173,9 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
                 {
                     ParentId = input.ParentId,
                     SystemCode = systemCode,
+                    BusinessSystemCode = businessSystemCode,
                     Code = input.Code.Trim(),
+                    PermissionCode = NormalizePermissionCode(input.PermissionCode, input.Code),
                     Name = input.Name.Trim(),
                     Route = input.Route,
                     Component = input.Component,
@@ -139,7 +196,9 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
             Id = id,
             ParentId = input.ParentId,
             SystemCode = systemCode,
+            BusinessSystemCode = businessSystemCode,
             Code = input.Code.Trim(),
+            PermissionCode = NormalizePermissionCode(input.PermissionCode, input.Code),
             Name = input.Name.Trim(),
             Route = input.Route,
             Component = input.Component,
@@ -280,7 +339,9 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
                 Id = x.Id,
                 ParentId = x.ParentId,
                 SystemCode = x.SystemCode,
+                BusinessSystemCode = x.BusinessSystemCode,
                 Code = x.Code,
+                PermissionCode = x.PermissionCode,
                 Name = x.Name,
                 Route = x.Route,
                 Component = x.Component,
@@ -305,5 +366,18 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
 
         return roots;
     }
+
+    private static string NormalizeRequiredBusinessSystemCode(string? businessSystemCode)
+    {
+        var code = businessSystemCode?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(code)) throw new UserFriendlyException("业务系统编码不能为空。");
+        return code;
+    }
+
+    private static string? NormalizeOptionalBusinessSystemCode(string? businessSystemCode) =>
+        string.IsNullOrWhiteSpace(businessSystemCode) ? null : businessSystemCode.Trim().ToLowerInvariant();
+
+    private static string NormalizePermissionCode(string? permissionCode, string menuCode) =>
+        string.IsNullOrWhiteSpace(permissionCode) ? menuCode.Trim() : permissionCode.Trim();
 }
 

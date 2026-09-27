@@ -1,10 +1,24 @@
-import { post, get } from '@/utils/request'
-import type { TokenResult, CurrentUser, MenuItem, LoginInput } from '@/types/api'
-import { mockUsers } from './mock/data'
+import { post, get, put } from '@/utils/request'
+import type {
+  TokenResult,
+  AuthMe,
+  MenuItem,
+  BusinessSystem,
+  LoginInput,
+  ProfileDto,
+  UpdateProfileInput,
+  ChangePasswordInput
+} from '@/types/api'
 
-export type { LoginInput }
+export type { LoginInput, ProfileDto, UpdateProfileInput, ChangePasswordInput }
 
-const isMock = import.meta.env.VITE_USE_MOCK === 'true'
+/**
+ * 当前客户端技术实现标识。
+ *
+ * systemCode 与 businessSystemCode 是正交的两个维度：前者是客户端技术栈，
+ * 后者是业务系统。AdminWeb 固定为 admin。
+ */
+export const SYSTEM_CODE = 'admin'
 
 // -------------------------------------------------------------
 // 内部员工组织认证 (docs/内部平台认证与员工接口对接.md)
@@ -19,7 +33,8 @@ export interface InternalOrgOption {
 
 export interface InternalAuthPrepareResult {
   loginTicket: string
-  orgs: InternalOrgOption[]
+  expiresAt: string
+  organizations: InternalOrgOption[]
 }
 
 export interface InternalLoginInput {
@@ -31,34 +46,7 @@ export interface InternalLoginInput {
  * 内部平台认证第一步：预登录验证账号密码，获取可登录组织列表与 loginTicket
  * POST /api/v1/internal/auth/prepare
  */
-export async function prepareInternalAuthApi(params: LoginInput): Promise<InternalAuthPrepareResult> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 300))
-    const userAccount = mockUsers[params.account]
-    if (!userAccount || params.password !== '123456') {
-      throw new Error('用户名或密码错误 (默认密码: 123456)')
-    }
-    return {
-      loginTicket: `ticket_${Date.now()}_${params.account}`,
-      orgs: [
-        {
-          orgId: 'org-1',
-          orgName: 'PEMS 集团总公司',
-          employeeId: 'emp-101',
-          deptName: '技术研发中心',
-          jobTitle: '技术架构总监'
-        },
-        {
-          orgId: 'org-2',
-          orgName: '华东区域分公司',
-          employeeId: 'emp-102',
-          deptName: '数字化运营部',
-          jobTitle: '特聘运维专家'
-        }
-      ]
-    }
-  }
-
+export function prepareInternalAuthApi(params: LoginInput): Promise<InternalAuthPrepareResult> {
   return post<InternalAuthPrepareResult>('/internal/auth/prepare', params)
 }
 
@@ -66,107 +54,92 @@ export async function prepareInternalAuthApi(params: LoginInput): Promise<Intern
  * 内部平台认证第二步：选择组织身份，换取包含 Platform=internal 上下文的正式 Token
  * POST /api/v1/internal/auth/login
  */
-export async function internalLoginApi(params: InternalLoginInput): Promise<TokenResult> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 200))
-    const expiresAt = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString()
-    return {
-      tokenType: 'Bearer',
-      accessToken: `internal_access_token_${params.orgId}_${Date.now()}`,
-      expiresIn: 7200,
-      refreshToken: `internal_refresh_token_${params.orgId}_${Date.now()}`,
-      refreshTokenExpiresAt: expiresAt
-    }
-  }
-
+export function internalLoginApi(params: InternalLoginInput): Promise<TokenResult> {
   return post<TokenResult>('/internal/auth/login', params)
 }
 
 /**
- * 传统单步登录 (向下兼容保留)
+ * 传统单步登录
  */
-export async function loginApi(params: LoginInput): Promise<TokenResult> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 300))
-    const userAccount = mockUsers[params.account]
-    if (!userAccount || params.password !== '123456') {
-      throw new Error('用户名或密码错误 (默认密码: 123456)')
-    }
-    const expiresAt = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString()
-    return {
-      tokenType: 'Bearer',
-      accessToken: userAccount.token,
-      expiresIn: 7200,
-      refreshToken: `${userAccount.token}_refresh_hash_64`,
-      refreshTokenExpiresAt: expiresAt
-    }
-  }
-
+export function loginApi(params: LoginInput): Promise<TokenResult> {
   return post<TokenResult>('/auth/login', params)
 }
 
 /**
  * 刷新 Access Token (POST /api/v1/auth/refresh)
  */
-export async function refreshTokenApi(refreshToken: string): Promise<TokenResult> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 150))
-    const expiresAt = new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString()
-    return {
-      tokenType: 'Bearer',
-      accessToken: `mock_refreshed_access_token_${Date.now()}`,
-      expiresIn: 7200,
-      refreshToken: `mock_refreshed_refresh_token_${Date.now()}`,
-      refreshTokenExpiresAt: expiresAt
-    }
-  }
-
+export function refreshTokenApi(refreshToken: string): Promise<TokenResult> {
   return post<TokenResult>('/auth/refresh', { refreshToken })
 }
 
 /**
- * 获取当前登录用户信息
+ * 当前登录身份 (GET /api/v1/auth/me)
+ *
+ * 只返回身份凭据，角色与权限码分别由菜单与权限接口提供。
  */
-export async function getCurrentUserApi(): Promise<CurrentUser> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 150))
-    return mockUsers.admin.user
-  }
-
-  return get<CurrentUser>('/system/user/current')
+export function getAuthMeApi(): Promise<AuthMe> {
+  return get<AuthMe>('/auth/me')
 }
 
 /**
- * 获取当前用户菜单树
+ * 全部启用的业务系统定义 (GET /api/v1/admin/system/menus/business-systems)
  */
-export async function getUserMenusApi(): Promise<MenuItem[]> {
-  if (isMock) {
-    await new Promise(resolve => setTimeout(resolve, 150))
-    const { getMockSystemMenus } = await import('./mock/systemData')
-    return getMockSystemMenus('Admin')
-  }
-
-  return get<MenuItem[]>('/admin/system/menus/my-tree?systemCode=Admin')
+export function getBusinessSystemsApi(): Promise<BusinessSystem[]> {
+  return get<BusinessSystem[]>('/admin/system/menus/business-systems')
 }
 
 /**
- * 首次进入后台时加载当前用户全部权限码，后续只读前端内存缓存。
+ * 当前用户在指定客户端技术栈下可进入的业务系统
+ * GET /api/v1/admin/system/menus/my-business-systems?systemCode=
  */
-export async function getUserPermissionsApi(): Promise<string[]> {
-  if (isMock) {
-    return mockUsers.admin.user.permissions || []
-  }
+export function getMyBusinessSystemsApi(systemCode: string = SYSTEM_CODE): Promise<BusinessSystem[]> {
+  return get<BusinessSystem[]>('/admin/system/menus/my-business-systems', { systemCode })
+}
 
+/**
+ * 当前用户菜单树 (GET /api/v1/admin/system/menus/my-tree)
+ *
+ * businessSystemCode 必须显式传入，否则会拿到跨业务系统的全部菜单。
+ */
+export function getUserMenusApi(
+  systemCode: string = SYSTEM_CODE,
+  businessSystemCode?: string
+): Promise<MenuItem[]> {
+  return get<MenuItem[]>('/admin/system/menus/my-tree', { systemCode, businessSystemCode })
+}
+
+/**
+ * 当前用户全部权限码，首次进入后台时加载一次。
+ * GET /api/v1/admin/system/menus/my-permissions
+ */
+export function getUserPermissionsApi(): Promise<string[]> {
   return get<string[]>('/admin/system/menus/my-permissions')
 }
 
 /**
- * 退出登录
+ * 退出登录 (POST /api/v1/auth/logout)
  */
-export async function logoutApi(refreshToken: string): Promise<void> {
-  if (isMock) {
-    return Promise.resolve()
-  }
-
+export function logoutApi(refreshToken: string): Promise<void> {
   return post<void>('/auth/logout', { refreshToken })
+}
+
+/**
+ * 修改当前账号密码 (PUT /api/v1/auth/password)
+ */
+export function changePasswordApi(input: ChangePasswordInput): Promise<void> {
+  return put<void>('/auth/password', input)
+}
+
+/**
+ * 当前登录用户个人资料 (GET /api/v1/profile)
+ */
+export function getProfileApi(): Promise<ProfileDto> {
+  return get<ProfileDto>('/profile')
+}
+
+/**
+ * 更新当前登录用户个人资料 (PUT /api/v1/profile)
+ */
+export function updateProfileApi(input: UpdateProfileInput): Promise<void> {
+  return put<void>('/profile', input)
 }

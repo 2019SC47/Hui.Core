@@ -3,7 +3,7 @@
     <router-view v-slot="{ Component, route }">
       <transition name="fade-transform" mode="out-in">
         <keep-alive :include="tabsStore.cachedViews">
-          <component :is="Component" :key="route.fullPath" />
+          <component :is="Component" :key="`${tabsStore.currentCode}:${route.fullPath}`" />
         </keep-alive>
       </transition>
     </router-view>

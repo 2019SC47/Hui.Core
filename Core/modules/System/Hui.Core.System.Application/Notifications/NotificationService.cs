@@ -164,6 +164,41 @@ public sealed class NotificationService(ISqlSugarClient db) : ITransientDependen
         return id;
     }
 
+    public async Task<int> CreateManyAsync(IReadOnlyCollection<CreateNotificationInput> inputs)
+    {
+        var rows = inputs
+            .Where(x => x.UserId != Guid.Empty && x.UserId != x.ActorUserId)
+            .GroupBy(x => new { x.UserId, x.BizType, x.BizId, x.Title })
+            .Select(x => x.First())
+            .ToList();
+        if (rows.Count == 0) return 0;
+
+        var now = DateTime.UtcNow;
+        var entities = new List<SNotification>(rows.Count);
+        foreach (var input in rows)
+        {
+            var title = input.Title.Trim();
+            if (string.IsNullOrWhiteSpace(title))
+                throw new UserFriendlyException("通知标题不能为空。");
+
+            entities.Add(new SNotification
+            {
+                Id = IdGenerator.New(),
+                UserId = input.UserId,
+                ActorUserId = input.ActorUserId,
+                Type = string.IsNullOrWhiteSpace(input.Type) ? NotificationTypes.System : input.Type.Trim(),
+                Title = title,
+                Content = string.IsNullOrWhiteSpace(input.Content) ? null : input.Content.Trim(),
+                BizType = string.IsNullOrWhiteSpace(input.BizType) ? null : input.BizType.Trim().ToLowerInvariant(),
+                BizId = input.BizId,
+                CreatedAt = now
+            });
+        }
+
+        await db.Insertable(entities).ExecuteCommandAsync();
+        return entities.Count;
+    }
+
     public async Task<int> SendSystemAsync(SendSystemNotificationInput input)
     {
         var title = input.Title.Trim();

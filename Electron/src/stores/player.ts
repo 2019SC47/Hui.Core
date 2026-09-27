@@ -22,16 +22,8 @@ interface PlayerState {
   playlistVisible: boolean;
 }
 
-/** 模块级音频引擎：track 带 url 时走真实 <audio> 播放，否则用 ticker 推进进度（mock 单集无音频源） */
+/** 模块级音频引擎：只走真实 <audio>，无音频源的单集不允许进入播放态 */
 let audio: HTMLAudioElement | null = null;
-let ticker: ReturnType<typeof setInterval> | null = null;
-
-function stopTicker() {
-  if (ticker) {
-    clearInterval(ticker);
-    ticker = null;
-  }
-}
 
 function ensureAudio(): HTMLAudioElement {
   if (!audio) {
@@ -64,93 +56,42 @@ function applyVolume(element: HTMLAudioElement, volume: number, muted: boolean) 
   element.volume = (muted ? 0 : volume) / 100;
 }
 
-/** 状态变化后统一同步：播放 / 暂停 / 真实音频 / 模拟进度保持一致 */
+/** 状态变化后统一同步：没有真实音频源时保持暂停，不模拟进度 */
 function syncPlayback() {
   const store = usePlayerStore();
-  stopTicker();
   const track = store.currentTrack;
   const element = ensureAudio();
 
   if (!track?.url || !store.isPlaying) {
     element.pause();
   }
-  if (!track || !store.isPlaying) {
+  if (!track?.url) {
+    // 无音频源（例如接口未返回 audioUrl）不允许假播放，UI 回到真实状态
+    store.isPlaying = false;
+    return;
+  }
+  if (!store.isPlaying) {
     return;
   }
 
-  if (track.url) {
-    if (element.getAttribute('src') !== track.url) {
-      element.setAttribute('src', track.url);
-    }
-    applyVolume(element, store.volume, store.isMuted);
-    element.play().catch(() => {
-      // 自动播放被拒或音频加载失败时，UI 与真实状态保持一致
-      store.isPlaying = false;
-    });
-    return;
+  if (element.getAttribute('src') !== track.url) {
+    element.setAttribute('src', track.url);
   }
-
-  ticker = setInterval(() => {
-    const state = usePlayerStore();
-    const current = state.currentTrack;
-    if (!current) {
-      stopTicker();
-      return;
-    }
-    if (state.currentTime + 1 >= current.duration) {
-      state.currentTime = current.duration;
-      stopTicker();
-      state.next();
-      return;
-    }
-    state.currentTime += 1;
-  }, 1000);
+  applyVolume(element, store.volume, store.isMuted);
+  element.play().catch(() => {
+    // 自动播放被拒或音频加载失败时，UI 与真实状态保持一致
+    store.isPlaying = false;
+  });
 }
 
 export const usePlayerStore = defineStore('player', {
   state: (): PlayerState => ({
-    currentTrack: {
-      id: 'demo-1',
-      title: 'Asteria Symphony',
-      artist: 'PEMS Audio Studio',
-      album: 'Modern Desktop Sounds Vol.1',
-      cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=120&auto=format&fit=crop&q=80',
-      duration: 218,
-      liked: true,
-    },
+    currentTrack: null,
     isPlaying: false,
-    currentTime: 42,
+    currentTime: 0,
     volume: 75,
     isMuted: false,
-    playlist: [
-      {
-        id: 'demo-1',
-        title: 'Asteria Symphony',
-        artist: 'PEMS Audio Studio',
-        album: 'Modern Desktop Sounds Vol.1',
-        cover: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=120&auto=format&fit=crop&q=80',
-        duration: 218,
-        liked: true,
-      },
-      {
-        id: 'demo-2',
-        title: 'Neon Skyline (Chillout Mix)',
-        artist: 'Cyber Voyager',
-        album: 'Night Shift Echoes',
-        cover: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=120&auto=format&fit=crop&q=80',
-        duration: 185,
-        liked: false,
-      },
-      {
-        id: 'demo-3',
-        title: 'Deep Ocean Mind Flow',
-        artist: 'Lunar Ambient',
-        album: 'Mindfulness & Waves',
-        cover: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=120&auto=format&fit=crop&q=80',
-        duration: 312,
-        liked: false,
-      },
-    ],
+    playlist: [],
     playMode: 'sequence',
     playlistVisible: false,
   }),

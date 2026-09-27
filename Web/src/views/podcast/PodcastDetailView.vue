@@ -1,129 +1,57 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Headset, Star, VideoPlay } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import {
   addPodcastEpisodePlay,
   getPodcast,
   getPodcastEpisodes,
   togglePodcastSubscribe,
 } from '@/api/modules/podcast';
-import { findPodcast, podcastEpisodes } from '@/mock/media';
-import { makeCover } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
-import { formatCount } from '@/utils/format';
+import { formatCount, formatDuration } from '@/utils/format';
 import type { PodcastDetailDto, PodcastEpisodeDto } from '@/types/podcast';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
-interface UIPodcast {
-  id: string;
-  title: string;
-  author: string;
-  desc: string;
-  cover: string;
-  episodeCount: number;
-  subscribeCount: number;
-  subscribed: boolean;
-  updatedAt: string;
-}
-
-interface UIEpisode {
-  id: string;
-  title: string;
-  duration: string;
-  publishDate: string;
-  playCount: number;
-  audioUrl?: string;
-}
-
-const podcast = ref<UIPodcast | null>(null);
-const episodes = ref<UIEpisode[]>([]);
-const isRealApi = ref(false);
-const loading = ref(false);
+const podcast = ref<PodcastDetailDto | null>(null);
+const episodes = ref<PodcastEpisodeDto[]>([]);
+const loading = ref(true);
+const error = ref(false);
 const currentPlaying = ref<string | null>(null);
-
-function formatSeconds(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
-}
-
-function initMock(idNum: number) {
-  isRealApi.value = false;
-  const mock = findPodcast(idNum);
-  if (!mock) {
-    podcast.value = null;
-    return;
-  }
-  podcast.value = {
-    id: String(mock.id),
-    title: mock.title,
-    author: mock.author,
-    desc: mock.desc,
-    cover: mock.cover,
-    episodeCount: mock.episodeCount,
-    subscribeCount: 0,
-    subscribed: false,
-    updatedAt: mock.updatedAt,
-  };
-  const eps = podcastEpisodes[idNum] ?? [];
-  episodes.value = eps.map((e) => ({
-    id: String(e.id),
-    title: e.title,
-    duration: e.duration,
-    publishDate: e.publishDate,
-    playCount: e.playCount,
-  }));
-}
+const currentPlayingTitle = ref('');
 
 async function loadData() {
   const paramId = String(route.params.id || '');
-  if (!paramId) return;
-
-  const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paramId);
-  if (!isGuid) {
-    initMock(Number(paramId) || 1);
+  if (!paramId) {
+    podcast.value = null;
+    loading.value = false;
     return;
   }
 
   loading.value = true;
+  error.value = false;
   try {
-    const data: PodcastDetailDto = await getPodcast(paramId);
-    isRealApi.value = true;
-    podcast.value = {
-      id: data.id,
-      title: data.title,
-      author: data.author || '主播',
-      desc: data.description || '暂无简介',
-      cover: data.cover || makeCover(90),
-      episodeCount: data.episodeCount,
-      subscribeCount: data.subscribeCount,
-      subscribed: data.subscribed,
-      updatedAt: data.updatedAt ? new Date(data.updatedAt).toLocaleDateString() : '最近',
-    };
+    const data = await getPodcast(paramId);
+    podcast.value = data;
 
     try {
       const epRes = await getPodcastEpisodes(data.id, { pageIndex: 1, pageSize: 50 });
-      episodes.value = epRes.items.map((e: PodcastEpisodeDto) => ({
-        id: e.id,
-        title: e.title,
-        duration: formatSeconds(e.durationSeconds),
-        publishDate: e.publishDate ? new Date(e.publishDate).toLocaleDateString() : '最近',
-        playCount: e.playCount,
-        audioUrl: e.audioUrl,
-      }));
+      episodes.value = epRes.items || [];
     } catch {
-      /* ignore */
+      episodes.value = [];
     }
   } catch {
-    initMock(1);
+    podcast.value = null;
+    error.value = true;
   } finally {
     loading.value = false;
   }
@@ -131,36 +59,32 @@ async function loadData() {
 
 async function handleSubscribe() {
   if (!auth.isLogin) {
-    ElMessage.warning('请先登录');
+    ElMessage.warning('请先登录后订阅播客');
     router.push({ path: '/login', query: { redirect: route.fullPath } });
     return;
   }
   if (!podcast.value) return;
 
-  if (isRealApi.value) {
-    try {
-      const res = await togglePodcastSubscribe(podcast.value.id);
-      podcast.value.subscribed = res.active;
-      podcast.value.subscribeCount = res.count;
-      ElMessage.success(res.active ? '订阅成功' : '已取消订阅');
-    } catch {
-      ElMessage.error('操作失败');
-    }
-    return;
+  try {
+    const res = await togglePodcastSubscribe(podcast.value.id);
+    podcast.value.subscribed = res.active;
+    podcast.value.subscribeCount = res.count;
+    ElMessage.success(res.active ? '订阅成功' : '已取消订阅');
+  } catch {
+    ElMessage.error('操作失败');
   }
-  podcast.value.subscribed = !podcast.value.subscribed;
-  ElMessage.success(podcast.value.subscribed ? '已模拟订阅' : '已取消模拟订阅');
 }
 
-async function play(episode: UIEpisode) {
-  if (isRealApi.value) {
-    void addPodcastEpisodePlay(episode.id);
-    episode.playCount++;
-    currentPlaying.value = episode.audioUrl || null;
-    ElMessage.success(`正在播放「${episode.title}」`);
+function play(episode: PodcastEpisodeDto) {
+  if (!episode.audioUrl) {
+    ElMessage.info(`单集「${episode.title}」暂未配置音频文件`);
     return;
   }
-  ElMessage.info(`示例单集「${episode.title}」，暂无真实音频源`);
+  void addPodcastEpisodePlay(episode.id);
+  episode.playCount++;
+  currentPlaying.value = episode.audioUrl;
+  currentPlayingTitle.value = episode.title;
+  ElMessage.success(`正在播放「${episode.title}」`);
 }
 
 watch(() => route.params.id, () => void loadData());
@@ -169,28 +93,34 @@ onMounted(() => void loadData());
 
 <template>
   <PageContainer>
-    <StateEmpty v-if="!podcast" description="播客不存在" />
+    <StateLoading v-if="loading" :rows="4" />
+    <StateError v-else-if="error" message="播客加载失败或内容不存在" @retry="loadData" />
+    <StateEmpty v-else-if="!podcast" description="播客不存在" />
+
     <template v-else>
       <nav class="breadcrumb">
-        <router-link to="/podcast">播客</router-link>
+        <router-link to="/podcast">播客声音</router-link>
+        <span class="sep">/</span>
+        <span>{{ podcast.title }}</span>
       </nav>
 
+      <!-- 播客基本信息 -->
       <section class="info-card">
-        <img class="info-cover" :src="podcast.cover" :alt="podcast.title" />
+        <div class="cover-box">
+          <img v-if="podcast.cover" class="info-cover" :src="podcast.cover" :alt="podcast.title" />
+          <div v-else class="info-cover-placeholder">🎙️</div>
+        </div>
         <div class="info-main">
-          <h1 class="info-title">
-            {{ podcast.title }}
-            <span v-if="!isRealApi" class="demo-tag">示例</span>
-          </h1>
+          <h1 class="info-title">{{ podcast.title }}</h1>
           <p class="info-author">
             <el-icon :size="14"><Headset /></el-icon>
-            {{ podcast.author }}
+            <span>主播：{{ podcast.author || 'PEMS 声音创作者' }}</span>
           </p>
-          <p class="info-desc">{{ podcast.desc }}</p>
+          <p class="info-desc">{{ podcast.description || '暂无详细节目简介' }}</p>
           <p class="info-meta">
-            <span>{{ podcast.episodeCount }} 期</span>
-            <span>更新于 {{ podcast.updatedAt }}</span>
-            <span v-if="isRealApi">· {{ podcast.subscribeCount }} 订阅</span>
+            <span>{{ podcast.episodeCount }} 期节目</span>
+            <span>{{ formatCount(podcast.subscribeCount) }} 位听友订阅</span>
+            <span v-if="podcast.updatedAt">更新于 {{ podcast.updatedAt.slice(0, 10) }}</span>
           </p>
           <div class="info-actions">
             <button
@@ -200,31 +130,35 @@ onMounted(() => void loadData());
               @click="handleSubscribe"
             >
               <el-icon :size="14"><Star /></el-icon>
-              {{ podcast.subscribed ? '已订阅' : '订阅播客' }}
+              <span>{{ podcast.subscribed ? '已订阅' : '订阅播客' }}</span>
             </button>
           </div>
         </div>
       </section>
 
+      <!-- 播放控制条 -->
       <section v-if="currentPlaying" class="player-bar">
+        <div class="player-title">正在播放：{{ currentPlayingTitle }}</div>
         <audio :src="currentPlaying" controls autoplay class="audio-player" />
       </section>
 
+      <!-- 单集列表 -->
       <section class="episode-card">
-        <h2 class="card-title">单集（{{ episodes.length }}）</h2>
-        <ul class="episode-list">
+        <h2 class="card-title">全部单集（{{ episodes.length }}）</h2>
+        <StateEmpty v-if="!episodes.length" description="该播客暂未发布音频单集" />
+        <ul v-else class="episode-list">
           <li v-for="episode in episodes" :key="episode.id" class="episode-item">
             <div class="episode-main">
-              <span class="episode-title">{{ episode.title }}</span>
+              <span class="episode-title" :title="episode.title">{{ episode.title }}</span>
               <span class="episode-meta">
-                <span>{{ episode.duration }}</span>
-                <span>{{ episode.publishDate }}</span>
-                <span>{{ formatCount(episode.playCount) }} 播放</span>
+                <span>{{ formatDuration(episode.durationSeconds) }}</span>
+                <span v-if="episode.publishDate">发布于 {{ episode.publishDate.slice(0, 10) }}</span>
+                <span>{{ formatCount(episode.playCount) }} 次播放</span>
               </span>
             </div>
             <button type="button" class="play-btn" @click="play(episode)">
               <el-icon :size="14"><VideoPlay /></el-icon>
-              播放
+              <span>播放</span>
             </button>
           </li>
         </ul>
@@ -238,35 +172,56 @@ onMounted(() => void loadData());
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   font-size: 13px;
   color: var(--text-secondary);
 }
 
 .breadcrumb a {
   color: var(--text-regular);
+  text-decoration: none;
 }
 
 .breadcrumb a:hover {
   color: var(--el-color-primary);
 }
 
+.breadcrumb .sep {
+  color: var(--el-border-color);
+}
+
 .info-card {
   display: flex;
-  gap: 20px;
-  padding: 20px;
+  gap: 24px;
+  padding: 24px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
 }
 
-.info-cover {
+.cover-box {
   width: 160px;
   height: 160px;
   border-radius: 12px;
-  object-fit: cover;
+  overflow: hidden;
   flex-shrink: 0;
   background: var(--el-fill-color-light);
+}
+
+.info-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.info-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 52px;
 }
 
 .info-main {
@@ -275,21 +230,10 @@ onMounted(() => void loadData());
 }
 
 .info-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
-}
-
-.demo-tag {
-  padding: 1px 8px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--text-secondary);
 }
 
 .info-author {
@@ -310,23 +254,73 @@ onMounted(() => void loadData());
 
 .info-meta {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   margin: 12px 0 0;
   font-size: 12px;
   color: var(--text-secondary);
 }
 
+.info-actions {
+  margin-top: 16px;
+}
+
+.sub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sub-btn:hover {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+
+.sub-btn.active {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #fff;
+}
+
+.player-bar {
+  margin-top: 16px;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 10px;
+}
+
+.player-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  margin-bottom: 8px;
+}
+
+.audio-player {
+  width: 100%;
+  height: 36px;
+}
+
 .episode-card {
-  margin-top: 14px;
-  padding: 18px 20px;
+  margin-top: 16px;
+  padding: 20px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
 }
 
 .card-title {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   font-size: 16px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -339,8 +333,8 @@ onMounted(() => void loadData());
 .episode-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 8px;
+  gap: 14px;
+  padding: 12px 10px;
   border-radius: 8px;
   transition: background-color 0.15s;
 }
@@ -384,10 +378,11 @@ onMounted(() => void loadData());
   color: var(--text-regular);
   cursor: pointer;
   flex-shrink: 0;
+  transition: all 0.15s;
 }
 
 .play-btn:hover {
-  border-color: var(--el-color-primary-light-5);
+  border-color: var(--el-color-primary);
   color: var(--el-color-primary);
 }
 
@@ -397,7 +392,7 @@ onMounted(() => void loadData());
     padding: 16px;
   }
 
-  .info-cover {
+  .cover-box {
     width: 120px;
     height: 120px;
   }

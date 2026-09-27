@@ -3,101 +3,91 @@ import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import PageContainer from '@/components/PageContainer.vue';
+import Pagination from '@/components/Pagination.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import { getPodcastCategories, getPodcasts } from '@/api/modules/podcast';
-import { podcasts as mockPodcasts } from '@/mock/media';
-import { makeCover } from '@/mock/portal';
 import type { PodcastCategoryDto, PodcastDto } from '@/types/podcast';
 
 const router = useRouter();
 
-interface UIPodcast {
-  id: string;
-  title: string;
-  author: string;
-  desc: string;
-  cover: string;
-  episodeCount: number;
-  updatedAt: string;
-}
-
-const list = ref<UIPodcast[]>([]);
+const list = ref<PodcastDto[]>([]);
 const categories = ref<PodcastCategoryDto[]>([]);
 const activeCategory = ref<string>('all');
-const isRealApi = ref(false);
 const loading = ref(false);
+const error = ref(false);
 
-function initMock() {
-  isRealApi.value = false;
-  list.value = mockPodcasts.map((p) => ({
-    id: String(p.id),
-    title: p.title,
-    author: p.author,
-    desc: p.desc,
-    cover: p.cover,
-    episodeCount: p.episodeCount,
-    updatedAt: p.updatedAt,
-  }));
+const pageIndex = ref(1);
+const pageSize = ref(20);
+const totalCount = ref(0);
+
+async function loadCategories() {
+  try {
+    const cats = await getPodcastCategories();
+    categories.value = cats || [];
+  } catch {
+    categories.value = [];
+  }
 }
 
 async function loadData() {
   loading.value = true;
+  error.value = false;
   try {
-    const cats = await getPodcastCategories();
-    categories.value = cats;
-
     const res = await getPodcasts({
       categoryId: activeCategory.value === 'all' ? undefined : activeCategory.value,
-      pageIndex: 1,
-      pageSize: 30,
+      pageIndex: pageIndex.value,
+      pageSize: pageSize.value,
     });
 
-    if (res && res.items.length > 0) {
-      isRealApi.value = true;
-      list.value = res.items.map((p: PodcastDto) => ({
-        id: p.id,
-        title: p.title,
-        author: p.author || '主播',
-        desc: p.description || '暂无简介',
-        cover: p.cover || makeCover(90),
-        episodeCount: p.episodeCount,
-        updatedAt: p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : '最近',
-      }));
-    } else {
-      initMock();
-    }
+    list.value = res.items || [];
+    totalCount.value = res.totalCount || 0;
   } catch {
-    initMock();
+    error.value = true;
+    list.value = [];
+    totalCount.value = 0;
   } finally {
     loading.value = false;
   }
+}
+
+function handleCategoryChange(catId: string) {
+  if (activeCategory.value === catId) return;
+  activeCategory.value = catId;
+  pageIndex.value = 1;
+  void loadData();
+}
+
+function handlePageChange(page: number) {
+  pageIndex.value = page;
+  void loadData();
 }
 
 function openDetail(id: string) {
   router.push(`/podcast/${id}`);
 }
 
-watch(activeCategory, () => {
-  if (isRealApi.value) {
-    void loadData();
-  }
+onMounted(() => {
+  void loadCategories();
+  void loadData();
 });
-
-onMounted(() => void loadData());
 </script>
 
 <template>
   <PageContainer>
     <section class="podcast-head">
-      <h1 class="page-title">播客</h1>
-      <span v-if="!isRealApi" class="demo-tag">示例数据</span>
+      <h1 class="page-title">播客声音</h1>
+      <span class="podcast-sub">聆听深度观点与数字音频内容</span>
     </section>
 
+    <!-- 分类筛选 -->
     <div v-if="categories.length" class="category-tabs">
       <button
         type="button"
         class="cat-chip"
         :class="{ active: activeCategory === 'all' }"
-        @click="activeCategory = 'all'"
+        @click="handleCategoryChange('all')"
       >
         全部
       </button>
@@ -107,49 +97,78 @@ onMounted(() => void loadData());
         type="button"
         class="cat-chip"
         :class="{ active: activeCategory === cat.id }"
-        @click="activeCategory = cat.id"
+        @click="handleCategoryChange(cat.id)"
       >
         {{ cat.name }}
       </button>
     </div>
 
-    <div class="podcast-grid">
-      <article v-for="podcast in list" :key="podcast.id" class="podcast-card" @click="openDetail(podcast.id)">
-        <img class="podcast-cover" :src="podcast.cover" :alt="podcast.title" loading="lazy" />
-        <div class="podcast-main">
-          <h2 class="podcast-title">{{ podcast.title }}</h2>
-          <p class="podcast-author">{{ podcast.author }}</p>
-          <p class="podcast-desc">{{ podcast.desc }}</p>
-          <p class="podcast-meta">
-            <span>{{ podcast.episodeCount }} 期</span>
-            <span>更新于 {{ podcast.updatedAt }}</span>
-          </p>
-        </div>
-      </article>
-    </div>
+    <!-- 状态控制 -->
+    <StateLoading v-if="loading" :rows="3" />
+    <StateError v-else-if="error" message="播客列表加载失败，请检查网络" @retry="loadData" />
+    <StateEmpty v-else-if="!list.length" description="暂无相关播客节目" />
+
+    <template v-else>
+      <div class="podcast-grid">
+        <article
+          v-for="podcast in list"
+          :key="podcast.id"
+          class="podcast-card"
+          @click="openDetail(podcast.id)"
+        >
+          <div class="cover-wrapper">
+            <img
+              v-if="podcast.cover"
+              class="podcast-cover"
+              :src="podcast.cover"
+              :alt="podcast.title"
+              loading="lazy"
+            />
+            <div v-else class="podcast-cover-placeholder">
+              <span>🎙️</span>
+            </div>
+          </div>
+          <div class="podcast-main">
+            <h2 class="podcast-title" :title="podcast.title">{{ podcast.title }}</h2>
+            <p class="podcast-author">{{ podcast.author || '主播' }}</p>
+            <p class="podcast-desc">{{ podcast.description || '暂无节目简介' }}</p>
+            <p class="podcast-meta">
+              <span>{{ podcast.episodeCount }} 期节目</span>
+              <span v-if="podcast.updatedAt">更新于 {{ podcast.updatedAt.slice(0, 10) }}</span>
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <div v-if="totalCount > pageSize" class="pagination-wrap">
+        <Pagination
+          :total="totalCount"
+          :page-index="pageIndex"
+          :page-size="pageSize"
+          @change="handlePageChange"
+        />
+      </div>
+    </template>
   </PageContainer>
 </template>
 
 <style scoped>
 .podcast-head {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .page-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
-.demo-tag {
-  padding: 1px 8px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
-  font-size: 11px;
-  line-height: 18px;
+.podcast-sub {
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -157,7 +176,7 @@ onMounted(() => void loadData());
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
 .cat-chip {
@@ -194,20 +213,38 @@ onMounted(() => void loadData());
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
 }
 
 .podcast-card:hover {
   background: var(--bg-card-hover);
   border-color: var(--el-color-primary-light-5);
+  transform: translateY(-2px);
+}
+
+.cover-wrapper {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--el-fill-color-light);
 }
 
 .podcast-cover {
   width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 10px;
+  height: 100%;
   object-fit: cover;
-  background: var(--el-fill-color-light);
+  display: block;
+}
+
+.podcast-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  background: var(--el-fill-color);
 }
 
 .podcast-main {
@@ -217,6 +254,7 @@ onMounted(() => void loadData());
 .podcast-title {
   margin: 0;
   font-size: 15px;
+  font-weight: 600;
   color: var(--text-primary);
   overflow: hidden;
   white-space: nowrap;
@@ -246,5 +284,11 @@ onMounted(() => void loadData());
   margin: 10px 0 0;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.pagination-wrap {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
 }
 </style>

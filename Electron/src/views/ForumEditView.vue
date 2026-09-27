@@ -181,7 +181,7 @@ onMounted(() => {
 .edit-card {
   padding: 24px 28px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .form-title {

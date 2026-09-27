@@ -1,25 +1,58 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ChatLineRound, Star, VideoPlay } from '@element-plus/icons-vue';
 import type { VideoItem } from '@/types/portal';
+import type { VideoDto } from '@/types/video';
+import { formatCount, formatDuration } from '@/utils/format';
 
 const props = defineProps<{
-  video: VideoItem;
+  video: VideoDto | VideoItem;
 }>();
 
 const router = useRouter();
 const coverFailed = ref(false);
 
+const videoCover = computed(() => {
+  return props.video.cover || '';
+});
+
+const videoTitle = computed(() => {
+  return props.video.title || '无标题视频';
+});
+
+const videoDuration = computed(() => {
+  if ('durationSeconds' in props.video && typeof props.video.durationSeconds === 'number') {
+    return formatDuration(props.video.durationSeconds);
+  }
+  if ('duration' in props.video && props.video.duration) {
+    return props.video.duration;
+  }
+  return '00:00';
+});
+
+const videoUp = computed(() => {
+  if ('authorName' in props.video && props.video.authorName) {
+    return props.video.authorName;
+  }
+  if ('up' in props.video && props.video.up) {
+    return props.video.up;
+  }
+  return '创作者';
+});
+
+const videoPublishDate = computed(() => {
+  if ('publishedAt' in props.video && props.video.publishedAt) {
+    return props.video.publishedAt.slice(0, 10);
+  }
+  if ('publishDate' in props.video && props.video.publishDate) {
+    return props.video.publishDate;
+  }
+  return '';
+});
+
 function openDetail() {
   router.push(`/video/${props.video.id}`);
-}
-
-function formatCount(value: number): string {
-  if (value >= 10000) {
-    return `${(value / 10000).toFixed(1)}万`;
-  }
-  return String(value);
 }
 </script>
 
@@ -27,15 +60,18 @@ function formatCount(value: number): string {
   <div class="video-card" @click="openDetail">
     <div
       class="cover"
-      :style="coverFailed ? { background: 'linear-gradient(135deg, var(--el-color-primary-light-7), var(--el-color-primary-light-3))' } : undefined"
+      :style="coverFailed || !videoCover ? { background: 'linear-gradient(135deg, var(--el-color-primary-light-7), var(--el-color-primary-light-3))' } : undefined"
     >
       <img
-        v-if="!coverFailed"
-        :src="props.video.cover"
-        :alt="props.video.title"
+        v-if="!coverFailed && videoCover"
+        :src="videoCover"
+        :alt="videoTitle"
         loading="lazy"
         @error="coverFailed = true"
       />
+      <div v-else class="cover-placeholder">
+        <span>🎬</span>
+      </div>
       <div class="cover-stats">
         <span class="stat">
           <el-icon :size="13"><VideoPlay /></el-icon>
@@ -46,11 +82,11 @@ function formatCount(value: number): string {
           {{ formatCount(props.video.danmakuCount) }}
         </span>
       </div>
-      <span class="duration">{{ props.video.duration }}</span>
+      <span class="duration">{{ videoDuration }}</span>
     </div>
-    <p class="title ellipsis-2" :title="props.video.title">{{ props.video.title }}</p>
+    <p class="title ellipsis-2" :title="videoTitle">{{ videoTitle }}</p>
     <div class="meta">
-      <span class="up ellipsis-1">{{ props.video.up }} · {{ props.video.publishDate }}</span>
+      <span class="up ellipsis-1">{{ videoUp }}<template v-if="videoPublishDate"> · {{ videoPublishDate }}</template></span>
       <span class="likes">
         <el-icon :size="12"><Star /></el-icon>
         {{ formatCount(props.video.likeCount) }}
@@ -81,6 +117,15 @@ function formatCount(value: number): string {
   transition: transform 0.3s ease;
 }
 
+.cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+}
+
 .video-card:hover .cover img {
   transform: scale(1.05);
 }
@@ -88,14 +133,14 @@ function formatCount(value: number): string {
 .cover-stats {
   position: absolute;
   left: 0;
-  right: 40px;
+  right: 48px;
   bottom: 0;
   display: flex;
   gap: 10px;
   padding: 18px 8px 5px;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.6));
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .stat {
@@ -110,9 +155,9 @@ function formatCount(value: number): string {
   bottom: 0;
   padding: 2px 6px;
   border-radius: 6px 0 6px 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .title {

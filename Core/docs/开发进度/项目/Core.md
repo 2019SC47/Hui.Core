@@ -40,6 +40,12 @@
 - [x] ExtJS 内容治理第二批菜单种子已补：博客标签、版块与版主；`051_extjs_content_menu_second.sql` 已注册升级链。
 - [x] API 状态码口径确认：业务异常继续使用 ABP 默认 403，模型参数验证 400，不增加自定义错误码映射。
 - [ ] 当前本机 NuGet `project.assets.json / path1` 异常重新出现，Search 项目 restore/build 与 DbInit 重编被环境阻断，因此 `050/051` 尚未实际落库。源码、Host 引用与升级链已完成。
+- [x] School 已对齐二维业务系统模型：`school` 作为 `businessSystemCode`，AdminWeb / ExtJS 菜单使用相同逻辑 code + permission code；School 权限已从 `school.manage` 拆到页面级业务权限。
+- [x] School 第二阶段教学运行第一批完成：开课计划、教学班、课表、选课 4 张表及管理端接口，`060/061` 已进入 DbInit 升级链。
+- [x] School 宿舍分配第一版完成：宿舍楼 / 房间 / 床位 / 入住记录、分配 / 调宿 / 退宿接口和 `school.student.dormitory` 权限已落地，`063_school_dormitory.sql` 已进入 DbInit 升级链。
+- [x] School 教学闭环第一版完成：实际课次、考勤、School 独立请假审批、考试、成绩构成、课程成绩、发布和更正审计已落地，`064_school_attendance_exam_grade.sql` 已进入 DbInit；成绩发布 / 更正按最新权限原则拆独立高风险 Action Permission。
+- [x] School 教师 / 学生用户端 API 第一版完成：新增薄账号映射 `school_account_binding`、`School.Application / HttpApi` 三层、学生课表/考勤/请假/考试/成绩/宿舍 API、教师任课/点名/请假审批/考试成绩/课程总评 API；`065_school_account_binding.sql` 已进入 DbInit。
+- [ ] School 本轮 Host 编译受同一 NuGet `path1` 环境问题阻断；SQL 尚未标记为已执行，不冒充数据库已落库。
 
 - Social 的关注列表、粉丝列表改为标准分页 `PageResult<FollowUserDto>`，支持 `pageIndex/pageSize`，并增加稳定排序；Social HttpApi 编译通过。
 - Social 增加 `GET /api/v1/social/users/{userId}/follow-state`，解决 H5 / UniApp 个人主页无法确认关注状态的问题。

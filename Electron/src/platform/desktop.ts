@@ -6,8 +6,10 @@ import type {
   DesktopAuthTokens,
   DesktopConfig,
   DesktopConfigPatch,
+  DesktopDownloadInput,
   DesktopNotificationInput,
   DesktopPlatform,
+  DesktopUpdateState,
 } from '@shared/bridge';
 
 const BRIDGE = window.aster;
@@ -21,6 +23,7 @@ function defaultConfig(): DesktopConfig {
   return {
     apiOrigin: import.meta.env.VITE_DEFAULT_API_ORIGIN || 'http://localhost:5000',
     lastAccount: '',
+    downloadDir: '',
     theme: { isDark: false, primary: '#fb7299' },
     window: { width: 1280, height: 820, x: null, y: null, maximized: false },
     behavior: { closeToTray: true, startAtLogin: false, notifications: true },
@@ -38,6 +41,7 @@ function readFallbackConfig(): DesktopConfig {
     return {
       apiOrigin: stored.apiOrigin || fallback.apiOrigin,
       lastAccount: stored.lastAccount ?? '',
+      downloadDir: stored.downloadDir ?? '',
       theme: { ...fallback.theme, ...stored.theme },
       window: { ...fallback.window, ...stored.window },
       behavior: { ...fallback.behavior, ...stored.behavior },
@@ -59,6 +63,7 @@ export async function patchConfig(patch: DesktopConfigPatch): Promise<DesktopCon
   const next: DesktopConfig = {
     apiOrigin: patch.apiOrigin ? patch.apiOrigin.replace(/\/+$/, '') : current.apiOrigin,
     lastAccount: patch.lastAccount ?? current.lastAccount,
+    downloadDir: patch.downloadDir ?? current.downloadDir,
     theme: { ...current.theme, ...patch.theme },
     window: { ...current.window, ...patch.window },
     behavior: { ...current.behavior, ...patch.behavior },
@@ -162,4 +167,42 @@ export async function pickDirectory(title?: string): Promise<string | null> {
 
 export async function appInfo() {
   return BRIDGE ? await BRIDGE.app.info() : null;
+}
+
+/** 深链唤起：冷启动时缓存的链接由渲染进程就绪后主动取走 */
+export async function takeDeepLink(): Promise<string | null> {
+  return BRIDGE ? await BRIDGE.app.takeDeepLink() : null;
+}
+
+export function onDeepLink(handler: (url: string) => void): () => void {
+  return BRIDGE?.app.onDeepLink(handler) ?? (() => {});
+}
+
+export async function showInFolder(fullPath: string): Promise<void> {
+  await BRIDGE?.shell.showInFolder(fullPath);
+}
+
+/** 需要鉴权的下载走主进程下载管理器，浏览器调试态退化为直接打开链接 */
+export async function downloadFile(input: DesktopDownloadInput): Promise<void> {
+  if (BRIDGE) {
+    await BRIDGE.file.download(input);
+    return;
+  }
+  window.open(input.url, '_blank', 'noopener');
+}
+
+export function onFileDownloaded(handler: (path: string) => void): () => void {
+  return BRIDGE?.file.onDownloaded(handler) ?? (() => {});
+}
+
+export async function checkForUpdates(): Promise<DesktopUpdateState | null> {
+  return BRIDGE ? await BRIDGE.update.check() : null;
+}
+
+export async function installUpdate(): Promise<void> {
+  await BRIDGE?.update.install();
+}
+
+export function onUpdateStateChanged(handler: (state: DesktopUpdateState) => void): () => void {
+  return BRIDGE?.update.onStateChanged(handler) ?? (() => {});
 }

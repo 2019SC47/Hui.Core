@@ -7,6 +7,8 @@ public class SGridLayout
 {
     [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
     [SugarColumn(ColumnName = "user_id")] public Guid UserId { get; set; }
+    [SugarColumn(ColumnName = "system_code")] public string SystemCode { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "business_system_code")] public string BusinessSystemCode { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "menu_code")] public string MenuCode { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "grid_key")] public string GridKey { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "scene_key")] public string SceneKey { get; set; } = "DEFAULT";

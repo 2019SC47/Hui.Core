@@ -1,258 +1,176 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { ArrowDown, Calendar, ChatDotRound, Headset, Notebook, Reading, TrendCharts, VideoCameraFilled } from '@element-plus/icons-vue';
-import type { Category, ChannelEntry } from '@/types/portal';
-
-import { channelEntries, zoneCategories } from '@/mock/portal';
+import {
+  ChatDotRound,
+  Compass,
+  Document,
+  EditPen,
+  Film,
+  FolderOpened,
+  Headset,
+  Reading,
+  Sunny,
+  VideoCameraFilled,
+} from '@element-plus/icons-vue';
 
 const router = useRouter();
 
-const props = defineProps<{
-  categories: Category[];
-  modelValue: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: string;
+  }>(),
+  {
+    modelValue: 'all',
+  },
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: string];
 }>();
 
-const expanded = ref(false);
-
-const visibleZones = computed(() => (expanded.value ? props.categories.filter((item) => item.id !== 'rec') : zoneCategories));
-
-const entryIconMap: Record<string, unknown> = {
-  column: Notebook,
-  live: VideoCameraFilled,
-  activity: Calendar,
-  class: Reading,
-  community: ChatDotRound,
-  podcast: Headset,
-  songrank: TrendCharts,
-};
-
-const entryColorMap: Record<string, string> = {
-  column: '#00a1d6',
-  live: '#fb7299',
-  activity: '#f5a623',
-  class: '#23c5a0',
-  community: '#a06df2',
-  podcast: '#23c5a0',
-  songrank: '#ff6b81',
-};
-
-function select(id: string) {
-  emit('update:modelValue', id);
+interface ChannelTab {
+  id: string;
+  name: string;
+  icon: object;
+  route?: string;
 }
 
-function toggleMore() {
-  expanded.value = !expanded.value;
+const channels: ChannelTab[] = [
+  { id: 'all', name: '综合推荐', icon: Compass },
+  { id: 'video', name: '视频', icon: VideoCameraFilled, route: '/video' },
+  { id: 'blog', name: '专栏博客', icon: Document, route: '/blog' },
+  { id: 'topic', name: '社区论坛', icon: Reading, route: '/forum' },
+  { id: 'post', name: '动态', icon: Sunny, route: '/dynamic' },
+  { id: 'podcast', name: '播客音频', icon: Headset, route: '/podcast' },
+];
+
+const quickActions = [
+  { name: '写博客', icon: EditPen, to: '/blog/edit' },
+  { name: '发动态', icon: ChatDotRound, to: '/dynamic' },
+  { name: '我的网盘', icon: FolderOpened, to: '/disk' },
+];
+
+function selectTab(tab: ChannelTab) {
+  emit('update:modelValue', tab.id);
 }
 
-function goHot() {
-  select('hot');
-}
-
-function handleEntry(entry: ChannelEntry) {
-  if (entry.id === 'community') {
-    router.push('/forum');
-    return;
-  }
-  if (entry.id === 'column') {
-    router.push('/blog');
-    return;
-  }
-  if (entry.id === 'podcast') {
-    router.push('/podcast');
-    return;
-  }
-  ElMessage.info(`「${entry.name}」为演示入口`);
-}
-
-function handleDemo(name: string) {
-  ElMessage.info(`「${name}」为演示入口`);
+function goAction(path: string) {
+  router.push(path);
 }
 </script>
 
 <template>
-  <div class="zone-nav">
-    <div class="quick-col">
-      <button type="button" class="round-icon" @click="handleDemo('推荐')">
-        <svg viewBox="0 0 24 24" width="18" height="18">
-          <circle cx="12" cy="12" r="10" fill="#fff" opacity="0.25" />
-          <polygon points="10,8 10,16 17,12" fill="#fff" />
-        </svg>
-      </button>
-      <a href="javascript:;" class="quick-link" @click="handleDemo('动态')">动态</a>
-      <a href="javascript:;" class="quick-link" @click="goHot">热门</a>
-    </div>
-
-    <div class="zone-blocks">
+  <nav class="channel-nav">
+    <div class="channel-tabs">
       <button
-        v-for="zone in visibleZones"
-        :key="zone.id"
+        v-for="tab in channels"
+        :key="tab.id"
         type="button"
-        class="zone-block"
-        :class="{ active: zone.id === modelValue }"
-        @click="select(zone.id)"
+        class="channel-btn"
+        :class="{ 'is-active': modelValue === tab.id }"
+        @click="selectTab(tab)"
       >
-        {{ zone.name }}
-      </button>
-      <button type="button" class="zone-block more" @click="toggleMore">
-        <span>{{ expanded ? '收起' : '更多' }}</span>
-        <el-icon :size="12" :class="{ flip: expanded }"><ArrowDown /></el-icon>
+        <el-icon :size="16"><component :is="tab.icon" /></el-icon>
+        <span class="tab-label">{{ tab.name }}</span>
       </button>
     </div>
 
-    <div class="entry-grid">
+    <div class="channel-actions">
       <button
-        v-for="entry in channelEntries"
-        :key="entry.id"
+        v-for="action in quickActions"
+        :key="action.name"
         type="button"
-        class="entry-item"
-        @click="handleEntry(entry)"
+        class="action-btn"
+        @click="goAction(action.to)"
       >
-        <el-icon :size="16" :color="entryColorMap[entry.id] ?? 'var(--el-color-primary)'">
-          <component :is="entryIconMap[entry.id]" />
-        </el-icon>
-        <span>{{ entry.name }}</span>
+        <el-icon :size="15"><component :is="action.icon" /></el-icon>
+        <span>{{ action.name }}</span>
       </button>
     </div>
-  </div>
+  </nav>
 </template>
 
 <style scoped>
-.zone-nav {
+.channel-nav {
   display: flex;
-  align-items: flex-start;
-  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  margin-bottom: 24px;
 }
 
-.quick-col {
+.channel-tabs {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.channel-btn {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.round-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border: none;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ff5c7a, #f6416c);
-  cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.round-icon:hover {
-  transform: scale(1.08);
-}
-
-.quick-link {
-  font-size: 12px;
-  color: var(--el-text-color-regular);
-  line-height: 18px;
-}
-
-.quick-link:hover {
-  color: var(--el-color-primary);
-}
-
-.zone-blocks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  flex: 1;
-  min-width: 0;
-}
-
-.zone-block {
-  display: flex;
-  align-items: center;
-  gap: 3px;
   padding: 8px 16px;
-  border: none;
   border-radius: 8px;
-  background: var(--el-fill-color-light);
-  font-size: 13px;
-  color: var(--el-text-color-primary);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  white-space: nowrap;
-  transition:
-    color 0.2s ease,
-    background 0.2s ease;
+  transition: all 0.2s ease;
 }
 
-.zone-block:hover {
-  color: var(--el-color-primary);
+.channel-btn:hover {
+  color: #00aeec;
+  background: var(--hover-mask);
 }
 
-.zone-block.active {
-  background: var(--el-color-primary);
-  color: #fff;
+.channel-btn.is-active {
+  color: #ffffff;
+  background: #00aeec;
+  border-color: #00aeec;
 }
 
-.zone-block.more {
-  color: var(--el-text-color-regular);
-}
-
-.more .el-icon {
-  transition: transform 0.2s ease;
-}
-
-.more .el-icon.flip {
-  transform: rotate(180deg);
-}
-
-.entry-grid {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: 12px 22px;
-  flex-shrink: 0;
-  padding-top: 4px;
-}
-
-.entry-item {
+.channel-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
-  border: none;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
   background: transparent;
-  font-size: 12px;
-  color: var(--el-text-color-regular);
+  color: var(--text-primary);
+  font-size: 13px;
   cursor: pointer;
-  white-space: nowrap;
+  transition: all 0.2s ease;
 }
 
-.entry-item:hover {
-  color: var(--el-color-primary);
+.action-btn:hover {
+  color: #00aeec;
+  border-color: #00aeec;
+  background: rgba(0, 174, 236, 0.05);
 }
 
-.zone-nav {
-  display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-@media (max-width: 1300px) {
-  .entry-grid {
-    grid-template-columns: repeat(2, auto);
-    gap: 8px 14px;
+@media (max-width: 900px) {
+  .channel-nav {
+    flex-direction: column;
+    align-items: stretch;
   }
-}
-
-@media (max-width: 1050px) {
-  .entry-grid {
-    display: none;
+  .channel-actions {
+    justify-content: flex-end;
   }
 }
 </style>

@@ -52,38 +52,40 @@ const fixedRoles = [
     { id: 'fr-audit', code: 'auditor', name: '审计员', description: '内置只读审计角色' }
 ];
 
+// 权限码口径照 Core `sql/seed/006_admin_roles_permissions.sql:32`：
+// 菜单权限码本身就是权限码，接口权限使用相同编码，一个页面一个码，读与写共用，不造 .view/.save/.delete
 const roles = [
     {
         id: 'r-user-mgr', code: 'user-mgr', name: '用户管理员', description: '负责账号台账与停用',
-        enabled: true, fixedRoleIds: ['fr-admin'], permCodes: ['system.user.view', 'system.user.save', 'system.user.delete']
+        enabled: true, fixedRoleIds: ['fr-admin'], permCodes: ['system.user', 'system.role']
     },
     {
         id: 'r-org-mgr', code: 'org-mgr', name: '组织管理员', description: '负责组织架构维护',
-        enabled: true, fixedRoleIds: [], permCodes: ['system.org.view', 'system.org.save']
+        enabled: true, fixedRoleIds: [], permCodes: ['system.org', 'system.department', 'system.employee']
     },
     {
         id: 'r-menu-mgr', code: 'menu-mgr', name: '菜单管理员', description: null,
-        enabled: true, fixedRoleIds: ['fr-ops'], permCodes: ['system.menu.view']
+        enabled: true, fixedRoleIds: ['fr-ops'], permCodes: ['system.menu']
     },
     {
         id: 'r-dict-read', code: 'dict-read', name: '字典只读', description: '只允许查看字典配置',
-        enabled: false, fixedRoleIds: ['fr-audit'], permCodes: ['system.dict.view']
+        enabled: false, fixedRoleIds: ['fr-audit'], permCodes: ['system.dict']
     },
     {
         id: 'r-log-read', code: 'log-read', name: '日志查看', description: '运维排障用',
-        enabled: true, fixedRoleIds: [], permCodes: []
+        enabled: true, fixedRoleIds: [], permCodes: ['system.login-log', 'system.operation-log']
     }
 ];
 
 // Core ApiActionDto 只取页面需要的字段；PermissionCode 是权限码候选清单来源
 const apiActions = [
-    { id: 'a1', name: '用户列表', controller: 'UserController', action: 'GetPagedAsync', httpMethod: 'GET', url: '/api/v1/admin/system/users', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.view', enabled: true },
-    { id: 'a2', name: '保存用户', controller: 'UserController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.save', enabled: true },
-    { id: 'a3', name: '删除用户', controller: 'UserController', action: 'DeleteAsync', httpMethod: 'DELETE', url: '/api/v1/admin/system/users/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.delete', enabled: true },
-    { id: 'a4', name: '组织列表', controller: 'OrgController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org.view', enabled: true },
-    { id: 'a5', name: '保存组织', controller: 'OrgController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org.save', enabled: true },
-    { id: 'a6', name: '菜单树', controller: 'MenuController', action: 'GetMyTreeAsync', httpMethod: 'GET', url: '/api/v1/admin/system/menus/my-tree', authType: 'Authenticated', roleCode: null, permissionCode: 'system.menu.view', enabled: true },
-    { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict.view', enabled: true }
+    { id: 'a1', name: '用户列表', controller: 'UserController', action: 'GetPagedAsync', httpMethod: 'GET', url: '/api/v1/admin/system/users', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
+    { id: 'a2', name: '保存用户', controller: 'UserController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
+    { id: 'a3', name: '删除用户', controller: 'UserController', action: 'DeleteAsync', httpMethod: 'DELETE', url: '/api/v1/admin/system/users/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
+    { id: 'a4', name: '组织列表', controller: 'OrgController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
+    { id: 'a5', name: '保存组织', controller: 'OrgController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
+    { id: 'a6', name: '菜单树', controller: 'MenuController', action: 'GetMyTreeAsync', httpMethod: 'GET', url: '/api/v1/admin/system/menus/my-tree', authType: 'Authenticated', roleCode: null, permissionCode: 'system.menu', enabled: true },
+    { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -690,6 +692,109 @@ for (let i = 0; i < 24; i++) {
     }
 }
 
+// ===== Chat 管理端种子：会话/消息/成员，形状照 ChatSession / ChatMessage / ChatMember
+// messageCount 与 memberCount 在 Core 里是落库字段，删消息不会回算，这里同样只跟着种子走
+const chatSessions = [];
+const chatMessages = [];
+const chatMembers = [];
+const chatSessionTypes = ['private', 'group', 'room'];
+const chatMessageTypes = ['text', 'image', 'file', 'voice', 'recalled', 'system'];
+for (let i = 0; i < 18; i++) {
+    const type = chatSessionTypes[i % 3];
+    const owner = users[(i * 3) % users.length];
+    const createdAt = new Date(Date.now() - i * 20 * 3600000);
+    const id = `cs-${String(i + 1).padStart(3, '0')}`;
+    const messageCount = 2 + (i % 5);
+
+    chatSessions.push({
+        id,
+        type,
+        name: type === 'private' ? null : `${['平台值班群', '读书会客厅', '港口作业协调', '技术分享房', '客服工单群', '内测反馈'][i % 6]} ${i + 1}`,
+        description: type === 'private' ? null : `第 ${i + 1} 个会话的说明文本，用来验证列宽与 tooltip。`,
+        isPublic: type !== 'private' && i % 4 !== 3,
+        bizType: i % 6 === 5 ? 'game' : null,
+        bizId: i % 6 === 5 ? `biz-${i + 1}` : null,
+        ownerId: owner.id,
+        memberCount: type === 'private' ? 2 : 3 + (i % 7),
+        messageCount,
+        createdAt: createdAt.toISOString(),
+        updatedAt: new Date(createdAt.getTime() + messageCount * 600000).toISOString()
+    });
+
+    chatMembers.push({ id: `${id}-cm-1`, sessionId: id, userId: owner.id });
+    for (let m = 0; m < messageCount; m++) {
+        const sender = users[(i + m) % users.length];
+        const messageType = chatMessageTypes[(i + m) % chatMessageTypes.length];
+
+        chatMessages.push({
+            id: `${id}-msg-${m + 1}`,
+            sessionId: id,
+            senderId: sender.id,
+            messageType,
+            content: messageType === 'file' || messageType === 'image' ? null : `消息正文 ${i + 1}-${m + 1}`,
+            fileUrl: messageType === 'file' || messageType === 'image' || messageType === 'voice'
+                ? `/uploads/chat/${id}-${m + 1}.bin` : null,
+            createdAt: new Date(createdAt.getTime() + m * 600000).toISOString()
+        });
+    }
+}
+
+// ===== Storage 管理端种子：文件台账 + 业务关联（relations 的 File 字段是 Core 的 join 结果）
+const storageServers = ['ftp-main', 'ftp-image', 'ftp-backup'];
+const storageFiles = [];
+const storageRelations = [];
+for (let i = 0; i < 26; i++) {
+    const serverCode = storageServers[i % 3];
+    const ext = ['jpg', 'png', 'pdf', 'zip', 'mp3'][i % 5];
+    const id = `sf-${String(i + 1).padStart(3, '0')}`;
+
+    storageFiles.push({
+        id,
+        originalName: `原始文件-${i + 1}.${ext}`,
+        storedName: `${serverCode}-${i + 1}.${ext}`,
+        extension: ext,
+        contentType: ext === 'jpg' || ext === 'png' ? `image/${ext}` : 'application/octet-stream',
+        fileSize: 1024 * (3 + i * 7),
+        fileHash: i % 4 === 3 ? null : `sha256:${String(i + 1).padStart(4, '0')}`,
+        ftpServerCode: serverCode,
+        ftpPath: `/data/${serverCode}/${2026 - (i % 2)}/${String((i % 12) + 1).padStart(2, '0')}`,
+        isPublic: i % 3 !== 2,
+        contentUrl: `/api/v1/storage/files/${id}/content`,
+        createdAt: new Date(Date.now() - i * 9 * 3600000).toISOString()
+    });
+
+    if (i % 2 === 0) {
+        storageRelations.push({
+            id: `sr-${String(i + 1).padStart(3, '0')}`,
+            fileId: id,
+            bizType: ['blog-post', 'forum-topic', 'chat-session'][i % 3],
+            bizId: `biz-${i + 1}`,
+            bizSubId: i % 6 === 0 ? `sub-${i + 1}` : null,
+            displayName: i % 4 === 0 ? null : `展示名 ${i + 1}`,
+            sort: (i % 5) * 10
+        });
+    }
+}
+
+// 058_business_system_context.sql 的域定义。homeMenuCode 指向的叶子在 extjs 菜单里还没有，
+// 正好用来验前端"该域没有首页叶子就退回第一个可用页"的兜底路径
+const businessSystems = [
+    { code: 'platform', name: '平台管理', icon: 'x-fa fa-cog', description: '账号、组织、权限、配置与平台治理。', homeMenuCode: 'platform.home', sort: 10 },
+    { code: 'community', name: '社区运营', icon: 'x-fa fa-comments', description: '内容、社交、媒体、游戏与会员运营。', homeMenuCode: 'community.home', sort: 20 },
+    { code: 'mall', name: '会员购', icon: 'x-fa fa-cart', description: '商品、订单、预售、履约与售后。', homeMenuCode: 'mall.home', sort: 30 },
+    { code: 'oa', name: 'OA办公', icon: 'x-fa fa-briefcase', description: '公告、日程、会议与办公审批。', homeMenuCode: 'oa.home', sort: 40 },
+    { code: 'erp', name: 'ERP', icon: 'x-fa fa-th-large', description: '企业资源、采购、库存、销售、合同与预算。', homeMenuCode: 'erp.home', sort: 50 },
+    { code: 'mes', name: 'MES', icon: 'x-fa fa-tachometer-alt', description: '制造执行、工单、设备、质量与生产现场。', homeMenuCode: 'mes.home', sort: 60 },
+    { code: 'school', name: '学校管理', icon: 'x-fa fa-graduation-cap', description: '教务、教师、学生、排课、考试与成绩。', homeMenuCode: 'school.home', sort: 70 }
+];
+
+// 058 的回填按 code 前缀判域，桩用同一套规则，避免两边判定漂移
+function businessSystemCodeOf(code) {
+    if (/^(mall|oa|erp|mes|school)(\.|$)/.test(code)) return code.split('.')[0];
+    if (/^(content|video|podcast|social|community|member|game)(\.|$)/.test(code)) return 'community';
+    return 'platform';
+}
+
 const menus = [
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
@@ -700,15 +805,20 @@ const menus = [
     menu('m-emp', 'm-sys', 'system.employee', '员工管理', 'sys/employee', 'sys/Employee', 'x-fa fa-id-badge', 60),
     menu('m-dict', 'm-sys', 'system.dict', '字典管理', 'sys/dict', 'sys/Dict', 'x-fa fa-book', 70),
     menu('m-cfg', 'm-sys', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 80),
-    menu('m-loginlog', 'm-sys', 'system.loginlog', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-history', 90),
-    menu('m-oplog', 'm-sys', 'system.operationlog', '操作日志', 'sys/operation-log', 'sys/OperationLog', 'x-fa fa-clipboard-list', 100),
-    menu('m-blacklist', 'm-sys', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 110),
-    menu('m-apiaction', 'm-sys', 'system.apiaction', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 120),
-    menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 130),
+    // 210600 §2：security 只做目录，日志/黑名单是三个独立叶子，不合成一张 Tab 页
+    menu('m-security', 'm-sys', 'system.security', '安全与日志', 'sys/security', null, 'x-fa fa-shield-alt', 90),
+    menu('m-loginlog', 'm-security', 'system.login-log', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-history', 10),
+    menu('m-oplog', 'm-security', 'system.operation-log', '操作日志', 'sys/operation-log', 'sys/OperationLog', 'x-fa fa-clipboard-list', 20),
+    menu('m-blacklist', 'm-security', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 30),
+    menu('m-apiaction', 'm-sys', 'system.api-action', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 110),
+    menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 120),
     menu('m-job', 'm-sys', 'system.job', '定时任务', 'sys/job', 'sys/Job', 'x-fa fa-clock', 140),
     menu('m-report', 'm-sys', 'system.report', '举报治理', 'sys/report', 'sys/Report', 'x-fa fa-flag', 150),
-    menu('m-member', 'm-sys', 'system.member', '会员治理', 'sys/member', 'sys/Member', 'x-fa fa-crown', 160),
+    menu('m-storage', 'm-sys', 'system.storage', '存储管理', 'sys/storage', 'sys/Storage', 'x-fa fa-hdd', 100),
     menu('m-notification', 'm-sys', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 170),
+    // 210600 §1：会员保留 member.manage 编码、指回 sys/Member，因此按 058 规则落 community 而不是 platform
+    menu('m-member', null, 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 25),
+    menu('m-membermanage', 'm-member', 'member.manage', '会员治理', 'sys/member', 'sys/Member', 'x-fa fa-crown', 10),
     menu('m-content', null, 'content', '内容治理', 'content', null, 'x-fa fa-newspaper', 20),
     menu('m-blog', 'm-content', 'content.blog', '博客文章', 'content/blog', 'content/Blog', 'x-fa fa-pen-nib', 10),
     menu('m-blogtag', 'm-content', 'content.blog-tag', '博客标签', 'content/blog-tag', 'content/BlogTag', 'x-fa fa-tags', 15),
@@ -716,6 +826,8 @@ const menus = [
     menu('m-forumboard', 'm-content', 'content.forum-board', '版块与版主', 'content/forum-board', 'content/ForumBoard', 'x-fa fa-layer-group', 25),
     menu('m-space', 'm-content', 'content.space', '社区动态', 'content/space', 'content/Space', 'x-fa fa-feather', 30),
     menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 40),
+    // 菜单身份照 Core sql/seed/006 的 extjs 行，桩不自造 route/component
+    menu('m-chat', 'm-content', 'content.chat', '聊天治理', 'content/chat', 'content/Chat', 'x-fa fa-comment-dots', 45),
     menu('m-video', null, 'video', '视频治理', 'video', null, 'x-fa fa-video', 30),
     menu('m-videocat', 'm-video', 'video.category', '视频分类', 'video/category', 'video/Category', 'x-fa fa-folder-tree', 10),
     menu('m-videolist', 'm-video', 'video.list', '视频管理', 'video/video', 'video/Video', 'x-fa fa-film', 20),
@@ -723,20 +835,60 @@ const menus = [
     menu('m-podcast', null, 'podcast', '播客治理', 'podcast', null, 'x-fa fa-podcast', 40),
     menu('m-podcat', 'm-podcast', 'podcast.category', '播客分类', 'podcast/category', 'podcast/Category', 'x-fa fa-folder-tree', 10),
     menu('m-podlist', 'm-podcast', 'podcast.list', '播客管理', 'podcast/podcast', 'podcast/Podcast', 'x-fa fa-microphone', 20),
+    // 照 Core 066_erp_master_data.sql 的 extjs 行原样镜像：ERP 域后端已种菜单、ExtJS 还没有任何页面，
+    // 正好用来看外壳的"死入口不进树"与"整域无可用页"两条分支是不是真的走得到
+    menu('m-erp-home', null, 'erp.home', 'ERP 基础资料', 'erp/home', null, 'iconfont icon-apps', 35),
+    menu('m-erp-project', 'm-erp-home', 'erp.master.project', '项目', 'erp/master/project', 'erp/master/Project', 'iconfont icon-apps', 10),
+    menu('m-erp-supplier', 'm-erp-home', 'erp.master.supplier', '供应商', 'erp/master/supplier', 'erp/master/Supplier', 'iconfont icon-apps', 20),
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
     menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:Demo', 'x-fa fa-bolt', 20)
 ];
 
 function menu(id, parentId, code, name, route, component, icon, sort) {
-    return { id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort, visible: true, enabled: true };
+    return {
+        id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort,
+        businessSystemCode: businessSystemCodeOf(code),
+        permissionCode: code,
+        visible: true, enabled: true
+    };
 }
 
-function menuTree(parentId) {
+function menuTree(parentId, businessSystemCode) {
     return menus
         .filter((item) => (item.parentId || null) === (parentId || null))
+        .filter((item) => !businessSystemCode || item.businessSystemCode === businessSystemCode)
         .sort((a, b) => a.sort - b.sort)
-        .map((item) => ({ ...item, children: menuTree(item.id) }));
+        .map((item) => ({ ...item, children: menuTree(item.id, businessSystemCode) }));
+}
+
+// Core MenuService.GetMyTreeAsync：'*' 直接给全树，否则按 permissionCode 命中叶子再把祖先节点补回来
+function permittedTree(codes, businessSystemCode) {
+    if (codes.indexOf('*') >= 0) return menuTree(null, businessSystemCode);
+
+    const rows = menus.filter((m) => m.enabled && m.visible && (!businessSystemCode || m.businessSystemCode === businessSystemCode));
+    const byId = new Map(rows.map((m) => [m.id, m]));
+    const kept = new Set(rows.filter((m) => codes.indexOf(m.permissionCode) >= 0).map((m) => m.id));
+    kept.forEach((id) => {
+        let currentId = (byId.get(id) || {}).parentId;
+        while (currentId) {
+            kept.add(currentId);
+            currentId = (byId.get(currentId) || {}).parentId;
+        }
+    });
+    return menuTree(null, businessSystemCode).filter((node) => keepNode(node, kept));
+
+    function keepNode(node, keptIds) {
+        if (!keptIds.has(node.id)) return false;
+        node.children = node.children.filter((child) => keepNode(child, keptIds));
+        return true;
+    }
+}
+
+// 权限码只有一层：菜单码即接口码（Core sql/seed/006 第 32 行的口径），所以桩里从角色 permCodes 取并集
+function permCodesOf(user) {
+    if (user.account === 'hui') return ['*'];
+    return [...new Set(user.roles.flatMap((id) => (roles.find((r) => r.id === id) || { permCodes: [] }).permCodes))];
 }
 
 const tickets = new Map();
@@ -922,21 +1074,29 @@ function isDescendantOrg(rootId, candidateId) {
     return false;
 }
 
+// 058 之后 Core 的 save 多了三条校验：业务系统必须存在且启用、父子必须同客户端同业务系统、不能移动成环
 function upsertMenu(body) {
     const code = (body.code || '').trim(),
-        name = (body.name || '').trim();
+        name = (body.name || '').trim(),
+        businessSystemCode = (body.businessSystemCode || 'platform').trim().toLowerCase();
 
     if (!code || !name) return 'EMPTY';
+    if (!businessSystems.some((b) => b.code === businessSystemCode)) return 'BAD_BUSINESS';
     if (body.parentId) {
         const parent = menus.find((m) => m.id === body.parentId);
-        if (!parent || parent.systemCode !== (body.systemCode || 'extjs')) return 'BAD_PARENT';
+        if (!parent || parent.systemCode !== (body.systemCode || 'extjs') ||
+            parent.businessSystemCode !== businessSystemCode) return 'BAD_PARENT';
+        if (body.id && (body.parentId === body.id || isDescendantMenu(body.id, body.parentId))) return 'MOVE_DESCENDANT';
     }
     if (menus.some((m) => m.code === code && m.id !== body.id)) return 'DUP_CODE';
 
     const patch = {
         parentId: body.parentId || null,
         systemCode: body.systemCode || 'extjs',
+        businessSystemCode,
         code,
+        // Core 的 NormalizePermissionCode：留空即回落菜单编码
+        permissionCode: (body.permissionCode || '').trim() || code,
         name,
         route: body.route ?? null,
         component: body.component ?? null,
@@ -954,6 +1114,15 @@ function upsertMenu(body) {
     const created = { id: guid(), ...patch };
     menus.push(created);
     return created.id;
+}
+
+function isDescendantMenu(rootId, candidateId) {
+    let cursor = menus.find((m) => m.id === candidateId);
+    while (cursor) {
+        if (cursor.id === rootId) return true;
+        cursor = menus.find((m) => m.id === cursor.parentId);
+    }
+    return false;
 }
 
 function isLayoutAdmin(user) {
@@ -979,9 +1148,8 @@ function mayWriteLayout(user, row) {
     return row.ownerUserId === user.userId ? null : '只能修改自己的个人布局。';
 }
 
-function personalLayoutCount(user, body) {
-    return layouts.filter((x) => x.scopeType === 'U' && x.ownerUserId === user.userId &&
-        x.menuCode === body.menuCode && x.gridKey === body.gridKey && x.sceneKey === (body.sceneKey || 'DEFAULT')).length;
+function personalLayoutCount(user, scope) {
+    return layouts.filter((x) => x.scopeType === 'U' && x.ownerUserId === user.userId && inScope(x, scope)).length;
 }
 
 function validateLayoutJson(layoutJson) {
@@ -997,8 +1165,41 @@ function validateLayoutJson(layoutJson) {
 }
 
 // 默认指向行：全局默认落在方案行标记上，个人默认是独立指向表
-function scopeOf(query) {
-    return { menuCode: query.menuCode, gridKey: query.gridKey, sceneKey: query.sceneKey || 'DEFAULT' };
+// Core 的 ResolveScopeAsync（GridLayoutService.cs:397）：两个维度都给就直接用，
+// 缺任一维度时按 menuCode 反查，只有唯一命中才放行，多义抛 403
+function scopeOf(src) {
+    const scope = {
+        menuCode: src.menuCode,
+        gridKey: src.gridKey,
+        sceneKey: src.sceneKey || 'DEFAULT',
+        systemCode: (src.systemCode || '').trim().toLowerCase(),
+        businessSystemCode: (src.businessSystemCode || '').trim().toLowerCase()
+    };
+    if (scope.systemCode && scope.businessSystemCode) return scope;
+
+    const hits = menus
+        .filter((m) => m.code === src.menuCode &&
+            (!scope.systemCode || m.systemCode === scope.systemCode) &&
+            (!scope.businessSystemCode || m.businessSystemCode === scope.businessSystemCode))
+        .map((m) => m.systemCode + '|' + m.businessSystemCode);
+    const distinct = [...new Set(hits)];
+    if (distinct.length !== 1) {
+        scope.ambiguous = true;
+        return scope;
+    }
+    const [systemCode, businessSystemCode] = distinct[0].split('|');
+    scope.systemCode = systemCode;
+    scope.businessSystemCode = businessSystemCode;
+    return scope;
+}
+
+const AMBIGUOUS_SCOPE = '当前菜单存在多个客户端或业务系统，请传入 systemCode 和 businessSystemCode。';
+
+// 定位键已升级为五元组，读写都必须带上两个维度，否则不同业务系统的同名菜单会互相串布局
+function inScope(row, scope) {
+    return row.menuCode === scope.menuCode && row.gridKey === scope.gridKey &&
+        row.sceneKey === scope.sceneKey && row.systemCode === scope.systemCode &&
+        row.businessSystemCode === scope.businessSystemCode;
 }
 
 function upsertDictType(body) {
@@ -1179,13 +1380,14 @@ const server = http.createServer(async (req, res) => {
         tickets.delete(body.loginTicket);
         const accessToken = guid();
         const owner = users.find((u) => u.account === account);
-        // 列权限以角色为权限组：桩里给 hui 全部启用角色，其余账号只给只读类角色
-        const memberRoles = (account === 'hui' ? roles : roles.filter((r) => !r.enabled)).filter((r) => r.enabled).map((r) => r.id);
-        tokens.set(accessToken, { account, userId: owner ? owner.id : guid(), orgId: body.orgId, roles: memberRoles });
+        // 列权限以角色为权限组：桩里给 hui 全部启用角色；user002 只给用户管理员，用来验权限反推的业务域收窄
+        const memberRoles = account === 'hui' ? roles.filter((r) => r.enabled).map((r) => r.id) : ['r-user-mgr'];
+        const refreshToken = guid();
+        tokens.set(accessToken, { account, userId: owner ? owner.id : guid(), orgId: body.orgId, roles: memberRoles, refreshToken });
         return send(res, 200, {
             userId: 'u-1', platform: 'internal', employeeId: 'e-1', orgId: body.orgId,
             topDeptId: 'd-1', deptId: 'd-1', tokenType: 'Bearer', accessToken, expiresIn: 3600,
-            refreshToken: guid(), refreshTokenExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString()
+            refreshToken, refreshTokenExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString()
         });
     }
 
@@ -1193,20 +1395,60 @@ const server = http.createServer(async (req, res) => {
         return problem(res, 401, '桩未实现刷新，请重新登录');
     }
 
+    // Core AuthController：logout 是匿名端点，只撤销传入的 refreshToken，恒返回 204
+    if (path === '/auth/logout' && req.method === 'POST') {
+        const body = await readBody(req);
+        const entry = [...tokens.entries()].find(([, v]) => v.refreshToken === body.refreshToken);
+        if (entry) tokens.delete(entry[0]);
+        return send(res, 204, null);
+    }
+
+    // logout-all 需要 Bearer，撤掉该用户全部刷新令牌
+    if (path === '/auth/logout-all' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return problem(res, 401, '未登录');
+        [...tokens.entries()].forEach(([accessToken, v]) => {
+            if (v.account === user.account) tokens.delete(accessToken);
+        });
+        return send(res, 204, null);
+    }
+
     // Core MenuController.my-permissions：当前用户权限码清单，'*' 表示全部
     if (path === '/admin/system/menus/my-permissions') {
         const user = internalUser(req);
         if (!user) return problem(res, 401, '未登录');
-        return send(res, 200, user.account === 'hui' ? ['*'] : ['system.user.view', 'system.org.view', 'system.menu.view']);
+        return send(res, 200, permCodesOf(user));
+    }
+    // Core MenuController.business-systems：全部启用域，不做权限过滤
+    if (path === '/admin/system/menus/business-systems') {
+        if (!internalUser(req)) return problem(res, 401, '未登录');
+        return send(res, 200, businessSystems.map((b) => Object.assign({ enabled: true }, b)));
+    }
+    // my-business-systems：MenuService 用「权限码命中任一菜单」反推可进入的域，'*' 放行全部
+    if (path === '/admin/system/menus/my-business-systems') {
+        const user = internalUser(req);
+        if (!user) return problem(res, 401, '未登录');
+        const codes = permCodesOf(user);
+        const allowed = codes.indexOf('*') >= 0
+            ? [...new Set(menus.map((m) => m.businessSystemCode))]
+            : [...new Set(menus
+                .filter((m) => m.enabled && m.visible && codes.indexOf(m.permissionCode) >= 0)
+                .map((m) => m.businessSystemCode))];
+        return send(res, 200, businessSystems
+            .filter((b) => allowed.indexOf(b.code) >= 0)
+            .map((b) => Object.assign({}, b)));
     }
     if (path === '/admin/system/menus/my-tree') {
-        if (!internalUser(req)) return problem(res, 401, '未登录');
-        return send(res, 200, menuTree(null));
+        const user = internalUser(req);
+        if (!user) return problem(res, 401, '未登录');
+        // Core 的 WhereIF：不传 businessSystemCode 就不加过滤，两个域的菜单会混在一棵树里
+        const businessSystemCode = (query.businessSystemCode || '').trim().toLowerCase();
+        return send(res, 200, permittedTree(permCodesOf(user), businessSystemCode));
     }
 
-    // 管理端：System 与 Job、内容治理四模块（Blog/Forum/Space/Social）、会员共用这一层鉴权
-    const contentModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast)(\/|$)/;
-    if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || contentModuleRe.test(path)) {
+    // 管理端：System 与 Job、内容治理（Blog/Forum/Space/Social/Chat）、会员、存储台账共用这一层鉴权
+    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|chat|storage)(\/|$)/;
+    if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || adminModuleRe.test(path)) {
         if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
 
         if (path === '/admin/system/users' && req.method === 'GET') {
@@ -1244,12 +1486,18 @@ const server = http.createServer(async (req, res) => {
             return send(res, 204, null);
         }
         if (path === '/admin/system/menus' && req.method === 'GET') {
-            return send(res, 200, [...menus].sort((a, b) => a.sort - b.sort));
+            // Core GetListAsync：businessSystemCode 为空时不加过滤，两个域一起回
+            const businessSystemCode = (query.businessSystemCode || '').trim().toLowerCase();
+            return send(res, 200, menus
+                .filter((m) => !businessSystemCode || m.businessSystemCode === businessSystemCode)
+                .sort((a, b) => a.sort - b.sort));
         }
         if (path === '/admin/system/menus/save' && req.method === 'POST') {
             const result = upsertMenu(await readBody(req));
             if (result === 'EMPTY') return problem(res, 403, '菜单编码和名称不能为空。');
-            if (result === 'BAD_PARENT') return problem(res, 403, '父菜单必须属于同一系统。');
+            if (result === 'BAD_BUSINESS') return problem(res, 403, '业务系统不存在或已停用。');
+            if (result === 'BAD_PARENT') return problem(res, 403, '父菜单必须属于同一客户端和业务系统。');
+            if (result === 'MOVE_DESCENDANT') return problem(res, 403, '不能把菜单移动到自己的下级菜单。');
             if (result === 'DUP_CODE') return problem(res, 403, '菜单编码已存在。');
             return send(res, 200, result);
         }
@@ -1262,11 +1510,12 @@ const server = http.createServer(async (req, res) => {
             return send(res, 204, null);
         }
         if (path === '/admin/system/grid-layouts/context' && req.method === 'GET') {
-            const user = internalUser(req);
+            const user = internalUser(req), scope = scopeOf(query);
             if (!query.menuCode) return problem(res, 400, '菜单编码不能为空。');
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
 
             // 与 Core 同口径：只回本人的个人方案与全部管理员方案，最近改动的排在前
-            const mine = layouts.filter((x) => x.menuCode === query.menuCode &&
+            const mine = layouts.filter((x) => inScope(x, scope) &&
                 (x.ownerUserId === user.userId || x.scopeType === 'P'))
                 .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
             return send(res, 200, {
@@ -1276,33 +1525,35 @@ const server = http.createServer(async (req, res) => {
                     layoutName: x.layoutName, scopeType: x.scopeType, layoutJson: x.layoutJson,
                     ownerUserId: x.ownerUserId, isOwner: x.ownerUserId === user.userId
                 })),
-                preferreds: preferreds.filter((x) => x.menuCode === query.menuCode && x.userId === user.userId)
+                preferreds: preferreds.filter((x) => x.userId === user.userId && inScope(x, scope))
                     .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode })),
                 publicDefaults: mine.filter((x) => x.isPublicDefault)
                     .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, layoutCode: x.layoutCode })),
-                columnPerms: columnPerms.filter((x) => x.menuCode === query.menuCode &&
+                columnPerms: columnPerms.filter((x) => inScope(x, scope) &&
                     (x.roleId === '*' || user.roles.indexOf(x.roleId) !== -1))
                     .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, roleId: x.roleId, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
             });
         }
         if (path === '/admin/system/grid-layouts/layouts' && req.method === 'POST') {
             const user = internalUser(req), body = await readBody(req),
+                scope = scopeOf(body),
                 sceneKey = body.sceneKey || 'DEFAULT',
                 scopeType = body.scopeType === 'P' ? 'P' : 'U';
 
             const invalid = validateLayoutBody(body);
             if (invalid) return problem(res, 400, invalid);
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
             if (scopeType === 'P' && !isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可保存管理员方案。');
-            if (scopeType === 'U' && personalLayoutCount(user, body) >= MAX_PERSONAL_LAYOUTS) {
+            if (scopeType === 'U' && personalLayoutCount(user, scope) >= MAX_PERSONAL_LAYOUTS) {
                 return problem(res, 403, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
             }
-            if (layouts.some((x) => x.menuCode === body.menuCode && x.gridKey === body.gridKey &&
-                x.sceneKey === sceneKey && x.layoutName === String(body.layoutName).trim())) {
+            if (layouts.some((x) => inScope(x, scope) && x.layoutName === String(body.layoutName).trim())) {
                 return problem(res, 403, '同名布局已存在，请换个名称。');
             }
 
             const row = {
                 layoutCode: guid(), menuCode: body.menuCode, gridKey: body.gridKey, sceneKey,
+                systemCode: scope.systemCode, businessSystemCode: scope.businessSystemCode,
                 layoutName: String(body.layoutName).trim(), scopeType, layoutJson: body.layoutJson,
                 ownerUserId: user.userId, isPublicDefault: false, updatedAt: new Date().toISOString()
             };
@@ -1338,8 +1589,7 @@ const server = http.createServer(async (req, res) => {
             if (typeof body.layoutName === 'string') {
                 const name = body.layoutName.trim();
                 if (!name) return problem(res, 400, '布局名称不能为空。');
-                if (layouts.some((x) => x !== row && x.menuCode === row.menuCode && x.gridKey === row.gridKey &&
-                    x.sceneKey === row.sceneKey && x.layoutName === name)) {
+                if (layouts.some((x) => x !== row && inScope(x, scopeOf(row)) && x.layoutName === name)) {
                     return problem(res, 403, '同名布局已存在，请换个名称。');
                 }
                 row.layoutName = name;
@@ -1358,21 +1608,24 @@ const server = http.createServer(async (req, res) => {
                 return problem(res, 403, '不能使用其他用户的个人布局。');
             }
 
-            const found = preferreds.find((x) => x.userId === user.userId && x.menuCode === row.menuCode &&
-                x.gridKey === row.gridKey && x.sceneKey === row.sceneKey);
+            const found = preferreds.find((x) => x.userId === user.userId && inScope(x, scopeOf(row)));
 
             if (found) {
                 found.layoutCode = row.layoutCode;
             } else {
-                preferreds.push({ userId: user.userId, menuCode: row.menuCode, gridKey: row.gridKey, sceneKey: row.sceneKey, layoutCode: row.layoutCode });
+                preferreds.push({
+                    userId: user.userId, menuCode: row.menuCode, gridKey: row.gridKey, sceneKey: row.sceneKey,
+                    systemCode: row.systemCode, businessSystemCode: row.businessSystemCode,
+                    layoutCode: row.layoutCode
+                });
             }
             return send(res, 204, null);
         }
         if (path === '/admin/system/grid-layouts/preferred' && req.method === 'DELETE') {
             const user = internalUser(req), scope = scopeOf(query),
-                index = preferreds.findIndex((x) => x.userId === user.userId && x.menuCode === scope.menuCode &&
-                    x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey);
+                index = preferreds.findIndex((x) => x.userId === user.userId && inScope(x, scope));
 
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
             // 没有指向时按幂等处理，恢复系统默认不该因为"本来就没设过"而报错
             if (index >= 0) preferreds.splice(index, 1);
             return send(res, 204, null);
@@ -1386,9 +1639,7 @@ const server = http.createServer(async (req, res) => {
             if (row.scopeType !== 'P') return problem(res, 403, '仅管理员方案可设为全局默认。');
 
             layouts.forEach((x) => {
-                if (x.menuCode === row.menuCode && x.gridKey === row.gridKey && x.sceneKey === row.sceneKey) {
-                    x.isPublicDefault = x === row;
-                }
+                if (inScope(x, scopeOf(row))) x.isPublicDefault = x === row;
             });
             return send(res, 204, null);
         }
@@ -1396,10 +1647,9 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), scope = scopeOf(query);
 
             if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
             layouts.forEach((x) => {
-                if (x.menuCode === scope.menuCode && x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey) {
-                    x.isPublicDefault = false;
-                }
+                if (inScope(x, scope)) x.isPublicDefault = false;
             });
             return send(res, 204, null);
         }
@@ -1407,12 +1657,12 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'GET') {
             const scope = scopeOf(query);
             if (!scope.menuCode || !scope.gridKey) return problem(res, 400, '菜单编码与表格键不能为空。');
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
 
             return send(res, 200, {
                 // Core 只把启用角色交给配置弹窗，"全部"那一层固定排首位
                 roles: [ALL_ROLE].concat(roles.filter((r) => r.enabled).map((r) => ({ roleId: r.id, roleName: r.name }))),
-                perms: columnPerms.filter((x) => x.menuCode === scope.menuCode &&
-                    x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey)
+                perms: columnPerms.filter((x) => inScope(x, scope))
                     .map((x) => ({ gridKey: x.gridKey, sceneKey: x.sceneKey, roleId: x.roleId, columnId: x.columnId, canView: x.canView, canEdit: x.canEdit }))
             });
         }
@@ -1420,6 +1670,7 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), body = await readBody(req), scope = scopeOf(body);
 
             if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可维护列权限。');
+            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
             if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 403, '列权限内容不能为空。');
             if (body.rows.some((row) => !row.roleId)) return problem(res, 400, '角色不能为空。');
             if (body.rows.some((row) => !row.columnId)) return problem(res, 400, '列标识不能为空。');
@@ -1445,11 +1696,12 @@ const server = http.createServer(async (req, res) => {
 
             const stored = body.rows.map((row) => ({
                 menuCode: scope.menuCode, gridKey: scope.gridKey, sceneKey: scope.sceneKey,
+                systemCode: scope.systemCode, businessSystemCode: scope.businessSystemCode,
                 roleId: row.roleId, columnId: row.columnId, canView: row.canView !== false, canEdit: row.canEdit !== false
             }));
             const savedKeys = Object.keys(byRole);
-            columnPerms.splice(0, columnPerms.length, ...columnPerms.filter((x) => !(x.menuCode === scope.menuCode &&
-                x.gridKey === scope.gridKey && x.sceneKey === scope.sceneKey && savedKeys.indexOf(x.roleId) !== -1)));
+            columnPerms.splice(0, columnPerms.length, ...columnPerms.filter((x) =>
+                !(inScope(x, scope) && savedKeys.indexOf(x.roleId) !== -1)));
             columnPerms.push(...stored);
             return send(res, 204, null);
         }
@@ -2367,6 +2619,121 @@ const server = http.createServer(async (req, res) => {
             const kept = socialFriends.filter((x) =>
                 !((x.userId === userId && x.friendId === friendId) || (x.userId === friendId && x.friendId === userId)));
             socialFriends.splice(0, socialFriends.length, ...kept);
+            return send(res, 204, null);
+        }
+
+        // ===== Chat 管理端：Core ChatAdminController 四个端点；keyword 只命中 Name，不含 Description
+        if (path === '/admin/chat/sessions' && req.method === 'GET') {
+            const list = chatSessions
+                .filter((x) => (!query.type || x.type === query.type) &&
+                    (!query.keyword || (x.name || '').includes(query.keyword)))
+                .slice()
+                .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt) ||
+                    b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        // 删消息不回算 MessageCount：Core 的 DeleteMessageAsync 只有一条 Deleteable
+        if (path === '/admin/chat/messages' && req.method === 'GET') {
+            const list = chatMessages
+                .filter((x) => (!query.sessionId || x.sessionId === query.sessionId) &&
+                    (!query.senderId || x.senderId === query.senderId))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (path.startsWith('/admin/chat/messages/') && req.method === 'DELETE') {
+            removeBy(chatMessages, 'id', path.split('/').pop());
+            return send(res, 204, null);
+        }
+        if (path.startsWith('/admin/chat/sessions/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            // Core 在一个工作单元里级联删消息与成员
+            removeBy(chatMessages, 'sessionId', id);
+            removeBy(chatMembers, 'sessionId', id);
+            removeBy(chatSessions, 'id', id);
+            return send(res, 204, null);
+        }
+
+        // ===== Storage 管理端：Core StorageAdminController；关联只能按 bizType+bizId 正查，没有按文件反查的端点
+        if (path === '/admin/storage/files' && req.method === 'GET') {
+            const list = storageFiles
+                .filter((x) => (!query.ftpServerCode || x.ftpServerCode === query.ftpServerCode) &&
+                    (!query.keyword || x.originalName.includes(query.keyword) || x.storedName.includes(query.keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+            return send(res, 200, page(list, query));
+        }
+        if (path === '/admin/storage/files/register' && req.method === 'POST') {
+            const body = await readBody(req);
+            const required = ['originalName', 'storedName', 'ftpServerCode', 'ftpPath'];
+            if (required.some((key) => !(body[key] || '').trim())) {
+                return problem(res, 403, '物理文件信息不完整。');
+            }
+            const id = guid();
+            storageFiles.push({
+                id,
+                originalName: body.originalName.trim(),
+                storedName: body.storedName.trim(),
+                extension: (body.extension || '').trim() || null,
+                contentType: (body.contentType || '').trim() || null,
+                fileSize: Number(body.fileSize) || 0,
+                fileHash: (body.fileHash || '').trim() || null,
+                ftpServerCode: body.ftpServerCode.trim(),
+                ftpPath: body.ftpPath.trim(),
+                isPublic: !!body.isPublic,
+                // ToDto 的 ContentUrl 是拼出来的，不是库里的列
+                contentUrl: `/api/v1/storage/files/${id}/content`,
+                createdAt: new Date().toISOString()
+            });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/storage/files/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+            // Core 先查 FileRelation 再删，关联存在时是 403；删不存在的 id 同样 204
+            if (storageRelations.some((x) => x.fileId === id)) {
+                return problem(res, 403, '文件仍有关联业务，不能删除物理记录。');
+            }
+            removeBy(storageFiles, 'id', id);
+            return send(res, 204, null);
+        }
+        if (path === '/admin/storage/relations' && req.method === 'GET') {
+            const bizType = (query.bizType || '').trim().toLowerCase();
+            const list = storageRelations
+                .filter((x) => x.bizType === bizType && x.bizId === query.bizId &&
+                    (!query.bizSubId || x.bizSubId === query.bizSubId))
+                .sort((a, b) => a.sort - b.sort)
+                // File 是 Core 的 join 结果，桩里现拼
+                .map((x) => ({ ...x, file: storageFiles.find((f) => f.id === x.fileId) || null }));
+            return send(res, 200, list);
+        }
+        if (path === '/admin/storage/relations/attach' && req.method === 'POST') {
+            const body = await readBody(req);
+            if (!storageFiles.some((x) => x.id === body.fileId)) {
+                return problem(res, 403, '物理文件记录不存在。');
+            }
+            const bizType = (body.bizType || '').trim().toLowerCase();
+            if (!bizType) {
+                return problem(res, 403, 'bizType 不能为空。');
+            }
+            const existing = storageRelations.find((x) => x.fileId === body.fileId && x.bizType === bizType &&
+                x.bizId === body.bizId && (x.bizSubId || null) === (body.bizSubId || null));
+            // 幂等：同文件同业务已关联时直接回原关联 id，不产生第二条
+            if (existing) return send(res, 200, existing.id);
+
+            const id = guid();
+            storageRelations.push({
+                id,
+                fileId: body.fileId,
+                bizType,
+                bizId: body.bizId,
+                bizSubId: (body.bizSubId || '').trim() || null,
+                displayName: (body.displayName || '').trim() || null,
+                sort: Number(body.sort) || 0
+            });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/storage/relations/') && req.method === 'DELETE') {
+            removeBy(storageRelations, 'id', path.split('/').pop());
             return send(res, 204, null);
         }
     }

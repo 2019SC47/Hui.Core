@@ -38,6 +38,38 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             Description = x.Description
         }).ToListAsync();
 
+    public Task<List<MallCountryDto>> GetCountriesAsync() => db.Queryable<MallCountry>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new MallCountryDto
+        {
+            Id = x.Id, Code = x.Code, Name = x.Name, PhoneCode = x.PhoneCode, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public Task<List<MallRegionDto>> GetRegionsAsync(Guid? countryId, Guid? parentId) => db.Queryable<MallRegion>()
+        .Where(x => x.Enabled)
+        .WhereIF(countryId.HasValue, x => x.CountryId == countryId)
+        .WhereIF(parentId.HasValue, x => x.ParentId == parentId)
+        .WhereIF(!parentId.HasValue, x => x.ParentId == null)
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new MallRegionDto
+        {
+            Id = x.Id, CountryId = x.CountryId, ParentId = x.ParentId, Code = x.Code,
+            Name = x.Name, Level = x.Level, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public Task<List<MallDeliveryCompanyDto>> GetDeliveryCompaniesAsync() => db.Queryable<MallDeliveryCompany>()
+        .Where(x => x.Enabled)
+        .OrderBy(x => x.Sort)
+        .OrderBy(x => x.Name)
+        .Select(x => new MallDeliveryCompanyDto
+        {
+            Id = x.Id, Code = x.Code, Name = x.Name, Website = x.Website,
+            TrackingUrlTemplate = x.TrackingUrlTemplate, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
     public async Task<PageResult<MallProductDto>> GetProductsAsync(MallProductQuery input, Guid? userId)
     {
         var keyword = input.Keyword?.Trim();
@@ -280,6 +312,11 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             Id = x.Id,
             ReceiverName = x.ReceiverName,
             Phone = x.Phone,
+            CountryId = x.CountryId,
+            Country = x.Country,
+            ProvinceRegionId = x.ProvinceRegionId,
+            CityRegionId = x.CityRegionId,
+            DistrictRegionId = x.DistrictRegionId,
             Province = x.Province,
             City = x.City,
             District = x.District,
@@ -292,6 +329,7 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
     {
         var id = input.Id ?? IdGenerator.New();
         var now = DateTime.UtcNow;
+        var addressRegion = await ResolveAddressAsync(input);
         var current = input.Id.HasValue
             ? await db.Queryable<MallAddress>().Where(x => x.Id == id && x.UserId == userId).FirstAsync()
             : null;
@@ -309,7 +347,10 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 await db.Insertable(new MallAddress
                 {
                     Id = id, UserId = userId, ReceiverName = input.ReceiverName.Trim(), Phone = input.Phone.Trim(),
-                    Province = input.Province.Trim(), City = input.City.Trim(), District = Normalize(input.District),
+                    CountryId = addressRegion.CountryId, Country = addressRegion.Country,
+                    ProvinceRegionId = addressRegion.ProvinceRegionId, CityRegionId = addressRegion.CityRegionId,
+                    DistrictRegionId = addressRegion.DistrictRegionId,
+                    Province = addressRegion.Province, City = addressRegion.City, District = addressRegion.District,
                     Detail = input.Detail.Trim(), PostalCode = Normalize(input.PostalCode), IsDefault = input.IsDefault,
                     CreatedAt = now
                 }).ExecuteCommandAsync();
@@ -318,8 +359,12 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             {
                 await db.Updateable<MallAddress>().SetColumns(x => new MallAddress
                 {
-                    ReceiverName = input.ReceiverName.Trim(), Phone = input.Phone.Trim(), Province = input.Province.Trim(),
-                    City = input.City.Trim(), District = Normalize(input.District), Detail = input.Detail.Trim(),
+                    ReceiverName = input.ReceiverName.Trim(), Phone = input.Phone.Trim(),
+                    CountryId = addressRegion.CountryId, Country = addressRegion.Country,
+                    ProvinceRegionId = addressRegion.ProvinceRegionId, CityRegionId = addressRegion.CityRegionId,
+                    DistrictRegionId = addressRegion.DistrictRegionId,
+                    Province = addressRegion.Province, City = addressRegion.City, District = addressRegion.District,
+                    Detail = input.Detail.Trim(),
                     PostalCode = Normalize(input.PostalCode), IsDefault = input.IsDefault, UpdatedAt = now
                 }).Where(x => x.Id == id && x.UserId == userId).ExecuteCommandAsync();
             }
@@ -579,7 +624,11 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         dto.AfterSaleType = list[0].AfterSaleType;
         dto.AfterSaleStatus = list[0].AfterSaleStatus;
         dto.Delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id)
-            .Select(x => new MallDeliveryDto { Company = x.Company, TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt }).FirstAsync();
+            .Select(x => new MallDeliveryDto
+            {
+                DeliveryCompanyId = x.DeliveryCompanyId, Company = x.Company,
+                TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt
+            }).FirstAsync();
         return dto;
     }
 
@@ -981,8 +1030,62 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         return discounted;
     }
 
+    private async Task<ResolvedAddress> ResolveAddressAsync(SaveMallAddressInput input)
+    {
+        var regionIds = new[] { input.ProvinceRegionId, input.CityRegionId, input.DistrictRegionId }
+            .Where(x => x.HasValue)
+            .Select(x => x!.Value)
+            .Distinct()
+            .ToList();
+        var regions = regionIds.Count == 0
+            ? []
+            : await db.Queryable<MallRegion>().Where(x => regionIds.Contains(x.Id) && x.Enabled).ToListAsync();
+        if (regions.Count != regionIds.Count) throw new UserFriendlyException("部分行政区划不存在或已停用。");
+        var regionMap = regions.ToDictionary(x => x.Id);
+        var province = input.ProvinceRegionId.HasValue ? regionMap[input.ProvinceRegionId.Value] : null;
+        var city = input.CityRegionId.HasValue ? regionMap[input.CityRegionId.Value] : null;
+        var district = input.DistrictRegionId.HasValue ? regionMap[input.DistrictRegionId.Value] : null;
+
+        if (province != null && (province.Level != 1 || province.ParentId.HasValue))
+            throw new UserFriendlyException("省/州级行政区划无效。");
+        if (city != null && (province == null || city.Level != 2 || city.ParentId != province.Id))
+            throw new UserFriendlyException("城市与省/州级行政区划不匹配。");
+        if (district != null && (city == null || district.Level != 3 || district.ParentId != city.Id))
+            throw new UserFriendlyException("区县与城市行政区划不匹配。");
+
+        var regionCountryId = province?.CountryId ?? city?.CountryId ?? district?.CountryId;
+        if (regions.Any(x => regionCountryId.HasValue && x.CountryId != regionCountryId.Value))
+            throw new UserFriendlyException("行政区划所属国家不一致。");
+        var countryId = input.CountryId ?? regionCountryId;
+        if (input.CountryId.HasValue && regionCountryId.HasValue && input.CountryId.Value != regionCountryId.Value)
+            throw new UserFriendlyException("国家与行政区划不匹配。");
+
+        MallCountry? country = null;
+        if (countryId.HasValue)
+        {
+            country = await db.Queryable<MallCountry>().Where(x => x.Id == countryId.Value && x.Enabled).FirstAsync();
+            if (country == null) throw new UserFriendlyException("国家不存在或已停用。");
+        }
+
+        var provinceName = province?.Name ?? Normalize(input.Province);
+        var cityName = city?.Name ?? Normalize(input.City);
+        if (string.IsNullOrWhiteSpace(provinceName) || string.IsNullOrWhiteSpace(cityName))
+            throw new UserFriendlyException("省/州和城市不能为空。");
+
+        return new ResolvedAddress(
+            countryId,
+            country?.Name,
+            province?.Id,
+            city?.Id,
+            district?.Id,
+            provinceName,
+            cityName,
+            district?.Name ?? Normalize(input.District));
+    }
+
     private static string BuildAddress(MallAddress address) =>
-        string.Join(" ", new[] { address.Province, address.City, address.District, address.Detail }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        string.Join(" ", new[] { address.Country, address.Province, address.City, address.District, address.Detail }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
 
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -1006,5 +1109,14 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     private sealed record MemberBenefit(string Level, decimal DiscountRate);
     private sealed record MallItemPrice(decimal PayUnitPrice, decimal? FinalAmount);
+    private sealed record ResolvedAddress(
+        Guid? CountryId,
+        string? Country,
+        Guid? ProvinceRegionId,
+        Guid? CityRegionId,
+        Guid? DistrictRegionId,
+        string Province,
+        string City,
+        string? District);
 }
 

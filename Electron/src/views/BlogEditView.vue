@@ -214,7 +214,7 @@ async function uploadCover(options: { file: File }) {
   gap: 14px;
   padding: 24px 28px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .title-input :deep(.el-input__inner) {

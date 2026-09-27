@@ -1,14 +1,36 @@
 import http from '@/api/http';
 
 import type { PageResult } from '@/types/api';
-import type { PodcastDetailDto, PodcastDto, PodcastEpisodeDto, PodcastQuery } from '@/types/media';
+import type {
+  PodcastCategoryDto,
+  PodcastDetailDto,
+  PodcastDto,
+  PodcastEpisodeDto,
+  PodcastEpisodeQuery,
+  PodcastQuery,
+  TogglePodcastSubscribeDto,
+} from '@/types/media';
 
-/** 对齐 Core/modules/Podcast 用户端 Controller（api/v1/podcasts） */
+/** 对齐 Core/modules/Podcast 用户端 Controller（/api/v1/podcasts） */
+
+export async function getCategories(): Promise<PodcastCategoryDto[]> {
+  return await http.get<PodcastCategoryDto[], PodcastCategoryDto[]>('/v1/podcasts/categories');
+}
 
 export async function getPodcasts(input: PodcastQuery): Promise<PageResult<PodcastDto>> {
   return await http.get<PageResult<PodcastDto>, PageResult<PodcastDto>>('/v1/podcasts', {
     params: input,
   });
+}
+
+/** 我的订阅：需要登录，匿名调用会 401 */
+export async function getSubscriptions(
+  input: PodcastEpisodeQuery = {},
+): Promise<PageResult<PodcastDto>> {
+  return await http.get<PageResult<PodcastDto>, PageResult<PodcastDto>>(
+    '/v1/podcasts/subscriptions',
+    { params: input },
+  );
 }
 
 export async function getPodcast(id: string): Promise<PodcastDetailDto> {
@@ -31,10 +53,8 @@ export async function addEpisodePlay(episodeId: string): Promise<void> {
   await http.post<void, void>(`/v1/podcasts/episodes/${episodeId}/play`);
 }
 
-export async function toggleSubscribe(
-  podcastId: string,
-): Promise<{ active: boolean; count: number }> {
-  return await http.post<{ active: boolean; count: number }, { active: boolean; count: number }>(
+export async function toggleSubscribe(podcastId: string): Promise<TogglePodcastSubscribeDto> {
+  return await http.post<TogglePodcastSubscribeDto, TogglePodcastSubscribeDto>(
     `/v1/podcasts/${podcastId}/subscribe`,
   );
 }

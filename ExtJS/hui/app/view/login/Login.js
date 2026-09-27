@@ -13,6 +13,7 @@ Ext.define('Hui.view.login.Login', {
             appTitle: window.AppConfig.appTitle,
             loginError: '',
             orgHint: '',
+            businessHint: '',
             showMockHint: window.AppConfig.auth.mode === 'mock'
         }
     },
@@ -83,7 +84,7 @@ Ext.define('Hui.view.login.Login', {
                 hidden: '{!loginError}'
             }
         }, {
-            // 两步：0=凭据，1=组织选择。票据 5 分钟有效，失效后退回第 0 步
+            // 三步：0=凭据，1=组织选择，2=业务系统选择。票据 5 分钟有效，失效后退回第 0 步
             xtype: 'container',
             reference: 'loginSteps',
             flex: 1,
@@ -185,6 +186,40 @@ Ext.define('Hui.view.login.Login', {
                     cls: 'hui-back-link',
                     margin: '12 0 0',
                     handler: 'onBackToCredentials'
+                }]
+            }, {
+                // 业务系统只能在登录时定，运行期不换（顶栏只换组织）；只有一个可进入系统时这一步直接跳过
+                xtype: 'panel',
+                reference: 'businessPanel',
+                border: false,
+                bodyPadding: 0,
+                layout: {
+                    type: 'vbox',
+                    align: 'stretch'
+                },
+                defaults: {
+                    xtype: 'component'
+                },
+                items: [{
+                    cls: 'hui-org-hint',
+                    bind: { html: '{businessHint}' }
+                }, {
+                    xtype: 'container',
+                    reference: 'businessList',
+                    flex: 1,
+                    margin: '6 0 0',
+                    scrollable: 'y',
+                    layout: {
+                        type: 'vbox',
+                        align: 'stretch'
+                    }
+                }, {
+                    xtype: 'button',
+                    reference: 'businessBackButton',
+                    text: '返回重新选择组织',
+                    cls: 'hui-back-link',
+                    margin: '12 0 0',
+                    handler: 'onBackToOrgs'
                 }]
             }]
         }, {

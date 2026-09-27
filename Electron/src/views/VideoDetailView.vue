@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { Coin, Pointer, Share, Star } from '@element-plus/icons-vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  Coin,
+  Delete,
+  EditPen,
+  Pointer,
+  Share,
+  Star,
+  WarnTriangleFilled,
+} from '@element-plus/icons-vue';
 
 import * as videoApi from '@/api/modules/video';
 import CommentList from '@/components/CommentList.vue';
+import ReportDialog from '@/components/ReportDialog.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
@@ -56,6 +65,14 @@ const loading = ref(true);
 const error = ref('');
 const actionLoading = ref(false);
 const descExpanded = ref(false);
+
+const reportVisible = ref(false);
+const reportTarget = ref({ type: 'video', id: '', title: '' });
+
+function openReport(target: { type: string; id: string; title: string }) {
+  reportTarget.value = target;
+  reportVisible.value = true;
+}
 
 const danmakuPool = ref<VideoDanmakuDto[]>([]);
 const liveDanmaku = ref<LiveDanmaku[]>([]);
@@ -197,10 +214,42 @@ async function handleCommentLike(commentId: string) {
   }
 }
 
+function handleCommentReport(commentId: string) {
+  const comment = comments.value.find((item) => item.id === commentId);
+  openReport({
+    type: 'comment',
+    id: commentId,
+    title: comment ? `评论：${comment.content.slice(0, 40)}` : '评论',
+  });
+}
+
 async function handleCommentTop(payload: { commentId: string; isTop: boolean }) {
   await videoApi.setCommentTop(payload.commentId, { isTop: payload.isTop });
   ElMessage.success(payload.isTop ? '已置顶' : '已取消置顶');
   await loadComments(true);
+}
+
+/** 编辑页会校验作者身份，这里只做跳转 */
+function editVideo() {
+  if (video.value) {
+    void router.push({ name: 'video-edit', params: { id: video.value.id } });
+  }
+}
+
+async function removeVideo() {
+  if (!video.value) return;
+  try {
+    await ElMessageBox.confirm('视频、弹幕与评论会一并删除，确认删除？', '删除视频', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  await videoApi.deleteVideo(video.value.id);
+  ElMessage.success('已删除');
+  void router.replace({ name: 'videos' });
 }
 
 async function share() {
@@ -544,6 +593,23 @@ watch(videoId, () => {
               <el-icon><Coin /></el-icon>
               <span>{{ video.danmakuEnabled ? '关闭弹幕' : '开启弹幕' }}</span>
             </button>
+            <button v-if="isAuthor" type="button" class="action-btn" @click="editVideo">
+              <el-icon><EditPen /></el-icon>
+              <span>编辑稿件</span>
+            </button>
+            <button v-if="isAuthor" type="button" class="action-btn danger" @click="removeVideo">
+              <el-icon><Delete /></el-icon>
+              <span>删除</span>
+            </button>
+            <button
+              v-if="!isAuthor"
+              type="button"
+              class="action-btn plain"
+              @click="openReport({ type: 'video', id: video.id, title: video.title })"
+            >
+              <el-icon><WarnTriangleFilled /></el-icon>
+              <span>举报</span>
+            </button>
           </div>
         </section>
 
@@ -559,6 +625,7 @@ watch(videoId, () => {
             @remove="handleCommentRemove"
             @like="handleCommentLike"
             @top="handleCommentTop"
+            @report="handleCommentReport"
           />
           <div v-if="comments.length < commentTotal" class="comment-more">
             <el-button size="small" :loading="commentLoading" @click="loadComments(false)">
@@ -566,6 +633,13 @@ watch(videoId, () => {
             </el-button>
           </div>
         </section>
+
+        <ReportDialog
+          v-model="reportVisible"
+          :target-type="reportTarget.type"
+          :target-id="reportTarget.id"
+          :target-title="reportTarget.title"
+        />
       </template>
     </div>
   </div>
@@ -619,7 +693,7 @@ watch(videoId, () => {
 .comment-card {
   padding: 16px 20px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--bg-panel);
 }
 
@@ -858,6 +932,20 @@ watch(videoId, () => {
 .action-btn:disabled {
   cursor: default;
   opacity: 0.7;
+}
+
+.action-btn.danger:hover:not(:disabled) {
+  border-color: var(--el-color-danger);
+  color: var(--el-color-danger);
+}
+
+.action-btn.plain {
+  color: var(--text-secondary);
+}
+
+.action-btn.plain:hover {
+  border-color: var(--el-color-danger);
+  color: var(--el-color-danger);
 }
 
 .comment-head {

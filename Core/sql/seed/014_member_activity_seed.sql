@@ -22,12 +22,12 @@ with plans as (
 insert into member_checkin
     (id, user_id, checkin_date, continuous_days, experience_gained, points_gained, created_at)
 select md5('aster.seed.member.checkin.' || account || '.' || checkin_date::text)::uuid,
-       user_id,
-       checkin_date,
-       least(slot, 30),
+       rows.user_id,
+       rows.checkin_date,
+       least(rows.slot, 30),
        5,
        case when profile.level = 'super' then 20 else 10 end,
-       checkin_date::timestamp + time '08:00' + (sort_no % 60) * interval '1 minute'
+       rows.checkin_date::timestamp + time '08:00' + (rows.sort_no % 60) * interval '1 minute'
   from rows
   join member_profile profile on profile.user_id = rows.user_id
 on conflict (user_id, checkin_date) do nothing;

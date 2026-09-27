@@ -14,8 +14,14 @@ public class SMenu
     [SugarColumn(ColumnName = "system_code")]
     public string SystemCode { get; set; } = string.Empty;
 
+    [SugarColumn(ColumnName = "business_system_code")]
+    public string BusinessSystemCode { get; set; } = string.Empty;
+
     [SugarColumn(ColumnName = "code")]
     public string Code { get; set; } = string.Empty;
+
+    [SugarColumn(ColumnName = "permission_code", IsNullable = true)]
+    public string? PermissionCode { get; set; }
 
     [SugarColumn(ColumnName = "name")]
     public string Name { get; set; } = string.Empty;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { Document, Folder } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
@@ -98,7 +99,10 @@ onMounted(() => load());
         <div v-else class="share-list">
           <div v-for="entry in share.entries" :key="entry.id" class="share-row">
             <button type="button" class="entry-name" @click="openFolder(entry)">
-              <span>{{ entry.entryType === 'folder' ? '📁' : '📄' }}</span>
+              <el-icon class="entry-icon" :size="16" :color="entry.entryType === 'folder' ? '#faad14' : '#1890ff'">
+                <Folder v-if="entry.entryType === 'folder'" />
+                <Document v-else />
+              </el-icon>
               {{ entry.name }}
             </button>
             <span>{{ entry.entryType === 'file' ? formatSize(entry.fileSize) : '—' }}</span>

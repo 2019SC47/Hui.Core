@@ -646,7 +646,7 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] Image2 独立于 GPT，使用 `common/人设图/image2.png` 作为正式主视觉。
 - [x] 增加离线切图工具 `common/人设图/AI图片切割工具.html`，支持手工框选头像 / Q版 / 表情包、配置复用和批量 PNG 导出。
 - [x] 增加一键批量导出页 `common/人设图/AI图片一键批量导出.html`，支持一次载入全部成品设定图、自动识别角色并按模板批量导出头像 / Q版 / 表情包。
-- [x] 11 个 AI 娘正式社区头像、Q 版头像和表情包已导出到 `Core/docs/开发进度/公共/AI娘人设/assets/temp/`，Host 通过 `/seed-assets/...` 提供。
+- [x] 11 个 AI 娘正式社区头像、Q 版头像和表情包已导出到 `Core/docs/开发进度/公共/AI娘人设/assets/temp/`；Core Host 统一通过 `/api/v1/seed-assets/...` 提供，旧 `/seed-assets/...` 仅保留兼容。
 - [x] 社区 owner 规则确认：优先复用现有 `ADMINISTRATOR`；本地库没有管理员时，DbInit `--seed` 使用 `ASTER_SEED_ADMIN_PASSWORD` 创建 `hui`、组织、部门、员工身份和管理员角色映射，不保存固定口令。
 - [x] 第一批老人物迁移名单已按旧库真实账号收敛为 29 人：银魂 13、火影 8、三体 2、NBA 6；保留旧 uid / 头像路径到 remark 方便后续资源迁移，不迁移旧测试生日、邮箱、手机号和密码。
 - [x] 第一版种子 SQL 已拆分到 `Core/sql/seed/`：账号关系、社区内容、Chat/Podcast、Recommend 四组，可重复执行。
@@ -657,16 +657,27 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] Host API Action 启动同步会为管理端接口补默认权限码；已有人工/菜单绑定权限码不覆盖，避免新库第一次启动时角色有权限但接口没有 permission_code。
 - [x] 社区互动改为严格板块隔离：AI、银魂、火影、三体、NBA、游戏等圈层不互相评论、回复、关注或加好友，只有 owner 允许跨板块互动。
 - [x] 第二轮内容丰富化开始：Forum / Blog 代表性内容改为更贴近人物和作品语境，42 个聊天室改为具名群组（万事屋、真选组、第七班、草帽一伙、范德林德帮、复仇者联盟、正义联盟等），聊天室消息按社区增加差异化语料。
+- [x] 第四轮聊天 Seed `021_ai_chat_fourth_round.sql` 已落库：owner 与 GPT / Claude / Qwen / GLM / Grok / Kimi / DeepSeek / Gemini / MiniMax / Muse Spark / Image2 11 个 AI 全部建立或复用私聊，每个会话补 40 条长期日常聊天，共 440 条；主调改为长期熟人式陪伴、闲聊、吐槽和生活话题，不再以技术问答为主。
+- [x] `021_ai_chat_fourth_round.sql` 已实际执行通过，Seed 历史已记录；本轮同时执行了待处理的 `021_oa_permissions.sql`。
 - [x] 第二轮内容层基本完成：`018_chat_content_second_round.sql` 增加银时×神乐、鸣人×佐助、路飞×索隆、亚瑟×约翰、罗辑×章北海、托尼×史蒂夫等核心人物专属私聊；`019_space_content_second_round.sql` 覆盖各社区代表人物动态，继续降低模板感。
 - [x] `013_chat_large_seed.sql` 的 390 个普通私聊改为按社区人口分配配额，不再由全局排序导致前几个社区吃满私聊数据；另保留 10 个 owner 跨社区私聊，总数仍为 400。
 - [x] 第三轮行为真实性已启动：`020_behavior_third_round.sql` 增加活跃 / 普通 / 潜水用户差异、社区热门 Topic / Blog / Space、约 9318 条额外推荐行为，并刷新展示统计。
 - [x] `099_seed_statistics.sql` 增加私聊、聊天室成员、推荐行为的跨社区校验；除 owner 外，出现跨社区数据直接中止 Seed。
 - [x] Seed 最终约束检查由 `016_seed_statistics.sql` 调整为 `099_seed_statistics.sql`，确保后续第二轮补充脚本执行完成后再统一校验固定规模和跨社区红线。
 - [x] DbInit `path1` 异常根因已定位：coding-tools MCP 进程中的 Windows `CommonApplicationData` 已知目录为空，NuGet `ConfigurationDefaults` 初始化时在 `Path.Combine` 抛错；不是项目路径或 Seed SQL 问题。
+- [x] `013_chat_large_seed.sql` 修复聊天室插入时 `rooms r` 与 `seed_community sc` 同时暴露 `community_code` 导致的 PostgreSQL `42702` 字段歧义；聊天室名称、描述、房间号等统一显式使用 `r.` 别名。
+- [x] 第四轮聊天 Seed `021_ai_chat_fourth_round.sql` 收敛为 owner 与 11 个 AI 核心人物私聊，避免继续无上限扩张测试聊天；每个 AI 40 条长期日常聊天，共 440 条。
+- [x] owner ↔ AI 私聊口径改为长期熟人式日常聊天：以陪伴、吐槽、吃饭、休息、睡觉、怀旧、摸鱼等日常话题为主，技术讨论仅偶尔出现；GPT / Claude / Qwen / GLM / Grok / Kimi / DeepSeek / Gemini / MiniMax / Muse Spark / Image2 保持不同性格和说话习惯。
+- [x] Seed 执行历史已独立为 `sys_seed_migration`。`056_seed_history.sql` 会为当前已经成功完成的 001～020、099 Seed 建立 baseline；之后 `DbInit --seed` 只执行未记录的新 Seed SQL，成功后再写入历史，失败则本轮事务与历史一起回滚。
+- [x] `014_member_activity_seed.sql` 修复签到插入时 `rows` 与 `member_profile` 同时暴露 `user_id` 导致的 PostgreSQL `42702` 字段歧义；签到日期、序号、用户、排序字段统一显式使用 `rows.` 别名。
 - [x] 修复 `007_characters.sql` PostgreSQL 数据修改 CTE 可见性问题：人物 Upsert 后直接使用 `RETURNING id, account` 填充 `seed_character_user`，不再在同一条 WITH 语句中重新查询 `sys_user`；否则新插入用户不可见，只会得到前序已存在的 29 个旧人物。
 - [x] 同步修复 `005_legacy_characters.sql` 同类问题，保证旧人物临时名册包含本轮 Upsert 的全部角色，后续关系 / Space / 推荐数据不会静默缺失。
 - [x] 首次真实执行 `--seed` 时，`003_ai_chat_podcast.sql` 的 `ON CONFLICT (private_key)` 与 `chat_session` 部分唯一索引不匹配，PostgreSQL 报 `42P10`；已改为 `ON CONFLICT (private_key) WHERE private_key IS NOT NULL`。
 - [x] DbInit Seed 执行增加失败脚本名与 SQLSTATE 输出，后续 SQL 异常可直接定位到具体 seed 文件。
+- [x] `022_seed_asset_core_paths.sql` 已执行：AI 头像、Space Seed 图片、Chat 群头像、Podcast 封面从 `/seed-assets/...` 迁移到 Core 统一站内路径 `/api/v1/seed-assets/...`；数据库不写死 Core 域名和端口。
+- [x] `007_characters.sql` 的非 AI 人物头像已收口：200 人中 197 人落图，全部 512×512 WebP；`yun_tianming / chu_yan / ai_aa` 因无法可靠确认单人图按“宁缺勿错”暂不配置。图片位于 `Core/docs/开发进度/公共/社区角色头像/assets/{community}/{account}.webp`，来源见同目录 `来源清单.json` / `采集结果.md`。
+- [x] 新增 `025_character_avatars.sql`，按 `007_characters.sql` 已固定的 `community_code + account` 生成 Core 站内头像地址 `/api/v1/seed-assets/characters/{community}/{account}.webp`，写入 197 个 `sys_user_info.avatar`；不再重复维护 197 行静态映射。Seed 内校验人物必须为 200、成功映射必须为 197。
+- [ ] 三体头像当前混用腾讯剧、Netflix、《我的三体》动画和插画来源。当前只作为开发 Seed 使用；如果后续要求统一视觉版本，再单独重采三体 15 人，不阻塞本轮头像入库。
 - [x] 已撤销早期“歌舞伎町咖啡店员 / 湾区三分线 / 存档点守夜人”等泛 NPC 方案；非 AI 人物统一使用明确角色本名 / 真实姓名作为展示名。
 - [x] `007_characters.sql` 建立 200 个非 AI 人物统一名册，覆盖银魂 30、火影 35、海贼王 15、英雄联盟 15、GTA 10、荒野大镖客 10、巫师 5、赛博朋克2077 5、NBA 30、三体 15、Marvel 12、DC 8、绝命毒师 5、加勒比海盗 5；旧库已有账号直接复用，不重复造人。
 - [x] `008_community_definition.sql` 增加 AI 与技术 / 动漫 / 游戏 / 体育 / 科幻 / 影视 6 个分类根，并建立 14 个正式人物社区板块；版主只绑定所属社区。
@@ -678,6 +689,6 @@ Space 主要负责生活感、开发吐槽和即时互动。
 - [x] `014_member_activity_seed.sql` 增加非 AI 人物最近登录、8～45 天签到、会员等级、成长值、积分和签到流水。
 - [x] `015_recommend_activity_seed.sql` 增加大规模推荐索引和 28300 条行为画像：200 人各 100 条同社区行为、11 AI 各 300 条 AI 圈行为、owner 5000 条跨社区行为。
 - [x] `016_seed_statistics.sql` 增加固定规模与跨社区红线校验；人物关注 / 好友 / Forum / Blog / Space 一旦出现非 owner 跨社区数据，Seed 事务直接失败。
-- [ ] 执行数据库初始化并核对统计字段。
+- [x] 数据库 Seed 已实际执行并通过增量历史机制；后续只执行新增 Seed SQL。
 - [ ] Web / H5 / UniApp / Electron 联调展示。
 

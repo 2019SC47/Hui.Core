@@ -26,8 +26,9 @@ import {
 } from '@/api/modules/space';
 import * as socialApi from '@/api/modules/social';
 import { getProfile, getUsersBatch } from '@/api/modules/user';
-import { videos as mockVideos } from '@/mock/portal';
+import { getVideos } from '@/api/modules/video';
 import { useAuthStore } from '@/stores/auth';
+import type { VideoDto } from '@/types/video';
 import { formatCount, formatRelativeTime } from '@/utils/format';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
@@ -174,6 +175,7 @@ function loadTab(tab: string) {
   if (tab === 'posts') loadPosts(1);
   else if (tab === 'blogs') loadBlogs(1);
   else if (tab === 'topics') loadTopics(1);
+  else if (tab === 'works') loadWorks(1);
 }
 
 watch(activeTab, (tab) => {
@@ -373,13 +375,33 @@ async function loadTopics(pageIndex: number) {
   }
 }
 
-// 投稿：Core 无 Video 模块，用本地示例数据顶上并显式标注
-const works = mockVideos.slice(0, 8);
+// ---- 视频投稿 ----
+const works = ref<VideoDto[]>([]);
+const worksTotal = ref(0);
+const worksPage = ref(1);
+const worksLoading = ref(false);
+const worksFailed = ref(false);
+
+async function loadWorks(pageIndex: number) {
+  worksLoading.value = true;
+  worksFailed.value = false;
+  try {
+    const page = await getVideos({ authorId: routeUserId.value, pageIndex, pageSize: 8 });
+    works.value = page.items || [];
+    worksTotal.value = page.totalCount || 0;
+    worksPage.value = page.pageIndex || 1;
+  } catch {
+    worksFailed.value = true;
+    works.value = [];
+  } finally {
+    worksLoading.value = false;
+  }
+}
 
 // ---- 初始化与路由变化 ----
 function resetAndLoad() {
   loadedTabs.clear();
-  if (!['posts', 'blogs', 'topics'].includes(activeTab.value)) {
+  if (!['posts', 'blogs', 'topics', 'works'].includes(activeTab.value)) {
     activeTab.value = 'posts';
   }
   loadedTabs.add(activeTab.value);
@@ -597,14 +619,29 @@ onMounted(resetAndLoad);
         </el-tab-pane>
 
         <el-tab-pane label="投稿" name="works">
-          <p class="works-tip">Core 暂无 Video 模块，以下为本地示例视频（M7 mock）。</p>
-          <div class="works-grid">
-            <VideoCard v-for="item in works" :key="item.id" :video="item" />
-          </div>
+          <StateLoading v-if="worksLoading" :rows="2" />
+          <StateError v-else-if="worksFailed" message="视频投稿加载失败" @retry="loadWorks(1)" />
+          <StateEmpty v-else-if="!works.length" description="暂无视频投稿" />
+          <template v-else>
+            <div class="works-grid">
+              <VideoCard v-for="item in works" :key="item.id" :video="item" />
+            </div>
+            <Pagination
+              v-if="worksTotal > 8"
+              :total="worksTotal"
+              :page-index="worksPage"
+              :page-size="8"
+              @change="loadWorks"
+            />
+          </template>
         </el-tab-pane>
 
         <el-tab-pane label="收藏" name="favorites">
-          <StateEmpty description="演示占位：收藏聚合接口未提供（agents交流/20260925-141200 需求③）" />
+          <div v-if="isSelf" class="space-fav-guide">
+            <p class="fav-guide-tip">点击查看并管理你的全部收藏夹与已收藏的视频、专栏内容</p>
+            <el-button type="primary" @click="router.push('/favorites')">前往我的收藏夹</el-button>
+          </div>
+          <StateEmpty v-else description="该用户暂未公开收藏夹" />
         </el-tab-pane>
       </el-tabs>
 
@@ -1017,6 +1054,21 @@ onMounted(resetAndLoad);
   gap: 14px;
   margin-top: 8px;
   font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.space-fav-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  text-align: center;
+}
+
+.fav-guide-tip {
+  margin-bottom: 16px;
+  font-size: 14px;
   color: var(--text-secondary);
 }
 

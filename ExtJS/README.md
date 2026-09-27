@@ -77,8 +77,18 @@ node ..\mock\contract-stub.mjs 5001
 X-Trace-Id、401 踢回登录）、`Hui.util.Session`、后台骨架（north 顶栏 + west 菜单 + center
 TabPanel + hash 路由）、Grid 演示页，三张管理样板页 `sys/User`、`sys/Role`、`sys/Org`，
 以及运行期动态页机制（首张：`pages/SysMenu/query.js` 菜单管理）。
+外壳的**业务系统在登录时选，运行期不换**：登录页第 3 步列出该账号在当前组织下可进入的业务系统
+（只有一个就跳过这步直接进），选定后写 `pems:workspace:extjs:current`，菜单树与列布局都按这一片取。
+**顶栏实时只能换组织**，形态照 ERP_A `WEBAPP/ext7/app/view/home/Index.js` 的顶栏：组织名是一个普通标签，
+切换挂在旁边的**齿轮按钮原生下拉菜单**上（`xtype:'button'` + `menu` 配置，Ext 自带下箭头与 hover），
+菜单里一项「切换组织」，其**子菜单在 `expand` 事件里填充**（ERP_A 是在 `afterrender` 填一次，
+这里要跟着当前组织移动对勾，所以每次展开重填）。清单来自登录第 2 步 `prepare` 的返回
+（`Hui.util.Session.saveOrgs` 存 `sessionStorage`，随退出清掉），点开下拉不要口令；
+点中另一个组织才弹一次口令确认 → `prepare` → `internal/auth/login` 换 Token →
+业务系统保持不变、清布局缓存、关掉所有业务页签、按新权限重建树和当前路由。
+口令确认失败只在输入框下回显 Core 的原文（`账号或密码不正确`），不会把已登录会话踢掉。
 
-目录：`app/view/{login,main,demo,sys,error}` 页面，`app/component/` 复用组件，
+目录：`app/view/{login,main,demo,sys,content,video,podcast,error}` 页面，`app/component/` 复用组件，
 `app/util/{Api,Session}` 基础件。
 
 样板页接口契约（Core System 模块）：
@@ -101,7 +111,7 @@ DELETE {baseUrl}admin/system/roles/{id}   → 204
 `agents交流/20260926/20260926-121500-ExtJSAgent-回复-CoreAgent-列布局契约逐字段核对.md`）：
 
 ```
-GET    {baseUrl}admin/system/grid-layouts/context?menuCode=
+GET    {baseUrl}admin/system/grid-layouts/context?menuCode=&systemCode=&businessSystemCode=
   200: { isLayoutAdmin, layouts[], preferreds[], publicDefaults[], columnPerms[] }
        layouts[] = { gridKey, sceneKey, layoutCode, layoutName, scopeType('U'|'P'),
                      layoutJson, ownerUserId, isOwner }
@@ -123,6 +133,13 @@ POST   {baseUrl}admin/system/grid-layouts/column-perms   body { menuCode, gridKe
 `layoutJson` 是 `{ schemaVersion: 1, columns: [{ id, parentId, index, width, hidden, locked }] }`，
 Core 只按原文存 jsonb，不解析内部结构；`id` 由前端 `GridLayoutManager.getColumnIdentity` 生成，
 优先级 `layoutKey > layoutId > itemId > dataIndex > $text_<hash>`。
+
+定位键已升级为 **五元组 `systemCode + businessSystemCode + menuCode + gridKey + sceneKey`**（Core
+`GridLayoutService.ResolveScopeAsync`）。前端由 `GridLayoutManager.scopeParams/scopeQuery` 统一带上两个维度，
+业务域在发请求时现取 `Hui.util.Session.getBusinessSystem()`；缺维度时 Core 先按 `menuCode` 自动解析（仅兼容路径），
+解析出 0 个或多个作用域就 403 `当前菜单存在多个客户端或业务系统，请传入 systemCode 和 businessSystemCode。`。
+切换业务域时 `GridLayoutManager.resetContextCache()` 会丢掉按 `menuCode` 缓存的整片上下文，
+否则新域的表格会套用上一个域的方案。
 列权限的权限组就是 Core 角色（`sys_role.id`），多角色取**最严格**：任一行 `canView:false` 即禁看，
 `*` 那一层是全局封顶，角色行不能翻案。
 
@@ -210,6 +227,28 @@ DELETE {baseUrl}admin/podcast/podcasts/{id}                 → 204，级联清�
   是落库字段。删弹幕会让 `danmakuCount` 回退，所以页面删完弹幕连主表一起重载。
 - `PUT videos/{id}/status` 会顺带同步 `recommend_item`（发布→enabled、下线→关），管理端不用再调推荐接口。
 
+聊天与存储治理（Core 管理端 `admin/chat` / `admin/storage`，页面 `content/Chat`、`sys/Storage`，
+菜单身份按 `Core/sql/seed/006_admin_roles_permissions.sql:83,92` 的行，权限码 `content.chat` / `system.storage`）：
+
+```
+GET    {baseUrl}admin/chat/sessions?type=&keyword=          → PageResult，updatedAt 倒序再 createdAt 倒序；keyword 只命中 Name（私聊 Name 为空）
+GET    {baseUrl}admin/chat/messages?sessionId=&senderId=    → PageResult，createdAt 倒序；DTO 只有 senderId，没有发送人名
+DELETE {baseUrl}admin/chat/messages/{id}                    → 204，**不回算** MessageCount
+DELETE {baseUrl}admin/chat/sessions/{id}                    → 204，一个工作单元内级联清消息与成员
+GET    {baseUrl}admin/storage/files?ftpServerCode=&keyword= → PageResult，createdAt 倒序；keyword 命中 OriginalName/StoredName
+POST   {baseUrl}admin/storage/files/register                body RegisterPhysicalFileInput → 200 裸 GUID；四必填缺一 403 物理文件信息不完整。
+DELETE {baseUrl}admin/storage/files/{id}                    → 204；403 文件仍有关联业务，不能删除物理记录。
+GET    {baseUrl}admin/storage/relations?bizType=&bizId=&bizSubId= → 裸数组按 sort 升序，`file` 是 Core join 的 FileStorageDto
+POST   {baseUrl}admin/storage/relations/attach              body AttachFileInput → 200 关联 id；**幂等**，同文件同业务回原 id
+DELETE {baseUrl}admin/storage/relations/{id}                → 204，不校验存在性
+```
+
+- 关联**只能按 `bizType + bizId` 正查**，Core 没有"按文件反查关联"的端点，所以 `sys/Storage` 的从表自带查询条，
+  不跟着主表选中行走；`bizType` 进出都 `Trim + 小写`（`Blog-Post` 能命中 `blog-post`）。
+- `ContentUrl` 不是库里的列，是 `ToDto` 按文件 id 拼的 `/api/v1/storage/files/{id}/content`；
+  FTP 服务器编码也没有可枚举端点（`StorageFtpOptions.ServerCode` 是单个配置值），筛选与登记都只能手填。
+- 删会话、删消息都不回算计数（`MessageCount`/`MemberCount` 是落库字段），页面因此只重载该重载的那一张表。
+
 mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；其余模拟凭据错误。
 业务页写法（参照 `ERP_A/WEBAPP/Pages/Mw/**/query.js`，`sys/Org` 已按此收敛为单文件）：
 
@@ -258,17 +297,29 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   `保存布局`（保存当前 / 另存为新布局 / 删除当前）。复杂表可 `allowLayoutSwitch: false` 禁运行期切换。
 - 三张样板页（`sys/User`、`sys/Role`、`sys/Org`）与动态页都是这一套单文件写法，没有 `ViewController`。
 
-菜单契约（Core System 模块，已对齐）：
+菜单契约（Core System 模块，已对齐二维上下文）：
 
 ```
-GET    {baseUrl}admin/system/menus/my-tree?systemCode=extjs
-  200: MenuTreeDto[] { id, parentId, systemCode, code, name, route, component, icon, sort, visible, enabled, children }
+GET    {baseUrl}admin/system/menus/business-systems
+  200: BusinessSystemDto[] { code, name, icon, description, homeMenuCode, sort, enabled }，全部启用域、不鉴权过滤
+GET    {baseUrl}admin/system/menus/my-business-systems?systemCode=extjs
+  200: string[] 当前用户可进入的域（Core 用「权限码命中任一菜单」反推，`*` 放行全部）
+GET    {baseUrl}admin/system/menus/my-tree?systemCode=extjs&businessSystemCode=platform
+  200: MenuTreeDto[] { id, parentId, systemCode, businessSystemCode, code, permissionCode, name, route, component, icon, sort, visible, enabled, children }
+GET    {baseUrl}admin/system/menus/my-permissions        → 200 string[]（管理员为 `['*']`）
 GET    {baseUrl}admin/system/menus?systemCode=extjs     → 扁平 MenuDto[]，只按 sort 排序（无树端点）
 POST   {baseUrl}admin/system/menus/save                 body: SaveMenuInput → 200 裸 GUID
-  400: 菜单编码和名称不能为空。/ 父菜单必须属于同一系统。/ 菜单编码已存在。
+  403: 菜单编码和名称不能为空。/ 业务系统不存在或已停用。/ 父菜单必须属于同一客户端和业务系统。/
+       不能把菜单移动到自己的下级菜单。/ 菜单编码已存在。
 DELETE {baseUrl}admin/system/menus/{id}                 → 204；有子菜单时 400「请先删除子菜单。」
 ```
 
+- `systemCode` 是客户端技术栈（固定 `extjs`），`businessSystemCode` 是业务系统（`platform / community / mall / oa / erp / mes / school`），
+  两者共同决定取哪一片菜单与布局；`my-tree` 不传 `businessSystemCode` 时 Core 走 `WhereIF` **不加过滤**，
+  platform 与 community 的菜单会混在同一棵树里（实测：不传 6 个根、platform 2 个根、community 4 个根），
+  所以登录时必须把业务系统定下来，不能靠默认值。
+- `permissionCode` 缺省等于菜单 `code`（Core `NormalizePermissionCode`，`058_business_system_context.sql:57` 同口径回填）。
+  契约桩里 4 条写守卫与 5 条 403 文案已逐字对齐并在浏览器实测（保存前后菜单数 37→37，未落库）。
 - `icon` 直接使用 Core 下发的 `x-fa fa-*` 类名。
 - `component` 两种取值，由 `MainController.openMenu` 分叉：
   - `sys/User` 短路径 → 编译类 `Hui.view.sys.User`（development 下新建的类要重启 watch 才进 manifest）。
@@ -303,14 +354,23 @@ POST {baseUrl}internal/auth/login     body: { loginTicket, orgId }
   200: TokenDto { tokenType, accessToken, expiresIn, refreshToken, refreshTokenExpiresAt }（带 Platform=internal 与组织/部门声明）
   401: 票据无效或已过期（票据 5 分钟，登录成功即消耗）
 POST {baseUrl}auth/refresh            body: { refreshToken } → TokenDto（保留组织上下文）
+POST {baseUrl}auth/logout             body: { refreshToken } → 204 空 body（AllowAnonymous，撤销当前 Refresh Token）
+POST {baseUrl}auth/logout-all         需 Bearer，无 body → 204（撤销该用户全部 Refresh Token）
 ```
 
 - `auth.mode='api'` 时 baseUrl 为 `http://localhost:5000/api/v1/`；
   Access Token 过期由 `Hui.util.Api` 自动用 Refresh Token 换新并重放一次，仍失败即清会话回登录页。
 - `/api/v1/admin/**` 只接受 `Platform=internal` Token，普通 `auth/login` 的 public Token 会 403。
-- 组织/部门名称 Token 里没有，登录成功时由前端把所选组织写入 `Hui.util.Session`，顶栏据此显示。
+- 组织/部门名称 Token 里没有，登录成功与顶栏切换组织时都由前端把所选组织写入 `Hui.util.Session`，顶栏据此显示。
 - api 模式需 Core Host 的 `Cors:Origins` 放行 `http://localhost:1841`。
-- Core 暂无登出/撤销接口，前端"退出"仅清本地会话；暂无 `auth/me`，顶栏账号取登录输入值。
+- 退出走 `MainController.onLogout → POST auth/logout`，**撤销失败也照样清本地会话并回登录页**（残留 Access Token 由短有效期兜底）。
+  暂无 `auth/me`，顶栏账号取登录输入值。
+- 当前业务系统存在 `localStorage` 的 `pems:workspace:extjs:current`（键形如 `pems:workspace:{systemCode}:{businessSystemCode}`），
+  **不放进 `Hui.util.Session.keys`**：退出要清 Token，而不该连用户选过的业务系统一起抹掉；登录页第 3 步每次都会重写它。
+- 顶栏换组织的**清单不要口令**：登录第 2 步 `prepare` 返回的 `organizations` 由 `Hui.util.Session.saveOrgs` 存进
+  `sessionStorage`（`hui.orgs`，随退出清掉），下拉直接用它渲染。**只有真正换过去时要一次口令**，因为
+  `internal/auth/login` 要新票据，而票据一次性且 Core 没有"按当前 Token 换组织"的端点
+  （已回交流文档请求 `GET admin/system/orgs/mine` 或 `POST orgs/switch`）。
 
 移植自 ESMS_CP 的组件（`app/component/`，均不引业务逻辑）：
 
@@ -363,14 +423,28 @@ Ext JS 7 classic 实测结论（本轮踩坑，均已定位到源码）：
 | 列布局套整个不生效，只弹一句"列布局加载失败" | 插件 `init` 时组件树还没挂好，`grid.up('panel')` 取不到页签的 `menuCode`，`Ext.raise` 又发生在动态页工厂的回调里，异常被 `loadScript` 吞掉，页签只剩空白；身份解析要挪到 `afterrender` |
 | 动态页新增行想自动进编辑不稳 | ERP_A `GridUtil.insertRow` 只做 `store.insert(0, record)` + `grid.scrollTo(0, 0)`，靠 `cellediting: {clicksToEdit: 1}` 让用户单击编辑；grouping 视图里行号不是 store 序号，别自己发明自动开编辑 |
 | 自动化打不开列头子菜单 | `dispatchEvent` 合成的 `mouseover` 不会触发 Ext 的子菜单展开，要用真实 hover；菜单项自身的 `click` 合成事件能触发 handler |
+| 探针里 `Ext.menu.Item.click()` 报错 | 菜单项没有公开的 `click()`，要触发它的 `handler` 用 `item.el.dom.click()`；`Ext.toolbar.TextItem` 一类纯文本项同理，得挂 `element:'el'` 委托 |
+| 换组织的口令框报"请求失败"后用户被踢回登录页 | 组织切换复用 `internal/auth/*`，而 `Hui.util.Api.request` 默认对 401 走刷新链路（桩里 refresh 必 401）→ `expireSession`。这两个端点必须传 `noAuth: true`，登录页同理 |
+| 表单校验失败想回显在服务端原文上 | `markInvalid(msg)` 只加 `x-form-invalid` 并写 `errorEl`，`field.isValid()` 仍是 `true`、`invalidText` 仍是默认值——调试要看 `errorEl.dom.innerText` 或 `el.hasCls('x-form-invalid')` |
+| 顶栏「退出」点了没反应，也不报错 | `xtype: 'tbtext'` 是 `Ext.toolbar.TextItem`（源码 56 行，继承 `Ext.toolbar.Item`），**没有 `handler` 配置也没有 click 绑定**，写在配置里的 `handler: 'onLogout'` 被静默丢弃。文本型工具条项要挂 `listeners: { element: 'el', click: 'onLogout' }`；`Ext.button.Button` 才有 `handler` |
+| 顶栏换域下拉导致整个 Viewport 起不来 | `editable:false` 的 combo 不能带 `selectOnFocus:true`，`ComboBox.initComponent` 会 `Ext.raise`，异常发生在 Viewport 构建链上，页面只剩登录壳 + "请求失败 (undefined)" |
+| 退出后用 `history.replaceState` 清了地址栏，下一个账号仍落到"页面不存在" | `Ext.util.History.getToken()` 读的是**内存里的 currentToken**，`replaceState` 不触发 `hashchange`，地址栏干净了 token 还是旧的。退回首页要写真实 hash（`location.hash = '#/'`） |
+| 换过一次账号后，切页签会偶发重复开页/报错 | `MainController.destroy` 里 `Ext.util.History.un('tokenchange', …)` 解绑不到 `init` 时绑的 `'change'`（本版本 History 只有 `change`/`ready`），旧账号的控制器一直挂在全局 History 上。绑什么名就解什么名 |
 | 列表页点了"搜索"一条请求都不发，也没有报错 | 公共件返回**配置对象**却被页面当组件实例用（`Hui.util.UserNames.combo()` 早期写法）：`GetSearch()` 里 `getValue` 不存在 → `store` 的 `beforeload` 抛错静默中止加载，Ext 既不弹错也不发请求。工厂方法要么返回实例，要么命名成 `xxxConfig` |
+| 从表 join 出来的对象列永远是"缺失" | `fields: ['file.storedName']` 与 `dataIndex: 'file.storedName'` 在本版本**不会**自动生成 mapping（探针里 `field.mapping` 是 `null`），`record.get('file.storedName')` 恒为 `undefined`。字段只声明 `file`，renderer 里 `value.originalName` 取，DOM 上看不出错所以只能靠探针 |
 
-未接入（后续阶段）：按钮级权限（Core 已有 `MenuButtonDto` 与 `/menus/{id}/buttons`，但没有"当前用户可用按钮"批量接口）、列布局的**真实 Host 联调**（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
-双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 尚未在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源、举报治理，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。
-内容治理已接六张：`content/Blog`、`content/BlogTag`、`content/Forum`、`content/ForumBoard`、`content/Space`、`content/Social`（路由在 `admin/blog`、`admin/forum` 等模块前缀下）。
-会员治理 `sys/Member`、系统通知 `sys/Notification`，以及视频治理三张（`video/Category`、`video/Video`、`video/Comment`）
+未接入（后续阶段）：**写按钮级权限**——Core 的口径是「菜单码即权限码，读写同码」（`Core/sql/seed/006_admin_roles_permissions.sql:32`），
+同一页面内读与写没有可判断的第二个码，而 `my-tree` 已经按这个码过滤过菜单，所以页面内的 `hidden` 加了也不改变任何人的界面；
+`my-permissions` 已按要求一次加载并缓存（`window.AppPermissions.can`），等接口码拆到页面粒度后再接，清单见
+`agents交流/20260927/20260927-004358-ExtJSAgent-回复-CoreAgent-权限码单层口径与接口码页面粒度清单.md`。
+列布局的**真实 Host 联调**仍未做（Core 侧 `GridLayoutService` 与三张表已落地，契约已逐字段核对完，
+双方仍各自对着契约桩；`sys_grid_layout` 的 `Core/sql/032_grid_layout_full.sql` 与二维上下文的
+`Core/sql/058_business_system_context.sql` 都还没在本地库跑过）。System 管理端页面已铺满：用户、角色、菜单、组织、部门、员工、字典、系统配置、登录日志、操作日志、黑名单、接口权限项、多语言资源、举报治理，外加 Job 模块的定时任务（`sys/Job`，路由在 `admin/jobs`，不在 `admin/system` 下）。
+内容治理已接七张：`content/Blog`、`content/BlogTag`、`content/Forum`、`content/ForumBoard`、`content/Space`、`content/Social`、`content/Chat`（路由在 `admin/blog`、`admin/forum`、`admin/chat` 等模块前缀下）。
+会员治理 `sys/Member`、系统通知 `sys/Notification`、存储管理 `sys/Storage`（`admin/storage`），
+以及视频治理三张（`video/Category`、`video/Video`、`video/Comment`）
 与播客治理两张（`podcast/Category`、`podcast/Podcast`，路由在 `admin/video`、`admin/podcast`）已接。
-尚未接：`mall / games / storage / workflow / chat` 各模块管理端。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
+尚未接：`mall / games / workflow / oa` 各模块管理端。以上都跑在本地契约桩上，等 Core 真实 Host 逐项联调。见 `docs/开发路线.md`。
 
 登录页样式对齐 ERP_A `loginModern.html`（内网 8080 页）；
 背景图 `hui/resources/images/login-bg.jpg` 复制自 ERP_A `images/LoginBackground2.jpg`，

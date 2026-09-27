@@ -573,7 +573,7 @@ watch(
   align-items: center;
   justify-content: center;
   border: 2px dashed var(--el-color-primary);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--bg-active);
   color: var(--el-color-primary);
   font-size: 14px;
@@ -918,7 +918,7 @@ watch(
   justify-content: center;
   width: 64px;
   height: 64px;
-  border-radius: 20px;
+  border-radius: 12px;
   background: var(--bg-panel-subtle);
   border: 1px solid var(--border-line);
   color: var(--text-placeholder);

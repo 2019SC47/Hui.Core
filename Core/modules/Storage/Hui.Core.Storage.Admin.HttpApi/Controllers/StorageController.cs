@@ -14,10 +14,11 @@ public class StorageController(StorageService service) : AbpControllerBase
 
     [Authorize]
     [HttpPost("files")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(UploadRequestLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadRequestLimit)]
     public async Task<FileStorageDto> UploadAsync(
-        [FromForm] IFormFile file,
+        IFormFile file,
         [FromForm] bool isPublic = false,
         CancellationToken cancellationToken = default)
     {

@@ -10,7 +10,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Workflow.Admin;
 
-public sealed class WorkflowAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class WorkflowAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IEnumerable<IWorkflowBusinessHandler> businessHandlers) : ITransientDependency
 {
     public async Task<PageResult<WorkflowModelDto>> GetModelsAsync(WorkflowModelQuery input)
     {
@@ -149,7 +152,8 @@ public sealed class WorkflowAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
 
     public async Task TerminateAsync(Guid id, string? comment, Guid userId)
     {
-        if (!await db.Queryable<WorkflowInstance>().AnyAsync(x => x.Id == id && x.Status == WorkflowInstanceStatuses.Running))
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == id).FirstAsync();
+        if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
             throw new UserFriendlyException("流程实例不存在或已结束。");
 
         var now = DateTime.UtcNow;
@@ -171,6 +175,18 @@ public sealed class WorkflowAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
                 })
                 .Where(x => x.InstanceId == id && x.Status == WorkflowTaskStatuses.Pending)
                 .ExecuteCommandAsync();
+            foreach (var handler in businessHandlers.Where(x => x.CanHandle(instance.BizType)))
+            {
+                await handler.HandleStatusChangedAsync(new WorkflowBusinessStatusChangedContext
+                {
+                    InstanceId = instance.Id,
+                    OperatorUserId = userId,
+                    BizType = instance.BizType,
+                    BizId = instance.BizId,
+                    Status = WorkflowInstanceStatuses.Cancelled,
+                    ChangedAt = now
+                });
+            }
             await unitOfWork.CommitAsync();
         }
         catch

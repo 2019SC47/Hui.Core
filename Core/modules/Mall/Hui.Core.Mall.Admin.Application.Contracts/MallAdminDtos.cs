@@ -83,8 +83,41 @@ public sealed class ConfirmMallPaymentInput
 
 public sealed class ShipMallOrderInput
 {
-    [Required, StringLength(100)] public string Company { get; set; } = string.Empty;
+    public Guid? DeliveryCompanyId { get; set; }
+    [StringLength(100)] public string? Company { get; set; }
     [Required, StringLength(100)] public string TrackingNo { get; set; } = string.Empty;
+}
+
+public sealed class SaveMallCountryInput
+{
+    public Guid? Id { get; set; }
+    [Required, StringLength(10)] public string Code { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string Name { get; set; } = string.Empty;
+    [StringLength(20)] public string? PhoneCode { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class SaveMallRegionInput
+{
+    public Guid? Id { get; set; }
+    public Guid CountryId { get; set; }
+    public Guid? ParentId { get; set; }
+    [Required, StringLength(30)] public string Code { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class SaveMallDeliveryCompanyInput
+{
+    public Guid? Id { get; set; }
+    [Required, StringLength(30)] public string Code { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string Name { get; set; } = string.Empty;
+    [StringLength(500)] public string? Website { get; set; }
+    [StringLength(1000)] public string? TrackingUrlTemplate { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
 }
 
 public sealed class MallAfterSaleAdminQuery : PageRequest

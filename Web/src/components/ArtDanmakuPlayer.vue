@@ -72,7 +72,7 @@ async function handleBeforeEmit(danmu: Danmu): Promise<boolean> {
     return false;
   }
   if (!props.videoId) {
-    ElMessage.info('本地演示视频，弹幕仅在当前会话生效');
+    ElMessage.info('当前视频未绑定云端 ID，弹幕仅在当前会话生效');
     return true;
   }
 

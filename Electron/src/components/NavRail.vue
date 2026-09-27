@@ -1,18 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import {
-  ChatDotRound,
-  ChatLineSquare,
-  Compass,
-  Film,
-  Headset,
-  Reading,
-  Setting,
-  User,
-} from '@element-plus/icons-vue';
+import { Setting } from '@element-plus/icons-vue';
 
 import UserAvatar from '@/components/UserAvatar.vue';
+import { NAV_ENTRIES } from '@/config/nav';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 
@@ -21,19 +13,15 @@ const router = useRouter();
 const auth = useAuthStore();
 const chat = useChatStore();
 
-const navItems = [
-  { name: 'messages', label: '消息', icon: ChatDotRound },
-  { name: 'contacts', label: '联系人', icon: User },
-  { name: 'dynamic', label: '动态', icon: Compass },
-  { name: 'player', label: '播放器', icon: Headset },
-  { name: 'videos', label: '视频', icon: Film },
-  { name: 'blog', label: '博客', icon: Reading },
-  { name: 'forum', label: '论坛', icon: ChatLineSquare },
-] as const;
+const navItems = NAV_ENTRIES;
 
 const activeName = computed(() => (route.meta.nav as string | undefined) ?? (route.name as string));
 
 async function handleCommand(command: string) {
+  if (command === 'me') {
+    await router.push({ name: 'me' });
+    return;
+  }
   if (command === 'settings') {
     await router.push({ name: 'settings' });
     return;
@@ -62,6 +50,7 @@ async function handleCommand(command: string) {
               <span class="user-account">@{{ auth.account || 'user' }}</span>
             </div>
           </el-dropdown-item>
+          <el-dropdown-item command="me">个人中心</el-dropdown-item>
           <el-dropdown-item command="settings">系统设置</el-dropdown-item>
           <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
         </el-dropdown-menu>

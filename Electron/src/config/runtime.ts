@@ -13,6 +13,14 @@ export function apiBase(): string {
   return `${useAppStore().apiOrigin}/api`;
 }
 
+/** 下载 / 外链场景需要绝对地址：开发态走当前站点（Vite 代理），打包态走配置的 Core 源 */
+export function absoluteUrl(path: string): string {
+  if (PROXY_BASE) {
+    return `${window.location.origin}${path}`;
+  }
+  return `${useAppStore().apiOrigin}${path}`;
+}
+
 export function hubUrl(): string {
   if (PROXY_BASE) {
     return '/hubs/chat';

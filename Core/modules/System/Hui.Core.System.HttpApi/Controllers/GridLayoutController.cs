@@ -12,8 +12,8 @@ namespace Hui.Core.System.Controllers;
 public class GridLayoutController(GridLayoutService service) : AbpControllerBase
 {
     [HttpGet("context")]
-    public Task<GridLayoutContextDto> GetContextAsync(string menuCode) =>
-        service.GetContextAsync(GetUserId(), menuCode);
+    public Task<GridLayoutContextDto> GetContextAsync(string menuCode, string? systemCode = null, string? businessSystemCode = null) =>
+        service.GetContextAsync(GetUserId(), menuCode, systemCode, businessSystemCode);
 
     [HttpPost("layouts")]
     public Task<Guid> CreateAsync(CreateGridLayoutInput input) => service.CreateAsync(GetUserId(), input);
@@ -40,9 +40,14 @@ public class GridLayoutController(GridLayoutService service) : AbpControllerBase
     }
 
     [HttpDelete("preferred")]
-    public async Task<IActionResult> ClearPreferredAsync(string menuCode, string gridKey, string? sceneKey = null)
+    public async Task<IActionResult> ClearPreferredAsync(
+        string menuCode,
+        string gridKey,
+        string? sceneKey = null,
+        string? systemCode = null,
+        string? businessSystemCode = null)
     {
-        await service.ClearPreferredAsync(GetUserId(), menuCode, gridKey, sceneKey);
+        await service.ClearPreferredAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
         return NoContent();
     }
 
@@ -54,15 +59,25 @@ public class GridLayoutController(GridLayoutService service) : AbpControllerBase
     }
 
     [HttpDelete("public-default")]
-    public async Task<IActionResult> ClearPublicDefaultAsync(string menuCode, string gridKey, string? sceneKey = null)
+    public async Task<IActionResult> ClearPublicDefaultAsync(
+        string menuCode,
+        string gridKey,
+        string? sceneKey = null,
+        string? systemCode = null,
+        string? businessSystemCode = null)
     {
-        await service.ClearPublicDefaultAsync(GetUserId(), menuCode, gridKey, sceneKey);
+        await service.ClearPublicDefaultAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
         return NoContent();
     }
 
     [HttpGet("column-perms")]
-    public Task<GridColumnPermConfigDto> GetColumnPermsAsync(string menuCode, string gridKey, string? sceneKey = null) =>
-        service.GetColumnPermsAsync(menuCode, gridKey, sceneKey);
+    public Task<GridColumnPermConfigDto> GetColumnPermsAsync(
+        string menuCode,
+        string gridKey,
+        string? sceneKey = null,
+        string? systemCode = null,
+        string? businessSystemCode = null) =>
+        service.GetColumnPermsAsync(menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
 
     [HttpPost("column-perms")]
     public async Task<IActionResult> SaveColumnPermsAsync(SaveGridColumnPermInput input)

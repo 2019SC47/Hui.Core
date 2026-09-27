@@ -33,6 +33,7 @@ Ext.define('Hui.view.login.LoginController', {
             }
             me._ticket = result.loginTicket;
             me._account = values.account;
+            Hui.util.Session.saveOrgs(result.organizations);
             me.buildOrgRows(result.organizations);
             me.getViewModel().set('orgHint', '选择本次登录的组织：');
             me.lookupReference('loginSteps').setActiveItem(me.lookupReference('orgPanel'));
@@ -87,7 +88,12 @@ Ext.define('Hui.view.login.LoginController', {
         }).then(function (token) {
             Hui.util.Session.saveTokens(token, me._account);
             Hui.util.Session.saveOrg(org);
-            Hui.getApplication().showMain();
+            // mock 模式没有业务系统端点，直接进主界面走默认域
+            if (window.AppConfig.auth.mode === 'mock') {
+                me.enterMain();
+                return;
+            }
+            me.loadBusinessSystems(org);
         }).catch(function (error) {
             if (me.getView().destroyed) {
                 return;
@@ -102,6 +108,88 @@ Ext.define('Hui.view.login.LoginController', {
                 me.fail(error, '登录失败');
             }
         });
+    },
+
+    // 第三步先取该账号在此组织下可进入的业务系统；只有一个就直接进，不必让用户做一次没有选择的选择
+    loadBusinessSystems: function (org) {
+        var me = this;
+
+        me.getViewModel().set('orgHint', '正在进入...');
+
+        Hui.util.Api.request({
+            url: 'admin/system/menus/my-business-systems?systemCode=' + encodeURIComponent(window.AppConfig.auth.systemCode)
+        }).then(function (list) {
+            if (me.getView().destroyed) {
+                return;
+            }
+            if (!list || !list.length) {
+                me._picking = false;
+                me.getViewModel().set('orgHint', '选择本次登录的组织：');
+                me.setError('当前账号在该组织下没有可进入的业务系统，请换一个组织或联系管理员授权。');
+                return;
+            }
+            if (list.length === 1) {
+                Hui.util.Session.saveBusinessSystem(list[0]);
+                me.enterMain();
+                return;
+            }
+            me.getViewModel().set('orgHint', '选择本次登录的组织：');
+            me.buildBusinessRows(list, org);
+            me.lookupReference('loginSteps').setActiveItem(me.lookupReference('businessPanel'));
+        }).catch(function (error) {
+            if (me.getView().destroyed) {
+                return;
+            }
+            me._picking = false;
+            if (error.status === 401) {
+                me.backToCredentials();
+                me.fail(error, '登录状态已失效，请重新输入密码');
+            } else {
+                me.getViewModel().set('orgHint', '选择本次登录的组织：');
+                me.fail(error, '业务系统列表加载失败');
+            }
+        });
+    },
+
+    buildBusinessRows: function (systems, org) {
+        var me = this,
+            list = me.lookupReference('businessList');
+
+        me.getViewModel().set('businessHint', '选择本次登录的业务系统（' + Ext.String.htmlEncode(org.orgName) + '）：');
+        list.removeAll(true);
+        Ext.each(systems, function (system) {
+            list.add({
+                xtype: 'component',
+                cls: 'hui-org-row',
+                html: '<span class="hui-org-main"><span class="hui-org-name">' + Ext.String.htmlEncode(system.name) +
+                    '</span><span class="hui-org-dept">' + Ext.String.htmlEncode(system.description || system.code) +
+                    '</span></span>' + '<i class="x-fa fa-arrow-right hui-org-arrow"></i>',
+                listeners: {
+                    element: 'el',
+                    click: function () {
+                        me.onPickBusinessSystem(system);
+                    }
+                }
+            });
+        });
+    },
+
+    onPickBusinessSystem: function (system) {
+        Hui.util.Session.saveBusinessSystem(system);
+        this.enterMain();
+    },
+
+    enterMain: function () {
+        Hui.getApplication().showMain();
+    },
+
+    onBackToOrgs: function () {
+        var me = this;
+
+        me._picking = false;
+        me.setError('');
+        me.getViewModel().set('orgHint', '选择本次登录的组织：');
+        me.lookupReference('loginSteps').setActiveItem(me.lookupReference('orgPanel'));
     },
 
     onBackToCredentials: function () {

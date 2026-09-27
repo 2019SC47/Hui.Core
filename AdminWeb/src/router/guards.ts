@@ -4,7 +4,8 @@ import 'nprogress/nprogress.css'
 import { useAuthStore } from '@/stores/auth'
 import { useUserStore } from '@/stores/user'
 import { usePermissionStore } from '@/stores/permission'
-import { catchAllRoute } from './routes'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useTabsStore } from '@/stores/tabs'
 
 NProgress.configure({ showSpinner: false })
 
@@ -21,53 +22,82 @@ export function setupRouterGuards(router: Router) {
     const authStore = useAuthStore()
     const userStore = useUserStore()
     const permissionStore = usePermissionStore()
+    const workspaceStore = useWorkspaceStore()
+    const tabsStore = useTabsStore()
 
-    if (authStore.token) {
-      if (to.path === '/login') {
-        next({ path: '/' })
-        NProgress.done()
-      } else {
-        // 判断用户信息是否已获取
-        if (!userStore.userInfo) {
-          try {
-            await userStore.getUserInfo()
-
-            // 生成并挂载动态路由
-            if (!permissionStore.isRoutesLoaded) {
-              const dynamicRoutes = await permissionStore.generateRoutes()
-
-              // 将动态业务路由添加到 Layout 路由下
-              for (const route of dynamicRoutes) {
-                // 如果是带斜杠的完整路径，挂到 Layout 统一壳子中
-                router.addRoute('Layout', route)
-              }
-
-              // 注册 404 兜底路由
-              router.addRoute(catchAllRoute)
-
-              // 确保 addRoute 完整生效
-              return next({ ...to, replace: true })
-            }
-            next()
-          } catch (error) {
-            console.error('[Router Guard Error]', error)
-            await authStore.logout()
-            userStore.clearUserInfo()
-            permissionStore.resetRoutes()
-            next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
-            NProgress.done()
-          }
-        } else {
-          next()
-        }
-      }
-    } else {
+    // 未登录：只放行白名单，其余带回跳地址
+    if (!authStore.token) {
+      permissionStore.resetRoutes()
+      tabsStore.reset()
       if (whiteList.includes(to.path)) {
         next()
       } else {
         next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
-        NProgress.done()
       }
+      return
+    }
+
+    // 已登录：登录页重定向到首页，异常页直接放行
+    if (to.path === '/login') {
+      next({ path: '/' })
+      return
+    }
+    if (whiteList.includes(to.path)) {
+      next()
+      return
+    }
+
+    try {
+      // 1. 当前登录身份
+      if (!userStore.userInfo) {
+        await userStore.getUserInfo()
+      }
+
+      // 2. 当前业务系统（决定菜单、权限与动态路由的隔离域）
+      const businessCode = await workspaceStore.ensureCurrent()
+      if (!businessCode) {
+        next({ path: '/403', replace: true })
+        return
+      }
+
+      // 3. 菜单 / 权限 → 动态路由；业务系统变化或首次进入都需要重建
+      if (!permissionStore.isRoutesLoaded || permissionStore.businessSystemCode !== businessCode) {
+        await permissionStore.setupRoutes(router, businessCode)
+        const home = permissionStore.getHomeRoute(workspaceStore.current?.homeMenuCode || '')
+        if (!home) {
+          next({ path: '/403', replace: true })
+          return
+        }
+        tabsStore.setWorkspace(businessCode, home, permissionStore.getPagePaths())
+        // 重新匹配当前地址，避免刷新后动态路由丢失导致 404
+        next(to.path === '/' ? { path: home.path, replace: true } : { ...to, replace: true })
+        return
+      }
+
+      if (to.path === '/') {
+        next({ path: tabsStore.homePath || '/', replace: true })
+        return
+      }
+
+      next()
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status
+      if (status === 403) {
+        next({ path: '/403', replace: true })
+        return
+      }
+      if (status === 401) {
+        // 401 已由 request 拦截器统一处理刷新或跳转登录
+        next(false)
+        return
+      }
+      console.error('[Router Guard] 初始化用户上下文失败', error)
+      await authStore.logout()
+      userStore.clearUserInfo()
+      permissionStore.resetRoutes()
+      workspaceStore.reset()
+      tabsStore.reset()
+      next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
     }
   })
 

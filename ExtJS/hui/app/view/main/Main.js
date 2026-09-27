@@ -21,22 +21,38 @@ Ext.define('Hui.view.main.Main', {
             appTitle: window.AppConfig.appTitle,
             account: '',
             orgName: '',
-            orgChip: '',
+            businessName: '',
             userChip: '',
             crumbHtml: ''
+        },
+
+        // 顶栏的组织与业务系统标签：切换入口是组织旁边的齿轮，形态照 ERP_A 顶栏
+        formulas: {
+            orgChip: function (get) {
+                var orgName = get('orgName');
+
+                return orgName ? Ext.String.htmlEncode(orgName) : '';
+            },
+
+            businessChip: function (get) {
+                var name = get('businessName');
+
+                return name ? Ext.String.htmlEncode(name) : '';
+            }
         }
     },
 
     initComponent: function () {
         var account = Hui.util.Session.getAccount() || '',
-            orgName = Hui.util.Session.getOrgName() || '';
+            orgName = Hui.util.Session.getOrgName() || '',
+            business = Hui.util.Session.getBusinessSystemInfo();
 
         this.callParent(arguments);
 
         this.getViewModel().set({
             account: account,
             orgName: orgName,
-            orgChip: orgName ? Ext.String.htmlEncode(orgName) : '',
+            businessName: business ? business.name : '',
             userChip: account ? '<span class="hui-avatar">' +
                 Ext.String.htmlEncode(account.charAt(0)) + '</span>' +
                 Ext.String.htmlEncode(account) : '',
@@ -64,7 +80,8 @@ Ext.define('Hui.view.main.Main', {
         items: [{
             xtype: 'component',
             cls: 'hui-topbar-brand',
-            html: '<i>H</i><span class="hui-topbar-name">' +
+            html: '<i>' + Ext.String.htmlEncode(window.AppConfig.appTitle.charAt(0)) +
+                '</i><span class="hui-topbar-name">' +
                 Ext.String.htmlEncode(window.AppConfig.appTitle) + '</span>'
         }, {
             xtype: 'component',
@@ -75,12 +92,34 @@ Ext.define('Hui.view.main.Main', {
                 html: '{crumbHtml}'
             }
         }, '->', {
+            // 业务系统在登录时定下、运行期不可切，所以这里只是标签；能切的组织在它后面走齿轮下拉
             xtype: 'component',
             cls: 'hui-topbar-org',
             margin: '0 16 0 0',
             bind: {
+                html: '{businessChip}'
+            }
+        }, {
+            // 照 ERP_A 顶栏的形态：组织名是标签，切换动作挂在齿轮的原生下拉菜单上
+            xtype: 'component',
+            cls: 'hui-topbar-org',
+            margin: '0 10 0 0',
+            bind: {
                 html: '{orgChip}'
             }
+        }, {
+            xtype: 'button',
+            iconCls: 'x-fa fa-cog',
+            ui: 'default-toolbar',
+            margin: '0 12 0 0',
+            tooltip: '账号与组织',
+            menu: [{
+                text: '切换组织',
+                menu: { items: [] },
+                listeners: {
+                    expand: 'onOrgMenuExpand'
+                }
+            }]
         }, {
             xtype: 'component',
             cls: 'hui-topbar-user',
@@ -93,7 +132,10 @@ Ext.define('Hui.view.main.Main', {
             cls: 'hui-logout-link',
             margin: '0 0 0 4',
             text: '退出',
-            handler: 'onLogout'
+            listeners: {
+                element: 'el',
+                click: 'onLogout'
+            }
         }]
     }, {
         region: 'west',
@@ -191,7 +233,8 @@ Ext.define('Hui.view.main.Main', {
         margin: 0,
         padding: 0,
         bodyPadding: 0,
-        activeTab: 0,
+        // 首页由 MainController 按当前业务系统的 homeMenuCode 解析出来再挂进来：
+        // 固定一张"框架信息页"冒充所有业务系统的首页，等于每个域进来都先看到开发调试信息
         plugins: {
             ptype: 'tabclosemenu',
             closeTabText: '关闭当前',
@@ -201,47 +244,6 @@ Ext.define('Hui.view.main.Main', {
         listeners: {
             tabchange: 'onTabChange'
         },
-        items: [{
-            itemId: 'homeTab',
-            title: '首页',
-            iconCls: 'x-fa fa-home',
-            closable: false,
-            menuRoute: 'home',
-            menuName: '首页',
-            bodyPadding: 0,
-            layout: {
-                type: 'vbox',
-                align: 'stretch'
-            },
-            defaults: {
-                xtype: 'component'
-            },
-            items: [{
-                cls: 'hui-page-head',
-                html: '<div class="hui-page-title">首页</div>' +
-                    '<div class="hui-page-desc">从左侧菜单打开业务页面；刷新浏览器会回到上次打开的页面。</div>'
-            }, {
-                xtype: 'container',
-                cls: 'hui-dl',
-                margin: '20 20 0',
-                layout: {
-                    type: 'vbox',
-                    align: 'start'
-                },
-                defaults: {
-                    xtype: 'component',
-                    cls: 'hui-dl-row'
-                },
-                items: [{
-                    bind: { html: '<span class="hui-dl-label">登录账号</span><span class="hui-dl-value">{account}</span>' }
-                }, {
-                    bind: { html: '<span class="hui-dl-label">所属组织</span><span class="hui-dl-value">{orgName}</span>' }
-                }, {
-                    html: '<span class="hui-dl-label">接口模式</span><span class="hui-dl-value">' +
-                        Ext.String.htmlEncode(window.AppConfig.auth.mode) + ' · systemCode=' +
-                        Ext.String.htmlEncode(window.AppConfig.auth.systemCode) + '</span>'
-                }]
-            }]
-        }]
+        items: []
     }]
 });

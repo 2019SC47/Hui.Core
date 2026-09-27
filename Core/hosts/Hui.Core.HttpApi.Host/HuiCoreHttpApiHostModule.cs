@@ -22,6 +22,11 @@ using Hui.Core.Video.Admin;
 using Hui.Core.Podcast;
 using Hui.Core.Mall;
 using Hui.Core.Mall.Admin;
+using Hui.Core.OA;
+using Hui.Core.OA.Admin;
+using Hui.Core.School;
+using Hui.Core.School.Admin;
+using Hui.Core.ERP.Admin;
 using Hui.Core.Podcast.Admin;
 using Hui.Core.Recommend;
 using Hui.Core.Search;
@@ -37,6 +42,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Volo.Abp;
 using Volo.Abp.AspNetCore.Mvc;
+using Volo.Abp.AspNetCore.Mvc.AntiForgery;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using Volo.Abp.Swashbuckle;
@@ -71,6 +77,11 @@ namespace Hui.Core.HttpApi.Host;
     typeof(PodcastHttpApiModule),
     typeof(MallHttpApiModule),
     typeof(MallAdminHttpApiModule),
+    typeof(OaHttpApiModule),
+    typeof(OaAdminHttpApiModule),
+    typeof(SchoolHttpApiModule),
+    typeof(SchoolAdminHttpApiModule),
+    typeof(ErpAdminHttpApiModule),
     typeof(PodcastAdminHttpApiModule),
     typeof(RecommendHttpApiModule),
     typeof(SearchHttpApiModule),
@@ -127,6 +138,10 @@ public class HuiCoreHttpApiHostModule : AbpModule
                 };
             });
         context.Services.AddAuthorization();
+        Configure<AbpAntiForgeryOptions>(options =>
+        {
+            options.AutoValidate = false;
+        });
         context.Services.AddCors(options =>
         {
             options.AddPolicy(CorsPolicyName, policy =>
@@ -162,10 +177,16 @@ public class HuiCoreHttpApiHostModule : AbpModule
         var seedAssetsPath = Path.Combine(AppContext.BaseDirectory, "seed-assets");
         if (Directory.Exists(seedAssetsPath))
         {
+            var seedAssetsProvider = new PhysicalFileProvider(seedAssetsPath);
             app.UseStaticFiles(new StaticFileOptions
             {
-                FileProvider = new PhysicalFileProvider(seedAssetsPath),
+                FileProvider = seedAssetsProvider,
                 RequestPath = "/seed-assets"
+            });
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = seedAssetsProvider,
+                RequestPath = "/api/v1/seed-assets"
             });
         }
 
@@ -194,4 +215,3 @@ public class HuiCoreHttpApiHostModule : AbpModule
         });
     }
 }
-

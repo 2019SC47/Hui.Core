@@ -253,7 +253,7 @@ onMounted(() => {
   gap: 20px;
   padding: 20px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .info-cover {
@@ -348,7 +348,7 @@ onMounted(() => {
   flex-direction: column;
   padding: 20px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .episode-head {
@@ -447,12 +447,6 @@ onMounted(() => {
   background: var(--el-color-primary);
   color: #fff;
   border-color: var(--el-color-primary);
-}
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding-top: 12px;
 }
 </style>
 

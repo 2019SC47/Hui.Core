@@ -296,3 +296,61 @@ OA UI 风格偏现代企业工作台，可参考飞书、钉钉和企业微信�
 
 第一版先把工作台、公告、日程、会议和基础审批做完整。
 
+## 10. 2026-09-26 第一轮落地状态
+
+已开始实现 Core OA 模块。
+
+已建立：
+
+- `Hui.Core.OA.Domain.Shared`
+- `Hui.Core.OA.Domain`
+- `Hui.Core.OA.Application.Contracts`
+- `Hui.Core.OA.Application`
+- `Hui.Core.OA.HttpApi`
+- `Hui.Core.OA.Admin.Application.Contracts`
+- `Hui.Core.OA.Admin.Application`
+- `Hui.Core.OA.Admin.HttpApi`
+
+第一阶段数据库脚本：`Core/sql/056_oa_phase1.sql`。
+
+已实现第一批接口：
+
+- 公告读取、详情、已读。
+- 公告后台草稿、发布、下线、删除、阅读人数。
+- 个人日程增改删查。
+- 会议室查询、可用性查询、后台维护。
+- 会议创建、修改、取消、结束、成员和会议室冲突校验。
+
+已建立申请业务表：
+
+- `oa_leave_request`
+- `oa_trip_request`
+- `oa_expense_request`
+- `oa_expense_item`
+
+请假、出差、报销当前已接 Workflow V1，可正常提交、审批、驳回和撤销。Workflow V1 继续承载现有实例，不迁移在途数据。
+
+2026-09-27 已补 Workflow V2 接入层：
+
+```text
+oa.leave
+oa.trip
+oa.expense
+```
+
+三类业务统一提供：
+
+- Business Contract。
+- Business Binding。
+- Business Lifecycle Handler。
+- 启动变量和待办摘要。
+- 原生业务表单数据读取。
+
+OA 申请继续使用 `oa_*` 原生表，不写入 `wf_form_record`。
+
+第一版审批节点只查看业务字段，不允许审批人直接修改 OA 单据。字段 Contract 标记 `TaskEditable=false`，流程设计器如果配置节点 `edit`，Core 发布校验直接拒绝。
+
+当前 `OaRequestService` 已通过 `OaRequestWorkflowBridge` 隔离流程调用。W2 Runtime Core 尚未完成，因此 Bridge 暂时仍调用 V1。W2 就绪后只替换 Bridge 的 Runtime 实现，不重写请假 / 出差 / 报销业务服务。
+
+退回发起人后允许修改并重新提交。请假时长、出差金额、报销金额等会影响条件判断的数据在 V2 Contract 中标记为动态变量，后续 W2 Runtime 必须重新从 Binding 获取，不能永久使用第一次提交快照。
+

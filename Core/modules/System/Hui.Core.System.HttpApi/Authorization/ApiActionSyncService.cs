@@ -144,7 +144,7 @@ public sealed class ApiActionSyncService(
                     Url = route,
                     AuthType = authType,
                     RoleCode = role?.RoleCode,
-                    PermissionCode = ResolveDefaultPermissionCode(route),
+                    PermissionCode = ResolveDefaultPermissionCode(method, route),
                     Enabled = true
                 });
             }
@@ -156,18 +156,84 @@ public sealed class ApiActionSyncService(
             .ToList();
     }
 
-    private static string? ResolveDefaultPermissionCode(string route)
+    private static string? ResolveDefaultPermissionCode(string method, string route)
     {
         var path = route.ToLowerInvariant();
+        var httpMethod = method.ToUpperInvariant();
+        if (path.StartsWith("/api/v1/admin/blog/tags")) return "content.blog-tag";
         if (path.StartsWith("/api/v1/admin/blog")) return "content.blog";
+        if (path.StartsWith("/api/v1/admin/forum/boards") ||
+            path.StartsWith("/api/v1/admin/forum/board-managers")) return "content.forum-board";
         if (path.StartsWith("/api/v1/admin/forum")) return "content.forum";
         if (path.StartsWith("/api/v1/admin/space")) return "content.space";
         if (path.StartsWith("/api/v1/admin/social")) return "content.social";
         if (path.StartsWith("/api/v1/admin/chat")) return "content.chat";
-        if (path.StartsWith("/api/v1/admin/video")) return "content.video";
-        if (path.StartsWith("/api/v1/admin/podcast")) return "content.podcast";
+        if (path.StartsWith("/api/v1/admin/video/categories")) return "video.category";
+        if (path.StartsWith("/api/v1/admin/video/comments") ||
+            path.StartsWith("/api/v1/admin/video/danmaku")) return "video.comment";
+        if (path.StartsWith("/api/v1/admin/video/videos")) return "video.list";
+        if (path.StartsWith("/api/v1/admin/podcast/categories")) return "podcast.category";
+        if (path.StartsWith("/api/v1/admin/podcast/podcasts")) return "podcast.list";
         if (path.StartsWith("/api/v1/admin/games")) return "content.game";
         if (path.StartsWith("/api/v1/admin/mall")) return "mall.manage";
+        if (path.StartsWith("/api/v1/admin/erp/projects")) return "erp.master.project";
+        if (path.StartsWith("/api/v1/admin/erp/suppliers")) return "erp.master.supplier";
+        if (path.StartsWith("/api/v1/admin/erp/customers")) return "erp.master.customer";
+        if (path.StartsWith("/api/v1/admin/erp/uoms")) return "erp.master.uom";
+        if (path.StartsWith("/api/v1/admin/erp/currencies")) return "erp.master.currency";
+        if (path.StartsWith("/api/v1/admin/erp/material-categories")) return "erp.master.material-category";
+        if (path.StartsWith("/api/v1/admin/erp/materials")) return "erp.master.material";
+        if (path.StartsWith("/api/v1/admin/erp/warehouses")) return "erp.master.warehouse";
+        if (path.StartsWith("/api/v1/admin/erp/inquiries/") && path.EndsWith("/quotations")) return "erp.purchase.quotation";
+        if (path.StartsWith("/api/v1/admin/erp/purchase-requests")) return "erp.purchase.request";
+        if (path.StartsWith("/api/v1/admin/erp/inquiries")) return "erp.purchase.inquiry";
+        if (path.StartsWith("/api/v1/admin/erp/quotations")) return "erp.purchase.quotation";
+        if (path.StartsWith("/api/v1/admin/erp/purchase-orders")) return "erp.purchase.order";
+        if (path.StartsWith("/api/v1/admin/oa")) return "oa.manage";
+        if (path.StartsWith("/api/v1/admin/school/dashboard")) return "school.home";
+        if (path.StartsWith("/api/v1/admin/school/org/schools")) return "school.org.school";
+        if (path.StartsWith("/api/v1/admin/school/org/campuses")) return "school.org.campus";
+        if (path.StartsWith("/api/v1/admin/school/org/departments")) return "school.org.department";
+        if (path.StartsWith("/api/v1/admin/school/academic/majors")) return "school.academic.major";
+        if (path.StartsWith("/api/v1/admin/school/academic/grades")) return "school.academic.grade";
+        if (path.StartsWith("/api/v1/admin/school/academic/classes")) return "school.academic.class";
+        if (path.StartsWith("/api/v1/admin/school/academic/terms")) return "school.academic.term";
+        if (path.StartsWith("/api/v1/admin/school/academic/courses")) return "school.academic.course";
+        if (path.StartsWith("/api/v1/admin/school/academic/classrooms")) return "school.academic.classroom";
+        if (path.StartsWith("/api/v1/admin/school/people/teachers")) return "school.people.teacher";
+        if (path.StartsWith("/api/v1/admin/school/people/students")) return "school.people.student";
+        if (path.StartsWith("/api/v1/admin/school/people/account-bindings")) return "school.people.binding";
+        if (path.StartsWith("/api/v1/admin/school/teaching/offerings")) return "school.teaching.offering";
+        if (path.StartsWith("/api/v1/admin/school/teaching/classes")) return "school.teaching.class";
+        if (path.StartsWith("/api/v1/admin/school/teaching/schedules")) return "school.teaching.schedule";
+        if (path.StartsWith("/api/v1/admin/school/teaching/enrollments")) return "school.teaching.enrollment";
+        if (path.StartsWith("/api/v1/admin/school/student/dormitory")) return "school.student.dormitory";
+        if (path.StartsWith("/api/v1/admin/school/teaching-operation/sessions")) return "school.teaching.session";
+        if (path.StartsWith("/api/v1/admin/school/teaching-operation/attendance")) return "school.teaching.attendance";
+        if (path.StartsWith("/api/v1/admin/school/teaching-operation/leaves")) return "school.student.leave";
+        if (path.StartsWith("/api/v1/admin/school/teaching-operation/exams")) return "school.teaching.exam";
+        if (path.StartsWith("/api/v1/admin/school/teaching-operation/grades"))
+        {
+            if (httpMethod == "POST" && path.EndsWith("/publish")) return "school.grade.publish";
+            if (httpMethod == "POST" && path.EndsWith("/correct")) return "school.grade.correct";
+            return "school.teaching.grade";
+        }
+        if (path.StartsWith("/api/v1/admin/workflow/applications"))
+        {
+            if (httpMethod == "GET") return "workflow.application.view";
+            if (httpMethod == "POST" && path.EndsWith("/publish")) return "workflow.application.publish";
+            if (httpMethod == "POST" && (path.EndsWith("/validate") || path.EndsWith("/preview")))
+                return "workflow.application.view";
+            return "workflow.application.edit";
+        }
+        if (path.StartsWith("/api/v1/admin/workflow/metadata")) return "workflow.application.view";
+        if (path.StartsWith("/api/v1/admin/workflow/routes"))
+        {
+            if (httpMethod == "GET" || (httpMethod == "POST" && path.EndsWith("/resolve-preview")))
+                return "workflow.application.view";
+            return "workflow.application.edit";
+        }
+        if (path.StartsWith("/api/v1/admin/workflow")) return "workflow.manage";
         if (path.StartsWith("/api/v1/admin/members")) return "member.manage";
         if (path.StartsWith("/api/v1/admin/jobs")) return "system.job";
         if (path.StartsWith("/api/v1/admin/storage")) return "system.storage";
@@ -176,15 +242,15 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/system/roles")) return "system.role";
         if (path.StartsWith("/api/v1/admin/system/menus")) return "system.menu";
         if (path.StartsWith("/api/v1/admin/system/api-actions")) return "system.api-action";
-        if (path.StartsWith("/api/v1/admin/system/orgs") ||
-            path.StartsWith("/api/v1/admin/system/departments") ||
-            path.StartsWith("/api/v1/admin/system/employees")) return "system.org";
-        if (path.StartsWith("/api/v1/admin/system/dicts") ||
-            path.StartsWith("/api/v1/admin/system/i18n")) return "system.dict";
+        if (path.StartsWith("/api/v1/admin/system/orgs")) return "system.org";
+        if (path.StartsWith("/api/v1/admin/system/departments")) return "system.department";
+        if (path.StartsWith("/api/v1/admin/system/employees")) return "system.employee";
+        if (path.StartsWith("/api/v1/admin/system/dicts")) return "system.dict";
+        if (path.StartsWith("/api/v1/admin/system/i18n")) return "system.i18n";
         if (path.StartsWith("/api/v1/admin/system/configs")) return "system.config";
-        if (path.StartsWith("/api/v1/admin/system/blacklist") ||
-            path.StartsWith("/api/v1/admin/system/login-logs") ||
-            path.StartsWith("/api/v1/admin/system/operation-logs")) return "system.security";
+        if (path.StartsWith("/api/v1/admin/system/blacklist")) return "system.blacklist";
+        if (path.StartsWith("/api/v1/admin/system/login-logs")) return "system.login-log";
+        if (path.StartsWith("/api/v1/admin/system/operation-logs")) return "system.operation-log";
         if (path.StartsWith("/api/v1/admin/system/notifications")) return "system.notification";
         if (path.StartsWith("/api/v1/admin/system/reports")) return "system.report";
         if (path.StartsWith("/api/v1/admin/system/grid-layouts")) return "system.layout";
@@ -193,4 +259,3 @@ public sealed class ApiActionSyncService(
 
     private static string BuildKey(string method, string url) => $"{method.ToUpperInvariant()} {url}";
 }
-

@@ -35,6 +35,8 @@ export interface GridLayoutContextDto {
 }
 
 export interface CreateGridLayoutInput {
+  systemCode: string
+  businessSystemCode: string
   menuCode: string
   gridKey: string
   sceneKey?: string | null
@@ -49,6 +51,8 @@ export interface UpdateGridLayoutInput {
 }
 
 export interface SetGridLayoutPointerInput {
+  systemCode: string
+  businessSystemCode: string
   menuCode: string
   gridKey: string
   sceneKey?: string | null
@@ -80,85 +84,28 @@ export interface SaveGridColumnPermInput {
 }
 
 // -------------------------------------------------------------
-// 本地 Mock 数据支持
 // -------------------------------------------------------------
-const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
-let mockLayouts: GridLayoutItemDto[] = []
-let mockPreferreds: GridLayoutPointerDto[] = []
-
-export function getGridLayoutContextApi(menuCode: string): Promise<GridLayoutContextDto> {
-  if (isMock) {
-    return Promise.resolve({
-      isLayoutAdmin: true,
-      layouts: [...mockLayouts],
-      preferreds: [...mockPreferreds],
-      publicDefaults: [],
-      columnPerms: []
-    })
-  }
-  return get<GridLayoutContextDto>('/admin/system/grid-layouts/context', { menuCode })
+export function getGridLayoutContextApi(menuCode: string, systemCode: string, businessSystemCode: string): Promise<GridLayoutContextDto> {
+  return get<GridLayoutContextDto>('/admin/system/grid-layouts/context', { menuCode, systemCode, businessSystemCode })
 }
 
 export function createGridLayoutApi(input: CreateGridLayoutInput): Promise<string> {
-  if (isMock) {
-    const newCode = 'ly-' + Date.now()
-    mockLayouts.push({
-      gridKey: input.gridKey,
-      sceneKey: input.sceneKey || '',
-      layoutCode: newCode,
-      layoutName: input.layoutName,
-      scopeType: input.scopeType,
-      layoutJson: input.layoutJson,
-      ownerUserId: 'current-user-guid',
-      isOwner: true
-    })
-    return Promise.resolve(newCode)
-  }
   return post<string>('/admin/system/grid-layouts/layouts', input)
 }
 
 export function updateGridLayoutApi(layoutCode: string, input: UpdateGridLayoutInput): Promise<void> {
-  if (isMock) {
-    const item = mockLayouts.find(l => l.layoutCode === layoutCode)
-    if (item) {
-      if (input.layoutName) item.layoutName = input.layoutName
-      if (input.layoutJson) item.layoutJson = input.layoutJson
-    }
-    return Promise.resolve()
-  }
   return put<void>(`/admin/system/grid-layouts/layouts/${layoutCode}`, input)
 }
 
 export function deleteGridLayoutApi(layoutCode: string): Promise<void> {
-  if (isMock) {
-    mockLayouts = mockLayouts.filter(l => l.layoutCode !== layoutCode)
-    return Promise.resolve()
-  }
   return del<void>(`/admin/system/grid-layouts/layouts/${layoutCode}`)
 }
 
 export function setPreferredGridLayoutApi(input: SetGridLayoutPointerInput): Promise<void> {
-  if (isMock) {
-    const idx = mockPreferreds.findIndex(p => p.gridKey === input.gridKey && p.sceneKey === (input.sceneKey || ''))
-    if (idx >= 0) {
-      mockPreferreds[idx].layoutCode = input.layoutCode
-    } else {
-      mockPreferreds.push({
-        gridKey: input.gridKey,
-        sceneKey: input.sceneKey || '',
-        layoutCode: input.layoutCode
-      })
-    }
-    return Promise.resolve()
-  }
   return post<void>('/admin/system/grid-layouts/preferred', input)
 }
 
-export function clearPreferredGridLayoutApi(menuCode: string, gridKey: string, sceneKey?: string): Promise<void> {
-  if (isMock) {
-    mockPreferreds = mockPreferreds.filter(p => !(p.gridKey === gridKey && p.sceneKey === (sceneKey || '')))
-    return Promise.resolve()
-  }
-  return del<void>('/admin/system/grid-layouts/preferred', { params: { menuCode, gridKey, sceneKey } })
+export function clearPreferredGridLayoutApi(menuCode: string, gridKey: string, sceneKey: string, systemCode: string, businessSystemCode: string): Promise<void> {
+  return del<void>('/admin/system/grid-layouts/preferred', { params: { menuCode, gridKey, sceneKey, systemCode, businessSystemCode } })
 }

@@ -32,6 +32,7 @@ function defaultConfig(): DesktopConfig {
   return {
     apiOrigin: process.env.ASTER_DEFAULT_API_ORIGIN || 'http://localhost:5000',
     lastAccount: '',
+    downloadDir: '',
     theme: { ...DEFAULT_THEME },
     window: { ...DEFAULT_WINDOW },
     behavior: { ...DEFAULT_BEHAVIOR },
@@ -68,6 +69,7 @@ export function patchConfig(patch: DesktopConfigPatch): DesktopConfig {
   const next: DesktopConfig = {
     apiOrigin: typeof patch.apiOrigin === 'string' && patch.apiOrigin ? patch.apiOrigin.replace(/\/+$/, '') : current.apiOrigin,
     lastAccount: typeof patch.lastAccount === 'string' ? patch.lastAccount : current.lastAccount,
+    downloadDir: typeof patch.downloadDir === 'string' ? patch.downloadDir : current.downloadDir,
     theme: { ...current.theme, ...patch.theme },
     window: { ...current.window, ...patch.window },
     behavior: { ...current.behavior, ...patch.behavior },
@@ -86,6 +88,7 @@ export function getConfig(): DesktopConfig {
   cached = {
     apiOrigin: stored?.apiOrigin || fallback.apiOrigin,
     lastAccount: stored?.lastAccount ?? fallback.lastAccount,
+    downloadDir: stored?.downloadDir ?? fallback.downloadDir,
     theme: { ...fallback.theme, ...stored?.theme },
     window: { ...fallback.window, ...stored?.window },
     behavior: { ...fallback.behavior, ...stored?.behavior },

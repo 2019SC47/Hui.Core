@@ -108,6 +108,10 @@ function openDetail(id: string) {
   void router.push({ name: 'video-detail', params: { id } });
 }
 
+function openEditor(id?: string) {
+  void router.push(id ? { name: 'video-edit', params: { id } } : { name: 'video-edit' });
+}
+
 onMounted(async () => {
   void load(true);
   try {
@@ -127,6 +131,7 @@ onMounted(async () => {
           <p class="page-subtitle">发现视频内容，播放页支持弹幕与评论互动</p>
         </div>
         <div class="head-actions">
+          <el-button type="primary" size="small" @click="openEditor()">投稿</el-button>
           <div class="scope-switch">
             <button
               type="button"
@@ -355,7 +360,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--bg-panel);
   overflow: hidden;
   cursor: pointer;
@@ -452,11 +457,5 @@ onMounted(async () => {
 
 .num {
   font-variant-numeric: tabular-nums;
-}
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 4px 0 8px;
 }
 </style>

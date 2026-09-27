@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- 底层圆形浅灰背景 -->
+  <rect width="120" height="120" rx="60" fill="#e7e9eb" />
+  
+  <!-- 小电视头部天线 -->
+  <path d="M48 42 L38 30" stroke="#bcc1c7" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M72 42 L82 30" stroke="#bcc1c7" stroke-width="3.5" stroke-linecap="round" />
+  
+  <!-- 小电视机身外轮廓 -->
+  <rect x="33" y="42" width="54" height="42" rx="8" fill="#ffffff" stroke="#c4c9cf" stroke-width="2.5" />
+  
+  <!-- 电视机脚撑 -->
+  <rect x="44" y="84" width="6" height="5" rx="2" fill="#bcc1c7" />
+  <rect x="70" y="84" width="6" height="5" rx="2" fill="#bcc1c7" />
+  
+  <!-- 眼睛 (呆萌 - - 经典表情) -->
+  <path d="M46 61 h8" stroke="#8a9199" stroke-width="3" stroke-linecap="round" />
+  <path d="M66 61 h8" stroke="#8a9199" stroke-width="3" stroke-linecap="round" />
+  
+  <!-- 嘴巴 (呆萌微笑) -->
+  <path d="M57 69 Q60 72 63 69" stroke="#8a9199" stroke-width="2.5" stroke-linecap="round" fill="none" />
+</svg>

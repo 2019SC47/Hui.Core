@@ -24,6 +24,14 @@
 
 System 模块的 ABP Conventional Controller 当前统一配置为 `v1`，因此自动接口路径从 `/api/app/...` 调整为 `/api/v1/...`。
 
+本地演示 Seed 的静态图片由 Core Host 公开提供：
+
+```text
+/api/v1/seed-assets/...
+```
+
+数据库只保存以上站内相对地址，不写死 Core 域名或端口。Web / H5 同源或代理环境可直接使用；UniApp / Electron 等独立客户端按自己的 Core Host 补全绝对地址。旧 `/seed-assets/...` 仅保留兼容，不再作为 Seed 数据写入口径。
+
 ## 返回
 
 成功接口直接返回 DTO / 分页 DTO，不再额外包一层统一 `Result<T>`。
@@ -108,11 +116,73 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 
 后台首次进入只加载一次 `GET /api/v1/admin/system/menus/my-permissions`。接口返回当前用户全部权限码；管理员返回 `*`。前端缓存为固定内存对象，不按菜单重复请求。重新登录或切换账号时重建缓存。
 
+后台采用“客户端技术栈 × 业务系统”二维上下文：
+
+- `systemCode`：客户端实现，例如 `admin / extjs / web / h5 / uniapp / wpf / electron`。
+- `businessSystemCode`：业务系统，例如 `platform / community / mall / oa / erp / mes / school`。
+- `GET /api/v1/admin/system/menus/my-business-systems?systemCode=`：返回当前用户在当前客户端可进入的业务系统。
+- `GET /api/v1/admin/system/menus/my-tree?systemCode=&businessSystemCode=`：返回当前客户端 + 当前业务系统的菜单树。
+- `GET /api/v1/admin/system/menus/business-systems`：读取全部启用业务系统及默认首页逻辑菜单 `homeMenuCode`。
+
+ERP / OA / MES / School 不新增 `systemCode`。同一业务页面在 AdminWeb / ExtJS 中使用相同逻辑菜单编码和业务权限码，只允许 route / component 按技术栈不同。
+
 系统还没有任何 `ADMINISTRATOR` 用户时，仅临时放行用户、角色、API Action 三组初始化接口；产生第一个管理员后该初始化通道自动关闭。
 
 本地开发也可以通过 DbInit `--seed` 创建第一个内部管理员。仅当库中不存在 `ADMINISTRATOR` 时生效：账号固定为 `hui`，口令从当前进程环境变量 `ASTER_SEED_ADMIN_PASSWORD` 读取，同时创建本地组织、部门和员工身份。仓库不保存默认口令；已有管理员时不会创建或重置该账号。
 
-Workflow 当前暂停，管理端 Workflow 路由暂不纳入本轮全局动态权限拦截。
+Workflow V1 已进入真实业务接线阶段，OA 当前仍使用 V1。V1 管理端 `/api/v1/admin/workflow/models`、`/instances` 等旧接口继续使用 `workflow.manage`，不在 V2 开发过程中直接改写旧实例语义。
+
+Workflow V2 从 `/api/v1/admin/workflow/applications/**` 开始使用新的 Application / Draft / Immutable Version 模型：
+
+- `GET /api/v1/admin/workflow/applications`：应用分页，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/applications/{id}`：应用详情，`workflow.application.view`。
+- `POST /api/v1/admin/workflow/applications/save`：新增 / 编辑应用基本信息，`workflow.application.edit`。
+- `GET /api/v1/admin/workflow/applications/{id}/draft`：读取设计草稿，`workflow.application.view`。
+- `PUT /api/v1/admin/workflow/applications/{id}/draft`：按 `expectedRevision` 乐观并发保存草稿，`workflow.application.edit`。
+- `POST /api/v1/admin/workflow/applications/{id}/publish`：校验并编译 Runtime Definition，创建不可变发布版本，`workflow.application.publish`。
+- `POST /api/v1/admin/workflow/applications/{id}/validate`：使用正式 Compiler 校验当前 Draft，并返回 Schema Compatibility，`workflow.application.view`。
+- `POST /api/v1/admin/workflow/applications/{id}/preview`：使用当前 Draft + 样例数据生成服务端 Preview Context，并执行同一套 Rule AST，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/applications/{id}/versions`：版本列表，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/applications/{id}/versions/{versionId}`：版本快照与 Runtime Definition，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/applications/{id}/versions/diff?fromVersionId=&toVersionId=`：按稳定字段 / 节点 / 连线 / 组件 / Rule 标识返回结构化版本差异，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/routes`：Business Bound 流程路由分页，`workflow.application.view`。
+- `POST /api/v1/admin/workflow/routes/save`：维护 `bizType + organization + rule + priority → application` 路由，`workflow.application.edit`。
+- `DELETE /api/v1/admin/workflow/routes/{id}`：删除流程路由，`workflow.application.edit`。
+- `POST /api/v1/admin/workflow/routes/resolve-preview`：使用正式 Rule AST 预演路由命中，同优先级命中多条直接报配置错误，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/metadata`：设计器元数据，返回数据类型、控件、UI 布局类型、Rule AST 操作符 / 动作和已注册数据源，`workflow.application.view`。
+- `GET /api/v1/admin/workflow/metadata/business-contracts/{bizType}`：查询原生业务向 Workflow 暴露的字段 / 变量 / 动作 / 摘要契约，`workflow.application.view`。
+- `POST /api/v1/admin/workflow/metadata/data-sources/{code}/query`：设计器预览注册数据源。禁止任意 URL / SQL，`workflow.application.view`。
+
+普通页面仍以页面级权限为主。只有发布、终止、改派、Runtime Correction 等确实需要独立安全边界的动作才拆 Action Permission；`my-permissions` 仍返回同一份 permission code 集合，不增加第二套按钮权限接口。
+
+Workflow V2 已发布 Version 永久不可修改。管理员后续只能通过受控 Runtime Command 修复运行实例，不能直接修改 Version / Runtime Definition，也不提供 Force Complete。
+
+Workflow V2 发布版本同时固化 Business Contract Snapshot，而不仅保存 `contractVersion`。历史版本可直接查看当时暴露给 Workflow 的业务字段、变量和动作，不依赖当前业务模块继续保留旧代码。
+
+Dynamic Application 发布前会比较当前 Draft 与当前发布版本的数据 Schema。删除字段、修改稳定 key、修改字段类型属于 breaking change；正式发布时必须显式传 `acknowledgeBreakingChanges=true`。旧实例和旧动态记录仍绑定旧 Version，不受新版本 Schema 影响。
+
+Workflow V2 Value AST 已落地。动态计算字段使用 `literal / ref / binary / function`，第一版支持 `add / subtract / multiply / divide` 和 `sum / avg / min / max / round / coalesce / concat`。禁止字符串 `eval`，只允许引用已注册 `form.*` 字段；Core 发布时检查循环依赖，保存 Record 时重新计算并覆盖客户端值。
+
+Dynamic Form 用户端：
+
+- `GET /api/v1/workflow/forms/applications/{applicationId}/context`：读取当前发布版本的 Data / Form / UI / Rule Schema。
+- `POST /api/v1/workflow/forms/applications/{applicationId}/validate`：按当前用户 / 组织 / 部门上下文执行服务端值校验、计算字段和动态规则。
+- `POST /api/v1/workflow/forms/applications/{applicationId}/records/save`：新增 / 修改本人动态表单草稿；旧记录固定原 `applicationVersionId`，`expectedRevision` 防并发覆盖。
+- `GET /api/v1/workflow/forms/records/{id}/context`：按 Record 自己绑定的历史 Version 返回编辑上下文和附件信息。
+
+当前这些接口只覆盖 Dynamic Form 的“打开 / 校验 / 保存草稿 / 重新编辑”。正式提交审批属于 W2 Runtime，不在 W1 伪造一个提交接口。
+
+动态附件 JSON 仅保存 `fileId / fileId[]`。真实文件关系使用 `file_relation`：`bizType=workflow-form-record`、`bizId=recordId`、`bizSubId=字段稳定 GUID`。Storage 批量校验并同步全部附件字段，不按字段循环访问数据库。
+
+Business Bound 模块解析流程统一依赖 `IWorkflowApplicationRouteResolver`。业务只提交 `bizType + organizationId + business context`，Resolver 返回匹配的 `applicationId + applicationVersionId`；同最高优先级命中多条或完全无匹配都报配置错误。
+
+复杂 ERP / MES / OA 原生业务单据不写入 `wf_form_record`。业务数据继续保存在自己的领域表，只通过 Business Contract、Route Resolver 和后续 W2 Business Lifecycle 接入 Workflow。
+
+业务模块通过 `IWorkflowService` 发起 / 审批 / 驳回 / 撤销流程，并通过 `IWorkflowBusinessHandler` 接收实例状态回写。Workflow 不反向依赖 OA / ERP 等具体业务模块。
+
+用户端补充：
+
+- `POST /api/v1/workflow/instances/{id}/cancel`：仅发起人可撤销运行中的流程实例。
 
 认证入口按 IP 做分钟级限流，阈值由 `sys_config` 维护：
 
@@ -123,9 +193,9 @@ Workflow 当前暂停，管理端 Workflow 路由暂不纳入本轮全局动态�
 
 ## Grid 列布局
 
-Grid 布局使用 `menuCode + gridKey + sceneKey` 定位表格场景，支持个人多方案、我的默认、管理员方案、全局默认和角色列权限。
+Grid 布局使用 `systemCode + businessSystemCode + menuCode + gridKey + sceneKey` 定位表格场景，支持个人多方案、我的默认、管理员方案、全局默认和角色列权限。
 
-- `GET /api/v1/admin/system/grid-layouts/context?menuCode=`：一次返回当前菜单的可见方案、默认指向、适用列权限和 `isLayoutAdmin`。
+- `GET /api/v1/admin/system/grid-layouts/context?menuCode=&systemCode=&businessSystemCode=`：一次返回当前菜单的可见方案、默认指向、适用列权限和 `isLayoutAdmin`。
 - `POST /api/v1/admin/system/grid-layouts/layouts`：创建个人或管理员方案。
 - `PUT /api/v1/admin/system/grid-layouts/layouts/{layoutCode}`：修改名称和/或布局 JSON。
 - `DELETE /api/v1/admin/system/grid-layouts/layouts/{layoutCode}`：删除方案。
@@ -134,6 +204,8 @@ Grid 布局使用 `menuCode + gridKey + sceneKey` 定位表格场景，支持个
 - `GET / POST /api/v1/admin/system/grid-layouts/column-perms`：读取和保存角色×列权限；保留角色 `*` 表示全局列显示限制。
 
 个人方案每个表格场景最多 5 套。布局 JSON 固定 `schemaVersion=1`，且至少保留一个可见数据列。普通内部用户可维护自己的个人方案；`ADMINISTRATOR / LAYOUT_ADMINISTRATOR` 可维护管理员方案、全局默认和列权限。
+
+兼容期允许旧客户端暂不传 `systemCode / businessSystemCode`。Core 会尝试按 `menuCode` 从菜单表解析；当同名逻辑菜单同时存在于多个客户端时，客户端必须显式传两个维度。
 
 ## 登录与 Token
 
@@ -390,6 +462,55 @@ Mall 商品基础价格仍只维护一套 SKU 价格。会员价由 Core 根据�
 
 积分当前只支持获取、查询、流水和后台调整，暂不参与商城抵现。
 
+## OA 办公协同
+
+OA 第一阶段已建立独立 `OA` 模块。普通员工接口使用 `/api/v1/oa/...`，管理端使用 `/api/v1/admin/oa/...`。
+
+用户端第一批：
+
+- `GET /api/v1/oa/notices`：当前用户可见公告分页，按全员 / 部门 / 用户范围过滤。
+- `GET /api/v1/oa/notices/{id}`：公告详情。
+- `POST /api/v1/oa/notices/{id}/read`：登记已读，幂等。
+- `GET /api/v1/oa/schedules`：按时间范围读取个人日程。
+- `POST /api/v1/oa/schedules/save`：新增 / 修改个人日程。
+- `DELETE /api/v1/oa/schedules/{id}`：删除自己的日程。
+- `GET /api/v1/oa/meeting-rooms`：启用中的会议室。
+- `GET /api/v1/oa/meeting-rooms/availability`：按时间和最低容量查询可用会议室。
+- `GET /api/v1/oa/meetings`、`GET /api/v1/oa/meetings/{id}`：我发起或参加的会议。
+- `POST /api/v1/oa/meetings/save`：创建 / 修改会议；服务端校验会议室容量和时间冲突。
+- `POST /api/v1/oa/meetings/{id}/cancel`：发起人取消会议。
+- `POST /api/v1/oa/meetings/{id}/complete`：发起人结束会议。
+- `GET /api/v1/oa/dashboard`：OA 首页聚合，返回待办、我发起、审批中申请、今日日程、未来会议和最新公告。
+- `GET /api/v1/oa/leaves`、`GET /api/v1/oa/leaves/{id}`：我的请假申请。
+- `POST /api/v1/oa/leaves/save`：新增 / 编辑草稿或已驳回请假。
+- `POST /api/v1/oa/leaves/{id}/submit`：提交请假并启动 `OA_LEAVE` Workflow。
+- `POST /api/v1/oa/leaves/{id}/cancel`：草稿直接取消；审批中则撤销 Workflow。
+- `GET /api/v1/oa/trips`、`GET /api/v1/oa/trips/{id}`：我的出差申请。
+- `POST /api/v1/oa/trips/save`、`POST /api/v1/oa/trips/{id}/submit`、`POST /api/v1/oa/trips/{id}/cancel`：出差草稿、提交与撤销。
+- `GET /api/v1/oa/expenses`、`GET /api/v1/oa/expenses/{id}`：我的报销申请及明细。
+- `POST /api/v1/oa/expenses/save`、`POST /api/v1/oa/expenses/{id}/submit`、`POST /api/v1/oa/expenses/{id}/cancel`：报销草稿、提交与撤销。
+- 报销保存可同时传 `fileIds`；Core 使用共享 `file_relation`，`bizType=oa-expense`，不建立 OA 专属附件表。
+
+管理端第一批：
+
+- `GET /api/v1/admin/oa/notices`、`GET /api/v1/admin/oa/notices/{id}`：公告管理查询。
+- `POST /api/v1/admin/oa/notices/save`：保存公告草稿和可见范围。
+- `POST /api/v1/admin/oa/notices/{id}/publish`：发布公告。
+- `POST /api/v1/admin/oa/notices/{id}/offline`：下线公告。
+- `DELETE /api/v1/admin/oa/notices/{id}`：删除未发布 / 已下线公告。
+- `GET /api/v1/admin/oa/meeting-rooms`：会议室维护列表。
+- `POST /api/v1/admin/oa/meeting-rooms/save`：新增 / 修改会议室。
+- `DELETE /api/v1/admin/oa/meeting-rooms/{id}`：删除会议室；存在未结束会议时拒绝。
+- `GET /api/v1/admin/oa/leaves`：请假台账，支持申请人、状态、时间范围、关键字筛选。
+- `GET /api/v1/admin/oa/trips`：出差台账，支持申请人、状态、时间范围、关键字筛选。
+- `GET /api/v1/admin/oa/expenses`：报销台账，支持申请人、状态、时间范围、关键字筛选。
+
+管理端 OA 路由默认权限码为 `oa.manage`。`SYSTEM_ADMIN / PLATFORM_OPS` 默认拥有该权限。
+
+请假、出差、报销已经接入 Workflow。审批实例的 `running / approved / rejected / cancelled` 状态由 Workflow 通过业务回调同步到 `oa_*_request.status`，并回写 `workflow_instance_id`；OA 不重复实现审批状态机。
+
+OA 第一阶段通知统一复用 `sys_notification`：公告发布按可见范围批量发送；会议创建 / 修改 / 取消通知参与人；审批通过 / 驳回 / 撤销通知申请人。多人通知使用批量写入，不循环单条插库。
+
 ## Mall 商城
 
 Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车、收藏、收货地址、普通订单和预售订单。
@@ -398,11 +519,14 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 - `GET /api/v1/mall/categories`：商城分类。
 - `GET /api/v1/mall/ips`：IP 专区。
+- `GET /api/v1/mall/countries`：启用国家列表。
+- `GET /api/v1/mall/regions?countryId=&parentId=`：按国家 / 上级查询启用行政区划；第一版只维护省/州、城市、区县三级。
+- `GET /api/v1/mall/delivery-companies`：启用物流公司列表。
 - `GET /api/v1/mall/products`：商品分页，可按分类、IP、关键词、推荐筛选。
 - `GET /api/v1/mall/products/{id}`：商品详情与 SKU。
 - `GET / POST / DELETE /api/v1/mall/cart`：购物车查询、保存和删除。
 - `POST /api/v1/mall/products/{id}/favorite`、`GET /api/v1/mall/favorites`：收藏切换与收藏列表。
-- `GET / POST / DELETE /api/v1/mall/addresses`：收货地址。
+- `GET / POST / DELETE /api/v1/mall/addresses`：收货地址。新地址可提交 `countryId / provinceRegionId / cityRegionId / districtRegionId`；服务端校验层级并回填名称快照。旧客户端继续传 `province / city / district` 文本也兼容。
 - `POST /api/v1/mall/orders/preview`：下单前预览。重新校验商品、库存、销售类型、会员折扣与预售尾款时间窗，返回订单金额和商品价格快照，但不锁库存、不创建订单。
 - `POST /api/v1/mall/orders`：创建订单并锁定库存。
 - `GET /api/v1/mall/orders`、`GET /api/v1/mall/orders/{id}`：我的订单。
@@ -419,11 +543,14 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 - `/api/v1/admin/mall/categories`：分类维护。
 - `/api/v1/admin/mall/ips`：IP 专区维护。
+- `/api/v1/admin/mall/countries`：国家查询 / 保存 / 删除。
+- `/api/v1/admin/mall/regions`：三级行政区划查询 / 保存 / 删除；编码按国家唯一，禁止循环父级。
+- `/api/v1/admin/mall/delivery-companies`：物流公司查询 / 保存 / 删除。
 - `/api/v1/admin/mall/products`：商品维护。
 - `/api/v1/admin/mall/skus`：SKU、价格、库存、预售配置。
 - `/api/v1/admin/mall/orders`：订单查询与详情。
 - `POST /api/v1/admin/mall/orders/{id}/payments/confirm`：第一版人工确认支付，后续支付渠道仍写入 `mall_payment`。
-- `POST /api/v1/admin/mall/orders/{id}/ship`：发货并记录物流。
+- `POST /api/v1/admin/mall/orders/{id}/ship`：发货并记录物流。优先传 `deliveryCompanyId`，仍兼容直接传物流公司名称。
 - `GET /api/v1/admin/mall/after-sales`、`GET /api/v1/admin/mall/after-sales/{id}`：售后分页和详情。
 - `POST /api/v1/admin/mall/after-sales/{id}/approve`：审核通过。
 - `POST /api/v1/admin/mall/after-sales/{id}/reject`：驳回。
@@ -432,6 +559,8 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 商品销售类型只保留普通和预售。预售 SKU 保存定金、尾款和尾款时间窗口。订单商品保存名称、规格、图片和价格快照，历史订单不依赖当前商品资料。
 
 售后第一版只支持整单退款，不做部分 SKU、部分数量、换货和运费责任。退款按原 `mall_payment` 拆分生成 `mall_refund`：余额支付退回 `member_account` 并写资产流水；模拟支付 / 人工支付只记录退款流水。仅付定金的预售订单退款时释放锁定库存；已全款订单退款时恢复实际库存并回退 SKU 销量。售后处于待审核 / 已通过时，订单禁止继续支付、发货或确认收货。
+
+商城基础资料第一版只增加国家、三级行政区划和物流公司。币种、仓库、商户、支付渠道、运费模板暂不单独建主数据模块；当前商城仍按单平台自营、单币种、SKU 库存模型运行。
 
 管理端：
 
@@ -531,6 +660,125 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 `GET /api/v1/admin/system/login-logs` 分页查询登录日志，可按用户、账号、平台、成功状态和时间过滤。
 
 当前记录公开账号登录，以及内部登录 `prepare` 的成功/失败；保存 IP、User-Agent 和失败原因摘要。OperationLog 不代替登录日志。
+
+## School 管理端第一阶段
+
+School 使用 `businessSystemCode=school`。AdminWeb / ExtJS 共用逻辑菜单码与业务权限码。
+
+第一阶段基础资料权限按页面拆分：
+
+- `/api/v1/admin/school/org/schools`：`school.org.school`。
+- `/api/v1/admin/school/org/campuses`：`school.org.campus`。
+- `/api/v1/admin/school/org/departments`：`school.org.department`。
+- `/api/v1/admin/school/academic/majors`：`school.academic.major`。
+- `/api/v1/admin/school/academic/grades`：`school.academic.grade`。
+- `/api/v1/admin/school/academic/classes`：`school.academic.class`。
+- `/api/v1/admin/school/academic/terms`：`school.academic.term`。
+- `/api/v1/admin/school/academic/courses`：`school.academic.course`。
+- `/api/v1/admin/school/academic/classrooms`：`school.academic.classroom`。
+- `/api/v1/admin/school/people/teachers`：`school.people.teacher`。
+- `/api/v1/admin/school/people/students`：`school.people.student`。
+
+第二阶段教学运行：
+
+- `/api/v1/admin/school/teaching/offerings`：开课计划，`school.teaching.offering`。
+- `/api/v1/admin/school/teaching/classes`：教学班，`school.teaching.class`。
+- `/api/v1/admin/school/teaching/schedules`：课表，`school.teaching.schedule`。
+- `/api/v1/admin/school/teaching/enrollments`：选课，`school.teaching.enrollment`。
+- `/api/v1/admin/school/teaching-operation/sessions`：实际课次，`school.teaching.session`。
+- `POST /api/v1/admin/school/teaching-operation/sessions/generate`：按学期课表批量展开实际课次，权限同 `school.teaching.session`。
+- `/api/v1/admin/school/teaching-operation/attendance`：考勤，`school.teaching.attendance`。
+- `/api/v1/admin/school/teaching-operation/leaves`：学生请假，`school.student.leave`。
+- `/api/v1/admin/school/teaching-operation/exams`：考试与考试成绩，`school.teaching.exam`。
+- `/api/v1/admin/school/teaching-operation/grades`：课程成绩，普通录入 / 提交使用 `school.teaching.grade`。
+- `POST .../grades/{teachingClassId}/publish`：成绩发布，独立高风险权限 `school.grade.publish`。
+- `POST .../grades/correct`：已发布成绩更正，独立高风险权限 `school.grade.correct`，并写更正审计。
+
+学生事务：
+
+- `/api/v1/admin/school/student/dormitory/*`：宿舍楼、房间、床位、入住 / 调宿 / 退宿，`school.student.dormitory`。
+
+保存统一使用对应资源下的 `/save`，删除使用 `DELETE /{id}`。School 业务数据只写 `school_*` 表，不读取平台 Organization / Employee / Profile 作为学校主数据。
+
+账号绑定管理：
+
+- `GET /api/v1/admin/school/people/account-bindings`：分页查询教师 / 学生账号绑定，权限 `school.people.binding`。
+- `POST /api/v1/admin/school/people/account-bindings/save`：新增或修改绑定。
+- `DELETE /api/v1/admin/school/people/account-bindings/{id}`：删除绑定。
+
+## School 用户端
+
+用户端统一前缀：`/api/v1/school`。当前登录账号通过 `school_account_binding` 映射到教师或学生主体。客户端不能通过提交 `teacherId / studentId` 越权访问其他主体。
+
+公共：
+
+- `GET /api/v1/school/me`：当前账号可用 School 身份。
+
+学生：
+
+- `GET /api/v1/school/student/dashboard`
+- `GET /api/v1/school/student/schedule`
+- `GET /api/v1/school/student/attendance`
+- `GET /api/v1/school/student/leaves`
+- `POST /api/v1/school/student/leaves`
+- `POST /api/v1/school/student/leaves/{id}/cancel`
+- `GET /api/v1/school/student/exams`
+- `GET /api/v1/school/student/grades`：只返回已发布成绩。
+- `GET /api/v1/school/student/academic-overview`：学籍、已发布成绩、考勤、请假、宿舍综合概览。
+- `GET /api/v1/school/student/grade-summaries`：按学期返回学分、平均分和加权 GPA。
+- `GET /api/v1/school/student/courses/{teachingClassId}`：本人已选教学班课程详情，包含教师、实际课次、考勤统计、考试和已发布总评。
+- `GET /api/v1/school/student/today`：今日课程和当前真实待办；待办直接由请假、未来 7 天考试等业务状态实时聚合。
+- `GET /api/v1/school/student/dormitory`
+- `GET /api/v1/school/student/dormitory/history`
+
+教师：
+
+- `GET /api/v1/school/teacher/dashboard`
+- `GET /api/v1/school/teacher/advisor/dashboard`：班主任 / 辅导员工作台，汇总本人负责行政班、学生数、待审批请假和轻量异常学生数量。
+- `GET /api/v1/school/teacher/teaching-classes`
+- `GET /api/v1/school/teacher/teaching-classes/{id}`：当前教师本人教学班详情。
+- `GET /api/v1/school/teacher/teaching-classes/{id}/students`：当前教师本人教学班学生名单。
+- `GET /api/v1/school/teacher/teaching-classes/{id}/stats`：课次、考勤、考试、成绩统计。
+- `GET /api/v1/school/teacher/teaching-classes/{id}/grade-distribution`：当前在读学生成绩录入状态、平均 / 最高 / 最低分和分数段统计。
+- `GET /api/v1/school/teacher/teaching-classes/{id}/attendance-trend?take=20`：最近课次考勤趋势，`take` 限制为 1-100。
+- `GET /api/v1/school/teacher/teaching-classes/{teachingClassId}/students/{studentId}`：查看本人教学班内单个学生的本课程学习情况。
+- `GET /api/v1/school/teacher/schedule`
+- `GET /api/v1/school/teacher/today`：今日课程、点名完成度和当前本人可处理的请假 / 成绩待办。
+- `GET /api/v1/school/teacher/sessions/{sessionId}/attendance`
+- `POST /api/v1/school/teacher/attendance`
+- `GET /api/v1/school/teacher/leaves`
+- `POST /api/v1/school/teacher/leaves/{id}/review`
+- `GET /api/v1/school/teacher/exams`
+- `GET /api/v1/school/teacher/exams/{examId}/scores`
+- `POST /api/v1/school/teacher/exam-scores`
+- `GET /api/v1/school/teacher/grades`
+- `POST /api/v1/school/teacher/grades/save`
+- `POST /api/v1/school/teacher/grades/submit`
+
+教师端只能操作本人任课教学班；请假审批仅允许审批本人担任班主任 / 辅导员的行政班学生。成绩发布和已发布成绩更正仍保留在管理端高风险动作权限，不下放到普通教师用户端。
+
+普通任课教师查看单个学生课程详情时，只返回与当前教学班相关的考勤、考试、总评，以及当前学期请假的日期 / 类型 / 状态，不返回请假原因。
+
+管理首页：
+
+- `GET /api/v1/admin/school/dashboard?schoolId=`：School 管理首页聚合统计，权限 `school.home`。
+- `GET /api/v1/admin/school/dashboard/departments?schoolId=&termId=`：院系统计，返回专业、教师、学生、课程、教学班数量。
+- `GET /api/v1/admin/school/dashboard/majors?schoolId=&termId=`：专业统计，返回学生、行政班、已发布成绩和平均分。
+- `GET /api/v1/admin/school/dashboard/term-operation?schoolId=&termId=`：学期教学运行统计。未传 `termId` 时使用当前学期。
+- `GET /api/v1/admin/school/dashboard/student-warnings?schoolId=&termId=&absenceThreshold=3&failedCourseThreshold=2`：学生轻量预警。
+- `GET /api/v1/admin/school/dashboard/students/{studentId}/academic-record?schoolId=`：学生全量学业档案，包含学籍、各学期成绩、课程、学分、GPA、缺勤和请假统计。
+- `GET /api/v1/admin/school/dashboard/teachers/{teacherId}/teaching-record?schoolId=`：教师教学档案，按学期汇总教学班、选课、课次、考试和已发布成绩。
+- `GET /api/v1/admin/school/dashboard/classes/{classId}?schoolId=&termId=`：行政班详情，返回班主任、学生数、待审批请假和预警学生数。
+- `GET /api/v1/admin/school/dashboard/departments/{departmentId}?schoolId=&termId=`：院系详情，包含院系统计和专业明细。
+- `GET /api/v1/admin/school/dashboard/term-teaching-classes?schoolId=&termId=&departmentId=&teacherId=&status=&pageIndex=&pageSize=`：学期教学班总览，支持院系、教师和状态筛选。
+
+学生预警当前只使用可解释的现有业务数据：当前学期缺勤次数、已发布不及格课程数。默认阈值为缺勤 `>=3`、不及格课程 `>=2`，调用方可以调整；接口不写入预警表，也不把阈值作为学校固定规则持久化。
+
+学生学业档案和教师教学档案都由现有教学数据实时聚合，不建立冗余档案快照表。学期教学班总览使用分页查询，避免一次加载整学期全部教学班。
+
+GPA 仅使用已经持久化的 `gradePoint`，按课程学分 `credits` 加权，不由 API 自行定义分数到绩点的换算公式。
+
+成绩分布的 `90+ / 80-89 / 70-79 / 60-69 / <60` 只用于统计展示，不作为 GPA、及格规则或其他业务规则来源。
 
 ## CloudDisk 容量
 

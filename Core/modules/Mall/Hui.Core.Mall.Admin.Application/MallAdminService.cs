@@ -102,6 +102,167 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         await db.Deleteable<MallIp>().Where(x => x.Id == id).ExecuteCommandAsync();
     }
 
+    public Task<List<MallCountryDto>> GetCountriesAsync() => db.Queryable<MallCountry>()
+        .OrderBy(x => x.Sort).OrderBy(x => x.Name)
+        .Select(x => new MallCountryDto
+        {
+            Id = x.Id, Code = x.Code, Name = x.Name, PhoneCode = x.PhoneCode, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public async Task<Guid> SaveCountryAsync(SaveMallCountryInput input)
+    {
+        var id = input.Id ?? IdGenerator.New();
+        var code = input.Code.Trim().ToUpperInvariant();
+        if (await db.Queryable<MallCountry>().AnyAsync(x => x.Code == code && x.Id != id))
+            throw new UserFriendlyException("国家编码已存在。");
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallCountry>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("国家不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallCountry
+            {
+                Id = id, Code = code, Name = input.Name.Trim(), PhoneCode = Normalize(input.PhoneCode),
+                Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallCountry>().SetColumns(x => new MallCountry
+            {
+                Code = code, Name = input.Name.Trim(), PhoneCode = Normalize(input.PhoneCode),
+                Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteCountryAsync(Guid id)
+    {
+        if (await db.Queryable<MallRegion>().AnyAsync(x => x.CountryId == id))
+            throw new UserFriendlyException("国家下存在行政区划，不能删除。");
+        if (await db.Queryable<MallAddress>().AnyAsync(x => x.CountryId == id))
+            throw new UserFriendlyException("国家已被收货地址使用，不能删除。");
+        await db.Deleteable<MallCountry>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    public Task<List<MallRegionDto>> GetRegionsAsync(Guid? countryId) => db.Queryable<MallRegion>()
+        .WhereIF(countryId.HasValue, x => x.CountryId == countryId)
+        .OrderBy(x => x.Level).OrderBy(x => x.Sort).OrderBy(x => x.Name)
+        .Select(x => new MallRegionDto
+        {
+            Id = x.Id, CountryId = x.CountryId, ParentId = x.ParentId, Code = x.Code,
+            Name = x.Name, Level = x.Level, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public async Task<Guid> SaveRegionAsync(SaveMallRegionInput input)
+    {
+        if (!await db.Queryable<MallCountry>().AnyAsync(x => x.Id == input.CountryId))
+            throw new UserFriendlyException("国家不存在。");
+        var id = input.Id ?? IdGenerator.New();
+        var code = input.Code.Trim().ToUpperInvariant();
+        if (await db.Queryable<MallRegion>().AnyAsync(x => x.CountryId == input.CountryId && x.Code == code && x.Id != id))
+            throw new UserFriendlyException("行政区划编码已存在。");
+
+        short level = 1;
+        if (input.ParentId.HasValue)
+        {
+            if (input.ParentId.Value == id) throw new UserFriendlyException("行政区划上级不能是自己。");
+            var parent = await db.Queryable<MallRegion>().Where(x => x.Id == input.ParentId.Value).FirstAsync();
+            if (parent == null || parent.CountryId != input.CountryId) throw new UserFriendlyException("上级行政区划无效。");
+            if (parent.Level >= 3) throw new UserFriendlyException("行政区划只维护到三级。");
+            level = (short)(parent.Level + 1);
+
+            var rows = await db.Queryable<MallRegion>()
+                .Where(x => x.CountryId == input.CountryId)
+                .Select(x => new MallRegion { Id = x.Id, ParentId = x.ParentId })
+                .ToListAsync();
+            var parentMap = rows.ToDictionary(x => x.Id, x => x.ParentId);
+            var parentId = input.ParentId;
+            while (parentId.HasValue)
+            {
+                if (parentId.Value == id) throw new UserFriendlyException("行政区划上级不能形成循环。");
+                parentId = parentMap.GetValueOrDefault(parentId.Value);
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallRegion>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("行政区划不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallRegion
+            {
+                Id = id, CountryId = input.CountryId, ParentId = input.ParentId, Code = code,
+                Name = input.Name.Trim(), Level = level, Sort = input.Sort, Enabled = input.Enabled, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallRegion>().SetColumns(x => new MallRegion
+            {
+                CountryId = input.CountryId, ParentId = input.ParentId, Code = code, Name = input.Name.Trim(),
+                Level = level, Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteRegionAsync(Guid id)
+    {
+        if (await db.Queryable<MallRegion>().AnyAsync(x => x.ParentId == id))
+            throw new UserFriendlyException("行政区划存在下级，不能删除。");
+        if (await db.Queryable<MallAddress>().AnyAsync(x =>
+                x.ProvinceRegionId == id || x.CityRegionId == id || x.DistrictRegionId == id))
+            throw new UserFriendlyException("行政区划已被收货地址使用，不能删除。");
+        await db.Deleteable<MallRegion>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
+    public Task<List<MallDeliveryCompanyDto>> GetDeliveryCompaniesAsync() => db.Queryable<MallDeliveryCompany>()
+        .OrderBy(x => x.Sort).OrderBy(x => x.Name)
+        .Select(x => new MallDeliveryCompanyDto
+        {
+            Id = x.Id, Code = x.Code, Name = x.Name, Website = x.Website,
+            TrackingUrlTemplate = x.TrackingUrlTemplate, Sort = x.Sort, Enabled = x.Enabled
+        }).ToListAsync();
+
+    public async Task<Guid> SaveDeliveryCompanyAsync(SaveMallDeliveryCompanyInput input)
+    {
+        var id = input.Id ?? IdGenerator.New();
+        var code = input.Code.Trim().ToUpperInvariant();
+        if (await db.Queryable<MallDeliveryCompany>().AnyAsync(x => x.Code == code && x.Id != id))
+            throw new UserFriendlyException("物流公司编码已存在。");
+        var now = DateTime.UtcNow;
+        var current = input.Id.HasValue ? await db.Queryable<MallDeliveryCompany>().Where(x => x.Id == id).FirstAsync() : null;
+        if (input.Id.HasValue && current == null) throw new UserFriendlyException("物流公司不存在。");
+        if (current == null)
+        {
+            await db.Insertable(new MallDeliveryCompany
+            {
+                Id = id, Code = code, Name = input.Name.Trim(), Website = Normalize(input.Website),
+                TrackingUrlTemplate = Normalize(input.TrackingUrlTemplate), Sort = input.Sort,
+                Enabled = input.Enabled, CreatedAt = now
+            }).ExecuteCommandAsync();
+        }
+        else
+        {
+            await db.Updateable<MallDeliveryCompany>().SetColumns(x => new MallDeliveryCompany
+            {
+                Code = code, Name = input.Name.Trim(), Website = Normalize(input.Website),
+                TrackingUrlTemplate = Normalize(input.TrackingUrlTemplate), Sort = input.Sort,
+                Enabled = input.Enabled, UpdatedAt = now
+            }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+        return id;
+    }
+
+    public async Task DeleteDeliveryCompanyAsync(Guid id)
+    {
+        if (await db.Queryable<MallDelivery>().AnyAsync(x => x.DeliveryCompanyId == id))
+            throw new UserFriendlyException("物流公司已有发货记录，不能删除。");
+        await db.Deleteable<MallDeliveryCompany>().Where(x => x.Id == id).ExecuteCommandAsync();
+    }
+
     public async Task<PageResult<MallProductDto>> GetProductsAsync(MallProductAdminQuery input)
     {
         var keyword = input.Keyword?.Trim();
@@ -298,7 +459,11 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         await FillOrderItemsAsync(list);
         dto.Items = list[0].Items;
         dto.Delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id)
-            .Select(x => new MallDeliveryDto { Company = x.Company, TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt }).FirstAsync();
+            .Select(x => new MallDeliveryDto
+            {
+                DeliveryCompanyId = x.DeliveryCompanyId, Company = x.Company,
+                TrackingNo = x.TrackingNo, ShippedAt = x.ShippedAt
+            }).FirstAsync();
         return dto;
     }
 
@@ -401,6 +566,17 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         var order = await db.Queryable<MallOrder>().Where(x => x.Id == id).FirstAsync();
         if (order == null) throw new UserFriendlyException("订单不存在。");
         if (order.OrderStatus != MallOrderStatuses.PendingShipment) throw new UserFriendlyException("当前订单状态不能发货。");
+        MallDeliveryCompany? deliveryCompany = null;
+        if (input.DeliveryCompanyId.HasValue)
+        {
+            deliveryCompany = await db.Queryable<MallDeliveryCompany>()
+                .Where(x => x.Id == input.DeliveryCompanyId.Value && x.Enabled)
+                .FirstAsync();
+            if (deliveryCompany == null) throw new UserFriendlyException("物流公司不存在或已停用。");
+        }
+        var companyName = deliveryCompany?.Name ?? Normalize(input.Company);
+        if (string.IsNullOrWhiteSpace(companyName)) throw new UserFriendlyException("物流公司不能为空。");
+        var deliveryCompanyId = deliveryCompany?.Id;
         var now = DateTime.UtcNow;
         await unitOfWork.BeginAsync();
         try
@@ -410,7 +586,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             {
                 await db.Insertable(new MallDelivery
                 {
-                    Id = IdGenerator.New(), OrderId = id, Company = input.Company.Trim(), TrackingNo = input.TrackingNo.Trim(),
+                    Id = IdGenerator.New(), OrderId = id, DeliveryCompanyId = deliveryCompanyId,
+                    Company = companyName, TrackingNo = input.TrackingNo.Trim(),
                     ShippedAt = now, CreatedAt = now
                 }).ExecuteCommandAsync();
             }
@@ -418,7 +595,8 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             {
                 await db.Updateable<MallDelivery>().SetColumns(x => new MallDelivery
                 {
-                    Company = input.Company.Trim(), TrackingNo = input.TrackingNo.Trim(), ShippedAt = now
+                    DeliveryCompanyId = deliveryCompanyId, Company = companyName,
+                    TrackingNo = input.TrackingNo.Trim(), ShippedAt = now
                 }).Where(x => x.Id == delivery.Id).ExecuteCommandAsync();
             }
             var orderAffected = await db.Updateable<MallOrder>().SetColumns(x => new MallOrder

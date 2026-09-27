@@ -95,6 +95,11 @@ public class MallAddress
     [SugarColumn(ColumnName = "user_id")] public Guid UserId { get; set; }
     [SugarColumn(ColumnName = "receiver_name")] public string ReceiverName { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "phone")] public string Phone { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "country_id", IsNullable = true)] public Guid? CountryId { get; set; }
+    [SugarColumn(ColumnName = "country", IsNullable = true)] public string? Country { get; set; }
+    [SugarColumn(ColumnName = "province_region_id", IsNullable = true)] public Guid? ProvinceRegionId { get; set; }
+    [SugarColumn(ColumnName = "city_region_id", IsNullable = true)] public Guid? CityRegionId { get; set; }
+    [SugarColumn(ColumnName = "district_region_id", IsNullable = true)] public Guid? DistrictRegionId { get; set; }
     [SugarColumn(ColumnName = "province")] public string Province { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "city")] public string City { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "district", IsNullable = true)] public string? District { get; set; }
@@ -177,6 +182,7 @@ public class MallDelivery
 {
     [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
     [SugarColumn(ColumnName = "order_id")] public Guid OrderId { get; set; }
+    [SugarColumn(ColumnName = "delivery_company_id", IsNullable = true)] public Guid? DeliveryCompanyId { get; set; }
     [SugarColumn(ColumnName = "company")] public string Company { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "tracking_no")] public string TrackingNo { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "shipped_at")] public DateTime ShippedAt { get; set; }
@@ -212,5 +218,47 @@ public class MallRefund
     [SugarColumn(ColumnName = "amount")] public decimal Amount { get; set; }
     [SugarColumn(ColumnName = "transaction_no", IsNullable = true)] public string? TransactionNo { get; set; }
     [SugarColumn(ColumnName = "refunded_at")] public DateTime RefundedAt { get; set; }
+}
+
+[SugarTable("mall_country")]
+public class MallCountry
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "code")] public string Code { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "name")] public string Name { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "phone_code", IsNullable = true)] public string? PhoneCode { get; set; }
+    [SugarColumn(ColumnName = "sort")] public int Sort { get; set; }
+    [SugarColumn(ColumnName = "enabled")] public bool Enabled { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
+}
+
+[SugarTable("mall_region")]
+public class MallRegion
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "country_id")] public Guid CountryId { get; set; }
+    [SugarColumn(ColumnName = "parent_id", IsNullable = true)] public Guid? ParentId { get; set; }
+    [SugarColumn(ColumnName = "code")] public string Code { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "name")] public string Name { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "level")] public short Level { get; set; }
+    [SugarColumn(ColumnName = "sort")] public int Sort { get; set; }
+    [SugarColumn(ColumnName = "enabled")] public bool Enabled { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
+}
+
+[SugarTable("mall_delivery_company")]
+public class MallDeliveryCompany
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "code")] public string Code { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "name")] public string Name { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "website", IsNullable = true)] public string? Website { get; set; }
+    [SugarColumn(ColumnName = "tracking_url_template", IsNullable = true)] public string? TrackingUrlTemplate { get; set; }
+    [SugarColumn(ColumnName = "sort")] public int Sort { get; set; }
+    [SugarColumn(ColumnName = "enabled")] public bool Enabled { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
 }
 

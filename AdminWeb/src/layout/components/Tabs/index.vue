@@ -49,11 +49,11 @@ const router = useRouter()
 const tabsStore = useTabsStore()
 
 function isActive(path: string) {
-  return route.path === path
+  return route.fullPath === path
 }
 
 function handleClickTab(path: string) {
-  if (route.path !== path) {
+  if (route.fullPath !== path) {
     router.push(path)
   }
 }
@@ -72,15 +72,15 @@ function handleCloseTab(path: string) {
 
 function handleCommand(command: string) {
   if (command === 'closeOthers') {
-    tabsStore.closeOtherTabs(route.path)
+    tabsStore.closeOtherTabs(route.fullPath)
   } else if (command === 'closeAll') {
     tabsStore.closeAllTabs()
-    router.push('/dashboard')
+    router.push(tabsStore.homePath || '/')
   }
 }
 
 watch(
-  () => route.path,
+  () => route.fullPath,
   () => {
     tabsStore.addTab(route)
   },

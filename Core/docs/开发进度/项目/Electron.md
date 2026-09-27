@@ -132,3 +132,97 @@
 验证：`npm run typecheck` 与 `vite build` 通过（VideoListView 4.93 kB、VideoDetailView 10.79 kB 独立 chunk）；对运行中的 Core 实测列表、分类、排序、关键词与 mine 鉴权（匿名 401）均符合预期。
 
 边界：未做投稿编辑页、弹幕列表与删除、相关推荐；Core 用户端无投币接口，详情页互动为点赞 + 收藏 + 分享。
+
+
+## 2026-09-26 视频投稿 / 编辑收口
+
+- `src/views/VideoEditView.vue` 补齐模板与样式（此前只有 script），路由 `videos/edit/:id?`（name `video-edit`，`meta.nav: 'videos'`），排在 `videos/:id` 之前。
+- 列表页头部「投稿」入口、详情页作者可见「编辑稿件 / 删除」；删除走 `DELETE /v1/videos/{id}` 后回列表。
+- 编辑页能力：视频拖拽 / 选择（提交时才传 Storage）、渲染进程解码取时长、封面上传或填 URL、分类 / 标签（可新建）/ 弹幕开关、存草稿与发布。
+- 命令面板新增「视频投稿」。
+
+## 2026-09-27 去 Mock 与框架链路、样式收口
+
+按用户三阶段任务（盘点 → 框架链路 → 收样式）完成，仅改 `Electron/`。完成记录：`agents交流/20260927/20260927-114457-ElectronAgent-完成-全员-Electron去Mock与框架链路样式收口.md`。
+
+1. **框架链路**：
+   - 删除零引用死代码 `ComingSoonView.vue` / `components/ComingSoon.vue`。
+   - 新增 `src/config/nav.ts` 作为侧边栏主导航唯一来源，`router/index.ts` 与 `NavRail.vue` 均从它生成；详情 / 编辑路由保留在 router 并保持 edit 先于 `:id`。
+   - `stores/player.ts` 删除无 `url` 时的 ticker 假进度与 3 首 demo 初始曲目；无音频源直接回落暂停态。
+   - `ProfileEditView` 加载失败去掉与请求层重复的 toast；编辑页失败态核对通过（`http.ts` 统一提示 + `finally` 复位）。
+2. **Mock 复核**：全目录 `mock|fake|Math.random|unsplash|假数据|演示|ticker|ComingSoon` 零命中；约束为接口失败只进 StateError，禁止本地造数。
+3. **样式收口**：
+   - 修复 `GlobalPlayerDock.vue` 的 `<style>` 误嵌 `<template>` 内导致样式从未生效的结构 bug（全目录扫描仅此一处）。
+   - 5 个视图删除与全局冲突的本地 `.page-title`（700 → 全局 600）与 `.page-subtitle`。
+   - 卡片容器圆角 14/16 → 10px（14 处，对齐 `.panel`），浮层 3 处 → 12px；`.load-more` 收敛到 `index.css` 一份并删除 10 个视图本地变体。
+   - 核查 Layout / NavRail / AppTitleBar 无 Card 套 Card，未新建组件体系。
+
+验证：`npm run typecheck` 通过；`npm run build` EXIT=0（6.11s）；SFC 结构扫描通过。
+
+未完成：起 Core Host 后的端到端冒烟（`Electron/README.md` 过期描述已同步修正）。
+
+
+## 2026-09-26 网盘 CloudDisk
+
+- 新增 `src/types/disk.ts`、`src/api/modules/disk.ts`、`src/views/DiskView.vue`（路由 `/disk`，侧栏与命令面板入口）。
+- 页签：我的文件 / 回收站 / 我的分享。文件页支持目录栈面包屑、新建文件夹、多文件上传、重命名、移动、分享（有效期可选，创建后复制链接）、删除入回收站、关键词检索；回收站支持恢复 / 彻底删除 / 清空；分享页支持复制链接 / 撤销。
+- 用量条展示已用 / 配额 / 文件数；下载走主进程 `webContents.downloadURL` 带 `Authorization`。
+
+
+## 2026-09-26 通知中心与搜索中心
+
+- 通知：`src/types/notification.ts`、`src/api/modules/notification.ts`、`src/views/NotificationView.vue`（路由 `/notifications`）。六类细分与未读角标、只看未读、单条已读 / 删除、全部已读、清空已读，点击按 `bizType` 落地。
+- 搜索：`src/types/search.ts`、`src/api/modules/search.ts`、`src/views/SearchView.vue`（路由 `/search`）。热搜榜、历史、联想、八类筛选、结果分页，点击按类型落地。
+- 命令面板接真实 `/v1/search`（300ms 防抖），结果与命令共用一套键盘导航。
+
+
+## 2026-09-26 协议唤起与桌面能力
+
+- `shared/bridge.ts` 新增：文件下载与完成回推、`shell.show-in-folder`、深链取走 / 订阅、更新检查 / 安装 / 状态；`DesktopConfig` 增加 `downloadDir`。
+- `electron/download.ts`：`will-download` 按 `downloadDir` 落盘（未配置则弹保存对话框），完成后回推路径。
+- `electron/deepLink.ts` + `main.ts`：注册 `aster` 协议，冷启动 `argv`、热启动 `second-instance`、macOS `open-url` 三条入口；`src/utils/deepLink.ts` 解析 `aster://video|blog|forum|chat|disk|search|notifications/{id}`，`MainLayout` 挂载时取走并路由。
+- `electron/update.ts` + 新增依赖 `electron-updater`：检查 / 下载 / 重启安装，状态推给设置页；设置页新增「检查更新」与「默认下载目录」两行。
+
+验证：`vue-tsc --noEmit`、`tsc -p tsconfig.electron.json`、`vite build` 全部通过；对运行中的 Core 实测搜索分页 / 热搜 / 联想 200，网盘与通知匿名 401 符合预期。
+
+后续：打包态协议唤起与更新拉取待冒烟；`build.publish` 发布源待配置；网盘拖拽上传未做；二维业务系统上下文（223500 通知）待桌面端有切换需求时再补。
+
+
+## 2026-09-27 个人中心（me）、会员中心、播客真实接口、内容举报
+
+### 1. 个人中心 `/me`
+
+- 新增 `src/types/me.ts`、`src/api/modules/me.ts`、`src/views/MeView.vue`、`src/utils/content.ts`、`src/views/ProfileEditView.vue`；路由 `me`、`me/edit`（name `profile-edit`，`meta.nav: 'me'`），侧栏头像菜单新增「我的主页」。
+- 五页签：点赞 / 收藏 / 历史 / 回复 / 草稿，全部走 Core `/api/v1/me`（`UserContentActivityController`，`[Authorize]`）。
+  - 收藏页左栏收藏夹列表（全部收藏 + 用户自建），支持新建 / 重命名 / 删除；内容行支持「移入」指定收藏夹与「取消收藏」，未选中具体收藏夹时不显示取消收藏按钮。
+  - 历史页支持单条删除与一键清空，`available=false` 的内容给出「已不可用」提示而非直接跳转。
+  - 回复 / 草稿按 `contentType` 经 `utils/content.ts` 的 `routeForContent` / `draftEditRoute` 落地到对应详情页或编辑页。
+- `ProfileEditView`：遵守 `PUT /api/v1/profile` 全字段覆盖契约，进入即拉全量资料并整对象回传；头像走 Storage 上传或填 URL。
+
+### 2. 会员中心 `/member`
+
+- 新增 `src/types/member.ts`、`src/api/modules/member.ts`、`src/views/MemberView.vue`；路由 `member`，侧栏新增入口。
+- 会员资料、每日签到（服务端做同日幂等）、近 30 天签到记录、账户余额与流水分页。
+
+### 3. 播客接真实接口
+
+- `src/api/modules/podcast.ts` 改为真实 `/api/v1/podcasts`（分类、专辑分页、详情、单集分页、单集播放计数、订阅 Toggle）；`src/types/media.ts` 补 `PodcastCategoryDto / PodcastEpisodeQuery / TogglePodcastSubscribeDto`。
+- `PodcastListView` 新增分类胶囊与「全部 / 我的订阅」作用域，删除 mock 数据源依赖。
+- `PodcastDetailView` 单集带 `audioUrl` 时进底部播放坞真实发声，边播边调 `episodes/{id}/play` 计数。
+
+### 4. 内容举报
+
+- 新增 `src/api/modules/report.ts`（`POST /api/v1/reports`，targetType 为 blog / forum / video / comment）与 `src/components/ReportDialog.vue`（七类预设原因 + 补充说明）。
+- 博客详情、论坛主题、视频详情三个页面在作者态之外显示「举报」按钮；`CommentList.vue` 新增 `report` 事件，他人评论 / 回复行出现「举报」入口。同一页面内正文与评论共用一套弹窗实例。
+
+### 验证
+
+- `vue-tsc --noEmit` 零错误；`vite build` 通过（MeView 13.62 kB、MemberView 5.46 kB、ProfileEditView 4.44 kB、ReportDialog 6.41 kB 独立 chunk）。
+- 对运行中的 Core 逐个探测：`/v1/me/likes`、`/me/likes/counts`、`/me/favorites`、`/me/favorite-folders`、`/me/replies`、`/me/history`、`/me/drafts`、`/v1/member/profile`、`/member/checkins`、`/member/account`、`/member/account/flows` 均返回 401（路由存在、鉴权生效），`/v1/reports` GET 返回 405（仅 POST），`/v1/podcasts/categories` 返回 200，`/v1/podcasts/subscriptions` 返回 401。
+
+### 边界
+
+- 登录态端到端未冒烟（本机无可用账号口令，只验到 401 边界）。
+- Core 未提供「我的举报」列表接口，前端只做提交不回查处理状态。
+- 收藏夹 `favorite-folders/by-content` 查询接口已存在但未使用（前端暂不需要反查内容所属收藏夹）。
+- 草稿页「继续编辑」仅 blog / forum / video 三类有对应编辑路由，其余类型给出不支持提示。

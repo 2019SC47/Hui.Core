@@ -1,18 +1,30 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { getUsersBatch } from '@/api/modules/user';
 import type { UserBriefDto } from '@/types/user';
+
+const router = useRouter();
 
 const props = withDefaults(
   defineProps<{
     userId: string;
     size?: number;
+    clickable?: boolean;
   }>(),
   {
     size: 22,
+    clickable: true,
   },
 );
+
+function handleClick(e: MouseEvent) {
+  if (props.clickable !== false && props.userId) {
+    e.stopPropagation();
+    router.push(`/space/${props.userId}`);
+  }
+}
 
 // 同页多徽标按 userId 去重，30ms 窗口攒一单批量请求
 const briefMap = reactive(new Map<string, UserBriefDto>());
@@ -82,7 +94,12 @@ const avatarStyle = computed(() => ({
 </script>
 
 <template>
-  <span class="user-badge" :title="displayName">
+  <span
+    class="user-badge"
+    :class="{ 'is-clickable': clickable !== false }"
+    :title="displayName"
+    @click="handleClick"
+  >
     <img
       v-if="avatarUrl"
       class="badge-avatar-img"
@@ -103,6 +120,22 @@ const avatarStyle = computed(() => ({
   align-items: center;
   gap: 6px;
   min-width: 0;
+  transition: opacity 0.15s ease;
+}
+
+.user-badge.is-clickable {
+  cursor: pointer;
+}
+
+.user-badge.is-clickable:hover .badge-name {
+  color: #00aeec;
+  text-decoration: underline;
+}
+
+.user-badge.is-clickable:hover .badge-avatar-img,
+.user-badge.is-clickable:hover .badge-avatar {
+  transform: scale(1.06);
+  transition: transform 0.15s ease;
 }
 
 .badge-avatar-img {
@@ -128,5 +161,6 @@ const avatarStyle = computed(() => ({
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  transition: color 0.15s ease;
 }
 </style>

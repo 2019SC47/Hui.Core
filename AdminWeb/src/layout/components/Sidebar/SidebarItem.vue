@@ -52,10 +52,13 @@ function hasChildren(menu: MenuItem): boolean {
 
 // 业务图标统一走 common/iconfont，约定以 icon- 前缀区分 Element Plus 图标组件
 function isIconfont(icon?: string): boolean {
-  return !!icon && icon.startsWith('icon-')
+  return !!icon && icon.includes('icon-')
 }
 
-function resolvePath(routePath: string): string {
+function resolvePath(routePath?: string | null): string {
+  if (!routePath) {
+    return '#'
+  }
   if (routePath.startsWith('/')) {
     return routePath
   }

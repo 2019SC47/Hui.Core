@@ -15,6 +15,7 @@ import {
   toggleLike,
 } from '@/api/modules/forum';
 import CommentList from '@/components/CommentList.vue';
+import ReportDialog from '@/components/ReportDialog.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
@@ -41,6 +42,14 @@ const actionLoading = ref(false);
 const replyPage = ref(1);
 const replyTotal = ref(0);
 const replyLoading = ref(false);
+
+const reportVisible = ref(false);
+const reportTarget = ref({ type: 'forum', id: '', title: '' });
+
+function openReport(target: { type: string; id: string; title: string }) {
+  reportTarget.value = target;
+  reportVisible.value = true;
+}
 
 const boardName = computed(
   () => boards.value.find((b) => b.id === topic.value?.boardId)?.name ?? '',
@@ -141,6 +150,15 @@ async function handleReplyRemove(replyId: string) {
   if (topic.value) topic.value.replyCount = replyTotal.value;
 }
 
+function handleReplyReport(replyId: string) {
+  const reply = replies.value.find((item) => item.id === replyId);
+  openReport({
+    type: 'comment',
+    id: replyId,
+    title: reply ? `回复：${reply.content.slice(0, 40)}` : '回复',
+  });
+}
+
 onMounted(() => {
   void load();
 });
@@ -202,6 +220,14 @@ onMounted(() => {
               <el-icon><Star /></el-icon>
               收藏 {{ formatCount(topic.favoriteCount) }}
             </button>
+            <button
+              v-if="!isAuthor"
+              type="button"
+              class="action-btn plain"
+              @click="openReport({ type: 'forum', id: topic.id, title: topic.title })"
+            >
+              举报
+            </button>
           </div>
         </article>
 
@@ -212,6 +238,7 @@ onMounted(() => {
             :readonly="topic.status === 3"
             @add="handleReplyAdd"
             @remove="handleReplyRemove"
+            @report="handleReplyReport"
           />
           <div v-if="replies.length < replyTotal" class="reply-more">
             <el-button size="small" :loading="replyLoading" @click="loadReplies(false)">
@@ -219,6 +246,13 @@ onMounted(() => {
             </el-button>
           </div>
         </section>
+
+        <ReportDialog
+          v-model="reportVisible"
+          :target-type="reportTarget.type"
+          :target-id="reportTarget.id"
+          :target-title="reportTarget.title"
+        />
       </template>
     </div>
   </div>
@@ -272,7 +306,7 @@ onMounted(() => {
 .reply-card {
   padding: 24px 28px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .topic-title {
@@ -370,6 +404,15 @@ onMounted(() => {
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
   color: #fff;
+}
+
+.action-btn.plain {
+  color: var(--text-secondary);
+}
+
+.action-btn.plain:hover {
+  border-color: var(--el-color-danger);
+  color: var(--el-color-danger);
 }
 
 .reply-card {

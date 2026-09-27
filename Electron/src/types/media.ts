@@ -7,6 +7,22 @@ export interface PodcastQuery {
   keyword?: string;
 }
 
+export interface PodcastCategoryDto {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+export interface PodcastEpisodeQuery {
+  pageIndex?: number;
+  pageSize?: number;
+}
+
+export interface TogglePodcastSubscribeDto {
+  active: boolean;
+  count: number;
+}
+
 export interface PodcastDto {
   id: string;
   title: string;

@@ -11,14 +11,23 @@ namespace Hui.Core.System.Controllers;
 public class MenuController(MenuService service) : AbpControllerBase
 {
     [HttpGet("systems")] public List<MenuSystemDto> GetSystems() => MenuService.GetSystems();
-    [HttpGet] public Task<List<MenuDto>> GetListAsync(string systemCode) => service.GetListAsync(systemCode);
-    [HttpGet("tree")] public Task<List<MenuTreeDto>> GetTreeAsync(string systemCode) => service.GetTreeAsync(systemCode);
-    [HttpGet("my-tree")]
-    public Task<List<MenuTreeDto>> GetMyTreeAsync(string systemCode)
+    [HttpGet("business-systems")] public Task<List<BusinessSystemDto>> GetBusinessSystemsAsync() => service.GetBusinessSystemsAsync();
+    [HttpGet("my-business-systems")]
+    public Task<List<BusinessSystemDto>> GetMyBusinessSystemsAsync(string systemCode)
     {
         var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
         return Guid.TryParse(userIdValue, out var userId)
-            ? service.GetMyTreeAsync(systemCode, userId)
+            ? service.GetMyBusinessSystemsAsync(systemCode, userId)
+            : Task.FromResult(new List<BusinessSystemDto>());
+    }
+    [HttpGet] public Task<List<MenuDto>> GetListAsync(string systemCode, string? businessSystemCode = null) => service.GetListAsync(systemCode, businessSystemCode);
+    [HttpGet("tree")] public Task<List<MenuTreeDto>> GetTreeAsync(string systemCode, string? businessSystemCode = null) => service.GetTreeAsync(systemCode, businessSystemCode);
+    [HttpGet("my-tree")]
+    public Task<List<MenuTreeDto>> GetMyTreeAsync(string systemCode, string? businessSystemCode = null)
+    {
+        var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(userIdValue, out var userId)
+            ? service.GetMyTreeAsync(systemCode, userId, businessSystemCode)
             : Task.FromResult(new List<MenuTreeDto>());
     }
     [HttpGet("my-permissions")]

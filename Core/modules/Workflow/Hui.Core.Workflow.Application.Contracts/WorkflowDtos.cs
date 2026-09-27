@@ -64,3 +64,14 @@ public sealed class HandleWorkflowTaskInput
 {
     public string? Comment { get; set; }
 }
+
+public interface IWorkflowService
+{
+    Task<Guid> StartAsync(StartWorkflowInput input, Guid userId);
+    Task<PageResult<WorkflowTaskDto>> GetPendingAsync(WorkflowTaskQuery input, Guid userId);
+    Task<PageResult<WorkflowInstanceDto>> GetInitiatedAsync(WorkflowTaskQuery input, Guid userId);
+    Task<PageResult<WorkflowTaskDto>> GetCompletedAsync(WorkflowTaskQuery input, Guid userId);
+    Task ApproveAsync(Guid taskId, HandleWorkflowTaskInput input, Guid userId);
+    Task RejectAsync(Guid taskId, HandleWorkflowTaskInput input, Guid userId);
+    Task CancelAsync(Guid instanceId, Guid userId, string? comment = null);
+}

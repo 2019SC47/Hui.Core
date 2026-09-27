@@ -1,19 +1,48 @@
 <script setup lang="ts">
-import { Coin, StarFilled, UserFilled, View } from '@element-plus/icons-vue';
+import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import {
+  Document,
+  EditPen,
+  Files,
+  Plus,
+  VideoCameraFilled,
+  View,
+} from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
-import { creatorStats, creatorVideos } from '@/mock/portal';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
+import { getMineVideos } from '@/api/modules/video';
+import { getPosts as getBlogPosts } from '@/api/modules/blog';
+import { getDraftCounts } from '@/api/modules/activity';
+import type { VideoDto } from '@/types/video';
+import type { BlogPostDto } from '@/types/blog';
+import { useAuthStore } from '@/stores/auth';
+import { formatRelativeTime } from '@/utils/format';
 
-const statCards = [
-  { key: 'play', label: '播放量', icon: View, value: creatorStats.playCount },
-  { key: 'fan', label: '粉丝数', icon: UserFilled, value: creatorStats.fanCount },
-  { key: 'like', label: '获赞数', icon: StarFilled, value: creatorStats.likeCount },
-  { key: 'coin', label: '硬币数', icon: Coin, value: creatorStats.coinCount },
-];
+const router = useRouter();
+const auth = useAuthStore();
 
-function formatCount(count: number) {
-  return count >= 10000 ? `${(count / 10000).toFixed(1)}万` : String(count);
+const loading = ref(false);
+const errorMsg = ref('');
+
+const videoCount = ref(0);
+const blogCount = ref(0);
+const draftCount = ref(0);
+
+interface WorkItem {
+  id: string;
+  type: 'video' | 'blog';
+  title: string;
+  cover: string | null;
+  status: string;
+  time: string;
+  views: number;
 }
+
+const recentWorks = ref<WorkItem[]>([]);
 
 const subNav = [
   { to: '/creator', label: '内容管理' },
@@ -21,205 +50,471 @@ const subNav = [
   { to: '/creator/replies', label: '我的回复' },
 ];
 
-function statusClass(status: string) {
-  if (status === '已发布') return 'published';
-  if (status === '审核中') return 'reviewing';
-  return 'draft';
+async function loadCreatorData() {
+  loading.value = true;
+  errorMsg.value = '';
+
+  try {
+    const promises: Promise<any>[] = [
+      getMineVideos({ pageIndex: 1, pageSize: 10 }),
+      getDraftCounts().catch(() => ({ totalCount: 0 })),
+    ];
+
+    if (auth.userId) {
+      promises.push(
+        getBlogPosts({ authorId: auth.userId, pageIndex: 1, pageSize: 10 }).catch(() => ({
+          items: [],
+          totalCount: 0,
+        })),
+      );
+    }
+
+    const results = await Promise.all(promises);
+    const videoRes = results[0];
+    const draftRes = results[1];
+    const blogRes = results[2];
+
+    if (videoRes) {
+      videoCount.value = videoRes.totalCount || 0;
+    }
+    if (draftRes) {
+      draftCount.value = draftRes.totalCount || 0;
+    }
+    if (blogRes) {
+      blogCount.value = blogRes.totalCount || 0;
+    }
+
+    const works: WorkItem[] = [];
+
+    if (videoRes && videoRes.items) {
+      videoRes.items.forEach((v: VideoDto) => {
+        works.push({
+          id: v.id,
+          type: 'video',
+          title: v.title,
+          cover: v.cover || null,
+          status: '已发布',
+          time: v.publishedAt || '',
+          views: v.playCount,
+        });
+      });
+    }
+
+    if (blogRes && blogRes.items) {
+      blogRes.items.forEach((b: BlogPostDto) => {
+        works.push({
+          id: b.id,
+          type: 'blog',
+          title: b.title,
+          cover: b.cover || null,
+          status: '已发布',
+          time: b.publishedAt || b.createdAt,
+          views: b.viewCount,
+        });
+      });
+    }
+
+    works.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+    recentWorks.value = works;
+  } catch (err: any) {
+    errorMsg.value = err?.message || '获取创作数据失败，请重试';
+  } finally {
+    loading.value = false;
+  }
 }
+
+function handleViewWork(work: WorkItem) {
+  if (work.type === 'video') {
+    router.push(`/video/${work.id}`);
+  } else {
+    router.push(`/blog/post/${work.id}`);
+  }
+}
+
+onMounted(() => {
+  loadCreatorData();
+});
 </script>
 
 <template>
   <PageContainer>
-    <h1 class="page-title">创作中心</h1>
+    <div class="creator-header">
+      <div>
+        <h1 class="page-title">创作中心</h1>
+        <p class="page-sub">管理并查看你创作的视频、博客和草稿</p>
+      </div>
 
+      <div class="quick-create-actions">
+        <button type="button" class="create-btn primary" @click="router.push('/blog/edit')">
+          <el-icon :size="15"><EditPen /></el-icon>
+          <span>写博客</span>
+        </button>
+        <button type="button" class="create-btn secondary" @click="router.push('/creator/drafts')">
+          <el-icon :size="15"><Files /></el-icon>
+          <span>草稿箱</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 子导航 -->
     <nav class="sub-nav">
-      <router-link v-for="item in subNav" :key="item.to" :to="item.to" class="sub-link">
+      <router-link
+        v-for="item in subNav"
+        :key="item.to"
+        :to="item.to"
+        class="sub-link"
+        :class="{ 'is-active': $route.path === item.to }"
+      >
         {{ item.label }}
       </router-link>
     </nav>
 
+    <!-- 真实内容统计卡片 -->
     <div class="stat-grid">
-      <div v-for="stat in statCards" :key="stat.key" class="stat-card">
-        <span class="stat-icon">
-          <el-icon :size="20"><component :is="stat.icon" /></el-icon>
+      <div class="stat-card">
+        <span class="stat-icon video-icon">
+          <el-icon :size="22"><VideoCameraFilled /></el-icon>
         </span>
         <div class="stat-info">
-          <div class="stat-value">{{ formatCount(stat.value) }}</div>
-          <div class="stat-label">{{ stat.label }}</div>
+          <div class="stat-value">{{ videoCount }}</div>
+          <div class="stat-label">视频投稿</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-icon blog-icon">
+          <el-icon :size="22"><Document /></el-icon>
+        </span>
+        <div class="stat-info">
+          <div class="stat-value">{{ blogCount }}</div>
+          <div class="stat-label">专栏博客</div>
+        </div>
+      </div>
+
+      <div class="stat-card" @click="router.push('/creator/drafts')">
+        <span class="stat-icon draft-icon">
+          <el-icon :size="22"><Files /></el-icon>
+        </span>
+        <div class="stat-info">
+          <div class="stat-value">{{ draftCount }}</div>
+          <div class="stat-label">本地与云草稿</div>
         </div>
       </div>
     </div>
 
+    <!-- 作品列表与三态 -->
     <div class="content-card">
-      <div class="card-head">内容管理</div>
-      <div class="table-head">
-        <span class="col-title">标题</span>
-        <span class="col-num">播放量</span>
-        <span class="col-num">点赞</span>
-        <span class="col-status">状态</span>
+      <div class="card-head">
+        <span class="head-title">最近作品</span>
+        <span class="head-count">共 {{ recentWorks.length }} 篇展示</span>
       </div>
-      <div v-for="video in creatorVideos" :key="video.id" class="table-row">
-        <span class="col-title">{{ video.title }}</span>
-        <span class="col-num">{{ formatCount(video.playCount) }}</span>
-        <span class="col-num">{{ formatCount(video.likeCount) }}</span>
-        <span class="col-status">
-          <span class="status-pill" :class="statusClass(video.status)">{{ video.status }}</span>
-        </span>
+
+      <StateLoading v-if="loading" text="加载作品管理中..." />
+      <StateError v-else-if="errorMsg" :description="errorMsg" @retry="loadCreatorData" />
+      <StateEmpty
+        v-else-if="!recentWorks.length"
+        title="暂无已发布作品"
+        description="点击右上角「写博客」开启你的数字创作之旅吧"
+      />
+
+      <div v-else class="table-container">
+        <div class="table-head">
+          <span class="col-title">标题与类型</span>
+          <span class="col-views">浏览/播放</span>
+          <span class="col-status">状态</span>
+          <span class="col-time">更新时间</span>
+        </div>
+
+        <div
+          v-for="work in recentWorks"
+          :key="`${work.type}-${work.id}`"
+          class="table-row"
+          @click="handleViewWork(work)"
+        >
+          <div class="col-title work-title-cell">
+            <span class="work-badge" :class="work.type === 'video' ? 'badge-video' : 'badge-blog'">
+              {{ work.type === 'video' ? '视频' : '专栏' }}
+            </span>
+            <span class="work-title" :title="work.title">{{ work.title }}</span>
+          </div>
+
+          <div class="col-views">
+            <span class="views-text">{{ work.views }}</span>
+          </div>
+
+          <div class="col-status">
+            <span class="status-pill published">已发布</span>
+          </div>
+
+          <div class="col-time">
+            <span class="time-text">{{ formatRelativeTime(work.time) }}</span>
+          </div>
+        </div>
       </div>
     </div>
   </PageContainer>
 </template>
 
 <style scoped>
+.creator-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
 .page-title {
-  margin: 0 0 16px;
-  font-size: 22px;
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
   color: var(--text-primary);
+}
+
+.page-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.quick-create-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.create-btn.primary {
+  background: #00aeec;
+  color: #ffffff;
+}
+
+.create-btn.primary:hover {
+  background: #009cd6;
+}
+
+.create-btn.secondary {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.create-btn.secondary:hover {
+  border-color: #00aeec;
+  color: #00aeec;
 }
 
 .sub-nav {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 
 .sub-link {
-  padding: 6px 16px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 999px;
+  padding: 6px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
   background: var(--bg-card);
-  color: var(--text-regular);
+  color: var(--text-secondary);
   font-size: 13px;
   text-decoration: none;
+  transition: all 0.2s ease;
 }
 
 .sub-link:hover {
-  border-color: var(--el-color-primary-light-3);
-  color: var(--el-color-primary);
+  border-color: #00aeec;
+  color: #00aeec;
 }
 
-.sub-link.router-link-exact-active {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-weight: 600;
+.sub-link.is-active {
+  background: #00aeec;
+  color: #ffffff;
+  border-color: #00aeec;
 }
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 20px;
+  border-radius: 12px;
   background: var(--bg-card);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .stat-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  flex-shrink: 0;
+}
+
+.video-icon {
+  background: rgba(0, 174, 236, 0.1);
+  color: #00aeec;
+}
+
+.blog-icon {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.draft-icon {
+  background: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
 }
 
 .stat-value {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--text-primary);
+  line-height: 1.2;
 }
 
 .stat-label {
-  margin-top: 2px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
+  margin-top: 4px;
 }
 
 .content-card {
-  margin-top: 16px;
   background: var(--bg-card);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  overflow: hidden;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
 .card-head {
-  padding: 16px 20px 12px;
-  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 12px;
+}
+
+.head-title {
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.table-head,
-.table-row {
-  display: grid;
-  grid-template-columns: 1fr 110px 90px 110px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
+.head-count {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .table-head {
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  font-size: 13px;
   color: var(--text-secondary);
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--bg-page);
+  border-radius: 8px;
 }
 
 .table-row {
+  display: flex;
+  align-items: center;
+  padding: 14px;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: background 0.15s ease;
   font-size: 14px;
-  color: var(--text-primary);
 }
 
-.table-row + .table-row {
-  border-top: 1px solid var(--el-border-color-lighter);
+.table-row:last-child {
+  border-bottom: none;
+}
+
+.table-row:hover {
+  background: var(--hover-mask);
 }
 
 .col-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.work-title-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.work-badge {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.badge-video {
+  background: #00aeec;
+}
+
+.badge-blog {
+  background: #10b981;
+}
+
+.work-title {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: var(--text-primary);
 }
 
-.col-num {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-regular);
+.col-views {
+  flex: 0 0 100px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.col-status {
+  flex: 0 0 90px;
+  text-align: center;
 }
 
 .status-pill {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .status-pill.published {
-  background: rgba(42, 200, 120, 0.14);
-  color: #2ac878;
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
 }
 
-.status-pill.reviewing {
-  background: rgba(255, 159, 46, 0.14);
-  color: #ff9f2e;
-}
-
-.status-pill.draft {
-  background: var(--el-fill-color);
+.col-time {
+  flex: 0 0 110px;
+  text-align: right;
   color: var(--text-secondary);
-}
-
-@media (max-width: 800px) {
-  .stat-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  font-size: 12px;
 }
 </style>

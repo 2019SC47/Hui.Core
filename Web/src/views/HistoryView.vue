@@ -5,8 +5,11 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
+import Pagination from '@/components/Pagination.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import { clearHistory, getHistory, removeHistory } from '@/api/modules/activity';
-import { histories as mockHistories, makeCover } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
 import type { UserContentActivityDto } from '@/types/activity';
 
@@ -18,57 +21,56 @@ interface UIHistory {
   contentType: string;
   contentId: string;
   title: string;
-  cover: string;
+  cover: string | null;
   up: string;
   progress: number;
   watchedAt: string;
 }
 
 const list = ref<UIHistory[]>([]);
-const isRealApi = ref(false);
+const totalCount = ref(0);
+const pageIndex = ref(1);
+const pageSize = ref(20);
 const loading = ref(false);
-
-function initMock() {
-  isRealApi.value = false;
-  list.value = mockHistories.map((h) => ({
-    id: String(h.id),
-    contentType: 'video',
-    contentId: String(h.id),
-    title: h.title,
-    cover: h.cover,
-    up: h.up,
-    progress: h.progress,
-    watchedAt: h.watchedAt,
-  }));
-}
+const error = ref(false);
 
 async function loadData() {
   if (!auth.isLogin) {
-    initMock();
+    list.value = [];
+    totalCount.value = 0;
     return;
   }
 
   loading.value = true;
+  error.value = false;
   try {
-    const res = await getHistory({ pageIndex: 1, pageSize: 50 });
-    isRealApi.value = true;
-    list.value = res.items.map((x: UserContentActivityDto) => ({
+    const res = await getHistory({ pageIndex: pageIndex.value, pageSize: pageSize.value });
+    list.value = (res.items || []).map((x: UserContentActivityDto) => ({
       id: `${x.contentType}-${x.contentId}`,
       contentType: x.contentType,
       contentId: x.contentId,
-      title: x.title || '无标题',
-      cover: x.cover || makeCover(80),
-      up: x.authorName || '未知用户',
-      progress: x.durationSeconds && x.durationSeconds > 0
-        ? Math.min(100, Math.round(((x.progressSeconds ?? 0) / x.durationSeconds) * 100))
-        : 100,
-      watchedAt: x.at ? new Date(x.at).toLocaleDateString() : '最近',
+      title: x.title || '无标题内容',
+      cover: x.cover || null,
+      up: x.authorName || '创作者',
+      progress:
+        x.durationSeconds && x.durationSeconds > 0
+          ? Math.min(100, Math.round(((x.progressSeconds ?? 0) / x.durationSeconds) * 100))
+          : 100,
+      watchedAt: x.at ? x.at.slice(0, 10) : '最近',
     }));
+    totalCount.value = res.totalCount || 0;
   } catch {
-    initMock();
+    list.value = [];
+    totalCount.value = 0;
+    error.value = true;
   } finally {
     loading.value = false;
   }
+}
+
+function handlePageChange(page: number) {
+  pageIndex.value = page;
+  void loadData();
 }
 
 function openItem(item: UIHistory) {
@@ -90,26 +92,37 @@ function clearAll() {
     type: 'warning',
   })
     .then(async () => {
-      if (isRealApi.value) await clearHistory();
-      list.value = [];
-      ElMessage.success('已清空历史记录');
+      try {
+        await clearHistory();
+        list.value = [];
+        totalCount.value = 0;
+        ElMessage.success('已清空历史记录');
+      } catch {
+        ElMessage.error('清空失败');
+      }
     })
     .catch(() => {});
 }
 
 async function removeItem(item: UIHistory) {
   try {
-    if (isRealApi.value) {
-      await removeHistory(item.contentType, item.contentId);
-    }
+    await removeHistory(item.contentType, item.contentId);
     list.value = list.value.filter((x) => x.id !== item.id);
+    totalCount.value = Math.max(0, totalCount.value - 1);
     ElMessage.success('已删除');
   } catch {
     ElMessage.error('删除失败');
   }
 }
 
-watch(() => auth.isLogin, () => void loadData());
+watch(
+  () => auth.isLogin,
+  () => {
+    pageIndex.value = 1;
+    void loadData();
+  },
+);
+
 onMounted(() => void loadData());
 </script>
 
@@ -118,7 +131,7 @@ onMounted(() => void loadData());
     <div class="head-row">
       <h1 class="page-title">历史记录</h1>
       <button
-        v-if="list.length"
+        v-if="auth.isLogin && list.length"
         type="button"
         class="clear-btn"
         @click="clearAll"
@@ -128,24 +141,46 @@ onMounted(() => void loadData());
       </button>
     </div>
 
-    <div v-if="list.length" class="history-list">
-      <div v-for="item in list" :key="item.id" class="history-row" @click="openItem(item)">
-        <img class="row-cover" :src="item.cover" :alt="item.title" />
-        <div class="row-main">
-          <div class="row-title">{{ item.title }}</div>
-          <div class="row-up">UP：{{ item.up }}</div>
-          <div class="progress-wrap">
-            <div class="progress-track">
-              <div class="progress-bar" :style="{ width: `${item.progress}%` }" />
+    <StateEmpty v-if="!auth.isLogin" description="请登录后查看历史记录" />
+    <StateLoading v-else-if="loading" :rows="3" />
+    <StateError v-else-if="error" message="历史记录加载失败" @retry="loadData" />
+    <StateEmpty v-else-if="!list.length" description="暂无历史浏览记录" />
+
+    <template v-else>
+      <div class="history-list">
+        <div v-for="item in list" :key="item.id" class="history-row" @click="openItem(item)">
+          <div class="row-cover-wrap">
+            <img v-if="item.cover" class="row-cover" :src="item.cover" :alt="item.title" />
+            <div v-else class="row-cover-placeholder">
+              <span>{{ item.contentType === 'video' ? '🎬' : item.contentType === 'blog' ? '📝' : '💬' }}</span>
             </div>
-            <span class="progress-text">{{ item.progress >= 100 ? '看完' : `看到 ${item.progress}%` }}</span>
           </div>
+          <div class="row-main">
+            <div class="row-title" :title="item.title">{{ item.title }}</div>
+            <div class="row-up">UP：{{ item.up }}</div>
+            <div class="progress-wrap">
+              <div class="progress-track">
+                <div class="progress-bar" :style="{ width: `${item.progress}%` }" />
+              </div>
+              <span class="progress-text">
+                {{ item.progress >= 100 ? '已看完' : `看到 ${item.progress}%` }}
+              </span>
+            </div>
+          </div>
+          <span class="row-time">{{ item.watchedAt }}</span>
+          <button type="button" class="row-delete" @click.stop="removeItem(item)">删除</button>
         </div>
-        <span class="row-time">{{ item.watchedAt }}</span>
-        <button type="button" class="row-delete" @click.stop="removeItem(item)">删除</button>
       </div>
-    </div>
-    <div v-else class="history-empty">暂无观看记录</div>
+
+      <div v-if="totalCount > pageSize" class="pagination-wrap">
+        <Pagination
+          :total="totalCount"
+          :page-index="pageIndex"
+          :page-size="pageSize"
+          @change="handlePageChange"
+        />
+      </div>
+    </template>
   </PageContainer>
 </template>
 
@@ -160,6 +195,7 @@ onMounted(() => void loadData());
 .page-title {
   margin: 0;
   font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -174,6 +210,7 @@ onMounted(() => void loadData());
   font-size: 13px;
   color: var(--text-regular);
   cursor: pointer;
+  transition: all 0.15s;
 }
 
 .clear-btn:hover {
@@ -191,21 +228,43 @@ onMounted(() => void loadData());
 .history-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 14px 16px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.history-row:hover {
+  background: var(--bg-card-hover);
 }
 
 .history-row + .history-row {
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
-.row-cover {
+.row-cover-wrap {
   width: 168px;
   height: 104px;
   border-radius: 6px;
-  object-fit: cover;
+  overflow: hidden;
   flex-shrink: 0;
-  cursor: pointer;
+  background: var(--el-fill-color-light);
+}
+
+.row-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.row-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
 }
 
 .row-main {
@@ -220,7 +279,6 @@ onMounted(() => void loadData());
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
 }
 
 .row-title:hover {
@@ -272,24 +330,24 @@ onMounted(() => void loadData());
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.15s;
 }
 
 .row-delete:hover {
   color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
 }
 
-.history-empty {
-  padding: 80px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-secondary);
-  background: var(--bg-card);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+.pagination-wrap {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
 }
 
 @media (max-width: 640px) {
-  .row-cover {
+  .row-cover-wrap {
     width: 120px;
     height: 76px;
   }

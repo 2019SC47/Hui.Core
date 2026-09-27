@@ -9,7 +9,6 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
     {
         var path = context.Request.Path;
         if (!path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWithSegments("/api/v1/admin/workflow", StringComparison.OrdinalIgnoreCase) ||
             IsBootstrapEndpoint(context))
         {
             await next(context);
@@ -60,6 +59,8 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
         if (!HttpMethods.IsGet(context.Request.Method)) return false;
         var path = context.Request.Path.Value ?? string.Empty;
         return path.Equals("/api/v1/admin/system/menus/systems", StringComparison.OrdinalIgnoreCase) ||
+               path.Equals("/api/v1/admin/system/menus/business-systems", StringComparison.OrdinalIgnoreCase) ||
+               path.Equals("/api/v1/admin/system/menus/my-business-systems", StringComparison.OrdinalIgnoreCase) ||
                path.Equals("/api/v1/admin/system/menus/my-tree", StringComparison.OrdinalIgnoreCase) ||
                path.Equals("/api/v1/admin/system/menus/my-permissions", StringComparison.OrdinalIgnoreCase);
     }

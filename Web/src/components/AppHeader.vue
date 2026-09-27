@@ -4,34 +4,46 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
   Aim,
+  ArrowRight,
   BellFilled,
-  Brush,
   ChatDotRound,
   Clock,
   Download,
   EditPen,
   Film,
   FolderOpened,
+  Headset,
   House,
   Medal,
+  Moon,
   Reading,
   Search,
   Star,
   Sunny,
+  SwitchButton,
   Ticket,
   Trophy,
   Upload,
   User,
+  UserFilled,
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
 
 import FavPanel from '@/components/FavPanel.vue';
+import MessagePanel from '@/components/MessagePanel.vue';
+import DynamicPanel from '@/components/DynamicPanel.vue';
+import HistoryPanel from '@/components/HistoryPanel.vue';
 import LoginDialog from '@/components/LoginDialog.vue';
-import { getHotSearch } from '@/api/modules/search';
+import {
+  clearSearchHistory,
+  getHotSearch,
+  getSearchHistory,
+  getSearchSuggestions,
+} from '@/api/modules/search';
 import { getReceivedRequests } from '@/api/modules/social';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
-import { THEME_PRESET_COLORS } from '@/utils/theme';
+import { DEFAULT_AVATAR } from '@/constants/avatar';
 
 const route = useRoute();
 const router = useRouter();
@@ -41,6 +53,16 @@ const appStore = useAppStore();
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
 const pendingRequests = ref(0);
+
+// 首页顶部透明悬浮与滚动吸顶联动
+const isHome = computed(() => route.path === '/' || route.name === 'home');
+const scrollY = ref(0);
+
+function handleScroll() {
+  scrollY.value = window.scrollY || document.documentElement.scrollTop;
+}
+
+const isTransparent = computed(() => isHome.value && scrollY.value < 70);
 
 async function loadPendingRequests() {
   if (!auth.isLogin) {
@@ -57,7 +79,6 @@ async function loadPendingRequests() {
 
 watch([() => auth.isLogin, () => route.fullPath], () => void loadPendingRequests(), { immediate: true });
 
-const isFloating = computed(() => route.name === 'home');
 
 watch(
   () => route.query.kw,
@@ -67,14 +88,12 @@ watch(
 );
 
 const navItems = [
-  { name: '首页', icon: House },
-  { name: '番剧', icon: Film },
-  { name: '直播', icon: VideoCameraFilled },
-  { name: '游戏中心', icon: Aim },
-  { name: '会员购', icon: Ticket },
-  { name: '漫画', icon: Reading },
-  { name: '赛事', icon: Trophy },
-  { name: '下载客户端', icon: Download },
+  { name: '首页', icon: House, to: '/' },
+  { name: '动态', icon: Sunny, to: '/dynamic' },
+  { name: '视频', icon: VideoCameraFilled, to: '/video' },
+  { name: '论坛', icon: Reading, to: '/forum' },
+  { name: '博客', icon: EditPen, to: '/blog' },
+  { name: '播客', icon: Headset, to: '/podcast' },
 ];
 
 interface QuickEntry {
@@ -84,13 +103,10 @@ interface QuickEntry {
 }
 
 const quickEntries: QuickEntry[] = [
-  { name: '大会员', icon: Medal, to: '/vip' },
-  { name: '消息', icon: BellFilled, to: '/message' },
+  { name: '通知', icon: BellFilled, to: '/message' },
   { name: '聊天', icon: ChatDotRound, to: '/chat' },
-  { name: '好友', icon: User, to: '/friends' },
-  { name: '网盘', icon: FolderOpened, to: '/disk' },
   { name: '动态', icon: Sunny, to: '/dynamic' },
-  { name: '收藏', icon: Star },
+  { name: '收藏', icon: Star, to: '/favorites' },
   { name: '历史', icon: Clock, to: '/history' },
   { name: '创作中心', icon: EditPen, to: '/creator' },
 ];
@@ -102,36 +118,159 @@ function requireLogin() {
 
 function goEntry(entry: QuickEntry) {
   if (!entry.to) return;
-  if (!auth.isLogin) {
+  if (!auth.isLogin && entry.to !== '/dynamic') {
     requireLogin();
     return;
   }
   router.push(entry.to);
 }
 
-function handleNav(name: string) {
-  if (name === '首页') {
-    router.push({ name: 'home' });
-    return;
-  }
-  ElMessage.info(`「${name}」为演示入口`);
+function handleNav(item: { name: string; to: string }) {
+  router.push(item.to);
 }
 
+/** 点击投稿按钮直接跳转到博客编辑页（/blog/edit） */
 function handleUpload() {
   if (!auth.isLogin) {
     requireLogin();
     return;
   }
-  ElMessage.info('「投稿」为演示入口');
+  router.push('/blog/edit');
+}
+
+/** 悬浮投稿菜单跳转 */
+function goUploadPath(path: string) {
+  if (!auth.isLogin) {
+    requireLogin();
+    return;
+  }
+  router.push(path);
 }
 
 function goHot() {
   router.push({ name: 'home', query: { cat: 'hot' } });
 }
 
-function doSearch() {
+// ---------------- 搜索框浮层、历史、热搜与联想 ----------------
+const searchContainerRef = ref<HTMLElement | null>(null);
+const searchInputRef = ref<HTMLInputElement | null>(null);
+const searchOpen = ref(false);
+const SEARCH_HISTORY_KEY = 'aster:search-history';
+const searchHistories = ref<string[]>([]);
+
+function loadSearchHistories() {
+  try {
+    const raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        searchHistories.value = parsed.filter(Boolean).slice(0, 15);
+      }
+    }
+  } catch {
+    searchHistories.value = [];
+  }
+}
+
+function saveSearchHistory(kw: string) {
+  const trimmed = kw.trim();
+  if (!trimmed) return;
+  const list = [trimmed, ...searchHistories.value.filter((item) => item !== trimmed)].slice(0, 15);
+  searchHistories.value = list;
+  try {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+async function handleClearHistory() {
+  searchHistories.value = [];
+  try {
+    localStorage.removeItem(SEARCH_HISTORY_KEY);
+  } catch {}
+  if (auth.isLogin) {
+    try {
+      await clearSearchHistory();
+    } catch {}
+  }
+}
+
+interface HotItem {
+  keyword: string;
+  tag?: 'new' | 'hot' | 'chart';
+}
+
+// 通用热搜推荐词
+const defaultHotSearch: HotItem[] = [
+  { keyword: 'Vue 3 + .NET 10 全栈开发', tag: 'new' },
+  { keyword: 'PEMS 社区新动态', tag: 'hot' },
+  { keyword: '数字内容与微前端架构' },
+  { keyword: '二次元看板娘动画实践', tag: 'hot' },
+  { keyword: '高质量播客与音视频分享' },
+  { keyword: '云盘高并发分块上传设计' },
+  { keyword: '论坛实时弹幕与互动' },
+  { keyword: '开源博客系统演进' },
+  { keyword: '暗黑模式与主题配色' },
+  { keyword: '轻量化即时通讯方案' },
+];
+
+const hotSearchList = ref<HotItem[]>([]);
+
+const displayHotSearch = computed<HotItem[]>(() => {
+  if (hotSearchList.value.length > 0) {
+    return hotSearchList.value.slice(0, 10);
+  }
+  return defaultHotSearch;
+});
+
+// 联想词建议
+const searchSuggestions = ref<string[]>([]);
+let suggestTimer: number | undefined;
+
+function handleSearchFocus() {
+  searchOpen.value = true;
+  loadSearchHistories();
+  if (keyword.value.trim()) {
+    handleSearchInput();
+  }
+}
+
+function handleSearchInput() {
   const kw = keyword.value.trim();
-  router.push({ name: 'home', query: kw ? { kw } : {} });
+  if (!kw) {
+    searchSuggestions.value = [];
+    return;
+  }
+  window.clearTimeout(suggestTimer);
+  suggestTimer = window.setTimeout(async () => {
+    try {
+      const list = await getSearchSuggestions(kw, 8);
+      searchSuggestions.value = list;
+    } catch {
+      searchSuggestions.value = [];
+    }
+  }, 200);
+}
+
+function highlightKeyword(text: string, kw: string) {
+  if (!kw) return text;
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(escaped, 'gi'), '<span class="suggest-highlight">$&</span>');
+}
+
+function doSearch(targetKw?: string) {
+  const kw = (typeof targetKw === 'string' ? targetKw : keyword.value).trim();
+  searchOpen.value = false;
+  if (kw) {
+    keyword.value = kw;
+    saveSearchHistory(kw);
+  }
+  router.push({ path: '/search', query: kw ? { kw } : {} });
+}
+
+function handleClickOutside(e: MouseEvent | PointerEvent) {
+  if (searchContainerRef.value && !searchContainerRef.value.contains(e.target as Node)) {
+    searchOpen.value = false;
+  }
 }
 
 async function handleLogout() {
@@ -140,160 +279,471 @@ async function handleLogout() {
   router.push({ name: 'home' });
 }
 
-function handleCommand(command: string) {
-  if (command === 'home-page') {
-    if (auth.userId) {
-      router.push(`/space/${auth.userId}`);
-    } else {
-      ElMessage.warning('用户信息缺失，请重新登录');
-    }
-    return;
-  }
-  if (command === 'friends') {
-    router.push('/friends');
-    return;
-  }
-  if (command === 'favorites') {
-    router.push('/favorites');
-    return;
-  }
-  if (command === 'drafts') {
-    router.push('/creator/drafts');
-    return;
-  }
-  if (command === 'logout') {
-    void handleLogout();
+function openLogin() {
+  loginVisible.value = true;
+}
+
+const userAvatar = computed(() => {
+  return auth.displayAvatar;
+});
+
+function handleAvatarError(e: Event) {
+  (e.target as HTMLImageElement).src = DEFAULT_AVATAR;
+}
+
+function goSpace() {
+  if (auth.userId) {
+    router.push(`/space/${auth.userId}`);
+  } else {
+    ElMessage.warning('用户信息缺失，请重新登录');
   }
 }
+
+watch(
+  () => auth.isLogin,
+  (isLogin) => {
+    if (isLogin) {
+      void auth.fetchUserInfo();
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () => route.query.login,
+  (val) => {
+    if (val !== undefined && val !== null) {
+      loginVisible.value = true;
+    }
+  },
+  { immediate: true },
+);
 
 // 搜索框提示词轮换
 const placeholder = ref('');
 let timer: number | undefined;
 
 onMounted(() => {
-  void getHotSearch(10).then((words) => {
-    const keywords = words.map((item) => item.keyword).filter(Boolean);
-    if (!keywords.length) return;
-    let index = 0;
-    placeholder.value = keywords[0] ?? '';
-    timer = window.setInterval(() => {
-      index = (index + 1) % keywords.length;
-      placeholder.value = keywords[index] ?? '';
-    }, 4000);
-  }).catch(() => {});
+  loadSearchHistories();
+  document.addEventListener('pointerdown', handleClickOutside);
+  window.addEventListener('scroll', handleScroll, { passive: true });
+  handleScroll();
+
+  void getHotSearch(10)
+    .then((words) => {
+      if (words && words.length) {
+        hotSearchList.value = words.map((item, index) => {
+          let tag: 'new' | 'hot' | 'chart' | undefined = undefined;
+          if (index === 0) tag = 'new';
+          else if (index === 1 || index === 6) tag = 'hot';
+          else if (index === 3 || index === 4) tag = 'chart';
+          return { keyword: item.keyword, tag };
+        });
+      }
+      const keywords = (words || []).map((item) => item.keyword).filter(Boolean);
+      if (!keywords.length) {
+        placeholder.value = defaultHotSearch[0]?.keyword ?? '三角洲';
+        return;
+      }
+      let index = 0;
+      placeholder.value = keywords[0] ?? '三角洲';
+      timer = window.setInterval(() => {
+        index = (index + 1) % keywords.length;
+        placeholder.value = keywords[index] ?? '三角洲';
+      }, 4000);
+    })
+    .catch(() => {
+      placeholder.value = defaultHotSearch[0]?.keyword ?? '三角洲';
+    });
 });
 
-onBeforeUnmount(() => window.clearInterval(timer));
+onBeforeUnmount(() => {
+  window.clearInterval(timer);
+  window.clearTimeout(suggestTimer);
+  document.removeEventListener('pointerdown', handleClickOutside);
+  window.removeEventListener('scroll', handleScroll);
+});
 </script>
 
 <template>
-  <header class="app-header" :class="{ 'is-floating': isFloating }">
+  <header class="app-header" :class="{ 'is-transparent': isTransparent }">
     <div class="header-inner">
       <div class="left">
-        <router-link to="/" class="logo">
-          <svg viewBox="0 0 64 48" width="40" height="30">
-            <rect x="2" y="10" width="60" height="36" rx="9" fill="none" stroke="currentColor" stroke-width="4.5" />
-            <line x1="18" y1="3" x2="27" y2="12" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
-            <line x1="46" y1="3" x2="37" y2="12" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
-            <polygon points="26,20 26,36 40,28" fill="currentColor" />
-          </svg>
+        <router-link to="/" class="logo" title="PEMS 综合内容社区">
+          <span class="logo-badge">PEMS</span>
         </router-link>
         <nav class="nav-items">
-          <button
+          <router-link
             v-for="item in navItems"
             :key="item.name"
-            type="button"
+            :to="item.to"
             class="nav-item"
-            :title="item.name"
-            @click="handleNav(item.name)"
+            :class="{ 'is-active': route.path === item.to }"
           >
             <el-icon :size="15"><component :is="item.icon" /></el-icon>
             <span>{{ item.name }}</span>
-          </button>
+          </router-link>
         </nav>
       </div>
 
-      <div class="search-box">
-        <input
-          v-model="keyword"
-          type="text"
-          :placeholder="placeholder"
-          @keyup.enter="doSearch"
-        />
-        <button type="button" class="search-btn" @click="doSearch">
-          <el-icon :size="16" color="#fff"><Search /></el-icon>
-        </button>
+      <!-- 搜索框容器及下拉卡片（对照参考图像素级对齐） -->
+      <div ref="searchContainerRef" class="search-container">
+        <div class="search-box" :class="{ 'is-focused': searchOpen }">
+          <input
+            ref="searchInputRef"
+            v-model="keyword"
+            type="text"
+            :placeholder="placeholder"
+            @focus="handleSearchFocus"
+            @input="handleSearchInput"
+            @keyup.enter="doSearch(keyword)"
+          />
+          <button type="button" class="search-btn" title="搜索" @click="doSearch(keyword)">
+            <el-icon :size="17"><Search /></el-icon>
+          </button>
+        </div>
+
+        <!-- 搜索下拉面板 -->
+        <div v-show="searchOpen" class="search-panel">
+          <!-- 1. 无输入：展示搜索历史 + 热门搜索 -->
+          <template v-if="!keyword.trim()">
+            <!-- 搜索历史 -->
+            <div v-if="searchHistories.length" class="history-section">
+              <div class="section-header">
+                <span class="section-title">搜索历史</span>
+                <button type="button" class="clear-btn" @click="handleClearHistory">清空</button>
+              </div>
+              <div class="history-tags">
+                <div
+                  v-for="(hist, idx) in searchHistories"
+                  :key="idx"
+                  class="history-tag"
+                  :title="hist"
+                  @click="doSearch(hist)"
+                >
+                  <span class="tag-text">{{ hist }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 热门搜索 -->
+            <div class="hot-section">
+              <div class="section-header">
+                <span class="section-title">热门搜索</span>
+              </div>
+              <div class="hot-grid">
+                <div
+                  v-for="(item, index) in displayHotSearch"
+                  :key="index"
+                  class="hot-item"
+                  @click="doSearch(item.keyword)"
+                >
+                  <span class="hot-rank" :class="{ 'top-three': index < 3 }">{{ index + 1 }}</span>
+                  <span class="hot-title" :title="item.keyword">{{ item.keyword }}</span>
+                  <span v-if="item.tag === 'new'" class="hot-badge badge-new">新</span>
+                  <span v-else-if="item.tag === 'hot'" class="hot-badge badge-hot">热</span>
+                  <span v-else-if="item.tag === 'chart'" class="hot-badge badge-chart">
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
+                      <rect x="2" y="9" width="3" height="6" rx="0.5" />
+                      <rect x="6.5" y="4" width="3" height="11" rx="0.5" />
+                      <rect x="11" y="7" width="3" height="8" rx="0.5" />
+                    </svg>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- 2. 有输入：展示实时联想词建议 -->
+          <template v-else>
+            <div class="suggestions-list">
+              <div
+                v-for="(sug, index) in searchSuggestions"
+                :key="index"
+                class="suggestion-item"
+                @click="doSearch(sug)"
+              >
+                <el-icon class="sug-icon"><Search /></el-icon>
+                <span class="sug-text" v-html="highlightKeyword(sug, keyword)"></span>
+              </div>
+              <div v-if="!searchSuggestions.length" class="empty-suggestions" @click="doSearch(keyword)">
+                <el-icon class="sug-icon"><Search /></el-icon>
+                <span>搜索 "<strong>{{ keyword }}</strong>"</span>
+              </div>
+            </div>
+          </template>
+        </div>
       </div>
 
       <div class="right">
-        <nav class="quick-entries">
-          <template v-for="entry in quickEntries" :key="entry.name">
-            <div v-if="entry.name === '收藏'" class="fav-wrap">
-              <button type="button" class="entry-item" :title="entry.name">
-                <el-icon :size="18"><component :is="entry.icon" /></el-icon>
-                <span>{{ entry.name }}</span>
-              </button>
-              <div class="fav-dropdown">
-                <FavPanel />
+        <!-- 登录状态头像浮层（对齐B站设计） / 未登录状态登录按钮 -->
+        <el-popover
+          v-if="auth.isLogin"
+          trigger="hover"
+          placement="bottom"
+          :width="290"
+          :offset="16"
+          :show-arrow="false"
+          :hide-after="180"
+          popper-class="bili-user-card-popover"
+        >
+          <template #reference>
+            <div class="header-avatar-trigger" :title="auth.displayName" @click="goSpace">
+              <img
+                :src="userAvatar"
+                class="header-avatar-img"
+                :alt="auth.displayName"
+                @error="handleAvatarError"
+              />
+              <span v-if="auth.isVip" class="mini-vip-badge" title="大会员">大</span>
+            </div>
+          </template>
+
+          <div class="user-popover-card">
+            <!-- 顶部凸出半截的大头像与大会员标 -->
+            <div class="card-avatar-wrap" @click="goSpace">
+              <img
+                :src="userAvatar"
+                class="card-avatar-img"
+                :alt="auth.displayName"
+                @error="handleAvatarError"
+              />
+              <span v-if="auth.isVip" class="vip-circle-badge" title="大会员">大</span>
+            </div>
+
+            <!-- 用户昵称 -->
+            <div class="card-nickname" :class="{ 'is-vip': auth.isVip }" :title="auth.displayName" @click="goSpace">
+              {{ auth.displayName }}
+            </div>
+
+            <!-- 专属标签徽章（年度超大会员、LV6） -->
+            <div class="card-badges">
+              <span v-if="auth.isVip" class="vip-name-tag">{{ auth.vipType || '年度超大会员' }}</span>
+              <span class="level-tag">LV{{ auth.growthLevel || 1 }}</span>
+            </div>
+
+            <!-- 硬币与 B 币 -->
+            <div class="card-coins">
+              <span class="coin-item">
+                硬币: <strong class="coin-num">{{ auth.coins }}</strong>
+              </span>
+              <span class="coin-item">
+                B币: <strong class="coin-num">{{ auth.bCoins }}</strong>
+              </span>
+            </div>
+
+            <!-- 统计数字（关注 / 粉丝 / 动态） -->
+            <div class="card-stats">
+              <div class="stat-col" @click="router.push('/friends')">
+                <span class="stat-val">{{ auth.followingCount }}</span>
+                <span class="stat-title">关注</span>
+              </div>
+              <div class="stat-col" @click="router.push('/friends')">
+                <span class="stat-val">{{ auth.followerCount }}</span>
+                <span class="stat-title">粉丝</span>
+              </div>
+              <div class="stat-col" @click="router.push('/dynamic')">
+                <span class="stat-val">{{ auth.dynamicCount }}</span>
+                <span class="stat-title">动态</span>
               </div>
             </div>
+
+            <!-- 菜单列表项 -->
+            <div class="card-menu-list">
+              <div class="menu-action-item" @click="goSpace">
+                <el-icon class="action-icon"><User /></el-icon>
+                <span class="action-label">个人空间</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/friends')">
+                <el-icon class="action-icon"><UserFilled /></el-icon>
+                <span class="action-label">我的好友</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/vip')">
+                <el-icon class="action-icon"><Medal /></el-icon>
+                <span class="action-label">会员中心</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/disk')">
+                <el-icon class="action-icon"><FolderOpened /></el-icon>
+                <span class="action-label">我的网盘</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/creator')">
+                <el-icon class="action-icon"><VideoCameraFilled /></el-icon>
+                <span class="action-label">创作中心</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+
+              <div class="card-menu-divider"></div>
+
+              <div class="menu-action-item" @click="appStore.toggleDark()">
+                <el-icon class="action-icon"><Moon v-if="appStore.isDark" /><Sunny v-else /></el-icon>
+                <span class="action-label">主题：{{ appStore.isDark ? '深色' : '浅色' }}</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item logout" @click="handleLogout">
+                <el-icon class="action-icon"><SwitchButton /></el-icon>
+                <span class="action-label">退出登录</span>
+              </div>
+            </div>
+          </div>
+        </el-popover>
+        <button v-else type="button" class="login-btn" @click="openLogin">登录</button>
+
+        <!-- 6大核心快捷入口（消息、动态、收藏、历史配备高保真悬浮浮层） -->
+        <nav class="quick-entries">
+          <template v-for="entry in quickEntries" :key="entry.name">
+            <!-- 1. 消息悬浮浮层 -->
+            <el-popover
+              v-if="entry.name === '消息'"
+              trigger="hover"
+              placement="bottom"
+              :width="140"
+              :offset="12"
+              :show-arrow="false"
+              :hide-after="150"
+              popper-class="bili-entry-popover"
+            >
+              <template #reference>
+                <button type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
+                  <el-icon :size="19"><component :is="entry.icon" /></el-icon>
+                  <span>{{ entry.name }}</span>
+                </button>
+              </template>
+              <MessagePanel />
+            </el-popover>
+
+            <!-- 2. 动态悬浮浮层 -->
+            <el-popover
+              v-else-if="entry.name === '动态'"
+              trigger="hover"
+              placement="bottom"
+              :width="370"
+              :offset="12"
+              :show-arrow="false"
+              :hide-after="150"
+              popper-class="bili-entry-popover"
+            >
+              <template #reference>
+                <button type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
+                  <el-icon :size="19"><component :is="entry.icon" /></el-icon>
+                  <span>{{ entry.name }}</span>
+                </button>
+              </template>
+              <DynamicPanel />
+            </el-popover>
+
+            <!-- 3. 收藏悬浮浮层 -->
+            <el-popover
+              v-else-if="entry.name === '收藏'"
+              trigger="hover"
+              placement="bottom"
+              :width="530"
+              :offset="12"
+              :show-arrow="false"
+              :hide-after="150"
+              popper-class="bili-entry-popover"
+            >
+              <template #reference>
+                <button type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
+                  <el-icon :size="19"><component :is="entry.icon" /></el-icon>
+                  <span>{{ entry.name }}</span>
+                </button>
+              </template>
+              <FavPanel />
+            </el-popover>
+
+            <!-- 4. 历史悬浮浮层 -->
+            <el-popover
+              v-else-if="entry.name === '历史'"
+              trigger="hover"
+              placement="bottom"
+              :width="360"
+              :offset="12"
+              :show-arrow="false"
+              :hide-after="150"
+              popper-class="bili-entry-popover"
+            >
+              <template #reference>
+                <button type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
+                  <el-icon :size="19"><component :is="entry.icon" /></el-icon>
+                  <span>{{ entry.name }}</span>
+                </button>
+              </template>
+              <HistoryPanel />
+            </el-popover>
+
+            <!-- 5. 其他快捷项（大会员、创作中心） -->
             <button v-else type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
-              <el-icon :size="18"><component :is="entry.icon" /></el-icon>
+              <el-icon :size="19"><component :is="entry.icon" /></el-icon>
               <span>{{ entry.name }}</span>
             </button>
           </template>
         </nav>
-        <el-dropdown trigger="click">
-          <button type="button" class="entry-item" title="主题">
-            <el-icon :size="18"><Brush /></el-icon>
-            <span>主题</span>
-          </button>
-          <template #dropdown>
-            <div class="theme-panel">
-              <div class="theme-row">
-                <span>深色模式</span>
-                <el-switch :model-value="appStore.isDark" @change="appStore.toggleDark()" />
+
+        <!-- 最右侧亮粉色投稿大按钮（悬浮弹出快捷通道，点击跳转博客编辑页） -->
+        <el-popover
+          trigger="hover"
+          placement="bottom-end"
+          :width="210"
+          :offset="12"
+          :show-arrow="false"
+          :hide-after="150"
+          popper-class="bili-upload-popover"
+        >
+          <template #reference>
+            <button type="button" class="upload-btn" @click="handleUpload">
+              <el-icon :size="16"><Upload /></el-icon>
+              <span>投稿</span>
+            </button>
+          </template>
+
+          <div class="upload-popover-card">
+            <!-- 1. 专栏投稿 -->
+            <div class="upload-shortcut-item" @click="goUploadPath('/blog/edit')">
+              <div class="shortcut-icon-box">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="12" y1="21" x2="12" y2="16" />
+                  <polyline points="9 18 12 15 15 18" />
+                </svg>
               </div>
-              <div class="theme-colors">
-                <button
-                  v-for="color in THEME_PRESET_COLORS"
-                  :key="color.value"
-                  type="button"
-                  class="color-dot"
-                  :class="{ active: appStore.primary === color.value }"
-                  :style="{ background: color.value }"
-                  :title="color.name"
-                  @click="appStore.setPrimary(color.value)"
-                />
-              </div>
+              <span class="shortcut-label">专栏投稿</span>
             </div>
-          </template>
-        </el-dropdown>
-        <button type="button" class="upload-btn" @click="handleUpload">
-          <el-icon :size="15"><Upload /></el-icon>
-          <span>投稿</span>
-        </button>
-        <el-dropdown v-if="auth.isLogin" trigger="click" @command="handleCommand">
-          <div class="avatar" :title="auth.account">
-            {{ auth.account.slice(0, 1).toUpperCase() }}
+
+            <!-- 2. 视频投稿 -->
+            <div class="upload-shortcut-item" @click="goUploadPath('/creator')">
+              <div class="shortcut-icon-box">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="15" rx="3" />
+                  <polygon points="10 8 16 11.5 10 15" fill="currentColor" stroke="none" />
+                  <line x1="12" y1="21" x2="12" y2="16" />
+                  <polyline points="9 18 12 15 15 18" />
+                </svg>
+              </div>
+              <span class="shortcut-label">视频投稿</span>
+            </div>
+
+            <!-- 3. 投稿管理 -->
+            <div class="upload-shortcut-item" @click="goUploadPath('/creator/drafts')">
+              <div class="shortcut-icon-box">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="15" rx="3" />
+                  <circle cx="12" cy="11.5" r="2.5" />
+                  <line x1="12" y1="7" x2="12" y2="8.5" />
+                  <line x1="12" y1="14.5" x2="12" y2="16" />
+                  <line x1="7.5" y1="11.5" x2="9" y2="11.5" />
+                  <line x1="15" y1="11.5" x2="16.5" y2="11.5" />
+                </svg>
+              </div>
+              <span class="shortcut-label">投稿管理</span>
+            </div>
           </div>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item disabled>{{ auth.account }}</el-dropdown-item>
-              <el-dropdown-item command="friends">
-                <span class="menu-text">
-                  好友
-                  <em v-if="pendingRequests" class="menu-count">{{ pendingRequests }}</em>
-                </span>
-              </el-dropdown-item>
-              <el-dropdown-item command="home-page">我的主页</el-dropdown-item>
-              <el-dropdown-item command="favorites">我的收藏</el-dropdown-item>
-              <el-dropdown-item command="drafts">草稿箱</el-dropdown-item>
-              <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <button v-else type="button" class="login-btn" @click="loginVisible = true">登录</button>
+        </el-popover>
       </div>
     </div>
     <LoginDialog v-model="loginVisible" />
@@ -311,37 +761,88 @@ onBeforeUnmount(() => window.clearInterval(timer));
   background: var(--bg-card);
   color: var(--text-primary);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  transition: background 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              color 0.3s ease;
 }
 
-.app-header.is-floating {
-  position: absolute;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0));
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+/* 首页顶部透明悬浮模式（文字图标带微阴影，搜索框高通透，滚动向下平滑过渡为毛玻璃吸顶） */
+.app-header.is-transparent {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.16) 65%, transparent 100%);
+  color: #ffffff;
   box-shadow: none;
 }
 
-.is-floating :deep(.el-icon) {
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+.app-header.is-transparent .logo-badge {
+  background: #ffffff;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: #ffffff;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
 }
+
+.app-header.is-transparent .nav-item {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.app-header.is-transparent .nav-item:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.app-header.is-transparent .nav-item.is-active {
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.app-header.is-transparent .search-box {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.app-header.is-transparent .search-box.is-focused {
+  background: #ffffff;
+  border-color: #00aeec;
+  box-shadow: 0 0 0 1px #00aeec;
+}
+
+.app-header.is-transparent .entry-item {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.app-header.is-transparent .entry-item:hover {
+  opacity: 0.88;
+}
+
+.app-header.is-transparent .login-btn {
+  background: #00aeec;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 8px rgba(0, 174, 236, 0.35);
+}
+
+.app-header.is-transparent .upload-btn {
+  box-shadow: 0 2px 10px rgba(251, 114, 153, 0.45);
+}
+
 
 .header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   width: 100%;
-  max-width: 1500px;
   height: 100%;
-  margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 24px;
   box-sizing: border-box;
+  gap: 16px;
 }
 
 .left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -349,9 +850,23 @@ onBeforeUnmount(() => window.clearInterval(timer));
 .logo {
   display: flex;
   align-items: center;
+  text-decoration: none;
   color: inherit;
   flex-shrink: 0;
+  margin-right: 8px;
 }
+
+.logo-badge {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  background: linear-gradient(135deg, #00aeec 0%, #0077fa 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+}
+
 
 .nav-items {
   display: flex;
@@ -363,7 +878,7 @@ onBeforeUnmount(() => window.clearInterval(timer));
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 6px 9px;
   border: none;
   background: transparent;
   border-radius: 6px;
@@ -371,45 +886,309 @@ onBeforeUnmount(() => window.clearInterval(timer));
   color: inherit;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease;
 }
 
 .nav-item:hover {
   background: var(--hover-mask);
 }
 
-.is-floating .nav-item:hover {
-  background: rgba(255, 255, 255, 0.18);
+
+.search-container {
+  position: relative;
+  flex: 1 1 360px;
+  max-width: 640px;
+  min-width: 200px;
+  margin: 0 24px;
 }
 
 .search-box {
   display: flex;
   align-items: center;
-  flex: 1 1 200px;
-  min-width: 150px;
-  max-width: 440px;
+  width: 100%;
   height: 40px;
-  margin: 0 8px;
-  padding: 0 4px 0 0;
-  background: var(--bg-card);
-  border: 1px solid var(--el-border-color);
+  padding: 0 6px 0 16px;
+  background: #f1f2f3;
+  border: 1px solid transparent;
   border-radius: 8px;
   text-shadow: none;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
 }
 
-.is-floating .search-box {
-  border-color: transparent;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+.search-box.is-focused {
+  background: #ffffff;
+  border-color: #00aeec;
+  box-shadow: 0 0 0 1px #00aeec;
+}
+
+
+/* 搜索下拉面板（对照参考图像素级对齐） */
+.search-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  padding: 16px 18px 14px;
+  z-index: 200;
+  color: #18191c;
+  text-shadow: none;
+  animation: panelSlideDown 0.15s ease-out;
+}
+
+@keyframes panelSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #18191c;
+  line-height: 1.2;
+}
+
+.clear-btn {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: #9499a0;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.clear-btn:hover {
+  color: #00aeec;
+}
+
+/* 历史药丸标签流式换行 */
+.history-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 16px;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+.history-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  background: #f6f7f8;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #18191c;
+  cursor: pointer;
+  max-width: 140px;
+  box-sizing: border-box;
+  transition: background 0.15s, color 0.15s;
+}
+
+.history-tag:hover {
+  background: #e3e5e7;
+  color: #00aeec;
+}
+
+.tag-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 热搜双列 */
+.hot-section {
+  margin-top: 4px;
+}
+
+.hot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+.hot-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.hot-item:hover {
+  background: #f6f7f8;
+}
+
+.hot-item:hover .hot-title {
+  color: #00aeec;
+}
+
+.hot-rank {
+  font-size: 13px;
+  font-weight: 500;
+  color: #9499a0;
+  min-width: 16px;
+  text-align: center;
+}
+
+.hot-rank.top-three {
+  font-weight: 700;
+  color: #18191c;
+}
+
+.hot-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: #18191c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.hot-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 10px;
+  font-weight: 500;
+  border-radius: 2px;
+  color: #ffffff;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.badge-new {
+  background: #ff7f24;
+}
+
+.badge-hot {
+  background: #ff4d4f;
+}
+
+.badge-chart {
+  background: #e54d80;
+  padding: 0 2px;
+}
+
+/* 联想词列表 */
+.suggestions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.suggestion-item,
+.empty-suggestions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #18191c;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.suggestion-item:hover,
+.empty-suggestions:hover {
+  background: #f6f7f8;
+  color: #00aeec;
+}
+
+.sug-icon {
+  font-size: 14px;
+  color: #9499a0;
+}
+
+:deep(.suggest-highlight) {
+  color: #f25d8e;
+  font-weight: 600;
+}
+
+/* 投稿快捷菜单卡片（对照参考图，精致紧凑） */
+.upload-popover-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 6px 4px 4px;
+  background: #ffffff;
+}
+
+.upload-shortcut-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #18191c;
+  transition: all 0.15s ease;
+}
+
+.upload-shortcut-item:hover {
+  background: #f6f7f8;
+  color: #fb7299;
+}
+
+.shortcut-icon-box {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #61666d;
+  transition: color 0.15s, transform 0.15s;
+}
+
+.upload-shortcut-item:hover .shortcut-icon-box {
+  color: #fb7299;
+  transform: translateY(-1px);
+}
+
+.shortcut-label {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .search-box input {
   flex: 1;
   min-width: 0;
   height: 100%;
-  padding: 0 14px;
+  padding: 0;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--el-text-color-primary);
 }
 
@@ -421,39 +1200,41 @@ onBeforeUnmount(() => window.clearInterval(timer));
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 50%;
-  background: var(--el-color-primary);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-text-color-regular);
   cursor: pointer;
   flex-shrink: 0;
+  transition: all 0.15s ease;
 }
 
 .search-btn:hover {
-  background: var(--el-color-primary-dark-2);
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--el-color-primary);
 }
 
 .right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-shrink: 0;
-  margin-left: auto;
 }
 
 .quick-entries {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .entry-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 5px 9px;
+  gap: 2px;
+  padding: 4px 8px;
   border: none;
   background: transparent;
   border-radius: 6px;
@@ -461,15 +1242,13 @@ onBeforeUnmount(() => window.clearInterval(timer));
   color: inherit;
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease;
 }
 
 .entry-item:hover {
   background: var(--hover-mask);
 }
 
-.is-floating .entry-item:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
 
 .fav-wrap {
   position: relative;
@@ -509,152 +1288,426 @@ onBeforeUnmount(() => window.clearInterval(timer));
   text-align: center;
 }
 
-.theme-panel {
-  width: 190px;
-  padding: 12px 14px;
-}
-
-.theme-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.theme-colors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.color-dot {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.color-dot.active {
-  border-color: var(--text-primary);
-  box-shadow: inset 0 0 0 2px var(--bg-card);
-}
-
 .upload-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 8px 16px;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 16px;
   border: none;
-  border-radius: 999px;
-  background: var(--el-color-primary);
+  border-radius: 8px;
+  background: #fb7299;
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
 }
 
 .upload-btn:hover {
-  background: var(--el-color-primary-dark-2);
+  background: #e26189;
 }
 
 .login-btn {
-  padding: 7px 22px;
-  border: 1px solid var(--el-color-primary);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--el-color-primary);
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid #00aeec;
+  border-radius: 8px;
+  background: #00aeec;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
 }
 
 .login-btn:hover {
-  background: var(--el-color-primary-light-9);
+  background: #009cd6;
+  border-color: #009cd6;
 }
 
-.is-floating .login-btn {
-  border-color: transparent;
-  background: #fff;
-}
-
-.is-floating .login-btn:hover {
-  background: var(--el-color-primary-light-9);
-}
-
-.avatar {
+.header-avatar-trigger {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: var(--el-color-primary);
-  border: 2px solid rgba(0, 0, 0, 0.1);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
   cursor: pointer;
-  text-shadow: none;
+  position: relative;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  flex-shrink: 0;
 }
 
-.is-floating .avatar {
-  border-color: rgba(255, 255, 255, 0.9);
+.header-avatar-trigger:hover {
+  transform: scale(1.12);
 }
 
-@media (max-width: 1600px) {
-  .header-inner {
-    padding: 0 12px;
-    gap: 8px;
-  }
-
-  .quick-entries .entry-item span {
-    display: none;
-  }
-
-  .quick-entries .entry-item {
-    padding: 6px 7px;
-  }
+.header-avatar-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  background-color: #f1f2f3;
 }
 
-@media (max-width: 1440px) {
+
+.mini-vip-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fb7299;
+  border: 1.5px solid #fff;
+  color: #fff;
+  font-size: 8px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+/* B站个人中心卡片详情（对齐参考截图） */
+.user-popover-card {
+  position: relative;
+  padding: 46px 18px 16px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 18px;
+  width: 290px;
+  text-align: center;
+}
+
+.card-avatar-wrap {
+  position: absolute;
+  top: -38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 10;
+  transition: transform 0.2s ease;
+}
+
+.card-avatar-wrap:hover {
+  transform: translateX(-50%) scale(1.05);
+}
+
+.card-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+  box-sizing: border-box;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.vip-circle-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fb7299;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  user-select: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.card-nickname {
+  font-size: 18px;
+  font-weight: 600;
+  color: #18191c;
+  margin: 0 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.card-nickname:hover {
+  color: #00aeec;
+}
+
+.card-nickname.is-vip {
+  color: #fb7299;
+}
+
+.card-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.vip-name-tag {
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fb7299;
+  background: #fdf1f4;
+  border: 1px solid #ffcad7;
+  border-radius: 3px;
+}
+
+.level-tag {
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  background: #ff6699;
+  border-radius: 2px;
+  font-style: italic;
+  letter-spacing: 0.5px;
+}
+
+.card-coins {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font-size: 12px;
+  color: #9499a0;
+  margin-bottom: 14px;
+}
+
+.coin-num {
+  color: #18191c;
+  font-weight: 600;
+  margin-left: 3px;
+}
+
+.card-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  margin-bottom: 14px;
+  padding: 0 8px;
+}
+
+.stat-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.stat-col:hover .stat-val,
+.stat-col:hover .stat-title {
+  color: #00aeec;
+}
+
+.stat-val {
+  font-size: 16px;
+  font-weight: 600;
+  color: #18191c;
+}
+
+.stat-title {
+  font-size: 12px;
+  color: #9499a0;
+}
+
+.vip-promo-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: linear-gradient(135deg, #fdf1f4 0%, #f6effc 100%);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 0.2s;
+}
+
+.vip-promo-box:hover {
+  opacity: 0.92;
+}
+
+.promo-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fb7299;
+  line-height: 1.2;
+}
+
+.promo-sub {
+  font-size: 11px;
+  color: #61666d;
+  margin-top: 3px;
+}
+
+.promo-btn {
+  border: none;
+  background: #ffffff;
+  color: #fb7299;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(251, 114, 153, 0.2);
+  white-space: nowrap;
+}
+
+.card-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.menu-action-item {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #18191c;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.menu-action-item:hover {
+  background-color: #f6f7f8;
+  color: #00aeec;
+}
+
+.menu-action-item:hover .action-icon,
+.menu-action-item:hover .action-arrow {
+  color: #00aeec;
+}
+
+.menu-action-item.logout:hover {
+  color: #f56c6c;
+  background-color: #fff1f0;
+}
+
+.menu-action-item.logout:hover .action-icon {
+  color: #f56c6c;
+}
+
+.action-icon {
+  font-size: 16px;
+  margin-right: 12px;
+  color: #61666d;
+  transition: color 0.15s;
+}
+
+.action-label {
+  flex: 1;
+}
+
+.action-arrow {
+  font-size: 13px;
+  color: #c9ccd0;
+  transition: color 0.15s;
+}
+
+.card-menu-divider {
+  height: 1px;
+  background-color: #f1f2f3;
+  margin: 6px 4px;
+}
+
+@media (max-width: 1400px) {
   .nav-items .nav-item:nth-child(n+5) {
-    display: none;
-  }
-
-  /* 紧凑隐藏低频入口 */
-  .quick-entries .entry-item:nth-child(1),
-  .quick-entries .entry-item:nth-child(3),
-  .quick-entries .entry-item:nth-child(4),
-  .quick-entries .entry-item:nth-child(5) {
     display: none;
   }
 }
 
 @media (max-width: 1200px) {
+  .quick-entries .entry-item span {
+    display: none;
+  }
+  .quick-entries .entry-item {
+    padding: 6px;
+  }
   .nav-items .nav-item span {
     display: none;
   }
-
-  .nav-items .nav-item:nth-child(n+4) {
-    display: none;
-  }
-
-  .upload-btn span {
-    display: none;
-  }
-
-  .upload-btn {
-    padding: 8px 10px;
-  }
 }
 
-@media (max-width: 960px) {
-  .nav-items,
-  .quick-entries {
+@media (max-width: 900px) {
+  .nav-items {
     display: none;
+  }
+  .search-box {
+    margin: 0 8px;
   }
 }
 </style>
+
+<style>
+/* B站个人中心卡片浮层整体定制（无多余边框、大圆角、溢出头像可见） */
+.el-popover.bili-user-card-popover {
+  padding: 0 !important;
+  border-radius: 18px !important;
+  border: none !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16) !important;
+  overflow: visible !important;
+  background: #ffffff !important;
+}
+
+.el-popover.bili-user-card-popover .el-popover__title {
+  display: none !important;
+}
+
+/* 消息、动态、收藏、历史等快捷项弹出浮层定制 */
+.el-popover.bili-entry-popover {
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: none !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.14) !important;
+  overflow: visible !important;
+  background: #ffffff !important;
+}
+
+.el-popover.bili-entry-popover .el-popover__title {
+  display: none !important;
+}
+
+/* 投稿悬浮卡片定制 */
+.el-popover.bili-upload-popover {
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: none !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.14) !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+}
+
+.el-popover.bili-upload-popover .el-popover__title {
+  display: none !important;
+}
+</style>
+

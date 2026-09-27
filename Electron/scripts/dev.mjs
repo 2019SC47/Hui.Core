@@ -13,7 +13,7 @@ import { createServer } from 'vite';
 const require = createRequire(import.meta.url);
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-function buildMain(): void {
+function buildMain() {
   const tsc = require.resolve('typescript/bin/tsc');
   const result = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.electron.json'], {
     cwd: projectRoot,
@@ -24,7 +24,7 @@ function buildMain(): void {
   }
 }
 
-async function main(): Promise<void> {
+async function main() {
   buildMain();
 
   const server = await createServer({ configFile: path.join(projectRoot, 'vite.config.ts') });
@@ -34,8 +34,8 @@ async function main(): Promise<void> {
   const devServerUrl = `http://localhost:${port}`;
   server.printUrls();
 
-  const electronPath = require('electron') as unknown as string;
-  let electron: ReturnType<typeof spawn> | null = null;
+  const electronPath = require('electron');
+  let electron = null;
   let restarting = false;
 
   const startElectron = () => {
@@ -63,8 +63,8 @@ async function main(): Promise<void> {
     });
   };
 
-  const debounce = (fn: () => void) => {
-    let timer = null as NodeJS.Timeout | null;
+  const debounce = (fn) => {
+    let timer = null;
     return () => {
       if (timer) {
         clearTimeout(timer);
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
       console.log('[dev] 主进程已重新编译，重启 Electron');
       restart();
     } catch (error) {
-      console.error('[dev] 重新编译失败：', (error as Error).message);
+      console.error('[dev] 重新编译失败：', error instanceof Error ? error.message : error);
     }
   });
 

@@ -5,11 +5,12 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, EditPen } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import { getDraftCounts, getDrafts } from '@/api/modules/activity';
 import { deletePost as deleteBlog } from '@/api/modules/blog';
 import { deleteVideo } from '@/api/modules/video';
-import { drafts as mockDrafts } from '@/mock/creator';
-import { makeCover } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
 import type { UserDraftDto } from '@/types/activity';
 
@@ -22,9 +23,8 @@ interface UIDraft {
   contentId: string;
   title: string;
   summary: string;
-  cover: string;
+  cover: string | null;
   status: string;
-  reason?: string;
   updatedAt: string;
 }
 
@@ -44,9 +44,10 @@ const typeLabel: Record<string, string> = {
 
 const list = ref<UIDraft[]>([]);
 const counts = ref<Record<string, number>>({});
+const totalDraftCount = ref(0);
 const activeType = ref('all');
-const isRealApi = ref(false);
 const loading = ref(false);
+const error = ref(false);
 
 const filtered = computed(() => {
   if (activeType.value === 'all') return list.value;
@@ -54,79 +55,73 @@ const filtered = computed(() => {
 });
 
 function countOf(key: string) {
-  if (isRealApi.value && counts.value[key] !== undefined) {
+  if (key === 'all') {
+    return totalDraftCount.value || list.value.length;
+  }
+  if (counts.value[key] !== undefined) {
     return counts.value[key];
   }
-  return key === 'all' ? list.value.length : list.value.filter((d) => d.type === key).length;
-}
-
-function initMock() {
-  isRealApi.value = false;
-  list.value = mockDrafts.map((d) => ({
-    id: String(d.id),
-    type: d.type,
-    contentId: String(d.id),
-    title: d.title,
-    summary: d.summary,
-    cover: d.cover,
-    status: d.status,
-    reason: d.reason,
-    updatedAt: d.updatedAt,
-  }));
+  return list.value.filter((d) => d.type === key).length;
 }
 
 async function loadData() {
   if (!auth.isLogin) {
-    initMock();
+    list.value = [];
     return;
   }
 
   loading.value = true;
+  error.value = false;
   try {
     const res = await getDrafts({
       contentType: activeType.value === 'all' ? undefined : activeType.value,
       pageIndex: 1,
       pageSize: 50,
     });
-    isRealApi.value = true;
-    list.value = res.items.map((x: UserDraftDto) => ({
+    list.value = (res.items || []).map((x: UserDraftDto) => ({
       id: `${x.contentType}-${x.contentId}`,
       type: x.contentType,
       contentId: x.contentId,
-      title: x.title,
+      title: x.title || '无标题草稿',
       summary: x.summary || '暂无摘要',
-      cover: x.cover || makeCover(50),
-      status: '未提交',
-      updatedAt: x.updatedAt ? new Date(x.updatedAt).toLocaleDateString() : '最近',
+      cover: x.cover || null,
+      status: '草稿',
+      updatedAt: x.updatedAt ? x.updatedAt.slice(0, 10) : '最近',
     }));
 
     try {
-      const countRes = await getDraftCounts();
-      counts.value = {
-        all: countRes.totalCount,
-        ...countRes.byType,
-      };
+      const c = await getDraftCounts();
+      counts.value = c?.byType || {};
+      totalDraftCount.value = c?.totalCount || 0;
     } catch {
       /* ignore counts error */
     }
   } catch {
-    initMock();
+    list.value = [];
+    error.value = true;
   } finally {
     loading.value = false;
   }
 }
 
-function continueEdit(item: UIDraft) {
-  if (item.type === 'blog') {
-    router.push(`/blog/edit/${item.contentId}`);
-    return;
-  }
-  ElMessage.info(`${typeLabel[item.type] || item.type}草稿编辑器待接入`);
+function handleTabClick(key: string) {
+  activeType.value = key;
+  void loadData();
 }
 
-async function removeDraft(item: UIDraft) {
+function continueEdit(draft: UIDraft) {
+  if (draft.type === 'blog') {
+    router.push(`/blog/edit/${draft.contentId}`);
+  } else if (draft.type === 'video') {
+    router.push('/creator');
+  } else {
+    router.push('/dynamic');
+  }
+}
+
+async function removeDraft(draft: UIDraft) {
   try {
-    await ElMessageBox.confirm(`删除「${item.title}」后不可恢复，确定删除吗？`, '提示', {
+    await ElMessageBox.confirm(`确定删除草稿「${draft.title}」吗？`, '删除草稿', {
       confirmButtonText: '删除',
       cancelButtonText: '取消',
       type: 'warning',
@@ -135,215 +130,241 @@ async function removeDraft(item: UIDraft) {
     return;
   }
 
-  if (isRealApi.value) {
-    try {
-      if (item.type === 'blog') {
-        await deleteBlog(item.contentId);
-      } else if (item.type === 'video') {
-        await deleteVideo(item.contentId);
-      }
-      ElMessage.success('草稿已删除');
-      await loadData();
-    } catch {
-      ElMessage.error('删除失败');
+  try {
+    if (draft.type === 'blog') {
+      await deleteBlog(draft.contentId);
+    } else if (draft.type === 'video') {
+      await deleteVideo(draft.contentId);
     }
-    return;
+    list.value = list.value.filter((d) => d.id !== draft.id);
+    ElMessage.success('草稿已删除');
+  } catch {
+    ElMessage.error('删除失败');
   }
-
-  list.value = list.value.filter((d) => d.id !== item.id);
-  ElMessage.success('草稿已删除');
 }
 
-watch(activeType, () => {
-  if (isRealApi.value) {
-    void loadData();
-  }
-});
+watch(
+  () => auth.isLogin,
+  () => void loadData(),
+);
 
-onMounted(() => {
-  void loadData();
-});
+onMounted(() => void loadData());
 </script>
 
 <template>
   <PageContainer>
-    <div class="head-row">
-      <h1 class="page-title">草稿箱</h1>
-      <span class="head-sub">共 {{ list.length }} 份草稿（当前为演示数据）</span>
+    <div class="drafts-head">
+      <div class="head-left">
+        <h1 class="page-title">草稿箱</h1>
+        <span class="page-sub">管理未发布的视频、博客与动态内容</span>
+      </div>
+      <router-link to="/creator" class="creator-link">返回创作中心</router-link>
     </div>
 
-    <div class="type-bar">
-      <button
-        v-for="tab in typeTabs"
-        :key="tab.key"
-        type="button"
-        class="type-chip"
-        :class="{ active: activeType === tab.key }"
-        @click="activeType = tab.key"
-      >
-        {{ tab.label }}
-        <em class="chip-count">{{ countOf(tab.key) }}</em>
-      </button>
-    </div>
+    <StateEmpty v-if="!auth.isLogin" description="请登录后查看草稿箱" />
 
-    <div v-if="filtered.length" class="draft-grid">
-      <div v-for="item in filtered" :key="item.id" class="draft-card">
-        <div class="cover-wrap">
-          <img class="draft-cover" :src="item.cover" :alt="item.title" />
-          <span class="type-tag" :class="item.type">{{ typeLabel[item.type] }}</span>
-        </div>
-        <div class="draft-body">
-          <div class="draft-title">{{ item.title }}</div>
-          <div class="draft-summary">{{ item.summary }}</div>
-          <div class="draft-status">
-            <span class="status-pill" :class="item.status === '已退回' ? 'rejected' : 'pending'">{{ item.status }}</span>
-            <span v-if="item.reason" class="draft-reason">原因：{{ item.reason }}</span>
+    <template v-else>
+      <div class="type-tabs">
+        <button
+          v-for="tab in typeTabs"
+          :key="tab.key"
+          type="button"
+          class="tab-btn"
+          :class="{ active: activeType === tab.key }"
+          @click="handleTabClick(tab.key)"
+        >
+          <span>{{ tab.label }}</span>
+          <span class="tab-count">{{ countOf(tab.key) }}</span>
+        </button>
+      </div>
+
+      <StateLoading v-if="loading" :rows="3" />
+      <StateError v-else-if="error" message="草稿加载失败" @retry="loadData" />
+      <StateEmpty v-else-if="!filtered.length" description="草稿箱是空的，快去创作吧" />
+
+      <div v-else class="draft-list">
+        <div v-for="draft in filtered" :key="draft.id" class="draft-card">
+          <div class="draft-cover-box">
+            <img v-if="draft.cover" class="draft-cover" :src="draft.cover" :alt="draft.title" />
+            <div v-else class="draft-placeholder">
+              <span>{{ draft.type === 'video' ? '🎬' : draft.type === 'blog' ? '📝' : '💬' }}</span>
+            </div>
           </div>
-          <div class="draft-foot">
-            <span class="draft-time">编辑于 {{ item.updatedAt }}</span>
-            <div class="draft-actions">
-              <button type="button" class="act-btn" @click="continueEdit(item)">
-                <el-icon :size="13"><EditPen /></el-icon>
-                <span>继续编辑</span>
-              </button>
-              <button type="button" class="act-btn danger" @click="removeDraft(item)">
-                <el-icon :size="13"><Delete /></el-icon>
-                <span>删除</span>
-              </button>
+          <div class="draft-main">
+            <div class="draft-head">
+              <span class="type-tag">{{ typeLabel[draft.type] || draft.type }}</span>
+              <h2 class="draft-title" :title="draft.title">{{ draft.title }}</h2>
+            </div>
+            <p class="draft-summary">{{ draft.summary }}</p>
+            <div class="draft-footer">
+              <span class="draft-time">最后保存于 {{ draft.updatedAt }}</span>
+              <div class="draft-actions">
+                <button type="button" class="act-btn edit" @click="continueEdit(draft)">
+                  <el-icon :size="13"><EditPen /></el-icon>
+                  <span>继续编辑</span>
+                </button>
+                <button type="button" class="act-btn danger" @click="removeDraft(draft)">
+                  <el-icon :size="13"><Delete /></el-icon>
+                  <span>删除</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-    <div v-else class="draft-empty">暂无草稿</div>
+    </template>
   </PageContainer>
 </template>
 
 <style scoped>
-.head-row {
+.drafts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.head-left {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 12px;
 }
 
 .page-title {
   margin: 0;
   font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
-.head-sub {
+.page-sub {
   font-size: 13px;
   color: var(--text-secondary);
 }
 
-.type-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+.creator-link {
+  font-size: 13px;
+  color: var(--el-color-primary);
+  text-decoration: none;
 }
 
-.type-chip {
-  display: inline-flex;
+.creator-link:hover {
+  text-decoration: underline;
+}
+
+.type-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding-bottom: 12px;
+}
+
+.tab-btn {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 14px;
-  border: 1px solid var(--el-border-color-lighter);
+  gap: 6px;
+  padding: 6px 16px;
+  border: 1px solid var(--el-border-color);
   border-radius: 999px;
   background: var(--bg-card);
-  color: var(--text-regular);
+  color: var(--text-secondary);
   font-size: 13px;
   cursor: pointer;
+  transition: all 0.15s;
 }
 
-.type-chip:hover {
-  border-color: var(--el-color-primary-light-3);
+.tab-btn:hover {
   color: var(--el-color-primary);
-}
-
-.type-chip.active {
   border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  font-weight: 600;
 }
 
-.chip-count {
-  font-size: 12px;
-  font-style: normal;
-  color: var(--text-secondary);
+.tab-btn.active {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  color: #fff;
 }
 
-.type-chip.active .chip-count {
-  color: var(--el-color-primary);
+.tab-count {
+  font-size: 11px;
+  opacity: 0.85;
 }
 
-.draft-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px;
+.draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .draft-card {
   display: flex;
-  flex-direction: column;
+  gap: 18px;
+  padding: 16px 20px;
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  overflow: hidden;
+  border-radius: 12px;
 }
 
-.cover-wrap {
-  position: relative;
+.draft-cover-box {
+  width: 150px;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--el-fill-color-light);
 }
 
 .draft-cover {
-  display: block;
   width: 100%;
-  aspect-ratio: 16 / 7;
+  height: 100%;
   object-fit: cover;
 }
 
-.type-tag {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  padding: 2px 9px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  font-size: 12px;
+.draft-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
 }
 
-.type-tag.blog {
-  background: rgba(35, 173, 229, 0.85);
-}
-
-.type-tag.dynamic {
-  background: rgba(160, 109, 242, 0.85);
-}
-
-.draft-body {
+.draft-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  padding: 14px 16px 16px;
+  justify-content: space-between;
+}
+
+.draft-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.type-tag {
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
 }
 
 .draft-title {
-  font-size: 15px;
+  margin: 0;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .draft-summary {
-  margin-top: 6px;
+  margin: 8px 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary);
@@ -353,42 +374,11 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.draft-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.status-pill {
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-}
-
-.status-pill.pending {
-  background: var(--el-fill-color);
-  color: var(--text-secondary);
-}
-
-.status-pill.rejected {
-  background: rgba(245, 108, 108, 0.14);
-  color: #f56c6c;
-}
-
-.draft-reason {
-  font-size: 12px;
-  color: var(--el-color-danger);
-}
-
-.draft-foot {
+.draft-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 12px;
+  margin-top: 6px;
 }
 
 .draft-time {
@@ -398,23 +388,24 @@ onMounted(() => {
 
 .draft-actions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .act-btn {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 10px;
+  padding: 5px 14px;
   border: 1px solid var(--el-border-color);
   border-radius: 999px;
   background: transparent;
-  color: var(--text-regular);
   font-size: 12px;
+  color: var(--text-regular);
   cursor: pointer;
+  transition: all 0.15s;
 }
 
-.act-btn:hover {
+.act-btn.edit:hover {
   border-color: var(--el-color-primary);
   color: var(--el-color-primary);
 }
@@ -424,10 +415,14 @@ onMounted(() => {
   color: var(--el-color-danger);
 }
 
-.draft-empty {
-  padding: 80px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-secondary);
+@media (max-width: 600px) {
+  .draft-card {
+    flex-direction: column;
+  }
+
+  .draft-cover-box {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
 }
 </style>

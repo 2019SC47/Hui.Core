@@ -20,7 +20,7 @@
           <el-form-item prop="account">
             <el-input
               v-model="formData.account"
-              placeholder="请输入员工账号 / 登录名 (如: admin)"
+              placeholder="请输入员工账号 / 登录名"
               :prefix-icon="User"
               size="large"
               clearable
@@ -31,7 +31,7 @@
             <el-input
               v-model="formData.password"
               type="password"
-              placeholder="请输入登录密码 (如: 123456)"
+              placeholder="请输入登录密码"
               :prefix-icon="Lock"
               size="large"
               show-password
@@ -40,12 +40,6 @@
 
           <div class="form-actions">
             <el-checkbox v-model="formData.rememberMe">记住账号</el-checkbox>
-            <div class="quick-fill">
-              快捷填充：
-              <el-link type="primary" :underline="false" @click="fillAccount('admin')">admin</el-link>
-              <el-divider direction="vertical" />
-              <el-link type="primary" :underline="false" @click="fillAccount('user')">user</el-link>
-            </div>
           </div>
 
           <el-form-item>
@@ -151,14 +145,8 @@ onMounted(() => {
   const savedAccount = storage.get<string>('saved_account')
   if (savedAccount) {
     formData.account = savedAccount
-    formData.password = '123456'
   }
 })
-
-function fillAccount(role: 'admin' | 'user') {
-  formData.account = role
-  formData.password = '123456'
-}
 
 /**
  * 第一步：验证账号密码，获取 ticket 和组织列表
@@ -183,15 +171,15 @@ async function handlePrepareLogin() {
       }
 
       loginTicket.value = res.loginTicket
-      availableOrgs.value = res.orgs
+      availableOrgs.value = res.organizations
 
-      if (!res.orgs || res.orgs.length === 0) {
+      if (!res.organizations || res.organizations.length === 0) {
         ElMessage.warning('该账号暂无归属组织或员工记录，请联系系统管理员分配')
         return
       }
 
       // 如果只有一个组织，直接默认选中
-      selectedOrgId.value = res.orgs[0].orgId
+      selectedOrgId.value = res.organizations[0].orgId
 
       // 切换到组织确认卡片
       step.value = 'select-org'
@@ -218,7 +206,7 @@ async function handleCompleteLogin() {
     await authStore.completeInternalLogin(loginTicket.value, targetOrg)
     ElMessage.success(`欢迎进入：${targetOrg.orgName}`)
 
-    const redirect = (route.query.redirect as string) || '/dashboard'
+    const redirect = (route.query.redirect as string) || '/'
     router.push(redirect)
   } catch (err: unknown) {
     ElMessage.error(err instanceof Error ? err.message : '内部认证换票失败')

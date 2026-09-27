@@ -239,7 +239,7 @@ onMounted(() => {
   gap: 10px;
   padding: 14px 16px;
   border: 1px solid var(--border-line);
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -268,7 +268,7 @@ onMounted(() => {
   gap: 10px;
   padding: 14px 16px;
   border: 1px solid var(--border-line);
-  border-radius: 14px;
+  border-radius: 10px;
   box-shadow: var(--shadow-sm);
   transition: transform 0.18s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth);
 }
@@ -339,11 +339,5 @@ onMounted(() => {
 .comment-count {
   font-size: 12px;
   color: var(--text-secondary);
-}
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 4px 0 8px;
 }
 </style>

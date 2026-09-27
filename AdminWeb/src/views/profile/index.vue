@@ -36,7 +36,11 @@
               <el-input :model-value="profileForm.account" disabled />
             </el-form-item>
 
-            <el-form-item label="真实姓名" required>
+            <el-form-item label="登录名">
+              <el-input :model-value="profileForm.loginName" disabled />
+            </el-form-item>
+
+            <el-form-item label="真实姓名">
               <el-input v-model="profileForm.name" :disabled="!isEditing" placeholder="请输入真实姓名" />
             </el-form-item>
 
@@ -44,30 +48,41 @@
               <el-input v-model="profileForm.nickname" :disabled="!isEditing" placeholder="请输入显示昵称" />
             </el-form-item>
 
-            <el-form-item label="联系电话">
-              <el-input v-model="profileForm.phone" :disabled="!isEditing" placeholder="请输入手机号码" />
+            <el-form-item label="性别">
+              <el-select
+                v-model="profileForm.gender"
+                :disabled="!isEditing"
+                placeholder="请选择性别"
+                clearable
+                style="width: 100%"
+              >
+                <el-option :value="1" label="男" />
+                <el-option :value="2" label="女" />
+              </el-select>
             </el-form-item>
 
-            <el-form-item label="电子邮箱">
-              <el-input v-model="profileForm.email" :disabled="!isEditing" placeholder="请输入邮箱地址" />
+            <el-form-item label="出生日期">
+              <el-date-picker
+                v-model="profileForm.birthday"
+                type="date"
+                value-format="YYYY-MM-DDTHH:mm:ss"
+                :disabled="!isEditing"
+                placeholder="请选择出生日期"
+                style="width: 100%"
+              />
             </el-form-item>
 
-            <el-form-item label="所属角色">
-              <div class="tag-group">
-                <el-tag v-for="r in profileForm.roleNames" :key="r" size="small" type="primary">
-                  {{ r }}
-                </el-tag>
-                <span v-if="!profileForm.roleNames?.length" class="empty-tip">未分配角色</span>
-              </div>
-            </el-form-item>
-
-            <el-form-item label="所属组织">
-              <div class="tag-group">
-                <el-tag v-for="o in profileForm.orgNames" :key="o" size="small" type="info">
-                  {{ o }}
-                </el-tag>
-                <span v-if="!profileForm.orgNames?.length" class="empty-tip">未加入组织</span>
-              </div>
+            <el-form-item label="使用语言">
+              <el-select
+                v-model="profileForm.language"
+                :disabled="!isEditing"
+                placeholder="请选择语言"
+                clearable
+                style="width: 100%"
+              >
+                <el-option value="zh-CN" label="简体中文" />
+                <el-option value="en" label="English" />
+              </el-select>
             </el-form-item>
 
             <el-form-item label="个人简介">
@@ -108,9 +123,9 @@
             size="default"
             class="password-form"
           >
-            <el-form-item label="当前原密码" prop="oldPassword">
+            <el-form-item label="当前原密码" prop="currentPassword">
               <el-input
-                v-model="passwordForm.oldPassword"
+                v-model="passwordForm.currentPassword"
                 type="password"
                 show-password
                 placeholder="请输入当前原密码"
@@ -169,12 +184,13 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getUserProfileApi,
-  updateUserProfileApi,
+  getProfileApi,
+  updateProfileApi,
   changePasswordApi,
-  type UserProfileDto,
+  type ProfileDto,
+  type UpdateProfileInput,
   type ChangePasswordInput
-} from '@/api/system'
+} from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -189,29 +205,29 @@ const changingPwd = ref(false)
 const profileFormRef = ref<FormInstance>()
 const passwordFormRef = ref<FormInstance>()
 
-const profileForm = reactive<UserProfileDto>({
-  id: '',
+const profileForm = reactive<ProfileDto>({
+  userId: '',
   account: '',
+  loginName: '',
   name: '',
   nickname: '',
   avatar: '',
-  phone: '',
-  email: '',
+  gender: undefined,
+  birthday: undefined,
   bio: '',
-  roleNames: [],
-  orgNames: []
+  language: ''
 })
 
-let originalProfile: UserProfileDto | null = null
+let originalProfile: ProfileDto | null = null
 
-const passwordForm = reactive<ChangePasswordInput>({
-  oldPassword: '',
+const passwordForm = reactive<ChangePasswordInput & { confirmPassword: string }>({
+  currentPassword: '',
   newPassword: '',
   confirmPassword: ''
 })
 
 const passwordRules: FormRules = {
-  oldPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
+  currentPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { min: 6, max: 32, message: '密码长度需在 6-32 位之间', trigger: 'blur' }
@@ -233,7 +249,7 @@ const passwordRules: FormRules = {
 
 async function fetchProfile() {
   try {
-    const res = await getUserProfileApi()
+    const res = await getProfileApi()
     Object.assign(profileForm, res)
     originalProfile = JSON.parse(JSON.stringify(res))
   } catch (err: unknown) {
@@ -251,7 +267,16 @@ function cancelEdit() {
 async function handleSaveProfile() {
   savingInfo.value = true
   try {
-    await updateUserProfileApi(profileForm)
+    const payload: UpdateProfileInput = {
+      name: profileForm.name,
+      nickname: profileForm.nickname,
+      avatar: profileForm.avatar,
+      gender: profileForm.gender,
+      birthday: profileForm.birthday,
+      bio: profileForm.bio,
+      language: profileForm.language
+    }
+    await updateProfileApi(payload)
     originalProfile = JSON.parse(JSON.stringify(profileForm))
     isEditing.value = false
     ElMessage.success('个人信息更新成功')
@@ -268,7 +293,10 @@ async function handleChangePassword() {
     if (!valid) return
     changingPwd.value = true
     try {
-      await changePasswordApi(passwordForm)
+      await changePasswordApi({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword
+      })
       ElMessage.success('密码修改成功，请使用新密码重新登录')
       resetPasswordForm()
       setTimeout(async () => {
@@ -284,7 +312,7 @@ async function handleChangePassword() {
 }
 
 function resetPasswordForm() {
-  passwordForm.oldPassword = ''
+  passwordForm.currentPassword = ''
   passwordForm.newPassword = ''
   passwordForm.confirmPassword = ''
   passwordFormRef.value?.resetFields()

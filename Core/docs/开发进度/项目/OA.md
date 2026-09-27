@@ -1,0 +1,67 @@
+# OA 项目进度
+
+定位：企业内部办公协同实验场景。OA 复用平台账号、员工、组织、权限、Workflow、Notification、Storage 等基础能力，业务表独立使用 `oa_*`。
+
+## 2026-09-26 第一轮
+
+- [x] 创建 OA 用户端 / 管理端完整模块分层。
+- [x] Host 接入 OA HttpApi 与 Admin HttpApi。
+- [x] 新增 `056_oa_phase1.sql`，建立公告、日程、会议室、会议、请假、出差、报销第一阶段表。
+- [x] 公告用户端：分页、详情、已读、全员 / 部门 / 用户范围过滤。
+- [x] 公告管理端：保存、发布、下线、删除、阅读人数。
+- [x] 个人日程：时间范围查询、保存、删除。
+- [x] 会议室：用户端启用列表 / 空闲查询，管理端维护。
+- [x] 会议：我参与的列表 / 详情、创建、修改、取消、完成。
+- [x] 会议室容量和时间区间冲突由服务端校验。
+- [x] `/api/v1/admin/oa/**` 默认权限码 `oa.manage`；`SYSTEM_ADMIN / PLATFORM_OPS` 默认授权。
+- [x] 请假：草稿、编辑、提交、撤销，接入 `OA_LEAVE` Workflow。
+- [x] 出差：草稿、编辑、提交、撤销，接入 `OA_TRIP` Workflow。
+- [x] 报销：主从明细保存、提交、撤销，接入 `OA_EXPENSE` Workflow。
+- [x] Workflow 增加业务状态回调，审批通过 / 驳回 / 撤销 / 管理员终止都会同步 OA 单据状态。
+- [x] Workflow 增加发起人撤销实例接口；管理端 Workflow 退出权限豁免，统一使用 `workflow.manage`。
+- [x] OA 工作台聚合：待办、我发起、审批中申请、今日日程、未来 7 天会议、最新公告。
+- [x] `059_workflow_business_integration.sql` 已保留为 OA + Workflow V1 的历史接入脚本；它依赖 `024_workflow.sql`，当前不进入默认 DbInit。OA V1 代码保持现状，后续流程接入统一以 Workflow V2 规划为准。
+- [x] 报销接 Storage 附件关系：使用 `file_relation(bizType=oa-expense)`，不新增 OA 附件表。
+- [x] Notification：公告发布、会议创建 / 修改 / 取消、审批结果统一写 `sys_notification`。
+- [x] 管理端请假 / 出差 / 报销台账分页查询。
+
+### 当前验证
+
+`056_oa_phase1.sql`、`058_business_system_context.sql` 进入默认 DbInit。`059_workflow_business_integration.sql` 依赖已冻结的 V1 `024_workflow.sql`，已从默认升级链移除，避免在未安装 `wf_instance` 的数据库上阻塞后续迁移。
+
+## 2026-09-27 Workflow V2 接入层
+
+- [x] 请假 / 出差 / 报销新增统一 `OaRequestWorkflowV2Binding`。
+- [x] 三类业务均注册 `IWorkflowBusinessContractProvider`，向 Workflow 暴露稳定字段、变量和摘要，不暴露 OA 表结构。
+- [x] 三类业务均实现 `IWorkflowBusinessBinding`：启动校验、启动上下文、原生表单数据、待办摘要。
+- [x] 三类业务均实现 `IWorkflowBusinessLifecycleHandler`：Started / Returned / Completed / Cancelled / Terminated。
+- [x] OA 第一版审批节点不允许直接修改业务字段；Contract 使用 `TaskEditable=false`，Workflow Compiler 会禁止节点把这些字段发布为 `edit`。
+- [x] 请假时长、类型、出差地点、预计金额、报销金额和明细数等退回后可变化的数据标记为动态变量，为 W2 同实例重新提交后的条件刷新做准备。
+- [x] `OaRequestService` 不再直接持有 `OA_LEAVE / OA_TRIP / OA_EXPENSE` ModelCode；V1 兼容调用集中到 `OaRequestWorkflowBridge`。
+- [x] 现有 V1 在途实例和当前 submit / cancel 行为保持不变。
+- [x] OA Dashboard 修正公共分页总数字段和集合类型；SqlSugar Update 表达式不再使用空传播运算符。
+
+当前切换状态：
+
+```text
+OaRequestService
+        ↓
+OaRequestWorkflowBridge
+        ↓
+当前：Workflow V1 IWorkflowService
+
+Workflow V2 Contract / Binding / Lifecycle
+        ↓
+已就绪，等待 W2 Runtime Core
+```
+
+🔴 当前新提交仍实际运行在 Workflow V1。W2 Runtime Core 未完成前，不把 Bridge 改成伪 V2，也不新增一套临时流程执行逻辑。
+
+W2 就绪后的切换目标：只替换 `OaRequestWorkflowBridge` 的启动 / 撤回实现，让它调用 Business Bound Runtime；请假、出差、报销业务服务不再改造一遍。
+
+### 当前验证
+
+- `Hui.Core.OA.Application`：0 warning / 0 error。
+- `Hui.Core.OA.HttpApi`：0 warning / 0 error。
+- `Hui.Core.OA.Admin.HttpApi`：0 warning / 0 error。
+- `Hui.Core.Workflow.Admin.HttpApi`：0 warning / 0 error。

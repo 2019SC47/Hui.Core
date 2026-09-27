@@ -11,8 +11,33 @@
       <Breadcrumb />
     </div>
 
-    <!-- 右侧：暗黑切换 + 全屏 + 主题设置 + 用户信息 + 操作菜单 -->
+    <!-- 右侧：业务系统切换 + 暗黑切换 + 全屏 + 主题设置 + 用户信息 + 操作菜单 -->
     <div class="header-right">
+      <!-- 业务系统切换：来自当前用户授权范围，切换后重建菜单与动态路由 -->
+      <el-tag
+        v-if="workspaceStore.businessSystems.length <= 1"
+        size="small"
+        type="info"
+        effect="plain"
+        class="business-single"
+      >
+        {{ workspaceStore.current?.name || '未分配业务系统' }}
+      </el-tag>
+      <el-select
+        v-else
+        :model-value="workspaceStore.currentCode"
+        size="small"
+        class="business-switcher"
+        @change="handleSwitchBusiness"
+      >
+        <el-option
+          v-for="item in workspaceStore.businessSystems"
+          :key="item.code"
+          :value="item.code"
+          :label="item.name"
+        />
+      </el-select>
+
       <!-- 快速暗黑模式切换 -->
       <div
         class="action-btn"
@@ -47,7 +72,7 @@
             :src="userStore.userInfo?.avatar || defaultAvatar"
           />
           <span class="user-name">
-            {{ userStore.userInfo?.nickName || userStore.userInfo?.userName || '管理员' }}
+            {{ userStore.displayName || '管理员' }}
           </span>
           <el-icon class="arrow-icon">
             <ArrowDown />
@@ -161,6 +186,8 @@ import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 import { useAuthStore } from '@/stores/auth'
 import { usePermissionStore } from '@/stores/permission'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useTabsStore } from '@/stores/tabs'
 import { THEME_PRESET_COLORS } from '@/utils/theme'
 import Breadcrumb from './Breadcrumb.vue'
 
@@ -169,9 +196,34 @@ const appStore = useAppStore()
 const userStore = useUserStore()
 const authStore = useAuthStore()
 const permissionStore = usePermissionStore()
+const workspaceStore = useWorkspaceStore()
+const tabsStore = useTabsStore()
 
 const themeDrawerVisible = ref(false)
 const defaultAvatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
+
+async function handleSwitchBusiness(code: string) {
+  if (code === workspaceStore.currentCode) return
+  const previousCode = workspaceStore.currentCode
+  try {
+    await permissionStore.setupRoutes(router, code)
+    const targetSystem = workspaceStore.businessSystems.find(item => item.code === code)
+    const home = permissionStore.getHomeRoute(targetSystem?.homeMenuCode || '')
+    if (!home) throw new Error('当前业务系统没有可用页面')
+    workspaceStore.setCurrent(code)
+    tabsStore.setWorkspace(code, home, permissionStore.getPagePaths())
+    const lastTab = tabsStore.visitedTabs[tabsStore.visitedTabs.length - 1]
+    await router.push({ ...router.resolve(lastTab?.path || home.path), force: true })
+    tabsStore.addTab(router.currentRoute.value)
+    ElMessage.success(`已切换至 ${workspaceStore.current?.name || code}`)
+  } catch (error) {
+    if (permissionStore.businessSystemCode === code && previousCode) {
+      await permissionStore.setupRoutes(router, previousCode)
+    }
+    console.error('[Header] 切换业务系统失败', error)
+    ElMessage.error('切换业务系统失败')
+  }
+}
 
 function toggleFullScreen() {
   if (!document.fullscreenElement) {
@@ -190,11 +242,17 @@ async function handleCommand(command: string) {
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      await authStore.logout()
-      userStore.clearUserInfo()
-      permissionStore.resetRoutes()
-      ElMessage.success('已安全退出')
-      router.push('/login')
+      try {
+        await authStore.logout()
+      } catch (error) {
+        console.warn('[Header] 服务端退出请求失败，已清理本地登录状态', error)
+      } finally {
+        userStore.clearUserInfo()
+        permissionStore.resetRoutes()
+        workspaceStore.reset()
+        tabsStore.reset()
+        await router.push('/login')
+      }
     })
   } else if (command === 'profile' || command === 'password') {
     router.push('/profile')
@@ -242,6 +300,14 @@ async function handleCommand(command: string) {
     display: flex;
     align-items: center;
     gap: 12px;
+
+    .business-switcher {
+      width: 148px;
+    }
+
+    .business-single {
+      max-width: 148px;
+    }
 
     .action-btn {
       width: 36px;

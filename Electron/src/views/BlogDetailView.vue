@@ -14,6 +14,7 @@ import {
   toggleLike,
 } from '@/api/modules/blog';
 import CommentList from '@/components/CommentList.vue';
+import ReportDialog from '@/components/ReportDialog.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
@@ -39,6 +40,14 @@ const commentLoading = ref(false);
 const loading = ref(true);
 const failed = ref(false);
 const actionLoading = ref(false);
+
+const reportVisible = ref(false);
+const reportTarget = ref({ type: 'blog', id: '', title: '' });
+
+function openReport(target: { type: string; id: string; title: string }) {
+  reportTarget.value = target;
+  reportVisible.value = true;
+}
 
 const isAuthor = computed(
   () => auth.isLogin && auth.userId !== '' && auth.userId === post.value?.authorId,
@@ -130,6 +139,15 @@ async function handleCommentRemove(commentId: string) {
   if (post.value) post.value.commentCount = commentTotal.value;
 }
 
+function handleCommentReport(commentId: string) {
+  const comment = comments.value.find((item) => item.id === commentId);
+  openReport({
+    type: 'comment',
+    id: commentId,
+    title: comment ? `评论：${comment.content.slice(0, 40)}` : '评论',
+  });
+}
+
 onMounted(() => {
   void load();
 });
@@ -194,18 +212,38 @@ onMounted(() => {
               <el-icon><Star /></el-icon>
               收藏 {{ formatCount(post.favoriteCount) }}
             </button>
+            <button
+              v-if="!isAuthor"
+              type="button"
+              class="action-btn plain"
+              @click="openReport({ type: 'blog', id: post.id, title: post.title })"
+            >
+              举报
+            </button>
           </div>
         </article>
 
         <section class="comment-card glass-effect">
           <h2 class="comment-title">评论（{{ post.commentCount }}）</h2>
-          <CommentList :comments="comments" @add="handleCommentAdd" @remove="handleCommentRemove" />
+          <CommentList
+            :comments="comments"
+            @add="handleCommentAdd"
+            @remove="handleCommentRemove"
+            @report="handleCommentReport"
+          />
           <div v-if="comments.length < commentTotal" class="comment-more">
             <el-button size="small" :loading="commentLoading" @click="loadComments(false)">
               加载更多评论
             </el-button>
           </div>
         </section>
+
+        <ReportDialog
+          v-model="reportVisible"
+          :target-type="reportTarget.type"
+          :target-id="reportTarget.id"
+          :target-title="reportTarget.title"
+        />
       </template>
     </div>
   </div>
@@ -259,7 +297,7 @@ onMounted(() => {
 .comment-card {
   padding: 24px 28px;
   border: 1px solid var(--border-line);
-  border-radius: 16px;
+  border-radius: 10px;
 }
 
 .post-title {
@@ -357,6 +395,15 @@ onMounted(() => {
   background: var(--el-color-primary);
   border-color: var(--el-color-primary);
   color: #fff;
+}
+
+.action-btn.plain {
+  color: var(--text-secondary);
+}
+
+.action-btn.plain:hover {
+  border-color: var(--el-color-danger);
+  color: var(--el-color-danger);
 }
 
 .comment-card {

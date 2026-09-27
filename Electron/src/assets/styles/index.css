@@ -183,3 +183,10 @@ a {
   border: 1px solid var(--border-line);
   border-radius: 10px;
 }
+
+/* 列表分页：全部走「加载更多」，样式只此一份 */
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}

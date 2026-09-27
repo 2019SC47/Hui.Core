@@ -1,18 +1,20 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import type { CurrentUser } from '@/types/api'
-import { getCurrentUserApi } from '@/api/auth'
+import { computed, ref } from 'vue'
+import type { AuthMe } from '@/types/api'
+import { getAuthMeApi } from '@/api/auth'
 
 export const useUserStore = defineStore('user', () => {
-  const userInfo = ref<CurrentUser | null>(null)
-  const roles = ref<string[]>([])
+  const userInfo = ref<AuthMe | null>(null)
   const permissions = ref<string[]>([])
 
+  /** 展示名：昵称优先，其次姓名，最后回落账号 */
+  const displayName = computed(
+    () => userInfo.value?.nickName || userInfo.value?.name || userInfo.value?.account || ''
+  )
+
   async function getUserInfo() {
-    const data = await getCurrentUserApi()
+    const data = await getAuthMeApi()
     userInfo.value = data
-    roles.value = data.roles || []
-    permissions.value = data.permissions || []
     return data
   }
 
@@ -31,20 +33,19 @@ export const useUserStore = defineStore('user', () => {
     return permissions.value.includes(permission)
   }
 
-  function clearUserInfo() {
-    userInfo.value = null
-    roles.value = []
-    permissions.value = []
-  }
-
   function setPermissions(values: string[]) {
     permissions.value = values || []
   }
 
+  function clearUserInfo() {
+    userInfo.value = null
+    permissions.value = []
+  }
+
   return {
     userInfo,
-    roles,
     permissions,
+    displayName,
     getUserInfo,
     setPermissions,
     hasPermission,

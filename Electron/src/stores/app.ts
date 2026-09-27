@@ -17,6 +17,8 @@ interface AppState {
   /** Core 源地址（如 http://localhost:5000），打包态使用 */
   apiOrigin: string;
   lastAccount: string;
+  /** 下载默认目录，空表示每次下载都弹保存对话框 */
+  downloadDir: string;
   closeToTray: boolean;
   startAtLogin: boolean;
   notifications: boolean;
@@ -30,6 +32,7 @@ export const useAppStore = defineStore('app', {
     primary: DEFAULT_PRIMARY,
     apiOrigin: '',
     lastAccount: '',
+    downloadDir: '',
     closeToTray: true,
     startAtLogin: false,
     notifications: true,
@@ -43,6 +46,7 @@ export const useAppStore = defineStore('app', {
       this.primary = config.theme.primary || DEFAULT_PRIMARY;
       this.apiOrigin = config.apiOrigin;
       this.lastAccount = config.lastAccount;
+      this.downloadDir = config.downloadDir;
       this.closeToTray = config.behavior.closeToTray;
       this.startAtLogin = config.behavior.startAtLogin;
       this.notifications = config.behavior.notifications;
@@ -69,6 +73,10 @@ export const useAppStore = defineStore('app', {
     async setApiOrigin(apiOrigin: string) {
       this.apiOrigin = apiOrigin;
       await patchConfig({ apiOrigin });
+    },
+    async setDownloadDir(downloadDir: string) {
+      this.downloadDir = downloadDir;
+      await patchConfig({ downloadDir });
     },
     async setCloseToTray(closeToTray: boolean) {
       this.closeToTray = closeToTray;

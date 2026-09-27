@@ -539,7 +539,7 @@ async function handleConfirmReset() {
   try {
     await resetUserPasswordApi({
       userId: targetUser.value.id,
-      newPassword: resetForm.newPassword.trim() || undefined
+      newPassword: resetForm.newPassword.trim()
     })
     ElMessage.success(`用户 "${targetUser.value.name}" 密码重置成功`)
     resetDialogVisible.value = false

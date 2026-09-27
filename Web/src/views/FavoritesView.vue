@@ -5,6 +5,10 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Clock, Delete, EditPen, FolderAdd, View } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
+import Pagination from '@/components/Pagination.vue';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
 import {
   createFavoriteFolder,
   deleteFavoriteFolder,
@@ -14,11 +18,9 @@ import {
   removeFavoriteFolderItem,
   updateFavoriteFolder,
 } from '@/api/modules/activity';
-import { favoriteFolders as mockFolders, favoriteItems as mockItems } from '@/mock/favorites';
-import { makeCover } from '@/mock/portal';
 import { useAuthStore } from '@/stores/auth';
+import { formatCount } from '@/utils/format';
 import type { FavoriteFolderDto, UserContentActivityDto } from '@/types/activity';
-import type { FavFolder, FavVideo } from '@/types/portal';
 
 const route = useRoute();
 const router = useRouter();
@@ -30,7 +32,7 @@ interface UIItem {
   contentType: string;
   contentId: string;
   title: string;
-  cover: string;
+  cover: string | null;
   up: string;
   playCount?: number;
   duration?: string;
@@ -49,79 +51,27 @@ interface UIFolder {
 const folders = ref<UIFolder[]>([]);
 const items = ref<UIItem[]>([]);
 const totalCount = ref(0);
+const pageIndex = ref(1);
+const pageSize = ref(20);
+
 const activeId = ref(String(route.query.folder || '0'));
 const dialogVisible = ref(false);
 const newName = ref('');
 const loading = ref(false);
-const isRealApi = ref(false);
+const error = ref(false);
 
 const current = computed(() => folders.value.find((f) => f.id === activeId.value) ?? null);
 
-function formatCount(count: number) {
-  return count >= 10000 ? `${(count / 10000).toFixed(1)}万` : String(count);
-}
-
-function initMock() {
-  isRealApi.value = false;
-  folders.value = mockFolders.map((f) => ({
-    id: String(f.id),
-    name: f.name,
-    count: f.count,
-    isPublic: f.isPublic ?? false,
-    desc: f.desc,
-    updatedAt: f.updatedAt,
-  }));
-  renderMockItems();
-}
-
-function renderMockItems() {
-  if (activeId.value === '0') {
-    const all: UIItem[] = [];
-    for (const [key, list] of Object.entries(mockItems)) {
-      for (const v of list) {
-        all.push({
-          id: `${key}-${v.id}`,
-          folderId: key,
-          contentType: 'video',
-          contentId: String(v.id),
-          title: v.title,
-          cover: v.cover,
-          up: v.up,
-          playCount: v.playCount,
-          duration: v.duration,
-          favAt: v.favAt,
-        });
-      }
-    }
-    items.value = all;
-    totalCount.value = all.length;
-  } else {
-    const list = mockItems[Number(activeId.value)] ?? [];
-    items.value = list.map((v) => ({
-      id: `${activeId.value}-${v.id}`,
-      folderId: activeId.value,
-      contentType: 'video',
-      contentId: String(v.id),
-      title: v.title,
-      cover: v.cover,
-      up: v.up,
-      playCount: v.playCount,
-      duration: v.duration,
-      favAt: v.favAt,
-    }));
-  }
-}
-
 async function loadData() {
   if (!auth.isLogin) {
-    initMock();
+    folders.value = [];
+    items.value = [];
+    totalCount.value = 0;
     return;
   }
 
-  loading.value = true;
   try {
     const realFolders = await getFavoriteFolders();
-    isRealApi.value = true;
     folders.value = realFolders.map((f: FavoriteFolderDto) => ({
       id: f.id,
       name: f.name,
@@ -132,59 +82,59 @@ async function loadData() {
     }));
     await loadItems();
   } catch {
-    initMock();
-  } finally {
-    loading.value = false;
+    folders.value = [];
   }
 }
 
 async function loadItems() {
-  if (!isRealApi.value) {
-    renderMockItems();
-    return;
-  }
-
   loading.value = true;
+  error.value = false;
   try {
     if (activeId.value === '0') {
-      const res = await getFavorites({ pageIndex: 1, pageSize: 50 });
-      items.value = res.items.map((x: UserContentActivityDto) => ({
+      const res = await getFavorites({ pageIndex: pageIndex.value, pageSize: pageSize.value });
+      items.value = (res.items || []).map((x: UserContentActivityDto) => ({
         id: `${x.contentType}-${x.contentId}`,
         contentType: x.contentType,
         contentId: x.contentId,
-        title: x.title || '无标题',
-        cover: x.cover || makeCover(70),
-        up: x.authorName || '未知用户',
-        favAt: x.at ? new Date(x.at).toLocaleDateString() : undefined,
+        title: x.title || '无标题内容',
+        cover: x.cover || null,
+        up: x.authorName || '创作者',
+        favAt: x.at ? x.at.slice(0, 10) : undefined,
       }));
-      totalCount.value = res.totalCount;
+      totalCount.value = res.totalCount || 0;
     } else {
-      const res = await getFavoriteFolderItems(activeId.value, { pageIndex: 1, pageSize: 50 });
-      items.value = res.items.map((x: UserContentActivityDto) => ({
+      const res = await getFavoriteFolderItems(activeId.value, { pageIndex: pageIndex.value, pageSize: pageSize.value });
+      items.value = (res.items || []).map((x: UserContentActivityDto) => ({
         id: `${activeId.value}-${x.contentId}`,
         folderId: activeId.value,
         contentType: x.contentType,
         contentId: x.contentId,
-        title: x.title || '无标题',
-        cover: x.cover || makeCover(70),
-        up: x.authorName || '未知用户',
-        favAt: x.at ? new Date(x.at).toLocaleDateString() : undefined,
+        title: x.title || '无标题内容',
+        cover: x.cover || null,
+        up: x.authorName || '创作者',
+        favAt: x.at ? x.at.slice(0, 10) : undefined,
       }));
+      totalCount.value = res.totalCount || res.items.length;
     }
   } catch {
-    renderMockItems();
+    items.value = [];
+    totalCount.value = 0;
+    error.value = true;
   } finally {
     loading.value = false;
   }
 }
 
 function openFolder(id: string) {
+  if (activeId.value === id) return;
   activeId.value = id;
-  if (isRealApi.value) {
-    void loadItems();
-  } else {
-    renderMockItems();
-  }
+  pageIndex.value = 1;
+  void loadItems();
+}
+
+function handlePageChange(page: number) {
+  pageIndex.value = page;
+  void loadItems();
 }
 
 function openItem(item: UIItem) {
@@ -202,28 +152,16 @@ function openItem(item: UIItem) {
 }
 
 async function removeItem(item: UIItem) {
-  if (isRealApi.value) {
-    try {
-      if (activeId.value !== '0') {
-        await removeFavoriteFolderItem(activeId.value, item.contentType, item.contentId);
-      }
-      ElMessage.success('已移出收藏');
-      await loadItems();
-      await loadData();
-    } catch {
-      ElMessage.error('移出失败');
+  try {
+    if (activeId.value !== '0') {
+      await removeFavoriteFolderItem(activeId.value, item.contentType, item.contentId);
     }
-    return;
+    ElMessage.success('已移出收藏');
+    await loadItems();
+    await loadData();
+  } catch {
+    ElMessage.error('移出失败');
   }
-
-  const folderId = activeId.value === '0' ? item.folderId : activeId.value;
-  if (!folderId) return;
-  const numId = Number(folderId);
-  if (mockItems[numId]) {
-    mockItems[numId] = mockItems[numId].filter((v) => String(v.id) !== item.contentId);
-  }
-  renderMockItems();
-  ElMessage.success('已取消收藏');
 }
 
 async function createFolder() {
@@ -233,34 +171,18 @@ async function createFolder() {
     return;
   }
 
-  if (isRealApi.value) {
-    try {
-      const newId = await createFavoriteFolder({ name, isPublic: false });
-      ElMessage.success('收藏夹已创建');
-      newName.value = '';
-      dialogVisible.value = false;
-      await loadData();
-      activeId.value = newId;
-      await loadItems();
-    } catch {
-      ElMessage.error('创建失败');
-    }
-    return;
+  try {
+    const newId = await createFavoriteFolder({ name, isPublic: false });
+    ElMessage.success('收藏夹已创建');
+    newName.value = '';
+    dialogVisible.value = false;
+    await loadData();
+    activeId.value = newId;
+    pageIndex.value = 1;
+    await loadItems();
+  } catch {
+    ElMessage.error('创建失败');
   }
-
-  const id = String(Date.now());
-  folders.value.push({
-    id,
-    name,
-    count: 0,
-    isPublic: false,
-    desc: '新建收藏夹',
-    updatedAt: '刚刚',
-  });
-  newName.value = '';
-  dialogVisible.value = false;
-  activeId.value = id;
-  ElMessage.success('收藏夹已创建');
 }
 
 async function renameFolder(folder: UIFolder) {
@@ -274,18 +196,13 @@ async function renameFolder(folder: UIFolder) {
     const name = String(value ?? '').trim();
     if (!name) return;
 
-    if (isRealApi.value) {
-      await updateFavoriteFolder(folder.id, {
-        name,
-        isPublic: folder.isPublic,
-        description: folder.desc,
-      });
-      ElMessage.success('已重命名');
-      await loadData();
-    } else {
-      folder.name = name;
-      ElMessage.success('已重命名');
-    }
+    await updateFavoriteFolder(folder.id, {
+      name,
+      isPublic: folder.isPublic,
+      description: folder.desc,
+    });
+    ElMessage.success('已重命名');
+    await loadData();
   } catch {
     /* 取消编辑 */
   }
@@ -302,28 +219,22 @@ async function removeFolder(folder: UIFolder) {
     return;
   }
 
-  if (isRealApi.value) {
-    try {
-      await deleteFavoriteFolder(folder.id);
-      ElMessage.success('收藏夹已删除');
-      if (activeId.value === folder.id) activeId.value = '0';
-      await loadData();
-    } catch {
-      ElMessage.error('删除失败');
-    }
-    return;
+  try {
+    await deleteFavoriteFolder(folder.id);
+    ElMessage.success('收藏夹已删除');
+    if (activeId.value === folder.id) activeId.value = '0';
+    pageIndex.value = 1;
+    await loadData();
+  } catch {
+    ElMessage.error('删除失败');
   }
-
-  folders.value = folders.value.filter((f) => f.id !== folder.id);
-  if (activeId.value === folder.id) activeId.value = '0';
-  renderMockItems();
-  ElMessage.success('收藏夹已删除');
 }
 
 watch(
   () => route.query.folder,
   (val) => {
     activeId.value = String(val || '0');
+    pageIndex.value = 1;
     void loadItems();
   },
 );
@@ -337,15 +248,22 @@ onMounted(() => {
   <PageContainer>
     <div class="head-row">
       <h1 class="page-title">我的收藏</h1>
-      <button type="button" class="create-btn" @click="dialogVisible = true">
+      <button v-if="auth.isLogin" type="button" class="create-btn" @click="dialogVisible = true">
         <el-icon :size="14"><FolderAdd /></el-icon>
         <span>新建收藏夹</span>
       </button>
     </div>
 
-    <div class="fav-layout">
+    <StateEmpty v-if="!auth.isLogin" description="请登录后查看收藏内容" />
+
+    <div v-else class="fav-layout">
       <aside class="folder-side">
-        <button type="button" class="folder-item" :class="{ active: activeId === '0' }" @click="openFolder('0')">
+        <button
+          type="button"
+          class="folder-item"
+          :class="{ active: activeId === '0' }"
+          @click="openFolder('0')"
+        >
           <span class="folder-name">全部收藏</span>
           <span class="folder-count">{{ totalCount }}</span>
         </button>
@@ -367,8 +285,10 @@ onMounted(() => {
           <div class="head-left">
             <h2 class="folder-title">{{ current ? current.name : '全部收藏' }}</h2>
             <span class="folder-sub">
-              {{ items.length }} 个内容
-              <template v-if="current">· {{ current.isPublic ? '公开' : '私密' }} · 更新于 {{ current.updatedAt }}</template>
+              {{ totalCount }} 个内容
+              <template v-if="current">
+                · {{ current.isPublic ? '公开' : '私密' }} · 更新于 {{ current.updatedAt }}
+              </template>
             </span>
             <p v-if="current?.desc" class="folder-desc">{{ current.desc }}</p>
           </div>
@@ -384,33 +304,68 @@ onMounted(() => {
           </div>
         </div>
 
-        <div v-if="items.length" class="item-grid">
-          <div v-for="item in items" :key="`${item.folderId || 'all'}-${item.id}`" class="item-card">
-            <div class="cover-wrap" @click="openItem(item)">
-              <img class="item-cover" :src="item.cover" :alt="item.title" />
-              <span v-if="item.duration" class="item-duration">{{ item.duration }}</span>
-              <button type="button" class="remove-btn" title="取消收藏" @click.stop="removeItem(item)">×</button>
-            </div>
-            <div class="item-title" @click="openItem(item)">{{ item.title }}</div>
-            <div class="item-meta">
-              <span class="item-up">{{ item.up }}</span>
-              <span v-if="item.playCount" class="item-play">
-                <el-icon :size="12"><View /></el-icon>
-                {{ formatCount(item.playCount) }}
-              </span>
-            </div>
-            <div v-if="item.favAt" class="item-time">
-              <el-icon :size="12"><Clock /></el-icon>
-              收藏于 {{ item.favAt }}
+        <StateLoading v-if="loading" :rows="3" />
+        <StateError v-else-if="error" message="收藏夹内容加载失败" @retry="loadItems" />
+        <StateEmpty v-else-if="!items.length" description="这个收藏夹还没有内容" />
+
+        <template v-else>
+          <div class="item-grid">
+            <div
+              v-for="item in items"
+              :key="`${item.folderId || 'all'}-${item.id}`"
+              class="item-card"
+            >
+              <div class="cover-wrap" @click="openItem(item)">
+                <img v-if="item.cover" class="item-cover" :src="item.cover" :alt="item.title" />
+                <div v-else class="item-cover-placeholder">
+                  <span>{{ item.contentType === 'video' ? '🎬' : item.contentType === 'blog' ? '📝' : '💬' }}</span>
+                </div>
+                <span v-if="item.duration" class="item-duration">{{ item.duration }}</span>
+                <button
+                  type="button"
+                  class="remove-btn"
+                  title="取消收藏"
+                  @click.stop="removeItem(item)"
+                >
+                  ×
+                </button>
+              </div>
+              <div class="item-title" :title="item.title" @click="openItem(item)">
+                {{ item.title }}
+              </div>
+              <div class="item-meta">
+                <span class="item-up">{{ item.up }}</span>
+                <span v-if="item.playCount" class="item-play">
+                  <el-icon :size="12"><View /></el-icon>
+                  {{ formatCount(item.playCount) }}
+                </span>
+              </div>
+              <div v-if="item.favAt" class="item-time">
+                <el-icon :size="12"><Clock /></el-icon>
+                收藏于 {{ item.favAt }}
+              </div>
             </div>
           </div>
-        </div>
-        <div v-else class="fav-empty">这个收藏夹还没有内容</div>
+
+          <div v-if="totalCount > pageSize" class="pagination-wrap">
+            <Pagination
+              :total="totalCount"
+              :page-index="pageIndex"
+              :page-size="pageSize"
+              @change="handlePageChange"
+            />
+          </div>
+        </template>
       </section>
     </div>
 
     <el-dialog v-model="dialogVisible" title="新建收藏夹" width="380px">
-      <el-input v-model="newName" placeholder="请输入收藏夹名称" maxlength="20" @keyup.enter="createFolder" />
+      <el-input
+        v-model="newName"
+        placeholder="请输入收藏夹名称"
+        maxlength="20"
+        @keyup.enter="createFolder"
+      />
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="createFolder">创建</el-button>
@@ -430,6 +385,7 @@ onMounted(() => {
 .page-title {
   margin: 0;
   font-size: 22px;
+  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -444,6 +400,7 @@ onMounted(() => {
   color: var(--text-regular);
   font-size: 13px;
   cursor: pointer;
+  transition: all 0.15s;
 }
 
 .create-btn:hover {
@@ -482,6 +439,7 @@ onMounted(() => {
   color: var(--text-regular);
   cursor: pointer;
   text-align: left;
+  transition: background-color 0.15s;
 }
 
 .folder-item:hover {
@@ -527,6 +485,7 @@ onMounted(() => {
 .folder-title {
   margin: 0;
   font-size: 17px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -583,13 +542,24 @@ onMounted(() => {
   border-radius: 8px;
   overflow: hidden;
   cursor: pointer;
+  aspect-ratio: 16 / 10;
+  background: var(--el-fill-color-light);
 }
 
 .item-cover {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  height: 100%;
   object-fit: cover;
+}
+
+.item-cover-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
 }
 
 .item-duration {
@@ -667,11 +637,10 @@ onMounted(() => {
   color: var(--text-secondary);
 }
 
-.fav-empty {
-  padding: 80px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-secondary);
+.pagination-wrap {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
 }
 
 @media (max-width: 900px) {

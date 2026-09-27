@@ -383,11 +383,5 @@ onMounted(() => {
   color: var(--el-color-primary);
   font-weight: 500;
 }
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0;
-}
 </style>
 

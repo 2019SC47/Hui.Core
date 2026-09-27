@@ -54,7 +54,10 @@ request.interceptors.response.use(
       // 401 Unauthorized 统一处理：优先尝试无感刷新
       if (status === 401 && !config._isRetry) {
         // 如果是登录接口自身或刷新接口自身返回 401，直接失败跳转登录
-        const isAuthUrl = config.url?.includes('/auth/login') || config.url?.includes('/auth/refresh')
+        const isAuthUrl =
+          config.url?.includes('/auth/login') ||
+          config.url?.includes('/auth/refresh') ||
+          config.url?.includes('/internal/auth/prepare')
         const refreshToken = getRefreshToken()
 
         if (!isAuthUrl && refreshToken) {

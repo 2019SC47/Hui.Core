@@ -7,8 +7,10 @@ import {
   type DesktopBridge,
   type DesktopConfig,
   type DesktopConfigPatch,
+  type DesktopDownloadInput,
   type DesktopNotificationInput,
   type DesktopPlatform,
+  type DesktopUpdateState,
 } from '../shared/bridge';
 
 /** 渲染进程唯一系统入口，只暴露 shared/bridge.ts 契约中的能力 */
@@ -29,6 +31,12 @@ const bridge: DesktopBridge = {
   },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo) as Promise<DesktopAppInfo>,
+    takeDeepLink: () => ipcRenderer.invoke(IPC.deepLinkTake) as Promise<string | null>,
+    onDeepLink: (handler: (url: string) => void) => {
+      const listener = (_event: unknown, url: string) => handler(url);
+      ipcRenderer.on(IPC.deepLinkOpen, listener);
+      return () => ipcRenderer.removeListener(IPC.deepLinkOpen, listener);
+    },
   },
   config: {
     get: () => ipcRenderer.invoke(IPC.configGet) as Promise<DesktopConfig>,
@@ -47,6 +55,24 @@ const bridge: DesktopBridge = {
   },
   shell: {
     openExternal: (url: string) => ipcRenderer.invoke(IPC.shellOpenExternal, url) as Promise<boolean>,
+    showInFolder: (fullPath: string) => ipcRenderer.invoke(IPC.shellShowInFolder, fullPath) as Promise<void>,
+  },
+  file: {
+    download: (input: DesktopDownloadInput) => ipcRenderer.invoke(IPC.fileDownload, input) as Promise<void>,
+    onDownloaded: (handler: (path: string) => void) => {
+      const listener = (_event: unknown, path: string) => handler(path);
+      ipcRenderer.on(IPC.fileDownloadDone, listener);
+      return () => ipcRenderer.removeListener(IPC.fileDownloadDone, listener);
+    },
+  },
+  update: {
+    check: () => ipcRenderer.invoke(IPC.updateCheck) as Promise<DesktopUpdateState>,
+    install: () => ipcRenderer.invoke(IPC.updateInstall) as Promise<void>,
+    onStateChanged: (handler: (state: DesktopUpdateState) => void) => {
+      const listener = (_event: unknown, state: DesktopUpdateState) => handler(state);
+      ipcRenderer.on(IPC.updateStateChanged, listener);
+      return () => ipcRenderer.removeListener(IPC.updateStateChanged, listener);
+    },
   },
   clipboard: {
     writeText: (text: string) => ipcRenderer.invoke(IPC.clipboardWriteText, text) as Promise<void>,

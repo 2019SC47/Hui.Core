@@ -31,6 +31,13 @@ public class WorkflowController(WorkflowService service) : AbpControllerBase
     [HttpPost("tasks/{id:guid}/reject")]
     public Task RejectAsync(Guid id, HandleWorkflowTaskInput input) => service.RejectAsync(id, input, GetUserId());
 
+    [HttpPost("instances/{id:guid}/cancel")]
+    public async Task<IActionResult> CancelAsync(Guid id)
+    {
+        await service.CancelAsync(id, GetUserId());
+        return NoContent();
+    }
+
     private Guid GetUserId()
     {
         var value = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;

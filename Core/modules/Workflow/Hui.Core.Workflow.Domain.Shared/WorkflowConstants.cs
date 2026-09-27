@@ -1,5 +1,11 @@
 namespace Hui.Core.Workflow;
 
+public static class WorkflowApplicationTypes
+{
+    public const string Dynamic = "dynamic";
+    public const string Business = "business";
+}
+
 public static class WorkflowInstanceStatuses
 {
     public const string Running = "running";
@@ -31,4 +37,16 @@ public static class WorkflowPriorities
     public const string Normal = "normal";
     public const string Urgent = "urgent";
     public const string Critical = "critical";
+}
+
+public static class WorkflowFormRecordStatuses
+{
+    public const string Draft = "draft";
+    public const string Submitted = "submitted";
+    public const string Cancelled = "cancelled";
+}
+
+public static class WorkflowStorageBizTypes
+{
+    public const string DynamicFormRecord = "workflow-form-record";
 }

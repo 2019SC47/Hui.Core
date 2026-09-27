@@ -17,6 +17,12 @@ const router = createRouter({
           meta: { title: '首页' },
         },
         {
+          path: 'search',
+          name: 'search',
+          component: () => import('@/views/SearchView.vue'),
+          meta: { title: '全站搜索' },
+        },
+        {
           path: 'message',
           name: 'message',
           component: () => import('@/views/MessageView.vue'),
@@ -131,6 +137,12 @@ const router = createRouter({
           meta: { title: '好友', requiresAuth: true },
         },
         {
+          path: 'video',
+          name: 'video',
+          component: () => import('@/views/video/VideoListView.vue'),
+          meta: { title: '视频频道' },
+        },
+        {
           path: 'video/:id',
           name: 'video-detail',
           component: () => import('@/views/video/VideoDetailView.vue'),
@@ -175,6 +187,9 @@ const router = createRouter({
       meta: { title: '404' },
     },
   ],
+  scrollBehavior: (to, from, savedPosition) => {
+    return savedPosition || { top: 0 };
+  },
 });
 
 router.beforeEach((to) => {

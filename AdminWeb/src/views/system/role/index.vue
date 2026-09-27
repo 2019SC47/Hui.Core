@@ -254,7 +254,7 @@ function handleCreate() {
   formData.description = ''
   formData.enabled = true
   formData.fixedRoleIds = []
-  formData.permCodes = ['system.user.view', 'system.org.view']
+  formData.permCodes = []
   dialogVisible.value = true
 }
 

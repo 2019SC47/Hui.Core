@@ -6,29 +6,9 @@
         <el-avatar :size="56" :src="userStore.userInfo?.avatar || defaultAvatar" />
         <div class="welcome-info">
           <h3 class="greeting-title">
-            {{ getGreeting() }}，{{ userStore.userInfo?.nickName || userStore.userInfo?.userName }}！祝你工作高效愉快。
+            {{ getGreeting() }}，{{ userStore.displayName }}！祝你工作高效愉快。
           </h3>
           <div class="meta-row">
-            <span class="role-tag">
-              系统权限：
-              <el-tag
-                v-for="role in userStore.roles"
-                :key="role"
-                size="small"
-                effect="plain"
-                class="role-badge"
-              >
-                {{ role }}
-              </el-tag>
-            </span>
-            <span class="divider">/</span>
-            <span class="env-tag">
-              环境模式：
-              <el-tag :type="isMock ? 'warning' : 'success'" size="small">
-                {{ isMock ? '本地 Mock 离线自闭环' : 'Core API 真实生产代理' }}
-              </el-tag>
-            </span>
-            <span class="divider">/</span>
             <span class="time-text">{{ currentTime }}</span>
           </div>
         </div>
@@ -251,7 +231,6 @@ import { getReportsApi, ReportStatuses } from '@/api/report'
 import { getJobsApi } from '@/api/job'
 
 const userStore = useUserStore()
-const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 const defaultAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80'
 
 const currentTime = ref('')

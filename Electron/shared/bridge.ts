@@ -20,6 +20,14 @@ export const IPC = {
   themeApply: 'aster:theme:apply',
   loginItemSet: 'aster:login-item:set',
   shellOpenExternal: 'aster:shell:open-external',
+  shellShowInFolder: 'aster:shell:show-in-folder',
+  fileDownload: 'aster:file:download',
+  fileDownloadDone: 'aster:file:download-done',
+  deepLinkOpen: 'aster:deep-link:open',
+  deepLinkTake: 'aster:deep-link:take',
+  updateCheck: 'aster:update:check',
+  updateInstall: 'aster:update:install',
+  updateStateChanged: 'aster:update:state-changed',
   clipboardWriteText: 'aster:clipboard:write-text',
   clipboardReadImage: 'aster:clipboard:read-image',
   clipboardWriteImage: 'aster:clipboard:write-image',
@@ -56,6 +64,8 @@ export interface DesktopConfig {
   apiOrigin: string;
   /** 上次登录账号，仅用于登录页回填 */
   lastAccount: string;
+  /** 下载默认目录，为空时由下载管理器弹出保存对话框 */
+  downloadDir: string;
   theme: DesktopThemeConfig;
   window: DesktopWindowConfig;
   behavior: DesktopBehaviorConfig;
@@ -64,6 +74,7 @@ export interface DesktopConfig {
 export interface DesktopConfigPatch {
   apiOrigin?: string;
   lastAccount?: string;
+  downloadDir?: string;
   theme?: Partial<DesktopThemeConfig>;
   window?: Partial<DesktopWindowConfig>;
   behavior?: Partial<DesktopBehaviorConfig>;
@@ -95,6 +106,29 @@ export interface DesktopNotificationInput {
   silent?: boolean;
 }
 
+export interface DesktopDownloadInput {
+  url: string;
+  /** 需要鉴权的下载地址由此带 Authorization 头 */
+  headers?: Record<string, string>;
+}
+
+export type DesktopUpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'latest'
+  | 'error';
+
+export interface DesktopUpdateState {
+  status: DesktopUpdateStatus;
+  version?: string | null;
+  /** 下载进度百分比，仅 downloading 阶段有值 */
+  percent?: number;
+  message?: string;
+}
+
 export interface DesktopBridge {
   platform: DesktopPlatform;
   window: {
@@ -108,6 +142,9 @@ export interface DesktopBridge {
   };
   app: {
     info(): Promise<DesktopAppInfo>;
+    /** 取走冷启动时缓存的深链；渲染进程就绪后主动拉取一次 */
+    takeDeepLink(): Promise<string | null>;
+    onDeepLink(handler: (url: string) => void): () => void;
   };
   config: {
     get(): Promise<DesktopConfig>;
@@ -126,6 +163,16 @@ export interface DesktopBridge {
   };
   shell: {
     openExternal(url: string): Promise<boolean>;
+    showInFolder(fullPath: string): Promise<void>;
+  };
+  file: {
+    download(input: DesktopDownloadInput): Promise<void>;
+    onDownloaded(handler: (path: string) => void): () => void;
+  };
+  update: {
+    check(): Promise<DesktopUpdateState>;
+    install(): Promise<void>;
+    onStateChanged(handler: (state: DesktopUpdateState) => void): () => void;
   };
   clipboard: {
     writeText(text: string): Promise<void>;

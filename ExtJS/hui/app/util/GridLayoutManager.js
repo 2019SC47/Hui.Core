@@ -595,6 +595,34 @@ Ext.define('Hui.util.GridLayoutManager', {
 
     contextGeneration: {},
 
+    // Core 的定位键已升级为 systemCode + businessSystemCode + menuCode + gridKey + sceneKey。
+    // 业务域在发请求时现取，不在 grid context 里留副本——切域时页签连同 grid 都已重建
+    scopeParams: function () {
+        var businessSystemCode = Hui.util.Session.getBusinessSystem();
+
+        return {
+            systemCode: window.AppConfig.auth.systemCode,
+            businessSystemCode: businessSystemCode || undefined
+        };
+    },
+
+    scopeQuery: function () {
+        var parts = [];
+
+        Ext.Object.each(this.scopeParams(), function (key, value) {
+            if (value !== undefined) {
+                parts.push(key + '=' + encodeURIComponent(value));
+            }
+        });
+        return parts.length ? ('&' + parts.join('&')) : '';
+    },
+
+    // 按 menuCode 缓存的上下文属于上一个业务系统，切域时必须整片丢掉
+    resetContextCache: function () {
+        GridLayoutManager.contextCache = {};
+        GridLayoutManager.contextGeneration = {};
+    },
+
     //按菜单编码一次拉取当前用户可见的全部布局上下文，同菜单多 Grid 合并为一次请求。
     //缓存不设过期：本页生命周期内常驻，本方写操作后由 invalidateContext 主动失效
     loadContext: function (grid, callback) {
@@ -615,7 +643,7 @@ Ext.define('Hui.util.GridLayoutManager', {
         me.contextPending[menuCode] = [callback];
 
         Hui.util.Api.request({
-            url: 'admin/system/grid-layouts/context?menuCode=' + encodeURIComponent(menuCode)
+            url: 'admin/system/grid-layouts/context?menuCode=' + encodeURIComponent(menuCode) + me.scopeQuery()
         }).then(function (data) {
             var callbacks = me.contextPending[menuCode];
             delete me.contextPending[menuCode];
@@ -878,14 +906,14 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({
             url: 'admin/system/grid-layouts/layouts',
             method: 'POST',
-            data: {
+            data: Ext.apply({
                 menuCode: context.menuCode,
                 gridKey: context.layoutKey,
                 sceneKey: context.sceneKey,
                 layoutName: layoutName,
                 scopeType: scopeType,
                 layoutJson: Ext.encode(layout)
-            }
+            }, me.scopeParams())
         }).then(function (layoutCode) {
             grid.unmask();
 
@@ -993,12 +1021,12 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({
             url: 'admin/system/grid-layouts/preferred',
             method: 'POST',
-            data: {
+            data: Ext.apply({
                 menuCode: context.menuCode,
                 gridKey: context.layoutKey,
                 sceneKey: context.sceneKey,
                 layoutCode: code
-            }
+            }, GridLayoutManager.scopeParams())
         }).then(function () {
             grid.unmask();
             if (context.currentLayoutMeta && code === context.currentLayoutCode) {
@@ -1025,7 +1053,7 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({
             url: 'admin/system/grid-layouts/preferred?menuCode=' + encodeURIComponent(context.menuCode) +
                 '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                '&sceneKey=' + encodeURIComponent(context.sceneKey),
+                '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery(),
             method: 'DELETE'
         }).then(function () {
             grid.unmask();
@@ -1291,16 +1319,16 @@ Ext.define('Hui.util.GridLayoutManager', {
                     ops.push(changes.isPreferred ? {
                         url: 'admin/system/grid-layouts/preferred',
                         method: 'POST',
-                        data: {
+                        data: Ext.apply({
                             menuCode: context.menuCode,
                             gridKey: context.layoutKey,
                             sceneKey: context.sceneKey,
                             layoutCode: record.get('layoutCode')
-                        }
+                        }, GridLayoutManager.scopeParams())
                     } : {
                         url: 'admin/system/grid-layouts/preferred?menuCode=' + encodeURIComponent(context.menuCode) +
                             '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                            '&sceneKey=' + encodeURIComponent(context.sceneKey),
+                            '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery(),
                         method: 'DELETE'
                     });
                 }
@@ -1479,16 +1507,16 @@ Ext.define('Hui.util.GridLayoutManager', {
                     ops.push(changes.isPreferred ? {
                         url: 'admin/system/grid-layouts/preferred',
                         method: 'POST',
-                        data: {
+                        data: Ext.apply({
                             menuCode: context.menuCode,
                             gridKey: context.layoutKey,
                             sceneKey: context.sceneKey,
                             layoutCode: record.get('layoutCode')
-                        }
+                        }, GridLayoutManager.scopeParams())
                     } : {
                         url: 'admin/system/grid-layouts/preferred?menuCode=' + encodeURIComponent(context.menuCode) +
                             '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                            '&sceneKey=' + encodeURIComponent(context.sceneKey),
+                            '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery(),
                         method: 'DELETE'
                     });
                 }
@@ -1496,16 +1524,16 @@ Ext.define('Hui.util.GridLayoutManager', {
                     ops.push(changes.isPublicDefault ? {
                         url: 'admin/system/grid-layouts/public-default',
                         method: 'POST',
-                        data: {
+                        data: Ext.apply({
                             menuCode: context.menuCode,
                             gridKey: context.layoutKey,
                             sceneKey: context.sceneKey,
                             layoutCode: record.get('layoutCode')
-                        }
+                        }, GridLayoutManager.scopeParams())
                     } : {
                         url: 'admin/system/grid-layouts/public-default?menuCode=' + encodeURIComponent(context.menuCode) +
                             '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                            '&sceneKey=' + encodeURIComponent(context.sceneKey),
+                            '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery(),
                         method: 'DELETE'
                     });
                 }
@@ -2048,7 +2076,7 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({
             url: 'admin/system/grid-layouts/column-perms?menuCode=' + encodeURIComponent(context.menuCode) +
                 '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                '&sceneKey=' + encodeURIComponent(context.sceneKey)
+                '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery()
         }).then(function (data) {
             callback(data);
         }).catch(function (error) {
@@ -2065,12 +2093,12 @@ Ext.define('Hui.util.GridLayoutManager', {
         Hui.util.Api.request({
             url: 'admin/system/grid-layouts/column-perms',
             method: 'POST',
-            data: {
+            data: Ext.apply({
                 menuCode: context.menuCode,
                 gridKey: context.layoutKey,
                 sceneKey: context.sceneKey,
                 rows: rows
-            }
+            }, GridLayoutManager.scopeParams())
         }).then(function () {
             grid.unmask();
             me.invalidateContext(context.menuCode);

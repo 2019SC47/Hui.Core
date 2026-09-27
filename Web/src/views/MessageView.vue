@@ -1,408 +1,618 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  Bell,
+  ChatDotRound,
+  Check,
+  CircleCheck,
+  Delete,
+  Reading,
+  Sunny,
+  Warning,
+} from '@element-plus/icons-vue';
 
-import PageContainer from '@/components/PageContainer.vue';
-import { messages } from '@/mock/portal';
-import type { MessageItem } from '@/types/portal';
+import StateEmpty from '@/components/StateEmpty.vue';
+import StateError from '@/components/StateError.vue';
+import StateLoading from '@/components/StateLoading.vue';
+import Pagination from '@/components/Pagination.vue';
+import {
+  clearReadNotifications,
+  deleteNotification,
+  getNotifications,
+  getUnreadSummary,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/api/modules/notification';
+import type { NotificationDto, NotificationUnreadSummaryDto } from '@/types/notification';
+import { DEFAULT_AVATAR } from '@/constants/avatar';
+import { formatRelativeTime } from '@/utils/format';
 
-const tabs = [
-  { key: 'all', label: '全部消息' },
-  { key: 'reply', label: '回复我' },
-  { key: 'mention', label: '@我' },
-  { key: 'like', label: '收到的赞' },
-  { key: 'system', label: '系统通知' },
+const route = useRoute();
+const router = useRouter();
+
+const navTabs = [
+  { key: 'all', label: '全部通知', icon: Bell },
+  { key: 'reply', label: '回复我的', icon: Reading },
+  { key: 'mention', label: '@ 我的', icon: Sunny },
+  { key: 'like', label: '收到的赞', icon: CircleCheck },
+  { key: 'system', label: '系统通知', icon: Warning },
+  { key: 'chat', label: '我的私信', icon: ChatDotRound, isLink: true },
 ];
 
-const subTypes: Record<string, string[]> = {
-  reply: ['评论', '动态', '论坛'],
-  mention: ['评论', '动态', '论坛'],
-  like: ['评论', '动态', '投稿', '收藏'],
-  system: ['账号', '公告', '创作'],
-};
-
-const emptyText: Record<string, string> = {
-  all: '暂无消息',
-  reply: '还没有人回复你',
-  mention: '还没有人 @ 你',
-  like: '还没有收到赞',
-  system: '暂无系统通知',
-};
-
-const activeTab = ref('all');
-const activeSub = ref('全部');
-const list = ref<MessageItem[]>(messages.map((m) => ({ ...m })));
-
-const subOptions = computed(() => (activeTab.value === 'all' ? [] : subTypes[activeTab.value] ?? []));
-
-const filtered = computed(() => {
-  const byTab = activeTab.value === 'all' ? list.value : list.value.filter((m) => m.type === activeTab.value);
-  if (activeTab.value === 'all' || activeSub.value === '全部') return byTab;
-  return byTab.filter((m) => m.subType === activeSub.value);
-});
-
-const unreadTotal = computed(() => list.value.filter((m) => m.unread).length);
-
-function unreadCount(key: string) {
-  return list.value.filter((m) => m.unread && (key === 'all' || m.type === key)).length;
+function getInitialTab(): string {
+  const queryTab = route.query.tab;
+  if (typeof queryTab === 'string') {
+    const valid = navTabs.map((t) => t.key);
+    if (valid.includes(queryTab)) return queryTab;
+  }
+  return 'all';
 }
 
-function subCount(sub: string) {
-  return list.value.filter((m) => m.type === activeTab.value && m.unread && m.subType === sub).length;
+const activeTab = ref(getInitialTab());
+const loading = ref(false);
+const errorMsg = ref('');
+const notificationList = ref<NotificationDto[]>([]);
+const total = ref(0);
+const pageIndex = ref(1);
+const pageSize = ref(20);
+
+const unreadSummary = ref<NotificationUnreadSummaryDto>({
+  total: 0,
+  byType: {},
+});
+
+async function loadUnreadSummary() {
+  try {
+    const res = await getUnreadSummary();
+    if (res) {
+      unreadSummary.value = res;
+    }
+  } catch {
+    // 忽略未读数失败
+  }
+}
+
+async function loadData() {
+  if (activeTab.value === 'chat') {
+    router.push('/chat');
+    return;
+  }
+
+  loading.value = true;
+  errorMsg.value = '';
+
+  try {
+    const typeParam = activeTab.value === 'all' ? undefined : activeTab.value;
+    const res = await getNotifications({
+      type: typeParam,
+      pageIndex: pageIndex.value,
+      pageSize: pageSize.value,
+    });
+    if (res) {
+      notificationList.value = res.items || [];
+      total.value = res.totalCount || 0;
+    }
+  } catch (err: any) {
+    errorMsg.value = err?.message || '获取通知列表失败，请稍后重试';
+    notificationList.value = [];
+  } finally {
+    loading.value = false;
+  }
 }
 
 function switchTab(key: string) {
+  if (key === 'chat') {
+    router.push('/chat');
+    return;
+  }
   activeTab.value = key;
-  activeSub.value = '全部';
+  pageIndex.value = 1;
+  router.replace({ query: { ...route.query, tab: key } });
+  loadData();
 }
 
-function markRead(item: MessageItem) {
-  item.unread = false;
+function handlePageChange(page: number) {
+  pageIndex.value = page;
+  loadData();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function markAllRead() {
-  const ids = new Set(filtered.value.map((m) => m.id));
-  list.value.forEach((m) => {
-    if (ids.has(m.id)) m.unread = false;
-  });
+async function handleMarkRead(item: NotificationDto) {
+  if (item.isRead) return;
+  try {
+    await markNotificationRead(item.id);
+    item.isRead = true;
+    loadUnreadSummary();
+  } catch (err: any) {
+    ElMessage.error(err?.message || '标记已读失败');
+  }
 }
+
+async function handleMarkAllRead() {
+  try {
+    await markAllNotificationsRead();
+    notificationList.value.forEach((x) => (x.isRead = true));
+    ElMessage.success('已全部标记为已读');
+    loadUnreadSummary();
+  } catch (err: any) {
+    ElMessage.error(err?.message || '操作失败');
+  }
+}
+
+async function handleClearRead() {
+  try {
+    await ElMessageBox.confirm('确定清空所有已读通知吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    });
+    await clearReadNotifications();
+    ElMessage.success('已清空已读通知');
+    loadData();
+    loadUnreadSummary();
+  } catch {}
+}
+
+async function handleDelete(id: string, e: Event) {
+  e.stopPropagation();
+  try {
+    await deleteNotification(id);
+    ElMessage.success('已删除');
+    loadData();
+    loadUnreadSummary();
+  } catch (err: any) {
+    ElMessage.error(err?.message || '删除失败');
+  }
+}
+
+function handleNotificationClick(item: NotificationDto) {
+  void handleMarkRead(item);
+  if (item.bizType && item.bizId) {
+    const bt = item.bizType.toLowerCase();
+    if (bt === 'blog') router.push(`/blog/post/${item.bizId}`);
+    else if (bt === 'forum' || bt === 'topic') router.push(`/forum/topic/${item.bizId}`);
+    else if (bt === 'video') router.push(`/video/${item.bizId}`);
+    else if (bt === 'space' || bt === 'user') router.push(`/space/${item.bizId}`);
+  }
+}
+
+function goActorSpace(actorUserId?: string | null, e?: Event) {
+  if (e) e.stopPropagation();
+  if (actorUserId) {
+    router.push(`/space/${actorUserId}`);
+  }
+}
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === 'string') {
+      const match = navTabs.find((t) => t.key === tab);
+      if (match && match.key !== activeTab.value) {
+        activeTab.value = match.key;
+        pageIndex.value = 1;
+        loadData();
+      }
+    }
+  },
+);
+
+onMounted(() => {
+  loadData();
+  loadUnreadSummary();
+});
 </script>
 
 <template>
-  <PageContainer>
-    <div class="head-row">
-      <h1 class="page-title">消息中心</h1>
-      <button v-if="unreadTotal" type="button" class="read-btn" @click="markAllRead">全部已读</button>
-    </div>
-
-    <div class="msg-card">
-      <aside class="msg-tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.key"
-          type="button"
-          class="tab-item"
-          :class="{ active: activeTab === tab.key }"
-          @click="switchTab(tab.key)"
-        >
-          <span>{{ tab.label }}</span>
-          <span v-if="unreadCount(tab.key)" class="tab-badge">{{ unreadCount(tab.key) }}</span>
-        </button>
+  <div class="message-page">
+    <div class="message-container">
+      <!-- 左侧导航栏 -->
+      <aside class="message-sidebar">
+        <div class="sidebar-header">
+          <el-icon :size="18"><Bell /></el-icon>
+          <span class="header-title">消息中心</span>
+        </div>
+        <nav class="sidebar-nav">
+          <button
+            v-for="tab in navTabs"
+            :key="tab.key"
+            type="button"
+            class="nav-tab-btn"
+            :class="{ 'is-active': activeTab === tab.key, 'is-link': tab.isLink }"
+            @click="switchTab(tab.key)"
+          >
+            <el-icon :size="16"><component :is="tab.icon" /></el-icon>
+            <span class="nav-label">{{ tab.label }}</span>
+            <span
+              v-if="!tab.isLink && (tab.key === 'all' ? unreadSummary.total : (unreadSummary.byType[tab.key] || 0)) > 0"
+              class="unread-badge"
+            >
+              {{ tab.key === 'all' ? unreadSummary.total : unreadSummary.byType[tab.key] }}
+            </span>
+          </button>
+        </nav>
       </aside>
 
-      <div class="msg-main">
-        <div v-if="subOptions.length" class="sub-bar">
-          <button
-            type="button"
-            class="sub-chip"
-            :class="{ active: activeSub === '全部' }"
-            @click="activeSub = '全部'"
-          >
-            全部
-          </button>
-          <button
-            v-for="sub in subOptions"
-            :key="sub"
-            type="button"
-            class="sub-chip"
-            :class="{ active: activeSub === sub }"
-            @click="activeSub = sub"
-          >
-            {{ sub }}
-            <em v-if="subCount(sub)" class="sub-count">{{ subCount(sub) }}</em>
-          </button>
+      <!-- 右侧主体内容区 -->
+      <main class="message-main">
+        <div class="main-header">
+          <h2 class="current-title">
+            {{ navTabs.find((t) => t.key === activeTab)?.label || '全部通知' }}
+          </h2>
+          <div class="header-actions">
+            <button type="button" class="action-btn" @click="handleMarkAllRead">
+              <el-icon :size="14"><Check /></el-icon>
+              <span>全部已读</span>
+            </button>
+            <button type="button" class="action-btn clear-btn" @click="handleClearRead">
+              <el-icon :size="14"><Delete /></el-icon>
+              <span>清空已读</span>
+            </button>
+          </div>
         </div>
 
-        <div class="msg-list">
-          <button
-            v-for="item in filtered"
-            :key="item.id"
-            type="button"
-            class="msg-row"
-            :class="{ unread: item.unread }"
-            @click="markRead(item)"
-          >
-            <span class="msg-avatar" :style="{ background: item.color }">{{ item.from.slice(0, 1) }}</span>
-            <span class="msg-body">
-              <span class="msg-line">
-                <span class="msg-from">{{ item.from }}</span>
-                <span class="msg-tag">{{ item.subType }}</span>
-                <span class="msg-content">{{ item.content }}</span>
-              </span>
-              <span v-if="item.target" class="msg-target">《{{ item.target }}》</span>
-              <span v-if="item.quote" class="msg-quote">{{ item.quote }}</span>
-            </span>
-            <span class="msg-side">
-              <span class="msg-time">{{ item.time }}</span>
-              <span v-if="item.unread" class="msg-dot" />
-            </span>
-          </button>
-          <div v-if="!filtered.length" class="msg-empty">{{ emptyText[activeTab] }}</div>
-        </div>
-      </div>
+        <!-- 三态展示 -->
+        <StateLoading v-if="loading" text="加载通知列表中..." />
+        <StateError v-else-if="errorMsg" :description="errorMsg" @retry="loadData" />
+        <StateEmpty
+          v-else-if="!notificationList.length"
+          title="暂无相关通知"
+          description="当有人回复你、点赞或发送系统提醒时会展示在这里"
+        />
+
+        <!-- 通知列表 -->
+        <template v-else>
+          <div class="notification-list">
+            <div
+              v-for="item in notificationList"
+              :key="item.id"
+              class="notification-card"
+              :class="{ 'is-unread': !item.isRead }"
+              @click="handleNotificationClick(item)"
+            >
+              <!-- 触发者头像或系统图标 -->
+              <div class="card-avatar-wrap" @click="goActorSpace(item.actorUserId, $event)">
+                <img
+                  v-if="item.actorAvatar"
+                  :src="item.actorAvatar"
+                  class="card-avatar"
+                  :alt="item.actorNickname || '用户'"
+                  @error="($event.target as HTMLImageElement).src = DEFAULT_AVATAR"
+                />
+                <div v-else class="system-icon-box">
+                  <el-icon :size="20"><Bell /></el-icon>
+                </div>
+              </div>
+
+              <!-- 通知文本区 -->
+              <div class="card-content-wrap">
+                <div class="card-top-line">
+                  <span class="actor-name" @click="goActorSpace(item.actorUserId, $event)">
+                    {{ item.actorNickname || '系统通知' }}
+                  </span>
+                  <span class="notify-title">{{ item.title }}</span>
+                  <span class="notify-time">{{ formatRelativeTime(item.createdAt) }}</span>
+                </div>
+
+                <div v-if="item.content" class="card-desc">
+                  {{ item.content }}
+                </div>
+              </div>
+
+              <!-- 右侧未读小圆点与删除操作 -->
+              <div class="card-tail">
+                <span v-if="!item.isRead" class="unread-dot" title="未读"></span>
+                <button
+                  type="button"
+                  class="delete-btn"
+                  title="删除此通知"
+                  @click="handleDelete(item.id, $event)"
+                >
+                  <el-icon :size="14"><Delete /></el-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="total > pageSize" class="pagination-wrap">
+            <Pagination
+              :page-index="pageIndex"
+              :page-size="pageSize"
+              :total="total"
+              @change="handlePageChange"
+            />
+          </div>
+        </template>
+      </main>
     </div>
-  </PageContainer>
+  </div>
 </template>
 
 <style scoped>
-.head-row {
+.message-page {
+  min-height: calc(100vh - 64px);
+  padding: 24px 0 60px;
+  background: var(--bg-page);
+}
+
+.message-container {
+  display: flex;
+  gap: 20px;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.message-sidebar {
+  flex: 0 0 200px;
+  background: var(--bg-card);
+  border-radius: 12px;
+  padding: 16px 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  align-self: flex-start;
+}
+
+.sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.page-title {
-  margin: 0;
-  font-size: 22px;
-  color: var(--text-primary);
-}
-
-.read-btn {
-  padding: 6px 14px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-regular);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.read-btn:hover {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-}
-
-.msg-card {
-  display: flex;
-  min-height: 480px;
-  background: var(--bg-card);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.msg-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 180px;
-  flex-shrink: 0;
-  padding: 14px 10px;
-  border-right: 1px solid var(--el-border-color-lighter);
-  background: var(--el-fill-color-lighter);
-}
-
-.tab-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--text-regular);
-  cursor: pointer;
-}
-
-.tab-item:hover {
-  background: var(--el-fill-color);
-}
-
-.tab-item.active {
-  background: var(--bg-card);
-  color: var(--el-color-primary);
-  font-weight: 600;
-}
-
-.tab-badge {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--el-color-primary);
-  color: #fff;
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-}
-
-.msg-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.sub-bar {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.sub-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-regular);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.sub-chip:hover {
-  border-color: var(--el-color-primary-light-3);
-  color: var(--el-color-primary);
-}
-
-.sub-chip.active {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  padding: 8px 12px 14px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 8px;
+  color: var(--text-primary);
   font-weight: 600;
-}
-
-.sub-count {
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--el-color-danger);
-  color: #fff;
-  font-size: 11px;
-  font-style: normal;
-  line-height: 16px;
-  text-align: center;
-}
-
-.msg-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.msg-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 20px;
-  border: none;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.msg-row:last-child {
-  border-bottom: none;
-}
-
-.msg-row:hover {
-  background: var(--el-fill-color-lighter);
-}
-
-.msg-row.unread {
-  background: var(--el-color-primary-light-9);
-}
-
-.msg-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: #fff;
   font-size: 15px;
-  font-weight: 600;
-  flex-shrink: 0;
 }
 
-.msg-body {
+.sidebar-nav {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
-  min-width: 0;
 }
 
-.msg-line {
+.nav-tab-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
 }
 
-.msg-from {
-  font-size: 14px;
+.nav-tab-btn:hover {
+  color: #00aeec;
+  background: var(--hover-mask);
+}
+
+.nav-tab-btn.is-active {
+  color: #00aeec;
+  background: rgba(0, 174, 236, 0.08);
+  font-weight: 600;
+}
+
+.nav-tab-btn.is-link {
+  color: #00aeec;
+}
+
+.nav-label {
+  flex: 1;
+  text-align: left;
+}
+
+.unread-badge {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #ff4d4f;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.message-main {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-card);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.main-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 16px;
+}
+
+.current-title {
+  margin: 0;
+  font-size: 18px;
   font-weight: 600;
   color: var(--text-primary);
-  flex-shrink: 0;
 }
 
-.msg-tag {
-  padding: 1px 8px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
-  color: var(--text-secondary);
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-.msg-content {
-  font-size: 13px;
-  color: var(--text-regular);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.msg-target {
-  font-size: 13px;
-  color: var(--el-color-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.msg-quote {
-  padding: 6px 10px;
-  border-left: 3px solid var(--el-border-color);
-  background: var(--el-fill-color-lighter);
-  border-radius: 0 6px 6px 0;
-  font-size: 13px;
-  color: var(--text-regular);
-}
-
-.msg-side {
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding-top: 2px;
+  gap: 10px;
 }
 
-.msg-time {
-  font-size: 12px;
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: transparent;
   color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.msg-dot {
-  width: 8px;
-  height: 8px;
+.action-btn:hover {
+  border-color: #00aeec;
+  color: #00aeec;
+}
+
+.action-btn.clear-btn:hover {
+  border-color: #ff4d4f;
+  color: #ff4d4f;
+}
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.notification-card {
+  display: flex;
+  gap: 16px;
+  padding: 16px 12px;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: background 0.15s ease;
+  border-radius: 8px;
+}
+
+.notification-card:last-child {
+  border-bottom: none;
+}
+
+.notification-card:hover {
+  background: var(--hover-mask);
+}
+
+.notification-card.is-unread {
+  background: rgba(0, 174, 236, 0.02);
+}
+
+.card-avatar-wrap {
+  flex-shrink: 0;
+}
+
+.card-avatar {
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: var(--el-color-primary);
+  object-fit: cover;
 }
 
-.msg-empty {
-  flex: 1;
+.system-icon-box {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary);
+  background: rgba(0, 174, 236, 0.1);
+  color: #00aeec;
+}
+
+.card-content-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-top-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.actor-name {
+  font-weight: 600;
   font-size: 14px;
+  color: var(--text-primary);
+}
+
+.actor-name:hover {
+  color: #00aeec;
+}
+
+.notify-title {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.notify-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.card-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  background: var(--bg-page);
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+
+.card-tail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00aeec;
+}
+
+.delete-btn {
+  opacity: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.notification-card:hover .delete-btn {
+  opacity: 1;
+}
+
+.delete-btn:hover {
+  color: #ff4d4f;
+  background: rgba(255, 77, 79, 0.1);
+}
+
+.pagination-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+@media (max-width: 768px) {
+  .message-container {
+    flex-direction: column;
+  }
+  .message-sidebar {
+    width: 100%;
+  }
 }
 </style>

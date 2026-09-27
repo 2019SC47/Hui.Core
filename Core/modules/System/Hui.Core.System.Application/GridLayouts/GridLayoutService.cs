@@ -16,17 +16,19 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
     private const string DefaultSceneKey = "DEFAULT";
     private const string AllRoleKey = "*";
 
-    public async Task<GridLayoutContextDto> GetContextAsync(Guid userId, string menuCode)
+    public async Task<GridLayoutContextDto> GetContextAsync(Guid userId, string menuCode, string? systemCode = null, string? businessSystemCode = null)
     {
-        menuCode = NormalizeRequired(menuCode, "菜单编码不能为空。");
+        var scope = await ResolveScopeAsync(systemCode, businessSystemCode, menuCode, null, null);
         var isLayoutAdmin = await IsLayoutAdminAsync(userId);
         var layouts = await db.Queryable<SGridLayout>()
-            .Where(x => x.MenuCode == menuCode && (x.UserId == userId || x.ScopeType == "P"))
+            .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                        x.MenuCode == scope.MenuCode && (x.UserId == userId || x.ScopeType == "P"))
             .OrderByDescending(x => x.UpdatedAt)
             .ToListAsync();
 
         var preferreds = await db.Queryable<SGridLayoutPreferred>()
-            .Where(x => x.UserId == userId && x.MenuCode == menuCode)
+            .Where(x => x.UserId == userId && x.SystemCode == scope.SystemCode &&
+                        x.BusinessSystemCode == scope.BusinessSystemCode && x.MenuCode == scope.MenuCode)
             .ToListAsync();
 
         var userRoleKeys = await db.Queryable<SUserRole, SRole>((userRole, role) => userRole.RoleId == role.Id)
@@ -36,7 +38,8 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         userRoleKeys.Add(AllRoleKey);
 
         var perms = await db.Queryable<SGridColumnPerm>()
-            .Where(x => x.MenuCode == menuCode && userRoleKeys.Contains(x.RoleKey))
+            .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                        x.MenuCode == scope.MenuCode && userRoleKeys.Contains(x.RoleKey))
             .ToListAsync();
 
         return new GridLayoutContextDto
@@ -72,9 +75,7 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
 
     public async Task<Guid> CreateAsync(Guid userId, CreateGridLayoutInput input)
     {
-        var menuCode = NormalizeRequired(input.MenuCode, "菜单编码与表格键不能为空。");
-        var gridKey = NormalizeRequired(input.GridKey, "菜单编码与表格键不能为空。");
-        var sceneKey = NormalizeSceneKey(input.SceneKey);
+        var scope = await ResolveScopeAsync(input.SystemCode, input.BusinessSystemCode, input.MenuCode, input.GridKey, input.SceneKey);
         var layoutName = NormalizeRequired(input.LayoutName, "布局名称不能为空。");
         var scopeType = string.Equals(input.ScopeType, "P", StringComparison.OrdinalIgnoreCase) ? "P" : "U";
         ValidateLayoutJson(input.LayoutJson);
@@ -85,14 +86,15 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         if (scopeType == "U")
         {
             var count = await db.Queryable<SGridLayout>()
-                .Where(x => x.UserId == userId && x.MenuCode == menuCode && x.GridKey == gridKey &&
-                            x.SceneKey == sceneKey && x.ScopeType == "U")
+                .Where(x => x.UserId == userId && x.SystemCode == scope.SystemCode &&
+                            x.BusinessSystemCode == scope.BusinessSystemCode && x.MenuCode == scope.MenuCode &&
+                            x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey && x.ScopeType == "U")
                 .CountAsync();
             if (count >= MaxPersonalLayouts)
                 throw new UserFriendlyException($"个人布局方案最多保存 {MaxPersonalLayouts} 套，请先删除不需要的方案。");
         }
 
-        if (await HasDuplicateNameAsync(userId, null, menuCode, gridKey, sceneKey, layoutName, scopeType))
+        if (await HasDuplicateNameAsync(userId, null, scope, layoutName, scopeType))
             throw new UserFriendlyException("同名布局已存在，请换个名称。");
 
         var now = DateTime.UtcNow;
@@ -101,9 +103,11 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         {
             Id = id,
             UserId = userId,
-            MenuCode = menuCode,
-            GridKey = gridKey,
-            SceneKey = sceneKey,
+            SystemCode = scope.SystemCode,
+            BusinessSystemCode = scope.BusinessSystemCode,
+            MenuCode = scope.MenuCode,
+            GridKey = scope.GridKey,
+            SceneKey = scope.SceneKey,
             LayoutName = layoutName,
             ScopeType = scopeType,
             LayoutJson = input.LayoutJson,
@@ -121,7 +125,8 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         if (input.LayoutJson != null) ValidateLayoutJson(input.LayoutJson);
 
         if (newName != row.LayoutName &&
-            await HasDuplicateNameAsync(row.UserId, row.Id, row.MenuCode, row.GridKey, row.SceneKey, newName, row.ScopeType))
+            await HasDuplicateNameAsync(row.UserId, row.Id,
+                (row.SystemCode, row.BusinessSystemCode, row.MenuCode, row.GridKey, row.SceneKey), newName, row.ScopeType))
             throw new UserFriendlyException("同名布局已存在，请换个名称。");
 
         await db.Updateable<SGridLayout>()
@@ -154,7 +159,7 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
 
     public async Task SetPreferredAsync(Guid userId, SetGridLayoutPointerInput input)
     {
-        var scope = NormalizeScope(input.MenuCode, input.GridKey, input.SceneKey);
+        var scope = await ResolveScopeAsync(input.SystemCode, input.BusinessSystemCode, input.MenuCode, input.GridKey, input.SceneKey);
         var layout = await db.Queryable<SGridLayout>().Where(x => x.Id == input.LayoutCode).FirstAsync();
         if (layout == null) throw new UserFriendlyException("布局不存在或已被删除。");
         if (!MatchesScope(layout, scope)) throw new UserFriendlyException("布局与当前表格不匹配。");
@@ -164,19 +169,23 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         await db.Storageable(new SGridLayoutPreferred
         {
             UserId = userId,
+            SystemCode = scope.SystemCode,
+            BusinessSystemCode = scope.BusinessSystemCode,
             MenuCode = scope.MenuCode,
             GridKey = scope.GridKey,
             SceneKey = scope.SceneKey,
             LayoutId = layout.Id,
             UpdatedAt = DateTime.UtcNow
-        }).WhereColumns(x => new { x.UserId, x.MenuCode, x.GridKey, x.SceneKey }).ExecuteCommandAsync();
+        }).WhereColumns(x => new { x.UserId, x.SystemCode, x.BusinessSystemCode, x.MenuCode, x.GridKey, x.SceneKey }).ExecuteCommandAsync();
     }
 
-    public Task ClearPreferredAsync(Guid userId, string menuCode, string gridKey, string? sceneKey)
+    public async Task ClearPreferredAsync(Guid userId, string menuCode, string gridKey, string? sceneKey, string? systemCode = null, string? businessSystemCode = null)
     {
-        var scope = NormalizeScope(menuCode, gridKey, sceneKey);
-        return db.Deleteable<SGridLayoutPreferred>()
-            .Where(x => x.UserId == userId && x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey)
+        var scope = await ResolveScopeAsync(systemCode, businessSystemCode, menuCode, gridKey, sceneKey);
+        await db.Deleteable<SGridLayoutPreferred>()
+            .Where(x => x.UserId == userId && x.SystemCode == scope.SystemCode &&
+                        x.BusinessSystemCode == scope.BusinessSystemCode && x.MenuCode == scope.MenuCode &&
+                        x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey)
             .ExecuteCommandAsync();
     }
 
@@ -185,7 +194,7 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         if (!await IsLayoutAdminAsync(userId))
             throw new AbpAuthorizationException("仅布局管理员可设置全局默认布局。");
 
-        var scope = NormalizeScope(input.MenuCode, input.GridKey, input.SceneKey);
+        var scope = await ResolveScopeAsync(input.SystemCode, input.BusinessSystemCode, input.MenuCode, input.GridKey, input.SceneKey);
         var layout = await db.Queryable<SGridLayout>().Where(x => x.Id == input.LayoutCode).FirstAsync();
         if (layout == null) throw new UserFriendlyException("布局不存在或已被删除。");
         if (!MatchesScope(layout, scope)) throw new UserFriendlyException("布局与当前表格不匹配。");
@@ -196,7 +205,9 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         {
             await db.Updateable<SGridLayout>()
                 .SetColumns(x => new SGridLayout { IsPublicDefault = false, UpdatedAt = DateTime.UtcNow })
-                .Where(x => x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey && x.IsPublicDefault)
+                .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                            x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey &&
+                            x.SceneKey == scope.SceneKey && x.IsPublicDefault)
                 .ExecuteCommandAsync();
             await db.Updateable<SGridLayout>()
                 .SetColumns(x => new SGridLayout { IsPublicDefault = true, UpdatedAt = DateTime.UtcNow })
@@ -211,20 +222,22 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         }
     }
 
-    public async Task ClearPublicDefaultAsync(Guid userId, string menuCode, string gridKey, string? sceneKey)
+    public async Task ClearPublicDefaultAsync(Guid userId, string menuCode, string gridKey, string? sceneKey, string? systemCode = null, string? businessSystemCode = null)
     {
         if (!await IsLayoutAdminAsync(userId))
             throw new AbpAuthorizationException("仅布局管理员可设置全局默认布局。");
-        var scope = NormalizeScope(menuCode, gridKey, sceneKey);
+        var scope = await ResolveScopeAsync(systemCode, businessSystemCode, menuCode, gridKey, sceneKey);
         await db.Updateable<SGridLayout>()
             .SetColumns(x => new SGridLayout { IsPublicDefault = false, UpdatedAt = DateTime.UtcNow })
-            .Where(x => x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey && x.IsPublicDefault)
+            .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                        x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey &&
+                        x.SceneKey == scope.SceneKey && x.IsPublicDefault)
             .ExecuteCommandAsync();
     }
 
-    public async Task<GridColumnPermConfigDto> GetColumnPermsAsync(string menuCode, string gridKey, string? sceneKey)
+    public async Task<GridColumnPermConfigDto> GetColumnPermsAsync(string menuCode, string gridKey, string? sceneKey, string? systemCode = null, string? businessSystemCode = null)
     {
-        var scope = NormalizeScope(menuCode, gridKey, sceneKey);
+        var scope = await ResolveScopeAsync(systemCode, businessSystemCode, menuCode, gridKey, sceneKey);
         var roles = await db.Queryable<SRole>()
             .Where(x => x.Enabled)
             .OrderBy(x => x.Name)
@@ -233,7 +246,8 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         roles.Insert(0, new GridColumnPermRoleDto { RoleId = AllRoleKey, RoleName = "全部" });
 
         var perms = await db.Queryable<SGridColumnPerm>()
-            .Where(x => x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey)
+            .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                        x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey)
             .ToListAsync();
         return new GridColumnPermConfigDto { Roles = roles, Perms = perms.Select(ToPermDto).ToList() };
     }
@@ -244,7 +258,7 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
             throw new AbpAuthorizationException("仅布局管理员可维护列权限。");
         if (input.Rows.Count == 0) throw new UserFriendlyException("列权限内容不能为空。");
 
-        var scope = NormalizeScope(input.MenuCode, input.GridKey, input.SceneKey);
+        var scope = await ResolveScopeAsync(input.SystemCode, input.BusinessSystemCode, input.MenuCode, input.GridKey, input.SceneKey);
         var rows = input.Rows.Select(x => new
         {
             RoleKey = NormalizeRequired(x.RoleId, "角色不能为空。"),
@@ -284,11 +298,15 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         try
         {
             await db.Deleteable<SGridColumnPerm>()
-                .Where(x => x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey && roleKeys.Contains(x.RoleKey))
+                .Where(x => x.SystemCode == scope.SystemCode && x.BusinessSystemCode == scope.BusinessSystemCode &&
+                            x.MenuCode == scope.MenuCode && x.GridKey == scope.GridKey &&
+                            x.SceneKey == scope.SceneKey && roleKeys.Contains(x.RoleKey))
                 .ExecuteCommandAsync();
             var entities = rows.Select(x => new SGridColumnPerm
             {
                 Id = IdGenerator.New(),
+                SystemCode = scope.SystemCode,
+                BusinessSystemCode = scope.BusinessSystemCode,
                 MenuCode = scope.MenuCode,
                 GridKey = scope.GridKey,
                 SceneKey = scope.SceneKey,
@@ -328,10 +346,17 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
             .AnyAsync();
     }
 
-    private Task<bool> HasDuplicateNameAsync(Guid ownerUserId, Guid? excludeId, string menuCode, string gridKey, string sceneKey, string layoutName, string scopeType)
+    private Task<bool> HasDuplicateNameAsync(
+        Guid ownerUserId,
+        Guid? excludeId,
+        (string SystemCode, string BusinessSystemCode, string MenuCode, string GridKey, string SceneKey) scope,
+        string layoutName,
+        string scopeType)
     {
         return db.Queryable<SGridLayout>()
-            .Where(x => x.Id != excludeId && x.MenuCode == menuCode && x.GridKey == gridKey && x.SceneKey == sceneKey &&
+            .Where(x => x.Id != excludeId && x.SystemCode == scope.SystemCode &&
+                        x.BusinessSystemCode == scope.BusinessSystemCode && x.MenuCode == scope.MenuCode &&
+                        x.GridKey == scope.GridKey && x.SceneKey == scope.SceneKey &&
                         x.LayoutName == layoutName && x.ScopeType == scopeType)
             .WhereIF(scopeType == "U", x => x.UserId == ownerUserId)
             .AnyAsync();
@@ -369,12 +394,47 @@ public sealed class GridLayoutService(ISqlSugarClient db, IUnitOfWork unitOfWork
         CanEdit = row.CanEdit
     };
 
-    private static (string MenuCode, string GridKey, string SceneKey) NormalizeScope(string menuCode, string gridKey, string? sceneKey) =>
-        (NormalizeRequired(menuCode, "菜单编码与表格键不能为空。"),
-         NormalizeRequired(gridKey, "菜单编码与表格键不能为空。"),
-         NormalizeSceneKey(sceneKey));
+    private async Task<(string SystemCode, string BusinessSystemCode, string MenuCode, string GridKey, string SceneKey)> ResolveScopeAsync(
+        string? systemCode,
+        string? businessSystemCode,
+        string menuCode,
+        string? gridKey,
+        string? sceneKey)
+    {
+        var normalizedMenuCode = NormalizeRequired(menuCode, "菜单编码不能为空。");
+        var normalizedGridKey = gridKey == null ? string.Empty : NormalizeRequired(gridKey, "表格键不能为空。");
+        var normalizedSceneKey = NormalizeSceneKey(sceneKey);
+        var normalizedSystemCode = string.IsNullOrWhiteSpace(systemCode) ? null : systemCode.Trim().ToLowerInvariant();
+        var normalizedBusinessCode = string.IsNullOrWhiteSpace(businessSystemCode) ? null : businessSystemCode.Trim().ToLowerInvariant();
 
-    private static bool MatchesScope(SGridLayout row, (string MenuCode, string GridKey, string SceneKey) scope) =>
+        if (normalizedSystemCode != null && normalizedBusinessCode != null)
+        {
+            return (normalizedSystemCode, normalizedBusinessCode, normalizedMenuCode, normalizedGridKey, normalizedSceneKey);
+        }
+
+        var menus = await db.Queryable<SMenu>()
+            .Where(x => x.Code == normalizedMenuCode)
+            .WhereIF(normalizedSystemCode != null, x => x.SystemCode == normalizedSystemCode)
+            .WhereIF(normalizedBusinessCode != null, x => x.BusinessSystemCode == normalizedBusinessCode)
+            .Select(x => new { x.SystemCode, x.BusinessSystemCode })
+            .ToListAsync();
+
+        var resolved = menus
+            .Select(x => (x.SystemCode, x.BusinessSystemCode))
+            .Distinct()
+            .ToList();
+        if (resolved.Count == 1)
+        {
+            return (resolved[0].SystemCode, resolved[0].BusinessSystemCode, normalizedMenuCode, normalizedGridKey, normalizedSceneKey);
+        }
+
+        throw new UserFriendlyException("当前菜单存在多个客户端或业务系统，请传入 systemCode 和 businessSystemCode。");
+    }
+
+    private static bool MatchesScope(
+        SGridLayout row,
+        (string SystemCode, string BusinessSystemCode, string MenuCode, string GridKey, string SceneKey) scope) =>
+        row.SystemCode == scope.SystemCode && row.BusinessSystemCode == scope.BusinessSystemCode &&
         row.MenuCode == scope.MenuCode && row.GridKey == scope.GridKey && row.SceneKey == scope.SceneKey;
 
     private static string NormalizeSceneKey(string? sceneKey) =>

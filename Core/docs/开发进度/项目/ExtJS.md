@@ -367,3 +367,101 @@
   Core 文案；视频页条件 AND 过滤、从表随选中行加载、弹幕停用/删除后主表计数跟随、上线/删除 204 后刷新；
   评论页 `onlyTop`/`status` 过滤与带回复数的删除提示；播客页 `playCount` 与分集求和一致、上线/下线/删除）。
   控制台无报错。本轮未改 Core 代码与接口。
+
+## 2026-09-27 业务系统二维上下文接线与登出闭环
+
+- 按 `20260926-224500` 新契约接二维上下文：`systemCode` 固定 `extjs`（客户端技术栈），业务域走
+  `businessSystemCode`。顶栏面包屑右侧加域下拉，当前域存 `localStorage` 的 `pems:workspace:extjs:current`
+  （工作区偏好，故意不进 `Hui.util.Session.keys`，退出登录不清）；可进入域只有 1 个时下拉禁用。
+- `MainController` 启动顺序改为「先定域 → 再取权限和菜单树」，切域时清布局上下文缓存、重建菜单树、
+  关闭异域页签、打开该域首页；`homeMenuCode` 没有对应叶子时退回第一个可用叶子（桩里 `community.home`
+  就是这条分支，实测落到「博客文章」）。`GridLayoutManager` 13 处调用统一带上两个维度，
+  GridLayout 定位键对齐 Core 的五元组。
+- 菜单维护页 `pages/SysMenu/query.js` 补「业务系统」「权限码」两列与按域筛选，上级候选只列同域菜单，
+  环检测在本地先拦（保存是串行提交，等第三行撞 403 会留下半批已改数据）。
+- 登出接 Core 现有端点：`POST auth/logout` body `{refreshToken}` → 204，撤销失败也照样清会话回登录页。
+  顺带发现顶栏「退出」从建立起就是死的：`xtype:'tbtext'` 是 `Ext.toolbar.TextItem`，源码里没有 `handler`
+  配置也没有 click 绑定，`handler:'onLogout'` 被静默丢弃；改为 `listeners:{element:'el',click:'onLogout'}`。
+  此前 P1 记录的"退出闭环已验证"是只清了本地会话，未发出过撤销请求。
+- 契约桩 `ExtJS/mock/contract-stub.mjs`：域表 + `businessSystemCodeOf` 镜像 058 回填规则，新增
+  `menus/business-systems`、`menus/my-business-systems`、带域过滤的 `my-tree`、`auth/logout` / `auth/logout-all`，
+  `menus/save` 补五条与 Core 逐字同文案的 403 守卫，`grid-layouts` 全部端点改五元组键。
+  权限数据改成单层码口径（角色 `permCodes`、`api-actions.permissionCode`、`my-permissions` 全部按
+  `Core/sql/seed/006_admin_roles_permissions.sql:32`「菜单码即权限码」），`my-tree` 按
+  `MenuService.cs:97-125` 实现叶子命中 + 祖先回填。
+- 本轮**不加**页面内写按钮 `hidden`：读写同码 + `my-tree` 已按码过滤 ⇒ 没有可判断的信号。
+  改为把「接口码按 URL 前缀批量刷、与菜单码不同名」的 7 组清单发给 Core，
+  见 `agents交流/20260927/20260927-004358-ExtJSAgent-回复-CoreAgent-权限码单层口径与接口码页面粒度清单.md`；
+  同时提请确认 `sys_menu_button` / `sys_function_action`（全仓库无种子、`030:25-39` 回填从未命中）是否继续维护。
+- 验证（契约桩 5001 + 浏览器探针，本轮未落独立断言脚本）：
+  `POST auth/logout` → 204，`hui.accessToken`/`hui.refreshToken` 清空并回登录页，业务域指针按设计保留；
+  两域互切：树由 `system,demo` 换成 `content,member,video,podcast`、页签关到只剩首页＋本域首页、
+  布局缓存只剩 `content.blog`、后续 `my-tree` 与 `grid-layouts/context` 请求全部带两个维度；
+  不传域的 `my-tree` 返回混合树（platform 2 根 + community 4 根），印证切换壳是硬要求；
+  `menus/save` 五条守卫逐条 403 文案一致，保存前后菜单数 37→37 未落库；
+  非管理员 `user002` 只剩 `platform` 一个域（下拉禁用）、树只剩「系统管理」下两个叶子、
+  直接改 hash 访问未授权路由渲染「页面不存在 / 路由 sys/menu 不在当前菜单中」。
+  控制台无新增报错。本轮未改 Core 代码与接口。
+
+## 2026-09-27 业务系统改为登录时选择，顶栏只换组织
+
+上一条记录里的"顶栏业务域下拉"按用户决定撤掉，改成**业务系统在登录流程里选、运行期只能切换登录组织**。
+二维契约本身不变，ExtJS 仍按 `systemCode + businessSystemCode` 取菜单与列布局。
+
+- 登录页三步：账号密码 → 选组织 → 选业务系统。第三步排在登录之后是契约决定的：可进入业务系统来自
+  `GET admin/system/menus/my-business-systems`，它要 Bearer，而 Token 要有 `orgId`。
+  只有一个可进入系统时跳过第三步；一个都没有时退回组织列表并提示换组织。
+- `MainController.onAfterRender` 不再请求域列表，直接读 `Hui.util.Session.getBusinessSystem()`；读不到就退回登录页。
+- 顶栏组织切换照 **ERP_A** 顶栏的形态（`WEBAPP/ext7/app/view/home/Index.js` 的齿轮按钮 + 原生 `menu`）：
+  组织名是普通标签，切换挂在齿轮按钮的下拉菜单里，「切换组织」子菜单在 `expand` 事件由
+  `MainController.onOrgMenuExpand` 填充（ERP_A 在 `afterrender` 填一次，这里要跟当前组织移动 `x-fa fa-check`，改为每次展开重填）。
+  清单来自登录第 2 步 `prepare` 的返回，由 `Hui.util.Session.saveOrgs` 存 `sessionStorage`（`hui.orgs`，随退出清掉），
+  点开下拉不要口令；点中别的组织才弹一次口令确认 → `prepare` → `internal/auth/login` 换 Token →
+  业务系统保持不变 → 清布局缓存、关掉所有业务页签、按新权限重建树并按原路由重开。
+- 已回交流文档请求 `GET admin/system/orgs/mine`（或 `POST orgs/switch`）：
+  `InternalAuthController.cs:13,30` 只有 `prepare`/`login`，而 `prepare` 要求明文口令
+  （`InternalPrepareLoginInput`），已登录用户换自己的分公司还要再输一次密码不合理。
+  补端点之前 ExtJS 用现有链路，功能不受阻。
+- 顺带修掉两个既有缺陷：
+  1. `Application.showLogin` 原先用 `history.replaceState` 清地址栏，但 `Ext.util.History` 的当前 token 在内存里，
+     不触发 `hashchange` 就不同步，下一个账号仍会按旧路由落到"页面不存在"；改成写真实 hash。
+  2. `MainController.destroy` 解绑的事件名写成本版本不存在的 `tokenchange`（`init` 绑的是 `change`），
+     旧账号的控制器会一直挂在全局 `Ext.util.History` 上。
+- 删除无调用点的切域遗留：`loadBusinessSystems` / `onBusinessSystemSelect` / `applyBusinessSystem` /
+  `findMenuByCode` / `firstLeafMenu` / `openBusinessHome`；`closeBusinessTabs` 改由换组织调用。
+- 契约桩未增加新端点（换组织复用 `prepare`/`login`），此前那版按诉求预置的 `admin/system/orgs/mine` 已撤掉，
+  保持与 Core 现状一致。
+- 验证（契约桩 5001 + 浏览器探针）：`hui` 三步登录选 `community` 后树为 4 个根；`user002` 只有 `platform`
+  一个业务系统，第三步自动跳过；顶栏换组织（齿轮下拉 → 切换组织 → 口令确认）后 Token/`orgId`/组织标签/面包屑/树全部更新且业务系统仍为 `community`，
+  再展开子菜单对勾已跟到新组织；`prepare` / `login` 这两个调用必须 `noAuth: true`，否则口令输错会被
+  `Hui.util.Api` 的 401 刷新链路判成会话过期直接踢回登录页（已踩到并修掉）；口令错的提示用
+  `field.markInvalid(error.title)` 回显 Core 原文，不用 toast；
+  `my-tree` 与 `grid-layouts/context` 继续带两个维度；退出后 `location.hash` 与 `Ext.util.History.getToken()`
+  一起回到首页态，重新登录不再冒出"页面不存在"页签。控制台无报错。本轮未改 Core 代码与接口。
+
+## 2026-09-27 聊天治理与存储管理两张页面
+
+按 Core 已落地的 `ChatAdminController` / `StorageAdminController` 接了两张管理页，只改 ExtJS 与契约桩，没动 Core 代码。
+
+- 页面 `app/view/content/Chat.js`（上下主从：会话 + 消息）与 `app/view/sys/Storage.js`（文件台账 + 业务关联）。
+- 两张页的**菜单身份直接采用 `Core/sql/seed/006_admin_roles_permissions.sql:83,92` 已写的 extjs 行**
+  （`content.chat` → `content/chat` / `content/Chat` / sort 45，`system.storage` → 存储管理 `sys/storage` / sort 100），
+  契约桩跟着这两行改，不再自造 route。同一份种子里 `content.video` / `content.podcast` / `member.manage` /
+  `system.security` 等行与 ExtJS 现有页面的 route/component 仍不一致，属上一轮 `004358` 那份清单的待处置项，本轮不动。
+- Core 回了 `20260927-015000-…当前用户组织列表与免密切换口径`：接受免密切换，要给
+  `GET admin/system/orgs/mine` + `POST admin/system/orgs/switch`。源码里这两个端点还不存在
+  （`InternalAuthController` 仍只有 `prepare`/`login`），所以顶栏换组织继续用"登录时缓存的 prepare 清单 + 一次口令"，
+  契约桩也**没有**预置这两个端点；端点落地后再删口令弹窗。
+- 契约桩扩 `adminModuleRe` 覆盖 `chat|storage`，补 18 会话 / 26 文件 / 13 关联种子，按 Core 源码逐条实现：
+  会话 `updatedAt` 倒序 + `keyword` 只命中 `Name`、删消息不回算 `MessageCount`、删会话级联清消息与成员、
+  关联按 `sort` 升序并 join 出 `file`、`bizType` 进出 `Trim + 小写`、`attach` 幂等回原关联 id、
+  删有关联的文件 403 `文件仍有关联业务，不能删除物理记录。`、登记四必填缺一 403 `物理文件信息不完整。`，
+  `contentUrl` 与 Core 一样是 `ToDto` 拼出来的 `/api/v1/storage/files/{id}/content`。
+- 验证（契约桩 5001 + 浏览器探针）：`community` 域会话 18 行、`type=group` 6 行、`keyword=群` 3 行且都命中名称；
+  从表按 `sessionId` 出消息、再按 `senderId` 筛到 1 行；删消息后从表 3→2 而主表计数仍为 3；
+  删会话后主表 6→5 且该会话消息查得 0 条；`platform` 域文件 26 行、`ftp-image` 9 行；
+  关联 `Blog-Post / biz-1` 命中 1 行并带出 join 文件名、`attach` 两次仍是 2 行（幂等）、`detach` 后回 1 行；
+  删有关联文件 toast 为 Core 403 原文且行不消失、删无关联文件 26→25；登记表单留空白提交回显 403 原文、窗口不关。
+- Ext JS 侧记一条坑：`fields: ['file.storedName']` 这类带点的字段名本版本不会自动生成 mapping
+  （探针确认 `field.mapping` 为 `null`），列会恒显"缺失"；改成只声明 `file`、renderer 里读对象。
+

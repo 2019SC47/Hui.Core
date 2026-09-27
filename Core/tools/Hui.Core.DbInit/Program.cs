@@ -143,7 +143,21 @@ var upgradeScripts = new[]
     "051_extjs_content_menu_second.sql",
     "052_video_play_progress.sql",
     "053_chat_voice_recall.sql",
-    "054_mall_checkout_aftersale.sql"
+    "054_mall_checkout_aftersale.sql",
+    "055_mall_base_data.sql",
+    "056_oa_phase1.sql",
+    "056_seed_history.sql",
+    "057_school_phase1.sql",
+    "058_business_system_context.sql",
+    "060_school_business_menu.sql",
+    "061_school_teaching.sql",
+    "062_workflow_v2_definition.sql",
+    "063_school_dormitory.sql",
+    "064_school_attendance_exam_grade.sql",
+    "065_school_account_binding.sql",
+    "066_erp_master_data.sql",
+    "067_workflow_v2_form_record.sql",
+    "068_erp_purchase_draft.sql"
 };
 
 var historyTableExists = false;
@@ -266,35 +280,82 @@ if (runSeedScripts)
         .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    await using var seedTransaction = await targetConnection.BeginTransactionAsync();
-    try
+    var appliedSeedScripts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    await using (var seedHistoryCommand = new NpgsqlCommand(
+        "select script_name from sys_seed_migration",
+        targetConnection))
+    await using (var reader = await seedHistoryCommand.ExecuteReaderAsync())
     {
-        await EnsureLocalSeedAdministratorAsync(targetConnection, seedTransaction);
-
-        foreach (var path in seedScripts)
+        while (await reader.ReadAsync())
         {
-            var seedFileName = Path.GetFileName(path);
-            try
-            {
-                var sql = await File.ReadAllTextAsync(path);
-                await using var command = new NpgsqlCommand(sql, targetConnection, seedTransaction);
-                command.CommandTimeout = 120;
-                await command.ExecuteNonQueryAsync();
-                Console.WriteLine($"Seeded: {seedFileName}");
-            }
-            catch (PostgresException ex)
-            {
-                Console.Error.WriteLine($"Seed failed: {seedFileName} [{ex.SqlState}] {ex.MessageText}");
-                throw;
-            }
+            appliedSeedScripts.Add(reader.GetString(0));
         }
-
-        await seedTransaction.CommitAsync();
     }
-    catch
+
+    var pendingSeedScripts = seedScripts
+        .Where(path => !appliedSeedScripts.Contains(Path.GetFileName(path)))
+        .ToArray();
+
+    // 本地管理员属于开发环境基础数据，不应依赖“是否还有新的 seed SQL”。
+    // 即使所有 seed 都已执行，也允许通过显式环境变量补齐/重置 hui 的本地登录身份。
+    await using (var administratorTransaction = await targetConnection.BeginTransactionAsync())
     {
-        await seedTransaction.RollbackAsync();
-        throw;
+        try
+        {
+            await EnsureLocalSeedAdministratorAsync(targetConnection, administratorTransaction);
+            await administratorTransaction.CommitAsync();
+        }
+        catch
+        {
+            await administratorTransaction.RollbackAsync();
+            throw;
+        }
+    }
+
+    if (pendingSeedScripts.Length == 0)
+    {
+        Console.WriteLine("No pending seed scripts.");
+    }
+    else
+    {
+        Console.WriteLine($"Pending seed scripts: {pendingSeedScripts.Length}/{seedScripts.Length}");
+
+        await using var seedTransaction = await targetConnection.BeginTransactionAsync();
+        try
+        {
+            foreach (var path in pendingSeedScripts)
+            {
+                var seedFileName = Path.GetFileName(path);
+                try
+                {
+                    var sql = await File.ReadAllTextAsync(path);
+                    await using var command = new NpgsqlCommand(sql, targetConnection, seedTransaction);
+                    command.CommandTimeout = 120;
+                    await command.ExecuteNonQueryAsync();
+
+                    await using var seedHistoryInsertCommand = new NpgsqlCommand(
+                        "insert into sys_seed_migration (script_name, applied_at) values (@name, now()) on conflict do nothing",
+                        targetConnection,
+                        seedTransaction);
+                    seedHistoryInsertCommand.Parameters.AddWithValue("name", seedFileName);
+                    await seedHistoryInsertCommand.ExecuteNonQueryAsync();
+
+                    Console.WriteLine($"Seeded: {seedFileName}");
+                }
+                catch (PostgresException ex)
+                {
+                    Console.Error.WriteLine($"Seed failed: {seedFileName} [{ex.SqlState}] {ex.MessageText}");
+                    throw;
+                }
+            }
+
+            await seedTransaction.CommitAsync();
+        }
+        catch
+        {
+            await seedTransaction.RollbackAsync();
+            throw;
+        }
     }
 }
 
@@ -381,17 +442,21 @@ static async Task EnsureLocalSeedAdministratorAsync(NpgsqlConnection connection,
              where u.state = 1
         )
         """;
+    bool administratorExists;
     await using (var existsCommand = new NpgsqlCommand(administratorExistsSql, connection, transaction))
     {
-        if (Convert.ToBoolean(await existsCommand.ExecuteScalarAsync()))
-        {
-            return;
-        }
+        administratorExists = Convert.ToBoolean(await existsCommand.ExecuteScalarAsync());
     }
 
     var password = Environment.GetEnvironmentVariable("ASTER_SEED_ADMIN_PASSWORD");
     if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
     {
+        // 已有管理员时保持原有安全口径：不碰现有账号，也不要求每次 --seed 都提供密码。
+        if (administratorExists)
+        {
+            return;
+        }
+
         throw new InvalidOperationException(
             "No ADMINISTRATOR user exists. Set ASTER_SEED_ADMIN_PASSWORD (at least 8 characters) before running --seed.");
     }

@@ -22,10 +22,11 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     public Task<Guid> CreateFolderAsync(CreateDiskFolderInput input) => service.CreateFolderAsync(input, GetUserId());
 
     [HttpPost("files")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(209_715_200)]
     [RequestFormLimits(MultipartBodyLengthLimit = 220_200_960)]
     public async Task<DiskEntryDto> UploadFileAsync(
-        [FromForm] IFormFile file,
+        IFormFile file,
         [FromForm] Guid? parentId,
         CancellationToken cancellationToken)
     {

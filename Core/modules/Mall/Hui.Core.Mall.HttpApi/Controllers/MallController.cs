@@ -15,6 +15,16 @@ public class MallController(MallService service) : AbpControllerBase
     [HttpGet("ips")]
     public Task<List<MallIpDto>> GetIpsAsync() => service.GetIpsAsync();
 
+    [HttpGet("countries")]
+    public Task<List<MallCountryDto>> GetCountriesAsync() => service.GetCountriesAsync();
+
+    [HttpGet("regions")]
+    public Task<List<MallRegionDto>> GetRegionsAsync([FromQuery] Guid? countryId, [FromQuery] Guid? parentId) =>
+        service.GetRegionsAsync(countryId, parentId);
+
+    [HttpGet("delivery-companies")]
+    public Task<List<MallDeliveryCompanyDto>> GetDeliveryCompaniesAsync() => service.GetDeliveryCompaniesAsync();
+
     [HttpGet("products")]
     public Task<PageResult<MallProductDto>> GetProductsAsync([FromQuery] MallProductQuery input) => service.GetProductsAsync(input, TryGetUserId());
 

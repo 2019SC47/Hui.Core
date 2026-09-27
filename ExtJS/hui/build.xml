@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project name="Hui" default=".help">
 
+    <!-- Cmd 7.0.0.40 的 fs slice 步骤在本机必崩（slice-impl.xml:249 ArrayIndexOutOfBoundsException:
+         Coordinate out of bounds!），而它产出的只是"不支持 CSS3 的老浏览器用的 sprite"
+         （见 build-impl.xml:332-334 的 slice target 说明）。Ext JS 7 classic 不支持那批浏览器，
+         主题走的是 css3 通道，所以这里显式跳过该步骤，让 production build 能走完。
+         要恢复切片：删掉这一行，先解决 CommandCapture 产出的主题图问题。 -->
+    <property name="skip.slice" value="true"/>
+
     <!-- Find and load Sencha Cmd ant tasks -->
     <script language="javascript">
         <![CDATA[

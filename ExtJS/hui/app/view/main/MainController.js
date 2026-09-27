@@ -3,12 +3,24 @@ Ext.define('Hui.view.main.MainController', {
 
     alias: 'controller.main',
 
-    requires: ['Hui.util.Api', 'Hui.util.Session'],
+    requires: ['Hui.util.Api', 'Hui.util.Session', 'Hui.util.GridLayoutManager'],
 
-    // Core 暂无登出/撤销接口，退出只清本地会话
+    // 退出必须撤销服务端 Refresh Token，只清本地会话的话 Token 在有效期内还能继续用
     onLogout: function () {
-        Hui.util.Session.clear();
-        Hui.getApplication().showLogin();
+        var refreshToken = Hui.util.Session.getRefreshToken();
+
+        Hui.util.Api.request({
+            url: 'auth/logout',
+            method: 'POST',
+            data: { refreshToken: refreshToken }
+        }).then(function () {
+            Hui.util.Session.clear();
+            Hui.getApplication().showLogin();
+        }).catch(function () {
+            // 撤销失败也要把用户送离已登录态，服务端残留的 Token 由短有效期兜底
+            Hui.util.Session.clear();
+            Hui.getApplication().showLogin();
+        });
     },
 
     init: function () {
@@ -26,7 +38,9 @@ Ext.define('Hui.view.main.MainController', {
     },
 
     destroy: function () {
-        Ext.util.History.un('tokenchange', this.onTokenChange);
+        // 卸载必须用 init 里绑的同一个事件名；写成历史遗留的 'tokenchange' 解绑不到，
+        // 上一个账号的控制器会继续响应 hash 变更
+        Ext.util.History.un('change', this.onTokenChange, this);
         this.callParent(arguments);
     },
 
@@ -38,8 +52,271 @@ Ext.define('Hui.view.main.MainController', {
         }
         me._started = true;
         me.lookupReference('menuTree').setLoading(true);
+        // 业务系统在登录时和组织的第 02 步一起定下并存进 Session，运行期不再换（顶栏只换组织）
+        me.businessSystem = Hui.util.Session.getBusinessSystemInfo();
+        if (!me.businessSystem) {
+            // 域没定过说明会话不完整，回登录重走一次比带着空维度发所有请求清楚
+            Hui.getApplication().showLogin();
+            return;
+        }
+        me.businessSystemCode = me.businessSystem.code;
         Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
             me.handleToken(Ext.util.History.getToken());
+        });
+    },
+
+    // 齿轮菜单的「切换组织」子菜单：照 ERP_A 的写法在展开时填充，清单来自登录第 2 步 prepare 的结果（Session 缓存），
+    // 所以点开下拉不要口令；只有真要换过去时才确认一次身份——Core 换组织只能走 internal/auth/login，而它要新票据
+    onOrgMenuExpand: function (item) {
+        var me = this,
+            orgs = Hui.util.Session.getOrgs(),
+            currentOrgId = Hui.util.Session.getOrgId();
+
+        item.menu.removeAll();
+        if (orgs.length < 2) {
+            item.menu.add({
+                text: orgs.length ? '当前账号只有一个组织' : '组织清单已失效，请重新登录',
+                disabled: true
+            });
+            return;
+        }
+
+        Ext.each(orgs, function (org) {
+            var isCurrent = String(org.orgId) === String(currentOrgId);
+
+            item.menu.add({
+                text: org.orgName,
+                tooltip: org.topDeptName + ' / ' + org.deptName,
+                iconCls: isCurrent ? 'x-fa fa-check' : '',
+                disabled: isCurrent,
+                handler: function () {
+                    me.confirmSwitchOrg(org);
+                }
+            });
+        });
+    },
+
+    confirmSwitchOrg: function (org) {
+        var me = this,
+            field, ok, win;
+
+        field = Ext.create('Ext.form.field.Text', {
+            fieldLabel: '口令',
+            labelWidth: 48,
+            inputType: 'password',
+            allowBlank: false,
+            blankText: '请输入口令',
+            msgTarget: 'under',
+            anchor: '100%',
+            listeners: {
+                specialkey: function (f, e) {
+                    if (e.getKey() === e.ENTER) {
+                        ok.click();
+                    }
+                }
+            }
+        });
+
+        ok = Ext.create('Ext.button.Button', {
+            text: '切换',
+            handler: function () {
+                me.doSwitchOrg(org, field, ok, win);
+            }
+        });
+
+        win = Ext.create('Ext.window.Window', {
+            title: '切换到「' + org.orgName + '」',
+            width: 340,
+            modal: true,
+            resizable: false,
+            bodyPadding: 12,
+            layout: { type: 'vbox', align: 'stretch' },
+            defaults: { margin: '0 0 10' },
+            items: [{
+                xtype: 'component',
+                html: '换到自己名下的其他组织不需要重新登录，先确认一次身份。'
+            }, field],
+            fbar: {
+                defaults: { margin: '0 0 0 6' },
+                items: ['->', { text: '取消', handler: function () { win.close(); } }, ok]
+            },
+            listeners: {
+                afterrender: function () {
+                    field.focus();
+                }
+            }
+        });
+
+        win.show();
+    },
+
+    doSwitchOrg: function (org, field, ok, win) {
+        var me = this,
+            password = field.getValue();
+
+        if (!password) {
+            field.markInvalid('请输入口令');
+            return;
+        }
+        ok.setDisabled(true).setText('正在验证...');
+
+        Hui.util.Api.request({
+            url: 'internal/auth/prepare',
+            method: 'POST',
+            noAuth: true,
+            data: { account: Hui.util.Session.getAccount(), password: password }
+        }).then(function (result) {
+            // 能不能换以 prepare 的实时返回为准，缓存里那条组织可能已被停用
+            var target = Ext.Array.findBy(result.organizations || [], function (item) {
+                return String(item.orgId) === String(org.orgId);
+            });
+
+            if (!target) {
+                // 与 Hui.util.Api 的失败形状一致，交给下面的 catch 统一提示
+                throw { status: 0, title: '该组织已不在你的可登录范围内', traceId: null };
+            }
+            Hui.util.Session.saveOrgs(result.organizations);
+
+            return Hui.util.Api.request({
+                url: 'internal/auth/login',
+                method: 'POST',
+                noAuth: true,
+                data: { loginTicket: result.loginTicket, orgId: target.orgId }
+            }).then(function (token) {
+                Hui.util.Session.saveTokens(token);
+                Hui.util.Session.saveOrg(target);
+                win.close();
+                me.refreshContextChips();
+                me.reloadAfterOrgSwitch();
+            });
+        }).catch(function (error) {
+            // 这里的失败只可能是口令不对或组织被停，直接把原因回显在输入框下，不再分状态码
+            ok.setDisabled(false).setText('切换');
+            field.markInvalid(error.title || '口令不正确');
+        });
+    },
+
+    // 组织换了，能看什么、在哪个业务系统里工作都可能跟着变：权限、可进入业务系统、菜单和布局缓存整体重来
+    reloadAfterOrgSwitch: function () {
+        var me = this,
+            active = me.lookupReference('maintab').getActiveTab(),
+            route = active && active.menuRoute;
+
+        Hui.util.GridLayoutManager.resetContextCache();
+        me.closeBusinessTabs();
+        me.lookupReference('menuTree').setLoading(true);
+
+        me.loadBusinessSystemsForOrg().then(function (usable) {
+            if (!usable) {
+                me.lookupReference('menuTree').setLoading(false);
+                me.showMenuState('当前账号在该组织下没有可进入的业务系统', false);
+                me.showWorkspaceEmpty();
+                return null;
+            }
+            return Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
+                var menu = route ? me.findMenuByRoute(route) : null;
+
+                if (menu) {
+                    me.openMenu(menu);
+                } else {
+                    me.showHome();
+                }
+            });
+        }).catch(function (error) {
+            me.lookupReference('menuTree').setLoading(false);
+            // 这里重试要重跑整条上下文链，只刷菜单会把旧域留下来越界显示
+            me.showMenuState('上下文重载失败：' + (error.title || '请求失败 (' + error.status + ')'),
+                true, me.reloadAfterOrgSwitch);
+        });
+    },
+
+    // 能不能留在当前业务系统以 my-business-systems 的实时返回为准，登录时缓存那条域可能已被收权
+    loadBusinessSystemsForOrg: function () {
+        var me = this;
+
+        return Hui.util.Api.request({
+            url: 'admin/system/menus/my-business-systems?systemCode=' +
+                encodeURIComponent(window.AppConfig.auth.systemCode)
+        }).then(function (list) {
+            var current;
+
+            list = list || [];
+            current = Ext.Array.findBy(list, function (item) {
+                return item.code === me.businessSystemCode;
+            });
+            if (current) {
+                me.applyBusinessSystem(current);
+                return true;
+            }
+            if (list.length === 1) {
+                me.applyBusinessSystem(list[0]);
+                Ext.toast('该组织只能进入「' + list[0].name + '」，已自动切换');
+                return true;
+            }
+            if (list.length > 1) {
+                return me.chooseBusinessSystem(list);
+            }
+            return false;
+        });
+    },
+
+    applyBusinessSystem: function (system) {
+        var me = this;
+
+        Hui.util.Session.saveBusinessSystem(system);
+        me.businessSystem = Hui.util.Session.getBusinessSystemInfo();
+        me.businessSystemCode = me.businessSystem.code;
+        me.refreshContextChips();
+    },
+
+    chooseBusinessSystem: function (list) {
+        var me = this;
+
+        return new Ext.Promise(function (resolve) {
+            var win = Ext.create('Ext.window.Window', {
+                title: '选择要进入的业务系统',
+                width: 380,
+                modal: true,
+                resizable: false,
+                closable: false,
+                bodyPadding: 12,
+                layout: { type: 'vbox', align: 'stretch' },
+                defaults: { margin: '0 0 8' },
+                items: [{
+                    xtype: 'component',
+                    cls: 'hui-state-text',
+                    html: '当前组织进不去原业务系统，换一个：'
+                }].concat(Ext.Array.map(list, function (system) {
+                    return {
+                        xtype: 'button',
+                        text: system.name,
+                        iconCls: system.icon || 'x-fa fa-folder',
+                        handler: function () {
+                            me.applyBusinessSystem(system);
+                            // 先定结果再关窗：win.close() 会同步触发下面的 close 监听，
+                            // 顺序反了 promise 就被判成"没选"，换组织后整条上下文链不会重载
+                            resolve(true);
+                            win.close();
+                        }
+                    };
+                })),
+                listeners: {
+                    // 没有"取消"可走：留在一个进不去的域里只会让后续请求全部越界
+                    close: function () {
+                        resolve(false);
+                    }
+                }
+            });
+
+            win.show();
+        });
+    },
+
+    // 顶栏两个标签都跟着上下文走：组织换了名字可能换，业务系统被重算过名称也要跟上
+    refreshContextChips: function () {
+        this.getView().getViewModel().set({
+            orgName: Hui.util.Session.getOrgName() || '',
+            businessName: (Hui.util.Session.getBusinessSystemInfo() || {}).name || ''
         });
     },
 
@@ -79,13 +356,19 @@ Ext.define('Hui.view.main.MainController', {
         var me = this;
 
         return Hui.util.Api.request({
-            url: 'admin/system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode
+            url: 'admin/system/menus/my-tree?systemCode=' + window.AppConfig.auth.systemCode +
+                '&businessSystemCode=' + encodeURIComponent(me.businessSystemCode || '')
         }).then(function (list) {
+            me._droppedMenus = [];
             me._menuNodes = me.mapMenu(list || []);
             me.lookupReference('menuTree').setLoading(false);
 
+            if (me._droppedMenus.length) {
+                // 被隐藏的菜单只给开发留线索：用户看不到死入口，也不需要知道自己被过滤了什么
+                console.warn('ExtJS 未实现、已从菜单隐藏的项：' + me._droppedMenus.join('、'));
+            }
             if (!me._menuNodes.length) {
-                me.showMenuState('当前账号无可见菜单', false);
+                me.showMenuState('当前业务系统下没有可用菜单', false);
                 return;
             }
             me.showMenuTree();
@@ -99,16 +382,34 @@ Ext.define('Hui.view.main.MainController', {
         });
     },
 
-    // MenuTreeDto → TreeStore 节点；隐藏与停用菜单不进树。parentName 供面包屑取分组名
-    mapMenu: function (list, parentName) {
+    // MenuTreeDto → TreeStore 节点；隐藏与停用菜单不进树。path 是给面包屑用的祖先名称链
+    // Core 给 extjs 种的菜单里有 School / ERP 那批"后端先行、页面还没写"的行，
+    // 点到就是 NotFound，等于给用户死入口，所以这里按实现能力先过滤掉（见规划 §9.2）
+    mapMenu: function (list, path) {
         var me = this,
             nodes = [];
 
         Ext.each(list, function (item) {
+            var children, nodePath;
+
             if (!item.visible || item.enabled === false) {
                 return;
             }
-            var children = item.children && item.children.length ? me.mapMenu(item.children, item.name) : null;
+            nodePath = path ? path.concat(item.name) : [item.name];
+            children = item.children && item.children.length
+                ? me.mapMenu(item.children, nodePath)
+                : null;
+
+            if (children) {
+                // 子级全被过滤光的目录不要留成一个点开没内容的死分组
+                if (!children.length) {
+                    return;
+                }
+            } else if (!me.hasPage(item)) {
+                me._droppedMenus.push(item.code + ' → ' + (item.component || '无 component'));
+                return;
+            }
+
             nodes.push({
                 text: item.name,
                 iconCls: item.icon || null,
@@ -119,13 +420,27 @@ Ext.define('Hui.view.main.MainController', {
                     route: item.route || '',
                     component: item.component || '',
                     icon: item.icon || '',
-                    parentName: parentName || ''
+                    permissionCode: item.permissionCode || item.code,
+                    path: path || []
                 },
                 children: children || undefined
             });
         });
 
         return nodes;
+    },
+
+    // 能不能打开由外壳判定：动态页交给运行期脚本（打不中会在页签里说明原因），编译页要求类已加载
+    hasPage: function (item) {
+        var component = item.component || '';
+
+        if (this.dynPageRe.test(component)) {
+            return true;
+        }
+        if (!component) {
+            return false;
+        }
+        return Ext.ClassManager.isCreated('Hui.view.' + component.replace(/\//g, '.'));
     },
 
     onMenuItemClick: function (tree, record) {
@@ -178,11 +493,12 @@ Ext.define('Hui.view.main.MainController', {
                 id: tabId,
                 title: menu.name,
                 iconCls: menu.icon || null,
-                closable: true,
+                // 解析出来的业务首页钉在页签栏上，形态与 ERP_A 的主页签一致
+                closable: menu.code !== me._homeMenuCode,
                 menuCode: menu.code,
                 menuRoute: menu.route,
                 menuName: menu.name,
-                menuParentName: menu.parentName
+                menuPath: menu.path
             };
 
         if (exist) {
@@ -225,7 +541,9 @@ Ext.define('Hui.view.main.MainController', {
     // 同一脚本只拉一次：Ext.Loader.loadScript 内部不去重，二次打开要直接命中 window 上的工厂。
     // 回调签名 (panel, reasonText)：panel 为空时用 reasonText 说明是脚本没拉到还是没按约定写工厂
     loadDynPage: function (name, tabConfig, callback) {
-        var url = 'pages/' + name + '/query.js',
+        // 动态页放在 resources/pages 下，是为了让 `sencha app build production` 按资源目录整份带进产物；
+        // index.html 与 resources 在开发目录和生产产物里都同级，所以这条相对路径两边通用
+        var url = 'resources/pages/' + name + '/query.js',
             factory = window[name + '_Query'];
 
         if (factory) {
@@ -266,6 +584,128 @@ Ext.define('Hui.view.main.MainController', {
         return walk(this._menuNodes || []);
     },
 
+    findMenuByCode: function (code) {
+        function walk(nodes) {
+            for (var i = 0; i < nodes.length; i++) {
+                var node = nodes[i];
+
+                if (node.menu.code === code) {
+                    return node;
+                }
+                if (node.children) {
+                    var found = walk(node.children);
+
+                    if (found) {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        }
+
+        return walk(this._menuNodes || []);
+    },
+
+    // 目录下第一个可访问叶子：Core 的 homeMenuCode 既可能指页面也可能指目录
+    firstLeafMenu: function (node) {
+        var children = node.children || [],
+            i,
+            found;
+
+        if (!children.length) {
+            return node.menu;
+        }
+        for (i = 0; i < children.length; i++) {
+            found = this.firstLeafMenu(children[i]);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    },
+
+    // 首页跟业务系统走：homeMenuCode 有页面就用它，是目录就用目录下第一个叶子，
+    // 该编码在当前权限里不存在（Core 目前就没给 platform/community 建首页菜单行）就用本域第一个叶子
+    resolveHomeMenu: function () {
+        var me = this,
+            code = (me.businessSystem || {}).homeMenuCode,
+            node,
+            i,
+            leaf;
+
+        if (code) {
+            node = me.findMenuByCode(code);
+            if (node) {
+                return me.firstLeafMenu(node);
+            }
+        }
+        for (i = 0; i < (me._menuNodes || []).length; i++) {
+            leaf = me.firstLeafMenu(me._menuNodes[i]);
+            if (leaf) {
+                return leaf;
+            }
+        }
+        return null;
+    },
+
+    showHome: function () {
+        var me = this,
+            menu = me.resolveHomeMenu();
+
+        if (!menu) {
+            me.showWorkspaceEmpty();
+            return;
+        }
+        me._homeMenuCode = menu.code;
+        me.openMenu(menu);
+    },
+
+    // 本域一张页都没有（权限没给或页面还没实现）：给明确状态，不拿框架信息页冒充首页，也不留空白页签
+    showWorkspaceEmpty: function () {
+        var me = this,
+            tabId = me.makeTabId('workspace-empty'),
+            exist = Ext.getCmp(tabId),
+            name = (me.businessSystem || {}).name || '';
+
+        me._homeMenuCode = null;
+        if (exist) {
+            me.lookupReference('maintab').setActiveTab(exist);
+            return;
+        }
+        me.lookupReference('maintab').add(Ext.create('Ext.panel.Panel', {
+            id: tabId,
+            title: '首页',
+            closable: false,
+            menuName: name ? name + ' · 首页' : '首页',
+            bodyPadding: 24,
+            layout: {
+                type: 'vbox',
+                align: 'center',
+                pack: 'center'
+            },
+            items: [{
+                xtype: 'component',
+                cls: 'hui-state-text',
+                html: '当前业务系统没有可用页面。<br>请联系管理员为该账号开通此业务系统下的菜单与页面权限。'
+            }]
+        }));
+        me.lookupReference('maintab').setActiveTab(me.lookupReference('maintab').items.last());
+    },
+
+    // 换组织后旧页签的数据属于上一个组织的上下文，留着会让 hash 与菜单树对不上；钉住的首页页签也一样
+    closeBusinessTabs: function () {
+        var tabs = this.lookupReference('maintab'),
+            all = [];
+
+        tabs.items.each(function (tab) {
+            all.push(tab);
+        });
+        Ext.each(all, function (tab) {
+            tabs.remove(tab, true);
+        });
+        this._openingTabs = {};
+    },
+
     onTabChange: function (tabPanel, tab) {
         if (tab && tab.menuRoute) {
             this.syncHistory(tab.menuRoute);
@@ -273,10 +713,12 @@ Ext.define('Hui.view.main.MainController', {
         this.setCrumb(tab);
     },
 
-    // 面包屑：首页 / 分组 / 当前页；名称来自后端菜单，逐段转义后再当 HTML 注入
+    // 面包屑按完整菜单路径拼：ERP / School 的层级会比现在深，只记一层父级不够用。
+    // 名称全部来自后端菜单，逐段转义后再当 HTML 注入
     setCrumb: function (tab) {
-        var name = (tab && (tab.menuName || tab.title) || '首页').trim(),
-            trail = name === '首页' ? ['首页'] : ['首页', tab.menuParentName || '', name],
+        var trail = tab && tab.menuPath && tab.menuPath.length
+                ? tab.menuPath.concat([tab.menuName || tab.title])
+                : [tab && (tab.menuName || tab.title) || '首页'],
             last = trail[trail.length - 1],
             html = '';
 
@@ -303,7 +745,7 @@ Ext.define('Hui.view.main.MainController', {
         }
 
         if (!route || route === 'home') {
-            me.lookupReference('maintab').setActiveTab('homeTab');
+            me.showHome();
             return;
         }
 
@@ -353,10 +795,12 @@ Ext.define('Hui.view.main.MainController', {
         );
     },
 
-    showMenuState: function (text, showRetry) {
+    showMenuState: function (text, showRetry, retryHandler) {
         var state = this.lookupReference('menuState');
 
         this.lookupReference('menuStateText').setHtml(text);
+        // 重试按钮是共用的一个实例：整条上下文链失败时的重试与只刷菜单的重试不是同一件事
+        this.lookupReference('menuStateRetry').setHandler(retryHandler || this.onRefreshMenu, this);
         this.lookupReference('menuStateRetry').setHidden(!showRetry);
         state.up('container').getLayout().setActiveItem(state);
     }

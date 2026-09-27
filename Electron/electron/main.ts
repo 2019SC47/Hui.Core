@@ -1,8 +1,16 @@
 import { app, nativeTheme, protocol, session } from 'electron';
 
+import {
+  consumeStartupDeepLink,
+  deliverDeepLink,
+  isDeepLink,
+  registerProtocolClient,
+} from './deepLink';
+import { registerDownloadHandlers } from './download';
 import { registerIpcHandlers } from './ipc';
 import { getConfig } from './store';
 import { destroyTray, initTray, setTrayBadge } from './tray';
+import { registerUpdater } from './update';
 import { createMainWindow, markQuitting, registerRendererProtocol, showMainWindow } from './window';
 
 // 必须在 app ready 前声明：打包态渲染进程从 aster://app 加载，据此获得稳定 origin
@@ -25,8 +33,12 @@ function bootstrap(): void {
   const config = getConfig();
   nativeTheme.themeSource = config.theme.isDark ? 'dark' : 'light';
 
+  registerProtocolClient();
+  consumeStartupDeepLink(process.argv);
   registerRendererProtocol();
   registerIpcHandlers();
+  registerDownloadHandlers();
+  registerUpdater();
 
   // 系统权限默认关闭，仅放行通知与剪贴板写入
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
@@ -46,7 +58,20 @@ if (!app.requestSingleInstanceLock()) {
   // 单实例：第二次启动直接唤起已有窗口
   app.quit();
 } else {
-  app.on('second-instance', () => showMainWindow());
+  app.on('second-instance', (_event, argv) => {
+    const link = argv.find(isDeepLink);
+    if (link) {
+      deliverDeepLink(link);
+    }
+    showMainWindow();
+  });
+
+  // macOS 深链通过 open-url 回调进入
+  app.on('open-url', (_event, url) => {
+    if (isDeepLink(url)) {
+      deliverDeepLink(url);
+    }
+  });
 
   app.on('before-quit', () => markQuitting());
   app.on('will-quit', () => destroyTray());

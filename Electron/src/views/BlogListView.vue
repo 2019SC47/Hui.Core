@@ -256,7 +256,7 @@ onMounted(async () => {
   gap: 16px;
   padding: 16px 20px;
   border: 1px solid var(--border-line);
-  border-radius: 14px;
+  border-radius: 10px;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -320,12 +320,6 @@ onMounted(async () => {
   border-radius: 8px;
   object-fit: cover;
   flex: none;
-}
-
-.load-more {
-  display: flex;
-  justify-content: center;
-  padding: 8px 0;
 }
 </style>
 

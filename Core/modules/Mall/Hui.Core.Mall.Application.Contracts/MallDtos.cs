@@ -100,8 +100,12 @@ public class SaveMallAddressInput
     public Guid? Id { get; set; }
     [Required, StringLength(100)] public string ReceiverName { get; set; } = string.Empty;
     [Required, StringLength(30)] public string Phone { get; set; } = string.Empty;
-    [Required, StringLength(100)] public string Province { get; set; } = string.Empty;
-    [Required, StringLength(100)] public string City { get; set; } = string.Empty;
+    public Guid? CountryId { get; set; }
+    public Guid? ProvinceRegionId { get; set; }
+    public Guid? CityRegionId { get; set; }
+    public Guid? DistrictRegionId { get; set; }
+    [StringLength(100)] public string? Province { get; set; }
+    [StringLength(100)] public string? City { get; set; }
     [StringLength(100)] public string? District { get; set; }
     [Required, StringLength(300)] public string Detail { get; set; } = string.Empty;
     [StringLength(20)] public string? PostalCode { get; set; }
@@ -113,6 +117,11 @@ public sealed class MallAddressDto
     public Guid Id { get; set; }
     public string ReceiverName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
+    public Guid? CountryId { get; set; }
+    public string? Country { get; set; }
+    public Guid? ProvinceRegionId { get; set; }
+    public Guid? CityRegionId { get; set; }
+    public Guid? DistrictRegionId { get; set; }
     public string Province { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string? District { get; set; }
@@ -198,9 +207,43 @@ public sealed class MallOrderItemDto
 
 public sealed class MallDeliveryDto
 {
+    public Guid? DeliveryCompanyId { get; set; }
     public string Company { get; set; } = string.Empty;
     public string TrackingNo { get; set; } = string.Empty;
     public DateTime ShippedAt { get; set; }
+}
+
+public sealed class MallCountryDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? PhoneCode { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
+}
+
+public sealed class MallRegionDto
+{
+    public Guid Id { get; set; }
+    public Guid CountryId { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public short Level { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
+}
+
+public sealed class MallDeliveryCompanyDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Website { get; set; }
+    public string? TrackingUrlTemplate { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
 }
 
 public sealed class ToggleMallFavoriteDto

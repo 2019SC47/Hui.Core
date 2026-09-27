@@ -18,3 +18,20 @@
 
 原则：一个 Git 仓库，各项目独立开发，不做跨技术栈的 UI 大共享层。
 
+## 启动
+
+每个项目根目录都提供 `start.cmd`，双击或在命令行执行即可启动当前项目：
+
+| 项目 | 启动命令 | 默认地址 |
+|---|---|---|
+| Core | `Core\start.cmd` | `http://localhost:5000` |
+| AdminWeb | `AdminWeb\start.cmd` | `http://localhost:3000` |
+| Web | `Web\start.cmd` | `http://localhost:5173` |
+| H5 | `H5\start.cmd` | `http://localhost:5174` |
+| UniApp | `UniApp\start.cmd` | H5 `http://localhost:5175` |
+| Electron | `Electron\start.cmd` | 桌面端 |
+| ExtJS | `ExtJS\start.cmd` | `http://localhost:1841/hui/` |
+| Wpf | `Wpf\start.cmd` | 桌面端 |
+
+仓库根目录执行 `start-all.cmd` 可一次启动全部项目。
+

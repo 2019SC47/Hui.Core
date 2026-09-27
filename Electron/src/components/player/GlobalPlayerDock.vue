@@ -151,6 +151,32 @@ function handleVolumeChange(val: number) {
         </div>
         <ul class="playlist-items">
 
+
+          <li
+            v-for="item in player.playlist"
+            :key="item.id"
+            class="playlist-item"
+            :class="{ playing: player.currentTrack?.id === item.id }"
+            @click="player.playTrack(item)"
+          >
+            <div class="item-icon">
+              <el-icon v-if="player.currentTrack?.id === item.id && player.isPlaying" :size="14">
+                <VideoPause />
+              </el-icon>
+              <el-icon v-else :size="14"><VideoPlay /></el-icon>
+            </div>
+            <div class="item-meta">
+              <span class="name ellipsis-1">{{ item.title }}</span>
+              <span class="artist ellipsis-1">{{ item.artist }}</span>
+            </div>
+            <span class="duration">{{ formatTime(item.duration) }}</span>
+          </li>
+        </ul>
+      </div>
+    </transition>
+  </footer>
+</template>
+
 <style scoped>
 .player-dock {
   position: relative;
@@ -489,28 +515,3 @@ function handleVolumeChange(val: number) {
   transform: translateY(12px) scale(0.97);
 }
 </style>
-
-          <li
-            v-for="item in player.playlist"
-            :key="item.id"
-            class="playlist-item"
-            :class="{ playing: player.currentTrack?.id === item.id }"
-            @click="player.playTrack(item)"
-          >
-            <div class="item-icon">
-              <el-icon v-if="player.currentTrack?.id === item.id && player.isPlaying" :size="14">
-                <VideoPause />
-              </el-icon>
-              <el-icon v-else :size="14"><VideoPlay /></el-icon>
-            </div>
-            <div class="item-meta">
-              <span class="name ellipsis-1">{{ item.title }}</span>
-              <span class="artist ellipsis-1">{{ item.artist }}</span>
-            </div>
-            <span class="duration">{{ formatTime(item.duration) }}</span>
-          </li>
-        </ul>
-      </div>
-    </transition>
-  </footer>
-</template>

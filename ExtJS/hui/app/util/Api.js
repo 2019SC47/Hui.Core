@@ -90,23 +90,35 @@ Ext.define('Hui.util.Api', {
     },
 
     // Access Token 过期时用 Refresh Token 换新令牌对（Core: POST auth/refresh）
+    // 全局只允许一次刷新在途：Core 的 Refresh Token 是一次性轮换的，两个 401 各自刷新时后一发
+    // 带的是刚被作废的旧票据，会把其余在途请求连锁判成会话过期
     refresh: function () {
-        var refreshToken = Hui.util.Session.getRefreshToken();
+        var me = this,
+            refreshToken = Hui.util.Session.getRefreshToken();
 
         if (!refreshToken) {
             return new Ext.Promise(function (resolve, reject) {
                 reject({ status: 401, title: '登录状态已失效', traceId: null });
             });
         }
+        if (me._refreshing) {
+            return me._refreshing;
+        }
 
-        return this.send({
+        me._refreshing = me.send({
             url: 'auth/refresh',
             method: 'POST',
             noAuth: true,
             data: { refreshToken: refreshToken }
         }).then(function (token) {
+            me._refreshing = null;
             Hui.util.Session.saveTokens(token);
+        }, function (error) {
+            me._refreshing = null;
+            throw error;
         });
+
+        return me._refreshing;
     },
 
     expireSession: function () {

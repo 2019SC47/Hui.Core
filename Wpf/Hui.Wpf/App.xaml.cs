@@ -29,7 +29,7 @@ public partial class App : System.Windows.Application
             .ConfigureAppConfiguration((_, config) => config.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true))
             .ConfigureServices((context, services) =>
             {
-                var baseUrl = context.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:5088/";
+                var baseUrl = context.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:5000/";
                 services.AddSingleton<SessionService>();
                 services.AddSingleton<ThemeService>();
                 services.AddTransient<AuthMessageHandler>();

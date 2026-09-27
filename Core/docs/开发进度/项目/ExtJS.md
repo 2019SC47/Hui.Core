@@ -1,5 +1,17 @@
 # ExtJS 项目进度
 
+## 2026-09-27 ExtJS 正式资源种子补齐
+
+- 新增 `Core/sql/seed/026_extjs_resources.sql`，按 ExtJS 当前真实页面补齐正式菜单、页面权限和默认角色权限。
+- Platform 菜单补齐：用户、角色、菜单、组织、部门、员工、字典、多语言、配置、接口权限项、通知、任务、存储、安全日志三页。
+- Community 菜单补齐：博客、标签、论坛、版块、动态、好友、聊天、举报、视频三页、播客两页、会员。
+- `member.manage` 修正为真实组件 `sys/Member`；Video / Podcast 不再使用旧的 `content.video / content.podcast` 聚合假入口。
+- API Action 默认权限同步规则改为页面粒度：`Department / Employee / I18n / Blacklist / LoginLog / OperationLog / BlogTag / ForumBoard / Video三页 / Podcast两页` 与菜单码一致，避免“菜单能开但接口 403”。
+- 普通 CRUD 仍只使用页面权限，不给 `sys_menu_button / sys_function_action` 批量制造 save/delete 权限；高风险动作继续按 Workflow 等模块单独配置。
+- 旧 `demo`、旧视频/播客聚合入口禁用。ERP / School 虽已有 Core 菜单种子，但 ExtJS 当前没有对应页面类，先设为不可见/停用，避免正式导航进入 NotFound。
+- 修正历史 `006_admin_roles_permissions.sql`：`058_business_system_context.sql` 之后 `business_system_code` 已为必填，旧 ExtJS 菜单 seed 现在同时写入 `business_system_code / permission_code`，保证新库 `--seed` 可直接执行。
+- 本轮不改 ExtJS 页面源码。
+
 ## 2026-09-26 权限缓存
 
 - 主界面首次进入并行加载菜单树和 `my-permissions`。

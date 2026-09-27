@@ -477,7 +477,7 @@ Ext.define('Hui.view.main.MainController', {
         return 'tab-' + key.replace(/[^A-Za-z0-9_-]+/g, '_');
     },
 
-    // 菜单 component 约定：`dyn:<Name>` 为运行期脚本页，外壳加载 pages/<Name>/query.js 后调用全局
+    // 菜单 component 约定：`dyn:<Name>` 为运行期脚本页，外壳加载 resources/pages/<Name>/query.js 后调用全局
     // 工厂 <Name>_Query(tabConfig) 取回面板；其余值按 `目录/页面` 短路径映射 Hui.view 编译类。
     // <Name> 既是目录名也是 window 上的键名，限定成标识符，不让菜单里的字符串拼进脚本 URL。
     dynPageRe: /^dyn:([A-Za-z][A-Za-z0-9_]*)$/,

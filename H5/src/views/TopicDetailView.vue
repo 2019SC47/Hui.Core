@@ -8,11 +8,13 @@ import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
+import { track, useDwellTrack } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { ForumReplyDto, ForumTopicDetailDto } from '@/types/forum';
 import { formatTime } from '@/utils/format';
+import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
 const goBack = useNavBack();
@@ -71,6 +73,7 @@ async function load() {
   error.value = false;
   try {
     topic.value = await forumApi.getTopic(topicId);
+    track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'view');
     await reloadReplies();
   } catch {
     error.value = true;
@@ -80,6 +83,8 @@ async function load() {
 }
 
 onMounted(load);
+
+useDwellTrack(RECOMMEND_CONTENT_TYPE.forum, () => (topic.value ? topicId : null));
 
 function replyName(reply: ForumReplyDto): string {
   const target = reply.replyUserId ? authors.pick(reply.replyUserId) : undefined;
@@ -114,6 +119,7 @@ async function submitReply() {
       parentId: replyTarget.value?.parentId ?? replyTarget.value?.id ?? null,
       replyUserId: replyTarget.value?.userId ?? null,
     });
+    track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'comment');
     draft.value = '';
     replyTarget.value = null;
     await reloadReplies({ keepDepth: true });
@@ -134,6 +140,9 @@ async function toggleLike() {
     const result = await forumApi.toggleLike(topicId);
     topic.value.liked = result.active;
     topic.value.likeCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'like');
+    }
   } finally {
     liking.value = false;
   }
@@ -146,6 +155,9 @@ async function toggleFavorite() {
   const result = await forumApi.toggleFavorite(topicId);
   topic.value.favorited = result.active;
   topic.value.favoriteCount = result.count;
+  if (result.active) {
+    track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'favorite');
+  }
   showToast(result.active ? '已收藏' : '已取消收藏');
 }
 

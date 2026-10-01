@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import * as blogApi from '@/api/modules/blog';
+import * as diskApi from '@/api/modules/disk';
 import * as forumApi from '@/api/modules/forum';
 import * as mallApi from '@/api/modules/mall';
 import * as memberApi from '@/api/modules/member';
@@ -15,6 +16,7 @@ import * as videoApi from '@/api/modules/video';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
+import { formatBytes } from '@/utils/disk';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -39,6 +41,8 @@ const cartCount = ref(0);
 const favoriteCount = ref(0);
 /** 通知未读数，通知中心入口角标与副标题用 */
 const unreadCount = ref(0);
+/** 网盘用量，网盘入口副标题用；取不到不影响其它入口 */
+const diskUsage = ref<diskApi.DiskUsageDto | null>(null);
 
 const profile = computed(() => profileStore.profile);
 
@@ -69,11 +73,12 @@ async function load() {
     subscribeCount.value = subscribePage.totalCount;
 
     // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
-    const [memberProfile, cart, favoritePage, unread] = await Promise.all([
+    const [memberProfile, cart, favoritePage, unread, disk] = await Promise.all([
       memberApi.getProfile().catch(() => null),
       mallApi.getCart().catch(() => []),
       mallApi.getFavorites(1, 1).catch(() => null),
       notificationApi.getUnreadCount().catch(() => 0),
+      diskApi.getUsage().catch(() => null),
     ]);
     if (memberProfile) {
       member.value = {
@@ -85,6 +90,7 @@ async function load() {
     cartCount.value = cart.length;
     favoriteCount.value = favoritePage?.totalCount ?? 0;
     unreadCount.value = unread;
+    diskUsage.value = disk;
   } catch {
     error.value = true;
   } finally {
@@ -212,6 +218,14 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
+            <router-link class="row" :to="{ name: 'profile-security' }">
+              <van-icon name="shield-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">账号安全</p>
+                <p class="row__desc">修改密码与撤销其它设备的登录</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
             <div class="row">
               <div class="row__main">
                 <p class="row__title">用户名</p>
@@ -323,6 +337,40 @@ function goHome(tab?: 'topics') {
               <div class="row__main">
                 <p class="row__title">草稿箱</p>
                 <p class="row__desc">没写完的文章与视频，点进去继续编辑</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'forum-subscribed' }">
+              <van-icon name="bag-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">订阅的版块</p>
+                <p class="row__desc">在论坛版块里点“订阅版块”收进来</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'forum-favorites' }">
+              <van-icon name="star-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">论坛收藏</p>
+                <p class="row__desc">收藏过的论坛主题</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+          </div>
+
+          <h2 class="section-head profile-next">工具</h2>
+          <div class="row-list">
+            <router-link class="row" :to="{ name: 'disk' }">
+              <van-icon name="apps-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的网盘</p>
+                <p class="row__desc">
+                  {{
+                    diskUsage
+                      ? `${diskUsage.fileCount} 个文件 · 已用 ${formatBytes(diskUsage.totalBytes)}`
+                      : '存文件、回收站与分享链接'
+                  }}
+                </p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

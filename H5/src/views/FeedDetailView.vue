@@ -8,11 +8,13 @@ import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
+import { track, useDwellTrack } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { SpaceCommentDto, SpacePostDetailDto } from '@/types/space';
 import { formatTime } from '@/utils/format';
+import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
 const goBack = useNavBack();
@@ -70,6 +72,7 @@ async function load() {
   try {
     post.value = await spaceApi.getPost(postId);
     isMine.value = post.value.userId === auth.userId;
+    track(RECOMMEND_CONTENT_TYPE.space, postId, 'view');
     await reloadComments();
   } catch {
     error.value = true;
@@ -77,6 +80,8 @@ async function load() {
     loading.value = false;
   }
 }
+
+useDwellTrack(RECOMMEND_CONTENT_TYPE.space, () => (post.value ? postId : null));
 
 onMounted(load);
 
@@ -97,6 +102,7 @@ async function submitComment() {
   submitting.value = true;
   try {
     await spaceApi.addComment(postId, { content });
+    track(RECOMMEND_CONTENT_TYPE.space, postId, 'comment');
     draft.value = '';
     await reloadComments({ keepDepth: true });
     if (post.value) {
@@ -116,6 +122,9 @@ async function toggleLike() {
     const result = await spaceApi.toggleLike(postId);
     post.value.liked = result.active;
     post.value.likeCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.space, postId, 'like');
+    }
   } finally {
     liking.value = false;
   }
@@ -130,6 +139,9 @@ async function toggleFavorite() {
   try {
     const result = await spaceApi.toggleFavorite(postId);
     post.value.favorited = result.active;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.space, postId, 'favorite');
+    }
     showToast(result.active ? '已收藏' : '已取消收藏');
   } finally {
     favoriting.value = false;

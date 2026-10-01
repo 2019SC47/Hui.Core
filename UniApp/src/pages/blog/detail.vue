@@ -121,6 +121,10 @@
           <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
           <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggle('like')" />
           <state-icon name="collect" :active="post.favorited" :count="post.favoriteCount" @tap="toggle('favorite')" />
+          <view class="hui-action-more" hover-class="hui-press" @tap="openReport">
+            <view class="hui-glyph icon-gengduo" />
+            <text class="hui-action-more__text">更多</text>
+          </view>
         </view>
 
         <view v-if="inputFocused" class="composer">
@@ -150,12 +154,20 @@
         </view>
       </view>
     </state-block>
+
+    <report-sheet
+      :open="reportOpen"
+      :target-type="REPORT_TARGET_TYPE.blog"
+      :target-id="postId"
+      :title="post?.title"
+      @close="reportOpen = false"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad, onReachBottom } from '@dcloudio/uni-app';
+import { onHide, onLoad, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app';
 import {
   addComment,
   deleteComment,
@@ -169,6 +181,16 @@ import {
   type BlogPostDetail,
 } from '@/api/blog';
 import { ApiError } from '@/api/types';
+import { REPORT_TARGET_TYPE } from '@/api/report';
+import { RECOMMEND_CONTENT_TYPE, RECOMMEND_EVENT_TYPE } from '@/api/recommend';
+import { flushRecommendEvents, trackRecommendEvent } from '@/composables/use-recommend-events';
+import {
+  createDwellTracker,
+  pauseDwell,
+  startDwell,
+  takeDwellSeconds,
+} from '@/utils/recommend-events';
+import { canReport } from '@/utils/report';
 import { navigateBack, navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
@@ -196,12 +218,29 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
 const likingId = ref('');
+const reportOpen = ref(false);
+/** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
+const dwell = createDwellTracker();
 
 const users = useUsersStore();
 
 const isAuthor = computed(() => Boolean(post.value?.authorId) && post.value?.authorId === currentUserId());
 
 const replyLabel = computed(() => (replyTarget.value ? users.nameOf(replyTarget.value.userId) : ''));
+
+/** 举报入口只放在「更多」菜单里，不给每张卡片或正文区再铺按钮。 */
+function openReport(): void {
+  if (!canReport(postId.value) || !requireLogin()) {
+    return;
+  }
+
+  uni.showActionSheet({
+    itemList: ['举报该内容'],
+    success: () => {
+      reportOpen.value = true;
+    },
+  });
+}
 
 const threads = computed<CommentThread[]>(() => {
   const byId = new Map(comments.value.map((item) => [item.id, item]));
@@ -246,6 +285,12 @@ async function loadAll(): Promise<void> {
     post.value = await getPost(postId.value);
     await loadComments(true);
     state.value = 'ready';
+    startDwell(dwell, Date.now());
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.blog,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.view,
+    });
   } catch (error) {
     // 内容不存在统一跳兜底页，页面内错误态留给网络、权限等其它异常。
     if (error instanceof ApiError && error.status === 404 && !post.value) {
@@ -344,6 +389,11 @@ async function submitComment(): Promise<void> {
       createdAt: new Date().toISOString(),
     });
     ensureUsers();
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.blog,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.comment,
+    });
     showToast('评论成功');
   } catch (error) {
     toastError(error, '评论失败');
@@ -425,6 +475,15 @@ async function toggle(kind: 'like' | 'favorite'): Promise<void> {
     target.liked = kind === 'like' ? result.active : target.liked;
     target.favorited = kind === 'favorite' ? result.active : target.favorited;
 
+    if (result.active) {
+      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+      trackRecommendEvent({
+        contentType: RECOMMEND_CONTENT_TYPE.blog,
+        contentId: target.id,
+        eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
+      });
+    }
+
     if (kind === 'like') {
       target.likeCount = result.count;
     } else {
@@ -448,6 +507,31 @@ onLoad((query) => {
 
 onReachBottom(() => {
   void loadMoreComments();
+});
+
+/** 离页带走埋点队列；dwell 只在真正离开页面时结算一次，切后台不算读完。 */
+onShow(() => {
+  if (post.value) {
+    startDwell(dwell, Date.now());
+  }
+});
+
+onHide(() => {
+  pauseDwell(dwell, Date.now());
+  void flushRecommendEvents();
+});
+
+onUnload(() => {
+  const seconds = takeDwellSeconds(dwell, Date.now());
+  if (seconds >= 5) {
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.blog,
+      contentId: postId.value,
+      eventType: RECOMMEND_EVENT_TYPE.dwell,
+      value: seconds,
+    });
+  }
+  void flushRecommendEvents();
 });
 </script>
 

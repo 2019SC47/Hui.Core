@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { showToast } from 'vant';
 
 import * as forumApi from '@/api/modules/forum';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
+import { useRequireLogin } from '@/composables/useRequireLogin';
 import type { ForumTopicDto } from '@/types/forum';
 import { formatTime } from '@/utils/format';
 import { flattenBoards, type BoardOption } from '@/utils/forum';
 
+const route = useRoute();
 const router = useRouter();
+const requireLogin = useRequireLogin();
 
 const boards = ref<BoardOption[]>([]);
-const activeBoard = ref('');
+/** 从"我的订阅版块"跳进来时用 query.board 预选，保持筛选上下文 */
+const activeBoard = ref(typeof route.query.board === 'string' ? route.query.board : '');
 const keyword = ref('');
 /** Core 只认两种排序：lastReply（默认，置顶优先）与 createdAt */
 const sort = ref<'lastReply' | 'createdAt'>('lastReply');
@@ -78,6 +83,24 @@ onMounted(async () => {
 function goPublish() {
   void router.push({ name: 'topic-new' });
 }
+
+const subscribedActive = computed(() => activeBoardOption.value?.subscribed === true);
+
+/** 订阅态由 boards/tree 的 subscribed 字段驱动；匿名点击先走登录引导 */
+async function toggleSubscribe() {
+  const board = activeBoardOption.value;
+  if (!board || !requireLogin()) {
+    return;
+  }
+  const wasSubscribed = board.subscribed === true;
+  if (wasSubscribed) {
+    await forumApi.unsubscribeBoard(board.id);
+  } else {
+    await forumApi.subscribeBoard(board.id);
+  }
+  board.subscribed = !wasSubscribed;
+  showToast(wasSubscribed ? '已取消订阅' : '已订阅该版块');
+}
 </script>
 
 <template>
@@ -108,7 +131,24 @@ function goPublish() {
         <van-button size="small" type="primary" plain :disabled="!activeBoard" @click="activeBoard = ''">
           {{ activeBoard ? '返回全部版块' : '全部版块' }}
         </van-button>
+        <van-button
+          v-if="activeBoard"
+          size="small"
+          :type="subscribedActive ? 'default' : 'primary'"
+          plain
+          @click="toggleSubscribe"
+        >
+          {{ subscribedActive ? '已订阅' : '订阅版块' }}
+        </van-button>
         <van-button size="small" type="primary" @click="goPublish">＋ 发布主题</van-button>
+      </div>
+      <div class="forum-mine-links">
+        <router-link class="forum-mine-link" :to="{ name: 'forum-subscribed' }">
+          <van-icon name="bag-o" /> 我的订阅版块
+        </router-link>
+        <router-link class="forum-mine-link" :to="{ name: 'forum-favorites' }">
+          <van-icon name="star-o" /> 论坛收藏
+        </router-link>
       </div>
     </section>
 
@@ -271,6 +311,28 @@ function goPublish() {
 .forum-actions .van-button {
   flex: 1;
   height: 32px;
+}
+
+/* 订阅 / 收藏两个"我的"入口：弱化的文字链，不与主操作按钮抢层级 */
+.forum-mine-links {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--h5-gap-xl);
+  margin-top: var(--h5-gap-sm);
+}
+
+.forum-mine-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  min-height: 24px;
+  color: var(--h5-text-secondary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.forum-mine-link:active {
+  color: var(--h5-primary);
 }
 
 .forum-body {

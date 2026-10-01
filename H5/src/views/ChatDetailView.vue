@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { showToast } from 'vant';
+import { showConfirmDialog, showToast } from 'vant';
 
 import * as chatApi from '@/api/modules/chat';
+import * as socialApi from '@/api/modules/social';
 import * as storageApi from '@/api/modules/storage';
 import ChatBubble from '@/components/ChatBubble.vue';
 import { useChatHub } from '@/composables/useChatHub';
@@ -11,7 +12,22 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import type { FriendDto } from '@/types/social';
 import { formatChatTime } from '@/utils/format';
+import {
+  GROUP_MEMBER_LIMIT,
+  MAX_VOICE_SECONDS,
+  canRecall,
+  canManageMembers,
+  canRemoveMember,
+  inviteCandidates,
+  inviteResultText,
+  pickVoiceMime,
+  recallText,
+  removedMemberText,
+  voiceFileName,
+  voiceSeconds,
+} from '@/utils/chat';
 
 /** 老项目 chatList 的时间分隔阈值：首条或相邻消息间隔超过 5 分钟才插入时间条 */
 const TIME_SPLIT = 5 * 60 * 1000;
@@ -37,11 +53,52 @@ const fileInput = ref<HTMLInputElement | null>(null);
 const imageUrls = ref<Record<string, string>>({});
 const members = ref<ChatMemberDto[]>([]);
 const membersPopup = ref(false);
+const friends = ref<FriendDto[]>([]);
+const friendsLoaded = ref(false);
+const friendsLoading = ref(false);
+const invitePopup = ref(false);
+const inviteSelected = ref<string[]>([]);
+const inviting = ref(false);
+const removing = ref(false);
 let pageIndex = 1;
+
+type VoicePhase = 'idle' | 'recording' | 'uploading';
+const voicePhase = ref<VoicePhase>('idle');
+const voiceElapsed = ref(0);
+const voiceUrls = ref<Record<string, string>>({});
+const voiceBusyId = ref('');
+const playingVoiceId = ref('');
+let mediaRecorder: MediaRecorder | null = null;
+let micStream: MediaStream | null = null;
+let voiceChunks: Blob[] = [];
+let voiceStartMs = 0;
+let voiceMime = '';
+let voiceCancelled = false;
+let voiceTimer: number | undefined;
+let voiceAudio: HTMLAudioElement | null = null;
+
+/** 只为决定撤回入口是否出现而走的钟；超时的最终判定交给服务端文案，避免设备时钟偏差硬拦 */
+const nowTick = ref(Date.now());
+let recallTicker: number | undefined;
 
 const session = computed(() => sessions.value.find((item) => item.id === sessionId.value));
 const title = computed(() => session.value?.name || (session.value?.type === 'private' ? '私聊' : '聊天'));
 const isGroup = computed(() => session.value?.type !== 'private');
+/** 管理入口（邀请 / 移出）只对会话所有者开放，口径与 Core 的 EnsureOwnerAsync 一致 */
+const canManage = computed(() => canManageMembers(session.value, auth.userId));
+/** 已经在群里的联系人不再出现在候选里，避免勾完得到「新增 0 人」 */
+const inviteList = computed(() => inviteCandidates(friends.value, members.value.map((item) => item.userId), auth.userId));
+const inviteFull = computed(() => members.value.length >= GROUP_MEMBER_LIMIT);
+const voiceCounterText = computed(() => {
+  if (voicePhase.value === 'uploading') return '语音上传中…';
+  const current = formatSeconds(voiceElapsed.value);
+  const total = formatSeconds(MAX_VOICE_SECONDS);
+  return `${current} / ${total}`;
+});
+
+function formatSeconds(total: number): string {
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
 
 function isMine(message: ChatMessageDto): boolean {
   return message.senderId === auth.userId;
@@ -193,10 +250,268 @@ async function downloadFile(message: ChatMessageDto) {
   }
 }
 
+function stopVoicePlayback() {
+  if (voiceAudio) {
+    voiceAudio.pause();
+    voiceAudio = null;
+  }
+  playingVoiceId.value = '';
+}
+
+/** 语音只能用 Chat 受权代理换 objectURL：Storage 私有条目对非上传者 403，fileUrl 直连群成员必挂 */
+async function toggleVoice(message: ChatMessageDto) {
+  if (voiceBusyId.value) return;
+  if (playingVoiceId.value === message.id) {
+    stopVoicePlayback();
+    return;
+  }
+  stopVoicePlayback();
+  let url = voiceUrls.value[message.id];
+  if (!url) {
+    voiceBusyId.value = message.id;
+    try {
+      const blob = await chatApi.downloadAttachment(sessionId.value, message.id);
+      url = URL.createObjectURL(blob);
+      voiceUrls.value[message.id] = url;
+    } catch {
+      // 拒绝与网络提示由 http 拦截器统一 toast
+      return;
+    } finally {
+      voiceBusyId.value = '';
+    }
+    // 拉取期间被撤回就不再播放
+    if (messages.value.find((item) => item.id === message.id)?.messageType === 'recalled') return;
+  }
+  const audio = new Audio(url);
+  voiceAudio = audio;
+  playingVoiceId.value = message.id;
+  audio.onended = () => {
+    if (voiceAudio === audio) stopVoicePlayback();
+  };
+  audio.onerror = () => {
+    if (voiceAudio === audio) {
+      stopVoicePlayback();
+      showToast('语音播放失败');
+    }
+  };
+  try {
+    await audio.play();
+  } catch {
+    if (voiceAudio === audio) {
+      stopVoicePlayback();
+      showToast('语音播放失败');
+    }
+  }
+}
+
+function releaseMessageMedia(messageId: string) {
+  if (playingVoiceId.value === messageId) stopVoicePlayback();
+  const cachedImage = imageUrls.value[messageId];
+  if (cachedImage) {
+    URL.revokeObjectURL(cachedImage);
+    delete imageUrls.value[messageId];
+  }
+  const cachedVoice = voiceUrls.value[messageId];
+  if (cachedVoice) {
+    URL.revokeObjectURL(cachedVoice);
+    delete voiceUrls.value[messageId];
+  }
+}
+
+function recallable(message: ChatMessageDto): boolean {
+  return canRecall(message, auth.userId, nowTick.value);
+}
+
+function applyRecalled(message: ChatMessageDto) {
+  const index = messages.value.findIndex((item) => item.id === message.id);
+  if (index === -1) return;
+  messages.value[index] = message;
+  releaseMessageMedia(message.id);
+}
+
+async function recall(message: ChatMessageDto) {
+  try {
+    await showConfirmDialog({
+      title: '撤回消息',
+      message: '撤回后本条消息内容将被清除，双方不可恢复。',
+      confirmButtonText: '撤回',
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+  // 「超过 2 分钟」「非本人发送」等拒绝文案由服务端给出并经拦截器 toast，本地不重复判断
+  const recalled = await chatApi.recallMessage(sessionId.value, message.id).catch(() => null);
+  if (recalled) applyRecalled(recalled);
+}
+
+function stopMicTracks() {
+  micStream?.getTracks().forEach((track) => track.stop());
+  micStream = null;
+}
+
+function clearVoiceTimer() {
+  if (voiceTimer !== undefined) {
+    clearInterval(voiceTimer);
+    voiceTimer = undefined;
+  }
+}
+
+async function startVoice() {
+  if (voicePhase.value !== 'idle' || uploading.value) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('当前浏览器不支持录音，请使用最新版 Chrome / Edge / Safari');
+    return;
+  }
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    const name = (error as DOMException).name;
+    showToast(
+      name === 'NotAllowedError' || name === 'SecurityError'
+        ? '麦克风权限被拒绝，请在浏览器设置中允许录音'
+        : name === 'NotFoundError'
+          ? '未检测到可用的麦克风设备'
+          : '无法启动录音，请稍后重试',
+    );
+    return;
+  }
+  micStream = stream;
+  voiceMime = pickVoiceMime((mime) => MediaRecorder.isTypeSupported(mime));
+  const recorder = new MediaRecorder(stream, voiceMime ? { mimeType: voiceMime } : undefined);
+  voiceChunks = [];
+  voiceCancelled = false;
+  recorder.ondataavailable = (event) => {
+    if (event.data.size) voiceChunks.push(event.data);
+  };
+  recorder.onstop = () => {
+    stopMicTracks();
+    mediaRecorder = null;
+    if (voiceCancelled) {
+      voiceChunks = [];
+      voicePhase.value = 'idle';
+      return;
+    }
+    void uploadVoice(recorder.mimeType || voiceMime);
+  };
+  mediaRecorder = recorder;
+  recorder.start(250);
+  voiceStartMs = Date.now();
+  voiceElapsed.value = 0;
+  voicePhase.value = 'recording';
+  clearVoiceTimer();
+  voiceTimer = window.setInterval(() => {
+    const elapsedMs = Date.now() - voiceStartMs;
+    voiceElapsed.value = Math.floor(elapsedMs / 1000);
+    if (elapsedMs >= MAX_VOICE_SECONDS * 1000) stopVoiceRecording();
+  }, 250);
+}
+
+function stopVoiceRecording() {
+  clearVoiceTimer();
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+}
+
+function cancelVoice() {
+  voiceCancelled = true;
+  stopVoiceRecording();
+}
+
+/** 上传链路复用 storageApi.uploadFile(file, false)：bizType 由服务端维护，播放走 Chat 附件代理 */
+async function uploadVoice(actualMime: string) {
+  const seconds = voiceSeconds(Date.now() - voiceStartMs);
+  const blob = new Blob(voiceChunks, { type: actualMime || 'audio/webm' });
+  voiceChunks = [];
+  if (!seconds) {
+    voicePhase.value = 'idle';
+    showToast(blob.size ? '录音时间太短' : '录音数据为空，未发送');
+    return;
+  }
+  voicePhase.value = 'uploading';
+  const file = new File([blob], voiceFileName(actualMime, Date.now()), { type: actualMime || 'audio/webm' });
+  try {
+    const uploaded = await storageApi.uploadFile(file, false);
+    const message = await chatApi.sendVoice(sessionId.value, file.name, uploaded.contentUrl, seconds);
+    messages.value.push(message);
+    await scrollBottom();
+  } catch {
+    // 发送失败的具体原因（校验、网络）由拦截器 toast，这里不再叠加文案
+  } finally {
+    voicePhase.value = 'idle';
+  }
+}
+
 async function openMembers() {
   membersPopup.value = true;
   if (members.value.length) return;
+  await loadMembers();
+}
+
+async function loadMembers() {
   members.value = await chatApi.getMembers(sessionId.value).catch(() => []);
+}
+
+/** 好友列表只在第一次打开邀请面板时拉取；失败后允许再次进入时重试 */
+async function openInvite() {
+  inviteSelected.value = [];
+  invitePopup.value = true;
+  if (friendsLoaded.value || friendsLoading.value) return;
+  friendsLoading.value = true;
+  try {
+    friends.value = await socialApi.getFriends();
+    friendsLoaded.value = true;
+  } finally {
+    friendsLoading.value = false;
+  }
+}
+
+function toggleInvite(userId: string) {
+  inviteSelected.value = inviteSelected.value.includes(userId)
+    ? inviteSelected.value.filter((id) => id !== userId)
+    : [...inviteSelected.value, userId];
+}
+
+/** 群主点成员格才走移除流程，其它成员格只是展示，不挂点击行为 */
+function onMemberTap(member: ChatMemberDto) {
+  if (canRemoveMember(member, session.value, canManage.value)) void kickMember(member);
+}
+
+async function submitInvite() {
+  const userIds = inviteSelected.value;
+  if (!userIds.length || inviting.value) return;
+  inviting.value = true;
+  // 返回的是实际新增人数，已在群里的不计数；请求失败时拦截器已 toast，这里只收尾成功路径
+  const added = await chatApi.addMembers(sessionId.value, userIds).catch(() => null);
+  inviting.value = false;
+  if (added === null) return;
+  invitePopup.value = false;
+  inviteSelected.value = [];
+  showToast(inviteResultText(added, userIds.length));
+  await loadMembers();
+}
+
+async function kickMember(member: ChatMemberDto) {
+  if (removing.value) return;
+  const name = member.nickname || member.name || '该成员';
+  try {
+    await showConfirmDialog({
+      title: '移出群聊',
+      message: `确定把「${name}」移出群聊吗？对方将不再收到该群消息。`,
+      confirmButtonText: '移出',
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+  removing.value = true;
+  const removed = await chatApi.removeMember(sessionId.value, member.userId).then(() => true, () => false);
+  removing.value = false;
+  if (!removed) return;
+  showToast(removedMemberText(name));
+  await loadMembers();
 }
 
 function openSettings() {
@@ -219,15 +534,25 @@ function onPushed(message: ChatMessageDto) {
   if (atBottom) void scrollBottom();
 }
 
-const hub = useChatHub({ onMessage: onPushed });
+const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled });
 
 onMounted(() => {
   void loadFirst();
   void hub.join(sessionId.value);
+  recallTicker = window.setInterval(() => {
+    nowTick.value = Date.now();
+  }, 10_000);
 });
 onBeforeUnmount(() => {
   void hub.stop();
+  if (recallTicker !== undefined) clearInterval(recallTicker);
+  clearVoiceTimer();
+  voiceCancelled = true;
+  stopVoiceRecording();
+  stopMicTracks();
+  stopVoicePlayback();
   Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
+  Object.values(voiceUrls.value).forEach((url) => URL.revokeObjectURL(url));
 });
 </script>
 
@@ -250,7 +575,11 @@ onBeforeUnmount(() => {
 
         <template v-for="(message, index) in messages" :key="message.id">
           <div v-if="showTimeSplit(index)" class="time-split">{{ formatChatTime(message.createdAt) }}</div>
+          <div v-if="message.messageType === 'recalled'" class="recall-split">
+            {{ recallText(nameOf(message), isMine(message)) }}
+          </div>
           <ChatBubble
+            v-else
             :message="message"
             :mine="isMine(message)"
             :show-name="isGroup"
@@ -258,7 +587,12 @@ onBeforeUnmount(() => {
             :avatar="avatarOf(message)"
             :initial="initialOf(message)"
             :image-url="imageUrls[message.id]"
+            :voice-busy="voiceBusyId === message.id"
+            :voice-playing="playingVoiceId === message.id"
+            :can-recall="recallable(message)"
             @download="downloadFile"
+            @play-voice="toggleVoice"
+            @recall="recall"
           />
         </template>
       </div>
@@ -267,7 +601,7 @@ onBeforeUnmount(() => {
     <div class="composer">
       <input ref="imageInput" hidden type="file" accept="image/*" @change="sendUpload($event, 'image')" />
       <input ref="fileInput" hidden type="file" @change="sendUpload($event, 'file')" />
-      <div class="send-row">
+      <div v-if="voicePhase === 'idle'" class="send-row">
         <button type="button" class="tool-btn" :disabled="uploading" aria-label="发送图片" @click="imageInput?.click()">
           <van-icon name="photo-o" />
         </button>
@@ -285,7 +619,25 @@ onBeforeUnmount(() => {
         <button type="button" class="tool-btn" :disabled="uploading" aria-label="发送文件" @click="fileInput?.click()">
           <van-icon name="attach" />
         </button>
+        <button type="button" class="tool-btn" aria-label="录制语音" @click="startVoice">
+          <van-icon name="audio" />
+        </button>
         <button type="button" class="send-btn" :disabled="!draft.trim() || sending" @click="send">发送</button>
+      </div>
+      <div v-else class="voice-row">
+        <span class="voice-rec-dot" />
+        <span class="voice-counter">{{ voiceCounterText }}</span>
+        <div class="voice-ops">
+          <button type="button" class="voice-btn" :disabled="voicePhase === 'uploading'" @click="cancelVoice">取消</button>
+          <button
+            type="button"
+            class="voice-btn voice-btn--primary"
+            :disabled="voicePhase === 'uploading'"
+            @click="stopVoiceRecording"
+          >
+            {{ voicePhase === 'uploading' ? '发送中…' : '发送' }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -293,10 +645,25 @@ onBeforeUnmount(() => {
       <div class="members-panel">
         <div class="members-head">
           <b>会话成员</b>
-          <span class="members-count">{{ members.length }} 人</span>
+          <span class="members-count">{{ members.length }} 人{{ canManage ? ' · 点成员可移出' : '' }}</span>
         </div>
         <div v-if="members.length" class="member-grid">
-          <div v-for="member in members" :key="member.userId" class="member-cell">
+          <button
+            v-if="canManage"
+            type="button"
+            class="member-cell member-invite"
+            @click="openInvite"
+          >
+            <span class="member-avatar member-invite-plus"><van-icon name="plus" /></span>
+            <span class="member-name">邀请</span>
+          </button>
+          <div
+            v-for="member in members"
+            :key="member.userId"
+            class="member-cell"
+            :class="{ 'member-cell--action': canRemoveMember(member, session, canManage) }"
+            @click="onMemberTap(member)"
+          >
             <van-image
               v-if="member.avatar"
               round
@@ -311,6 +678,52 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <p v-else class="members-empty">暂无成员信息</p>
+      </div>
+    </van-popup>
+
+    <van-popup v-model:show="invitePopup" position="bottom" round :style="{ height: '78%' }">
+      <div class="invite-panel">
+        <div class="invite-head">
+          <b>邀请成员</b>
+          <van-button size="small" type="primary" :loading="inviting" :disabled="!inviteSelected.length" @click="submitInvite">
+            邀请{{ inviteSelected.length ? ` ${inviteSelected.length} 人` : '' }}
+          </van-button>
+        </div>
+        <p class="invite-hint">
+          {{ inviteFull ? `单个群聊最多 ${GROUP_MEMBER_LIMIT} 人，当前成员已满` : '从通讯录中选择，已在群内的联系人不会重复邀请' }}
+        </p>
+        <van-loading v-if="friendsLoading" class="invite-loading" size="20" text="加载联系人" />
+        <van-checkbox-group v-else-if="inviteList.length" v-model="inviteSelected">
+          <van-cell-group>
+            <van-cell
+              v-for="friend in inviteList"
+              :key="friend.userId"
+              clickable
+              :title="friend.nickname || friend.name || friend.account"
+              :label="`@${friend.account}`"
+              @click="toggleInvite(friend.userId)"
+            >
+              <template #icon>
+                <van-image
+                  v-if="friend.avatar"
+                  class="invite-avatar"
+                  round
+                  width="32"
+                  height="32"
+                  fit="cover"
+                  :src="friend.avatar"
+                />
+                <span v-else class="member-avatar avatar-fb invite-avatar">
+                  {{ (friend.nickname || friend.name || friend.account).slice(0, 1) }}
+                </span>
+              </template>
+              <template #right-icon>
+                <van-checkbox :name="friend.userId" @click.stop />
+              </template>
+            </van-cell>
+          </van-cell-group>
+        </van-checkbox-group>
+        <p v-else class="members-empty">{{ friendsLoaded ? '没有可邀请的联系人' : '加载失败，请稍后再试' }}</p>
       </div>
     </van-popup>
   </div>
@@ -355,6 +768,15 @@ onBeforeUnmount(() => {
 
 /* 时间分隔：居中细字，两侧留出头像通道 */
 .time-split {
+  padding: 0 32px var(--h5-gap-sm);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* 撤回提示：与时间分隔同级的居中灰条，不带气泡 */
+.recall-split {
   padding: 0 32px var(--h5-gap-sm);
   color: var(--h5-text-tertiary);
   font-size: 12px;
@@ -440,6 +862,68 @@ onBeforeUnmount(() => {
   color: var(--h5-text-tertiary);
 }
 
+/* 录音进行中临时替换发送行：状态在左、操作在右，单手拇指可达 */
+.voice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  padding: 8px 12px;
+  min-height: 48px;
+}
+
+.voice-rec-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ee0a24;
+  animation: voice-pulse 1s ease-in-out infinite;
+}
+
+@keyframes voice-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.voice-counter {
+  color: var(--h5-text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-ops {
+  display: flex;
+  margin-left: auto;
+  gap: var(--h5-gap-sm);
+}
+
+.voice-btn {
+  position: relative;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: var(--h5-fill);
+  color: var(--h5-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.voice-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.voice-btn--primary {
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
+}
+
+.voice-btn:disabled {
+  opacity: 0.5;
+}
+
 .members-panel {
   padding: var(--h5-gap-lg) var(--h5-gap-lg) calc(var(--h5-gap-lg) + env(safe-area-inset-bottom));
   overflow-y: auto;
@@ -501,5 +985,66 @@ onBeforeUnmount(() => {
   color: var(--h5-text-tertiary);
   font-size: 13px;
   text-align: center;
+}
+
+/* 邀请入口做成网格首格，与成员格同尺寸，保持每行五列的节奏 */
+button.member-invite {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.member-invite-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--h5-border);
+  border-radius: 50%;
+  background: var(--h5-fill);
+  color: var(--h5-text-secondary);
+  font-size: 18px;
+}
+
+.member-invite:active .member-invite-plus {
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+}
+
+/* 只有真的可移出才给按压反馈，避免看起来所有成员格都能点 */
+.member-cell--action:active {
+  background: var(--h5-fill);
+}
+
+.invite-panel {
+  height: 100%;
+  padding: var(--h5-gap-lg) 0 calc(var(--h5-gap-xl) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.invite-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--h5-gap-lg) var(--h5-gap-sm);
+  font-size: 17px;
+}
+
+.invite-hint {
+  margin: 0;
+  padding: 0 var(--h5-gap-lg) var(--h5-gap-md);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.invite-loading {
+  padding: var(--h5-gap-xl) 0;
+  text-align: center;
+}
+
+.invite-avatar {
+  flex: none;
+  margin-right: var(--h5-gap-md);
 }
 </style>

@@ -54,6 +54,16 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/forum/subscribed',
+      name: 'forum-subscribed',
+      component: () => import('@/views/SubscribedBoardsView.vue'),
+    },
+    {
+      path: '/forum/favorites',
+      name: 'forum-favorites',
+      component: () => import('@/views/ForumFavoritesView.vue'),
+    },
+    {
       path: '/blog',
       name: 'blog',
       component: () => import('@/views/BlogListView.vue'),
@@ -195,6 +205,11 @@ const router = createRouter({
       component: () => import('@/views/ProfileEditView.vue'),
     },
     {
+      path: '/profile/security',
+      name: 'profile-security',
+      component: () => import('@/views/SecurityView.vue'),
+    },
+    {
       path: '/chat',
       name: 'chat',
       component: () => import('@/views/ChatView.vue'),
@@ -239,6 +254,21 @@ const router = createRouter({
       path: '/me/drafts',
       name: 'me-drafts',
       component: () => import('@/views/MyDraftListView.vue'),
+    },
+    {
+      path: '/disk',
+      name: 'disk',
+      component: () => import('@/views/DiskView.vue'),
+    },
+    {
+      path: '/disk/recycle',
+      name: 'disk-recycle',
+      component: () => import('@/views/DiskRecycleView.vue'),
+    },
+    {
+      path: '/disk/shares',
+      name: 'disk-shares',
+      component: () => import('@/views/DiskSharesView.vue'),
     },
     { path: '/:pathMatch(.*)*', redirect: '/home' },
   ],

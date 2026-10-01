@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import * as notificationApi from '@/api/modules/notification';
@@ -7,9 +7,11 @@ import * as spaceApi from '@/api/modules/space';
 import PostCard from '@/components/PostCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { usePagedList } from '@/composables/usePagedList';
+import { useExposureTrack, track } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import type { SpacePostDto } from '@/types/space';
+import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -17,6 +19,18 @@ const requireLogin = useRequireLogin();
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<SpacePostDto>((pageIndex, pageSize) => spaceApi.getPosts({ pageIndex, pageSize }));
+
+/** 首页动态流即 H5 的推荐消费入口：条目进视口记 exposure、真实点击记 click */
+const pageEl = ref<HTMLElement | null>(null);
+const { rescan } = useExposureTrack(pageEl, RECOMMEND_CONTENT_TYPE.space);
+watch(() => items.value.length, rescan);
+
+function onFeedClick(event: MouseEvent) {
+  const node = (event.target as HTMLElement).closest('[data-track-id]');
+  if (node) {
+    track(RECOMMEND_CONTENT_TYPE.space, node.getAttribute('data-track-id') || '', 'click');
+  }
+}
 
 /** 通知未读数：null 表示未登录或没取到，此时不显示提醒也不按 0 处理 */
 const unread = ref<number | null>(null);
@@ -48,7 +62,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="home-page">
+  <div ref="pageEl" class="home-page">
     <header class="cover cover--slim">
       <div class="page-head">
         <h1 class="page-title">首页</h1>
@@ -126,8 +140,9 @@ onMounted(() => {
             error-text="加载失败，点击重试"
             finished-text="没有更多了"
             @load="load"
+            @click="onFeedClick"
           >
-            <PostCard v-for="post in items" :key="post.id" :post="post" />
+            <PostCard v-for="post in items" :key="post.id" :post="post" :data-track-id="post.id" />
           </van-list>
         </StateBlock>
       </van-pull-refresh>

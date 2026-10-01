@@ -119,3 +119,58 @@ export function shouldReportOnStop(
 
   return Math.abs(current - lastReported) >= minDeltaSeconds;
 }
+
+/** 弹幕池与播放游标的消费语义：cursor 之前 = 已放进轨道；插入 / 删除都要保持 timeSec 升序并修正前缀。 */
+export interface DanmakuTimeline {
+  pool: VideoDanmaku[];
+  cursor: number;
+}
+
+/** 服务端全量弹幕按 timeSec 升序、同值按创建时间，本地插入必须落在同一比较序上。 */
+function danmakuBefore(a: VideoDanmaku, b: VideoDanmaku): boolean {
+  return a.timeSec < b.timeSec || (a.timeSec === b.timeSec && a.createdAt < b.createdAt);
+}
+
+/** 发送成功后把自己的弹幕并回时间轴；落在已消费前缀内时游标跟着右移，不影响后续起播。 */
+export function insertDanmakuRow(timeline: DanmakuTimeline, row: VideoDanmaku): DanmakuTimeline {
+  const pool = [...timeline.pool];
+  let index = pool.length;
+
+  for (let i = 0; i < pool.length; i += 1) {
+    if (danmakuBefore(row, pool[i])) {
+      index = i;
+      break;
+    }
+  }
+
+  pool.splice(index, 0, row);
+  return { pool, cursor: index <= timeline.cursor ? timeline.cursor + 1 : timeline.cursor };
+}
+
+/** 删除弹幕同步移出时间轴；删在已消费前缀里游标左移一位，避免轨道起播点错位。 */
+export function removeDanmakuRow(timeline: DanmakuTimeline, danmakuId: string): DanmakuTimeline {
+  const index = timeline.pool.findIndex((row) => row.id === danmakuId);
+  if (index < 0) {
+    return { pool: [...timeline.pool], cursor: timeline.cursor };
+  }
+
+  const pool = [...timeline.pool];
+  pool.splice(index, 1);
+  return { pool, cursor: index < timeline.cursor ? timeline.cursor - 1 : timeline.cursor };
+}
+
+/** 弹幕删除入口只认服务端内联的 userId：拿不到归属就不显示，不做假数据顶位。 */
+export function isOwnDanmaku(row: Pick<VideoDanmaku, 'userId'>, currentUserId: string): boolean {
+  return Boolean(currentUserId) && row.userId === currentUserId;
+}
+
+/** 置顶是二态开关不是排名：菜单文案与要发的 isTop 都由当前行状态推导，取消置顶就再发一次 false。 */
+export function commentTopChoice(isTop: boolean): { label: string; next: boolean } {
+  return isTop ? { label: '取消置顶', next: false } : { label: '置顶该评论', next: true };
+}
+
+/** 实际播放秒数累加：只认正常前进的 tick（≤2 秒），拖拽、循环与回跳不计入 dwell。 */
+export function playSecondsDelta(previous: number, current: number): number {
+  const delta = current - previous;
+  return delta > 0 && delta <= 2 ? delta : 0;
+}

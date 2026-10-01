@@ -4,18 +4,20 @@ import { useRoute, useRouter } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
 import * as blogApi from '@/api/modules/blog';
-import * as reportApi from '@/api/modules/report';
+import { createReport, REPORT_TARGET_TYPE } from '@/api/modules/report';
 import * as socialApi from '@/api/modules/social';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
+import { track, useDwellTrack } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { BlogCommentDto, BlogCommentSort, BlogPostDetailDto } from '@/types/blog';
 import type { FollowStateDto } from '@/types/social';
 import { formatTime } from '@/utils/format';
+import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
 const router = useRouter();
@@ -188,6 +190,7 @@ async function load() {
   error.value = false;
   try {
     post.value = await blogApi.getPost(postId);
+    track(RECOMMEND_CONTENT_TYPE.blog, postId, 'view');
     if (!isMine.value && auth.isLogin) {
       followState.value = await socialApi.getFollowState(post.value.authorId).catch(() => null);
     }
@@ -200,6 +203,8 @@ async function load() {
 }
 
 onMounted(load);
+
+useDwellTrack(RECOMMEND_CONTENT_TYPE.blog, () => (post.value ? postId : null));
 
 function commentName(comment: BlogCommentDto) {
   const target = comment.replyUserId ? authors.pick(comment.replyUserId) : undefined;
@@ -236,6 +241,7 @@ async function submitComment() {
       parentId: parentFloorId,
       replyUserId: replyTo.value?.userId ?? null,
     });
+    track(RECOMMEND_CONTENT_TYPE.blog, postId, 'comment');
     draft.value = '';
     replyTo.value = null;
     replyParentId.value = null;
@@ -280,6 +286,9 @@ async function toggleLike() {
     const result = await blogApi.toggleLike(postId);
     post.value.liked = result.active;
     post.value.likeCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.blog, postId, 'like');
+    }
   } finally {
     liking.value = false;
   }
@@ -295,6 +304,9 @@ async function toggleFavorite() {
     const result = await blogApi.toggleFavorite(postId);
     post.value.favorited = result.active;
     post.value.favoriteCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.blog, postId, 'favorite');
+    }
     showToast(result.active ? '已收藏' : '已取消收藏');
   } finally {
     favoriting.value = false;
@@ -306,6 +318,7 @@ async function copyLink() {
   const link = window.location.href;
   try {
     await navigator.clipboard.writeText(link);
+    track(RECOMMEND_CONTENT_TYPE.blog, postId, 'share');
     showToast('链接已复制');
   } catch {
     showToast(link);
@@ -326,11 +339,12 @@ function openReport() {
 
 async function submitReport(action: { name?: string }) {
   reportOpen.value = false;
-  await reportApi.createReport({
-    targetType: 'blog',
+  await createReport({
+    targetType: REPORT_TARGET_TYPE.blog,
     targetId: postId,
     reason: action.name ?? '其他',
   });
+  track(RECOMMEND_CONTENT_TYPE.blog, postId, 'report');
   showToast('举报已提交');
 }
 

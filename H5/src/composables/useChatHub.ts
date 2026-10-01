@@ -9,6 +9,8 @@ const HUB_URL = import.meta.env.VITE_CHAT_HUB || '/hubs/chat';
 export interface ChatHubHandlers {
   /** 已 JoinSession 的会话有新消息时推送完整消息 */
   onMessage?: (message: ChatMessageDto) => void;
+  /** 消息被撤回时向会话分组推送改写后的完整消息（messageType 已是 recalled） */
+  onMessageRecalled?: (message: ChatMessageDto) => void;
   /** 任意成员会话来消息即推送 sessionId（不要求在页内），会话列表用于刷新未读与排序 */
   onSessionChanged?: (sessionId: string) => void;
 }
@@ -30,6 +32,9 @@ export function useChatHub(handlers: ChatHubHandlers) {
       .build();
     if (handlers.onMessage) {
       conn.on('MessageCreated', handlers.onMessage);
+    }
+    if (handlers.onMessageRecalled) {
+      conn.on('MessageRecalled', handlers.onMessageRecalled);
     }
     if (handlers.onSessionChanged) {
       conn.on('SessionChanged', handlers.onSessionChanged);

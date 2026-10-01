@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { voiceWaveWidth } from '@/utils/chat';
 import type { ChatMessageDto } from '@/types/chat';
 
 defineProps<{
@@ -9,9 +10,14 @@ defineProps<{
   avatar: string;
   initial: string;
   imageUrl?: string;
+  /** 语音字节经 Chat 受权代理换取临时地址，voiceBusy 表示正在拉取 */
+  voiceBusy?: boolean;
+  voicePlaying?: boolean;
+  /** 仅决定是否展示撤回入口，超时判定交给服务端 */
+  canRecall?: boolean;
 }>();
 
-defineEmits<{ download: [message: ChatMessageDto] }>();
+defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMessageDto]; recall: [message: ChatMessageDto] }>();
 </script>
 
 <template>
@@ -28,12 +34,24 @@ defineEmits<{ download: [message: ChatMessageDto] }>();
           :alt="message.content || '图片'"
         />
         <span v-else-if="message.messageType === 'image'">图片加载中…</span>
+        <button
+          v-else-if="message.messageType === 'voice'"
+          type="button"
+          class="bubble-voice"
+          @click="$emit('playVoice', message)"
+        >
+          <van-loading v-if="voiceBusy" class="voice-op" size="18" :color="mine ? 'var(--h5-on-cover)' : undefined" />
+          <van-icon v-else :name="voicePlaying ? 'pause-circle-o' : 'play-circle-o'" class="voice-op" />
+          <span class="voice-wave" :style="{ width: voiceWaveWidth(message.durationSeconds ?? 0) + 'px' }" />
+          <span class="voice-seconds">{{ message.durationSeconds ?? 0 }}"</span>
+        </button>
         <button v-else-if="message.messageType === 'file'" type="button" class="bubble-file" @click="$emit('download', message)">
           <van-icon name="description" />
           <span class="file-name">{{ message.content || '附件' }}</span>
         </button>
         <span v-else>{{ message.content }}</span>
       </div>
+      <button v-if="canRecall" type="button" class="recall-btn" @click="$emit('recall', message)">撤回</button>
     </div>
   </div>
 </template>
@@ -161,5 +179,59 @@ defineEmits<{ download: [message: ChatMessageDto] }>();
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 语音气泡：播放态 + 按秒数伸缩的波形条 + 时长，整条可点 */
+.bubble-voice {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  min-width: 96px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.voice-op {
+  flex: none;
+  font-size: 20px;
+}
+
+.voice-wave {
+  flex: none;
+  height: 18px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(to right, currentColor 0 2px, transparent 2px 5px);
+  opacity: 0.55;
+}
+
+.voice-seconds {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 撤回入口：贴在气泡下方的小字，视觉紧凑、热区外扩满足 44px 下限 */
+.recall-btn {
+  position: relative;
+  align-self: flex-end;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.recall-btn::after {
+  content: '';
+  position: absolute;
+  inset: -14px -6px;
+}
+
+.recall-btn:active {
+  color: var(--h5-text-secondary);
 }
 </style>

@@ -21,7 +21,7 @@
         <view class="band__bar-fill" :style="{ width: usedPercent }" />
       </view>
       <text class="band__hint">
-        {{ usage ? `${usage.fileCount} 个文件 · 剩余 ${formatBytes(usage.remainingBytes)}` : '容量信息加载中' }}
+        {{ usage ? `${usage.fileCount} 个文件 · 剩余 ${formatBytes(usage.remainingBytes)}` : usageFailed ? '容量信息暂不可用' : '容量信息加载中' }}
       </text>
     </view>
 
@@ -54,6 +54,9 @@
           </view>
         </view>
       </view>
+
+      <view v-if="loadingMore" class="page-hint">加载中…</view>
+      <view v-else-if="finished && entries.length" class="page-hint">没有更多了</view>
     </state-block>
 
     <view class="fab" hover-class="hui-press-dark" @tap="createOpen = true">
@@ -125,6 +128,21 @@
               </view>
               <view class="hui-icon is-sm row__chevron hui-icon--chevron-right" />
             </view>
+            <view v-if="moveLoading" class="row">
+              <view class="row__main">
+                <text class="row__name">加载中…</text>
+              </view>
+            </view>
+            <view v-else-if="moveHasMore" class="row" hover-class="hui-press" @tap="loadMoreMoveFolders">
+              <view class="row__main">
+                <text class="row__name">该目录还有内容，继续加载</text>
+              </view>
+            </view>
+            <view v-else-if="!moveFolders.length" class="row">
+              <view class="row__main">
+                <text class="row__name">当前目录下没有可移入的子目录</text>
+              </view>
+            </view>
           </view>
           <view class="sheet__foot">
             <view class="sheet__ghost" hover-class="hui-press" @tap="closeSheets">取消</view>
@@ -147,7 +165,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { onLoad, onReachBottom, onShow } from '@dcloudio/uni-app';
 import {
   DISK_ENTRY_TYPE,
   DISK_NAME_MAX_LENGTH,
@@ -155,15 +173,15 @@ import {
   deleteEntry,
   downloadEntry,
   getUsage,
-  listEntries,
   moveEntry,
+  pageEntries,
   renameEntry,
-  sortFoldersFirst,
   uploadDiskFile,
   type DiskEntry,
   type DiskUsage,
 } from '@/api/disk';
 import { chooseFiles, type PickedFile } from '@/platform';
+import { usePagedList } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatBytes, timeAgo } from '@/utils/format';
 import { navigateTo } from '@/utils/navigate';
@@ -171,10 +189,24 @@ import { hideLoading, promptText, showConfirm, showLoading, showToast, toastErro
 
 const parentId = ref('');
 const folderName = ref('');
-const entries = ref<DiskEntry[]>([]);
 const usage = ref<DiskUsage | null>(null);
-const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
-const errorText = ref('加载失败');
+const usageFailed = ref(false);
+
+/**
+ * 主列表走 entries/page 分页端点；子目录是新的页面实例，分页状态天然按目录隔离，
+ * 返回上级由上一个实例保留自己已加载的页。
+ */
+const {
+  items: entries,
+  state,
+  errorText,
+  loadingMore,
+  finished,
+  load,
+  loadMore,
+} = usePagedList((pageIndex, pageSize) =>
+  pageEntries(pageIndex, pageSize, parentId.value ? { parentId: parentId.value } : undefined)
+);
 
 const createOpen = ref(false);
 const actionEntry = ref<DiskEntry | null>(null);
@@ -182,8 +214,15 @@ const moveTarget = ref<DiskEntry | null>(null);
 /** 移动面板当前所在路径，空数组即根目录。 */
 const movePath = ref<Array<{ id: string; name: string }>>([]);
 const moveFolders = ref<DiskEntry[]>([]);
+const moveLoading = ref(false);
+const moveNextIndex = ref(1);
+const moveTotalCount = ref(0);
+/** totalCount 含文件而展示只留目录，须另记原始已读条数才能判断还有没有下一页。 */
+const moveLoadedRaw = ref(0);
 const submitting = ref(false);
 
+const MOVE_PAGE_SIZE = 50;
+const moveHasMore = computed(() => moveLoadedRaw.value < moveTotalCount.value);
 const moveParentId = computed(() => movePath.value[movePath.value.length - 1]?.id ?? '');
 const moveFolderName = computed(() => movePath.value[movePath.value.length - 1]?.name ?? '根目录');
 
@@ -223,16 +262,21 @@ function iconClassOf(entry: DiskEntry): string {
   return 'hui-icon--doc';
 }
 
+/** 重载当前目录：分页回到第一页；重命名 / 移动 / 删除后只刷这一页，不整页乱跳。 */
 async function loadAll(): Promise<void> {
-  state.value = 'loading';
+  usageFailed.value = false;
   try {
-    const [rows, quota] = await Promise.all([listEntries(parentId.value || undefined), getUsage()]);
-    entries.value = sortFoldersFirst(rows);
-    usage.value = quota;
-    state.value = rows.length ? 'ready' : 'empty';
-  } catch (error) {
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+    await load(true);
+  } catch {
+    /* 列表错误态已展示，不再叠 toast */
+  }
+
+  try {
+    usage.value = await getUsage();
+  } catch {
+    // 容量信息拉不到不影响文件浏览，顶栏降级为不可用而不是让整页报错。
+    usage.value = null;
+    usageFailed.value = true;
   }
 }
 
@@ -364,29 +408,51 @@ async function startMove(entry: DiskEntry): Promise<void> {
   actionEntry.value = null;
   moveTarget.value = entry;
   movePath.value = [];
-  await loadMoveFolders();
+  await loadMoveFolders(true);
 }
 
-async function loadMoveFolders(): Promise<void> {
+/** 移动目标选择器同样走分页端点；服务端目录优先返回，逐页过滤掉文件即可。 */
+async function loadMoveFolders(reset: boolean): Promise<void> {
+  if (moveLoading.value || (!reset && moveLoadedRaw.value >= moveTotalCount.value)) {
+    return;
+  }
+
+  moveLoading.value = true;
+  const pageIndex = reset ? 1 : moveNextIndex.value;
   try {
-    const rows = await listEntries(moveParentId.value || undefined);
-    // 不能把条目移进自己，服务端同样会拒绝这种请求。
-    moveFolders.value = sortFoldersFirst(rows).filter(
-      (folder) => isFolder(folder) && folder.id !== moveTarget.value?.id
+    const page = await pageEntries(
+      pageIndex,
+      MOVE_PAGE_SIZE,
+      moveParentId.value ? { parentId: moveParentId.value } : undefined
     );
+    // 不能把条目移进自己，服务端同样会拒绝这种请求。
+    const folders = page.items.filter(
+      (entry) => entry.entryType === DISK_ENTRY_TYPE.folder && entry.id !== moveTarget.value?.id
+    );
+
+    moveFolders.value = reset ? folders : [...moveFolders.value, ...folders];
+    moveLoadedRaw.value = reset ? page.items.length : moveLoadedRaw.value + page.items.length;
+    moveTotalCount.value = page.totalCount;
+    moveNextIndex.value = pageIndex + 1;
   } catch (error) {
     toastError(error, '读取目录失败');
+  } finally {
+    moveLoading.value = false;
   }
+}
+
+function loadMoreMoveFolders(): void {
+  void loadMoveFolders(false);
 }
 
 function enterMoveFolder(folder: DiskEntry): void {
   movePath.value = [...movePath.value, { id: folder.id, name: folder.name }];
-  void loadMoveFolders();
+  void loadMoveFolders(true);
 }
 
 function moveUpLevel(): void {
   movePath.value = movePath.value.slice(0, -1);
-  void loadMoveFolders();
+  void loadMoveFolders(true);
 }
 
 async function confirmMove(): Promise<void> {
@@ -457,6 +523,12 @@ onShow(() => {
 
   if (currentUserId()) {
     void loadAll();
+  }
+});
+
+onReachBottom(() => {
+  if (currentUserId()) {
+    void loadMore();
   }
 });
 </script>
@@ -572,6 +644,13 @@ onShow(() => {
     margin: 0;
     overflow-y: auto;
   }
+}
+
+.page-hint {
+  padding: $hui-spacing-sm 0 $hui-spacing-lg;
+  font-size: $hui-font-size-xs;
+  text-align: center;
+  color: $hui-text-color-secondary;
 }
 
 .row {

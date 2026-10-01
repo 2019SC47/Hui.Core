@@ -3,18 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
-import * as reportApi from '@/api/modules/report';
+import { createReport, REPORT_TARGET_TYPE } from '@/api/modules/report';
 import * as socialApi from '@/api/modules/social';
 import * as videoApi from '@/api/modules/video';
 import AuthorLine from '@/components/AuthorLine.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
+import { track, useDwellTrack } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
 import type { FollowStateDto } from '@/types/social';
 import type { VideoCommentDto, VideoDanmakuDto, VideoDetailDto } from '@/types/video';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
+import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 import { resolveResumeSeconds, shouldReportProgress } from '@/utils/videoProgress';
 
 const route = useRoute();
@@ -275,6 +277,7 @@ async function load() {
     await reloadComments();
     if (video.value.status === 1) {
       // 播放计数与弹幕都只在已发布状态下有效，草稿预览不打点
+      track(RECOMMEND_CONTENT_TYPE.video, videoId, 'view');
       void videoApi.addPlay(videoId).catch(() => undefined);
       pool.value = await videoApi.getDanmaku(videoId).catch(() => []);
       // 弹幕池可能晚于续播 seek 到达，按当前进度补一次游标，避免进页瞬间爆历史弹幕
@@ -288,6 +291,9 @@ async function load() {
 }
 
 onMounted(load);
+
+// 停留时长与草稿同理：只有已发布且加载成功才计算
+useDwellTrack(RECOMMEND_CONTENT_TYPE.video, () => (video.value?.status === 1 ? videoId : null));
 
 onBeforeUnmount(() => {
   flushProgress();
@@ -318,6 +324,7 @@ async function submitComment() {
       parentId: replyTo.value?.id ?? null,
       replyUserId: replyTo.value?.userId ?? null,
     });
+    track(RECOMMEND_CONTENT_TYPE.video, videoId, 'comment');
     draft.value = '';
     replyTo.value = null;
     await reloadComments({ keepDepth: true });
@@ -335,6 +342,9 @@ async function toggleLike() {
     const result = await videoApi.toggleLike(videoId);
     video.value.liked = result.active;
     video.value.likeCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.video, videoId, 'like');
+    }
   } finally {
     liking.value = false;
   }
@@ -350,6 +360,9 @@ async function toggleFavorite() {
     const result = await videoApi.toggleFavorite(videoId);
     video.value.favorited = result.active;
     video.value.favoriteCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.video, videoId, 'favorite');
+    }
     showToast(result.active ? '已收藏' : '已取消收藏');
   } finally {
     favoriting.value = false;
@@ -401,6 +414,7 @@ async function copyLink() {
   const link = window.location.href;
   try {
     await navigator.clipboard.writeText(link);
+    track(RECOMMEND_CONTENT_TYPE.video, videoId, 'share');
     showToast('链接已复制');
   } catch {
     showToast(link);
@@ -425,11 +439,12 @@ const reportActions = [
 
 async function submitReport(action: { name?: string }) {
   reportOpen.value = false;
-  await reportApi.createReport({
-    targetType: 'video',
+  await createReport({
+    targetType: REPORT_TARGET_TYPE.video,
     targetId: videoId,
     reason: action.name ?? '其他',
   });
+  track(RECOMMEND_CONTENT_TYPE.video, videoId, 'report');
   showToast('举报已提交');
 }
 

@@ -27,8 +27,9 @@
               v-for="row in flying"
               :key="row.key"
               class="danmaku"
-              :class="danmakuModeClass(row.mode)"
+              :class="[danmakuModeClass(row.mode), { 'danmaku--own': row.mine }]"
               :style="danmakuStyle(row)"
+              @tap.stop="tapDanmaku(row)"
             >{{ row.content }}</text>
           </view>
         </view>
@@ -103,6 +104,24 @@
           <view class="info__ops">
             <state-icon name="like" :active="video.liked" :count="video.likeCount" @tap="toggle('like')" />
             <state-icon name="collect" :active="video.favorited" :count="video.favoriteCount" @tap="toggle('favorite')" />
+            <view class="hui-action-more" hover-class="hui-press" @tap="openMore">
+              <view class="hui-glyph icon-gengduo" />
+              <text class="hui-action-more__text">更多</text>
+            </view>
+          </view>
+          <!-- 弹幕总开关是作者治理能力，入口只在作者可见（服务端按 AuthorId 校验） -->
+          <view v-if="isVideoAuthor" class="info__setting">
+            <view class="info__setting-main">
+              <text class="info__setting-label">允许观众发送弹幕</text>
+              <text class="info__setting-hint">关闭后观众看不到弹幕，也不能发送</text>
+            </view>
+            <switch
+              class="info__setting-switch"
+              :checked="danmakuSwitchValue"
+              :disabled="danmakuSwitching"
+              color="#fb7299"
+              @change="onDanmakuSwitch"
+            />
           </view>
         </view>
 
@@ -153,6 +172,7 @@
               class="comment"
               hover-class="hui-press"
               @tap="replyTo(comment)"
+              @longpress="commentActions(comment)"
             >
               <user-avatar
                 class="comment__avatar"
@@ -199,6 +219,14 @@
         </view>
       </view>
     </state-block>
+
+    <report-sheet
+      :open="reportOpen"
+      :target-type="REPORT_TARGET_TYPE.video"
+      :target-id="videoId"
+      :title="video?.title"
+      @close="reportOpen = false"
+    />
   </view>
 </template>
 
@@ -209,11 +237,15 @@ import {
   addDanmaku,
   addVideoComment,
   addVideoPlay,
+  deleteDanmaku,
+  deleteVideo,
   deleteVideoComment,
   getVideo,
   listDanmaku,
   listVideoComments,
   saveVideoProgress,
+  setDanmakuEnabled,
+  setVideoCommentTop,
   toggleVideoCommentLike,
   toggleVideoFavorite,
   toggleVideoLike,
@@ -223,16 +255,26 @@ import {
   type VideoDetail,
 } from '@/api/video';
 import { ApiError } from '@/api/types';
+import { REPORT_TARGET_TYPE } from '@/api/report';
+import { RECOMMEND_CONTENT_TYPE, RECOMMEND_EVENT_TYPE } from '@/api/recommend';
+import { trackRecommendEvent, flushRecommendEvents } from '@/composables/use-recommend-events';
+import { canReport } from '@/utils/report';
 import { usePagedList, type ListState } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatCount, formatDuration, formatTime, timeAgo, toFileUrl } from '@/utils/format';
+import { navigateBack } from '@/utils/navigate';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 import {
   applyCommentLikeResult,
   applyToggleResult,
   collectDueDanmaku,
+  commentTopChoice,
+  insertDanmakuRow,
+  isOwnDanmaku,
   isTimelineJump,
+  playSecondsDelta,
   removeCommentSubtree,
+  removeDanmakuRow,
   resolveResumeSeconds,
   seekDanmakuCursor,
   shouldCountPlay,
@@ -264,6 +306,9 @@ interface FlyingDanmaku {
   /** 只有滚动弹幕需要指定轨道行；顶部 / 底部由样式类定位 */
   top: number | null;
   seconds: number;
+  /** 服务端弹幕行 Id；乐观自绘的弹幕没有，删除入口只认带 Id 的本人弹幕。 */
+  danmakuId: string | null;
+  mine: boolean;
 }
 
 const videoId = ref('');
@@ -295,6 +340,60 @@ let lastReportedSeconds: number | null = null;
 
 const liking = ref(false);
 const favoriting = ref(false);
+const reportOpen = ref(false);
+/** 弹幕删除与置顶入口的显隐建立在服务端内联字段上：作者判定只用 detail.authorId。 */
+const isVideoAuthor = computed(
+  () => Boolean(video.value?.authorId) && video.value?.authorId === currentUserId()
+);
+const danmakuSwitching = ref(false);
+/** switch 的 checked 单独跟手：失败时值要能翻回去，绑业务字段会因值未变而不重渲染。 */
+const danmakuSwitchValue = ref(true);
+
+/** 实际观看秒数只累计正常前进的 tick，离开页面时作为 dwell 的 value 上报。 */
+let playSeconds = 0;
+
+/** 「更多」是唯一的底部动作入口：作者给删除，其他人给举报，不并排铺第二个弹层。 */
+function openMore(): void {
+  if (!video.value) {
+    return;
+  }
+
+  if (isVideoAuthor.value) {
+    uni.showActionSheet({
+      itemList: ['删除视频'],
+      success: () => {
+        void removeVideo();
+      },
+    });
+    return;
+  }
+
+  if (!canReport(videoId.value) || !requireLogin()) {
+    return;
+  }
+
+  uni.showActionSheet({
+    itemList: ['举报该内容'],
+    success: () => {
+      reportOpen.value = true;
+    },
+  });
+}
+
+/** 服务端连带清评论 / 弹幕 / 点赞收藏与播放进度，提示文案如实说后果。 */
+async function removeVideo(): Promise<void> {
+  if (!video.value || !(await showConfirm('删除后评论、弹幕与播放数据一并清除，不可恢复。', `删除「${video.value.title}」`))) {
+    return;
+  }
+
+  try {
+    await deleteVideo(videoId.value);
+    showToast('已删除', 'success');
+    navigateBack();
+  } catch (error) {
+    toastError(error, '删除失败');
+  }
+}
 
 const draft = ref('');
 const submitting = ref(false);
@@ -342,6 +441,7 @@ function onTimeUpdate(event: Event): void {
     poolCursor = seekDanmakuCursor(pool.value, current);
     clearFlying();
   }
+  playSeconds += playSecondsDelta(lastTime.value, current);
   lastTime.value = current;
 
   if (lastReportedSeconds !== null && shouldReportProgress(lastReportedSeconds, current)) {
@@ -419,7 +519,7 @@ function flushProgress(): void {
   }
 }
 
-function spawn(row: { content: string; color: string; mode: number }): void {
+function spawn(row: VideoDanmaku): void {
   const mode = row.mode === 1 || row.mode === 2 ? row.mode : 0;
   const item: FlyingDanmaku = {
     key: `danmaku-${spawnSeq++}`,
@@ -428,6 +528,8 @@ function spawn(row: { content: string; color: string; mode: number }): void {
     mode,
     top: mode === 0 ? (laneCursor++ % LANES) * LANE_HEIGHT_RPX + 8 : null,
     seconds: mode === 0 ? SCROLL_SECONDS : STATIC_SECONDS,
+    danmakuId: row.id,
+    mine: isOwnDanmaku(row, currentUserId()),
   };
 
   flying.value.push(item);
@@ -461,7 +563,10 @@ function danmakuStyle(item: FlyingDanmaku): Record<string, string> {
   return style;
 }
 
-/** 发送即自绘一条；成功后计数 +1，失败只提示，不打断观看。 */
+/**
+ * 成功后才落轨并并回弹幕池：服务端回包带弹幕 Id，本人的弹幕才能点按删除；
+ * 失败只提示，不打断观看。
+ */
 async function submitDanmaku(): Promise<void> {
   if (!requireLogin() || danmakuSending.value) {
     return;
@@ -475,19 +580,47 @@ async function submitDanmaku(): Promise<void> {
 
   danmakuSending.value = true;
   danmakuDraft.value = '';
-  if (danmakuVisible.value) {
-    spawn({ content, color: '#ffffff', mode: 0 });
-  }
 
   try {
-    await addDanmaku(videoId.value, { timeSec: lastTime.value, content });
+    const row = await addDanmaku(videoId.value, { timeSec: lastTime.value, content });
     if (video.value) {
       video.value.danmakuCount += 1;
+    }
+    const timeline = insertDanmakuRow({ pool: pool.value, cursor: poolCursor }, row);
+    pool.value = timeline.pool;
+    poolCursor = timeline.cursor;
+    if (danmakuVisible.value) {
+      spawn(row);
     }
   } catch (error) {
     toastError(error, '弹幕发送失败');
   } finally {
     danmakuSending.value = false;
+  }
+}
+
+/** 只处理本人带 Id 的弹幕；服务端删除时同步把 danmakuCount -1，本地按同一口径扣。 */
+async function tapDanmaku(row: FlyingDanmaku): Promise<void> {
+  if (!row.mine || !row.danmakuId) {
+    return;
+  }
+
+  if (!(await showConfirm('删除后该弹幕从时间轴移除。', '删除弹幕'))) {
+    return;
+  }
+
+  try {
+    await deleteDanmaku(row.danmakuId);
+    const timeline = removeDanmakuRow({ pool: pool.value, cursor: poolCursor }, row.danmakuId);
+    pool.value = timeline.pool;
+    poolCursor = timeline.cursor;
+    flying.value = flying.value.filter((item) => item.danmakuId !== row.danmakuId);
+    if (video.value && video.value.danmakuCount > 0) {
+      video.value.danmakuCount -= 1;
+    }
+    showToast('已删除', 'success');
+  } catch (error) {
+    toastError(error, '删除失败');
   }
 }
 
@@ -501,7 +634,13 @@ async function loadAll(): Promise<void> {
   resetDanmakuTimeline();
   try {
     video.value = await getVideo(videoId.value);
+    danmakuSwitchValue.value = video.value.danmakuEnabled;
     state.value = 'ready';
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.video,
+      contentId: videoId.value,
+      eventType: RECOMMEND_EVENT_TYPE.view,
+    });
     await loadComments(true).catch(() => undefined);
 
     if (!resumeResolved) {
@@ -551,6 +690,59 @@ function clearReply(): void {
   replyTarget.value = null;
 }
 
+/**
+ * 评论行长按 = 视频作者的治理菜单：置顶开关只有作者能调
+ * （Core VideoService.SetCommentTopAsync 用 GetOwnedVideoAsync 校验 AuthorId），
+ * 非作者长按不弹任何东西；成功后只翻本行 isTop，不重拉列表、不做本地排序。
+ */
+function commentActions(comment: VideoComment): void {
+  if (!isVideoAuthor.value) {
+    return;
+  }
+
+  const choice = commentTopChoice(comment.isTop);
+  uni.showActionSheet({
+    itemList: [choice.label],
+    success: () => {
+      void applyCommentTop(comment, choice.next);
+    },
+  });
+}
+
+async function applyCommentTop(comment: VideoComment, isTop: boolean): Promise<void> {
+  try {
+    await setVideoCommentTop(comment.id, isTop);
+    comment.isTop = isTop;
+    showToast(isTop ? '已置顶' : '已取消置顶', 'success');
+  } catch (error) {
+    toastError(error, '操作失败');
+  }
+}
+
+/** 弹幕总开关即时生效于服务端读取侧；失败把 switch 值翻回原状，不假装成功。 */
+async function onDanmakuSwitch(event: Event): Promise<void> {
+  const detail = (event as unknown as { detail?: { value?: boolean } }).detail;
+  const enabled = Boolean(detail?.value);
+
+  if (danmakuSwitching.value || !video.value) {
+    danmakuSwitchValue.value = video.value?.danmakuEnabled ?? false;
+    return;
+  }
+
+  danmakuSwitching.value = true;
+  danmakuSwitchValue.value = enabled;
+  try {
+    await setDanmakuEnabled(videoId.value, enabled);
+    video.value.danmakuEnabled = enabled;
+    showToast(enabled ? '已开启弹幕' : '已关闭弹幕', 'success');
+  } catch (error) {
+    danmakuSwitchValue.value = video.value.danmakuEnabled;
+    toastError(error, '设置失败');
+  } finally {
+    danmakuSwitching.value = false;
+  }
+}
+
 async function submitComment(): Promise<void> {
   if (submitting.value) {
     return;
@@ -575,6 +767,11 @@ async function submitComment(): Promise<void> {
     draft.value = '';
     clearReply();
     comments.value.push(created);
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.video,
+      contentId: videoId.value,
+      eventType: RECOMMEND_EVENT_TYPE.comment,
+    });
     showToast('评论成功');
   } catch (error) {
     toastError(error, '评论失败');
@@ -613,6 +810,14 @@ async function toggle(kind: 'like' | 'favorite'): Promise<void> {
     const result =
       kind === 'like' ? await toggleVideoLike(videoId.value) : await toggleVideoFavorite(videoId.value);
     applyToggleResult(video.value, kind, result);
+    if (result.active) {
+      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+      trackRecommendEvent({
+        contentType: RECOMMEND_CONTENT_TYPE.video,
+        contentId: videoId.value,
+        eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
+      });
+    }
     if (kind === 'favorite') {
       showToast(result.active ? '已收藏' : '已取消收藏');
     }
@@ -653,13 +858,29 @@ onReachBottom(() => {
   void loadMoreComments().catch(() => undefined);
 });
 
-/** 切后台 / 跳走时补报一次进度；离开页面清掉弹幕与提示定时器，避免回调打在已卸载的响应式数组上。 */
-onHide(() => {
+/**
+ * 切后台 / 跳走时补报一次进度并带走埋点队列；离开页面清掉弹幕与提示定时器，
+ * 避免回调打在已卸载的响应式数组上。dwell 只在真实看过（≥5 秒播放）时记一次。
+ */
+function settleOnLeave(): void {
   flushProgress();
+  if (playSeconds >= 5) {
+    trackRecommendEvent({
+      contentType: RECOMMEND_CONTENT_TYPE.video,
+      contentId: videoId.value,
+      eventType: RECOMMEND_EVENT_TYPE.dwell,
+      value: Math.floor(playSeconds),
+    });
+  }
+  void flushRecommendEvents();
+}
+
+onHide(() => {
+  settleOnLeave();
 });
 
 onUnload(() => {
-  flushProgress();
+  settleOnLeave();
   clearTimeout(resumeHintTimer);
   clearFlying();
 });
@@ -706,6 +927,14 @@ onUnload(() => {
   white-space: nowrap;
   color: $hui-text-color-inverse;
   text-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.8);
+
+  /* 本人弹幕可点删：容器不吃指针事件，只有这一条恢复命中并给可点提示 */
+  &--own {
+    pointer-events: auto;
+    padding: 2rpx 8rpx;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: $hui-radius-pill;
+  }
 
   &--scroll {
     animation-name: video-danmaku-scroll;
@@ -913,6 +1142,41 @@ onUnload(() => {
     margin-top: $hui-spacing-sm;
     padding-top: $hui-spacing-sm;
     border-top: $hui-hairline;
+  }
+
+  /* 作者设置区：与 chat/settings 的开关行同一读法，标题+提示在左、开关在右 */
+  &__setting {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-sm;
+    padding: $hui-spacing-base;
+    background: $hui-bg-color-subtle;
+    border-radius: $hui-radius-base;
+  }
+
+  &__setting-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__setting-label {
+    display: block;
+    font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
+
+  &__setting-hint {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__setting-switch {
+    flex-shrink: 0;
+    transform: scale(0.85);
+    transform-origin: right center;
   }
 }
 

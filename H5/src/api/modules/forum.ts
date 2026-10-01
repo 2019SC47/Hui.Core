@@ -5,6 +5,7 @@ import type {
   AddForumReplyInput,
   ForumBoardDto,
   ForumBoardTreeDto,
+  ForumFavoriteDto,
   ForumReplyDto,
   ForumTopicDetailDto,
   ForumTopicDto,
@@ -66,4 +67,29 @@ export async function toggleLike(topicId: string): Promise<ToggleResultDto> {
 
 export async function toggleFavorite(topicId: string): Promise<ToggleResultDto> {
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/forum/topics/${topicId}/favorite`);
+}
+
+/* ---------- 版块订阅（ForumController，返回码按源码：订阅裸 Task 200、退订 NoContent 204） ---------- */
+
+export async function subscribeBoard(boardId: string): Promise<void> {
+  await http.post<void, void>(`/v1/forum/boards/${boardId}/subscribe`);
+}
+
+export async function unsubscribeBoard(boardId: string): Promise<void> {
+  await http.delete<void, void>(`/v1/forum/boards/${boardId}/subscribe`);
+}
+
+/** 订阅版块整表下发（无分页契约），按订阅时间倒序 */
+export async function getSubscribedBoards(): Promise<ForumBoardDto[]> {
+  return await http.get<ForumBoardDto[], ForumBoardDto[]>('/v1/forum/boards/subscribed');
+}
+
+/** 论坛收藏按收藏时间倒序分页（ForumService.GetFavoritesAsync） */
+export async function getFavorites(
+  pageIndex: number,
+  pageSize: number,
+): Promise<PageResult<ForumFavoriteDto>> {
+  return await http.get<PageResult<ForumFavoriteDto>, PageResult<ForumFavoriteDto>>('/v1/forum/favorites', {
+    params: { pageIndex, pageSize },
+  });
 }

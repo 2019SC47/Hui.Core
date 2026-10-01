@@ -20,3 +20,16 @@ export function logout(refreshToken: string): Promise<void> {
     anonymous: true,
   });
 }
+
+/**
+ * 修改密码：成功 204 NoContent。服务端 ChangePasswordAsync 会连带删除该用户
+ * 全部 Refresh Token（含本机），当前 Access Token 只能自然过期，之后必须重新登录。
+ */
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return request<void>({ url: API_PATHS.changePassword, method: 'PUT', data: { currentPassword, newPassword } });
+}
+
+/** 下线其他设备：无 body、成功 204。撤销该用户全部 Refresh Token，本机在 Access 到期前仍可用。 */
+export function logoutAll(): Promise<void> {
+  return request<void>({ url: API_PATHS.logoutAll, method: 'POST' });
+}

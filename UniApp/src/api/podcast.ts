@@ -1,8 +1,12 @@
 import { API_PATHS } from '@/config';
-import { get, post } from '@/utils/request';
+import { get, post, del } from '@/utils/request';
 import type { PageResult } from '@/api/types';
+import { collectMyPodcasts, scanPageCount } from '@/utils/podcast-admin';
 
-/** 对齐 Core/modules/Podcast 用户端 Controller（/api/v1/podcasts）；创作与治理端点在 /api/v1/admin/podcasts，客户端不调用。 */
+/**
+ * 对齐 Core/modules/Podcast 用户端 Controller（/api/v1/podcasts）。
+ * 浏览与创作（专辑保存、单集保存 / 删除）都在这一组路由上，治理端点 /api/v1/admin/podcast 客户端不调用。
+ */
 
 /** Core 的播客分类，只出启用项且按 sort 升序，匿名可读。 */
 export interface PodcastCategory {
@@ -95,4 +99,75 @@ export function toggleSubscribe(id: string): Promise<TogglePodcastSubscribeResul
 /** 端点 [Authorize] 且只有分页参数，没有 keyword / categoryId，未登录不要发这个请求。 */
 export function listSubscriptions(pageIndex: number, pageSize: number): Promise<PageResult<Podcast>> {
   return get<PageResult<Podcast>>(API_PATHS.podcast.subscriptions, { pageIndex, pageSize });
+}
+
+/** Core 没有「我创建的专辑」端点，只能借全站已发布列表按账号检索，见 listPodcastsCreatedByMe。 */
+const MY_SCAN_PAGE_SIZE = 200;
+/** 扫描上限：超过就承认列表可能不完整，不让翻页变成无界拉取。 */
+const MY_SCAN_MAX_PAGES = 5;
+
+export interface MyPodcastScan {
+  items: Podcast[];
+  /** 服务端匹配到的条目总数（含别人的专辑），用于说明扫描范围。 */
+  scannedTotalCount: number;
+  /** false 表示触达扫描上限，界面要提示列表可能不完整。 */
+  complete: boolean;
+}
+
+/**
+ * 我创建的专辑：Core 的列表端点固定只出已发布且不支持按作者筛选，
+ * 这里用「登录账号当关键词」把候选压小，再用内联 authorId 精确认领，
+ * 逐页扫完匹配集后一次性给出结果，不做假分页。草稿专辑不在数据源里，列不出来。
+ */
+export async function listPodcastsCreatedByMe(account: string, userId: string): Promise<MyPodcastScan> {
+  const first = await listPodcasts({ pageIndex: 1, pageSize: MY_SCAN_PAGE_SIZE, keyword: account });
+  const pageCount = scanPageCount(first.totalCount, MY_SCAN_PAGE_SIZE, MY_SCAN_MAX_PAGES);
+  const pages: Array<PageResult<Podcast>> = [first];
+
+  for (let pageIndex = 2; pageIndex <= pageCount; pageIndex += 1) {
+    pages.push(await listPodcasts({ pageIndex, pageSize: MY_SCAN_PAGE_SIZE, keyword: account }));
+  }
+
+  const scannedPages = pages.reduce((count, page) => count + page.items.length, 0);
+
+  return {
+    items: collectMyPodcasts(pages, userId),
+    scannedTotalCount: first.totalCount,
+    complete: scannedPages >= first.totalCount || first.totalCount === 0,
+  };
+}
+
+/** 专辑的新建与编辑共用同一个端点：id 为空即新建，返回值的 Guid 就是专辑 Id。 */
+export interface SavePodcastInput {
+  id?: string;
+  title: string;
+  cover?: string;
+  description?: string;
+  categoryId?: string;
+  status: number;
+}
+
+/** 单集同理，id 为空即在该专辑下新增；audioUrl 必填，时长与排序是普通 int 无服务端上限。 */
+export interface SavePodcastEpisodeInput {
+  id?: string;
+  title: string;
+  description?: string;
+  audioUrl: string;
+  durationSeconds: number;
+  sort: number;
+  status: number;
+}
+
+/** 控制器是 Task<Guid>，成功回 200 + 裸 GUID 字符串，不是对象。 */
+export function savePodcast(input: SavePodcastInput): Promise<string> {
+  return post<string>(API_PATHS.podcast.save, { ...input });
+}
+
+export function savePodcastEpisode(podcastId: string, input: SavePodcastEpisodeInput): Promise<string> {
+  return post<string>(API_PATHS.podcast.saveEpisode(podcastId), { ...input });
+}
+
+/** 删除单集控制器显式 NoContent()，204 空体，按 Promise<void> 处理不读返回值。 */
+export function deletePodcastEpisode(podcastId: string, episodeId: string): Promise<void> {
+  return del<void>(API_PATHS.podcast.deleteEpisode(podcastId, episodeId));
 }

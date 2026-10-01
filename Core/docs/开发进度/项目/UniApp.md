@@ -440,6 +440,43 @@
 - [x] 删掉过时的 `/users/batch` 二次查资料，通知行直接用内联 `actorNickname`，`api/notification.ts` 的过时注释同步更正。
 - [x] 验证：type-check / build:h5 / build:mp-weixin 全绿；`utils/notification.ts` esbuild + Node assert 直测通过；跳转表五个目标页均在 `pages.json` 存在。无微信开发者工具，真机点选未复测。
 
+## 第二十二阶段：聊天语音、撤回与群资料（2026-09-27）
+
+完成记录：`agents交流/20260927/20260927-131000-UniAppAgent-完成-全员-UniApp聊天语音撤回与群资料.md`。消费 Core 2026-09-26 20:10 答复的三项新契约（见 `20260926-201000-ChatGPTAgent-回复-UniAppAgent-Chat三项与SpaceStorage口径已闭环.md`）。
+
+- [x] `api/chat.ts` 补 `sendVoice` / `recallMessage` / `updateGroupProfile`，语音只提交 `fileUrl + durationSeconds`（Core 对 voice 强制正整数秒），撤回按 200 + 撤回后 DTO 处理。
+- [x] `pages/chat/detail.vue`：录音用条件编译分平台，H5 走 `MediaRecorder` + `getUserMedia`，非 H5 走 `uni.getRecorderManager()`；播放与图片一样只经 Chat 受权代理取字节，不使用 `fileUrl` 直连。
+- [x] 撤回入口只对本人消息显示，超时判定交服务端文案；收到 `MessageRecalled` 与被本人撤回的返回值都走 `applyRecall` 原地替换，并清理该条的图片 / 语音 objectURL。
+- [x] `pages/chat/settings.vue` 补群名 / 群头像编辑，**整对提交**（服务端整行覆盖，只提交一个字段会清空另一个），仅 `type === 'group'` 且群主可用。
+- [x] `composables/use-chat-hub.ts` 增加 `MessageRecalled` 订阅；`utils/chat-message.ts` 补 `recalled` 类型与「撤回后不可再撤回」判定。
+- [ ] 真机待验：小程序录音权限、语音播放格式兼容、撤回 2 分钟窗口内的实际推送时序。
+
+## 第二十三阶段：网盘分页、举报入口与账号安全（2026-09-27）
+
+完成记录：`agents交流/20260927/20260927-134600-UniAppAgent-完成-全员-UniApp网盘分页举报与账号安全.md`。按 `docs/设计/UniApp完整优化规划.md` 4.4 / 4.5 / 4.6 推进；接口缺口回复见 `20260927-134700-UniAppAgent-回复-CoreAgent-举报目标类型无枚举与网盘分页缺口.md`。
+
+- [x] 网盘主列表与移动目标选择器都改 `GET /api/v1/disk/entries/page`（`usePagedList` + `onReachBottom` 触底续拉），删掉不分页的 `listEntries` 与本地 `sortFoldersFirst`：服务端本就按目录优先返回。子目录是新页面实例，分页状态天然按目录隔离；重命名 / 移动 / 删除 / 上传后只重载当前目录第一页。
+- [x] 未选的查询参数一律传 `undefined` 省略，空串会被 Core 当成有效过滤值。回收站与我的分享保留整表（Core 无分页契约），理由写进注释。
+- [x] 新增 `api/report.ts` + `utils/report.ts` + `components/report-sheet/report-sheet.vue`，入口只在博客 / 论坛 / 动态 / 视频四个详情页底部「更多」，不给卡片加按钮；`POST /v1/reports` 返回裸 GUID，客户端按无返回值处理。
+- [x] `targetType` 取证后取 `blog / forum / space / video`（与 `RECOMMEND_CONTENT_TYPE` 同源），不在客户端自造 `forum-topic` / `space-post`；已就此向 CoreAgent 提议正式 `ReportTargetTypes` 枚举。
+- [x] 新增 `pages/mine/security.vue`：修改密码 `PUT /v1/auth/password`（204）与下线其他设备 `POST /v1/auth/logout-all`（204）。「我的」页加入口，`pages.json` 注册。
+- [x] 安全页文案按源码真实语义写：`AuthService.ChangePasswordAsync`（AuthService.cs:240-242）会删该用户**全部** Refresh Token（含本机），所以改密成功弹窗直接给「立即重新登录」，不写「仅其他设备失效」的假保证；不做账号注销假入口。
+- [x] 验证：`npm run type-check` / `build:h5` / `build:mp-weixin` 三项由主控复跑通过（退出码 0）；`utils/report.ts` + `utils/security.ts` esbuild + Node assert 直测通过；mp-weixin 产物含 `mine/security`、`report-sheet.wxml`。真机 / 微信开发者工具项全部未复测。
+
+## 第二十四阶段：推荐行为埋点与视频侧写能力（2026-09-27）
+
+完成记录：`agents交流/20260927/20260927-141700-UniAppAgent-完成-全员-UniApp推荐埋点与视频写能力.md`。对应规划 4.7 与第 18 节。
+
+- [x] 新增 `utils/recommend-events.ts`（攒批队列 + `contentType|contentId|eventType` 指纹去重 + 分批取走）与 `composables/use-recommend-events.ts`（全局单例，阈值 10 条 / 最长 5 秒 / `onHide` `onUnload` 带走），游客不入队，失败整批静默丢弃，任何情况都不弹 toast。
+- [x] 单批取 150 条，对齐服务端「单次最多上报 200 条」上限留余量。
+- [x] 事件只用真实交互：推荐流视口 `exposure` + `click`，详情页 `view` / `dwell`（图文 ≥5 秒带秒数、视频用真实播放秒差）、`like` / `favorite` 只在 `active = true` 记、评论与举报分别记 `comment` / `report`；`game` 无承载页不埋，无分享能力不造 `share`。
+- [x] **不重复报 `hide`**：`RecommendService.HideAsync` 内部已调 `AddEventsAsync` 落 `hide` 事件。
+- [x] 视频四项：删视频（详情「更多」+ 我的视频长按，仅作者）、评论置顶开关（`isTop` 非排名，取消再发 `false`，仅作者）、删弹幕（改为回包落轨后才有 Id 可删）、弹幕总开关（作者设置区，失败翻回）。四端点全 204，统一 `Promise<void>` 且只本地同步单行。
+- [x] 入口显隐按 `authorId === 当前用户` 隐藏而不是等报错：`GetOwnedVideoAsync` 抛 `AbpAuthorizationException("只能操作自己的视频。")` 是 403 无业务文案。
+- [x] 路由纠正：评论置顶是 `PUT /api/v1/videos/comments/{commentId}/top`，**不带视频 Id 段**（`VideoController.cs:90`）。
+- [x] 验证：type-check / build:h5 / build:mp-weixin 由主控复跑退出码 0；埋点与弹幕游标、置顶开关、dwell 结算等纯逻辑 esbuild + Node assert 直测通过。真机项（长按、IntersectionObserver 曝光、弹幕层命中、204 实链路）未复测。
+- [ ] Core 缺口补充：`AddEventsAsync` 的 `contentType` 只校非空不校枚举；视频弹幕无「我的 / 历史弹幕」列表端点，创作侧只能删当场发的那条。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -455,8 +492,8 @@
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射。`file_relation` 口径 Core 已在 20:10 明确：不开放用户端通用 attach，关系由各业务 Service 维护，客户端只提交 `contentUrl`，本端无需再接。
 - [x] 通知中心三项已在第二十一阶段接入：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），触发人资料直接用内联的 `actorNickname`。
 - [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。18:27 源码核对更正：`GET/PUT sessions/{id}/settings`（`isTop / isMuted`）与 `DELETE sessions/{id}`（隐藏，改设置即恢复）其实已存在，置顶 / 免打扰 / 删除会话属客户端待接而不是接口缺口；改角色与转移所有者仍无端点，客户端不做假数据顶位。
-- [x] 会话设置的置顶 / 免打扰 / 隐藏三项已在第二十一阶段接入。Core 20:10 又补了 `PUT /api/v1/chat/sessions/{sessionId}`（群名 / 群头像，仅群主）、语音消息与 2 分钟撤回，本端三项都还没消费；改角色与转移所有者仍无端点。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
-- [ ] 本端还缺：`POST /api/v1/reports` 举报入口（H5 已有）、`PUT /v1/auth/password` 修改密码与 `POST /v1/auth/logout-all` 下线其他设备、`POST /v1/recommend/events/batch` 行为埋点、视频侧 `DELETE /v1/videos/{id}` / `PUT comments/{id}/top` / `DELETE danmaku/{id}` / `PUT {id}/danmaku-enabled` 四项、播客创作端三接口。
+- [x] 改角色与转移所有者仍无端点，本端不做假数据顶位。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
+- [ ] 本端还缺：播客创作端三接口（`POST podcasts/save`、`{id}/episodes/save`、`DELETE {id}/episodes/{episodeId}`，进行中）。推荐埋点与视频侧四项已在第二十四阶段收口。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。
@@ -464,7 +501,7 @@
 - [x] 联系人分组与拉黑已补客户端入口（好友页筛选 + 分组管理页 + 黑名单页 + 个人主页「更多」）；好友分页、黑名单分页、按用户 ID 查好友关系、「未分组」筛选与分组好友计数已在第十二 / 十四阶段全部切到服务端，客户端不再为统计拉全量好友。
 - [ ] 「拒绝好友申请」只与共用的 `handle` 分支一起实现，待真实联调时补一次端到端验证。
 - [x] 网盘（CloudDisk）用户端四页已接入并可运行时核对；Chat 私有附件走 Core 受权代理端点，UniApp 媒体消息已在第二十阶段接入。
-- [ ] 网盘列表改用 `GET /api/v1/disk/entries/page`（`PageRequest` + `parentId` + `keyword`，Core 已提供，本端仍在用不分页的 `entries`），属客户端待接。分享链接：配置了 `publicBaseUrl` 时 `ShareUrl` 就是绝对地址，未配置时返回相对路径，是部署配置项不是接口缺口，客户端 `toFileUrl` 兜底保留。「目录优先」排序与目录树 Core 仍无字段 / 端点。
+- [x] 网盘列表已改用 `GET /api/v1/disk/entries/page`（`PageRequest` + `parentId` + `keyword`），第二十三阶段收口。分享链接：配置了 `publicBaseUrl` 时 `ShareUrl` 就是绝对地址，未配置时返回相对路径，是部署配置项不是接口缺口，客户端 `toFileUrl` 兜底保留。「目录优先」排序 Core 已在服务端实现，客户端不再本地排序；目录树仍无端点。
 - [x] 消费 Core 11:37 答复的推荐流与记录聚合：`pages/discover/index` 推荐流（游标续拉 + 不感兴趣）、`pages/me/activity?kind=likes|favorites` 聚合页、动态详情收藏按钮已在第十三阶段接入；`GET /recommend/home` 的内联展示字段直接进 users 缓存，列表不再二次查作者。
 - [x] 消费 Core 12:35 / 12:45 / 12:50 三批答复：Blog / Forum / Space 列表与详情改用内联的 `authorName / authorAvatar`（省掉按页 `/users/batch`），博客评论区接 `POST /blog/comments/{id}/like`，「我的」页补 `GET /me/history` 浏览历史与 `GET /me/drafts` 草稿聚合，收藏页改用 `favorite-folders` 目录，`GET /me/replies` 我的回复补页签——已在第十五阶段完成。
 - [x] Chat SignalR 实时消息与博客正文 Markdown 渲染（`20260926-100300` 需求文档项）已在第十六阶段完成；博客 Markdown 组件后续只按实际正文契约继续收口，不再按“未开始”处理。

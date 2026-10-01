@@ -1,83 +1,71 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.OA.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/oa")]
-public class OaRequestController(OaRequestService service) : AbpControllerBase
+public class OaRequestController(OaRequestService service) : BaseApiController
 {
     [HttpGet("leaves")]
-    public Task<PageResult<OaLeaveDto>> GetLeavesAsync([FromQuery] OaRequestQuery input) => service.GetLeavesAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<OaLeaveDto>>> GetLeavesAsync([FromQuery] OaRequestQuery input) => SuccessAsync(service.GetLeavesAsync(input, GetUserId()));
 
     [HttpGet("leaves/{id:guid}")]
-    public async Task<ActionResult<OaLeaveDto>> GetLeaveAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<OaLeaveDto>>> GetLeaveAsync(Guid id)
     {
         var item = await service.GetLeaveAsync(id, GetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpPost("leaves/save")]
-    public Task<Guid> SaveLeaveAsync(SaveOaLeaveInput input) => service.SaveLeaveAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveLeaveAsync(SaveOaLeaveInput input) => SuccessAsync(service.SaveLeaveAsync(input, GetUserId()));
 
     [HttpPost("leaves/{id:guid}/submit")]
-    public Task<Guid> SubmitLeaveAsync(Guid id) => service.SubmitLeaveAsync(id, GetUserId());
+    public Task<ApiResponse<Guid>> SubmitLeaveAsync(Guid id) => SuccessAsync(service.SubmitLeaveAsync(id, GetUserId()));
 
     [HttpPost("leaves/{id:guid}/cancel")]
-    public async Task<IActionResult> CancelLeaveAsync(Guid id)
-    {
-        await service.CancelLeaveAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CancelLeaveAsync(Guid id) => SuccessAsync(service.CancelLeaveAsync(id, GetUserId()));
 
     [HttpGet("trips")]
-    public Task<PageResult<OaTripDto>> GetTripsAsync([FromQuery] OaRequestQuery input) => service.GetTripsAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<OaTripDto>>> GetTripsAsync([FromQuery] OaRequestQuery input) => SuccessAsync(service.GetTripsAsync(input, GetUserId()));
 
     [HttpGet("trips/{id:guid}")]
-    public async Task<ActionResult<OaTripDto>> GetTripAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<OaTripDto>>> GetTripAsync(Guid id)
     {
         var item = await service.GetTripAsync(id, GetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpPost("trips/save")]
-    public Task<Guid> SaveTripAsync(SaveOaTripInput input) => service.SaveTripAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveTripAsync(SaveOaTripInput input) => SuccessAsync(service.SaveTripAsync(input, GetUserId()));
 
     [HttpPost("trips/{id:guid}/submit")]
-    public Task<Guid> SubmitTripAsync(Guid id) => service.SubmitTripAsync(id, GetUserId());
+    public Task<ApiResponse<Guid>> SubmitTripAsync(Guid id) => SuccessAsync(service.SubmitTripAsync(id, GetUserId()));
 
     [HttpPost("trips/{id:guid}/cancel")]
-    public async Task<IActionResult> CancelTripAsync(Guid id)
-    {
-        await service.CancelTripAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CancelTripAsync(Guid id) => SuccessAsync(service.CancelTripAsync(id, GetUserId()));
 
     [HttpGet("expenses")]
-    public Task<PageResult<OaExpenseDto>> GetExpensesAsync([FromQuery] OaRequestQuery input) => service.GetExpensesAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<OaExpenseDto>>> GetExpensesAsync([FromQuery] OaRequestQuery input) => SuccessAsync(service.GetExpensesAsync(input, GetUserId()));
 
     [HttpGet("expenses/{id:guid}")]
-    public async Task<ActionResult<OaExpenseDto>> GetExpenseAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<OaExpenseDto>>> GetExpenseAsync(Guid id)
     {
         var item = await service.GetExpenseAsync(id, GetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpPost("expenses/save")]
-    public Task<Guid> SaveExpenseAsync(SaveOaExpenseInput input) => service.SaveExpenseAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveExpenseAsync(SaveOaExpenseInput input) => SuccessAsync(service.SaveExpenseAsync(input, GetUserId()));
 
     [HttpPost("expenses/{id:guid}/submit")]
-    public Task<Guid> SubmitExpenseAsync(Guid id) => service.SubmitExpenseAsync(id, GetUserId());
+    public Task<ApiResponse<Guid>> SubmitExpenseAsync(Guid id) => SuccessAsync(service.SubmitExpenseAsync(id, GetUserId()));
 
     [HttpPost("expenses/{id:guid}/cancel")]
-    public async Task<IActionResult> CancelExpenseAsync(Guid id)
-    {
-        await service.CancelExpenseAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CancelExpenseAsync(Guid id) => SuccessAsync(service.CancelExpenseAsync(id, GetUserId()));
 
     private Guid GetUserId()
     {

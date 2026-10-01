@@ -1,53 +1,37 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Hui.Core.System.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/notifications")]
-public class NotificationController(NotificationService service) : AbpControllerBase
+public class NotificationController(NotificationService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<NotificationDto>> GetListAsync([FromQuery] NotificationQuery input) =>
-        service.GetListAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<NotificationDto>>> GetListAsync([FromQuery] NotificationQuery input) =>
+        SuccessAsync(service.GetListAsync(input, GetUserId()));
 
     [HttpGet("unread-count")]
-    public Task<int> GetUnreadCountAsync() => service.GetUnreadCountAsync(GetUserId());
+    public Task<ApiResponse<int>> GetUnreadCountAsync() => SuccessAsync(service.GetUnreadCountAsync(GetUserId()));
 
     [HttpGet("unread-summary")]
-    public Task<NotificationUnreadSummaryDto> GetUnreadSummaryAsync() => service.GetUnreadSummaryAsync(GetUserId());
+    public Task<ApiResponse<NotificationUnreadSummaryDto>> GetUnreadSummaryAsync() => SuccessAsync(service.GetUnreadSummaryAsync(GetUserId()));
 
     [HttpPost("{id:guid}/read")]
-    public async Task<IActionResult> MarkReadAsync(Guid id)
-    {
-        await service.MarkReadAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> MarkReadAsync(Guid id) => SuccessAsync(service.MarkReadAsync(id, GetUserId()));
 
     [HttpPost("read-all")]
-    public async Task<IActionResult> MarkAllReadAsync()
-    {
-        await service.MarkAllReadAsync(GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> MarkAllReadAsync() => SuccessAsync(service.MarkAllReadAsync(GetUserId()));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id, GetUserId()));
 
     [HttpDelete("read")]
-    public async Task<IActionResult> ClearReadAsync()
-    {
-        await service.ClearReadAsync(GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> ClearReadAsync() => SuccessAsync(service.ClearReadAsync(GetUserId()));
 
     private Guid GetUserId()
     {

@@ -19,10 +19,21 @@ export interface PagedResult<T> {
   pageSize?: number
 }
 
+export interface ApiResponse<T> {
+  success: boolean
+  msg: string
+  code: number
+  data: T
+}
+
 /**
  * ABP 规范的错误响应结构
  */
 export interface AbpErrorResponse {
+  success?: boolean
+  msg?: string
+  code?: number
+  data?: unknown
   error?: {
     code?: string
     message?: string

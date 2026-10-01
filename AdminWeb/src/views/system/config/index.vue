@@ -1,7 +1,17 @@
 <template>
   <div class="config-manage-container">
-    <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">系统参数与全局配置</h2>
+        <p class="page-desc">维护全平台运行参数，支持公共配置按需向前端客户端广播与动态热加载</p>
+      </div>
+      <div class="header-actions">
+        <el-button type="primary" :icon="Plus" @click="handleCreate">新增配置项</el-button>
+        <el-button :icon="Refresh" circle @click="fetchData" />
+      </div>
+    </div>
+
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="配置分组">
           <el-select v-model="filters.groupCode" placeholder="全部分组" clearable style="width: 150px" @change="fetchData">
@@ -23,23 +33,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">系统参数与全局配置</span>
-          <span class="sub-title">维护全平台运行参数，支持公共配置按需向前端客户端广播与动态热加载</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button type="primary" :icon="Plus" @click="handleCreate">
-            新增配置项
-          </el-button>
-          <el-button :icon="Refresh" circle @click="fetchData" />
-        </div>
-      </div>
-
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="filteredData"
@@ -93,7 +90,7 @@
           <EmptyState v-else description="暂无系统配置" />
         </template>
       </el-table>
-    </div>
+    </el-card>
 
     <!-- 弹窗：配置编辑 -->
     <el-dialog
@@ -320,49 +317,12 @@ onMounted(() => {
   gap: 16px;
 }
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .key-code {
   font-family: monospace;
   font-size: 12px;
   background-color: var(--el-fill-color-light);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--pems-radius-sm);
   color: var(--el-color-primary);
 }
 

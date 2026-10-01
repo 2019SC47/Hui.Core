@@ -1,5 +1,12 @@
 <template>
   <div class="mall-category-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">商品类目与 IP 专区</h2>
+        <p class="page-desc">多层级类目与前台导航映射，以及官方 IP 专区企划维护</p>
+      </div>
+    </div>
+
     <el-tabs v-model="activeTab" class="category-tabs" type="border-card">
       <!-- Tab 1: 商品分类管理 -->
       <el-tab-pane label="商品分类管理" name="category">
@@ -73,7 +80,7 @@
                   v-if="(row as any).cover"
                   :src="(row as any).cover"
                   fit="cover"
-                  style="width: 72px; height: 42px; border-radius: 4px;"
+                  style="width: 72px; height: 42px; border-radius: var(--pems-radius-sm);"
                 />
                 <span v-else class="text-muted">无封面</span>
               </template>
@@ -353,30 +360,6 @@ onMounted(() => {
 
   .tab-pane-content {
     padding: 8px 0;
-
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        gap: 8px;
-      }
-    }
 
     .category-name-cell {
       display: flex;

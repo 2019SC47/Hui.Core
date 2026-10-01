@@ -21,6 +21,9 @@ for (let i = 1; i <= 58; i++) {
         name: i === 1 ? '系统管理员' : `员工${i}`,
         state: i % 7 === 0 ? 0 : 1,
         lastLoginAt: i % 5 === 0 ? null : new Date(Date.now() - i * 36e5).toISOString(),
+        // 照 Core 现状：头像只有社区人物账号有（025_character_avatars.sql 种的是 /api/v1/seed-assets/... 相对路径），
+        // 内部管理员 hui 没有。user002 给一条，用来验顶栏 <img> 分支与 hui 的默认图标分支都能走到。
+        avatar: i === 2 ? '/api/v1/seed-assets/characters/portrait/user002.webp' : null,
         remark: i % 3 === 0 ? '批量建账号' : null
     });
 }
@@ -85,7 +88,37 @@ const apiActions = [
     { id: 'a4', name: '组织列表', controller: 'OrgController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
     { id: 'a5', name: '保存组织', controller: 'OrgController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
     { id: 'a6', name: '菜单树', controller: 'MenuController', action: 'GetMyTreeAsync', httpMethod: 'GET', url: '/api/v1/admin/system/menus/my-tree', authType: 'Authenticated', roleCode: null, permissionCode: 'system.menu', enabled: true },
-    { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict', enabled: true }
+    { id: 'a7', name: '字典列表', controller: 'DictController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/dicts', authType: 'Authenticated', roleCode: null, permissionCode: 'system.dict', enabled: true },
+    // ERP 基础资料的权限码沿用菜单叶子编码（Core 006 之后按 url 前缀归组，erp 域一份 master 权限）
+    { id: 'a8', name: '供应商列表', controller: 'ErpMasterAdminController', action: 'GetSuppliersAsync', httpMethod: 'GET', url: '/api/v1/admin/erp/suppliers', authType: 'Authenticated', roleCode: null, permissionCode: 'erp.master.supplier', enabled: true },
+    { id: 'a9', name: '保存供应商', controller: 'ErpMasterAdminController', action: 'SaveSupplierAsync', httpMethod: 'POST', url: '/api/v1/admin/erp/suppliers/save', authType: 'Authenticated', roleCode: null, permissionCode: 'erp.master.supplier', enabled: true },
+    { id: 'a10', name: '物料列表', controller: 'ErpMasterAdminController', action: 'GetMaterialsAsync', httpMethod: 'GET', url: '/api/v1/admin/erp/materials', authType: 'Authenticated', roleCode: null, permissionCode: 'erp.master.material', enabled: true },
+    { id: 'a11', name: '物料分类清单', controller: 'ErpMasterAdminController', action: 'GetMaterialCategoriesAsync', httpMethod: 'GET', url: '/api/v1/admin/erp/material-categories/tree', authType: 'Authenticated', roleCode: null, permissionCode: 'erp.master.material-category', enabled: true },
+    // Core 的 ApiActionSyncService 会把这两条也登记进 sys_api_action，但它们不挂权限码：中间件固定放行
+    { id: 'a12', name: '我的组织清单', controller: 'OrgController', action: 'GetMyOrgsAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs/mine', authType: 'Authenticated', roleCode: null, permissionCode: null, enabled: true },
+    { id: 'a13', name: '免密切换组织', controller: 'OrgController', action: 'SwitchAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/switch', authType: 'Authenticated', roleCode: null, permissionCode: null, enabled: true }
+];
+
+// 桩专属：Core 的 sys_function_action 行（编码与名称取自 seed/026_adminweb_resources.sql 的 action_data），
+// menuCode 代替 Core 的 menu_id 绑定；permission-catalog 只读这三张表（sys_menu / sys_menu_button / sys_function_action），
+// 不读 sys_api_action。这里只挑 extjs 与 admin 同码的 system.* 页面，保证绑定后能挂到目录项下面。
+const functionActions = [
+    { code: 'system.user.save', name: '维护用户', menuCode: 'system.user', enabled: true },
+    { code: 'system.user.delete', name: '删除用户', menuCode: 'system.user', enabled: true },
+    { code: 'system.user.reset-password', name: '重置密码', menuCode: 'system.user', enabled: true },
+    { code: 'system.org.view', name: '查看组织', menuCode: 'system.org', enabled: true },
+    { code: 'system.org.save', name: '维护组织', menuCode: 'system.org', enabled: true },
+    { code: 'system.org.delete', name: '删除组织', menuCode: 'system.org', enabled: true },
+    { code: 'system.role.view', name: '查看角色', menuCode: 'system.role', enabled: true },
+    { code: 'system.role.save', name: '维护角色', menuCode: 'system.role', enabled: true },
+    { code: 'system.role.delete', name: '删除角色', menuCode: 'system.role', enabled: true },
+    { code: 'system.dict.view', name: '查看字典', menuCode: 'system.dict', enabled: true },
+    { code: 'system.dict.save', name: '维护字典', menuCode: 'system.dict', enabled: true },
+    { code: 'system.dict.delete', name: '删除字典', menuCode: 'system.dict', enabled: true },
+    { code: 'system.menu.view', name: '查看菜单', menuCode: 'system.menu', enabled: true },
+    { code: 'system.menu.save', name: '维护菜单', menuCode: 'system.menu', enabled: true },
+    { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
+    { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -776,16 +809,554 @@ for (let i = 0; i < 26; i++) {
     }
 }
 
-// 058_business_system_context.sql 的域定义。homeMenuCode 指向的叶子在 extjs 菜单里还没有，
-// 正好用来验前端"该域没有首页叶子就退回第一个可用页"的兜底路径
+// ===== ERP 基础资料（字段逐条对齐 ErpMasterDataDtos.cs）=====
+// Core 分两套服务：ErpMasterAdminService 管项目/供应商/客户，ErpCatalogAdminService 管单位/币种/物料分类/物料/仓库。
+// 组织维度照 Core：项目/供应商/客户/分类/物料都带 x.OrgId == GetOrgId()（OrgId 取自 Token 声明），
+// 单位与币种是全局表不分组织；行上的 orgId 是桩里的"库表列"，Core 的 DTO 没有这个字段，前端不消费。
+const erpIdOf = (n) => `e0000000-0000-4000-8000-${100000000000 + n}`;
+const erpOrgIds = ['o-root', 'o-zs'];
+
+const erpUoms = [
+    { id: erpIdOf(1), code: 'PCS', name: '件', precisionDigits: 0, enabled: true },
+    { id: erpIdOf(2), code: 'KG', name: '千克', precisionDigits: 3, enabled: true },
+    { id: erpIdOf(3), code: 'M', name: '米', precisionDigits: 2, enabled: true },
+    { id: erpIdOf(4), code: 'SET', name: '套', precisionDigits: 0, enabled: true },
+    { id: erpIdOf(5), code: 'L', name: '升', precisionDigits: 2, enabled: false }
+];
+
+const erpCurrencies = [
+    { id: erpIdOf(11), code: 'CNY', name: '人民币', decimalDigits: 2, enabled: true },
+    { id: erpIdOf(12), code: 'USD', name: '美元', decimalDigits: 2, enabled: true },
+    { id: erpIdOf(13), code: 'EUR', name: '欧元', decimalDigits: 2, enabled: true },
+    { id: erpIdOf(14), code: 'JPY', name: '日元', decimalDigits: 0, enabled: true },
+    { id: erpIdOf(15), code: 'HKD', name: '港币', decimalDigits: 2, enabled: false }
+];
+
+const erpMaterialCategories = [
+    { id: erpIdOf(21), orgId: 'o-root', parentId: null, code: 'RAW', name: '原材料', sort: 10, enabled: true },
+    { id: erpIdOf(22), orgId: 'o-root', parentId: erpIdOf(21), code: 'RAW-STL', name: '钢材', sort: 10, enabled: true },
+    { id: erpIdOf(23), orgId: 'o-root', parentId: erpIdOf(21), code: 'RAW-PVC', name: '塑料件', sort: 20, enabled: true },
+    { id: erpIdOf(24), orgId: 'o-root', parentId: null, code: 'ELEC', name: '电子件', sort: 20, enabled: true },
+    { id: erpIdOf(25), orgId: 'o-root', parentId: erpIdOf(24), code: 'ELEC-SEN', name: '传感器', sort: 10, enabled: true },
+    { id: erpIdOf(26), orgId: 'o-root', parentId: null, code: 'SVC', name: '服务类（已停用）', sort: 30, enabled: false },
+    { id: erpIdOf(27), orgId: 'o-zs', parentId: null, code: 'ZRAW', name: '舟山原料', sort: 10, enabled: true },
+    { id: erpIdOf(28), orgId: 'o-zs', parentId: erpIdOf(27), code: 'ZRAW-OIL', name: '燃油', sort: 10, enabled: true },
+    { id: erpIdOf(29), orgId: 'o-zs', parentId: null, code: 'ZPART', name: '备件', sort: 20, enabled: true }
+];
+
+// Core 的负责人校验是"在本组织且在职"（SEmployee.State==1），桩从 employees 里取合法值，
+// 页面的负责人下拉同样只喂这份清单，越权那条分支留给接口层验证
+function erpActiveEmployeeIds(orgId, index) {
+    const actives = employees.filter((e) => e.orgId === orgId && e.state === 1);
+
+    return actives.length ? actives[index % actives.length].userId : null;
+}
+
+const erpProjects = [];
+const projectNames = ['三期堆场改造', '跨海缆索检修', '智慧口岸标识', '冷藏堆场扩容', '闸口设备更新',
+    '岸电系统', '集卡调度台', '危化品仓改建', '理货系统升级', '地磅换新', '环保喷淋', '夜间照明',
+    '查验平台', '维修车间'];
+
+for (let i = 0; i < 14; i++) {
+    const orgId = erpOrgIds[i % 2];
+
+    erpProjects.push({
+        id: erpIdOf(101 + i),
+        orgId,
+        projectNo: `PRJ-${orgId === 'o-zs' ? 'ZS' : 'NB'}-${String(1001 + i)}`,
+        name: `${projectNames[i]}项目`,
+        managerUserId: erpActiveEmployeeIds(orgId, i),
+        startDate: new Date(Date.UTC(2025, i % 12, 1 + (i % 20))).toISOString(),
+        endDate: new Date(Date.UTC(2026, (i + 4) % 12, 3 + (i % 20))).toISOString(),
+        enabled: i % 6 !== 0,
+        description: i % 3 === 0 ? null : `由工程管理部立项（${projectNames[i]}）`
+    });
+}
+
+const erpSuppliers = [];
+const supplierKinds = ['国际货运', '船舶供应', '危化品运输', '仓储服务', '设备租赁', '钢材贸易', '电子元件', '劳务分包'];
+
+for (let i = 0; i < 26; i++) {
+    const orgId = erpOrgIds[i % 2];
+
+    erpSuppliers.push({
+        id: erpIdOf(201 + i),
+        orgId,
+        code: `SUP-${orgId === 'o-zs' ? 'ZS' : 'NB'}${String(101 + i)}`,
+        name: `${supplierKinds[i % supplierKinds.length]}${i + 1}号供应商`,
+        shortName: i % 4 === 0 ? null : `${supplierKinds[i % supplierKinds.length].slice(0, 2)}${i + 1}`,
+        contactName: `联系人${i + 1}`,
+        phone: i % 5 === 0 ? null : `139${String(10000000 + i * 733).slice(0, 8)}`,
+        email: i % 3 === 0 ? null : `sup${i + 1}@supplier.example`,
+        address: i % 7 === 0 ? null : `${orgId === 'o-zs' ? '舟山' : '宁波'}市港区${i + 1}号`,
+        taxNo: i % 2 === 0 ? `91330${String(100000 + i).slice(0, 6)}X` : null,
+        paymentTerms: i % 4 === 0 ? '月结 30 天' : null,
+        enabled: i % 8 !== 0
+    });
+}
+
+const erpCustomers = [];
+
+for (let i = 0; i < 18; i++) {
+    const orgId = erpOrgIds[i % 3 === 2 ? 1 : 0];
+
+    erpCustomers.push({
+        id: erpIdOf(301 + i),
+        orgId,
+        code: `CUS-${orgId === 'o-zs' ? 'ZS' : 'NB'}${String(201 + i)}`,
+        name: `${['进出口贸易', '集装箱租赁', '冷链物流', '内河驳运', '货代', '工厂直客'][i % 6]}客户${i + 1}`,
+        contactName: i % 5 === 0 ? null : `对接人${i + 1}`,
+        phone: `0574-${String(80000000 + i * 61).slice(0, 8)}`,
+        email: i % 4 === 0 ? null : `cus${i + 1}@customer.example`,
+        address: i % 6 === 0 ? null : `${orgId === 'o-zs' ? '舟山' : '宁波'}市${i + 1}号写字楼`,
+        enabled: i % 7 !== 0
+    });
+}
+
+const erpMaterials = [];
+const rootCategoryIds = [erpIdOf(22), erpIdOf(23), erpIdOf(25)];
+const zsCategoryIds = [erpIdOf(28), erpIdOf(29)];
+
+for (let i = 0; i < 40; i++) {
+    const orgId = erpOrgIds[i % 3 === 2 ? 1 : 0];
+    const categories = orgId === 'o-zs' ? zsCategoryIds : rootCategoryIds;
+
+    erpMaterials.push({
+        id: erpIdOf(401 + i),
+        orgId,
+        code: `MAT-${orgId === 'o-zs' ? 'ZS' : 'NB'}${String(1001 + i)}`,
+        name: `${['钢板', '护栏', '传感器', '电缆', '润滑油', '轮胎', '螺栓', '喷淋头'][i % 8]}规格${i + 1}`,
+        specification: i % 3 === 0 ? null : `${10 + i}×${20 + i} mm`,
+        model: i % 4 === 0 ? null : `Model-${2000 + i}`,
+        categoryId: i % 9 === 0 ? null : categories[i % categories.length],
+        baseUomId: erpUoms[i % 4].id,
+        stockManaged: i % 5 !== 0,
+        safetyStock: i % 4 === 0 ? 0 : Number((i * 1.25).toFixed(2)),
+        enabled: i % 10 !== 0
+    });
+}
+
+const erpWarehouses = [];
+const warehouseKinds = ['中心库', '保税库', '备件库', '危化品库', '冷藏库', '现场库'];
+
+for (let i = 0; i < 16; i++) {
+    const orgId = erpOrgIds[i % 2];
+
+    erpWarehouses.push({
+        id: erpIdOf(501 + i),
+        orgId,
+        code: `WH-${orgId === 'o-zs' ? 'ZS' : 'NB'}${String(11 + i)}`,
+        name: `${warehouseKinds[i % warehouseKinds.length]}${i + 1}号`,
+        managerUserId: i % 5 === 4 ? null : erpActiveEmployeeIds(orgId, i),
+        address: i % 4 === 0 ? null : `${orgId === 'o-zs' ? '舟山' : '宁波'}港区${i + 1}号库区`,
+        enabled: i % 8 !== 0
+    });
+}
+
+// Core 的删除/改基础单位会查采购单据引用（四张单据的 item 表）。桩先建空集，等采购种子落完后按真实单据回填。
+const erpReferencedProjectIds = new Set();
+const erpReferencedSupplierIds = new Set();
+const erpReferencedMaterialIds = new Set();
+
+// ===== ERP 采购四单种子：源码 ErpPurchaseRequest/Item、ErpInquiry/Item、ErpSupplierQuotation/Item、
+//       ErpPurchaseOrder/Item 与 ErpDocumentRelation（068_erp_purchase_draft.sql）=====
+// Core 的链路是"请购(APPROVED) → 询价(PUBLISHED) → 报价(SUBMITTED) → 订单(DRAFT)"，
+// 来源分配与可用量扣减都落在 ErpDocumentRelation 上，桩照同一形状建内存表。
+const erpPurchaseRequests = [];
+const erpPurchaseRequestItems = [];
+const erpInquiries = [];
+const erpInquiryItems = [];
+const erpQuotations = [];
+const erpQuotationItems = [];
+const erpOrders = [];
+const erpOrderItems = [];
+const erpRelations = [];
+
+const erpDayMs = 864e5;
+const erpIsoDate = (ms) => new Date(ms).toISOString().slice(0, 10);
+const erpIsoTime = (ms) => new Date(ms).toISOString();
+let erpDocSeq = 0;
+
+// Core 的单号是 `PR{yyyyMMdd}{GUID 后 16 位 hex}`；桩用日期 + 自增序号，列表里稳定可读
+function erpDocNo(prefix) {
+    erpDocSeq += 1;
+    return `${prefix}${erpIsoDate(Date.now()).replace(/-/g, '')}${String(100000 + erpDocSeq)}`;
+}
+
+// 等于 Core `ErpDocumentRelation`：来源与目标各是 (文档类型, 文档号, 节点类型, 节点 id, 行号) 五元组
+function erpLink(orgId, source, sourceNodeType, sourceNode, target, targetNodeType, targetNode, relatedQty, effectiveAt) {
+    erpRelations.push({
+        id: guid(), orgId,
+        sourceDocumentType: source.type, sourceDocumentId: source.id, sourceDocumentNo: source.no,
+        sourceNodeType, sourceNodeId: sourceNode.id, sourceLineNo: sourceNode.lineNo,
+        targetDocumentType: target.type, targetDocumentId: target.id, targetDocumentNo: target.no,
+        targetNodeType, targetNodeId: targetNode.id, targetLineNo: targetNode.lineNo,
+        linkType: 'DERIVED_FROM', relatedQty,
+        effectiveAt: effectiveAt || null, voidedAt: null
+    });
+}
+
+// 一条全链路种子：请购(APPROVED) → 询价(PUBLISHED) → 报价(SUBMITTED) → 订单(DRAFT)，
+// 四单明细逐行同物料同数量、来源全额挂上，让订单侧两条硬约束天然成立
+function erpSeedChain(orgId, offset, lineCount) {
+    const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
+    const suppliers = erpSuppliers.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled);
+    const currency = erpCurrencies.find((x) => x.enabled);
+
+    if (!projects.length || !suppliers.length || materials.length < lineCount) return;
+
+    const now = Date.now();
+    const project = projects[offset % projects.length];
+    const supplier = suppliers[offset % suppliers.length];
+    const requestId = guid();
+    const requestNo = erpDocNo('PR');
+    const requestItems = [];
+
+    erpPurchaseRequests.push({
+        id: requestId, orgId, requestNo, projectId: project.id,
+        applicantUserId: erpActiveEmployeeIds(orgId, offset) || erpIdOf(9000 + offset), departmentId: null,
+        requestDate: erpIsoDate(now - offset * erpDayMs), reason: '现场设备检修备件补充',
+        status: 'APPROVED', revision: 1, createdAt: erpIsoTime(now - (offset + 5) * erpDayMs)
+    });
+    for (let i = 0; i < lineCount; i++) {
+        const material = materials[(offset + i) % materials.length];
+
+        requestItems.push({
+            id: guid(), requestId, lineNo: i + 1, materialId: material.id,
+            materialName: material.name, specification: material.specification, uomId: material.baseUomId,
+            quantity: 20 * (i + 1), requiredDate: erpIsoDate(now + (i + 3) * erpDayMs),
+            remark: i === 0 ? '首批先到' : null
+        });
+    }
+    erpPurchaseRequestItems.push(...requestItems);
+
+    const inquiryId = guid();
+    const inquiryNo = erpDocNo('IQ');
+    const inquiryItems = [];
+
+    erpInquiries.push({
+        id: inquiryId, orgId, inquiryNo, projectId: project.id,
+        title: `${project.name}备件询价`, quoteDeadlineAt: erpIsoTime(now + 7 * erpDayMs),
+        status: 'PUBLISHED', createdAt: erpIsoTime(now - (offset + 3) * erpDayMs)
+    });
+    requestItems.forEach((source, i) => {
+        const item = {
+            id: guid(), inquiryId, lineNo: i + 1, materialId: source.materialId, uomId: source.uomId,
+            quantity: source.quantity, requiredDate: source.requiredDate, remark: null
+        };
+
+        inquiryItems.push(item);
+        // 全额分配到对应请购行；询价已发布，来源边记为生效
+        erpLink(orgId, { id: requestId, no: requestNo, type: 'PURCHASE_REQUEST' },
+            'PURCHASE_REQUEST_ITEM', source, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' },
+            'INQUIRY_ITEM', item, source.quantity, erpIsoTime(now - erpDayMs));
+    });
+    erpInquiryItems.push(...inquiryItems);
+
+    const quotationId = guid();
+    const quotationNo = erpDocNo('QT');
+    const quotationItems = [];
+
+    erpQuotations.push({
+        id: quotationId, orgId, quotationNo, inquiryId, supplierId: supplier.id, currencyId: currency.id,
+        validUntil: erpIsoDate(now + 30 * erpDayMs), status: 'SUBMITTED',
+        createdAt: erpIsoTime(now - (offset + 2) * erpDayMs)
+    });
+    inquiryItems.forEach((inquiryItem, i) => {
+        const item = {
+            id: guid(), quotationId, inquiryItemId: inquiryItem.id, quantity: inquiryItem.quantity,
+            unitPrice: Number((118.5 + i * 12).toFixed(4)), taxRate: 0.13,
+            deliveryDate: erpIsoDate(now + (i + 10) * erpDayMs), remark: null
+        };
+
+        quotationItems.push(item);
+        erpLink(orgId, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM', inquiryItem,
+            { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' }, 'SUPPLIER_QUOTATION_ITEM',
+            item, item.quantity, erpIsoTime(now - erpDayMs));
+    });
+    erpQuotationItems.push(...quotationItems);
+
+    const orderId = guid();
+    const orderNo = erpDocNo('PO');
+
+    erpOrders.push({
+        id: orderId, orgId, orderNo, projectId: project.id, supplierId: supplier.id,
+        supplierName: supplier.name, currencyId: currency.id, orderDate: erpIsoDate(now),
+        expectedDate: erpIsoDate(now + 15 * erpDayMs), directPurchaseReason: null,
+        status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now)
+    });
+    quotationItems.forEach((quotationItem, i) => {
+        const inquiryItem = inquiryItems[i];
+        const orderItem = {
+            id: guid(), orderId, lineNo: i + 1, materialId: inquiryItem.materialId,
+            materialName: requestItems[i].materialName, specification: requestItems[i].specification,
+            uomId: inquiryItem.uomId, orderedQty: quotationItem.quantity, unitPrice: quotationItem.unitPrice,
+            taxRate: quotationItem.taxRate, expectedDate: quotationItem.deliveryDate, remark: null
+        };
+
+        erpOrderItems.push(orderItem);
+        // Core 的订单保存不置 EffectiveAt（订单没有提交端点，边一直是计划态），照抄
+        erpLink(orgId, { id: requestId, no: requestNo, type: 'PURCHASE_REQUEST' },
+            'PURCHASE_REQUEST_ITEM', requestItems[i], { id: orderId, no: orderNo, type: 'PURCHASE_ORDER' },
+            'PURCHASE_ORDER_ITEM', orderItem, orderItem.orderedQty, null);
+        erpLink(orgId, { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' },
+            'SUPPLIER_QUOTATION_ITEM', quotationItem, { id: orderId, no: orderNo, type: 'PURCHASE_ORDER' },
+            'PURCHASE_ORDER_ITEM', orderItem, orderItem.orderedQty, null);
+    });
+}
+
+// 草稿请购：给列表状态筛选与"编辑请购单"留样本
+function erpSeedDraftRequest(orgId, offset) {
+    const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled);
+
+    if (!materials.length) return;
+
+    const now = Date.now();
+    const requestId = guid();
+    const requestNo = erpDocNo('PR');
+
+    erpPurchaseRequests.push({
+        id: requestId, orgId, requestNo, projectId: projects.length ? projects[offset % projects.length].id : null,
+        applicantUserId: erpActiveEmployeeIds(orgId, offset + 1) || erpIdOf(9100 + offset), departmentId: null,
+        requestDate: erpIsoDate(now), reason: offset % 2 === 0 ? '临时请购，待补充说明' : '劳保用品零星补充',
+        status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now - offset * erpDayMs)
+    });
+    for (let i = 0; i < 2; i++) {
+        const material = materials[(offset * 2 + i + 5) % materials.length];
+
+        erpPurchaseRequestItems.push({
+            id: guid(), requestId, lineNo: i + 1, materialId: material.id, materialName: material.name,
+            specification: material.specification, uomId: material.baseUomId, quantity: 5 * (i + 1),
+            requiredDate: erpIsoDate(now + (i + 5) * erpDayMs), remark: null
+        });
+    }
+}
+
+// 草稿询价：来源边停在计划态（未发布），跑到询价单编辑与发布两条分支
+function erpSeedDraftInquiry(orgId) {
+    const request = erpPurchaseRequests.find((x) => x.orgId === orgId && x.status === 'APPROVED');
+    const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
+
+    if (!request) return;
+
+    const items = erpPurchaseRequestItems.filter((x) => x.requestId === request.id);
+    const now = Date.now();
+    const inquiryId = guid();
+    const inquiryNo = erpDocNo('IQ');
+
+    erpInquiries.push({
+        id: inquiryId, orgId, inquiryNo,
+        projectId: request.projectId || (projects.length ? projects[0].id : null),
+        title: '草稿询价（未发布）', quoteDeadlineAt: erpIsoTime(now + 5 * erpDayMs),
+        status: 'DRAFT', createdAt: erpIsoTime(now)
+    });
+    items.forEach((source, i) => {
+        const item = {
+            id: guid(), inquiryId, lineNo: i + 1, materialId: source.materialId, uomId: source.uomId,
+            quantity: source.quantity, requiredDate: source.requiredDate, remark: null
+        };
+
+        erpInquiryItems.push(item);
+        erpLink(orgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
+            'PURCHASE_REQUEST_ITEM', source, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' },
+            'INQUIRY_ITEM', item, source.quantity, null);
+    });
+}
+
+// 草稿报价：挂在已发布询价下、换一个供应商，跑到报价编辑与提交两条分支
+function erpSeedDraftQuotation(orgId) {
+    const inquiry = erpInquiries.find((x) => x.orgId === orgId && x.status === 'PUBLISHED');
+    const currency = erpCurrencies.find((x) => x.enabled);
+
+    if (!inquiry || !currency) return;
+
+    const usedSuppliers = erpQuotations.filter((x) => x.inquiryId === inquiry.id).map((x) => x.supplierId);
+    const supplier = erpSuppliers.find((x) => x.orgId === orgId && x.enabled && !usedSuppliers.includes(x.id));
+
+    if (!supplier) return;
+
+    const now = Date.now();
+    const quotationId = guid();
+    const quotationNo = erpDocNo('QT');
+
+    erpQuotations.push({
+        id: quotationId, orgId, quotationNo, inquiryId: inquiry.id, supplierId: supplier.id,
+        currencyId: currency.id, validUntil: erpIsoDate(now + 20 * erpDayMs), status: 'DRAFT',
+        createdAt: erpIsoTime(now)
+    });
+    erpInquiryItems.filter((x) => x.inquiryId === inquiry.id).forEach((inquiryItem, i) => {
+        const item = {
+            id: guid(), quotationId, inquiryItemId: inquiryItem.id, quantity: inquiryItem.quantity,
+            unitPrice: Number((131.2 + i * 9).toFixed(4)), taxRate: 0.09,
+            deliveryDate: erpIsoDate(now + (i + 12) * erpDayMs), remark: null
+        };
+
+        erpQuotationItems.push(item);
+        erpLink(orgId, { id: inquiry.id, no: inquiry.inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM', inquiryItem,
+            { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' }, 'SUPPLIER_QUOTATION_ITEM',
+            item, item.quantity, null);
+    });
+}
+
+// 直采订单：行上没有请购来源，靠单据头直采原因过关，跑到订单页"无来源行"那条约束
+function erpSeedDirectOrder(orgId, offset) {
+    const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
+    const suppliers = erpSuppliers.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled);
+    const currency = erpCurrencies.find((x) => x.enabled);
+
+    if (!suppliers.length || !materials.length || !currency) return;
+
+    const now = Date.now();
+    const orderId = guid();
+    const orderNo = erpDocNo('PO');
+    const supplier = suppliers[(suppliers.length - 1 - offset) % suppliers.length];
+
+    erpOrders.push({
+        id: orderId, orgId, orderNo, projectId: projects.length ? projects[0].id : null,
+        supplierId: supplier.id, supplierName: supplier.name, currencyId: currency.id,
+        orderDate: erpIsoDate(now), expectedDate: erpIsoDate(now + 20 * erpDayMs),
+        directPurchaseReason: '紧急直采：现场抢修，无对应请购与询价。',
+        status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now)
+    });
+    for (let i = 0; i < 2; i++) {
+        const material = materials[(offset + i + 12) % materials.length];
+
+        erpOrderItems.push({
+            id: guid(), orderId, lineNo: i + 1, materialId: material.id, materialName: material.name,
+            specification: material.specification, uomId: material.baseUomId, orderedQty: 3 * (i + 1),
+            unitPrice: Number((88 + i * 7).toFixed(4)), taxRate: 0.13,
+            expectedDate: erpIsoDate(now + (i + 6) * erpDayMs), remark: null
+        });
+    }
+}
+
+erpSeedChain('o-root', 0, 3);
+erpSeedChain('o-root', 1, 2);
+erpSeedChain('o-root', 2, 2);
+erpSeedChain('o-zs', 0, 2);
+erpSeedDraftRequest('o-root', 1);
+erpSeedDraftRequest('o-zs', 2);
+erpSeedDraftInquiry('o-root');
+erpSeedDraftQuotation('o-root');
+erpSeedDirectOrder('o-root', 1);
+
+// 按真实种子单据回填"已被采购引用"的主数据（Core 删除/改基础单位时的前置检查）
+erpPurchaseRequests.concat(erpInquiries, erpOrders).forEach((x) => {
+    if (x.projectId) erpReferencedProjectIds.add(x.projectId);
+});
+erpQuotations.forEach((x) => erpReferencedSupplierIds.add(x.supplierId));
+erpOrders.forEach((x) => erpReferencedSupplierIds.add(x.supplierId));
+erpPurchaseRequestItems.concat(erpInquiryItems, erpOrderItems).forEach((x) => {
+    if (x.materialId) erpReferencedMaterialIds.add(x.materialId);
+});
+
+// 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
+function erpInRange(value, min, max) {
+    const n = Number(value);
+
+    return Number.isFinite(n) && n >= min && n <= max;
+}
+
+// ErpDocumentListDto 的取数与投影：按 org 隔离，keyword 命中单号（询价另命中标题），
+// Status 空串不参与过滤（Core 的 WhereIF），排序照各服务统一按 CreatedAt 倒序
+function erpDocListRows(source, orgId, query, noField, extraKeywordFields, supplierOf) {
+    const keyword = erpText(query.keyword);
+    const status = erpText(query.status).toUpperCase();
+    const fields = [noField].concat(extraKeywordFields || []);
+
+    return source
+        .filter((x) => x.orgId === orgId)
+        .filter((x) => !keyword || fields.some((field) => String(x[field] || '').includes(keyword)))
+        .filter((x) => !status || x.status === status)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+        .map((x) => {
+            // Core 的 ErpDocumentListDto 统一带可空 SupplierId/SupplierName：只有订单（快照列）与
+            // 询价下报价（联 erp_supplier）回填，请购 / 询价列表保持 null
+            const supplier = supplierOf ? supplierOf(x) : { supplierId: null, supplierName: null };
+
+            return {
+                id: x.id, documentNo: x[noField], status: x.status, projectId: x.projectId || null,
+                supplierId: supplier.supplierId, supplierName: supplier.supplierName,
+                createdAt: x.createdAt, revision: x.revision || 0
+            };
+        });
+}
+
+// 来源候选的可用量扣减：Core 只把"已生效(EffectiveAt≠null)且未作废"的订单占用扣掉
+function erpApplyUsedQty(rows, key, sourceNodeType) {
+    rows.forEach((row) => {
+        row.availableQuantity -= erpRelations
+            .filter((x) => x.sourceNodeType === sourceNodeType && x.targetNodeType === 'PURCHASE_ORDER_ITEM' &&
+                x.effectiveAt && !x.voidedAt && x.sourceNodeId === row[key])
+            .reduce((sum, x) => sum + Number(x.relatedQty || 0), 0);
+    });
+}
+
+function erpRequestSourceCandidates(orgId, materialId) {
+    const rows = erpPurchaseRequestItems
+        .filter((item) => {
+            const request = erpPurchaseRequests.find((x) => x.id === item.requestId);
+
+            return request && request.orgId === orgId && request.status === 'APPROVED' &&
+                (!materialId || item.materialId === materialId);
+        })
+        .map((item) => {
+            const request = erpPurchaseRequests.find((x) => x.id === item.requestId);
+
+            return {
+                requestId: request.id, requestNo: request.requestNo, requestItemId: item.id,
+                lineNo: item.lineNo, materialId: item.materialId, materialName: item.materialName,
+                uomId: item.uomId, quantity: item.quantity, availableQuantity: item.quantity
+            };
+        })
+        .sort((a, b) => String(b.requestNo).localeCompare(String(a.requestNo)));
+
+    erpApplyUsedQty(rows, 'requestItemId', 'PURCHASE_REQUEST_ITEM');
+    return rows;
+}
+
+function erpQuotationSourceCandidates(orgId, materialId, supplierId) {
+    const today = erpIsoDate(Date.now());
+    const rows = [];
+
+    erpQuotationItems.forEach((item) => {
+        const quotation = erpQuotations.find((x) => x.id === item.quotationId);
+
+        if (!quotation || quotation.orgId !== orgId || quotation.status !== 'SUBMITTED') return;
+        if (quotation.validUntil && String(quotation.validUntil) < today) return;
+        if (supplierId && quotation.supplierId !== supplierId) return;
+
+        const inquiryItem = erpInquiryItems.find((x) => x.id === item.inquiryItemId);
+
+        if (!inquiryItem || (materialId && inquiryItem.materialId !== materialId)) return;
+
+        rows.push({
+            quotationId: quotation.id, quotationNo: quotation.quotationNo, quotationItemId: item.id,
+            supplierId: quotation.supplierId, currencyId: quotation.currencyId,
+            materialId: inquiryItem.materialId, uomId: inquiryItem.uomId, quantity: item.quantity,
+            availableQuantity: item.quantity, unitPrice: item.unitPrice, taxRate: item.taxRate
+        });
+    });
+    rows.sort((a, b) => String(b.quotationNo).localeCompare(String(a.quotationNo)));
+    erpApplyUsedQty(rows, 'quotationItemId', 'SUPPLIER_QUOTATION_ITEM');
+    return rows;
+}
+
+// 058_business_system_context.sql:19-25 的域定义，逐字照抄（含 icon 的 iconfont 类名）。
+// homeMenuCode 指向的叶子在 extjs 菜单里还没有，正好用来验前端"该域没有首页叶子就退回第一个可用页"的兜底路径。
+// icon 一律取 common/iconfont 里真实存在的 glyph：Core 已把全库 22 个不存在的类名换掉（业务系统图标是跨端共用字段，
+// 不用 ExtJS 专属的 x-fa fa-*），ExtJS 直接把它当 iconCls 用，不再建前端映射表。
 const businessSystems = [
-    { code: 'platform', name: '平台管理', icon: 'x-fa fa-cog', description: '账号、组织、权限、配置与平台治理。', homeMenuCode: 'platform.home', sort: 10 },
-    { code: 'community', name: '社区运营', icon: 'x-fa fa-comments', description: '内容、社交、媒体、游戏与会员运营。', homeMenuCode: 'community.home', sort: 20 },
-    { code: 'mall', name: '会员购', icon: 'x-fa fa-cart', description: '商品、订单、预售、履约与售后。', homeMenuCode: 'mall.home', sort: 30 },
-    { code: 'oa', name: 'OA办公', icon: 'x-fa fa-briefcase', description: '公告、日程、会议与办公审批。', homeMenuCode: 'oa.home', sort: 40 },
-    { code: 'erp', name: 'ERP', icon: 'x-fa fa-th-large', description: '企业资源、采购、库存、销售、合同与预算。', homeMenuCode: 'erp.home', sort: 50 },
-    { code: 'mes', name: 'MES', icon: 'x-fa fa-tachometer-alt', description: '制造执行、工单、设备、质量与生产现场。', homeMenuCode: 'mes.home', sort: 60 },
-    { code: 'school', name: '学校管理', icon: 'x-fa fa-graduation-cap', description: '教务、教师、学生、排课、考试与成绩。', homeMenuCode: 'school.home', sort: 70 }
+    { code: 'platform', name: '平台管理', icon: 'iconfont icon-fenzhi', description: '账号、组织、权限、配置与平台治理。', homeMenuCode: 'platform.home', sort: 10 },
+    { code: 'community', name: '社区运营', icon: 'iconfont icon-xianliaoshequ', description: '内容、社交、媒体、游戏与会员运营。', homeMenuCode: 'community.home', sort: 20 },
+    { code: 'mall', name: '会员购', icon: 'iconfont icon-shangcheng', description: '商品、订单、预售、履约与售后。', homeMenuCode: 'mall.home', sort: 30 },
+    { code: 'oa', name: 'OA办公', icon: 'iconfont icon-youjian', description: '公告、日程、会议与办公审批。', homeMenuCode: 'oa.home', sort: 40 },
+    { code: 'erp', name: 'ERP', icon: 'iconfont icon-zu', description: '企业资源、采购、库存、销售、合同与预算。', homeMenuCode: 'erp.home', sort: 50 },
+    { code: 'mes', name: 'MES', icon: 'iconfont icon-renwu', description: '制造执行、工单、设备、质量与生产现场。', homeMenuCode: 'mes.home', sort: 60 },
+    { code: 'school', name: '学校管理', icon: 'iconfont icon-shizhong', description: '教务、教师、学生、排课、考试与成绩。', homeMenuCode: 'school.home', sort: 70 }
 ];
 
 // 058 的回填按 code 前缀判域，桩用同一套规则，避免两边判定漂移
@@ -796,59 +1367,79 @@ function businessSystemCodeOf(code) {
 }
 
 const menus = [
+    // 以下 31 条叶子 + 5 条目录逐字段照 Core/sql/seed/026_extjs_resources.sql（名称 / route / component /
+    // 图标 / sort / 父子），桩不再自造第二套身份；只有 demo.* 与 erp.* 是桩专属，见数组末尾两段说明。
     menu('m-sys', null, 'system', '系统管理', 'sys', null, 'x-fa fa-cog', 10),
     menu('m-user', 'm-sys', 'system.user', '用户管理', 'sys/user', 'sys/User', 'x-fa fa-user', 10),
-    menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-user-shield', 20),
+    menu('m-role', 'm-sys', 'system.role', '角色管理', 'sys/role', 'sys/Role', 'x-fa fa-users', 20),
     menu('m-menu', 'm-sys', 'system.menu', '菜单管理', 'sys/menu', 'dyn:SysMenu', 'x-fa fa-bars', 30),
     menu('m-org', 'm-sys', 'system.org', '组织管理', 'sys/org', 'sys/Org', 'x-fa fa-sitemap', 40),
-    menu('m-dept', 'm-sys', 'system.department', '部门管理', 'sys/department', 'sys/Department', 'x-fa fa-building', 50),
+    menu('m-dept', 'm-sys', 'system.department', '部门管理', 'sys/department', 'sys/Department', 'x-fa fa-sitemap', 50),
     menu('m-emp', 'm-sys', 'system.employee', '员工管理', 'sys/employee', 'sys/Employee', 'x-fa fa-id-badge', 60),
     menu('m-dict', 'm-sys', 'system.dict', '字典管理', 'sys/dict', 'sys/Dict', 'x-fa fa-book', 70),
-    menu('m-cfg', 'm-sys', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 80),
+    menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 80),
+    menu('m-cfg', 'm-sys', 'system.config', '系统配置', 'sys/config', 'sys/Config', 'x-fa fa-sliders-h', 90),
+    menu('m-apiaction', 'm-sys', 'system.api-action', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-key', 100),
+    menu('m-notification', 'm-sys', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 110),
+    menu('m-job', 'm-sys', 'system.job', '任务调度', 'sys/job', 'sys/Job', 'x-fa fa-clock', 120),
+    menu('m-storage', 'm-sys', 'system.storage', '存储管理', 'sys/storage', 'sys/Storage', 'x-fa fa-hdd', 130),
     // 210600 §2：security 只做目录，日志/黑名单是三个独立叶子，不合成一张 Tab 页
-    menu('m-security', 'm-sys', 'system.security', '安全与日志', 'sys/security', null, 'x-fa fa-shield-alt', 90),
-    menu('m-loginlog', 'm-security', 'system.login-log', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-history', 10),
-    menu('m-oplog', 'm-security', 'system.operation-log', '操作日志', 'sys/operation-log', 'sys/OperationLog', 'x-fa fa-clipboard-list', 20),
-    menu('m-blacklist', 'm-security', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 30),
-    menu('m-apiaction', 'm-sys', 'system.api-action', '接口权限项', 'sys/api-action', 'sys/ApiAction', 'x-fa fa-plug', 110),
-    menu('m-i18n', 'm-sys', 'system.i18n', '多语言资源', 'sys/i18n', 'sys/I18n', 'x-fa fa-language', 120),
-    menu('m-job', 'm-sys', 'system.job', '定时任务', 'sys/job', 'sys/Job', 'x-fa fa-clock', 140),
-    menu('m-report', 'm-sys', 'system.report', '举报治理', 'sys/report', 'sys/Report', 'x-fa fa-flag', 150),
-    menu('m-storage', 'm-sys', 'system.storage', '存储管理', 'sys/storage', 'sys/Storage', 'x-fa fa-hdd', 100),
-    menu('m-notification', 'm-sys', 'system.notification', '系统通知', 'sys/notification', 'sys/Notification', 'x-fa fa-bell', 170),
-    // 210600 §1：会员保留 member.manage 编码、指回 sys/Member，因此按 058 规则落 community 而不是 platform
-    menu('m-member', null, 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 25),
-    menu('m-membermanage', 'm-member', 'member.manage', '会员治理', 'sys/member', 'sys/Member', 'x-fa fa-crown', 10),
+    menu('m-security', 'm-sys', 'system.security', '安全与日志', 'sys/security', null, 'x-fa fa-shield-alt', 140),
+    menu('m-blacklist', 'm-security', 'system.blacklist', '黑名单', 'sys/blacklist', 'sys/Blacklist', 'x-fa fa-ban', 10),
+    menu('m-loginlog', 'm-security', 'system.login-log', '登录日志', 'sys/login-log', 'sys/LoginLog', 'x-fa fa-sign-in-alt', 20),
+    menu('m-oplog', 'm-security', 'system.operation-log', '操作日志', 'sys/operation-log', 'sys/OperationLog', 'x-fa fa-history', 30),
+
     menu('m-content', null, 'content', '内容治理', 'content', null, 'x-fa fa-newspaper', 20),
     menu('m-blog', 'm-content', 'content.blog', '博客文章', 'content/blog', 'content/Blog', 'x-fa fa-pen-nib', 10),
-    menu('m-blogtag', 'm-content', 'content.blog-tag', '博客标签', 'content/blog-tag', 'content/BlogTag', 'x-fa fa-tags', 15),
-    menu('m-forum', 'm-content', 'content.forum', '论坛主题', 'content/forum', 'content/Forum', 'x-fa fa-comments', 20),
-    menu('m-forumboard', 'm-content', 'content.forum-board', '版块与版主', 'content/forum-board', 'content/ForumBoard', 'x-fa fa-layer-group', 25),
-    menu('m-space', 'm-content', 'content.space', '社区动态', 'content/space', 'content/Space', 'x-fa fa-feather', 30),
-    menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 40),
-    // 菜单身份照 Core sql/seed/006 的 extjs 行，桩不自造 route/component
-    menu('m-chat', 'm-content', 'content.chat', '聊天治理', 'content/chat', 'content/Chat', 'x-fa fa-comment-dots', 45),
+    menu('m-blogtag', 'm-content', 'content.blog-tag', '博客标签', 'content/blog-tag', 'content/BlogTag', 'x-fa fa-tags', 20),
+    menu('m-forum', 'm-content', 'content.forum', '论坛主题', 'content/forum', 'content/Forum', 'x-fa fa-comments', 30),
+    menu('m-forumboard', 'm-content', 'content.forum-board', '版块与版主', 'content/forum-board', 'content/ForumBoard', 'x-fa fa-layer-group', 40),
+    menu('m-space', 'm-content', 'content.space', '社区动态', 'content/space', 'content/Space', 'x-fa fa-feather', 50),
+    menu('m-social', 'm-content', 'content.social', '好友关系', 'content/social', 'content/Social', 'x-fa fa-user-friends', 60),
+    menu('m-chat', 'm-content', 'content.chat', '聊天治理', 'content/chat', 'content/Chat', 'x-fa fa-comment-dots', 70),
+    // Core 把 system.report 种在 community 的 content 目录下（026:60），编码前缀判不出这个域，只能显式指定
+    menu('m-report', 'm-content', 'system.report', '举报治理', 'sys/report', 'sys/Report', 'x-fa fa-flag', 80, 'community'),
+
     menu('m-video', null, 'video', '视频治理', 'video', null, 'x-fa fa-video', 30),
-    menu('m-videocat', 'm-video', 'video.category', '视频分类', 'video/category', 'video/Category', 'x-fa fa-folder-tree', 10),
-    menu('m-videolist', 'm-video', 'video.list', '视频管理', 'video/video', 'video/Video', 'x-fa fa-film', 20),
-    menu('m-videocmt', 'm-video', 'video.comment', '视频评论治理', 'video/comment', 'video/Comment', 'x-fa fa-comment-dots', 30),
+    menu('m-videocat', 'm-video', 'video.category', '视频分类', 'video/category', 'video/Category', 'x-fa fa-tags', 10),
+    menu('m-videolist', 'm-video', 'video.list', '视频管理', 'video/list', 'video/Video', 'x-fa fa-video', 20),
+    menu('m-videocmt', 'm-video', 'video.comment', '评论管理', 'video/comment', 'video/Comment', 'x-fa fa-comments', 30),
+
     menu('m-podcast', null, 'podcast', '播客治理', 'podcast', null, 'x-fa fa-podcast', 40),
-    menu('m-podcat', 'm-podcast', 'podcast.category', '播客分类', 'podcast/category', 'podcast/Category', 'x-fa fa-folder-tree', 10),
-    menu('m-podlist', 'm-podcast', 'podcast.list', '播客管理', 'podcast/podcast', 'podcast/Podcast', 'x-fa fa-microphone', 20),
-    // 照 Core 066_erp_master_data.sql 的 extjs 行原样镜像：ERP 域后端已种菜单、ExtJS 还没有任何页面，
-    // 正好用来看外壳的"死入口不进树"与"整域无可用页"两条分支是不是真的走得到
-    menu('m-erp-home', null, 'erp.home', 'ERP 基础资料', 'erp/home', null, 'iconfont icon-apps', 35),
-    menu('m-erp-project', 'm-erp-home', 'erp.master.project', '项目', 'erp/master/project', 'erp/master/Project', 'iconfont icon-apps', 10),
-    menu('m-erp-supplier', 'm-erp-home', 'erp.master.supplier', '供应商', 'erp/master/supplier', 'erp/master/Supplier', 'iconfont icon-apps', 20),
+    menu('m-podcat', 'm-podcast', 'podcast.category', '播客分类', 'podcast/category', 'podcast/Category', 'x-fa fa-tags', 10),
+    menu('m-podlist', 'm-podcast', 'podcast.list', '播客管理', 'podcast/list', 'podcast/Podcast', 'x-fa fa-podcast', 20),
+
+    menu('m-member', null, 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 50),
+    menu('m-membermanage', 'm-member', 'member.manage', '会员管理', 'member/manage', 'sys/Member', 'x-fa fa-crown', 10),
+
+    // 桩专属：Core 侧 demo 系列已被 026:129 整批停用，这里留着只为走通 dyn: 与编译页两条分支
     menu('m-demo', null, 'demo', '演示', 'demo', null, 'x-fa fa-flask', 90),
     menu('m-grid', 'm-demo', 'demo.grid', 'Grid 示例', 'demo/grid', 'demo/Grid', 'x-fa fa-table', 10),
-    menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:Demo', 'x-fa fa-bolt', 20)
+    menu('m-dyn', 'm-demo', 'demo.dyn', '动态页示例', 'demo/dyn', 'dyn:Demo', 'x-fa fa-bolt', 20),
+    // 桩专属：ERP 域名下的九行，route/component/sort 照抄 066，icon 按 Core/sql/seed/030 的现状分两套
+    // （030 只对先放开的五行逐行设了 x-fa，其余仍是 066 那条统一表达式的 iconfont icon-zu）
+    // 九行现已全部启用：030 放开五行，Core/sql/seed/032_extjs_erp_menu_enable_second.sql 放开第二批四行
+    menu('m-erp-home', null, 'erp.home', 'ERP 基础资料', 'erp/home', null, 'x-fa fa-cubes', 10),
+    menu('m-erp-project', 'm-erp-home', 'erp.master.project', '项目', 'erp/master/project', 'erp/master/Project', 'x-fa fa-project-diagram', 10),
+    menu('m-erp-supplier', 'm-erp-home', 'erp.master.supplier', '供应商', 'erp/master/supplier', 'erp/master/Supplier', 'x-fa fa-truck', 20),
+    menu('m-erp-customer', 'm-erp-home', 'erp.master.customer', '客户', 'erp/master/customer', 'erp/master/Customer', 'x-fa fa-handshake', 30),
+    menu('m-erp-uom', 'm-erp-home', 'erp.master.uom', '计量单位', 'erp/master/uom', 'erp/master/Uom', 'iconfont icon-zu', 40),
+    menu('m-erp-currency', 'm-erp-home', 'erp.master.currency', '币种', 'erp/master/currency', 'erp/master/Currency', 'iconfont icon-zu', 50),
+    menu('m-erp-material-category', 'm-erp-home', 'erp.master.material-category', '物料分类', 'erp/master/material-category', 'erp/master/MaterialCategory', 'iconfont icon-zu', 60),
+    menu('m-erp-material', 'm-erp-home', 'erp.master.material', '物料', 'erp/master/material', 'erp/master/Material', 'x-fa fa-boxes', 70),
+    menu('m-erp-warehouse', 'm-erp-home', 'erp.master.warehouse', '仓库', 'erp/master/warehouse', 'erp/master/Warehouse', 'iconfont icon-zu', 80),
+    // 采购四单：068_erp_purchase_draft.sql 已种下 extjs 域四行（parent 同 erp.home，icon iconfont icon-zu），
+    // 但 030 把它们整批停用了；页面已落地，桩这里放开，erp 域菜单树应为 13 行
+    menu('m-erp-pur-request', 'm-erp-home', 'erp.purchase.request', '采购请购', 'erp/purchase/request', 'erp/purchase/Request', 'iconfont icon-zu', 100),
+    menu('m-erp-pur-inquiry', 'm-erp-home', 'erp.purchase.inquiry', '询价', 'erp/purchase/inquiry', 'erp/purchase/Inquiry', 'iconfont icon-zu', 110),
+    menu('m-erp-pur-quotation', 'm-erp-home', 'erp.purchase.quotation', '供应商报价', 'erp/purchase/quotation', 'erp/purchase/Quotation', 'iconfont icon-zu', 120),
+    menu('m-erp-pur-order', 'm-erp-home', 'erp.purchase.order', '采购订单', 'erp/purchase/order', 'erp/purchase/Order', 'iconfont icon-zu', 130)
 ];
 
-function menu(id, parentId, code, name, route, component, icon, sort) {
+function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {
         id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort,
-        businessSystemCode: businessSystemCodeOf(code),
+        businessSystemCode: businessSystemCode || businessSystemCodeOf(code),
         permissionCode: code,
         visible: true, enabled: true
     };
@@ -885,6 +1476,60 @@ function permittedTree(codes, businessSystemCode) {
     }
 }
 
+// Core MenuService.GetPermissionCatalogAsync：按 (业务系统, 权限码) 合并多客户端的同页，代表行取 Sort 最小；
+// 功能动作按绑定菜单挂到页面项下，动作码去重后按码升序；目录只读菜单与动作，不读 sys_api_action
+function permissionCatalog() {
+    const pages = new Map();
+    [...menus]
+        // Core 方案 A（见 agents交流/20261001-150500 §3）：目录型行（component 为空，如 system / content /
+        // erp.home）不进目录——勾它无运行时副作用，只制造"漏配"错觉；页面项严格等于可打开页面
+        .filter((m) => m.enabled && m.component)
+        .sort((a, b) => a.sort - b.sort)
+        .forEach((m) => {
+            const code = m.permissionCode || m.code;
+            const key = m.businessSystemCode + '|' + code;
+            if (!pages.has(key)) {
+                pages.set(key, {
+                    code, name: m.name, businessSystemCode: m.businessSystemCode,
+                    kind: 'page', menuCode: m.code, children: []
+                });
+            }
+        });
+
+    const actionsByPage = new Map();
+    functionActions
+        .filter((a) => a.enabled)
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .forEach((a) => {
+            // 归属按绑定菜单行的 businessSystemCode 判，不能按编码前缀猜（Core 把 system.report 种在 community 域）
+            const menuRow = menus.find((m) => m.code === a.menuCode);
+            const key = menuRow && menuRow.businessSystemCode + '|' + a.menuCode;
+            if (!menuRow || !pages.has(key)) return;
+            const list = actionsByPage.get(key) || [];
+            if (!list.some((item) => item.code === a.code)) {
+                list.push({
+                    code: a.code, name: a.name, businessSystemCode: menuRow.businessSystemCode,
+                    kind: 'action', menuCode: a.menuCode, children: []
+                });
+            }
+            actionsByPage.set(key, list);
+        });
+
+    pages.forEach((page, key) => {
+        page.children = actionsByPage.get(key) || [];
+    });
+
+    return businessSystems
+        .filter((b) => [...pages.values()].some((p) => p.businessSystemCode === b.code))
+        .map((b) => ({
+            businessSystemCode: b.code,
+            businessSystemName: b.name,
+            items: [...pages.values()]
+                .filter((p) => p.businessSystemCode === b.code)
+                .sort((a, b2) => a.code.localeCompare(b2.code))
+        }));
+}
+
 // 权限码只有一层：菜单码即接口码（Core sql/seed/006 第 32 行的口径），所以桩里从角色 permCodes 取并集
 function permCodesOf(user) {
     if (user.account === 'hui') return ['*'];
@@ -894,24 +1539,63 @@ function permCodesOf(user) {
 const tickets = new Map();
 const tokens = new Map();
 
+// 内部登录可选的组织（prepare 返回、login 与 auth/me 都从这里取声明，避免两处字面量漂移）
+const loginOrgs = [
+    { employeeId: 'e-1', orgId: 'o-root', orgName: '宁波港东南物流集团', topDeptId: 'd-1', topDeptName: '总部', deptId: 'd-1', deptName: '总部' },
+    { employeeId: 'e-2', orgId: 'o-zs', orgName: '舟山港域作业分公司', topDeptId: 'd-2', topDeptName: '舟山作业部', deptId: 'd-2', deptName: '舟山作业部' }
+];
+
 function guid() {
     return crypto.randomUUID();
 }
 
+// Core 的 HttpApi 层统一返回 ApiResponse 包络（`Core/docs/API基础约定.md`「返回」）：
+// 2xx 一律 {success,msg,code:0,data}；原先返回 Task(204) 的写操作在 Core 已经是 200 + data:null。
+// 桩只有这一个业务出口，包络集中加在这里，CORS 预检走 sendRaw 不包装。
 function send(res, status, body, traceId) {
+    if (status === 204) {
+        return sendRaw(res, 200, { success: true, msg: 'success', code: 0, data: null }, traceId);
+    }
+    return sendRaw(res, status, {
+        success: true, msg: 'success', code: 0, data: body === undefined ? null : body
+    }, traceId);
+}
+
+function sendRaw(res, status, body, traceId) {
     const text = body === null || body === undefined ? '' : JSON.stringify(body);
     res.writeHead(status, {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Requested-With',
         'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+        // Core 的 CORS 策略已加 WithExposedHeaders("X-Trace-Id")，跨域脚本才读得到；桩不加就测不出真实链路
+        'Access-Control-Expose-Headers': 'X-Trace-Id',
         'Content-Type': status === 204 ? 'text/plain' : 'application/json; charset=utf-8',
         'X-Trace-Id': traceId || guid()
     });
     res.end(text);
 }
 
-function problem(res, status, title, traceId) {
-    send(res, status, { type: 'https://tools.ietf.org/html/rfc9110', title, status, traceId: traceId || guid() }, traceId);
+// status→code 的映射照 Core 的 ApiResponseWriter.GetCode；HTTP 状态码仍按真实语义返回，
+// 客户端的 401 刷新/403 权限判断继续看 status，code 只用于机器判断
+const apiCodeOf = (status) => ({
+    400: 1000001, 401: 1100001, 403: 1200001, 404: 1000002,
+    409: 1000003, 413: 1000001, 429: 1000004
+}[status] || (status >= 500 ? 1900001 : 1000001));
+
+function fail(res, status, msg, traceId) {
+    // Core 把 MVC 模型校验的 400 收口成固定 msg（InvalidModelStateResponseFactory），不会回显是哪个字段错。
+    // 桩里各分支写的具体文案只打到控制台，返回给客户端的必须与真机一致，否则前端只在桩上验证过详细错误。
+    if (status === 400) {
+        console.log(`[stub 400] ${msg}`);
+        msg = '请求参数错误。';
+    }
+    return sendRaw(res, status, { success: false, msg, code: apiCodeOf(status), data: null }, traceId);
+}
+
+// Core 的 BusinessExceptionEnvelopeFilter 把 UserFriendlyException 收口成统一包络：403 + code 1300001（业务规则未通过）。
+// 不复用 fail() 是因为 apiCodeOf(403) 给的是 1200001（无权限），Core 特意让业务失败用另一个码以便机器区分。
+function failBiz(res, message) {
+    return sendRaw(res, 403, { success: false, msg: message, code: 1300001, data: null });
 }
 
 function readBody(req) {
@@ -943,6 +1627,30 @@ function page(list, query) {
         pageIndex,
         pageSize
     };
+}
+
+// ERP 列表过滤照 Core 的 WhereIF：keyword 命中编码或名称，enabled 是三态 bool?（空串不参与过滤），
+// 排序按各实体的 OrderBy（项目按 projectNo，其余按 code）
+function erpFilter(list, query, keywordFields, orderField) {
+    const keyword = (query.keyword || '').trim();
+    const enabled = query.enabled === undefined || query.enabled === ''
+        ? null : (query.enabled === 'true' || query.enabled === '1');
+
+    return list.filter((x) => {
+        if (enabled !== null && x.enabled !== enabled) return false;
+        if (keyword && !keywordFields.some((field) => String(x[field] || '').includes(keyword))) return false;
+        return true;
+    }).sort((a, b) => String(a[orderField]).localeCompare(String(b[orderField]), 'en'));
+}
+
+// Core 的服务先走 [Required]（MVC 校验，400），再走业务校验（UserFriendlyException → 403），
+// 所以必填缺失在桩里仍是 400，其余文案逐字用 Core 的 UserFriendlyException 文本
+function erpRequired(body, fields) {
+    return fields.every((field) => String(body[field] || '').trim());
+}
+
+function erpText(value) {
+    return String(value || '').trim();
 }
 
 // 列表过滤的小工具：Core 的状态入参是 short?，空串与缺省都不参与过滤
@@ -1354,45 +2062,73 @@ const server = http.createServer(async (req, res) => {
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const query = Object.fromEntries(url.searchParams.entries());
 
-    if (req.method === 'OPTIONS') return send(res, 204, null);
+    if (req.method === 'OPTIONS') return sendRaw(res, 204, null);
 
     if (path === '/internal/auth/prepare' && req.method === 'POST') {
         const body = await readBody(req);
         // hui 是布局管理员；user002 无角色、非管理员，用来验跨用户的布局可见性与越权分支
         const loginAccounts = ['hui', 'user002'];
-        if (!loginAccounts.includes(body.account) || body.password !== '123456') return problem(res, 401, '账号或密码不正确');
+        if (!loginAccounts.includes(body.account) || body.password !== '123456') return fail(res, 401, '账号或密码不正确');
         const ticket = guid();
         tickets.set(ticket, body.account);
         return send(res, 200, {
             loginTicket: ticket,
             expiresAt: new Date(Date.now() + 5 * 60000).toISOString(),
-            organizations: [
-                { employeeId: 'e-1', orgId: 'o-root', orgName: '宁波港东南物流集团', topDeptId: 'd-1', topDeptName: '总部', deptId: 'd-1', deptName: '总部' },
-                { employeeId: 'e-2', orgId: 'o-zs', orgName: '舟山港域作业分公司', topDeptId: 'd-2', topDeptName: '舟山作业部', deptId: 'd-2', deptName: '舟山作业部' }
-            ]
+            organizations: loginOrgs
         });
     }
 
     if (path === '/internal/auth/login' && req.method === 'POST') {
         const body = await readBody(req);
         const account = tickets.get(body.loginTicket);
-        if (!account) return problem(res, 401, '登录票据无效或已过期');
+        if (!account) return fail(res, 401, '登录票据无效或已过期');
         tickets.delete(body.loginTicket);
         const accessToken = guid();
         const owner = users.find((u) => u.account === account);
         // 列权限以角色为权限组：桩里给 hui 全部启用角色；user002 只给用户管理员，用来验权限反推的业务域收窄
         const memberRoles = account === 'hui' ? roles.filter((r) => r.enabled).map((r) => r.id) : ['r-user-mgr'];
         const refreshToken = guid();
-        tokens.set(accessToken, { account, userId: owner ? owner.id : guid(), orgId: body.orgId, roles: memberRoles, refreshToken });
+        const org = loginOrgs.find((x) => x.orgId === body.orgId) || loginOrgs[0];
+        tokens.set(accessToken, {
+            account, userId: owner ? owner.id : guid(), orgId: org.orgId, roles: memberRoles, refreshToken,
+            employeeId: org.employeeId, topDeptId: org.topDeptId, deptId: org.deptId
+        });
         return send(res, 200, {
-            userId: 'u-1', platform: 'internal', employeeId: 'e-1', orgId: body.orgId,
-            topDeptId: 'd-1', deptId: 'd-1', tokenType: 'Bearer', accessToken, expiresIn: 3600,
+            userId: owner ? owner.id : 'u-1', platform: 'internal', employeeId: org.employeeId, orgId: org.orgId,
+            topDeptId: org.topDeptId, deptId: org.deptId, tokenType: 'Bearer', accessToken, expiresIn: 3600,
             refreshToken, refreshTokenExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString()
         });
     }
 
+    // Core AuthController.GetMeAsync：Claims 给 id 与 account，name/avatar 查 sys_user_info
+    // （AuthService 里是 Nickname ?? Name ?? account，头像为空时客户端自己出默认图形）
+    if (path === '/auth/me' && req.method === 'GET') {
+        const entry = internalUser(req);
+        if (!entry) return fail(res, 401, '未登录或登录凭证无效。');
+        const owner = users.find((u) => u.account === entry.account) || {};
+        return send(res, 200, {
+            userId: entry.userId, account: entry.account,
+            name: owner.name || entry.account, avatar: owner.avatar || null,
+            platform: 'internal', employeeId: entry.employeeId || null, orgId: entry.orgId || null,
+            topDeptId: entry.topDeptId || null, deptId: entry.deptId || null
+        });
+    }
+
+    // Core 把 sys_user_info.avatar 种成 /api/v1/seed-assets/... 相对路径，Host 侧是静态文件映射
+    // （HuiCoreHttpApiHostModule.cs:189）。桩没有 webp 资产，这里回一张同路径的 SVG 测试替身，
+    // 只为验证顶栏 <img> 那条分支真的能渲染。
+    if (path.startsWith('/seed-assets/')) {
+        const initial = (decodeURIComponent(path.split('/').pop()) || '?').charAt(0);
+        res.writeHead(200, {
+            'Access-Control-Allow-Origin': origin, 'Content-Type': 'image/svg+xml; charset=utf-8'
+        });
+        return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">` +
+            `<rect width="64" height="64" rx="32" fill="#1784c7"/>` +
+            `<text x="32" y="42" font-family="Segoe UI" font-size="30" fill="#fff" text-anchor="middle">${initial}</text></svg>`);
+    }
+
     if (path === '/auth/refresh' && req.method === 'POST') {
-        return problem(res, 401, '桩未实现刷新，请重新登录');
+        return fail(res, 401, '桩未实现刷新，请重新登录');
     }
 
     // Core AuthController：logout 是匿名端点，只撤销传入的 refreshToken，恒返回 204
@@ -1406,7 +2142,7 @@ const server = http.createServer(async (req, res) => {
     // logout-all 需要 Bearer，撤掉该用户全部刷新令牌
     if (path === '/auth/logout-all' && req.method === 'POST') {
         const user = internalUser(req);
-        if (!user) return problem(res, 401, '未登录');
+        if (!user) return fail(res, 401, '未登录');
         [...tokens.entries()].forEach(([accessToken, v]) => {
             if (v.account === user.account) tokens.delete(accessToken);
         });
@@ -1416,18 +2152,18 @@ const server = http.createServer(async (req, res) => {
     // Core MenuController.my-permissions：当前用户权限码清单，'*' 表示全部
     if (path === '/admin/system/menus/my-permissions') {
         const user = internalUser(req);
-        if (!user) return problem(res, 401, '未登录');
+        if (!user) return fail(res, 401, '未登录');
         return send(res, 200, permCodesOf(user));
     }
     // Core MenuController.business-systems：全部启用域，不做权限过滤
     if (path === '/admin/system/menus/business-systems') {
-        if (!internalUser(req)) return problem(res, 401, '未登录');
+        if (!internalUser(req)) return fail(res, 401, '未登录');
         return send(res, 200, businessSystems.map((b) => Object.assign({ enabled: true }, b)));
     }
     // my-business-systems：MenuService 用「权限码命中任一菜单」反推可进入的域，'*' 放行全部
     if (path === '/admin/system/menus/my-business-systems') {
         const user = internalUser(req);
-        if (!user) return problem(res, 401, '未登录');
+        if (!user) return fail(res, 401, '未登录');
         const codes = permCodesOf(user);
         const allowed = codes.indexOf('*') >= 0
             ? [...new Set(menus.map((m) => m.businessSystemCode))]
@@ -1440,48 +2176,80 @@ const server = http.createServer(async (req, res) => {
     }
     if (path === '/admin/system/menus/my-tree') {
         const user = internalUser(req);
-        if (!user) return problem(res, 401, '未登录');
+        if (!user) return fail(res, 401, '未登录');
         // Core 的 WhereIF：不传 businessSystemCode 就不加过滤，两个域的菜单会混在一棵树里
         const businessSystemCode = (query.businessSystemCode || '').trim().toLowerCase();
         return send(res, 200, permittedTree(permCodesOf(user), businessSystemCode));
     }
+    // Core MenuController.permission-catalog：只读目录，权限码 system.role（桩的这层守卫在 admin 段之外，只校验登录态）
+    if (path === '/admin/system/menus/permission-catalog') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        return send(res, 200, permissionCatalog());
+    }
 
     // 管理端：System 与 Job、内容治理（Blog/Forum/Space/Social/Chat）、会员、存储台账共用这一层鉴权
-    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|chat|storage)(\/|$)/;
+    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|chat|storage|erp)(\/|$)/;
     if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || adminModuleRe.test(path)) {
-        if (!internalUser(req)) return problem(res, 401, '未登录或票据失效');
+        if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
 
         if (path === '/admin/system/users' && req.method === 'GET') {
             return send(res, 200, page(pagedUsers(query), query));
         }
         if (path === '/admin/system/users/save' && req.method === 'POST') {
             const id = upsertUser(await readBody(req));
-            if (!id) return problem(res, 400, '账号与姓名为必填项');
+            if (!id) return fail(res, 400, '账号与姓名为必填项');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/users/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = users.findIndex((u) => u.id === id);
-            if (index < 0) return problem(res, 404, '用户不存在');
+            if (index < 0) return failBiz(res, '用户不存在');
             users.splice(index, 1);
             return send(res, 204, null);
         }
         if (path === '/admin/system/orgs' && req.method === 'GET') {
             return send(res, 200, orgs);
         }
+        // 会话内自服务，Core 的 AdminPermissionMiddleware 固定放行这两条，不校验 system.org，
+        // 所以普通内部账号没有组织维护权限也能读自己的组织清单并切换
+        if (path === '/admin/system/orgs/mine' && req.method === 'GET') {
+            const entry = internalUser(req);
+            if (!entry) return fail(res, 401, '未登录或登录凭证无效。');
+            return send(res, 200, loginOrgs);
+        }
+        if (path === '/admin/system/orgs/switch' && req.method === 'POST') {
+            const entry = internalUser(req), body = await readBody(req),
+                target = loginOrgs.find((x) => x.orgId === body.orgId);
+
+            if (!entry) return fail(res, 401, '未登录或登录凭证无效。');
+            // 与 InternalAuthService.SwitchOrganizationAsync 一致：本人员工身份覆盖不到就是这条业务异常
+            if (!target) return failBiz(res, '当前账号在该组织下没有可用的员工身份。');
+
+            const accessToken = guid(), refreshToken = guid();
+            tokens.set(accessToken, {
+                account: entry.account, userId: entry.userId, orgId: target.orgId, roles: entry.roles,
+                refreshToken, employeeId: target.employeeId, topDeptId: target.topDeptId, deptId: target.deptId
+            });
+            // 换组织不改角色，也不撤销旧 Access Token（Core 到过期为止仍有效）
+            return send(res, 200, {
+                userId: entry.userId, platform: 'internal', employeeId: target.employeeId, orgId: target.orgId,
+                topDeptId: target.topDeptId, deptId: target.deptId, tokenType: 'Bearer', accessToken,
+                expiresIn: 3600, refreshToken, refreshTokenExpiresAt: new Date(Date.now() + 7 * 864e5).toISOString()
+            });
+        }
         if (path === '/admin/system/orgs/save' && req.method === 'POST') {
             const id = upsertOrg(await readBody(req));
-            if (id === 'SELF_PARENT') return problem(res, 403, '组织不能选择自己作为父级。');
-            if (id === 'MOVE_DESCENDANT') return problem(res, 403, '不能把组织移动到自己的下级组织。');
-            if (id === 'DUP_CODE') return problem(res, 403, '组织编码已存在。');
-            if (!id) return problem(res, 400, '组织编码与名称为必填项');
+            if (id === 'SELF_PARENT') return failBiz(res, '组织不能选择自己作为父级。');
+            if (id === 'MOVE_DESCENDANT') return failBiz(res, '不能把组织移动到自己的下级组织。');
+            if (id === 'DUP_CODE') return failBiz(res, '组织编码已存在。');
+            if (!id) return fail(res, 400, '组织编码与名称为必填项');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/orgs/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = orgs.findIndex((o) => o.id === id);
             // Core 还会查 sys_user_org 抛"组织下仍有关联用户"；mock 没有用户-组织关联数据，该分支留给真机
-            if (orgs.some((o) => o.parentId === id)) return problem(res, 403, '请先删除子组织。');
+            if (orgs.some((o) => o.parentId === id)) return failBiz(res, '请先删除子组织。');
             if (index >= 0) orgs.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1494,25 +2262,25 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/menus/save' && req.method === 'POST') {
             const result = upsertMenu(await readBody(req));
-            if (result === 'EMPTY') return problem(res, 403, '菜单编码和名称不能为空。');
-            if (result === 'BAD_BUSINESS') return problem(res, 403, '业务系统不存在或已停用。');
-            if (result === 'BAD_PARENT') return problem(res, 403, '父菜单必须属于同一客户端和业务系统。');
-            if (result === 'MOVE_DESCENDANT') return problem(res, 403, '不能把菜单移动到自己的下级菜单。');
-            if (result === 'DUP_CODE') return problem(res, 403, '菜单编码已存在。');
+            if (result === 'EMPTY') return failBiz(res, '菜单编码和名称不能为空。');
+            if (result === 'BAD_BUSINESS') return failBiz(res, '业务系统不存在或已停用。');
+            if (result === 'BAD_PARENT') return failBiz(res, '父菜单必须属于同一客户端和业务系统。');
+            if (result === 'MOVE_DESCENDANT') return failBiz(res, '不能把菜单移动到自己的下级菜单。');
+            if (result === 'DUP_CODE') return failBiz(res, '菜单编码已存在。');
             return send(res, 200, result);
         }
         if (path.startsWith('/admin/system/menus/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = menus.findIndex((m) => m.id === id);
-            if (index < 0) return problem(res, 404, '菜单不存在');
-            if (menus.some((m) => m.parentId === id)) return problem(res, 403, '请先删除子菜单。');
+            if (index < 0) return failBiz(res, '菜单不存在');
+            if (menus.some((m) => m.parentId === id)) return failBiz(res, '请先删除子菜单。');
             menus.splice(index, 1);
             return send(res, 204, null);
         }
         if (path === '/admin/system/grid-layouts/context' && req.method === 'GET') {
             const user = internalUser(req), scope = scopeOf(query);
-            if (!query.menuCode) return problem(res, 400, '菜单编码不能为空。');
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
+            if (!query.menuCode) return fail(res, 400, '菜单编码不能为空。');
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
 
             // 与 Core 同口径：只回本人的个人方案与全部管理员方案，最近改动的排在前
             const mine = layouts.filter((x) => inScope(x, scope) &&
@@ -1541,14 +2309,14 @@ const server = http.createServer(async (req, res) => {
                 scopeType = body.scopeType === 'P' ? 'P' : 'U';
 
             const invalid = validateLayoutBody(body);
-            if (invalid) return problem(res, 400, invalid);
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
-            if (scopeType === 'P' && !isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可保存管理员方案。');
+            if (invalid) return fail(res, 400, invalid);
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
+            if (scopeType === 'P' && !isLayoutAdmin(user)) return failBiz(res, '仅布局管理员可保存管理员方案。');
             if (scopeType === 'U' && personalLayoutCount(user, scope) >= MAX_PERSONAL_LAYOUTS) {
-                return problem(res, 403, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
+                return failBiz(res, `个人布局方案最多保存 ${MAX_PERSONAL_LAYOUTS} 套，请先删除不需要的方案。`);
             }
             if (layouts.some((x) => inScope(x, scope) && x.layoutName === String(body.layoutName).trim())) {
-                return problem(res, 403, '同名布局已存在，请换个名称。');
+                return failBiz(res, '同名布局已存在，请换个名称。');
             }
 
             const row = {
@@ -1565,7 +2333,7 @@ const server = http.createServer(async (req, res) => {
                 row = findLayout(path.split('/').pop()),
                 denied = mayWriteLayout(user, row);
 
-            if (denied) return problem(res, row ? 403 : 404, denied);
+            if (denied) return failBiz(res, denied);
 
             layouts.splice(layouts.indexOf(row), 1);
             row.isPublicDefault = false;
@@ -1579,18 +2347,18 @@ const server = http.createServer(async (req, res) => {
                 denied = mayWriteLayout(user, row),
                 body = await readBody(req);
 
-            if (denied) return problem(res, row ? 403 : 404, denied);
+            if (denied) return failBiz(res, denied);
 
             if (body.layoutJson !== undefined) {
                 const invalid = validateLayoutJson(body.layoutJson);
-                if (invalid) return problem(res, 400, invalid);
+                if (invalid) return fail(res, 400, invalid);
                 row.layoutJson = body.layoutJson;
             }
             if (typeof body.layoutName === 'string') {
                 const name = body.layoutName.trim();
-                if (!name) return problem(res, 400, '布局名称不能为空。');
+                if (!name) return fail(res, 400, '布局名称不能为空。');
                 if (layouts.some((x) => x !== row && inScope(x, scopeOf(row)) && x.layoutName === name)) {
-                    return problem(res, 403, '同名布局已存在，请换个名称。');
+                    return failBiz(res, '同名布局已存在，请换个名称。');
                 }
                 row.layoutName = name;
             }
@@ -1601,11 +2369,11 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), body = await readBody(req),
                 row = findLayout(body.layoutCode);
 
-            if (!row) return problem(res, 404, '布局不存在或已被删除。');
+            if (!row) return failBiz(res, '布局不存在或已被删除。');
             if (row.menuCode !== body.menuCode || row.gridKey !== body.gridKey ||
-                row.sceneKey !== (body.sceneKey || 'DEFAULT')) return problem(res, 403, '布局与当前表格不匹配。');
+                row.sceneKey !== (body.sceneKey || 'DEFAULT')) return failBiz(res, '布局与当前表格不匹配。');
             if (row.scopeType === 'U' && row.ownerUserId !== user.userId) {
-                return problem(res, 403, '不能使用其他用户的个人布局。');
+                return failBiz(res, '不能使用其他用户的个人布局。');
             }
 
             const found = preferreds.find((x) => x.userId === user.userId && inScope(x, scopeOf(row)));
@@ -1625,7 +2393,7 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), scope = scopeOf(query),
                 index = preferreds.findIndex((x) => x.userId === user.userId && inScope(x, scope));
 
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
             // 没有指向时按幂等处理，恢复系统默认不该因为"本来就没设过"而报错
             if (index >= 0) preferreds.splice(index, 1);
             return send(res, 204, null);
@@ -1634,9 +2402,9 @@ const server = http.createServer(async (req, res) => {
             const user = internalUser(req), body = await readBody(req),
                 row = findLayout(body.layoutCode);
 
-            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
-            if (!row) return problem(res, 404, '布局不存在或已被删除。');
-            if (row.scopeType !== 'P') return problem(res, 403, '仅管理员方案可设为全局默认。');
+            if (!isLayoutAdmin(user)) return failBiz(res, '仅布局管理员可设置全局默认布局。');
+            if (!row) return failBiz(res, '布局不存在或已被删除。');
+            if (row.scopeType !== 'P') return failBiz(res, '仅管理员方案可设为全局默认。');
 
             layouts.forEach((x) => {
                 if (inScope(x, scopeOf(row))) x.isPublicDefault = x === row;
@@ -1646,8 +2414,8 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/grid-layouts/public-default' && req.method === 'DELETE') {
             const user = internalUser(req), scope = scopeOf(query);
 
-            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可设置全局默认布局。');
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
+            if (!isLayoutAdmin(user)) return failBiz(res, '仅布局管理员可设置全局默认布局。');
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
             layouts.forEach((x) => {
                 if (inScope(x, scope)) x.isPublicDefault = false;
             });
@@ -1656,8 +2424,8 @@ const server = http.createServer(async (req, res) => {
         // 列权限：以 Core 角色为权限组，'*' 是全局那一层；只存禁止项也能表达，但矩阵整存更简单
         if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'GET') {
             const scope = scopeOf(query);
-            if (!scope.menuCode || !scope.gridKey) return problem(res, 400, '菜单编码与表格键不能为空。');
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
+            if (!scope.menuCode || !scope.gridKey) return fail(res, 400, '菜单编码与表格键不能为空。');
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
 
             return send(res, 200, {
                 // Core 只把启用角色交给配置弹窗，"全部"那一层固定排首位
@@ -1669,14 +2437,14 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/grid-layouts/column-perms' && req.method === 'POST') {
             const user = internalUser(req), body = await readBody(req), scope = scopeOf(body);
 
-            if (!isLayoutAdmin(user)) return problem(res, 403, '仅布局管理员可维护列权限。');
-            if (scope.ambiguous) return problem(res, 403, AMBIGUOUS_SCOPE);
-            if (!Array.isArray(body.rows) || body.rows.length === 0) return problem(res, 403, '列权限内容不能为空。');
-            if (body.rows.some((row) => !row.roleId)) return problem(res, 400, '角色不能为空。');
-            if (body.rows.some((row) => !row.columnId)) return problem(res, 400, '列标识不能为空。');
+            if (!isLayoutAdmin(user)) return failBiz(res, '仅布局管理员可维护列权限。');
+            if (scope.ambiguous) return failBiz(res, AMBIGUOUS_SCOPE);
+            if (!Array.isArray(body.rows) || body.rows.length === 0) return failBiz(res, '列权限内容不能为空。');
+            if (body.rows.some((row) => !row.roleId)) return fail(res, 400, '角色不能为空。');
+            if (body.rows.some((row) => !row.columnId)) return fail(res, 400, '列标识不能为空。');
             // Core 只认启用角色与保留的 '*'，其余判无效
             if (body.rows.some((row) => row.roleId !== '*' && !roles.some((r) => r.id === row.roleId && r.enabled))) {
-                return problem(res, 403, '列权限包含无效角色。');
+                return failBiz(res, '列权限包含无效角色。');
             }
 
             const byRole = {};
@@ -1686,13 +2454,13 @@ const server = http.createServer(async (req, res) => {
             const empty = Object.keys(byRole).find((roleId) => !byRole[roleId].some((row) => row.canView));
             if (empty) {
                 const name = empty === '*' ? '全部' : (roles.find((r) => r.id === empty) || {}).name || empty;
-                return problem(res, 403, `角色「${name}」没有可查看的列，至少需要保留一个。`);
+                return failBiz(res, `角色「${name}」没有可查看的列，至少需要保留一个。`);
             }
             //多角色取交集后仍要至少一列共同可见，否则挂多个角色时整表无列
             const roleIds = Object.keys(byRole);
             const common = byRole[roleIds[0]].filter((row) => row.canView).filter((row) => roleIds.every((roleId) =>
                 byRole[roleId].some((candidate) => candidate.columnId === row.columnId && candidate.canView)));
-            if (common.length === 0) return problem(res, 403, '各角色必须共同保留至少一个可查看的列。');
+            if (common.length === 0) return failBiz(res, '各角色必须共同保留至少一个可查看的列。');
 
             const stored = body.rows.map((row) => ({
                 menuCode: scope.menuCode, gridKey: scope.gridKey, sceneKey: scope.sceneKey,
@@ -1710,35 +2478,35 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, dictTypes.slice().sort((a, b) => a.sort - b.sort));
         }
         if (path === '/admin/system/dicts/items' && req.method === 'GET') {
-            if (!query.typeId) return problem(res, 400, '字典类型不能为空。');
+            if (!query.typeId) return fail(res, 400, '字典类型不能为空。');
             return send(res, 200, dictItems.filter((x) => x.typeId === query.typeId).sort((a, b) => a.sort - b.sort));
         }
         if (path === '/admin/system/dicts/type/save' && req.method === 'POST') {
             const id = upsertDictType(await readBody(req));
-            if (id === 'EMPTY') return problem(res, 400, '字典编码和名称不能为空。');
-            if (id === 'DUP_CODE') return problem(res, 403, '字典编码已存在。');
-            if (!id) return problem(res, 404, '字典不存在。');
+            if (id === 'EMPTY') return fail(res, 400, '字典编码和名称不能为空。');
+            if (id === 'DUP_CODE') return failBiz(res, '字典编码已存在。');
+            if (!id) return failBiz(res, '字典不存在。');
             return send(res, 200, id);
         }
         if (path === '/admin/system/dicts/item/save' && req.method === 'POST') {
             const id = upsertDictItem(await readBody(req));
-            if (id === 'EMPTY') return problem(res, 400, '字典 Key 与值不能为空。');
-            if (id === 'NO_TYPE') return problem(res, 400, '字典不存在。');
-            if (id === 'DUP_KEY') return problem(res, 403, '当前字典中已存在相同 Key。');
-            if (!id) return problem(res, 404, '字典项不存在。');
+            if (id === 'EMPTY') return fail(res, 400, '字典 Key 与值不能为空。');
+            if (id === 'NO_TYPE') return fail(res, 400, '字典不存在。');
+            if (id === 'DUP_KEY') return failBiz(res, '当前字典中已存在相同 Key。');
+            if (!id) return failBiz(res, '字典项不存在。');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/dicts/type/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = dictTypes.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '字典不存在。');
-            if (dictItems.some((x) => x.typeId === id)) return problem(res, 403, '请先删除字典项。');
+            if (index < 0) return failBiz(res, '字典不存在。');
+            if (dictItems.some((x) => x.typeId === id)) return failBiz(res, '请先删除字典项。');
             dictTypes.splice(index, 1);
             return send(res, 204, null);
         }
         if (path.startsWith('/admin/system/dicts/item/') && req.method === 'DELETE') {
             const index = dictItems.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '字典项不存在。');
+            if (index < 0) return failBiz(res, '字典项不存在。');
             dictItems.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1750,21 +2518,21 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/departments/save' && req.method === 'POST') {
             const id = upsertDepartment(await readBody(req));
-            if (id === 'EMPTY') return problem(res, 400, '部门编码和名称不能为空。');
-            if (id === 'NO_ORG') return problem(res, 403, '组织不存在或已禁用。');
-            if (id === 'SELF_PARENT') return problem(res, 403, '部门不能选择自己作为父级。');
-            if (id === 'BAD_PARENT') return problem(res, 403, '父部门必须属于同一组织。');
-            if (id === 'CYCLE') return problem(res, 403, '不能把部门移动到自己的下级部门。');
-            if (id === 'DUP_CODE') return problem(res, 403, '当前组织下部门编码已存在。');
-            if (!id) return problem(res, 404, '当前部门不存在或不属于所选组织。');
+            if (id === 'EMPTY') return fail(res, 400, '部门编码和名称不能为空。');
+            if (id === 'NO_ORG') return failBiz(res, '组织不存在或已禁用。');
+            if (id === 'SELF_PARENT') return failBiz(res, '部门不能选择自己作为父级。');
+            if (id === 'BAD_PARENT') return failBiz(res, '父部门必须属于同一组织。');
+            if (id === 'CYCLE') return failBiz(res, '不能把部门移动到自己的下级部门。');
+            if (id === 'DUP_CODE') return failBiz(res, '当前组织下部门编码已存在。');
+            if (!id) return failBiz(res, '当前部门不存在或不属于所选组织。');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/departments/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             const index = departments.findIndex((x) => x.id === id);
-            if (index < 0) return problem(res, 404, '当前部门不存在或不属于所选组织。');
-            if (departments.some((x) => x.parentId === id)) return problem(res, 403, '请先删除子部门。');
-            if (employees.some((x) => x.deptId === id)) return problem(res, 403, '部门下仍有员工，不能删除。');
+            if (index < 0) return failBiz(res, '当前部门不存在或不属于所选组织。');
+            if (departments.some((x) => x.parentId === id)) return failBiz(res, '请先删除子部门。');
+            if (employees.some((x) => x.deptId === id)) return failBiz(res, '部门下仍有员工，不能删除。');
             departments.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1783,18 +2551,18 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/employees/save' && req.method === 'POST') {
             const id = upsertEmployee(await readBody(req));
-            if (id === 'EMPTY') return problem(res, 400, '员工工号与姓名不能为空。');
-            if (id === 'NO_USER') return problem(res, 403, '用户不存在或已禁用。');
-            if (id === 'NO_ORG') return problem(res, 403, '组织不存在或已禁用。');
-            if (id === 'NO_DEPT') return problem(res, 403, '当前部门不存在或不属于所选组织。');
-            if (id === 'DUP_NO') return problem(res, 403, '当前组织下员工工号已存在。');
-            if (id === 'DUP_USER') return problem(res, 403, '该用户在当前组织下已存在员工身份。');
-            if (!id) return problem(res, 404, '员工不存在。');
+            if (id === 'EMPTY') return fail(res, 400, '员工工号与姓名不能为空。');
+            if (id === 'NO_USER') return failBiz(res, '用户不存在或已禁用。');
+            if (id === 'NO_ORG') return failBiz(res, '组织不存在或已禁用。');
+            if (id === 'NO_DEPT') return failBiz(res, '当前部门不存在或不属于所选组织。');
+            if (id === 'DUP_NO') return failBiz(res, '当前组织下员工工号已存在。');
+            if (id === 'DUP_USER') return failBiz(res, '该用户在当前组织下已存在员工身份。');
+            if (!id) return failBiz(res, '员工不存在。');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/employees/') && req.method === 'DELETE') {
             const index = employees.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '员工不存在。');
+            if (index < 0) return failBiz(res, '员工不存在。');
             employees.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1806,14 +2574,14 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/configs/save' && req.method === 'POST') {
             const id = upsertConfig(await readBody(req));
-            if (id === 'EMPTY_KEY') return problem(res, 403, '配置 Key 不能为空。');
-            if (id === 'DUP_KEY') return problem(res, 403, '配置 Key 已存在。');
-            if (!id) return problem(res, 404, '配置不存在。');
+            if (id === 'EMPTY_KEY') return failBiz(res, '配置 Key 不能为空。');
+            if (id === 'DUP_KEY') return failBiz(res, '配置 Key 已存在。');
+            if (!id) return failBiz(res, '配置不存在。');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/configs/') && req.method === 'DELETE') {
             const index = configs.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '配置不存在。');
+            if (index < 0) return failBiz(res, '配置不存在。');
             configs.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1860,16 +2628,16 @@ const server = http.createServer(async (req, res) => {
                 type = (body.type || '').trim(),
                 value = (body.value || '').trim() || null;
 
-            if (!['user', 'ip', 'device'].includes(type)) return problem(res, 403, '不支持的黑名单类型。');
-            if (type === 'user' && !users.some((u) => u.id === body.userId)) return problem(res, 403, '用户不存在。');
-            if (type !== 'user' && !value) return problem(res, 403, '黑名单值不能为空。');
+            if (!['user', 'ip', 'device'].includes(type)) return failBiz(res, '不支持的黑名单类型。');
+            if (type === 'user' && !users.some((u) => u.id === body.userId)) return failBiz(res, '用户不存在。');
+            if (type !== 'user' && !value) return failBiz(res, '黑名单值不能为空。');
             const duplicate = blacklists.some((x) => x.id !== body.id && x.type === type
                 && (type === 'user' ? x.userId === body.userId : x.value === value));
-            if (duplicate) return problem(res, 403, '相同黑名单记录已存在。');
+            if (duplicate) return failBiz(res, '相同黑名单记录已存在。');
 
             if (body.id) {
                 const found = blacklists.find((x) => x.id === body.id);
-                if (!found) return problem(res, 404, '黑名单记录不存在。');
+                if (!found) return failBiz(res, '黑名单记录不存在。');
                 Object.assign(found, {
                     type, userId: type === 'user' ? body.userId : null, value: type === 'user' ? null : value,
                     reason: (body.reason || '').trim() || null, expiresAt: body.expiresAt || null, enabled: body.enabled !== false
@@ -1886,7 +2654,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/system/blacklist/') && req.method === 'DELETE') {
             const index = blacklists.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '黑名单记录不存在。');
+            if (index < 0) return failBiz(res, '黑名单记录不存在。');
             blacklists.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1895,7 +2663,7 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/system/api-actions/save' && req.method === 'POST') {
             const body = await readBody(req),
                 found = apiActions.find((x) => x.id === body.id);
-            if (!found) return problem(res, 403, '接口动作不存在，请重新同步接口。');
+            if (!found) return failBiz(res, '接口动作不存在，请重新同步接口。');
             Object.assign(found, {
                 name: (body.name || '').trim() || found.name,
                 permissionCode: (body.permissionCode || '').trim() || null,
@@ -1920,16 +2688,16 @@ const server = http.createServer(async (req, res) => {
                 resourceKey = (body.resourceKey || '').trim(),
                 value = (body.value || '').trim();
 
-            if (!resourceKey || !value) return problem(res, 403, '资源 Key 和文本不能为空。');
-            if (!body.systemCode) return problem(res, 403, 'systemCode 不能为空。');
-            if (!body.language) return problem(res, 403, 'language 不能为空。');
+            if (!resourceKey || !value) return failBiz(res, '资源 Key 和文本不能为空。');
+            if (!body.systemCode) return failBiz(res, 'systemCode 不能为空。');
+            if (!body.language) return failBiz(res, 'language 不能为空。');
             if (i18nResources.some((x) => x.id !== body.id && x.systemCode === body.systemCode
                 && x.language === body.language && x.resourceKey === resourceKey)) {
-                return problem(res, 403, '相同系统、语言和 Key 的资源已存在。');
+                return failBiz(res, '相同系统、语言和 Key 的资源已存在。');
             }
             if (body.id) {
                 const found = i18nResources.find((x) => x.id === body.id);
-                if (!found) return problem(res, 404, '资源不存在。');
+                if (!found) return failBiz(res, '资源不存在。');
                 Object.assign(found, {
                     systemCode: body.systemCode, resourceKey, language: body.language, value,
                     updatedAt: new Date().toISOString()
@@ -1945,7 +2713,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/system/i18n/') && req.method === 'DELETE') {
             const index = i18nResources.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '资源不存在。');
+            if (index < 0) return failBiz(res, '资源不存在。');
             i18nResources.splice(index, 1);
             return send(res, 204, null);
         }
@@ -1974,14 +2742,14 @@ const server = http.createServer(async (req, res) => {
                 name = (body.name || '').trim(),
                 jobClass = (body.jobClass || '').trim();
 
-            if (!code || !name || !jobClass) return problem(res, 403, '任务编码、名称、运行类不能为空。');
-            if (!isCronValid(body.cron)) return problem(res, 403, 'Cron 表达式无效。');
-            if (!jobClasses.includes(jobClass)) return problem(res, 403, '运行类不存在或未继承 ScheduledJobBase。');
-            if (jobs.some((x) => x.code === code && x.id !== body.id)) return problem(res, 403, '任务编码已存在。');
+            if (!code || !name || !jobClass) return failBiz(res, '任务编码、名称、运行类不能为空。');
+            if (!isCronValid(body.cron)) return failBiz(res, 'Cron 表达式无效。');
+            if (!jobClasses.includes(jobClass)) return failBiz(res, '运行类不存在或未继承 ScheduledJobBase。');
+            if (jobs.some((x) => x.code === code && x.id !== body.id)) return failBiz(res, '任务编码已存在。');
 
             if (body.id) {
                 const found = jobs.find((x) => x.id === body.id);
-                if (!found) return problem(res, 404, '任务不存在。');
+                if (!found) return failBiz(res, '任务不存在。');
                 Object.assign(found, {
                     code, name, jobClass, cron: (body.cron || '').trim(),
                     args: (body.args || '').trim() || null, enabled: body.enabled !== false
@@ -1999,8 +2767,8 @@ const server = http.createServer(async (req, res) => {
         if (/^\/admin\/jobs\/[^/]+\/run$/.test(path) && req.method === 'POST') {
             const id = path.split('/')[3],
                 job = jobs.find((x) => x.id === id);
-            if (!job) return problem(res, 404, '任务不存在。');
-            if (!job.enabled) return problem(res, 400, '任务已停用，不能立即执行。');
+            if (!job) return failBiz(res, '任务不存在。');
+            if (!job.enabled) return fail(res, 400, '任务已停用，不能立即执行。');
             const now = new Date();
             job.lastRunAt = now.toISOString();
             jobLogs.unshift({
@@ -2012,7 +2780,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/jobs/') && req.method === 'DELETE') {
             const index = jobs.findIndex((x) => x.id === path.split('/').pop());
-            if (index < 0) return problem(res, 404, '任务不存在。');
+            if (index < 0) return failBiz(res, '任务不存在。');
             jobs.splice(index, 1);
             return send(res, 204, null);
         }
@@ -2026,8 +2794,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/system/roles/save' && req.method === 'POST') {
             const id = upsertRole(await readBody(req));
-            if (id === 'DUP_CODE') return problem(res, 403, '角色编码已存在。');
-            if (!id) return problem(res, 400, '角色编码与名称为必填项');
+            if (id === 'DUP_CODE') return failBiz(res, '角色编码已存在。');
+            if (!id) return fail(res, 400, '角色编码与名称为必填项');
             return send(res, 200, id);
         }
         if (path.startsWith('/admin/system/roles/') && req.method === 'DELETE') {
@@ -2057,8 +2825,8 @@ const server = http.createServer(async (req, res) => {
                 row = reports.find((x) => x.id === parts[4]);
 
             // HandleReportInput 上有 [Range]，越界先被 ABP 参数校验拦成 400；service 里的同名文案走 403
-            if (body.status !== 1 && body.status !== 2) return problem(res, 403, '不支持的举报处理状态。');
-            if (!row || row.status !== 0) return problem(res, 403, '举报不存在或已处理。');
+            if (body.status !== 1 && body.status !== 2) return failBiz(res, '不支持的举报处理状态。');
+            if (!row || row.status !== 0) return failBiz(res, '举报不存在或已处理。');
             row.status = body.status;
             row.result = body.result && String(body.result).trim() ? String(body.result).trim() : null;
             row.handledBy = user.userId;
@@ -2083,9 +2851,9 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req), title = String(body.title || '').trim(),
                 content = body.content && String(body.content).trim() ? String(body.content).trim() : null;
             // Title 上是 [Required][StringLength(200)]，命中参数校验而不是业务异常，所以是 400
-            if (!title) return problem(res, 400, 'The Title field is required.');
-            if (title.length > 200) return problem(res, 400, 'The field Title must be a string with a maximum length of 200.');
-            if (content && content.length > 500) return problem(res, 400, 'The field Content must be a string with a maximum length of 500.');
+            if (!title) return fail(res, 400, 'The Title field is required.');
+            if (title.length > 200) return fail(res, 400, 'The field Title must be a string with a maximum length of 200.');
+            if (content && content.length > 500) return fail(res, 400, 'The field Content must be a string with a maximum length of 500.');
 
             // Core 口径：指定收件人时只发那一个（且要求启用），不指定就发全部启用用户；无人可发返回 0 而不是报错
             const targets = body.userId
@@ -2122,9 +2890,9 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/members/super' && req.method === 'PUT') {
             const body = await readBody(req), row = members.find((m) => m.userId === body.userId);
-            if (!row) return problem(res, 403, '用户不存在。');
+            if (!row) return failBiz(res, '用户不存在。');
             if (body.expiresAt && new Date(body.expiresAt).getTime() <= Date.now()) {
-                return problem(res, 403, '超级会员到期时间必须晚于当前时间。');
+                return failBiz(res, '超级会员到期时间必须晚于当前时间。');
             }
             row.level = 'super';
             row.superExpiresAt = body.expiresAt || null;
@@ -2142,15 +2910,15 @@ const server = http.createServer(async (req, res) => {
         if (/^\/admin\/members\/[^/]+\/account\/adjust$/.test(path) && req.method === 'POST') {
             const body = await readBody(req), row = members.find((m) => m.userId === path.split('/')[3]);
             const amount = Number(body.amount);
-            if (!row) return problem(res, 403, '用户不存在。');
-            if (body.assetType !== 'BALANCE' && body.assetType !== 'POINTS') return problem(res, 403, '资产类型无效。');
-            if (!amount) return problem(res, 403, '调整金额不能为 0。');
-            if (body.assetType === 'POINTS' && !Number.isInteger(amount)) return problem(res, 403, '积分调整必须为整数。');
+            if (!row) return failBiz(res, '用户不存在。');
+            if (body.assetType !== 'BALANCE' && body.assetType !== 'POINTS') return failBiz(res, '资产类型无效。');
+            if (!amount) return failBiz(res, '调整金额不能为 0。');
+            if (body.assetType === 'POINTS' && !Number.isInteger(amount)) return failBiz(res, '积分调整必须为整数。');
             if (body.assetType === 'BALANCE') {
-                if (amount < 0 && row.balance + amount < 0) return problem(res, 403, '账户余额不足。');
+                if (amount < 0 && row.balance + amount < 0) return failBiz(res, '账户余额不足。');
                 row.balance = Number((row.balance + amount).toFixed(2));
             } else {
-                if (amount < 0 && row.points + amount < 0) return problem(res, 403, '账户积分不足。');
+                if (amount < 0 && row.points + amount < 0) return failBiz(res, '账户积分不足。');
                 row.points += amount;
             }
             return send(res, 200, null);
@@ -2159,9 +2927,9 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req), delta = Number(body.deltaExperience),
                 row = members.find((m) => m.userId === path.split('/')[3]);
             // Core 先判 delta 再判用户，顺序照抄
-            if (!delta) return problem(res, 403, '经验值调整不能为 0。');
-            if (!row) return problem(res, 403, '用户不存在。');
-            if (row.experience + delta < 0) return problem(res, 403, '经验值不足。');
+            if (!delta) return failBiz(res, '经验值调整不能为 0。');
+            if (!row) return failBiz(res, '用户不存在。');
+            if (row.experience + delta < 0) return failBiz(res, '经验值不足。');
             row.experience += delta;
             row.growthLevel = Math.max(1, Math.trunc(row.experience / 100) + 1);
             return send(res, 200, null);
@@ -2183,8 +2951,8 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req), status = Number(body.status),
                 row = blogPosts.find((x) => x.id === path.split('/')[4]);
 
-            if ([0, 1, 2].indexOf(status) === -1) return problem(res, 403, '无效的博客状态。');
-            if (!row) return problem(res, 403, '博客不存在。');
+            if ([0, 1, 2].indexOf(status) === -1) return failBiz(res, '无效的博客状态。');
+            if (!row) return failBiz(res, '博客不存在。');
             // Core 首次发布时补 PublishedAt
             if (status === 1 && !row.publishedAt) row.publishedAt = new Date().toISOString();
             row.status = status;
@@ -2219,8 +2987,8 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/blog/tags/save' && req.method === 'POST') {
             const body = await readBody(req), name = String(body.name || '').trim();
             // Core 用 UserFriendlyException 抛业务校验，ABP 默认映射 403，不是 400
-            if (!name) return problem(res, 403, '标签名称不能为空。');
-            if (blogTags.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '标签名称已存在。');
+            if (!name) return failBiz(res, '标签名称不能为空。');
+            if (blogTags.some((x) => x.name === name && x.id !== body.id)) return failBiz(res, '标签名称已存在。');
 
             // Core 的口径是 id = input.Id ?? New()，给了不存在的 id 也会按该 id 落一行
             const id = body.id || guid();
@@ -2235,7 +3003,7 @@ const server = http.createServer(async (req, res) => {
         if (path.startsWith('/admin/blog/tags/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
             // Core 不校验标签是否存在，只有被引用这一条会失败
-            if (blogPostTags.some((x) => x.tagId === id)) return problem(res, 403, '标签仍被博客使用，不能删除。');
+            if (blogPostTags.some((x) => x.tagId === id)) return failBiz(res, '标签仍被博客使用，不能删除。');
             removeBy(blogTags, 'id', id);
             return send(res, 204, null);
         }
@@ -2247,12 +3015,12 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/forum/boards/save' && req.method === 'POST') {
             const body = await readBody(req),
                 code = String(body.code || '').trim(), name = String(body.name || '').trim();
-            if (!code || !name) return problem(res, 403, '版块编码和名称不能为空。');
-            if (body.id && body.parentId === body.id) return problem(res, 403, '不能选择自己作为父版块。');
-            if (forumBoards.some((x) => x.code === code && x.id !== body.id)) return problem(res, 403, '版块编码已存在。');
-            if (body.parentId && !forumBoards.some((x) => x.id === body.parentId)) return problem(res, 403, '父版块不存在。');
+            if (!code || !name) return failBiz(res, '版块编码和名称不能为空。');
+            if (body.id && body.parentId === body.id) return failBiz(res, '不能选择自己作为父版块。');
+            if (forumBoards.some((x) => x.code === code && x.id !== body.id)) return failBiz(res, '版块编码已存在。');
+            if (body.parentId && !forumBoards.some((x) => x.id === body.parentId)) return failBiz(res, '父版块不存在。');
             if (body.id && body.parentId && isBoardDescendant(body.parentId, body.id)) {
-                return problem(res, 403, '不能把版块移动到自己的子级下面。');
+                return failBiz(res, '不能把版块移动到自己的子级下面。');
             }
 
             const patch = {
@@ -2271,8 +3039,8 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/forum/boards/') && req.method === 'DELETE' && !path.includes('managers')) {
             const id = path.split('/').pop();
-            if (forumBoards.some((x) => x.parentId === id)) return problem(res, 403, '请先删除子版块。');
-            if (forumTopics.some((x) => x.boardId === id)) return problem(res, 403, '版块下已有主题，不能删除。');
+            if (forumBoards.some((x) => x.parentId === id)) return failBiz(res, '请先删除子版块。');
+            if (forumTopics.some((x) => x.boardId === id)) return failBiz(res, '版块下已有主题，不能删除。');
             removeBy(forumBoards, 'id', id);
             // Core 删版块时同事务清掉该版块的版主
             removeBy(forumBoardManagers, 'boardId', id);
@@ -2284,9 +3052,9 @@ const server = http.createServer(async (req, res) => {
         }
         if (path === '/admin/forum/board-managers' && req.method === 'POST') {
             const body = await readBody(req);
-            if (!forumBoards.some((x) => x.id === body.boardId)) return problem(res, 403, '版块不存在。');
+            if (!forumBoards.some((x) => x.id === body.boardId)) return failBiz(res, '版块不存在。');
             const user = users.find((u) => u.id === body.userId);
-            if (!user || user.state !== 1) return problem(res, 403, '用户不存在或已禁用。');
+            if (!user || user.state !== 1) return failBiz(res, '用户不存在或已禁用。');
             // Core 对已存在的绑定直接 return，重复添加不报错
             if (!forumBoardManagers.some((x) => x.boardId === body.boardId && x.userId === body.userId)) {
                 forumBoardManagers.push({
@@ -2316,7 +3084,7 @@ const server = http.createServer(async (req, res) => {
         if (/^\/admin\/forum\/topics\/[^/]+$/.test(path) && req.method === 'PUT') {
             const body = await readBody(req), row = forumTopics.find((x) => x.id === path.split('/')[4]);
 
-            if ([1, 2, 3].indexOf(Number(body.status)) === -1) return problem(res, 403, '主题状态无效。');
+            if ([1, 2, 3].indexOf(Number(body.status)) === -1) return failBiz(res, '主题状态无效。');
             if (row) {
                 row.status = Number(body.status);
                 row.isTop = body.isTop === true;
@@ -2360,14 +3128,14 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/video/categories/save' && req.method === 'POST') {
             const body = await readBody(req), name = String(body.name || '').trim();
 
-            if (!name) return problem(res, 403, '视频分类名称不能为空。');
-            if (name.length > 80) return problem(res, 403, '视频分类名称不能超过 80 个字符。');
-            if (videoCategories.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '视频分类名称已存在。');
+            if (!name) return failBiz(res, '视频分类名称不能为空。');
+            if (name.length > 80) return failBiz(res, '视频分类名称不能超过 80 个字符。');
+            if (videoCategories.some((x) => x.name === name && x.id !== body.id)) return failBiz(res, '视频分类名称已存在。');
 
             // 更新路径要复现 Core 的 affected==0 → "视频分类不存在。"，所以只在确实命中时才更新
             if (body.id) {
                 const row = videoCategories.find((x) => x.id === body.id);
-                if (!row) return problem(res, 403, '视频分类不存在。');
+                if (!row) return failBiz(res, '视频分类不存在。');
                 Object.assign(row, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
                 return send(res, 200, row.id);
             }
@@ -2377,7 +3145,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/video/categories/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
-            if (videos.some((x) => x.categoryId === id)) return problem(res, 403, '视频分类正在使用，不能删除。');
+            if (videos.some((x) => x.categoryId === id)) return failBiz(res, '视频分类正在使用，不能删除。');
             removeBy(videoCategories, 'id', id);
             return send(res, 204, null);
         }
@@ -2403,9 +3171,9 @@ const server = http.createServer(async (req, res) => {
                 status = String(body.status || '').trim().toLowerCase(),
                 row = videos.find((x) => x.id === path.split('/')[4]);
 
-            if (['draft', 'published', 'offline'].indexOf(status) === -1) return problem(res, 403, '视频状态无效。');
+            if (['draft', 'published', 'offline'].indexOf(status) === -1) return failBiz(res, '视频状态无效。');
             // Core 走 Updateable 的 affected 行数判断，改不到就是"视频不存在。"，与 blogs 的不校验存在性不同
-            if (!row) return problem(res, 403, '视频不存在。');
+            if (!row) return failBiz(res, '视频不存在。');
             if (status === 'published' && !row.publishedAt) row.publishedAt = new Date().toISOString();
             row.status = status;
             return send(res, 204, null);
@@ -2445,7 +3213,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (/^\/admin\/video\/comments\/[^/]+\/top$/.test(path) && req.method === 'PUT') {
             const body = await readBody(req), row = videoComments.find((x) => x.id === path.split('/')[4]);
-            if (!row) return problem(res, 403, '评论不存在。');
+            if (!row) return failBiz(res, '评论不存在。');
             row.isTop = body.isTop === true;
             return send(res, 204, null);
         }
@@ -2454,8 +3222,8 @@ const server = http.createServer(async (req, res) => {
                 status = String(body.status || '').trim().toLowerCase(),
                 row = videoComments.find((x) => x.id === path.split('/')[4]);
 
-            if (['normal', 'hidden'].indexOf(status) === -1) return problem(res, 403, '评论状态无效。');
-            if (!row) return problem(res, 403, '评论不存在。');
+            if (['normal', 'hidden'].indexOf(status) === -1) return failBiz(res, '评论状态无效。');
+            if (!row) return failBiz(res, '评论不存在。');
             row.hidden = status === 'hidden';
             return send(res, 204, null);
         }
@@ -2489,7 +3257,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (/^\/admin\/video\/danmaku\/[^/]+\/enabled$/.test(path) && req.method === 'PUT') {
             const body = await readBody(req), row = videoDanmaku.find((x) => x.id === path.split('/')[4]);
-            if (!row) return problem(res, 403, '弹幕不存在。');
+            if (!row) return failBiz(res, '弹幕不存在。');
             row.enabled = body.enabled === true;
             return send(res, 204, null);
         }
@@ -2512,13 +3280,13 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/podcast/categories/save' && req.method === 'POST') {
             const body = await readBody(req), name = String(body.name || '').trim();
 
-            if (!name) return problem(res, 403, '播客分类名称不能为空。');
-            if (name.length > 80) return problem(res, 403, '播客分类名称不能超过 80 个字符。');
-            if (podcastCategories.some((x) => x.name === name && x.id !== body.id)) return problem(res, 403, '播客分类名称已存在。');
+            if (!name) return failBiz(res, '播客分类名称不能为空。');
+            if (name.length > 80) return failBiz(res, '播客分类名称不能超过 80 个字符。');
+            if (podcastCategories.some((x) => x.name === name && x.id !== body.id)) return failBiz(res, '播客分类名称已存在。');
 
             if (body.id) {
                 const row = podcastCategories.find((x) => x.id === body.id);
-                if (!row) return problem(res, 403, '播客分类不存在。');
+                if (!row) return failBiz(res, '播客分类不存在。');
                 Object.assign(row, { name, sort: Number(body.sort || 0), enabled: body.enabled !== false });
                 return send(res, 200, row.id);
             }
@@ -2528,7 +3296,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (path.startsWith('/admin/podcast/categories/') && req.method === 'DELETE') {
             const id = path.split('/').pop();
-            if (podcasts.some((x) => x.categoryId === id)) return problem(res, 403, '播客分类正在使用，不能删除。');
+            if (podcasts.some((x) => x.categoryId === id)) return failBiz(res, '播客分类正在使用，不能删除。');
             removeBy(podcastCategories, 'id', id);
             return send(res, 204, null);
         }
@@ -2554,8 +3322,8 @@ const server = http.createServer(async (req, res) => {
                 status = String(body.status || '').trim().toLowerCase(),
                 row = podcasts.find((x) => x.id === path.split('/')[4]);
 
-            if (['draft', 'published', 'offline'].indexOf(status) === -1) return problem(res, 403, '播客状态无效。');
-            if (!row) return problem(res, 403, '播客不存在。');
+            if (['draft', 'published', 'offline'].indexOf(status) === -1) return failBiz(res, '播客状态无效。');
+            if (!row) return failBiz(res, '播客不存在。');
             if (status === 'published' && !row.publishedAt) row.publishedAt = new Date().toISOString();
             row.status = status;
             return send(res, 204, null);
@@ -2667,7 +3435,7 @@ const server = http.createServer(async (req, res) => {
             const body = await readBody(req);
             const required = ['originalName', 'storedName', 'ftpServerCode', 'ftpPath'];
             if (required.some((key) => !(body[key] || '').trim())) {
-                return problem(res, 403, '物理文件信息不完整。');
+                return failBiz(res, '物理文件信息不完整。');
             }
             const id = guid();
             storageFiles.push({
@@ -2691,7 +3459,7 @@ const server = http.createServer(async (req, res) => {
             const id = path.split('/').pop();
             // Core 先查 FileRelation 再删，关联存在时是 403；删不存在的 id 同样 204
             if (storageRelations.some((x) => x.fileId === id)) {
-                return problem(res, 403, '文件仍有关联业务，不能删除物理记录。');
+                return failBiz(res, '文件仍有关联业务，不能删除物理记录。');
             }
             removeBy(storageFiles, 'id', id);
             return send(res, 204, null);
@@ -2709,11 +3477,11 @@ const server = http.createServer(async (req, res) => {
         if (path === '/admin/storage/relations/attach' && req.method === 'POST') {
             const body = await readBody(req);
             if (!storageFiles.some((x) => x.id === body.fileId)) {
-                return problem(res, 403, '物理文件记录不存在。');
+                return failBiz(res, '物理文件记录不存在。');
             }
             const bizType = (body.bizType || '').trim().toLowerCase();
             if (!bizType) {
-                return problem(res, 403, 'bizType 不能为空。');
+                return failBiz(res, 'bizType 不能为空。');
             }
             const existing = storageRelations.find((x) => x.fileId === body.fileId && x.bizType === bizType &&
                 x.bizId === body.bizId && (x.bizSubId || null) === (body.bizSubId || null));
@@ -2736,9 +3504,1013 @@ const server = http.createServer(async (req, res) => {
             removeBy(storageRelations, 'id', path.split('/').pop());
             return send(res, 204, null);
         }
+
+        // ===== ERP 基础资料：源码 ErpMasterAdminController + ErpMasterAdminService / ErpCatalogAdminService =====
+        // 项目/供应商/客户/分类/物料按 Token 的 OrgId 隔离；单位与币种是全局表。
+        // 校验顺序逐条跟着 Core 走，包括"物料和币种没有删除端点、单位没有启停端点"这类不对称。
+        const erpOrgId = internalUser(req).orgId;
+
+        if (path === '/admin/erp/projects' && req.method === 'GET') {
+            return send(res, 200, page(erpFilter(erpProjects.filter((x) => x.orgId === erpOrgId),
+                query, ['projectNo', 'name'], 'projectNo'), query));
+        }
+        if (path.startsWith('/admin/erp/projects/') && req.method === 'GET') {
+            const row = erpProjects.find((x) => x.orgId === erpOrgId && x.id === path.split('/').pop());
+            // Core 的 SuccessOrNotFound 走 MVC NotFound()，被 UseStatusCodePages 包成固定文案的 404 包络，
+            // 不是 Service 抛的"项目不存在。"（那是写操作时的 403 业务异常）
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, row);
+        }
+        if (path === '/admin/erp/projects/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const projectNo = erpRequired(body, ['projectNo', 'name']) ? erpText(body.projectNo) : null;
+            const id = body.id || guid();
+            const current = body.id ? erpProjects.find((x) => x.orgId === erpOrgId && x.id === id) : null;
+
+            if (!projectNo) return fail(res, 400, '项目编号与项目名称为必填项');
+            if (body.endDate && body.startDate && new Date(body.endDate) < new Date(body.startDate)) {
+                return failBiz(res, '项目结束日期不能早于开始日期。');
+            }
+            if (body.managerUserId && !employees.some((e) => e.orgId === erpOrgId && e.userId === body.managerUserId && e.state === 1)) {
+                return failBiz(res, '项目负责人不在当前组织或已离职。');
+            }
+            if (erpProjects.some((x) => x.orgId === erpOrgId && x.id !== id && x.projectNo === projectNo)) {
+                return failBiz(res, '当前组织下项目编号已存在。');
+            }
+            if (body.id && !current) return failBiz(res, '项目不存在。');
+
+            const fields = {
+                projectNo,
+                name: erpText(body.name),
+                managerUserId: body.managerUserId || null,
+                startDate: body.startDate || null,
+                endDate: body.endDate || null,
+                enabled: !!body.enabled,
+                description: erpText(body.description) || null
+            };
+            if (current) Object.assign(current, fields);
+            else erpProjects.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/projects\/[^/]+\/(enable|disable)$/.test(path) && req.method === 'POST') {
+            const row = erpProjects.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!row) return failBiz(res, '项目不存在。');
+            row.enabled = path.endsWith('/enable');
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/erp/projects/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+
+            if (erpReferencedProjectIds.has(id)) return failBiz(res, '项目已被采购单据引用，请停用。');
+            removeBy(erpProjects, 'id', id);
+            return send(res, 204, null);
+        }
+
+        if (path === '/admin/erp/suppliers' && req.method === 'GET') {
+            return send(res, 200, page(erpFilter(erpSuppliers.filter((x) => x.orgId === erpOrgId),
+                query, ['code', 'name'], 'code'), query));
+        }
+        if (path.startsWith('/admin/erp/suppliers/') && req.method === 'GET') {
+            const row = erpSuppliers.find((x) => x.orgId === erpOrgId && x.id === path.split('/').pop());
+
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, row);
+        }
+        if (path === '/admin/erp/suppliers/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code) : null;
+            const id = body.id || guid();
+            const current = body.id ? erpSuppliers.find((x) => x.orgId === erpOrgId && x.id === id) : null;
+
+            if (!code) return fail(res, 400, '供应商编码与名称为必填项');
+            if (erpSuppliers.some((x) => x.orgId === erpOrgId && x.id !== id && x.code === code)) {
+                return failBiz(res, '当前组织下供应商编码已存在。');
+            }
+            if (body.id && !current) return failBiz(res, '供应商不存在。');
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                shortName: erpText(body.shortName) || null,
+                contactName: erpText(body.contactName) || null,
+                phone: erpText(body.phone) || null,
+                email: erpText(body.email) || null,
+                address: erpText(body.address) || null,
+                taxNo: erpText(body.taxNo) || null,
+                paymentTerms: erpText(body.paymentTerms) || null,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpSuppliers.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/suppliers\/[^/]+\/(enable|disable)$/.test(path) && req.method === 'POST') {
+            const row = erpSuppliers.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!row) return failBiz(res, '供应商不存在。');
+            row.enabled = path.endsWith('/enable');
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/erp/suppliers/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+
+            if (erpReferencedSupplierIds.has(id)) return failBiz(res, '供应商已被采购单据引用，请停用。');
+            removeBy(erpSuppliers, 'id', id);
+            return send(res, 204, null);
+        }
+
+        if (path === '/admin/erp/customers' && req.method === 'GET') {
+            return send(res, 200, page(erpFilter(erpCustomers.filter((x) => x.orgId === erpOrgId),
+                query, ['code', 'name'], 'code'), query));
+        }
+        if (path.startsWith('/admin/erp/customers/') && req.method === 'GET') {
+            const row = erpCustomers.find((x) => x.orgId === erpOrgId && x.id === path.split('/').pop());
+
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, row);
+        }
+        if (path === '/admin/erp/customers/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code) : null;
+            const id = body.id || guid();
+            const current = body.id ? erpCustomers.find((x) => x.orgId === erpOrgId && x.id === id) : null;
+
+            if (!code) return fail(res, 400, '客户编码与名称为必填项');
+            if (erpCustomers.some((x) => x.orgId === erpOrgId && x.id !== id && x.code === code)) {
+                return failBiz(res, '当前组织下客户编码已存在。');
+            }
+            if (body.id && !current) return failBiz(res, '客户不存在。');
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                contactName: erpText(body.contactName) || null,
+                phone: erpText(body.phone) || null,
+                email: erpText(body.email) || null,
+                address: erpText(body.address) || null,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpCustomers.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/customers\/[^/]+\/(enable|disable)$/.test(path) && req.method === 'POST') {
+            const row = erpCustomers.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!row) return failBiz(res, '客户不存在。');
+            row.enabled = path.endsWith('/enable');
+            return send(res, 200, null);
+        }
+        if (path.startsWith('/admin/erp/customers/') && req.method === 'DELETE') {
+            // Core 的 DeleteCustomerAsync 没有前置检查，直接删
+            removeBy(erpCustomers, 'id', path.split('/').pop());
+            return send(res, 204, null);
+        }
+
+        if (path === '/admin/erp/uoms' && req.method === 'GET') {
+            const enabled = query.enabled === undefined || query.enabled === ''
+                ? null : (query.enabled === 'true' || query.enabled === '1');
+
+            return send(res, 200, erpUoms.filter((x) => enabled === null || x.enabled === enabled)
+                .sort((a, b) => a.code.localeCompare(b.code, 'en')));
+        }
+        if (path === '/admin/erp/uoms/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            // Core 的单位编码入库前 ToUpperInvariant
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code).toUpperCase() : null;
+            const id = body.id || guid();
+            const current = body.id ? erpUoms.find((x) => x.id === id) : null;
+
+            if (!code) return fail(res, 400, '单位编码与名称为必填项');
+            // PrecisionDigits 是 [Range(0,4)]，越界在 MVC 绑定阶段就 400，不会进服务；缺省才用 DTO 的 4。
+            // Ext 表单把数字字段提交成字符串，MVC 用的是 JsonSerializerDefaults.Web（AllowReadingFromString），
+            // 所以这里必须先 Number 再判范围，否则桩会比 Core 更严
+            const precisionDigits = Number(body.precisionDigits ?? 4);
+            if (!Number.isInteger(precisionDigits) || precisionDigits < 0 || precisionDigits > 4) {
+                return fail(res, 400, `PrecisionDigits 越界：${body.precisionDigits}`);
+            }
+            if (erpUoms.some((x) => x.id !== id && x.code === code)) return failBiz(res, '单位编码已存在。');
+            if (body.id && !current) return failBiz(res, '单位不存在。');
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                precisionDigits,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpUoms.push({ id, ...fields });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/erp/uoms/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+
+            if (erpMaterials.some((x) => x.baseUomId === id)) {
+                return failBiz(res, '单位已被物料或采购单据引用，请停用。');
+            }
+            removeBy(erpUoms, 'id', id);
+            return send(res, 204, null);
+        }
+
+        if (path === '/admin/erp/currencies' && req.method === 'GET') {
+            const enabled = query.enabled === undefined || query.enabled === ''
+                ? null : (query.enabled === 'true' || query.enabled === '1');
+
+            return send(res, 200, erpCurrencies.filter((x) => enabled === null || x.enabled === enabled)
+                .sort((a, b) => a.code.localeCompare(b.code, 'en')));
+        }
+        if (path === '/admin/erp/currencies/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code).toUpperCase() : null;
+            const id = body.id || guid();
+            const current = body.id ? erpCurrencies.find((x) => x.id === id) : null;
+
+            if (!code) return fail(res, 400, '币种编码与名称为必填项');
+            // Code 上是 [StringLength(3, MinimumLength = 3)]，长度不对先撞 MVC 400；
+            // 服务里的重查只兜住"长度够但含非字母"（Core: code.Any(c => c is < 'A' or > 'Z')）
+            if (code.length !== 3) return fail(res, 400, `币种编码长度不是 3：${body.code}`);
+            if (!/^[A-Z]{3}$/.test(code)) return failBiz(res, '币种编码必须是三个英文字母。');
+            if (erpCurrencies.some((x) => x.id !== id && x.code === code)) return failBiz(res, '币种编码已存在。');
+            if (body.id && !current) return failBiz(res, '币种不存在。');
+
+            // DecimalDigits 同样是 [Range(0,4)]，字符串数字按 MVC 口径先转再判
+            const decimalDigits = Number(body.decimalDigits ?? 2);
+            if (!Number.isInteger(decimalDigits) || decimalDigits < 0 || decimalDigits > 4) {
+                return fail(res, 400, `DecimalDigits 越界：${body.decimalDigits}`);
+            }
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                decimalDigits,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpCurrencies.push({ id, ...fields });
+            return send(res, 200, id);
+        }
+
+        if (path === '/admin/erp/material-categories/tree' && req.method === 'GET') {
+            const enabled = query.enabled === undefined || query.enabled === ''
+                ? null : (query.enabled === 'true' || query.enabled === '1');
+
+            // 路由叫 tree，Core 实际返回带 parentId 的扁平清单，树在前端拼
+            return send(res, 200, erpMaterialCategories
+                .filter((x) => x.orgId === erpOrgId && (enabled === null || x.enabled === enabled))
+                .sort((a, b) => a.sort - b.sort || a.code.localeCompare(b.code, 'en')));
+        }
+        if (path === '/admin/erp/material-categories/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code) : null;
+            const id = body.id || guid();
+            const orgRows = erpMaterialCategories.filter((x) => x.orgId === erpOrgId);
+            const current = body.id ? orgRows.find((x) => x.id === id) : null;
+
+            if (!code) return fail(res, 400, '物料分类编码与名称为必填项');
+            if (body.parentId === id) return failBiz(res, '分类上级不能是自己。');
+            if (orgRows.some((x) => x.id !== id && x.code === code)) return failBiz(res, '当前组织下物料分类编码已存在。');
+            if (body.id && !current) return failBiz(res, '物料分类不存在。');
+
+            // Core 沿 parentId 往上爬，成环或爬到组织外都拒绝
+            let cursor = body.parentId || null;
+            while (cursor) {
+                if (cursor === id) return failBiz(res, '分类上级不能形成循环。');
+                const parent = orgRows.find((x) => x.id === cursor);
+                if (!parent) return failBiz(res, '上级分类不在当前组织中。');
+                cursor = parent.parentId;
+            }
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                parentId: body.parentId || null,
+                sort: Number(body.sort) || 0,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpMaterialCategories.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        if (path.startsWith('/admin/erp/material-categories/') && req.method === 'DELETE') {
+            const id = path.split('/').pop();
+
+            if (erpMaterialCategories.some((x) => x.orgId === erpOrgId && x.parentId === id) ||
+                erpMaterials.some((x) => x.orgId === erpOrgId && x.categoryId === id)) {
+                return failBiz(res, '分类已有子分类或物料，请停用。');
+            }
+            removeBy(erpMaterialCategories, 'id', id);
+            return send(res, 204, null);
+        }
+
+        if (path === '/admin/erp/materials' && req.method === 'GET') {
+            const categoryId = query.categoryId || '';
+            const rows = erpMaterials.filter((x) => x.orgId === erpOrgId &&
+                (!categoryId || x.categoryId === categoryId));
+
+            return send(res, 200, page(erpFilter(rows, query, ['code', 'name'], 'code'), query));
+        }
+        if (path.startsWith('/admin/erp/materials/') && req.method === 'GET') {
+            const row = erpMaterials.find((x) => x.orgId === erpOrgId && x.id === path.split('/').pop());
+
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, row);
+        }
+        if (path === '/admin/erp/materials/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code) : null;
+            const id = body.id || guid();
+            const current = body.id ? erpMaterials.find((x) => x.orgId === erpOrgId && x.id === id) : null;
+            const safetyStock = Number(body.safetyStock || 0);
+
+            if (!code) return fail(res, 400, '物料编码与名称为必填项');
+            if (safetyStock < 0) return failBiz(res, '安全库存不能为负数。');
+            if (!erpUoms.some((x) => x.id === body.baseUomId && x.enabled)) {
+                return failBiz(res, '基础单位不存在或已停用。');
+            }
+            if (body.categoryId && !erpMaterialCategories.some((x) => x.orgId === erpOrgId && x.id === body.categoryId && x.enabled)) {
+                return failBiz(res, '物料分类不在当前组织或已停用。');
+            }
+            if (erpMaterials.some((x) => x.orgId === erpOrgId && x.id !== id && x.code === code)) {
+                return failBiz(res, '当前组织下物料编码已存在。');
+            }
+            if (body.id && !current) return failBiz(res, '物料不存在。');
+            if (current && current.baseUomId !== body.baseUomId && erpReferencedMaterialIds.has(id)) {
+                return failBiz(res, '物料已有采购单据，不能更改基础单位。');
+            }
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                specification: erpText(body.specification) || null,
+                model: erpText(body.model) || null,
+                categoryId: body.categoryId || null,
+                baseUomId: body.baseUomId,
+                stockManaged: !!body.stockManaged,
+                safetyStock,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpMaterials.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/materials\/[^/]+\/(enable|disable)$/.test(path) && req.method === 'POST') {
+            const row = erpMaterials.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!row) return failBiz(res, '物料不存在。');
+            row.enabled = path.endsWith('/enable');
+            return send(res, 200, null);
+        }
+
+        if (path === '/admin/erp/warehouses' && req.method === 'GET') {
+            return send(res, 200,
+                page(erpFilter(erpWarehouses.filter((x) => x.orgId === erpOrgId), query, ['code', 'name'], 'code'), query));
+        }
+        if (path.startsWith('/admin/erp/warehouses/') && req.method === 'GET') {
+            const row = erpWarehouses.find((x) => x.orgId === erpOrgId && x.id === path.split('/').pop());
+
+            // 详情走 SuccessOrNotFound，未命中是 404 包络「资源不存在。」
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, row);
+        }
+        if (path === '/admin/erp/warehouses/save' && req.method === 'POST') {
+            const body = await readBody(req);
+            const code = erpRequired(body, ['code', 'name']) ? erpText(body.code) : null;
+            const id = body.id || guid();
+            const current = body.id ? erpWarehouses.find((x) => x.orgId === erpOrgId && x.id === id) : null;
+
+            if (!code) return fail(res, 400, '仓库编码与名称为必填项');
+            // Core 顺序：负责人在职且属本组织 → 本组织编码唯一 → 待改记录存在
+            if (body.managerUserId && !employees.some((e) => e.orgId === erpOrgId &&
+                    e.userId === body.managerUserId && e.state === 1)) {
+                return failBiz(res, '仓库负责人不在当前组织或已离职。');
+            }
+            if (erpWarehouses.some((x) => x.orgId === erpOrgId && x.id !== id && x.code === code)) {
+                return failBiz(res, '当前组织下仓库编码已存在。');
+            }
+            if (body.id && !current) return failBiz(res, '仓库不存在。');
+
+            const fields = {
+                code,
+                name: erpText(body.name),
+                managerUserId: body.managerUserId || null,
+                address: erpText(body.address) || null,
+                enabled: !!body.enabled
+            };
+            if (current) Object.assign(current, fields);
+            else erpWarehouses.push({ id, orgId: erpOrgId, ...fields });
+            return send(res, 200, id);
+        }
+        // Core 的 DeleteWarehouseAsync 没有任何引用检查，直接删
+        if (path.startsWith('/admin/erp/warehouses/') && req.method === 'DELETE') {
+            removeBy(erpWarehouses, 'id', path.split('/').pop());
+            return send(res, 204, null);
+        }
+
+        // ===== ERP 采购四单：源码 ErpProcurementAdminController + 四个 AdminService + ErpSourceCandidateService =====
+        // 校验顺序与 Core 逐行对齐：先 MVC 的 [Required]/[Range]/[MaxLength]（400「请求参数错误。」），
+        // 再 service 自身的业务校验顺序（403 + failBiz），最后才是事务里的"记录存在/乐观锁"。
+        // 详情未命中走 SuccessOrNotFound 的 404 包络；source-candidates 必须先于详情路由判定（Core 是 {id:guid} 约束）。
+        const erpUserId = internalUser(req).userId;
+
+        if (path === '/admin/erp/purchase-requests/source-candidates' && req.method === 'GET') {
+            return send(res, 200, page(erpRequestSourceCandidates(erpOrgId, query.materialId), query));
+        }
+        if (path === '/admin/erp/quotations/source-candidates' && req.method === 'GET') {
+            return send(res, 200, page(erpQuotationSourceCandidates(erpOrgId, query.materialId, query.supplierId), query));
+        }
+
+        if (path === '/admin/erp/purchase-requests' && req.method === 'GET') {
+            return send(res, 200, page(erpDocListRows(erpPurchaseRequests, erpOrgId, query, 'requestNo'), query));
+        }
+        if (/^\/admin\/erp\/purchase-requests\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpPurchaseRequests.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpPurchaseRequestItems.filter((x) => x.requestId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({
+                    id: x.id, lineNo: x.lineNo, materialId: x.materialId, materialName: x.materialName,
+                    specification: x.specification, uomId: x.uomId, quantity: x.quantity,
+                    requiredDate: x.requiredDate, remark: x.remark
+                }));
+            return send(res, 200, {
+                id: header.id, requestNo: header.requestNo, projectId: header.projectId,
+                applicantUserId: header.applicantUserId, departmentId: header.departmentId,
+                requestDate: header.requestDate, reason: header.reason, status: header.status,
+                revision: header.revision, items
+            });
+        }
+        if (path === '/admin/erp/purchase-requests/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+            const reason = erpText(body.reason);
+
+            if (!reason || reason.length > 1000) return fail(res, 400, '请购原因必填且不超过 1000 字');
+            if (items.length === 0) return fail(res, 400, '请购明细不能为空');
+            if (items.some((x) => !erpInRange(x.quantity, 0.0001, 99999999999999.9999))) return fail(res, 400, '请购数量越界');
+            if (items.some((x) => erpText(x.remark).length > 500)) return fail(res, 400, '请购行备注过长');
+
+            if (items.some((x) => !x.requiredDate)) return failBiz(res, '请购明细必须填写物料、正数数量和需求日期。');
+            if (body.projectId && !erpProjects.some((x) => x.orgId === erpOrgId && x.id === body.projectId && x.enabled)) {
+                return failBiz(res, '项目不在当前组织或已停用。');
+            }
+            if (body.departmentId && !departments.some((x) => x.orgId === erpOrgId && x.id === body.departmentId && x.enabled)) {
+                return failBiz(res, '部门不在当前组织或已停用。');
+            }
+            const materialIds = [...new Set(items.map((x) => x.materialId))];
+            const materials = erpMaterials.filter((x) => x.orgId === erpOrgId && x.enabled && materialIds.includes(x.id));
+
+            if (materials.length !== materialIds.length) return failBiz(res, '请购物料不在当前组织或已停用。');
+
+            const id = body.id || guid();
+            const now = Date.now();
+
+            if (body.id) {
+                if (body.revision === undefined || body.revision === null || body.revision === '') {
+                    return failBiz(res, '修改请购单需要 revision。');
+                }
+                const current = erpPurchaseRequests.find((x) => x.orgId === erpOrgId && x.id === id &&
+                    x.status === 'DRAFT' && x.revision === Number(body.revision));
+
+                if (!current) return failBiz(res, '请购单不存在、已提交或已被其他人修改。');
+                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                    return failBiz(res, '请购单已有下游来源分配，不能改写明细。');
+                }
+                Object.assign(current, {
+                    projectId: body.projectId || null, departmentId: body.departmentId || null,
+                    reason, revision: current.revision + 1
+                });
+                removeBy(erpPurchaseRequestItems, 'requestId', id);
+            } else {
+                erpPurchaseRequests.push({
+                    id, orgId: erpOrgId, requestNo: erpDocNo('PR'), projectId: body.projectId || null,
+                    applicantUserId: erpUserId, departmentId: body.departmentId || null,
+                    requestDate: erpIsoDate(now), reason, status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now)
+                });
+            }
+            items.forEach((item, index) => {
+                const material = materials.find((x) => x.id === item.materialId);
+
+                erpPurchaseRequestItems.push({
+                    id: guid(), requestId: id, lineNo: index + 1, materialId: material.id,
+                    materialName: material.name, specification: material.specification, uomId: material.baseUomId,
+                    quantity: Number(item.quantity), requiredDate: erpIsoDate(new Date(item.requiredDate).getTime()),
+                    remark: erpText(item.remark) || null
+                });
+            });
+            return send(res, 200, id);
+        }
+
+        if (path === '/admin/erp/inquiries' && req.method === 'GET') {
+            return send(res, 200, page(erpDocListRows(erpInquiries, erpOrgId, query, 'inquiryNo', ['title']), query));
+        }
+        // 报价列表只按询价挂载、只过滤单号，Core 不看 Status（ErpQuotationAdminService.GetListAsync）
+        if (/^\/admin\/erp\/inquiries\/[^/]+\/quotations$/.test(path) && req.method === 'GET') {
+            const rows = erpQuotations.filter((x) => x.orgId === erpOrgId && x.inquiryId === path.split('/')[4]);
+            // 报价表只有 supplier_id，按主键联 erp_supplier 取 name 回填（Core 用 LeftJoin）
+            const supplierNameOf = (x) => (erpSuppliers.find((s) => s.orgId === x.orgId && s.id === x.supplierId) || {}).name || null;
+
+            return send(res, 200, page(erpDocListRows(rows, erpOrgId, { keyword: query.keyword }, 'quotationNo', null,
+                (x) => ({ supplierId: x.supplierId || null, supplierName: supplierNameOf(x) })), query));
+        }
+        if (/^\/admin\/erp\/inquiries\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpInquiries.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpInquiryItems.filter((x) => x.inquiryId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({
+                    id: x.id, lineNo: x.lineNo, materialId: x.materialId, uomId: x.uomId, quantity: x.quantity,
+                    requiredDate: x.requiredDate, remark: x.remark,
+                    // Core 这里按 TargetNode 聚合、不看 EffectiveAt，草稿询价的计划来源也回显
+                    requestAllocations: erpRelations
+                        .filter((r) => r.orgId === erpOrgId && r.targetNodeType === 'INQUIRY_ITEM' &&
+                            r.targetNodeId === x.id && r.sourceNodeType === 'PURCHASE_REQUEST_ITEM' && !r.voidedAt)
+                        .map((r) => ({ requestItemId: r.sourceNodeId, quantity: r.relatedQty }))
+                }));
+            return send(res, 200, {
+                id: header.id, inquiryNo: header.inquiryNo, projectId: header.projectId, title: header.title,
+                quoteDeadlineAt: header.quoteDeadlineAt, status: header.status, items
+            });
+        }
+        if (path === '/admin/erp/inquiries/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+            const title = erpText(body.title);
+            const allocsOf = (x) => (Array.isArray(x.requestAllocations) ? x.requestAllocations : []);
+
+            if (!title || title.length > 200) return fail(res, 400, '询价标题必填且不超过 200 字');
+            if (items.length === 0) return fail(res, 400, '询价明细不能为空');
+            if (items.some((x) => !erpInRange(x.quantity, 0.0001, 99999999999999.9999))) return fail(res, 400, '询价数量越界');
+            if (items.some((x) => erpText(x.remark).length > 500)) return fail(res, 400, '询价行备注过长');
+            if (items.some((x) => allocsOf(x).some((a) => !erpInRange(a.quantity, 0.0001, 99999999999999.9999)))) {
+                return fail(res, 400, '询价来源数量越界');
+            }
+
+            if (body.projectId && !erpProjects.some((x) => x.orgId === erpOrgId && x.id === body.projectId && x.enabled)) {
+                return failBiz(res, '项目不在当前组织或已停用。');
+            }
+            const badAlloc = items.some((x) => {
+                const allocs = allocsOf(x);
+
+                return allocs.length > 0 && (allocs.some((a) => !a.requestItemId) ||
+                    allocs.reduce((sum, a) => sum + Number(a.quantity), 0) !== Number(x.quantity) ||
+                    new Set(allocs.map((a) => a.requestItemId)).size !== allocs.length);
+            });
+
+            if (badAlloc) return failBiz(res, '询价来源数量必须等于该行数量，且来源不能重复。');
+            const materialIds = [...new Set(items.map((x) => x.materialId))];
+            const materials = erpMaterials.filter((x) => x.orgId === erpOrgId && x.enabled && materialIds.includes(x.id));
+
+            if (materials.length !== materialIds.length) return failBiz(res, '询价物料不在当前组织或已停用。');
+            const materialMap = {};
+
+            materials.forEach((x) => { materialMap[x.id] = x; });
+            const sourceIds = [...new Set(items.flatMap((x) => allocsOf(x).map((a) => a.requestItemId)))];
+            const sourceItems = erpPurchaseRequestItems.filter((x) => sourceIds.includes(x.id));
+
+            if (sourceItems.length !== sourceIds.length) return failBiz(res, '请购来源明细不存在。');
+            const requestIds = [...new Set(sourceItems.map((x) => x.requestId))];
+            const requests = erpPurchaseRequests.filter((x) => x.orgId === erpOrgId &&
+                x.status === 'APPROVED' && requestIds.includes(x.id));
+
+            if (requests.length !== requestIds.length) return failBiz(res, '请购来源不在当前组织或已失效。');
+            const sourceMap = {}, requestMap = {};
+
+            sourceItems.forEach((x) => { sourceMap[x.id] = x; });
+            requests.forEach((x) => { requestMap[x.id] = x; });
+            for (const item of items) {
+                for (const allocation of allocsOf(item)) {
+                    const source = sourceMap[allocation.requestItemId];
+
+                    if (source.materialId !== item.materialId || source.uomId !== materialMap[item.materialId].baseUomId) {
+                        return failBiz(res, '询价来源物料或单位不一致。');
+                    }
+                }
+            }
+
+            const id = body.id || guid();
+            const now = Date.now();
+            let inquiryNo = erpDocNo('IQ');
+
+            if (body.id) {
+                const header = erpInquiries.find((x) => x.orgId === erpOrgId && x.id === id && x.status === 'DRAFT');
+
+                if (!header) return failBiz(res, '询价单不存在或已发布。');
+                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                    return failBiz(res, '询价单已有下游报价来源，不能改写明细。');
+                }
+                inquiryNo = header.inquiryNo;
+                Object.assign(header, {
+                    projectId: body.projectId || null, title,
+                    quoteDeadlineAt: body.quoteDeadlineAt || null
+                });
+                // 改明细时清掉本单的计划来源边（Core 删 EffectiveAt 为空且未作废的那些）
+                for (let i = erpRelations.length - 1; i >= 0; i--) {
+                    const rel = erpRelations[i];
+
+                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
+                        erpRelations.splice(i, 1);
+                    }
+                }
+                removeBy(erpInquiryItems, 'inquiryId', id);
+            } else {
+                erpInquiries.push({
+                    id, orgId: erpOrgId, inquiryNo, projectId: body.projectId || null, title,
+                    quoteDeadlineAt: body.quoteDeadlineAt || null, status: 'DRAFT', createdAt: erpIsoTime(now)
+                });
+            }
+            const created = items.map((item, index) => {
+                const material = materialMap[item.materialId];
+                const row = {
+                    id: guid(), inquiryId: id, lineNo: index + 1, materialId: material.id,
+                    uomId: material.baseUomId, quantity: Number(item.quantity),
+                    requiredDate: item.requiredDate ? erpIsoDate(new Date(item.requiredDate).getTime()) : null,
+                    remark: erpText(item.remark) || null
+                };
+
+                erpInquiryItems.push(row);
+                return row;
+            });
+
+            created.forEach((row, index) => allocsOf(items[index]).forEach((allocation) => {
+                const source = sourceMap[allocation.requestItemId];
+                const request = requestMap[source.requestId];
+
+                erpLink(erpOrgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
+                    'PURCHASE_REQUEST_ITEM', source, { id, no: inquiryNo, type: 'INQUIRY' },
+                    'INQUIRY_ITEM', row, allocation.quantity, null);
+            }));
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/inquiries\/[^/]+\/publish$/.test(path) && req.method === 'POST') {
+            const id = path.split('/')[4];
+            const inquiry = erpInquiries.find((x) => x.orgId === erpOrgId && x.id === id && x.status === 'DRAFT');
+
+            if (!inquiry) return failBiz(res, '询价单不存在或已发布。');
+            const now = Date.now();
+
+            if (inquiry.quoteDeadlineAt && new Date(inquiry.quoteDeadlineAt).getTime() <= now) {
+                return failBiz(res, '报价截止时间必须晚于当前时间。');
+            }
+            if (!erpInquiryItems.some((x) => x.inquiryId === id)) return failBiz(res, '询价单缺少明细。');
+            const plannedEdges = erpRelations.filter((x) => x.orgId === erpOrgId && x.targetDocumentId === id &&
+                x.sourceDocumentType === 'PURCHASE_REQUEST' && !x.effectiveAt && !x.voidedAt);
+            const requestIds = [...new Set(plannedEdges.map((x) => x.sourceDocumentId))];
+
+            if (requestIds.length > 0) {
+                const approved = erpPurchaseRequests.filter((x) => x.orgId === erpOrgId &&
+                    x.status === 'APPROVED' && requestIds.includes(x.id));
+
+                if (approved.length !== requestIds.length) return failBiz(res, '询价来源请购单必须全部已批准。');
+            }
+            inquiry.status = 'PUBLISHED';
+            inquiry.publishedAt = erpIsoTime(now);
+            plannedEdges.forEach((x) => { x.effectiveAt = erpIsoTime(now); });
+            return send(res, 200, null);
+        }
+
+        if (/^\/admin\/erp\/quotations\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpQuotations.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpQuotationItems.filter((x) => x.quotationId === header.id)
+                .sort((a, b) => String(a.inquiryItemId).localeCompare(String(b.inquiryItemId)))
+                .map((x) => ({
+                    id: x.id, inquiryItemId: x.inquiryItemId, quantity: x.quantity, unitPrice: x.unitPrice,
+                    taxRate: x.taxRate, deliveryDate: x.deliveryDate, remark: x.remark
+                }));
+            return send(res, 200, {
+                id: header.id, quotationNo: header.quotationNo, inquiryId: header.inquiryId,
+                supplierId: header.supplierId, currencyId: header.currencyId, validUntil: header.validUntil,
+                status: header.status, items
+            });
+        }
+        if (path === '/admin/erp/quotations/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0) return fail(res, 400, '报价明细不能为空');
+            if (items.some((x) => !erpInRange(x.quantity, 0.0001, 99999999999999.9999))) return fail(res, 400, '报价数量越界');
+            if (items.some((x) => !erpInRange(x.unitPrice, 0, 9999999999999999.9999))) return fail(res, 400, '报价单价越界');
+            if (items.some((x) => !erpInRange(x.taxRate, 0, 1))) return fail(res, 400, '报价税率越界');
+            if (items.some((x) => erpText(x.remark).length > 500)) return fail(res, 400, '报价行备注过长');
+
+            // Range 之后 service 只剩"询价行重复"这条可达，其余（数量/价格/税率）在 MVC 就拦下了
+            if (new Set(items.map((x) => x.inquiryItemId)).size !== items.length) {
+                return failBiz(res, '报价明细数量、价格、税率或询价行重复不合法。');
+            }
+            const inquiry = erpInquiries.find((x) => x.orgId === erpOrgId && x.id === body.inquiryId &&
+                (x.status === 'DRAFT' || x.status === 'PUBLISHED'));
+
+            if (!inquiry) return failBiz(res, '询价单不存在或已关闭。');
+            if (!erpSuppliers.some((x) => x.orgId === erpOrgId && x.id === body.supplierId && x.enabled)) {
+                return failBiz(res, '供应商不在当前组织或已停用。');
+            }
+            if (!erpCurrencies.some((x) => x.id === body.currencyId && x.enabled)) {
+                return failBiz(res, '币种不存在或已停用。');
+            }
+            const inquiryItems = erpInquiryItems.filter((x) => x.inquiryId === inquiry.id &&
+                items.some((y) => y.inquiryItemId === x.id));
+
+            if (inquiryItems.length !== items.length) return failBiz(res, '报价引用的询价明细不存在。');
+            const inquiryItemMap = {};
+
+            inquiryItems.forEach((x) => { inquiryItemMap[x.id] = x; });
+            if (items.some((x) => Number(x.quantity) > Number(inquiryItemMap[x.inquiryItemId].quantity))) {
+                return failBiz(res, '报价数量不能超过询价数量。');
+            }
+
+            const id = body.id || guid();
+            const now = Date.now();
+            const validUntil = body.validUntil ? erpIsoDate(new Date(body.validUntil).getTime()) : null;
+            let quotationNo = erpDocNo('QT');
+
+            if (body.id) {
+                const header = erpQuotations.find((x) => x.orgId === erpOrgId && x.id === id && x.status === 'DRAFT');
+
+                if (!header) return failBiz(res, '报价单不存在或已提交。');
+                if (header.inquiryId !== body.inquiryId || header.supplierId !== body.supplierId) {
+                    return failBiz(res, '报价单不能更换询价单或供应商。');
+                }
+                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                    return failBiz(res, '报价已被订单引用，不能改写明细。');
+                }
+                quotationNo = header.quotationNo;
+                Object.assign(header, { currencyId: body.currencyId, validUntil });
+                for (let i = erpRelations.length - 1; i >= 0; i--) {
+                    const rel = erpRelations[i];
+
+                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
+                        erpRelations.splice(i, 1);
+                    }
+                }
+                removeBy(erpQuotationItems, 'quotationId', id);
+            } else {
+                if (erpQuotations.some((x) => x.orgId === erpOrgId &&
+                        x.inquiryId === body.inquiryId && x.supplierId === body.supplierId)) {
+                    return failBiz(res, '该供应商对当前询价已有报价单。');
+                }
+                erpQuotations.push({
+                    id, orgId: erpOrgId, quotationNo, inquiryId: body.inquiryId, supplierId: body.supplierId,
+                    currencyId: body.currencyId, validUntil, status: 'DRAFT', createdAt: erpIsoTime(now)
+                });
+            }
+            const created = items.map((x) => {
+                const row = {
+                    id: guid(), quotationId: id, inquiryItemId: x.inquiryItemId, quantity: Number(x.quantity),
+                    unitPrice: Number(x.unitPrice), taxRate: Number(x.taxRate),
+                    deliveryDate: x.deliveryDate ? erpIsoDate(new Date(x.deliveryDate).getTime()) : null,
+                    remark: erpText(x.remark) || null
+                };
+
+                erpQuotationItems.push(row);
+                return row;
+            });
+
+            created.forEach((row) => {
+                erpLink(erpOrgId, { id: inquiry.id, no: inquiry.inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM',
+                    inquiryItemMap[row.inquiryItemId], { id, no: quotationNo, type: 'SUPPLIER_QUOTATION' },
+                    'SUPPLIER_QUOTATION_ITEM', row, row.quantity, null);
+            });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/quotations\/[^/]+\/submit$/.test(path) && req.method === 'POST') {
+            const id = path.split('/')[4];
+            const quotation = erpQuotations.find((x) => x.orgId === erpOrgId && x.id === id && x.status === 'DRAFT');
+
+            if (!quotation) return failBiz(res, '报价单不存在或已提交。');
+            const now = Date.now();
+
+            if (quotation.validUntil && String(quotation.validUntil) < erpIsoDate(now)) {
+                return failBiz(res, '报价有效期已过。');
+            }
+            const published = erpInquiries.some((x) => x.orgId === erpOrgId && x.id === quotation.inquiryId &&
+                x.status === 'PUBLISHED' && (!x.quoteDeadlineAt || new Date(x.quoteDeadlineAt).getTime() >= now));
+
+            if (!published) return failBiz(res, '询价单尚未发布或已关闭。');
+            if (!erpQuotationItems.some((x) => x.quotationId === id)) return failBiz(res, '报价单缺少明细。');
+            quotation.status = 'SUBMITTED';
+            quotation.submittedAt = erpIsoTime(now);
+            erpRelations.filter((x) => x.orgId === erpOrgId && x.targetDocumentId === id &&
+                x.sourceDocumentType === 'INQUIRY' && !x.effectiveAt && !x.voidedAt)
+                .forEach((x) => { x.effectiveAt = erpIsoTime(now); });
+            return send(res, 200, null);
+        }
+
+        if (path === '/admin/erp/purchase-orders' && req.method === 'GET') {
+            return send(res, 200, page(erpDocListRows(erpOrders, erpOrgId, query, 'orderNo', null,
+                (x) => ({ supplierId: x.supplierId || null, supplierName: x.supplierName || null })), query));
+        }
+        if (/^\/admin\/erp\/purchase-orders\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpOrders.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpOrderItems.filter((x) => x.orderId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => {
+                    const sources = erpRelations.filter((r) => r.orgId === erpOrgId &&
+                        r.targetDocumentId === header.id && r.targetNodeId === x.id && !r.voidedAt);
+                    const quotationEdge = sources.find((r) => r.sourceNodeType === 'SUPPLIER_QUOTATION_ITEM');
+
+                    return {
+                        id: x.id, lineNo: x.lineNo, materialId: x.materialId, materialName: x.materialName,
+                        specification: x.specification, uomId: x.uomId, orderedQty: x.orderedQty,
+                        unitPrice: x.unitPrice, taxRate: x.taxRate, expectedDate: x.expectedDate, remark: x.remark,
+                        quotationItemId: quotationEdge ? quotationEdge.sourceNodeId : null,
+                        requestAllocations: sources.filter((r) => r.sourceNodeType === 'PURCHASE_REQUEST_ITEM')
+                            .map((r) => ({ requestItemId: r.sourceNodeId, quantity: r.relatedQty }))
+                    };
+                });
+            return send(res, 200, {
+                id: header.id, orderNo: header.orderNo, projectId: header.projectId, supplierId: header.supplierId,
+                supplierName: header.supplierName, currencyId: header.currencyId, orderDate: header.orderDate,
+                expectedDate: header.expectedDate, directPurchaseReason: header.directPurchaseReason,
+                status: header.status, revision: header.revision, items
+            });
+        }
+        if (path === '/admin/erp/purchase-orders/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+            const directReason = erpText(body.directPurchaseReason);
+            const allocsOf = (x) => (Array.isArray(x.requestAllocations) ? x.requestAllocations : []);
+
+            if (items.length === 0) return fail(res, 400, '订单明细不能为空');
+            if (directReason.length > 1000) return fail(res, 400, '直采原因过长');
+            if (items.some((x) => !erpInRange(x.orderedQty, 0.0001, 99999999999999.9999))) return fail(res, 400, '订单数量越界');
+            if (items.some((x) => !erpInRange(x.unitPrice, 0, 9999999999999999.9999))) return fail(res, 400, '订单单价越界');
+            if (items.some((x) => !erpInRange(x.taxRate, 0, 1))) return fail(res, 400, '订单税率越界');
+            if (items.some((x) => erpText(x.remark).length > 500)) return fail(res, 400, '订单行备注过长');
+            if (items.some((x) => allocsOf(x).some((a) => !erpInRange(a.quantity, 0.0001, 99999999999999.9999)))) {
+                return fail(res, 400, '订单请购来源数量越界');
+            }
+
+            const badAlloc = items.some((x) => {
+                const allocs = allocsOf(x);
+
+                return allocs.length > 0 && (allocs.some((a) => !a.requestItemId) ||
+                    allocs.reduce((sum, a) => sum + Number(a.quantity), 0) !== Number(x.orderedQty) ||
+                    new Set(allocs.map((a) => a.requestItemId)).size !== allocs.length);
+            });
+
+            if (badAlloc) return failBiz(res, '订单请购来源数量必须等于该行数量，且来源不能重复。');
+            if (items.some((x) => allocsOf(x).length === 0) && !directReason) {
+                return failBiz(res, '无请购来源的订单行必须填写直采原因。');
+            }
+            if (body.projectId && !erpProjects.some((x) => x.orgId === erpOrgId && x.id === body.projectId && x.enabled)) {
+                return failBiz(res, '项目不在当前组织或已停用。');
+            }
+            const supplier = erpSuppliers.find((x) => x.orgId === erpOrgId && x.id === body.supplierId && x.enabled);
+
+            if (!supplier) return failBiz(res, '供应商不在当前组织或已停用。');
+            if (!erpCurrencies.some((x) => x.id === body.currencyId && x.enabled)) {
+                return failBiz(res, '币种不存在或已停用。');
+            }
+            const materialIds = [...new Set(items.map((x) => x.materialId))];
+            const materials = erpMaterials.filter((x) => x.orgId === erpOrgId && x.enabled && materialIds.includes(x.id));
+
+            if (materials.length !== materialIds.length) return failBiz(res, '订单物料不在当前组织或已停用。');
+            const materialMap = {};
+
+            materials.forEach((x) => { materialMap[x.id] = x; });
+            const requestItemIds = [...new Set(items.flatMap((x) => allocsOf(x).map((a) => a.requestItemId)))];
+            const requestItems = erpPurchaseRequestItems.filter((x) => requestItemIds.includes(x.id));
+
+            if (requestItems.length !== requestItemIds.length) return failBiz(res, '订单请购来源明细不存在。');
+            const requestIds = [...new Set(requestItems.map((x) => x.requestId))];
+            const requests = erpPurchaseRequests.filter((x) => x.orgId === erpOrgId &&
+                x.status === 'APPROVED' && requestIds.includes(x.id));
+
+            if (requests.length !== requestIds.length) return failBiz(res, '订单请购来源不在当前组织或已失效。');
+            const requestItemMap = {}, requestMap = {};
+
+            requestItems.forEach((x) => { requestItemMap[x.id] = x; });
+            requests.forEach((x) => { requestMap[x.id] = x; });
+            const quotationItemIds = [...new Set(items.filter((x) => x.quotationItemId).map((x) => x.quotationItemId))];
+            const quotationItems = erpQuotationItems.filter((x) => quotationItemIds.includes(x.id));
+
+            if (quotationItems.length !== quotationItemIds.length) return failBiz(res, '报价来源明细不存在。');
+            const quotationIds = [...new Set(quotationItems.map((x) => x.quotationId))];
+            const today = erpIsoDate(Date.now());
+            const quotations = erpQuotations.filter((x) => x.orgId === erpOrgId && quotationIds.includes(x.id) &&
+                x.supplierId === body.supplierId && x.currencyId === body.currencyId && x.status === 'SUBMITTED' &&
+                (!x.validUntil || String(x.validUntil) >= today));
+
+            if (quotations.length !== quotationIds.length) return failBiz(res, '报价来源与供应商或币种不一致。');
+            const quotationMap = {}, quotationItemMap = {};
+
+            quotations.forEach((x) => { quotationMap[x.id] = x; });
+            quotationItems.forEach((x) => { quotationItemMap[x.id] = x; });
+            const inquiryItemIds = [...new Set(quotationItems.map((x) => x.inquiryItemId))];
+            const inquiryItems = erpInquiryItems.filter((x) => inquiryItemIds.includes(x.id));
+
+            if (inquiryItems.length !== inquiryItemIds.length) return failBiz(res, '报价引用的询价明细不存在。');
+            const inquiryItemMap = {};
+
+            inquiryItems.forEach((x) => { inquiryItemMap[x.id] = x; });
+            // 该询价行"允许的请购来源"= 已生效的 询价行←请购行 边，订单的请购分配必须落在里面
+            const inquiryRequestSources = {};
+
+            erpRelations.filter((x) => x.orgId === erpOrgId && x.sourceNodeType === 'PURCHASE_REQUEST_ITEM' &&
+                x.targetNodeType === 'INQUIRY_ITEM' && inquiryItemIds.includes(x.targetNodeId) &&
+                x.effectiveAt && !x.voidedAt).forEach((x) => {
+                (inquiryRequestSources[x.targetNodeId] = inquiryRequestSources[x.targetNodeId] || new Set())
+                    .add(x.sourceNodeId);
+            });
+            for (const line of items) {
+                const material = materialMap[line.materialId];
+
+                for (const allocation of allocsOf(line)) {
+                    const requestItem = requestItemMap[allocation.requestItemId];
+
+                    if (requestItem.materialId !== material.id || requestItem.uomId !== material.baseUomId) {
+                        return failBiz(res, '订单请购来源物料或单位不一致。');
+                    }
+                }
+                if (!line.quotationItemId) continue;
+                const quotationItem = quotationItemMap[line.quotationItemId];
+                const inquiryItem = inquiryItemMap[quotationItem.inquiryItemId];
+
+                if (inquiryItem.materialId !== material.id || inquiryItem.uomId !== material.baseUomId ||
+                    Number(quotationItem.quantity) < Number(line.orderedQty)) {
+                    return failBiz(res, '订单报价来源物料、单位或数量不一致。');
+                }
+                if (quotationMap[quotationItem.quotationId].inquiryId !== inquiryItem.inquiryId) {
+                    return failBiz(res, '报价与询价来源不一致。');
+                }
+                const allowed = inquiryRequestSources[inquiryItem.id];
+
+                if (allowed && (allocsOf(line).length === 0 ||
+                        allocsOf(line).some((a) => !allowed.has(a.requestItemId)))) {
+                    return failBiz(res, '订单请购分配必须来自该报价对应的询价来源。');
+                }
+            }
+
+            const id = body.id || guid();
+            const now = Date.now();
+            const expectedDate = body.expectedDate ? erpIsoDate(new Date(body.expectedDate).getTime()) : null;
+            let orderNo = erpDocNo('PO');
+
+            if (body.id) {
+                if (body.revision === undefined || body.revision === null || body.revision === '') {
+                    return failBiz(res, '修改订单需要 revision。');
+                }
+                const header = erpOrders.find((x) => x.orgId === erpOrgId && x.id === id &&
+                    x.status === 'DRAFT' && x.revision === Number(body.revision));
+
+                if (!header) return failBiz(res, '订单不存在、已提交或已被其他人修改。');
+                orderNo = header.orderNo;
+                Object.assign(header, {
+                    projectId: body.projectId || null, supplierId: supplier.id, supplierName: supplier.name,
+                    currencyId: body.currencyId, expectedDate, directPurchaseReason: directReason || null,
+                    revision: header.revision + 1
+                });
+                for (let i = erpRelations.length - 1; i >= 0; i--) {
+                    const rel = erpRelations[i];
+
+                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
+                        erpRelations.splice(i, 1);
+                    }
+                }
+                removeBy(erpOrderItems, 'orderId', id);
+            } else {
+                erpOrders.push({
+                    id, orgId: erpOrgId, orderNo, projectId: body.projectId || null, supplierId: supplier.id,
+                    supplierName: supplier.name, currencyId: body.currencyId, orderDate: erpIsoDate(now),
+                    expectedDate, directPurchaseReason: directReason || null, status: 'DRAFT',
+                    revision: 0, createdAt: erpIsoTime(now)
+                });
+            }
+            items.forEach((line, index) => {
+                const material = materialMap[line.materialId];
+                const row = {
+                    id: guid(), orderId: id, lineNo: index + 1, materialId: material.id,
+                    materialName: material.name, specification: material.specification, uomId: material.baseUomId,
+                    orderedQty: Number(line.orderedQty), unitPrice: Number(line.unitPrice),
+                    taxRate: Number(line.taxRate),
+                    expectedDate: line.expectedDate ? erpIsoDate(new Date(line.expectedDate).getTime()) : null,
+                    remark: erpText(line.remark) || null
+                };
+
+                erpOrderItems.push(row);
+                allocsOf(line).forEach((allocation) => {
+                    const source = requestItemMap[allocation.requestItemId];
+                    const request = requestMap[source.requestId];
+
+                    erpLink(erpOrgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
+                        'PURCHASE_REQUEST_ITEM', source, { id, no: orderNo, type: 'PURCHASE_ORDER' },
+                        'PURCHASE_ORDER_ITEM', row, allocation.quantity, null);
+                });
+                if (!line.quotationItemId) return;
+                const quotationItem = quotationItemMap[line.quotationItemId];
+                const quotation = quotationMap[quotationItem.quotationId];
+
+                erpLink(erpOrgId, { id: quotation.id, no: quotation.quotationNo, type: 'SUPPLIER_QUOTATION' },
+                    'SUPPLIER_QUOTATION_ITEM', quotationItem, { id, no: orderNo, type: 'PURCHASE_ORDER' },
+                    'PURCHASE_ORDER_ITEM', row, row.orderedQty, null);
+            });
+            return send(res, 200, id);
+        }
     }
 
-    return problem(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);
+    return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);
 });
 
 server.listen(port, () => console.log(`contract stub on http://localhost:${port} (origin ${origin})`));

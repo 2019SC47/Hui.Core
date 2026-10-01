@@ -1,5 +1,56 @@
 # 2026-09-25 认证退出修正
 
+## 2026-10-01 角色页权限目录接线（AdminWeb 侧硬编码清零）
+
+- **接口**：`src/api/system.ts` 新增 `getPermissionCatalogApi()` → `GET /api/v1/admin/system/menus/permission-catalog`，DTO 与 Core `PermissionCatalogDto / PermissionCatalogItemDto` 逐字段对齐（`menuCode` 按 C# `string?` 声明为可空）。
+- **角色页改造**（`src/views/system/role/index.vue`）：删除硬编码的 `commonPermList`（12 条 System 权限码），改为按 `businessSystemName` 分组渲染页面项与其下动作项，勾选值即 `code`，保存仍走现有 `permCodes`，无新增写接口。
+- **目录外权限兜底**：`orphanPermCodes = permCodes - 目录内 code`，单列「目录外权限（保留原值）」分组原样回显，避免菜单/动作调整后历史权限码在保存时被静默丢弃。
+- **失败兜底**：目录接口 403 / 异常时页面顶部告警提示，角色列表与编辑保存不受影响，已选权限全部走目录外分组回显。
+- **口径结论**：admin × `erp.home` 复用 `erp.master.project` 权限码本轮接受现状（权限码相同即授权语义相同），不请求 Core 改动。
+- **验证**：`yarn build` 通过，TypeScript 0 错误，`built in 7.64s`；已核对 Core `MenuController`（`[Route("api/v1/admin/system/menus")]` + `[HttpGet("permission-catalog")]`）。
+
+## 2026-10-01 页面骨架补全与卡片 / 工具类收敛
+
+- **标题区补齐**：全部业务页统一为 `page-header > header-info(h2.page-title + p.page-desc) + header-actions`；`dashboard`、`login` 保持自有布局，`profile` 沿用 `.panel-card`。
+- **遗留裸 `div` 容器迁移**：筛选区 → `<el-card shadow="never" class="search-card">`，表格区 → `<el-card shadow="never" class="table-card">`，页面最外层容器的 `padding / background / border` 删除，避免与 `.app-main` 内边距叠加并消除双层边框。涉及 `content/comment|tag|space|post`、`ops/job`、`social/relation`、`storage/file`、`system/department|employee|role|dict|menu|notification`。
+- **卡片内标题区集中化**：`index.scss` 新增 `.table-header / .left-actions / .table-title-group(.table-title 15px/600 + .table-desc) / .right-actions`；删除 19 个页面重复或失效的 scoped 块（含历史遗留 `.filter-card / .table-toolbar / .main-title / .sub-title`）。
+- **工具类补全**：页面模板已在用但全局缺失的类补齐为集中定义——`text-xs|sm`、`font-medium|semibold|mono`、`text-gray-400..900`、`text-blue-600|700`、`text-emerald-600`、`truncate`、`mt-/mb-/ml-/mr-*`、`flex / items-center / justify-between / justify-end / gap-2 / p-3 / rounded`。
+- **验证**：`yarn build` 通过，TypeScript 0 错误，`built in 12.01s`；`git status --short -- AdminWeb` 确认改动只落 `AdminWeb/`（58 个文件）。
+- **未完成**：未接真机视觉回归（1024px 视口、暗黑模式）；入口 chunk 约 1.30MB 未分包。
+
+## 2026-09-30 AdminWeb 样式体系统一（设计令牌 / 页面骨架 / 硬编码色值收敛）
+
+- **全局设计令牌**：`index.scss` / `variables.scss` 收敛圆角令牌 `--pems-radius-sm/-/-lg`（4/6/8px）与侧边栏配色令牌；`html.dark` 只覆盖令牌，其余颜色交 Element CSS 变量。
+- **页面骨架全局化**：`.app-main` 下新增 `.page-header / .header-info / .header-actions / .page-title（20px/600）/ .page-desc / .page-subtitle`，各页面不再重复写同名 scoped 样式。
+- **主框架统一**：`Sidebar / Header / Tabs / Breadcrumb` 全部改走令牌；`Header` 合并重复 `.user-name`；`Tabs` 标签高度收边、字号改 13px、悬停底色改 `--el-fill-color-darker`。
+- **硬编码色值收敛**：全站中性色改 Element CSS 变量（覆盖内容/社交/存储/运维/个人中心等 16 页），语义色改 `--el-color-danger/success/warning/primary`；视图与组件内 `border-radius` 字面量全部改令牌（6px 38 处、4px 30 处、8px 1 处）。
+- **骨架去重**：12 个业务页重复的 `.page-header / .page-title / .page-desc` scoped 块删除，`erp/partner`、`workflow/designer` 的自带 `.page-header` 规则删除，净删约 290 行重复样式。
+- **有意保留**：`src/utils/theme.ts`、`src/stores/app.ts` 的主题预设色（唯一来源），登录页与流程设计器的独立品牌/画布配色，数据驱动的行内色值。
+- **验证**：`yarn build`（`vue-tsc -b && vite build`）通过，TypeScript 0 错误，退出码 0，2138 modules；`src/views`、`src/components` 内 `border-radius` 字面量与 `.page-header/.page-title` scoped 选择器残留均为 0。
+- **未完成**：角色页权限目录仍硬编码（等 Core `permission-catalog`）；`search-card + table-card` 结构约 22 页本身无页面标题区，与统一后的骨架不一致，方向待定；未接真机视觉回归，1024px 视口与暗黑模式需人工过一遍。
+
+## 2026-09-30 菜单图标种子修正与组织免密切换接口（Core 侧）
+
+- AdminWeb 侧本轮无代码改动。Core 修正了 `sys_menu.icon` 里 22 个在 `common/iconfont` 中不存在的 `iconfont icon-*` 类名（含 `icon-dashboard / icon-setting / icon-cart / icon-community / icon-menu / icon-language / icon-api / icon-rizhi / icon-tongzhi / icon-wenjian / icon-fenlei / icon-shangpin / icon-dingdan / icon-kucun` 等），AdminWeb 菜单图标位不再空白；`SidebarItem.vue` 的 `icon-` 判定与渲染分支保持不变。
+- `sys_business_system.icon` 7 个业务系统图标同样改为现有 glyph，AdminWeb 若后续渲染业务系统入口，直接使用同一字段即可。
+- 新增 `GET /api/v1/admin/system/orgs/mine` 与 `POST /api/v1/admin/system/orgs/switch`（内部账号免密切换组织、重新签发 Token，Host 固定放行，不校验 `system.org`）。AdminWeb 若要替换两步登录里的口令弹窗，可直接接线。
+- `X-Trace-Id` 已在 CORS 中暴露，跨域客户端可在脚本里读取 TraceId。
+
+
+## 2026-09-30 去 Mock 与二维业务系统动态路由链路收口
+
+- **彻底删除 Mock**：删除 `src/api/mock/` 目录与根部 `strip-mock*.cjs`，各 api 模块内部 Mock 分支全部移除；全站 `isMock` / `VITE_USE_MOCK` / `Math.random` / `@/api/mock` 残留为 0。
+- **二维上下文接线**：`systemCode`（客户端技术栈，AdminWeb 固定 `admin`）与 `businessSystemCode`（业务系统）分离。`src/api/auth.ts` 统一收口 `auth/me`、`menus/business-systems`、`menus/my-business-systems`、`menus/my-tree`、`menus/my-permissions`、`/profile`、`PUT /auth/password`。
+- **新增 `src/stores/workspace.ts`**：业务系统列表与当前业务系统，持久化键 `pems_workspace_current_business_system`，提供 `ensureCurrent` / `setCurrent` / `reset`。
+- **`src/stores/permission.ts` 重写**：`setupRoutes(router, businessCode)` 先反注册旧路由再挂到 `Layout` 壳下，最后补 catchAll → `/404`，刷新与切换业务系统均不残留旧路由。
+- **`src/stores/tabs.ts` 按业务系统分工作区**：切换业务系统时标签页互不污染。
+- **`src/router/guards.ts` 链路重建**：登录校验 → `auth/me` → 业务系统 → 菜单/权限 → 动态路由 → 重新匹配当前地址；无业务系统或解析不出首页跳 `/403`，401 交拦截器处理，异常兜底回登录带 `redirect`。固定路由仅保留 `/login`、`Layout`（仅 `profile`）、`/403`、`/404`。
+- **单一菜单数据源**：`Sidebar` / `SidebarItem` / `Header` / `Breadcrumb` 统一读 `permissionStore.menus` 与 `workspaceStore`。
+- **顶栏业务系统切换器**：可进入业务系统 ≤1 显示只读 Tag，多个显示下拉；切换时按序重建动态路由并关闭全部标签页；登出同时清理 workspace 与标签页。
+- **页面与样式**：`dashboard` 改为真实工作台（当前业务系统 + 可进入页面网格）；`profile` 改接真实资料与改密接口；主框架侧边栏扁平深色、菜单行高 42px、圆角 5px、选中态左侧色条，内容区密度统一。
+- **验证**：`yarn build`（`vue-tsc -b && vite build`）通过，**TypeScript 0 错误**，退出码 0；`src/views/system/*` 16 页均具备 Loading / 空态 / 异常重试。
+- **未完成**：角色页权限目录仍硬编码（等 Core `permission-catalog`）；入口 chunk 约 1.29MB 未分包；视频/播客/弹幕缺后端为空态；真机联调需先执行 `Core/sql/seed/026_adminweb_resources.sql` 与业务系统种子。
+
 ## 2026-09-26 权限缓存
 
 - 首次生成后台动态路由时并行加载菜单树和 `my-permissions`。

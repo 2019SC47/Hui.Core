@@ -12,7 +12,7 @@
     </div>
 
     <!-- 筛选区 -->
-    <div class="filter-section">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="关键字">
           <el-input
@@ -40,10 +40,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格区 -->
-    <div class="table-wrapper">
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -143,7 +143,7 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 抽屉：动态评论管理 -->
     <el-drawer
@@ -202,7 +202,7 @@ import {
   type SpaceCommentItem
 } from '@/api/space'
 
-const defaultAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80'
+import defaultAvatar from '@/assets/default-avatar.svg'
 
 const loading = ref<boolean>(false)
 const tableData = ref<SpacePostItem[]>([])
@@ -293,48 +293,18 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .space-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
-  .filter-section {
+  .search-card {
     margin-bottom: 16px;
-    background-color: #f9fafb;
-    padding: 12px 16px 0;
-    border-radius: 4px;
 
     .filter-form {
-      .el-form-item {
-        margin-bottom: 12px;
+      :deep(.el-form-item) {
+        margin-bottom: 0;
+        margin-right: 16px;
       }
     }
   }
 
-  .table-wrapper {
+  .table-card {
     .compact-table {
       width: 100%;
     }
@@ -355,7 +325,7 @@ onMounted(() => {
       .post-text {
         margin: 0 0 6px;
         font-size: 13px;
-        color: #374151;
+        color: var(--el-text-color-regular);
         line-height: 1.5;
       }
 
@@ -367,8 +337,8 @@ onMounted(() => {
         .thumb-img {
           width: 56px;
           height: 56px;
-          border-radius: 4px;
-          border: 1px solid #e5e7eb;
+          border-radius: var(--pems-radius-sm);
+          border: 1px solid var(--el-border-color-light);
         }
       }
     }

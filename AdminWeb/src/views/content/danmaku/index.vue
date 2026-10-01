@@ -1,7 +1,18 @@
 <template>
   <div class="danmaku-container">
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">弹幕管理</h2>
+        <p class="page-desc">审核、启用或禁用视频弹幕，单条弹幕可定位到视频播放时间点</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="关键词">
           <el-input
@@ -33,21 +44,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
-    <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">
-            <i class="iconfont icon-xiaoxi toolbar-icon" />弹幕管理
-          </span>
-          <span class="sub-title">审核、启用或禁用视频弹幕，单条弹幕可定位到视频播放时间点</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
+    <!-- 表格区 -->
+    <el-card shadow="never" class="table-card">
 
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
         <el-table-column label="弹幕内容" min-width="260">
@@ -117,7 +117,7 @@
           @current-change="handlePageChange"
         />
       </div>
-    </div>
+    </el-card>
   </div>
 </template>
 
@@ -249,45 +249,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.toolbar-icon {
-  color: var(--el-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
 }
 
 .danmaku-cell {

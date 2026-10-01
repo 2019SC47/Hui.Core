@@ -94,8 +94,26 @@ export const useAuthStore = defineStore('auth', {
         this.profile = null;
       }
     },
-    /** Core 暂未提供撤销接口，当前只清理本地凭证 */
+    /** 先撤销服务端 Refresh Token 再清理本地；撤销失败不阻塞登出 */
     async logout() {
+      if (this.refreshToken) {
+        try {
+          await authApi.logout(this.refreshToken);
+        } catch {
+          // 会话已失效或网络异常时以本地清理为准
+        }
+      }
+      this.reset();
+      await saveTokens(null);
+    },
+    /** 吊销所有设备登录态并清本地，跳转登录页由调用方处理 */
+    async logoutAllDevices() {
+      await authApi.logoutAll();
+      this.reset();
+      await saveTokens(null);
+    },
+    /** 服务端会话已被吊销（改密 / logout-all 成功）时只清本地凭证 */
+    async clearLocal() {
       this.reset();
       await saveTokens(null);
     },

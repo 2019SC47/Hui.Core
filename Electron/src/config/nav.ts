@@ -12,6 +12,7 @@ import {
   Headset,
   Reading,
   Search,
+  ShoppingBag,
   User,
 } from '@element-plus/icons-vue';
 
@@ -38,6 +39,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   { name: 'forum', label: '论坛', icon: ChatLineSquare, path: 'forum', component: () => import('@/views/ForumHomeView.vue') },
   { name: 'disk', label: '网盘', icon: FolderOpened, path: 'disk', component: () => import('@/views/DiskView.vue') },
   { name: 'member', label: '会员', icon: Coin, path: 'member', component: () => import('@/views/MemberView.vue') },
+  { name: 'mall', label: '商城', icon: ShoppingBag, path: 'mall', component: () => import('@/views/MallListView.vue') },
   { name: 'notifications', label: '通知', icon: Bell, path: 'notifications', component: () => import('@/views/NotificationView.vue') },
   { name: 'search', label: '搜索', icon: Search, path: 'search', component: () => import('@/views/SearchView.vue') },
 ];

@@ -20,7 +20,7 @@
     </div>
 
     <!-- 角色表格 -->
-    <div class="table-wrapper">
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="roleList"
@@ -92,7 +92,7 @@
           <EmptyState v-else description="暂无角色数据" />
         </template>
       </el-table>
-    </div>
+    </el-card>
 
     <!-- 弹窗：角色信息与权限整体保存 -->
     <el-dialog
@@ -135,17 +135,57 @@
 
         <!-- 权限编码配置 -->
         <el-form-item label="分配权限编码">
-          <div class="perm-selector-box">
+          <div v-loading="catalogLoading" class="perm-selector-box">
+            <el-alert
+              v-if="catalogError"
+              type="warning"
+              :closable="false"
+              show-icon
+              title="权限目录加载失败，下方仅展示角色已选权限"
+              class="perm-alert"
+            />
             <el-checkbox-group v-model="formData.permCodes">
               <div
-                v-for="perm in commonPermList"
-                :key="perm.code"
-                class="perm-checkbox-item"
+                v-for="group in permCatalog"
+                :key="group.businessSystemCode"
+                class="perm-group"
               >
-                <el-checkbox :value="perm.code">
-                  {{ perm.name }} <span class="perm-code">[{{ perm.code }}]</span>
-                </el-checkbox>
+                <div class="perm-group-title">{{ group.businessSystemName }}</div>
+                <div v-for="page in group.items" :key="page.code" class="perm-page">
+                  <el-checkbox :value="page.code" class="perm-checkbox-item">
+                    {{ page.name }} <span class="perm-code">[{{ page.code }}]</span>
+                  </el-checkbox>
+                  <div v-if="page.children.length" class="perm-children">
+                    <el-checkbox
+                      v-for="action in page.children"
+                      :key="action.code"
+                      :value="action.code"
+                      class="perm-checkbox-item"
+                    >
+                      {{ action.name }} <span class="perm-code">[{{ action.code }}]</span>
+                    </el-checkbox>
+                  </div>
+                </div>
               </div>
+
+              <div v-if="orphanPermCodes.length" class="perm-group">
+                <div class="perm-group-title">目录外权限（保留原值）</div>
+                <div class="perm-children">
+                  <el-checkbox
+                    v-for="code in orphanPermCodes"
+                    :key="code"
+                    :value="code"
+                    class="perm-checkbox-item"
+                  >
+                    <span class="perm-code">[{{ code }}]</span>
+                  </el-checkbox>
+                </div>
+              </div>
+
+              <EmptyState
+                v-if="!catalogLoading && !catalogError && permCatalog.length === 0"
+                description="暂无可用权限目录"
+              />
             </el-checkbox-group>
           </div>
         </el-form-item>
@@ -173,7 +213,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -181,9 +221,11 @@ import {
   getFixedRolesApi,
   saveRoleApi,
   deleteRoleApi,
+  getPermissionCatalogApi,
   type RoleItem,
   type FixedRoleItem,
-  type RoleSaveInput
+  type RoleSaveInput,
+  type PermissionCatalogGroup
 } from '@/api/system'
 
 const loading = ref<boolean>(false)
@@ -211,21 +253,40 @@ const formRules: FormRules = {
   name: [{ required: true, message: '请输入角色名称', trigger: 'blur' }]
 }
 
-// 常见功能权限项列表
-const commonPermList = [
-  { code: 'system.user.view', name: '用户查询浏览' },
-  { code: 'system.user.save', name: '用户新增与修改' },
-  { code: 'system.user.delete', name: '用户物理删除' },
-  { code: 'system.org.view', name: '组织架构查询' },
-  { code: 'system.org.save', name: '组织维护保存' },
-  { code: 'system.org.delete', name: '组织删除' },
-  { code: 'system.role.view', name: '角色权限查看' },
-  { code: 'system.role.save', name: '角色权限配置保存' },
-  { code: 'system.role.delete', name: '角色删除' },
-  { code: 'system.dict.view', name: '数据字典浏览' },
-  { code: 'system.dict.save', name: '字典类型及项保存' },
-  { code: 'system.dict.delete', name: '字典项删除' }
-]
+// 权限目录来自菜单/按钮/功能动作的绑定关系，这里只读
+const permCatalog = ref<PermissionCatalogGroup[]>([])
+const catalogLoading = ref<boolean>(false)
+const catalogError = ref<boolean>(false)
+
+const catalogCodes = computed(() => {
+  const codes = new Set<string>()
+  for (const group of permCatalog.value) {
+    for (const page of group.items) {
+      codes.add(page.code)
+      for (const action of page.children) {
+        codes.add(action.code)
+      }
+    }
+  }
+  return codes
+})
+
+// 目录里已下线的历史权限码要原样带回去，避免保存时被静默丢弃
+const orphanPermCodes = computed(() =>
+  formData.permCodes.filter(code => !catalogCodes.value.has(code))
+)
+
+async function loadPermissionCatalog() {
+  catalogLoading.value = true
+  catalogError.value = false
+  try {
+    permCatalog.value = await getPermissionCatalogApi()
+  } catch {
+    catalogError.value = true
+  } finally {
+    catalogLoading.value = false
+  }
+}
 
 function getFixedRoleName(id: string): string {
   const item = fixedRoles.value.find(fr => fr.id === id)
@@ -304,65 +365,57 @@ function handleDelete(row: RoleItem) {
 
 onMounted(() => {
   loadData()
+  loadPermissionCatalog()
 })
 </script>
 
 <style scoped lang="scss">
 .role-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 10px;
-    }
-  }
-
-  .table-wrapper {
+  .table-card {
     .compact-table {
       width: 100%;
     }
   }
 
   .perm-selector-box {
-    max-height: 220px;
+    max-height: 320px;
     overflow-y: auto;
-    border: 1px solid #e5e7eb;
-    border-radius: 4px;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: var(--pems-radius-sm);
     padding: 10px 14px;
-    background: #fafafa;
+    background: var(--el-fill-color-light);
     width: 100%;
 
+    .perm-alert {
+      margin-bottom: 8px;
+    }
+
+    .perm-group {
+      margin-bottom: 10px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    .perm-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--el-text-color-secondary);
+      margin-bottom: 4px;
+    }
+
+    .perm-children {
+      padding-left: 22px;
+    }
+
     .perm-checkbox-item {
-      margin-bottom: 6px;
+      margin-right: 16px;
+      margin-bottom: 0;
 
       .perm-code {
         font-size: 12px;
-        color: #9ca3af;
+        color: var(--el-text-color-placeholder);
         font-family: monospace;
       }
     }

@@ -19,9 +19,9 @@
         :default-active="activeMenu"
         :collapse="appStore.sidebarCollapsed"
         :collapse-transition="false"
-        background-color="#1f2937"
-        text-color="#9ca3af"
-        active-text-color="#ffffff"
+        background-color="var(--pems-sidebar-bg)"
+        text-color="var(--pems-sidebar-text)"
+        active-text-color="var(--pems-sidebar-active-text)"
         router
       >
         <SidebarItem
@@ -56,17 +56,19 @@ const activeMenu = computed(() => {
 
 .sidebar-container {
   width: $sidebar-width;
+  flex: 0 0 $sidebar-width;
   height: 100%;
-  background-color: $sidebar-bg;
+  background-color: var(--pems-sidebar-bg);
   transition: width 0.3s cubic-bezier(0.2, 0, 0, 1);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   user-select: none;
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  border-right: 1px solid var(--pems-sidebar-line);
 
   &.is-collapsed {
     width: $sidebar-collapsed-width;
+    flex-basis: $sidebar-collapsed-width;
 
     .sidebar-logo-container {
       justify-content: center;
@@ -79,28 +81,28 @@ const activeMenu = computed(() => {
     display: flex;
     align-items: center;
     padding: 0 16px;
-    background-color: #182230;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background-color: var(--pems-sidebar-bg);
+    border-bottom: 1px solid var(--pems-sidebar-line);
 
     .logo-box {
-      width: 32px;
-      height: 32px;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      background: var(--el-color-primary);
+      border-radius: var(--pems-radius);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
+      color: var(--el-color-white);
       font-weight: 700;
-      font-size: 18px;
+      font-size: 17px;
       flex-shrink: 0;
     }
 
     .sidebar-title {
-      margin-left: 12px;
-      font-size: 16px;
+      margin-left: 10px;
+      font-size: 15px;
       font-weight: 600;
-      color: #f3f4f6;
+      color: var(--pems-sidebar-title);
       white-space: nowrap;
       letter-spacing: 0.5px;
     }
@@ -108,6 +110,7 @@ const activeMenu = computed(() => {
 
   .sidebar-menu-scroll {
     flex: 1;
+    min-height: 0;
 
     :deep(.el-menu) {
       border-right: none;
@@ -115,23 +118,23 @@ const activeMenu = computed(() => {
 
       .el-menu-item,
       .el-sub-menu__title {
-        height: 50px;
-        line-height: 50px;
-        margin: 4px 8px;
-        border-radius: 6px;
+        height: 40px;
+        line-height: 40px;
+        margin: 2px 8px;
+        border-radius: var(--pems-radius);
         transition: all 0.2s;
 
         &:hover {
-          background-color: rgba(255, 255, 255, 0.08) !important;
-          color: #ffffff !important;
+          background-color: var(--pems-sidebar-hover-bg) !important;
+          color: var(--pems-sidebar-active-text) !important;
         }
       }
 
       .el-menu-item.is-active {
-        background: linear-gradient(90deg, #2563eb, #3b82f6) !important;
-        color: #ffffff !important;
+        background: var(--pems-sidebar-active-bg) !important;
+        color: var(--pems-sidebar-active-text) !important;
         font-weight: 600;
-        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+        box-shadow: inset 3px 0 0 var(--el-color-primary);
       }
     }
   }

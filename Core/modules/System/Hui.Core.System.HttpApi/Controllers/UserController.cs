@@ -1,37 +1,33 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Hui.Core.System.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/system/users")]
-public class UserController(UserService service) : AbpControllerBase
+public class UserController(UserService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<UserDto>> GetListAsync([FromQuery] UserListInput input) => service.GetListAsync(input);
+    public Task<ApiResponse<PageResult<UserDto>>> GetListAsync([FromQuery] UserListInput input) => SuccessAsync(service.GetListAsync(input));
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<UserDetailDto>> GetAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<UserDetailDto>>> GetAsync(Guid id)
     {
         var data = await service.GetAsync(id);
-        return data == null ? NotFound() : Ok(data);
+        return SuccessOrNotFound(data);
     }
 
     [HttpPost("save")]
-    public Task<Guid> SaveAsync(SaveUserInput input) => service.SaveAsync(input);
+    public Task<ApiResponse<Guid>> SaveAsync(SaveUserInput input) => SuccessAsync(service.SaveAsync(input));
 
     [HttpPost("{id:guid}/reset-password")]
-    public Task ResetPasswordAsync(Guid id, ResetUserPasswordInput input) => service.ResetPasswordAsync(id, input);
+    public Task<ApiResponse<object?>> ResetPasswordAsync(Guid id, ResetUserPasswordInput input) => SuccessAsync(service.ResetPasswordAsync(id, input));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id));
 }
 

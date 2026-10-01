@@ -121,8 +121,8 @@ Ext.define('Hui.view.video.Video', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {
@@ -290,8 +290,8 @@ Ext.define('Hui.view.video.Video', {
                 extraParams: { videoId: '' },
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             }
         });
@@ -406,7 +406,7 @@ Ext.define('Hui.view.video.Video', {
             s_store.loadPage(1);
         }
 
-        // 三个写端点都是 Task（204 空 body），成功判据只看状态码
+        // 三个写端点在 Core 是 200 + data:null（不再返回 204），成功只以 Api 的 Promise resolve 为准
         function post(url, method, data, doneText, reload) {
             Hui.util.Api.request({ url: url, method: method, data: data }).then(function () {
                 Ext.toast(doneText);

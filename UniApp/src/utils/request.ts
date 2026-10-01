@@ -1,5 +1,5 @@
 import { API_BASE_URL, API_PATHS, REQUEST_TIMEOUT } from '@/config';
-import { ApiError, type AbpErrorResult, type AuthTokens, type ProblemDetails } from '@/api/types';
+import { ApiError, type AbpErrorResult, type ApiResponse, type AuthTokens, type ProblemDetails } from '@/api/types';
 import { clearSession, getAccessToken, getRefreshToken, isAccessTokenExpired, saveSession } from '@/utils/token';
 import { gotoLogin } from '@/utils/navigate';
 
@@ -24,8 +24,9 @@ function resolveUrl(url: string): string {
 }
 
 function toApiError(statusCode: number, body: unknown, headerTraceId?: string): ApiError {
-  const problem = body as (ProblemDetails & AbpErrorResult) | null;
+  const problem = body as (ProblemDetails & AbpErrorResult & Partial<ApiResponse<unknown>>) | null;
   const message =
+    problem?.msg ||
     problem?.error?.message ||
     problem?.error?.details ||
     problem?.detail ||
@@ -33,7 +34,14 @@ function toApiError(statusCode: number, body: unknown, headerTraceId?: string): 
     `请求失败（HTTP ${statusCode}）`;
   const traceId = headerTraceId || problem?.traceId;
 
-  return new ApiError(statusCode, message, problem?.error?.code, traceId);
+  return new ApiError(statusCode, message, problem?.code ?? problem?.error?.code, traceId);
+}
+
+function unwrapResponse<T>(body: unknown): T {
+  if (body && typeof body === 'object' && 'success' in body && 'code' in body && 'data' in body) {
+    return (body as ApiResponse<T>).data;
+  }
+  return body as T;
 }
 
 function readTraceId(header: Record<string, unknown> | undefined): string | undefined {
@@ -113,7 +121,7 @@ function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Prom
         const traceId = readTraceId(response.header);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
-          resolve(response.data as T);
+          resolve(unwrapResponse<T>(response.data));
           return;
         }
 

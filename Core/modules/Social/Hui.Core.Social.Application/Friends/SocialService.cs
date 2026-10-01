@@ -230,8 +230,10 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
         {
             throw new UserFriendlyException("分组名称不能为空。");
         }
-        if (await db.Queryable<SocialContactGroup>().AnyAsync(x =>
-            x.UserId == userId && x.Name == name && (!input.Id.HasValue || x.Id != input.Id.Value)))
+        if (await db.Queryable<SocialContactGroup>()
+                .Where(x => x.UserId == userId && x.Name == name)
+                .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+                .AnyAsync())
         {
             throw new UserFriendlyException("分组名称已存在。");
         }

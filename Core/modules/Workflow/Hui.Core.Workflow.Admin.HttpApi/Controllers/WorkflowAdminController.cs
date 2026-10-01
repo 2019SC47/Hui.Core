@@ -1,38 +1,41 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Workflow.Admin.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/workflow")]
-public class WorkflowAdminController(WorkflowAdminService service) : AbpControllerBase
+public class WorkflowAdminController(WorkflowAdminService service) : BaseApiController
 {
     [HttpGet("models")]
-    public Task<PageResult<WorkflowModelDto>> GetModelsAsync([FromQuery] WorkflowModelQuery input) => service.GetModelsAsync(input);
+    public Task<ApiResponse<PageResult<WorkflowModelDto>>> GetModelsAsync([FromQuery] WorkflowModelQuery input) =>
+        SuccessAsync(service.GetModelsAsync(input));
 
     [HttpGet("models/{id:guid}")]
-    public async Task<ActionResult<WorkflowModelDto>> GetModelAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<WorkflowModelDto>>> GetModelAsync(Guid id)
     {
         var model = await service.GetModelAsync(id);
-        return model == null ? NotFound() : Ok(model);
+        return SuccessOrNotFound(model);
     }
 
     [HttpPost("models/draft")]
-    public Task<Guid> SaveDraftAsync(SaveWorkflowModelDraftInput input) => service.SaveDraftAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveDraftAsync(SaveWorkflowModelDraftInput input) =>
+        SuccessAsync(service.SaveDraftAsync(input, GetUserId()));
 
     [HttpPost("models/{id:guid}/publish")]
-    public async Task<object> PublishAsync(Guid id) => new { version = await service.PublishAsync(id, GetUserId()) };
+    public async Task<ApiResponse<object>> PublishAsync(Guid id) =>
+        Success<object>(new { version = await service.PublishAsync(id, GetUserId()) });
 
     [HttpGet("instances")]
-    public Task<PageResult<WorkflowInstanceAdminDto>> GetInstancesAsync([FromQuery] WorkflowInstanceAdminQuery input) =>
-        service.GetInstancesAsync(input);
+    public Task<ApiResponse<PageResult<WorkflowInstanceAdminDto>>> GetInstancesAsync([FromQuery] WorkflowInstanceAdminQuery input) =>
+        SuccessAsync(service.GetInstancesAsync(input));
 
     [HttpPost("instances/{id:guid}/terminate")]
-    public Task TerminateAsync(Guid id, TerminateWorkflowInstanceInput input) =>
-        service.TerminateAsync(id, input.Comment, GetUserId());
+    public Task<ApiResponse<object?>> TerminateAsync(Guid id, TerminateWorkflowInstanceInput input) =>
+        SuccessAsync(service.TerminateAsync(id, input.Comment, GetUserId()));
 
     private Guid GetUserId()
     {

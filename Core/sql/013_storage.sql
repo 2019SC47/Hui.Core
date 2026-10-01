@@ -10,6 +10,7 @@ create table file_storage (
     file_hash varchar(128),
     ftp_server_code varchar(64) not null,
     ftp_path varchar(1000) not null,
+    is_public boolean not null default false,
     created_by uuid,
     created_at timestamptz not null
 );

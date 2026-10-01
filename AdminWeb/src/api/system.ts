@@ -280,6 +280,25 @@ export function deleteMenuActionApi(id: string): Promise<void> {
   return del<void>(`/admin/system/menus/actions/${id}`)
 }
 
+export interface PermissionCatalogItem {
+  code: string
+  name: string
+  businessSystemCode: string
+  menuCode: string | null
+  kind: 'page' | 'action'
+  children: PermissionCatalogItem[]
+}
+
+export interface PermissionCatalogGroup {
+  businessSystemCode: string
+  businessSystemName: string
+  items: PermissionCatalogItem[]
+}
+
+export function getPermissionCatalogApi(): Promise<PermissionCatalogGroup[]> {
+  return get<PermissionCatalogGroup[]>('/admin/system/menus/permission-catalog')
+}
+
 // -------------------------------------------------------------
 // 6. API 动作 (/api/v1/admin/system/api-actions)
 // -------------------------------------------------------------

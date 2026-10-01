@@ -1,26 +1,28 @@
 <template>
   <div class="forum-board-container">
-    <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">论坛版块架构与版主治理</span>
-          <el-tag size="small" type="primary" effect="plain">社区分区、版主授权与准入策略</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" :disabled="!boardList.length" @click="handleExport">
-            导出版块
-          </el-button>
-          <GridColumnSetting
-            grid-key="forum-board"
-            :columns="columns"
-            @change="columns = $event"
-          />
-          <el-button type="primary" :icon="Plus" @click="handleCreate">
-            新建版块
-          </el-button>
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">论坛版块架构与版主治理</h2>
+        <p class="page-desc">社区分区、版主授权与准入策略</p>
       </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!boardList.length" @click="handleExport">
+          导出版块
+        </el-button>
+        <GridColumnSetting
+          grid-key="forum-board"
+          :columns="columns"
+          @change="columns = $event"
+        />
+        <el-button type="primary" :icon="Plus" @click="handleCreate">
+          新建版块
+        </el-button>
+        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      </div>
+    </div>
+
+    <el-card shadow="never" class="table-card">
 
       <el-table
         v-loading="loading"
@@ -399,31 +401,6 @@ onMounted(() => {
   gap: 14px;
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .board-name-cell {
       display: flex;
       align-items: center;

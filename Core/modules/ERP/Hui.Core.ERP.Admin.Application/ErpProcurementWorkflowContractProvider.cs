@@ -4,6 +4,8 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
+// 接口名与实现类名不符合 ABP 默认暴露约定，必须显式 ExposeServices，否则编译器拿不到任何 Contract Provider。
+[ExposeServices(typeof(IWorkflowBusinessContractProvider))]
 public sealed class ErpProcurementWorkflowContractProvider : IWorkflowBusinessContractProvider, ITransientDependency
 {
     public bool CanHandle(string bizType) => bizType is "erp.purchase.request" or "erp.purchase.order";

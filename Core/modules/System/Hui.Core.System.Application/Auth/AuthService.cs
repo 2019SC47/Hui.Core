@@ -212,6 +212,33 @@ public sealed class AuthService(
             .Where(x => x.UserId == userId)
             .ExecuteCommandAsync();
 
+    public async Task<AuthMeDto> GetMeAsync(
+        Guid userId,
+        string account,
+        string platform,
+        Guid? employeeId,
+        Guid? orgId,
+        Guid? topDeptId,
+        Guid? deptId)
+    {
+        var userInfo = await db.Queryable<SUserInfo>()
+            .Where(x => x.UserId == userId)
+            .FirstAsync();
+
+        return new AuthMeDto
+        {
+            UserId = userId,
+            Account = account,
+            Name = userInfo?.Nickname ?? userInfo?.Name ?? account,
+            Avatar = userInfo?.Avatar,
+            Platform = platform,
+            EmployeeId = employeeId,
+            OrgId = orgId,
+            TopDeptId = topDeptId,
+            DeptId = deptId
+        };
+    }
+
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordInput input)
     {
         var user = await db.Queryable<SUser>()

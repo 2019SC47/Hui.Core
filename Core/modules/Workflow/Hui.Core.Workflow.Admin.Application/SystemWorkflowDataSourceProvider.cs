@@ -4,6 +4,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Workflow.Admin;
 
+[ExposeServices(typeof(IWorkflowDataSourceProvider))]
 public sealed class SystemWorkflowDataSourceProvider(ISqlSugarClient db) : IWorkflowDataSourceProvider, ITransientDependency
 {
     private static readonly IReadOnlyList<WorkflowDataSourceDefinition> Definitions =

@@ -1,6 +1,22 @@
 @use './variables.scss' as *;
 @use './transition.scss' as *;
 
+/* 设计令牌：主框架与业务页共用的圆角、导航配色唯一来源。
+   暗黑模式或后续换肤只覆盖这里，不在组件里再写死色值。 */
+:root {
+  --pems-radius-sm: 4px;
+  --pems-radius: 6px;
+  --pems-radius-lg: 8px;
+
+  --pems-sidebar-bg: #192638;
+  --pems-sidebar-title: #f3f4f6;
+  --pems-sidebar-text: #a9b6c9;
+  --pems-sidebar-hover-bg: rgba(255, 255, 255, 0.08);
+  --pems-sidebar-active-bg: #2b4262;
+  --pems-sidebar-active-text: #ffffff;
+  --pems-sidebar-line: rgba(255, 255, 255, 0.06);
+}
+
 *,
 *::before,
 *::after {
@@ -16,9 +32,145 @@ body,
   padding: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     'Noto Sans', sans-serif;
-  color: #333333;
-  background-color: #f5f7fa;
+  color: var(--el-text-color-primary);
+  background-color: var(--el-bg-color-page);
   -webkit-font-smoothing: antialiased;
+}
+
+html,
+body {
+  overflow: hidden;
+}
+
+.app-main {
+  /* 业务页统一骨架：标题区 + 说明。
+     各页面不再重复写同名的 scoped 样式，层级按 UI 规范：
+     页面主标题 20px/600，说明 13px 降低对比。 */
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    .header-info {
+      min-width: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+
+      .el-button + .el-button {
+        margin-left: 0;
+      }
+    }
+
+    h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .page-title {
+    margin: 0 0 4px;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .page-desc,
+  .page-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+
+  /* 查询区与主体区共用一张底卡，避免卡片套卡片 */
+  .search-card,
+  .table-card {
+    border-color: var(--el-border-color-light);
+    border-radius: var(--pems-radius-lg);
+  }
+
+  .search-card .el-card__body {
+    padding: 16px 18px 2px;
+  }
+
+  .table-card .el-card__body {
+    padding: 18px;
+  }
+
+  /* 卡片内标题区：列表页与 Tab 面板共用同一套结构 */
+  .table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 16px;
+  }
+
+  .table-header .left-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .table-header .table-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .table-header .table-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .table-header .table-desc {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .table-header .right-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .el-table__header-wrapper th.el-table__cell {
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
+    font-weight: 600;
+  }
+
+  /* 表格表头只留一条分隔线，去掉默认重边框感 */
+  .el-table th.el-table__cell,
+  .el-table td.el-table__cell {
+    border-bottom-color: var(--el-border-color-lighter);
+  }
+
+  /* 长列表在表格内滚动，操作区与分页留在当前视窗。 */
+  .table-card .el-table__body-wrapper {
+    max-height: max(160px, calc(100dvh - 390px));
+    overflow-y: auto;
+  }
 }
 
 /* 优雅的全局滚动条 */
@@ -40,16 +192,13 @@ body,
   background: rgba(0, 0, 0, 0.25);
 }
 
-/* 暗黑模式适配 */
+/* 暗黑模式：底色与文字统一由 Element Plus 变量接管 */
 html.dark {
   color-scheme: dark;
-  color: #cfd3dc;
-  background-color: #141414;
 
-  body, #app {
-    background-color: #141414;
-    color: #cfd3dc;
-  }
+  --pems-sidebar-bg: #16181d;
+  --pems-sidebar-active-bg: #232a38;
+  --pems-sidebar-line: rgba(255, 255, 255, 0.08);
 
   ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.2);
@@ -58,6 +207,141 @@ html.dark {
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.35);
   }
+}
+
+/* 业务页复用的少量排版工具类。
+   历史上部分页面引用了这批类名但没有统一定义，导致弱化文字、等宽编号等视觉失效。
+   这里统一补齐，颜色一律映射 Element Plus 主题变量以兼容暗黑模式，不引入第三方原子 CSS 框架。 */
+.text-xs {
+  font-size: 12px;
+}
+
+.text-sm {
+  font-size: 13px;
+}
+
+.font-medium {
+  font-weight: 500;
+}
+
+.font-semibold {
+  font-weight: 600;
+}
+
+/* 编号、ID、时间戳需要对齐时使用等宽，其余场景保持默认字体 */
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/* 辅助信息降低对比度但不使用过浅灰 */
+.text-gray-400,
+.text-gray-500 {
+  color: var(--el-text-color-secondary);
+}
+
+.text-gray-600,
+.text-gray-700 {
+  color: var(--el-text-color-regular);
+}
+
+.text-gray-800,
+.text-gray-900 {
+  color: var(--el-text-color-primary);
+}
+
+.text-blue-600,
+.text-blue-700 {
+  color: var(--el-color-primary);
+}
+
+.text-emerald-600 {
+  color: var(--el-color-success);
+}
+
+.text-red-500 {
+  color: var(--el-color-danger);
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-0\.5 {
+  margin-top: 2px;
+}
+
+.mt-1 {
+  margin-top: 4px;
+}
+
+.mt-2 {
+  margin-top: 8px;
+}
+
+.mt-3 {
+  margin-top: 12px;
+}
+
+.mt-4 {
+  margin-top: 16px;
+}
+
+.mb-1 {
+  margin-bottom: 4px;
+}
+
+.mb-2 {
+  margin-bottom: 8px;
+}
+
+.mb-4 {
+  margin-bottom: 16px;
+}
+
+.ml-1 {
+  margin-left: 4px;
+}
+
+.ml-2 {
+  margin-left: 8px;
+}
+
+.mr-1 {
+  margin-right: 4px;
+}
+
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.justify-end {
+  justify-content: flex-end;
+}
+
+.gap-2 {
+  gap: 8px;
+}
+
+.p-3 {
+  padding: 12px;
+}
+
+.rounded {
+  border-radius: var(--pems-radius);
+}
+
+.bg-gray-50 {
+  background-color: var(--el-fill-color-light);
 }
 
 /* 统一业务图标源 common/iconfont */
@@ -73,7 +357,7 @@ html.dark {
 /* 紧凑模式适配 (高信息密度) */
 html.compact-mode {
   --el-font-size-base: 13px;
-  --el-component-size: 28px;
+  --el-component-size: 30px;
   --el-table-header-padding: 6px 0;
   --el-table-row-padding: 6px 0;
 
@@ -84,7 +368,6 @@ html.compact-mode {
   }
 
   .el-button--small {
-    padding: 5px 9px;
+    padding: 5px 10px;
   }
 }
-

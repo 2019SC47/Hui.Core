@@ -1,42 +1,42 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Workflow.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/workflow")]
-public class WorkflowController(WorkflowService service) : AbpControllerBase
+public class WorkflowController(WorkflowService service) : BaseApiController
 {
     [HttpPost("instances/start")]
-    public Task<Guid> StartAsync(StartWorkflowInput input) => service.StartAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> StartAsync(StartWorkflowInput input) =>
+        SuccessAsync(service.StartAsync(input, GetUserId()));
 
     [HttpGet("tasks/my-pending")]
-    public Task<PageResult<WorkflowTaskDto>> GetPendingAsync([FromQuery] WorkflowTaskQuery input) =>
-        service.GetPendingAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<WorkflowTaskDto>>> GetPendingAsync([FromQuery] WorkflowTaskQuery input) =>
+        SuccessAsync(service.GetPendingAsync(input, GetUserId()));
 
     [HttpGet("tasks/my-initiated")]
-    public Task<PageResult<WorkflowInstanceDto>> GetInitiatedAsync([FromQuery] WorkflowTaskQuery input) =>
-        service.GetInitiatedAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<WorkflowInstanceDto>>> GetInitiatedAsync([FromQuery] WorkflowTaskQuery input) =>
+        SuccessAsync(service.GetInitiatedAsync(input, GetUserId()));
 
     [HttpGet("tasks/my-completed")]
-    public Task<PageResult<WorkflowTaskDto>> GetCompletedAsync([FromQuery] WorkflowTaskQuery input) =>
-        service.GetCompletedAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<WorkflowTaskDto>>> GetCompletedAsync([FromQuery] WorkflowTaskQuery input) =>
+        SuccessAsync(service.GetCompletedAsync(input, GetUserId()));
 
     [HttpPost("tasks/{id:guid}/approve")]
-    public Task ApproveAsync(Guid id, HandleWorkflowTaskInput input) => service.ApproveAsync(id, input, GetUserId());
+    public Task<ApiResponse<object?>> ApproveAsync(Guid id, HandleWorkflowTaskInput input) =>
+        SuccessAsync(service.ApproveAsync(id, input, GetUserId()));
 
     [HttpPost("tasks/{id:guid}/reject")]
-    public Task RejectAsync(Guid id, HandleWorkflowTaskInput input) => service.RejectAsync(id, input, GetUserId());
+    public Task<ApiResponse<object?>> RejectAsync(Guid id, HandleWorkflowTaskInput input) =>
+        SuccessAsync(service.RejectAsync(id, input, GetUserId()));
 
     [HttpPost("instances/{id:guid}/cancel")]
-    public async Task<IActionResult> CancelAsync(Guid id)
-    {
-        await service.CancelAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CancelAsync(Guid id) =>
+        SuccessAsync(service.CancelAsync(id, GetUserId()));
 
     private Guid GetUserId()
     {

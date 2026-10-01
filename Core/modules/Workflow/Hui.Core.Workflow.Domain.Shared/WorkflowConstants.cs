@@ -12,6 +12,7 @@ public static class WorkflowInstanceStatuses
     public const string Approved = "approved";
     public const string Rejected = "rejected";
     public const string Cancelled = "cancelled";
+    public const string Terminated = "terminated";
 }
 
 public static class WorkflowTaskStatuses

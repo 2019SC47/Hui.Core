@@ -27,12 +27,15 @@ import AppMain from './components/AppMain.vue'
 <style scoped lang="scss">
 .app-wrapper {
   display: flex;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 
   .main-container {
     flex: 1;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     height: 100%;

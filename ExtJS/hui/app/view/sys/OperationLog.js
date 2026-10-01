@@ -148,8 +148,8 @@ Ext.define('Hui.view.sys.OperationLog', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {

@@ -33,7 +33,6 @@ Ext.define('Hui.view.login.LoginController', {
             }
             me._ticket = result.loginTicket;
             me._account = values.account;
-            Hui.util.Session.saveOrgs(result.organizations);
             me.buildOrgRows(result.organizations);
             me.getViewModel().set('orgHint', '选择本次登录的组织：');
             me.lookupReference('loginSteps').setActiveItem(me.lookupReference('orgPanel'));

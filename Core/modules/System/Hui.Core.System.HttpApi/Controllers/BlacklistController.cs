@@ -1,26 +1,22 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Hui.Core.System.Blacklists;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/system/blacklist")]
-public class BlacklistController(BlacklistService service) : AbpControllerBase
+public class BlacklistController(BlacklistService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<BlacklistDto>> GetListAsync([FromQuery] BlacklistQuery input) => service.GetListAsync(input);
+    public Task<ApiResponse<PageResult<BlacklistDto>>> GetListAsync([FromQuery] BlacklistQuery input) => SuccessAsync(service.GetListAsync(input));
 
     [HttpPost("save")]
-    public Task<Guid> SaveAsync(SaveBlacklistInput input) => service.SaveAsync(input);
+    public Task<ApiResponse<Guid>> SaveAsync(SaveBlacklistInput input) => SuccessAsync(service.SaveAsync(input));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id));
 }

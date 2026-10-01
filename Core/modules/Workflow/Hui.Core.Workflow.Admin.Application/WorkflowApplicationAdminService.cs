@@ -90,7 +90,9 @@ public sealed class WorkflowApplicationAdminService(
             throw new UserFriendlyException("Business Bound 应用必须指定 bizType。");
 
         var duplicated = await db.Queryable<WorkflowApplication>()
-            .AnyAsync(x => x.ApplicationCode == applicationCode && (!input.Id.HasValue || x.Id != input.Id.Value));
+            .Where(x => x.ApplicationCode == applicationCode)
+            .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+            .AnyAsync();
         if (duplicated) throw new UserFriendlyException("Workflow Application 编码已存在。");
 
         var now = DateTime.UtcNow;

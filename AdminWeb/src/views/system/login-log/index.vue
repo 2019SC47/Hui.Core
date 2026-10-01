@@ -1,5 +1,23 @@
 <template>
   <div class="login-log-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">登录日志</h2>
+        <p class="page-desc">记录用户端与内部端登录行为，用于安全审计与异常排查</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+          导出数据
+        </el-button>
+        <GridColumnSetting
+          grid-key="system-login-log"
+          :columns="columns"
+          @change="columns = $event"
+        />
+        <el-button :icon="Refresh" circle @click="loadData" />
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
@@ -57,24 +75,6 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">登录日志 (sys_login_log)</span>
-          <span class="sub-title">记录用户端与内部端登录行为，用于安全审计与异常排查</span>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
-            导出数据
-          </el-button>
-          <GridColumnSetting
-            grid-key="system-login-log"
-            :columns="columns"
-            @change="columns = $event"
-          />
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
         <el-table-column
           v-if="isColVisible('createdAt')"
@@ -348,43 +348,13 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-
-      .toolbar-title {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-
-        .main-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-
-        .sub-title {
-          font-size: 12px;
-          color: var(--el-text-color-secondary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .id-code {
       font-family: monospace;
       font-size: 12px;
       color: var(--el-text-color-regular);
       background-color: var(--el-fill-color-light);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
     }
 
     .pagination-wrapper {
@@ -398,7 +368,7 @@ onMounted(() => {
     code {
       background-color: var(--el-fill-color-light);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
       font-family: monospace;
       color: var(--el-color-primary);
     }

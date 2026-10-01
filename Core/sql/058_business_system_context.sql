@@ -12,15 +12,17 @@ create table if not exists sys_business_system (
     constraint uk_sys_business_system_code unique (code)
 );
 
+-- icon 只能使用 common/iconfont/iconfont.css 中真实存在的 class（docs/UI设计规范.md「统一图标源」）；
+-- 业务系统图标为跨客户端共用字段，各端共享同一份 iconfont，不使用客户端专属图标名。
 insert into sys_business_system(id, code, name, icon, description, home_menu_code, sort, enabled, created_at)
 values
-    (md5('aster.business-system.platform')::uuid, 'platform', '平台管理', 'iconfont icon-setting', '账号、组织、权限、配置与平台治理。', 'platform.home', 10, true, now()),
-    (md5('aster.business-system.community')::uuid, 'community', '社区运营', 'iconfont icon-community', '内容、社交、媒体、游戏与会员运营。', 'community.home', 20, true, now()),
-    (md5('aster.business-system.mall')::uuid, 'mall', '会员购', 'iconfont icon-cart', '商品、订单、预售、履约与售后。', 'mall.home', 30, true, now()),
-    (md5('aster.business-system.oa')::uuid, 'oa', 'OA办公', 'iconfont icon-work', '公告、日程、会议与办公审批。', 'oa.home', 40, true, now()),
-    (md5('aster.business-system.erp')::uuid, 'erp', 'ERP', 'iconfont icon-apps', '企业资源、采购、库存、销售、合同与预算。', 'erp.home', 50, true, now()),
-    (md5('aster.business-system.mes')::uuid, 'mes', 'MES', 'iconfont icon-dashboard', '制造执行、工单、设备、质量与生产现场。', 'mes.home', 60, true, now()),
-    (md5('aster.business-system.school')::uuid, 'school', '学校管理', 'iconfont icon-school', '教务、教师、学生、排课、考试与成绩。', 'school.home', 70, true, now())
+    (md5('aster.business-system.platform')::uuid, 'platform', '平台管理', 'iconfont icon-fenzhi', '账号、组织、权限、配置与平台治理。', 'platform.home', 10, true, now()),
+    (md5('aster.business-system.community')::uuid, 'community', '社区运营', 'iconfont icon-xianliaoshequ', '内容、社交、媒体、游戏与会员运营。', 'community.home', 20, true, now()),
+    (md5('aster.business-system.mall')::uuid, 'mall', '会员购', 'iconfont icon-shangcheng', '商品、订单、预售、履约与售后。', 'mall.home', 30, true, now()),
+    (md5('aster.business-system.oa')::uuid, 'oa', 'OA办公', 'iconfont icon-youjian', '公告、日程、会议与办公审批。', 'oa.home', 40, true, now()),
+    (md5('aster.business-system.erp')::uuid, 'erp', 'ERP', 'iconfont icon-zu', '企业资源、采购、库存、销售、合同与预算。', 'erp.home', 50, true, now()),
+    (md5('aster.business-system.mes')::uuid, 'mes', 'MES', 'iconfont icon-renwu', '制造执行、工单、设备、质量与生产现场。', 'mes.home', 60, true, now()),
+    (md5('aster.business-system.school')::uuid, 'school', '学校管理', 'iconfont icon-shizhong', '教务、教师、学生、排课、考试与成绩。', 'school.home', 70, true, now())
 on conflict (code) do update
 set name = excluded.name,
     icon = excluded.icon,

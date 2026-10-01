@@ -196,7 +196,7 @@ import { useAuthStore } from '@/stores/auth'
 const router = useRouter()
 const authStore = useAuthStore()
 
-const defaultAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80'
+import defaultAvatar from '@/assets/default-avatar.svg'
 
 const isEditing = ref(false)
 const savingInfo = ref(false)
@@ -338,15 +338,15 @@ onMounted(() => {
   }
 
   .panel-card {
-    background-color: #ffffff;
-    border-radius: 6px;
-    border: 1px solid #ebeef5;
+    background-color: var(--el-bg-color);
+    border-radius: var(--pems-radius);
+    border: 1px solid var(--el-border-color-light);
     display: flex;
     flex-direction: column;
 
     .panel-header {
       padding: 12px 16px;
-      border-bottom: 1px solid #ebeef5;
+      border-bottom: 1px solid var(--el-border-color-light);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -354,7 +354,7 @@ onMounted(() => {
       .panel-title {
         font-size: 15px;
         font-weight: 600;
-        color: #303133;
+        color: var(--el-text-color-primary);
       }
     }
 
@@ -369,18 +369,18 @@ onMounted(() => {
     gap: 16px;
     padding-bottom: 16px;
     margin-bottom: 16px;
-    border-bottom: 1px solid #f2f3f5;
+    border-bottom: 1px solid var(--el-border-color-lighter);
 
     .avatar-meta {
       .account-name {
         font-size: 16px;
         font-weight: 600;
-        color: #303133;
+        color: var(--el-text-color-primary);
       }
 
       .account-code {
         font-size: 13px;
-        color: #909399;
+        color: var(--el-text-color-secondary);
         margin-top: 4px;
       }
     }
@@ -393,7 +393,7 @@ onMounted(() => {
 
     .empty-tip {
       font-size: 13px;
-      color: #909399;
+      color: var(--el-text-color-secondary);
     }
   }
 
@@ -404,31 +404,31 @@ onMounted(() => {
   .login-session-info {
     margin-top: 24px;
     padding-top: 16px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--el-border-color-light);
 
     .session-title {
       font-size: 14px;
       font-weight: 600;
-      color: #303133;
+      color: var(--el-text-color-primary);
       margin-bottom: 10px;
     }
 
     .session-item {
       font-size: 13px;
-      color: #606266;
+      color: var(--el-text-color-regular);
       margin-bottom: 8px;
       display: flex;
       align-items: center;
       gap: 6px;
 
       .lbl {
-        color: #909399;
+        color: var(--el-text-color-secondary);
       }
 
       code {
-        background-color: #f4f4f5;
+        background-color: var(--el-fill-color-light);
         padding: 2px 6px;
-        border-radius: 4px;
+        border-radius: var(--pems-radius-sm);
         font-family: monospace;
       }
     }

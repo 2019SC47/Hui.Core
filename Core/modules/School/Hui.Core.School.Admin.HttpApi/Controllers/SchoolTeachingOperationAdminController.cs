@@ -1,3 +1,4 @@
+using Hui.Core.HttpApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,59 +7,59 @@ namespace Hui.Core.School.Admin.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/school/teaching-operation")]
-public sealed class SchoolTeachingOperationAdminController(SchoolTeachingOperationAdminService service) : ControllerBase
+public sealed class SchoolTeachingOperationAdminController(SchoolTeachingOperationAdminService service) : BaseApiController
 {
     [HttpGet("sessions")]
-    public Task<Hui.Core.Paging.PageResult<SchoolClassSessionDto>> GetSessionsAsync([FromQuery] SchoolClassSessionQuery input) => service.GetSessionsAsync(input);
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolClassSessionDto>>> GetSessionsAsync([FromQuery] SchoolClassSessionQuery input) => SuccessAsync(service.GetSessionsAsync(input));
 
     [HttpPost("sessions/save")]
-    public Task<Guid> SaveSessionAsync([FromBody] SaveSchoolClassSessionInput input) => service.SaveSessionAsync(input);
+    public Task<ApiResponse<Guid>> SaveSessionAsync([FromBody] SaveSchoolClassSessionInput input) => SuccessAsync(service.SaveSessionAsync(input));
 
     [HttpPost("sessions/generate")]
-    public Task<int> GenerateSessionsAsync([FromBody] GenerateSchoolClassSessionsInput input) => service.GenerateSessionsAsync(input);
+    public Task<ApiResponse<int>> GenerateSessionsAsync([FromBody] GenerateSchoolClassSessionsInput input) => SuccessAsync(service.GenerateSessionsAsync(input));
 
     [HttpDelete("sessions/{id:guid}")]
-    public async Task<IActionResult> DeleteSessionAsync(Guid id) { await service.DeleteSessionAsync(id); return NoContent(); }
+    public Task<ApiResponse<object?>> DeleteSessionAsync(Guid id) => SuccessAsync(service.DeleteSessionAsync(id));
 
     [HttpGet("attendance")]
-    public Task<Hui.Core.Paging.PageResult<SchoolAttendanceDto>> GetAttendanceAsync([FromQuery] SchoolAttendanceQuery input) => service.GetAttendanceAsync(input);
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolAttendanceDto>>> GetAttendanceAsync([FromQuery] SchoolAttendanceQuery input) => SuccessAsync(service.GetAttendanceAsync(input));
 
     [HttpPost("attendance/save")]
-    public async Task<IActionResult> SaveAttendanceAsync([FromBody] SaveSchoolAttendanceInput input) { await service.SaveAttendanceAsync(input); return NoContent(); }
+    public Task<ApiResponse<object?>> SaveAttendanceAsync([FromBody] SaveSchoolAttendanceInput input) => SuccessAsync(service.SaveAttendanceAsync(input));
 
     [HttpGet("leaves")]
-    public Task<Hui.Core.Paging.PageResult<SchoolLeaveDto>> GetLeavesAsync([FromQuery] SchoolLeaveQuery input) => service.GetLeavesAsync(input);
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolLeaveDto>>> GetLeavesAsync([FromQuery] SchoolLeaveQuery input) => SuccessAsync(service.GetLeavesAsync(input));
 
     [HttpPost("leaves")]
-    public Task<Guid> CreateLeaveAsync([FromBody] SaveSchoolLeaveInput input) => service.CreateLeaveAsync(input);
+    public Task<ApiResponse<Guid>> CreateLeaveAsync([FromBody] SaveSchoolLeaveInput input) => SuccessAsync(service.CreateLeaveAsync(input));
 
     [HttpPost("leaves/{id:guid}/review")]
-    public async Task<IActionResult> ReviewLeaveAsync(Guid id, [FromBody] ReviewSchoolLeaveInput input) { await service.ReviewLeaveAsync(id, input); return NoContent(); }
+    public Task<ApiResponse<object?>> ReviewLeaveAsync(Guid id, [FromBody] ReviewSchoolLeaveInput input) => SuccessAsync(service.ReviewLeaveAsync(id, input));
 
     [HttpGet("exams")]
-    public Task<Hui.Core.Paging.PageResult<SchoolExamDto>> GetExamsAsync([FromQuery] SchoolExamQuery input) => service.GetExamsAsync(input);
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolExamDto>>> GetExamsAsync([FromQuery] SchoolExamQuery input) => SuccessAsync(service.GetExamsAsync(input));
 
     [HttpPost("exams/save")]
-    public Task<Guid> SaveExamAsync([FromBody] SaveSchoolExamInput input) => service.SaveExamAsync(input);
+    public Task<ApiResponse<Guid>> SaveExamAsync([FromBody] SaveSchoolExamInput input) => SuccessAsync(service.SaveExamAsync(input));
 
     [HttpPost("exams/score")]
-    public async Task<IActionResult> SaveExamScoreAsync([FromBody] SaveSchoolExamScoreInput input) { await service.SaveExamScoreAsync(input); return NoContent(); }
+    public Task<ApiResponse<object?>> SaveExamScoreAsync([FromBody] SaveSchoolExamScoreInput input) => SuccessAsync(service.SaveExamScoreAsync(input));
 
     [HttpPost("grades/scheme")]
-    public async Task<IActionResult> SaveGradeSchemeAsync([FromBody] SaveSchoolGradeSchemeInput input) { await service.SaveGradeSchemeAsync(input); return NoContent(); }
+    public Task<ApiResponse<object?>> SaveGradeSchemeAsync([FromBody] SaveSchoolGradeSchemeInput input) => SuccessAsync(service.SaveGradeSchemeAsync(input));
 
     [HttpGet("grades")]
-    public Task<Hui.Core.Paging.PageResult<SchoolCourseGradeDto>> GetGradesAsync([FromQuery] SchoolCourseGradeQuery input) => service.GetGradesAsync(input);
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolCourseGradeDto>>> GetGradesAsync([FromQuery] SchoolCourseGradeQuery input) => SuccessAsync(service.GetGradesAsync(input));
 
     [HttpPost("grades/save")]
-    public async Task<IActionResult> SaveGradeAsync([FromBody] SaveSchoolCourseGradeInput input) { await service.SaveGradeAsync(input); return NoContent(); }
+    public Task<ApiResponse<object?>> SaveGradeAsync([FromBody] SaveSchoolCourseGradeInput input) => SuccessAsync(service.SaveGradeAsync(input));
 
     [HttpPost("grades/{teachingClassId:guid}/submit")]
-    public async Task<IActionResult> SubmitGradesAsync(Guid teachingClassId) { await service.SubmitGradesAsync(teachingClassId); return NoContent(); }
+    public Task<ApiResponse<object?>> SubmitGradesAsync(Guid teachingClassId) => SuccessAsync(service.SubmitGradesAsync(teachingClassId));
 
     [HttpPost("grades/{teachingClassId:guid}/publish")]
-    public async Task<IActionResult> PublishGradesAsync(Guid teachingClassId) { await service.PublishGradesAsync(teachingClassId); return NoContent(); }
+    public Task<ApiResponse<object?>> PublishGradesAsync(Guid teachingClassId) => SuccessAsync(service.PublishGradesAsync(teachingClassId));
 
     [HttpPost("grades/correct")]
-    public async Task<IActionResult> CorrectGradeAsync([FromBody] CorrectSchoolCourseGradeInput input) { await service.CorrectGradeAsync(input); return NoContent(); }
+    public Task<ApiResponse<object?>> CorrectGradeAsync([FromBody] CorrectSchoolCourseGradeInput input) => SuccessAsync(service.CorrectGradeAsync(input));
 }

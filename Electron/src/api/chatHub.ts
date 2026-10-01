@@ -7,6 +7,8 @@ import type { ChatMessageDto } from '@/types/chat';
 /** /hubs/chat 单例连接；Token 轮换后重连时由 accessTokenFactory 动态取当前值 */
 let connection: HubConnection | null = null;
 const messageHandlers = new Set<(message: ChatMessageDto) => void>();
+const recalledHandlers = new Set<(message: ChatMessageDto) => void>();
+const sessionChangedHandlers = new Set<(sessionId: string) => void>();
 const reconnectedHandlers = new Set<() => void>();
 
 function buildConnection(): HubConnection {
@@ -19,6 +21,16 @@ function buildConnection(): HubConnection {
   hub.on('MessageCreated', (message: ChatMessageDto) => {
     for (const handler of messageHandlers) {
       handler(message);
+    }
+  });
+  hub.on('MessageRecalled', (message: ChatMessageDto) => {
+    for (const handler of recalledHandlers) {
+      handler(message);
+    }
+  });
+  hub.on('SessionChanged', (sessionId: string) => {
+    for (const handler of sessionChangedHandlers) {
+      handler(sessionId);
     }
   });
   hub.onreconnected(() => {
@@ -42,6 +54,17 @@ export async function ensureStarted(): Promise<void> {
 export function onMessageCreated(handler: (message: ChatMessageDto) => void): () => void {
   messageHandlers.add(handler);
   return () => messageHandlers.delete(handler);
+}
+
+export function onMessageRecalled(handler: (message: ChatMessageDto) => void): () => void {
+  recalledHandlers.add(handler);
+  return () => recalledHandlers.delete(handler);
+}
+
+/** 会话成员变动（建群、邀请、退群）时服务端按 userId 推送，需刷新会话列表 */
+export function onSessionChanged(handler: (sessionId: string) => void): () => void {
+  sessionChangedHandlers.add(handler);
+  return () => sessionChangedHandlers.delete(handler);
 }
 
 export function onReconnected(handler: () => void): () => void {

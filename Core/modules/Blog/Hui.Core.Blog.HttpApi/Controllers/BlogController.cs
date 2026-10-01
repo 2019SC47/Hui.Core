@@ -1,79 +1,71 @@
 using Hui.Core.Blog.Posts;
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Blog.Controllers;
 
 [ApiController]
 [Route("api/v1/blog")]
-public class BlogController(BlogService service) : AbpControllerBase
+public class BlogController(BlogService service) : BaseApiController
 {
     [HttpGet("posts")]
-    public Task<PageResult<BlogPostDto>> GetPostsAsync([FromQuery] BlogPostQuery input) => service.GetListAsync(input);
+    public Task<ApiResponse<PageResult<BlogPostDto>>> GetPostsAsync([FromQuery] BlogPostQuery input) => SuccessAsync(service.GetListAsync(input));
 
     [Authorize]
     [HttpGet("mine")]
-    public Task<PageResult<BlogPostDto>> GetMineAsync([FromQuery] BlogMineQuery input) =>
-        service.GetMineAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<BlogPostDto>>> GetMineAsync([FromQuery] BlogMineQuery input) =>
+        SuccessAsync(service.GetMineAsync(input, GetUserId()));
 
     [Authorize]
     [HttpGet("favorites")]
-    public Task<PageResult<BlogFavoriteDto>> GetFavoritesAsync([FromQuery] PageRequest input) =>
-        service.GetFavoritesAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<BlogFavoriteDto>>> GetFavoritesAsync([FromQuery] PageRequest input) =>
+        SuccessAsync(service.GetFavoritesAsync(input, GetUserId()));
 
     [HttpGet("posts/{id:guid}")]
-    public async Task<ActionResult<BlogPostDetailDto>> GetPostAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<BlogPostDetailDto>>> GetPostAsync(Guid id)
     {
         var post = await service.GetAsync(id, TryGetUserId());
-        return post == null ? NotFound() : Ok(post);
+        return SuccessOrNotFound(post);
     }
 
     [Authorize]
     [HttpPost("posts/save")]
-    public Task<Guid> SavePostAsync(SaveBlogPostInput input) => service.SaveAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SavePostAsync(SaveBlogPostInput input) => SuccessAsync(service.SaveAsync(input, GetUserId()));
 
     [Authorize]
     [HttpDelete("posts/{id:guid}")]
-    public async Task<IActionResult> DeletePostAsync(Guid id)
-    {
-        await service.DeleteAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeletePostAsync(Guid id) => SuccessAsync(service.DeleteAsync(id, GetUserId()));
 
     [HttpGet("posts/{postId:guid}/comments")]
-    public Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, [FromQuery] BlogCommentQuery input) =>
-        service.GetCommentsAsync(postId, input, TryGetUserId());
+    public Task<ApiResponse<PageResult<BlogCommentDto>>> GetCommentsAsync(Guid postId, [FromQuery] BlogCommentQuery input) =>
+        SuccessAsync(service.GetCommentsAsync(postId, input, TryGetUserId()));
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/comments")]
-    public Task<Guid> AddCommentAsync(Guid postId, AddBlogCommentInput input) =>
-        service.AddCommentAsync(postId, input, GetUserId());
+    public Task<ApiResponse<Guid>> AddCommentAsync(Guid postId, AddBlogCommentInput input) =>
+        SuccessAsync(service.AddCommentAsync(postId, input, GetUserId()));
 
     [Authorize]
     [HttpDelete("comments/{id:guid}")]
-    public async Task<IActionResult> DeleteCommentAsync(Guid id)
-    {
-        await service.DeleteCommentAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteCommentAsync(Guid id) => SuccessAsync(service.DeleteCommentAsync(id, GetUserId()));
 
     [Authorize]
     [HttpPost("comments/{id:guid}/like")]
-    public Task<ToggleBlogResultDto> ToggleCommentLikeAsync(Guid id) =>
-        service.ToggleCommentLikeAsync(id, GetUserId());
+    public Task<ApiResponse<ToggleBlogResultDto>> ToggleCommentLikeAsync(Guid id) =>
+        SuccessAsync(service.ToggleCommentLikeAsync(id, GetUserId()));
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/like")]
-    public Task<ToggleBlogResultDto> ToggleLikeAsync(Guid postId) => service.ToggleLikeAsync(postId, GetUserId());
+    public Task<ApiResponse<ToggleBlogResultDto>> ToggleLikeAsync(Guid postId) => SuccessAsync(service.ToggleLikeAsync(postId, GetUserId()));
 
     [Authorize]
     [HttpPost("posts/{postId:guid}/favorite")]
-    public Task<ToggleBlogResultDto> ToggleFavoriteAsync(Guid postId) => service.ToggleFavoriteAsync(postId, GetUserId());
+    public Task<ApiResponse<ToggleBlogResultDto>> ToggleFavoriteAsync(Guid postId) => SuccessAsync(service.ToggleFavoriteAsync(postId, GetUserId()));
 
     [HttpGet("tags")]
-    public Task<List<BlogTagDto>> GetTagsAsync() => service.GetTagsAsync();
+    public Task<ApiResponse<List<BlogTagDto>>> GetTagsAsync() => SuccessAsync(service.GetTagsAsync());
 
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
 

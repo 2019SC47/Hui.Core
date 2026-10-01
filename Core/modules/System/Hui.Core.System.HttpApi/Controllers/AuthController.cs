@@ -1,18 +1,18 @@
+using Hui.Core.HttpApi;
 using Hui.Core.System.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
 [IgnoreAntiforgeryToken]
-public class AuthController(AuthService authService, LoginLogService loginLogService) : AbpControllerBase
+public class AuthController(AuthService authService, LoginLogService loginLogService) : BaseApiController
 {
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<ActionResult<TokenDto>> LoginAsync(LoginInput input)
+    public async Task<ActionResult<ApiResponse<TokenDto>>> LoginAsync(LoginInput input)
     {
         var token = await authService.LoginAsync(input);
         await loginLogService.WriteAsync(new WriteLoginLogInput
@@ -25,32 +25,29 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
             Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
             UserAgent = Request.Headers.UserAgent.ToString()
         });
-        return token == null ? Unauthorized() : Ok(token);
+        return token == null ? Unauthorized() : Success(token);
     }
 
     [AllowAnonymous]
     [HttpPost("register")]
-    public Task<TokenDto> RegisterAsync(RegisterInput input) => authService.RegisterAsync(input);
+    public Task<ApiResponse<TokenDto>> RegisterAsync(RegisterInput input) => SuccessAsync(authService.RegisterAsync(input));
 
     [AllowAnonymous]
     [HttpPost("refresh")]
-    public async Task<ActionResult<TokenDto>> RefreshAsync(RefreshTokenInput input)
+    public async Task<ActionResult<ApiResponse<TokenDto>>> RefreshAsync(RefreshTokenInput input)
     {
         var token = await authService.RefreshAsync(input.RefreshToken);
-        return token == null ? Unauthorized() : Ok(token);
+        return token == null ? Unauthorized() : Success(token);
     }
 
     [AllowAnonymous]
     [HttpPost("logout")]
-    public async Task<IActionResult> LogoutAsync(RefreshTokenInput input)
-    {
-        await authService.RevokeRefreshTokenAsync(input.RefreshToken);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> LogoutAsync(RefreshTokenInput input) =>
+        SuccessAsync(authService.RevokeRefreshTokenAsync(input.RefreshToken));
 
     [Authorize]
     [HttpGet("me")]
-    public ActionResult<AuthMeDto> GetMe()
+    public async Task<ActionResult<ApiResponse<AuthMeDto>>> GetMeAsync()
     {
         var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
         if (!userId.HasValue)
@@ -58,21 +55,19 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
             return Unauthorized();
         }
 
-        return Ok(new AuthMeDto
-        {
-            UserId = userId.Value,
-            Account = User.FindFirst("Account")?.Value ?? string.Empty,
-            Platform = User.FindFirst("Platform")?.Value ?? "public",
-            EmployeeId = TryGetGuidClaim("EmployeeId"),
-            OrgId = TryGetGuidClaim("OrgId"),
-            TopDeptId = TryGetGuidClaim("TopDeptId"),
-            DeptId = TryGetGuidClaim("DeptId")
-        });
+        return Success(await authService.GetMeAsync(
+            userId.Value,
+            User.FindFirst("Account")?.Value ?? string.Empty,
+            User.FindFirst("Platform")?.Value ?? "public",
+            TryGetGuidClaim("EmployeeId"),
+            TryGetGuidClaim("OrgId"),
+            TryGetGuidClaim("TopDeptId"),
+            TryGetGuidClaim("DeptId")));
     }
 
     [Authorize]
     [HttpPut("password")]
-    public async Task<IActionResult> ChangePasswordAsync(ChangePasswordInput input)
+    public async Task<ActionResult<ApiResponse<object?>>> ChangePasswordAsync(ChangePasswordInput input)
     {
         var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
         if (!userId.HasValue)
@@ -81,12 +76,12 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
         }
 
         await authService.ChangePasswordAsync(userId.Value, input);
-        return NoContent();
+        return Success();
     }
 
     [Authorize]
     [HttpPost("logout-all")]
-    public async Task<IActionResult> LogoutAllAsync()
+    public async Task<ActionResult<ApiResponse<object?>>> LogoutAllAsync()
     {
         var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
         if (!userId.HasValue)
@@ -95,7 +90,7 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
         }
 
         await authService.RevokeAllRefreshTokensAsync(userId.Value);
-        return NoContent();
+        return Success();
     }
 
     private Guid? TryGetGuidClaim(string type)

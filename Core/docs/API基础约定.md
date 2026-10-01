@@ -34,7 +34,29 @@ System 模块的 ABP Conventional Controller 当前统一配置为 `v1`，因此
 
 ## 返回
 
-成功接口直接返回 DTO / 分页 DTO，不再额外包一层统一 `Result<T>`。
+Application Service 继续返回 DTO / `PageResult<T>`；HttpApi Controller 统一继承 `BaseApiController`，显式返回 `ApiResponse<T>`：
+
+```json
+{
+  "success": true,
+  "msg": "success",
+  "code": 0,
+  "data": {}
+}
+```
+
+失败统一为：
+
+```json
+{
+  "success": false,
+  "msg": "用户可读错误信息",
+  "code": 1000001,
+  "data": null
+}
+```
+
+`success` 只表示业务是否成功；`code=0` 永远表示成功。`ApiResponse<T>` 只存在于 HttpApi 暴露层，不写进 Domain / Application 接口签名，也不通过 ResultFilter 隐式改写 Action 返回值。
 
 分页统一返回 `PageResult<T>`，JSON 字段为：
 
@@ -47,7 +69,11 @@ pageSize
 
 不要使用 `total` 作为分页总数字段。客户端以 `totalCount` 为准。
 
-错误使用 HTTP 状态码和 ABP 的错误响应模型。后续如果客户端确有统一错误字段需求，再在 ABP 错误模型上扩展，不重复造一套协议。
+分页对象直接放在 `data` 内，不再套第二层分页模型。
+
+文件下载、Storage content、HTTP Range、流式响应、SignalR、Health、Swagger 等非业务 JSON 响应不参与统一包装。文件类 Controller 可以继续直接返回 `IActionResult / FileResult`。
+
+客户端只在公共请求层解包一次 `data`，不逐页面写 `res.data.data`。ExtJS 的 store 不使用全局 reader 覆写，直接由页面 reader 的点号路径进入包络：`rootProperty:'data.items'`、`totalProperty:'data.totalCount'`。同一次取数只保留两个解包点：非 store 调用在 `Hui.util.Api.send` 取 `body.data`，列表由页面 reader 直取。两层同时存在会把列表读成 0 行。
 
 ## TraceId
 
@@ -69,6 +95,8 @@ Electron / WPF 等桌面客户端在开发态仍走各自的本地代理，不�
 
 不在代码中使用 `AllowAnyOrigin + AllowCredentials`。
 
+Host 已通过 `WithExposedHeaders("X-Trace-Id")` 暴露 TraceId 响应头，跨域客户端（如 ExtJS 的开发端口）可以在脚本里读取；只暴露这一个头，不使用 `ExposeAll`。前端不为 TraceId 做本地兜底生成。
+
 ## Health
 
 当前主 Host 提供：
@@ -83,11 +111,26 @@ Electron / WPF 等桌面客户端在开发态仍走各自的本地代理，不�
 
 ## 异常
 
-未处理异常统一由 Host 中间件记录日志并返回 `application/problem+json`。
+未处理异常统一由 Host 中间件记录日志并返回统一 `ApiResponse` 错误结构，HTTP 状态码仍按真实语义返回。
 
-生产响应不返回堆栈信息。错误响应包含 `traceId`，用于和服务端日志关联。
+`ApiController` 模型校验失败的 400 已收口到同一包络：`code=1000001`、`msg` 固定为「请求参数错误。」。
 
-业务规则拒绝继续沿用 ABP 默认异常映射：`UserFriendlyException / IBusinessException` 返回 403；模型校验、`[Range]`、必填等参数验证返回 400。Host 不额外覆盖成一套自定义状态码规则，客户端不要把业务提示绑定到单一 400 状态。
+Application / Domain 抛出的 `UserFriendlyException` 已收口到同一包络：HTTP 403、`code=1300001`、`msg` 为业务文案（如「登录名已存在。」）。ABP 的 `{"error":{...}}` 形状不再出现，客户端读业务错误文案统一取 `msg`，可以删除按 `error.message` 兜底的兼容分支。
+
+生产响应不返回堆栈、数据库异常或连接信息。`X-Trace-Id` 保留在 Header，用于和服务端日志关联，不塞进 Body。
+
+第一版稳定错误码：`0` 成功；`1000001` 参数错误；`1000002` 资源不存在；`1000003` 冲突；`1000004` 请求过于频繁；`1100001` 未登录；`1100002` Token 过期/登录失效；`1200001` 无权限；`1300001` 业务规则未通过；`1400001` Storage 文件不存在；`1400002` Storage 文件过大；`1900001` 系统内部错误。
+
+客户端继续根据 HTTP status 处理 401 刷新、403 权限、404 不存在、429 限流等流程；`code` 只用于确实需要机器判断的特殊业务。
+
+管理端未知 API 路径由路由层返回 404；已匹配端点但未取得接口权限仍返回 403。客户端排查时应区分两者。
+
+资源不存在的 404 有两种形态，客户端按此写错误提示，不要从源码反推：
+
+- 管理端详情接口未命中（`SuccessOrNotFound`）→ 统一 404 包络，`code=1000002`、`msg` 固定「资源不存在。」，body 无附加字段。
+- 个别用户端接口按问题详情返回（如 `GET /api/v1/space/posts/{id}`）→ 标准 `application/problem+json` 404，文案在 `detail`。
+
+写操作里的“不存在 / 已被引用”等业务失败不是 404：`UserFriendlyException` 统一为 403 包络、`code=1300001`，`msg` 为具体业务文案。
 
 ## 日志
 
@@ -114,7 +157,18 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 
 `/api/v1/admin/**` 由 Host 统一执行动态权限校验：内部平台身份通过后，按当前 HTTP Method + 路由匹配 `sys_api_action.permission_code`，再校验用户角色权限。`ADMINISTRATOR` 固定角色直接放行。
 
+进入后台必需的自服务端点不参与动态权限校验，由 Host 固定放行：`/api/v1/admin/system/grid-layouts/**`、`/api/v1/admin/system/menus/systems|business-systems|my-business-systems|my-tree|my-permissions`、`/api/v1/admin/system/orgs/mine`、`/api/v1/admin/system/orgs/switch`。`orgs/mine` 与 `orgs/switch` 只按当前 Token 的用户处理本人组织上下文，和 `system.org`（组织维护页权限码）无关。
+
 后台首次进入只加载一次 `GET /api/v1/admin/system/menus/my-permissions`。接口返回当前用户全部权限码；管理员返回 `*`。前端缓存为固定内存对象，不按菜单重复请求。重新登录或切换账号时重建缓存。
+
+角色授权页使用只读权限目录 `GET /api/v1/admin/system/menus/permission-catalog`（权限码 `system.role`，与角色页一致）：
+
+- 按业务系统返回启用中的页面权限及页面下的动作权限，结构为 `[{ businessSystemCode, businessSystemName, items }]`。
+- 页面条目 `kind=page`，来自 `sys_menu` 启用行；同一业务页面在 AdminWeb / ExtJS 等客户端的重复菜单行按权限码合并为一个条目，展示信息优先取编码与权限码一致的行，再取 `admin` 行。目录型菜单行（`component` 为空，如 `system`、`oa.workflow`）没有可打开页面、勾不勾都无运行时副作用，不进目录；绑定在其上的动作按权限码组挂到组内代表页面，不会丢失。历史角色若持有目录行权限码，由客户端按「目录外权限」机制原样保留。
+- 动作条目 `kind=action`，挂在所属页面条目的 `children` 下，来自 `sys_function_action`（按 `menu_id`）与 `sys_menu_button`（同名码兜底）；`sys_api_action` 本身不进目录，接口动作权限码统一由菜单 / 按钮 / 功能动作维护同步。
+- 每个条目含 `code / name / businessSystemCode / menuCode / kind`。动作必须能定位到页面才进入目录，未绑定页面的独立动作不出现，菜单资源页维护动作时应选择所属菜单。
+- 目录数据只来自 `sys_menu`、`sys_menu_button`、`sys_function_action`，运行时不依赖 `sys_api_action`；`sys_api_action` 仅用于该接口自身的权限门禁。
+- 角色保存仍使用现有 `permCodes`，不新增写接口。勾选结果以扁平 code 数组提交，页面项与动作项都要落库：页面码决定菜单可见性，动作码决定按钮显隐与接口权限；只提交叶子会让对应页面整体消失。
 
 后台采用“客户端技术栈 × 业务系统”二维上下文：
 
@@ -123,6 +177,8 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 - `GET /api/v1/admin/system/menus/my-business-systems?systemCode=`：返回当前用户在当前客户端可进入的业务系统。
 - `GET /api/v1/admin/system/menus/my-tree?systemCode=&businessSystemCode=`：返回当前客户端 + 当前业务系统的菜单树。
 - `GET /api/v1/admin/system/menus/business-systems`：读取全部启用业务系统及默认首页逻辑菜单 `homeMenuCode`。
+
+`homeMenuCode` 指向该业务系统在当前客户端的逻辑首页。客户端在某业务系统下找不到对应的 `*.home` 行时，退化为该业务系统第一个可打开叶子（按 `sort`）；没有任何可打开叶子时进入空工作区并给出提示，不报错也不跳到别的业务系统。AdminWeb 已种 `*.home` 首页行；ExtJS 当前没有独立首页页面，按该退化规则处理，属于正式口径而不是临时兜底。
 
 ERP / OA / MES / School 不新增 `systemCode`。同一业务页面在 AdminWeb / ExtJS 中使用相同逻辑菜单编码和业务权限码，只允许 route / component 按技术栈不同。
 

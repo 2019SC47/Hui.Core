@@ -93,15 +93,17 @@ watch(
 
 .tabs-container {
   height: $tabs-height;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
-  border-top: 1px solid #f3f4f6;
+  flex: 0 0 $tabs-height;
+  min-width: 0;
+  background-color: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-light);
   display: flex;
   align-items: center;
   user-select: none;
 
   .tabs-scrollbar {
     flex: 1;
+    min-width: 0;
     white-space: nowrap;
 
     :deep(.el-scrollbar__view) {
@@ -115,36 +117,36 @@ watch(
   .tabs-wrapper {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 2px;
   }
 
   .tab-item {
     display: inline-flex;
     align-items: center;
-    height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
-    color: #4b5563;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 4px;
+    height: calc(#{$tabs-height} - 1px);
+    padding: 0 12px;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
     cursor: pointer;
     transition: all 0.2s;
 
     &:hover {
-      color: #2563eb;
-      background: #eff6ff;
+      color: var(--el-color-primary);
+      background: var(--el-fill-color-light);
     }
 
     &.is-active {
-      color: #ffffff;
-      background: #2563eb;
-      border-color: #2563eb;
+      color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+      border-color: var(--el-color-primary);
 
       .close-icon {
-        color: #ffffff;
+        color: var(--el-color-primary);
         &:hover {
-          background-color: rgba(255, 255, 255, 0.25);
+          background-color: var(--el-fill-color-darker);
         }
       }
     }
@@ -163,23 +165,23 @@ watch(
   }
 
   .tabs-action {
-    width: 38px;
+    width: $tabs-height;
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-left: 1px solid #f3f4f6;
+    border-left: 1px solid var(--el-border-color-lighter);
 
     .action-trigger {
       cursor: pointer;
-      color: #6b7280;
+      color: var(--el-text-color-secondary);
       padding: 4px;
       display: flex;
       align-items: center;
       justify-content: center;
 
       &:hover {
-        color: #111827;
+        color: var(--el-text-color-primary);
       }
     }
   }

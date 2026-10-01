@@ -1,5 +1,24 @@
 <template>
   <div class="forum-topic-container">
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">论坛主题与楼层治理 (Forum Topics)</h2>
+        <p class="page-desc">社区帖子内容审查、全局置顶加精、话题禁言锁定与违规回帖下架</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!topicList.length" @click="handleExport">
+          导出主题
+        </el-button>
+        <GridColumnSetting
+          grid-key="forum-topic"
+          :columns="columns"
+          @change="columns = $event"
+        />
+        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
@@ -49,24 +68,6 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">论坛主题与楼层治理 (Forum Topics)</span>
-          <span class="sub-title">社区帖子内容审查、全局置顶加精、话题禁言锁定与违规回帖下架</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button :icon="Download" :disabled="!topicList.length" @click="handleExport">
-            导出主题
-          </el-button>
-          <GridColumnSetting
-            grid-key="forum-topic"
-            :columns="columns"
-            @change="columns = $event"
-          />
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
       <el-table
         v-loading="loading"
         :data="topicList"
@@ -434,36 +435,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-
-      .toolbar-title {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-
-        .main-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-
-        .sub-title {
-          font-size: 12px;
-          color: var(--el-text-color-secondary);
-        }
-      }
-
-      .toolbar-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .topic-title-cell {
       display: flex;
       align-items: center;
@@ -510,7 +481,7 @@ onMounted(() => {
       .reply-item {
         padding: 10px 12px;
         background-color: var(--el-fill-color-light);
-        border-radius: 6px;
+        border-radius: var(--pems-radius);
 
         .reply-header {
           display: flex;

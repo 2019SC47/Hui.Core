@@ -1,25 +1,21 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Hui.Core.System.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/system/reports")]
-public class ReportAdminController(ReportService service) : AbpControllerBase
+public class ReportAdminController(ReportService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<ReportDto>> GetListAsync([FromQuery] ReportQuery input) => service.GetListAsync(input);
+    public Task<ApiResponse<PageResult<ReportDto>>> GetListAsync([FromQuery] ReportQuery input) => SuccessAsync(service.GetListAsync(input));
 
     [HttpPut("{id:guid}/handle")]
-    public async Task<IActionResult> HandleAsync(Guid id, HandleReportInput input)
-    {
-        await service.HandleAsync(id, input, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> HandleAsync(Guid id, HandleReportInput input) => SuccessAsync(service.HandleAsync(id, input, GetUserId()));
 
     private Guid GetUserId()
     {

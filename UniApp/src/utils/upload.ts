@@ -1,5 +1,5 @@
 import { API_BASE_URL, API_PATHS, REQUEST_TIMEOUT } from '@/config';
-import { ApiError, type AbpErrorResult, type ProblemDetails } from '@/api/types';
+import { ApiError, type AbpErrorResult, type ApiResponse, type ProblemDetails } from '@/api/types';
 import { getAccessToken } from '@/utils/token';
 
 export interface UploadOptions {
@@ -46,16 +46,20 @@ export function uploadFile<T>(options: UploadOptions): Promise<T> {
         const body = parseBody(response.data);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
-          resolve(body as T);
+          if (body && typeof body === 'object' && 'success' in body && 'code' in body && 'data' in body) {
+            resolve((body as ApiResponse<T>).data);
+          } else {
+            resolve(body as T);
+          }
           return;
         }
 
-        const problem = body as (ProblemDetails & AbpErrorResult) | null;
+        const problem = body as (ProblemDetails & AbpErrorResult & Partial<ApiResponse<unknown>>) | null;
         reject(
           new ApiError(
             response.statusCode,
-            problem?.error?.message || problem?.detail || `上传失败（HTTP ${response.statusCode}）`,
-            problem?.error?.code,
+            problem?.msg || problem?.error?.message || problem?.detail || `上传失败（HTTP ${response.statusCode}）`,
+            problem?.code ?? problem?.error?.code,
             problem?.traceId
           )
         );

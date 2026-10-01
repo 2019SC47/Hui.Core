@@ -1,3 +1,6 @@
+using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Responses;
+
 namespace Hui.Core.HttpApi.Host.Middleware;
 
 public sealed class InternalPlatformMiddleware(RequestDelegate next)
@@ -9,7 +12,11 @@ public sealed class InternalPlatformMiddleware(RequestDelegate next)
             if (context.User.Identity?.IsAuthenticated != true ||
                 !string.Equals(context.User.FindFirst("Platform")?.Value, "internal", StringComparison.OrdinalIgnoreCase))
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ApiResponseWriter.WriteErrorAsync(
+                    context,
+                    StatusCodes.Status403Forbidden,
+                    ApiResponseCodes.Forbidden,
+                    "当前账号无权访问内部管理接口。");
                 return;
             }
         }

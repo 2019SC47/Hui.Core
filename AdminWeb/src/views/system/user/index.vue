@@ -1,5 +1,24 @@
 <template>
   <div class="user-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">系统用户与凭据台账</h2>
+        <p class="page-desc">维护登录账号、角色授权及所属组织</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" @click="handleExport">导出数据</el-button>
+        <el-button
+          v-permission="'system.user.save'"
+          type="primary"
+          :icon="Plus"
+          @click="handleCreate"
+        >
+          新增用户
+        </el-button>
+        <GridColumnSetting grid-key="system-user" v-model:columns="tableColumns" />
+      </div>
+    </div>
+
     <!-- 筛选区 -->
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="search-form">
@@ -32,25 +51,6 @@
 
     <!-- 主表格区 -->
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">系统用户与凭据台账</span>
-          <el-tag size="small" type="primary" effect="plain">维护登录账号、角色授权及所属组织</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" @click="handleExport">导出数据</el-button>
-          <el-button
-            v-permission="'system.user.save'"
-            type="primary"
-            :icon="Plus"
-            @click="handleCreate"
-          >
-            新增用户
-          </el-button>
-          <GridColumnSetting grid-key="system-user" v-model:columns="tableColumns" />
-        </div>
-      </div>
-
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -581,31 +581,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-    }
-
     .account-code {
       font-family: monospace;
       font-weight: 600;
@@ -627,7 +602,7 @@ onMounted(() => {
     code {
       background-color: var(--el-fill-color-light);
       padding: 2px 4px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
     }
   }
 

@@ -1,81 +1,65 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.OA.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/oa")]
-public class OaController(OaService service, OaDashboardService dashboardService) : AbpControllerBase
+public class OaController(OaService service, OaDashboardService dashboardService) : BaseApiController
 {
     [HttpGet("dashboard")]
-    public Task<OaDashboardDto> GetDashboardAsync() => dashboardService.GetAsync(GetUserId());
+    public Task<ApiResponse<OaDashboardDto>> GetDashboardAsync() => SuccessAsync(dashboardService.GetAsync(GetUserId()));
 
     [HttpGet("notices")]
-    public Task<PageResult<OaNoticeDto>> GetNoticesAsync([FromQuery] OaNoticeQuery input) => service.GetNoticesAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<OaNoticeDto>>> GetNoticesAsync([FromQuery] OaNoticeQuery input) => SuccessAsync(service.GetNoticesAsync(input, GetUserId()));
 
     [HttpGet("notices/{id:guid}")]
-    public async Task<ActionResult<OaNoticeDetailDto>> GetNoticeAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<OaNoticeDetailDto>>> GetNoticeAsync(Guid id)
     {
         var item = await service.GetNoticeAsync(id, GetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpPost("notices/{id:guid}/read")]
-    public async Task<IActionResult> MarkNoticeReadAsync(Guid id)
-    {
-        await service.MarkNoticeReadAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> MarkNoticeReadAsync(Guid id) => SuccessAsync(service.MarkNoticeReadAsync(id, GetUserId()));
 
     [HttpGet("schedules")]
-    public Task<List<OaScheduleDto>> GetSchedulesAsync([FromQuery] OaScheduleQuery input) => service.GetSchedulesAsync(input, GetUserId());
+    public Task<ApiResponse<List<OaScheduleDto>>> GetSchedulesAsync([FromQuery] OaScheduleQuery input) => SuccessAsync(service.GetSchedulesAsync(input, GetUserId()));
 
     [HttpPost("schedules/save")]
-    public Task<Guid> SaveScheduleAsync(SaveOaScheduleInput input) => service.SaveScheduleAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveScheduleAsync(SaveOaScheduleInput input) => SuccessAsync(service.SaveScheduleAsync(input, GetUserId()));
 
     [HttpDelete("schedules/{id:guid}")]
-    public async Task<IActionResult> DeleteScheduleAsync(Guid id)
-    {
-        await service.DeleteScheduleAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteScheduleAsync(Guid id) => SuccessAsync(service.DeleteScheduleAsync(id, GetUserId()));
 
     [HttpGet("meeting-rooms")]
-    public Task<List<OaMeetingRoomDto>> GetMeetingRoomsAsync() => service.GetMeetingRoomsAsync();
+    public Task<ApiResponse<List<OaMeetingRoomDto>>> GetMeetingRoomsAsync() => SuccessAsync(service.GetMeetingRoomsAsync());
 
     [HttpGet("meeting-rooms/availability")]
-    public Task<List<OaMeetingRoomDto>> GetAvailableMeetingRoomsAsync([FromQuery] OaMeetingAvailabilityQuery input) =>
-        service.GetAvailableMeetingRoomsAsync(input);
+    public Task<ApiResponse<List<OaMeetingRoomDto>>> GetAvailableMeetingRoomsAsync([FromQuery] OaMeetingAvailabilityQuery input) =>
+        SuccessAsync(service.GetAvailableMeetingRoomsAsync(input));
 
     [HttpGet("meetings")]
-    public Task<PageResult<OaMeetingDto>> GetMeetingsAsync([FromQuery] OaMeetingQuery input) => service.GetMeetingsAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<OaMeetingDto>>> GetMeetingsAsync([FromQuery] OaMeetingQuery input) => SuccessAsync(service.GetMeetingsAsync(input, GetUserId()));
 
     [HttpGet("meetings/{id:guid}")]
-    public async Task<ActionResult<OaMeetingDetailDto>> GetMeetingAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<OaMeetingDetailDto>>> GetMeetingAsync(Guid id)
     {
         var item = await service.GetMeetingAsync(id, GetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpPost("meetings/save")]
-    public Task<Guid> SaveMeetingAsync(SaveOaMeetingInput input) => service.SaveMeetingAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveMeetingAsync(SaveOaMeetingInput input) => SuccessAsync(service.SaveMeetingAsync(input, GetUserId()));
 
     [HttpPost("meetings/{id:guid}/cancel")]
-    public async Task<IActionResult> CancelMeetingAsync(Guid id)
-    {
-        await service.CancelMeetingAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CancelMeetingAsync(Guid id) => SuccessAsync(service.CancelMeetingAsync(id, GetUserId()));
 
     [HttpPost("meetings/{id:guid}/complete")]
-    public async Task<IActionResult> CompleteMeetingAsync(Guid id)
-    {
-        await service.CompleteMeetingAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> CompleteMeetingAsync(Guid id) => SuccessAsync(service.CompleteMeetingAsync(id, GetUserId()));
 
     private Guid GetUserId()
     {

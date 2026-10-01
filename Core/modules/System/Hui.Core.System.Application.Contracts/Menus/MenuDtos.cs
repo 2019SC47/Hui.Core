@@ -103,3 +103,27 @@ public sealed class SaveFuncActionInput
     public bool Enabled { get; set; } = true;
 }
 
+public static class PermissionCatalogKinds
+{
+    public const string Page = "page";
+    public const string Action = "action";
+}
+
+// 只读权限目录：按业务系统返回页面权限及其下的动作权限，供角色授权页展示。
+public sealed class PermissionCatalogDto
+{
+    public string BusinessSystemCode { get; set; } = string.Empty;
+    public string BusinessSystemName { get; set; } = string.Empty;
+    public List<PermissionCatalogItemDto> Items { get; set; } = [];
+}
+
+public sealed class PermissionCatalogItemDto
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string BusinessSystemCode { get; set; } = string.Empty;
+    public string Kind { get; set; } = PermissionCatalogKinds.Page;
+    public string? MenuCode { get; set; }
+    public List<PermissionCatalogItemDto> Children { get; set; } = [];
+}
+

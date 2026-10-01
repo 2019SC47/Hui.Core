@@ -1,4 +1,6 @@
 using Hui.Core.System.Blacklists;
+using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Responses;
 
 namespace Hui.Core.HttpApi.Host.Middleware;
 
@@ -36,14 +38,10 @@ public sealed class BlacklistMiddleware(RequestDelegate next)
 
     private static async Task WriteForbiddenAsync(HttpContext context)
     {
-        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        context.Response.ContentType = "application/problem+json";
-        await context.Response.WriteAsJsonAsync(new
-        {
-            type = "about:blank",
-            title = "访问已被禁止",
-            status = StatusCodes.Status403Forbidden,
-            detail = "当前账号或网络地址已被平台限制访问。"
-        });
+        await ApiResponseWriter.WriteErrorAsync(
+            context,
+            StatusCodes.Status403Forbidden,
+            ApiResponseCodes.Forbidden,
+            "当前账号或网络地址已被平台限制访问。");
     }
 }

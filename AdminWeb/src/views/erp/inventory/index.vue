@@ -1,5 +1,26 @@
 <template>
   <div class="inventory-manage-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">物资资产与库存台账</h2>
+        <p class="page-desc">生产原材料、重型制造装备与核心备件出入库台账，支持安全库存水位动态预警</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+          导出台账
+        </el-button>
+        <GridColumnSetting
+          grid-key="erp-inventory"
+          :columns="columns"
+          @change="columns = $event"
+        />
+        <el-button type="primary" :icon="Plus" @click="handleCreate">
+          入库登记新物资
+        </el-button>
+        <el-button :icon="Refresh" circle @click="loadData" />
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
@@ -36,27 +57,6 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">物资资产与库存台账 (ERP Store)</span>
-          <span class="sub-title">生产原材料、重型制造装备与核心备件出入库台账，支持安全库存水位动态预警</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
-            导出台账
-          </el-button>
-          <GridColumnSetting
-            grid-key="erp-inventory"
-            :columns="columns"
-            @change="columns = $event"
-          />
-          <el-button type="primary" :icon="Plus" @click="handleCreate">
-            入库登记新物资
-          </el-button>
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -497,36 +497,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-
-      .toolbar-title {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-
-        .main-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-
-        .sub-title {
-          font-size: 12px;
-          color: var(--el-text-color-secondary);
-        }
-      }
-
-      .toolbar-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .stock-cell {
       display: inline-flex;
       align-items: center;

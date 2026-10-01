@@ -1,5 +1,22 @@
 <template>
   <div class="audit-log-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">操作日志与安全审计流水</h2>
+        <p class="page-desc">自动记录 API 关键变更行为</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!logList.length" @click="handleExport">
+          导出数据
+        </el-button>
+        <GridColumnSetting
+          grid-key="system-audit-log"
+          :columns="columns"
+          @change="columns = $event"
+        />
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="模糊搜索">
@@ -42,22 +59,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">操作日志与安全审计流水</span>
-          <el-tag size="small" type="info" effect="plain">自动记录 API 关键变更行为</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" :disabled="!logList.length" @click="handleExport">
-            导出数据
-          </el-button>
-          <GridColumnSetting
-            grid-key="system-audit-log"
-            :columns="columns"
-            @change="columns = $event"
-          />
-        </div>
-      </div>
 
       <el-table v-loading="loading" :data="logList" border stripe style="width: 100%;">
         <el-table-column
@@ -327,31 +328,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .user-cell {
       display: flex;
       gap: 4px;
@@ -384,7 +360,7 @@ onMounted(() => {
     code {
       background-color: var(--el-fill-color-light);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
       font-family: monospace;
       color: var(--el-color-primary);
     }
@@ -395,7 +371,7 @@ onMounted(() => {
       line-height: 1.5;
       background-color: var(--el-color-danger-light-9);
       padding: 8px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
     }
   }
 }

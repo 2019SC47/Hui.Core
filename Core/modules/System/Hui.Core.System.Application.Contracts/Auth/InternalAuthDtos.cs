@@ -36,3 +36,8 @@ public sealed class InternalLoginInput
 
     public Guid OrgId { get; set; }
 }
+
+public sealed class InternalSwitchOrgInput
+{
+    public Guid OrgId { get; set; }
+}

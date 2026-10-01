@@ -1,5 +1,16 @@
 <template>
   <div class="mall-order-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">商城订单履约与支付台账</h2>
+        <p class="page-desc">支付核销、物流发货、订单快照全链路</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" @click="handleExport">导出订单</el-button>
+        <GridColumnSetting grid-key="mall-order" v-model:columns="tableColumns" />
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="订单编号">
@@ -36,17 +47,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">商城订单履约与支付台账</span>
-          <el-tag size="small" type="success" effect="plain">支付核销、物流发货、订单快照全链路</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" @click="handleExport">导出订单</el-button>
-          <GridColumnSetting grid-key="mall-order" v-model:columns="tableColumns" />
-        </div>
-      </div>
-
       <el-table v-loading="loading" :data="orderList" border stripe style="width: 100%;">
         <el-table-column v-if="isColVisible('orderNo')" prop="orderNo" label="订单编号" min-width="160">
           <template #default="{ row }">
@@ -61,7 +61,7 @@
                 v-if="(row as any).items[0].cover"
                 :src="(row as any).items[0].cover"
                 fit="cover"
-                style="width: 40px; height: 40px; border-radius: 4px; flex-shrink: 0;"
+                style="width: 40px; height: 40px; border-radius: var(--pems-radius-sm); flex-shrink: 0;"
               />
               <div class="goods-info">
                 <span class="name">{{ (row as any).items[0].productName }}</span>
@@ -163,7 +163,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="用户会员级别">{{ currentDetail.memberLevel }} (折扣率: {{ currentDetail.memberDiscountRate }})</el-descriptions-item>
           <el-descriptions-item label="实付金额">
-            <strong style="color: #f56c6c;">￥{{ currentDetail.paidAmount.toFixed(2) }}</strong>
+            <strong style="color: var(--el-color-danger);">￥{{ currentDetail.paidAmount.toFixed(2) }}</strong>
           </el-descriptions-item>
         </el-descriptions>
 
@@ -188,7 +188,7 @@
           <el-table :data="currentDetail.items" border size="small" style="width: 100%;">
             <el-table-column label="商品封面" width="70" align="center">
               <template #default="{ row }">
-                <el-image v-if="row.cover" :src="row.cover" fit="cover" style="width: 36px; height: 36px; border-radius: 4px;" />
+                <el-image v-if="row.cover" :src="row.cover" fit="cover" style="width: 36px; height: 36px; border-radius: var(--pems-radius-sm);" />
               </template>
             </el-table-column>
             <el-table-column prop="productName" label="商品名称" min-width="150" />
@@ -516,25 +516,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-    }
-
     .order-no-text {
       font-family: monospace;
       font-weight: 600;
@@ -569,7 +550,7 @@ onMounted(() => {
       font-size: 12px;
 
       .payable strong {
-        color: #f56c6c;
+        color: var(--el-color-danger);
       }
 
       .total-origin {
@@ -577,7 +558,7 @@ onMounted(() => {
         color: var(--el-text-color-secondary);
 
         .discount {
-          color: #67c23a;
+          color: var(--el-color-success);
           margin-left: 2px;
         }
       }
@@ -606,7 +587,7 @@ onMounted(() => {
       code {
         background-color: var(--el-fill-color-light);
         padding: 2px 4px;
-        border-radius: 4px;
+        border-radius: var(--pems-radius-sm);
       }
     }
   }

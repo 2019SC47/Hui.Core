@@ -113,8 +113,8 @@ Ext.define('Hui.view.content.Chat', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {
@@ -265,8 +265,8 @@ Ext.define('Hui.view.content.Chat', {
                 extraParams: { sessionId: '', senderId: '' },
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             }
         });
@@ -371,7 +371,7 @@ Ext.define('Hui.view.content.Chat', {
             s_store.loadPage(1);
         }
 
-        // 两个删除端点都是 Task（204 空 body），成功判据只看状态码
+        // 两个删除端点在 Core 是 200 + data:null（不再返回 204），成功只以 Api 的 Promise resolve 为准
         function removeUrl(url, doneText, reload) {
             Hui.util.Api.request({ url: url, method: 'DELETE' }).then(function () {
                 Ext.toast(doneText);

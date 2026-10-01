@@ -1,23 +1,23 @@
 <template>
   <div class="org-manage-container">
-    <div class="table-card">
-      <!-- 顶部操作栏 -->
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">组织架构管理</span>
-          <span class="sub-title">维护企业集团多级法人实体与分支机构，支持组织树形级联与身份绑定</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button type="primary" :icon="Plus" @click="handleCreateRoot">
-            新增根组织
-          </el-button>
-          <el-button :icon="Sort" @click="toggleExpandAll">
-            {{ isExpandedAll ? '折叠全部' : '展开全部' }}
-          </el-button>
-          <el-button :icon="Refresh" circle @click="fetchData" />
-        </div>
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">组织架构管理</h2>
+        <p class="page-desc">维护企业集团多级法人实体与分支机构，支持组织树形级联与身份绑定</p>
       </div>
+      <div class="header-actions">
+        <el-button type="primary" :icon="Plus" @click="handleCreateRoot">
+          新增根组织
+        </el-button>
+        <el-button :icon="Sort" @click="toggleExpandAll">
+          {{ isExpandedAll ? '折叠全部' : '展开全部' }}
+        </el-button>
+        <el-button :icon="Refresh" circle @click="fetchData" />
+      </div>
+    </div>
 
+    <el-card shadow="never" class="table-card">
+      <!-- 顶部操作栏 -->
       <!-- 组织架构树形表格 -->
       <el-table
         ref="tableRef"
@@ -77,7 +77,7 @@
           <EmptyState v-else description="暂无组织架构数据" />
         </template>
       </el-table>
-    </div>
+    </el-card>
 
     <!-- 组织维护弹窗 -->
     <el-dialog
@@ -327,42 +327,6 @@ onMounted(() => {
 <style scoped>
 .org-manage-container {
   padding: 16px;
-}
-
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .org-name-cell {

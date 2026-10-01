@@ -15,6 +15,9 @@ public sealed class ErpDocumentListDto
     public string DocumentNo { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public Guid? ProjectId { get; set; }
+    // 报价 / 订单单据带供应商，请购 / 询价单据留空。
+    public Guid? SupplierId { get; set; }
+    public string? SupplierName { get; set; }
     public DateTime CreatedAt { get; set; }
     public int Revision { get; set; }
 }

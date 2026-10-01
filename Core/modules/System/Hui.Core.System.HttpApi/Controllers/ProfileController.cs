@@ -1,31 +1,27 @@
+using Hui.Core.HttpApi;
 using Hui.Core.System.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/profile")]
-public class ProfileController(PublicUserService service) : AbpControllerBase
+public class ProfileController(PublicUserService service) : BaseApiController
 {
     [HttpGet("users/{userId:guid}")]
     [AllowAnonymous]
-    public Task<PublicUserProfileDto> GetPublicAsync(Guid userId)
+    public Task<ApiResponse<PublicUserProfileDto>> GetPublicAsync(Guid userId)
     {
-        return service.GetPublicProfileAsync(userId);
+        return SuccessAsync(service.GetPublicProfileAsync(userId));
     }
 
     [HttpGet]
-    public Task<ProfileDto> GetAsync() => service.GetProfileAsync(GetUserId());
+    public Task<ApiResponse<ProfileDto>> GetAsync() => SuccessAsync(service.GetProfileAsync(GetUserId()));
 
     [HttpPut]
-    public async Task<IActionResult> UpdateAsync(UpdateProfileInput input)
-    {
-        await service.UpdateProfileAsync(GetUserId(), input);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> UpdateAsync(UpdateProfileInput input) => SuccessAsync(service.UpdateProfileAsync(GetUserId(), input));
 
     private Guid GetUserId()
     {

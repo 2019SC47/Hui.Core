@@ -1,7 +1,18 @@
 <template>
   <div class="video-container">
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">视频内容管理</h2>
+        <p class="page-desc">审核、下架与删除平台视频内容，并查看播放、互动与弹幕数据</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="关键词">
           <el-input
@@ -28,21 +39,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
-    <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">
-            <i class="iconfont icon-shipin toolbar-icon" />视频内容管理
-          </span>
-          <span class="sub-title">审核、下架与删除平台视频内容，并查看播放、互动与弹幕数据</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
+    <!-- 表格区 -->
+    <el-card shadow="never" class="table-card">
 
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
         <el-table-column label="视频" min-width="280">
@@ -141,7 +141,7 @@
           @current-change="handlePageChange"
         />
       </div>
-    </div>
+    </el-card>
   </div>
 </template>
 
@@ -292,45 +292,6 @@ onMounted(() => {
   gap: 16px;
 }
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.toolbar-icon {
-  color: var(--el-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
 .video-cell {
   display: flex;
   align-items: center;
@@ -340,7 +301,7 @@ onMounted(() => {
 .video-cover {
   width: 72px;
   height: 44px;
-  border-radius: 4px;
+  border-radius: var(--pems-radius-sm);
   flex-shrink: 0;
   background: var(--el-fill-color-light);
 }

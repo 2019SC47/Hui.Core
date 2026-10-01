@@ -190,15 +190,15 @@ function removeSelected() {
 .inspector { border-right: 0; border-left: 1px solid var(--el-border-color-light); }
 h3 { margin: 0 0 6px; font-size: 15px; }
 p, .hint { margin: 0 0 16px; color: var(--el-text-color-secondary); font-size: 12px; }
-.palette-item { width: 100%; display: flex; justify-content: space-between; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); cursor: grab; text-align: left; }
+.palette-item { width: 100%; display: flex; justify-content: space-between; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--el-border-color); border-radius: var(--pems-radius); background: var(--el-fill-color-blank); color: var(--el-text-color-primary); cursor: grab; text-align: left; }
 .palette-item:hover { border-color: var(--el-color-primary); }
 .add-mark { color: var(--el-color-primary); }
 .form-stage { padding: 20px 24px; background: var(--el-fill-color-lighter); }
 .stage-heading, .inspector-heading { display: flex; align-items: start; justify-content: space-between; margin-bottom: 16px; }
 .stage-heading span { color: var(--el-text-color-secondary); font-size: 12px; }
-.form-canvas { min-height: 460px; padding: 20px; border: 1px solid var(--el-border-color-light); background: var(--el-bg-color); border-radius: 6px; }
+.form-canvas { min-height: 460px; padding: 20px; border: 1px solid var(--el-border-color-light); background: var(--el-bg-color); border-radius: var(--pems-radius); }
 .empty-stage, .inspector-empty { color: var(--el-text-color-secondary); text-align: center; padding: 80px 12px; font-size: 13px; }
-.field-card { margin-bottom: 12px; padding: 14px; border: 1px solid var(--el-border-color-light); border-radius: 6px; cursor: pointer; background: var(--el-bg-color); }
+.field-card { margin-bottom: 12px; padding: 14px; border: 1px solid var(--el-border-color-light); border-radius: var(--pems-radius); cursor: pointer; background: var(--el-bg-color); }
 .field-card.selected { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
 .field-top { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; }
 .field-top small { margin-left: auto; color: var(--el-text-color-secondary); }

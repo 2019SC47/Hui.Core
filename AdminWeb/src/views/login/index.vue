@@ -227,7 +227,7 @@ async function handleCompleteLogin() {
 
   .login-box {
     width: 440px;
-    background: #ffffff;
+    background: var(--el-bg-color);
     border-radius: 12px;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
     padding: 36px 32px 24px;
@@ -323,7 +323,7 @@ async function handleCompleteLogin() {
           justify-content: space-between;
           padding: 12px 14px;
           border-radius: 8px;
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--el-border-color-light);
           cursor: pointer;
           transition: all 0.2s;
 
@@ -379,7 +379,7 @@ async function handleCompleteLogin() {
     .login-footer {
       margin-top: 24px;
       text-align: center;
-      border-top: 1px solid #f1f5f9;
+      border-top: 1px solid var(--el-border-color-lighter);
       padding-top: 16px;
 
       p {

@@ -1,14 +1,14 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Storage.Files;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Storage.Controllers;
 
 [ApiController]
 [Route("api/v1/storage")]
-public class StorageController(StorageService service) : AbpControllerBase
+public class StorageController(StorageService service) : BaseApiController
 {
     private const long UploadRequestLimit = 210L * 1024 * 1024;
 
@@ -17,20 +17,20 @@ public class StorageController(StorageService service) : AbpControllerBase
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(UploadRequestLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadRequestLimit)]
-    public async Task<FileStorageDto> UploadAsync(
+    public async Task<ApiResponse<FileStorageDto>> UploadAsync(
         IFormFile file,
         [FromForm] bool isPublic = false,
         CancellationToken cancellationToken = default)
     {
         await using var stream = file.OpenReadStream();
-        return await service.UploadAsync(
+        return Success(await service.UploadAsync(
             stream,
             file.FileName,
             file.ContentType,
             file.Length,
             isPublic,
             GetUserId(),
-            cancellationToken);
+            cancellationToken));
     }
 
     [HttpGet("files/{id:guid}/content")]

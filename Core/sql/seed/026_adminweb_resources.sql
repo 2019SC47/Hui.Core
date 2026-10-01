@@ -6,22 +6,22 @@
 insert into sys_menu
     (id, parent_id, system_code, business_system_code, code, permission_code, name, route, component, icon, sort, visible, enabled, created_at)
 values
-    (md5('aster.seed.admin-menu.platform.home')::uuid, null, 'admin', 'platform', 'platform.home', 'platform.home', '平台工作台', 'dashboard', 'dashboard', 'iconfont icon-dashboard', 10, true, true, now()),
-    (md5('aster.seed.admin-menu.platform.system')::uuid, null, 'admin', 'platform', 'platform.system', 'platform.system', '系统管理', 'system', null, 'iconfont icon-setting', 20, true, true, now()),
-    (md5('aster.seed.admin-menu.platform.ops')::uuid, null, 'admin', 'platform', 'platform.ops', 'platform.ops', '平台运维', 'ops', null, 'iconfont icon-setting', 30, true, true, now()),
+    (md5('aster.seed.admin-menu.platform.home')::uuid, null, 'admin', 'platform', 'platform.home', 'platform.home', '平台工作台', 'dashboard', 'dashboard', 'iconfont icon-zhuye', 10, true, true, now()),
+    (md5('aster.seed.admin-menu.platform.system')::uuid, null, 'admin', 'platform', 'platform.system', 'platform.system', '系统管理', 'system', null, 'iconfont icon-xitongfanhui', 20, true, true, now()),
+    (md5('aster.seed.admin-menu.platform.ops')::uuid, null, 'admin', 'platform', 'platform.ops', 'platform.ops', '平台运维', 'ops', null, 'iconfont icon-xitongfanhui', 30, true, true, now()),
 
-    (md5('aster.seed.admin-menu.community.home')::uuid, null, 'admin', 'community', 'community.home', 'community.home', '社区工作台', 'community/dashboard', 'dashboard', 'iconfont icon-dashboard', 10, true, true, now()),
+    (md5('aster.seed.admin-menu.community.home')::uuid, null, 'admin', 'community', 'community.home', 'community.home', '社区工作台', 'community/dashboard', 'dashboard', 'iconfont icon-zhuye', 10, true, true, now()),
     (md5('aster.seed.admin-menu.community.content')::uuid, null, 'admin', 'community', 'community.content', 'community.content', '内容治理', 'content', null, 'iconfont icon-neirongxiezuo', 20, true, true, now()),
-    (md5('aster.seed.admin-menu.community.social')::uuid, null, 'admin', 'community', 'community.social', 'community.social', '社区关系', 'social', null, 'iconfont icon-community', 30, true, true, now()),
+    (md5('aster.seed.admin-menu.community.social')::uuid, null, 'admin', 'community', 'community.social', 'community.social', '社区关系', 'social', null, 'iconfont icon-xianliaoshequ', 30, true, true, now()),
     (md5('aster.seed.admin-menu.community.member')::uuid, null, 'admin', 'community', 'community.member', 'community.member', '会员运营', 'member', null, 'iconfont icon-yonghu', 40, true, true, now()),
 
-    (md5('aster.seed.admin-menu.mall.home')::uuid, null, 'admin', 'mall', 'mall.home', 'mall.manage', '会员购工作台', 'mall/dashboard', 'dashboard', 'iconfont icon-dashboard', 10, true, true, now()),
-    (md5('aster.seed.admin-menu.mall.manage')::uuid, null, 'admin', 'mall', 'mall.manage', 'mall.manage', '商城管理', 'mall', null, 'iconfont icon-cart', 20, true, true, now()),
+    (md5('aster.seed.admin-menu.mall.home')::uuid, null, 'admin', 'mall', 'mall.home', 'mall.manage', '会员购工作台', 'mall/dashboard', 'dashboard', 'iconfont icon-zhuye', 10, true, true, now()),
+    (md5('aster.seed.admin-menu.mall.manage')::uuid, null, 'admin', 'mall', 'mall.manage', 'mall.manage', '商城管理', 'mall', null, 'iconfont icon-shangcheng', 20, true, true, now()),
 
-    (md5('aster.seed.admin-menu.oa.home')::uuid, null, 'admin', 'oa', 'oa.home', 'oa.manage', 'OA 工作台', 'oa/dashboard', 'dashboard', 'iconfont icon-dashboard', 10, true, true, now()),
-    (md5('aster.seed.admin-menu.oa.workflow')::uuid, null, 'admin', 'oa', 'oa.workflow', 'workflow.application.view', '流程中心', 'workflow', null, 'iconfont icon-liucheng', 20, true, true, now()),
+    (md5('aster.seed.admin-menu.oa.home')::uuid, null, 'admin', 'oa', 'oa.home', 'oa.manage', 'OA 工作台', 'oa/dashboard', 'dashboard', 'iconfont icon-zhuye', 10, true, true, now()),
+    (md5('aster.seed.admin-menu.oa.workflow')::uuid, null, 'admin', 'oa', 'oa.workflow', 'workflow.application.view', '流程中心', 'workflow', null, 'iconfont icon-qiehuan', 20, true, true, now()),
 
-    (md5('aster.seed.admin-menu.erp.home')::uuid, null, 'admin', 'erp', 'erp.home', 'erp.master.project', 'ERP 工作台', 'erp/home', null, 'iconfont icon-apps', 10, true, true, now())
+    (md5('aster.seed.admin-menu.erp.home')::uuid, null, 'admin', 'erp', 'erp.home', 'erp.master.project', 'ERP 工作台', 'erp/home', null, 'iconfont icon-zu', 10, true, true, now())
 on conflict (system_code, code) do update
 set business_system_code = excluded.business_system_code,
     permission_code = excluded.permission_code,
@@ -38,47 +38,47 @@ set business_system_code = excluded.business_system_code,
 with menu_data(parent_code, business_system_code, code, permission_code, name, route, component, icon, sort) as (
     values
         ('platform.system', 'platform', 'system.user', 'system.user', '用户管理', 'system/user', 'system/user', 'iconfont icon-yonghu', 10),
-        ('platform.system', 'platform', 'system.role', 'system.role', '角色权限', 'system/role', 'system/role', 'iconfont icon-quanxian', 20),
-        ('platform.system', 'platform', 'system.menu', 'system.menu', '菜单资源', 'system/menu', 'system/menu', 'iconfont icon-menu', 30),
+        ('platform.system', 'platform', 'system.role', 'system.role', '角色权限', 'system/role', 'system/role', 'iconfont icon-tongxunlu', 20),
+        ('platform.system', 'platform', 'system.menu', 'system.menu', '菜单资源', 'system/menu', 'system/menu', 'iconfont icon-paixu', 30),
         ('platform.system', 'platform', 'system.org', 'system.org', '组织管理', 'system/org', 'system/org', 'iconfont icon-zu', 40),
         ('platform.system', 'platform', 'system.department', 'system.org', '部门管理', 'system/department', 'system/department', 'iconfont icon-zu', 50),
         ('platform.system', 'platform', 'system.employee', 'system.org', '员工管理', 'system/employee', 'system/employee', 'iconfont icon-yonghurenwu', 60),
         ('platform.system', 'platform', 'system.dict', 'system.dict', '数据字典', 'system/dict', 'system/dict', 'iconfont icon-neirongxiezuo', 70),
-        ('platform.system', 'platform', 'system.i18n', 'system.dict', '多语言', 'system/i18n', 'system/i18n', 'iconfont icon-language', 80),
-        ('platform.system', 'platform', 'system.config', 'system.config', '系统配置', 'system/config', 'system/config', 'iconfont icon-setting', 90),
-        ('platform.system', 'platform', 'system.api-action', 'system.api-action', '接口资源', 'system/api-action', 'system/api-action', 'iconfont icon-api', 100),
-        ('platform.system', 'platform', 'system.blacklist', 'system.security', '黑名单', 'system/blacklist', 'system/blacklist', 'iconfont icon-jinyong', 110),
-        ('platform.system', 'platform', 'system.login-log', 'system.security', '登录日志', 'system/login-log', 'system/login-log', 'iconfont icon-rizhi', 120),
-        ('platform.system', 'platform', 'system.audit-log', 'system.security', '操作日志', 'system/audit-log', 'system/audit-log', 'iconfont icon-rizhi', 130),
-        ('platform.system', 'platform', 'system.notification', 'system.notification', '系统通知', 'system/notification', 'system/notification', 'iconfont icon-tongzhi', 140),
+        ('platform.system', 'platform', 'system.i18n', 'system.dict', '多语言', 'system/i18n', 'system/i18n', 'iconfont icon-weibiaoti556', 80),
+        ('platform.system', 'platform', 'system.config', 'system.config', '系统配置', 'system/config', 'system/config', 'iconfont icon-xitongfanhui', 90),
+        ('platform.system', 'platform', 'system.api-action', 'system.api-action', '接口资源', 'system/api-action', 'system/api-action', 'iconfont icon-lianjiehebing', 100),
+        ('platform.system', 'platform', 'system.blacklist', 'system.security', '黑名单', 'system/blacklist', 'system/blacklist', 'iconfont icon-bell-off', 110),
+        ('platform.system', 'platform', 'system.login-log', 'system.security', '登录日志', 'system/login-log', 'system/login-log', 'iconfont icon-chakan', 120),
+        ('platform.system', 'platform', 'system.audit-log', 'system.security', '操作日志', 'system/audit-log', 'system/audit-log', 'iconfont icon-chakan', 130),
+        ('platform.system', 'platform', 'system.notification', 'system.notification', '系统通知', 'system/notification', 'system/notification', 'iconfont icon-xiaoxi', 140),
         ('platform.system', 'platform', 'system.report', 'system.report', '举报治理', 'system/report', 'system/report', 'iconfont icon-jubao', 150),
         ('platform.ops', 'platform', 'system.job', 'system.job', '任务调度', 'ops/job', 'ops/job', 'iconfont icon-shizhong', 10),
-        ('platform.ops', 'platform', 'system.storage', 'system.storage', '文件存储', 'storage/file', 'storage/file', 'iconfont icon-wenjian', 20),
+        ('platform.ops', 'platform', 'system.storage', 'system.storage', '文件存储', 'storage/file', 'storage/file', 'iconfont icon-jianqiewenjian', 20),
 
         ('community.content', 'community', 'content.post', 'content.blog', '动态 / 博客', 'content/post', 'content/post', 'iconfont icon-neirongxiezuo', 10),
-        ('community.content', 'community', 'content.tag', 'content.blog', '内容标签', 'content/tag', 'content/tag', 'iconfont icon-tag', 20),
+        ('community.content', 'community', 'content.tag', 'content.blog', '内容标签', 'content/tag', 'content/tag', 'iconfont icon-shoucang', 20),
         ('community.content', 'community', 'content.comment', 'content.blog', '评论治理', 'content/comment', 'content/comment', 'iconfont icon-pinglun', 30),
-        ('community.content', 'community', 'content.forum-board', 'content.forum', '论坛版块', 'content/forum-board', 'content/forum-board', 'iconfont icon-community', 40),
+        ('community.content', 'community', 'content.forum-board', 'content.forum', '论坛版块', 'content/forum-board', 'content/forum-board', 'iconfont icon-xianliaoshequ', 40),
         ('community.content', 'community', 'content.forum-topic', 'content.forum', '论坛主题', 'content/forum-topic', 'content/forum-topic', 'iconfont icon-neirongxiezuo', 50),
-        ('community.content', 'community', 'content.space', 'content.space', '空间动态', 'content/space', 'content/space', 'iconfont icon-community', 60),
-        ('community.content', 'community', 'content.game', 'content.game', '游戏内容', 'content/game', 'content/game', 'iconfont icon-youxi', 70),
+        ('community.content', 'community', 'content.space', 'content.space', '空间动态', 'content/space', 'content/space', 'iconfont icon-xianliaoshequ', 60),
+        ('community.content', 'community', 'content.game', 'content.game', '游戏内容', 'content/game', 'content/game', 'iconfont icon-lanqiu', 70),
         ('community.content', 'community', 'content.video', 'content.video', '视频管理', 'content/video', 'content/video', 'iconfont icon-shipin', 80),
         ('community.content', 'community', 'content.video-comment', 'content.video', '视频评论', 'content/video-comment', 'content/video-comment', 'iconfont icon-pinglun', 90),
         ('community.content', 'community', 'content.danmaku', 'content.video', '弹幕治理', 'content/danmaku', 'content/danmaku', 'iconfont icon-pinglun', 100),
-        ('community.content', 'community', 'content.podcast', 'content.podcast', '播客管理', 'content/podcast', 'content/podcast', 'iconfont icon-yinpin', 110),
+        ('community.content', 'community', 'content.podcast', 'content.podcast', '播客管理', 'content/podcast', 'content/podcast', 'iconfont icon-yy', 110),
         ('community.social', 'community', 'content.social', 'content.social', '关系管理', 'social/relation', 'social/relation', 'iconfont icon-zu', 10),
         ('community.social', 'community', 'content.chat', 'content.chat', '聊天治理', 'social/chat', 'social/chat', 'iconfont icon-pinglun', 20),
         ('community.member', 'community', 'member.manage', 'member.manage', '会员管理', 'system/member', 'system/member', 'iconfont icon-yonghu', 10),
 
-        ('mall.manage', 'mall', 'mall.category', 'mall.manage', '商品分类', 'mall/category', 'mall/category', 'iconfont icon-fenlei', 10),
-        ('mall.manage', 'mall', 'mall.product', 'mall.manage', '商品管理', 'mall/product', 'mall/product', 'iconfont icon-shangpin', 20),
-        ('mall.manage', 'mall', 'mall.order', 'mall.manage', '订单管理', 'mall/order', 'mall/order', 'iconfont icon-dingdan', 30),
+        ('mall.manage', 'mall', 'mall.category', 'mall.manage', '商品分类', 'mall/category', 'mall/category', 'iconfont icon-fenzhi', 10),
+        ('mall.manage', 'mall', 'mall.product', 'mall.manage', '商品管理', 'mall/product', 'mall/product', 'iconfont icon-shangcheng', 20),
+        ('mall.manage', 'mall', 'mall.order', 'mall.manage', '订单管理', 'mall/order', 'mall/order', 'iconfont icon-charuwenben', 30),
 
-        ('oa.workflow', 'oa', 'workflow.designer', 'workflow.application.view', '流程设计器', 'workflow/designer', 'workflow/designer', 'iconfont icon-liucheng', 10),
+        ('oa.workflow', 'oa', 'workflow.designer', 'workflow.application.view', '流程设计器', 'workflow/designer', 'workflow/designer', 'iconfont icon-qiehuan', 10),
         ('oa.workflow', 'oa', 'workflow.todo', 'workflow.manage', '流程任务', 'workflow/todo', 'workflow/todo', 'iconfont icon-renwu', 20),
 
         ('erp.home', 'erp', 'erp.partner', 'erp.master.supplier', '往来单位', 'erp/partner', 'erp/partner', 'iconfont icon-zu', 10),
-        ('erp.home', 'erp', 'erp.inventory', 'erp.master.material', '库存基础', 'erp/inventory', 'erp/inventory', 'iconfont icon-kucun', 20)
+        ('erp.home', 'erp', 'erp.inventory', 'erp.master.material', '库存基础', 'erp/inventory', 'erp/inventory', 'iconfont icon-zu', 20)
 ), resolved as (
     select md5('aster.seed.admin-menu.' || d.code)::uuid as id,
            p.id as parent_id,

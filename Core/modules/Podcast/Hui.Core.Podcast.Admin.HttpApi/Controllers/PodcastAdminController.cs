@@ -1,42 +1,30 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Podcast.Admin.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/podcast")]
-public class PodcastAdminController(PodcastAdminService service) : AbpControllerBase
+public class PodcastAdminController(PodcastAdminService service) : BaseApiController
 {
     [HttpGet("categories")]
-    public Task<List<PodcastCategoryAdminDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+    public Task<ApiResponse<List<PodcastCategoryAdminDto>>> GetCategoriesAsync() => SuccessAsync(service.GetCategoriesAsync());
 
     [HttpPost("categories/save")]
-    public Task<Guid> SaveCategoryAsync(SavePodcastCategoryInput input) => service.SaveCategoryAsync(input);
+    public Task<ApiResponse<Guid>> SaveCategoryAsync(SavePodcastCategoryInput input) => SuccessAsync(service.SaveCategoryAsync(input));
 
     [HttpDelete("categories/{id:guid}")]
-    public async Task<IActionResult> DeleteCategoryAsync(Guid id)
-    {
-        await service.DeleteCategoryAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteCategoryAsync(Guid id) => SuccessAsync(service.DeleteCategoryAsync(id));
 
     [HttpGet("podcasts")]
-    public Task<PageResult<PodcastAdminDto>> GetListAsync([FromQuery] PodcastAdminQuery input) => service.GetListAsync(input);
+    public Task<ApiResponse<PageResult<PodcastAdminDto>>> GetListAsync([FromQuery] PodcastAdminQuery input) => SuccessAsync(service.GetListAsync(input));
 
     [HttpPut("podcasts/{id:guid}/status")]
-    public async Task<IActionResult> SetStatusAsync(Guid id, SetPodcastAdminStatusInput input)
-    {
-        await service.SetStatusAsync(id, input.Status);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> SetStatusAsync(Guid id, SetPodcastAdminStatusInput input) => SuccessAsync(service.SetStatusAsync(id, input.Status));
 
     [HttpDelete("podcasts/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id));
 }

@@ -1,61 +1,53 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Podcast.Controllers;
 
 [ApiController]
 [Route("api/v1/podcasts")]
-public class PodcastController(PodcastService service) : AbpControllerBase
+public class PodcastController(PodcastService service) : BaseApiController
 {
     [HttpGet("categories")]
-    public Task<List<PodcastCategoryDto>> GetCategoriesAsync() => service.GetCategoriesAsync();
+    public Task<ApiResponse<List<PodcastCategoryDto>>> GetCategoriesAsync() => SuccessAsync(service.GetCategoriesAsync());
 
     [HttpGet]
-    public Task<PageResult<PodcastDto>> GetListAsync([FromQuery] PodcastQuery input) => service.GetListAsync(input, TryGetUserId());
+    public Task<ApiResponse<PageResult<PodcastDto>>> GetListAsync([FromQuery] PodcastQuery input) => SuccessAsync(service.GetListAsync(input, TryGetUserId()));
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<PodcastDetailDto>> GetAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<PodcastDetailDto>>> GetAsync(Guid id)
     {
         var item = await service.GetAsync(id, TryGetUserId());
-        return item == null ? NotFound() : Ok(item);
+        return SuccessOrNotFound(item);
     }
 
     [HttpGet("{id:guid}/episodes")]
-    public Task<PageResult<PodcastEpisodeDto>> GetEpisodesAsync(Guid id, [FromQuery] PodcastEpisodeQuery input) =>
-        service.GetEpisodesAsync(id, input, TryGetUserId());
+    public Task<ApiResponse<PageResult<PodcastEpisodeDto>>> GetEpisodesAsync(Guid id, [FromQuery] PodcastEpisodeQuery input) =>
+        SuccessAsync(service.GetEpisodesAsync(id, input, TryGetUserId()));
 
     [Authorize]
     [HttpPost("save")]
-    public Task<Guid> SaveAsync(SavePodcastInput input) => service.SaveAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveAsync(SavePodcastInput input) => SuccessAsync(service.SaveAsync(input, GetUserId()));
 
     [Authorize]
     [HttpPost("{id:guid}/episodes/save")]
-    public Task<Guid> SaveEpisodeAsync(Guid id, SavePodcastEpisodeInput input) => service.SaveEpisodeAsync(id, input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveEpisodeAsync(Guid id, SavePodcastEpisodeInput input) => SuccessAsync(service.SaveEpisodeAsync(id, input, GetUserId()));
 
     [Authorize]
     [HttpDelete("{id:guid}/episodes/{episodeId:guid}")]
-    public async Task<IActionResult> DeleteEpisodeAsync(Guid id, Guid episodeId)
-    {
-        await service.DeleteEpisodeAsync(id, episodeId, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteEpisodeAsync(Guid id, Guid episodeId) => SuccessAsync(service.DeleteEpisodeAsync(id, episodeId, GetUserId()));
 
     [HttpPost("episodes/{id:guid}/play")]
-    public async Task<IActionResult> AddEpisodePlayAsync(Guid id)
-    {
-        await service.AddEpisodePlayAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> AddEpisodePlayAsync(Guid id) => SuccessAsync(service.AddEpisodePlayAsync(id));
 
     [Authorize]
     [HttpPost("{id:guid}/subscribe")]
-    public Task<TogglePodcastSubscribeDto> ToggleSubscribeAsync(Guid id) => service.ToggleSubscribeAsync(id, GetUserId());
+    public Task<ApiResponse<TogglePodcastSubscribeDto>> ToggleSubscribeAsync(Guid id) => SuccessAsync(service.ToggleSubscribeAsync(id, GetUserId()));
 
     [Authorize]
     [HttpGet("subscriptions")]
-    public Task<PageResult<PodcastDto>> GetSubscriptionsAsync([FromQuery] PageRequest input) => service.GetSubscriptionsAsync(input, GetUserId());
+    public Task<ApiResponse<PageResult<PodcastDto>>> GetSubscriptionsAsync([FromQuery] PageRequest input) => SuccessAsync(service.GetSubscriptionsAsync(input, GetUserId()));
 
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
     private Guid? TryGetUserId()

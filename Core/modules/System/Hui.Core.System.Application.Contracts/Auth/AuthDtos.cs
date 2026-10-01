@@ -43,6 +43,8 @@ public sealed class AuthMeDto
 {
     public Guid UserId { get; set; }
     public string Account { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Avatar { get; set; }
     public string Platform { get; set; } = "public";
     public Guid? EmployeeId { get; set; }
     public Guid? OrgId { get; set; }

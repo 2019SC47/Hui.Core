@@ -1,47 +1,48 @@
-import { get, post, del } from '@/utils/request'
-import type { PagedRequest, PagedResult } from '@/types/api'
+import { del, get, post } from '@/utils/request'
+import type { PagedResult } from '@/types/api'
+
+export type PartnerKind = 'supplier' | 'customer'
 
 export interface PartnerItem {
   id: string
   code: string
   name: string
-  category: 'supplier' | 'customer' | 'logistics' | 'service'
-  creditCode: string
-  rating: 'AAA' | 'AA' | 'A' | 'B' | 'C'
-  contactPerson: string
-  contactPhone: string
-  status: 'active' | 'pending' | 'suspended'
-  remark?: string
-  createdAt: string
+  contactName?: string | null
+  phone?: string | null
+  email?: string | null
+  address?: string | null
+  shortName?: string | null
+  taxNo?: string | null
+  paymentTerms?: string | null
+  enabled: boolean
 }
 
-export interface PartnerQueryRequest extends PagedRequest {
-  category?: string
-  status?: string
+export interface PartnerSaveInput extends Omit<PartnerItem, 'id'> {
+  id?: string | null
+}
+
+export interface PartnerQuery {
+  pageIndex: number
+  pageSize: number
   keyword?: string
 }
 
-export interface PartnerSaveInput {
-  id?: string | null
-  code: string
-  name: string
-  category: 'supplier' | 'customer' | 'logistics' | 'service'
-  creditCode: string
-  rating: 'AAA' | 'AA' | 'A' | 'B' | 'C'
-  contactPerson: string
-  contactPhone: string
-  status: 'active' | 'pending' | 'suspended'
-  remark?: string
+const paths: Record<PartnerKind, string> = {
+  supplier: '/admin/erp/suppliers',
+  customer: '/admin/erp/customers'
 }
 
-export async function getPartnersApi(params: PartnerQueryRequest): Promise<PagedResult<PartnerItem>> {
-  return get<PagedResult<PartnerItem>>('/admin/erp/partners', params as Record<string, unknown>)
+export function getPartnersApi(kind: PartnerKind, query: PartnerQuery): Promise<PagedResult<PartnerItem>> {
+  return get(paths[kind], { ...query, keyword: query.keyword?.trim() || undefined })
 }
 
-export async function savePartnerApi(data: PartnerSaveInput): Promise<string> {
-  return post<string>('/admin/erp/partners/save', data)
+export function savePartnerApi(kind: PartnerKind, input: PartnerSaveInput): Promise<string> {
+  const { shortName, taxNo, paymentTerms, ...common } = input
+  return post(`${paths[kind]}/save`, kind === 'supplier'
+    ? { ...common, shortName, taxNo, paymentTerms }
+    : common)
 }
 
-export async function deletePartnerApi(id: string): Promise<void> {
-  return del<void>(`/admin/erp/partners/${id}`)
+export function deletePartnerApi(kind: PartnerKind, id: string): Promise<void> {
+  return del(`${paths[kind]}/${id}`)
 }

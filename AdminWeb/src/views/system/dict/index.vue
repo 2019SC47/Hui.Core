@@ -445,34 +445,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .dict-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
   .split-layout {
     display: flex;
     gap: 16px;
@@ -481,21 +453,21 @@ onMounted(() => {
     .left-pane {
       width: 320px;
       flex-shrink: 0;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: var(--pems-radius);
       display: flex;
       flex-direction: column;
       overflow: hidden;
 
       .pane-header {
         padding: 12px 14px;
-        background-color: #f9fafb;
-        border-bottom: 1px solid #e5e7eb;
+        background-color: var(--el-fill-color-light);
+        border-bottom: 1px solid var(--el-border-color-light);
 
         .pane-title {
           font-size: 14px;
           font-weight: 600;
-          color: #374151;
+          color: var(--el-text-color-regular);
           display: block;
           margin-bottom: 8px;
         }
@@ -511,21 +483,21 @@ onMounted(() => {
           justify-content: space-between;
           align-items: center;
           padding: 10px 12px;
-          border-radius: 6px;
+          border-radius: var(--pems-radius);
           cursor: pointer;
           transition: all 0.2s;
           margin-bottom: 4px;
 
           &:hover {
-            background-color: #f3f4f6;
+            background-color: var(--el-fill-color-light);
           }
 
           &.is-active {
-            background-color: #eff6ff;
-            border: 1px solid #bfdbfe;
+            background-color: var(--el-color-primary-light-9);
+            border: 1px solid var(--el-color-primary-light-5);
 
             .type-name {
-              color: #2563eb;
+              color: var(--el-color-primary);
               font-weight: 600;
             }
           }
@@ -536,12 +508,12 @@ onMounted(() => {
 
             .type-name {
               font-size: 14px;
-              color: #1f2937;
+              color: var(--el-text-color-primary);
             }
 
             .type-code {
               font-size: 12px;
-              color: #9ca3af;
+              color: var(--el-text-color-placeholder);
               font-family: monospace;
               margin-top: 2px;
             }
@@ -559,16 +531,16 @@ onMounted(() => {
 
     .right-pane {
       flex: 1;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: var(--pems-radius);
       display: flex;
       flex-direction: column;
       overflow: hidden;
 
       .pane-header {
         padding: 12px 16px;
-        background-color: #f9fafb;
-        border-bottom: 1px solid #e5e7eb;
+        background-color: var(--el-fill-color-light);
+        border-bottom: 1px solid var(--el-border-color-light);
         display: flex;
         align-items: center;
 
@@ -579,7 +551,7 @@ onMounted(() => {
         .pane-title {
           font-size: 14px;
           font-weight: 600;
-          color: #374151;
+          color: var(--el-text-color-regular);
         }
       }
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 
+import { changePassword } from '@/api/modules/auth';
 import { normalizeApiOrigin } from '@/config/runtime';
 import type { DesktopUpdateState } from '@shared/bridge';
 import {
@@ -53,6 +54,58 @@ async function refreshProfile() {
 async function handleLogout() {
   await chat.teardown();
   await auth.logout();
+  await router.replace({ name: 'login' });
+}
+
+const showPasswordForm = ref(false);
+const changingPassword = ref(false);
+const passwordForm = reactive({ current: '', next: '', confirm: '' });
+
+async function submitChangePassword() {
+  if (changingPassword.value) return;
+  if (!passwordForm.current || !passwordForm.next) {
+    ElMessage.warning('请填写当前密码与新密码');
+    return;
+  }
+  if (passwordForm.next.length < 6) {
+    ElMessage.warning('新密码至少 6 位');
+    return;
+  }
+  if (passwordForm.next !== passwordForm.confirm) {
+    ElMessage.warning('两次输入的新密码不一致');
+    return;
+  }
+  changingPassword.value = true;
+  try {
+    await changePassword({
+      currentPassword: passwordForm.current,
+      newPassword: passwordForm.next,
+    });
+    ElMessage.success('密码已修改，请使用新密码重新登录');
+    showPasswordForm.value = false;
+    passwordForm.current = '';
+    passwordForm.next = '';
+    passwordForm.confirm = '';
+    await chat.teardown();
+    await auth.clearLocal();
+    await router.replace({ name: 'login' });
+  } finally {
+    changingPassword.value = false;
+  }
+}
+
+async function handleLogoutAllDevices() {
+  try {
+    await ElMessageBox.confirm(
+      '将吊销该账号所有设备的登录状态，包括本机，确认执行？',
+      '退出所有设备',
+      { type: 'warning', confirmButtonText: '退出', cancelButtonText: '取消' },
+    );
+  } catch {
+    return;
+  }
+  await chat.teardown();
+  await auth.logoutAllDevices();
   await router.replace({ name: 'login' });
 }
 
@@ -260,10 +313,52 @@ onBeforeUnmount(() => disposeUpdateState());
           <span class="label">个人签名</span>
           <span class="value">{{ auth.profile?.bio || '未设置' }}</span>
         </div>
+
+        <div class="row">
+          <span class="label">登录密码</span>
+          <el-button size="small" @click="showPasswordForm = !showPasswordForm">
+            {{ showPasswordForm ? '收起' : '修改密码' }}
+          </el-button>
+        </div>
+        <div v-if="showPasswordForm" class="password-form">
+          <el-input
+            v-model="passwordForm.current"
+            type="password"
+            show-password
+            placeholder="当前密码"
+          />
+          <el-input
+            v-model="passwordForm.next"
+            type="password"
+            show-password
+            maxlength="128"
+            placeholder="新密码（至少 6 位）"
+          />
+          <el-input
+            v-model="passwordForm.confirm"
+            type="password"
+            show-password
+            maxlength="128"
+            placeholder="确认新密码"
+            @keyup.enter="submitChangePassword"
+          />
+          <el-button
+            type="primary"
+            :loading="changingPassword"
+            @click="submitChangePassword"
+          >
+            确认修改
+          </el-button>
+        </div>
+
         <div class="row actions">
           <el-button size="small" @click="refreshProfile">刷新资料</el-button>
+          <el-button size="small" type="warning" plain @click="handleLogoutAllDevices">
+            退出所有设备
+          </el-button>
           <el-button size="small" type="danger" plain @click="handleLogout">退出登录</el-button>
         </div>
+        <p class="tip">修改密码或退出所有设备后，所有登录状态会被吊销，需要重新登录。</p>
       </section>
 
       <section class="panel block">
@@ -399,6 +494,20 @@ onBeforeUnmount(() => disposeUpdateState());
 
 .row.actions {
   justify-content: flex-start;
+}
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-panel-subtle);
+}
+
+.password-form .el-button {
+  align-self: flex-start;
 }
 
 .label {

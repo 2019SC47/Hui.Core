@@ -138,5 +138,40 @@
 - Host 已从正确 ContentRoot 启动并正常启动 Quartz；当前 MCP 执行器仍禁止访问 localhost，因此请求级 HTTP 冒烟只能留给可访问本机端口的执行环境。
 - Core 源码再次扫描未发现 `TODO / NotImplemented / mock` 后端桩；本轮同时核对 Storage 200MB multipart 余量、Job 在线配置/立即执行/日志能力，未发现需要继续扩展的明确缺口。
 
+# 2026-09-30 权限目录与 ERP 菜单收口
+
+- [x] 新增管理端只读权限目录 `GET /api/v1/admin/system/menus/permission-catalog`（权限码 `system.role`）：页面按权限码跨客户端合并，动作来自 `sys_function_action.menu_id`（按钮同名码兜底），不能定位页面的动作不进目录；`ApiActionSyncService` 为该路径单列权限码规则。契约已写入 `API基础约定.md`。
+- [x] 新增 `Core/sql/seed/030_extjs_erp_menu_enable.sql`：放开 extjs 域 `erp.home` 与 `erp.master.project / supplier / customer / material` 五行（含 ExtJS 核对过的图标），其余 erp 行与 school 整域继续停用。
+- [x] 新增 `Core/sql/seed/031_function_action_menu_binding.sql`：43 个启用功能动作统一绑定 admin 自然页面，目录动作归属只读功能动作自身绑定。
+- [x] 两份 seed 已 `DbInit --seed` 落库本机 `aster`（168 张表，升级链无 pending）；System HttpApi 编译 0 警告 0 错误，Host 全量依赖图编译 0 错误。
+- [x] 闭环 AdminWeb「权限目录接口」追问与 ExtJS「菜单启用清单 + reader / X-Trace-Id / 头像口径」三项；CORS `WithExposedHeaders("X-Trace-Id")`、ExtJS 逐页 reader 口径、头像站内相对路径口径均已在代码与文档落实。
+
+# 2026-09-30 业务异常包络收口
+
+- [x] `UserFriendlyException` 收口到统一包络：新增全局 `BusinessExceptionEnvelopeFilter`（HTTP 403、`code=1300001` 业务规则未通过），与 ABP `AbpExceptionFilter` 顺序无关（`ExceptionHandled` + 覆写 `Result`）；`ApiResponseCodes` 新增 `1300001`。`API基础约定.md` 待收口项移除，错误码表补齐。
+- [x] `026_extjs_resources.sql` 整域停用收窄为 school，erp 行启用/停用责任划归 `066` / `030`，单独重跑 026 不再覆盖 erp 末态（ExtJS 20260930-213700 第 6 条采选项 1）。
+- [x] 本机真机冒烟通过：register「登录名已存在。」→ 403 包络 1300001；模型校验 400 包络复测正常；`permission-catalog` 路由已注册、启动同步 Added 1。
+
+# 2026-09-30 ERP 第二批菜单与口径文档收口
+
+- [x] 新增 `Core/sql/seed/032_extjs_erp_menu_enable_second.sql` 并落库：extjs 域 erp 基础资料八张页 + 首页目录共 9 行启用，采购四单与 school 继续停用。
+- [x] `API基础约定.md`：目录段补「数据不依赖 sys_api_action」与「角色保存扁平提交、页面与动作码都落库」两条口径；「异常」节补 404 双形态（管理端 SuccessOrNotFound 包络 vs 用户端 problem+json）与写操作 403 业务包络的分工。
+- [x] 回复 ExtJS 权限目录两问、404 分工确认与本地管理员口令注入方式（`ASTER_SEED_ADMIN_PASSWORD` 环境变量，任何 `--seed` 都会创建/重置 `hui` 本地口令）。
+
+# 2026-10-01 真机冒烟修通三层存量 Bug 并完成 E2A Workflow 应用落地
+
+- [x] 修复 SqlSugar 重复检查把 `!input.Id.HasValue` 翻译进 SQL 导致 42801/42601 的存量 Bug（8 处：System 菜单、Workflow 应用/模型/路由、CloudDisk、Forum 版块、Job、Social 分组），统一改为 `WhereIF` 条件更新模式；均为保存路径必经校验，真机复现后修复。
+- [x] 修复 SqlSugar 写 jsonb 列报 42804（text→jsonb 隐式转换被拒）的系统性 Bug：新增 `JsonbWriteCaster`（`OnExecutingChangeSql` AOP，按实体特性反射收集 jsonb 列，写语句参数包 `CAST(@p AS jsonb)`，比较表达式同时覆盖参数与字面量形态）。真机验证 INSERT / UPDATE / SELECT 三种形态均正常，读路径不受影响。
+- [x] 修复 Workflow Business Contract Provider 未注册进 DI 的存量 Bug：`ErpProcurementWorkflowContractProvider`、`OaRequestWorkflowV2Binding`、`SystemWorkflowDataSourceProvider` 补 `[ExposeServices]`（接口名不符合 ABP 命名约定时不会自动暴露）；此前 publish 必然失败「尚未注册 Contract」。
+- [x] Contract Snapshot 序列化统一为 camelCase，与 Runtime Definition 键风格一致（WorkflowDefinitionCompiler）。
+- [x] E2A 收尾（`ERP方案交接与待完善项.md` §21 已勾）：真机创建并发布第一条 V2 Business 应用 `erp.purchase.request.approval`（Version 2，Contract Snapshot 字段/变量/摘要完整），配置默认路由并通过 Resolve Preview 命中。本机 Host 5000 保持运行，内部账号 `hui` 口令按 `agents交流/20260930/20260930-232000` §5 方式注入。
+
+# 2026-10-01 采购菜单放开、供应商字段与目录行过滤
+
+- [x] 新增 `Core/sql/seed/033_extjs_erp_purchase_menu_enable.sql` 并落库：extjs 域 erp 达 13 行启用（首页 + 八张基础资料 + 采购四单），school 继续停用。
+- [x] `ErpDocumentListDto` 新增可空 `SupplierId / SupplierName`：采购订单读快照列回填，报价列表 LeftJoin `erp_supplier` 回填；请购 / 询价保持 null。
+- [x] 权限目录采方案 A：过滤 `component` 为空的目录型菜单行；动作归组改为按绑定菜单所属权限码组（修复 `oa.workflow` 目录行动作随过滤丢失的问题）。真机复测目录零泄漏、`workflow.*` 11 码完整。口径写入 `API基础约定.md`。
+- [x] 核实 AdminWeb 无 school 页面，`028` 整域停用维持。
+
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 

@@ -1,29 +1,29 @@
+using Hui.Core.HttpApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Member.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/member")]
-public class MemberController(MemberService service) : AbpControllerBase
+public class MemberController(MemberService service) : BaseApiController
 {
     [HttpGet("profile")]
-    public Task<MemberProfileDto> GetProfileAsync() => service.GetProfileAsync(GetUserId());
+    public Task<ApiResponse<MemberProfileDto>> GetProfileAsync() => SuccessAsync(service.GetProfileAsync(GetUserId()));
 
     [HttpPost("checkin")]
-    public Task<MemberCheckinResultDto> CheckinAsync() => service.CheckinAsync(GetUserId());
+    public Task<ApiResponse<MemberCheckinResultDto>> CheckinAsync() => SuccessAsync(service.CheckinAsync(GetUserId()));
 
     [HttpGet("checkins")]
-    public Task<List<MemberCheckinDto>> GetCheckinsAsync(int days = 30) => service.GetRecentCheckinsAsync(GetUserId(), days);
+    public Task<ApiResponse<List<MemberCheckinDto>>> GetCheckinsAsync(int days = 30) => SuccessAsync(service.GetRecentCheckinsAsync(GetUserId(), days));
 
     [HttpGet("account")]
-    public Task<MemberAccountDto> GetAccountAsync() => service.GetAccountAsync(GetUserId());
+    public Task<ApiResponse<MemberAccountDto>> GetAccountAsync() => SuccessAsync(service.GetAccountAsync(GetUserId()));
 
     [HttpGet("account/flows")]
-    public Task<Hui.Core.Paging.PageResult<MemberAccountFlowDto>> GetAccountFlowsAsync([FromQuery] MemberAccountFlowQuery input) =>
-        service.GetAccountFlowsAsync(input, GetUserId());
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<MemberAccountFlowDto>>> GetAccountFlowsAsync([FromQuery] MemberAccountFlowQuery input) =>
+        SuccessAsync(service.GetAccountFlowsAsync(input, GetUserId()));
 
     private Guid GetUserId()
     {

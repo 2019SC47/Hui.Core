@@ -12,8 +12,13 @@ const MESSAGE_PAGE_SIZE = 30;
 
 /** SignalR 订阅只能在主界面存续期间注册一次，用模块级句柄管理 */
 let disposeMessage: (() => void) | null = null;
+let disposeRecalled: (() => void) | null = null;
+let disposeSessionChanged: (() => void) | null = null;
 let disposeReconnect: (() => void) | null = null;
 let disposeNotificationClick: (() => void) | null = null;
+
+/** Core 限消息发送后 2 分钟内可撤回 */
+const RECALL_WINDOW_MS = 2 * 60 * 1000;
 
 interface ChatState {
   sessions: ChatSessionDto[];
@@ -64,6 +69,12 @@ export const useChatStore = defineStore('chat', {
       disposeMessage = hub.onMessageCreated((message) => {
         void this.handleIncoming(message);
       });
+      disposeRecalled = hub.onMessageRecalled((message) => {
+        this.applyRecalled(message);
+      });
+      disposeSessionChanged = hub.onSessionChanged(() => {
+        void this.loadSessions();
+      });
       disposeReconnect = hub.onReconnected(() => {
         void this.rejoinActive();
       });
@@ -75,9 +86,13 @@ export const useChatStore = defineStore('chat', {
     },
     disposeHub() {
       disposeMessage?.();
+      disposeRecalled?.();
+      disposeSessionChanged?.();
       disposeReconnect?.();
       disposeNotificationClick?.();
       disposeMessage = null;
+      disposeRecalled = null;
+      disposeSessionChanged = null;
       disposeReconnect = null;
       disposeNotificationClick = null;
     },
@@ -94,7 +109,9 @@ export const useChatStore = defineStore('chat', {
       this.sessionsLoading = true;
       this.sessionsError = '';
       try {
-        this.sessions = await chatApi.getSessions();
+        const sessions = await chatApi.getSessions();
+        // 置顶会话始终在前，其余保持服务端返回顺序
+        this.sessions = [...sessions.filter((item) => item.isTop), ...sessions.filter((item) => !item.isTop)];
         this.syncBadge();
       } catch {
         this.sessionsError = '会话列表加载失败，请检查网络或稍后重试';
@@ -257,6 +274,82 @@ export const useChatStore = defineStore('chat', {
         // 已读上报失败不影响本地展示
       }
     },
+    /** 撤回自己的消息：服务端限 2 分钟内，成功后按 Id 原位替换为 recalled 版本 */
+    async recallMessage(message: ChatMessageDto) {
+      const recalled = await chatApi.recallMessage(message.sessionId, message.id);
+      this.applyRecalled(recalled);
+    },
+    /** 本地与 Hub MessageRecalled 共用：按 Id 原位替换，不在列表时忽略 */
+    applyRecalled(recalled: ChatMessageDto) {
+      const list = this.messages[recalled.sessionId];
+      if (list) {
+        const index = list.findIndex((item) => item.id === recalled.id);
+        if (index >= 0) {
+          const next = [...list];
+          next[index] = recalled;
+          this.messages = { ...this.messages, [recalled.sessionId]: next };
+        }
+      }
+      const session = this.sessions.find((item) => item.id === recalled.sessionId);
+      if (session?.lastMessage?.id === recalled.id) {
+        session.lastMessage = recalled;
+      }
+    },
+    canRecall(message: ChatMessageDto): boolean {
+      return (
+        message.senderId === useAuthStore().userId &&
+        message.messageType !== 'recalled' &&
+        Date.now() - new Date(message.createdAt).getTime() <= RECALL_WINDOW_MS
+      );
+    },
+    /** 删除会话：私聊移除记录，群聊 / 聊天室等同退出后不再接收推送 */
+    async removeSession(sessionId: string) {
+      await chatApi.deleteSession(sessionId);
+      this.afterSessionGone(sessionId);
+    },
+    /** 退出群聊 / 聊天室，保留服务端成员记录之外的会话 */
+    async quitSession(sessionId: string) {
+      await chatApi.leaveSession(sessionId);
+      this.afterSessionGone(sessionId);
+    },
+    afterSessionGone(sessionId: string) {
+      this.sessions = this.sessions.filter((item) => item.id !== sessionId);
+      if (this.activeSessionId === sessionId) {
+        this.activeSessionId = '';
+      }
+      this.syncBadge();
+      void hub.leaveSession(sessionId);
+    },
+    async updateSessionSettings(sessionId: string, isTop: boolean, isMuted: boolean) {
+      await chatApi.updateSessionSettings(sessionId, { isTop, isMuted });
+      const session = this.sessions.find((item) => item.id === sessionId);
+      if (session) {
+        session.isTop = isTop;
+        session.isMuted = isMuted;
+      }
+    },
+    /** 加入公开聊天室后刷新列表并直接打开 */
+    async joinRoom(sessionId: string) {
+      await chatApi.joinRoom(sessionId);
+      await this.loadSessions();
+      await this.openSession(sessionId);
+    },
+    async createRoom(name: string, description: string) {
+      const sessionId = await chatApi.createRoom({ name: name.trim(), description: description.trim() || null });
+      await this.loadSessions();
+      await this.openSession(sessionId);
+      return sessionId;
+    },
+    async createGroup(name: string, memberIds: string[]) {
+      const sessionId = await chatApi.createGroup({ name: name.trim(), memberIds });
+      await this.loadSessions();
+      await this.openSession(sessionId);
+      return sessionId;
+    },
+    async inviteMembers(sessionId: string, memberIds: string[]) {
+      await chatApi.addMembers(sessionId, memberIds);
+      await this.loadSessions();
+    },
     async notify(message: ChatMessageDto, session: ChatSessionDto | undefined) {
       const app = useAppStore();
       if (!app.notifications || document.hasFocus()) {
@@ -285,6 +378,9 @@ export const useChatStore = defineStore('chat', {
 });
 
 function previewMessage(message: ChatMessageDto): string {
+  if (message.messageType === 'recalled') {
+    return '[消息已撤回]';
+  }
   if (message.messageType === 'image') {
     return '[图片]';
   }

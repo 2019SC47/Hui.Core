@@ -1,4 +1,6 @@
+using Hui.Core.HttpApi;
 using Hui.Core.HttpApi.Host.Middleware;
+using Hui.Core.HttpApi.Host.Responses;
 using Hui.Core.Infrastructure;
 using Hui.Core.Blog;
 using Hui.Core.Blog.Admin;
@@ -37,6 +39,7 @@ using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -134,6 +137,35 @@ public class HuiCoreHttpApiHostModule : AbpModule
                             context.Token = accessToken;
                         }
                         return Task.CompletedTask;
+                    },
+                    OnChallenge = async context =>
+                    {
+                        if (context.Response.HasStarted ||
+                            !context.HttpContext.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return;
+                        }
+
+                        context.HandleResponse();
+                        var expired = context.AuthenticateFailure is SecurityTokenExpiredException;
+                        await ApiResponseWriter.WriteErrorAsync(
+                            context.HttpContext,
+                            StatusCodes.Status401Unauthorized,
+                            expired ? ApiResponseCodes.LoginExpired : ApiResponseCodes.Unauthorized,
+                            expired ? "登录已失效，请重新登录。" : "未登录或登录凭证无效。");
+                    },
+                    OnForbidden = context =>
+                    {
+                        if (!context.HttpContext.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Task.CompletedTask;
+                        }
+
+                        return ApiResponseWriter.WriteErrorAsync(
+                            context.HttpContext,
+                            StatusCodes.Status403Forbidden,
+                            ApiResponseCodes.Forbidden,
+                            "无权限执行该操作。");
                     }
                 };
             });
@@ -141,6 +173,19 @@ public class HuiCoreHttpApiHostModule : AbpModule
         Configure<AbpAntiForgeryOptions>(options =>
         {
             options.AutoValidate = false;
+        });
+        // ApiController 默认的模型校验 400 是 problem+json，与统一响应包络不一致，这里收口为 ApiResponse。
+        context.Services.Configure<ApiBehaviorOptions>(options =>
+        {
+            options.InvalidModelStateResponseFactory = _ => new BadRequestObjectResult(
+                ApiResponse<object?>.Fail(
+                    ApiResponseWriter.GetDefaultMessage(StatusCodes.Status400BadRequest),
+                    ApiResponseCodes.InvalidArgument));
+        });
+        // Application / Domain 的 UserFriendlyException 收口到统一包络，替代 ABP 的 error JSON 形状。
+        context.Services.Configure<MvcOptions>(options =>
+        {
+            options.Filters.Add<BusinessExceptionEnvelopeFilter>();
         });
         context.Services.AddCors(options =>
         {
@@ -151,7 +196,9 @@ public class HuiCoreHttpApiHostModule : AbpModule
                     policy.WithOrigins(origins)
                         .AllowAnyHeader()
                         .AllowAnyMethod()
-                        .AllowCredentials();
+                        .AllowCredentials()
+                        // 跨域客户端要在脚本里读 TraceId 关联服务端日志，只暴露这一个头，不用 ExposeAll。
+                        .WithExposedHeaders("X-Trace-Id");
                 }
             });
         });
@@ -192,6 +239,25 @@ public class HuiCoreHttpApiHostModule : AbpModule
 
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseMiddleware<TraceIdMiddleware>();
+        app.UseStatusCodePages(async statusCodeContext =>
+        {
+            var httpContext = statusCodeContext.HttpContext;
+            if (!httpContext.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var statusCode = httpContext.Response.StatusCode;
+            var code = statusCode == StatusCodes.Status413PayloadTooLarge &&
+                       httpContext.Request.Path.StartsWithSegments("/api/v1/storage", StringComparison.OrdinalIgnoreCase)
+                ? ApiResponseCodes.StorageTooLarge
+                : ApiResponseWriter.GetCode(statusCode);
+            await ApiResponseWriter.WriteErrorAsync(
+                httpContext,
+                statusCode,
+                code,
+                ApiResponseWriter.GetDefaultMessage(statusCode));
+        });
         app.UseMiddleware<OperationLogMiddleware>();
         app.UseRouting();
         app.UseMiddleware<AuthRateLimitMiddleware>();

@@ -31,7 +31,6 @@
         v-for="child in item.children"
         :key="child.id"
         :item="child"
-        :base-path="resolvePath(item.route)"
       />
     </el-sub-menu>
   </template>
@@ -40,10 +39,7 @@
 <script setup lang="ts">
 import type { MenuItem } from '@/types/api'
 
-const props = defineProps<{
-  item: MenuItem
-  basePath?: string
-}>()
+defineProps<{ item: MenuItem }>()
 
 function hasChildren(menu: MenuItem): boolean {
   if (!menu.children || menu.children.length === 0) return false
@@ -59,10 +55,6 @@ function resolvePath(routePath?: string | null): string {
   if (!routePath) {
     return '#'
   }
-  if (routePath.startsWith('/')) {
-    return routePath
-  }
-  if (!props.basePath) return `/${routePath}`
-  return `${props.basePath}/${routePath}`.replace(/\/+/g, '/')
+  return `/${routePath.replace(/^\/+/, '')}`
 }
 </script>

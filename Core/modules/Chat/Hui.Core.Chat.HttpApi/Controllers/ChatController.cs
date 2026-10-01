@@ -1,85 +1,77 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Chat.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/chat")]
-public class ChatController(ChatService service) : AbpControllerBase
+public class ChatController(ChatService service) : BaseApiController
 {
     [HttpGet("sessions")]
-    public Task<List<ChatSessionDto>> GetSessionsAsync() => service.GetSessionsAsync(GetUserId());
+    public Task<ApiResponse<List<ChatSessionDto>>> GetSessionsAsync() => SuccessAsync(service.GetSessionsAsync(GetUserId()));
 
     [HttpGet("rooms")]
-    public Task<PageResult<ChatRoomDto>> GetRoomsAsync([FromQuery] ChatRoomQuery input) => service.GetRoomsAsync(input);
+    public Task<ApiResponse<PageResult<ChatRoomDto>>> GetRoomsAsync([FromQuery] ChatRoomQuery input) => SuccessAsync(service.GetRoomsAsync(input));
 
     [HttpPost("private")]
-    public Task<Guid> CreatePrivateAsync(CreatePrivateChatInput input) => service.CreatePrivateAsync(GetUserId(), input.UserId);
+    public Task<ApiResponse<Guid>> CreatePrivateAsync(CreatePrivateChatInput input) => SuccessAsync(service.CreatePrivateAsync(GetUserId(), input.UserId));
 
     [HttpPost("groups")]
-    public Task<Guid> CreateGroupAsync(CreateGroupChatInput input) => service.CreateGroupAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> CreateGroupAsync(CreateGroupChatInput input) => SuccessAsync(service.CreateGroupAsync(input, GetUserId()));
 
     [HttpPut("sessions/{sessionId:guid}")]
-    public Task UpdateGroupAsync(Guid sessionId, UpdateGroupChatInput input) =>
-        service.UpdateGroupAsync(sessionId, input, GetUserId());
+    public Task<ApiResponse<object?>> UpdateGroupAsync(Guid sessionId, UpdateGroupChatInput input) =>
+        SuccessAsync(service.UpdateGroupAsync(sessionId, input, GetUserId()));
 
     [HttpPost("rooms")]
-    public Task<Guid> CreateRoomAsync(CreateRoomInput input) => service.CreateRoomAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> CreateRoomAsync(CreateRoomInput input) => SuccessAsync(service.CreateRoomAsync(input, GetUserId()));
 
     [HttpGet("sessions/{sessionId:guid}/members")]
-    public Task<List<ChatMemberDto>> GetMembersAsync(Guid sessionId) => service.GetMembersAsync(sessionId, GetUserId());
+    public Task<ApiResponse<List<ChatMemberDto>>> GetMembersAsync(Guid sessionId) => SuccessAsync(service.GetMembersAsync(sessionId, GetUserId()));
 
     [HttpGet("sessions/{sessionId:guid}/settings")]
-    public Task<ChatSessionSettingsDto> GetSettingsAsync(Guid sessionId) => service.GetSettingsAsync(sessionId, GetUserId());
+    public Task<ApiResponse<ChatSessionSettingsDto>> GetSettingsAsync(Guid sessionId) => SuccessAsync(service.GetSettingsAsync(sessionId, GetUserId()));
 
     [HttpPut("sessions/{sessionId:guid}/settings")]
-    public Task UpdateSettingsAsync(Guid sessionId, UpdateChatSessionSettingsInput input) =>
-        service.UpdateSettingsAsync(sessionId, input, GetUserId());
+    public Task<ApiResponse<object?>> UpdateSettingsAsync(Guid sessionId, UpdateChatSessionSettingsInput input) =>
+        SuccessAsync(service.UpdateSettingsAsync(sessionId, input, GetUserId()));
 
     [HttpDelete("sessions/{sessionId:guid}")]
-    public async Task<IActionResult> HideSessionAsync(Guid sessionId)
-    {
-        await service.HideSessionAsync(sessionId, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> HideSessionAsync(Guid sessionId) => SuccessAsync(service.HideSessionAsync(sessionId, GetUserId()));
 
     [HttpPost("sessions/{sessionId:guid}/members")]
-    public Task AddMemberAsync(Guid sessionId, AddChatMemberInput input) => service.AddMemberAsync(sessionId, input.UserId, GetUserId());
+    public Task<ApiResponse<object?>> AddMemberAsync(Guid sessionId, AddChatMemberInput input) => SuccessAsync(service.AddMemberAsync(sessionId, input.UserId, GetUserId()));
 
     [HttpPost("sessions/{sessionId:guid}/members/batch")]
-    public Task<int> AddMembersAsync(Guid sessionId, AddChatMembersInput input) =>
-        service.AddMembersAsync(sessionId, input.UserIds, GetUserId());
+    public Task<ApiResponse<int>> AddMembersAsync(Guid sessionId, AddChatMembersInput input) =>
+        SuccessAsync(service.AddMembersAsync(sessionId, input.UserIds, GetUserId()));
 
     [HttpDelete("sessions/{sessionId:guid}/members/{userId:guid}")]
-    public async Task<IActionResult> RemoveMemberAsync(Guid sessionId, Guid userId)
-    {
-        await service.RemoveMemberAsync(sessionId, userId, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> RemoveMemberAsync(Guid sessionId, Guid userId) => SuccessAsync(service.RemoveMemberAsync(sessionId, userId, GetUserId()));
 
     [HttpPut("sessions/{sessionId:guid}/members/me/nickname")]
-    public Task UpdateMyNicknameAsync(Guid sessionId, UpdateChatMemberNicknameInput input) =>
-        service.UpdateMyNicknameAsync(sessionId, input.Nickname, GetUserId());
+    public Task<ApiResponse<object?>> UpdateMyNicknameAsync(Guid sessionId, UpdateChatMemberNicknameInput input) =>
+        SuccessAsync(service.UpdateMyNicknameAsync(sessionId, input.Nickname, GetUserId()));
 
     [HttpPost("rooms/{sessionId:guid}/join")]
-    public Task JoinRoomAsync(Guid sessionId) => service.JoinRoomAsync(sessionId, GetUserId());
+    public Task<ApiResponse<object?>> JoinRoomAsync(Guid sessionId) => SuccessAsync(service.JoinRoomAsync(sessionId, GetUserId()));
 
     [HttpPost("sessions/{sessionId:guid}/leave")]
-    public Task LeaveAsync(Guid sessionId) => service.LeaveAsync(sessionId, GetUserId());
+    public Task<ApiResponse<object?>> LeaveAsync(Guid sessionId) => SuccessAsync(service.LeaveAsync(sessionId, GetUserId()));
 
     [HttpGet("sessions/{sessionId:guid}/messages")]
-    public Task<PageResult<ChatMessageDto>> GetMessagesAsync(Guid sessionId, [FromQuery] ChatMessageQuery input) =>
-        service.GetMessagesAsync(sessionId, input, GetUserId());
+    public Task<ApiResponse<PageResult<ChatMessageDto>>> GetMessagesAsync(Guid sessionId, [FromQuery] ChatMessageQuery input) =>
+        SuccessAsync(service.GetMessagesAsync(sessionId, input, GetUserId()));
 
     [HttpPost("sessions/{sessionId:guid}/messages")]
-    public Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input) => service.SendAsync(sessionId, input, GetUserId());
+    public Task<ApiResponse<ChatMessageDto>> SendAsync(Guid sessionId, SendChatMessageInput input) => SuccessAsync(service.SendAsync(sessionId, input, GetUserId()));
 
     [HttpPost("sessions/{sessionId:guid}/messages/{messageId:guid}/recall")]
-    public Task<ChatMessageDto> RecallAsync(Guid sessionId, Guid messageId) =>
-        service.RecallAsync(sessionId, messageId, GetUserId());
+    public Task<ApiResponse<ChatMessageDto>> RecallAsync(Guid sessionId, Guid messageId) =>
+        SuccessAsync(service.RecallAsync(sessionId, messageId, GetUserId()));
 
     [HttpGet("sessions/{sessionId:guid}/messages/{messageId:guid}/file")]
     public async Task<IActionResult> DownloadAttachmentAsync(Guid sessionId, Guid messageId)
@@ -89,7 +81,7 @@ public class ChatController(ChatService service) : AbpControllerBase
     }
 
     [HttpPut("sessions/{sessionId:guid}/read/{messageId:guid}")]
-    public Task MarkReadAsync(Guid sessionId, Guid messageId) => service.MarkReadAsync(sessionId, messageId, GetUserId());
+    public Task<ApiResponse<object?>> MarkReadAsync(Guid sessionId, Guid messageId) => SuccessAsync(service.MarkReadAsync(sessionId, messageId, GetUserId()));
 
     private Guid GetUserId()
     {

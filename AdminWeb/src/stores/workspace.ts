@@ -22,11 +22,17 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     () => businessSystems.value.find(item => item.code === currentCode.value) || null
   )
 
-  /** 当前用户在该客户端技术栈下可进入的业务系统列表；无任何可进入业务系统时返回空数组 */
-  async function loadBusinessSystems(): Promise<BusinessSystem[]> {
+  /** 只刷新当前账号可进入的平台清单，不主动改变当前平台。 */
+  async function refreshBusinessSystems(): Promise<BusinessSystem[]> {
     const list = await getMyBusinessSystemsApi(SYSTEM_CODE)
     businessSystems.value = list
     loaded.value = true
+    return list
+  }
+
+  /** 当前用户在该客户端技术栈下可进入的业务系统列表；无任何可进入业务系统时返回空数组 */
+  async function loadBusinessSystems(): Promise<BusinessSystem[]> {
+    const list = await refreshBusinessSystems()
 
     // 校验本地记忆的业务系统仍在授权范围内，否则回落首个
     const remembered = storage.get<string>(CURRENT_KEY)
@@ -67,6 +73,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loaded,
     current,
     loadBusinessSystems,
+    refreshBusinessSystems,
     ensureCurrent,
     setCurrent,
     reset

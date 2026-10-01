@@ -240,6 +240,8 @@ public sealed class ApiActionSyncService(
 
         if (path.StartsWith("/api/v1/admin/system/users")) return "system.user";
         if (path.StartsWith("/api/v1/admin/system/roles")) return "system.role";
+        // 权限目录是角色授权页的数据源，跟角色页同权限；不能落进 menus 的 system.menu。
+        if (path.StartsWith("/api/v1/admin/system/menus/permission-catalog")) return "system.role";
         if (path.StartsWith("/api/v1/admin/system/menus")) return "system.menu";
         if (path.StartsWith("/api/v1/admin/system/api-actions")) return "system.api-action";
         if (path.StartsWith("/api/v1/admin/system/orgs")) return "system.org";

@@ -15,11 +15,13 @@ public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork uni
         var keyword = input.Keyword?.Trim();
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpSupplierQuotation>()
-            .Where(x => x.OrgId == orgId && x.InquiryId == inquiryId)
-            .WhereIF(!string.IsNullOrEmpty(keyword), x => x.QuotationNo.Contains(keyword!))
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new ErpDocumentListDto { Id = x.Id, DocumentNo = x.QuotationNo,
-                Status = x.Status, CreatedAt = x.CreatedAt })
+            .LeftJoin<ErpSupplier>((quotation, supplier) => quotation.SupplierId == supplier.Id)
+            .Where((quotation, supplier) => quotation.OrgId == orgId && quotation.InquiryId == inquiryId)
+            .WhereIF(!string.IsNullOrEmpty(keyword), (quotation, supplier) => quotation.QuotationNo.Contains(keyword!))
+            .OrderBy((quotation, supplier) => quotation.CreatedAt, OrderByType.Desc)
+            .Select((quotation, supplier) => new ErpDocumentListDto { Id = quotation.Id, DocumentNo = quotation.QuotationNo,
+                Status = quotation.Status, SupplierId = quotation.SupplierId,
+                SupplierName = supplier.Name, CreatedAt = quotation.CreatedAt })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ErpDocumentListDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }

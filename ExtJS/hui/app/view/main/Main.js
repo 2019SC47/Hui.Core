@@ -161,11 +161,12 @@ Ext.define('Hui.view.main.Main', {
     }, {
         region: 'west',
         xtype: 'panel',
+        cls: 'hui-navigation',
         layout: 'card',
         title: '导航菜单',
-        width: 185,
-        minWidth: 175,
-        maxWidth: 220,
+        width: 204,
+        minWidth: 180,
+        maxWidth: 260,
         split: true,
         collapsible: true,
         tools: [{
@@ -183,6 +184,7 @@ Ext.define('Hui.view.main.Main', {
         }],
         items: [{
             xtype: 'treepanel',
+            cls: 'hui-menu-tree',
             reference: 'menuTree',
             rootVisible: false,
             useArrows: false,
@@ -242,6 +244,7 @@ Ext.define('Hui.view.main.Main', {
     }, {
         region: 'center',
         xtype: 'tabpanel',
+        cls: 'hui-workspace',
         reference: 'maintab',
         deferredRender: false,
         resizeTabs: true,

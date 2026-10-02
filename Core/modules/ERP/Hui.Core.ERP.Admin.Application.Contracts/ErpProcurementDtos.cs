@@ -60,6 +60,13 @@ public sealed class SaveErpPurchaseRequestInput
     [Required, MinLength(1)] public List<SaveErpPurchaseRequestItemInput> Items { get; set; } = [];
 }
 
+public sealed class SubmitErpPurchaseRequestInput
+{
+    public int? Revision { get; set; }
+    public Guid? CommandId { get; set; }
+}
+
+
 public sealed class SaveErpPurchaseRequestItemInput
 {
     public Guid MaterialId { get; set; }
@@ -240,4 +247,10 @@ public sealed class ErpPurchaseOrderItemDto
     public string? Remark { get; set; }
     public Guid? QuotationItemId { get; set; }
     public List<ErpRequestAllocationInput> RequestAllocations { get; set; } = [];
+}
+
+public sealed class SubmitErpPurchaseOrderInput
+{
+    public int? Revision { get; set; }
+    public Guid? CommandId { get; set; }
 }

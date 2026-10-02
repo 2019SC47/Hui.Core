@@ -19,6 +19,8 @@ public static class WorkflowTaskStatuses
 {
     public const string Pending = "pending";
     public const string Completed = "completed";
+    public const string Rejected = "rejected";
+    public const string Cancelled = "cancelled";
 }
 
 public static class WorkflowActions

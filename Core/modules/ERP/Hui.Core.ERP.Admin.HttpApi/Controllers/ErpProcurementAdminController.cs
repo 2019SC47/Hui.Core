@@ -1,5 +1,6 @@
 using Hui.Core.HttpApi;
 using Hui.Core.Paging;
+using Hui.Core.Workflow;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,6 +36,10 @@ public class ErpProcurementAdminController(
 
     [HttpPost("purchase-requests/save")]
     public Task<ApiResponse<Guid>> SaveRequestAsync(SaveErpPurchaseRequestInput input) => SuccessAsync(requests.SaveAsync(GetOrgId(), GetUserId(), input));
+
+    [HttpPost("purchase-requests/{id:guid}/submit")]
+    public Task<ApiResponse<WorkflowStartResult>> SubmitRequestAsync(Guid id, [FromBody] SubmitErpPurchaseRequestInput? input) =>
+        SuccessAsync(requests.SubmitAsync(GetOrgId(), GetUserId(), id, input));
 
     [HttpGet("inquiries")]
     public Task<ApiResponse<PageResult<ErpDocumentListDto>>> GetInquiriesAsync([FromQuery] ErpDocumentQuery input) =>
@@ -74,6 +79,10 @@ public class ErpProcurementAdminController(
 
     [HttpPost("purchase-orders/save")]
     public Task<ApiResponse<Guid>> SaveOrderAsync(SaveErpPurchaseOrderInput input) => SuccessAsync(orders.SaveAsync(GetOrgId(), GetUserId(), input));
+
+    [HttpPost("purchase-orders/{id:guid}/submit")]
+    public Task<ApiResponse<WorkflowStartResult>> SubmitOrderAsync(Guid id, [FromBody] SubmitErpPurchaseOrderInput? input) =>
+        SuccessAsync(orders.SubmitAsync(GetOrgId(), GetUserId(), id, input));
 
     private Guid GetOrgId() => ParseClaim("OrgId");
     private Guid GetUserId() => ParseClaim("Uid");

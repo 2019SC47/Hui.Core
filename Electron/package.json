@@ -68,6 +68,23 @@
         "AppImage"
       ],
       "category": "Network"
-    }
+    },
+    "protocols": [
+      {
+        "name": "PEMS Deep Link",
+        "schemes": [
+          "aster"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "http://localhost:5000/updates/"
+      }
+    ]
+  },
+  "author": {
+    "name": "PEMS Team"
   }
 }

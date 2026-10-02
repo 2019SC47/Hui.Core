@@ -13,6 +13,7 @@ import {
   Reading,
   Search,
   ShoppingBag,
+  Trophy,
   User,
 } from '@element-plus/icons-vue';
 
@@ -40,6 +41,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   { name: 'disk', label: '网盘', icon: FolderOpened, path: 'disk', component: () => import('@/views/DiskView.vue') },
   { name: 'member', label: '会员', icon: Coin, path: 'member', component: () => import('@/views/MemberView.vue') },
   { name: 'mall', label: '商城', icon: ShoppingBag, path: 'mall', component: () => import('@/views/MallListView.vue') },
+  { name: 'game', label: '游戏', icon: Trophy, path: 'game', component: () => import('@/views/GameListView.vue') },
   { name: 'notifications', label: '通知', icon: Bell, path: 'notifications', component: () => import('@/views/NotificationView.vue') },
   { name: 'search', label: '搜索', icon: Search, path: 'search', component: () => import('@/views/SearchView.vue') },
 ];

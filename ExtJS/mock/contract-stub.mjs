@@ -1253,6 +1253,68 @@ erpPurchaseRequestItems.concat(erpInquiryItems, erpOrderItems).forEach((x) => {
     if (x.materialId) erpReferencedMaterialIds.add(x.materialId);
 });
 
+// ===== Workflow / OA（V2 applications + routes）桩种子 =====
+// 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
+// 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
+const wfNow = Date.parse('2026-10-01T00:00:00Z');
+const workflowApplications = [
+    {
+        id: 'wf-app-pur', applicationCode: 'purchase-approval', applicationName: '采购审批流',
+        businessSystemCode: 'erp', category: 'procurement', applicationType: 'business',
+        bizType: 'erp.purchase.request', description: '按请购物料与金额路由', enabled: true,
+        currentVersionId: 'wf-ver-pur-3', currentVersionNo: 3,
+        createdAt: new Date(wfNow - 9 * 864e5).toISOString(), updatedAt: new Date(wfNow - 2 * 864e5).toISOString()
+    },
+    {
+        id: 'wf-app-leave', applicationCode: 'leave-approval', applicationName: '请假审批流',
+        businessSystemCode: 'oa', category: 'attendance', applicationType: 'business',
+        bizType: 'oa.leave', description: '按天数分流', enabled: true,
+        currentVersionId: 'wf-ver-leave-1', currentVersionNo: 1,
+        createdAt: new Date(wfNow - 6 * 864e5).toISOString(), updatedAt: new Date(wfNow - 6 * 864e5).toISOString()
+    },
+    {
+        id: 'wf-app-expense', applicationCode: 'expense-form', applicationName: '报销表单（草稿）',
+        businessSystemCode: 'oa', category: 'finance', applicationType: 'dynamic',
+        bizType: null, description: null, enabled: true,
+        currentVersionId: null, currentVersionNo: null,
+        createdAt: new Date(wfNow - 1 * 864e5).toISOString(), updatedAt: new Date(wfNow - 1 * 864e5).toISOString()
+    }
+];
+const workflowRoutes = [
+    {
+        id: 'wf-route-pur', bizType: 'erp.purchase.request', organizationId: null,
+        applicationId: 'wf-app-pur', ruleSchema: {}, priority: 0, enabled: true,
+        createdAt: new Date(wfNow - 8 * 864e5).toISOString(), updatedAt: null
+    },
+    {
+        id: 'wf-route-leave-nb', bizType: 'oa.leave', organizationId: 'o-root',
+        applicationId: 'wf-app-leave', ruleSchema: { logic: 'and', conditions: [{ field: 'form.days', operator: 'gt', value: 3 }] },
+        priority: 10, enabled: true,
+        createdAt: new Date(wfNow - 5 * 864e5).toISOString(), updatedAt: null
+    },
+    {
+        id: 'wf-route-leave-default', bizType: 'oa.leave', organizationId: null,
+        applicationId: 'wf-app-leave', ruleSchema: {}, priority: 0, enabled: true,
+        createdAt: new Date(wfNow - 4 * 864e5).toISOString(), updatedAt: null
+    }
+];
+
+function wfAppOf(id) {
+    return workflowApplications.find((a) => a.id === id) || null;
+}
+
+function wfRouteDto(route) {
+    const app = wfAppOf(route.applicationId);
+
+    return {
+        id: route.id, bizType: route.bizType, organizationId: route.organizationId,
+        organizationName: route.organizationId ? (loginOrgs.find((o) => o.orgId === route.organizationId) || {}).orgName : null,
+        applicationId: route.applicationId, applicationCode: app ? app.applicationCode : null,
+        applicationName: app ? app.applicationName : null, ruleSchema: route.ruleSchema,
+        priority: route.priority, enabled: route.enabled, createdAt: route.createdAt, updatedAt: route.updatedAt
+    };
+}
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -1435,6 +1497,17 @@ const menus = [
     menu('m-erp-pur-quotation', 'm-erp-home', 'erp.purchase.quotation', '供应商报价', 'erp/purchase/quotation', 'erp/purchase/Quotation', 'iconfont icon-zu', 120),
     menu('m-erp-pur-order', 'm-erp-home', 'erp.purchase.order', '采购订单', 'erp/purchase/order', 'erp/purchase/Order', 'iconfont icon-zu', 130)
 ];
+
+// 桩自加：extjs 域 Workflow/OA 菜单行。Core 尚未落 extjs 的 workflow sys_menu 种子
+// （见 agents交流/20261001-161500，等 Q1/Q3 与菜单码确认后再由 Core 落库；此处编码为拟定值，可随回复调整）。
+// permissionCode 与菜单码不同：页面码走 workflow.applications/routes，权限码用 Core 现有的 workflow.application.view/edit。
+menus.push(
+    menu('m-wf-root', null, 'workflow', '流程管理', 'workflow', null, 'x-fa fa-sitemap', 10, 'oa'),
+    menu('m-wf-app', 'm-wf-root', 'workflow.applications', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-diagram-project', 10, 'oa'),
+    menu('m-wf-route', 'm-wf-root', 'workflow.routes', '流程路由', 'workflow/routes', 'workflow/Routes', 'x-fa fa-route', 20, 'oa')
+);
+menus.find((m) => m.id === 'm-wf-app').permissionCode = 'workflow.application.view';
+menus.find((m) => m.id === 'm-wf-route').permissionCode = 'workflow.application.edit';
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {
@@ -4508,6 +4581,153 @@ const server = http.createServer(async (req, res) => {
             });
             return send(res, 200, id);
         }
+    }
+
+    // ===== Workflow / OA：applications + routes 管理端（V2，全局定义，非 org 作用域）=====
+    // 校验全部走服务层 UserFriendlyException → 403 + code 1300001（Contracts 无 [Required]，不经 MVC 400）。
+    // 文案逐字取自 WorkflowApplicationAdminService / WorkflowRouteAdminService。
+    if (path === '/admin/workflow/applications' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const kw = erpText(query.keyword);
+        const rows = workflowApplications.filter((a) => {
+            if (query.businessSystemCode && a.businessSystemCode !== query.businessSystemCode) return false;
+            if (query.applicationType && a.applicationType !== query.applicationType) return false;
+            if (query.category && a.category !== query.category) return false;
+            if (query.enabled && String(a.enabled) !== query.enabled) return false;
+            if (kw && !(a.applicationCode.includes(kw) || a.applicationName.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => a.applicationCode.localeCompare(b.applicationCode));
+        return send(res, 200, page(rows, query));
+    }
+    if (/^\/admin\/workflow\/applications\/[^/]+$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = workflowApplications.find((a) => a.id === path.split('/').pop());
+        if (!row) return fail(res, 404, '资源不存在。');
+        return send(res, 200, row);
+    }
+    if (path === '/admin/workflow/applications/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const code = erpText(body.applicationCode), name = erpText(body.applicationName);
+        const bsc = erpText(body.businessSystemCode), category = erpText(body.category);
+        const type = erpText(body.applicationType).toLowerCase() || 'dynamic';
+        const bizType = erpText(body.bizType).toLowerCase() || null;
+        if (!code) return failBiz(res, '应用编码不能为空。');
+        if (!name) return failBiz(res, '应用名称不能为空。');
+        if (!bsc) return failBiz(res, '业务系统不能为空。');
+        if (!category) return failBiz(res, '应用分类不能为空。');
+        if (!erpText(body.applicationType)) return failBiz(res, '应用类型不能为空。');
+        if (type !== 'dynamic' && type !== 'business') return failBiz(res, '应用类型只支持 dynamic / business。');
+        if (type === 'business' && !bizType) return failBiz(res, 'Business Bound 应用必须指定 bizType。');
+        const id = body.id || guid();
+        const current = body.id ? workflowApplications.find((a) => a.id === id) : null;
+        if (body.id && !current) return failBiz(res, 'Workflow Application 不存在。');
+        // 首次发布后 code/type/bizType 不可改（currentVersionId 非空即已发布）
+        if (current && current.currentVersionId &&
+            (code.toLowerCase() !== current.applicationCode || type !== current.applicationType ||
+             (bizType || null) !== current.bizType)) {
+            return failBiz(res, '应用发布后不能修改 applicationCode、applicationType 或 bizType，请创建新的应用定义。');
+        }
+        if (workflowApplications.some((a) => a.id !== id && a.applicationCode === code.toLowerCase() &&
+                a.businessSystemCode === bsc.toLowerCase())) {
+            return failBiz(res, 'Workflow Application 编码已存在。');
+        }
+        const fields = {
+            applicationCode: code.toLowerCase(), applicationName: name,
+            businessSystemCode: bsc.toLowerCase(), category, applicationType: type,
+            bizType, description: erpText(body.description) || null, enabled: body.enabled === undefined ? true : !!body.enabled
+        };
+        if (current) Object.assign(current, fields, { updatedAt: new Date().toISOString() });
+        else workflowApplications.push({
+            id, currentVersionId: null, currentVersionNo: null,
+            createdAt: new Date().toISOString(), updatedAt: null, ...fields
+        });
+        return send(res, 200, id);
+    }
+
+    if (path === '/admin/workflow/routes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const rows = workflowRoutes.filter((r) => {
+            if (query.bizType && r.bizType !== query.bizType.toLowerCase()) return false;
+            if (query.enabled && String(r.enabled) !== query.enabled) return false;
+            if (query.organizationId && String(r.organizationId || '') !== query.organizationId) return false;
+            return true;
+        }).map(wfRouteDto).sort((a, b) => (b.priority - a.priority) || String(a.createdAt).localeCompare(b.createdAt));
+        return send(res, 200, page(rows, query));
+    }
+    if (path === '/admin/workflow/routes/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const bizType = erpText(body.bizType).toLowerCase();
+        if (!bizType) return failBiz(res, 'bizType 不能为空。');
+        const app = wfAppOf(body.applicationId);
+        if (!app || !app.enabled) return failBiz(res, 'Workflow Application 不存在或已停用。');
+        if (app.applicationType !== 'business') return failBiz(res, 'Workflow Route 只能指向 Business Bound 应用。');
+        if (app.bizType !== bizType) return failBiz(res, 'Workflow Route 的 bizType 与目标应用不一致。');
+        if (!app.currentVersionId) return failBiz(res, 'Workflow Route 只能指向已有发布版本的应用。');
+        const organizationId = body.organizationId || null;
+        if (organizationId && !loginOrgs.some((o) => o.orgId === organizationId)) {
+            return failBiz(res, '组织不存在或已停用。');
+        }
+        if (!body.ruleSchema || typeof body.ruleSchema !== 'object' || Array.isArray(body.ruleSchema)) {
+            return failBiz(res, 'Workflow Route Rule 必须是 JSON 对象。');
+        }
+        const isDefault = Object.keys(body.ruleSchema).length === 0;
+        const id = body.id || guid();
+        if (isDefault && body.enabled !== false) {
+            const dupDefault = workflowRoutes.some((r) => r.id !== id && r.enabled && r.bizType === bizType &&
+                String(r.organizationId || '') === String(organizationId || '') &&
+                Object.keys(r.ruleSchema).length === 0);
+            if (dupDefault) return failBiz(res, '同一业务类型和组织只能配置一条启用的默认流程路由。');
+        }
+        const fields = {
+            bizType, organizationId, applicationId: body.applicationId, ruleSchema: body.ruleSchema,
+            priority: Number(body.priority || 0), enabled: body.enabled === undefined ? true : !!body.enabled
+        };
+        const current = body.id ? workflowRoutes.find((r) => r.id === id) : null;
+        if (body.id && !current) return failBiz(res, 'Workflow Route 不存在。');
+        if (current) Object.assign(current, fields, { updatedAt: new Date().toISOString() });
+        else workflowRoutes.push({ id, createdAt: new Date().toISOString(), updatedAt: null, ...fields });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/workflow\/routes\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const id = path.split('/').pop();
+        if (!workflowRoutes.some((r) => r.id === id)) return failBiz(res, 'Workflow Route 不存在。');
+        removeBy(workflowRoutes, 'id', id);
+        return send(res, 200, null);
+    }
+    if (path === '/admin/workflow/routes/resolve-preview' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const bizType = erpText(body.bizType).toLowerCase();
+        if (!bizType) return failBiz(res, 'bizType 不能为空。');
+        const orgId = body.organizationId || null;
+        // 桩只做忠实骨架：默认路由（ruleSchema={}）命中，带条件的规则不在桩里复刻 ruleEvaluator，
+        // 候选/优先级/同优先级冲突的判定与 Core 一致。真实规则求值待真机复测。
+        const rows = workflowRoutes.filter((r) => {
+            const app = wfAppOf(r.applicationId);
+            if (r.bizType !== bizType || !r.enabled || !app || !app.enabled || !app.currentVersionId) return false;
+            if (orgId) return !r.organizationId || r.organizationId === orgId;
+            return !r.organizationId;
+        }).map((r) => ({
+            routeId: r.id, applicationId: r.applicationId,
+            applicationCode: wfAppOf(r.applicationId).applicationCode, priority: r.priority,
+            matched: Object.keys(r.ruleSchema).length === 0
+        })).sort((a, b) => (b.priority - a.priority));
+        const matched = rows.filter((r) => r.matched);
+        const result = { selectedRouteId: null, selectedApplicationId: null, candidates: rows };
+        if (matched.length) {
+            const topPriority = Math.max(...matched.map((r) => r.priority));
+            const top = matched.filter((r) => r.priority === topPriority);
+            if (top.length > 1) return failBiz(res, 'Workflow Route 同优先级命中多条，请调整路由规则或优先级。');
+            result.selectedRouteId = top[0].routeId;
+            result.selectedApplicationId = top[0].applicationId;
+        }
+        return send(res, 200, result);
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

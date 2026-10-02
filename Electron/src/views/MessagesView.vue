@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   ChatDotRound,
@@ -28,6 +29,7 @@ import { formatDateTime, formatRelativeTime } from '@/utils/format';
 
 const chat = useChatStore();
 const auth = useAuthStore();
+const route = useRoute();
 
 const keyword = ref('');
 const draft = ref('');
@@ -42,8 +44,7 @@ const settingsDialogVisible = ref(false);
 const groupDialogSessionId = ref('');
 const recallingId = ref('');
 
-const filteredSessions = computed(() => {
-  const text = keyword.value.trim().toLowerCase();
+const filteredSessions = computed(() => {  const text = keyword.value.trim().toLowerCase();
   if (!text) {
     return chat.sessions;
   }
@@ -293,6 +294,14 @@ watch(
     }
   },
 );
+
+/** 支持 ?sessionId= 直达会话（游戏社区等外部入口跳转） */
+onMounted(() => {
+  const target = String(route.query.sessionId ?? '');
+  if (target) {
+    void chat.openSession(target);
+  }
+});
 </script>
 
 <template>

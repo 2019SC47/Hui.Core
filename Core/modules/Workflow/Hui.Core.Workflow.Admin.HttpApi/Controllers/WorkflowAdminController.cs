@@ -29,7 +29,7 @@ public class WorkflowAdminController(WorkflowAdminService service) : BaseApiCont
     public async Task<ApiResponse<object>> PublishAsync(Guid id) =>
         Success<object>(new { version = await service.PublishAsync(id, GetUserId()) });
 
-    [HttpGet("instances")]
+    [HttpGet("legacy-instances")]
     public Task<ApiResponse<PageResult<WorkflowInstanceAdminDto>>> GetInstancesAsync([FromQuery] WorkflowInstanceAdminQuery input) =>
         SuccessAsync(service.GetInstancesAsync(input));
 

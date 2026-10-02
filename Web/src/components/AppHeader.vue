@@ -54,16 +54,6 @@ const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
 const pendingRequests = ref(0);
 
-// 首页顶部透明悬浮与滚动吸顶联动
-const isHome = computed(() => route.path === '/' || route.name === 'home');
-const scrollY = ref(0);
-
-function handleScroll() {
-  scrollY.value = window.scrollY || document.documentElement.scrollTop;
-}
-
-const isTransparent = computed(() => isHome.value && scrollY.value < 70);
-
 async function loadPendingRequests() {
   if (!auth.isLogin) {
     pendingRequests.value = 0;
@@ -326,8 +316,6 @@ let timer: number | undefined;
 onMounted(() => {
   loadSearchHistories();
   document.addEventListener('pointerdown', handleClickOutside);
-  window.addEventListener('scroll', handleScroll, { passive: true });
-  handleScroll();
 
   void getHotSearch(10)
     .then((words) => {
@@ -361,12 +349,11 @@ onBeforeUnmount(() => {
   window.clearInterval(timer);
   window.clearTimeout(suggestTimer);
   document.removeEventListener('pointerdown', handleClickOutside);
-  window.removeEventListener('scroll', handleScroll);
 });
 </script>
 
 <template>
-  <header class="app-header" :class="{ 'is-transparent': isTransparent }">
+  <header class="app-header">
     <div class="header-inner">
       <div class="left">
         <router-link to="/" class="logo" title="PEMS 综合内容社区">
@@ -765,68 +752,6 @@ onBeforeUnmount(() => {
               box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
               color 0.3s ease;
 }
-
-/* 首页顶部透明悬浮模式（文字图标带微阴影，搜索框高通透，滚动向下平滑过渡为毛玻璃吸顶） */
-.app-header.is-transparent {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.16) 65%, transparent 100%);
-  color: #ffffff;
-  box-shadow: none;
-}
-
-.app-header.is-transparent .logo-badge {
-  background: #ffffff;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: #ffffff;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
-}
-
-.app-header.is-transparent .nav-item {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-}
-
-.app-header.is-transparent .nav-item:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.app-header.is-transparent .nav-item.is-active {
-  font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-}
-
-.app-header.is-transparent .search-box {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(10px);
-}
-
-.app-header.is-transparent .search-box.is-focused {
-  background: #ffffff;
-  border-color: #00aeec;
-  box-shadow: 0 0 0 1px #00aeec;
-}
-
-.app-header.is-transparent .entry-item {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-}
-
-.app-header.is-transparent .entry-item:hover {
-  opacity: 0.88;
-}
-
-.app-header.is-transparent .login-btn {
-  background: #00aeec;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 0 2px 8px rgba(0, 174, 236, 0.35);
-}
-
-.app-header.is-transparent .upload-btn {
-  box-shadow: 0 2px 10px rgba(251, 114, 153, 0.45);
-}
-
 
 .header-inner {
   display: flex;
@@ -1664,6 +1589,16 @@ onBeforeUnmount(() => {
   .search-box {
     margin: 0 8px;
   }
+}
+
+@media (max-width: 600px) {
+  .header-inner { padding: 0 16px; gap: 12px; }
+  .quick-entries, .upload-btn { display: none; }
+  .search-container { min-width: 0; flex: 1; margin: 0; }
+  .search-box { margin: 0; }
+  .right { gap: 0; }
+  .login-btn { padding: 0 12px; min-height: 44px; }
+  .search-panel { position: fixed; top: 64px; left: 16px; width: calc(100vw - 32px); }
 }
 </style>
 

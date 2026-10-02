@@ -94,10 +94,18 @@ public sealed class VideoService(
 
     public async Task<VideoDetailDto?> GetAsync(Guid id, Guid? userId)
     {
-        var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
-        var item = await db.Queryable<VideoInfo>()
-            .Where(x => x.Id == id && (x.Status == VideoStatuses.Published || (hasUser && x.AuthorId == currentUserId)))
+        var query = db.Queryable<VideoInfo>().Where(x => x.Id == id);
+        if (userId.HasValue)
+        {
+            var uid = userId.Value;
+            query = query.Where(x => x.Status == VideoStatuses.Published || x.AuthorId == uid);
+        }
+        else
+        {
+            query = query.Where(x => x.Status == VideoStatuses.Published);
+        }
+
+        var item = await query
             .Select(x => new VideoDetailDto
             {
                 Id = x.Id,
@@ -115,16 +123,19 @@ public sealed class VideoService(
                 Description = x.Description,
                 VideoUrl = x.VideoUrl,
                 DanmakuEnabled = x.DanmakuEnabled,
-                Liked = hasUser && SqlFunc.Subqueryable<VideoLike>().Where(l => l.VideoId == x.Id && l.UserId == currentUserId).Any(),
-                Favorited = hasUser && SqlFunc.Subqueryable<VideoFavorite>().Where(f => f.VideoId == x.Id && f.UserId == currentUserId).Any()
+                Liked = false,
+                Favorited = false
             }).FirstAsync();
         if (item == null) return null;
         var tags = await db.Queryable<VideoInfo>().Where(x => x.Id == id).Select(x => x.Tags).FirstAsync();
         item.Tags = DeserializeTags(tags);
         if (userId.HasValue)
         {
+            var uid = userId.Value;
+            item.Liked = await db.Queryable<VideoLike>().AnyAsync(l => l.VideoId == id && l.UserId == uid);
+            item.Favorited = await db.Queryable<VideoFavorite>().AnyAsync(f => f.VideoId == id && f.UserId == uid);
             item.ProgressSeconds = await db.Queryable<VideoPlayProgress>()
-                .Where(x => x.UserId == userId.Value && x.VideoId == id)
+                .Where(x => x.UserId == uid && x.VideoId == id)
                 .Select(x => (int?)x.Seconds)
                 .FirstAsync();
         }
@@ -329,8 +340,6 @@ public sealed class VideoService(
     {
         var video = await db.Queryable<VideoInfo>().Where(x => x.Id == videoId && x.Status == VideoStatuses.Published).FirstAsync();
         if (video == null) throw new UserFriendlyException("视频不存在或未发布。");
-        var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
         var query = db.Queryable<VideoComment>()
             .Where(x => x.VideoId == videoId && !x.Hidden)
             .OrderBy(x => x.IsTop, OrderByType.Desc)
@@ -345,14 +354,33 @@ public sealed class VideoService(
                 ReplyUserId = x.ReplyUserId,
                 Content = x.Content,
                 LikeCount = x.LikeCount,
-                Liked = hasUser && SqlFunc.Subqueryable<VideoCommentLike>().Where(l => l.CommentId == x.Id && l.UserId == currentUserId).Any(),
+                Liked = false,
                 IsAuthor = x.UserId == video.AuthorId,
                 IsTop = x.IsTop,
                 CreatedAt = x.CreatedAt
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        await FillCommentAuthorsAsync(items);
+        if (items.Count > 0)
+        {
+            if (userId.HasValue)
+            {
+                var commentIds = items.Select(x => x.Id).ToList();
+                var likedList = await db.Queryable<VideoCommentLike>()
+                    .Where(l => commentIds.Contains(l.CommentId) && l.UserId == userId.Value)
+                    .Select(l => l.CommentId)
+                    .ToListAsync();
+                var likedSet = new HashSet<Guid>(likedList);
+                foreach (var item in items)
+                {
+                    if (likedSet.Contains(item.Id))
+                    {
+                        item.Liked = true;
+                    }
+                }
+            }
+            await FillCommentAuthorsAsync(items);
+        }
         return new PageResult<VideoCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

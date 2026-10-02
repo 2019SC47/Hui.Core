@@ -69,6 +69,19 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] 完成 E2 采购 4 张单据业务页开发（请购单、询价单、报价单、采购订单），支持主从表格联动、候选来源过滤反查；
 - [x] 采购订单主表与报价从表增加「供应商」列呈现；
 - [x] 对齐 Core 全局统一异常包络（`403 + code:1300001`）与权限目录方案 A。
+- [x] 采购请购单提审端点 `POST /api/v1/admin/erp/purchase-requests/{id}/submit` 闭环落地：
+  - 乐观锁 Revision 校验与状态守卫（限 `DRAFT / RETURNED` 提审）；
+  - 自动绑定 Workflow V2 Business 审批流 `erp.purchase.request.approval`；
+  - 提审成功自动推进状态为 `PENDING_APPROVAL`；
+  - 审批通过（`tasks/{id}/approve`）自动流转为 `APPROVED`；
+  - 审批驳回（`tasks/{id}/reject`）自动流转为 `REJECTED`；双通路真机实测全部通过。
+- [x] 采购订单 PO 提审端点 `POST /api/v1/admin/erp/purchase-orders/{id}/submit` 与 Workflow V2 全链路闭环：
+  - 播种 `035_erp_purchase_order_workflow_definition.sql`，发布 `erp.purchase.order.approval`（Version 1）；
+  - 落地 `ErpPurchaseOrderWorkflowBinding` 实现 `IWorkflowBusinessBinding` 与 `IWorkflowBusinessLifecycleHandler`；
+  - 提审成功状态推进至 `PENDING_APPROVAL`；
+  - 待办审批通过（`approve`）驱动 PO 状态变更为 `OPEN`（满足 `ck_erp_purchase_order_status` 约束）；
+  - 在审批通过同事务内激活 `erp_document_relation` 的 `EffectiveAt`，锁定上游请购单行已购数量；
+  - 待办审批驳回（`reject`）驱动 PO 状态流转为 `REJECTED`；双通路真机实测通过，时间轴事件完整记录。
 
 ### 前端 AdminWeb
 - [x] 动态路由与工作区已支持 `businessSystemCode = erp` 切换；
@@ -79,12 +92,10 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 
 ## 4. 下一步待办清单
 
-1. **审批单据提交与流转（P0）**：
-   - 待 Workflow V2 Runtime 核心落地后，开放 `submit` 端点，驱动请购单状态从 DRAFT 转为 IN_APPROVAL，并在审批通过后更新为 APPROVED。
-2. **采购订单收货与入库链路（P1）**：
-   - 实现采购收货单与入库单主从实体及接口；
+1. **采购订单收货与入库链路（P1）**：
+   - 实现采购收货单（`erp_goods_receipt`）与入库单主从实体及接口；
    - 建立库存现存量表（`erp_inventory`）与出入库台账更新逻辑。
-3. **AdminWeb 采购页面补齐（P1）**：
+2. **AdminWeb 采购页面补齐（P1）**：
    - 参照 ExtJS 采购 4 单契约，完成 Element Plus 风格的采购管理页与主从表单。
-4. **真实起服联调（P1）**：
+3. **真实起服联调（P1）**：
    - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。

@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   ChatDotRound,
   Compass,
   Document,
   EditPen,
-  Film,
   FolderOpened,
   Headset,
   Reading,
@@ -61,7 +59,7 @@ function goAction(path: string) {
 </script>
 
 <template>
-  <nav class="channel-nav">
+  <nav class="channel-nav" aria-label="内容频道">
     <div class="channel-tabs">
       <button
         v-for="tab in channels"
@@ -69,6 +67,7 @@ function goAction(path: string) {
         type="button"
         class="channel-btn"
         :class="{ 'is-active': modelValue === tab.id }"
+        :aria-pressed="modelValue === tab.id"
         @click="selectTab(tab)"
       >
         <el-icon :size="16"><component :is="tab.icon" /></el-icon>
@@ -97,9 +96,9 @@ function goAction(path: string) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 4px 0 18px;
+  padding: 0 0 20px;
   border-bottom: 1px solid var(--border-line);
-  margin-bottom: 24px;
+  margin-bottom: 22px;
 }
 
 .channel-tabs {
@@ -121,7 +120,7 @@ function goAction(path: string) {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .channel-btn:hover {
@@ -146,11 +145,11 @@ function goAction(path: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  padding: 7px 10px;
   border-radius: 6px;
-  border: 1px solid var(--border-line);
-  background: var(--bg-card);
-  color: var(--text-primary);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-regular);
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -170,5 +169,21 @@ function goAction(path: string) {
   .channel-actions {
     justify-content: flex-end;
   }
+}
+
+.channel-btn:focus-visible,
+.action-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .channel-tabs { gap: 4px; }
+  .channel-btn { padding: 8px 10px; font-size: 13px; }
+  .channel-actions { justify-content: flex-start; flex-wrap: wrap; gap: 4px; }
+}
+
+@media (pointer: coarse) {
+  .channel-btn, .action-btn { min-height: 44px; }
 }
 </style>

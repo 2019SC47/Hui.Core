@@ -14,8 +14,11 @@ public sealed class WorkflowService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     WorkflowGraphEngine graphEngine,
-    IEnumerable<IWorkflowBusinessHandler> businessHandlers) : IWorkflowService, ITransientDependency
+    IEnumerable<IWorkflowBusinessHandler> businessHandlers,
+    IEnumerable<IWorkflowBusinessBinding> bindings) : IWorkflowService, ITransientDependency
 {
+    public Task<bool> IsV2TaskAsync(Guid taskId) =>
+        db.Queryable<WorkflowTask>().Where(x => x.Id == taskId).AnyAsync();
     public async Task<Guid> StartAsync(StartWorkflowInput input, Guid userId)
     {
         var modelCode = input.ModelCode.Trim();
@@ -30,7 +33,7 @@ public sealed class WorkflowService(
         var title = input.Title.Trim();
         if (string.IsNullOrWhiteSpace(bizType) || string.IsNullOrWhiteSpace(bizId) || string.IsNullOrWhiteSpace(title))
             throw new UserFriendlyException("业务类型、业务主键和标题不能为空。");
-        if (await db.Queryable<WorkflowInstance>().AnyAsync(x =>
+        if (await db.Queryable<WorkflowV1Instance>().AnyAsync(x =>
                 x.BizType == bizType && x.BizId == bizId && x.Status == WorkflowInstanceStatuses.Running))
             throw new UserFriendlyException("当前业务已经存在审批中的流程。");
 
@@ -38,7 +41,7 @@ public sealed class WorkflowService(
         var step = graphEngine.FindFirstStep(model.PublishedGraphData, input.Variables);
         var id = IdGenerator.New();
         var now = DateTime.UtcNow;
-        var instance = new WorkflowInstance
+        var instance = new WorkflowV1Instance
         {
             Id = id,
             InstanceNo = $"WF{now:yyyyMMddHHmmss}{id:N}"[..22].ToUpperInvariant(),
@@ -78,22 +81,21 @@ public sealed class WorkflowService(
 
     public async Task<PageResult<WorkflowTaskDto>> GetPendingAsync(WorkflowTaskQuery input, Guid userId)
     {
-        var roleKeys = await GetUserRoleKeysAsync(userId);
-        if (roleKeys.Count == 0) roleKeys.Add(string.Empty);
-        var userKey = userId.ToString();
-        var query = db.Queryable<WorkflowTask, WorkflowInstance>((task, instance) => task.InstanceId == instance.Id)
-            .Where((task, instance) => task.Status == WorkflowTaskStatuses.Pending && instance.Status == WorkflowInstanceStatuses.Running)
-            .Where((task, instance) =>
-                (task.AssigneeType == WorkflowAssigneeTypes.User && task.AssigneeId == userKey) ||
-                (task.AssigneeType == WorkflowAssigneeTypes.Role && roleKeys.Contains(task.AssigneeId)))
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Category), (task, instance) => instance.BizType == input.Category)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Priority), (task, instance) => instance.Priority == input.Priority)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (task, instance) =>
+        var v2Query = db.Queryable<WorkflowTask, WorkflowTaskActor, WorkflowInstance>((task, actor, instance) =>
+                task.Id == actor.TaskId && task.InstanceId == instance.Id)
+            .Where((task, actor, instance) =>
+                actor.UserId == userId &&
+                actor.Status == "pending" &&
+                task.Status == WorkflowTaskStatuses.Pending &&
+                instance.Status == WorkflowInstanceStatuses.Running)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Category), (task, actor, instance) => instance.BizType == input.Category)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Priority), (task, actor, instance) => instance.Priority == input.Priority)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (task, actor, instance) =>
                 instance.Title.Contains(input.Keyword!) || instance.InstanceNo.Contains(input.Keyword!))
-            .OrderBy((task, instance) => instance.CreatedAt, OrderByType.Desc)
-            .Select((task, instance) => new WorkflowTaskDto
+            .OrderBy((task, actor, instance) => task.CreatedAt, OrderByType.Desc)
+            .Select((task, actor, instance) => new
             {
-                Id = task.Id,
+                task.Id,
                 InstanceId = instance.Id,
                 TaskNo = instance.InstanceNo,
                 Title = instance.Title,
@@ -102,62 +104,94 @@ public sealed class WorkflowService(
                 StarterId = instance.StarterId,
                 CurrentStep = task.TaskName,
                 Status = task.Status,
-                Action = task.Action,
-                Comment = task.Comment,
                 FieldPermissions = task.FieldPermissions,
-                CreatedAt = task.CreatedAt,
-                HandledAt = task.HandledAt
+                CreatedAt = task.CreatedAt
             });
 
-        RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        await FillStarterInfoAsync(items);
-        return new PageResult<WorkflowTaskDto>(items, total.Value, input.PageIndex, input.PageSize);
+        RefAsync<int> v2Total = 0;
+        var v2Rows = await v2Query.ToPageListAsync(input.PageIndex, input.PageSize, v2Total);
+        var v2Items = v2Rows.Select(x => new WorkflowTaskDto
+        {
+            Id = x.Id,
+            InstanceId = x.InstanceId,
+            TaskNo = x.TaskNo,
+            Title = x.Title,
+            Category = x.Category,
+            Priority = x.Priority,
+            StarterId = x.StarterId,
+            CurrentStep = x.CurrentStep,
+            Status = x.Status,
+            Action = null,
+            Comment = null,
+            FieldPermissions = x.FieldPermissions,
+            CreatedAt = x.CreatedAt,
+            HandledAt = null
+        }).ToList();
+        await FillStarterInfoAsync(v2Items);
+        return new PageResult<WorkflowTaskDto>(v2Items, v2Total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<PageResult<WorkflowInstanceDto>> GetInitiatedAsync(WorkflowTaskQuery input, Guid userId)
     {
-        var query = db.Queryable<WorkflowInstance>()
+        var v2Query = db.Queryable<WorkflowInstance>()
             .Where(x => x.StarterId == userId)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Category), x => x.BizType == input.Category)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Priority), x => x.Priority == input.Priority)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Title.Contains(input.Keyword!) || x.InstanceNo.Contains(input.Keyword!))
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new WorkflowInstanceDto
+            .OrderBy(x => x.StartedAt, OrderByType.Desc)
+            .Select(x => new
             {
-                Id = x.Id,
-                InstanceNo = x.InstanceNo,
-                ModelVersion = x.ModelVersion,
-                BizType = x.BizType,
-                BizId = x.BizId,
-                Title = x.Title,
-                Category = x.Category,
-                Priority = x.Priority,
-                StarterId = x.StarterId,
-                CurrentNodeId = x.CurrentNodeId,
-                CurrentNodeName = x.CurrentNodeName,
-                Status = x.Status,
-                CreatedAt = x.CreatedAt,
-                CompletedAt = x.CompletedAt
+                x.Id,
+                x.InstanceNo,
+                x.ApplicationVersionId,
+                x.BizType,
+                x.BizId,
+                x.Title,
+                x.Priority,
+                x.StarterId,
+                x.CurrentSummary,
+                x.Status,
+                x.StartedAt,
+                x.CompletedAt
             });
-        RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        await FillStarterInfoAsync(items);
-        return new PageResult<WorkflowInstanceDto>(items, total.Value, input.PageIndex, input.PageSize);
+
+        RefAsync<int> v2Total = 0;
+        var v2Rows = await v2Query.ToPageListAsync(input.PageIndex, input.PageSize, v2Total);
+        var v2Items = v2Rows.Select(x => new WorkflowInstanceDto
+        {
+            Id = x.Id,
+            InstanceNo = x.InstanceNo,
+            ModelVersion = x.ApplicationVersionId.ToString(),
+            BizType = x.BizType,
+            BizId = x.BizId,
+            Title = x.Title,
+            Category = x.BizType,
+            Priority = x.Priority,
+            StarterId = x.StarterId,
+            CurrentNodeName = x.CurrentSummary,
+            Status = x.Status,
+            CreatedAt = x.StartedAt,
+            CompletedAt = x.CompletedAt
+        }).ToList();
+        await FillStarterInfoAsync(v2Items);
+        return new PageResult<WorkflowInstanceDto>(v2Items, v2Total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<PageResult<WorkflowTaskDto>> GetCompletedAsync(WorkflowTaskQuery input, Guid userId)
     {
-        var query = db.Queryable<WorkflowTask, WorkflowInstance>((task, instance) => task.InstanceId == instance.Id)
-            .Where((task, instance) => task.Status == WorkflowTaskStatuses.Completed && task.OperatorId == userId)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Category), (task, instance) => instance.BizType == input.Category)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Priority), (task, instance) => instance.Priority == input.Priority)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (task, instance) =>
+        var v2Query = db.Queryable<WorkflowTask, WorkflowTaskActor, WorkflowInstance>((task, actor, instance) =>
+                task.Id == actor.TaskId && task.InstanceId == instance.Id)
+            .Where((task, actor, instance) =>
+                actor.UserId == userId &&
+                actor.Status == "handled")
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Category), (task, actor, instance) => instance.BizType == input.Category)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Priority), (task, actor, instance) => instance.Priority == input.Priority)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (task, actor, instance) =>
                 instance.Title.Contains(input.Keyword!) || instance.InstanceNo.Contains(input.Keyword!))
-            .OrderBy((task, instance) => task.HandledAt, OrderByType.Desc)
-            .Select((task, instance) => new WorkflowTaskDto
+            .OrderBy((task, actor, instance) => actor.HandledAt, OrderByType.Desc)
+            .Select((task, actor, instance) => new
             {
-                Id = task.Id,
+                task.Id,
                 InstanceId = instance.Id,
                 TaskNo = instance.InstanceNo,
                 Title = instance.Title,
@@ -165,17 +199,35 @@ public sealed class WorkflowService(
                 Priority = instance.Priority,
                 StarterId = instance.StarterId,
                 CurrentStep = task.TaskName,
-                Status = task.Status,
-                Action = task.Action,
-                Comment = task.Comment,
+                Status = actor.Status,
+                Action = actor.Action,
+                Comment = actor.Comment,
                 FieldPermissions = task.FieldPermissions,
                 CreatedAt = task.CreatedAt,
-                HandledAt = task.HandledAt
+                HandledAt = actor.HandledAt
             });
-        RefAsync<int> total = 0;
-        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        await FillStarterInfoAsync(items);
-        return new PageResult<WorkflowTaskDto>(items, total.Value, input.PageIndex, input.PageSize);
+
+        RefAsync<int> v2Total = 0;
+        var v2Rows = await v2Query.ToPageListAsync(input.PageIndex, input.PageSize, v2Total);
+        var v2Items = v2Rows.Select(x => new WorkflowTaskDto
+        {
+            Id = x.Id,
+            InstanceId = x.InstanceId,
+            TaskNo = x.TaskNo,
+            Title = x.Title,
+            Category = x.Category,
+            Priority = x.Priority,
+            StarterId = x.StarterId,
+            CurrentStep = x.CurrentStep,
+            Status = x.Status,
+            Action = x.Action,
+            Comment = x.Comment,
+            FieldPermissions = x.FieldPermissions,
+            CreatedAt = x.CreatedAt,
+            HandledAt = x.HandledAt
+        }).ToList();
+        await FillStarterInfoAsync(v2Items);
+        return new PageResult<WorkflowTaskDto>(v2Items, v2Total.Value, input.PageIndex, input.PageSize);
     }
 
     public Task ApproveAsync(Guid taskId, HandleWorkflowTaskInput input, Guid userId) =>
@@ -186,12 +238,12 @@ public sealed class WorkflowService(
 
     private async Task HandleAsync(Guid taskId, string action, string? comment, Guid userId)
     {
-        var task = await db.Queryable<WorkflowTask>().Where(x => x.Id == taskId).FirstAsync();
+        var task = await db.Queryable<WorkflowV1Task>().Where(x => x.Id == taskId).FirstAsync();
         if (task == null || task.Status != WorkflowTaskStatuses.Pending)
             throw new UserFriendlyException("待办不存在或已处理。");
         if (!await CanHandleAsync(task, userId)) throw new UserFriendlyException("当前用户无权处理该待办。");
 
-        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == task.InstanceId).FirstAsync();
+        var instance = await db.Queryable<WorkflowV1Instance>().Where(x => x.Id == task.InstanceId).FirstAsync();
         if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
             throw new UserFriendlyException("流程实例已结束。");
 
@@ -199,8 +251,8 @@ public sealed class WorkflowService(
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Updateable<WorkflowTask>()
-                .SetColumns(x => new WorkflowTask
+            await db.Updateable<WorkflowV1Task>()
+                .SetColumns(x => new WorkflowV1Task
                 {
                     Status = WorkflowTaskStatuses.Completed,
                     Action = action,
@@ -213,8 +265,8 @@ public sealed class WorkflowService(
 
             if (action == WorkflowActions.Reject)
             {
-                await db.Updateable<WorkflowInstance>()
-                    .SetColumns(x => new WorkflowInstance
+                await db.Updateable<WorkflowV1Instance>()
+                    .SetColumns(x => new WorkflowV1Instance
                     {
                         Status = WorkflowInstanceStatuses.Rejected,
                         CompletedAt = now
@@ -237,8 +289,8 @@ public sealed class WorkflowService(
                 var next = graphEngine.FindNextStep(instance.GraphSnapshot, task.NodeId, variables);
                 if (next.Ended)
                 {
-                    await db.Updateable<WorkflowInstance>()
-                        .SetColumns(x => new WorkflowInstance
+                    await db.Updateable<WorkflowV1Instance>()
+                        .SetColumns(x => new WorkflowV1Instance
                         {
                             CurrentNodeId = null,
                             CurrentNodeName = null,
@@ -257,8 +309,8 @@ public sealed class WorkflowService(
                 }
                 else
                 {
-                    await db.Updateable<WorkflowInstance>()
-                        .SetColumns(x => new WorkflowInstance
+                    await db.Updateable<WorkflowV1Instance>()
+                        .SetColumns(x => new WorkflowV1Instance
                         {
                             CurrentNodeId = next.NodeId,
                             CurrentNodeName = next.NodeName
@@ -280,7 +332,99 @@ public sealed class WorkflowService(
 
     public async Task CancelAsync(Guid instanceId, Guid userId, string? comment = null)
     {
-        var instance = await db.Queryable<WorkflowInstance>()
+        var v2Instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync();
+        if (v2Instance != null)
+        {
+            if (v2Instance.Status != WorkflowInstanceStatuses.Running)
+                throw new UserFriendlyException("流程实例已结束或已撤销。");
+            if (v2Instance.StarterId != userId)
+                throw new UserFriendlyException("只能撤销自己发起的流程。");
+
+            var now = DateTime.UtcNow;
+            await unitOfWork.BeginAsync();
+            try
+            {
+                await db.Updateable<WorkflowInstance>()
+                    .SetColumns(x => new WorkflowInstance
+                    {
+                        Status = WorkflowInstanceStatuses.Cancelled,
+                        CompletedAt = now,
+                        CancelledAt = now,
+                        CurrentSummary = "发起人撤销流程"
+                    })
+                    .Where(x => x.Id == instanceId && x.Status == WorkflowInstanceStatuses.Running)
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowExecution>()
+                    .SetColumns(x => new WorkflowExecution { State = "cancelled", CompletedAt = now })
+                    .Where(x => x.InstanceId == instanceId && x.State == "running")
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowNodeInstance>()
+                    .SetColumns(x => new WorkflowNodeInstance { Status = "cancelled", CompletedAt = now })
+                    .Where(x => x.InstanceId == instanceId && x.Status == "running")
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowTask>()
+                    .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Cancelled, CompletedAt = now })
+                    .Where(x => x.InstanceId == instanceId && x.Status == WorkflowTaskStatuses.Pending)
+                    .ExecuteCommandAsync();
+
+                var pendingTaskIds = await db.Queryable<WorkflowTask>()
+                    .Where(x => x.InstanceId == instanceId)
+                    .Select(x => x.Id).ToListAsync();
+                if (pendingTaskIds.Count > 0)
+                {
+                    await db.Updateable<WorkflowTaskActor>()
+                        .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
+                        .Where(x => pendingTaskIds.Contains(x.TaskId) && x.Status == "pending")
+                        .ExecuteCommandAsync();
+                }
+
+                await db.Updateable<WorkflowBusinessLink>()
+                    .SetColumns(x => new WorkflowBusinessLink { Status = "cancelled", CompletedAt = now })
+                    .Where(x => x.InstanceId == instanceId)
+                    .ExecuteCommandAsync();
+
+                await db.Insertable(new WorkflowEvent
+                {
+                    Id = IdGenerator.New(),
+                    InstanceId = instanceId,
+                    EventType = "instance_cancelled",
+                    Payload = JsonSerializer.Serialize(new { comment = string.IsNullOrWhiteSpace(comment) ? "发起人撤销流程" : comment.Trim() }),
+                    OperatorUserId = userId,
+                    OccurredAt = now
+                }).ExecuteCommandAsync();
+
+                var lifecycle = bindings.OfType<IWorkflowBusinessLifecycleHandler>()
+                    .FirstOrDefault(x => x.CanHandle(v2Instance.BizType));
+                if (lifecycle != null)
+                {
+                    await lifecycle.OnCancelledAsync(new WorkflowBusinessLifecycleContext
+                    {
+                        InstanceId = v2Instance.Id,
+                        ApplicationId = v2Instance.ApplicationId,
+                        ApplicationVersionId = v2Instance.ApplicationVersionId,
+                        BizType = v2Instance.BizType,
+                        BizId = v2Instance.BizId,
+                        Purpose = "approval",
+                        OperatorUserId = userId,
+                        Action = "cancel",
+                        OccurredAt = now
+                    });
+                }
+
+                await unitOfWork.CommitAsync();
+                return;
+            }
+            catch
+            {
+                await unitOfWork.RollbackAsync();
+                throw;
+            }
+        }
+
+        var instance = await db.Queryable<WorkflowV1Instance>()
             .Where(x => x.Id == instanceId)
             .FirstAsync();
         if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
@@ -288,26 +432,26 @@ public sealed class WorkflowService(
         if (instance.StarterId != userId)
             throw new UserFriendlyException("只能撤销自己发起的流程。");
 
-        var now = DateTime.UtcNow;
+        var v1Now = DateTime.UtcNow;
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Updateable<WorkflowInstance>()
-                .SetColumns(x => new WorkflowInstance
+            await db.Updateable<WorkflowV1Instance>()
+                .SetColumns(x => new WorkflowV1Instance
                 {
                     Status = WorkflowInstanceStatuses.Cancelled,
-                    CompletedAt = now
+                    CompletedAt = v1Now
                 })
                 .Where(x => x.Id == instance.Id && x.Status == WorkflowInstanceStatuses.Running)
                 .ExecuteCommandAsync();
-            await db.Updateable<WorkflowTask>()
-                .SetColumns(x => new WorkflowTask
+            await db.Updateable<WorkflowV1Task>()
+                .SetColumns(x => new WorkflowV1Task
                 {
                     Status = WorkflowTaskStatuses.Completed,
                     Action = "cancel",
                     Comment = string.IsNullOrWhiteSpace(comment) ? "发起人撤销流程" : comment.Trim(),
                     OperatorId = userId,
-                    HandledAt = now
+                    HandledAt = v1Now
                 })
                 .Where(x => x.InstanceId == instance.Id && x.Status == WorkflowTaskStatuses.Pending)
                 .ExecuteCommandAsync();
@@ -316,7 +460,7 @@ public sealed class WorkflowService(
                 instance.BizType,
                 instance.BizId,
                 WorkflowInstanceStatuses.Cancelled,
-                now,
+                v1Now,
                 userId);
             await unitOfWork.CommitAsync();
         }
@@ -327,7 +471,7 @@ public sealed class WorkflowService(
         }
     }
 
-    private async Task<bool> CanHandleAsync(WorkflowTask task, Guid userId)
+    private async Task<bool> CanHandleAsync(WorkflowV1Task task, Guid userId)
     {
         if (task.AssigneeType == WorkflowAssigneeTypes.User)
             return string.Equals(task.AssigneeId, userId.ToString(), StringComparison.OrdinalIgnoreCase);
@@ -412,7 +556,7 @@ public sealed class WorkflowService(
         return rows.ToDictionary(x => x.UserId);
     }
 
-    private static WorkflowTask CreateTask(Guid instanceId, WorkflowGraphStep step, DateTime now) => new()
+    private static WorkflowV1Task CreateTask(Guid instanceId, WorkflowGraphStep step, DateTime now) => new()
     {
         Id = IdGenerator.New(),
         InstanceId = instanceId,

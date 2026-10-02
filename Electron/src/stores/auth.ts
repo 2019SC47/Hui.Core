@@ -34,16 +34,19 @@ export const useAuthStore = defineStore('auth', {
     avatar: (state) => state.profile?.avatar ?? '',
   },
   actions: {
-    /** Token 存在主进程加密文件里，启动时回填；失败按未登录处理 */
+    /** Token 存在主进程加密文件里，启动时回填；auth/me 校验会话（含 401 刷新链），
+     *  刷新仍失败说明服务端已吊销（他端改密/logout-all），清本地回登录 */
     async hydrate() {
       try {
         const tokens = await loadTokens();
         if (tokens?.token) {
           this.apply(tokens);
+          await authApi.getMe();
           await this.loadProfile();
         }
       } catch {
         this.reset();
+        await saveTokens(null);
       }
       this.hydrated = true;
     },

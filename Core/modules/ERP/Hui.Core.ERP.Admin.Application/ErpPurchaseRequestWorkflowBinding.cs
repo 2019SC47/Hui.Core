@@ -16,7 +16,7 @@ public sealed class ErpPurchaseRequestWorkflowBinding(ISqlSugarClient db) :
     ITransientDependency
 {
     private const string BizType = "erp.purchase.request";
-    private static readonly string[] SubmittableStatuses = ["DRAFT", "RETURNED"];
+    public static readonly string[] SubmittableStatuses = ["DRAFT", "RETURNED"];
 
     public bool CanHandle(string bizType) => bizType == BizType;
 
@@ -79,9 +79,10 @@ public sealed class ErpPurchaseRequestWorkflowBinding(ISqlSugarClient db) :
     public async Task OnStartedAsync(WorkflowBusinessLifecycleContext context)
     {
         if (!Guid.TryParse(context.BizId, out var requestId)) return;
+        var statuses = SubmittableStatuses;
         await db.Updateable<ErpPurchaseRequest>()
             .SetColumns(x => new ErpPurchaseRequest { Status = "PENDING_APPROVAL", UpdatedAt = DateTime.UtcNow })
-            .Where(x => x.Id == requestId && SubmittableStatuses.Contains(x.Status))
+            .Where(x => x.Id == requestId && statuses.Contains(x.Status))
             .ExecuteCommandAsync();
     }
 

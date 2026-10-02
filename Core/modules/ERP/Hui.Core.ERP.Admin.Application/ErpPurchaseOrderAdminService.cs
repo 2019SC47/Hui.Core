@@ -2,13 +2,17 @@ using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.UnitOfWork;
+using Hui.Core.Workflow;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpPurchaseOrderAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpPurchaseOrderAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IWorkflowRuntime workflowRuntime) : ITransientDependency
 {
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
     {
@@ -227,5 +231,31 @@ public sealed class ErpPurchaseOrderAdminService(ISqlSugarClient db, IUnitOfWork
             await unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    public async Task<WorkflowStartResult> SubmitAsync(Guid orgId, Guid userId, Guid id, SubmitErpPurchaseOrderInput? input)
+    {
+        var order = await db.Queryable<ErpPurchaseOrder>()
+            .Where(x => x.OrgId == orgId && x.Id == id)
+            .FirstAsync() ?? throw new UserFriendlyException("采购订单不存在。");
+        if (order.Status != "DRAFT" && order.Status != "RETURNED")
+            throw new UserFriendlyException($"当前状态（{order.Status}）不允许提交审批。");
+        if (input?.Revision.HasValue == true && order.Revision != input.Revision.Value)
+            throw new UserFriendlyException("采购订单已被其他人修改，请刷新后重试。");
+        var itemCount = await db.Queryable<ErpPurchaseOrderItem>()
+            .Where(x => x.OrderId == id)
+            .CountAsync();
+        if (itemCount == 0)
+            throw new UserFriendlyException("采购订单明细为空，不能提交审批。");
+
+        var commandId = input?.CommandId ?? IdGenerator.New();
+        return await workflowRuntime.StartBusinessAsync(new StartWorkflowBusinessInput
+        {
+            BizType = "erp.purchase.order",
+            BizId = id.ToString(),
+            StarterId = userId,
+            OrganizationId = orgId,
+            CommandId = commandId
+        });
     }
 }

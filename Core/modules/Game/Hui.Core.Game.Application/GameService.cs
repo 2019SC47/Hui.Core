@@ -33,20 +33,29 @@ public sealed class GameService(ISqlSugarClient db) : ITransientDependency
                 Publisher = x.Publisher,
                 ReleaseDate = x.ReleaseDate,
                 Score = x.Score,
-                Followed = hasUser && SqlFunc.Subqueryable<GameFollow>()
-                    .Where(f => f.GameId == x.Id && f.UserId == currentUserId).Any()
+                Followed = false
             });
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (userId.HasValue && items.Count > 0)
+        {
+            var gameIds = items.Select(x => x.Id).ToList();
+            var followedSet = (await db.Queryable<GameFollow>()
+                .Where(f => f.UserId == userId.Value && gameIds.Contains(f.GameId))
+                .Select(f => f.GameId)
+                .ToListAsync()).ToHashSet();
+            foreach (var item in items)
+            {
+                item.Followed = followedSet.Contains(item.Id);
+            }
+        }
         await FillFollowCountsAsync(items);
         return new PageResult<GameDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<GameDetailDto?> GetAsync(Guid id, Guid? userId)
     {
-        var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
         var game = await db.Queryable<GameInfo>()
             .Where(x => x.Id == id && x.Enabled)
             .Select(x => new GameDetailDto
@@ -62,12 +71,18 @@ public sealed class GameService(ISqlSugarClient db) : ITransientDependency
                 ReleaseDate = x.ReleaseDate,
                 OfficialUrl = x.OfficialUrl,
                 Score = x.Score,
-                Followed = hasUser && SqlFunc.Subqueryable<GameFollow>()
-                    .Where(f => f.GameId == x.Id && f.UserId == currentUserId).Any()
+                Followed = false
             }).FirstAsync();
         if (game == null)
         {
             return null;
+        }
+
+        if (userId.HasValue)
+        {
+            game.Followed = await db.Queryable<GameFollow>()
+                .Where(f => f.GameId == id && f.UserId == userId.Value)
+                .AnyAsync();
         }
 
         game.Platforms = await db.Queryable<GamePlatform>()

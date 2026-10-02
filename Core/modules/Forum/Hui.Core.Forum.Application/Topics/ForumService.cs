@@ -220,10 +220,18 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
 
     public async Task<ForumTopicDetailDto?> GetTopicAsync(Guid id, Guid? userId)
     {
-        var topic = await db.Queryable<ForumTopic>()
-            .Where(x => x.Id == id &&
-                (x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed ||
-                 (userId.HasValue && x.AuthorId == userId.Value)))
+        var query = db.Queryable<ForumTopic>().Where(x => x.Id == id);
+        if (userId.HasValue)
+        {
+            var uid = userId.Value;
+            query = query.Where(x => x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed || x.AuthorId == uid);
+        }
+        else
+        {
+            query = query.Where(x => x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed);
+        }
+
+        var topic = await query
             .Select(x => new ForumTopicDetailDto
             {
                 Id = x.Id,

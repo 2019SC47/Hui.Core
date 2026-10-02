@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow.Entities;
@@ -12,6 +13,7 @@ using Volo.Abp.DependencyInjection;
 namespace Hui.Core.Workflow;
 
 // W2 Runtime 第一批：Business Bound 启动链路。见 docs/开发进度/公共/WorkflowV2-W2-Runtime.md。
+[ExposeServices(typeof(IWorkflowRuntime), typeof(WorkflowRuntimeService))]
 public sealed class WorkflowRuntimeService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
@@ -39,9 +41,9 @@ public sealed class WorkflowRuntimeService(
             : await db.Queryable<WorkflowTaskActor>()
                 .Where(x => taskIds.Contains(x.TaskId))
                 .ToListAsync();
+        var involvedUserIds = actors.Select(a => a.UserId).Append(instance.StarterId).Distinct().ToList();
         var userInfos = await db.Queryable<SUserInfo>()
-            .Where(x => taskIds.SelectMany(t => actors.Where(a => a.TaskId == t.Id).Select(a => a.UserId))
-                .Distinct().Contains(x.UserId) || x.UserId == instance.StarterId)
+            .Where(x => involvedUserIds.Contains(x.UserId))
             .Select(x => new { x.UserId, x.Nickname })
             .ToListAsync();
         var nicknames = userInfos.ToDictionary(x => x.UserId, x => x.Nickname);
@@ -78,12 +80,79 @@ public sealed class WorkflowRuntimeService(
         };
     }
 
+    public async Task<List<WorkflowTimelineItem>> GetTimelineAsync(Guid instanceId, Guid userId)
+    {
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync();
+        if (instance == null) return [];
+        var involved = await db.Queryable<WorkflowTaskActor, WorkflowTask>((actor, task) => actor.TaskId == task.Id)
+            .Where((actor, task) => task.InstanceId == instanceId && actor.UserId == userId)
+            .AnyAsync();
+        if (!involved && instance.StarterId != userId && !await IsMonitorAsync(userId)) return [];
+
+        var events = await db.Queryable<WorkflowEvent>()
+            .Where(x => x.InstanceId == instanceId)
+            .OrderBy(x => x.Sequence)
+            .ToListAsync();
+        if (events.Count == 0) return [];
+
+        var userIds = events.Where(x => x.OperatorUserId.HasValue)
+            .Select(x => x.OperatorUserId!.Value)
+            .Distinct().ToList();
+        var userNames = userIds.Count == 0 ? new Dictionary<Guid, string?>() :
+            (await db.Queryable<SUserInfo>()
+                .Where(x => userIds.Contains(x.UserId))
+                .Select(x => new { x.UserId, x.Nickname })
+                .ToListAsync())
+            .ToDictionary(x => x.UserId, x => x.Nickname);
+
+        var list = new List<WorkflowTimelineItem>(events.Count);
+        foreach (var ev in events)
+        {
+            var (desc, comment) = ParseEventDescription(ev);
+            list.Add(new WorkflowTimelineItem
+            {
+                Sequence = ev.Sequence,
+                EventType = ev.EventType,
+                NodeKey = ev.NodeKey,
+                OperatorUserId = ev.OperatorUserId,
+                OperatorName = ev.OperatorUserId.HasValue ? userNames.GetValueOrDefault(ev.OperatorUserId.Value) : null,
+                Description = desc,
+                Comment = comment,
+                OccurredAt = ev.OccurredAt
+            });
+        }
+        return list;
+    }
+
+    private static (string Description, string? Comment) ParseEventDescription(WorkflowEvent ev)
+    {
+        JsonObject? payload = null;
+        if (!string.IsNullOrWhiteSpace(ev.Payload))
+        {
+            try { payload = JsonNode.Parse(ev.Payload) as JsonObject; } catch { }
+        }
+
+        var comment = payload?["comment"]?.GetValue<string>();
+        return ev.EventType switch
+        {
+            "instance_started" => ("发起流程", comment),
+            "node_entered" => ($"进入节点: {payload?["nodeName"]?.GetValue<string>() ?? ev.NodeKey}", comment),
+            "task_created" => ("生成待办任务", comment),
+            "task_handled" => (payload?["action"]?.GetValue<string>() == WorkflowActions.Reject ? "审批驳回" : "审批通过", comment),
+            "task_completed" => ("任务完成", comment),
+            "instance_completed" => ("流程完成", comment),
+            "instance_rejected" => ("流程已驳回", comment),
+            "instance_cancelled" => ("流程已撤销", comment),
+            _ => (ev.EventType, comment)
+        };
+    }
+
     public async Task<PageResult<WorkflowInstanceMonitorView>> GetMonitorListAsync(WorkflowInstanceMonitorQuery input)
     {
         RefAsync<int> total = 0;
         var keyword = input.Keyword?.Trim();
         var rows = await db.Queryable<WorkflowInstance>()
-            .WhereIF(!string.IsNullOrEmpty(input.Status), x => x.Status == input.Status!.Trim().ToUpperInvariant())
+            .WhereIF(!string.IsNullOrEmpty(input.Status), x => x.Status == input.Status!.Trim().ToLowerInvariant())
             .WhereIF(!string.IsNullOrEmpty(input.BizType), x => x.BizType == input.BizType!.Trim().ToLowerInvariant())
             .WhereIF(!string.IsNullOrEmpty(input.BusinessSystemCode),
                 x => x.BusinessSystemCode == input.BusinessSystemCode!.Trim().ToLowerInvariant())
@@ -455,6 +524,268 @@ public sealed class WorkflowRuntimeService(
             .Where(x => x.Id == instanceId)
             .ExecuteCommandAsync();
         await AppendEventAsync(instanceId, "instance_completed", null, null, null, now);
+    }
+
+    public Task ApproveTaskAsync(Guid taskId, Guid userId, string? comment = null) =>
+        HandleTaskActionAsync(taskId, userId, WorkflowActions.Approve, comment);
+
+    public Task RejectTaskAsync(Guid taskId, Guid userId, string? comment = null) =>
+        HandleTaskActionAsync(taskId, userId, WorkflowActions.Reject, comment);
+
+    private async Task HandleTaskActionAsync(Guid taskId, Guid userId, string action, string? comment)
+    {
+        var task = await db.Queryable<WorkflowTask>().Where(x => x.Id == taskId).FirstAsync()
+            ?? throw new UserFriendlyException("待办任务不存在。");
+        if (task.Status != WorkflowTaskStatuses.Pending)
+            throw new UserFriendlyException("待办任务已被处理或已结束。");
+
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == task.InstanceId).FirstAsync()
+            ?? throw new UserFriendlyException("流程实例不存在。");
+        if (instance.Status != WorkflowInstanceStatuses.Running)
+            throw new UserFriendlyException("流程实例已结束。");
+
+        var actors = await db.Queryable<WorkflowTaskActor>().Where(x => x.TaskId == taskId).ToListAsync();
+        var currentActor = actors.FirstOrDefault(x => x.UserId == userId && x.Status == "pending")
+            ?? throw new UserFriendlyException("当前用户无权审批该任务或已处理。");
+
+        var now = DateTime.UtcNow;
+        var cleanComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Updateable<WorkflowTaskActor>()
+                .SetColumns(x => new WorkflowTaskActor
+                {
+                    Status = "handled",
+                    Action = action,
+                    Comment = cleanComment,
+                    HandledAt = now
+                })
+                .Where(x => x.Id == currentActor.Id && x.Status == "pending")
+                .ExecuteCommandAsync();
+
+            await AppendEventAsync(instance.Id, "task_handled", null,
+                new JsonObject
+                {
+                    ["taskId"] = taskId,
+                    ["action"] = action,
+                    ["comment"] = cleanComment,
+                    ["userId"] = userId.ToString()
+                }, userId, now);
+
+            var bizType = instance.BizType;
+            var bizId = instance.BizId;
+            var lifecycle = bindings.OfType<IWorkflowBusinessLifecycleHandler>()
+                .FirstOrDefault(x => x.CanHandle(bizType));
+
+            var currentNodeInstance = await db.Queryable<WorkflowNodeInstance>()
+                .Where(x => x.Id == task.NodeInstanceId)
+                .FirstAsync() ?? throw new UserFriendlyException("节点实例不存在。");
+            var executionId = currentNodeInstance.ExecutionId;
+
+            var lifecycleContext = new WorkflowBusinessLifecycleContext
+            {
+                InstanceId = instance.Id,
+                ApplicationId = instance.ApplicationId,
+                ApplicationVersionId = instance.ApplicationVersionId,
+                BizType = bizType,
+                BizId = bizId,
+                Purpose = "approval",
+                OperatorUserId = userId,
+                Action = action,
+                OccurredAt = now
+            };
+
+            if (action == WorkflowActions.Reject)
+            {
+                await db.Updateable<WorkflowTaskActor>()
+                    .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
+                    .Where(x => x.TaskId == taskId && x.Status == "pending")
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowTask>()
+                    .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Rejected, CompletedAt = now })
+                    .Where(x => x.Id == taskId)
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowNodeInstance>()
+                    .SetColumns(x => new WorkflowNodeInstance { Status = "rejected", CompletedAt = now })
+                    .Where(x => x.Id == task.NodeInstanceId)
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowExecution>()
+                    .SetColumns(x => new WorkflowExecution { State = "rejected", CompletedAt = now })
+                    .Where(x => x.Id == executionId)
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowInstance>()
+                    .SetColumns(x => new WorkflowInstance
+                    {
+                        Status = WorkflowInstanceStatuses.Rejected,
+                        CompletedAt = now,
+                        CurrentSummary = "审批已驳回"
+                    })
+                    .Where(x => x.Id == instance.Id)
+                    .ExecuteCommandAsync();
+
+                await db.Updateable<WorkflowBusinessLink>()
+                    .SetColumns(x => new WorkflowBusinessLink { Status = "rejected", CompletedAt = now })
+                    .Where(x => x.InstanceId == instance.Id)
+                    .ExecuteCommandAsync();
+
+                await AppendEventAsync(instance.Id, "instance_rejected", null,
+                    new JsonObject { ["taskId"] = taskId, ["operatorUserId"] = userId.ToString(), ["comment"] = cleanComment },
+                    userId, now);
+
+                if (lifecycle != null)
+                {
+                    await lifecycle.OnCompletedAsync(lifecycleContext);
+                }
+            }
+            else // Approve
+            {
+                var otherPending = actors.Where(x => x.Id != currentActor.Id && x.Status == "pending").ToList();
+                var taskCompleted = task.ApprovalMode != WorkflowNodeApprovalModes.All || otherPending.Count == 0;
+
+                if (taskCompleted)
+                {
+                    if (otherPending.Count > 0)
+                    {
+                        await db.Updateable<WorkflowTaskActor>()
+                            .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
+                            .Where(x => x.TaskId == taskId && x.Status == "pending")
+                            .ExecuteCommandAsync();
+                    }
+
+                    await db.Updateable<WorkflowTask>()
+                        .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Completed, CompletedAt = now })
+                        .Where(x => x.Id == taskId)
+                        .ExecuteCommandAsync();
+
+                    await db.Updateable<WorkflowNodeInstance>()
+                        .SetColumns(x => new WorkflowNodeInstance { Status = "completed", CompletedAt = now })
+                        .Where(x => x.Id == task.NodeInstanceId)
+                        .ExecuteCommandAsync();
+
+                    await AppendEventAsync(instance.Id, "task_completed", null,
+                        new JsonObject { ["taskId"] = taskId }, userId, now);
+
+                    var version = await db.Queryable<WorkflowApplicationVersion>()
+                        .Where(x => x.Id == instance.ApplicationVersionId)
+                        .FirstAsync() ?? throw new UserFriendlyException("流程定义版本不存在。");
+                    var runtime = JsonNode.Parse(version.RuntimeDefinition) as JsonObject
+                        ?? throw new UserFriendlyException("流程 Runtime 定义解析失败。");
+
+                    var currentNodeId = currentNodeInstance.NodeId;
+
+                    var walk = await ContinueWalkAsync(instance.Id, executionId, runtime, currentNodeId, now);
+                    if (walk.Completed)
+                    {
+                        await db.Updateable<WorkflowBusinessLink>()
+                            .SetColumns(x => new WorkflowBusinessLink { Status = "completed", CompletedAt = now })
+                            .Where(x => x.InstanceId == instance.Id)
+                            .ExecuteCommandAsync();
+
+                        if (lifecycle != null)
+                        {
+                            await lifecycle.OnCompletedAsync(lifecycleContext);
+                        }
+                    }
+                }
+            }
+
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private async Task<FlowWalkResult> ContinueWalkAsync(
+        Guid instanceId,
+        Guid executionId,
+        JsonObject runtime,
+        string currentNodeKey,
+        DateTime now)
+    {
+        var nodes = (runtime["nodes"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(x => new FlowNode(
+                x["key"]?.GetValue<string>() ?? string.Empty,
+                x["type"]?.GetValue<string>() ?? string.Empty,
+                x["name"]?.GetValue<string>() ?? string.Empty,
+                x["properties"] as JsonObject ?? []))
+            .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+            .ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
+        var edges = (runtime["edges"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(x => new
+            {
+                Source = x["source"]?.GetValue<string>() ?? string.Empty,
+                Target = x["target"]?.GetValue<string>() ?? string.Empty,
+                Rule = x["rule"] as JsonObject,
+                IsDefault = x["isDefault"]?.GetValue<bool>() ?? false
+            }).ToList();
+
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync();
+        var context = instance != null ? JsonDocument.Parse(instance.Variables).RootElement : default;
+
+        var lastSeq = await db.Queryable<WorkflowNodeInstance>()
+            .Where(x => x.InstanceId == instanceId)
+            .MaxAsync(x => (int?)x.Sequence) ?? 0;
+
+        var current = nodes.GetValueOrDefault(currentNodeKey)
+            ?? throw new UserFriendlyException($"当前节点不存在：{currentNodeKey}。");
+
+        for (var hop = 0; hop < MaxFlowHops; hop++)
+        {
+            var outgoing = edges.Where(x => string.Equals(x.Source, current.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (outgoing.Count == 0)
+                throw new UserFriendlyException($"流程节点 {current.Name} 没有出线，无法继续推进。");
+
+            FlowNode next;
+            if (current.Type == "exclusiveGateway")
+            {
+                var edge = outgoing.FirstOrDefault(x =>
+                        x.Rule is { Count: > 0 } && WorkflowRuleRuntimeEvaluator.Evaluate(x.Rule, context))
+                    ?? outgoing.FirstOrDefault(x => x.IsDefault)
+                    ?? throw new UserFriendlyException($"条件网关 {current.Name} 没有命中的分支，请检查流程配置。");
+                next = nodes.GetValueOrDefault(edge.Target)
+                    ?? throw new UserFriendlyException($"流程连线目标节点不存在：{edge.Target}。");
+            }
+            else
+            {
+                if (outgoing.Count > 1)
+                    throw new UserFriendlyException($"流程节点 {current.Name} 存在多条出线，需要分支请使用条件网关。");
+                next = nodes.GetValueOrDefault(outgoing[0].Target)
+                    ?? throw new UserFriendlyException($"流程连线目标节点不存在：{outgoing[0].Target}。");
+            }
+
+            if (next.Type == "end")
+            {
+                await EnterNodeAsync(instanceId, executionId, next, ++lastSeq, now, close: true);
+                await CompleteInstanceAsync(instanceId, executionId, now);
+                return new FlowWalkResult(null, Completed: true);
+            }
+
+            if (next.Type == "approval")
+            {
+                var nodeInstanceId = await EnterNodeAsync(instanceId, executionId, next, ++lastSeq, now);
+                var taskId = await CreateTaskAsync(instanceId, next, nodeInstanceId, context, now);
+                return new FlowWalkResult(taskId, Completed: false);
+            }
+
+            if (next.Type == "exclusiveGateway")
+            {
+                current = next;
+                continue;
+            }
+
+            throw new UserFriendlyException($"流程节点 {next.Name} 的类型 {next.Type} 暂不支持运行。");
+        }
+
+        throw new UserFriendlyException("流程推进超过最大步数，请检查流程定义。");
     }
 
     private Task AppendEventAsync(

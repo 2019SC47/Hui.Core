@@ -8,11 +8,11 @@
   --pems-radius: 6px;
   --pems-radius-lg: 8px;
 
-  --pems-sidebar-bg: #192638;
+  --pems-sidebar-bg: #1d2938;
   --pems-sidebar-title: #f3f4f6;
-  --pems-sidebar-text: #a9b6c9;
+  --pems-sidebar-text: #b8c4d3;
   --pems-sidebar-hover-bg: rgba(255, 255, 255, 0.08);
-  --pems-sidebar-active-bg: #2b4262;
+  --pems-sidebar-active-bg: color-mix(in srgb, var(--el-color-primary) 24%, #1d2938);
   --pems-sidebar-active-text: #ffffff;
   --pems-sidebar-line: rgba(255, 255, 255, 0.06);
 }
@@ -157,7 +157,15 @@ body {
   .el-table__header-wrapper th.el-table__cell {
     background: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
-    font-weight: 600;
+    font-weight: 500;
+  }
+
+  .el-table .el-table__cell {
+    padding: 10px 0;
+  }
+
+  .el-table .cell {
+    line-height: 23px;
   }
 
   /* 表格表头只留一条分隔线，去掉默认重边框感 */
@@ -197,7 +205,7 @@ html.dark {
   color-scheme: dark;
 
   --pems-sidebar-bg: #16181d;
-  --pems-sidebar-active-bg: #232a38;
+  --pems-sidebar-active-bg: color-mix(in srgb, var(--el-color-primary) 18%, #16181d);
   --pems-sidebar-line: rgba(255, 255, 255, 0.08);
 
   ::-webkit-scrollbar-thumb {
@@ -367,7 +375,11 @@ html.compact-mode {
     font-size: 13px;
   }
 
-  .el-button--small {
+  .app-main .el-table .el-table__cell {
+    padding: 6px 0;
+  }
+
+  .el-button--small:not(.is-link):not(.is-text) {
     padding: 5px 10px;
   }
 }

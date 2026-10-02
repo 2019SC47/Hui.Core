@@ -3,6 +3,15 @@
  */
 $enable-font-awesome: dynamic(true);
 
+.hui-app-bg {
+    --hui-accent: #2877a7;
+    --hui-text: #27313c;
+    --hui-muted: #677583;
+    --hui-line: #e2e7ed;
+    --hui-surface: #fff;
+    --hui-soft: #edf3f8;
+}
+
 html,
 body {
     margin: 0 !important;
@@ -40,8 +49,9 @@ body {
 
 /* PEMS 顶栏保留一层品牌识别，其余组件尽量使用 Neptune 原生样式。 */
 .hui-topbar.x-toolbar {
-    background: #1784c7;
+    background: var(--hui-surface);
     border: 0;
+    border-bottom: 1px solid var(--hui-line);
 }
 
 .hui-topbar-brand i {
@@ -49,9 +59,10 @@ body {
     width: 26px;
     height: 26px;
     margin-right: 8px;
-    background: rgba(255, 255, 255, .16);
-    color: #fff;
-    font: 700 15px/26px 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: var(--hui-soft);
+    color: var(--hui-accent);
+    border-radius: 4px;
+    font: 600 15px/26px 'Segoe UI', 'Microsoft YaHei', sans-serif;
     text-align: center;
 }
 
@@ -59,22 +70,22 @@ body {
 .hui-topbar-user,
 .hui-logout-link,
 .hui-crumb em {
-    color: #fff;
+    color: var(--hui-text);
 }
 
 .hui-topbar-name {
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .hui-crumb,
 .hui-topbar-org {
-    color: rgba(255, 255, 255, .78);
+    color: var(--hui-muted);
 }
 
 .hui-crumb span {
     margin: 0 6px;
-    color: rgba(255, 255, 255, .42);
+    color: #98a2b3;
 }
 
 .hui-avatar {
@@ -83,8 +94,8 @@ body {
     height: 26px;
     margin-right: 8px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, .18);
-    color: #fff;
+    background: var(--hui-soft);
+    color: var(--hui-accent);
     text-align: center;
 }
 
@@ -104,6 +115,66 @@ body {
 
 .hui-logout-link {
     cursor: pointer;
+}
+
+.hui-navigation .x-panel-header {
+    background: #f4f6f8;
+    border-color: var(--hui-line);
+}
+
+.hui-navigation .x-title-text {
+    color: var(--hui-text);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.hui-navigation .x-panel-header .x-tool-img {
+    filter: unquote("brightness(0.45)");
+}
+
+.hui-menu-tree .x-grid-cell-inner {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    color: var(--hui-text);
+}
+
+.hui-menu-tree .x-grid-item-selected .x-grid-cell {
+    background: var(--hui-soft);
+    box-shadow: inset 3px 0 0 var(--hui-accent);
+}
+
+.hui-workspace {
+    background: var(--hui-surface);
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar {
+    border-color: var(--hui-line);
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar .x-tab-bar-body {
+    background: #f4f6f8;
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar .x-tab {
+    border-radius: 0;
+    background: transparent;
+    border-color: transparent;
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar .x-tab-inner {
+    color: var(--hui-muted);
+    font-weight: 400;
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar .x-tab-active {
+    background: var(--hui-surface);
+    border-bottom: 2px solid var(--hui-accent);
+}
+
+.hui-workspace > .x-panel-bodyWrap > .x-tab-bar .x-tab-active .x-tab-inner {
+    color: var(--hui-accent);
+    font-weight: 600;
 }
 
 /* 页面级轻量样式，不改 Neptune 的结构皮肤。 */

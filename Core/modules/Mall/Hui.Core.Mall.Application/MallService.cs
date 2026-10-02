@@ -111,11 +111,26 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                     .Sum(s => s.SoldCount),
                 IsRecommend = product.IsRecommend,
                 IsNew = product.IsNew,
-                Favorited = hasUser && SqlFunc.Subqueryable<MallFavorite>()
-                    .Where(f => f.ProductId == product.Id && f.UserId == currentUserId).Any()
+                Favorited = false
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0 && userId.HasValue)
+        {
+            var productIds = items.Select(x => x.Id).ToList();
+            var favoriteList = await db.Queryable<MallFavorite>()
+                .Where(f => productIds.Contains(f.ProductId) && f.UserId == userId.Value)
+                .Select(f => f.ProductId)
+                .ToListAsync();
+            var favoriteSet = new HashSet<Guid>(favoriteList);
+            foreach (var item in items)
+            {
+                if (favoriteSet.Contains(item.Id))
+                {
+                    item.Favorited = true;
+                }
+            }
+        }
         var benefit = await GetMemberBenefitAsync(userId);
         foreach (var item in items)
         {
@@ -127,8 +142,6 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     public async Task<MallProductDetailDto?> GetProductAsync(Guid id, Guid? userId)
     {
-        var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
         var product = await db.Queryable<MallProduct, MallCategory, MallIp>((item, category, ip) => new object[]
             {
                 JoinType.Inner, item.CategoryId == category.Id,
@@ -153,10 +166,14 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
                 SoldCount = SqlFunc.Subqueryable<MallSku>().Where(s => s.ProductId == item.Id && s.Enabled).Sum(s => s.SoldCount),
                 IsRecommend = item.IsRecommend,
                 IsNew = item.IsNew,
-                Favorited = hasUser && SqlFunc.Subqueryable<MallFavorite>()
-                    .Where(f => f.ProductId == item.Id && f.UserId == currentUserId).Any()
+                Favorited = false
             }).FirstAsync();
         if (product == null) return null;
+        if (userId.HasValue)
+        {
+            product.Favorited = await db.Queryable<MallFavorite>()
+                .AnyAsync(f => f.ProductId == id && f.UserId == userId.Value);
+        }
         var benefit = await GetMemberBenefitAsync(userId);
         product.MemberDiscountRate = benefit.DiscountRate;
         product.MinMemberPrice = CalculateMemberPrice(product.MinPrice, product.MinDepositAmount, product.SaleType, benefit.DiscountRate);

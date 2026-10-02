@@ -22,6 +22,10 @@ export interface AuthMeDto {
   name: string;
   avatar: string | null;
   platform: string;
+  employeeId: string | null;
+  orgId: string | null;
+  topDeptId: string | null;
+  deptId: string | null;
 }
 
 export interface ChangePasswordInput {
@@ -58,4 +62,9 @@ export async function logoutAll(): Promise<void> {
 /** 修改密码；Core 侧成功后吊销全部 Refresh Token，前端需强制重新登录 */
 export async function changePassword(input: ChangePasswordInput): Promise<void> {
   await http.put<void, void>('/v1/auth/password', input);
+}
+
+/** 轻量会话校验：accessToken 失效时由 401 刷新链续期重放，刷新也失败则抛错 */
+export async function getMe(): Promise<AuthMeDto> {
+  return await http.get<AuthMeDto, AuthMeDto>('/v1/auth/me');
 }

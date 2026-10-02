@@ -3,13 +3,17 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
+using Hui.Core.Workflow;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpPurchaseRequestAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpPurchaseRequestAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IWorkflowRuntime workflowRuntime) : ITransientDependency
 {
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
     {
@@ -108,4 +112,31 @@ public sealed class ErpPurchaseRequestAdminService(ISqlSugarClient db, IUnitOfWo
             throw;
         }
     }
+
+    public async Task<WorkflowStartResult> SubmitAsync(Guid orgId, Guid userId, Guid id, SubmitErpPurchaseRequestInput? input)
+    {
+        var request = await db.Queryable<ErpPurchaseRequest>()
+            .Where(x => x.OrgId == orgId && x.Id == id)
+            .FirstAsync() ?? throw new UserFriendlyException("请购单不存在。");
+        if (request.Status != "DRAFT" && request.Status != "RETURNED")
+            throw new UserFriendlyException($"当前状态（{request.Status}）不允许提交审批。");
+        if (input?.Revision.HasValue == true && request.Revision != input.Revision.Value)
+            throw new UserFriendlyException("请购单已被其他人修改，请刷新后重试。");
+        var itemCount = await db.Queryable<ErpPurchaseRequestItem>()
+            .Where(x => x.RequestId == id)
+            .CountAsync();
+        if (itemCount == 0)
+            throw new UserFriendlyException("请购单明细为空，不能提交审批。");
+
+        var commandId = input?.CommandId ?? IdGenerator.New();
+        return await workflowRuntime.StartBusinessAsync(new StartWorkflowBusinessInput
+        {
+            BizType = "erp.purchase.request",
+            BizId = id.ToString(),
+            StarterId = userId,
+            OrganizationId = orgId,
+            CommandId = commandId
+        });
+    }
 }
+

@@ -1,4 +1,5 @@
 using Hui.Core.HttpApi;
+using Hui.Core.Paging;
 using Hui.Core.Workflow;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,10 +14,23 @@ public class WorkflowInstanceController(IWorkflowRuntime runtime) : BaseApiContr
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<WorkflowInstanceView>>> GetAsync(Guid id)
     {
-        var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
-        if (!Guid.TryParse(userIdValue, out var userId)) return Unauthorized();
+        var userId = GetUserId();
         var view = await runtime.GetInstanceViewAsync(id, userId);
         return SuccessOrNotFound(view);
+    }
+
+    [HttpGet("{id:guid}/timeline")]
+    public async Task<ActionResult<ApiResponse<List<WorkflowTimelineItem>>>> GetTimelineAsync(Guid id)
+    {
+        var userId = GetUserId();
+        var list = await runtime.GetTimelineAsync(id, userId);
+        return Success(list);
+    }
+
+    private Guid GetUserId()
+    {
+        var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(userIdValue, out var userId) ? userId : throw new UnauthorizedAccessException();
     }
 }
 
@@ -28,4 +42,26 @@ public class WorkflowInstanceMonitorController(IWorkflowRuntime runtime) : BaseA
     [HttpGet]
     public Task<ApiResponse<PageResult<WorkflowInstanceMonitorView>>> GetListAsync([FromQuery] WorkflowInstanceMonitorQuery input) =>
         SuccessAsync(runtime.GetMonitorListAsync(input));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ApiResponse<WorkflowInstanceView>>> GetDetailAsync(Guid id)
+    {
+        var userId = GetUserId();
+        var view = await runtime.GetInstanceViewAsync(id, userId);
+        return SuccessOrNotFound(view);
+    }
+
+    [HttpGet("{id:guid}/timeline")]
+    public async Task<ActionResult<ApiResponse<List<WorkflowTimelineItem>>>> GetTimelineAsync(Guid id)
+    {
+        var userId = GetUserId();
+        var list = await runtime.GetTimelineAsync(id, userId);
+        return Success(list);
+    }
+
+    private Guid GetUserId()
+    {
+        var userIdValue = User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(userIdValue, out var userId) ? userId : throw new UnauthorizedAccessException();
+    }
 }

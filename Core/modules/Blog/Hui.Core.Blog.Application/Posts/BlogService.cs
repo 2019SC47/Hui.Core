@@ -138,9 +138,18 @@ public sealed class BlogService(
 
     public async Task<BlogPostDetailDto?> GetAsync(Guid id, Guid? userId)
     {
-        var post = await db.Queryable<BlogPost>()
-            .Where(x => x.Id == id &&
-                (x.Status == BlogPostStatus.Published || (userId.HasValue && x.AuthorId == userId.Value)))
+        var query = db.Queryable<BlogPost>().Where(x => x.Id == id);
+        if (userId.HasValue)
+        {
+            var uid = userId.Value;
+            query = query.Where(x => x.Status == BlogPostStatus.Published || x.AuthorId == uid);
+        }
+        else
+        {
+            query = query.Where(x => x.Status == BlogPostStatus.Published);
+        }
+
+        var post = await query
             .Select(x => new BlogPostDetailDto
             {
                 Id = x.Id,
@@ -324,8 +333,6 @@ public sealed class BlogService(
                 .OrderBy(x => x.Id);
         }
 
-        var currentUserId = viewerId ?? Guid.Empty;
-        var hasUser = viewerId.HasValue;
         var projection = query.Select(x => new BlogCommentDto
         {
             Id = x.Id,
@@ -336,8 +343,7 @@ public sealed class BlogService(
             Content = x.Content,
             ReplyCount = SqlFunc.Subqueryable<BlogComment>().Where(reply => reply.ParentId == x.Id).Count(),
             LikeCount = SqlFunc.Subqueryable<BlogCommentLike>().Where(like => like.CommentId == x.Id).Count(),
-            Liked = hasUser && SqlFunc.Subqueryable<BlogCommentLike>()
-                .Where(like => like.CommentId == x.Id && like.UserId == currentUserId).Any(),
+            Liked = false,
             CreatedAt = x.CreatedAt
         });
 
@@ -352,11 +358,29 @@ public sealed class BlogService(
                 .Select((user, info) => new { user.Id, Name = info.Nickname ?? info.Name ?? user.Account, info.Avatar })
                 .ToListAsync();
             var userMap = users.ToDictionary(x => x.Id);
+
+            HashSet<Guid>? likedCommentIds = null;
+            if (viewerId.HasValue)
+            {
+                var commentIds = items.Select(x => x.Id).ToList();
+                var likedList = await db.Queryable<BlogCommentLike>()
+                    .Where(like => commentIds.Contains(like.CommentId) && like.UserId == viewerId.Value)
+                    .Select(like => like.CommentId)
+                    .ToListAsync();
+                likedCommentIds = [.. likedList];
+            }
+
             foreach (var item in items)
             {
-                if (!userMap.TryGetValue(item.UserId, out var user)) continue;
-                item.AuthorName = user.Name;
-                item.AuthorAvatar = user.Avatar;
+                if (userMap.TryGetValue(item.UserId, out var user))
+                {
+                    item.AuthorName = user.Name;
+                    item.AuthorAvatar = user.Avatar;
+                }
+                if (likedCommentIds != null && likedCommentIds.Contains(item.Id))
+                {
+                    item.Liked = true;
+                }
             }
         }
         return new PageResult<BlogCommentDto>(items, total.Value, input.PageIndex, input.PageSize);

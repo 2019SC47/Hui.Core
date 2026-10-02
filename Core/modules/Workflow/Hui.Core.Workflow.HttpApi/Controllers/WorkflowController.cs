@@ -8,7 +8,7 @@ namespace Hui.Core.Workflow.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/workflow")]
-public class WorkflowController(WorkflowService service) : BaseApiController
+public class WorkflowController(WorkflowService service, IWorkflowRuntime runtime) : BaseApiController
 {
     [HttpPost("instances/start")]
     public Task<ApiResponse<Guid>> StartAsync(StartWorkflowInput input) =>
@@ -19,6 +19,7 @@ public class WorkflowController(WorkflowService service) : BaseApiController
         SuccessAsync(service.GetPendingAsync(input, GetUserId()));
 
     [HttpGet("tasks/my-initiated")]
+    [HttpGet("instances/my-initiated")]
     public Task<ApiResponse<PageResult<WorkflowInstanceDto>>> GetInitiatedAsync([FromQuery] WorkflowTaskQuery input) =>
         SuccessAsync(service.GetInitiatedAsync(input, GetUserId()));
 
@@ -27,12 +28,28 @@ public class WorkflowController(WorkflowService service) : BaseApiController
         SuccessAsync(service.GetCompletedAsync(input, GetUserId()));
 
     [HttpPost("tasks/{id:guid}/approve")]
-    public Task<ApiResponse<object?>> ApproveAsync(Guid id, HandleWorkflowTaskInput input) =>
-        SuccessAsync(service.ApproveAsync(id, input, GetUserId()));
+    public async Task<ApiResponse<object?>> ApproveAsync(Guid id, HandleWorkflowTaskInput input)
+    {
+        if (await service.IsV2TaskAsync(id))
+        {
+            await runtime.ApproveTaskAsync(id, GetUserId(), input.Comment);
+            return Success<object?>(null);
+        }
+        await service.ApproveAsync(id, input, GetUserId());
+        return Success<object?>(null);
+    }
 
     [HttpPost("tasks/{id:guid}/reject")]
-    public Task<ApiResponse<object?>> RejectAsync(Guid id, HandleWorkflowTaskInput input) =>
-        SuccessAsync(service.RejectAsync(id, input, GetUserId()));
+    public async Task<ApiResponse<object?>> RejectAsync(Guid id, HandleWorkflowTaskInput input)
+    {
+        if (await service.IsV2TaskAsync(id))
+        {
+            await runtime.RejectTaskAsync(id, GetUserId(), input.Comment);
+            return Success<object?>(null);
+        }
+        await service.RejectAsync(id, input, GetUserId());
+        return Success<object?>(null);
+    }
 
     [HttpPost("instances/{id:guid}/cancel")]
     public Task<ApiResponse<object?>> CancelAsync(Guid id) =>

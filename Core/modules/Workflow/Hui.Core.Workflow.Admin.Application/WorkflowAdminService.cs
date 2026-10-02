@@ -123,7 +123,7 @@ public sealed class WorkflowAdminService(
 
     public async Task<PageResult<WorkflowInstanceAdminDto>> GetInstancesAsync(WorkflowInstanceAdminQuery input)
     {
-        var query = db.Queryable<WorkflowInstance, WorkflowModel>((instance, model) => instance.ModelId == model.Id)
+        var query = db.Queryable<WorkflowV1Instance, WorkflowModel>((instance, model) => instance.ModelId == model.Id)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Status), (instance, model) => instance.Status == input.Status)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Category), (instance, model) => instance.Category == input.Category)
             .WhereIF(!string.IsNullOrWhiteSpace(input.BizType), (instance, model) => instance.BizType == input.BizType)
@@ -155,7 +155,7 @@ public sealed class WorkflowAdminService(
 
     public async Task TerminateAsync(Guid id, string? comment, Guid userId)
     {
-        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == id).FirstAsync();
+        var instance = await db.Queryable<WorkflowV1Instance>().Where(x => x.Id == id).FirstAsync();
         if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
             throw new UserFriendlyException("流程实例不存在或已结束。");
 
@@ -163,12 +163,12 @@ public sealed class WorkflowAdminService(
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Updateable<WorkflowInstance>()
-                .SetColumns(x => new WorkflowInstance { Status = WorkflowInstanceStatuses.Cancelled, CompletedAt = now })
+            await db.Updateable<WorkflowV1Instance>()
+                .SetColumns(x => new WorkflowV1Instance { Status = WorkflowInstanceStatuses.Cancelled, CompletedAt = now })
                 .Where(x => x.Id == id && x.Status == WorkflowInstanceStatuses.Running)
                 .ExecuteCommandAsync();
-            await db.Updateable<WorkflowTask>()
-                .SetColumns(x => new WorkflowTask
+            await db.Updateable<WorkflowV1Task>()
+                .SetColumns(x => new WorkflowV1Task
                 {
                     Status = WorkflowTaskStatuses.Completed,
                     Action = "terminate",

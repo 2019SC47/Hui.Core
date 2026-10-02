@@ -24,10 +24,14 @@ const activeTab = ref('all');
 const loading = ref(false);
 const loadingMore = ref(false);
 const errorMsg = ref('');
+const loadMoreError = ref('');
 const feedItems = ref<RecommendItemDto[]>([]);
 const nextCursor = ref<string | null>(null);
+const failedCovers = ref(new Set<string>());
 
 async function loadFeed(isRefresh = false) {
+  if (loading.value || loadingMore.value) return;
+  loadMoreError.value = '';
   if (isRefresh) {
     loading.value = true;
     errorMsg.value = '';
@@ -39,16 +43,21 @@ async function loadFeed(isRefresh = false) {
     const cursor = isRefresh ? null : nextCursor.value;
     const res = await getRecommendHome(cursor, 24);
     if (res) {
-      if (isRefresh) {
-        feedItems.value = res.items || [];
-      } else {
-        feedItems.value = [...feedItems.value, ...(res.items || [])];
-      }
+      const contentKeys = new Set<string>();
+      feedItems.value = [...(isRefresh ? [] : feedItems.value), ...(res.items || [])].filter((item) => {
+        const contentKey = `${item.contentType.toLowerCase()}-${item.contentId}`;
+        if (contentKeys.has(contentKey)) return false;
+        contentKeys.add(contentKey);
+        return true;
+      });
+      if (isRefresh) failedCovers.value.clear();
       nextCursor.value = res.nextCursor || null;
     }
   } catch (err: any) {
     if (isRefresh) {
       errorMsg.value = err?.message || '获取推荐内容失败，请稍后重试';
+    } else {
+      loadMoreError.value = err?.message || '加载更多失败，请重试';
     }
   } finally {
     loading.value = false;
@@ -74,22 +83,22 @@ function getContentBadge(type: string) {
   const t = type.toLowerCase();
   switch (t) {
     case 'video':
-      return { label: '视频', icon: VideoCameraFilled, class: 'badge-video' };
+      return { label: '视频', icon: VideoCameraFilled };
     case 'blog':
-      return { label: '专栏', icon: Document, class: 'badge-blog' };
+      return { label: '专栏', icon: Document };
     case 'topic':
-      return { label: '论坛', icon: Reading, class: 'badge-topic' };
+      return { label: '论坛', icon: Reading };
     case 'post':
-      return { label: '动态', icon: Sunny, class: 'badge-post' };
+      return { label: '动态', icon: Sunny };
     case 'podcast':
-      return { label: '播客', icon: Headset, class: 'badge-podcast' };
+      return { label: '播客', icon: Headset };
     default:
-      return { label: '内容', icon: Document, class: 'badge-default' };
+      return { label: '内容', icon: Document };
   }
 }
 
 function handleItemClick(item: RecommendItemDto) {
-  // 记录真实推荐点击事件
+  // 推荐统计失败不应阻止用户打开内容。
   void reportRecommendEvents([
     {
       contentType: item.contentType,
@@ -97,7 +106,7 @@ function handleItemClick(item: RecommendItemDto) {
       eventType: 'click',
       value: 1,
     },
-  ]);
+  ]).catch(() => {});
 
   const type = item.contentType.toLowerCase();
   if (type === 'video') {
@@ -115,8 +124,7 @@ function handleItemClick(item: RecommendItemDto) {
   }
 }
 
-function goAuthorSpace(authorId?: string | null, e?: Event) {
-  if (e) e.stopPropagation();
+function goAuthorSpace(authorId?: string | null) {
   if (authorId) {
     router.push(`/space/${authorId}`);
   }
@@ -132,98 +140,86 @@ onMounted(() => {
     <div class="home-container">
       <section class="home-heading">
         <div>
-          <p class="home-eyebrow">PEMS COMMUNITY</p>
-          <h1>发现值得看的内容</h1>
-          <p class="home-description">视频、博客、论坛、动态与播客，统一从真实社区内容中推荐。</p>
+          <h1>为你推荐</h1>
+          <p class="home-description">发现视频、专栏与社区的新鲜内容</p>
         </div>
+        <button type="button" class="refresh-feed" :disabled="loading || loadingMore" @click="loadFeed(true)">刷新推荐</button>
       </section>
-
-      <!-- 频道与快捷入口导航 -->
       <CategoryNav v-model="activeTab" />
-
-      <!-- 主数据 Feed 状态处理 -->
       <StateLoading v-if="loading" text="加载精彩内容中..." />
       <StateError v-else-if="errorMsg" :description="errorMsg" @retry="loadFeed(true)" />
       <StateEmpty
         v-else-if="!displayItems.length"
         title="暂无相关推荐内容"
-        description="快去探索各个频道或发布第一篇作品吧"
+        :description="nextCursor ? '当前内容中暂无此类型，可继续加载或切换频道' : '探索其他频道，或发布你的第一篇作品'"
       />
-
-      <!-- 推荐内容网格卡片 -->
       <template v-else>
         <div class="feed-grid">
-          <div
+          <article
             v-for="item in displayItems"
             :key="`${item.contentType}-${item.contentId}`"
             class="feed-card"
-            @click="handleItemClick(item)"
+            :class="{ 'is-featured': activeTab === 'all' && item === displayItems[0] && item.cover && !failedCovers.has(`${item.contentType}-${item.contentId}`) }"
           >
-            <!-- 封面区域 -->
-            <div class="card-cover-wrap">
-              <img
-                v-if="item.cover"
-                :src="item.cover"
-                class="card-cover-img"
-                :alt="item.title || '内容封面'"
-                loading="lazy"
-              />
-              <div v-else class="card-cover-placeholder">
-                <el-icon :size="32" class="placeholder-icon">
-                  <component :is="getContentBadge(item.contentType).icon" />
-                </el-icon>
-              </div>
-
-              <!-- 类型角标 -->
-              <span class="type-badge" :class="getContentBadge(item.contentType).class">
-                <el-icon :size="12"><component :is="getContentBadge(item.contentType).icon" /></el-icon>
-                {{ getContentBadge(item.contentType).label }}
+            <button type="button" class="card-content" @click="handleItemClick(item)">
+              <span class="card-cover-wrap">
+                <img
+                  v-if="item.cover && !failedCovers.has(`${item.contentType}-${item.contentId}`)"
+                  :src="item.cover"
+                  class="card-cover-img"
+                  :alt="item.title || '内容封面'"
+                  loading="lazy"
+                  @error="failedCovers.add(`${item.contentType}-${item.contentId}`)"
+                />
+                <span v-else class="card-cover-placeholder">
+                  <el-icon :size="32" class="placeholder-icon">
+                    <component :is="getContentBadge(item.contentType).icon" />
+                  </el-icon>
+                  <span>{{ getContentBadge(item.contentType).label }}</span>
+                </span>
+                <span class="type-badge">
+                  <el-icon :size="12"><component :is="getContentBadge(item.contentType).icon" /></el-icon>
+                  {{ getContentBadge(item.contentType).label }}
+                </span>
+                <span v-if="item.reason" class="reason-badge">
+                  {{ item.reason }}
+                </span>
               </span>
-
-              <!-- 推荐理由徽标 -->
-              <span v-if="item.reason" class="reason-badge">
-                {{ item.reason }}
+              <span class="card-info">
+                <span class="card-title" :title="item.title || '未命名内容'">
+                  {{ item.title || '未命名内容' }}
+                </span>
+                <span v-if="item.summary" class="card-summary" :title="item.summary">
+                  {{ item.summary }}
+                </span>
               </span>
+            </button>
+            <div class="card-meta">
+              <button type="button" class="meta-author" :disabled="!item.authorId" @click="goAuthorSpace(item.authorId)">
+                <img
+                  :src="item.authorAvatar || DEFAULT_AVATAR"
+                  class="author-avatar"
+                  :alt="item.authorName || '用户'"
+                  @error="($event.target as HTMLImageElement).src = DEFAULT_AVATAR"
+                />
+                <span class="author-name">{{ item.authorName || 'PEMS 创作者' }}</span>
+              </button>
+              <span class="meta-time">{{ formatRelativeTime(item.publishedAt) }}</span>
             </div>
-
-            <!-- 内容信息 -->
-            <div class="card-info">
-              <h3 class="card-title" :title="item.title || '无标题'">
-                {{ item.title || '未命名内容' }}
-              </h3>
-              <p v-if="item.summary" class="card-summary" :title="item.summary">
-                {{ item.summary }}
-              </p>
-
-              <!-- 作者与时间 -->
-              <div class="card-meta">
-                <div class="meta-author" @click="goAuthorSpace(item.authorId, $event)">
-                  <img
-                    :src="item.authorAvatar || DEFAULT_AVATAR"
-                    class="author-avatar"
-                    :alt="item.authorName || '用户'"
-                    @error="($event.target as HTMLImageElement).src = DEFAULT_AVATAR"
-                  />
-                  <span class="author-name">{{ item.authorName || 'PEMS 创作者' }}</span>
-                </div>
-                <span class="meta-time">{{ formatRelativeTime(item.publishedAt) }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 分页/加载更多 -->
-        <div v-if="nextCursor" class="feed-footer">
-          <button
-            type="button"
-            class="load-more-btn"
-            :disabled="loadingMore"
-            @click="loadFeed(false)"
-          >
-            {{ loadingMore ? '加载中...' : '发现更多精彩' }}
-          </button>
+          </article>
         </div>
       </template>
+      <div v-if="nextCursor && !loading && !errorMsg" class="feed-footer">
+        <p v-if="loadMoreError" class="load-more-error" role="alert">{{ loadMoreError }}</p>
+        <button
+          type="button"
+          class="load-more-btn"
+          :disabled="loadingMore"
+          @click="loadFeed(false)"
+        >
+          {{ loadingMore ? '加载中...' : loadMoreError ? '重新加载' : '加载更多' }}
+        </button>
+      </div>
     </div>
 
   </div>
@@ -232,15 +228,15 @@ onMounted(() => {
 <style scoped>
 .home-view {
   min-height: 100vh;
-  background: var(--bg-page);
+  background: var(--bg-card);
   position: relative;
 }
 
 .home-container {
   width: 100%;
-  max-width: 1360px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 34px 24px 56px;
+  padding: 24px 32px 48px;
   box-sizing: border-box;
   position: relative;
   z-index: 3;
@@ -248,64 +244,82 @@ onMounted(() => {
 
 .home-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  min-height: 108px;
-  margin-bottom: 18px;
-}
-
-.home-eyebrow {
-  margin: 0 0 8px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .home-heading h1 {
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(28px, 3vw, 38px);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 24px;
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 .home-description {
-  margin: 10px 0 0;
+  margin: 4px 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.refresh-feed {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border-line);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-regular);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .feed-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 20px;
 }
 
 .feed-card {
   display: flex;
   flex-direction: column;
-  background: var(--bg-card);
-  border-radius: 8px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease;
-  border: 1px solid var(--border-line);
+  min-width: 0;
 }
 
-.feed-card:hover {
-  background: var(--bg-card-hover);
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--border-line));
+.feed-card.is-featured {
+  grid-column: span 2;
+}
+
+.card-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 .card-cover-wrap {
   position: relative;
   width: 100%;
   padding-top: 56.25%; /* 16:9 */
-  background: #f1f2f3;
+  background: var(--bg-soft);
+  border-radius: 8px;
   overflow: hidden;
+}
+
+.is-featured .card-cover-wrap {
+  padding-top: 28.125%;
 }
 
 .card-cover-img {
@@ -329,10 +343,13 @@ onMounted(() => {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
+  gap: 8px;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, rgba(0, 174, 236, 0.08) 0%, rgba(0, 119, 250, 0.12) 100%);
-  color: #00aeec;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 .type-badge {
@@ -343,35 +360,11 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 11px;
   font-weight: 500;
   color: #ffffff;
-  backdrop-filter: blur(4px);
-}
-
-.badge-video {
-  background: rgba(0, 174, 236, 0.85);
-}
-
-.badge-blog {
-  background: rgba(16, 185, 129, 0.85);
-}
-
-.badge-topic {
-  background: rgba(245, 158, 11, 0.85);
-}
-
-.badge-post {
-  background: rgba(236, 72, 153, 0.85);
-}
-
-.badge-podcast {
-  background: rgba(139, 92, 246, 0.85);
-}
-
-.badge-default {
-  background: rgba(100, 116, 139, 0.85);
+  background: rgba(17, 24, 39, 0.82);
 }
 
 .reason-badge {
@@ -383,20 +376,24 @@ onMounted(() => {
   font-size: 11px;
   background: rgba(0, 0, 0, 0.65);
   color: #ffffff;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .card-info {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  padding: 14px 16px;
+  padding: 10px 0 0;
 }
 
 .card-title {
   margin: 0 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  min-height: 42px;
   color: var(--text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -405,16 +402,16 @@ onMounted(() => {
 }
 
 .feed-card:hover .card-title {
-  color: #00aeec;
+  color: var(--accent);
 }
 
 .card-summary {
-  margin: 0 0 12px;
-  font-size: 13px;
+  margin: 0 0 8px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-secondary);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -423,7 +420,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: auto;
+  gap: 8px;
+  padding-top: 4px;
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -433,7 +431,17 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   max-width: 65%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
+}
+
+.meta-author:disabled {
+  cursor: default;
 }
 
 .author-avatar {
@@ -450,7 +458,7 @@ onMounted(() => {
 }
 
 .meta-author:hover .author-name {
-  color: #00aeec;
+  color: var(--accent);
 }
 
 .meta-time {
@@ -459,14 +467,23 @@ onMounted(() => {
 
 .feed-footer {
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  margin-top: 36px;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.load-more-error {
+  margin: 0;
+  color: var(--el-color-danger);
+  font-size: 13px;
 }
 
 .load-more-btn {
   padding: 10px 32px;
-  border-radius: 20px;
-  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  border: 1px solid var(--border-line);
   background: var(--bg-card);
   color: var(--text-primary);
   font-size: 14px;
@@ -476,13 +493,48 @@ onMounted(() => {
 }
 
 .load-more-btn:hover:not(:disabled) {
-  border-color: #00aeec;
-  color: #00aeec;
-  background: rgba(0, 174, 236, 0.05);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .load-more-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.refresh-feed:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.card-content:focus-visible,
+.meta-author:focus-visible,
+.refresh-feed:focus-visible,
+.load-more-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (max-width: 1100px) {
+  .feed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .home-container { padding: 20px 16px 32px; }
+  .home-heading h1 { font-size: 20px; }
+  .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+  .card-summary { display: none; }
+  .meta-time { display: none; }
+  .meta-author { max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-cover-img { transition: none; }
+  .feed-card:hover .card-cover-img { transform: none; }
+}
+
+@media (pointer: coarse) {
+  .refresh-feed, .load-more-btn, .meta-author { min-height: 44px; }
 }
 </style>

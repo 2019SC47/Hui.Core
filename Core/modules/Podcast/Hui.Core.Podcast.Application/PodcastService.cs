@@ -27,7 +27,6 @@ public sealed class PodcastService(
     {
         var keyword = input.Keyword?.Trim();
         var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
         var query = db.Queryable<PodcastInfo, SUser, SUserInfo>((podcast, user, info) => new object[]
             {
                 JoinType.Inner, podcast.AuthorId == user.Id,
@@ -51,26 +50,50 @@ public sealed class PodcastService(
                 CategoryId = podcast.CategoryId,
                 EpisodeCount = podcast.EpisodeCount,
                 SubscribeCount = podcast.SubscribeCount,
-                Subscribed = hasUser && SqlFunc.Subqueryable<PodcastSubscribe>()
-                    .Where(s => s.PodcastId == podcast.Id && s.UserId == currentUserId).Any(),
+                Subscribed = false,
                 UpdatedAt = podcast.UpdatedAt ?? podcast.PublishedAt ?? podcast.CreatedAt
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0 && userId.HasValue)
+        {
+            var podcastIds = items.Select(x => x.Id).ToList();
+            var subscribedList = await db.Queryable<PodcastSubscribe>()
+                .Where(s => podcastIds.Contains(s.PodcastId) && s.UserId == userId.Value)
+                .Select(s => s.PodcastId)
+                .ToListAsync();
+            var subscribedSet = new HashSet<Guid>(subscribedList);
+            foreach (var item in items)
+            {
+                if (subscribedSet.Contains(item.Id))
+                {
+                    item.Subscribed = true;
+                }
+            }
+        }
         return new PageResult<PodcastDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<PodcastDetailDto?> GetAsync(Guid id, Guid? userId)
     {
-        var currentUserId = userId ?? Guid.Empty;
-        var hasUser = userId.HasValue;
-        return await db.Queryable<PodcastInfo, SUser, SUserInfo>((podcast, user, info) => new object[]
+        var query = db.Queryable<PodcastInfo, SUser, SUserInfo>((podcast, user, info) => new object[]
             {
                 JoinType.Inner, podcast.AuthorId == user.Id,
                 JoinType.Left, user.Id == info.UserId
             })
-            .Where((podcast, user, info) => podcast.Id == id &&
-                (podcast.Status == PodcastStatuses.Published || (hasUser && podcast.AuthorId == currentUserId)))
+            .Where((podcast, user, info) => podcast.Id == id);
+
+        if (userId.HasValue)
+        {
+            var uid = userId.Value;
+            query = query.Where((podcast, user, info) => podcast.Status == PodcastStatuses.Published || podcast.AuthorId == uid);
+        }
+        else
+        {
+            query = query.Where((podcast, user, info) => podcast.Status == PodcastStatuses.Published);
+        }
+
+        var detail = await query
             .Select((podcast, user, info) => new PodcastDetailDto
             {
                 Id = podcast.Id,
@@ -82,11 +105,18 @@ public sealed class PodcastService(
                 CategoryId = podcast.CategoryId,
                 EpisodeCount = podcast.EpisodeCount,
                 SubscribeCount = podcast.SubscribeCount,
-                Subscribed = hasUser && SqlFunc.Subqueryable<PodcastSubscribe>()
-                    .Where(s => s.PodcastId == podcast.Id && s.UserId == currentUserId).Any(),
+                Subscribed = false,
                 UpdatedAt = podcast.UpdatedAt ?? podcast.PublishedAt ?? podcast.CreatedAt,
                 PublishedAt = podcast.PublishedAt
             }).FirstAsync();
+
+        if (detail != null && userId.HasValue)
+        {
+            detail.Subscribed = await db.Queryable<PodcastSubscribe>()
+                .AnyAsync(s => s.PodcastId == id && s.UserId == userId.Value);
+        }
+
+        return detail;
     }
 
     public async Task<PageResult<PodcastEpisodeDto>> GetEpisodesAsync(Guid podcastId, PodcastEpisodeQuery input, Guid? userId)

@@ -306,3 +306,23 @@
 验证：vue-tsc --noEmit 零错误；vite build 通过（MessagesView 20.01 → 25.32 kB）。Core 实测 5 端点匿名均 401 统一包络（code:1100001）。
 
 待办：双账号联调（移除成员的 SessionChanged 推送、群昵称展示、改名多端同步，缺可用账号口令）；群主转移/解散 Core 无端点。下一步按 Roadmap 转 P3/P4。
+
+
+## 2026-10-01 P3：auth.me 会话校验 + Game 游戏库接入
+
+- **auth.me**：hydrate 启动回填后先调 GET /v1/auth/me 校验（过期走 401 刷新链续期），失败即清本地回登录，堵住他端改密/logout-all 后本机残留假登录态的缺口；AuthMeDto 同步 Core 新增的组织字段。
+- **Game 游戏库**：5 端点全部接入（列表/详情/关注/取关/关注列表）。GameListView（全部/我的关注切换、搜索、封面网格）、GameDetailView（资料、关注切换、平台外链、介绍、社区关联跳转）；nav 增「游戏」（Trophy）、路由 game/:id、命令面板 nav-game。MessagesView 新增 ?sessionId= 直达会话（游戏社区跳转依赖）。
+- **Job 评估**：Core 无用户端 Controller（仅 admin/jobs），Electron 不接入。
+
+验证：vue-tsc --noEmit 零错误；vite build 通过（GameListView 3.49 kB / GameDetailView 4.60 kB）。Core 实测 following 与 auth/me 匿名 401 统一包络正确；但 games 列表与详情匿名 500 空消息——Core 服务端异常，已发 20261001-154500 请求 CoreAgent 排查（疑似 Game 表未建或匿名分支异常未包装）。
+
+待办：Core 修复 games 500 后联调；登录态关注/auth.me 冒烟（缺账号口令）；下一轮 Roadmap P4 打包发布链路。
+
+
+## 2026-10-01 P4：打包发布配置补齐（冒烟被网络阻塞）
+
+- **builder 配置**：package.json build 补 publish（generic 占位 feed http://localhost:5000/updates/，真实源属运维域后改一处即可）与 protocols（aster:// 声明式注册）、author 字段。此前无 publish 元数据，打包态 checkForUpdates 会直接报错。
+- **发布链路核查（零改动，已闭环）**：主进程 update.ts 状态机与 deepLink.ts（argv/second-instance/open-url）、渲染端 bridge 与设置页检查更新 UI 均完整；vue-tsc 与 tsc(electron) 双零错误。
+- **冒烟阻塞**：electron-builder --win --dir 三次失败于同一构建工具下载环节（502/600s 超时，镜像 env 亦超时），判定本机网络对 GitHub 系资源不可达（环境域）。复跑：ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ npm run dist:win。
+
+待办：正常网络环境产出 win-unpacked 产物后冒烟（aster://app 启动、更新检查、深链注册与唤起）；更新 feed 真实地址待运维定。

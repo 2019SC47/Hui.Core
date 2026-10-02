@@ -2,8 +2,8 @@ using SqlSugar;
 
 namespace Hui.Core.Workflow.Entities;
 
-[SugarTable("wf_instance")]
-public class WorkflowInstance
+[SugarTable("wf_v1_instance")]
+public class WorkflowV1Instance
 {
     [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
     [SugarColumn(ColumnName = "instance_no")] public string InstanceNo { get; set; } = string.Empty;

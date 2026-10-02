@@ -105,12 +105,15 @@ const activeMenu = computed(() => {
       color: var(--pems-sidebar-title);
       white-space: nowrap;
       letter-spacing: 0.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
   .sidebar-menu-scroll {
     flex: 1;
     min-height: 0;
+    padding-top: 8px;
 
     :deep(.el-menu) {
       border-right: none;

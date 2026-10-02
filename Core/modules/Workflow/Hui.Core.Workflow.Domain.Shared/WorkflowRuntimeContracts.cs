@@ -35,7 +35,22 @@ public interface IWorkflowRuntime
 {
     Task<WorkflowStartResult> StartBusinessAsync(StartWorkflowBusinessInput input);
     Task<WorkflowInstanceView?> GetInstanceViewAsync(Guid instanceId, Guid userId);
+    Task<List<WorkflowTimelineItem>> GetTimelineAsync(Guid instanceId, Guid userId);
     Task<PageResult<WorkflowInstanceMonitorView>> GetMonitorListAsync(WorkflowInstanceMonitorQuery input);
+    Task ApproveTaskAsync(Guid taskId, Guid userId, string? comment = null);
+    Task RejectTaskAsync(Guid taskId, Guid userId, string? comment = null);
+}
+
+public sealed class WorkflowTimelineItem
+{
+    public long Sequence { get; set; }
+    public string EventType { get; set; } = string.Empty;
+    public string? NodeKey { get; set; }
+    public Guid? OperatorUserId { get; set; }
+    public string? OperatorName { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public string? Comment { get; set; }
+    public DateTime OccurredAt { get; set; }
 }
 
 public sealed class WorkflowInstanceMonitorQuery : PageRequest

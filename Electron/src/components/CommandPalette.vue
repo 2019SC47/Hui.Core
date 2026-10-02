@@ -10,6 +10,7 @@ import {
   FolderOpened,
   Headset,
   ShoppingBag,
+  Trophy,
   Moon,
   Reading,
   Search,
@@ -142,6 +143,14 @@ const allCommands: CommandItem[] = [
     subtitle: '周边商品、购物车与收藏',
     icon: ShoppingBag,
     action: () => void router.push({ name: 'mall' }),
+  },
+  {
+    id: 'nav-game',
+    category: '导航',
+    title: '前往 游戏',
+    subtitle: '游戏库浏览与关注',
+    icon: Trophy,
+    action: () => void router.push({ name: 'game' }),
   },
   {
     id: 'nav-notifications',

@@ -140,8 +140,9 @@ watch(
 
     &.is-active {
       color: var(--el-color-primary);
-      background: var(--el-color-primary-light-9);
+      background: var(--el-bg-color);
       border-color: var(--el-color-primary);
+      font-weight: 500;
 
       .close-icon {
         color: var(--el-color-primary);

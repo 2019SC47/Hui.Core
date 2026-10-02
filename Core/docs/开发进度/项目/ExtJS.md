@@ -713,3 +713,22 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
 - 前端据此在**订单主表**与**报价从表**各加一列「供应商」（`dataIndex: supplierName`，`htmlEncode`，空值「—」），两张 `JsonStore.fields` 补 `supplierName`。
   `sencha app build production` EXIT=0，产物含 4 处 `supplierName`（每页 field 声明 + 列各一处）。
 - 未完成：真实 Core Host 冒烟（`seed/033` 已落库、本机 5000 起服即可）；订单主表 / 报价从表加列后需人工在浏览器刷新核对供应商列显示（内置浏览器无可见视口，本轮只做构建与桩冒烟）。
+
+## 2026-10-01 Workflow 流程应用页与契约桩基础（P4.30）
+
+开新模块 Workflow/OA。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- 先梳理 Core 四个 workflow Admin 控制器（applications / routes / metadata / 兼容 V1 的 models+instances）与 DTO/状态枚举，
+  并**自查**（不只信子代理报告）坐实两处需 Core 定性：`GET admin/workflow/instances` 被 V1 `WorkflowAdminController` 与
+  V2 `WorkflowInstanceController` 重复注册；`023` 里 suspend/resume/reassign/retry/correct 只有权限种子、无端点（仅 terminate）。
+  连同菜单码与 V1/V2 关系一起写进 `agents交流/20261001-161500` 回 Core。
+- 契约要点：workflow 输入 DTO 无 `[Required]`，服务层 `Required()` 抛 `UserFriendlyException` → 校验全 403/`1300001`（不同于 ERP 先 400）。
+- 桩补 `workflowApplications`/`workflowRoutes` 种子与 applications(list/detail/save)、routes(list/save/delete/resolve-preview) 端点，
+  文案逐字取 Core 服务；`curl` 冒烟：应用列表按 code 升序、详情 200/404、save 校验（business 缺 bizType / 编码已存在 / 发布后不可改三态）全 403；
+  路由列表带组织名、save 拒动态应用与 bizType 不一致、delete 缺失 403、resolve-preview 命中默认路由并回候选。
+- 桩自加 extjs `oa` 域 workflow 菜单行（拟定编码，待 Core 确认与落真机 SQL）；冒烟确认 `my-tree?businessSystemCode=oa` 出目录 + 两叶、
+  `permission-catalog` oa 域出两页面项（目录行按方案 A 过滤）。
+- 新页 `Hui.view.workflow.Applications`（`widget.workflow-applications`）对齐 `erp/master/Supplier` 范式；无删除/独立启停端点故操作列「编辑/启停」、
+  启停走 save；`business` 才强制 bizType；发布后 code/type/bizType 只读锁死。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0，产物含新类与 `workflow-applications` alias。
+- 未完成：Core 回 161500 的 Q1/Q3 与菜单码确认；`workflow/Routes` 页（ruleSchema 编辑）；流程实例治理页（待冲突定性）；可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。

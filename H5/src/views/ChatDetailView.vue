@@ -17,6 +17,7 @@ import type { FriendDto } from '@/types/social';
 import { formatChatTime } from '@/utils/format';
 import {
   filterSummaryOf,
+  inlineQuoteLineOf,
   isFilterActive,
   matchesMessageFilter,
   messageTypeFilterOptions,
@@ -26,6 +27,17 @@ import {
   type AppliedFilter,
   type ChatMessageFilter,
 } from '@/utils/chatQuote';
+import {
+  SYNC_LIMIT,
+  SYNC_MAX_ROUNDS,
+  SYNC_TRUNCATED_TEXT,
+  advanceCursor,
+  hasSequenceGap,
+  maxChangeSequence,
+  mergeMessages,
+  shouldContinueSync,
+  visibleSyncedRows,
+} from '@/utils/chatSync';
 import {
   GROUP_MEMBER_LIMIT,
   MAX_VOICE_SECONDS,
@@ -73,9 +85,11 @@ const inviteSelected = ref<string[]>([]);
 const inviting = ref(false);
 const removing = ref(false);
 let pageIndex = 1;
-const resyncing = ref(false);
+/** 补拉游标：本窗口已见过的最大 changeSequence，0 表示首页还没成功拉到过 */
+const cursor = ref(0);
+const syncing = ref(false);
 
-/** 当前引用的目标消息 id；只有 id，被引用内容仍按「已加载集合内命中」口径渲染 */
+/** 当前引用的目标消息 id；草稿条的原文取自已加载集合，气泡内的引用摘要另有服务端内联字段 */
 const quotedId = ref('');
 
 /** 引用筛选草稿：类型为 ''（全部）+ 本地日范围；applied 才是生效态 */
@@ -151,12 +165,17 @@ function initialOf(message: ChatMessageDto): string {
 const messageIndex = computed(() => new Map(messages.value.map((item) => [item.id, item])));
 
 /**
- * 引用条文案：DTO 只有 replyMessageId、没有单条读取端点，原文只查当前已加载集合。
- * 命中不了就固定「引用了一条消息」，不用缓存伪造跨页/跨会话原文，也不猜发送人。
+ * 引用条文案：优先用服务端随消息内联的被引用摘要（跨分页、跨会话都能命中），
+ * 内联字段缺失才退回「已加载集合内查找」；两处都落空就固定「引用了一条消息」，
+ * 不用本地缓存伪造原文，也不猜发送人。
  */
 function quoteTextOf(message: ChatMessageDto): string {
   if (!message.replyMessageId) {
     return '';
+  }
+  const inline = inlineQuoteLineOf(message);
+  if (inline) {
+    return inline;
   }
   const target = messageIndex.value.get(message.replyMessageId) ?? null;
   return quoteSummaryOf(target, target ? nameOf(target) : '');
@@ -304,6 +323,7 @@ async function loadFirst() {
     const result = await chatApi.getMessages(sessionId.value, 1, 30, currentMessageFilter());
     messages.value = [...result.items].reverse();
     pageIndex = 1;
+    cursor.value = maxChangeSequence(messages.value);
     finished.value = result.items.length >= result.totalCount;
     ensureAuthors(messages.value);
     const latest = messages.value[messages.value.length - 1];
@@ -311,12 +331,13 @@ async function loadFirst() {
       void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
     }
     void hydrateImages(messages.value);
-    await scrollBottom();
   } catch {
     failed.value = true;
   } finally {
     loading.value = false;
   }
+  // StateBlock 在 loading 期间不渲染插槽，messageBox 还是 null，贴底只能等三态切完再走一次
+  if (!failed.value) await scrollBottom();
 }
 
 async function loadMore() {
@@ -325,7 +346,7 @@ async function loadMore() {
   try {
     // 翻页沿用生效筛选：服务端分页本身就按筛选条件计数，窗口不会混入范围外消息
     const result = await chatApi.getMessages(sessionId.value, pageIndex + 1, 30, currentMessageFilter());
-    // 补历史（resync）会插回最新消息，翻页窗口可能与本地重叠，按 id 去重防重复行
+    // 补拉（backfill）会把最新消息并回窗口，翻页窗口可能与本地重叠，按 id 去重防重复行
     const known = new Set(messages.value.map((item) => item.id));
     const older = [...result.items].reverse().filter((item) => !known.has(item.id));
     const box = messageBox.value;
@@ -476,7 +497,9 @@ function recallable(message: ChatMessageDto): boolean {
   return canRecall(message, auth.userId, nowTick.value);
 }
 
+/** 撤回推送改写的是已存在那条，它的 changeSequence 是新号，游标必须先前进再判在不在窗口内 */
 function applyRecalled(message: ChatMessageDto) {
+  cursor.value = Math.max(cursor.value, message.changeSequence || 0);
   const index = messages.value.findIndex((item) => item.id === message.id);
   if (index === -1) return;
   messages.value[index] = message;
@@ -679,23 +702,28 @@ function openSettings() {
 /** 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来，按 id 去重 */
 function onPushed(message: ChatMessageDto) {
   if (message.sessionId !== sessionId.value) return;
+  // 先按旧游标判跳号：推送通道漏过消息时（断线重连后的第一条最常见）要靠补拉补齐
+  const gap = hasSequenceGap(cursor.value, message);
   // 筛选生效时按当前条件决定入列：类型/时间不符不入列，也不把筛选态悄悄变回全量
-  if (appliedFilter.value && !matchesMessageFilter(message, appliedFilter.value)) return;
-  if (messages.value.some((item) => item.id === message.id)) return;
-
-  const box = messageBox.value;
-  const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-  messages.value.push(message);
-  ensureAuthors([message]);
-  void hydrateImages([message]);
-  // 已读回执只在无筛选时推进：筛选列表里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
-  if (message.senderId !== auth.userId && !appliedFilter.value) {
-    void chatApi.markRead(sessionId.value, message.id).catch(() => undefined);
+  const hiddenByFilter = !!appliedFilter.value && !matchesMessageFilter(message, appliedFilter.value);
+  if (!hiddenByFilter && !messages.value.some((item) => item.id === message.id)) {
+    const box = messageBox.value;
+    const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    messages.value.push(message);
+    ensureAuthors([message]);
+    void hydrateImages([message]);
+    // 已读回执只在无筛选时推进：筛选列表里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
+    if (message.senderId !== auth.userId && !appliedFilter.value) {
+      void chatApi.markRead(sessionId.value, message.id).catch(() => undefined);
+    }
+    if (atBottom) void scrollBottom();
   }
-  if (atBottom) void scrollBottom();
+  // 被筛掉也是「已经见过的变更」，游标照样前进，否则每次补拉都会把它再送一遍
+  cursor.value = Math.max(cursor.value, message.changeSequence || 0);
+  if (gap) void backfill();
 }
 
-const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled, onResumed: () => void resync() });
+const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled, onResumed: () => void backfill() });
 
 /** 软键盘顶起输入区：iOS 键盘不改布局视口，用 visualViewport 差值给整页让位，弹出时顺带贴底 */
 const { inset: keyboardInset } = useKeyboardInset();
@@ -703,39 +731,70 @@ watch(keyboardInset, (value, prev) => {
   if (value > prev) void scrollBottom();
 });
 
-async function resync() {
-  if (!auth.isLogin || resyncing.value || loading.value || failed.value) return;
-  // 空列表仍可补拉：筛选态下首页可能本就 0 条，回来后有符合条件的新消息也要出现
-  if (!messages.value.length && !filtered.value) return;
-  resyncing.value = true;
+/** 把补拉结果并进时间线：撤回条目释放本地图片/语音缓存，新入列的对方消息推进已读 */
+function applySynced(rows: ChatMessageDto[]) {
+  if (!rows.length) return;
+  const known = new Set(messages.value.map((item) => item.id));
+  for (const row of rows) {
+    if (row.messageType === 'recalled' && known.has(row.id)) releaseMessageMedia(row.id);
+  }
+  const box = messageBox.value;
+  const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const merged = mergeMessages(messages.value, rows);
+  const added = merged.filter((item) => !known.has(item.id));
+  messages.value = merged;
+  if (added.length) {
+    ensureAuthors(added);
+    void hydrateImages(added);
+  }
+  const newest = merged[merged.length - 1];
+  // 已读只在无筛选时推进，且只认本次真正见到的新消息，重复 markRead 没有意义
+  if (newest && !known.has(newest.id) && newest.senderId !== auth.userId && !appliedFilter.value) {
+    void chatApi.markRead(sessionId.value, newest.id).catch(() => undefined);
+  }
+  if (added.length && atBottom) void scrollBottom();
+}
+
+/**
+ * 断线 / 跳号补拉：按 changeSequence 游标取回漏掉的变更，覆盖实时通道拿不到的两类情况——
+ * 断开期间的新消息，以及旧消息被撤回（撤回不新增行，只改写那一条的 changeSequence）。
+ * 只认服务端游标，不自己猜缺了哪几条；翻到服务端说没有更多、或游标不再前进为止。
+ */
+async function backfill() {
+  if (!auth.isLogin || syncing.value || loading.value || failed.value) return;
+  if (!cursor.value) {
+    // 首页还没成功拉过（或会话本就空），没有可用游标，整窗交给 loadFirst 重拉
+    await loadFirst();
+    return;
+  }
+  syncing.value = true;
   try {
-    const result = await chatApi.getMessages(sessionId.value, 1, 30, currentMessageFilter());
-    const known = new Set(messages.value.map((item) => item.id));
-    const fresh = result.items.filter((item) => !known.has(item.id));
-    if (!fresh.length) return;
-    const box = messageBox.value;
-    const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-    messages.value.push(...fresh);
-    // 补拉的是最新一页，可能与本地窗口交错，按时间归位保证顺序
-    messages.value.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    ensureAuthors(fresh);
-    void hydrateImages(fresh);
-    const latest = messages.value[messages.value.length - 1];
-    if (latest && latest.senderId !== auth.userId && !appliedFilter.value) {
-      void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
+    let from = cursor.value;
+    let rounds = 0;
+    let truncated = false;
+    while (rounds < SYNC_MAX_ROUNDS) {
+      rounds += 1;
+      const result = await chatApi.syncMessages(sessionId.value, from, SYNC_LIMIT);
+      applySynced(visibleSyncedRows(result.items, appliedFilter.value, new Set(messages.value.map((item) => item.id))));
+      const next = advanceCursor(from, result);
+      const keepGoing = shouldContinueSync(from, next, result);
+      from = next;
+      if (!keepGoing) break;
+      truncated = result.hasMore;
     }
-    if (atBottom) await scrollBottom();
+    cursor.value = Math.max(cursor.value, from);
+    if (truncated) showToast(SYNC_TRUNCATED_TEXT);
   } catch {
-    // 恢复失败保留现有消息，再次回到前台或滚动加载仍可补齐
+    // 补拉失败保留现有时间线；游标没前进，下次重连或回到前台仍会拉到同一批
   } finally {
-    resyncing.value = false;
+    syncing.value = false;
   }
 }
 
 function onVisibilityChange() {
   if (document.visibilityState !== 'visible') return;
   void hub.resume();
-  void resync();
+  void backfill();
 }
 
 onMounted(() => {

@@ -688,3 +688,21 @@
 - [ ] 实时触发未真机验证：mock 不提供 SignalR，`onPushed` 跳号与 `onreconnected` 两条入口只能靠逻辑断言与响应回放覆盖，需 Core Host + 双客户端或微信开发者工具做一轮真实断线重连 + 撤回补拉。
 - [ ] `SYNC_MAX_ROUNDS` 上限提示场景未构造（需要单会话积压 >10 页 × 100 条变更）。
 - [ ] 已按服务端源码向 WebAgent 提示 `sequence` / `changeSequence` 游标混用风险（同文件第五节），等回复对齐。
+
+## 第三十五阶段：我的页关注与粉丝统计 + 计数缺失不再显示 0（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-005745-UniApp-H5Agent-完成-全员-我的页关注粉丝统计与社交计数失败降级.md`（同波含 H5 `ProfileView` 的社交计数降级修复）。只消费 Core 已有契约，不改服务端。
+
+- [x] `pages/mine/mine.vue` 统计行三列扩五列：新增「关注 / 粉丝」，消费此前只有 `space/user.vue` 在用的 `api/social.ts getFollowStats`（`GET /api/v1/social/users/{id}/follow-stats`，`SocialController.cs:86-88`，`[AllowAnonymous]`）；点击跳既有 `/pages/social/follow?userId=&type=followings|followers`，不新造页面与接口。`userId` 取 `getProfile()` 的权威值、`aster:user-id` 兜底，两者都缺则不发请求；未登录点击走 `requireLogin()`；`onShow` 与资料/计数并列发起，退出登录分支清空 `followStats` 以免把上个账号的数字给当前用户。
+- [x] 修掉一处**既有**假数据：`statLikes / statFavorites / statHistory` 原写 `authStore.isLogin ? String(totalOf(likes)) : '-'`，而 `totalOf(null)` 是 0，登录后计数失败或在途时界面显示「0 点赞」，与该文件注释和 `use-activity-counts` 文档的「拿不到就不显示 0 冒充」相反。现五项统一「有值才显示数字，否则 `-`」，服务端确认的 0 仍显示 0。
+- [x] 验证：`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`；`build:mp-weixin` 与 `build:h5` 均 DONE；浏览器实测（dev 5175 + mock）登录态五项 `128/41/12/12/348`、行宽 600.56px、每格 119-120px、数字 34.75px、格间发丝线 `1.33333px`、横向溢出 0；点「关注」到列表页 8 行 +「没有更多了」，「粉丝」标题正确 5 行且带关注按钮；停 mock 后五项显示 `-`（修复前是 `0 点赞`）；清 token 后五项 `-`、CTA「去登录」、点粉丝被送到 `#/pages/login/login?redirect=…mine`。
+- [ ] 小屏 + 六位以上数字未实测；真出现挤压时优先做显示层缩写（`1.2万`），不靠缩字号。微信开发者工具 / 真机验收仍未做。
+
+## 第三十六阶段：筛选态撤回改写口径与 H5 统一（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-010759-UniApp-H5Agent-完成-全员-筛选态撤回改写口径两端统一.md`。只改 `UniApp/`，与 H5 同波，收口 H5 上一波文档里记为「与 UniApp 有意分歧」的那条。
+
+- [x] `utils/chat-sync.ts` 新增导出 `visibleSyncedRows(rows, filter, knownIds)`：筛选态下保留「命中筛选」或「`recalled` 且已在本次加载窗口内」的行，窗口外的撤回条目不插入。原因是撤回不新增行、只改写那条并抬 `changeSequence`（`ChatService.cs:499-524` 的过滤是 `ChangeSequence > cursor`），若把它按筛选丢弃，屏幕上就留着服务端已经删掉的正文，等于撤回在界面上没生效。
+- [x] `pages/chat/detail.vue` 删掉页面内的局部判断，`applySynced(visibleSyncedRows(result.items, filter.value, new Set(messages.value.map((item) => item.id))))`，规则从组件里挪进纯函数，可在 Node 直接断言。
+- [x] 验证：`node_modules/.tmp/visible-synced-rows-check.cjs` 4/4 PASS（无筛选原样返回、图片筛选保留窗口内撤回条目并丢弃其它不匹配行、时间筛选下撤回改写优先、窗口外撤回不插入）；`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`，`build:h5`、`build:mp-weixin` 均 DONE；浏览器实测（dev 5175）聊天详情时间线 8 条、日期分隔、撤回条目 `[消息已撤回]`、引用摘要与「筛选 / 设置 / 成员」入口均无回归。
+- [ ] 实时触发仍未真机验证：mock 不提供 SignalR，`onPushed` 跳号与 `onreconnected` 两条补拉入口只由逻辑断言与响应回放覆盖。

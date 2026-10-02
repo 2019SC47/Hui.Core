@@ -5,8 +5,8 @@ import type { ChatMessageDto } from '@/types/chat';
  * - 发送引用只校验「存在且同会话」，不校验被引用消息是否撤回（ChatService.cs:492-496）
  * - 历史分页 messageType 小写匹配、from/to 为 UTC 且闭区间（ChatService.cs:462-469）
  * - pageSize 上限 1000、pageIndex ≥ 1（framework/Hui.Core.Domain.Shared/Paging/PageRequest.cs）
- * - DTO 只回 replyMessageId，不含被引用消息内容，也没有单条读取端点；
- *   因此引用原文只能在当前已加载集合内命中，命中不了就固定占位，不做本地缓存伪造。
+ * - 被引用消息的发送人/类型/文本正文由 FillMessageUsersAsync 随历史分页、sync 与发送回包内联
+ *   （ChatService.cs:988-996），命中不了内联字段时才退回「已加载集合内查找」，找不到给固定占位。
  */
 
 /** 引用摘要里文本正文的截断长度：气泡上方的引用条一行放不下一整段 */
@@ -79,9 +79,38 @@ export function quoteSummaryOf(target: ChatMessageDto | null | undefined, sender
   return `${name}：${summary}`;
 }
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** 内联摘要里的非文本类型只报类型不报地址；方括号区分于引用条命中的原文文案 */
+const INLINE_REPLY_TYPE_LABELS: Record<string, string> = {
+  recalled: '[消息已撤回]',
+  image: '[图片]',
+  file: '[文件]',
+  voice: '[语音]',
+  system: '[系统消息]',
+};
 
-function dayParts(day: string): [number, number, number] | null {
+/**
+ * 服务端内联的引用摘要（replySenderName / replyMessageType / replyContent / replyIsRecalled）。
+ * 有值时不再要求被引用那条正好落在已加载分页里，跨页与跨会话的引用都能直接展示。
+ * 缺 replyMessageType 表示服务端没给摘要（目标不在本会话或历史数据），返回空串交给本地查找兜底。
+ */
+export function inlineQuoteLineOf(message: ChatMessageDto): string {
+  const type = message.replyMessageType;
+  if (!type) {
+    return '';
+  }
+  const summary = message.replyIsRecalled
+    ? INLINE_REPLY_TYPE_LABELS.recalled
+    : type === 'text'
+      ? (message.replyContent ?? '').trim()
+      : INLINE_REPLY_TYPE_LABELS[type] ?? '';
+  if (!summary) {
+    return '';
+  }
+  const sender = (message.replySenderName ?? '').trim();
+  return sender ? `${sender}：${summary}` : summary;
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;function dayParts(day: string): [number, number, number] | null {
   if (!DAY_PATTERN.test(day)) {
     return null;
   }

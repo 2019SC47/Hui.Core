@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import * as mallApi from '@/api/modules/mall';
@@ -29,6 +29,8 @@ const { items, loading, refreshing, finished, error, loaded, load, reload, refre
   );
 
 watch(active, () => void reload());
+// van-list 关了 immediate-check，首屏必须由页面自己拉一次，否则进页面只会停在「加载中」
+onMounted(() => void reload());
 
 const emptyText = computed(() =>
   status.value === undefined ? '还没有下过订单' : '当前状态下没有订单',

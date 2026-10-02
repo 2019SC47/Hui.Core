@@ -11,6 +11,8 @@ import type { MallAfterSaleDetailDto } from '@/types/shop';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import {
   activeAfterSaleStatus,
+  afterSaleItemSummary,
+  afterSaleOrderStatusText,
   afterSaleStatusHint,
   afterSaleStatusText,
   afterSaleTimelineNodes,
@@ -416,6 +418,67 @@ async function cancelAfterSale() {
   background: none;
   color: var(--h5-primary);
   font-size: 13px;
+}
+
+.asd-order {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  min-width: 0;
+}
+
+.asd-order-flag {
+  font-style: normal;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
+.asd-info-row--goods {
+  align-items: flex-start;
+}
+
+.asd-goods {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--h5-gap-sm);
+  min-width: 0;
+}
+
+.asd-thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-fill);
+}
+
+.asd-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--h5-text-tertiary);
+  font-size: 14px;
+}
+
+.asd-goods-name {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  color: var(--h5-text);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asd-goods-count {
+  flex: none;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
 }
 
 .asd-reason {

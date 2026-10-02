@@ -3,7 +3,14 @@ import { buildMessageQuery, type ChatMessageFilter } from '@/utils/chatQuote';
 import type { CreateRoomPayload } from '@/utils/chatRoom';
 
 import type { PageResult } from '@/types/api';
-import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto, ChatSessionSettings } from '@/types/chat';
+import type {
+  ChatMemberDto,
+  ChatMessageDto,
+  ChatMessageSyncResult,
+  ChatRoomDto,
+  ChatSessionDto,
+  ChatSessionSettings,
+} from '@/types/chat';
 
 export async function getSessions(): Promise<ChatSessionDto[]> {
   return await http.get<ChatSessionDto[], ChatSessionDto[]>('/v1/chat/sessions');
@@ -68,6 +75,23 @@ export async function getMessages(
   return await http.get<PageResult<ChatMessageDto>, PageResult<ChatMessageDto>>(
     `/v1/chat/sessions/${sessionId}/messages`,
     { params: buildMessageQuery({ pageIndex, pageSize, ...filter }) },
+  );
+}
+
+/**
+ * 断线补拉：服务端按 ChangeSequence > afterChangeSequence 升序返回，limit 必须在 1-100（ChatService.SyncMessagesAsync）。
+ * 只传 afterChangeSequence：AfterSequence 与 AfterChangeSequence 同时给时服务端取后者为游标，
+ * 传两个反而会让读的人以为两条通道都能用。撤回是改写同一条并抬高 ChangeSequence，
+ * 因此补拉能看到撤回，靠 sequence 判重则看不到。
+ */
+export async function syncMessages(
+  sessionId: string,
+  afterChangeSequence: number,
+  limit: number,
+): Promise<ChatMessageSyncResult> {
+  return await http.get<ChatMessageSyncResult, ChatMessageSyncResult>(
+    `/v1/chat/sessions/${sessionId}/messages/sync`,
+    { params: { afterChangeSequence, limit } },
   );
 }
 

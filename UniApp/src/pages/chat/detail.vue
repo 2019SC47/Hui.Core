@@ -215,9 +215,10 @@ import {
 import {
   advanceCursor,
   hasSequenceGap,
-  maxChangeSequence,
   mergeMessages,
+  maxChangeSequence,
   shouldContinueSync,
+  visibleSyncedRows,
   SYNC_LIMIT,
   SYNC_MAX_ROUNDS,
   SYNC_TRUNCATED_TEXT,
@@ -484,7 +485,7 @@ async function backfill(): Promise<void> {
     while (rounds < SYNC_MAX_ROUNDS) {
       rounds += 1;
       const result = await syncMessages(sessionId.value, from, SYNC_LIMIT);
-      applySynced(result.items.filter((item) => messageMatchesFilter(item, filter.value)));
+      applySynced(visibleSyncedRows(result.items, filter.value, new Set(messages.value.map((item) => item.id))));
       const next = advanceCursor(from, result);
       const keepGoing = shouldContinueSync(from, next, result);
       from = next;

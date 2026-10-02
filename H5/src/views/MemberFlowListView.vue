@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 
 import * as memberApi from '@/api/modules/member';
 import MallFlowRow from '@/components/MallFlowRow.vue';
@@ -23,6 +23,8 @@ const { items, loading, refreshing, finished, error, loaded, load, reload, refre
   );
 
 watch(assetType, () => void reload());
+// van-list 关了 immediate-check，首屏必须由页面自己拉一次，否则进页面只会停在「加载中」
+onMounted(() => void reload());
 </script>
 
 <template>

@@ -36,8 +36,8 @@ const appearanceSummary = computed(() => {
 
 const loading = ref(false);
 const error = ref(false);
-/** 老项目 hero 下的四列统计：动态 / 关注 / 粉丝（等级无接口，不做） */
-const counts = ref<{ posts: number; following: number; followers: number } | null>(null);
+/** 老项目 hero 下的四列统计：动态 / 关注 / 粉丝（等级无接口，不做）。关注与粉丝取不到时留 '-'，不显示 0 */
+const counts = ref<{ posts: number; following: number | null; followers: number | null } | null>(null);
 const topicCount = ref(0);
 /** Core 的 /blog/mine 含草稿与隐藏文章，只取总数做入口副标题 */
 const blogCount = ref(0);
@@ -74,27 +74,21 @@ async function load() {
     await profileStore.load(true);
     const data = profileStore.profile;
     const userId = data?.userId ?? auth.userId;
-    const [postPage, topicPage, stats, blogPage, videoPage, subscribePage] = await Promise.all([
+    const [postPage, topicPage, blogPage, videoPage, subscribePage] = await Promise.all([
       // 只要总数，取最小页；老项目这两个数字分别通向动态与主题列表
       spaceApi.getPosts({ pageIndex: 1, pageSize: 1, userId }),
       forumApi.getTopics({ pageIndex: 1, pageSize: 1, authorId: userId }),
-      socialApi.getFollowStats(userId),
       blogApi.getMine(1, 1),
       videoApi.getMine({ pageIndex: 1, pageSize: 1 }),
       podcastApi.getSubscriptions(1, 1),
     ]);
-    counts.value = {
-      posts: postPage.totalCount,
-      following: stats.followingCount,
-      followers: stats.followerCount,
-    };
     topicCount.value = topicPage.totalCount;
     blogCount.value = blogPage.totalCount;
     videoCount.value = videoPage.totalCount;
     subscribeCount.value = subscribePage.totalCount;
 
     // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
-    const [memberProfile, cart, favoritePage, unread, disk, groupSummary, receivedRequests, likeCnt, favCnt, historyCnt] =
+    const [memberProfile, cart, favoritePage, unread, disk, groupSummary, receivedRequests, likeCnt, favCnt, historyCnt, followStats] =
       await Promise.all([
         memberApi.getProfile().catch(() => null),
         mallApi.getCart().catch(() => []),
@@ -106,7 +100,14 @@ async function load() {
         activityApi.getLikeCounts().catch(() => null),
         activityApi.getFavoriteCounts().catch(() => null),
         activityApi.getHistoryCounts().catch(() => null),
+        // 社交计数挂在这里：一个副指标失败不该让整页进错误态
+        socialApi.getFollowStats(userId).catch(() => null),
       ]);
+    counts.value = {
+      posts: postPage.totalCount,
+      following: followStats?.followingCount ?? null,
+      followers: followStats?.followerCount ?? null,
+    };
     activityCounts.value = {
       likes: totalCountOf(likeCnt),
       favorites: totalCountOf(favCnt),

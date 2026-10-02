@@ -22,6 +22,14 @@
         <view class="mine__stat"><text class="mine__stat-num">{{ statLikes }}</text><text class="mine__stat-label">点赞</text></view>
         <view class="mine__stat"><text class="mine__stat-num">{{ statFavorites }}</text><text class="mine__stat-label">收藏</text></view>
         <view class="mine__stat"><text class="mine__stat-num">{{ statHistory }}</text><text class="mine__stat-label">浏览</text></view>
+        <view class="mine__stat" hover-class="hui-press" @tap="goFollowList('followings')">
+          <text class="mine__stat-num">{{ statFollowing }}</text>
+          <text class="mine__stat-label">关注</text>
+        </view>
+        <view class="mine__stat" hover-class="hui-press" @tap="goFollowList('followers')">
+          <text class="mine__stat-num">{{ statFollowers }}</text>
+          <text class="mine__stat-label">粉丝</text>
+        </view>
       </view>
 
       <button v-if="authStore.isLogin" class="mine__edit" hover-class="hui-press" @tap="goProfileEdit">编辑资料</button>
@@ -322,6 +330,7 @@ import { API_BASE_URL, ENV_NAME } from '@/config';
 import { getProfile, type UserProfile } from '@/api/user';
 import { getMemberProfile } from '@/api/member';
 import { listSubscriptions } from '@/api/podcast';
+import { getFollowStats, type FollowStats } from '@/api/social';
 import { formatMoney } from '@/utils/mall';
 import { useActivityCounts } from '@/composables/use-activity-counts';
 import { formatActivityBadge, totalOf } from '@/utils/activity-count';
@@ -349,6 +358,8 @@ const profile = ref<UserProfile | null>(null);
 const memberBrief = ref('');
 /** 播客订阅摘要，入口副标题用；取 subscriptions 最小页的总数，不拉整列表。 */
 const podcastBrief = ref('');
+/** 关注/粉丝数取自社交关系的 follow-stats；null 表示还没回来或取不到，与 0 是两回事。 */
+const followStats = ref<FollowStats | null>(null);
 const minePagePath = '/pages/mine/mine';
 /** 扫码登录入口只在微信小程序出现：其余端没有稳定的相机扫码能力。 */
 const scanSupported = QR_LOGIN_SCAN_SUPPORTED;
@@ -379,12 +390,18 @@ const accountText = computed(() => `@${profile.value?.account || authStore.accou
 const bioText = computed(() => profile.value?.bio || '');
 
 /**
- * 三列统计用页面已加载的活动总数（点赞 / 收藏 / 浏览），不新造接口。
- * 未登录或计数没回来时显示 '-' 而不是 0，避免把「未知」渲染成「零」。
+ * 统计行：点赞 / 收藏 / 浏览取自页面已加载的活动总数，关注 / 粉丝取自社交关系的 follow-stats。
+ * 五项统一用 '-' 表示「还没拿到或取不到」，服务端确认的 0 才显示 0——计数失败的接口若回落到 0，
+ * 就等于把「未知」渲染成「零」。
  */
-const statLikes = computed(() => (authStore.isLogin ? String(totalOf(likes.value)) : '-'));
-const statFavorites = computed(() => (authStore.isLogin ? String(totalOf(favorites.value)) : '-'));
-const statHistory = computed(() => (authStore.isLogin ? String(totalOf(history.value)) : '-'));
+const statLikes = computed(() => (likes.value ? String(totalOf(likes.value)) : '-'));
+const statFavorites = computed(() => (favorites.value ? String(totalOf(favorites.value)) : '-'));
+const statHistory = computed(() => (history.value ? String(totalOf(history.value)) : '-'));
+const statFollowing = computed(() => String(followStats.value?.followingCount ?? '-'));
+const statFollowers = computed(() => String(followStats.value?.followerCount ?? '-'));
+
+/** 关注/粉丝列表页要按 userId 取数，个人资料先给权威 id，本地存储的 id 兜底。 */
+const selfUserId = computed(() => profile.value?.userId || authStore.userId);
 
 async function loadProfile(): Promise<void> {
   try {
@@ -398,6 +415,20 @@ async function loadProfile(): Promise<void> {
     });
   } catch {
     profile.value = null;
+  }
+}
+
+async function loadFollowStats(): Promise<void> {
+  const userId = selfUserId.value;
+  if (!userId) {
+    return;
+  }
+
+  try {
+    followStats.value = await getFollowStats(userId);
+  } catch {
+    // 取不到就留 '-'，不把失败伪装成「没有关注任何人」
+    followStats.value = null;
   }
 }
 
@@ -585,6 +616,16 @@ function goFindUsers(): void {
   }
 }
 
+/** 关注 / 粉丝列表页按 userId 取数，自己的 id 优先取个人资料里的权威值。 */
+function goFollowList(type: 'followings' | 'followers'): void {
+  const userId = selfUserId.value;
+  if (!requireLogin() || !userId) {
+    return;
+  }
+
+  navigateTo(`/pages/social/follow?userId=${encodeURIComponent(userId)}&type=${type}`);
+}
+
 /** 推荐流已提为 tabBar 首页，只能用 switchTab；游客也可浏览，不再 requireLogin。 */
 function goDiscover(): void {
   switchTab('/pages/discover/index');
@@ -695,12 +736,14 @@ async function loadPodcastBrief(): Promise<void> {
 onShow(() => {
   if (authStore.isLogin) {
     void loadProfile();
+    void loadFollowStats();
     void loadMemberBrief();
     void loadPodcastBrief();
     void loadCounts();
   } else {
     memberBrief.value = '';
     podcastBrief.value = '';
+    followStats.value = null;
     resetActivityCounts();
   }
 

@@ -1,4 +1,6 @@
 import type { ChatMessage, ChatMessageSyncResult } from '@/api/chat';
+import { CHAT_MESSAGE_TYPE } from '@/utils/chat-message';
+import { isFilterActive, messageMatchesFilter, type ChatHistoryFilter } from '@/utils/chat-quote';
 
 /**
  * 聊天断线补拉的纯逻辑：游标推进、空洞判定与时间线合并。
@@ -71,3 +73,18 @@ export function shouldContinueSync(cursorBefore: number, cursorAfter: number, re
 
 /** 达到翻页上限且服务端仍有剩余时的提示口径：不谎称已经补齐。 */
 export const SYNC_TRUNCATED_TEXT = '未读消息较多，下拉可继续加载';
+
+/**
+ * 筛选生效时补拉结果只保留符合条件的条目；已经在窗口里的撤回条目例外——
+ * 它是对已显示消息的状态改写，不覆盖就等于屏幕上留着服务端已经删掉的正文。
+ * H5 的 ChatDetailView 走同一口径，撤回不留原文。
+ */
+export function visibleSyncedRows(rows: ChatMessage[], filter: ChatHistoryFilter, knownIds: Set<string>): ChatMessage[] {
+  if (!isFilterActive(filter)) {
+    return rows;
+  }
+
+  return rows.filter(
+    (row) => (row.messageType === CHAT_MESSAGE_TYPE.recalled && knownIds.has(row.id)) || messageMatchesFilter(row, filter),
+  );
+}

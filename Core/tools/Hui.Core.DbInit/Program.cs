@@ -174,7 +174,8 @@ var upgradeScripts = new[]
     "082_erp_contract.sql",
     "083_oa_seal.sql",
     "084_school_aid.sql",
-    "085_erp_finance_payment_request.sql"
+    "085_erp_finance_payment_request.sql",
+    "086_erp_payment.sql"
 };
 
 var historyTableExists = false;

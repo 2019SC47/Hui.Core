@@ -25,6 +25,10 @@ watch(currentBackground, (background) => {
   isDoubleSlider.value = background?.loginLayout !== 'single';
 }, { immediate: true });
 
+watch(currentBg, (background) => {
+  localStorage.setItem(THEME_BG_KEY, background);
+});
+
 function toggleFormMode() {
   isDoubleSlider.value = !isDoubleSlider.value;
 }
@@ -54,6 +58,11 @@ function goHome() {
       </button>
 
       <div class="nav-right">
+        <select v-model="currentBg" class="nav-btn background-select" aria-label="切换背景">
+          <option v-for="background in BACKGROUND_LIST" :key="background.id" :value="background.file">
+            {{ background.name }}
+          </option>
+        </select>
         <button
           type="button"
           class="nav-btn mode-switch-btn"
@@ -138,6 +147,21 @@ function goHome() {
   align-items: center;
   gap: 12px;
   width: 100%;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.background-select {
+  max-width: 150px;
+}
+
+.background-select option {
+  background: #f0f4ff;
+  color: #20385f;
 }
 
 .nav-btn {
@@ -282,6 +306,12 @@ button:focus-visible {
 }
 
 @media (max-width: 600px) {
+  .top-nav-bar {
+    flex-wrap: wrap;
+  }
+  .nav-right {
+    margin-left: auto;
+  }
   .login-page {
     padding: 16px 16px max(16px,env(safe-area-inset-bottom));
   }

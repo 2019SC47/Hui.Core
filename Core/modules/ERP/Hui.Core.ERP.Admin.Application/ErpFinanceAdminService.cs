@@ -275,4 +275,223 @@ public sealed class ErpFinanceAdminService(
             .ExecuteCommandAsync();
         if (changed == 0) throw new UserFriendlyException("付款申请状态或版本已变化，请刷新后重试。");
     }
+
+    public async Task<PageResult<ErpPaymentDto>> GetPaymentsAsync(Guid orgId, ErpPaymentQuery input)
+    {
+        var supplierId = input.SupplierId.GetValueOrDefault();
+        var requestId = input.RequestId.GetValueOrDefault();
+        var paidFrom = input.PaidFrom.GetValueOrDefault();
+        var paidToExclusive = input.PaidTo?.Date.AddDays(1) ?? default;
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpPayment, ErpSupplier>((payment, supplier) =>
+                new object[] { JoinType.Inner, payment.SupplierId == supplier.Id })
+            .Where((payment, supplier) => payment.OrgId == orgId)
+            .WhereIF(input.SupplierId.HasValue, (payment, supplier) => payment.SupplierId == supplierId)
+            .WhereIF(input.RequestId.HasValue, (payment, supplier) => payment.RequestId == requestId)
+            .WhereIF(input.PaidFrom.HasValue, (payment, supplier) => payment.PaidAt >= paidFrom)
+            .WhereIF(input.PaidTo.HasValue, (payment, supplier) => payment.PaidAt < paidToExclusive)
+            .OrderBy((payment, supplier) => payment.PaidAt, OrderByType.Desc)
+            .OrderBy((payment, supplier) => payment.CreatedAt, OrderByType.Desc)
+            .Select((payment, supplier) => new ErpPaymentDto
+            {
+                Id = payment.Id,
+                PaymentNo = payment.PaymentNo,
+                RequestId = payment.RequestId,
+                SupplierId = payment.SupplierId,
+                SupplierName = supplier.Name,
+                CurrencyCode = payment.CurrencyCode,
+                Amount = payment.Amount,
+                PaidAt = payment.PaidAt,
+                Channel = payment.Channel,
+                ReferenceNo = payment.ReferenceNo,
+                Status = payment.Status,
+                CreatedBy = payment.CreatedBy,
+                CreatedAt = payment.CreatedAt
+            })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<ErpPaymentDto?> GetPaymentAsync(Guid orgId, Guid id)
+    {
+        var dto = await db.Queryable<ErpPayment, ErpSupplier>((payment, supplier) =>
+                new object[] { JoinType.Inner, payment.SupplierId == supplier.Id })
+            .Where((payment, supplier) => payment.Id == id && payment.OrgId == orgId)
+            .Select((payment, supplier) => new ErpPaymentDto
+            {
+                Id = payment.Id,
+                PaymentNo = payment.PaymentNo,
+                RequestId = payment.RequestId,
+                SupplierId = payment.SupplierId,
+                SupplierName = supplier.Name,
+                CurrencyCode = payment.CurrencyCode,
+                Amount = payment.Amount,
+                PaidAt = payment.PaidAt,
+                Channel = payment.Channel,
+                ReferenceNo = payment.ReferenceNo,
+                Status = payment.Status,
+                CreatedBy = payment.CreatedBy,
+                CreatedAt = payment.CreatedAt
+            }).FirstAsync();
+        if (dto == null) return null;
+        dto.Allocations = await db.Queryable<ErpPaymentAllocation, ErpPayable>((allocation, payable) =>
+                new object[] { JoinType.Inner, allocation.PayableId == payable.Id })
+            .Where((allocation, payable) => allocation.PaymentId == id && payable.OrgId == orgId)
+            .OrderBy((allocation, payable) => payable.CreatedAt)
+            .Select((allocation, payable) => new ErpPaymentAllocationDto
+            {
+                PayableId = allocation.PayableId,
+                SourceType = payable.SourceType,
+                SourceId = payable.SourceId,
+                Amount = allocation.Amount
+            }).ToListAsync();
+        return dto;
+    }
+
+    public async Task<Guid> PostPaymentAsync(Guid orgId, Guid userId, PostErpPaymentInput input)
+    {
+        if (input.CommandId == Guid.Empty) throw new UserFriendlyException("付款命令ID不能为空。");
+        if (input.Allocations.Count is 0 or > 500) throw new UserFriendlyException("付款分摊不能为空且最多 500 行。");
+        if (input.Allocations.Any(x => x.Amount <= 0)) throw new UserFriendlyException("付款分摊金额必须大于零。");
+        if (input.Allocations.Select(x => x.PayableId).Distinct().Count() != input.Allocations.Count)
+            throw new UserFriendlyException("同一应付只能在一次付款中分摊一次。");
+        if (input.Amount <= 0 || input.Allocations.Sum(x => x.Amount) != input.Amount)
+            throw new UserFriendlyException("付款金额必须等于分摊金额合计。");
+
+        var replay = await db.Queryable<ErpPayment>()
+            .Where(x => x.OrgId == orgId && x.CommandId == input.CommandId)
+            .FirstAsync();
+        if (replay != null) return replay.Id;
+
+        var currencyCode = input.CurrencyCode.Trim().ToUpperInvariant();
+        var channel = input.Channel.Trim().ToUpperInvariant();
+        var referenceNo = input.ReferenceNo.Trim();
+        if (currencyCode.Length != 3 || !await db.Queryable<ErpCurrency>().AnyAsync(x => x.Code == currencyCode && x.Enabled))
+            throw new UserFriendlyException("币种不存在或已停用。");
+        if (string.IsNullOrWhiteSpace(channel)) throw new UserFriendlyException("付款渠道不能为空。");
+        if (string.IsNullOrWhiteSpace(referenceNo)) throw new UserFriendlyException("付款参考号不能为空。");
+        if (!await db.Queryable<ErpSupplier>().AnyAsync(x => x.Id == input.SupplierId && x.OrgId == orgId && x.Enabled))
+            throw new UserFriendlyException("供应商不存在、不属于当前组织或已停用。");
+        if (await db.Queryable<ErpPayment>().AnyAsync(x =>
+                x.OrgId == orgId && x.Channel == channel && x.ReferenceNo == referenceNo))
+            throw new UserFriendlyException("相同付款渠道和参考号已存在付款记录。");
+
+        var payableIds = input.Allocations.Select(x => x.PayableId).OrderBy(x => x).ToList();
+        var allocationMap = input.Allocations.ToDictionary(x => x.PayableId, x => x.Amount);
+        var paymentId = IdGenerator.New();
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            ErpPaymentRequest? request = null;
+            List<ErpPaymentRequestItem>? requestItems = null;
+            if (input.RequestId.HasValue)
+            {
+                request = await db.Queryable<ErpPaymentRequest>()
+                    .Where(x => x.Id == input.RequestId.Value && x.OrgId == orgId)
+                    .TranLock(DbLockType.Wait)
+                    .FirstAsync() ?? throw new UserFriendlyException("付款申请不存在。");
+                if (request.Status != "APPROVED" || request.ExecutionStatus != "UNPAID")
+                    throw new UserFriendlyException("只有已审批且未执行的付款申请可以付款。");
+                if (request.SupplierId != input.SupplierId || request.CurrencyCode != currencyCode || request.TotalAmount != input.Amount)
+                    throw new UserFriendlyException("付款信息与审批通过的付款申请不一致。");
+
+                requestItems = await db.Queryable<ErpPaymentRequestItem>()
+                    .Where(x => x.RequestId == request.Id)
+                    .ToListAsync();
+                if (requestItems.Count != input.Allocations.Count)
+                    throw new UserFriendlyException("付款分摊必须与审批通过的付款申请明细一致。");
+                var requestAmountMap = requestItems.ToDictionary(x => x.PayableId, x => x.Amount);
+                foreach (var allocation in input.Allocations)
+                {
+                    if (!requestAmountMap.TryGetValue(allocation.PayableId, out var approvedAmount) || approvedAmount != allocation.Amount)
+                        throw new UserFriendlyException("付款分摊必须与审批通过的付款申请明细一致。");
+                }
+            }
+
+            var payables = await db.Queryable<ErpPayable>()
+                .Where(x => x.OrgId == orgId && payableIds.Contains(x.Id))
+                .OrderBy(x => x.Id)
+                .TranLock(DbLockType.Wait)
+                .ToListAsync();
+            if (payables.Count != payableIds.Count) throw new UserFriendlyException("付款包含无效应付记录。");
+
+            foreach (var payable in payables)
+            {
+                var amount = allocationMap[payable.Id];
+                if (payable.SupplierId != input.SupplierId || payable.CurrencyCode != currencyCode || payable.Status != "OPEN")
+                    throw new UserFriendlyException("付款只能分摊到同一供应商、同一币种的未结应付。");
+                var outstanding = payable.OriginalAmount + payable.AdjustedAmount - payable.PaidAmount;
+                if (request != null)
+                {
+                    if (payable.ReservedPaymentAmount < amount || amount > outstanding)
+                        throw new UserFriendlyException("付款申请对应的应付预占或未付余额已变化。");
+                    payable.ReservedPaymentAmount -= amount;
+                }
+                else
+                {
+                    var available = outstanding - payable.ReservedPaymentAmount;
+                    if (amount > available)
+                        throw new UserFriendlyException("线下付款金额超过应付当前未预占余额。");
+                }
+
+                payable.PaidAmount += amount;
+                if (payable.PaidAmount >= payable.OriginalAmount + payable.AdjustedAmount)
+                    payable.Status = "CLOSED";
+                payable.Revision++;
+                payable.UpdatedAt = now;
+            }
+
+            await db.Updateable(payables)
+                .UpdateColumns(x => new { x.PaidAmount, x.ReservedPaymentAmount, x.Status, x.Revision, x.UpdatedAt })
+                .ExecuteCommandAsync();
+
+            await db.Insertable(new ErpPayment
+            {
+                Id = paymentId,
+                OrgId = orgId,
+                PaymentNo = $"PAY{now:yyyyMMdd}{paymentId.ToString("N")[20..]}",
+                RequestId = input.RequestId,
+                SupplierId = input.SupplierId,
+                CurrencyCode = currencyCode,
+                Amount = input.Amount,
+                PaidAt = input.PaidAt,
+                Channel = channel,
+                ReferenceNo = referenceNo,
+                CommandId = input.CommandId,
+                CreatedBy = userId,
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(input.Allocations.Select(x => new ErpPaymentAllocation
+            {
+                PaymentId = paymentId,
+                PayableId = x.PayableId,
+                Amount = x.Amount
+            }).ToList()).ExecuteCommandAsync();
+
+            if (request != null)
+            {
+                var changed = await db.Updateable<ErpPaymentRequest>()
+                    .SetColumns(x => new ErpPaymentRequest
+                    {
+                        ExecutionStatus = "PAID",
+                        ClosedAt = now,
+                        Revision = x.Revision + 1,
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.Id == request.Id && x.Status == "APPROVED" && x.ExecutionStatus == "UNPAID")
+                    .ExecuteCommandAsync();
+                if (changed != 1) throw new UserFriendlyException("付款申请执行状态已变化，请刷新后重试。");
+            }
+
+            await unitOfWork.CommitAsync();
+            return paymentId;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
 }

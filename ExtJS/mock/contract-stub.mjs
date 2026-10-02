@@ -121,7 +121,8 @@ const functionActions = [
     { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
     { code: 'content.game.sync', name: '同步 Steam 目录', menuCode: 'content.game', enabled: true },
     { code: 'erp.sales.delivery.post', name: '发货过账', menuCode: 'erp.sales.delivery', enabled: true },
-    { code: 'erp.stock.transfer.post', name: '调拨过账', menuCode: 'erp.stock.transfer', enabled: true }
+    { code: 'erp.stock.transfer.post', name: '调拨过账', menuCode: 'erp.stock.transfer', enabled: true },
+    { code: 'erp.stock.goods-receipt.confirm', name: '收货确认', menuCode: 'erp.stock.goods-receipt', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1431,6 +1432,77 @@ const FLOW_KINDS = [
     });
 })();
 
+// ===== ERP 采购收货种子：ErpStockAdminService 的收货只认 ErpPurchaseOrder.Status=='OPEN'，
+//       现有采购四单种子全 DRAFT/APPROVED 链，故补一张 OPEN 采购订单及其行作为收货来源 =====
+const goodsNow = Date.parse('2026-09-26T00:00:00Z');
+
+function erpSeedOpenPurchaseOrder(orgId) {
+    const suppliers = erpSuppliers.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled);
+    const currency = erpCurrencies.find((x) => x.enabled);
+
+    if (!suppliers.length || !materials.length || !currency) return null;
+
+    const createdAt = goodsNow;
+    const orderId = erpIdOf(770 + (orgId === 'o-zs' ? 1 : 0));
+
+    erpOrders.push({
+        id: orderId, orgId, orderNo: erpDocNo('PO'), projectId: null,
+        supplierId: suppliers[0].id, supplierName: suppliers[0].name, currencyId: currency.id,
+        orderDate: erpIsoDate(createdAt), expectedDate: null, directPurchaseReason: null,
+        status: 'OPEN', revision: 1, createdAt: erpIsoTime(createdAt)
+    });
+    for (let i = 0; i < 3; i++) {
+        const material = materials[i % materials.length];
+
+        erpOrderItems.push({
+            id: guid(), orderId, lineNo: i + 1, materialId: material.id, materialName: material.name,
+            specification: material.specification, uomId: material.baseUomId, orderedQty: 50 * (i + 1),
+            receivedQty: 0, unitPrice: Number((90 + i * 10).toFixed(4)), taxRate: 0, expectedDate: null, remark: null
+        });
+    }
+    return orderId;
+}
+
+const openPoRoot = erpSeedOpenPurchaseOrder('o-root');
+const openPoZs = erpSeedOpenPurchaseOrder('o-zs');
+
+// ===== ERP 采购收货台账种子：ErpGoodsReceipt/Item（GetGoodsReceipt*/CreateGoodsReceipt/ConfirmGoodsReceipt）
+//       来源行取自 OPEN 采购订单 item；确认时累计合格量不得超过订单剩余 =====
+const erpGoodsReceipts = [];
+const erpGoodsReceiptItems = [];
+
+function erpSeedGoodsReceipt(index, orgId, poId, whIdx, lineSpec, status) {
+    const poItems = erpOrderItems.filter((x) => x.orderId === poId);
+    const warehouses = erpWarehouses.filter((x) => x.orgId === orgId && x.enabled);
+
+    if (!poId || !poItems.length || !warehouses.length) return;
+
+    const createdAt = goodsNow + (index + 1) * erpDayMs;
+    const id = erpIdOf(901 + index);
+
+    erpGoodsReceipts.push({
+        id, orgId,
+        receiptNo: `GR${erpIsoDate(createdAt).replace(/-/g, '')}${String(900000 + index)}`,
+        purchaseOrderId: poId, warehouseId: warehouses[whIdx % warehouses.length].id,
+        status, revision: status === 'DRAFT' ? 0 : 1, createdAt: erpIsoTime(createdAt), commandId: null
+    });
+    lineSpec.forEach((spec, i) => {
+        const source = poItems[spec.srcIndex % poItems.length];
+
+        erpGoodsReceiptItems.push({
+            id: guid(), receiptId: id, lineNo: i + 1, orderItemId: source.id, materialId: source.materialId,
+            arrivedQty: spec.arrived, acceptedQty: spec.accepted, rejectedQty: spec.rejected,
+            stockedQty: 0, unitCost: source.unitPrice
+        });
+        if (status === 'CONFIRMED') source.receivedQty = (source.receivedQty || 0) + spec.accepted;
+    });
+}
+
+erpSeedGoodsReceipt(0, 'o-root', openPoRoot, 0, [{ srcIndex: 0, arrived: 20, accepted: 18, rejected: 2 }], 'DRAFT');
+erpSeedGoodsReceipt(1, 'o-root', openPoRoot, 0, [{ srcIndex: 1, arrived: 30, accepted: 30, rejected: 0 }], 'CONFIRMED');
+erpSeedGoodsReceipt(2, 'o-zs', openPoZs, 0, [{ srcIndex: 0, arrived: 15, accepted: 12, rejected: 3 }, { srcIndex: 1, arrived: 25, accepted: 25, rejected: 0 }], 'DRAFT');
+
 // ===== Workflow / OA（V2 applications + routes）桩种子 =====
 // 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
 // 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
@@ -1999,6 +2071,7 @@ menus.push(
 // 过账作高风险动作 erp.stock.transfer.post 绑该叶（见上方 functionActions）。调拨只有 create/cancel/post。
 menus.push(
     menu('m-erp-stock', null, 'erp.stock', '库存管理', 'erp/stock', null, 'x-fa fa-warehouse', 20),
+    menu('m-erp-stock-goods-receipt', 'm-erp-stock', 'erp.stock.goods-receipt', '采购收货', 'erp/stock/goods-receipt', 'erp/stock/GoodsReceipt', 'iconfont icon-zu', 5),
     menu('m-erp-stock-transfer', 'm-erp-stock', 'erp.stock.transfer', '仓间调拨', 'erp/stock/transfer', 'erp/stock/Transfer', 'iconfont icon-zu', 10),
     menu('m-erp-stock-inventory', 'm-erp-stock', 'erp.stock.inventory', '库存余额', 'erp/stock/inventory', 'erp/stock/Inventory', 'iconfont icon-zu', 20),
     menu('m-erp-stock-flow', 'm-erp-stock', 'erp.stock.flow', '库存流水', 'erp/stock/flow', 'erp/stock/Flows', 'iconfont icon-zu', 30)
@@ -4930,6 +5003,104 @@ const server = http.createServer(async (req, res) => {
                 uomId: line.uomId, quantity: Number(line.quantity), deliveredQty: 0, unitPrice: Number(line.unitPrice)
             }));
             return send(res, 200, id);
+        }
+
+        if (path === '/admin/erp/goods-receipts' && req.method === 'GET') {
+            const warehouseId = query.warehouseId || '';
+            const status = erpText(query.status).toUpperCase();
+            const rows = erpGoodsReceipts
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !warehouseId || x.warehouseId === warehouseId)
+                .filter((x) => !status || x.status === status)
+                .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+                .map((x) => ({ id: x.id, documentNo: x.receiptNo, sourceId: x.purchaseOrderId,
+                    warehouseId: x.warehouseId, status: x.status, revision: x.revision, createdAt: x.createdAt }));
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/erp\/goods-receipts\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpGoodsReceipts.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpGoodsReceiptItems.filter((x) => x.receiptId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({ id: x.id, lineNo: x.lineNo, sourceItemId: x.orderItemId, materialId: x.materialId,
+                    arrivedQty: x.arrivedQty, acceptedQty: x.acceptedQty, rejectedQty: x.rejectedQty,
+                    stockedQty: x.stockedQty, quantity: 0, unitCost: x.unitCost, amount: 0 }));
+            return send(res, 200, { id: header.id, documentNo: header.receiptNo, sourceId: header.purchaseOrderId,
+                warehouseId: header.warehouseId, status: header.status, revision: header.revision,
+                createdAt: header.createdAt, items });
+        }
+        // 收货只有 create + confirm：Items [MinLength1 MaxLength500]→400，其余 CreateGoodsReceiptAsync 全服务层 403 逐字
+        if (path === '/admin/erp/goods-receipts/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0 || items.length > 500) return fail(res, 400, '请求参数错误。');
+
+            const isFour = (v) => { const n = Number(v); return !isNaN(n) && Math.abs(n - Number(n.toFixed(4))) < 1e-9; };
+            const sourceIds = items.map((x) => x.orderItemId);
+            const badLine = items.some((x) => !(Number(x.arrivedQty) > 0) || Number(x.acceptedQty) < 0 ||
+                Number(x.rejectedQty) < 0 || Number(x.acceptedQty) + Number(x.rejectedQty) !== Number(x.arrivedQty) ||
+                !isFour(x.arrivedQty) || !isFour(x.acceptedQty) || !isFour(x.rejectedQty));
+            if (!erpText(body.receiptDate) || new Set(sourceIds).size !== sourceIds.length || badLine) {
+                return failBiz(res, '收货数量必须合法、最多四位小数，合格与拒收之和必须等于到货量，来源行不能重复。');
+            }
+            const order = erpOrders.find((x) => x.orgId === erpOrgId && x.id === body.purchaseOrderId && x.status === 'OPEN');
+            if (!order) return failBiz(res, '采购订单不在当前组织或尚未批准。');
+            if (!erpWarehouses.some((x) => x.orgId === erpOrgId && x.id === body.warehouseId && x.enabled)) {
+                return failBiz(res, '仓库不在当前组织或已停用。');
+            }
+            const poItems = erpOrderItems.filter((x) => x.orderId === order.id);
+            const poMap = {};
+            poItems.forEach((x) => { poMap[x.id] = x; });
+            if (!sourceIds.every((sid) => poMap[sid])) return failBiz(res, '收货来源行不属于该采购订单。');
+
+            const id = guid(), now = Date.now();
+            erpGoodsReceipts.push({
+                id, orgId: erpOrgId,
+                receiptNo: `GR${erpIsoDate(now).replace(/-/g, '')}${id.replace(/-/g, '').slice(16)}`,
+                purchaseOrderId: order.id, warehouseId: body.warehouseId,
+                status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now), commandId: null
+            });
+            items.forEach((line, index) => erpGoodsReceiptItems.push({
+                id: guid(), receiptId: id, lineNo: index + 1, orderItemId: line.orderItemId,
+                materialId: poMap[line.orderItemId].materialId, arrivedQty: Number(line.arrivedQty),
+                acceptedQty: Number(line.acceptedQty), rejectedQty: Number(line.rejectedQty),
+                stockedQty: 0, unitCost: poMap[line.orderItemId].unitPrice
+            }));
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/goods-receipts\/[^/]+\/confirm$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req);
+            const receipt = erpGoodsReceipts.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!erpText(body.commandId)) return failBiz(res, '确认命令ID不能为空。');
+            if (!receipt) return failBiz(res, '收货单不存在、版本冲突或已确认。');
+            if (receipt.status === 'CONFIRMED') {
+                return receipt.commandId === body.commandId
+                    ? send(res, 200, null)
+                    : failBiz(res, '收货单不存在、版本冲突或已确认。');
+            }
+            if (receipt.status !== 'DRAFT' || Number(body.expectedRevision) !== receipt.revision) {
+                return failBiz(res, '收货单不存在、版本冲突或已确认。');
+            }
+            const order = erpOrders.find((x) => x.id === receipt.purchaseOrderId && x.status === 'OPEN');
+            if (!order) return failBiz(res, '采购订单状态已变化，不能收货。');
+            const items = erpGoodsReceiptItems.filter((x) => x.receiptId === receipt.id);
+            const poMap = {};
+            erpOrderItems.filter((x) => x.orderId === order.id).forEach((x) => { poMap[x.id] = x; });
+            for (const item of items) {
+                const source = poMap[item.orderItemId];
+                if (!source) return failBiz(res, '收货来源行已失效。');
+                if ((source.receivedQty || 0) + item.acceptedQty > source.orderedQty) {
+                    return failBiz(res, '合格收货量超过订单剩余数量。');
+                }
+            }
+            const now = Date.now();
+            receipt.status = 'CONFIRMED';
+            receipt.revision += 1;
+            receipt.commandId = body.commandId;
+            items.forEach((item) => { poMap[item.orderItemId].receivedQty = (poMap[item.orderItemId].receivedQty || 0) + item.acceptedQty; });
+            return send(res, 200, null);
         }
 
         if (path === '/admin/erp/inventory' && req.method === 'GET') {

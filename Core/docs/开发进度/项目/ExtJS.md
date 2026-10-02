@@ -845,6 +845,17 @@ Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含两 class/alias/inventory-flows）；`curl` 冒烟 inventory availableQty·totalCount、flows 倒序·warehouse 过滤、my-tree erp 出 Transfer/Inventory/Flows。
 - 未完成：Core 落库存两叶 extjs 菜单 SQL（同发货/调拨一并入菜单批次）；ERP 收货/入库(goods-receipts/stock-receipts 带 confirm/post 高风险)下一刀；OA 会议、School 学籍契约已定稿待建；真实库/HTTP 验收未执行。
 
+## 2026-10-02 ERP 采购收货页（P4.41，库存族首张写端点页）
+
+接 P4.40 只读台账做 `ErpStockAdminController` 采购收货（create+confirm）。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- goods-receipts 列表按 warehouseId+status、CreatedAt desc、投影 documentNo=receiptNo/sourceId=purchaseOrderId；detail items arrived/accepted/rejected/stockedQty/unitCost。Create Items `[MinLength1]`→空400，服务级逐字403（合格+拒收==到货·到货>0·四位·来源不重复/采购订单不在组织或未批准/仓库不在组织或停用/来源行不属于订单）新单 DRAFT；Confirm `{CommandId,ExpectedRevision}` 空cmd→403、非DRAFT/版本冲突→403、同cmd幂等、成功CONFIRMED 且累计订单行 receivedQty（超剩余→403 合格收货量超过订单剩余数量）。状态 DRAFT/CONFIRMED、GR 前缀。
+- **跨模块依赖**：Create 只认 `ErpPurchaseOrder.Status=='OPEN'` 来源，采购种子全 DRAFT/APPROVED，故桩补种一张 OPEN 采购订单+行作来源（purchase 页多出该单，非 DRAFT 不出编辑，语义正确）。
+- 桩补 OPEN 订单+`erpGoodsReceipts/erpGoodsReceiptItems`(2 DRAFT+1 CONFIRMED)+list/detail/save/confirm；自加 erp.stock 下 `erp.stock.goods-receipt` 叶 + 高风险动作 `.confirm`。
+- 新页 `Hui.view.erp.stock.GoodsReceipt`(`widget.erp-stock-goods-receipt`)：查询(仓库+状态)+分页主表(来源PO靠 poMap 回显)+操作 DRAFT→确认|详情/CONFIRMED→详情；新增窗选 OPEN PO→`GET purchase-orders/{id}` 载行(物料/订购量只读+到货/合格/拒收可编辑, 三值0行不生成)+仓库+收货日期；前端预校验合格+拒收==到货；确认 confirm{commandId,expectedRevision}；主表默认不自动加载。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 GoodsReceipt/alias/goods-receipts-save）；`curl` 冒烟 list/detail/404、save 空400/sum≠arrived·坏PO 逐字403/happy、confirm 空cmd·错版本403/happy→CONFIRMED 全绿；`my-tree?erp` 出 `erp/stock/GoodsReceipt`、`permission-catalog?erp` 含 `.confirm`。
+- 未完成：Core 落 goods-receipt 叶+动作 SQL（连同 erp.stock 目录批次）；ERP 入库 stock-receipts(依赖 CONFIRMED 收货, post 高风险)下一刀；OA 会议、School 学籍待建；真实库/HTTP 验收未执行。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

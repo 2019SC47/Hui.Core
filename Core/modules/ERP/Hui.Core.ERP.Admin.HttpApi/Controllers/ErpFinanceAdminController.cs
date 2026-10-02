@@ -35,6 +35,18 @@ public class ErpFinanceAdminController(ErpFinanceAdminService service) : BaseApi
     public Task<ApiResponse<object?>> CancelPaymentRequestAsync(Guid id, CancelErpPaymentRequestInput input) =>
         SuccessAsync(service.CancelPaymentRequestAsync(GetOrgId(), GetUserId(), id, input));
 
+    [HttpGet("payments")]
+    public Task<ApiResponse<PageResult<ErpPaymentDto>>> GetPaymentsAsync([FromQuery] ErpPaymentQuery input) =>
+        SuccessAsync(service.GetPaymentsAsync(GetOrgId(), input));
+
+    [HttpGet("payments/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<ErpPaymentDto>>> GetPaymentAsync(Guid id) =>
+        SuccessOrNotFound(await service.GetPaymentAsync(GetOrgId(), id));
+
+    [HttpPost("payments")]
+    public Task<ApiResponse<Guid>> PostPaymentAsync(PostErpPaymentInput input) =>
+        SuccessAsync(service.PostPaymentAsync(GetOrgId(), GetUserId(), input));
+
     private Guid GetOrgId() => ParseClaim("OrgId");
     private Guid GetUserId() => Guid.TryParse(User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value, out var id) ? id : throw new UnauthorizedAccessException();
     private Guid ParseClaim(string type) => Guid.TryParse(User.FindFirst(type)?.Value, out var id) ? id : throw new UnauthorizedAccessException();

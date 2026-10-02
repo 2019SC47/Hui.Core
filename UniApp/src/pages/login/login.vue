@@ -1,35 +1,42 @@
 <template>
-  <view class="page">
-    <view class="brand">
-      <text class="brand__name">Hui</text>
-      <text class="brand__slogan">博客 · 论坛 · 动态，一个账号</text>
+  <view class="login">
+    <view class="hui-cover login__cover">
+      <text class="login__brand">Hui</text>
+      <text class="hui-cover__sub login__slogan">博客 · 论坛 · 动态，一个账号</text>
     </view>
 
-    <view class="form">
-      <view class="field" :class="{ 'field--active': focused === 'account' }">
+    <view class="hui-sheet login__sheet">
+      <view class="field">
         <text class="field__label">账号</text>
-        <input
-          v-model="account"
-          class="field__input"
-          placeholder="账号或登录名"
-          :maxlength="64"
-          :adjust-position="true"
-          @focus="focused = 'account'"
-          @blur="focused = ''"
-        />
+        <view class="field__box" :class="{ 'field__box--active': focused === 'account' }">
+          <view class="hui-icon is-sm field__icon hui-icon--user" />
+          <input
+            v-model="account"
+            class="field__input"
+            placeholder="账号或登录名"
+            :maxlength="64"
+            :adjust-position="true"
+            @focus="focused = 'account'"
+            @blur="focused = ''"
+          />
+        </view>
       </view>
 
-      <view class="field" :class="{ 'field--active': focused === 'password' }">
+      <view class="field">
         <text class="field__label">密码</text>
-        <input
-          v-model="password"
-          class="field__input"
-          password
-          placeholder="请输入密码"
-          :maxlength="128"
-          @focus="focused = 'password'"
-          @blur="focused = ''"
-        />
+        <view class="field__box" :class="{ 'field__box--active': focused === 'password' }">
+          <view class="hui-icon is-sm field__icon hui-icon--lock" />
+          <input
+            v-model="password"
+            class="field__input"
+            password
+            placeholder="请输入密码"
+            :maxlength="128"
+            :adjust-position="true"
+            @focus="focused = 'password'"
+            @blur="focused = ''"
+          />
+        </view>
       </view>
 
       <button
@@ -115,77 +122,90 @@ async function submit(): Promise<void> {
 </script>
 
 <style lang="scss" scoped>
-.page {
-  padding: 0 $hui-gap-page-x $hui-spacing-xl;
-}
+.login {
+  min-height: 100vh;
+  padding-bottom: calc($hui-spacing-xl + env(safe-area-inset-bottom));
+  background: $hui-bg-color-page;
 
-.brand {
-  display: flex;
-  flex-direction: column;
-  padding: $hui-spacing-xxl 0 $hui-spacing-lg;
+  /* 大封面占屏约三分之一，文案贴底，表单卡片上提压住封面下沿 */
+  &__cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 360rpx;
+    padding-top: $hui-spacing-xxl;
+    padding-bottom: 96rpx;
+  }
 
-  &__name {
-    font-size: $hui-font-size-title;
+  &__brand {
+    font-size: 64rpx;
     font-weight: $hui-font-weight-semibold;
-    line-height: $hui-line-height-tight;
-    color: $hui-text-color;
+    line-height: 80rpx;
+    letter-spacing: 2rpx;
+    color: $hui-text-color-inverse;
   }
 
   &__slogan {
-    margin-top: $hui-spacing-xs;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color-secondary;
+    margin-top: $hui-spacing-sm;
   }
-}
 
-.form {
-  padding: $hui-spacing-sm $hui-spacing-md $hui-spacing-md;
-  background-color: $hui-bg-color;
-  border: $hui-hairline;
-  border-radius: $hui-radius-lg;
+  &__sheet {
+    margin-top: -64rpx;
+    padding: $hui-spacing-md;
+  }
 }
 
 .field {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  min-height: $hui-tap-height;
-  padding: $hui-spacing-sm 0;
-  border-bottom: 2rpx solid $hui-border-color;
+  margin-bottom: $hui-spacing-base;
 
-  &--active {
-    border-bottom-color: $hui-color-primary;
+  /* 常驻标签：placeholder 只作示例，输入后仍能认出字段含义 */
+  &__label {
+    display: block;
+    margin-bottom: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    line-height: 40rpx;
+    color: $hui-text-color-secondary;
+  }
 
-    .field__label {
-      color: $hui-color-primary-text;
+  /* 浅底圆角盒 + 前置图标；聚焦时内描边转主色，不改盒尺寸 */
+  &__box {
+    display: flex;
+    align-items: center;
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    background: $hui-fill;
+    border: 2rpx solid transparent;
+    border-radius: $hui-radius-btn;
+
+    &--active {
+      border-color: $hui-color-primary;
     }
   }
 
-  &__label {
-    width: 160rpx;
-    font-size: $hui-font-size-base;
-    font-weight: $hui-font-weight-medium;
-    color: $hui-text-color;
+  &__icon {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-sm;
   }
 
   &__input {
     flex: 1;
+    min-width: 0;
     height: $hui-tap-height;
-    font-size: $hui-font-size-base;
+    font-size: $hui-font-size-md;
     color: $hui-text-color;
   }
 }
 
 .submit {
   margin-top: $hui-spacing-lg;
-  height: $hui-tap-height;
-  line-height: $hui-tap-height;
+  height: 96rpx;
+  line-height: 96rpx;
   font-size: $hui-font-size-md;
-  font-weight: $hui-font-weight-medium;
+  font-weight: $hui-font-weight-semibold;
   letter-spacing: 4rpx;
   color: $hui-text-color-inverse;
   background-color: $hui-color-primary;
-  border-radius: $hui-radius-pill;
+  border-radius: $hui-radius-btn;
 
   &::after {
     border: none;

@@ -121,9 +121,9 @@
           <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
           <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggle('like')" />
           <state-icon name="collect" :active="post.favorited" :count="post.favoriteCount" @tap="toggle('favorite')" />
-          <view v-if="post.favorited" class="folder-tag" hover-class="hui-press" @tap="folderOpen = true">
+          <view v-if="post.favorited" class="hui-folder-tag" hover-class="hui-press" @tap="folderOpen = true">
             <view class="hui-icon is-sm hui-icon--folder" />
-            <text class="folder-tag__text">归入夹</text>
+            <text class="hui-folder-tag__text">归入夹</text>
           </view>
           <view class="hui-action-more" hover-class="hui-press" @tap="openReport">
             <view class="hui-glyph icon-gengduo" />

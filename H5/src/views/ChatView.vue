@@ -9,6 +9,7 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useChatHub } from '@/composables/useChatHub';
 import type { ChatRoomDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
+import { formatTime } from '@/utils/format';
 import { byIndexName, indexKey } from '@/utils/pinyin';
 import { messagePreview } from '@/utils/chat';
 import { buildCreateRoomInput, isRoomNameValid } from '@/utils/chatRoom';
@@ -206,11 +207,10 @@ function onVisibilityChange() {
 
 <template>
   <div class="chat-page">
-    <van-nav-bar title="消息" fixed placeholder>
-      <template #right>
-        <van-icon name="friends-o" size="20" @click="groupPopup = true" />
-      </template>
-    </van-nav-bar>
+    <header class="page-head chat-head">
+      <h1 class="page-title">消息</h1>
+      <button type="button" class="chat-create" @click="groupPopup = true">建群</button>
+    </header>
 
     <van-tabs v-model:active="activeTab" shrink>
       <van-tab title="会话" />
@@ -218,9 +218,9 @@ function onVisibilityChange() {
       <van-tab title="聊天室" />
     </van-tabs>
 
-    <div v-if="activeTab === 2" class="room-create-bar">
-      <span class="room-create-tip">发现公开聊天室，或自己创建一个</span>
-      <van-button size="small" type="primary" plain @click="roomPopup = true">创建聊天室</van-button>
+    <div v-if="activeTab === 2" class="room-bar">
+      <span class="room-bar-tip">发现公开聊天室，或自己创建一个</span>
+      <van-button size="small" plain @click="roomPopup = true">创建聊天室</van-button>
     </div>
 
     <StateBlock
@@ -230,28 +230,37 @@ function onVisibilityChange() {
       :empty-text="activeTab === 0 ? '还没有会话' : activeTab === 1 ? '还没有联系人' : '暂无公开聊天室'"
       @retry="load"
     >
-      <div v-if="activeTab === 0" class="chat-list">
+      <div v-if="activeTab === 0" class="row-list chat-rows">
         <button
           v-for="session in sessions"
           :key="session.id"
           type="button"
-          class="chat-row"
+          class="row"
           @click="router.push({ name: 'chat-detail', params: { sessionId: session.id } })"
         >
-          <van-image v-if="session.avatar" round width="44" height="44" :src="session.avatar" />
-          <span v-else class="chat-avatar">{{ sessionName(session).slice(0, 1) }}</span>
-          <span class="chat-main">
-            <span class="chat-name">{{ sessionName(session) }}</span>
-            <span class="chat-preview">{{ messagePreview(session.lastMessage) || '暂无消息' }}</span>
-          </span>
-          <span class="chat-side">
+          <van-image
+            v-if="session.avatar"
+            class="row__avatar"
+            round
+            width="40"
+            height="40"
+            fit="cover"
+            :src="session.avatar"
+          />
+          <span v-else class="row__avatar avatar-fb">{{ sessionName(session).slice(0, 1) }}</span>
+          <div class="row__main">
+            <p class="row__title">{{ sessionName(session) }}</p>
+            <p class="row__desc">{{ messagePreview(session.lastMessage) || '暂无消息' }}</p>
+          </div>
+          <div class="row__aside">
+            <span v-if="session.lastMessage" class="num">{{ formatTime(session.lastMessage.createdAt) }}</span>
             <van-badge v-if="session.unreadCount" :content="session.unreadCount" max="99" />
             <span v-if="session.isTop || session.isMuted" class="chat-marks">
               <span v-if="session.isTop" class="chip chat-mark">置顶</span>
               <span v-if="session.isMuted" class="chip chat-mark">免打扰</span>
             </span>
-            <span v-if="session.type !== 'private'" class="chat-count">{{ session.onlineCount }}/{{ session.memberCount }}</span>
-          </span>
+            <span v-if="session.type !== 'private'" class="chat-count">{{ session.onlineCount }}/{{ session.memberCount }} 在线</span>
+          </div>
         </button>
       </div>
 
@@ -263,58 +272,69 @@ function onVisibilityChange() {
               v-for="friend in group"
               :key="friend.userId"
               type="button"
-              class="contact-row"
+              class="row"
               :disabled="busy"
               @click="openPrivate(friend)"
             >
-              <van-image v-if="friend.avatar" round width="36" height="36" fit="cover" :src="friend.avatar" />
-              <span v-else class="contact-avatar">{{ friendName(friend).slice(0, 1) }}</span>
-              <span class="chat-main">
-                <span class="contact-name">{{ friendName(friend) }}</span>
-                <span class="chat-preview">@{{ friend.account }}</span>
-              </span>
-              <van-icon name="chat-o" class="contact-icon" />
+              <van-image
+                v-if="friend.avatar"
+                class="row__avatar"
+                round
+                width="40"
+                height="40"
+                fit="cover"
+                :src="friend.avatar"
+              />
+              <span v-else class="row__avatar avatar-fb">{{ friendName(friend).slice(0, 1) }}</span>
+              <div class="row__main">
+                <p class="row__title">{{ friendName(friend) }}</p>
+                <p class="row__desc">@{{ friend.account }}</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
             </button>
           </div>
         </van-index-bar>
       </div>
 
-      <div v-else class="chat-list">
+      <div v-else class="row-list chat-rows">
         <button
           v-for="room in rooms"
           :key="room.id"
           type="button"
-          class="chat-row"
+          class="row"
           :disabled="busy"
           @click="enterRoom(room)"
         >
-          <van-image v-if="room.avatar" round width="44" height="44" :src="room.avatar" />
-          <span v-else class="chat-avatar">{{ room.name.slice(0, 1) }}</span>
-          <span class="chat-main">
-            <span class="chat-name">{{ room.name }}</span>
-            <span class="chat-preview">{{ room.description || '公开聊天室' }}</span>
-          </span>
-          <span class="chat-count">{{ room.onlineCount }}/{{ room.memberCount }}</span>
+          <van-image
+            v-if="room.avatar"
+            class="row__avatar"
+            round
+            width="40"
+            height="40"
+            fit="cover"
+            :src="room.avatar"
+          />
+          <span v-else class="row__avatar avatar-fb">{{ room.name.slice(0, 1) }}</span>
+          <div class="row__main">
+            <p class="row__title">{{ room.name }}</p>
+            <p class="row__desc">{{ room.description || '公开聊天室' }}</p>
+          </div>
+          <div class="row__aside">
+            <span class="chat-count">{{ room.onlineCount }}/{{ room.memberCount }} 在线</span>
+          </div>
         </button>
-        <van-button
-          v-if="rooms.length && !roomFinished"
-          block
-          plain
-          size="small"
-          :loading="roomLoading"
-          class="room-more"
-          @click="loadRooms()"
-        >
-          加载更多
-        </van-button>
+      </div>
+
+      <div v-if="activeTab === 2 && rooms.length && !roomFinished" class="room-more">
+        <van-button block plain :loading="roomLoading" @click="loadRooms()">加载更多</van-button>
       </div>
     </StateBlock>
 
-    <van-popup v-model:show="groupPopup" position="bottom" round :style="{ height: '72%' }">
+    <van-popup v-model:show="groupPopup" position="bottom" round safe-area-inset-bottom :style="{ height: '72%' }">
       <div class="group-panel">
-        <div class="group-head">
+        <div class="panel-head">
           <b>创建群聊</b>
-          <van-button size="small" type="primary" :loading="busy" @click="createGroup">创建</van-button>
+          <van-icon name="cross" class="panel-close" @click="groupPopup = false" />
         </div>
         <van-field v-model="groupName" maxlength="40" label="群名称" placeholder="请输入群聊名称" />
         <div class="group-title">选择联系人</div>
@@ -336,14 +356,17 @@ function onVisibilityChange() {
             </van-cell>
           </van-cell-group>
         </van-checkbox-group>
+        <div class="panel-actions">
+          <van-button block round type="primary" :loading="busy" @click="createGroup">创建</van-button>
+        </div>
       </div>
     </van-popup>
 
     <van-popup v-model:show="roomPopup" position="bottom" round safe-area-inset-bottom>
       <div class="room-panel">
-        <div class="room-head">
+        <div class="panel-head">
           <b>创建聊天室</b>
-          <van-icon name="cross" @click="roomPopup = false" />
+          <van-icon name="cross" class="panel-close" @click="roomPopup = false" />
         </div>
         <van-field
           v-model="roomName"
@@ -356,7 +379,8 @@ function onVisibilityChange() {
             <van-switch v-model="roomPublic" size="20" />
           </template>
         </van-cell>
-        <div class="room-actions">
+        <div class="panel-actions panel-actions--duo">
+          <van-button block round @click="roomPopup = false">取消</van-button>
           <van-button block round type="primary" :loading="roomCreating" @click="createRoom">创建</van-button>
         </div>
       </div>
@@ -365,88 +389,43 @@ function onVisibilityChange() {
 </template>
 
 <style scoped>
+/* 本页是 tabbar 页：底部必须留出一个 tabbar 高度 + 安全区，最后一行才不会被压住 */
 .chat-page {
   min-height: 100%;
-  padding-bottom: var(--h5-gap-lg);
+  padding-bottom: var(--h5-page-bottom);
   background: var(--h5-bg);
 }
 
-.chat-page :deep(.van-tabs__wrap) {
-  margin-top: var(--h5-gap-xs);
-}
-
-.chat-list {
-  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
-  overflow: hidden;
-  background: var(--h5-card);
-  border-radius: var(--h5-radius-card);
-}
-
-.chat-row {
-  display: flex;
+/* 页头与首页同构：页面标题 + 唯一的高强调主操作，不再用导航栏右侧图标暗示「建群」 */
+.chat-head {
   align-items: center;
-  gap: var(--h5-gap-md);
-  width: 100%;
-  min-height: 64px;
-  padding: 10px var(--h5-gap-md);
+  padding: calc(env(safe-area-inset-top) + var(--h5-gap-lg)) var(--h5-gap-lg) var(--h5-gap-xs);
+}
+
+.chat-create {
+  flex: none;
+  padding: 9px var(--h5-gap-lg);
   border: 0;
-  background: transparent;
-  color: inherit;
+  border-radius: var(--h5-radius-btn);
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
   font: inherit;
-  text-align: left;
-}
-
-.chat-row + .chat-row {
-  border-top: 1px solid var(--h5-hairline);
-}
-
-.chat-row:active {
-  background: var(--h5-fill);
-}
-
-.chat-avatar {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--h5-primary-soft);
-  color: var(--h5-primary);
+  font-size: 14px;
   font-weight: 600;
+  line-height: 20px;
 }
 
-.chat-main {
+.chat-create:active {
+  opacity: 0.88;
+}
+
+/* 会话与聊天室行：统一走全局 .row-list / .row 语汇，卡片 16px、行间 hairline */
+.chat-rows {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+}
+
+.row-list .row__aside {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.chat-name {
-  overflow: hidden;
-  color: var(--h5-text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-preview {
-  overflow: hidden;
-  color: var(--h5-text-tertiary);
-  font-size: 12px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-side {
-  display: flex;
-  flex: none;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--h5-gap-xs);
@@ -457,7 +436,7 @@ function onVisibilityChange() {
   gap: var(--h5-gap-xs);
 }
 
-/* 列表里的状态标记统一走中性描边，避免和未读红点抢注意力 */
+/* 列表里的状态标记统一走中性描边，避免和未读角标抢注意力 */
 .chat-mark {
   padding: 0 5px;
   border: 1px solid var(--h5-border);
@@ -466,23 +445,59 @@ function onVisibilityChange() {
 }
 
 .chat-count {
-  color: var(--h5-text-tertiary);
-  font-size: 12px;
   line-height: 18px;
+  white-space: nowrap;
 }
 
+/* 聊天室页签的说明行做成纯文字引导，高强调只留给页头的「建群」 */
+.room-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--h5-gap-md);
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+}
+
+.room-bar-tip {
+  color: var(--h5-text-tertiary);
+  font-size: 13px;
+}
+
+.room-more {
+  padding: var(--h5-gap-md) var(--h5-gap-lg) 0;
+}
+
+/* ===== 底部面板（创建群聊 / 创建聊天室）===== */
 .group-panel {
   height: 100%;
   padding: var(--h5-gap-lg) 0 var(--h5-gap-xl);
   overflow-y: auto;
 }
 
-.group-head {
+.room-panel {
+  padding: var(--h5-gap-lg) 0 var(--h5-gap-xl);
+}
+
+.panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--h5-gap-lg) var(--h5-gap-md);
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+/* <b> 的 UA 样式固定 700，面板标题与 .section-head 同档，显式压回 600 */
+.panel-head b {
+  font-weight: 600;
+}
+
+.panel-close {
+  padding: var(--h5-gap-xs);
+  margin: calc(var(--h5-gap-xs) * -1);
+  color: var(--h5-text-tertiary);
+  font-size: 18px;
 }
 
 .group-title {
@@ -491,44 +506,17 @@ function onVisibilityChange() {
   font-size: 13px;
 }
 
-.room-more {
-  width: calc(100% - var(--h5-gap-lg) * 2);
-  margin: var(--h5-gap-md) var(--h5-gap-lg);
-}
-
-.room-create-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--h5-gap-md);
-  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
-  padding: var(--h5-gap-sm) var(--h5-gap-md);
-  background: var(--h5-card);
-  border-radius: var(--h5-radius-card);
-}
-
-.room-create-tip {
-  color: var(--h5-text-tertiary);
-  font-size: 13px;
-}
-
-.room-panel {
-  padding: var(--h5-gap-lg) 0 var(--h5-gap-xl);
-}
-
-.room-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--h5-gap-lg) var(--h5-gap-md);
-  font-size: 17px;
-}
-
-.room-actions {
+.panel-actions {
   padding: var(--h5-gap-lg) var(--h5-gap-lg) 0;
 }
 
-/* 通讯录：索引栏贴右侧，分组锚点与通栏行都是白底无分隔线 */
+/* 取消在前、主要操作在后（UI 规范 §8） */
+.panel-actions--duo {
+  display: flex;
+  gap: var(--h5-gap-md);
+}
+
+/* ===== 通讯录：索引栏贴右侧，分组锚点 + 通栏行 ===== */
 .contacts {
   margin-top: var(--h5-gap-md);
   background: var(--h5-card);
@@ -560,55 +548,9 @@ function onVisibilityChange() {
   background: var(--h5-card);
 }
 
-.contact-row {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-md);
-  width: 100%;
-  min-height: 52px;
-  padding: 8px var(--h5-gap-lg);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.contact-row:active {
-  background: var(--h5-fill);
-}
-
-.contacts :deep(.van-image) {
-  flex: none;
-}
-
-.contact-avatar {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--h5-primary-soft);
-  color: var(--h5-primary);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.contact-name {
-  overflow: hidden;
-  color: var(--h5-text);
-  font-size: 16px;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.contact-icon {
-  flex: none;
-  margin-left: auto;
-  color: var(--van-gray-7);
-  font-size: 18px;
+/* 通栏行不吃卡片内缩进，左右仍按页面 16px 安全间距对齐 */
+.contacts .row {
+  padding-right: var(--h5-gap-lg);
+  padding-left: var(--h5-gap-lg);
 }
 </style>

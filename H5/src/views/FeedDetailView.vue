@@ -5,6 +5,7 @@ import { showConfirmDialog, showToast } from 'vant';
 
 import * as spaceApi from '@/api/modules/space';
 import AuthorLine from '@/components/AuthorLine.vue';
+import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -30,6 +31,7 @@ const draft = ref('');
 const submitting = ref(false);
 const liking = ref(false);
 const favoriting = ref(false);
+const folderPickerOpen = ref(false);
 
 const isMine = ref(false);
 
@@ -146,6 +148,13 @@ async function toggleFavorite() {
   } finally {
     favoriting.value = false;
   }
+}
+
+function openFolderPicker() {
+  if (!requireLogin()) {
+    return;
+  }
+  folderPickerOpen.value = true;
 }
 
 async function removePost() {
@@ -284,10 +293,19 @@ async function removeComment(comment: SpaceCommentDto) {
       >
         <van-icon :name="post.favorited ? 'star' : 'star-o'" size="20" />
       </button>
+      <button class="detail-like" type="button" aria-label="归入收藏夹" @click="openFolderPicker">
+        <van-icon name="records-o" size="20" />
+      </button>
       <van-button class="detail-send" round type="primary" :loading="submitting" @click="submitComment">
         发送
       </van-button>
     </div>
+
+    <FavoriteFolderPickerPopup
+      v-model:show="folderPickerOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.space"
+      :content-id="postId"
+    />
   </div>
 </template>
 

@@ -1,5 +1,6 @@
 import http from '@/api/http';
 import { buildMessageQuery, type ChatMessageFilter } from '@/utils/chatQuote';
+import type { CreateRoomPayload } from '@/utils/chatRoom';
 
 import type { PageResult } from '@/types/api';
 import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto, ChatSessionSettings } from '@/types/chat';

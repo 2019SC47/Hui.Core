@@ -155,7 +155,8 @@ const hasCover = computed(() => props.item.available && Boolean(props.item.cover
 .activity-cover {
   width: 84px;
   height: 63px;
-  border-radius: var(--h5-radius-card);
+  /* 小缩略图跟按钮同一档圆角，16px 的卡片档用在这种 84px 块上会把圆角吃进画面 */
+  border-radius: var(--h5-radius-btn);
   background: var(--h5-fill);
 }
 

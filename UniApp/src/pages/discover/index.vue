@@ -1,56 +1,84 @@
 <template>
   <view class="discover">
-    <view class="notice">
-      <view class="hui-icon is-xs notice__icon hui-icon--hot" />
-      <text class="notice__text">推荐按你的关注与最近浏览排序，点「不感兴趣」后这类内容不再出现。</text>
-    </view>
-
-    <view class="entry" hover-class="hui-press" @tap="goBlogList">
-      <view class="hui-icon is-sm entry__icon hui-icon--doc" />
-      <text class="entry__text">博客列表</text>
-      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
-    </view>
-
-    <view v-if="!auth.isLogin" class="entry" hover-class="hui-press" @tap="goLogin">
-      <view class="hui-icon is-sm entry__icon hui-icon--user" />
-      <text class="entry__text">登录后可屏蔽不感兴趣内容，推荐更贴合你的兴趣</text>
-      <view class="hui-icon is-sm entry__arrow hui-icon--chevron-right" />
-    </view>
-
-    <state-block :state="state" :error-text="errorText" @retry="reload">
-      <view class="discover__list">
-        <view
-          v-for="item in items"
-          :id="`rec-${item.contentType}-${item.contentId}`"
-          :key="`${item.contentType}:${item.contentId}`"
-          @tap="trackClick(item)"
-        >
-          <content-card
-            :content-type="item.contentType"
-            :content-id="item.contentId"
-            :title="item.title"
-            :summary="item.summary"
-            :cover="item.cover"
-            :author-id="item.authorId"
-            :author-name="item.authorName"
-            :tag-text="item.reason"
-            :time-text="timeAgo(item.publishedAt)"
-            available
-            actionable
-            action-text="不感兴趣"
-            :acting="hidingId === hideKey(item)"
-            @action="hide(item)"
-          />
+    <view class="hui-cover discover__cover">
+      <view class="hui-cover__row">
+        <text class="hui-cover__title">首页</text>
+        <view class="discover__cover-side">
+          <text v-if="loadedCount" class="discover__cover-count">{{ loadedCount }} 条推荐</text>
+          <view class="discover__bell" hover-class="hui-press-dark" @tap="openNotifications">
+            <view class="hui-icon is-sm hui-icon--bell is-inverse" />
+            <view v-if="unreadDot" class="discover__bell-dot" />
+          </view>
         </view>
-        <view v-if="loadingMore" class="discover__hint">加载中…</view>
-        <view v-else-if="finished && items.length" class="discover__hint">没有更多推荐了，稍后再来看看</view>
       </view>
-    </state-block>
+    </view>
+
+    <view class="discover__body">
+      <view class="hui-tile-grid discover__tiles">
+        <view
+          v-for="entry in entries"
+          :key="entry.key"
+          class="hui-tile"
+          hover-class="hui-press"
+          @tap="goEntry(entry)"
+        >
+          <view class="hui-magnet">
+            <view :class="['hui-icon', `hui-icon--primary-${entry.icon}`]" />
+          </view>
+          <text class="hui-tile__label">{{ entry.label }}</text>
+        </view>
+      </view>
+
+      <view class="notice">
+        <view class="hui-icon is-xs notice__icon hui-icon--hot" />
+        <text class="notice__text">推荐按你的关注与最近浏览排序，点「不感兴趣」后这类内容不再出现。</text>
+      </view>
+
+      <view v-if="!auth.isLogin" class="notice notice--link" hover-class="hui-press" @tap="goLogin">
+        <view class="hui-icon is-xs notice__icon hui-icon--user" />
+        <text class="notice__text">登录后可屏蔽不感兴趣内容，推荐更贴合你的兴趣。</text>
+      </view>
+
+      <view class="section-head">
+        <text class="section-head__title">推荐动态</text>
+        <text v-if="loadedCount" class="section-head__count">{{ loadedCount }} 条</text>
+      </view>
+
+      <state-block :state="state" :error-text="errorText" @retry="reload">
+        <view class="discover__list">
+          <view
+            v-for="item in items"
+            :id="`rec-${item.contentType}-${item.contentId}`"
+            :key="`${item.contentType}:${item.contentId}`"
+            @tap="trackClick(item)"
+          >
+            <content-card
+              :content-type="item.contentType"
+              :content-id="item.contentId"
+              :title="item.title"
+              :summary="item.summary"
+              :cover="item.cover"
+              :author-id="item.authorId"
+              :author-name="item.authorName"
+              :tag-text="item.reason"
+              :time-text="timeAgo(item.publishedAt)"
+              available
+              actionable
+              action-text="不感兴趣"
+              :acting="hidingId === hideKey(item)"
+              @action="hide(item)"
+            />
+          </view>
+          <view v-if="loadingMore" class="discover__hint">加载中…</view>
+          <view v-else-if="finished && items.length" class="discover__hint">没有更多推荐了，稍后再来看看</view>
+        </view>
+      </state-block>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, nextTick, ref, watch } from 'vue';
+import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue';
 import { onHide, onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app';
 import {
   hideItem,
@@ -61,10 +89,12 @@ import {
 } from '@/api/recommend';
 import { flushRecommendEvents, trackRecommendEvent } from '@/composables/use-recommend-events';
 import { useCursorList } from '@/composables/use-cursor-list';
+import { useNotificationBadge } from '@/composables/use-notification-badge';
+import { HOME_ENTRIES, type HomeEntry } from '@/utils/home-entries';
 import { useAuthStore } from '@/stores/auth';
 import { useUsersStore } from '@/stores/users';
 import { requireLogin } from '@/utils/auth-guard';
-import { LOGIN_PAGE, navigateTo } from '@/utils/navigate';
+import { LOGIN_PAGE, navigateTo, switchTab } from '@/utils/navigate';
 import { timeAgo } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
 
@@ -153,9 +183,30 @@ function trackClick(item: RecommendItem): void {
   });
 }
 
-/** 博客已退出 tabBar，只能用 navigateTo；switchTab 会拒绝非 tab 页。 */
-function goBlogList(): void {
-  navigateTo('/pages/blog/index');
+/** 首页宫格入口：只列 pages.json 里真实存在的页面，tab 页用 switchTab，其余 navigateTo。 */
+const entries = HOME_ENTRIES;
+const { unreadCount, refreshBadge } = useNotificationBadge();
+
+/** 推荐流是游标分页、没有 totalCount，页面能确定知道的只有已加载条数。 */
+const loadedCount = computed(() => items.value.length);
+const unreadDot = computed(() => Boolean(unreadCount.value));
+
+function goEntry(entry: HomeEntry): void {
+  if (entry.tab) {
+    switchTab(entry.path);
+    return;
+  }
+
+  navigateTo(entry.path);
+}
+
+/** 首页匿名可浏览：未登录点铃铛先引导登录，而不是进通知页再被路由弹回。 */
+function openNotifications(): void {
+  if (!requireLogin()) {
+    return;
+  }
+
+  navigateTo('/pages/notification/index');
 }
 
 function goLogin(): void {
@@ -223,6 +274,8 @@ onShow(() => {
   if (auth.isLogin !== loadedWhileLogin) {
     void reload();
   }
+
+  void refreshBadge();
 });
 
 onPullDownRefresh(async () => {
@@ -250,12 +303,59 @@ onUnload(() => {
 
 <style lang="scss" scoped>
 .discover {
-  padding: $hui-gap-page-x 0;
   min-height: 100vh;
+  padding-bottom: $hui-spacing-md;
   background: $hui-bg-color-page;
 
-  &__list {
+  /* 封面带下沿留白交给宫格上提压住，正文自身不再压盖 */
+  &__cover {
+    padding-top: $hui-spacing-md;
+  }
+
+  &__cover-side {
+    display: flex;
+    align-items: center;
+  }
+
+  &__cover-count {
+    margin-right: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  &__bell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: $hui-tap-height;
+    min-height: 64rpx;
+  }
+
+  &__bell-dot {
+    position: absolute;
+    top: 12rpx;
+    right: 14rpx;
+    width: 14rpx;
+    height: 14rpx;
+    background: $hui-text-color-inverse;
+    border-radius: 50%;
+  }
+
+  &__body {
     padding: 0 $hui-gap-page-x;
+  }
+
+  /* 宫格卡片上提压住封面下沿，成为首个内容面板 */
+  &__tiles {
+    position: relative;
+    z-index: 1;
+    margin-top: -48rpx;
+    margin-bottom: $hui-spacing-base;
+  }
+
+  &__list {
+    padding: 0;
   }
 
   &__hint {
@@ -269,7 +369,7 @@ onUnload(() => {
 .notice {
   display: flex;
   align-items: center;
-  margin: 0 $hui-gap-page-x $hui-spacing-base;
+  margin-bottom: $hui-spacing-base;
   padding: $hui-spacing-sm $hui-spacing-base;
   background: $hui-color-primary-light;
   border-radius: $hui-radius-base;
@@ -281,37 +381,28 @@ onUnload(() => {
 
   &__text {
     flex: 1;
+    min-width: 0;
     font-size: $hui-font-size-xs;
     line-height: $hui-line-height-base;
     color: $hui-color-primary-text;
   }
 }
 
-.entry {
+.section-head {
   display: flex;
-  align-items: center;
-  min-height: $hui-tap-height;
-  margin: 0 $hui-gap-page-x $hui-spacing-sm;
-  padding: $hui-spacing-sm $hui-spacing-base;
-  background: $hui-bg-color;
-  border-radius: $hui-radius-lg;
-  box-shadow: $hui-shadow-card;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: $hui-spacing-base 0 $hui-spacing-sm;
 
-  &__icon {
-    flex-shrink: 0;
-    margin-right: $hui-spacing-sm;
-  }
-
-  &__text {
-    flex: 1;
-    min-width: 0;
-    font-size: $hui-font-size-base;
+  &__title {
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    line-height: 48rpx;
     color: $hui-text-color;
   }
 
-  &__arrow {
-    flex-shrink: 0;
-    margin-left: $hui-spacing-xs;
+  &__count {
+    font-size: $hui-font-size-xs;
     color: $hui-text-color-placeholder;
   }
 }

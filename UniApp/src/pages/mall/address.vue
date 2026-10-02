@@ -46,6 +46,16 @@
       <view class="sheet" @tap.stop>
         <text class="sheet__title">{{ editingId ? '编辑地址' : '新增地址' }}</text>
 
+        <!-- 两套填写方式只在显示上切换，已选区划和已输入文本都留在内存里，保存时按当前方式取用 -->
+        <view class="mode-tabs">
+          <view class="mode-tabs__tab" :class="{ 'is-on': mode === 'region' }" hover-class="hui-press" @tap="mode = 'region'">
+            <text class="mode-tabs__label">选择地区</text>
+          </view>
+          <view class="mode-tabs__tab" :class="{ 'is-on': mode === 'manual' }" hover-class="hui-press" @tap="mode = 'manual'">
+            <text class="mode-tabs__label">手动填写</text>
+          </view>
+        </view>
+
         <view class="field hui-row-line">
           <text class="field__label">收货人</text>
           <input
@@ -69,108 +79,157 @@
           />
         </view>
 
-        <!-- 行政区划：国家 + 省 / 市 / 区县逐级级联，数据全部来自服务端字典 -->
+        <!-- 地区有两种填法。服务端 ResolveAddressAsync 允许区划 id 全空并直接按文本存名，
+             而 mall_region 目前没有种子数据，只留级联会让用户在字典为空时存不下任何地址。 -->
         <text class="section-caption">所在地区</text>
 
-        <view v-if="countryStatus === 'loading'" class="hint">
-          <text class="hint__text">加载国家列表中…</text>
-        </view>
-        <view v-else-if="countryStatus === 'error'" class="hint hint--error">
-          <text class="hint__text">{{ countryError }}</text>
-          <text class="hint__action" hover-class="hui-press" @tap="loadCountries">重新加载</text>
-        </view>
-        <view v-else-if="countryStatus === 'empty'" class="hint">
-          <text class="hint__text">服务端暂未配置可选国家，暂时无法新增或修改地址。</text>
-        </view>
+        <template v-if="mode === 'region'">
+          <view v-if="countryStatus === 'loading'" class="hint">
+            <text class="hint__text">加载国家列表中…</text>
+          </view>
+          <view v-else-if="countryStatus === 'error'" class="hint hint--error">
+            <text class="hint__text">{{ countryError }}</text>
+            <text class="hint__action" hover-class="hui-press" @tap="loadCountries">重新加载</text>
+          </view>
+          <view v-else-if="countryStatus === 'empty'" class="hint">
+            <text class="hint__text">服务端暂未配置可选国家，可切到「手动填写」直接输入省、市。</text>
+          </view>
+
+          <template v-else>
+            <picker
+              class="field hui-row-line"
+              mode="selector"
+              :range="countryOptions"
+              range-key="name"
+              :value="countryIndex"
+              @change="onCountryChange"
+            >
+              <view class="picker-field">
+                <text class="field__label">国家 / 地区</text>
+                <text class="picker-field__value" :class="{ 'field__ph': !selectedCountryName }">
+                  {{ selectedCountryName || '请选择国家 / 地区' }}
+                </text>
+                <view class="hui-icon is-sm hui-icon--chevron-down" />
+              </view>
+            </picker>
+
+            <template v-if="form.countryId">
+              <view class="picker-field-wrap">
+                <picker
+                  class="field hui-row-line"
+                  mode="selector"
+                  :range="cascade.provinceLayer.options"
+                  range-key="name"
+                  :value="indexInLayer(cascade.provinceLayer.options, cascade.province.id)"
+                  :disabled="cascade.provinceLayer.loading || !cascade.provinceLayer.options.length"
+                  @change="onProvinceChange"
+                >
+                  <view class="picker-field">
+                    <text class="field__label">省 / 市</text>
+                    <text class="picker-field__value" :class="{ 'field__ph': !cascade.province.name }">
+                      {{ layerValueText(cascade.provinceLayer, cascade.province.name, '请选择省 / 直辖市') }}
+                    </text>
+                    <view class="hui-icon is-sm hui-icon--chevron-down" />
+                  </view>
+                </picker>
+                <text v-if="cascade.provinceLayer.error" class="inline-error" @tap="reloadCascadeLayer('province')">
+                  {{ cascade.provinceLayer.error }}，点击重试
+                </text>
+                <text v-else-if="layerHasNoOptions(cascade.provinceLayer)" class="level-tip">
+                  该上级暂无可选区划，可切到「手动填写」直接输入。
+                </text>
+              </view>
+
+              <view v-if="form.provinceRegionId" class="picker-field-wrap">
+                <picker
+                  class="field hui-row-line"
+                  mode="selector"
+                  :range="cascade.cityLayer.options"
+                  range-key="name"
+                  :value="indexInLayer(cascade.cityLayer.options, cascade.city.id)"
+                  :disabled="cascade.cityLayer.loading || !cascade.cityLayer.options.length"
+                  @change="onCityChange"
+                >
+                  <view class="picker-field">
+                    <text class="field__label">城市</text>
+                    <text class="picker-field__value" :class="{ 'field__ph': !cascade.city.name }">
+                      {{ layerValueText(cascade.cityLayer, cascade.city.name, '请选择城市') }}
+                    </text>
+                    <view class="hui-icon is-sm hui-icon--chevron-down" />
+                  </view>
+                </picker>
+                <text v-if="cascade.cityLayer.error" class="inline-error" @tap="reloadCascadeLayer('city')">
+                  {{ cascade.cityLayer.error }}，点击重试
+                </text>
+                <text v-else-if="layerHasNoOptions(cascade.cityLayer)" class="level-tip">
+                  该上级暂无可选区划，可切到「手动填写」直接输入。
+                </text>
+              </view>
+
+              <view v-if="form.cityRegionId" class="picker-field-wrap">
+                <picker
+                  class="field hui-row-line"
+                  mode="selector"
+                  :range="cascade.districtLayer.options"
+                  range-key="name"
+                  :value="indexInLayer(cascade.districtLayer.options, cascade.district.id)"
+                  :disabled="cascade.districtLayer.loading || !cascade.districtLayer.options.length"
+                  @change="onDistrictChange"
+                >
+                  <view class="picker-field">
+                    <text class="field__label">区 / 县</text>
+                    <text class="picker-field__value" :class="{ 'field__ph': !cascade.district.name }">
+                      {{ layerValueText(cascade.districtLayer, cascade.district.name, '请选择区 / 县（选填）') }}
+                    </text>
+                    <view class="hui-icon is-sm hui-icon--chevron-down" />
+                  </view>
+                </picker>
+                <text v-if="cascade.districtLayer.error" class="inline-error" @tap="reloadCascadeLayer('district')">
+                  {{ cascade.districtLayer.error }}，点击重试
+                </text>
+                <text v-else-if="layerHasNoOptions(cascade.districtLayer)" class="level-tip">
+                  该上级暂无可选区划，可切到「手动填写」直接输入。
+                </text>
+              </view>
+            </template>
+          </template>
+        </template>
 
         <template v-else>
-          <picker
-            class="field hui-row-line"
-            mode="selector"
-            :range="countryOptions"
-            range-key="name"
-            :value="countryIndex"
-            @change="onCountryChange"
-          >
-            <view class="picker-field">
-              <text class="field__label">国家 / 地区</text>
-              <text class="picker-field__value" :class="{ 'field__ph': !selectedCountryName }">
-                {{ selectedCountryName || '请选择国家 / 地区' }}
-              </text>
-              <view class="hui-icon is-sm hui-icon--chevron-down" />
-            </view>
-          </picker>
-
-          <template v-if="form.countryId">
-            <view class="picker-field-wrap">
-              <picker
-                class="field hui-row-line"
-                mode="selector"
-                :range="cascade.provinceLayer.options"
-                range-key="name"
-                :value="indexInLayer(cascade.provinceLayer.options, cascade.province.id)"
-                :disabled="cascade.provinceLayer.loading || !cascade.provinceLayer.options.length"
-                @change="onProvinceChange"
-              >
-                <view class="picker-field">
-                  <text class="field__label">省 / 市</text>
-                  <text class="picker-field__value" :class="{ 'field__ph': !cascade.province.name }">
-                    {{ layerValueText(cascade.provinceLayer, cascade.province.name, '请选择省 / 直辖市') }}
-                  </text>
-                  <view class="hui-icon is-sm hui-icon--chevron-down" />
-                </view>
-              </picker>
-              <text v-if="cascade.provinceLayer.error" class="inline-error" @tap="reloadCascadeLayer('province')">
-                {{ cascade.provinceLayer.error }}，点击重试
-              </text>
-            </view>
-
-            <view v-if="form.provinceRegionId" class="picker-field-wrap">
-              <picker
-                class="field hui-row-line"
-                mode="selector"
-                :range="cascade.cityLayer.options"
-                range-key="name"
-                :value="indexInLayer(cascade.cityLayer.options, cascade.city.id)"
-                :disabled="cascade.cityLayer.loading || !cascade.cityLayer.options.length"
-                @change="onCityChange"
-              >
-                <view class="picker-field">
-                  <text class="field__label">城市</text>
-                  <text class="picker-field__value" :class="{ 'field__ph': !cascade.city.name }">
-                    {{ layerValueText(cascade.cityLayer, cascade.city.name, '请选择城市') }}
-                  </text>
-                  <view class="hui-icon is-sm hui-icon--chevron-down" />
-                </view>
-              </picker>
-              <text v-if="cascade.cityLayer.error" class="inline-error" @tap="reloadCascadeLayer('city')">
-                {{ cascade.cityLayer.error }}，点击重试
-              </text>
-            </view>
-
-            <view v-if="form.cityRegionId" class="picker-field-wrap">
-              <picker
-                class="field hui-row-line"
-                mode="selector"
-                :range="cascade.districtLayer.options"
-                range-key="name"
-                :value="indexInLayer(cascade.districtLayer.options, cascade.district.id)"
-                :disabled="cascade.districtLayer.loading || !cascade.districtLayer.options.length"
-                @change="onDistrictChange"
-              >
-                <view class="picker-field">
-                  <text class="field__label">区 / 县</text>
-                  <text class="picker-field__value" :class="{ 'field__ph': !cascade.district.name }">
-                    {{ layerValueText(cascade.districtLayer, cascade.district.name, '请选择区 / 县（选填）') }}
-                  </text>
-                  <view class="hui-icon is-sm hui-icon--chevron-down" />
-                </view>
-              </picker>
-              <text v-if="cascade.districtLayer.error" class="inline-error" @tap="reloadCascadeLayer('district')">
-                {{ cascade.districtLayer.error }}，点击重试
-              </text>
-            </view>
-          </template>
+          <text class="manual-tip">手动填写不校验行政区划，名称以你填写的文本为准。</text>
+          <view class="field hui-row-line">
+            <text class="field__label">省 / 直辖市</text>
+            <input
+              v-model="form.province"
+              class="field__input"
+              type="text"
+              :maxlength="FIELD_LIMIT.regionText"
+              placeholder="如 广东省"
+              placeholder-class="field__ph"
+            />
+          </view>
+          <view class="field hui-row-line">
+            <text class="field__label">城市</text>
+            <input
+              v-model="form.city"
+              class="field__input"
+              type="text"
+              :maxlength="FIELD_LIMIT.regionText"
+              placeholder="如 深圳市"
+              placeholder-class="field__ph"
+            />
+          </view>
+          <view class="field hui-row-line">
+            <text class="field__label">区 / 县</text>
+            <input
+              v-model="form.district"
+              class="field__input"
+              type="text"
+              :maxlength="FIELD_LIMIT.regionText"
+              placeholder="选填，如 南山区"
+              placeholder-class="field__ph"
+            />
+          </view>
         </template>
 
         <view class="field hui-row-line">
@@ -212,7 +271,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app';
 import {
   deleteAddress,
@@ -223,7 +282,14 @@ import {
   type MallAddress,
   type MallCountry,
 } from '@/api/mall';
-import { RegionCascade, classifyCountryLoad, type CascadeLayer, type CountryLoadStatus } from '@/utils/region-cascade';
+import {
+  RegionCascade,
+  classifyCountryLoad,
+  hasRegionSelection,
+  manualRegionPayload,
+  type CascadeLayer,
+  type CountryLoadStatus,
+} from '@/utils/region-cascade';
 import { navigateBack } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import type { ListState } from '@/composables/use-paged-list';
@@ -237,6 +303,7 @@ const FIELD_LIMIT = {
   phone: 30,
   detail: 300,
   postalCode: 20,
+  regionText: 100,
 } as const;
 
 const addresses = ref<MallAddress[]>([]);
@@ -247,6 +314,9 @@ const selectMode = ref(false);
 const formVisible = ref(false);
 const saving = ref(false);
 const editingId = ref('');
+
+/** region 走字典级联提交 id + 名称；manual 只提交自由文本，字典没数据时用户仍能存地址。 */
+const mode = ref<'region' | 'manual'>('region');
 
 /** 级联只放区划数据；收货人 / 电话 / 文本细节仍走本地表单。 */
 const cascade = reactive(new RegionCascade((query) => listRegions(query)));
@@ -260,12 +330,18 @@ const form = reactive({
   detail: '',
   postalCode: '',
   isDefault: false,
+  // 手动填写的自由文本，与服务端 Province / City / District 一一对应
+  province: '',
+  city: '',
+  district: '',
 });
 
 const countryOptions = ref<MallCountry[]>([]);
 const countryStatus = ref<CountryLoadStatus>('loading');
 const countryError = ref('加载失败');
 let countriesLoaded = false;
+/** countryStatus 的初始值就是 loading，但它不代表真有请求在途；是否发过第一次请求只能自己记，否则国家字典永远不会开始加载。 */
+let countriesRequested = false;
 
 const fullCountryOptions = computed(() => countryOptions.value);
 const countryIndex = computed(() => {
@@ -308,6 +384,11 @@ function layerValueText(layer: CascadeLayer, selectedName: string, placeholder: 
   return placeholder;
 }
 
+/** 拉完确实没有下级（不是加载中、不是失败）：这时才提示可以改用手写，不把失败说成没有数据。 */
+function layerHasNoOptions(layer: CascadeLayer): boolean {
+  return !layer.loading && !layer.error && layer.loaded && !layer.options.length;
+}
+
 async function loadList(): Promise<void> {
   state.value = 'loading';
   try {
@@ -322,6 +403,7 @@ async function loadList(): Promise<void> {
 async function loadCountries(): Promise<void> {
   countryStatus.value = 'loading';
   countryError.value = '加载失败';
+  countriesRequested = true;
   try {
     const rows = await listCountries();
     const classified = classifyCountryLoad(null, rows);
@@ -350,18 +432,42 @@ async function openForm(addr: MallAddress | null): Promise<void> {
   form.detail = addr?.detail ?? '';
   form.postalCode = addr?.postalCode ?? '';
   form.isDefault = addr?.isDefault ?? addresses.value.length === 0;
+  form.province = '';
+  form.city = '';
+  form.district = '';
   formVisible.value = true;
 
-  if (!countriesLoaded && countryStatus.value !== 'loading') {
+  // 只有文本、没有任何区划 id 的历史地址进手动模式并回填原名：
+  // 走级联会退化成「未选国家」，用户会以为已存的省市凭空消失了。
+  if (addr && !hasRegionSelection(addr)) {
+    mode.value = 'manual';
+    form.province = addr.province ?? '';
+    form.city = addr.city ?? '';
+    form.district = addr.district ?? '';
+    await resetCascadeFor(null);
+
+    return;
+  }
+
+  mode.value = 'region';
+  if (!countriesLoaded && !countriesRequested) {
     await loadCountries();
   }
 
   await resetCascadeFor(addr);
 }
 
+/** 手动模式不拉国家字典；切回级联时补一次加载，否则区域分支会一直停在「加载国家列表中…」。 */
+watch(mode, (next) => {
+  if (next === 'region' && !countriesLoaded && !countriesRequested) {
+    void loadCountries();
+  }
+});
+
 /**
- * 重置级联到目标地址：新地址清空；编辑有区划 id 的按 id 逐层懒加载回显，
- * 老数据没有区划 id 时留在「未选国家」态，要求用户重新选择，不拿文本硬塞进级联。
+ * 重置级联到目标地址：新地址清空；编辑有区划 id 的按 id 逐层懒加载回显。
+ * 纯文本的历史地址已由 openForm 切到手动模式，这里只剩有区划 id 却没有国家的异常数据，
+ * 仍留在未选态要求用户重选，不拿文本硬塞进级联。
  */
 async function resetCascadeFor(addr: MallAddress | null): Promise<void> {
   form.countryId = '';
@@ -474,12 +580,20 @@ async function save(): Promise<void> {
     return;
   }
 
-  if (!form.countryId || !cascade.province.id || !cascade.city.id) {
+  if (mode.value === 'manual') {
+    if (!form.province.trim() || !form.city.trim()) {
+      showToast('请填写省和市');
+      return;
+    }
+  } else if (!form.countryId || !cascade.province.id || !cascade.city.id) {
     showToast('请选择国家 / 地区和省、市');
     return;
   }
 
-  const payload = cascade.toPayload();
+  const payload =
+    mode.value === 'manual'
+      ? manualRegionPayload({ province: form.province, city: form.city, district: form.district })
+      : cascade.toPayload();
   saving.value = true;
   try {
     await saveAddress({
@@ -718,6 +832,42 @@ onPullDownRefresh(async () => {
   color: $hui-text-color-secondary;
 }
 
+/* 方式切换沿用表单里的细线 + 品牌浅底口径，不引入第二套控件形状 */
+.mode-tabs {
+  display: flex;
+  margin-bottom: $hui-spacing-sm;
+
+  &__tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 200rpx;
+    height: $hui-tap-height;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-btn;
+
+    & + & {
+      margin-left: $hui-spacing-sm;
+    }
+
+    &.is-on {
+      background: $hui-color-primary-light;
+      border-color: $hui-color-primary-border;
+
+      .mode-tabs__label {
+        color: $hui-color-primary-text;
+        font-weight: $hui-font-weight-medium;
+      }
+    }
+  }
+
+  &__label {
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+}
+
 .field {
   display: flex;
   align-items: center;
@@ -772,6 +922,25 @@ onPullDownRefresh(async () => {
   font-size: $hui-font-size-xs;
   text-align: right;
   color: $hui-color-danger;
+}
+
+/* 拉完确实没有下级是当前正常状态：直接给出可切换的手写出口，不装作还能继续选 */
+.level-tip {
+  display: block;
+  padding: $hui-spacing-xs $hui-spacing-sm;
+  font-size: $hui-font-size-xs;
+  line-height: $hui-line-height-base;
+  color: $hui-text-color-secondary;
+  background: $hui-fill;
+  border-radius: $hui-radius-sm;
+}
+
+.manual-tip {
+  display: block;
+  padding: $hui-spacing-xs 0;
+  font-size: $hui-font-size-xs;
+  line-height: $hui-line-height-base;
+  color: $hui-text-color-secondary;
 }
 
 .hint {

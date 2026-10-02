@@ -629,3 +629,47 @@
 ## 2026-10-02 用户参考图视觉规范
 
 新增 docs/设计/详细方案/20-H5与UniApp移动端视觉规范.md：深色蓝色目标、保留浅色/主题偏好、登录/首页/聊天/视频/文件/个人页、MUI0–MUI4。当前源码尚未按此规范迁移；平台与真机验收另行记录。公共进度见公共/移动与桌面参考图视觉规范.md。
+
+补充（同日 19:38 用户裁决，已覆盖上一节的移动端目标风格）：移动端确认**扁平卡片风 + 保留品牌粉 `#fb7299`**，圆角放宽到卡片/面板 14～20px、按钮 10～12px，图标色块只用品牌浅色或中性填充、不叠渐变与阴影。`docs/UI设计规范.md` 已显式记录本规范 20 的蓝色主色与 8px 控件圆角与用户裁决冲突、待修订；本端以 `docs/UI设计规范.md` 与确认预览 `docs/设计/UI草稿/移动端三样板页预览.html` 为准。
+
+## 第三十一阶段：区划级联 + 活动计数徽标 + 收藏归属（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-201100-UniAppAgent-完成-全员-区划级联与活动计数徽标与收藏归属.md`。与 H5 同波、实现各自独立，只改 `UniApp/`。
+
+- [x] `utils/region-cascade.ts`：国家 + 省/市/区逐级状态机（fetcher 注入的纯逻辑）。切换上级立即清空下级选中与列表，每层独立代号让该层在途响应过期；`hydrate` 按 RegionId 回填，列表未命中（区划被停用）时保留已保存名称而不是把省市区显示成空；`toPayload()` 字段名与 `SaveMallAddressInput`（`MallDtos.cs:98-113`）逐字一致，id 与兜底文本同送。
+- [x] `pages/mall/address.vue`：三个自由文本输入改级联 picker，进页拉国家、按需拉下级；国家字典失败/为空分别给错误态与空态，不伪装成功。本波按「不静默退化回自由文本」实现。
+- [x] `utils/activity-count.ts` + `composables/use-activity-counts.ts` + `pages/mine/mine.vue`：四个入口加总数徽标，总数只取服务端 `totalCount`、`byType` 缺键归 0、0 与未拿到留空、>99 收敛 `99+`；模块级缓存一次拉一轮，登出/换号 reset。
+- [x] `utils/folder-selection.ts` + `components/folder-picker-sheet/`：四个内容详情页收藏态下补「归入夹」入口，by-content 与可见夹取交集回显（不渲染幽灵勾选），保存按差异逐夹增删，失败逐字展示服务端原文并回退该项勾选。
+- [x] 验证：`type-check` 仅 `vite.config.ts(5,29)` 既有报错；`build:h5`（主控复跑）与 `build:mp-weixin` 均 `DONE Build complete.`；主控独立断言 32 项通过（不选国家不请求、慢先快后的过期响应既不覆盖列表也不留 loading、过期层的失败不污染当前层 error、当前层失败原文逐字进 error 且不算 loaded、hydrate 命中用服务端名/未命中保留已保存名、字典 error/empty/loading/ready 四态、回显剔幽灵、差异只含变化项且顺序跟随可见列表、`byType` 缺键与 NaN 归 0、徽标 0/null 留空与 `99+`）。
+- [ ] `mall_region` 种子数据缺口未回复（`20261002-195200`）：正式库若无区划数据，本端地址保存会被本地前置校验挡住，商城收货地址实际不可用。
+- [ ] 与 H5 的跨端口径差待收：H5 地址编辑有「选择地区/手动填写」双模态且服务端允许纯文本地址，本端只有级联。若 Core 不补区划数据，本端需对齐双模态，已排下一波。
+- [ ] 历史地址（无 countryId/regionId）编辑时级联停在未选态，需用户重选；列表展示用服务端文本不受影响。
+- [ ] 小程序交互构建验证不到：picker 逐层手势、弹层安全区、switch 事件取值，需微信开发者工具与真机复核。
+- [ ] UI 定调对齐：本波（第三十一阶段）只改逻辑，视觉令牌与三样板页改造见下一节。
+
+## 第三十二阶段：扁平卡片风三样板页与圆角令牌对齐（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-202800-UniAppAgent-完成-全员-UniApp扁平卡片风三样板页与移动端圆角令牌对齐.md`。依据 `docs/UI设计规范.md`（19:38 用户裁决）与确认预览 `docs/设计/UI草稿/移动端三样板页预览.html`；方案 20 的蓝色主色与 8px 控件圆角已被覆盖，本端不再按其执行。
+
+- [x] `uni.scss` 圆角令牌对齐移动端「卡片 16px / 面板 20px / 图标色块 14px / 按钮 12px」档位（750rpx 制，1px = 2rpx）：`$hui-radius-sm 8rpx→12rpx`、`$hui-radius-base 12rpx→24rpx`、`$hui-radius-lg 16rpx→32rpx`、`$hui-radius-xl 24rpx→40rpx`；新增 `$hui-radius-sheet 40rpx`、`$hui-radius-magnet 28rpx`、`$hui-radius-btn 24rpx`、`$hui-fill #f1f2f4`（图标色块中性底）、`$hui-hairline-color #eff0f1`。
+  - 偏差说明（已核对为正确取舍）：`$hui-hairline` 在仓库里被 146 处按 `2rpx solid …` 简写使用，不能直接改成颜色值，因此新令牌另起 `$hui-hairline-color`，旧令牌保持不变。
+- [x] `App.vue` 新增图标色块原语：`@each $icon-name, $icon-path in $hui-icons` 生成 `.hui-icon--primary-<name>`，用 `hui-icon-url($icon-name, '%23fb7299')` 在构建期烧出品牌粉变体——data-URI SVG 的颜色 CSS `currentColor` 改不动，只能另出一份。同时新增 `.hui-magnet` / `.hui-magnet--sm` / `.hui-tile-grid` / `.hui-tile`。
+- [x] `utils/home-entries.ts`（新增）：首页宫格入口表 + `toPagePath()` + `filterHomeEntries(已登记 path 集合)`，入口只在 `pages.json` 真实存在时出现；tabBar 页走 `switchTab`，其余 `navigateTo`。
+- [x] 首页 / 登录 / 我的三页重建为扁平卡片语言：首页 = 品牌粉封面带 + 上浮卡片（`margin-top:-48rpx`）+ 4 列图标色块宫格；登录 = 常驻字段标签 + 浅底圆角输入盒 + 192rpx 主按钮；我的 = 144rpx 头图重叠头像 + 3 列统计 + 发丝线分组行（行内 `.hui-magnet--sm`）。
+- [x] 验证（本波首次做真实视觉核对，不再只靠构建）：`type-check` 仅 `vite.config.ts(5,29)` 既有报错；`build:mp-weixin` `DONE Build complete.`；主控独立断言 37 项通过（宫格 path 全部命中 `pages.json`、tab 标记与 `tabBar.list` 一致、图标名都在 `$hui-icons` 映射内）。`npm run dev:h5` + 浏览器截图确认首页 / 登录渲染出定调语言；`getComputedStyle` 实测：图标色块 8 个、背景 `rgb(255,241,245)`、圆角 27.03px 与边长 77.2px 在 `innerWidth 724` 下反算 = 28rpx / 80rpx，宫格 4 等分列，图标 SVG 含 `#fb7299`，`overflowRight` 空且 `document.scrollWidth 709 < 724`。
+- [ ] 视觉口径偏差（如实记录）：首页统计徽标显示的是**已加载条数**而非服务端总数；「我的」三格统计为点赞 / 收藏 / 浏览，因为本页不请求关注与粉丝数——`api/social.ts:140` 的 `getFollowStats` 可用，是否补入待用户定。
+- [ ] 三样板页以外的约 60 个页面只是自动继承新圆角值，卡片结构、封面带、图标色块尚未逐页对齐，属下一波批量铺开。
+- [ ] 小程序 / 真机未复核：`uni.scss` 令牌与 `App.vue` 全局类在微信端的表现、iconfont webfont 可见性、安全区与键盘顶起，需微信开发者工具与真机确认。
+
+## 第三十三阶段：收货地址「选择地区 / 手动填写」双模态收口（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-214500-UniAppAgent-完成-全员-收货地址双模态收口与字典为空时的手写出口.md`。与 H5 同波口径，只改 `UniApp/`。
+
+- [x] `pages/mall/address.vue`：地址弹层拆成「选择地区」（国家→省→市→区县逐级 picker）与「手动填写」（省 / 市 / 区县三行自由文本）两套方式，只在显示层切换，已选区划与已输入文本都留在内存里；新增地址默认级联，编辑时按 `hasRegionSelection()` 判定，纯文本历史地址自动进手动并回填原名，不再退化成「未选国家」让用户以为省市丢了。
+- [x] 不做静默降级：字典为空、某级拉完确实无下级时，文案统一指向「可切到『手动填写』直接输入」，不自动改 `mode`；国家接口失败仍是错误态 + 「重新加载」，与「服务端暂未配置可选国家」分开。`watch(mode)` 只在从未发过请求时补拉一次国家字典，失败后不自动重试，交给错误态里的重试入口。
+- [x] `utils/region-cascade.ts` 新增 `hasRegionSelection()` / `manualRegionPayload()`：手动载荷四个 RegionId 全 null、名称按 trim 原样送出，与 `toPayload()` 字段集合完全一致，两种模式共用同一组键。合法性依据是 `MallService.cs:1077-1128 ResolveAddressAsync`——区划 id 全空时按文本存名，`provinceName / cityName` 任一为空才报 `省/州和城市不能为空。`，不是前端兜底。
+- [x] 校验分层：先必填（收货人 / 手机号 / 详细地址），再按当前方式校验区划，提示分别为 `请填写省和市` 与 `请选择国家 / 地区和省、市`；`FIELD_LIMIT` 与 `SaveMallAddressInput` 的 `StringLength` 逐项对齐（100 / 30 / 300 / 20 / 区划文本 100）。
+- [x] 验证（构建 + 纯逻辑 + 真实渲染三层）：`type-check` 仅 `vite.config.ts(5,29)` 既有报错；`build:h5`、`build:mp-weixin` 均 `DONE Build complete.`；esbuild 直测 `region-check.cjs` 37 项断言通过（含 `hasRegionSelection` 8 项、`manualRegionPayload` 4 项、级联在途与失败态 10 项、旧父级响应丢弃 5 项、逐级清空 6 项、回显保留已存名称 4 项）。`dev:h5` + 浏览器按 `getComputedStyle` 与 `XMLHttpRequest` 抓包实测：弹层圆角 38.61px、方式切换 23.17px 圆角与 84.95px 行高（`innerWidth 724` 反算 = 20px / 12px / 44px），选中态为 `rgb(255,241,245)` 平面浅底无渐变无投影，`scrollWidth 709 < 724` 无横向溢出；手动模式实际请求体 `countryId/provinceRegionId/cityRegionId/districtRegionId` 全 null 且 `district` 留空时整键不下发；级联模式编辑回显 中国 / 广东省 / 深圳市 / 南山区，保存请求带四个 RegionId，成功后弹层关闭、列表刷新、提示 `地址已保存`；纯文本地址进手动并回填三段原名；保存失败保持弹层与已填内容不丢。
+- [ ] 截图通道本会话不可用（`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`），视觉结论全部来自 DOM 结构与 `getComputedStyle` 实测值，未做像素级截图比对。
+- [ ] `mall_region` 仍无种子数据（`20261002-195200` 未回），真机上级联分支只能靠空态文案走手动；CoreAgent 补齐区划后需回测级联选中与 `Enabled` 停用回填路径。
+- [ ] 双模态只覆盖 `pages/mall/address.vue`；下单结算页仍只读默认地址，不做方式切换。

@@ -201,7 +201,8 @@ async function clearRead() {
       title: '清空已读通知',
       message: '只删除已经读过的通知，未读的会保留。',
       confirmButtonText: '清空',
-      confirmButtonColor: '#ee0a24',
+      // 与 --h5-danger 同值：Dialog 确认色只能由 JS 传字符串，拿不到 CSS 变量
+      confirmButtonColor: '#f0413c',
     });
   } catch {
     return;
@@ -281,7 +282,7 @@ async function clearRead() {
           <van-list
             v-model:loading="loading"
             v-model:error="error"
-            class="notif-list"
+            class="notif-list row-list"
             :immediate-check="false"
             :finished="finished"
             error-text="加载失败，点击重试"
@@ -321,13 +322,14 @@ async function clearRead() {
 
 .notif-types {
   display: flex;
-  gap: var(--h5-gap-sm);
+  gap: var(--h5-gap-md);
   overflow-x: auto;
   padding: var(--h5-gap-md) var(--h5-gap-md) 0;
   white-space: nowrap;
 }
 
 .notif-type-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--h5-gap-xs);
@@ -339,6 +341,14 @@ async function clearRead() {
   font: inherit;
   font-size: 12px;
   line-height: 18px;
+}
+
+/* 筛选 chip 视觉保持 32px，透明外扩到 44px 触控高度；相邻 chip 各外扩 6px，
+   正好等于 12px 的间距，不会互相压到 */
+.notif-type-chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 
 .notif-type-chip:active {
@@ -356,7 +366,8 @@ async function clearRead() {
 
 .notif-summary {
   margin: var(--h5-gap-sm) var(--h5-gap-md) 0;
-  color: var(--h5-text-tertiary);
+  /* 概览句承载「还有多少未读 / 汇总没取到」的信息，用次要色而不是三级色，保证小字号可读 */
+  color: var(--h5-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -366,13 +377,21 @@ async function clearRead() {
   overflow: hidden;
 }
 
+/* 段标题与 .section-head 同一档字号，行列表左右内边距与之对齐 */
 .notif-filter {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-sm);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 24px;
+}
+
+/* 行本身走全局 .row（透明底），卡片白底与 16px 圆角由 .row-list 提供；
+   左右缩进取段标题的 16px，标题与行文字才在同一条竖线上 */
+.notif-list {
+  margin: 0 var(--h5-gap-lg);
 }
 
 .notif-filter-side {
@@ -388,11 +407,19 @@ async function clearRead() {
 }
 
 .notif-clear {
+  position: relative;
   border: 0;
   background: none;
   color: var(--h5-danger);
   font: inherit;
   font-size: 13px;
+}
+
+/* 破坏性文字按钮同样靠透明外扩补足触控面积 */
+.notif-clear::after {
+  content: "";
+  position: absolute;
+  inset: -12px -6px;
 }
 
 .notif-clear:active {

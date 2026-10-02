@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { showToast } from 'vant';
 
 import * as mallApi from '@/api/modules/mall';
+import { resolveErrorMessage } from '@/api/http';
 import type { MallAddressDto, SaveMallAddressInput } from '@/types/shop';
-import { RegionCascade, type CountryOption, type RegionOption } from '@/utils/addressRegions';
+import { RegionCascade, type RegionLayer, type RegionLevel, type RegionLevelStatus } from '@/utils/addressRegions';
 
 const props = defineProps<{ show: boolean; address: MallAddressDto | null }>();
 const emit = defineEmits<{ 'update:show': [value: boolean]; saved: [id: string] }>();
@@ -26,33 +27,130 @@ const form = reactive({
 
 const cascade = reactive(
   new RegionCascade(async ({ countryId, parentId }) => {
-    const list = await mallApi.getRegions(countryId ?? undefined, parentId ?? undefined);
-    return list.map((item) => ({ id: item.id, parentId: item.parentId, level: item.level, name: item.name }));
+    try {
+      const list = await mallApi.getRegions(countryId ?? undefined, parentId ?? undefined);
+      return list.map((item) => ({ id: item.id, parentId: item.parentId, level: item.level, name: item.name }));
+    } catch (error) {
+      // 拦截器负责 Toast，这里把服务端原文留给对应层级的行内失败态，失败不能被看成没有下级数据
+      throw new Error(resolveErrorMessage(error));
+    }
   }),
 );
 
-const countryColumns = ref<{ text: string; value: string }[]>([]);
-const pickerLevel = ref<'country' | 'province' | 'city' | 'district' | null>(null);
+const countryColumns = computed(() => toColumns(cascade.countries));
+const pickerLevel = ref<'country' | RegionLevel | null>(null);
 const pickerShow = ref(false);
 const countriesLoading = ref(false);
 
-function toColumns(list: RegionOption[] | CountryOption[]): { text: string; value: string }[] {
+const regionLevels: RegionLevel[] = ['province', 'city', 'district'];
+
+const levelLabel: Record<RegionLevel, string> = { province: '省/州', city: '城市', district: '区/县' };
+
+/** 未选上级时的提示，与「加载中」「加载失败」「确实没有下级」区分开 */
+const needParentLabel: Record<RegionLevel, string> = {
+  province: '请先选国家/地区',
+  city: '请先选省/州',
+  district: '请先选城市',
+};
+
+/** 拉完确实为空是本仓正常情况（mall_region 无种子数据），必须写明而不是留空白列表 */
+const emptyLabel: Record<'country' | RegionLevel, string> = {
+  country: '暂无可选国家/地区',
+  province: '该国家暂无可选行政区划',
+  city: '该省份暂无可选行政区划',
+  district: '该城市暂无可选行政区划',
+};
+
+function layerOf(level: RegionLevel): RegionLayer {
+  if (level === 'province') {
+    return cascade.provinceLayer;
+  }
+  return level === 'city' ? cascade.cityLayer : cascade.districtLayer;
+}
+
+function toColumns(list: { id: string; name: string }[]): { text: string; value: string }[] {
   return list.map((item) => ({ text: item.name, value: item.id }));
 }
 
-/** 每次国家列表变化同步 picker 列 */
-function syncCountryColumns() {
-  countryColumns.value = toColumns(cascade.countries);
+/** 某一行的占位文案：把该层状态直说给用户，失败和空不共用一句「请选择」 */
+function fieldPlaceholder(level: RegionLevel): string {
+  switch (cascade.layerStatus(level)) {
+    case 'needParent':
+      return needParentLabel[level];
+    case 'loading':
+      return `${levelLabel[level]}加载中…`;
+    case 'error':
+      return `${levelLabel[level]}加载失败`;
+    case 'empty':
+      return emptyLabel[level];
+    default:
+      return level === 'district' ? '选填' : `请选择${levelLabel[level]}`;
+  }
 }
+
+/** Picker 当前层的四态：国家字典并入同一套显示口径 */
+const pickerStatus = computed<RegionLevelStatus>(() => {
+  const level = pickerLevel.value;
+  if (!level) {
+    return 'needParent';
+  }
+  if (level === 'country') {
+    if (countriesLoading.value) {
+      return 'loading';
+    }
+    if (cascade.countriesError) {
+      return 'error';
+    }
+    return cascade.countries.length > 0 ? 'ready' : 'empty';
+  }
+  return cascade.layerStatus(level);
+});
+
+const pickerOptions = computed(() => {
+  const level = pickerLevel.value;
+  if (!level) {
+    return [];
+  }
+  return level === 'country' ? toColumns(cascade.countries) : toColumns(layerOf(level).options);
+});
+
+const pickerValue = computed(() => {
+  const level = pickerLevel.value;
+  if (!level) {
+    return [''];
+  }
+  const selection = cascade.selection;
+  const pickedId =
+    level === 'country'
+      ? selection.countryId
+      : level === 'province'
+        ? selection.provinceId
+        : level === 'city'
+          ? selection.cityId
+          : selection.districtId;
+  return [pickedId ?? ''];
+});
+
+const pickerError = computed(() =>
+  pickerLevel.value === 'country' ? '国家/地区字典加载失败' : pickerLevel.value ? layerOf(pickerLevel.value).error : '',
+);
+
+const pickerTitle = computed(() =>
+  pickerLevel.value === 'country' || pickerLevel.value === null
+    ? '选择国家/地区'
+    : `选择${levelLabel[pickerLevel.value]}`,
+);
 
 async function loadCountries() {
   countriesLoading.value = true;
-  await cascade.loadCountries(async () => {
-    const list = await mallApi.getCountries();
-    return list.map((item) => ({ id: item.id, name: item.name }));
-  });
-  syncCountryColumns();
-  countriesLoading.value = false;
+  try {
+    await cascade.loadCountries(async () => {
+      const list = await mallApi.getCountries();
+      return list.map((item) => ({ id: item.id, name: item.name }));
+    });
+  } finally {
+    countriesLoading.value = false;
+  }
 }
 
 watch(
@@ -103,7 +201,7 @@ watch(
   },
 );
 
-function openPicker(level: 'country' | 'province' | 'city' | 'district') {
+function openPicker(level: 'country' | RegionLevel) {
   if (level === 'province' && !cascade.selection.countryId) {
     showToast('请先选择国家');
     return;
@@ -140,6 +238,19 @@ async function onPickerConfirm({ selectedValues }: { selectedValues: (string | n
       cascade.selectDistrict(value);
       break;
   }
+}
+
+/** 重试只针对当前失败的那一层：按它上一次的查询重拉，一次点击一个请求 */
+async function retryActiveLayer() {
+  const level = pickerLevel.value;
+  if (!level) {
+    return;
+  }
+  if (level === 'country') {
+    await loadCountries();
+    return;
+  }
+  await cascade.retryLayer(level);
 }
 
 async function clearDistrict() {
@@ -247,11 +358,6 @@ async function submit() {
         <van-field v-model="form.phone" label="手机号" type="tel" placeholder="联系电话" maxlength="30" />
 
         <template v-if="mode === 'region'">
-          <div v-if="cascade.countriesError" class="ae-error">
-            <span>国家/地区字典加载失败</span>
-            <van-button size="mini" type="primary" plain @click="loadCountries">重试</van-button>
-          </div>
-
           <van-field
             readonly
             is-link
@@ -259,42 +365,41 @@ async function submit() {
             :model-value="
               countryColumns.find((item) => item.value === cascade.selection.countryId)?.text || ''
             "
-            placeholder="请选择国家/地区"
+            :placeholder="countriesLoading ? '国家/地区加载中…' : '请选择国家/地区'"
             @click="openPicker('country')"
           />
-          <van-field
-            readonly
-            is-link
-            label="省/州"
-            :model-value="cascade.names.province"
-            :placeholder="cascade.selection.countryId ? '请选择省/州' : '请先选国家/地区'"
-            @click="openPicker('province')"
-          />
-          <van-field
-            readonly
-            is-link
-            label="城市"
-            :model-value="cascade.names.city"
-            :placeholder="cascade.selection.provinceId ? '请选择城市' : '请先选省/州'"
-            @click="openPicker('city')"
-          />
-          <van-field
-            readonly
-            is-link
-            label="区/县"
-            :model-value="cascade.names.district"
-            placeholder="选填"
-            @click="openPicker('district')"
-          >
-            <template #extra>
-              <van-icon
-                v-if="cascade.selection.districtId"
-                name="clear"
-                class="ae-clear"
-                @click.stop="clearDistrict"
-              />
-            </template>
-          </van-field>
+          <div v-if="cascade.countriesError" class="ae-error">
+            <span>国家/地区字典加载失败</span>
+            <van-button size="mini" type="primary" plain @click="loadCountries">重试</van-button>
+          </div>
+
+          <template v-for="level in regionLevels" :key="level">
+            <van-field
+              readonly
+              is-link
+              :label="levelLabel[level]"
+              :model-value="cascade.names[level]"
+              :placeholder="fieldPlaceholder(level)"
+              @click="openPicker(level)"
+            >
+              <template #extra>
+                <van-icon
+                  v-if="level === 'district' && cascade.selection.districtId"
+                  name="clear"
+                  class="ae-clear"
+                  @click.stop="clearDistrict"
+                />
+              </template>
+            </van-field>
+
+            <div v-if="layerOf(level).error" class="ae-error">
+              <span>{{ layerOf(level).error }}</span>
+              <van-button size="mini" type="primary" plain @click="cascade.retryLayer(level)">重试</van-button>
+            </div>
+            <p v-else-if="cascade.layerStatus(level) === 'empty'" class="ae-level-tip">
+              {{ emptyLabel[level] }}，可切到「手动填写」直接输入。
+            </p>
+          </template>
         </template>
 
         <template v-else>
@@ -328,34 +433,27 @@ async function submit() {
   </van-popup>
 
   <van-popup v-model:show="pickerShow" position="bottom" round safe-area-inset-bottom>
+    <div v-if="pickerStatus === 'loading'" class="ae-picker-state">
+      <van-loading size="20" />
+      <span>{{ pickerTitle }}加载中…</span>
+    </div>
+
+    <div v-else-if="pickerStatus === 'error'" class="ae-picker-state">
+      <span class="ae-picker-state--error">{{ pickerError }}</span>
+      <van-button size="small" type="primary" plain @click="retryActiveLayer">重试</van-button>
+      <van-button size="small" plain @click="pickerShow = false">关闭</van-button>
+    </div>
+
+    <div v-else-if="pickerStatus === 'empty'" class="ae-picker-state">
+      <span>{{ pickerLevel ? emptyLabel[pickerLevel] : '' }}</span>
+      <van-button size="small" plain @click="pickerShow = false">关闭</van-button>
+    </div>
+
     <van-picker
-      :columns="
-        pickerLevel === 'country'
-          ? countryColumns
-          : pickerLevel === 'province'
-            ? toColumns(cascade.provinces)
-            : pickerLevel === 'city'
-              ? toColumns(cascade.cities)
-              : toColumns(cascade.districts)
-      "
-      :model-value="
-        pickerLevel === 'country'
-          ? [cascade.selection.countryId ?? '']
-          : pickerLevel === 'province'
-            ? [cascade.selection.provinceId ?? '']
-            : pickerLevel === 'city'
-              ? [cascade.selection.cityId ?? '']
-              : [cascade.selection.districtId ?? '']
-      "
-      :title="
-        pickerLevel === 'country'
-          ? '选择国家/地区'
-          : pickerLevel === 'province'
-            ? '选择省/州'
-            : pickerLevel === 'city'
-              ? '选择城市'
-              : '选择区/县'
-      "
+      v-else
+      :columns="pickerOptions"
+      :model-value="pickerValue"
+      :title="pickerTitle"
       @cancel="pickerShow = false"
       @confirm="onPickerConfirm"
     />
@@ -429,6 +527,32 @@ async function submit() {
   background: var(--h5-fill);
   color: var(--h5-danger);
   font-size: 13px;
+}
+
+/* 层级列表拉完确实为空：这是 mall_region 无种子数据时的正常状态，要说清楚而不是给空白列表 */
+.ae-level-tip {
+  margin: 0;
+  padding: var(--h5-gap-sm) var(--h5-gap-lg);
+  background: var(--h5-fill);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Picker 打开时的加载中 / 失败 / 空态面板，替代没有列可显示的空白 Picker */
+.ae-picker-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--h5-gap-md);
+  padding: var(--h5-gap-xl) var(--h5-gap-lg);
+  color: var(--h5-text-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+.ae-picker-state--error {
+  color: var(--h5-danger);
 }
 
 .ae-clear {

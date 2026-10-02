@@ -489,7 +489,9 @@ async function recall(message: ChatMessageDto) {
       title: '撤回消息',
       message: '撤回后本条消息内容将被清除，双方不可恢复。',
       confirmButtonText: '撤回',
-      confirmButtonColor: '#ee0a24',
+      // 危险确认钮用项目的 --h5-danger，而不是 Vant 默认的 #ee0a24（第四种红）；
+      // Dialog 的确认色只能由 JS 传字符串，拿不到 CSS 变量，因此这里显式同值
+      confirmButtonColor: '#f0413c',
     });
   } catch {
     return;
@@ -656,7 +658,8 @@ async function kickMember(member: ChatMemberDto) {
       title: '移出群聊',
       message: `确定把「${name}」移出群聊吗？对方将不再收到该群消息。`,
       confirmButtonText: '移出',
-      confirmButtonColor: '#ee0a24',
+      // 同上：危险确认钮走 --h5-danger 的同值，避免 Vant 默认红成为第四种颜色
+      confirmButtonColor: '#f0413c',
     });
   } catch {
     return;
@@ -1026,6 +1029,7 @@ onBeforeUnmount(() => {
   color: var(--h5-primary);
 }
 
+/* 筛选生效条：浅底只取品牌浅色系，正文仍用主文字色保证 12px 小字可读 */
 .filter-bar {
   display: flex;
   align-items: center;
@@ -1033,7 +1037,7 @@ onBeforeUnmount(() => {
   gap: var(--h5-gap-sm);
   padding: 6px var(--h5-gap-lg);
   background: var(--h5-primary-soft);
-  color: var(--h5-primary);
+  color: var(--h5-text);
   font-size: 12px;
   line-height: 18px;
 }
@@ -1050,7 +1054,7 @@ button.filter-bar-reset {
   flex: none;
   padding: 2px 8px;
   border: 0;
-  border-radius: var(--h5-radius-pill);
+  border-radius: var(--h5-radius-btn);
   background: transparent;
   color: var(--h5-primary);
   font-size: 12px;
@@ -1074,30 +1078,31 @@ button.filter-bar-reset {
   overflow-y: auto;
 }
 
+/* 补历史入口做成描边胶囊：页面底色与 --h5-fill 明度差太小，浅底会看不清边界 */
 .history-hint {
   display: block;
   margin: 0 auto var(--h5-gap-sm);
-  padding: 4px 12px;
-  border: 0;
-  border-radius: var(--h5-radius-pill);
-  background: rgb(24 25 28 / 6%);
-  color: var(--h5-text-tertiary);
+  padding: 5px var(--h5-gap-md);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-btn);
+  background: var(--h5-card);
+  color: var(--h5-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
 
 /* 时间分隔：居中细字，两侧留出头像通道 */
 .time-split {
-  padding: 0 32px var(--h5-gap-sm);
+  padding: 0 var(--h5-gap-xl) var(--h5-gap-sm);
   color: var(--h5-text-tertiary);
   font-size: 12px;
   line-height: 18px;
   text-align: center;
 }
 
-/* 撤回提示：与时间分隔同级的居中灰条，不带气泡 */
+/* 撤回提示：与时间分隔同级的居中灰条，不带气泡，正文已被服务端清空 */
 .recall-split {
-  padding: 0 32px var(--h5-gap-sm);
+  padding: 0 var(--h5-gap-xl) var(--h5-gap-sm);
   color: var(--h5-text-tertiary);
   font-size: 12px;
   line-height: 18px;
@@ -1110,23 +1115,24 @@ button.filter-bar-reset {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* 引用草稿条：贴在输入区上方，左竖线与气泡引用条同语汇，右侧热区外扩的取消钮 */
+/* 引用草稿条：贴在输入区上方，左侧竖线与气泡引用条同语汇，右侧热区外扩的取消钮 */
 .quote-strip {
   display: flex;
   align-items: center;
   gap: var(--h5-gap-sm);
-  margin: 8px 12px 0;
+  margin: var(--h5-gap-sm) var(--h5-gap-md) 0;
   padding: 6px 10px;
   border-left: 2px solid var(--h5-primary);
-  border-radius: 4px;
+  border-radius: var(--h5-radius-chip);
   background: var(--h5-fill);
-  color: var(--h5-text-tertiary);
+  color: var(--h5-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
 
 .quote-strip-icon {
   flex: none;
+  color: var(--h5-primary);
   font-size: 14px;
 }
 
@@ -1165,9 +1171,10 @@ button.quote-strip-cancel {
   display: flex;
   align-items: flex-end;
   gap: var(--h5-gap-sm);
-  padding: 8px 12px;
+  padding: var(--h5-gap-sm) var(--h5-gap-md);
 }
 
+/* 附件与语音入口取图标色块语汇：圆角方形 + 中性填充，不铺渐变与阴影 */
 .tool-btn {
   position: relative;
   display: flex;
@@ -1178,7 +1185,7 @@ button.quote-strip-cancel {
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--h5-radius-magnet);
   background: var(--h5-fill);
   color: var(--h5-text-secondary);
   font-size: 18px;
@@ -1196,23 +1203,27 @@ button.quote-strip-cancel {
   opacity: 0.7;
 }
 
+.tool-btn:disabled {
+  color: var(--h5-text-tertiary);
+}
+
 .input-shell {
   flex: 1;
   min-width: 0;
-  border-radius: var(--h5-radius-pill);
+  border-radius: var(--h5-radius-btn);
   background: var(--h5-fill);
 }
 
 .input-shell :deep(.van-field) {
   --van-cell-vertical-padding: 6px;
-  --van-cell-horizontal-padding: 12px;
+  --van-cell-horizontal-padding: var(--h5-gap-md);
 
   padding: 0;
   background: transparent;
 }
 
 .input-shell :deep(.van-field__body) {
-  padding: var(--h5-gap-xs) 12px;
+  padding: var(--h5-gap-xs) var(--h5-gap-md);
 }
 
 .send-btn {
@@ -1222,7 +1233,7 @@ button.quote-strip-cancel {
   height: 32px;
   padding: 0 var(--h5-gap-md);
   border: 0;
-  border-radius: var(--h5-radius-pill);
+  border-radius: var(--h5-radius-btn);
   background: var(--h5-primary);
   color: var(--h5-on-cover);
   font-size: 14px;
@@ -1238,8 +1249,8 @@ button.quote-strip-cancel {
   display: flex;
   align-items: center;
   gap: var(--h5-gap-sm);
-  padding: 8px 12px;
   min-height: 48px;
+  padding: var(--h5-gap-sm) var(--h5-gap-md);
 }
 
 .voice-rec-dot {
@@ -1247,7 +1258,7 @@ button.quote-strip-cancel {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ee0a24;
+  background: var(--h5-danger);
   animation: voice-pulse 1s ease-in-out infinite;
 }
 
@@ -1273,7 +1284,7 @@ button.quote-strip-cancel {
   position: relative;
   padding: 6px 14px;
   border: 0;
-  border-radius: var(--h5-radius-pill);
+  border-radius: var(--h5-radius-btn);
   background: var(--h5-fill);
   color: var(--h5-text-secondary);
   font-size: 14px;
@@ -1306,6 +1317,14 @@ button.quote-strip-cancel {
   justify-content: space-between;
   margin-bottom: var(--h5-gap-md);
   font-size: 16px;
+  line-height: 24px;
+}
+
+/* 三个底部面板的标题同一档：16px/600，不用 <b> 默认的 700 */
+.members-head b,
+.invite-head b,
+.filter-head b {
+  font-weight: 600;
 }
 
 .members-count {
@@ -1398,7 +1417,8 @@ button.member-invite {
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--h5-gap-lg) var(--h5-gap-sm);
-  font-size: 17px;
+  font-size: 16px;
+  line-height: 24px;
 }
 
 .invite-hint {
@@ -1429,7 +1449,8 @@ button.member-invite {
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--h5-gap-lg) var(--h5-gap-sm);
-  font-size: 17px;
+  font-size: 16px;
+  line-height: 24px;
 }
 
 .filter-ops {
@@ -1441,7 +1462,7 @@ button.member-invite {
 button.filter-reset {
   padding: 4px 10px;
   border: 0;
-  border-radius: var(--h5-radius-pill);
+  border-radius: var(--h5-radius-btn);
   background: var(--h5-fill);
   color: var(--h5-text-secondary);
   font-size: 13px;

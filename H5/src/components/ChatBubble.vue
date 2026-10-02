@@ -77,7 +77,10 @@ function onContextMenu(event: MouseEvent) {
     <span v-else class="msg-avatar avatar-fb">{{ initial }}</span>
     <div class="msg-main">
       <span v-if="showName && !mine" class="msg-name">{{ name }}</span>
-      <div v-if="quoteText" class="quote-bar">{{ quoteText }}</div>
+      <div v-if="quoteText" class="quote-bar">
+        <van-icon name="share-o" class="quote-bar-icon" />
+        <span class="quote-bar-text">{{ quoteText }}</span>
+      </div>
       <div
         class="bubble"
         :class="{ 'bubble--bare': message.messageType === 'image' }"
@@ -92,7 +95,10 @@ function onContextMenu(event: MouseEvent) {
           :src="imageUrl"
           :alt="message.content || '图片'"
         />
-        <span v-else-if="message.messageType === 'image'">图片加载中…</span>
+        <span v-else-if="message.messageType === 'image'" class="bubble-pending">
+          <van-icon name="photo-o" />
+          图片加载中…
+        </span>
         <button
           v-else-if="message.messageType === 'voice'"
           type="button"
@@ -128,34 +134,35 @@ function onContextMenu(event: MouseEvent) {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 12px 44px;
+  padding: var(--h5-gap-md) 44px;
 }
 
 .msg-avatar {
   position: absolute;
-  top: 12px;
+  top: var(--h5-gap-md);
   width: 32px;
   height: 32px;
   font-size: 14px;
 }
 
 .msg--other .msg-avatar {
-  left: 8px;
+  left: var(--h5-gap-sm);
 }
 
 .msg--mine .msg-avatar {
-  right: 8px;
+  right: var(--h5-gap-sm);
 }
 
 .msg-main {
   display: flex;
   flex-direction: column;
   align-self: flex-start;
-  max-width: 100%;
+  /* 气泡最宽约 78%，长文不铺满整行（20-规范未与用户裁决冲突的可用性条款） */
+  max-width: 78%;
   min-width: 0;
 }
 
-/* 气泡按内容收缩，短消息不会铺满一行 */
+/* 自己的消息整体右靠，短消息按内容收缩 */
 .msg--mine .msg-main {
   align-items: flex-end;
   align-self: flex-end;
@@ -174,7 +181,7 @@ function onContextMenu(event: MouseEvent) {
 .bubble {
   position: relative;
   max-width: 100%;
-  padding: 10px 12px;
+  padding: var(--h5-gap-sm) var(--h5-gap-md);
   border-radius: var(--h5-radius-card);
   background: var(--h5-card);
   color: var(--h5-text);
@@ -183,28 +190,47 @@ function onContextMenu(event: MouseEvent) {
   word-break: break-word;
 }
 
-/* 引用条：贴在气泡上方的小卡片，左侧竖线示意引用来源；图片等裸气泡也共用同一位置 */
+/* 引用条：贴在气泡上方的小卡片，左侧竖线 + 固定图标共同标示引用来源，
+   不靠颜色区分；被引用消息已撤回时这里只有「撤回了一条消息」，不显示原文。
+   消息流底色是 --h5-bg，浅一档的 --h5-fill 几乎看不出边界，因此补一条 hairline 描边 */
 .quote-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--h5-gap-xs);
   max-width: 240px;
-  margin-bottom: 4px;
-  padding: 4px 8px;
+  margin-bottom: var(--h5-gap-xs);
+  padding: 4px var(--h5-gap-sm);
+  border: 1px solid var(--h5-border);
   border-left: 2px solid var(--h5-primary);
-  border-radius: 4px;
+  border-radius: var(--h5-radius-chip);
   background: var(--h5-fill);
-  color: var(--h5-text-tertiary);
+  color: var(--h5-text-secondary);
   font-size: 12px;
   line-height: 16px;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  word-break: break-word;
 }
 
 .msg--mine .quote-bar {
-  border-left: 0;
+  border-left: 1px solid var(--h5-border);
   border-right: 2px solid var(--h5-primary);
+  flex-direction: row-reverse;
   text-align: right;
+}
+
+.quote-bar-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--h5-primary);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.quote-bar-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  word-break: break-word;
 }
 
 /* 尾巴对准头像中线，指向说话的人 */
@@ -233,7 +259,7 @@ function onContextMenu(event: MouseEvent) {
   border-right: 0;
 }
 
-/* 图片消息不带气泡内边距与尾巴 */
+/* 图片消息不带气泡内边距与尾巴，圆角走局部图片档位 */
 .bubble--bare {
   padding: 0;
   overflow: hidden;
@@ -248,8 +274,22 @@ function onContextMenu(event: MouseEvent) {
   display: block;
   max-width: 160px;
   max-height: 160px;
-  border-radius: var(--h5-radius-card);
+  border-radius: var(--h5-radius-btn);
   object-fit: cover;
+}
+
+/* 图片地址要等 Chat 受权代理换回 blob：取回前留同色占位（图标 + 文字，不靠颜色表意），
+   不降透明度，否则白字压在品牌粉气泡上会糊成一片 */
+.bubble-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
+  min-width: 120px;
+  color: inherit;
+}
+
+.bubble-pending .van-icon {
+  font-size: 16px;
 }
 
 .bubble-file {
@@ -265,7 +305,13 @@ function onContextMenu(event: MouseEvent) {
   text-align: left;
 }
 
+.bubble-file .van-icon {
+  flex: none;
+  font-size: 18px;
+}
+
 .file-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -302,7 +348,7 @@ function onContextMenu(event: MouseEvent) {
   font-variant-numeric: tabular-nums;
 }
 
-/* 撤回入口：贴在气泡下方的小字，视觉紧凑、热区外扩满足 44px 下限 */
+/* 撤回入口：贴在气泡下方的小字（12px 辅助文字档），视觉紧凑、热区外扩满足 44px 下限 */
 .recall-btn {
   position: relative;
   align-self: flex-end;
@@ -311,7 +357,7 @@ function onContextMenu(event: MouseEvent) {
   border: 0;
   background: transparent;
   color: var(--h5-text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
 }
 
@@ -322,6 +368,6 @@ function onContextMenu(event: MouseEvent) {
 }
 
 .recall-btn:active {
-  color: var(--h5-text-secondary);
+  color: var(--h5-danger);
 }
 </style>

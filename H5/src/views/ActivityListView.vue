@@ -207,18 +207,20 @@ async function clearAllHistory() {
   border-radius: var(--h5-radius-card);
 }
 
+/* 段标题与 .section-head 同一档字号，卡片内的行左右各缩进 16px 与之对齐 */
 .activity-filter {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-sm);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 24px;
 }
 
 .activity-filter-side {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--h5-gap-md);
 }
 
@@ -228,24 +230,32 @@ async function clearAllHistory() {
   font-size: 12px;
 }
 
-.activity-filter-side {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-md);
-}
-
 .folder-manage {
+  position: relative;
   color: var(--h5-primary);
   font-size: 13px;
   font-weight: 400;
   text-decoration: none;
 }
 
+.folder-manage:active {
+  opacity: 0.7;
+}
+
 .activity-clear {
+  position: relative;
   border: 0;
   background: none;
   color: var(--h5-danger);
   font-size: 13px;
+}
+
+/* 文字按钮保持 13px 的小字号，但用透明外扩补足 44px 触控面积（UI 规范 §3） */
+.activity-clear::after,
+.folder-manage::after {
+  content: "";
+  position: absolute;
+  inset: -12px -6px;
 }
 
 .activity-clear:active {

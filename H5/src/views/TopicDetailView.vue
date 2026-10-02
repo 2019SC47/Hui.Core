@@ -5,6 +5,7 @@ import { showConfirmDialog, showToast } from 'vant';
 
 import * as forumApi from '@/api/modules/forum';
 import AuthorLine from '@/components/AuthorLine.vue';
+import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -30,6 +31,7 @@ const draft = ref('');
 const submitting = ref(false);
 const liking = ref(false);
 const replyTarget = ref<ForumReplyDto | null>(null);
+const folderPickerOpen = ref(false);
 
 const {
   items: replies,
@@ -159,6 +161,13 @@ async function toggleFavorite() {
     track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'favorite');
   }
   showToast(result.active ? '已收藏' : '已取消收藏');
+}
+
+function openFolderPicker() {
+  if (!requireLogin()) {
+    return;
+  }
+  folderPickerOpen.value = true;
 }
 
 async function removeTopic() {
@@ -303,10 +312,19 @@ async function removeReply(reply: ForumReplyDto) {
       >
         <van-icon :name="topic.favorited ? 'star' : 'star-o'" size="20" />
       </button>
+      <button class="bar-action" type="button" aria-label="归入收藏夹" @click="openFolderPicker">
+        <van-icon name="records-o" size="20" />
+      </button>
       <van-button class="bar-send" round type="primary" :loading="submitting" @click="submitReply">
         发送
       </van-button>
     </div>
+
+    <FavoriteFolderPickerPopup
+      v-model:show="folderPickerOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.forum"
+      :content-id="topicId"
+    />
   </div>
 </template>
 

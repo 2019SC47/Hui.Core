@@ -49,6 +49,29 @@ function unwrapResponse<T>(data: T | ApiResponse<T>): T {
   return data as T;
 }
 
+/**
+ * 从被 reject 的请求错误里取给用户看的失败原因：优先服务端原文，其次状态码，最后兜底文案。
+ * 拦截器 Toast 之外，需要把失败显示在行内状态位（如地址级联某一层）的调用方也用它，
+ * 避免各处再各自解析一遍 axios 的 error 形状。
+ */
+export function resolveErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const fromBody = extractMessage(error.response?.data);
+    if (fromBody) {
+      return fromBody;
+    }
+    const status = error.response?.status;
+    if (status) {
+      return `请求失败（${status}）`;
+    }
+    return error.message || '网络异常，请稍后重试';
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return '加载失败';
+}
+
 function extractMessage(data: unknown): string {
   if (!data || typeof data !== 'object') {
     return '';

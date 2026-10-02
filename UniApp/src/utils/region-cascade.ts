@@ -265,3 +265,47 @@ export class RegionCascade {
     };
   }
 }
+
+/** 两种填写方式共用的区划字段形状，保证手动模式与级联模式送出同一组键。 */
+export interface RegionPayload {
+  countryId: string | null;
+  provinceRegionId: string | null;
+  cityRegionId: string | null;
+  districtRegionId: string | null;
+  province: string;
+  city: string;
+  district: string;
+}
+
+/**
+ * 编辑回显该走哪套：任一区划 id 存在才算行政区划数据。
+ * 只有文本名的历史地址必须进手动模式，否则级联会把它显示成「未选国家」，用户以为已存的省市丢了。
+ */
+export function hasRegionSelection(source: {
+  countryId?: string | null;
+  provinceRegionId?: string | null;
+  cityRegionId?: string | null;
+  districtRegionId?: string | null;
+} | null): boolean {
+  if (!source) {
+    return false;
+  }
+
+  return Boolean(source.countryId || source.provinceRegionId || source.cityRegionId || source.districtRegionId);
+}
+
+/**
+ * 手动填写的区划载荷：四个 id 全空，服务端 ResolveAddressAsync 于是按文本原样存省、市名，不做字典校验。
+ * 这里不假装校验过字典，district 的空串由调用方按服务端可选语义处理（与 toPayload 口径一致）。
+ */
+export function manualRegionPayload(input: { province: string; city: string; district: string }): RegionPayload {
+  return {
+    countryId: null,
+    provinceRegionId: null,
+    cityRegionId: null,
+    districtRegionId: null,
+    province: input.province.trim(),
+    city: input.city.trim(),
+    district: input.district.trim(),
+  };
+}

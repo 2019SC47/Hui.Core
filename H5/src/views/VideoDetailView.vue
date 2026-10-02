@@ -7,6 +7,7 @@ import { createReport, REPORT_TARGET_TYPE } from '@/api/modules/report';
 import * as socialApi from '@/api/modules/social';
 import * as videoApi from '@/api/modules/video';
 import AuthorLine from '@/components/AuthorLine.vue';
+import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -37,6 +38,7 @@ const submitting = ref(false);
 const replyTo = ref<VideoCommentDto | null>(null);
 const liking = ref(false);
 const favoriting = ref(false);
+const folderPickerOpen = ref(false);
 
 const videoEl = ref<HTMLVideoElement | null>(null);
 const layerEl = ref<HTMLElement | null>(null);
@@ -369,6 +371,14 @@ async function toggleFavorite() {
   }
 }
 
+function openFolderPicker() {
+  if (!requireLogin()) {
+    return;
+  }
+  shareOpen.value = false;
+  folderPickerOpen.value = true;
+}
+
 async function toggleCommentLike(comment: VideoCommentDto) {
   if (!requireLogin()) {
     return;
@@ -666,6 +676,10 @@ async function removeVideo() {
             <van-icon :name="video.favorited ? 'star' : 'star-o'" size="18" />
             <span>{{ video.favorited ? '已收藏' : '收藏' }}</span>
           </button>
+          <button type="button" class="detail-more-btn" @click="openFolderPicker">
+            <van-icon name="records-o" size="18" />
+            <span>归入收藏夹</span>
+          </button>
           <button v-if="isMine" type="button" class="detail-more-btn" @click="editVideo">编辑</button>
           <button v-if="isMine" type="button" class="detail-more-btn detail-more-btn--danger" @click="removeVideo">
             删除
@@ -703,6 +717,12 @@ async function removeVideo() {
       cancel-text="取消"
       close-on-click-action
       @select="submitReport"
+    />
+
+    <FavoriteFolderPickerPopup
+      v-model:show="folderPickerOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.video"
+      :content-id="videoId"
     />
   </div>
 </template>

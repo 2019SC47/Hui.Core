@@ -20,6 +20,11 @@
   --h5-warning: #ff9800;
   --h5-warning-soft: #fff6e6;
 
+  /* Vant 自带的红/绿/橙与上面三档不同色，左滑删除、危险按钮会冒出第四种颜色，统一并到语义色 */
+  --van-danger-color: var(--h5-danger);
+  --van-success-color: var(--h5-success);
+  --van-warning-color: var(--h5-warning);
+
   /* 超级会员身份色：深色实底 hero，与主色 hero 区分层级，不做渐变 */
   --h5-member-super: #3b3745;
 
@@ -155,10 +160,7 @@
   --van-list-text-font-size: 13px;
   --van-list-loading-icon-size: 16px;
 
-  --van-empty-description-color: var(--h5-text-tertiary);
-  --van-empty-description-font-size: 13px;
-  --van-empty-padding: var(--h5-gap-xl) 0;
-
+  /* 三态不放 van-empty 的 160px 装饰插画，统一由 StateBlock 的紧凑状态块承载 */
   --van-loading-spinner-color: var(--h5-text-tertiary);
   --van-loading-text-color: var(--h5-text-tertiary);
 
@@ -167,7 +169,8 @@
   --van-radio-label-color: var(--h5-text);
   --van-radio-size: 18px;
 
-  --van-popup-round-radius: 12px;
+  /* 底部面板属于「面板」档，走 20px 而不是卡片 16px（UI 规范 §5 移动端分档） */
+  --van-popup-round-radius: var(--h5-radius-sheet);
   --van-popup-background: var(--h5-card);
 
   /* 未读小红点跟品牌色，红色只保留给破坏性操作 */
@@ -409,9 +412,32 @@ a {
   background: var(--h5-fill);
 }
 
+/* 可点击行统一用 button 承载：清掉原生按钮外观，与链接行、静态行完全一致 */
+button.row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
 .row__main {
   flex: 1;
   min-width: 0;
+}
+
+/* 行列表前置头像：与 .magnet 同宽（40px），真实头像与首字母兜底占同一格，
+   会话 / 联系人 / 聊天室三类行列表因此能对齐同一条左边界 */
+.row__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 16px;
 }
 
 .row__title {
@@ -441,6 +467,13 @@ a {
   color: var(--h5-text-tertiary);
   font-size: 12px;
   text-align: right;
+}
+
+/* 行尾箭头：只在「点进去还有下一层」时出现，颜色固定中性避免与未读角标抢注意力 */
+.row-arrow {
+  flex: none;
+  color: var(--van-gray-7);
+  font-size: 14px;
 }
 
 /* ===== 详情与回复区（老项目 blog / reply 分段结构） ===== */

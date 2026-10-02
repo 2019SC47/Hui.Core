@@ -22,16 +22,17 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
 
 <template>
   <van-swipe-cell>
-    <div class="notif-item" :class="{ 'notif-item--unread': !item.isRead }" @click="emit('open')">
-      <span class="notif-badge">
+    <div class="row notif-item" :class="{ 'notif-item--unread': !item.isRead }" @click="emit('open')">
+      <span class="magnet magnet--sm" :class="{ 'magnet--muted': item.isRead }">
         <i class="iconfont notif-icon" :class="icon" />
       </span>
-      <div class="notif-main">
-        <div class="notif-head">
-          <span class="notif-title">{{ item.title }}</span>
+      <div class="row__main">
+        <div class="notif-title-row">
+          <p class="row__title">{{ item.title }}</p>
           <span v-if="!item.isRead" class="notif-dot" />
+          <span class="notif-time num">{{ formatTime(item.createdAt) }}</span>
         </div>
-        <span v-if="item.content" class="notif-content">{{ item.content }}</span>
+        <p v-if="item.content" class="notif-content">{{ item.content }}</p>
         <div class="notif-foot">
           <AuthorLine
             v-if="hasActor"
@@ -42,10 +43,9 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
           />
           <span v-else class="notif-actor">系统通知</span>
           <span class="chip notif-type">{{ notificationTypeLabel(item.type) }}</span>
-          <span class="notif-time">{{ formatTime(item.createdAt) }}</span>
         </div>
       </div>
-      <van-icon v-if="linkable" name="arrow" class="notif-arrow" />
+      <van-icon v-if="linkable" name="arrow" class="row-arrow" />
     </div>
     <template #right>
       <van-button square type="danger" class="notif-del" @click="emit('remove')">删除</van-button>
@@ -54,78 +54,44 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
 </template>
 
 <style scoped>
+/* 通知行走全局 .row 语汇；外层是 van-swipe-cell，hairline 由行自己承担而不是 .row + .row
+   左右内边距取 16px，与所在卡片里的段标题、其它记录行对齐 */
 .notif-item {
-  display: flex;
   align-items: flex-start;
-  gap: var(--h5-gap-md);
-  width: 100%;
-  min-height: 68px;
   padding: var(--h5-gap-md) var(--h5-gap-lg);
   border-bottom: 1px solid var(--h5-hairline);
-  background: var(--h5-card);
 }
 
 .notif-item:active {
   background: var(--h5-fill);
 }
 
-.notif-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
+.notif-item .magnet {
   margin-top: 2px;
-  border-radius: 50%;
-  background: var(--h5-fill);
-  color: var(--h5-text-secondary);
 }
 
-/* 未读只把图标底换成主色浅底，不额外加发光或粗边 */
-.notif-item--unread .notif-badge {
-  background: var(--h5-primary-soft);
-  color: var(--h5-primary);
-}
-
-/* .iconfont 基类固定 16px，通知行图标单独定档 */
-.notif-icon {
-  font-size: 17px;
-  line-height: 1;
-}
-
-.notif-main {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--h5-gap-xs);
-}
-
-.notif-head {
+.notif-title-row {
   display: flex;
   align-items: center;
   gap: var(--h5-gap-sm);
   min-width: 0;
 }
 
-.notif-title {
-  flex: 1;
+.notif-title-row .row__title {
+  /* 标题按内容伸缩，未读点紧跟标题、时间固定贴右，长标题才省略 */
+  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  color: var(--h5-text-secondary);
-  font-size: 15px;
+  /* 已读降一档字重与对比度，未读才用正文主色 + 600 */
   font-weight: 500;
-  line-height: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--h5-text-secondary);
 }
 
-.notif-item--unread .notif-title {
-  color: var(--h5-text);
+.notif-item--unread .notif-title-row .row__title {
   font-weight: 600;
+  color: var(--h5-text);
 }
 
+/* 图标色块本身已经区分已读/未读，这里再补一个点，状态不只靠颜色 */
 .notif-dot {
   flex: none;
   width: 7px;
@@ -134,12 +100,20 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
   background: var(--h5-primary);
 }
 
+.notif-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
 /* 通知正文按纯文本渲染，两行截断 */
 .notif-content {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  margin: 2px 0 0;
   color: var(--h5-text-secondary);
   font-size: 13px;
   line-height: 20px;
@@ -150,6 +124,7 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
   align-items: center;
   gap: var(--h5-gap-sm);
   min-width: 0;
+  margin-top: var(--h5-gap-xs);
 }
 
 .notif-foot :deep(.author-line) {
@@ -171,17 +146,10 @@ const hasActor = computed(() => Boolean(props.item.actorUserId));
   flex: none;
 }
 
-.notif-time {
-  flex: none;
-  color: var(--h5-text-tertiary);
-  font-size: 12px;
-}
-
-.notif-arrow {
-  flex: none;
-  align-self: center;
-  color: var(--van-gray-7);
-  font-size: 14px;
+/* .iconfont 基类固定 16px，通知行图标单独定档 */
+.notif-icon {
+  font-size: 17px;
+  line-height: 1;
 }
 
 .notif-del {

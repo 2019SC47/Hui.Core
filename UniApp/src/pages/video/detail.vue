@@ -104,6 +104,10 @@
           <view class="info__ops">
             <state-icon name="like" :active="video.liked" :count="video.likeCount" @tap="toggle('like')" />
             <state-icon name="collect" :active="video.favorited" :count="video.favoriteCount" @tap="toggle('favorite')" />
+            <view v-if="video.favorited" class="hui-folder-tag" hover-class="hui-press" @tap="folderOpen = true">
+              <view class="hui-icon is-sm hui-icon--folder" />
+              <text class="hui-folder-tag__text">归入夹</text>
+            </view>
             <view class="hui-action-more" hover-class="hui-press" @tap="openMore">
               <view class="hui-glyph icon-gengduo" />
               <text class="hui-action-more__text">更多</text>
@@ -227,6 +231,13 @@
       :title="video?.title"
       @close="reportOpen = false"
     />
+
+    <folder-picker-sheet
+      :open="folderOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.video"
+      :content-id="videoId"
+      @close="folderOpen = false"
+    />
   </view>
 </template>
 
@@ -341,6 +352,8 @@ let lastReportedSeconds: number | null = null;
 const liking = ref(false);
 const favoriting = ref(false);
 const reportOpen = ref(false);
+/** 收藏态下出现的「归入收藏夹」浮层开关。 */
+const folderOpen = ref(false);
 /** 弹幕删除与置顶入口的显隐建立在服务端内联字段上：作者判定只用 detail.authorId。 */
 const isVideoAuthor = computed(
   () => Boolean(video.value?.authorId) && video.value?.authorId === currentUserId()

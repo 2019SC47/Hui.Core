@@ -33,8 +33,12 @@ $hui-bg-color: #ffffff;
 $hui-bg-color-page: #f5f6f8;
 $hui-bg-color-subtle: #f2f4f7;
 $hui-bg-color-pressed: #eef0f4;
+/* 浅底填充：登录输入盒、中性色块的默认底，比页面底略深一档 */
+$hui-fill: #f1f2f4;
 $hui-border-color: #e6e8ee;
 $hui-border-color-strong: #d6d9e0;
+/* 行分隔细线用色，比 $hui-border-color 更轻；$hui-hairline 仍是下面复用的边框速记 */
+$hui-hairline-color: #eff0f1;
 
 /* 字号 */
 $hui-font-size-xs: 24rpx;
@@ -65,11 +69,18 @@ $hui-spacing-xxl: 72rpx;
 /* 移动端页面左右安全间距固定 16px */
 $hui-gap-page-x: 32rpx;
 
-/* 圆角：常规 4～8px，只保留一档胶囊 */
-$hui-radius-sm: 8rpx;
-$hui-radius-base: 12rpx;
-$hui-radius-lg: 16rpx;
-$hui-radius-xl: 24rpx;
+/*
+ * 圆角：移动端扁平卡片风口径（docs/UI设计规范.md §5，用户 2026-10-02 定调）。
+ * 750rpx 设计宽下 1px = 2rpx：卡片 16px→32rpx、面板 20px→40rpx、色块 14px→28rpx、按钮 12px→24rpx、标签 6px→12rpx。
+ * 沿用既有变量名让全站引用一起跟随，再补三个语义槽位（sheet/magnet/btn）供新组件显式取用。
+ */
+$hui-radius-sm: 12rpx;
+$hui-radius-base: 24rpx;
+$hui-radius-lg: 32rpx;
+$hui-radius-xl: 40rpx;
+$hui-radius-sheet: 40rpx;
+$hui-radius-magnet: 28rpx;
+$hui-radius-btn: 24rpx;
 $hui-radius-pill: 999rpx;
 
 /* 控件尺寸：可点击区域不低于 44px */

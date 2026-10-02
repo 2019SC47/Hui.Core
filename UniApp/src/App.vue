@@ -81,6 +81,18 @@ page {
 }
 
 /*
+ * 品牌色图标变体：图标色块（.hui-magnet）里的图形用。
+ * data-URI SVG 的颜色在构建期烧死，CSS 的 currentColor 改不动它，
+ * 所以粉色图形必须由 hui-icon-url 生成一份 %23fb7299 变体，而不是靠 color 继承。
+ * 名称前缀 -primary-，避免和默认灰阶 .hui-icon--x 撞名。
+ */
+@each $icon-name, $icon-path in $hui-icons {
+  .hui-icon--primary-#{$icon-name} {
+    background-image: hui-icon-url($icon-name, '%23fb7299');
+  }
+}
+
+/*
  * 业务图标：来自仓库根 common/iconfont（见 npm run sync:iconfont），
  * 大小由字号决定、颜色继承文本 color，所以能直接和文字排在同一行。
  */
@@ -122,6 +134,85 @@ page {
 
 .hui-icon--bell.is-on {
   background-image: hui-icon-url('bell', '%23fb7299', 'fill');
+}
+
+/*
+ * 图标色块（magnet）：圆角方形浅底 + 居中品牌色图形，移动端扁平卡片风的功能入口与列表前置标识。
+ * 底色只取品牌浅色或中性填充，不叠渐变与阴影；图形由 .hui-icon--primary-x 提供品牌粉变体。
+ */
+.hui-magnet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 80rpx;
+  height: 80rpx;
+  background-color: $hui-color-primary-light;
+  border-radius: $hui-radius-magnet;
+
+  .hui-icon {
+    width: 44rpx;
+    height: 44rpx;
+  }
+
+  /* 用 iconfont 字形兜底的色块（少数没有 SVG 变体的图标）：颜色继承品牌粉 */
+  .hui-glyph {
+    font-size: 40rpx;
+    color: $hui-color-primary;
+  }
+
+  &--sm {
+    width: 64rpx;
+    height: 64rpx;
+
+    .hui-icon {
+      width: 36rpx;
+      height: 36rpx;
+    }
+
+    .hui-glyph {
+      font-size: 32rpx;
+    }
+  }
+
+  /* 中性色块：不承担品牌强调的次要入口，避免整页一种粉 */
+  &--muted {
+    background-color: $hui-fill;
+
+    .hui-icon {
+      /* 中性块用默认灰阶图形，不套品牌粉变体 */
+      filter: none;
+    }
+  }
+}
+
+/* 四列功能宫格：图标色块在上、短标签在下；320px 宽下靠 fr 自动收缩不溢出 */
+.hui-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: $hui-spacing-base $hui-spacing-sm;
+  padding: $hui-spacing-base $hui-spacing-sm;
+  background-color: $hui-bg-color;
+  border-radius: $hui-radius-lg;
+}
+
+.hui-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $hui-spacing-sm;
+  min-width: 0;
+
+  &__label {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: $hui-font-size-xs;
+    line-height: 32rpx;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: $hui-text-color;
+  }
 }
 
 /* 胶囊标签：一行只出现一个强调色，所以非强调标签一律走灰底 */
@@ -234,5 +325,47 @@ page {
     line-height: 1.2;
     color: $hui-color-primary-text;
   }
+}
+
+/*
+ * 品牌封面带：承载页面主标题与反白信息，颜色只用品牌实底（不做渐变）。
+ * 三样板页（首页/登录/我的）共用，正文卡片以 .hui-sheet 上提压住其下沿。
+ * 顶部留白交给页面按各端状态栏/胶囊自行处理。
+ */
+.hui-cover {
+  padding: $hui-spacing-lg $hui-gap-page-x 72rpx;
+  background-color: $hui-color-primary;
+  color: $hui-text-color-inverse;
+
+  &__title {
+    font-size: $hui-font-size-xl;
+    font-weight: $hui-font-weight-semibold;
+    line-height: 56rpx;
+    color: $hui-text-color-inverse;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__sub {
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    line-height: 44rpx;
+    color: rgba(255, 255, 255, 0.82);
+  }
+}
+
+/* 上提压住封面下沿的内容面板：圆角取面板档，弱阴影只给这一层真实浮起 */
+.hui-sheet {
+  position: relative;
+  z-index: 1;
+  margin: -48rpx $hui-gap-page-x 0;
+  padding: $hui-spacing-base;
+  background-color: $hui-bg-color;
+  border-radius: $hui-radius-sheet;
+  box-shadow: $hui-shadow-card;
 }
 </style>

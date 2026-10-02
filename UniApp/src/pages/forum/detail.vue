@@ -138,6 +138,10 @@
             :count="topic.favoriteCount"
             @tap="toggle('favorite')"
           />
+          <view v-if="topic.favorited" class="hui-folder-tag" hover-class="hui-press" @tap="folderOpen = true">
+            <view class="hui-icon is-sm hui-icon--folder" />
+            <text class="hui-folder-tag__text">归入夹</text>
+          </view>
           <view class="hui-action-more" hover-class="hui-press" @tap="openReport">
             <view class="hui-glyph icon-gengduo" />
             <text class="hui-action-more__text">更多</text>
@@ -178,6 +182,13 @@
       :target-id="topicId"
       :title="topic?.title"
       @close="reportOpen = false"
+    />
+
+    <folder-picker-sheet
+      :open="folderOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.forum"
+      :content-id="topicId"
+      @close="folderOpen = false"
     />
   </view>
 </template>
@@ -242,6 +253,8 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<ForumReply | null>(null);
 const reportOpen = ref(false);
+/** 收藏态下出现的「归入收藏夹」浮层开关。 */
+const folderOpen = ref(false);
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
 const dwell = createDwellTracker();
 

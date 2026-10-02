@@ -82,6 +82,10 @@
           <state-icon name="comment" :count="post.commentCount" @tap="focusInput" />
           <state-icon name="like" :active="post.liked" :count="post.likeCount" @tap="toggleLike" />
           <state-icon name="collect" :active="post.favorited" :count="favoriteCount" @tap="toggleFavorite" />
+          <view v-if="post.favorited" class="hui-folder-tag" hover-class="hui-press" @tap="folderOpen = true">
+            <view class="hui-icon is-sm hui-icon--folder" />
+            <text class="hui-folder-tag__text">归入夹</text>
+          </view>
           <view class="hui-action-more" hover-class="hui-press" @tap="openReport">
             <view class="hui-glyph icon-gengduo" />
             <text class="hui-action-more__text">更多</text>
@@ -122,6 +126,13 @@
       :target-id="postId"
       :title="post?.content"
       @close="reportOpen = false"
+    />
+
+    <folder-picker-sheet
+      :open="folderOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.space"
+      :content-id="postId"
+      @close="folderOpen = false"
     />
   </view>
 </template>
@@ -183,6 +194,8 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<SpaceComment | null>(null);
 const reportOpen = ref(false);
+/** 收藏态下出现的「归入收藏夹」浮层开关。 */
+const folderOpen = ref(false);
 /** 详情接口只给 `favorited` 不给收藏数，所以收藏数在用户点过一次之后才显示。 */
 const favoriteCount = ref<number>();
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */

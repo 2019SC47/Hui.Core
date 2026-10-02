@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   ChatDotRound,
+  Compass,
   Folder,
+  MoreFilled,
   Picture,
+  Plus,
   Promotion,
   Refresh,
   Search,
 } from '@element-plus/icons-vue';
 
+import GroupDialog from '@/components/GroupDialog.vue';
+import GroupSettingsDialog from '@/components/GroupSettingsDialog.vue';
+import RoomBrowserDialog from '@/components/RoomBrowserDialog.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
@@ -30,6 +36,12 @@ const imageInputRef = ref<HTMLInputElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
 
+const roomBrowserVisible = ref(false);
+const groupDialogVisible = ref(false);
+const settingsDialogVisible = ref(false);
+const groupDialogSessionId = ref('');
+const recallingId = ref('');
+
 const filteredSessions = computed(() => {
   const text = keyword.value.trim().toLowerCase();
   if (!text) {
@@ -47,9 +59,100 @@ function sessionTypeLabel(type: string): string {
 function previewText(session: ChatSessionDto): string {
   const message = session.lastMessage;
   if (!message) return '暂无消息';
+  if (message.messageType === 'recalled') return '[消息已撤回]';
   if (message.messageType === 'image') return '[图片]';
   if (message.messageType === 'file') return '[文件]';
   return message.content ?? '';
+}
+
+/** 群聊 / 聊天室成员变动与撤回触发的 SessionChanged 都会刷新列表 */
+function isSessionAdmin(session: ChatSessionDto): boolean {
+  return session.ownerId === auth.userId;
+}
+
+function isRecalled(message: ChatMessageDto): boolean {
+  return message.messageType === 'recalled';
+}
+
+async function recall(message: ChatMessageDto) {
+  if (recallingId.value) return;
+  recallingId.value = message.id;
+  try {
+    await chat.recallMessage(message);
+  } catch {
+    // http 层已提示（超时 / 非本人等）
+  } finally {
+    recallingId.value = '';
+  }
+}
+
+async function removeSession(session: ChatSessionDto) {
+  try {
+    await ElMessageBox.confirm(
+      session.type === 'private'
+        ? `删除与「${session.name}」的会话记录？`
+        : `删除「${session.name}」会话并退出？`,
+      '删除会话',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    );
+  } catch {
+    return;
+  }
+  await chat.removeSession(session.id);
+  ElMessage.success('会话已删除');
+}
+
+async function quitSession(session: ChatSessionDto) {
+  try {
+    await ElMessageBox.confirm(`退出「${session.name}」后将不再接收该会话消息，确认退出？`, '退出会话', {
+      type: 'warning',
+      confirmButtonText: '退出',
+      cancelButtonText: '取消',
+    });
+  } catch {
+    return;
+  }
+  await chat.quitSession(session.id);
+  ElMessage.success('已退出');
+}
+
+function openInviteDialog() {
+  if (!chat.activeSession) return;
+  if (chat.activeSession.type === 'private') return;
+  groupDialogSessionId.value = chat.activeSession.id;
+  groupDialogVisible.value = true;
+}
+
+function openSettingsDialog() {
+  if (!chat.activeSession) return;
+  if (chat.activeSession.type === 'private') return;
+  settingsDialogVisible.value = true;
+}
+
+function handleSessionCommand(command: string) {
+  const session = chat.activeSession;
+  if (!session) return;
+  if (command === 'top') void toggleTop(session);
+  else if (command === 'mute') void toggleMute(session);
+  else if (command === 'invite') openInviteDialog();
+  else if (command === 'settings') openSettingsDialog();
+  else if (command === 'quit') void quitSession(session);
+  else if (command === 'remove') void removeSession(session);
+}
+
+function openCreateGroupDialog() {
+  groupDialogSessionId.value = '';
+  groupDialogVisible.value = true;
+}
+
+async function toggleTop(session: ChatSessionDto) {
+  await chat.updateSessionSettings(session.id, !session.isTop, session.isMuted);
+  ElMessage.success(session.isTop ? '已置顶' : '已取消置顶');
+}
+
+async function toggleMute(session: ChatSessionDto) {
+  await chat.updateSessionSettings(session.id, session.isTop, !session.isMuted);
+  ElMessage.success(session.isMuted ? '已开启免打扰' : '已关闭免打扰');
 }
 
 function isMine(message: ChatMessageDto): boolean {
@@ -161,6 +264,7 @@ function senderLabel(message: ChatMessageDto): string {
 }
 
 function messagePreview(message: ChatMessageDto): string {
+  if (isRecalled(message)) return '[消息已撤回]';
   if (message.messageType === 'image') return '[图片]';
   if (message.messageType === 'file') return `[文件] ${message.content ?? ''}`.trim();
   return message.content ?? '';
@@ -211,6 +315,17 @@ watch(
         </div>
       </div>
 
+      <div class="quick-actions">
+        <button type="button" class="quick-btn" @click="roomBrowserVisible = true">
+          <el-icon :size="14"><Compass /></el-icon>
+          <span>发现聊天室</span>
+        </button>
+        <button type="button" class="quick-btn" @click="openCreateGroupDialog">
+          <el-icon :size="14"><Plus /></el-icon>
+          <span>发起群聊</span>
+        </button>
+      </div>
+
       <div class="sidebar-list-wrap">
         <StateLoading v-if="chat.sessionsLoading" :rows="6" />
         <StateError
@@ -243,9 +358,11 @@ watch(
                 <div class="line-bottom">
                   <span class="session-snippet ellipsis-1">{{ previewText(session) }}</span>
                   <span v-if="session.unreadCount" class="badge-pill">{{ session.unreadCount > 99 ? '99+' : session.unreadCount }}</span>
+                  <span v-else-if="session.isMuted" class="tag-type">免打扰</span>
                   <span v-else class="tag-type">{{ sessionTypeLabel(session.type) }}</span>
                 </div>
               </div>
+              <span v-if="session.isTop" class="top-flag" title="置顶会话">置</span>
             </div>
           </li>
         </ul>
@@ -288,6 +405,34 @@ watch(
             >
               <el-icon :size="16" :class="{ 'is-loading': chat.messagesLoading }"><Refresh /></el-icon>
             </button>
+            <el-dropdown trigger="click" @command="handleSessionCommand">
+              <button class="action-btn" type="button" title="会话操作">
+                <el-icon :size="16"><MoreFilled /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="top">
+                    {{ chat.activeSession.isTop ? '取消置顶' : '置顶会话' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="mute">
+                    {{ chat.activeSession.isMuted ? '关闭免打扰' : '开启免打扰' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="chat.activeSession.type !== 'private'" command="invite" divided>
+                    邀请好友加入
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="chat.activeSession.type !== 'private'" command="settings">
+                    {{ chat.activeSession.type === 'room' ? '聊天室设置' : '群聊设置' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    v-if="chat.activeSession.type !== 'private' && !isSessionAdmin(chat.activeSession)"
+                    command="quit"
+                  >
+                    退出{{ chat.activeSession.type === 'room' ? '聊天室' : '群聊' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="remove" divided>删除会话</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </header>
 
@@ -307,33 +452,50 @@ watch(
               class="message-row"
               :class="{ 'is-self': isMine(message) }"
             >
-              <UserAvatar :name="message.senderName" :avatar="message.senderAvatar" :size="36" />
-              <div class="message-bubble-wrapper">
-                <div class="message-header-info">
-                  <span class="sender-tag">{{ senderLabel(message) }}</span>
-                  <span class="time-tag">{{ formatDateTime(message.createdAt) }}</span>
-                  <button
-                    class="quote-btn"
-                    type="button"
-                    title="引用回复"
-                    @click="chat.setReplyTo(message)"
-                  >
-                    引用
-                  </button>
+              <template v-if="isRecalled(message)">
+                <div class="recalled-row">
+                  {{ senderLabel(message) }} 撤回了一条消息
                 </div>
-                <div class="bubble-body">
-                  <div v-if="message.replyMessageId" class="quote-box">
-                    <span class="quote-owner">{{ quotedOwner(message) }}：</span>
-                    <span class="quote-text ellipsis-1">{{ quotedText(message) }}</span>
+              </template>
+              <template v-else>
+                <UserAvatar :name="message.senderName" :avatar="message.senderAvatar" :size="36" />
+                <div class="message-bubble-wrapper">
+                  <div class="message-header-info">
+                    <span class="sender-tag">{{ senderLabel(message) }}</span>
+                    <span class="time-tag">{{ formatDateTime(message.createdAt) }}</span>
+                    <button
+                      class="quote-btn"
+                      type="button"
+                      title="引用回复"
+                      @click="chat.setReplyTo(message)"
+                    >
+                      引用
+                    </button>
+                    <button
+                      v-if="chat.canRecall(message)"
+                      class="quote-btn danger"
+                      type="button"
+                      title="撤回消息"
+                      :disabled="recallingId === message.id"
+                      @click="recall(message)"
+                    >
+                      撤回
+                    </button>
                   </div>
-                  <img v-if="message.messageType === 'image'" :src="message.fileUrl ?? ''" alt="图片" class="image-bubble" />
-                  <span v-else-if="message.messageType === 'file'" class="file-bubble">
-                    <el-icon :size="16"><Folder /></el-icon>
-                    <span>附件：{{ message.content ?? message.fileUrl }}</span>
-                  </span>
-                  <span v-else class="text-bubble">{{ message.content }}</span>
+                  <div class="bubble-body">
+                    <div v-if="message.replyMessageId" class="quote-box">
+                      <span class="quote-owner">{{ quotedOwner(message) }}：</span>
+                      <span class="quote-text ellipsis-1">{{ quotedText(message) }}</span>
+                    </div>
+                    <img v-if="message.messageType === 'image'" :src="message.fileUrl ?? ''" alt="图片" class="image-bubble" />
+                    <span v-else-if="message.messageType === 'file'" class="file-bubble">
+                      <el-icon :size="16"><Folder /></el-icon>
+                      <span>附件：{{ message.content ?? message.fileUrl }}</span>
+                    </span>
+                    <span v-else class="text-bubble">{{ message.content }}</span>
+                  </div>
                 </div>
-              </div>
+              </template>
             </li>
           </ul>
         </el-scrollbar>
@@ -406,6 +568,14 @@ watch(
         <p class="empty-desc">在左侧列表选择会话以载入历史记录，支持 SignalR 实时双向推送</p>
       </div>
     </section>
+
+    <RoomBrowserDialog v-model="roomBrowserVisible" />
+    <GroupDialog v-model="groupDialogVisible" :session-id="groupDialogSessionId || undefined" />
+    <GroupSettingsDialog
+      v-model:visible="settingsDialogVisible"
+      :session-id="chat.activeSessionId ?? ''"
+      @refresh="chat.loadSessions"
+    />
   </div>
 </template>
 
@@ -446,6 +616,45 @@ watch(
   padding: 3px 7px;
   border-radius: 999px;
   background: var(--bg-hover);
+}
+
+/* 会话列表顶部快捷入口 */
+.quick-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 0;
+}
+
+.quick-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 0;
+  border: 1px solid var(--border-line);
+  border-radius: 8px;
+  background: var(--bg-panel-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.quick-btn:hover {
+  color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.top-flag {
+  flex: none;
+  align-self: flex-start;
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--el-color-warning);
+  color: #fff;
 }
 
 .status-indicator {
@@ -734,9 +943,18 @@ watch(
   opacity: 1;
 }
 
-.quote-btn:hover {
+.quote-btn.danger:hover {
   background: var(--bg-hover);
-  color: var(--el-color-primary);
+  color: var(--el-color-danger);
+}
+
+/* 撤回提示：整行居中灰字，不占气泡结构 */
+.recalled-row {
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-placeholder);
+  padding: 2px 0;
 }
 
 .quote-box {

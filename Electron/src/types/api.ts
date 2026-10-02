@@ -6,6 +6,11 @@ export interface PageResult<T> {
   pageSize: number;
 }
 
+export interface PageRequest {
+  pageIndex?: number;
+  pageSize?: number;
+}
+
 /** Blog / Forum / Space 的 Toggle 接口共有返回结构（ToggleXxxResultDto） */
 export interface ToggleResultDto {
   active: boolean;

@@ -1,6 +1,6 @@
 /**
  * 系统配置管理：Core 的 configs 按 groupCode 过滤后整表返回，没有分页端点。
- * 页面范式照本项目 `pages/SysMenu/query.js` 与 `sys/Department.js`：
+ * 页面范式照本项目 `resources/pages/SysMenu/query.js` 与 `sys/Department.js`：
  * 单张行内编辑 Grid + 顶部一条工具栏，不建 ViewController/ViewModel。
  */
 Ext.define('Hui.view.sys.Config', {

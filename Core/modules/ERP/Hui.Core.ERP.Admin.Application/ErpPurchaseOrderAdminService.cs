@@ -20,7 +20,8 @@ public sealed class ErpPurchaseOrderAdminService(ISqlSugarClient db, IUnitOfWork
             .WhereIF(!string.IsNullOrEmpty(status), x => x.Status == status)
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new ErpDocumentListDto { Id = x.Id, DocumentNo = x.OrderNo,
-                Status = x.Status, ProjectId = x.ProjectId, CreatedAt = x.CreatedAt, Revision = x.Revision })
+                Status = x.Status, ProjectId = x.ProjectId, SupplierId = x.SupplierId,
+                SupplierName = x.SupplierName, CreatedAt = x.CreatedAt, Revision = x.Revision })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ErpDocumentListDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }

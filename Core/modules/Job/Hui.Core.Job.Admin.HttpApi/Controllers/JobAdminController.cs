@@ -1,37 +1,29 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Job.Admin.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/jobs")]
-public class JobAdminController(JobAdminService service) : AbpControllerBase
+public class JobAdminController(JobAdminService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<JobDto>> GetJobsAsync([FromQuery] JobQuery input) => service.GetJobsAsync(input);
+    public Task<ApiResponse<PageResult<JobDto>>> GetJobsAsync([FromQuery] JobQuery input) => SuccessAsync(service.GetJobsAsync(input));
 
     [HttpPost("save")]
-    public Task<Guid> SaveAsync(SaveJobInput input) => service.SaveAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> SaveAsync(SaveJobInput input) => SuccessAsync(service.SaveAsync(input, GetUserId()));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id));
 
     [HttpPost("{id:guid}/run")]
-    public async Task<IActionResult> RunNowAsync(Guid id)
-    {
-        await service.RunNowAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> RunNowAsync(Guid id) => SuccessAsync(service.RunNowAsync(id));
 
     [HttpGet("logs")]
-    public Task<PageResult<JobLogDto>> GetLogsAsync([FromQuery] JobLogQuery input) => service.GetLogsAsync(input);
+    public Task<ApiResponse<PageResult<JobLogDto>>> GetLogsAsync([FromQuery] JobLogQuery input) => SuccessAsync(service.GetLogsAsync(input));
 
     private Guid? GetUserId()
     {

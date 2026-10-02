@@ -1,13 +1,5 @@
-// 布局变量
-$sidebar-width: 240px;
+// 主框架骨架尺寸：业务页只读引用，不各自另立一套
+$sidebar-width: 220px;
 $sidebar-collapsed-width: 64px;
 $header-height: 56px;
 $tabs-height: 38px;
-
-// 颜色变量
-$primary-color: #409eff;
-$bg-color: #f5f7fa;
-$sidebar-bg: #1f2937;
-$sidebar-text: #e5e7eb;
-$sidebar-active-bg: #111827;
-$sidebar-active-text: #ffffff;

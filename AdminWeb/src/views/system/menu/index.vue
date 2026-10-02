@@ -614,46 +614,6 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .menu-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      :deep(.el-button + .el-button) {
-        margin-left: 0;
-      }
-    }
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
   .split-layout {
     display: flex;
     gap: 16px;
@@ -671,16 +631,16 @@ onMounted(async () => {
     .left-pane {
       width: 320px;
       flex-shrink: 0;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: var(--pems-radius);
       display: flex;
       flex-direction: column;
       overflow: hidden;
 
       .pane-header {
         padding: 12px 14px;
-        background-color: #f9fafb;
-        border-bottom: 1px solid #e5e7eb;
+        background-color: var(--el-fill-color-light);
+        border-bottom: 1px solid var(--el-border-color-light);
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -688,7 +648,7 @@ onMounted(async () => {
         .pane-title {
           font-size: 14px;
           font-weight: 600;
-          color: #374151;
+          color: var(--el-text-color-regular);
         }
       }
 
@@ -712,7 +672,7 @@ onMounted(async () => {
 
           .node-code {
             font-size: 11px;
-            color: #9ca3af;
+            color: var(--el-text-color-placeholder);
             font-family: monospace;
           }
         }
@@ -721,16 +681,16 @@ onMounted(async () => {
 
     .right-pane {
       flex: 1;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
+      border: 1px solid var(--el-border-color-light);
+      border-radius: var(--pems-radius);
       display: flex;
       flex-direction: column;
       overflow: hidden;
 
       .pane-header {
         padding: 12px 16px;
-        background-color: #f9fafb;
-        border-bottom: 1px solid #e5e7eb;
+        background-color: var(--el-fill-color-light);
+        border-bottom: 1px solid var(--el-border-color-light);
         display: flex;
         align-items: center;
 
@@ -741,14 +701,14 @@ onMounted(async () => {
         .pane-title {
           font-size: 15px;
           font-weight: 600;
-          color: #1f2937;
+          color: var(--el-text-color-primary);
         }
       }
 
       .menu-form-box {
         padding: 16px 20px 8px;
-        background-color: #ffffff;
-        border-bottom: 1px solid #f3f4f6;
+        background-color: var(--el-bg-color);
+        border-bottom: 1px solid var(--el-border-color-lighter);
 
         .compact-form {
           :deep(.el-form-item) {
@@ -763,20 +723,20 @@ onMounted(async () => {
         gap: 16px;
         padding: 16px;
         flex: 1;
-        background-color: #fafbfc;
+        background-color: var(--el-fill-color-lighter);
 
         .action-card {
-          background-color: #ffffff;
-          border: 1px solid #e5e7eb;
-          border-radius: 6px;
+          background-color: var(--el-bg-color);
+          border: 1px solid var(--el-border-color-light);
+          border-radius: var(--pems-radius);
           display: flex;
           flex-direction: column;
           overflow: hidden;
 
           .action-card-header {
             padding: 10px 14px;
-            background-color: #f9fafb;
-            border-bottom: 1px solid #e5e7eb;
+            background-color: var(--el-fill-color-light);
+            border-bottom: 1px solid var(--el-border-color-light);
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -784,7 +744,7 @@ onMounted(async () => {
             .title {
               font-size: 13px;
               font-weight: 600;
-              color: #374151;
+              color: var(--el-text-color-regular);
             }
           }
 

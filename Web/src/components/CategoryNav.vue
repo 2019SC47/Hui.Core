@@ -97,10 +97,8 @@ function goAction(path: string) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 20px;
-  background: var(--bg-card);
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--border-line);
   margin-bottom: 24px;
 }
 
@@ -115,8 +113,8 @@ function goAction(path: string) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
@@ -127,14 +125,14 @@ function goAction(path: string) {
 }
 
 .channel-btn:hover {
-  color: #00aeec;
+  color: var(--accent);
   background: var(--hover-mask);
 }
 
 .channel-btn.is-active {
-  color: #ffffff;
-  background: #00aeec;
-  border-color: #00aeec;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
 }
 
 .channel-actions {
@@ -149,9 +147,9 @@ function goAction(path: string) {
   align-items: center;
   gap: 6px;
   padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: transparent;
+  border-radius: 6px;
+  border: 1px solid var(--border-line);
+  background: var(--bg-card);
   color: var(--text-primary);
   font-size: 13px;
   cursor: pointer;
@@ -159,9 +157,9 @@ function goAction(path: string) {
 }
 
 .action-btn:hover {
-  color: #00aeec;
-  border-color: #00aeec;
-  background: rgba(0, 174, 236, 0.05);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border-line));
+  background: var(--accent-soft);
 }
 
 @media (max-width: 900px) {

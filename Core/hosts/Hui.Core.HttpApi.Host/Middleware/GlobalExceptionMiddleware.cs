@@ -1,4 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
+using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Responses;
 
 namespace Hui.Core.HttpApi.Host.Middleware;
 
@@ -15,19 +16,11 @@ public sealed class GlobalExceptionMiddleware(
         catch (Exception ex) when (!context.Response.HasStarted)
         {
             logger.LogError(ex, "Unhandled exception. TraceId: {TraceId}", context.TraceIdentifier);
-
-            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            context.Response.ContentType = "application/problem+json";
-
-            var problem = new ProblemDetails
-            {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "Internal Server Error",
-                Detail = "An unexpected error occurred."
-            };
-            problem.Extensions["traceId"] = context.TraceIdentifier;
-
-            await context.Response.WriteAsJsonAsync(problem);
+            await ApiResponseWriter.WriteErrorAsync(
+                context,
+                StatusCodes.Status500InternalServerError,
+                ApiResponseCodes.InternalError,
+                "系统内部错误。");
         }
     }
 }

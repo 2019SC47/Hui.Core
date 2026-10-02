@@ -9,6 +9,7 @@ import {
   Film,
   FolderOpened,
   Headset,
+  ShoppingBag,
   Moon,
   Reading,
   Search,
@@ -133,6 +134,14 @@ const allCommands: CommandItem[] = [
     subtitle: '每日签到、成长值与账户流水',
     icon: Coin,
     action: () => void router.push({ name: 'member' }),
+  },
+  {
+    id: 'nav-mall',
+    category: '导航',
+    title: '前往 商城',
+    subtitle: '周边商品、购物车与收藏',
+    icon: ShoppingBag,
+    action: () => void router.push({ name: 'mall' }),
   },
   {
     id: 'nav-notifications',

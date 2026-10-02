@@ -63,6 +63,48 @@ const detailRoutes = [
     meta: { title: '编辑资料', nav: 'me' },
   },
   {
+    path: 'mall/cart',
+    name: 'mall-cart',
+    component: () => import('@/views/MallCartView.vue'),
+    meta: { title: '购物车', nav: 'mall' },
+  },
+  {
+    path: 'mall/products/:id',
+    name: 'mall-detail',
+    component: () => import('@/views/MallDetailView.vue'),
+    meta: { title: '商品详情', nav: 'mall' },
+  },
+  {
+    path: 'mall/addresses',
+    name: 'mall-address',
+    component: () => import('@/views/MallAddressView.vue'),
+    meta: { title: '收货地址', nav: 'mall' },
+  },
+  {
+    path: 'mall/checkout',
+    name: 'mall-checkout',
+    component: () => import('@/views/MallCheckoutView.vue'),
+    meta: { title: '确认订单', nav: 'mall' },
+  },
+  {
+    path: 'mall/orders',
+    name: 'mall-orders',
+    component: () => import('@/views/MallOrderView.vue'),
+    meta: { title: '我的订单', nav: 'mall' },
+  },
+  {
+    path: 'mall/orders/:id',
+    name: 'mall-order-detail',
+    component: () => import('@/views/MallOrderDetailView.vue'),
+    meta: { title: '订单详情', nav: 'mall' },
+  },
+  {
+    path: 'mall/after-sales',
+    name: 'mall-after-sale',
+    component: () => import('@/views/MallAfterSaleView.vue'),
+    meta: { title: '售后记录', nav: 'mall' },
+  },
+  {
     path: 'settings',
     name: 'settings',
     component: () => import('@/views/SettingsView.vue'),

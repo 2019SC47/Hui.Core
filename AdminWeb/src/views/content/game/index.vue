@@ -1,5 +1,19 @@
 <template>
   <div class="game-management-container">
+    <!-- 头部信息 -->
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">平台游戏资料与发行渠道管理</h2>
+        <p class="page-desc">维护游戏封面、开发商与多平台发行渠道，支持接入 Steam 官方目录增量同步</p>
+      </div>
+      <div class="header-actions">
+        <el-button type="warning" plain :loading="syncing" @click="handleSyncSteam">
+          <el-icon><RefreshRight /></el-icon>
+          同步 Steam 目录
+        </el-button>
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="游戏名称">
@@ -33,19 +47,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">平台游戏资料与发行渠道管理</span>
-          <el-tag size="small" type="primary" effect="plain">Steam 官方增量目录同步 (Job接入)</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button type="warning" plain :loading="syncing" @click="handleSyncSteam">
-            <el-icon><RefreshRight /></el-icon>
-            同步 Steam 目录
-          </el-button>
-        </div>
-      </div>
-
       <el-table v-loading="loading" :data="gameList" border stripe style="width: 100%;">
         <el-table-column label="游戏封面与标题" min-width="260">
           <template #default="{ row }">
@@ -238,25 +239,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-    }
-
     .game-title-cell {
       display: flex;
       align-items: center;
@@ -265,7 +247,7 @@ onMounted(() => {
       .game-cover-img {
         width: 60px;
         height: 36px;
-        border-radius: 4px;
+        border-radius: var(--pems-radius-sm);
         flex-shrink: 0;
 
         .image-slot {

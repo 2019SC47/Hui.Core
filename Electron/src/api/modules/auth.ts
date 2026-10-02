@@ -1,7 +1,7 @@
 import http from '@/api/http';
 
 /**
- * 对齐 Core/modules/System 认证接口（agents交流/20260925-123027、docs/System用户端接口对接.md）：
+ * 对齐 Core/modules/System AuthController：
  * - POST /api/v1/auth/login：{ account, password }，account 支持 sys_user.account 与 login_name；
  * - POST /api/v1/auth/register：{ loginName, password, nickname }，注册成功直接返回 TokenDto；
  * - POST /api/v1/auth/refresh：{ refreshToken }，刷新成功后旧 Refresh Token 作废（轮换）；
@@ -14,6 +14,19 @@ export interface TokenDto {
   expiresIn: number;
   refreshToken: string;
   refreshTokenExpiresAt: string;
+}
+
+export interface AuthMeDto {
+  userId: string;
+  account: string;
+  name: string;
+  avatar: string | null;
+  platform: string;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export async function login(account: string, password: string): Promise<TokenDto> {
@@ -30,4 +43,19 @@ export async function register(loginName: string, password: string, nickname: st
 
 export async function refresh(refreshToken: string): Promise<TokenDto> {
   return await http.post<TokenDto, TokenDto>('/v1/auth/refresh', { refreshToken }, { skipAuthRefresh: true });
+}
+
+/** 撤销当前 Refresh Token；accessToken 失效时由 401 刷新链自动续期后重放 */
+export async function logout(refreshToken: string): Promise<void> {
+  await http.post<void, void>('/v1/auth/logout', { refreshToken });
+}
+
+/** 吊销该账号全部 Refresh Token，所有客户端下次请求都会被踢回登录 */
+export async function logoutAll(): Promise<void> {
+  await http.post<void, void>('/v1/auth/logout-all');
+}
+
+/** 修改密码；Core 侧成功后吊销全部 Refresh Token，前端需强制重新登录 */
+export async function changePassword(input: ChangePasswordInput): Promise<void> {
+  await http.put<void, void>('/v1/auth/password', input);
 }

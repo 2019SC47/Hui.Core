@@ -12,12 +12,6 @@ declare module 'axios' {
   }
 }
 
-/**
- * 约定对齐 Core/API基础约定.md：
- * - 成功直接返回 DTO，无统一 Result 包装；
- * - 错误走 HTTP 状态码 + ABP 错误模型 / problem+json；
- * - 每个响应带 X-Trace-Id。
- */
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE,
   timeout: 30000,
@@ -33,11 +27,28 @@ http.interceptors.request.use((config) => {
 
 let refreshingPromise: Promise<boolean> | null = null;
 
+interface ApiResponse<T> {
+  success: boolean;
+  msg: string;
+  code: number;
+  data: T;
+}
+
+function unwrapResponse<T>(data: T | ApiResponse<T>): T {
+  if (data && typeof data === 'object' && 'success' in data && 'code' in data && 'data' in data) {
+    return (data as ApiResponse<T>).data;
+  }
+  return data as T;
+}
+
 function extractMessage(data: unknown): string {
   if (!data || typeof data !== 'object') {
     return '';
   }
   const record = data as Record<string, unknown>;
+  if (typeof record.msg === 'string' && record.msg) {
+    return record.msg;
+  }
   if (record.error && typeof record.error === 'object') {
     const error = record.error as Record<string, unknown>;
     if (typeof error.message === 'string' && error.message) {
@@ -73,7 +84,7 @@ async function handleUnauthorized(config: import('axios').InternalAxiosRequestCo
 }
 
 http.interceptors.response.use(
-  (response) => response.data,
+  (response) => unwrapResponse(response.data),
   async (error) => {
     if (!error.response) {
       if (!error.config?.silentError) {

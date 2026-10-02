@@ -1,44 +1,44 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.CloudDisk.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/disk")]
-public class CloudDiskController(CloudDiskService service) : AbpControllerBase
+public class CloudDiskController(CloudDiskService service) : BaseApiController
 {
     [HttpGet("entries")]
-    public Task<List<DiskEntryDto>> GetListAsync(Guid? parentId) => service.GetListAsync(GetUserId(), parentId);
+    public Task<ApiResponse<List<DiskEntryDto>>> GetListAsync(Guid? parentId) => SuccessAsync(service.GetListAsync(GetUserId(), parentId));
 
     [HttpGet("entries/page")]
-    public Task<PageResult<DiskEntryDto>> GetListPageAsync([FromQuery] DiskEntryQuery input) =>
-        service.GetListPageAsync(GetUserId(), input);
+    public Task<ApiResponse<PageResult<DiskEntryDto>>> GetListPageAsync([FromQuery] DiskEntryQuery input) =>
+        SuccessAsync(service.GetListPageAsync(GetUserId(), input));
 
     [HttpPost("folders")]
-    public Task<Guid> CreateFolderAsync(CreateDiskFolderInput input) => service.CreateFolderAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> CreateFolderAsync(CreateDiskFolderInput input) => SuccessAsync(service.CreateFolderAsync(input, GetUserId()));
 
     [HttpPost("files")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(209_715_200)]
     [RequestFormLimits(MultipartBodyLengthLimit = 220_200_960)]
-    public async Task<DiskEntryDto> UploadFileAsync(
+    public async Task<ApiResponse<DiskEntryDto>> UploadFileAsync(
         IFormFile file,
         [FromForm] Guid? parentId,
         CancellationToken cancellationToken)
     {
         await using var stream = file.OpenReadStream();
-        return await service.UploadFileAsync(
+        return Success(await service.UploadFileAsync(
             parentId,
             file.FileName,
             file.ContentType,
             file.Length,
             stream,
             GetUserId(),
-            cancellationToken);
+            cancellationToken));
     }
 
     [HttpGet("files/{id:guid}/content")]
@@ -49,65 +49,37 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
     }
 
     [HttpPut("entries/{id:guid}/rename")]
-    public async Task<IActionResult> RenameAsync(Guid id, RenameDiskEntryInput input)
-    {
-        await service.RenameAsync(id, input, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> RenameAsync(Guid id, RenameDiskEntryInput input) => SuccessAsync(service.RenameAsync(id, input, GetUserId()));
 
     [HttpPut("entries/{id:guid}/move")]
-    public async Task<IActionResult> MoveAsync(Guid id, MoveDiskEntryInput input)
-    {
-        await service.MoveAsync(id, input, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> MoveAsync(Guid id, MoveDiskEntryInput input) => SuccessAsync(service.MoveAsync(id, input, GetUserId()));
 
     [HttpDelete("entries/{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id, GetUserId()));
 
     [HttpGet("recycle-bin")]
-    public Task<List<DiskEntryDto>> GetRecycleBinAsync() => service.GetRecycleBinAsync(GetUserId());
+    public Task<ApiResponse<List<DiskEntryDto>>> GetRecycleBinAsync() => SuccessAsync(service.GetRecycleBinAsync(GetUserId()));
 
     [HttpPost("recycle-bin/{id:guid}/restore")]
-    public async Task<IActionResult> RestoreAsync(Guid id)
-    {
-        await service.RestoreAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> RestoreAsync(Guid id) => SuccessAsync(service.RestoreAsync(id, GetUserId()));
 
     [HttpDelete("recycle-bin/{id:guid}")]
-    public async Task<IActionResult> PermanentlyDeleteAsync(Guid id)
-    {
-        await service.PermanentlyDeleteAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> PermanentlyDeleteAsync(Guid id) => SuccessAsync(service.PermanentlyDeleteAsync(id, GetUserId()));
 
     [HttpDelete("recycle-bin")]
-    public async Task<IActionResult> EmptyRecycleBinAsync()
-    {
-        await service.EmptyRecycleBinAsync(GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> EmptyRecycleBinAsync() => SuccessAsync(service.EmptyRecycleBinAsync(GetUserId()));
 
     [HttpPost("shares")]
-    public Task<DiskShareDto> CreateShareAsync(CreateDiskShareInput input) => service.CreateShareAsync(input, GetUserId());
+    public Task<ApiResponse<DiskShareDto>> CreateShareAsync(CreateDiskShareInput input) => SuccessAsync(service.CreateShareAsync(input, GetUserId()));
 
     [HttpGet("shares")]
-    public Task<List<DiskShareDto>> GetSharesAsync() => service.GetSharesAsync(GetUserId());
+    public Task<ApiResponse<List<DiskShareDto>>> GetSharesAsync() => SuccessAsync(service.GetSharesAsync(GetUserId()));
 
     [HttpDelete("shares/{id:guid}")]
-    public async Task<IActionResult> RevokeShareAsync(Guid id)
-    {
-        await service.RevokeShareAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> RevokeShareAsync(Guid id) => SuccessAsync(service.RevokeShareAsync(id, GetUserId()));
 
     [HttpGet("usage")]
-    public Task<DiskUsageDto> GetUsageAsync() => service.GetUsageAsync(GetUserId());
+    public Task<ApiResponse<DiskUsageDto>> GetUsageAsync() => SuccessAsync(service.GetUsageAsync(GetUserId()));
 
     private Guid GetUserId()
     {
@@ -119,11 +91,11 @@ public class CloudDiskController(CloudDiskService service) : AbpControllerBase
 [ApiController]
 [AllowAnonymous]
 [Route("api/v1/disk/public")]
-public class PublicCloudDiskController(CloudDiskService service) : AbpControllerBase
+public class PublicCloudDiskController(CloudDiskService service) : BaseApiController
 {
     [HttpGet("{token}")]
-    public Task<PublicDiskShareDto> GetShareAsync(string token, Guid? parentId) =>
-        service.GetPublicShareAsync(token, parentId);
+    public Task<ApiResponse<PublicDiskShareDto>> GetShareAsync(string token, Guid? parentId) =>
+        SuccessAsync(service.GetPublicShareAsync(token, parentId));
 
     [HttpGet("{token}/files/{id:guid}/content")]
     public async Task<IActionResult> DownloadAsync(string token, Guid id)

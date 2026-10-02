@@ -19,10 +19,16 @@ const tabsStore = useTabsStore()
 <style scoped lang="scss">
 .app-main {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   width: 100%;
-  overflow-y: auto;
-  padding: 16px;
+  overflow: auto;
+  padding: 20px 24px;
   position: relative;
   background-color: var(--el-bg-color-page);
+}
+
+@media (max-width: 1024px) {
+  .app-main { padding: 16px; }
 }
 </style>

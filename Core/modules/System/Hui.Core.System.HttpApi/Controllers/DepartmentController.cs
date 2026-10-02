@@ -1,25 +1,21 @@
+using Hui.Core.HttpApi;
 using Hui.Core.System.Departments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/system/departments")]
-public class DepartmentController(DepartmentService service) : AbpControllerBase
+public class DepartmentController(DepartmentService service) : BaseApiController
 {
     [HttpGet]
-    public Task<List<DepartmentDto>> GetListAsync(Guid? orgId) => service.GetListAsync(orgId);
+    public Task<ApiResponse<List<DepartmentDto>>> GetListAsync(Guid? orgId) => SuccessAsync(service.GetListAsync(orgId));
 
     [HttpPost("save")]
-    public Task<Guid> SaveAsync(SaveDepartmentInput input) => service.SaveAsync(input);
+    public Task<ApiResponse<Guid>> SaveAsync(SaveDepartmentInput input) => SuccessAsync(service.SaveAsync(input));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid id)
-    {
-        await service.DeleteAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid id) => SuccessAsync(service.DeleteAsync(id));
 }

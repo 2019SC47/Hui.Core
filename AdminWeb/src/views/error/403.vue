@@ -34,20 +34,20 @@ function handleBack() {
     .error-code {
       font-size: 80px;
       font-weight: 800;
-      color: #f56c6c;
+      color: var(--el-color-danger);
       margin: 0;
       line-height: 1;
     }
 
     .error-title {
       font-size: 24px;
-      color: #303133;
+      color: var(--el-text-color-primary);
       margin: 16px 0 8px;
     }
 
     .error-desc {
       font-size: 14px;
-      color: #909399;
+      color: var(--el-text-color-secondary);
       margin-bottom: 24px;
     }
   }

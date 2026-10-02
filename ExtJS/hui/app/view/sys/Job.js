@@ -75,7 +75,7 @@ Ext.define('Hui.view.sys.Job', {
                 directionParam: null,
                 groupParam: null,
                 noCache: true,
-                reader: { type: 'json', rootProperty: 'items', totalProperty: 'totalCount' }
+                reader: { type: 'json', rootProperty: 'data.items', totalProperty: 'data.totalCount' }
             },
             listeners: {
                 beforeload: function (store) {
@@ -236,7 +236,7 @@ Ext.define('Hui.view.sys.Job', {
                 groupParam: null,
                 noCache: true,
                 extraParams: { jobId: '' },
-                reader: { type: 'json', rootProperty: 'items', totalProperty: 'totalCount' }
+                reader: { type: 'json', rootProperty: 'data.items', totalProperty: 'data.totalCount' }
             },
             listeners: {
                 beforeload: function (store) {

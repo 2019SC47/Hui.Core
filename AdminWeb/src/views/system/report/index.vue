@@ -1,5 +1,23 @@
 <template>
   <div class="report-manage-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">平台举报治理工单</h2>
+        <p class="page-desc">统一受理用户举报，按工单流转核查处置；内容实际下架仍由各业务模块管理接口执行</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
+          导出工单
+        </el-button>
+        <GridColumnSetting
+          grid-key="system-report"
+          :columns="columns"
+          @change="columns = $event"
+        />
+        <el-button :icon="Refresh" circle @click="loadData" />
+      </div>
+    </div>
+
     <!-- 顶部过滤栏 -->
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
@@ -42,24 +60,6 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">平台举报治理工单 (sys_report)</span>
-          <span class="sub-title">统一受理用户举报，按工单流转核查处置；内容实际下架仍由各业务模块管理接口执行</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
-            导出工单
-          </el-button>
-          <GridColumnSetting
-            grid-key="system-report"
-            :columns="columns"
-            @change="columns = $event"
-          />
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
         <el-table-column
           v-if="isColVisible('createdAt')"
@@ -408,43 +408,13 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-
-      .toolbar-title {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-
-        .main-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-
-        .sub-title {
-          font-size: 12px;
-          color: var(--el-text-color-secondary);
-        }
-      }
-
-      .toolbar-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .id-code {
       font-family: monospace;
       font-size: 12px;
       color: var(--el-text-color-regular);
       background-color: var(--el-fill-color-light);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
     }
 
     .pagination-wrapper {
@@ -457,7 +427,7 @@ onMounted(() => {
   .reason-preview {
     width: 100%;
     padding: 8px 10px;
-    border-radius: 4px;
+    border-radius: var(--pems-radius-sm);
     background-color: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
     font-size: 13px;
@@ -468,7 +438,7 @@ onMounted(() => {
     code {
       background-color: var(--el-fill-color-light);
       padding: 2px 6px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
       font-family: monospace;
       color: var(--el-color-primary);
     }

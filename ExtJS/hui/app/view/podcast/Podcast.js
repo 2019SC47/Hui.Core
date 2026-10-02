@@ -119,8 +119,8 @@ Ext.define('Hui.view.podcast.Podcast', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {
@@ -258,7 +258,7 @@ Ext.define('Hui.view.podcast.Podcast', {
             });
         }
 
-        // Core 的两个写端点都返回 Task（200/204 空 body），成功判据只看状态码
+        // Core 的两个写端点是 200 + data:null（不再返回 204），成功只以 Api 的 Promise resolve 为准
         function setStatus(record, status, doneText) {
             Hui.util.Api.request({
                 url: 'admin/podcast/podcasts/' + record.get('id') + '/status',

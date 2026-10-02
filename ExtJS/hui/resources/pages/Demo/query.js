@@ -1,4 +1,4 @@
-// 运行期动态页示例：菜单 component 写 `dyn:Demo`，外壳加载 pages/Demo/query.js 后调用全局工厂
+// 运行期动态页示例：菜单 component 写 `dyn:Demo`，外壳加载 resources/pages/Demo/query.js 后调用全局工厂
 // Demo_Query(tabConfig)。tabConfig 必须在 Ext.create 时并进根面板，事后补 id 不会重新登记 ComponentManager。
 // 范式与 SysMenu 一致：接口取全量 → 前端过滤 → 单张只读 Grid。字典类型只有几条，不参与服务端分页。
 var Demo_Query = function (tabConfig) {

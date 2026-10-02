@@ -1,0 +1,90 @@
+# ERP 项目开发方案与推进进度
+
+> 业务系统上下文：`businessSystemCode = erp`
+> 
+> 数据库表前缀：`erp_*`
+> 
+> 关联设计方案：`docs/设计/ERP完整开发方案.md`、`docs/设计/ERP第一阶段落地方案.md`、`docs/设计/ERP单据流转关系设计.md`、`docs/设计/ERP方案交接与待完善项.md`
+
+---
+
+## 1. 系统定位与核心原则
+
+ERP 是 PEMS 平台内最核心的企业级长链业务实验域，重点验证：
+1. **企业主数据治理**：组织、部门、员工（复用 Platform）、项目、供应商、客户、物料分类与主物料、计量单位、仓库、币种。
+2. **长业务链单据流转网**：基于 `erp_document_relation` 实现跨单据上下游追踪、来源行选择、数量占用与冲销。
+3. **Workflow V2 深度业务绑定（Business Bound）**：业务数据保存在 `erp_*` 业务表，Workflow 仅管理流程运行事实，通过 `IWorkflowBusinessContractProvider` 与 `IWorkflowBusinessLifecycleHandler` 驱动业务状态变化。
+4. **多客户端统一服务**：AdminWeb 与 ExtJS 共享相同的菜单编码、页面权限码和 Core API，仅前端呈现形态不同。
+
+---
+
+## 2. 阶段演进路线
+
+```text
+E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储流转 ──► E4 合同与预算 ──► E5 制造计划与 MRP
+(8实体)         (PR/RFQ/Quote/PO)     (出入库/调拨/销售)   (预算占用/付款)      (交接 MES)
+```
+
+### 第一阶段（E1 + E2）：基础资料与供应链采购闭环【当前阶段】
+- **E1 基础资料**：
+  - 项目台账（`erp_project`）
+  - 供应商管理（`erp_supplier`）与客户管理（`erp_customer`）
+  - 物料分类（`erp_material_category`）与物料台账（`erp_material`）
+  - 计量单位（`erp_unit`）、仓库库房（`erp_warehouse`）、币种汇率（`erp_currency`）
+- **E2 采购供应链**：
+  - 请购单 PR（`erp_purchase_request` + `erp_purchase_request_item`）
+  - 询价单 RFQ（`erp_inquiry` + `erp_inquiry_item`）
+  - 供应商报价单 Quote（`erp_quotation` + `erp_quotation_item`），支持单品多明细报价与分别中标
+  - 采购订单 PO（`erp_purchase_order` + `erp_purchase_order_item`）
+  - 单据流转关系（`erp_document_relation`）：跟踪来源行（Source）与目标行（Target），记录状态（Planned 草稿占用 / Effective 正式生效），在采购订单提审时锁定请购数量，杜绝超购超支。
+- **流程集成**：发布 `erp.purchase.request.approval` Workflow V2 流程，打通首条真实 Business Bound 审批流。
+
+### 第二阶段（E3 + E4）：销售、仓储与财务管控
+- 销售报价、销售订单、销售发货、客户对账；
+- 采购收货、入库检验、生产领料出库、仓库移库调拨、盘点与库存流水（`erp_inventory_transaction`）；
+- 年度预算科目编制、项目预算占用/执行/释放、应付账款、付款申请与发票登记。
+
+### 第三阶段（E5）：生产计划与制造准备
+- 产品 BOM 结构树（`erp_bom` + `erp_bom_item`）；
+- 标准工艺路线（`erp_routing` + `erp_routing_operation`）；
+- 工作中心、产线、工位建模；
+- 主生产计划（MPS）与物料需求计划（MRP）运算；
+- 生产工单下发（生成工单后移交 MES 执行）。
+
+---
+
+## 3. 当前已落地基线（截至 2026-10-01）
+
+### 后端 Core
+- [x] 完成 E1 基础资料 8 张业务表设计与 SqlSugar 实体映射；
+- [x] 完成 E2A 采购 4 单（请购、询价、报价、采购订单）主从实体与 `erp_document_relation` 流转关系表；
+- [x] 新增 `ErpProcurementWorkflowContractProvider` 并注册进 DI，向 Workflow V2 暴露请购单审批 Contract Snapshot（字段、变量、审批摘要）；
+- [x] 完成真机首条 V2 Business 应用创建与发布：`erp.purchase.request.approval`（Version 2），配置默认路由并通过 Resolve Preview 命中；
+- [x] `ErpDocumentListDto` 补齐可空 `SupplierId / SupplierName`，采购订单读快照列回填，报价列表 LeftJoin 供应商回填；
+- [x] 修复 SqlSugar 条件更新（`WhereIF`）与 JSONB 写操作隐式类型转换 AOP 拦截器（`JsonbWriteCaster`）。
+- [x] 数据库种子：`030_extjs_erp_menu_enable.sql`、`032_extjs_erp_menu_enable_second.sql`、`033_extjs_erp_purchase_menu_enable.sql` 已落库 `aster`。
+
+### 前端 ExtJS
+- [x] 完成 E1 基础资料 8 张正式管理页开发（项目、供应商、客户、物料、分类、单位、仓库、币种）；
+- [x] 完成 E2 采购 4 张单据业务页开发（请购单、询价单、报价单、采购订单），支持主从表格联动、候选来源过滤反查；
+- [x] 采购订单主表与报价从表增加「供应商」列呈现；
+- [x] 对齐 Core 全局统一异常包络（`403 + code:1300001`）与权限目录方案 A。
+
+### 前端 AdminWeb
+- [x] 动态路由与工作区已支持 `businessSystemCode = erp` 切换；
+- [x] 角色管理页权限目录已支持 ERP 权限码树形勾选；
+- [ ] 采购单据业务管理页面待开发。
+
+---
+
+## 4. 下一步待办清单
+
+1. **审批单据提交与流转（P0）**：
+   - 待 Workflow V2 Runtime 核心落地后，开放 `submit` 端点，驱动请购单状态从 DRAFT 转为 IN_APPROVAL，并在审批通过后更新为 APPROVED。
+2. **采购订单收货与入库链路（P1）**：
+   - 实现采购收货单与入库单主从实体及接口；
+   - 建立库存现存量表（`erp_inventory`）与出入库台账更新逻辑。
+3. **AdminWeb 采购页面补齐（P1）**：
+   - 参照 ExtJS 采购 4 单契约，完成 Element Plus 风格的采购管理页与主从表单。
+4. **真实起服联调（P1）**：
+   - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。

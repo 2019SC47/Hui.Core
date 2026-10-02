@@ -25,10 +25,13 @@
 
 ## API
 
-- [ ] 成功直接返回 DTO，不新增第二套 `Result<T>`。
+- [ ] Application 直接返回 DTO / `PageResult<T>`，没有引入 `ApiResponse<T>` 污染业务层。
+- [ ] HttpApi Controller 继承 `BaseApiController` 并显式返回 `ApiResponse<T>`；没有通过 ResultFilter 隐式修改成功结果。
+- [ ] 文件、Range、流式响应、SignalR、Health、Swagger 保持原始响应，不套 `ApiResponse<T>`。
+- [ ] 客户端在公共请求层解包 `data`，业务页面没有批量改成 `res.data.data`。
 - [ ] 业务错误和系统异常边界清楚。
 - [ ] 没有泄露堆栈、密码、Token、连接字符串。
-- [ ] 重要错误可通过 TraceId 定位。
+- [ ] HTTP 状态码保持真实语义，`X-Trace-Id` 可用于定位错误且未塞进 Body。
 
 ## 代码
 

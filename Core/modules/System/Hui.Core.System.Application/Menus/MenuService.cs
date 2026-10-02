@@ -127,6 +127,115 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
     public Task<List<string>> GetMyPermissionsAsync(Guid userId) =>
         permissionService.GetPermissionCodesAsync(userId);
 
+    public async Task<List<PermissionCatalogDto>> GetPermissionCatalogAsync()
+    {
+        var menus = await db.Queryable<SMenu>()
+            .Where(x => x.Enabled)
+            .OrderBy(x => x.Sort)
+            .Select(x => new
+            {
+                x.Id,
+                x.SystemCode,
+                x.BusinessSystemCode,
+                x.Code,
+                x.PermissionCode,
+                x.Name,
+                x.Component,
+                x.Sort
+            }).ToListAsync();
+
+        // 同一业务页面在 admin / extjs 等客户端重复实现，按权限码合并为一个目录项；
+        // 代表行优先取编码与权限码一致的行（目录页可能把首页权限指向首个叶子），再取 admin 行。
+        var representatives = menus
+            .GroupBy(x => (x.BusinessSystemCode, x.PermissionCode ?? x.Code))
+            .Select(group => group
+                .OrderBy(x => x.Code == (x.PermissionCode ?? x.Code) ? 0 : 1)
+                .ThenBy(x => x.SystemCode == MenuSystemCodes.Admin ? 0 : 1)
+                .ThenBy(x => x.Sort)
+                .First())
+            .ToList();
+
+        var businessCodes = representatives.Select(x => x.BusinessSystemCode).Distinct().ToList();
+        var businesses = await db.Queryable<SBusinessSystem>()
+            .Where(x => x.Enabled && businessCodes.Contains(x.Code))
+            .OrderBy(x => x.Sort)
+            .Select(x => new { x.Code, x.Name })
+            .ToListAsync();
+
+        var buttons = await db.Queryable<SMenuButton>()
+            .Where(x => x.Enabled)
+            .Select(x => new { x.Code, x.MenuId })
+            .ToListAsync();
+
+        var actions = await db.Queryable<SFuncAction>()
+            .Where(x => x.Enabled)
+            .Select(x => new { x.Code, x.Name, x.MenuId })
+            .ToListAsync();
+
+        var menuById = menus.ToDictionary(x => x.Id);
+
+        // 动作权限必须能定位到页面才进入目录；页面归属优先取功能动作自身绑定，其次取同名按钮绑定。
+        var boundActions = new List<(string BusinessSystemCode, string GroupCode, string MenuCode, string Code, string Name)>();
+        var buttonMenuIds = buttons
+            .Where(x => menuById.ContainsKey(x.MenuId))
+            .GroupBy(x => x.Code)
+            .ToDictionary(x => x.Key, x => x.First().MenuId);
+        foreach (var action in actions)
+        {
+            var menuId = action.MenuId ?? buttonMenuIds.GetValueOrDefault(action.Code);
+            if (menuId == Guid.Empty || !menuById.TryGetValue(menuId, out var menu)) continue;
+            // 动作挂到绑定菜单所属的权限码组：绑定目录行（如 oa.workflow）时动作跟随该组代表页面，不因目录行过滤而丢失。
+            boundActions.Add((menu.BusinessSystemCode, menu.PermissionCode ?? menu.Code, menu.Code, action.Code, action.Name));
+        }
+
+        var actionsByPageKey = boundActions
+            .GroupBy(x => (x.BusinessSystemCode, x.GroupCode))
+            .ToDictionary(
+                x => x.Key,
+                x => x.GroupBy(action => action.Code)
+                    .Select(group => group.First())
+                    .OrderBy(action => action.Code)
+                    .Select(action => new PermissionCatalogItemDto
+                    {
+                        Code = action.Code,
+                        Name = action.Name,
+                        BusinessSystemCode = action.BusinessSystemCode,
+                        MenuCode = action.MenuCode,
+                        Kind = PermissionCatalogKinds.Action
+                    }).ToList());
+
+        // 目录型菜单行（component 为空）没有页面可打开，勾不勾都无运行时副作用，不进目录；
+        // 其下动作已按权限码组挂到组内代表页面（见 boundActions 的 GroupCode 归组）。
+        var pages = representatives
+            .Where(x => !string.IsNullOrWhiteSpace(x.Component))
+            .Select(x => new PermissionCatalogItemDto
+            {
+                Code = x.PermissionCode ?? x.Code,
+                Name = x.Name,
+                BusinessSystemCode = x.BusinessSystemCode,
+                MenuCode = x.Code,
+                Kind = PermissionCatalogKinds.Page
+            })
+            .ToList();
+
+        foreach (var page in pages)
+        {
+            actionsByPageKey.TryGetValue((page.BusinessSystemCode, page.Code), out var children);
+            page.Children = children ?? [];
+        }
+
+        return businesses
+            .Select(business => new PermissionCatalogDto
+            {
+                BusinessSystemCode = business.Code,
+                BusinessSystemName = business.Name,
+                Items = pages
+                    .Where(x => x.BusinessSystemCode == business.Code)
+                    .OrderBy(x => x.Code)
+                    .ToList()
+            }).ToList();
+    }
+
     public async Task<Guid> SaveAsync(SaveMenuInput input)
     {
         var systemCode = NormalizeSystemCode(input.SystemCode);
@@ -159,7 +268,9 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
         }
 
         var duplicate = await db.Queryable<SMenu>()
-            .AnyAsync(x => x.SystemCode == systemCode && x.Code == input.Code.Trim() && (!input.Id.HasValue || x.Id != input.Id.Value));
+            .Where(x => x.SystemCode == systemCode && x.Code == input.Code.Trim())
+            .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+            .AnyAsync();
         if (duplicate)
         {
             throw new UserFriendlyException("菜单编码已存在。");

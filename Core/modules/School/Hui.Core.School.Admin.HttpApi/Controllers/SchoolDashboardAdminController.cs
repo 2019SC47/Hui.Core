@@ -1,51 +1,51 @@
+using Hui.Core.HttpApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Hui.Core.Paging;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.School.Admin.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/school/dashboard")]
-public class SchoolDashboardAdminController(SchoolDashboardAdminService service) : AbpControllerBase
+public class SchoolDashboardAdminController(SchoolDashboardAdminService service) : BaseApiController
 {
     [HttpGet]
-    public Task<SchoolAdminDashboardDto> GetAsync(Guid schoolId) => service.GetAsync(schoolId);
+    public Task<ApiResponse<SchoolAdminDashboardDto>> GetAsync(Guid schoolId) => SuccessAsync(service.GetAsync(schoolId));
 
     [HttpGet("departments")]
-    public Task<List<SchoolDepartmentStatsDto>> GetDepartmentStatsAsync(Guid schoolId, Guid? termId = null) =>
-        service.GetDepartmentStatsAsync(schoolId, termId);
+    public Task<ApiResponse<List<SchoolDepartmentStatsDto>>> GetDepartmentStatsAsync(Guid schoolId, Guid? termId = null) =>
+        SuccessAsync(service.GetDepartmentStatsAsync(schoolId, termId));
 
     [HttpGet("majors")]
-    public Task<List<SchoolMajorStatsDto>> GetMajorStatsAsync(Guid schoolId, Guid? termId = null) =>
-        service.GetMajorStatsAsync(schoolId, termId);
+    public Task<ApiResponse<List<SchoolMajorStatsDto>>> GetMajorStatsAsync(Guid schoolId, Guid? termId = null) =>
+        SuccessAsync(service.GetMajorStatsAsync(schoolId, termId));
 
     [HttpGet("term-operation")]
-    public Task<SchoolTermOperationDto> GetTermOperationAsync(Guid schoolId, Guid? termId = null) =>
-        service.GetTermOperationAsync(schoolId, termId);
+    public Task<ApiResponse<SchoolTermOperationDto>> GetTermOperationAsync(Guid schoolId, Guid? termId = null) =>
+        SuccessAsync(service.GetTermOperationAsync(schoolId, termId));
 
     [HttpGet("student-warnings")]
-    public Task<List<SchoolStudentWarningDto>> GetStudentWarningsAsync([FromQuery] SchoolStudentWarningQuery input) =>
-        service.GetStudentWarningsAsync(input);
+    public Task<ApiResponse<List<SchoolStudentWarningDto>>> GetStudentWarningsAsync([FromQuery] SchoolStudentWarningQuery input) =>
+        SuccessAsync(service.GetStudentWarningsAsync(input));
 
     [HttpGet("students/{studentId:guid}/academic-record")]
-    public Task<SchoolStudentAcademicRecordDto> GetStudentAcademicRecordAsync(Guid studentId, Guid schoolId) =>
-        service.GetStudentAcademicRecordAsync(schoolId, studentId);
+    public Task<ApiResponse<SchoolStudentAcademicRecordDto>> GetStudentAcademicRecordAsync(Guid studentId, Guid schoolId) =>
+        SuccessAsync(service.GetStudentAcademicRecordAsync(schoolId, studentId));
 
     [HttpGet("teachers/{teacherId:guid}/teaching-record")]
-    public Task<SchoolTeacherTeachingRecordDto> GetTeacherTeachingRecordAsync(Guid teacherId, Guid schoolId) =>
-        service.GetTeacherTeachingRecordAsync(schoolId, teacherId);
+    public Task<ApiResponse<SchoolTeacherTeachingRecordDto>> GetTeacherTeachingRecordAsync(Guid teacherId, Guid schoolId) =>
+        SuccessAsync(service.GetTeacherTeachingRecordAsync(schoolId, teacherId));
 
     [HttpGet("classes/{classId:guid}")]
-    public Task<SchoolAdminClassDetailDto> GetClassDetailAsync(Guid classId, Guid schoolId, Guid? termId = null) =>
-        service.GetClassDetailAsync(schoolId, classId, termId);
+    public Task<ApiResponse<SchoolAdminClassDetailDto>> GetClassDetailAsync(Guid classId, Guid schoolId, Guid? termId = null) =>
+        SuccessAsync(service.GetClassDetailAsync(schoolId, classId, termId));
 
     [HttpGet("departments/{departmentId:guid}")]
-    public Task<SchoolAdminDepartmentDetailDto> GetDepartmentDetailAsync(Guid departmentId, Guid schoolId, Guid? termId = null) =>
-        service.GetDepartmentDetailAsync(schoolId, departmentId, termId);
+    public Task<ApiResponse<SchoolAdminDepartmentDetailDto>> GetDepartmentDetailAsync(Guid departmentId, Guid schoolId, Guid? termId = null) =>
+        SuccessAsync(service.GetDepartmentDetailAsync(schoolId, departmentId, termId));
 
     [HttpGet("term-teaching-classes")]
-    public Task<PageResult<SchoolTermTeachingClassDto>> GetTermTeachingClassesAsync([FromQuery] SchoolTermTeachingClassQuery input) =>
-        service.GetTermTeachingClassesAsync(input);
+    public Task<ApiResponse<PageResult<SchoolTermTeachingClassDto>>> GetTermTeachingClassesAsync([FromQuery] SchoolTermTeachingClassQuery input) =>
+        SuccessAsync(service.GetTermTeachingClassesAsync(input));
 }

@@ -14,6 +14,8 @@ export interface ChatSessionDto {
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
+  isTop: boolean;
+  isMuted: boolean;
   lastMessage: ChatMessageDto | null;
 }
 
@@ -47,4 +49,52 @@ export interface SendChatMessageInput {
   content?: string | null;
   fileUrl?: string | null;
   replyMessageId?: string | null;
+}
+
+export interface ChatRoomQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  keyword?: string;
+}
+
+export interface ChatRoomDto {
+  id: string;
+  name: string;
+  avatar: string | null;
+  description: string | null;
+  memberCount: number;
+  onlineCount: number;
+  createdAt: string;
+}
+
+export interface CreateRoomInput {
+  name: string;
+  description?: string | null;
+  isPublic?: boolean;
+}
+
+export interface CreateGroupChatInput {
+  name: string;
+  memberIds: string[];
+}
+
+export interface UpdateChatSessionSettingsInput {
+  isTop: boolean;
+  isMuted: boolean;
+}
+
+export interface ChatSessionSettingsDto {
+  isTop: boolean;
+  isMuted: boolean;
+}
+
+/** 群聊改名（仅群主，Core 校验） */
+export interface UpdateGroupChatInput {
+  name: string;
+  avatar?: string | null;
+}
+
+/** 我的群昵称，置空清除 */
+export interface UpdateChatMemberNicknameInput {
+  nickname?: string | null;
 }

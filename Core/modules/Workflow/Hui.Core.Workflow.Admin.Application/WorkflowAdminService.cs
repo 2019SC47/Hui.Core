@@ -46,7 +46,10 @@ public sealed class WorkflowAdminService(
             throw new UserFriendlyException("流程编码、名称和分类不能为空。");
         ValidateGraph(input.GraphData);
 
-        if (await db.Queryable<WorkflowModel>().AnyAsync(x => x.ModelCode == modelCode && (!input.Id.HasValue || x.Id != input.Id.Value)))
+        if (await db.Queryable<WorkflowModel>()
+                .Where(x => x.ModelCode == modelCode)
+                .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+                .AnyAsync())
             throw new UserFriendlyException("流程模型编码已存在。");
 
         var now = DateTime.UtcNow;

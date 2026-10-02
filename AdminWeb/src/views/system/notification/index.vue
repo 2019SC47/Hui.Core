@@ -1,15 +1,24 @@
 <template>
   <div class="notification-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">系统通知中心</h2>
+        <p class="page-desc">面向用户推送站内通知，并查看历史通知发送记录</p>
+      </div>
+    </div>
+
     <el-tabs v-model="activeTab" class="notification-tabs">
       <!-- Tab 1: 发送系统通知 -->
       <el-tab-pane label="发送系统通知" name="send">
         <el-row :gutter="16">
           <el-col :xs="24" :lg="14">
             <div class="panel-card">
-              <div class="table-toolbar">
-                <div class="toolbar-title">
-                  <span class="main-title">新建系统通知</span>
-                  <span class="sub-title">面向用户推送站内通知；用户 ID 留空时向全体启用用户广播</span>
+              <div class="table-header">
+                <div class="left-actions">
+                  <div class="table-title-group">
+                    <span class="table-title">新建系统通知</span>
+                    <span class="table-desc">面向用户推送站内通知；用户 ID 留空时向全体启用用户广播</span>
+                  </div>
                 </div>
               </div>
 
@@ -70,10 +79,12 @@
           <!-- 通知类型参考 -->
           <el-col :xs="24" :lg="10">
             <div class="panel-card">
-              <div class="table-toolbar">
-                <div class="toolbar-title">
-                  <span class="main-title">通知类型参考</span>
-                  <span class="sub-title">sys_notification.type 取值，业务消息由各模块自动产生</span>
+              <div class="table-header">
+                <div class="left-actions">
+                  <div class="table-title-group">
+                    <span class="table-title">通知类型参考</span>
+                    <span class="table-desc">sys_notification.type 取值，业务消息由各模块自动产生</span>
+                  </div>
                 </div>
               </div>
               <el-table :data="notificationTypes" border size="small" style="width: 100%">
@@ -346,41 +357,16 @@ watch(activeTab, val => {
 </script>
 
 <style scoped>
-.notification-container {
-  padding: 16px;
-}
-
 .notification-tabs {
   background: var(--el-bg-color);
   padding: 16px;
-  border-radius: 6px;
+  border-radius: var(--pems-radius);
   border: 1px solid var(--el-border-color-light);
 }
 
 .panel-card {
   background: var(--el-bg-color);
   padding: 4px;
-}
-
-.table-toolbar {
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
 }
 
 .field-tip {

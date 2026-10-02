@@ -16,7 +16,7 @@
       <!-- Tab 1: 物理文件池 -->
       <el-tab-pane label="物理存储文件 (file_storage)" name="physical">
         <!-- 筛选区 -->
-        <div class="filter-section">
+        <el-card shadow="never" class="search-card">
           <el-form :inline="true" :model="fileQuery" class="filter-form">
             <el-form-item label="关键字">
               <el-input
@@ -32,10 +32,10 @@
               <el-button :icon="Refresh" @click="resetFileQuery">重置</el-button>
             </el-form-item>
           </el-form>
-        </div>
+        </el-card>
 
         <!-- 物理文件表格 -->
-        <div class="table-wrapper">
+        <el-card shadow="never" class="table-card">
           <el-table
             v-loading="fileLoading"
             :data="fileList"
@@ -117,13 +117,13 @@
               @current-change="loadFiles"
             />
           </div>
-        </div>
+        </el-card>
       </el-tab-pane>
 
       <!-- Tab 2: 业务关联记录 -->
       <el-tab-pane label="业务关联引用 (file_relation)" name="relations">
         <!-- 筛选区 -->
-        <div class="filter-section">
+        <el-card shadow="never" class="search-card">
           <el-form :inline="true" :model="relationQuery" class="filter-form">
             <el-form-item label="业务类型">
               <el-select
@@ -143,10 +143,10 @@
               <el-button :icon="Refresh" @click="resetRelationQuery">重置</el-button>
             </el-form-item>
           </el-form>
-        </div>
+        </el-card>
 
         <!-- 关联表格 -->
-        <div class="table-wrapper">
+        <el-card shadow="never" class="table-card">
           <el-table
             v-loading="relationLoading"
             :data="relationList"
@@ -206,7 +206,7 @@
               @current-change="loadRelations"
             />
           </div>
-        </div>
+        </el-card>
       </el-tab-pane>
     </el-tabs>
   </div>
@@ -342,52 +342,18 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .storage-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+  .search-card {
     margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
-  .storage-tabs {
-    margin-top: 8px;
-  }
-
-  .filter-section {
-    margin-bottom: 16px;
-    background-color: #f9fafb;
-    padding: 12px 16px 0;
-    border-radius: 4px;
 
     .filter-form {
-      .el-form-item {
-        margin-bottom: 12px;
+      :deep(.el-form-item) {
+        margin-bottom: 0;
+        margin-right: 16px;
       }
     }
   }
 
-  .table-wrapper {
+  .table-card {
     .compact-table {
       width: 100%;
     }

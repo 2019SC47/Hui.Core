@@ -1,90 +1,69 @@
+using Hui.Core.HttpApi;
 using Hui.Core.System.GridLayouts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.System.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/system/grid-layouts")]
-public class GridLayoutController(GridLayoutService service) : AbpControllerBase
+public class GridLayoutController(GridLayoutService service) : BaseApiController
 {
     [HttpGet("context")]
-    public Task<GridLayoutContextDto> GetContextAsync(string menuCode, string? systemCode = null, string? businessSystemCode = null) =>
-        service.GetContextAsync(GetUserId(), menuCode, systemCode, businessSystemCode);
+    public Task<ApiResponse<GridLayoutContextDto>> GetContextAsync(string menuCode, string? systemCode = null, string? businessSystemCode = null) =>
+        SuccessAsync(service.GetContextAsync(GetUserId(), menuCode, systemCode, businessSystemCode));
 
     [HttpPost("layouts")]
-    public Task<Guid> CreateAsync(CreateGridLayoutInput input) => service.CreateAsync(GetUserId(), input);
+    public Task<ApiResponse<Guid>> CreateAsync(CreateGridLayoutInput input) => SuccessAsync(service.CreateAsync(GetUserId(), input));
 
     [HttpPut("layouts/{layoutCode:guid}")]
-    public async Task<IActionResult> UpdateAsync(Guid layoutCode, UpdateGridLayoutInput input)
-    {
-        await service.UpdateAsync(GetUserId(), layoutCode, input);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> UpdateAsync(Guid layoutCode, UpdateGridLayoutInput input) =>
+        SuccessAsync(service.UpdateAsync(GetUserId(), layoutCode, input));
 
     [HttpDelete("layouts/{layoutCode:guid}")]
-    public async Task<IActionResult> DeleteAsync(Guid layoutCode)
-    {
-        await service.DeleteAsync(GetUserId(), layoutCode);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteAsync(Guid layoutCode) =>
+        SuccessAsync(service.DeleteAsync(GetUserId(), layoutCode));
 
     [HttpPost("preferred")]
-    public async Task<IActionResult> SetPreferredAsync(SetGridLayoutPointerInput input)
-    {
-        await service.SetPreferredAsync(GetUserId(), input);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> SetPreferredAsync(SetGridLayoutPointerInput input) =>
+        SuccessAsync(service.SetPreferredAsync(GetUserId(), input));
 
     [HttpDelete("preferred")]
-    public async Task<IActionResult> ClearPreferredAsync(
-        string menuCode,
-        string gridKey,
-        string? sceneKey = null,
-        string? systemCode = null,
-        string? businessSystemCode = null)
-    {
-        await service.ClearPreferredAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
-        return NoContent();
-    }
-
-    [HttpPost("public-default")]
-    public async Task<IActionResult> SetPublicDefaultAsync(SetGridLayoutPointerInput input)
-    {
-        await service.SetPublicDefaultAsync(GetUserId(), input);
-        return NoContent();
-    }
-
-    [HttpDelete("public-default")]
-    public async Task<IActionResult> ClearPublicDefaultAsync(
-        string menuCode,
-        string gridKey,
-        string? sceneKey = null,
-        string? systemCode = null,
-        string? businessSystemCode = null)
-    {
-        await service.ClearPublicDefaultAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
-        return NoContent();
-    }
-
-    [HttpGet("column-perms")]
-    public Task<GridColumnPermConfigDto> GetColumnPermsAsync(
+    public Task<ApiResponse<object?>> ClearPreferredAsync(
         string menuCode,
         string gridKey,
         string? sceneKey = null,
         string? systemCode = null,
         string? businessSystemCode = null) =>
-        service.GetColumnPermsAsync(menuCode, gridKey, sceneKey, systemCode, businessSystemCode);
+        SuccessAsync(service.ClearPreferredAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode));
+
+    [HttpPost("public-default")]
+    public Task<ApiResponse<object?>> SetPublicDefaultAsync(SetGridLayoutPointerInput input) =>
+        SuccessAsync(service.SetPublicDefaultAsync(GetUserId(), input));
+
+    [HttpDelete("public-default")]
+    public Task<ApiResponse<object?>> ClearPublicDefaultAsync(
+        string menuCode,
+        string gridKey,
+        string? sceneKey = null,
+        string? systemCode = null,
+        string? businessSystemCode = null) =>
+        SuccessAsync(service.ClearPublicDefaultAsync(GetUserId(), menuCode, gridKey, sceneKey, systemCode, businessSystemCode));
+
+    [HttpGet("column-perms")]
+    public Task<ApiResponse<GridColumnPermConfigDto>> GetColumnPermsAsync(
+        string menuCode,
+        string gridKey,
+        string? sceneKey = null,
+        string? systemCode = null,
+        string? businessSystemCode = null) =>
+        SuccessAsync(service.GetColumnPermsAsync(menuCode, gridKey, sceneKey, systemCode, businessSystemCode));
 
     [HttpPost("column-perms")]
-    public async Task<IActionResult> SaveColumnPermsAsync(SaveGridColumnPermInput input)
-    {
-        await service.SaveColumnPermsAsync(GetUserId(), input);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> SaveColumnPermsAsync(SaveGridColumnPermInput input) =>
+        SuccessAsync(service.SaveColumnPermsAsync(GetUserId(), input));
 
     private Guid GetUserId()
     {

@@ -26,6 +26,14 @@ export const useTabsStore = defineStore('tabs', () => {
     homePath.value = home.path
   }
 
+  /** 切换业务系统时清掉旧工作区，只保留新平台首页。 */
+  function resetWorkspace(code: string, home: { path: string; title: string }) {
+    const homeTab: TabItem = { title: home.title, path: home.path, affix: true, keepAlive: true }
+    workspaces.value = { [code]: [homeTab] }
+    currentCode.value = code
+    homePath.value = home.path
+  }
+
   function addTab(route: RouteLocationNormalized) {
     if (!currentCode.value || !route.meta?.title || route.meta?.hidden || route.path === '/') return
     const path = route.fullPath || route.path
@@ -68,6 +76,6 @@ export const useTabsStore = defineStore('tabs', () => {
 
   return {
     currentCode, homePath, visitedTabs, cachedViews,
-    setWorkspace, addTab, removeTab, closeOtherTabs, closeAllTabs, reset
+    setWorkspace, resetWorkspace, addTab, removeTab, closeOtherTabs, closeAllTabs, reset
   }
 })

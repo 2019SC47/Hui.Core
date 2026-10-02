@@ -1,40 +1,36 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Game.Controllers;
 
 [ApiController]
 [Route("api/v1/games")]
-public class GameController(GameService service) : AbpControllerBase
+public class GameController(GameService service) : BaseApiController
 {
     [HttpGet]
-    public Task<PageResult<GameDto>> GetListAsync([FromQuery] GameQuery input) =>
-        service.GetListAsync(input, TryGetUserId());
+    public Task<ApiResponse<PageResult<GameDto>>> GetListAsync([FromQuery] GameQuery input) =>
+        SuccessAsync(service.GetListAsync(input, TryGetUserId()));
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<GameDetailDto>> GetAsync(Guid id)
+    public async Task<ActionResult<ApiResponse<GameDetailDto>>> GetAsync(Guid id)
     {
         var game = await service.GetAsync(id, TryGetUserId());
-        return game == null ? NotFound() : Ok(game);
+        return SuccessOrNotFound(game);
     }
 
     [Authorize]
     [HttpPost("{id:guid}/follow")]
-    public Task FollowAsync(Guid id) => service.FollowAsync(id, GetUserId());
+    public Task<ApiResponse<object?>> FollowAsync(Guid id) => SuccessAsync(service.FollowAsync(id, GetUserId()));
 
     [Authorize]
     [HttpDelete("{id:guid}/follow")]
-    public async Task<IActionResult> UnfollowAsync(Guid id)
-    {
-        await service.UnfollowAsync(id, GetUserId());
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> UnfollowAsync(Guid id) => SuccessAsync(service.UnfollowAsync(id, GetUserId()));
 
     [Authorize]
     [HttpGet("following")]
-    public Task<List<GameDto>> GetFollowingAsync() => service.GetFollowingAsync(GetUserId());
+    public Task<ApiResponse<List<GameDto>>> GetFollowingAsync() => SuccessAsync(service.GetFollowingAsync(GetUserId()));
 
     private Guid GetUserId() => TryGetUserId() ?? throw new UnauthorizedAccessException();
 

@@ -450,12 +450,9 @@ onBeforeUnmount(() => { logicFlow?.destroy(); logicFlow = null })
 
 <style scoped lang="scss">
 .designer-page { min-width: 0; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
-.page-header h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
-.page-header p { margin: 0; color: var(--el-text-color-secondary); font-size: 13px; }
 .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .header-actions :deep(.el-button + .el-button) { margin-left: 0; }
-.workspace { background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 6px; }
+.workspace { background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: var(--pems-radius); }
 .application-line { display: flex; align-items: center; gap: 12px; padding: 14px 18px 0; font-size: 13px; }
 .application-line code { color: var(--el-text-color-secondary); }
 .application-line span { margin-left: auto; color: var(--el-text-color-secondary); }
@@ -466,7 +463,7 @@ onBeforeUnmount(() => { logicFlow?.destroy(); logicFlow = null })
 .node-inspector { border-left: 1px solid var(--el-border-color-light); }
 h3 { margin: 0 0 6px; font-size: 15px; }
 .node-palette p, .inspector-hint, .palette-note { color: var(--el-text-color-secondary); font-size: 12px; }
-.node-item { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0; padding: 10px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-bg-color); color: var(--el-text-color-primary); cursor: grab; }
+.node-item { display: flex; align-items: center; gap: 10px; width: 100%; margin: 8px 0; padding: 10px; border: 1px solid var(--el-border-color); border-radius: var(--pems-radius); background: var(--el-bg-color); color: var(--el-text-color-primary); cursor: grab; }
 .node-item:hover { border-color: var(--el-color-primary); }
 .node-shape { display: block; width: 20px; height: 20px; border: 2px solid var(--el-color-primary); border-radius: 3px; }
 .node-shape.start, .node-shape.end { border-radius: 50%; }

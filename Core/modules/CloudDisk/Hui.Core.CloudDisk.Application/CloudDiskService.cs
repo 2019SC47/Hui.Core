@@ -410,8 +410,10 @@ public sealed class CloudDiskService(
 
     private async Task EnsureNameAvailableAsync(Guid userId, Guid? parentId, string name, Guid? excludeId)
     {
-        if (await db.Queryable<DiskEntry>().AnyAsync(x =>
-            x.UserId == userId && x.ParentId == parentId && x.Name == name && x.DeletedAt == null && (!excludeId.HasValue || x.Id != excludeId.Value)))
+        if (await db.Queryable<DiskEntry>()
+                .Where(x => x.UserId == userId && x.ParentId == parentId && x.Name == name && x.DeletedAt == null)
+                .WhereIF(excludeId.HasValue, x => x.Id != excludeId!.Value)
+                .AnyAsync())
             throw new UserFriendlyException("当前目录下已存在同名条目。");
     }
 

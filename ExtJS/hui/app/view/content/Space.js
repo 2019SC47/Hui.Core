@@ -77,8 +77,8 @@ Ext.define('Hui.view.content.Space', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {

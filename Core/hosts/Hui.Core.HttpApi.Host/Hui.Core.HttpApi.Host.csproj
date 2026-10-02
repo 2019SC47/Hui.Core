@@ -3,6 +3,7 @@
     <UserSecretsId>aster-core-httpapi-host</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\framework\Hui.Core.HttpApi\Hui.Core.HttpApi.csproj" />
     <ProjectReference Include="..\..\framework\Hui.Core.Infrastructure\Hui.Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\System\Hui.Core.System.HttpApi\Hui.Core.System.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Blog\Hui.Core.Blog.HttpApi\Hui.Core.Blog.HttpApi.csproj" />
@@ -44,6 +45,15 @@
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="seed-assets\**\*.*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\..\..\common\user\用户头像.png">
+      <Link>seed-assets\users\hui-avatar.png</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <Content Include="..\..\docs\开发进度\公共\AI娘人设\assets\temp\**\*.png">
       <Link>seed-assets\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

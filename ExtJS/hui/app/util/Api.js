@@ -79,8 +79,12 @@ Ext.define('Hui.util.Api', {
                 headers: headers,
                 jsonData: options.data,
                 success: function (response) {
-                    // Core 的删除端点返回 204 空 body
-                    resolve(response.responseText ? Ext.decode(response.responseText) : null);
+                    var body = response.responseText ? Ext.decode(response.responseText) : null;
+                    if (body && body.success !== undefined && body.code !== undefined && body.hasOwnProperty('data')) {
+                        resolve(body.data);
+                        return;
+                    }
+                    resolve(body);
                 },
                 failure: function (response) {
                     reject(me.buildError(response));
@@ -126,7 +130,7 @@ Ext.define('Hui.util.Api', {
         this.onUnauthorized();
     },
 
-    // Core 的 API 约定：成功直接返回 DTO，错误为 ABP problem+json，响应头带 X-Trace-Id
+    // Core 的 API 约定：业务 JSON 统一 success/msg/code/data，响应头带 X-Trace-Id
     buildError: function (response) {
         var error = {
             status: response.status,
@@ -136,9 +140,7 @@ Ext.define('Hui.util.Api', {
 
         try {
             var body = Ext.decode(response.responseText);
-            // ABP problem+json：业务异常文案在 title/detail，旧版 error.message 也一并兜住
-            error.title = body.title || body.detail || (body.error && body.error.message) || null;
-            error.traceId = body.traceId || error.traceId;
+            error.title = body.msg || body.title || body.detail || null;
         } catch (e) {
             // 登录失败等场景 Core 返回空 body，保留默认描述由调用方兜底
         }

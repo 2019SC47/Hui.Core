@@ -29,6 +29,12 @@ public sealed class WorkflowDefinitionCompiler(
         "end"
     };
 
+    // Contract Snapshot 与 Runtime Definition 一样按 camelCase 固化，保持客户端读取口径一致。
+    private static readonly JsonSerializerOptions ContractSnapshotSerializerOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     public WorkflowCompileResult Compile(
         string applicationType,
         string? bizType,
@@ -82,7 +88,7 @@ public sealed class WorkflowDefinitionCompiler(
         var checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(checksumSource))).ToLowerInvariant();
         var contractSnapshot = businessContract == null
             ? null
-            : JsonSerializer.Serialize(businessContract);
+            : JsonSerializer.Serialize(businessContract, ContractSnapshotSerializerOptions);
         return new WorkflowCompileResult(runtimeDefinition, checksum, businessContract?.ContractVersion, contractSnapshot);
     }
 

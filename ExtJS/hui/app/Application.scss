@@ -85,8 +85,21 @@ body {
     border-radius: 50%;
     background: rgba(255, 255, 255, .18);
     color: #fff;
-    font: 600 13px/26px 'Segoe UI', 'Microsoft YaHei', sans-serif;
     text-align: center;
+}
+
+/* 头像位现在是 iconfont 人形图标，字号必须显式给，否则会吃 .iconfont 的 16px 把圆底撑破 */
+.hui-avatar i {
+    font-size: 15px;
+    line-height: 26px;
+}
+
+/* auth/me 给了 avatar 时换成图片，铺满圆底并自己裁圆，避免图片方角压在圆形底色外 */
+.hui-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
 }
 
 .hui-logout-link {

@@ -1,5 +1,12 @@
 <template>
   <div class="chat-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">即时聊天与会话治理</h2>
+        <p class="page-desc">私聊、群聊、聊天室会话及消息流水审计</p>
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="search-form">
         <el-form-item label="会话检索">
@@ -31,13 +38,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">即时聊天与会话治理 (Chat)</span>
-          <el-tag size="small" type="primary" effect="plain">私聊、群聊、聊天室会话及消息流水审计</el-tag>
-        </div>
-      </div>
-
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -191,7 +191,7 @@
                 :preview-src-list="[(row as any).fileUrl || (row as any).content]"
                 preview-teleported
                 fit="cover"
-                style="width: 50px; height: 50px; border-radius: 4px;"
+                style="width: 50px; height: 50px; border-radius: var(--pems-radius-sm);"
               />
             </div>
             <span v-else class="text-break">{{ (row as any).content }}</span>
@@ -248,7 +248,7 @@ import {
   type AdminChatMessageQuery
 } from '@/api/chat'
 
-const defaultAvatar = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&q=80'
+import defaultAvatar from '@/assets/default-avatar.svg'
 
 const loading = ref<boolean>(false)
 const loadError = ref<boolean>(false)
@@ -370,25 +370,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-    }
-
     .session-meta-cell {
       display: flex;
       align-items: center;

@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
 import { getToken, setToken, getRefreshToken, setRefreshToken, removeToken } from './auth'
-import type { AbpErrorResponse, TokenResult } from '@/types/api'
+import type { AbpErrorResponse, ApiResponse, TokenResult } from '@/types/api'
 
 const request: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -37,8 +37,11 @@ request.interceptors.response.use(
     if (traceId) {
       window.__lastTraceId = traceId
     }
-    // Core 规范：成功直接返回 DTO 数据，不包额外统一包装
-    return response.data
+    const body = response.data as ApiResponse<any> | any
+    if (body && typeof body === 'object' && 'success' in body && 'code' in body && 'data' in body) {
+      return (body as ApiResponse<any>).data
+    }
+    return body
   },
   async error => {
     const { config, response } = error
@@ -67,15 +70,16 @@ request.interceptors.response.use(
 
             try {
               // 发起无感刷新
-              const res = await axios.post<TokenResult>(
+              const res = await axios.post<ApiResponse<TokenResult>>(
                 `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
                 { refreshToken },
                 { headers: { 'Content-Type': 'application/json' } }
               )
-              const newToken = res.data.accessToken
+              const tokenResult = res.data.data
+              const newToken = tokenResult.accessToken
               setToken(newToken)
-              if (res.data.refreshToken) {
-                setRefreshToken(res.data.refreshToken)
+              if (tokenResult.refreshToken) {
+                setRefreshToken(tokenResult.refreshToken)
               }
 
               // 执行挂起的请求
@@ -124,6 +128,7 @@ request.interceptors.response.use(
 
       // 解析 ABP / ProblemDetails 错误信息
       let errorMessage =
+        data?.msg ||
         data?.error?.message ||
         data?.error?.details ||
         (data as any)?.detail ||

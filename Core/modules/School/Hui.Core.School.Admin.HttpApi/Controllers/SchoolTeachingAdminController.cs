@@ -1,3 +1,4 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,57 +8,41 @@ namespace Hui.Core.School.Admin.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/school/teaching")]
-public sealed class SchoolTeachingAdminController(SchoolTeachingAdminService service) : ControllerBase
+public sealed class SchoolTeachingAdminController(SchoolTeachingAdminService service) : BaseApiController
 {
     [HttpGet("offerings")]
-    public Task<PageResult<SchoolCourseOfferingDto>> GetOfferingsAsync([FromQuery] SchoolCourseOfferingAdminQuery input) => service.GetOfferingsAsync(input);
+    public Task<ApiResponse<PageResult<SchoolCourseOfferingDto>>> GetOfferingsAsync([FromQuery] SchoolCourseOfferingAdminQuery input) => SuccessAsync(service.GetOfferingsAsync(input));
 
     [HttpPost("offerings/save")]
-    public Task<Guid> SaveOfferingAsync([FromBody] SaveSchoolCourseOfferingInput input) => service.SaveOfferingAsync(input);
+    public Task<ApiResponse<Guid>> SaveOfferingAsync([FromBody] SaveSchoolCourseOfferingInput input) => SuccessAsync(service.SaveOfferingAsync(input));
 
     [HttpDelete("offerings/{id:guid}")]
-    public async Task<IActionResult> DeleteOfferingAsync(Guid id)
-    {
-        await service.DeleteOfferingAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteOfferingAsync(Guid id) => SuccessAsync(service.DeleteOfferingAsync(id));
 
     [HttpGet("classes")]
-    public Task<PageResult<SchoolTeachingClassDto>> GetClassesAsync([FromQuery] SchoolTeachingClassAdminQuery input) => service.GetClassesAsync(input);
+    public Task<ApiResponse<PageResult<SchoolTeachingClassDto>>> GetClassesAsync([FromQuery] SchoolTeachingClassAdminQuery input) => SuccessAsync(service.GetClassesAsync(input));
 
     [HttpPost("classes/save")]
-    public Task<Guid> SaveClassAsync([FromBody] SaveSchoolTeachingClassInput input) => service.SaveClassAsync(input);
+    public Task<ApiResponse<Guid>> SaveClassAsync([FromBody] SaveSchoolTeachingClassInput input) => SuccessAsync(service.SaveClassAsync(input));
 
     [HttpDelete("classes/{id:guid}")]
-    public async Task<IActionResult> DeleteClassAsync(Guid id)
-    {
-        await service.DeleteClassAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteClassAsync(Guid id) => SuccessAsync(service.DeleteClassAsync(id));
 
     [HttpGet("schedules")]
-    public Task<PageResult<SchoolScheduleDto>> GetSchedulesAsync([FromQuery] SchoolScheduleAdminQuery input) => service.GetSchedulesAsync(input);
+    public Task<ApiResponse<PageResult<SchoolScheduleDto>>> GetSchedulesAsync([FromQuery] SchoolScheduleAdminQuery input) => SuccessAsync(service.GetSchedulesAsync(input));
 
     [HttpPost("schedules/save")]
-    public Task<Guid> SaveScheduleAsync([FromBody] SaveSchoolScheduleInput input) => service.SaveScheduleAsync(input);
+    public Task<ApiResponse<Guid>> SaveScheduleAsync([FromBody] SaveSchoolScheduleInput input) => SuccessAsync(service.SaveScheduleAsync(input));
 
     [HttpDelete("schedules/{id:guid}")]
-    public async Task<IActionResult> DeleteScheduleAsync(Guid id)
-    {
-        await service.DeleteScheduleAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteScheduleAsync(Guid id) => SuccessAsync(service.DeleteScheduleAsync(id));
 
     [HttpGet("enrollments")]
-    public Task<PageResult<SchoolEnrollmentDto>> GetEnrollmentsAsync([FromQuery] SchoolEnrollmentAdminQuery input) => service.GetEnrollmentsAsync(input);
+    public Task<ApiResponse<PageResult<SchoolEnrollmentDto>>> GetEnrollmentsAsync([FromQuery] SchoolEnrollmentAdminQuery input) => SuccessAsync(service.GetEnrollmentsAsync(input));
 
     [HttpPost("enrollments")]
-    public Task<Guid> EnrollAsync([FromBody] SaveSchoolEnrollmentInput input) => service.EnrollAsync(input);
+    public Task<ApiResponse<Guid>> EnrollAsync([FromBody] SaveSchoolEnrollmentInput input) => SuccessAsync(service.EnrollAsync(input));
 
     [HttpPost("enrollments/{id:guid}/drop")]
-    public async Task<IActionResult> DropEnrollmentAsync(Guid id)
-    {
-        await service.DropEnrollmentAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DropEnrollmentAsync(Guid id) => SuccessAsync(service.DropEnrollmentAsync(id));
 }

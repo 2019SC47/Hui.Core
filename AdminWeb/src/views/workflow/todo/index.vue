@@ -1,7 +1,18 @@
 <template>
   <div class="todo-center-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">工作流待办与审批中心</h2>
+        <p class="page-desc">企业敏捷跨部门业务流程流转台账，提供一站式待办审查、核决与审计追踪</p>
+      </div>
+      <div class="header-actions">
+        <el-tag type="warning">待处理工单：{{ pendingCount }}</el-tag>
+        <el-button :icon="Refresh" circle @click="loadData" />
+      </div>
+    </div>
+
     <!-- 顶部 Tab 切换与筛选 -->
-    <div class="filter-card">
+    <el-card shadow="never" class="search-card">
       <el-tabs v-model="activeTab" @tab-change="handleTabChange">
         <el-tab-pane label="待我审批 (Todo)" name="todo" />
         <el-tab-pane label="我发起的流程" name="applied" />
@@ -38,21 +49,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">工作流待办与审批中心 (ESMS Todo)</span>
-          <span class="sub-title">企业敏捷跨部门业务流程流转台账，提供一站式待办审查、核决与审计追踪</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-tag type="warning" size="large">待处理工单：{{ pendingCount }}</el-tag>
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -127,7 +127,7 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 审批/核决弹窗 -->
     <el-dialog
@@ -336,44 +336,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .pagination-wrapper {

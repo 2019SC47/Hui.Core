@@ -1,25 +1,21 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Social.Admin.Controllers;
 
 [Authorize]
 [ApiController]
 [Route("api/v1/admin/social")]
-public class SocialAdminController(SocialAdminService service) : AbpControllerBase
+public class SocialAdminController(SocialAdminService service) : BaseApiController
 {
     [HttpGet("friends")]
-    public Task<PageResult<SocialAdminFriendDto>> GetFriendsAsync([FromQuery] SocialAdminFriendQuery input) => service.GetFriendsAsync(input);
+    public Task<ApiResponse<PageResult<SocialAdminFriendDto>>> GetFriendsAsync([FromQuery] SocialAdminFriendQuery input) => SuccessAsync(service.GetFriendsAsync(input));
 
     [HttpGet("requests")]
-    public Task<PageResult<SocialAdminRequestDto>> GetRequestsAsync([FromQuery] SocialAdminRequestQuery input) => service.GetRequestsAsync(input);
+    public Task<ApiResponse<PageResult<SocialAdminRequestDto>>> GetRequestsAsync([FromQuery] SocialAdminRequestQuery input) => SuccessAsync(service.GetRequestsAsync(input));
 
     [HttpDelete("friends")]
-    public async Task<IActionResult> DeleteFriendPairAsync(Guid userId, Guid friendId)
-    {
-        await service.DeleteFriendPairAsync(userId, friendId);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteFriendPairAsync(Guid userId, Guid friendId) => SuccessAsync(service.DeleteFriendPairAsync(userId, friendId));
 }

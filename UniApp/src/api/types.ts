@@ -23,6 +23,13 @@ export interface PageResult<T> {
   pageSize: number;
 }
 
+export interface ApiResponse<T> {
+  success: boolean;
+  msg: string;
+  code: number;
+  data: T;
+}
+
 /** 未处理异常由 Host 返回 application/problem+json。 */
 export interface ProblemDetails {
   type?: string;
@@ -47,7 +54,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly code?: string,
+    readonly code?: number | string,
     readonly traceId?: string
   ) {
     super(message);

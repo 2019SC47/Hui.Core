@@ -1,4 +1,6 @@
 using Hui.Core.System.Configs;
+using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Responses;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Hui.Core.HttpApi.Host.Middleware;
@@ -36,8 +38,12 @@ public sealed class AuthRateLimitMiddleware(RequestDelegate next)
         var count = Interlocked.Increment(ref counter.Count);
         if (count > limit)
         {
-            context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
             context.Response.Headers["Retry-After"] = "60";
+            await ApiResponseWriter.WriteErrorAsync(
+                context,
+                StatusCodes.Status429TooManyRequests,
+                ApiResponseCodes.TooManyRequests,
+                "请求过于频繁，请稍后重试。");
             return;
         }
 

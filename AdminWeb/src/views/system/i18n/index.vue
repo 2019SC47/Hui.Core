@@ -1,7 +1,17 @@
 <template>
   <div class="i18n-manage-container">
-    <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">多语言动态词条库</h2>
+        <p class="page-desc">管理全端动态国际化资源，支持运行时下发翻译字典与多语种快速维护</p>
+      </div>
+      <div class="header-actions">
+        <el-button type="primary" :icon="Plus" @click="handleCreate">新增词条</el-button>
+        <el-button :icon="Refresh" circle @click="fetchData" />
+      </div>
+    </div>
+
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="filter-form">
         <el-form-item label="所属系统">
           <el-select v-model="queryForm.systemCode" placeholder="全部系统" clearable style="width: 140px">
@@ -32,21 +42,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">多语言动态词条库</span>
-          <span class="sub-title">管理全端动态国际化资源，支持运行时下发翻译字典与多语种快速维护</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button type="primary" :icon="Plus" @click="handleCreate">新增词条</el-button>
-          <el-button :icon="Refresh" circle @click="fetchData" />
-        </div>
-      </div>
-
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -104,7 +103,7 @@
           @current-change="handlePageChange"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 词条维护弹窗 -->
     <el-dialog
@@ -324,49 +323,12 @@ onMounted(() => {
   gap: 16px;
 }
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .key-code {
   font-family: monospace;
   font-size: 12px;
   background-color: var(--el-fill-color-light);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--pems-radius-sm);
   color: var(--el-color-primary);
 }
 

@@ -1,42 +1,34 @@
+using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Hui.Core.Storage.Files;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Storage.Admin.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/admin/storage")]
-public class StorageAdminController(StorageAdminService service) : AbpControllerBase
+public class StorageAdminController(StorageAdminService service) : BaseApiController
 {
     [HttpGet("files")]
-    public Task<PageResult<FileStorageDto>> GetFilesAsync([FromQuery] FileStorageQuery input) => service.GetFilesAsync(input);
+    public Task<ApiResponse<PageResult<FileStorageDto>>> GetFilesAsync([FromQuery] FileStorageQuery input) => SuccessAsync(service.GetFilesAsync(input));
 
     [HttpPost("files/register")]
-    public Task<Guid> RegisterAsync(RegisterPhysicalFileInput input) => service.RegisterAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> RegisterAsync(RegisterPhysicalFileInput input) => SuccessAsync(service.RegisterAsync(input, GetUserId()));
 
     [HttpDelete("files/{id:guid}")]
-    public async Task<IActionResult> DeleteRecordAsync(Guid id)
-    {
-        await service.DeleteRecordAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DeleteRecordAsync(Guid id) => SuccessAsync(service.DeleteRecordAsync(id));
 
     [HttpGet("relations")]
-    public Task<List<FileRelationDto>> GetRelationsAsync(string bizType, Guid bizId, Guid? bizSubId) =>
-        service.GetRelationsAsync(bizType, bizId, bizSubId);
+    public Task<ApiResponse<List<FileRelationDto>>> GetRelationsAsync(string bizType, Guid bizId, Guid? bizSubId) =>
+        SuccessAsync(service.GetRelationsAsync(bizType, bizId, bizSubId));
 
     [HttpPost("relations/attach")]
-    public Task<Guid> AttachAsync(AttachFileInput input) => service.AttachAsync(input, GetUserId());
+    public Task<ApiResponse<Guid>> AttachAsync(AttachFileInput input) => SuccessAsync(service.AttachAsync(input, GetUserId()));
 
     [HttpDelete("relations/{id:guid}")]
-    public async Task<IActionResult> DetachAsync(Guid id)
-    {
-        await service.DetachAsync(id);
-        return NoContent();
-    }
+    public Task<ApiResponse<object?>> DetachAsync(Guid id) => SuccessAsync(service.DetachAsync(id));
 
     private Guid? GetUserId()
     {

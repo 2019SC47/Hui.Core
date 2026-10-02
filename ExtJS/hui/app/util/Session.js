@@ -6,11 +6,12 @@ Ext.define('Hui.util.Session', {
         refreshToken: 'hui.refreshToken',
         expiresAt: 'hui.expiresAt',
         account: 'hui.account',
+        name: 'hui.name',
+        avatar: 'hui.avatar',
         employeeId: 'hui.employeeId',
         orgId: 'hui.orgId',
         orgName: 'hui.orgName',
-        deptName: 'hui.deptName',
-        orgs: 'hui.orgs'
+        deptName: 'hui.deptName'
     },
 
     getAccessToken: function () {
@@ -31,17 +32,6 @@ Ext.define('Hui.util.Session', {
 
     getOrgId: function () {
         return sessionStorage.getItem(this.keys.orgId);
-    },
-
-    // 顶栏组织下拉直接用登录第 2 步 prepare 拿到的清单，不为一眼看清单再要一次口令
-    saveOrgs: function (organizations) {
-        sessionStorage.setItem(this.keys.orgs, Ext.encode(organizations || []));
-    },
-
-    getOrgs: function () {
-        var text = sessionStorage.getItem(this.keys.orgs);
-
-        return text ? Ext.decode(text) : [];
     },
 
     // 当前业务系统属于工作区偏好，要跨刷新保留、且不随退出登录清掉（重新登录回到上次那个域）。
@@ -87,7 +77,7 @@ Ext.define('Hui.util.Session', {
         sessionStorage.setItem(this.keys.deptName, org.deptName);
     },
 
-    // 保存 Core v1 TokenDto；account 仅登录成功时传入（Core 暂无 auth/me 接口）
+    // 保存 Core v1 TokenDto；account 仅登录成功时传入（姓名与头像不在 Token 里，见 saveProfile）
     saveTokens: function (token, account) {
         sessionStorage.setItem(this.keys.accessToken, token.accessToken);
         sessionStorage.setItem(this.keys.refreshToken, token.refreshToken);
@@ -95,6 +85,21 @@ Ext.define('Hui.util.Session', {
         if (account) {
             sessionStorage.setItem(this.keys.account, account);
         }
+    },
+
+    // GET auth/me 回来的展示字段：name 是 Core 的 Nickname ?? Name ?? account，
+    // avatar 是相对路径且内部账号通常为 null，null 时顶栏继续显示默认图标
+    saveProfile: function (profile) {
+        sessionStorage.setItem(this.keys.name, profile.name || '');
+        sessionStorage.setItem(this.keys.avatar, profile.avatar || '');
+    },
+
+    getName: function () {
+        return sessionStorage.getItem(this.keys.name);
+    },
+
+    getAvatar: function () {
+        return sessionStorage.getItem(this.keys.avatar);
     },
 
     clear: function () {

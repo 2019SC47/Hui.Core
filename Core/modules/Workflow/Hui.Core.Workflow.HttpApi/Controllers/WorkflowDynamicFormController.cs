@@ -1,31 +1,31 @@
+using Hui.Core.HttpApi;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Volo.Abp.AspNetCore.Mvc;
 
 namespace Hui.Core.Workflow.Controllers;
 
 [ApiController]
 [Authorize]
 [Route("api/v1/workflow/forms")]
-public class WorkflowDynamicFormController(WorkflowDynamicFormService service) : AbpControllerBase
+public class WorkflowDynamicFormController(WorkflowDynamicFormService service) : BaseApiController
 {
     [HttpGet("applications/{applicationId:guid}/context")]
-    public Task<WorkflowDynamicFormContextDto> GetApplicationContextAsync(Guid applicationId) =>
-        service.GetApplicationContextAsync(applicationId);
+    public Task<ApiResponse<WorkflowDynamicFormContextDto>> GetApplicationContextAsync(Guid applicationId) =>
+        SuccessAsync(service.GetApplicationContextAsync(applicationId));
 
     [HttpPost("applications/{applicationId:guid}/validate")]
-    public Task<ValidateWorkflowDynamicFormResult> ValidateAsync(
+    public Task<ApiResponse<ValidateWorkflowDynamicFormResult>> ValidateAsync(
         Guid applicationId,
         ValidateWorkflowDynamicFormInput input) =>
-        service.ValidateAsync(applicationId, input, GetUserId(), GetOrganizationId(), GetDepartmentId());
+        SuccessAsync(service.ValidateAsync(applicationId, input, GetUserId(), GetOrganizationId(), GetDepartmentId()));
 
     [HttpPost("applications/{applicationId:guid}/records/save")]
-    public Task<Guid> SaveRecordAsync(Guid applicationId, SaveWorkflowFormRecordInput input) =>
-        service.SaveRecordAsync(applicationId, input, GetUserId(), GetOrganizationId(), GetDepartmentId());
+    public Task<ApiResponse<Guid>> SaveRecordAsync(Guid applicationId, SaveWorkflowFormRecordInput input) =>
+        SuccessAsync(service.SaveRecordAsync(applicationId, input, GetUserId(), GetOrganizationId(), GetDepartmentId()));
 
     [HttpGet("records/{id:guid}/context")]
-    public Task<WorkflowFormRecordEditContextDto> GetRecordContextAsync(Guid id) =>
-        service.GetRecordContextAsync(id, GetUserId());
+    public Task<ApiResponse<WorkflowFormRecordEditContextDto>> GetRecordContextAsync(Guid id) =>
+        SuccessAsync(service.GetRecordContextAsync(id, GetUserId()));
 
     private Guid GetUserId()
     {

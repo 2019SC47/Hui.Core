@@ -52,7 +52,7 @@ Ext.define('Hui.view.main.MainController', {
         }
         me._started = true;
         me.lookupReference('menuTree').setLoading(true);
-        // 业务系统在登录时和组织的第 02 步一起定下并存进 Session，运行期不再换（顶栏只换组织）
+        // 业务系统在登录时先定下并存进 Session，运行期可从顶栏切换到当前组织下的其他可用平台
         me.businessSystem = Hui.util.Session.getBusinessSystemInfo();
         if (!me.businessSystem) {
             // 域没定过说明会话不完整，回登录重走一次比带着空维度发所有请求清楚
@@ -60,139 +60,180 @@ Ext.define('Hui.view.main.MainController', {
             return;
         }
         me.businessSystemCode = me.businessSystem.code;
-        Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
+        Promise.all([me.loadPermissions(), me.loadMenu(), me.loadProfile()]).then(function () {
             me.handleToken(Ext.util.History.getToken());
         });
     },
 
-    // 齿轮菜单的「切换组织」子菜单：照 ERP_A 的写法在展开时填充，清单来自登录第 2 步 prepare 的结果（Session 缓存），
-    // 所以点开下拉不要口令；只有真要换过去时才确认一次身份——Core 换组织只能走 internal/auth/login，而它要新票据
-    onOrgMenuExpand: function (item) {
-        var me = this,
-            orgs = Hui.util.Session.getOrgs(),
-            currentOrgId = Hui.util.Session.getOrgId();
+    // 顶栏的姓名与头像不在 Token 里，只能问 auth/me。失败不挡主界面：
+    // 拿不到就继续用登录输入的账号 + 默认图标，比把整壳卡在加载态好
+    loadProfile: function () {
+        var me = this;
+
+        return Hui.util.Api.request({ url: 'auth/me' }).then(function (profile) {
+            var apiRoot;
+
+            if (!profile) {
+                return null;
+            }
+            // avatar 是 Core 的站内路径（/api/v1/seed-assets/...）：正式部署前后端同源可以直接用，
+            // 本机开发的 API 在另一个端口，必须按 baseUrl 的 origin 拼成绝对地址才取到资产
+            if (profile.avatar) {
+                apiRoot = new URL(window.AppConfig.auth.baseUrl, location.href);
+                profile.avatar = new URL(profile.avatar, apiRoot).href;
+            }
+            Hui.util.Session.saveProfile(profile);
+            me.getViewModel().set({
+                name: profile.name || '',
+                avatar: profile.avatar || ''
+            });
+            return null;
+        }, function () {
+            return null;
+        });
+    },
+
+    // 齿轮菜单的「切换平台」子菜单：每次展开都按当前组织实时读取可进入的业务系统，
+    // 避免继续使用登录时缓存的旧清单。当前平台只做勾选展示，不允许重复切换。
+    onBusinessSystemMenuExpand: function (item) {
+        var me = this;
 
         item.menu.removeAll();
-        if (orgs.length < 2) {
-            item.menu.add({
-                text: orgs.length ? '当前账号只有一个组织' : '组织清单已失效，请重新登录',
-                disabled: true
-            });
-            return;
-        }
-
-        Ext.each(orgs, function (org) {
-            var isCurrent = String(org.orgId) === String(currentOrgId);
-
-            item.menu.add({
-                text: org.orgName,
-                tooltip: org.topDeptName + ' / ' + org.deptName,
-                iconCls: isCurrent ? 'x-fa fa-check' : '',
-                disabled: isCurrent,
-                handler: function () {
-                    me.confirmSwitchOrg(org);
-                }
-            });
+        item.menu.add({
+            text: '正在加载...',
+            disabled: true
         });
-    },
-
-    confirmSwitchOrg: function (org) {
-        var me = this,
-            field, ok, win;
-
-        field = Ext.create('Ext.form.field.Text', {
-            fieldLabel: '口令',
-            labelWidth: 48,
-            inputType: 'password',
-            allowBlank: false,
-            blankText: '请输入口令',
-            msgTarget: 'under',
-            anchor: '100%',
-            listeners: {
-                specialkey: function (f, e) {
-                    if (e.getKey() === e.ENTER) {
-                        ok.click();
-                    }
-                }
-            }
-        });
-
-        ok = Ext.create('Ext.button.Button', {
-            text: '切换',
-            handler: function () {
-                me.doSwitchOrg(org, field, ok, win);
-            }
-        });
-
-        win = Ext.create('Ext.window.Window', {
-            title: '切换到「' + org.orgName + '」',
-            width: 340,
-            modal: true,
-            resizable: false,
-            bodyPadding: 12,
-            layout: { type: 'vbox', align: 'stretch' },
-            defaults: { margin: '0 0 10' },
-            items: [{
-                xtype: 'component',
-                html: '换到自己名下的其他组织不需要重新登录，先确认一次身份。'
-            }, field],
-            fbar: {
-                defaults: { margin: '0 0 0 6' },
-                items: ['->', { text: '取消', handler: function () { win.close(); } }, ok]
-            },
-            listeners: {
-                afterrender: function () {
-                    field.focus();
-                }
-            }
-        });
-
-        win.show();
-    },
-
-    doSwitchOrg: function (org, field, ok, win) {
-        var me = this,
-            password = field.getValue();
-
-        if (!password) {
-            field.markInvalid('请输入口令');
-            return;
-        }
-        ok.setDisabled(true).setText('正在验证...');
 
         Hui.util.Api.request({
-            url: 'internal/auth/prepare',
-            method: 'POST',
-            noAuth: true,
-            data: { account: Hui.util.Session.getAccount(), password: password }
-        }).then(function (result) {
-            // 能不能换以 prepare 的实时返回为准，缓存里那条组织可能已被停用
-            var target = Ext.Array.findBy(result.organizations || [], function (item) {
-                return String(item.orgId) === String(org.orgId);
-            });
+            url: 'admin/system/menus/my-business-systems?systemCode=' +
+                encodeURIComponent(window.AppConfig.auth.systemCode)
+        }).then(function (list) {
+            item.menu.removeAll();
+            list = list || [];
 
-            if (!target) {
-                // 与 Hui.util.Api 的失败形状一致，交给下面的 catch 统一提示
-                throw { status: 0, title: '该组织已不在你的可登录范围内', traceId: null };
+            if (!list.length) {
+                item.menu.add({
+                    text: '当前组织没有可进入的平台',
+                    disabled: true
+                });
+                return;
             }
-            Hui.util.Session.saveOrgs(result.organizations);
 
-            return Hui.util.Api.request({
-                url: 'internal/auth/login',
-                method: 'POST',
-                noAuth: true,
-                data: { loginTicket: result.loginTicket, orgId: target.orgId }
-            }).then(function (token) {
-                Hui.util.Session.saveTokens(token);
-                Hui.util.Session.saveOrg(target);
-                win.close();
-                me.refreshContextChips();
-                me.reloadAfterOrgSwitch();
+            Ext.each(list, function (system) {
+                var isCurrent = system.code === me.businessSystemCode;
+
+                item.menu.add({
+                    text: system.name,
+                    iconCls: isCurrent ? 'x-fa fa-check' : (system.icon || ''),
+                    disabled: isCurrent,
+                    handler: function () {
+                        me.switchBusinessSystem(system);
+                    }
+                });
             });
         }).catch(function (error) {
-            // 这里的失败只可能是口令不对或组织被停，直接把原因回显在输入框下，不再分状态码
-            ok.setDisabled(false).setText('切换');
-            field.markInvalid(error.title || '口令不正确');
+            item.menu.removeAll();
+            item.menu.add({
+                text: '平台加载失败：' + (error.title || '请求失败'),
+                disabled: true
+            });
+        });
+    },
+
+    switchBusinessSystem: function (system) {
+        var me = this;
+
+        if (!system || system.code === me.businessSystemCode) {
+            return;
+        }
+
+        Hui.util.GridLayoutManager.resetContextCache();
+        me.applyBusinessSystem(system);
+        me.reloadBusinessSystemContext();
+    },
+
+    reloadBusinessSystemContext: function () {
+        var me = this;
+
+        me.closeBusinessTabs();
+        me._homeMenuCode = null;
+        me._menuNodes = [];
+        me.lookupReference('menuTree').setLoading(true);
+
+        Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
+            me.showHome();
+        }).catch(function (error) {
+            me.lookupReference('menuTree').setLoading(false);
+            me.showMenuState('平台切换失败：' + (error.title || '请求失败 (' + error.status + ')'),
+                true, me.reloadBusinessSystemContext);
+            me.showWorkspaceEmpty();
+        });
+    },
+
+    // 齿轮菜单的「切换组织」子菜单：每次展开都按当前 Token 实时读本人可登录的组织（orgs/mine）。
+    // Core 让 mine 复用登录 prepare 的同一套过滤，所以不会出现「登录看得到、切不到」，也不用再要一次口令
+    onOrgMenuExpand: function (item) {
+        var me = this;
+
+        item.menu.removeAll();
+        item.menu.add({
+            text: '正在加载...',
+            disabled: true
+        });
+
+        Hui.util.Api.request({
+            url: 'admin/system/orgs/mine'
+        }).then(function (list) {
+            item.menu.removeAll();
+            list = list || [];
+
+            if (list.length < 2) {
+                item.menu.add({
+                    text: list.length ? '当前账号只有一个组织' : '当前账号没有可用的组织',
+                    disabled: true
+                });
+                return;
+            }
+
+            Ext.each(list, function (org) {
+                var isCurrent = String(org.orgId) === String(Hui.util.Session.getOrgId());
+
+                item.menu.add({
+                    text: org.orgName,
+                    tooltip: org.topDeptName + ' / ' + org.deptName,
+                    iconCls: isCurrent ? 'x-fa fa-check' : '',
+                    disabled: isCurrent,
+                    handler: function () {
+                        me.switchOrg(org);
+                    }
+                });
+            });
+        }).catch(function (error) {
+            item.menu.removeAll();
+            item.menu.add({
+                text: '组织加载失败：' + (error.title || '请求失败'),
+                disabled: true
+            });
+        });
+    },
+
+    // orgs/switch 校验通过后直接换组织上下文并重新签发内部 Token，不复用登录票据、不要口令；
+    // 旧的 Access Token 到过期前仍然有效，所以本地两个令牌整体覆盖即可
+    switchOrg: function (org) {
+        var me = this;
+
+        Hui.util.Api.request({
+            url: 'admin/system/orgs/switch',
+            method: 'POST',
+            data: { orgId: org.orgId }
+        }).then(function (token) {
+            Hui.util.Session.saveTokens(token);
+            Hui.util.Session.saveOrg(org);
+            me.refreshContextChips();
+            me.reloadAfterOrgSwitch();
+        }).catch(function (error) {
+            // 失败只剩「本人员工身份覆盖不到」和「组织或部门已禁用」两类业务原因，直接回显文案
+            Ext.toast(error.title || '切换组织失败 (' + error.status + ')');
         });
     },
 
@@ -213,7 +254,7 @@ Ext.define('Hui.view.main.MainController', {
                 me.showWorkspaceEmpty();
                 return null;
             }
-            return Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
+            return Promise.all([me.loadPermissions(), me.loadMenu(), me.loadProfile()]).then(function () {
                 var menu = route ? me.findMenuByRoute(route) : null;
 
                 if (menu) {

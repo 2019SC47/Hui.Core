@@ -1,4 +1,6 @@
 using Hui.Core.System.Authorization;
+using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Responses;
 using Microsoft.AspNetCore.Routing;
 
 namespace Hui.Core.HttpApi.Host.Middleware;
@@ -24,7 +26,11 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
         var userIdValue = context.User.FindFirst("Uid")?.Value ?? context.User.FindFirst("sub")?.Value;
         if (!Guid.TryParse(userIdValue, out var userId))
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await ApiResponseWriter.WriteErrorAsync(
+                context,
+                StatusCodes.Status401Unauthorized,
+                ApiResponseCodes.Unauthorized,
+                "未登录或登录凭证无效。");
             return;
         }
 
@@ -32,7 +38,7 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
         var route = routeEndpoint?.RoutePattern.RawText;
         if (string.IsNullOrWhiteSpace(route))
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await next(context);
             return;
         }
         if (!route.StartsWith('/')) route = "/" + route;
@@ -43,7 +49,11 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
             route);
         if (!allowed)
         {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ApiResponseWriter.WriteErrorAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                ApiResponseCodes.Forbidden,
+                "无权限执行该操作。");
             return;
         }
 
@@ -53,6 +63,12 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
     private static bool IsBootstrapEndpoint(HttpContext context)
     {
         if (context.Request.Path.StartsWithSegments("/api/v1/admin/system/grid-layouts", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        // 当前用户的组织清单与免密切换是会话内自服务能力，不挂 system.org（那是组织维护页的权限码）。
+        if (context.Request.Path.StartsWithSegments("/api/v1/admin/system/orgs/mine", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/api/v1/admin/system/orgs/switch", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

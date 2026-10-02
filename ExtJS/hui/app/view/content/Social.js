@@ -64,8 +64,8 @@ Ext.define('Hui.view.content.Social', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {
@@ -190,8 +190,8 @@ Ext.define('Hui.view.content.Social', {
                 noCache: true,
                 reader: {
                     type: 'json',
-                    rootProperty: 'items',
-                    totalProperty: 'totalCount'
+                    rootProperty: 'data.items',
+                    totalProperty: 'data.totalCount'
                 }
             },
             listeners: {

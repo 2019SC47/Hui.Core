@@ -71,11 +71,12 @@ public sealed class WorkflowRouteAdminService(
         if (input.Enabled && IsDefaultRule(ruleSchema))
         {
             var duplicatedDefault = await db.Queryable<WorkflowApplicationRoute>()
-                .AnyAsync(x => x.BizType == bizType &&
-                               x.OrganizationId == input.OrganizationId &&
-                               x.Enabled &&
-                               x.RuleSchema == "{}" &&
-                               (!input.Id.HasValue || x.Id != input.Id.Value));
+                .Where(x => x.BizType == bizType &&
+                            x.OrganizationId == input.OrganizationId &&
+                            x.Enabled &&
+                            x.RuleSchema == "{}")
+                .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+                .AnyAsync();
             if (duplicatedDefault)
                 throw new UserFriendlyException("同一业务类型和组织只能配置一条启用的默认流程路由。");
         }

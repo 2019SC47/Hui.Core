@@ -42,7 +42,9 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
         }
 
         var duplicate = await db.Queryable<ForumBoard>()
-            .AnyAsync(x => x.Code == code && (!input.Id.HasValue || x.Id != input.Id.Value));
+            .Where(x => x.Code == code)
+            .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+            .AnyAsync();
         if (duplicate)
         {
             throw new UserFriendlyException("版块编码已存在。");

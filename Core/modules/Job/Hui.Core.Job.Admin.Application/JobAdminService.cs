@@ -41,7 +41,10 @@ public sealed class JobAdminService(ISqlSugarClient db, JobSchedulerService sche
         }
 
         var code = input.Code.Trim();
-        if (await db.Queryable<SJob>().AnyAsync(x => x.Code == code && (!input.Id.HasValue || x.Id != input.Id.Value)))
+        if (await db.Queryable<SJob>()
+                .Where(x => x.Code == code)
+                .WhereIF(input.Id.HasValue, x => x.Id != input.Id!.Value)
+                .AnyAsync())
         {
             throw new UserFriendlyException("任务编码已存在。");
         }

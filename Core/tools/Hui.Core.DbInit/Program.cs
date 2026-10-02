@@ -157,7 +157,8 @@ var upgradeScripts = new[]
     "065_school_account_binding.sql",
     "066_erp_master_data.sql",
     "067_workflow_v2_form_record.sql",
-    "068_erp_purchase_draft.sql"
+    "068_erp_purchase_draft.sql",
+    "069_workflow_v2_runtime.sql"
 };
 
 var historyTableExists = false;
@@ -500,12 +501,13 @@ static async Task EnsureLocalSeedAdministratorAsync(NpgsqlConnection connection,
 
     const string upsertUserInfoSql = """
         insert into sys_user_info
-            (user_id, name, nickname, name_en, gender, bio, language, created_at, updated_at)
+            (user_id, name, nickname, name_en, avatar, gender, bio, language, created_at, updated_at)
         values
-            (@userId, '本地管理员', 'hui', 'hui', 1, 'PEMS 本地开发管理员。', 'zh-CN', @now, @now)
+            (@userId, '本地管理员', 'hui', 'hui', '/api/v1/seed-assets/users/hui-avatar.png', 1, 'PEMS 本地开发管理员。', 'zh-CN', @now, @now)
         on conflict (user_id) do update
         set name = excluded.name,
             nickname = excluded.nickname,
+            avatar = excluded.avatar,
             updated_at = excluded.updated_at
         """;
     await using (var command = new NpgsqlCommand(upsertUserInfoSql, connection, transaction))

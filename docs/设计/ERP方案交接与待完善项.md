@@ -4,7 +4,7 @@
 
 本文是 ERP 第一阶段的执行基线，重点解决 ERP 如何直接接入正在开发的 Workflow V2。`ERP_A`、`ESMS_CP` 只作业务参考，不迁移旧流程模型、旧表结构或旧状态机。
 
-V2 接入边界、第一阶段表结构和单据关系口径已统一。E1 基础资料及 E2A 采购草稿的迁移脚本已注册 DbInit，管理端后端已实现；脚本尚未在数据库执行。审批提交等待 W2 Runtime。
+V2 接入边界、第一阶段表结构和单据关系口径已统一。E1 基础资料及 E2A 采购草稿的迁移脚本已注册 DbInit 并已在本机 `aster` 执行；管理端后端已实现。审批提交等待 W2 Runtime。
 
 ## 1. 已确认结论
 
@@ -897,9 +897,10 @@ SignalR
 - [x] `erp_document_relation` Planned 关系写入与详情读取；询价发布、报价提交时转 Effective，订单关系待审批提交时生效。
 - [x] 已批准请购明细及已提交报价明细的来源候选批量查询。
 - [x] 请购 / 订单 Contract Provider。
-- [ ] 创建 Business Workflow Application。
-- [ ] 配置 Route 并通过 Resolve Preview。
-- [ ] 发布前 Validate / Preview。
+- [x] 创建 Business Workflow Application：`erp.purchase.request.approval`（business / bizType=erp.purchase.request），第一条 V2 Business 应用已于 2026-10-01 真机发布（Version 2，Contract Snapshot camelCase）。
+- [x] 配置 Route 并通过 Resolve Preview：默认路由 `01a0f5f0-bea6-7909-8349-237af8bcd89a`（bizType=erp.purchase.request，priority 10，规则为空=恒命中），Resolve Preview 返回命中该应用。
+- [x] 发布前 Validate / Preview：Validate 通过（checksum 一致、无 breaking change），Publish 生成不可变 Version 与 Runtime Definition。
+- [ ] W2 落地后按 §22 验收链做 submit 冒烟。
 
 ### E2B：W2 Runtime 接线
 

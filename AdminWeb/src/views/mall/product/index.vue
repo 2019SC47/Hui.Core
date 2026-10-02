@@ -1,5 +1,17 @@
 <template>
   <div class="mall-product-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">商城商品管理</h2>
+        <p class="page-desc">现货/预售、SKU 库存、会员特惠价</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" @click="handleExport">导出商品</el-button>
+        <el-button type="primary" :icon="Plus" @click="handleOpenProductEdit()">新增商品</el-button>
+        <GridColumnSetting grid-key="mall-product" v-model:columns="tableColumns" />
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="商品名称">
@@ -35,18 +47,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">商城商品管理</span>
-          <el-tag size="small" type="primary" effect="plain">现货/预售、SKU库存、会员特惠价</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" @click="handleExport">导出商品</el-button>
-          <el-button type="primary" :icon="Plus" @click="handleOpenProductEdit()">新增商品</el-button>
-          <GridColumnSetting grid-key="mall-product" v-model:columns="tableColumns" />
-        </div>
-      </div>
-
       <el-table v-loading="loading" :data="productList" border stripe style="width: 100%;">
         <el-table-column v-if="isColVisible('cover')" label="商品封面" width="80" align="center">
           <template #default="{ row }">
@@ -54,7 +54,7 @@
               v-if="(row as any).cover"
               :src="(row as any).cover"
               fit="cover"
-              style="width: 48px; height: 48px; border-radius: 4px;"
+              style="width: 48px; height: 48px; border-radius: var(--pems-radius-sm);"
             />
             <span v-else class="text-muted">无图</span>
           </template>
@@ -678,25 +678,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-    }
-
     .prod-title-cell {
       display: flex;
       flex-direction: column;
@@ -734,12 +715,12 @@ onMounted(() => {
 
       .main-price {
         font-weight: 600;
-        color: #f56c6c;
+        color: var(--el-color-danger);
       }
 
       .member-price {
         font-size: 11px;
-        color: #e6a23c;
+        color: var(--el-color-warning);
       }
     }
 
@@ -771,7 +752,7 @@ onMounted(() => {
 
     .price-text {
       font-weight: 600;
-      color: #f56c6c;
+      color: var(--el-color-danger);
     }
 
     .strike-text {

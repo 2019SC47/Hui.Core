@@ -1,19 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute } from 'vue-router';
 import AppHeader from '@/components/AppHeader.vue';
-
-const route = useRoute();
-const isHome = computed(() => route.name === 'home');
 </script>
 
 <template>
   <div class="layout">
     <AppHeader />
-    <main class="layout-main" :class="{ 'has-header-offset': !isHome }">
+    <main class="layout-main">
       <router-view />
     </main>
-    <footer class="layout-footer">© 2026 PEMS · 综合数字内容与协同门户</footer>
+    <footer class="layout-footer">© 2026 PEMS · 内容、社区与协作</footer>
   </div>
 </template>
 
@@ -27,16 +22,14 @@ const isHome = computed(() => route.name === 'home');
 .layout-main {
   flex: 1;
   width: 100%;
-}
-
-.layout-main.has-header-offset {
   padding-top: 64px;
 }
 
 .layout-footer {
-  padding: 24px 0 28px;
+  padding: 22px 24px 26px;
+  border-top: 1px solid var(--border-line);
   text-align: center;
   font-size: 13px;
-  color: var(--el-text-color-secondary);
+  color: var(--text-secondary);
 }
 </style>

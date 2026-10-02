@@ -20,13 +20,14 @@ Ext.define('Hui.view.main.Main', {
         data: {
             appTitle: window.AppConfig.appTitle,
             account: '',
+            name: '',
+            avatar: '',
             orgName: '',
             businessName: '',
-            userChip: '',
             crumbHtml: ''
         },
 
-        // 顶栏的组织与业务系统标签：切换入口是组织旁边的齿轮，形态照 ERP_A 顶栏
+        // 顶栏的组织与业务系统标签：切换入口统一放在旁边的齿轮菜单里
         formulas: {
             orgChip: function (get) {
                 var orgName = get('orgName');
@@ -38,24 +39,38 @@ Ext.define('Hui.view.main.Main', {
                 var name = get('businessName');
 
                 return name ? Ext.String.htmlEncode(name) : '';
+            },
+
+            // 头像优先用 auth/me 的 avatar（Core 给的是相对路径），为空时回落到 iconfont 人形图标；
+            // 姓名同理，Core 的 name 是 Nickname ?? Name ?? account，取不到才用本地登录输入的账号
+            userChip: function (get) {
+                var account = get('account'),
+                    avatar = get('avatar');
+
+                if (!account) {
+                    return '';
+                }
+
+                return '<span class="hui-avatar">' + (avatar
+                        ? '<img src="' + Ext.String.htmlEncode(avatar) + '" alt="">'
+                        : '<i class="iconfont icon-yonghu"></i>') + '</span>' +
+                    Ext.String.htmlEncode(get('name') || account);
             }
         }
     },
 
     initComponent: function () {
-        var account = Hui.util.Session.getAccount() || '',
-            orgName = Hui.util.Session.getOrgName() || '',
+        var orgName = Hui.util.Session.getOrgName() || '',
             business = Hui.util.Session.getBusinessSystemInfo();
 
         this.callParent(arguments);
 
         this.getViewModel().set({
-            account: account,
+            account: Hui.util.Session.getAccount() || '',
+            name: Hui.util.Session.getName() || '',
+            avatar: Hui.util.Session.getAvatar() || '',
             orgName: orgName,
             businessName: business ? business.name : '',
-            userChip: account ? '<span class="hui-avatar">' +
-                Ext.String.htmlEncode(account.charAt(0)) + '</span>' +
-                Ext.String.htmlEncode(account) : '',
             crumbHtml: '首页'
         });
     },
@@ -92,7 +107,7 @@ Ext.define('Hui.view.main.Main', {
                 html: '{crumbHtml}'
             }
         }, '->', {
-            // 业务系统在登录时定下、运行期不可切，所以这里只是标签；能切的组织在它后面走齿轮下拉
+            // 当前业务系统标签；切换入口放在后面的齿轮菜单
             xtype: 'component',
             cls: 'hui-topbar-org',
             margin: '0 16 0 0',
@@ -112,8 +127,14 @@ Ext.define('Hui.view.main.Main', {
             iconCls: 'x-fa fa-cog',
             ui: 'default-toolbar',
             margin: '0 12 0 0',
-            tooltip: '账号与组织',
+            tooltip: '平台与组织',
             menu: [{
+                text: '切换平台',
+                menu: { items: [] },
+                listeners: {
+                    expand: 'onBusinessSystemMenuExpand'
+                }
+            }, {
                 text: '切换组织',
                 menu: { items: [] },
                 listeners: {

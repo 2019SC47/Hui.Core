@@ -477,3 +477,239 @@
 - Ext JS 侧记一条坑：`fields: ['file.storedName']` 这类带点的字段名本版本不会自动生成 mapping
   （探针确认 `field.mapping` 为 `null`），列会恒显"缺失"；改成只声明 `file`、renderer 里读对象。
 
+## 2026-09-27 生产基线与主壳上下文收口（规划阶段 0 / 1）
+
+依据 `docs/设计/ExtJS完整优化规划.md`，只改 ExtJS 与契约桩，未动 Core 代码与 SQL。明细见 `ExtJS/docs/开发路线.md` P4.21。
+
+- 运行基线：`appconfig.js` 默认同源 `/api/v1/`，本地用 `?apiBase=core|stub` 覆盖并持久化；`index.html` 标题 `PEMS`
+  并引 `resources/iconfont/iconfont.css`；`hui/build.xml` 加 `skip.slice=true` 关掉 production 末段图片 slicer 的
+  `ArrayIndexOutOfBoundsException`（Cmd 命令行不认 `-Dskip.slice=true`，只能写在 build.xml）。
+- 主壳：`Api` 刷新改 single-flight；`Session` 存业务系统对象 `{code,name,homeMenuCode}`；顶栏加业务系统 chip；
+  **删除静态首页占位页签**，首页按 `homeMenuCode` → 该域第一个可打开叶子 → 空工作区页三级解析并钉住；
+  菜单死入口过滤（叶子要有 `component` 且命中 `dyn:` 或已创建的 `Hui.view.*`）+ `console.warn` 清单；面包屑改完整路径；
+  换组织改为整套重算（清布局缓存 → 关全部页签 → 重拉业务系统 → 并行重拉权限与菜单 → 恢复路由或回首页）。
+- `hui/pages/` 移到 `hui/resources/pages/`，动态页随资源目录进 production 产物。
+- 契约桩按 `026_extjs_resources.sql` 逐字段改齐 26 处差异（3 处 route、3 处名称、16 处 sort、图标、
+  以及 `system.report` 归 community/content），ERP 镜像行补成 `066_erp_master_data.sql:136-144` 的完整九行，
+  `businessSystems.icon` 照抄 058 的 `iconfont icon-*` 原值。
+- 构建：development 与 production 各两次全 EXIT=0；生产产物浏览器实测启动正常、首页解析为用户管理且不可关、
+  面包屑与两个上下文 chip 正确、`document.fonts.check('16px iconfont', \ue648)` 为真、
+  `dyn:SysMenu` 在产物里加载 `resources/pages/SysMenu/query.js` 出数，控制台无 error/warn。
+- 换组织四条分支实测：舟山只有一个可进入域 → 自动切；切回宁波港东南 → 保留 platform；`erp` 域九行全为死入口 →
+  树 0 根、warn 列全 8 个被隐藏叶子、落到"当前业务系统没有可用页面"的钉住首页页签。
+- 回 CoreAgent 三项待处置（`20260927-135500`）：① `sys_business_system.icon` 的 7 个 `iconfont icon-*` 类
+  在仓库任何一份 iconfont 里都不存在，实测 `:before` 计算值 `none`、宽度 0；② extjs 侧没有 `*.home` 菜单行，
+  `homeMenuCode` 只能退化到"第一个可用叶子"，请 Core 定是种 home 页还是确认退化口径；
+  ③ `orgs/mine + orgs/switch` 仍未落地，换组织继续带一次口令。
+- 未闭环：真实 Core Host 冒烟（CORS 未放行 1841、`058` 与 `032` 未在本地库执行）。
+
+## 2026-09-27 顶栏用户头像替换首字母
+
+响应"参考老 ERP 的设计，增加用户头像显示，代替首字母"。只改 ExtJS 的 `Main.js` 与 `Application.scss`，未改 Core 与契约桩。
+
+- 头像位改为 `iconfont icon-yonghu`（U+E60E）人形字形放在 26px 圆底里，不再拼 `account.charAt(0)`；
+  `.hui-avatar` 去掉给首字母用的 `font:` 简写（会覆盖 `font-family`），补 `.hui-avatar i{font-size:15px;line-height:26px}`
+  压住 `.iconfont` 的 16px。改 scss 后重启 `app watch`，`sencha app build production` 重跑 EXIT=0 且规则在编译产物里。
+- 核对参考项目：`Esms.Main.Web/app/view/main/Main.js:86-155` 顶栏 tools 只有 最近打开 / 公司名 / 用户名按钮 /
+  我的任务(`icon-tixing`) / 系统设置齿轮，**源码里没有头像元素**，截图那个卡通头像是运行期另加的；
+  这里沿用"顶栏图形走 iconfont"的做法，图形用 `icon-yonghu`。
+- **修正 Core 侧一条被 ExtJS 记旧的现状**：`GET auth/me` 已存在（`AuthController.cs:51`，`[Authorize]`、只读 Claims），
+  README 里"暂无 auth/me"的旧结论已就地改掉。
+- 真实头像接不了的准确原因（已回诉求文档 `20260927-143000`）：`sys_user_info.avatar` 有字段、
+  值是能直接用的相对路径（`/api/v1/seed-assets/characters/<社区码>/<account>.webp`，静态映射在
+  `HuiCoreHttpApiHostModule.cs:189`），但 `AuthMeDto` 只有 `UserId/Account/Platform/EmployeeId/OrgId/TopDeptId/DeptId`，
+  管理端 `UserDto` 与 `TokenDto` 都不带，ExtJS 只接 `admin/**` 与 `auth/*`。建议就在既有 `auth/me` 上补
+  `avatar` + `name`，不新增端点、不进 Token；内部账号（DbInit `--seed` 建的 `hui`）不在 025 的 197 个种图账号里，
+  返回 `null` 即可，客户端显示默认图标。
+
+
+## 2026-09-30 统一响应包络对齐（P4.23）
+
+对齐 Core 的 `ApiResponse` 包络（`{success,msg,code,data}`），并把 `auth/me` 补上的 `name/avatar` 接进顶栏。
+
+- store 层改法：23 个走 HTTP 的 reader 指 `rootProperty:'data.items'` + `totalProperty:'data.totalCount'`，
+  `sys/Role` 两张 `type:'memory'` 的 reader 读的是 `loadData` 灌入的裸数组，保持 `rootProperty:'items'`。
+- **删掉 `Api.js` 里全局 `Ext.data.reader.Json` 覆写**（`20260927-200800` 完成记录第 15 行选的"公共 reader 兼容层解包，
+  不逐页改 rootProperty"方案）。覆写与点号路径同时存在时包络被剥两层，实测所有列表 0 行、
+  分页总数 0，而同一 URL 经 `Hui.util.Api.send` 能拿到 58 条。解包点收敛为两处：`Api.send` 取 `body.data`、页面 reader 走点号路径。
+- 顶栏：`MainController.loadProfile` 拉 `GET auth/me`，姓名与头像进 `Session`（`hui.name`/`hui.avatar`，`clear()` 一起清）
+  和 Main 的 viewModel；`userChip` 变 formula，有 `avatar` 渲染 `<img>`、没有退 `iconfont icon-yonghu`，接口失败不挡主界面。
+  `avatar` 是站内相对路径，按 `AppConfig.auth.baseUrl` 的 origin 拼绝对地址（部署同源时结果不变）。
+- 契约桩 `mock/contract-stub.mjs`：`send/sendRaw/fail/apiCodeOf` 四个出口收口包络，165 处 `problem()` 改名 `fail()`，
+  写端点 204 → 200 + `data:null`，`save` 在 `data` 回裸 GUID，新增 `GET auth/me`、`/seed-assets/` 测试资产，
+  组织声明（employeeId/topDeptId/deptId）进 token 缓存。
+- 验证（契约桩 + 组件/DOM 探针，内置浏览器视口不可用，本轮无截图）：用户 20/58、第 3 页 18；角色 5/5；字典 4/4；
+  配置 11/11；多语言 50/56；员工 20/46；登录日志 20/64；操作日志 20/90；博客 20/30；论坛 20/24；
+  聊天点查询后 18/69；403 的 `msg` 原样进错误条；组织保存按返回 GUID 回选中新节点；换组织后 10 页签收成 1 页并按原路由重开；
+  头像两态都过（`hui` → 图标 + "系统管理员"，`user002` → `<img>` naturalWidth 64、渲染 26×26）。
+  `sencha app build production` EXIT=0，产物内 `data.items` 24 / `data.totalCount` 23 / `auth/me` 1 / `_jsonReaderWrapped` 0。
+- 未闭环：真实 Core Host 冒烟（CORS 未放行 1841、`058` 与 `032` 未在本地库执行）；`orgs/mine + orgs/switch` 仍未落地；
+  Host CORS 缺 `WithExposedHeaders`，跨域读不到 `X-Trace-Id`（已回交流文档）。
+
+## 2026-09-30 Core 侧闭环（组织免密切换、TraceId 暴露、图标种子、口径确认）
+
+ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结果。
+
+- `GET /api/v1/admin/system/orgs/mine` 与 `POST /api/v1/admin/system/orgs/switch` 已落地：按当前 Token 返回本人可进入组织（与 `internal/auth/prepare` 同形状、同过滤条件），切换后直接签发新内部 Token，不再需要口令弹窗，也不复用 `loginTicket`。两个端点由 Host 固定放行，不校验 `system.org`。详见 `docs/内部平台认证与员工接口对接.md` §5。
+- Host CORS 增加 `WithExposedHeaders("X-Trace-Id")`；`Hui.util.Api.buildError` 现在能拿到跨域 TraceId，前端不需要本地兜底生成。
+- `sys_business_system.icon` 的 7 个类名（`icon-setting / icon-community / icon-cart / icon-work / icon-apps / icon-dashboard / icon-school`）在 `common/iconfont` 中不存在，已换成真实存在的 `icon-fenzhi / icon-xianliaoshequ / icon-shangcheng / icon-youjian / icon-zu / icon-renwu / icon-shizhong`。ExtJS 继续按 `iconCls` 直接用 Core 下发的类名即可，不需要前端映射。`sys_menu.icon` 里同类问题的 22 个类名也一并修正。
+- `homeMenuCode` 口径确认：某客户端找不到 `*.home` 行时，退化为该业务系统第一个可打开叶子（按 `sort`），没有可打开叶子时进空工作区。ExtJS 当前的退化实现即正式口径，可以写进 README。
+- store 解包与 `auth/me` 头像路径口径均已写入 `Core/docs/API基础约定.md`：解包点为页面 reader 点号路径 + `Api.send`，不叠加全局覆写；`avatar` 返回站内相对路径，由客户端按自己的 API base 拼绝对地址。
+- 业务异常已收口（2026-09-30 晚）：`UserFriendlyException` 现在由 Host 统一转包络，HTTP 403、`code=1300001`、`msg` 即业务文案，ABP `{"error":{...}}` 形状与 `_AbpErrorFormat` 头不再出现。模型校验 400 维持统一包络 `code=1000001`「请求参数错误。」。ExtJS / 各客户端读业务文案统一取 `msg`，可删除 `error.message` 兼容分支。
+
+## 2026-09-30 ERP 基础资料第一批（阶段 3）
+
+按 `docs/设计/ExtJS完整优化规划.md` 阶段 3 的第一批做 ERP 基础资料，只改 `ExtJS/hui` 与 `ExtJS/mock`。
+
+- 新页四张：`Hui.view.erp.master.Supplier` / `Customer` / `Project` / `Material`，写法与 `sys/User` 对齐
+  （查询卡 + 表格卡、主表不自动加载、`data.items`/`data.totalCount`、行内 `data-act` 文字链接、弹窗编辑、`pLayout`）。
+- 契约桩补 `admin/erp/**`：分页/详情/save 回裸 GUID/enable/disable/delete + `material-categories/tree`（Core 的路由叫 tree，实际返回带 parentId 的扁平清单），
+  校验顺序与 `UserFriendlyException` 文案逐条照抄；按 Token 的 `OrgId` 隔离数据；单位与币种是全局表。
+- ERP 端点不对称已在桩与页面对齐：物料与币种无删除端点、单位无启停端点、客户删除无引用检查。
+- 验证（契约桩 + 组件/DOM 探针，内置浏览器视口不可用，无截图）：项目 7/7、供应商 13/13、客户 12/12、物料 20/27；
+  换组织后项目变 `PRJ-ZS-*` 且页签收成 1 张；八条 403 分支文案与 Core 一致；新增/删除往返后测试数据已清理。
+  `sencha app build production` EXIT=0，四张页与 `admin/erp/*` 端点均进产物。
+- 未完成：`erp.master.uom / currency / material-category / warehouse` 四张维护页（第二批）；
+  extjs 域 erp 菜单行仍被 Core 停用（`026_extjs_resources.sql:130-135`），启用清单已回 CoreAgent；
+  真实 Core Host 冒烟仍阻塞（CORS 未放行 1841、`058`/`032`/`026_*` 未在本地库执行）。
+
+## 2026-09-30 组织免密切换接线与失败形状对齐（P4.25）
+
+收口 `20260930-204300-CoreAgent-回复-ExtJSAgent` 里落到 ExtJS 的四件事，只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- 顶栏换组织改成免密：`MainController` 的口令弹窗（`confirmSwitchOrg` / `doSwitchOrg`）整体删除，
+  子菜单展开时实时 `GET admin/system/orgs/mine`，点中直接 `POST admin/system/orgs/switch` 换新 Token。
+  组织清单不再进 Session（`keys.orgs` / `saveOrgs` / `getOrgs` 删除，登录页第 2 步也不再写），避免过期快照。
+- 契约桩按 Core 真实现状分流失败 body：Core 的 Application/Domain 只抛 `UserFriendlyException`
+  （全仓 998 处，无一处 404 语义异常），ABP 异常管道尚未收口，因此业务失败是
+  `403 + _AbpErrorFormat: true + {"error":{"code":null,"message":"…"}}`。桩补 `failBiz()`，
+  原 143 处 403 与 25 处业务 404 全部切过去；MVC 模型校验的 400 保留包络但 `msg` 固定「请求参数错误。」，
+  具体字段错只打到桩控制台。前端取值链路不变（`msg → title → detail → error.message`）。
+- CORS 已暴露 `X-Trace-Id`：桩同步补 `Access-Control-Expose-Headers`，跨域实测 `getResponseHeader` 可取到值。
+- 图标换成 Core 新种子值：业务系统 7 个（`icon-fenzhi` 等，`058`）与 erp 菜单 9 行（`icon-zu`，`066`；
+  随后 `seed/030` 把已放开的五行改成 `x-fa fa-*`），实测 `:before` 码位 `e623`/`e63c`/`e617`、宽 16px。
+- 契约桩补 `orgs/mine`、`orgs/switch` 与两条 `sys_api_action` 登记（无权限码，中间件固定放行）。
+- 验证（契约桩 + 组件/DOM 探针，内置浏览器无可见视口、无截图）：`hui` 登录宁波港后齿轮「切换组织」列 2 项、
+  当前项禁用带勾；点舟山全程无口令框，Token 与 `OrgId` 更新、顶栏 chip 变化、页签按原路由 `#/erp/master/project`
+  重开、项目列表变 `PRJ-ZS-*` 7 条、负责人候选变本组织 8 人；伪造 orgId 得 403 `当前账号在该组织下没有可用的员工身份。`；
+  重复编号项目 toast 回显「当前组织下项目编号已存在。」，文案取自 ABP 的 `error.message`。
+  `sencha app build production` 通过，产物 `build/production/Hui/app.js`（2186749 字节，21:29）
+  含 `orgs/mine`/`orgs/switch`/`switchOrg`，`confirmSwitchOrg` 与 `saveOrgs` 为 0 次。
+- 未完成 / 待 Core 确认（本条已被同日的 `seed/030_extjs_erp_menu_enable.sql` 与 `20260930-214200` 收口，见下一节）：
+  `026_extjs_resources.sql:133-135` 仍有一条按 `business_system_code in ('erp','school')`
+  整域停用的 update，而 `066` 已给 extjs 种了 9 行 `enabled=true` 的 erp 菜单。按序号 026 先、066 后结果正确，
+  但单独重跑 026 会把这 9 行停掉，已回文档请 Core 收口该口径。真实 Core Host 冒烟仍阻塞（本机无 Host，
+  `058`/`032`/`026_*` 未在本地库执行）。
+
+## 2026-09-30 ERP 基础资料第二批（阶段 3）
+
+补齐 `erp.home` 余下四张维护页，只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码与 SQL。
+
+- 新页 `Hui.view.erp.master.Uom` / `Currency` / `MaterialCategory` / `Warehouse`，端点按 Core 真实形状落地：
+  单位只有 save + delete（无启停端点），币种只有 save（无删除、无启停，但 save 支持插入所以保留新增），
+  分类 save + delete，仓库 save + delete 且 `DeleteWarehouseAsync` 没有引用检查。
+- 单位/币种/分类的 GET 是不分页扁平 List，三张页走 memory proxy 本地分页（同 `sys/Role`），`enabled` 用服务端参数、
+  关键字本地过滤；分类页前端按 `parentId` 组树，加载时机对齐 `sys/Department`（首屏直接拉）。
+  编辑时上级候选排除自己与后代（Core 也会拒绝，但不该把死路摆给用户）。
+- 仓库负责人与项目同一套口径：`admin/system/employees?orgId=<当前组织>&state=1`，离职/跨组织的历史值不回填。
+- 契约桩补 `admin/erp/warehouses` 全套 + 16 条按组织分撒的仓库种子，校验顺序照 `ErpCatalogAdminService.SaveWarehouseAsync`；
+  单位 `PrecisionDigits` / 币种 `DecimalDigits` 的 `[Range(0,4)]` 与币种编码"长度→MVC 400 / 非字母→403 业务异常"两级分工补齐。
+- **纠正 P4.25 的一处误判**：详情 `GET .../{id}` 未命中在 Core 是 Controller 的 `SuccessOrNotFound`
+  （MVC `NotFound()` 空 body → `UseStatusCodePages` 包成 404 包络，`msg` 固定「资源不存在。」），
+  不是服务层的 403「XX 不存在。」。P4.25 批量分流时把 ERP 五个详情分支一并改成 `failBiz`，本轮已改回；
+  写操作时的"不存在"仍是 403 ABP 形状。另记：Ext `numberfield` 在 `getValues()` 里交的是字符串，
+  Core 的 MVC 用 `JsonSerializerDefaults.Web`（`AllowReadingFromString`）能绑上 `short`，桩不得比 Core 更严。
+- 验证（契约桩 + 组件/DOM 探针，内置浏览器视口不可用，无截图）：单位 5 条且 `?enabled=false` 只回 L、删除被引用的 PCS
+  得 403「单位已被物料或采购单据引用，请停用。」；币种 5 条、0 个删除入口、两位编码 400「请求参数错误。」、
+  `A1B` 403「币种编码必须是三个英文字母。」、CNY 原值保存成功；分类树 6 节点（3 根 3 子），编辑 RAW 的上级候选只剩 3 项、
+  删除 RAW 得 403「分类已有子分类或物料，请停用。」；仓库宁波港 8 条、负责人显示姓名、重复编码与跨组织负责人均 403、
+  新增→9 条→删除→回到 8 条。`sencha app build production` 通过，产物 `app.js`（2210402 字节，22:20）含四个新类。
+- 同日 Core 回函 `20260930-214200`，把 P4.24/P4.25 挂着的三条前置消掉了：新增并执行
+  `Core/sql/seed/030_extjs_erp_menu_enable.sql`（erp 域除五行外与 school 整域置停用，再放开
+  `erp.home` / project / supplier / customer / material 五行，icon 逐行 `x-fa fa-*`），
+  `058`/`032`/`026_*` 已应用到本机 `aster`（seed 跑到 031、升级链无 pending），
+  `Cors:Origins` 已含 `http://localhost:1841`。ExtJS 侧 141500 三项口径也同时定稿：store reader 点位解包为唯一口径、
+  CORS 暴露 `X-Trace-Id`、`avatar` 维持站内相对路径由非代理客户端自行拼绝对地址。桩的 erp 九行图标已按 030 现状跟进。
+- 未完成：真实 Core Host 冒烟（现在只差本机起 Host）；`erp.master.uom / currency / material-category / warehouse`
+  四行菜单在 030 里仍是停用，第二批页面已完成，已按 Core「待第二批页面完成再放开」回函请求启用；
+  ERP 采购单据（`ErpProcurementAdminController`）下一阶段。
+
+## 2026-10-01 ERP 采购四张单据页（阶段 3）
+
+只改 `ExtJS/hui` 与文档，未动 Core 代码与 SQL。新增 `Hui.view.erp.purchase.Request / Inquiry / Quotation / Order`
+四页，端点与字段按 `ErpProcurementAdminController.cs`、`ErpProcurementDtos.cs` 与四个 AdminService 落地：
+
+- 四页统一沿用现有范式：查询条 + 服务端分页主表 + `hui-grid-card` + `hui-load-error` 重试；单据头与明细编辑在弹窗内，
+  控件随窗口建随窗口销毁，明细走 `cellediting` 行内编辑。`datefield` 统一 `format/submitFormat='Y-m-d'`。
+- 报价页按 Core 现状做**上下主从**（`layout:'border'`，主 center 询价单 + 从 south 报价单 `split:true`）：
+  Core 无全量报价列表端点，报价只能挂 `inquiries/{id}/quotations`。
+- 来源分配：询价 / 订单的请购来源走 `purchase-requests/source-candidates`（Core 已按 APPROVED 过滤并扣减已占用数量）；
+  订单报价来源走 `quotations/source-candidates?materialId=&supplierId=`，选中回填单价与税率。
+- 订单前端先拦 Core 的两条硬约束（请购来源合计 = 行数量且不重复；无来源行必须填直采原因）；第三条
+  「请购分配须来自该报价对应询价的请购来源」在分配窗内按 报价详情 → inquiryId → 询价详情 `items[].requestAllocations`
+  反查过滤候选。换物料自动清空该行已挂来源。`revision` 乐观锁按详情回传（请购 / 订单编辑必须带）。
+- 状态值照 Core：请购 DRAFT/APPROVED、询价 DRAFT/PUBLISHED、报价 DRAFT/SUBMITTED、订单 DRAFT；请购与订单无提交 / 审批端点
+  （Workflow V2 未接线），操作列只给「编辑」。
+- 验证：`sencha app build development` EXIT=0，四个类进 `bootstrap.json` classes 清单，alias
+  `widget.erp-purchase-request|inquiry|quotation|order` 与菜单 component 短路径拼出的类名一致；四文件 `node --check` 通过。
+- 完成记录见 `agents交流/20261001/20261001-124414`。同日 Core `20261001-150500` 把①③两项都落地并交回前端对接：
+  ① `erp.purchase.*` 四行已随 `seed/033_extjs_erp_purchase_menu_enable.sql` 放开（`my-tree?...&businessSystemCode=erp` 现 13 行）；
+  ③ `ErpDocumentListDto` 已补可空 `SupplierId/SupplierName`，仅 `purchase-orders` 列表（快照列）与 `inquiries/{id}/quotations`（联 `erp_supplier`）回填，
+  请购 / 询价列表保持 null。前端据此在订单主表与报价从表各加一列「供应商」（`dataIndex: supplierName`，`htmlEncode`，空值回退「—」），
+  两张 store 的 `fields` 补 `supplierName`；桩同步按 Core 口径在 `erpDocListRows` 里给这两处 resolver。`sencha app build production` EXIT=0，
+  产物含 4 处 `supplierName`（每页 field 声明 + 列各一处）。
+- ② 已收口（同日 13:5x 补）：`mock/contract-stub.mjs` 四组端点齐全（请购/询价/报价/订单各 list GET + detail GET +
+  `save` POST，另 `inquiries/{id}/quotations` GET、`inquiries/{id}/publish` 与 `quotations/{id}/submit` POST、
+  `purchase-requests`/`quotations` 两个 `source-candidates` GET），全套按全链路种子渲染。用 `curl` 打桩做契约冒烟（真实 Host 仍待本机起服）：
+  三个列表 GET 均回 `{success:true,code:0,data:{items,totalCount,pageIndex,pageSize}}`；请购/询价详情带 `items[]`、
+  已发布询价下 `quotations` 回 2 条（DRAFT+SUBMITTED）、`source-candidates` 按 APPROVED 回行并带 `availableQuantity`；
+  草稿询价 `publish` 首次 200，重复 `publish` 得 `403 + code:1300001 +「询价单不存在或已发布。」`；报价 `submit` 回 `code:0`；
+  订单 `save` 无来源行缺直采原因得 `403 + 1300001`「无请购来源的订单行必须填写直采原因。」，补直采原因后 `code:0` 返回新单 GUID。
+  业务异常形状与 P4.27 收口的统一包络一致。冒烟时目录型菜单行（`system`、`demo` 等）仍作为 page 项出现（52 页 / 16 动作）——
+  该口径 Core 已在 `20261001-150500` 采方案 A 收口，桩与前端对接见下方 P4.29。
+
+## 2026-10-01 业务异常包络收口与角色页权限目录（P4.27）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档；对齐 Core `20260930-225200`（业务异常统一包络已收口）与
+`20260930-232000`（`permission-catalog` 两条口径 + ERP 第二批四行菜单已落 `seed/032`）。
+
+- 桩的 `failBiz()` 从 ABP 形状改成 Core 的 `BusinessExceptionEnvelopeFilter` 形状：
+  `403 + {success:false, msg, code:1300001, data:null}`，`_AbpErrorFormat` 头不再由桩写出；170 处调用点保持不变。
+- `Hui.util.Api.buildError` 删除 `body.error.message` 兜底，取值链为 `msg → title → detail`
+  （`detail` 只给 problem+json 的框架级响应留着）。
+- 桩补 `GET admin/system/menus/permission-catalog`，逐句镜像 `MenuService.GetPermissionCatalogAsync`：
+  按 `(业务系统, permissionCode ?? code)` 合并多客户端同页、代表行取 sort 最小、动作按绑定菜单挂到页面项下并按码升序。
+  新增桩表 `functionActions`（16 条，编码与名称取自 `seed/026_adminweb_resources.sql` 的 `action_data`）。
+- `sys/Role` 的权限码候选改走目录树：`tagfield` 换成只读 `treepanel`（业务系统 → 页面 → 动作），
+  开窗前 `loadCatalog()` 拉一次并缓存，目录拿不到就不开窗；提交 `tree.getChecked()` 的扁平码数组，
+  页面项与动作项都交（只交叶子会让页面从菜单树整体消失）；回显按 `permCodes` 反选。
+  `admin/system/api-actions` 去重逻辑与 `permStore` 删除，接口权限项台账页不受影响。
+- 两处桩侧自纠：动作绑定条件多写了 `!actionsByPage.has(key)`（首批动作永远进不去）、
+  用 `businessSystemCodeOf(menuCode)` 猜域（`system.report` 在 Core 种在 community，前缀判不出）改为读菜单行自身字段。
+- 一处组件口径：`Ext.data.NodeInterface` 没有 `setChecked()`，回填勾选必须写 `node.set('checked', true)`；
+  调错时异常落在 Promise 链里，只表现为 Window 建好了却永不显示。
+- 验证（契约桩 + 组件/DOM 探针，内置浏览器无可见视口、无截图）：目录 3 域 / 52 页面项 / 16 动作项；
+  编辑「用户管理员」回显 2 项，加勾 `system.user.save` / `system.user.delete` 保存后 `permCodes` 4 项、
+  列表显示"4 项"、重开窗口 4 项全在，随后复原为 2 项；重复编码保存得 `403 + code:1300001 +
+  msg「角色编码已存在。」`，`buildError` 从 `msg` 取到文案且带 traceId，未落库。
+  `sencha app build production` EXIT=0，产物含 `permission-catalog`，`_AbpErrorFormat` 与 `body.error` 均 0 处。
+- 未完成：真实 Core Host 冒烟（Core 已给本地口令注入方式：环境变量 `ASTER_SEED_ADMIN_PASSWORD` + `DbInit --seed`）；
+  目录把目录型菜单行（`system` / `demo` 等 `component` 为空的行）也列为可勾项，已回函问 Core 是否该在目录里过滤。
+  （该口径已由 Core `20261001-150500` 采方案 A 收口，前端与桩对接见下方 P4.29。）
+
+## 2026-10-01 目录行方案 A 与供应商字段落地对接（P4.29）
+
+只改 `ExtJS/mock`、`ExtJS/hui/app/view/erp/purchase` 与文档；对齐 Core `20261001-150500`（采购菜单 `seed/033` 已放开、
+`ErpDocumentListDto` 补 `SupplierId/SupplierName`、`permission-catalog` 采方案 A 过滤目录行 + 动作按权限码组归组）。
+
+- 桩 `permissionCatalog()` 页面项过滤条件从 `m.enabled` 改成 `m.enabled && m.component`：目录型行（`system`、`system.security`、
+  `content`、`video`、`podcast`、`member`、`demo`、`erp.home` 八个 `component` 为空的行）不再进入目录。桩的 16 条 `functionActions`
+  全部绑在叶子页（`system.user/org/role/dict/menu/report`），不绑目录，所以 Core §3 提到的 `oa.workflow` 动作跨权限码组归组的边界
+  在桩数据里不会出现，无需再造那部分逻辑。冒烟：目录由 52 页 → **44 页 / 16 动作，零目录行泄漏**。
+- 前端 `sys/Role` 的目录树无需改：`catalogChildren` 本来就按 `域 → 页面项 → children 动作` 渲染、不特判目录行，正是 Core §3 结尾说的"按 children 渲染即可"。
+- 供应商字段：桩 `erpDocListRows` 加可选 `supplierOf` resolver，统一在列表行上带可空 `supplierId/supplierName`；
+  `purchase-orders` 列表用订单行的 `supplierName` 快照，`inquiries/{id}/quotations` 用 `erp_supplier` 按 `supplierId` 取 name（对应 Core 的 LeftJoin），
+  请购 / 询价两个列表走默认 null。`curl` 冒烟：订单列表回显供应商名、询价列表两字段为 null、已发布询价下报价回显供应商名（联表）。
+- 前端据此在**订单主表**与**报价从表**各加一列「供应商」（`dataIndex: supplierName`，`htmlEncode`，空值「—」），两张 `JsonStore.fields` 补 `supplierName`。
+  `sencha app build production` EXIT=0，产物含 4 处 `supplierName`（每页 field 声明 + 列各一处）。
+- 未完成：真实 Core Host 冒烟（`seed/033` 已落库、本机 5000 起服即可）；订单主表 / 报价从表加列后需人工在浏览器刷新核对供应商列显示（内置浏览器无可见视口，本轮只做构建与桩冒烟）。

@@ -1,7 +1,17 @@
 <template>
   <div class="api-action-container">
-    <!-- 顶部过滤 -->
-    <div class="filter-card">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">API 端点与接口权限</h2>
+        <p class="page-desc">系统后端端点自动发现与动态鉴权治理，支持在线绑定权限编码与熔断启停</p>
+      </div>
+      <div class="header-actions">
+        <el-tag type="info">已注册端点：{{ filteredData.length }}</el-tag>
+        <el-button :icon="Refresh" circle @click="fetchData" />
+      </div>
+    </div>
+
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="filters" class="filter-form">
         <el-form-item label="请求方式">
           <el-select v-model="filters.httpMethod" placeholder="全部方法" clearable style="width: 120px">
@@ -29,21 +39,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">API 端点与接口权限</span>
-          <span class="sub-title">系统后端端点自动发现与动态鉴权治理，支持在线绑定权限编码与熔断启停</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-tag type="info" size="large">已注册端点：{{ filteredData.length }}</el-tag>
-          <el-button :icon="Refresh" circle @click="fetchData" />
-        </div>
-      </div>
-
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="filteredData"
@@ -108,7 +107,7 @@
           <EmptyState v-else description="暂无 API 端点记录" />
         </template>
       </el-table>
-    </div>
+    </el-card>
 
     <!-- 接口配置抽屉 -->
     <el-drawer
@@ -310,44 +309,6 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .method-tag {

@@ -34,16 +34,50 @@ Ext.define('Hui.view.sys.Role', {
         var fixedRoleStore = Ext.create('Ext.data.Store', {
             fields: ['id', 'code', 'name'],
             proxy: { type: 'memory', reader: {type: 'json', rootProperty: 'items'} }
-        }),
-            permStore = Ext.create('Ext.data.Store', {
-                fields: ['code'],
-                proxy: { type: 'memory', reader: {type: 'json', rootProperty: 'items'} }
-            });
+        });
+
+        // 权限目录缓存：Core 的 permission-catalog 是只读全量目录，一个页面会话内不必重复拉
+        var permCatalog = null;
 
         function fixedRoleName(id) {
             var found = fixedRoleStore.findRecord('id', id);
 
             return found ? found.get('name') : id;
+        }
+
+        function loadCatalog() {
+            if (permCatalog) {
+                return Ext.Promise.resolve(permCatalog);
+            }
+            return Hui.util.Api.request({url: 'admin/system/menus/permission-catalog'}).then(function (list) {
+                permCatalog = list || [];
+                return permCatalog;
+            });
+        }
+
+        // 目录 → 树：业务系统节点没有权限码，所以不给 checked（渲染出来就没有复选框）；
+        // 页面项与动作项都要能勾，也都要落库——只交叶子会让整个页面从菜单树里消失（Core API基础约定 目录段）
+        function catalogChildren(groups) {
+            return Ext.Array.map(groups || [], function (group) {
+                return {
+                    text: group.businessSystemName,
+                    children: Ext.Array.map(group.items || [], function (page) {
+                        return {
+                            text: page.name + '（' + page.code + '）',
+                            code: page.code,
+                            checked: false,
+                            children: Ext.Array.map(page.children || [], function (action) {
+                                return {
+                                    text: action.name + '（' + action.code + '）',
+                                    code: action.code,
+                                    checked: false,
+                                    leaf: true
+                                };
+                            })
+                        };
+                    })
+                };
+            });
         }
         //#endregion
 
@@ -218,7 +252,7 @@ Ext.define('Hui.view.sys.Role', {
             });
         }
 
-        function buildForm(isEdit) {
+        function buildForm(isEdit, catalog) {
             return {
                 xtype: 'form',
                 bodyPadding: 16,
@@ -263,15 +297,30 @@ Ext.define('Hui.view.sys.Role', {
                     emptyText: '选择内置固定角色',
                     msgTarget: 'under'
                 }, {
-                    xtype: 'tagfield',
-                    name: 'permCodes',
-                    fieldLabel: '权限码',
-                    displayField: 'code',
-                    valueField: 'code',
-                    queryMode: 'local',
-                    store: permStore,
-                    emptyText: '选择权限码',
-                    msgTarget: 'under'
+                    // tagfield 换成一棵只读目录树：候选项来自 Core 的 permission-catalog，
+                    // 页面项与动作项分层显示，勾选结果在 SaveGrid 里收扁平数组提交
+                    xtype: 'treepanel',
+                    title: '权限码',
+                    height: 260,
+                    border: false,
+                    rootVisible: false,
+                    useArrows: true,
+                    lines: false,
+                    scrollable: 'y',
+                    columns: [{
+                        xtype: 'treecolumn',
+                        text: '业务系统 / 页面 / 动作',
+                        dataIndex: 'text',
+                        flex: 1
+                    }],
+                    store: {
+                        type: 'tree',
+                        fields: ['code'],
+                        root: {
+                            expanded: true,
+                            children: catalogChildren(catalog)
+                        }
+                    }
                 }, {
                     xtype: 'textareafield',
                     name: 'description',
@@ -282,8 +331,18 @@ Ext.define('Hui.view.sys.Role', {
         }
 
         function EditWin(record) {
-            var isEdit = !!record,
-                form = Ext.create(buildForm(isEdit)),
+            var isEdit = !!record;
+
+            // 目录是只读全量，第一次打开后缓存；拿不到目录就不开窗，避免勾完保存把权限清空
+            loadCatalog().then(function (catalog) {
+                OpenEditWin(record, isEdit, catalog);
+            }).catch(function (error) {
+                Ext.toast(error.title || '权限目录加载失败 (' + error.status + ')');
+            });
+        }
+
+        function OpenEditWin(record, isEdit, catalog) {
+            var form = Ext.create(buildForm(isEdit, catalog)),
                 win;
 
             win = Ext.create('Ext.window.Window', {
@@ -308,6 +367,8 @@ Ext.define('Hui.view.sys.Role', {
             });
 
             if (isEdit) {
+                var permCodes = record.get('permCodes') || [];
+
                 form.getForm().setValues({
                     code: record.get('code'),
                     name: record.get('name'),
@@ -316,7 +377,11 @@ Ext.define('Hui.view.sys.Role', {
                 });
                 // tagfield 的数组值必须逐字段回填，setValues 走的是提交格式的字符串
                 form.down('[name=fixedRoleIds]').setValue(record.get('fixedRoleIds') || []);
-                form.down('[name=permCodes]').setValue(record.get('permCodes') || []);
+                form.down('treepanel').getRootNode().cascadeBy(function (node) {
+                    if (node.get('code') && Ext.Array.indexOf(permCodes, node.get('code')) >= 0) {
+                        node.set('checked', true);
+                    }
+                });
             }
             win.show();
         }
@@ -336,7 +401,10 @@ Ext.define('Hui.view.sys.Role', {
                 enabled: basic.findField('enabled').getValue() === 1,
                 // SaveRoleInput 带这两个数组字段，不显式提交会把角色原有配置清空
                 fixedRoleIds: basic.findField('fixedRoleIds').getValue() || [],
-                permCodes: basic.findField('permCodes').getValue() || []
+                // sys_role_permission 就是一维码集合：勾了什么交什么，页面项不过滤掉
+                permCodes: Ext.Array.map(form.down('treepanel').getChecked(), function (node) {
+                    return node.get('code');
+                })
             };
             button.setDisabled(true).setText('保存中...');
 
@@ -439,18 +507,6 @@ Ext.define('Hui.view.sys.Role', {
         // 依赖数据源先就位，否则固定角色列的 renderer 反查不到名称
         Hui.util.Api.request({url: 'admin/system/roles/fixed'}).then(function (list) {
             fixedRoleStore.loadData(list || []);
-        });
-        Hui.util.Api.request({url: 'admin/system/api-actions'}).then(function (list) {
-            var codes = [];
-
-            Ext.each(list || [], function (item) {
-                if (item.permissionCode && Ext.Array.indexOf(codes, item.permissionCode) < 0) {
-                    codes.push(item.permissionCode);
-                }
-            });
-            permStore.loadData(Ext.Array.map(codes, function (code) {
-                return {code: code};
-            }));
         });
         LoadAll();
         //#endregion

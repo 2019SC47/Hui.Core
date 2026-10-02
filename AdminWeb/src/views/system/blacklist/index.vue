@@ -1,7 +1,17 @@
 <template>
   <div class="blacklist-container">
-    <!-- 顶部过滤栏 -->
-    <div class="filter-card">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">平台安全黑名单</h2>
+        <p class="page-desc">管理平台层面的账号、IP 及恶意设备封禁，拦截登录换票与敏感操作</p>
+      </div>
+      <div class="header-actions">
+        <el-button type="danger" :icon="Plus" @click="handleCreate">添加封禁记录</el-button>
+        <el-button :icon="Refresh" circle @click="loadData" />
+      </div>
+    </div>
+
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="封禁类型">
           <el-select v-model="queryParam.type" placeholder="全部类型" clearable style="width: 140px" @change="handleSearch">
@@ -21,23 +31,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格卡片 -->
-    <div class="table-card">
-      <div class="table-toolbar">
-        <div class="toolbar-title">
-          <span class="main-title">平台安全黑名单 (sys_blacklist)</span>
-          <span class="sub-title">管理平台层面的账号、IP 及恶意设备封禁，拦截登录换票与敏感操作</span>
-        </div>
-        <div class="toolbar-actions">
-          <el-button type="danger" :icon="Plus" @click="handleCreate">
-            添加封禁记录
-          </el-button>
-          <el-button :icon="Refresh" circle @click="loadData" />
-        </div>
-      </div>
-
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -103,7 +100,7 @@
           @current-change="handlePageChange"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 弹窗：编辑/添加黑名单 -->
     <el-dialog
@@ -362,50 +359,13 @@ onMounted(() => {
   gap: 16px;
 }
 
-.filter-card,
-.table-card {
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  padding: 16px;
-}
-
-.table-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.toolbar-title {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.main-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.sub-title {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.toolbar-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .target-code {
   font-family: monospace;
   font-size: 13px;
   color: var(--el-color-danger);
   background-color: var(--el-color-danger-light-9);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--pems-radius-sm);
 }
 
 .reason-text {

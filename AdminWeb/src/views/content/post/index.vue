@@ -20,7 +20,7 @@
     </div>
 
     <!-- 筛选区 -->
-    <div class="filter-section">
+    <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryParam" class="filter-form">
         <el-form-item label="关键字">
           <el-input
@@ -49,10 +49,10 @@
           <el-button :icon="Refresh" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
-    </div>
+    </el-card>
 
     <!-- 表格区 -->
-    <div class="table-wrapper">
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -158,7 +158,7 @@
           @current-change="loadData"
         />
       </div>
-    </div>
+    </el-card>
 
     <!-- 内容编辑抽屉 -->
     <el-drawer
@@ -415,36 +415,9 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .post-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+  .search-card {
     margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
 
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
-  .filter-section {
-    margin-bottom: 16px;
     .filter-form {
       :deep(.el-form-item) {
         margin-bottom: 0;
@@ -453,14 +426,14 @@ onMounted(() => {
     }
   }
 
-  .table-wrapper {
+  .table-card {
     .compact-table {
       width: 100%;
     }
     .post-cover-thumb {
       width: 48px;
       height: 36px;
-      border-radius: 4px;
+      border-radius: var(--pems-radius-sm);
       display: block;
       margin: 0 auto;
     }
@@ -471,7 +444,7 @@ onMounted(() => {
       }
       .post-summary-text {
         font-size: 12px;
-        color: #6b7280;
+        color: var(--el-text-color-secondary);
         margin: 2px 0 0;
         line-height: 1.3;
         display: -webkit-box;

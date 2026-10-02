@@ -226,3 +226,83 @@
 - Core 未提供「我的举报」列表接口，前端只做提交不回查处理状态。
 - 收藏夹 `favorite-folders/by-content` 查询接口已存在但未使用（前端暂不需要反查内容所属收藏夹）。
 - 草稿页「继续编辑」仅 blog / forum / video 三类有对应编辑路由，其余类型给出不支持提示。
+
+
+## 2026-10-01 认证账号闭环：登出撤销 Refresh Token、修改密码、退出所有设备
+
+背景：核对 20260927~20260930 交流，Core 已补齐认证闭环端点（`POST /auth/logout`、`PUT /auth/password`、`POST /auth/logout-all`），Electron 登出仍是"仅本地清除"；统一 ApiResponse 包络的请求层解包已由 ChatGPT Agent 适配到位，无需再改。
+
+- `src/api/modules/auth.ts`：新增 `logout(refreshToken)` / `logoutAll()` / `changePassword(input)`；登出撤销不加 `skipAuthRefresh`，accessToken 失效时由 401 刷新链续期后重放。
+- `src/stores/auth.ts`：`logout()` 先撤销服务端再清本地（失败不阻塞）；新增 `logoutAllDevices()` 与 `clearLocal()`。
+- `src/views/SettingsView.vue` 账号分组：新增「修改密码」行内表单（当前密码 + 新密码 ≥6 位 + 确认）与「退出所有设备」；改密成功后因 Core 删除全部 `SRefreshToken`，前端断开 SignalR、清本地并强制回登录页。
+
+验证：`vue-tsc --noEmit` 零错误、`vite build` 通过（SettingsView 11.29 kB）。Core Host 未运行，端点实测待冒烟。
+
+待办：登录态端到端冒烟（登出撤销、改密后旧 Refresh Token 失效、logout-all 多端踢下线）；`GET /v1/auth/me` 暂不接入（头部展示走 /v1/profile，同源 sys_user_info，无双状态必要）。
+
+
+## 2026-10-01 聊天能力补齐：聊天室目录、建群、消息撤回、会话管理
+
+对照 Core Chat 用户端 24 个端点，补齐 Electron 只接 6 个的缺口：
+
+- **接口层**：`api/modules/chat.ts` 新增 `getRooms / createRoom / joinRoom / createGroup / addMembers / recallMessage / updateSessionSettings / deleteSession / leaveSession`；types 补 ChatRoomDto 等与 `isTop / isMuted`。
+- **实时层**：chatHub 订阅 Core 已有但前端未接的 `MessageRecalled`（按 Id 原位替换）与 `SessionChanged`（成员变动刷新会话列表）。
+- **store**：撤回（对齐 2 分钟窗口）、删除/退出会话（清当前会话并 LeaveSession）、置顶/免打扰、加入聊天室（刷新并直接打开）、建群/创建聊天室/邀请成员；会话列表置顶排前。
+- **界面**：会话列表顶部「发现聊天室 / 发起群聊」快捷入口；置顶「置」角标与免打扰标签；会话头部更多菜单（置顶/免打扰/邀请/退出/删除）；气泡 hover「撤回」；recalled 消息渲染为居中灰字系统行。
+- **新组件**：`RoomBrowserDialog.vue`（聊天室目录：搜索、分页、加入、页内创建）、`GroupDialog.vue`（双模式：建群好友多选 / 会话邀请好友）。
+
+验证：`vue-tsc --noEmit` 零错误；`vite build` 通过（MessagesView 9.72 → 20.01 kB）；对运行中的 Core 实测 `/v1/chat/rooms` 匿名 401 统一包络（`code:1100001`），路由与解包契约一致。
+
+待办：登录态双账号联调（建群多端同步、撤回 Hub 替换、SessionChanged 刷新）；群管理剩余能力（移出成员、群名修改、群昵称）；商城 Mall 用户端未接。
+
+## 2026-10-01 商城 M1：商品浏览、购物车与收藏
+
+按 Electron 长期 Roadmap（P1 首批）落地商城第一阶段，对照 Core MallController 与 MallStatuses/MallDtos 确认契约（SaleType Normal=0/Preorder=1、SaveCart 同 Sku 覆盖数量、订单状态 0–6 留 M2/M3）：
+
+- **接口层**：新增 api/modules/mall.ts（getCategories/getIps/getProducts/getProduct/getCart/saveCart/removeCart/toggleFavorite/getFavorites）与 types/mall.ts；types/api.ts 补通用 PageRequest。
+- **页面**：MallListView（分类栏 + 商品网格 + 搜索 + 加载更多）、MallDetailView（SKU 选择器库存置灰、数量合计、加购、收藏、预售定金/尾款区块、会员价优先计价）、MallCartView（数量步进按覆盖语义提交、移除确认、合计；结算提示下一批次开放）。
+- **导航**：nav.ts 增「商城」入口，路由增 mall/cart 与 mall/products/:id，CommandPalette 增 nav-mall。
+
+验证：vue-tsc --noEmit 零错误；vite build 通过（MallListView 4.25 kB / MallDetailView 5.27 kB / MallCartView 3.52 kB）。对运行中的 Core 实测：/v1/mall/categories、/v1/mall/products 匿名 200（code:0），/v1/mall/cart、/v1/mall/favorites 匿名 401 统一包络（code:1100001）；分页实测结构 data:{items,totalCount,pageIndex,pageSize} 与前端契约吻合。Core 库暂无商城种子数据，页面为空态（数据预置属 Core 域）。
+
+待办：M2 地址管理（国/省/市/区级联）+ 订单预览/创建/列表/详情；M3 支付（余额/模拟、预售定金+尾款）+ 取消/完成 + 售后；登录态加购/收藏冒烟（缺可用账号口令）。
+
+
+## 2026-10-01 商城 M2：地址管理、订单预览/创建、订单列表与详情
+
+按 Roadmap P1/M2 落地订单链路（对照 Core MallController 30 端点与 MallDtos/MallStatuses 契约）：
+
+- **接口层**：api/modules/mall.ts 新增 getCountries/getRegions/getAddresses/saveAddress/deleteAddress/previewOrder/createOrder/getOrders/getOrder/cancelOrder/completeOrder；types/mall.ts 补地址/区域/订单 DTO 与 MallOrderStatuses 常量；修正 M1 遗留错误注释（SaveCart 为覆盖数量语义）。
+- **地址管理**（MallAddressView）：地址列表 + 新增/编辑弹窗，国家→省→市→区四级联动（省按 countryId、市/区按 parentId 缓存加载），编辑按区域 Id 回填选项，删除带确认。
+- **确认订单**（MallCheckoutView）：双入口——购物车勾选 ?skus=id:qty 或详情页立即购买 ?skuId=&quantity=；地址单选（默认预选）；金额预览（原价/会员优惠/预售定金与尾款窗口/应付）；备注；提交后跳订单列表。
+- **订单列表**（MallOrderView）：状态 tab + 加载更多；行内取消（待付款）与确认收货（已发货）。
+- **订单详情**（MallOrderDetailView）：状态/支付/预售阶段、收货与备注、物流、商品明细、金额明细；同样带取消与确认收货。
+- **接线**：路由增 mall/addresses、mall/checkout、mall/orders、mall/orders/:id；商城头部增「我的订单/地址管理」；购物车改多选结算；详情页增「立即购买」。
+
+验证：vue-tsc --noEmit 零错误；vite build 通过（MallAddressView 8.17 kB / MallCheckoutView 5.79 kB / MallOrderView 5.54 kB / MallOrderDetailView 6.04 kB）。对运行中的 Core 实测：countries/regions 匿名 200（code:0），addresses/orders/orders-preview 匿名 401 统一包络（code:1100001）。
+
+待办：M3 支付（余额/模拟、预售定金+尾款）与售后（列表/详情/申请/撤销）；登录态地址保存/下单/取消冒烟（缺可用账号口令）；省市区级联依赖 Core 区域表数据预置。
+
+
+## 2026-10-01 商城 M3：支付与售后（Roadmap P1 收口）
+
+补齐 Core Mall 用户端最后 6 个端点（pay-balance / pay-simulated / after-sales 列表与详情 / 售后申请 / 售后撤销），商城 30 个用户端端点全部接入：
+
+- **支付**：新组件 MallPayDialog——阶段文案（全额/定金/尾款）按订单 PreorderStatus 映射，方式选余额或模拟；订单列表待付款/待尾款行与订单详情均接「去支付」，成功后刷新。支付阶段由服务端推导，客户端不传参。
+- **售后**：订单详情增「售后」卡与申请弹窗（可退金额展示、原因必填）与「售后进度」卡；新页 MallAfterSaleView（状态 tab + 加载更多 + 待处理撤销）；路由增 mall/after-sales，订单列表底部入口。
+
+验证：vue-tsc --noEmit 零错误；vite build 通过（MallPayDialog 2.37 kB / MallAfterSaleView 4.29 kB）。Core 实测 5 个新端点匿名均 401 统一包络（code:1100001）。
+
+待办：登录态支付/售后全链路冒烟（缺可用账号口令）；商城 Electron 侧功能已按 Core 现有端点收口，Core 后续扩真实支付渠道时跟进。下一步按 Roadmap 转 P2：聊天群管理剩余能力与双账号冒烟。
+
+
+## 2026-10-01 P2 聊天群管理收口：群设置面板
+
+补齐 Core Chat 剩余 4 个成员管理端点（PUT sessions/{id} 群改名、DELETE members/{userId} 移除、PUT members/me/nickname 群昵称、GET settings 设置查询），Chat 用户端 24 个端点全部接入：
+
+- **接口层**：chat API 补 updateGroup/removeMember/updateMyNickname/getSettings；types 补 UpdateGroupChatInput、UpdateChatMemberNicknameInput、ChatSessionSettingsDto。
+- **群设置面板**（GroupSettingsDialog，会话头部菜单入口）：群主可改群名；全员可设我的群昵称（留空清除）；置顶/免打扰开关（全字段整体提交）；成员列表带角色标签与在线状态、群主可移除成员；变更后本地刷新会话列表（改名/移除/昵称服务端不推 SessionChanged）。
+
+验证：vue-tsc --noEmit 零错误；vite build 通过（MessagesView 20.01 → 25.32 kB）。Core 实测 5 端点匿名均 401 统一包络（code:1100001）。
+
+待办：双账号联调（移除成员的 SessionChanged 推送、群昵称展示、改名多端同步，缺可用账号口令）；群主转移/解散 Core 无端点。下一步按 Roadmap 转 P3/P4。

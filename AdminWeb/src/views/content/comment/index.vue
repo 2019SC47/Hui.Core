@@ -12,7 +12,7 @@
     </div>
 
     <!-- 表格区 -->
-    <div class="table-wrapper">
+    <el-card shadow="never" class="table-card">
       <el-table
         v-loading="loading"
         :data="list"
@@ -78,7 +78,7 @@
           <EmptyState description="暂无评论数据" />
         </template>
       </el-table>
-    </div>
+    </el-card>
   </div>
 </template>
 
@@ -130,38 +130,8 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .comment-container {
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
-
-    .header-info {
-      .page-title {
-        font-size: 18px;
-        font-weight: 600;
-        color: #111827;
-        margin: 0 0 4px;
-      }
-      .page-desc {
-        font-size: 13px;
-        color: #6b7280;
-        margin: 0;
-      }
-    }
-  }
-
-  .table-wrapper {
-    .compact-table {
-      width: 100%;
-    }
+  .compact-table {
+    width: 100%;
   }
 }
 </style>

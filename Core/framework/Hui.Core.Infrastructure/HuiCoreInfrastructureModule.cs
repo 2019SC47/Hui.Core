@@ -53,6 +53,8 @@ public class HuiCoreInfrastructureModule : AbpModule
             var environment = serviceProvider.GetRequiredService<IHostEnvironment>();
             var logger = serviceProvider.GetRequiredService<ILogger<SqlSugarClient>>();
 
+            client.Aop.OnExecutingChangeSql = JsonbWriteCaster.Rewrite;
+
             if (databaseOptions.EnableSqlLog && environment.IsDevelopment())
             {
                 client.Aop.OnLogExecuting = (sql, parameters) =>

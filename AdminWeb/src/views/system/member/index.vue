@@ -1,5 +1,22 @@
 <template>
   <div class="member-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">会员中心与资产权益治理</h2>
+        <p class="page-desc">积分/余额账户与超级会员权限</p>
+      </div>
+      <div class="header-actions">
+        <el-button :icon="Download" :disabled="!memberList.length" @click="handleExport">
+          导出数据
+        </el-button>
+        <GridColumnSetting
+          grid-key="system-member"
+          :columns="columns"
+          @change="columns = $event"
+        />
+      </div>
+    </div>
+
     <el-card shadow="never" class="search-card">
       <el-form :inline="true" :model="queryForm" class="search-form">
         <el-form-item label="关键字">
@@ -26,22 +43,6 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
-      <div class="table-header">
-        <div class="left-actions">
-          <span class="table-title">会员中心与资产权益治理</span>
-          <el-tag size="small" type="success" effect="plain">积分/余额账户与超级会员权限</el-tag>
-        </div>
-        <div class="right-actions">
-          <el-button :icon="Download" :disabled="!memberList.length" @click="handleExport">
-            导出数据
-          </el-button>
-          <GridColumnSetting
-            grid-key="system-member"
-            :columns="columns"
-            @change="columns = $event"
-          />
-        </div>
-      </div>
 
       <el-table v-loading="loading" :data="memberList" border stripe style="width: 100%;">
         <el-table-column
@@ -508,31 +509,6 @@ onMounted(() => {
   }
 
   .table-card {
-    .table-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-
-      .left-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .table-title {
-          font-size: 15px;
-          font-weight: 600;
-          color: var(--el-text-color-primary);
-        }
-      }
-
-      .right-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-    }
-
     .member-user-cell {
       display: flex;
       align-items: center;
@@ -571,12 +547,12 @@ onMounted(() => {
 
         &.balance .val {
           font-weight: 600;
-          color: #e6a23c;
+          color: var(--el-color-warning);
         }
 
         &.points .val {
           font-weight: 600;
-          color: #409eff;
+          color: var(--el-color-primary);
         }
       }
     }

@@ -8,6 +8,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.OA;
 
+[ExposeServices(typeof(IWorkflowBusinessContractProvider), typeof(IWorkflowBusinessBinding), typeof(IWorkflowBusinessLifecycleHandler))]
 public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
     IWorkflowBusinessContractProvider,
     IWorkflowBusinessBinding,

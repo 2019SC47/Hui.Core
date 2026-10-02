@@ -128,11 +128,12 @@ set visible = false, enabled = false, updated_at = now()
 where system_code = 'extjs'
   and (code = 'demo' or code like 'demo.%' or code in ('content.video', 'content.podcast'));
 
--- ERP / School 已有后端菜单种子，但当前 ExtJS 尚无对应页面类，先避免管理员进入 NotFound。
+-- School 尚无 ExtJS 页面类，先停用；erp 行由 066 种子启用、030 增量 seed 按实现进度收口，
+-- 这里不再整域停用 erp，避免单独重跑本文件时把 066/030 的末态覆盖掉。
 update sys_menu
 set visible = false, enabled = false, updated_at = now()
 where system_code = 'extjs'
-  and business_system_code in ('erp', 'school');
+  and business_system_code = 'school';
 
 -- 老角色中的聚合权限码已不再对应真实叶子，先删掉再补当前页面码。
 delete from sys_role_permission permission

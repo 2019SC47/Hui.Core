@@ -11,45 +11,8 @@
       <Breadcrumb />
     </div>
 
-    <!-- 右侧：业务系统切换 + 暗黑切换 + 全屏 + 主题设置 + 用户信息 + 操作菜单 -->
+    <!-- 右侧：显示设置与个人菜单 -->
     <div class="header-right">
-      <!-- 业务系统切换：来自当前用户授权范围，切换后重建菜单与动态路由 -->
-      <el-tag
-        v-if="workspaceStore.businessSystems.length <= 1"
-        size="small"
-        type="info"
-        effect="plain"
-        class="business-single"
-      >
-        {{ workspaceStore.current?.name || '未分配业务系统' }}
-      </el-tag>
-      <el-select
-        v-else
-        :model-value="workspaceStore.currentCode"
-        size="small"
-        class="business-switcher"
-        @change="handleSwitchBusiness"
-      >
-        <el-option
-          v-for="item in workspaceStore.businessSystems"
-          :key="item.code"
-          :value="item.code"
-          :label="item.name"
-        />
-      </el-select>
-
-      <!-- 快速暗黑模式切换 -->
-      <div
-        class="action-btn"
-        :title="appStore.isDark ? '切换至明亮模式' : '切换至暗黑模式'"
-        @click="appStore.toggleDarkMode"
-      >
-        <el-icon :size="18">
-          <Moon v-if="!appStore.isDark" />
-          <Sunny v-else />
-        </el-icon>
-      </div>
-
       <!-- 主题个性化抽屉入口 -->
       <div class="action-btn" title="系统主题与个性化" @click="themeDrawerVisible = true">
         <el-icon :size="18">
@@ -64,6 +27,37 @@
         </el-icon>
       </div>
 
+      <!-- 当前业务系统：展开时实时刷新可进入平台 -->
+      <el-dropdown
+        trigger="hover"
+        @command="handleBusinessCommand"
+        @visible-change="handleBusinessDropdownVisible"
+      >
+        <div class="workspace-switch">
+          <span>{{ workspaceStore.current?.name || '未分配平台' }}</span>
+          <el-icon class="arrow-icon"><ArrowDown /></el-icon>
+        </div>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-if="businessLoading" disabled>正在加载...</el-dropdown-item>
+            <template v-else>
+              <el-dropdown-item
+                v-for="item in workspaceStore.businessSystems"
+                :key="item.code"
+                :command="item.code"
+                :disabled="item.code === workspaceStore.currentCode"
+              >
+                <el-icon><Check v-if="item.code === workspaceStore.currentCode" /></el-icon>
+                {{ item.name }}
+              </el-dropdown-item>
+              <el-dropdown-item v-if="!workspaceStore.businessSystems.length" disabled>
+                未分配平台
+              </el-dropdown-item>
+            </template>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
       <!-- 用户下拉 -->
       <el-dropdown trigger="click" @command="handleCommand">
         <div class="user-profile">
@@ -71,8 +65,8 @@
             :size="32"
             :src="userStore.userInfo?.avatar || defaultAvatar"
           />
-          <span class="user-name">
-            {{ userStore.displayName || '管理员' }}
+          <span class="user-details">
+            <span class="user-name">{{ userStore.displayName || '管理员' }}</span>
           </span>
           <el-icon class="arrow-icon">
             <ArrowDown />
@@ -177,8 +171,6 @@ import {
   User,
   Key,
   SwitchButton,
-  Moon,
-  Sunny,
   Brush,
   Check
 } from '@element-plus/icons-vue'
@@ -200,7 +192,25 @@ const workspaceStore = useWorkspaceStore()
 const tabsStore = useTabsStore()
 
 const themeDrawerVisible = ref(false)
-const defaultAvatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
+const businessLoading = ref(false)
+import defaultAvatar from '@/assets/default-avatar.svg'
+
+async function handleBusinessDropdownVisible(visible: boolean) {
+  if (!visible || businessLoading.value) return
+  businessLoading.value = true
+  try {
+    await workspaceStore.refreshBusinessSystems()
+  } catch (error) {
+    console.error('[Header] 刷新业务系统失败', error)
+    ElMessage.error('平台列表加载失败')
+  } finally {
+    businessLoading.value = false
+  }
+}
+
+async function handleBusinessCommand(code: string) {
+  await handleSwitchBusiness(code)
+}
 
 async function handleSwitchBusiness(code: string) {
   if (code === workspaceStore.currentCode) return
@@ -211,9 +221,8 @@ async function handleSwitchBusiness(code: string) {
     const home = permissionStore.getHomeRoute(targetSystem?.homeMenuCode || '')
     if (!home) throw new Error('当前业务系统没有可用页面')
     workspaceStore.setCurrent(code)
-    tabsStore.setWorkspace(code, home, permissionStore.getPagePaths())
-    const lastTab = tabsStore.visitedTabs[tabsStore.visitedTabs.length - 1]
-    await router.push({ ...router.resolve(lastTab?.path || home.path), force: true })
+    tabsStore.resetWorkspace(code, home)
+    await router.replace({ ...router.resolve(home.path), force: true })
     tabsStore.addTab(router.currentRoute.value)
     ElMessage.success(`已切换至 ${workspaceStore.current?.name || code}`)
   } catch (error) {
@@ -265,18 +274,21 @@ async function handleCommand(command: string) {
 
 .header-container {
   height: $header-height;
+  flex: 0 0 $header-height;
   background-color: var(--el-bg-color);
   border-bottom: 1px solid var(--el-border-color-light);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 20px;
   z-index: 10;
   transition: background-color 0.3s;
 
   .header-left {
     display: flex;
     align-items: center;
+    gap: 8px;
+    min-width: 0;
 
     .toggle-btn {
       width: 36px;
@@ -285,7 +297,7 @@ async function handleCommand(command: string) {
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      border-radius: 6px;
+      border-radius: var(--pems-radius);
       transition: background-color 0.2s;
       color: var(--el-text-color-regular);
 
@@ -299,15 +311,7 @@ async function handleCommand(command: string) {
   .header-right {
     display: flex;
     align-items: center;
-    gap: 12px;
-
-    .business-switcher {
-      width: 148px;
-    }
-
-    .business-single {
-      max-width: 148px;
-    }
+    gap: 8px;
 
     .action-btn {
       width: 36px;
@@ -316,7 +320,7 @@ async function handleCommand(command: string) {
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      border-radius: 6px;
+      border-radius: var(--pems-radius);
       color: var(--el-text-color-regular);
       transition: all 0.2s;
 
@@ -326,22 +330,58 @@ async function handleCommand(command: string) {
       }
     }
 
-    .user-profile {
+    .workspace-switch {
+      min-width: 96px;
+      height: 36px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      padding: 0 10px;
+      border-radius: var(--pems-radius);
       cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 6px;
+      color: var(--el-text-color-primary);
+      font-size: 13px;
+      font-weight: 500;
       transition: background-color 0.2s;
 
       &:hover {
         background-color: var(--el-fill-color-light);
       }
 
+      .arrow-icon {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+      }
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: var(--pems-radius);
+      transition: background-color 0.2s;
+
+      &:hover {
+        background-color: var(--el-fill-color-light);
+      }
+
+      .user-details {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        max-width: 140px;
+      }
+
       .user-name {
-        font-size: 14px;
+        font-size: 13px;
+        font-weight: 600;
         color: var(--el-text-color-primary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .arrow-icon {
@@ -390,7 +430,7 @@ async function handleCommand(command: string) {
 
   .color-item {
     height: 36px;
-    border-radius: 6px;
+    border-radius: var(--pems-radius);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -406,7 +446,7 @@ async function handleCommand(command: string) {
     }
 
     .check-icon {
-      color: #ffffff;
+      color: var(--el-color-white);
       font-size: 16px;
       font-weight: bold;
     }

@@ -1,21 +1,19 @@
 <template>
   <el-breadcrumb separator="/" class="app-breadcrumb">
-    <transition-group name="breadcrumb">
-      <el-breadcrumb-item
-        v-for="(item, index) in breadcrumbs"
-        :key="item.path"
+    <el-breadcrumb-item
+      v-for="(item, index) in breadcrumbs"
+      :key="item.path"
+    >
+      <span
+        v-if="index === breadcrumbs.length - 1"
+        class="is-current"
       >
-        <span
-          v-if="index === breadcrumbs.length - 1"
-          class="no-redirect"
-        >
-          {{ item.meta.title }}
-        </span>
-        <a v-else @click.prevent="handleLink(item)">
-          {{ item.meta.title }}
-        </a>
-      </el-breadcrumb-item>
-    </transition-group>
+        {{ item.meta.title }}
+      </span>
+      <a v-else @click.prevent="handleLink(item)">
+        {{ item.meta.title }}
+      </a>
+    </el-breadcrumb-item>
   </el-breadcrumb>
 </template>
 
@@ -50,21 +48,20 @@ watch(
 <style scoped lang="scss">
 .app-breadcrumb {
   font-size: 14px;
-  line-height: 50px;
-  margin-left: 12px;
+  min-width: 0;
 
-  .no-redirect {
-    color: #909399;
+  .is-current {
+    color: var(--el-text-color-secondary);
     cursor: text;
   }
 
   a {
-    color: #606266;
+    color: var(--el-text-color-regular);
     cursor: pointer;
     font-weight: 500;
 
     &:hover {
-      color: #409eff;
+      color: var(--el-color-primary);
     }
   }
 }

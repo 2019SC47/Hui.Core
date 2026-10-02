@@ -209,7 +209,7 @@ with menu_data(system_code, parent_code, code, name, route, component, sort) as 
 insert into sys_menu(id, parent_id, system_code, business_system_code, code, permission_code,
                      name, route, component, icon, sort, visible, enabled, created_at)
 select id, parent_id, system_code, 'erp', code, code, name, route, component,
-       'iconfont icon-apps', sort, true, true, now()
+       'iconfont icon-zu', sort, true, true, now()
 from resolved
 on conflict (system_code, code) do update
 set parent_id = excluded.parent_id,

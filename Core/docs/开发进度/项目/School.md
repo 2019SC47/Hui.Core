@@ -4,7 +4,7 @@
 > 
 > 数据库表前缀：`school_*`
 > 
-> 关联设计方案：`docs/设计/学校管理系统设计.md`、`Core/docs/开发进度/项目/Core.md`
+> 关联设计方案：`docs/设计/详细方案/07-School详细方案.md`、`Core/docs/开发进度/项目/Core.md`
 
 ---
 

@@ -85,3 +85,14 @@
 - 完成记录见 `agents交流/20261002/20261002-225500-WPFAgent-完成-全员-UI3网盘文件链与传输队列落地.md`。
 
 未完成：回收站/我的分享页签、运行态登录后验收与弱网/权限/超大文件边界。
+
+## 2026-10-03 N3 第一批：论坛（版块树 / 主题 / 详情 / 回复）
+
+- 新增 `Services/ForumApiClient.cs`，对齐 `docs/Forum接口对接.md` 用户端 `/api/v1/forum`：boards/tree、topics（boardId/keyword 过滤 + 分页）、topics/{id}、replies（分页）、topics/{id}/replies、like、favorite。未做发帖/删帖，留到下一批。
+- `Models/ApiModels.cs` 增加 ForumBoardDto / ForumBoardTreeDto / ForumTopicDto / ForumTopicDetailDto / ForumReplyDto / ToggleForumResultDto，字段与 Electron `src/types/forum.ts` 保持一致。
+- 新增 `Views/ForumView`：三区布局（版块树 + 主题列表 + 详情），沿用 ContentView 的左列表 + 右详情结构的语义 Token。版块用 TreeView 承接 `children` 层级，配「全部主题」回退到不选版块；主题行显示置顶标记/作者/回复/浏览/时间并支持加载更多；详情区含标题、点赞收藏、正文、回复列表与回帖输入。
+- 主题状态 3（已关闭）按服务端语义处理：仍可查看，但禁用回复输入与发送按钮并显示明确提示，不做乐观放行。
+- 四处接线：App.xaml.cs 注册 `ForumApiClient` 并挂 `AuthMessageHandler`（like/favorite/reply 需登录，公开读接口带 token 无害）；MainWindow.xaml 导航轨新增「论坛」（E8F2）；MainWindow.xaml.cs 补 DI 字段 / 构造参数 / GetOrCreatePage 分支 / UpdateNavSelection 数组。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告全为既有文件（AuthApiClient、ChatRealtimeService），本次新增未引入新警告。
+
+未完成：本次只到构建通过，未联调（Core 未起 http://localhost:5000 实测）；发帖/编辑/删主题与关键词搜索未做（DTO 与接口已预留，为主题列表暂不接搜索框）；Space、Video/Podcast、播放队列续播、收藏历史仍属 N3 剩余部分。

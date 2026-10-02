@@ -15,13 +15,14 @@ public partial class MainWindow : Window
     private readonly ChatApiClient _chat;
     private readonly ChatRealtimeService _chatRealtime;
     private readonly BlogApiClient _blog;
+    private readonly ForumApiClient _forum;
     private readonly DiskApiClient _disk;
     private readonly Stack<string> _history = new();
     private readonly Forms.NotifyIcon _tray = new();
     private readonly Dictionary<string, UserControl> _pageCache = new();
     private string _current = "首页";
 
-    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, DiskApiClient disk)
+    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, DiskApiClient disk)
     {
         _theme = theme;
         _social = social;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
         _chat = chat;
         _chatRealtime = chatRealtime;
         _blog = blog;
+        _forum = forum;
         _disk = disk;
         InitializeComponent();
 
@@ -94,6 +96,7 @@ public partial class MainWindow : Window
             "我的" => new Views.ProfileView(_auth),
             "消息" => new Views.ChatView(_chat, _chatRealtime, new SessionService()),
             "内容" => new Views.ContentView(_blog),
+            "论坛" => new Views.ForumView(_forum),
             "网盘" => new Views.DiskView(_disk),
             "设置" => new Views.SettingsView(_theme, _auth),
             _ => null
@@ -120,7 +123,7 @@ public partial class MainWindow : Window
     private void UpdateNavSelection(string page)
     {
         foreach (var button in new System.Windows.Controls.Button[] {
-            NavHome, NavChat, NavContacts, NavNotifications, NavContent, NavDisk, NavProfile, NavSettings })
+            NavHome, NavChat, NavContacts, NavNotifications, NavContent, NavForum, NavDisk, NavProfile, NavSettings })
         {
             var selected = button.Tag?.ToString() == page;
             button.Background = selected ? FindResource("AccentSubtleBrush") as System.Windows.Media.Brush : null;

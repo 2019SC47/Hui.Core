@@ -2,7 +2,7 @@ import type { MasterOption } from '@/api/procurement'
 
 type TagType = 'success' | 'warning' | 'info' | 'danger' | 'primary'
 
-/** 四张单据状态全集（各单据取子集），文案与 Core 068 迁移的状态约束对齐 */
+/** ERP 单据状态全集（各单据取子集），文案与 Core 迁移的状态约束对齐 */
 export const DOC_STATUS: Record<string, { text: string; tag: TagType }> = {
   DRAFT: { text: '草稿', tag: 'warning' },
   PENDING_APPROVAL: { text: '待审批', tag: 'primary' },
@@ -12,6 +12,10 @@ export const DOC_STATUS: Record<string, { text: string; tag: TagType }> = {
   OPEN: { text: '执行中', tag: 'success' },
   PARTIALLY_RECEIVED: { text: '部分收货', tag: 'success' },
   RECEIVED: { text: '已收货', tag: 'success' },
+  CONFIRMED: { text: '已确认', tag: 'success' },
+  POSTED: { text: '已过账', tag: 'success' },
+  PAID: { text: '已付款', tag: 'success' },
+  UNPAID: { text: '未付款', tag: 'warning' },
   RETURNED: { text: '已退回', tag: 'danger' },
   REJECTED: { text: '已驳回', tag: 'danger' },
   TERMINATED: { text: '已终止', tag: 'info' },

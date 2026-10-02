@@ -1,522 +1,136 @@
 <template>
-  <div class="inventory-manage-container">
-    <div class="page-header">
-      <div class="header-info">
-        <h2 class="page-title">物资资产与库存台账</h2>
-        <p class="page-desc">生产原材料、重型制造装备与核心备件出入库台账，支持安全库存水位动态预警</p>
+  <div class="page">
+    <header class="page-header">
+      <div>
+        <h2>库存余额</h2>
+        <p>按仓储与物料汇总的现存量、预占量与库存金额</p>
       </div>
       <div class="header-actions">
-        <el-button :icon="Download" :disabled="!tableData.length" @click="handleExport">
-          导出台账
-        </el-button>
-        <GridColumnSetting
-          grid-key="erp-inventory"
-          :columns="columns"
-          @change="columns = $event"
-        />
-        <el-button type="primary" :icon="Plus" @click="handleCreate">
-          入库登记新物资
-        </el-button>
-        <el-button :icon="Refresh" circle @click="loadData" />
+        <el-button :disabled="!items.length" @click="handleExport">导出</el-button>
+        <GridColumnSetting grid-key="erp-inventory" :columns="columns" @change="columns = $event" />
       </div>
+    </header>
+
+    <div class="toolbar">
+      <el-select v-model="query.warehouseId" placeholder="全部仓储" clearable filterable style="width: 220px" @change="search">
+        <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
+      </el-select>
+      <el-select v-model="query.materialId" placeholder="全部物料" clearable filterable style="width: 240px" @change="search">
+        <el-option v-for="item in candidates.materials" :key="item.id" :label="optionLabel(candidates.materials, item.id)" :value="item.id" />
+      </el-select>
+      <el-button @click="search">查询</el-button>
+      <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <!-- 顶部过滤栏 -->
-    <el-card shadow="never" class="search-card">
-      <el-form :inline="true" :model="queryParam" class="filter-form">
-        <el-form-item label="物资分类">
-          <el-select v-model="queryParam.category" placeholder="全部类别" clearable style="width: 140px" @change="loadData">
-            <el-option label="原材料与钢构" value="raw" />
-            <el-option label="核心生产设备" value="device" />
-            <el-option label="易损耗材" value="consumable" />
-            <el-option label="机电备品备件" value="spare" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="库存健康度">
-          <el-select v-model="queryParam.stockStatus" placeholder="全部状态" clearable style="width: 130px" @change="loadData">
-            <el-option label="库存充裕" value="normal" />
-            <el-option label="低于警戒线" value="warning" />
-            <el-option label="严重紧缺告急" value="critical" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="关键字">
-          <el-input
-            v-model="queryParam.keyword"
-            placeholder="搜索物资名称 / 编码 / 规格型号"
-            clearable
-            style="width: 240px"
-            @keyup.enter="loadData"
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="loadData">查询</el-button>
-          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <!-- 表格卡片 -->
-    <el-card shadow="never" class="table-card">
-      <el-table
-        v-loading="loading"
-        :data="tableData"
-        border
-        style="width: 100%"
-      >
-        <el-table-column
-          v-if="isColVisible('materialCode')"
-          prop="materialCode"
-          label="物资编码"
-          width="150"
-          align="center"
-        >
-          <template #default="{ row }">
-            <code class="font-mono text-sm font-semibold">{{ (row as any).materialCode }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('name')"
-          prop="name"
-          label="物资与设备名称"
-          min-width="220"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <span class="font-medium">{{ (row as any).name }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('spec')"
-          prop="spec"
-          label="规格型号"
-          min-width="180"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          v-if="isColVisible('category')"
-          prop="category"
-          label="分类"
-          width="120"
-          align="center"
-        >
-          <template #default="{ row }">
-            <el-tag size="small" :type="getCategoryTag((row as any).category)">
-              {{ getCategoryLabel((row as any).category) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('quantity')"
-          label="实物库存量"
-          width="160"
-          align="center"
-        >
-          <template #default="{ row }">
-            <div class="stock-cell">
-              <span class="stock-qty">{{ (row as any).quantity }}</span>
-              <span class="stock-unit text-xs">{{ (row as any).unit }}</span>
-              <el-tag size="small" :type="getStatusTag((row as any).stockStatus)" class="ml-1">
-                {{ getStatusLabel((row as any).stockStatus) }}
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('minSafetyStock')"
-          prop="minSafetyStock"
-          label="安全警戒线下限"
-          width="130"
-          align="center"
-        >
-          <template #default="{ row }">
-            <span class="text-xs font-mono">{{ (row as any).minSafetyStock }} {{ (row as any).unit }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('location')"
-          label="库位坐标"
-          min-width="170"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <span class="text-xs">{{ (row as any).warehouseCode }} · {{ (row as any).locationCode }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isColVisible('updatedAt')"
-          prop="updatedAt"
-          label="更新时间"
-          width="160"
-          align="center"
-        />
-        <el-table-column label="操作" width="140" fixed="right" align="center">
-          <template #default="{ row }">
-            <el-button type="primary" link size="small" @click="handleEdit(row as any)">
-              盘点/出入库
-            </el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(row as any)">
-              下架
-            </el-button>
-          </template>
-        </el-table-column>
-        <template #empty>
-          <ErrorState v-if="loadError" @retry="loadData" />
-          <EmptyState v-else description="暂无库存物资台账数据" />
-        </template>
-      </el-table>
-
-      <!-- 分页栏 -->
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
-    </el-card>
-
-    <!-- 弹窗：出入库 / 盘点登记 -->
-    <el-dialog
-      v-model="dialogVisible"
-      :title="dialogTitle"
-      width="560px"
-      append-to-body
-      destroy-on-close
-    >
-      <el-form
-        ref="formRef"
-        :model="formData"
-        :rules="formRules"
-        label-width="110px"
-        label-position="right"
-      >
-        <el-form-item label="物资编码" prop="materialCode">
-          <el-input v-model="formData.materialCode" placeholder="如: MAT-STL-001" :disabled="!!formData.id" />
-        </el-form-item>
-        <el-form-item label="物资全称" prop="name">
-          <el-input v-model="formData.name" placeholder="物资品名或设备标准名称" />
-        </el-form-item>
-        <el-form-item label="规格型号" prop="spec">
-          <el-input v-model="formData.spec" placeholder="标准材质、尺寸、耐压等级等参数" />
-        </el-form-item>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="物资分类" prop="category">
-              <el-select v-model="formData.category" style="width: 100%">
-                <el-option label="原材料与钢构" value="raw" />
-                <el-option label="核心生产设备" value="device" />
-                <el-option label="易损耗材" value="consumable" />
-                <el-option label="机电备品备件" value="spare" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="计量单位" prop="unit">
-              <el-input v-model="formData.unit" placeholder="如: 吨 / 件 / 台 / 箱" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="现有库存" prop="quantity">
-              <el-input-number v-model="formData.quantity" :min="0" :precision="2" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="安全下限" prop="minSafetyStock">
-              <el-input-number v-model="formData.minSafetyStock" :min="0" :precision="2" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="所属仓库" prop="warehouseCode">
-              <el-input v-model="formData.warehouseCode" placeholder="如: WH-01-A (主料场)" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="库位坐标" prop="locationCode">
-              <el-input v-model="formData.locationCode" placeholder="如: LOC-A-01" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">保存台账</el-button>
+    <el-table v-loading="loading" :data="items" border :row-key="rowKey">
+      <el-table-column v-if="isColVisible('warehouse')" label="仓储" min-width="180">
+        <template #default="{ row }">{{ optionLabel(warehouses, row.warehouseId) }}</template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('material')" label="物料" min-width="220">
+        <template #default="{ row }">{{ optionLabel(candidates.materials, row.materialId) }}</template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('onHandQty')" prop="onHandQty" label="现存量" width="130" align="right" />
+      <el-table-column v-if="isColVisible('reservedQty')" prop="reservedQty" label="预占量" width="120" align="right" />
+      <el-table-column v-if="isColVisible('availableQty')" prop="availableQty" label="可用量" width="130" align="right" />
+      <el-table-column v-if="isColVisible('inventoryAmount')" prop="inventoryAmount" label="库存金额" width="150" align="right" />
+      <el-table-column v-if="isColVisible('revision')" prop="revision" label="版本" width="80" align="center" />
+      <template #empty>
+        <ErrorState v-if="loadError" @retry="loadData" />
+        <EmptyState v-else description="暂无库存余额，入库过账后自动生成" />
       </template>
-    </el-dialog>
+    </el-table>
+
+    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
+      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
+      class="pagination" @current-change="loadData" @size-change="loadData" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { Plus, Search, Refresh, Download } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import {
-  getInventoriesApi,
-  saveInventoryApi,
-  deleteInventoryApi,
-  type InventoryItem,
-  type InventoryQueryRequest,
-  type InventorySaveInput
-} from '@/api/inventory'
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { getInventoryApi, loadWarehouseOptions, type ErpInventoryRow, type ErpStockQuery } from '@/api/erp-stock'
+import { loadMasterCandidates, type MasterCandidates, type MasterOption } from '@/api/procurement'
+import { optionLabel, cleanQuery } from '../purchase/shared'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { exportToCsv } from '@/utils/export'
 
+const query = reactive<ErpStockQuery>({ pageIndex: 1, pageSize: 20, warehouseId: undefined, materialId: undefined })
+const items = ref<ErpInventoryRow[]>([])
+const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
-const submitting = ref(false)
-const tableData = ref<InventoryItem[]>([])
-const total = ref(0)
+const warehouses = ref<MasterOption[]>([])
+const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
 
 const columns = ref<GridColumnItem[]>([
-  { prop: 'materialCode', label: '物资编码', visible: true },
-  { prop: 'name', label: '物资与设备名称', visible: true },
-  { prop: 'spec', label: '规格型号', visible: true },
-  { prop: 'category', label: '分类', visible: true },
-  { prop: 'quantity', label: '实物库存量', visible: true },
-  { prop: 'minSafetyStock', label: '安全下限', visible: true },
-  { prop: 'location', label: '库位坐标', visible: true },
-  { prop: 'updatedAt', label: '更新时间', visible: true }
+  { prop: 'warehouse', label: '仓储', visible: true },
+  { prop: 'material', label: '物料', visible: true },
+  { prop: 'onHandQty', label: '现存量', visible: true },
+  { prop: 'reservedQty', label: '预占量', visible: true },
+  { prop: 'availableQty', label: '可用量', visible: true },
+  { prop: 'inventoryAmount', label: '库存金额', visible: true },
+  { prop: 'revision', label: '版本', visible: true }
 ])
 
+/** 库存余额无代理主键，行唯一键由仓储 + 物料组成 */
+function rowKey(row: ErpInventoryRow): string {
+  return `${row.warehouseId}-${row.materialId}`
+}
+
 function isColVisible(prop: string): boolean {
-  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  const item = columns.value.find((column: GridColumnItem) => column.prop === prop)
   return item ? item.visible : true
 }
 
 function handleExport() {
-  exportToCsv(tableData.value, [
-    { label: '物资编码', prop: 'materialCode' },
-    { label: '物资名称', prop: 'name' },
-    { label: '规格型号', prop: 'spec' },
-    { label: '分类', prop: 'category', formatter: row => getCategoryLabel(row.category) },
-    { label: '实物库存量', prop: 'quantity', formatter: row => `${row.quantity} ${row.unit}` },
-    { label: '安全库存下限', prop: 'minSafetyStock', formatter: row => `${row.minSafetyStock} ${row.unit}` },
-    { label: '库存状态', prop: 'stockStatus', formatter: row => getStatusLabel(row.stockStatus) },
-    { label: '仓库编码', prop: 'warehouseCode' },
-    { label: '库位编码', prop: 'locationCode' },
-    { label: '更新时间', prop: 'updatedAt' }
-  ], 'ERP物资资产与库存台账')
-  ElMessage.success('库存台账已成功导出！')
-}
-
-const queryParam = reactive<InventoryQueryRequest>({
-  pageIndex: 1,
-  pageSize: 20,
-  category: undefined,
-  stockStatus: undefined,
-  keyword: ''
-})
-
-const dialogVisible = ref(false)
-const dialogTitle = ref('入库登记新物资')
-const formRef = ref<FormInstance>()
-
-const formData = reactive<InventorySaveInput>({
-  id: null,
-  materialCode: '',
-  name: '',
-  spec: '',
-  unit: '件',
-  category: 'raw',
-  quantity: 10,
-  minSafetyStock: 5,
-  warehouseCode: 'WH-01-A (主料场)',
-  locationCode: 'LOC-A-01'
-})
-
-const formRules: FormRules = {
-  materialCode: [{ required: true, message: '请输入物资编码', trigger: 'blur' }],
-  name: [{ required: true, message: '请输入物资名称', trigger: 'blur' }],
-  unit: [{ required: true, message: '请输入单位', trigger: 'blur' }]
-}
-
-function getCategoryTag(cat: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  switch (cat) {
-    case 'raw':
-      return 'primary'
-    case 'device':
-      return 'warning'
-    case 'consumable':
-      return 'info'
-    case 'spare':
-      return 'success'
-    default:
-      return 'primary'
-  }
-}
-
-function getCategoryLabel(cat: string): string {
-  switch (cat) {
-    case 'raw':
-      return '原材料主材'
-    case 'device':
-      return '重型设备'
-    case 'consumable':
-      return '生产耗材'
-    case 'spare':
-      return '备品备件'
-    default:
-      return cat
-  }
-}
-
-function getStatusTag(status: string): 'primary' | 'success' | 'warning' | 'info' | 'danger' {
-  switch (status) {
-    case 'normal':
-      return 'success'
-    case 'warning':
-      return 'warning'
-    case 'critical':
-      return 'danger'
-    default:
-      return 'info'
-  }
-}
-
-function getStatusLabel(status: string): string {
-  switch (status) {
-    case 'normal':
-      return '充裕'
-    case 'warning':
-      return '警戒'
-    case 'critical':
-      return '告急'
-    default:
-      return status
-  }
+  exportToCsv(items.value, [
+    { label: '仓储', prop: 'warehouseId', formatter: (_val, row) => optionLabel(warehouses.value, row.warehouseId) },
+    { label: '物料', prop: 'materialId', formatter: (_val, row) => optionLabel(candidates.materials, row.materialId) },
+    { label: '现存量', prop: 'onHandQty' },
+    { label: '预占量', prop: 'reservedQty' },
+    { label: '可用量', prop: 'availableQty' },
+    { label: '库存金额', prop: 'inventoryAmount' },
+    { label: '版本', prop: 'revision' }
+  ], 'ERP库存余额')
+  ElMessage.success('库存余额已导出')
 }
 
 async function loadData() {
   loading.value = true
   loadError.value = false
   try {
-    const res = await getInventoriesApi(queryParam)
-    tableData.value = res.items
-    total.value = res.totalCount
-  } catch (err) {
+    const result = await getInventoryApi(cleanQuery(query))
+    items.value = result.items
+    total.value = result.totalCount
+  } catch {
     loadError.value = true
-    console.error(err)
+    items.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }
 }
 
-function handleReset() {
-  queryParam.category = undefined
-  queryParam.stockStatus = undefined
-  queryParam.keyword = ''
-  queryParam.pageIndex = 1
-  loadData()
+function search() { query.pageIndex = 1; loadData() }
+
+function resetQuery() {
+  query.warehouseId = undefined
+  query.materialId = undefined
+  search()
 }
 
-function handleCreate() {
-  formData.id = null
-  formData.materialCode = `MAT-${Date.now().toString().slice(-6)}`
-  formData.name = ''
-  formData.spec = ''
-  formData.unit = '件'
-  formData.category = 'raw'
-  formData.quantity = 100
-  formData.minSafetyStock = 20
-  formData.warehouseCode = 'WH-01-A (主料场)'
-  formData.locationCode = 'LOC-A-01'
-  dialogTitle.value = '入库登记新物资'
-  dialogVisible.value = true
-}
-
-function handleEdit(row: InventoryItem) {
-  formData.id = row.id
-  formData.materialCode = row.materialCode
-  formData.name = row.name
-  formData.spec = row.spec
-  formData.unit = row.unit
-  formData.category = row.category
-  formData.quantity = row.quantity
-  formData.minSafetyStock = row.minSafetyStock
-  formData.warehouseCode = row.warehouseCode
-  formData.locationCode = row.locationCode
-  dialogTitle.value = '盘点与库存调整'
-  dialogVisible.value = true
-}
-
-async function handleDelete(row: InventoryItem) {
-  try {
-    await ElMessageBox.confirm(`确认下架物资台账「${row.name}」(${row.materialCode}) 吗？`, '删除确认', {
-      type: 'warning',
-      confirmButtonText: '确定下架',
-      cancelButtonText: '取消'
-    })
-    await deleteInventoryApi(row.id)
-    ElMessage.success('物资台账已成功下架')
-    loadData()
-  } catch (err) {
-    if (err !== 'cancel') {
-      console.error(err)
-    }
-  }
-}
-
-async function handleSubmit() {
-  if (!formRef.value) return
-  await formRef.value.validate()
-  submitting.value = true
-  try {
-    await saveInventoryApi(formData)
-    ElMessage.success('物资台账保存成功')
-    dialogVisible.value = false
-    loadData()
-  } catch (err) {
-    console.error(err)
-  } finally {
-    submitting.value = false
-  }
-}
-
-onMounted(() => {
-  loadData()
+onMounted(async () => {
+  loadWarehouseOptions().then(result => { warehouses.value = result }).catch(() => { warehouses.value = [] })
+  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  await loadData()
 })
 </script>
 
 <style scoped lang="scss">
-.inventory-manage-container {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-
-  .search-card {
-    :deep(.el-card__body) {
-      padding-bottom: 2px;
-    }
-  }
-
-  .table-card {
-    .stock-cell {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-
-      .stock-qty {
-        font-weight: 700;
-        font-family: monospace;
-      }
-
-      .stock-unit {
-        color: var(--el-text-color-secondary);
-      }
-    }
-
-    .pagination-wrapper {
-      margin-top: 14px;
-      display: flex;
-      justify-content: flex-end;
-    }
-  }
-}
+.toolbar { display: flex; gap: 8px; margin: 4px 0 16px; }
+.pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
+.header-actions { display: flex; gap: 8px; }
 </style>

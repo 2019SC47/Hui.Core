@@ -2042,6 +2042,31 @@ const classroomDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, campusId: x.cam
     roomNo: x.roomNo, name: x.name, capacity: x.capacity, classroomType: x.classroomType,
     enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
 
+// 教师（SchoolPeopleAdminController.teachers 段）。SchoolTeacherAdminQuery：schoolId? + departmentId? + status? + enabled? +
+// keyword（工号/姓名/手机号）。list 排序 EmployeeNo asc；status 过滤前 Core 会 Trim+大写。
+// DepartmentId 非空且必须属于所选学校：SaveTeacherAsync 首行就是 EnsureDepartmentAsync、不单独 EnsureSchool，
+// 所以学校填错命中的也是「学院/系部不存在或不属于当前学校。」（与专业页同形，与课程/教室页不同）。
+// EmployeeNo 与 Status 都走 NormalizeCode（Trim+大写）；Gender/Title/Phone/Email 走 Optional（只 trim、不转大写、空转 null）。
+// Status Core 无取值常量，`057_school_phase1.sql:79` 只有 DDL 默认 'ACTIVE'。
+// delete 拦六张表引用（班导师/教学班/课次/监考/请假审批/账号绑定），桩用 inUse 标志代；无 not-found 早退。
+const schoolTeachers = [
+    { id: 'sch-tch-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', employeeNo: 'T1001', name: '张伟',
+        gender: 'MALE', title: 'PROFESSOR', phone: '13800000001', email: 'zhangwei@nbgt.edu.cn', status: 'ACTIVE',
+        enabled: true, createdAt: new Date(schoolNow - 108 * 864e5).toISOString(), updatedAt: null, inUse: true },
+    { id: 'sch-tch-2', schoolId: 'sch-1', departmentId: 'sch-dept-2', employeeNo: 'T1002', name: '李娜',
+        gender: 'FEMALE', title: 'ASSOCIATE_PROFESSOR', phone: '13800000002', email: 'lina@nbgt.edu.cn', status: 'ACTIVE',
+        enabled: true, createdAt: new Date(schoolNow - 96 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 14 * 864e5).toISOString(), inUse: false },
+    { id: 'sch-tch-3', schoolId: 'sch-1', departmentId: 'sch-dept-1', employeeNo: 'T1003', name: '王强',
+        gender: null, title: null, phone: null, email: null, status: 'VISITING',
+        enabled: true, createdAt: new Date(schoolNow - 33 * 864e5).toISOString(), updatedAt: null, inUse: false },
+    { id: 'sch-tch-4', schoolId: 'sch-2', departmentId: 'sch-dept-4', employeeNo: 'T2001', name: '陈静',
+        gender: 'FEMALE', title: 'LECTURER', phone: '13900000001', email: null, status: 'LEFT',
+        enabled: false, createdAt: new Date(schoolNow - 60 * 864e5).toISOString(), updatedAt: null, inUse: false }
+];
+const teacherDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, employeeNo: x.employeeNo,
+    name: x.name, gender: x.gender, title: x.title, phone: x.phone, email: x.email, status: x.status,
+    enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -2303,7 +2328,10 @@ menus.push(
     menu('m-school-academic-grade', 'm-school-academic', 'school.academic.grade', '年级', 'school/academic/grade', 'school/academic/Grade', 'iconfont icon-paixu', 20, 'school'),
     menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school'),
     menu('m-school-academic-course', 'm-school-academic', 'school.academic.course', '课程', 'school/academic/course', 'school/academic/Course', 'iconfont icon-neirongxiezuo', 50, 'school'),
-    menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school')
+    menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school'),
+    // 师生档案（Core 060 extjs 行逐字镜像）。student / account-binding 两叶等对应页面落地再补，不预建空入口。
+    menu('m-school-people', null, 'school.people', '师生档案', 'school/people', null, 'iconfont icon-yonghurenwu', 40, 'school'),
+    menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -6826,6 +6854,66 @@ const server = http.createServer(async (req, res) => {
         if (!internalUser(req)) return fail(res, 401, '未登录');
         const row = schoolClassrooms.find((x) => x.id === path.split('/').pop());
         if (row) schoolClassrooms.splice(schoolClassrooms.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 教师（SchoolPeopleAdminController.teachers 段）：校验顺序与文案逐字照 SchoolPeopleAdminService。
+    if (path === '/admin/school/people/teachers' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const status = (query.status || '').trim().toUpperCase();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolTeachers.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (status && x.status !== status) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.employeeNo).includes(keyword) || String(x.name).includes(keyword) || String(x.phone || '').includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.employeeNo).localeCompare(String(b.employeeNo), 'en'));
+        return send(res, 200, page(rows.map(teacherDtoOf), query));
+    }
+    if (path === '/admin/school/people/teachers/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.employeeNo === null || body.employeeNo === undefined || body.employeeNo === '') return fail(res, 400, 'The EmployeeNo field is required.');
+        if (String(body.employeeNo).length > 40) return fail(res, 400, 'The field EmployeeNo must be a string with a maximum length of 40.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 100) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        if (body.gender && String(body.gender).length > 16) return fail(res, 400, 'The field Gender must be a string with a maximum length of 16.');
+        if (body.title && String(body.title).length > 100) return fail(res, 400, 'The field Title must be a string with a maximum length of 100.');
+        if (body.phone && String(body.phone).length > 40) return fail(res, 400, 'The field Phone must be a string with a maximum length of 40.');
+        if (body.email && String(body.email).length > 150) return fail(res, 400, 'The field Email must be a string with a maximum length of 150.');
+        if (body.status === null || body.status === undefined || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        // 与专业页同形：首行就 EnsureDepartmentAsync，学校错也归院系这条
+        if (!schoolDepartments.find((x) => x.id === body.departmentId && x.schoolId === body.schoolId))
+            return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        const employeeNo = String(body.employeeNo).trim().toUpperCase();
+        if (!employeeNo) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        const existing = schoolTeachers.find((x) => x.id === id);
+        if (body.id && !existing) return failBiz(res, '教师不存在。');
+        if (schoolTeachers.some((x) => x.id !== id && x.schoolId === body.schoolId && x.employeeNo === employeeNo))
+            return failBiz(res, '当前学校下教师工号已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '教师姓名不能为空。');
+        const status = String(body.status).trim().toUpperCase();
+        if (!status) return failBiz(res, '编码不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, departmentId: body.departmentId, employeeNo, name,
+            gender: erpText(body.gender) || null, title: erpText(body.title) || null,
+            phone: erpText(body.phone) || null, email: erpText(body.email) || null,
+            status, enabled: !!body.enabled };
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolTeachers.push({ id, ...fields, createdAt: now, updatedAt: null, inUse: false });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/people\/teachers\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolTeachers.find((x) => x.id === path.split('/').pop());
+        if (row && row.inUse) return failBiz(res, '教师已有班级、教学、审批或账号绑定记录，不能删除，可改为停用。');
+        if (row) schoolTeachers.splice(schoolTeachers.indexOf(row), 1);
         return send(res, 200, null);
     }
 

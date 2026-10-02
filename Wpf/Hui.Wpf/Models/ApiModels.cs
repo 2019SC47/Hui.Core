@@ -132,3 +132,63 @@ public sealed class DiskUsageDto
     public long QuotaBytes { get; set; }
     public long RemainingBytes { get; set; }
 }
+
+public sealed class ForumBoardDto
+{
+    public Guid Id { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Icon { get; set; }
+    public int Sort { get; set; }
+}
+
+public sealed class ForumBoardTreeDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public List<ForumBoardTreeDto> Children { get; set; } = [];
+}
+
+public class ForumTopicDto
+{
+    public Guid Id { get; set; }
+    public Guid BoardId { get; set; }
+    public Guid AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public bool IsTop { get; set; }
+    public int ViewCount { get; set; }
+    public int ReplyCount { get; set; }
+    public int LikeCount { get; set; }
+    public int FavoriteCount { get; set; }
+    public DateTime? LastReplyAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class ForumTopicDetailDto : ForumTopicDto
+{
+    public string Content { get; set; } = string.Empty;
+    public bool Liked { get; set; }
+    public bool Favorited { get; set; }
+}
+
+public sealed class ForumReplyDto
+{
+    public Guid Id { get; set; }
+    public Guid TopicId { get; set; }
+    public Guid UserId { get; set; }
+    public string? AuthorName { get; set; }
+    public Guid? ParentId { get; set; }
+    public Guid? ReplyUserId { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class ToggleForumResultDto
+{
+    public bool Active { get; set; }
+    public int Count { get; set; }
+}

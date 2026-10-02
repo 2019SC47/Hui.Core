@@ -4,7 +4,7 @@
 > 
 > 数据库表前缀：`erp_*`
 > 
-> 关联设计方案：`docs/设计/ERP完整开发方案.md`、`docs/设计/ERP第一阶段落地方案.md`、`docs/设计/ERP单据流转关系设计.md`、`docs/设计/ERP方案交接与待完善项.md`
+> 关联设计方案：`docs/设计/详细方案/06-ERP详细方案.md`、`docs/设计/详细方案/09-制造图纸MES详细方案.md`、`docs/设计/详细方案/21-PartnerPortal详细方案.md`
 
 ---
 

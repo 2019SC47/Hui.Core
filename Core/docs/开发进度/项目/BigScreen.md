@@ -4,7 +4,7 @@
 > 
 > 工程目录：`PEMS/BigScreen/`
 > 
-> 关联设计方案：`docs/设计/BigScreen完整开发方案.md`、`docs/设计/ERP完整开发方案.md`、`docs/设计/MES完整开发方案.md`
+> 关联设计方案：`docs/设计/BigScreen完整开发方案.md`、`docs/设计/详细方案/06-ERP详细方案.md`、`docs/设计/详细方案/09-制造图纸MES详细方案.md`
 
 ---
 

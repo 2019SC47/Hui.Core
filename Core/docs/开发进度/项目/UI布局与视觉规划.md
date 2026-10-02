@@ -23,3 +23,28 @@
 - [ ] AdminWeb在现有Sidebar/Header/Tabs/AppMain上统一主题并落地采购主从、审批详情。
 - [ ] ExtJS在现有border布局与TabCloseMenu上落地紧凑主题、主从Grid和锁列布局验收。
 - [ ] H5/UniApp、Electron/WPF与BigScreen按各端场景继续草稿与实施，不从门户机械缩放。
+
+## 2026-10-03：Aster 统一设计语言与全端 Static
+
+用户进一步确认：不同截图中的蓝、粉、青绿、紫、琥珀黄是**主要主题色**，不是不同产品风格。已新增 `docs/设计/Aster统一设计语言.md`，统一结构、字体、间距、边界、状态与主题机制。
+
+- [x] 主主题色固定为五套受控预设：Ocean / Rose / Mint / Violet / Amber。
+- [x] 普通客户端主题色与浅深模式分离；主色切换不改变布局、圆角、字号和业务语义色。
+- [x] ExtJS 作为例外，不提供多主题色/皮肤切换，保持一套固定高密度企业主题。
+- [x] BigScreen 固定深色，但允许切换五套主要主题色。
+- [x] `Static/` 新增统一入口与 `shared/aster.css` / `aster.js` 公共静态底座。
+- [x] 已建立 Web、AdminWeb、ExtJS、H5、UniApp、UniAppWork、Electron、WPF、BigScreen 静态样板。
+- [x] 根据最新 Core 方案新增 PartnerPortal 静态样板：协作总览、登录、RFQ/报价、PO响应、发票/付款。
+- [x] Web 静态页同步最新真实路由，删除已撤回的个人工作台页面与入口。
+- [x] 静态参考不修改真实客户端源码，不作为真实框架/真机/原生窗口验收替代。
+
+### 2026-10-03 最新裁决：停止使用本轮 Static
+
+用户已明确要求停止静态页创建，并确认本轮 `Static/` 页面**不作为后续设计参考**。
+
+- [x] 停止继续新增或扩展 Static 页面。
+- [x] 现有 Static 页面统一降级为实验草稿/历史产物。
+- [x] 禁止把当前 Static 页面作为真实客户端视觉基线、实现依据、迁移来源或验收标准。
+- [x] Aster 文档仅保留可独立成立的设计原则与 Token 约束，不再绑定当前 Static 实现。
+- [ ] 后续 UI 设计从真实项目现状、正式产品边界与新的用户视觉确认重新推进。
+

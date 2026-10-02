@@ -3,15 +3,17 @@
   const themeKey = 'aster-static-theme';
   const paletteKey = 'aster-static-palette';
   const fixedPalette = root.dataset.paletteFixed || (/\/ExtJS\//i.test(location.pathname) ? 'rose' : '');
+  const fixedMode = root.dataset.modeFixed || (fixedPalette ? 'light' : '');
   const palettes = ['ocean', 'rose', 'mint', 'violet', 'amber'];
 
   if (fixedPalette) {
     root.dataset.palette = fixedPalette;
-    root.dataset.theme = 'light';
+    root.dataset.theme = fixedMode || 'light';
   } else {
     const savedTheme = localStorage.getItem(themeKey);
     const savedPalette = localStorage.getItem(paletteKey);
-    if (savedTheme === 'dark' || savedTheme === 'light') root.dataset.theme = savedTheme;
+    if (fixedMode) root.dataset.theme = fixedMode;
+    else if (savedTheme === 'dark' || savedTheme === 'light') root.dataset.theme = savedTheme;
     if (palettes.includes(savedPalette)) root.dataset.palette = savedPalette;
     if (!root.dataset.palette) root.dataset.palette = 'rose';
   }
@@ -22,7 +24,7 @@
 
   window.AsterStatic = {
     toggleTheme() {
-      if (fixedPalette) return;
+      if (fixedMode) return;
       const next = current() === 'dark' ? 'light' : 'dark';
       root.dataset.theme = next;
       localStorage.setItem(themeKey, next);
@@ -70,13 +72,15 @@
     el.textContent = current() === 'dark' ? '浅色' : '深色';
   });
 
-  if (fixedPalette) {
+  if (fixedMode) {
     document.querySelectorAll('[data-theme-toggle]').forEach((el) => el.remove());
-  } else {
+  }
+
+  if (!fixedPalette) {
     const dock = document.createElement('div');
     dock.className = 'palette-dock';
     dock.setAttribute('aria-label', '主题色切换');
-    dock.innerHTML = palettes.map((name) => `<button type="button" data-palette-choice="${name}" title="${name}"></button>`).join('') + '<button type="button" class="mode" data-theme-toggle>明暗</button>';
+    dock.innerHTML = palettes.map((name) => `<button type="button" data-palette-choice="${name}" title="${name}"></button>`).join('') + (fixedMode ? '' : '<button type="button" class="mode" data-theme-toggle>明暗</button>');
     document.body.appendChild(dock);
     window.AsterStatic.setPalette(root.dataset.palette || 'rose');
   }

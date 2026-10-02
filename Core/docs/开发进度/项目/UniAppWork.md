@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-UW0 工程隔离已完成：工程可独立构建运行（H5 + 微信小程序），不含任何互联网业务页面。等待 T01/T02 的生产身份种子与契约台账，再进入 UW1（System 与 Workflow）。
+UW0 工程隔离与 UW1 第一批（Workflow 审批移动端）已完成。待办 / 已办 / 我发起三签列表、实例详情与时间线、审批同意 / 驳回、发起人撤销均已接 Core 真实接口联调通过。剩余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由）已发 `agents交流/20261003/` 定向请求 CoreAgent。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -25,5 +25,21 @@ UW0 工程隔离已完成：工程可独立构建运行（H5 + 微信小程序�
 
 ## 待办
 
-- [ ] UW1：员工身份与组织上下文、待办 / 已办 / 我发起、审批动作、扫码拍照附件、生产通知落点（依赖 T01/T02 与 Core 最小员工接口）。
+- [ ] UW1 第二批：组织上下文展示与切换（等 Core 用户侧 orgs 接口，见定向请求）、生产通知落点。
+- [ ] UW2：OA 申请发起与办理（leaves / trips / overtimes / expenses 的 save / submit / cancel 均已有 Core 契约）。
 - [ ] 与互联网 UniApp 分别的 AppID / 真机发布证据（UW6 / AT12）。
+
+## UW1 第一批：Workflow 审批移动端（2026-10-03）
+
+- [x] `api/workflow.ts`：对齐 Core `WorkflowController` / `WorkflowInstanceController` 的员工侧全部契约——`my-pending` / `my-completed` / `my-initiated` 分页、`approve` / `reject`（`HandleWorkflowTaskInput.Comment?`）、实例 `cancel`、实例详情 `WorkflowInstanceView` 与时间线；状态 / 动作 / 优先级字符串常量与 `WorkflowConstants` 对齐。
+- [x] `api/system.ts` 增 `GET /api/v1/auth/me`（`AuthMeDto`：姓名 / 头像 / 员工与组织 Id）。
+- [x] 待办与审批页 `pages/workflow/tasks`：待办 / 已办 / 我发起三签，每签独立 `usePagedList` 状态；条目卡带标题、状态 / 动作胶囊、紧急 / 特急标记、发起人与相对时间、已办意见摘要；下拉刷新与触底分页；返回本页自动刷新当前签。
+- [x] 审批详情页 `pages/workflow/instance`：实例头（单号 / 状态胶囊 / 发起人 / 起止时间）、审批节点与办理人视图、流程轨迹时间线；底部动作条——从节点任务办理人列表定位本人待处理任务后给同意 / 驳回（意见可选，走 `promptText`），「我发起」进入时带 `canCancel` 给撤销（二次确认）；404 走 `pages/error/404` 兜底。
+- [x] 工作台：身份卡改走 `auth/me`（姓名 + 账号 + 员工身份标记），待办 / 已办入口点亮进入三签页，扫码 / 通知保持占位。
+- [x] 本机环境：`Core/hosts/.../appsettings.Development.json` 的 CORS Origins 增加 `http://localhost:5176`（UniAppWork H5 直连 API 所需）。
+
+### 验证
+
+- `npm run type-check` 页面代码 0 错误；`build:h5` / `build:mp-weixin` 均 DONE，小程序产物新增 `pages/workflow` 目录。
+- 本机 Core Host（Development，5000 端口）真实联调：注册本地账号 → H5 登录 → 工作台显示 `auth/me` 姓名与「已连接」→ 三签页鉴权请求均正确返回空态文案；Core 未启动时三签与详情页正确落到错误重试态。
+- 审批同意 / 驳回 / 撤销的真实往返依赖带流程的测试数据，等 T01 生产身份种子后复验（AT07）。

@@ -101,7 +101,7 @@ PO草稿只planned，不占额度；提交同事务条件更新PR行reserved（a
 | erp_drawing_relation/erp_drawing_dispatch/erp_drawing_ack | relation drawing_revision_id,biz_type,biz_id；dispatch O,A,R,revision_id,target_type,target_id,issued_at,status；ack dispatch_id,user_id,work_order_id?,read_at?,signed_at? | 工单执行版固定；签收含目标版本，不用最新图覆盖历史工单 |
 | MES规划 | mes_work_order_execution、mes_operation_task、mes_operation_report、mes_quality_inspection、mes_quality_defect、mes_equipment_event | 各含org/work_order/operation与来源版本，report含command_id与产量时间；详见MES专项，不复制ERP主数据 |
 
-制造、图纸与MES各表完整类型/约束/索引和精确接口见 [制造图纸MES详细方案](09-制造图纸MES详细方案.md)；上述第三阶段目标依赖采购库存闭环。第6节为关系概览，详细方案中的route/version拆分为最终目标。图纸完整字段/接口继续查 [图纸专项](../工艺图纸与在线设计完整开发方案.md)，MES详见 [MES专项](../MES完整开发方案.md)。本轮不是提前实现CAD或工业协议。
+制造、图纸与 MES 各表完整类型、约束、索引和精确接口统一见 [制造图纸MES详细方案](09-制造图纸MES详细方案.md)；上述第三阶段目标依赖采购库存闭环。第6节仅保留关系概览，不再引用旧版图纸/MES专项稿。本轮不是提前实现CAD或工业协议。
 
 ## 7. 接口与DTO
 

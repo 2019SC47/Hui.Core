@@ -37,6 +37,8 @@ public partial class App : System.Windows.Application
                 services.AddTransient<AuthMessageHandler>();
                 services.AddHttpClient<AuthApiClient>(client => client.BaseAddress = new Uri(baseUrl));
                 services.AddHttpClient<BlogApiClient>(client => client.BaseAddress = new Uri(baseUrl));
+                services.AddHttpClient<ForumApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<SocialApiClient>(client => client.BaseAddress = new Uri(baseUrl))

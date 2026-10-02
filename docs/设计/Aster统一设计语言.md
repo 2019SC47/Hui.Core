@@ -1,6 +1,6 @@
 # Aster 统一设计语言
 
-> 2026-10-03。用于 PEMS 各客户端的 UI 现代化与 `Static/` 静态参考页。各端共享同一视觉语言，只按平台调整信息密度、导航形态和交互尺寸。
+> 2026-10-03。用于 PEMS 各客户端 UI 现代化的原则与 Token 约束。当前 `Static/` 下本轮静态 HTML 已停止使用，仅保留为历史实验稿，不作为本规范的视觉样板，也不得据此迁移真实页面。
 
 ## 1. 核心原则
 
@@ -80,8 +80,11 @@
 
 视觉统一不等于业务混用；禁止为了“统一入口”把生产管理页面重新塞回互联网端。
 
-## 7. Static 参考站
+## 7. Static 状态
 
-`Static/shared/` 保存统一静态 Token、组件和交互。各项目静态页只负责平台布局差异，避免复制并漂移出八套 CSS。
+2026-10-03 起停止继续建设 `Static/` 静态页面。
 
-静态页是主题参考，不替代真实框架能力、原生窗口、ExtJS Grid、真机安全区或真实 API 验收。
+- 现有 `Static/Web`、`Static/AdminWeb`、`Static/ExtJS`、`Static/H5`、`Static/UniApp`、`Static/UniAppWork`、`Static/Electron`、`Static/Wpf`、`Static/BigScreen`、`Static/PartnerPortal` 均视为实验草稿/历史产物。
+- 不再以这些页面判断真实项目应该长什么样。
+- 不从这些页面直接回迁布局、样式、主题或组件实现。
+- 后续 UI 只依据本规范的原则、各端正式详细方案、真实项目现状以及用户新的明确视觉裁决实施。

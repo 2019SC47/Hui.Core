@@ -39,6 +39,10 @@ public partial class App : System.Windows.Application
                 services.AddHttpClient<BlogApiClient>(client => client.BaseAddress = new Uri(baseUrl));
                 services.AddHttpClient<ForumApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<SpaceApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<UserApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<SocialApiClient>(client => client.BaseAddress = new Uri(baseUrl))

@@ -56,6 +56,7 @@ public sealed class WorkflowRuntimeService(
             Status = instance.Status,
             BizType = instance.BizType,
             BizId = instance.BizId,
+            StarterId = instance.StarterId,
             StarterName = nicknames.GetValueOrDefault(instance.StarterId),
             StartedAt = instance.StartedAt,
             CompletedAt = instance.CompletedAt,

@@ -1,73 +1,42 @@
-# BigScreen 3D 科技大屏开发方案与推进进度
+# BigScreen 开发进度
 
-> 客户端技术代码：`systemCode = bigscreen`
-> 
-> 工程目录：`PEMS/BigScreen/`
-> 
-> 关联设计方案：`docs/设计/BigScreen完整开发方案.md`、`docs/设计/详细方案/06-ERP详细方案.md`、`docs/设计/详细方案/09-制造图纸MES详细方案.md`
+> 客户端代码：`systemCode = bigscreen`
+>
+> 目标目录：`PEMS/BigScreen/`
+>
+> 正式设计：`docs/设计/详细方案/22-BigScreen详细方案.md`
 
----
+## 1. 当前状态
 
-## 1. 系统定位与核心原则
+- [x] 产品定位已收口：多业务只读实时可视化，不再以“3D 科技大屏”为核心定义。
+- [x] 技术路线确定：Vue 3 + TypeScript + Vite + Router + Pinia + ECharts + SignalR；Three.js 仅制造 3D Screen 懒加载。
+- [x] 第一批 Screen 确定：经营总览、供应链驾驶舱、生产驾驶舱。
+- [x] 权限边界确定：使用源业务 `*.dashboard.*` 只读权限，不建设 `bigscreen.*` 业务权限域。
+- [x] 数据边界确定：源业务模块提供聚合 Snapshot；BigScreen 不直连数据库、不拉明细自行统计。
+- [x] 实时恢复策略确定：HTTP Snapshot 是事实入口，SignalR 只做变化通知，断线重连重新拉 Snapshot。
+- [x] 运行边界确定：Web + Nginx + Edge/Chromium kiosk；Electron 壳按真实系统能力需求后置。
+- [ ] `PEMS/BigScreen/` 工程尚未创建。
+- [ ] ERP/MES 首批 Dashboard DTO/API 尚未实现。
+- [ ] BigScreen 客户端宿主/权限种子尚未登记。
+- [ ] 真实 1080P/4K/Kiosk/持续运行验证尚未开始。
 
-BigScreen 是 PEMS 统一单仓库中的**只读高性能 3D 可视化终端**。
-其核心原则：
-1. **不拥有独立业务主数据**：不建业务表，不直接写数据库，只消费各业务系统（ERP / MES / School / Community）提供的统计聚合 API 与 SignalR 实时广播。
-2. **轻量现代图形技术栈**：Vue 3 + TypeScript + Vite + Three.js（3D 场景与模型加载）+ ECharts（高性能统计图表）+ SignalR（实时数据推送）。
-3. **真实业务数据驱动**：拒绝虚假的假数据演示，待 ERP / MES 第一阶段与执行模拟数据就绪后再行投产，确保大屏数据具有业务真实性。
+## 2. 第一批实施顺序
 
----
+1. Core 固定 `ExecutiveSnapshot`、`SupplyChainSnapshot`、`ProductionSnapshot` 指标口径和权限。
+2. 使用 ERP/MES 真实测试数据人工核对关键指标。
+3. 创建 BigScreen 工程和 2D ScreenShell/ScaleBox/状态组件。
+4. 落地 `/executive`、`/supply-chain`、`/production`。
+5. 接 SignalR，并验证断线、陈旧状态和重连恢复。
+6. 再推进 Quality、Equipment、Andon、Drawing。
+7. 最后进入 `/workshop-3d`，并完成 WebGL 降级和 8 小时资源释放验证。
 
-## 2. 工程架构规划
+## 3. 当前禁止提前实现
 
-```text
-PEMS/BigScreen/
-├─ src/
-│  ├─ api/             # 聚合端点请求 (erpDashboard / mesRealtime / ...)
-│  ├─ assets/          # 3D 材质贴图、静态背景、音效
-│  ├─ charts/          # ECharts 二次封装图表组件
-│  ├─ components/      # 大屏边框、发光卡片、标题装饰、跑马灯
-│  ├─ layouts/         # 1920x1080 标称自适应等比缩放容器 (ScaleBox)
-│  ├─ signalr/         # 实时数据推送订阅 Hub 客户端
-│  ├─ stores/          # 全局大屏状态 (全屏、轮播定时器、告警队列)
-│  ├─ three/           # Three.js 场景基类、相机控制、发光效果、模型加载器
-│  └─ views/           # 大屏主题页面
-```
+- 低代码大屏设计器；
+- 假地图飞线和无来源演示指标；
+- 全厂数字孪生；
+- 独立 BI/OLAP；
+- BigScreen 业务写接口；
+- 为了大屏复制 ERP/MES 统计事实。
 
----
-
-## 3. 三大核心主题大屏设计
-
-### 主题一：企业经营与供应链全景大屏（来自 ERP）
-- **左侧**：采购支出趋势图、各品类采购金额占比（环形图）、重点项目预算执行进度条；
-- **中间**：全国/全球供应商与客户分布发光飞线地图；
-- **右侧**：当前在途采购单据流转漏斗（PR → RFQ → PO → 待入库）、仓库现存量 Top 榜、临期预警；
-- **底部**：实时采购流转事件滚动播报。
-
-### 主题二：3D 智慧车间与产线数字孪生（来自 MES）
-- **中央 3D 视口**：
-  - 基于 Three.js 渲染的工厂车间轻量 3D 视角；
-  - 产线模型与工位设备状态高亮渲染（绿色：正常运转，黄色：待机，红色：故障/报警，蓝色：换模）；
-  - 点击设备模型弹出设备实时工单、操作工、运行温湿度与转速指标。
-- **左右看板**：当前车间工单完成进度、今日计划 vs 实际产出柱状图、工序节拍（Cycle Time）看板。
-
-### 主题三：质量检验与车间效能（OEE）看板（来自 MES）
-- **左侧**：工单整体达成率仪表盘、一次检验合格率（FTY）趋势；
-- **中间**：车间整体 OEE 仪表盘（可用率 Availability × 表现指数 Performance × 质量指数 Quality）；
-- **右侧**：质量缺陷柏拉图（排列图）、不良品原因占比分析；
-- **顶部告警**：Andon 呼叫异常滚动条（物料呼叫、设备报警、品质叫停）。
-
----
-
-## 4. 实施阶段与待办事项
-
-- [ ] **第一阶段：大屏工程初始化与基础组件库搭建**
-  - 初始化 `BigScreen` 工程（Vue 3 + TS + Vite）；
-  - 实现等比缩放响应式容器，支持任意分辨率屏幕无缝缩放；
-  - 封装深色科技感边框、流光卡片与常用 ECharts 主题；
-- [ ] **第二阶段：Core 聚合 API 与 SignalR 服务端就绪**
-  - 在 Core 落地 ERP/MES 大屏统计聚合端点；
-  - 接入 SignalR `DashboardHub`，支持设备状态与 Andon 事件广播；
-- [ ] **第三阶段：Three.js 智慧车间场景搭建与联调**
-  - 构建车间轻量几何体场景、灯光与摄像机运镜动画；
-  - 完成与真实业务数据的实时联动冒烟。
+当前属于“设计完成、待进入 B0 指标契约”的状态，不能标记为工程已完成或业务已验收。

@@ -49,6 +49,7 @@ using Volo.Abp.AspNetCore.Mvc.AntiForgery;
 using Volo.Abp.Autofac;
 using Volo.Abp.Modularity;
 using Volo.Abp.Swashbuckle;
+using Volo.Abp.Timing;
 
 namespace Hui.Core.HttpApi.Host;
 
@@ -173,6 +174,10 @@ public class HuiCoreHttpApiHostModule : AbpModule
         Configure<AbpAntiForgeryOptions>(options =>
         {
             options.AutoValidate = false;
+        });
+        Configure<AbpClockOptions>(options =>
+        {
+            options.Kind = DateTimeKind.Utc;
         });
         // ApiController 默认的模型校验 400 是 problem+json，与统一响应包络不一致，这里收口为 ApiResponse。
         context.Services.Configure<ApiBehaviorOptions>(options =>

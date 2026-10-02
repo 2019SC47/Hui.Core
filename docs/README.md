@@ -26,7 +26,7 @@
 - [根开发规则](../AGENTS.md)、[Core 架构](../Core/docs/01-架构与分层.md)、[API 基础约定](../Core/docs/API基础约定.md)、[数据与事务](../Core/docs/数据与事务约定.md)、[UI 规范](UI设计规范.md)。
 - [Workflow V2 完整方案](../Core/docs/设计/Workflow动态表单与流程平台完整方案.md)。
 - [ERP](设计/详细方案/06-ERP详细方案.md)、[School](设计/详细方案/07-School详细方案.md)、[OA](设计/详细方案/03-OA详细方案.md)。
-- [制造 / 图纸 / MES](设计/详细方案/09-制造图纸MES详细方案.md)、[PartnerPortal](设计/详细方案/21-PartnerPortal详细方案.md)、[BigScreen](设计/BigScreen完整开发方案.md)。
+- [制造 / 图纸 / MES](设计/详细方案/09-制造图纸MES详细方案.md)、[PartnerPortal](设计/详细方案/21-PartnerPortal详细方案.md)、[BigScreen](设计/详细方案/22-BigScreen详细方案.md)。
 
 历史 Agent 交流和 Core 开发进度保留审计价值；已被当前正式方案完整覆盖的旧路线、旧优化稿和阶段性草案不再保留在 `docs`。
 

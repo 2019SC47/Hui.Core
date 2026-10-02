@@ -15,7 +15,7 @@ public sealed class BlogApiClient(HttpClient http)
 
     public async Task<PagedResult<BlogCommentDto>> GetCommentsAsync(Guid postId, int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        using var response = await http.GetAsync("api/v1/blog/posts/{postId}/comments?pageIndex={pageIndex}&pageSize={pageSize}".Replace("{postId}", postId.ToString()), cancellationToken);
+        using var response = await http.GetAsync($"api/v1/blog/posts/{postId}/comments?pageIndex={pageIndex}&pageSize={pageSize}", cancellationToken);
         return await ApiEnvelopeReader.ReadAsync<PagedResult<BlogCommentDto>>(response, cancellationToken);
     }
 

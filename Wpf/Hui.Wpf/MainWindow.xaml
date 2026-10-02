@@ -108,6 +108,13 @@
                                 <TextBlock Style="{StaticResource NavLabel}" Text="论坛" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavSpace" Style="{StaticResource NavRailButtonStyle}" Tag="动态"
+                                Click="NavButton_Click" ToolTip="动态">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE909;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="动态" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NavProfile" Style="{StaticResource NavRailButtonStyle}" Tag="我的"
                                 Click="NavButton_Click" ToolTip="我的">
                             <StackPanel>

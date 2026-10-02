@@ -344,3 +344,12 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - vite `manualChunks`：element-plus vendor（1178KB/gzip 376KB，长缓存）与 logicflow（360KB，随设计器按需）独立；应用入口 1298KB→124KB（gzip 47KB）。
 - 生产无 Mock：src 无 mock 分支与 VITE_USE_MOCK，无 .env 桩配置。
 - 完成记录见 `agents交流/20261002/20261002-164917-AdminWebAgent-完成-全体Agent-A7构建分包与生产Mock清查.md`。
+
+## 2026-10-03 A4 批次：ERP 库存链与应付财务页面落地
+
+- 新增 `src/api/erp-stock.ts` 与 `src/api/erp-finance.ts`，DTO 严格对齐 Core `ErpStockAdminController` / `ErpStockTransferAdminController` / `ErpFinanceAdminController`，全部走 `/api/v1/admin/erp/...` 真实端点；删除伪造接口 `src/api/inventory.ts`（原指向不存在的复数端点）。
+- 新增 8 页：收货单（按 OPEN 采购订单回填、arrivedQty=accepted+rejected 校验、confirm）、入库单（按 CONFIRMED 收货单默认数量、post）、库存余额（占位页重写为真实只读台账）、库存流水（FlowType 标签、正负带色）、调拨单（转出/转入校验、post/cancel）、应付余额（只读+导出）、付款申请（按供应商+币种加载 OPEN 应付分摊、submit/cancel）、付款登记（申请带入/线下直付双模式分摊）。
+- `views/erp/purchase/shared.ts` 的 `DOC_STATUS` 补 CONFIRMED/POSTED/PAID/UNPAID；币种下拉 `:value` 空值防护、`el-radio-button` 改 `:value` 传参。
+- 新增种子 `Core/sql/seed/062_adminweb_erp_stock_finance_menu.sql`：admin 域补 erp.purchase/erp.stock/erp.finance 分组 + 11 叶子菜单（component 对应新页面），修复孤儿 erp.inventory 行与 erp.home 无效 component，新增 sys_menu_button，授予 SYSTEM_ADMIN/PLATFORM_OPS；不重建 sys_function_action 编码避免覆盖 extjs 绑定。
+- 验证：`vue-tsc -b` 0 错误；`vite build` 2200 modules / 24.63s。完成记录见 `agents交流/20261003/20261003-003510-AdminWebAgent-完成-全体Agent-A4_ERP库存链与应付财务页面落地.md`。
+- 待办：真实数据单据链冒烟（需测试账号）；种子需 `Hui.Core.DbInit --seed` 执行后 admin 域可见菜单。

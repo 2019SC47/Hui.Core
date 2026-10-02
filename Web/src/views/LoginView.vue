@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { House, Switch } from '@element-plus/icons-vue';
 
 import LoginPanel from '@/components/LoginPanel.vue';
+import QrLoginPanel from '@/components/QrLoginPanel.vue';
 import BackgroundPicker from '@/components/BackgroundPicker.vue';
 import DoubleSliderLogin from '@/components/DoubleSliderLogin.vue';
 import { BACKGROUND_LIST, DEFAULT_BACKGROUND } from '@/constants/backgrounds';
@@ -22,6 +23,8 @@ if (!isSavedValid) {
 const currentBackground = computed(() => BACKGROUND_LIST.find((item) => item.file === currentBg.value));
 const isDoubleSlider = ref(false);
 const backgroundPickerVisible = ref(false);
+/** 经典卡片内的登录方式：账号密码 / 扫码，与顶栏弹窗保持一致 */
+const loginMethod = ref<'password' | 'qr'>('password');
 
 watch(currentBackground, (background) => {
   isDoubleSlider.value = background?.loginLayout !== 'single';
@@ -33,6 +36,10 @@ watch(currentBg, (background) => {
 
 function toggleFormMode() {
   isDoubleSlider.value = !isDoubleSlider.value;
+}
+
+function toggleLoginMethod() {
+  loginMethod.value = loginMethod.value === 'qr' ? 'password' : 'qr';
 }
 
 function handleSuccess() {
@@ -92,14 +99,22 @@ function goHome() {
         >
           <div class="classic-card">
             <div class="brand-section">
-              <div class="brand-logo" @click="goHome">
-                <span class="logo-text">PEMS</span>
+              <div class="brand-head">
+                <div class="brand-logo" @click="goHome">
+                  <span class="logo-text">PEMS</span>
+                </div>
+                <button type="button" class="qr-switch-btn" @click="toggleLoginMethod">
+                  {{ loginMethod === 'qr' ? '账号登录' : '扫码登录' }}
+                </button>
               </div>
               <h1 class="brand-title">欢迎登录 PEMS</h1>
               <p class="brand-subtitle">综合数字内容与协同创新社区</p>
             </div>
             <div class="form-container">
-              <LoginPanel @success="handleSuccess" />
+              <LoginPanel v-if="loginMethod === 'password'" @success="handleSuccess" />
+              <div v-else class="qr-login-box">
+                <QrLoginPanel :active="loginMethod === 'qr'" @success="handleSuccess" />
+              </div>
             </div>
           </div>
         </div>
@@ -231,6 +246,34 @@ button:focus-visible {
 
 .brand-section {
   margin-bottom: 24px;
+}
+
+.brand-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qr-switch-btn {
+  padding: 4px 12px;
+  border: 1px solid rgba(56,85,130,.35);
+  border-radius: 14px;
+  background: rgba(255,255,255,.6);
+  color: #385582;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .2s, background .2s;
+}
+
+.qr-switch-btn:hover {
+  border-color: #2563eb;
+  background: rgba(255,255,255,.9);
+}
+
+.qr-login-box {
+  padding-top: 8px;
 }
 
 .brand-logo {

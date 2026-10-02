@@ -25,7 +25,9 @@ import {
   leaveSession,
   markRead,
   recallMessage,
+  removeMember,
   sendMessage,
+  syncMessages,
   updateGroup,
   updateMyNickname,
   updateSettings,
@@ -78,6 +80,9 @@ const myNicknameInput = ref('');
 
 const activeSession = computed(() => sessions.value.find((session) => session.id === activeId.value) ?? null);
 const canAddMember = computed(
+  () => activeSession.value?.type === 'group' && activeSession.value?.ownerId === auth.userId,
+);
+const canManageMembers = computed(
   () => activeSession.value?.type === 'group' && activeSession.value?.ownerId === auth.userId,
 );
 const hasMore = computed(() => messages.value.length < totalCount.value);
@@ -332,6 +337,35 @@ function loadOlder() {
   // 服务端按时间倒序：已从第 1 页连续加载 N 条，下一页序号按条数推算
   const nextPage = Math.floor(messages.value.length / PAGE_SIZE) + 1;
   void loadMessages(activeSession.value.id, nextPage, false);
+}
+
+async function syncActiveMessages() {
+  if (!activeId.value || !messages.value.length) return;
+  const maxSeq = messages.value.reduce((max, m) => Math.max(max, m.sequence ?? 0), 0);
+  if (maxSeq <= 0) return;
+  try {
+    const res = await syncMessages(activeId.value, { afterSequence: maxSeq, limit: 50 });
+    if (res && res.items && res.items.length) {
+      let hasNew = false;
+      for (const item of res.items) {
+        const existingIdx = messages.value.findIndex((m) => m.id === item.id);
+        if (existingIdx !== -1) {
+          messages.value[existingIdx] = item;
+        } else {
+          messages.value.push(item);
+          totalCount.value += 1;
+          hasNew = true;
+        }
+      }
+      void hydrateImages(res.items);
+      if (hasNew && isNearBottom()) {
+        await nextTick();
+        scrollToBottom();
+      }
+    }
+  } catch {
+    // 增量同步异常不打断正常交互
+  }
 }
 
 // ---- 会话切换 ----
@@ -597,6 +631,36 @@ async function handleAddMember() {
   }
 }
 
+async function handleRemoveMember(member: ChatMemberDto) {
+  if (!activeSession.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `确定将成员「${member.nickname || member.name || '此用户'}」移出群聊吗？`,
+      '移出群成员',
+      {
+        type: 'warning',
+        confirmButtonText: '确定移出',
+        cancelButtonText: '取消',
+      },
+    );
+    await removeMember(activeSession.value.id, member.userId);
+    ElMessage.success('已移出该成员');
+    if (activeSession.value.memberCount > 1) {
+      activeSession.value.memberCount -= 1;
+    }
+    await loadMembers(activeSession.value.id);
+  } catch {
+    // 取消
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible' && activeId.value) {
+    void syncActiveMessages();
+    void loadSessions();
+  }
+}
+
 // ---- 生命周期 ----
 onMounted(async () => {
   await loadSessions();
@@ -606,11 +670,14 @@ onMounted(async () => {
     // Hub 不可用时页面仍可用，仅无实时推送
   }
   chatHub.onMessageCreated((message) => void handleIncoming(message));
-  chatHub.onReconnected(() => {
+  chatHub.onReconnected(async () => {
     if (activeId.value) {
-      void chatHub.joinSession(activeId.value);
+      await chatHub.joinSession(activeId.value);
+      await syncActiveMessages();
     }
+    await loadSessions();
   });
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   void autoOpenFromQuery();
 });
 
@@ -636,6 +703,7 @@ async function autoOpenFromQuery() {
 }
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
   Object.values(imageUrls.value).forEach((url) => URL.revokeObjectURL(url));
   if (activeId.value) {
     void chatHub.leaveSession(activeId.value);
@@ -735,6 +803,15 @@ onBeforeUnmount(() => {
               </span>
               <span class="member-name">{{ member.nickname || member.name || '用户' }}</span>
               <span v-if="member.role === 'owner'" class="owner-tag">主</span>
+              <button
+                v-if="canManageMembers && member.userId !== auth.userId"
+                type="button"
+                class="kick-btn"
+                title="移出群聊"
+                @click.stop="handleRemoveMember(member)"
+              >
+                ✕
+              </button>
             </div>
             <el-button v-if="canAddMember" size="small" link type="primary" @click="handleAddMember">+ 添加成员</el-button>
           </div>
@@ -1145,6 +1222,28 @@ onBeforeUnmount(() => {
   font-size: 10px;
   line-height: 16px;
   color: var(--el-color-primary);
+}
+
+.kick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-left: 2px;
+  padding: 0;
+}
+
+.kick-btn:hover {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
 }
 
 .session-online {

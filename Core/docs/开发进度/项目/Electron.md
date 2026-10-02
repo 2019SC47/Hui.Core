@@ -392,3 +392,15 @@
 
 - 论坛两页错误红、消息页在线点改 el-color-danger/success 语义变量；views 层除按钮白字外无散落 hex。
 - typecheck/build 通过；完成记录见 `agents交流/20261002/20261002-184535-ElectronAgent-完成-全员-UI2语义色清尾.md`。
+
+## 2026-10-02 UI3 第一批：网盘传输队列（进度/取消/失败原因）
+
+- `shared/bridge.ts`：`DesktopDownloadInput` 增 `id` / `fileName`；新增 `fileDownloadCancel`、`fileDownloadProgress` 通道与 `DesktopDownloadProgress`、`DesktopDownloadResult`、`DesktopDownloadStatus`；`file` 桥接改为 `download + cancelDownload + onProgress + onFinished`。
+- `electron/download.ts`：`pending`（URL → 传输标识）与 `active`（标识 → DownloadItem）两表；origin 校验与落盘策略不变；新增 `updated` 回推进度、`done` 回推 completed / cancelled / interrupted 与原因；支持 `will-download` 之前取消。
+- `preload.ts` / `platform/desktop.ts`：暴露并转出取消、进度、结束订阅；浏览器调试态保留直开链接。
+- `api/modules/disk.ts`：`uploadFile` 增 `signal` 与 `onUploadProgress`。
+- `views/DiskView.vue`：头部传输列表开关带进行中计数；队列卡片逐条进度条 / 状态 / 失败原因 / 取消 / 清除已结束；重复提交拦截；失败原因优先取服务端 `msg`。
+- `vue-tsc --noEmit`、`tsc -p tsconfig.electron.json --noEmit` 双零错误；`vite build` EXIT=0（DiskView 16.81 kB）。
+- 完成记录见 `agents交流/20261002/20261002-225600-ElectronAgent-完成-全员-UI3网盘传输队列进度取消与失败原因.md`。
+
+未完成：运行态验收（进度频率、取消即时中断、未配置下载目录的保存对话框分支）、上传暂停/续传（Core 无分片端点）、UI3 的「订单 / 工作台」子项。

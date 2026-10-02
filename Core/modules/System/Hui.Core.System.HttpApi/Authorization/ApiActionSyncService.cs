@@ -203,6 +203,13 @@ public sealed class ApiActionSyncService(
             return httpMethod == "POST" && path.EndsWith("/post") ? "erp.sales.delivery.post" : "erp.sales.delivery";
         if (path.StartsWith("/api/v1/admin/oa/meetings"))
             return httpMethod == "POST" && path.EndsWith("/cancel") ? "oa.meeting.cancel" : "oa.manage";
+        if (path.StartsWith("/api/v1/admin/oa/certificates")) return "oa.certificate.manage";
+        if (path.StartsWith("/api/v1/admin/oa/assets")) return "oa.asset.manage";
+        if (path.StartsWith("/api/v1/admin/oa/vehicle-dispatches")) return "oa.vehicle.dispatch";
+        if (path.StartsWith("/api/v1/admin/oa/vehicle-requests"))
+            return httpMethod == "POST" && path.EndsWith("/dispatch") ? "oa.vehicle.dispatch" : "oa.vehicle.manage";
+        if (path.StartsWith("/api/v1/admin/oa/vehicles")) return "oa.vehicle.manage";
+        if (path.StartsWith("/api/v1/admin/oa/visitors")) return "oa.visitor.manage";
         if (path.StartsWith("/api/v1/admin/oa")) return "oa.manage";
         if (path.StartsWith("/api/v1/admin/school/dashboard")) return "school.home";
         if (path.StartsWith("/api/v1/admin/school/org/schools")) return "school.org.school";

@@ -13,6 +13,7 @@ public sealed class AuthRateLimitMiddleware(RequestDelegate next)
             ["/api/v1/auth/login"] = ("security.auth.login_per_minute", 15),
             ["/api/v1/auth/register"] = ("security.auth.register_per_minute", 5),
             ["/api/v1/auth/refresh"] = ("security.auth.refresh_per_minute", 60),
+            ["/api/v1/auth/qr/create"] = ("security.auth.qr_per_minute", 30),
             ["/api/v1/internal/auth/prepare"] = ("security.auth.internal_per_minute", 15),
             ["/api/v1/internal/auth/login"] = ("security.auth.internal_per_minute", 15)
         };

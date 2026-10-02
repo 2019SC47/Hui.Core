@@ -4,7 +4,9 @@ import { useRoute, useRouter } from 'vue-router';
 import {
   ChatDotRound,
   Document,
+  Goods,
   Headset,
+  Aim,
   Reading,
   Search,
   Sunny,
@@ -43,6 +45,8 @@ const typeTabs = [
   { id: 'forum', name: '社区论坛', icon: Reading },
   { id: 'space', name: '动态', icon: Sunny },
   { id: 'podcast', name: '播客声音', icon: Headset },
+  { id: 'mall', name: '周边商城', icon: Goods },
+  { id: 'game', name: '小游戏', icon: Aim },
   { id: 'user', name: '用户', icon: User },
 ];
 
@@ -131,6 +135,10 @@ function getItemBadge(type: string) {
       return { label: '动态', icon: Sunny, class: 'badge-space' };
     case 'podcast':
       return { label: '播客', icon: Headset, class: 'badge-podcast' };
+    case 'mall':
+      return { label: '周边', icon: Goods, class: 'badge-mall' };
+    case 'game':
+      return { label: '游戏', icon: Aim, class: 'badge-game' };
     case 'user':
       return { label: '用户', icon: User, class: 'badge-user' };
     default:
@@ -148,6 +156,10 @@ function handleItemClick(item: SearchItemDto) {
     router.push(`/forum/topic/${item.id}`);
   } else if (type === 'podcast') {
     router.push(`/podcast/${item.id}`);
+  } else if (type === 'mall') {
+    router.push(`/mall/product/${item.id}`);
+  } else if (type === 'game') {
+    router.push(`/game/${item.id}`);
   } else if (type === 'user') {
     router.push(`/space/${item.id}`);
   } else if (type === 'space' || type === 'post') {
@@ -474,6 +486,14 @@ watch(
 
 .badge-podcast {
   background: rgba(139, 92, 246, 0.85);
+}
+
+.badge-mall {
+  background: rgba(239, 68, 68, 0.85);
+}
+
+.badge-game {
+  background: rgba(6, 182, 212, 0.85);
 }
 
 .badge-user {

@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, Document, Folder, FolderAdd, Headset, Picture, Search, Upload } from '@element-plus/icons-vue';
+import type { DesktopDownloadProgress, DesktopDownloadResult } from '@shared/bridge';
 
 import * as diskApi from '@/api/modules/disk';
 import { absoluteUrl } from '@/config/runtime';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
-import { downloadFile, onFileDownloaded } from '@/platform/desktop';
+import {
+  cancelDownload,
+  downloadFile,
+  isDesktop,
+  onFileDownloadFinished,
+  onFileDownloadProgress,
+} from '@/platform/desktop';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { DISK_ENTRY_FOLDER, type DiskEntryDto, type DiskShareDto } from '@/types/disk';
@@ -17,6 +24,18 @@ import { formatBytes, formatDateTime } from '@/utils/format';
 /** 网盘：目录浏览、上传下载、重命名 / 移动 / 分享 / 删除、回收站与用量，全部走 Core /v1/disk */
 
 type TabKey = 'files' | 'recycle' | 'shares';
+type TransferStatus = '进行中' | '已完成' | '已取消' | '失败';
+
+interface TransferItem {
+  id: string;
+  name: string;
+  direction: '上传' | '下载';
+  status: TransferStatus;
+  percent: number;
+  error: string;
+  receivedBytes: number;
+  totalBytes: number;
+}
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'files', label: '我的文件' },
@@ -47,6 +66,12 @@ const pathStack = ref<{ id: string; name: string }[]>([]);
 const keywordInput = ref('');
 const keyword = ref('');
 const uploading = ref(false);
+
+/** 传输队列：上传走 axios 进度/取消，下载走主进程下载管理器回推 */
+const transfers = ref<TransferItem[]>([]);
+const transferPanelOpen = ref(false);
+const uploadAborts = new Map<string, AbortController>();
+const runningTransfers = computed(() => transfers.value.filter((item) => item.status === '进行中').length);
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
@@ -188,6 +213,102 @@ function pickFiles() {
   fileInputRef.value?.click();
 }
 
+function newTransferId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 10)}`;
+}
+
+/** 同向同名且仍在传输中的视为重复，防重提交 */
+function activeTransfer(direction: TransferItem['direction'], name: string): TransferItem | undefined {
+  return transfers.value.find(
+    (item) => item.direction === direction && item.name === name && item.status === '进行中',
+  );
+}
+
+function enqueueTransfer(direction: TransferItem['direction'], name: string): TransferItem | null {
+  if (activeTransfer(direction, name)) {
+    ElMessage.info(`「${name}」正在${direction}中`);
+    return null;
+  }
+  const item = reactive<TransferItem>({
+    id: newTransferId(),
+    name,
+    direction,
+    status: '进行中',
+    percent: 0,
+    error: '',
+    receivedBytes: 0,
+    totalBytes: 0,
+  });
+  transfers.value.unshift(item);
+  transferPanelOpen.value = true;
+  return item;
+}
+
+/** 失败原因优先取服务端文案，其次退回状态码描述 */
+function failureReason(error: unknown, fallback: string): string {
+  const response = (error as { response?: { status?: number; data?: { msg?: string } } }).response;
+  if (response?.data?.msg) {
+    return response.data.msg;
+  }
+  return response?.status ? `${fallback}（HTTP ${response.status}）` : fallback;
+}
+
+function progressStatus(item: TransferItem): 'success' | 'exception' | undefined {
+  if (item.status === '失败') return 'exception';
+  if (item.status === '已完成') return 'success';
+  return undefined;
+}
+
+function cancelTransfer(item: TransferItem) {
+  if (item.direction === '上传') {
+    uploadAborts.get(item.id)?.abort();
+    return;
+  }
+  void cancelDownload(item.id);
+}
+
+function clearFinishedTransfers() {
+  transfers.value = transfers.value.filter((item) => item.status === '进行中');
+}
+
+function handleDownloadProgress(progress: DesktopDownloadProgress) {
+  const item = transfers.value.find((entry) => entry.id === progress.id);
+  if (!item) {
+    return;
+  }
+  item.receivedBytes = progress.receivedBytes;
+  item.totalBytes = progress.totalBytes;
+  if (progress.totalBytes > 0) {
+    item.percent = Math.min(100, Math.round((progress.receivedBytes / progress.totalBytes) * 100));
+  }
+}
+
+function handleDownloadFinished(result: DesktopDownloadResult) {
+  if (!result.id) {
+    // 非传输队列发起的下载（页面直链等）只保留完成提示
+    if (result.status === 'completed') {
+      ElMessage.success(`已下载到 ${result.path}`);
+    }
+    return;
+  }
+  const item = transfers.value.find((entry) => entry.id === result.id);
+  if (!item) {
+    return;
+  }
+  if (result.status === 'completed') {
+    item.percent = 100;
+    item.status = '已完成';
+    ElMessage.success(`已下载到 ${result.path}`);
+    return;
+  }
+  if (result.status === 'cancelled') {
+    item.status = '已取消';
+    return;
+  }
+  item.status = '失败';
+  item.error = result.reason || '下载中断';
+}
+
 async function onFilesPicked(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
@@ -198,30 +319,62 @@ async function onFilesPicked(event: Event) {
   uploading.value = true;
   let failed = 0;
   for (const file of files) {
+    const item = enqueueTransfer('上传', file.name);
+    if (!item) {
+      continue;
+    }
+    const controller = new AbortController();
+    uploadAborts.set(item.id, controller);
     try {
-      await diskApi.uploadFile(file, currentParentId.value);
-    } catch {
-      failed += 1;
+      await diskApi.uploadFile(file, currentParentId.value, {
+        signal: controller.signal,
+        onProgress: (percent) => {
+          item.percent = percent;
+        },
+      });
+      item.percent = 100;
+      item.status = '已完成';
+    } catch (error) {
+      if (controller.signal.aborted) {
+        item.status = '已取消';
+      } else {
+        item.status = '失败';
+        item.error = failureReason(error, '上传失败');
+        failed += 1;
+      }
+    } finally {
+      uploadAborts.delete(item.id);
     }
   }
   uploading.value = false;
-  ElMessage[failed ? 'warning' : 'success'](
-    failed ? `${failed} 个文件上传失败` : `已上传 ${files.length} 个文件`,
-  );
+  if (failed) {
+    ElMessage.warning(`${failed} 个文件上传失败`);
+  }
   await loadFiles();
   void loadUsage();
 }
 
-/** 网盘下载需要鉴权，交给主进程下载管理器带 Bearer 头拉取 */
+/** 网盘下载需要鉴权，交给主进程下载管理器带 Bearer 头拉取并回推进度 */
 function downloadEntry(entry: DiskEntryDto) {
   if (!entry.contentUrl) {
     return;
   }
-  void downloadFile({
-    url: absoluteUrl(entry.contentUrl),
-    headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
-  });
-  ElMessage.info('已开始下载');
+  const url = absoluteUrl(entry.contentUrl);
+  const headers: Record<string, string> = auth.token ? { Authorization: `Bearer ${auth.token}` } : {};
+  if (!isDesktop) {
+    // 浏览器调试态没有下载管理器，退化为直接打开链接
+    void downloadFile({ id: '', url, headers, fileName: entry.name });
+    ElMessage.info('已开始下载');
+    return;
+  }
+  const item = enqueueTransfer('下载', entry.name);
+  if (!item) {
+    return;
+  }
+  if (entry.fileSize !== null) {
+    item.totalBytes = entry.fileSize;
+  }
+  void downloadFile({ id: item.id, url, headers, fileName: entry.name });
 }
 
 async function renameEntry(entry: DiskEntryDto) {
@@ -351,17 +504,20 @@ async function purgeAll() {
   await loadRecycle();
 }
 
-let disposeDownloaded: () => void = () => {};
+let disposeProgress: () => void = () => {};
+let disposeFinished: () => void = () => {};
 
 onMounted(async () => {
   await loadFiles();
   void loadUsage();
-  disposeDownloaded = onFileDownloaded((path) => {
-    ElMessage.success(`已下载到 ${path}`);
-  });
+  disposeProgress = onFileDownloadProgress(handleDownloadProgress);
+  disposeFinished = onFileDownloadFinished(handleDownloadFinished);
 });
 
-onBeforeUnmount(() => disposeDownloaded());
+onBeforeUnmount(() => {
+  disposeProgress();
+  disposeFinished();
+});
 </script>
 
 <template>
@@ -373,6 +529,9 @@ onBeforeUnmount(() => disposeDownloaded());
           <p class="page-subtitle">云端文件与分享，下载走系统下载管理器</p>
         </div>
         <div class="head-actions">
+          <el-button v-if="transfers.length" size="small" @click="transferPanelOpen = !transferPanelOpen">
+            传输列表{{ runningTransfers ? `（${runningTransfers}）` : '' }}
+          </el-button>
           <el-button
             v-if="tab === 'files'"
             type="primary"
@@ -405,6 +564,33 @@ onBeforeUnmount(() => disposeDownloaded());
           <span class="count">{{ usage.fileCount }} 个文件</span>
         </div>
         <el-progress :percentage="usagePercent" :stroke-width="6" :show-text="false" />
+      </section>
+
+      <section v-if="transferPanelOpen && transfers.length" class="queue-card">
+        <header class="queue-head">
+          <span class="queue-title">传输列表（{{ transfers.length }}）</span>
+          <button type="button" class="op" @click="clearFinishedTransfers">清除已结束</button>
+        </header>
+        <div v-for="item in transfers" :key="item.id" class="queue-row">
+          <div class="queue-info">
+            <span class="queue-name ellipsis-1">{{ item.direction }} · {{ item.name }}</span>
+            <span class="queue-state" :class="{ danger: item.status === '失败' }">
+              {{ item.status }}
+              <template v-if="item.status === '进行中'"> {{ item.percent }}%</template>
+              <template v-if="item.error">：{{ item.error }}</template>
+            </span>
+          </div>
+          <el-progress
+            class="queue-bar"
+            :percentage="item.percent"
+            :stroke-width="4"
+            :show-text="false"
+            :status="progressStatus(item)"
+          />
+          <button v-if="item.status === '进行中'" type="button" class="op" @click="cancelTransfer(item)">
+            取消
+          </button>
+        </div>
       </section>
 
       <div class="tab-bar">
@@ -605,12 +791,65 @@ onBeforeUnmount(() => disposeDownloaded());
   margin-left: auto;
 }
 
+.queue-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-line);
+  border-radius: 12px;
+  background: var(--bg-panel);
+}
+
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.queue-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.queue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.queue-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.queue-name {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.queue-state {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.queue-state.danger {
+  color: var(--el-color-danger);
+}
+
+.queue-bar {
+  flex: none;
+}
+
 .tab-bar {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
 .tab-btn {
   padding: 5px 14px;
   border-radius: 16px;

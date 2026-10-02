@@ -159,9 +159,7 @@ public sealed class OaSupplyRequestService(
         var request = await db.Queryable<OaSupplyRequest>()
             .Where(x => x.Id == id && x.ApplicantUserId == userId)
             .FirstAsync() ?? throw new UserFriendlyException("领用申请不存在。");
-        if (request.Status is not OaRequestStatuses.Draft and not OaRequestStatuses.Rejected)
-            throw new UserFriendlyException("当前领用申请状态不能提交审批。");
-        if (request.Revision != input.ExpectedRevision)
+        if (request.Status is OaRequestStatuses.Draft or OaRequestStatuses.Rejected && request.Revision != input.ExpectedRevision)
             throw new UserFriendlyException("领用申请已被其他人修改，请刷新后重试。");
         if (!await db.Queryable<OaSupplyRequestItem>().AnyAsync(x => x.RequestId == id))
             throw new UserFriendlyException("领用申请明细为空，不能提交审批。");

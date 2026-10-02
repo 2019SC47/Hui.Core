@@ -270,6 +270,46 @@ public sealed class OaAdminService(
         return new PageResult<OaTripAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<PageResult<OaOvertimeAdminDto>> GetOvertimesAsync(OaRequestAdminQuery input)
+    {
+        var keyword = Normalize(input.Keyword);
+        var query = db.Queryable<OaOvertimeRequest, SUser, SUserInfo>((request, user, info) => new object[]
+            {
+                JoinType.Inner, request.ApplicantUserId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .WhereIF(input.ApplicantUserId.HasValue, (request, user, info) => request.ApplicantUserId == input.ApplicantUserId)
+            .WhereIF(input.Status.HasValue, (request, user, info) => request.Status == input.Status)
+            .WhereIF(input.From.HasValue, (request, user, info) => request.CreatedAt >= input.From)
+            .WhereIF(input.To.HasValue, (request, user, info) => request.CreatedAt <= input.To)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), (request, user, info) =>
+                request.RequestNo.Contains(keyword!) || request.Reason.Contains(keyword!) ||
+                user.Account.Contains(keyword!) || info.Name!.Contains(keyword!) || info.Nickname!.Contains(keyword!))
+            .OrderBy((request, user, info) => request.CreatedAt, OrderByType.Desc)
+            .Select((request, user, info) => new OaOvertimeAdminDto
+            {
+                Id = request.Id,
+                RequestNo = request.RequestNo,
+                ApplicantUserId = request.ApplicantUserId,
+                ApplicantName = info.Name ?? info.Nickname ?? user.Account,
+                StartAt = request.StartAt,
+                EndAt = request.EndAt,
+                DurationMinutes = request.DurationMinutes,
+                SettlementType = request.SettlementType,
+                Reason = request.Reason,
+                Status = request.Status,
+                WorkflowInstanceId = request.WorkflowInstanceId,
+                SubmittedAt = request.SubmittedAt,
+                ApprovedAt = request.ApprovedAt,
+                CanceledAt = request.CanceledAt,
+                Revision = request.Revision,
+                CreatedAt = request.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<OaOvertimeAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<OaExpenseAdminDto>> GetExpensesAsync(OaRequestAdminQuery input)
     {
         var keyword = Normalize(input.Keyword);

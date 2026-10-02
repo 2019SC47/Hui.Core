@@ -149,9 +149,7 @@ public sealed class OaSealRequestService(
         var request = await db.Queryable<OaSealRequest>()
             .Where(x => x.Id == id && x.ApplicantUserId == userId)
             .FirstAsync() ?? throw new UserFriendlyException("用印申请不存在。");
-        if (request.Status is not OaRequestStatuses.Draft and not OaRequestStatuses.Rejected)
-            throw new UserFriendlyException("当前用印申请状态不能提交审批。");
-        if (request.Revision != input.ExpectedRevision)
+        if (request.Status is OaRequestStatuses.Draft or OaRequestStatuses.Rejected && request.Revision != input.ExpectedRevision)
             throw new UserFriendlyException("用印申请已被其他人修改，请刷新后重试。");
         return await workflowBridge.StartAsync(
             OaWorkflowBizTypes.Seal,

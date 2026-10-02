@@ -23,5 +23,15 @@
 - [x] School 并发 Agent 已完成奖学金 / 资助 `084 / seed 044`；本批继续新增培养方案版本与毕业资格快照审查，登记 `087_school_graduation.sql / seed 049`。
 - [x] OA 行政资源继续推进：办公用品主数据、补库存、领用申请、Workflow V2 审批、实际发放与流水闭环已落地；登记 `088_oa_supply.sql / seed 050 / seed 051`。
 - [x] 修复 OA V2 驳回生命周期：请假 / 出差 / 报销和用印的 `Reject` 不再被 `OnCompletedAsync` 误写成批准。
+- [x] OA 加班申请闭环：本人分页 / 详情 / 草稿 / 提交 / 撤销、管理端台账和 Workflow V2 `oa.overtime` 已落地；登记 `090_oa_overtime.sql / seed 052`。并发 QR 登录已占 `089`，本批只追加 `090`，未覆盖其修改。
+- [x] `OaRequestWorkflowBridge` 去除 Runtime 前的重复业务校验，使 Workflow Runtime 可以先按 `commandId` 命中幂等重放；OA 用户端与管理端目标项目编译通过，最终管理端编译 0 warning / 0 error。
+- [x] OA 证照借用闭环：主数据、本人申请、Workflow V2 审批、保管员借出 / 归还和资源唯一占用已落地；登记 `091_oa_certificate_loan.sql / seed 053 / seed 054`。
+- [x] 用印 / 用品 / 证照显式提交入口补齐同 `commandId` 重放语义；OA 用户端、管理端、System HttpApi 目标项目均 0 warning / 0 error。
+- [ ] DbInit 工具当前受本机 NuGet `path1` / `project.assets.json` 环境异常阻塞，未执行 DbInit / seed；`091` 仅登记升级链，不标已落库。
+- [x] 按 ExtJS Agent 最新页面清单新增 `seed/055_extjs_erp_stock_oa_meeting_menu.sql`：收口采购收货 / 入库 / 库存三页排序与组件，OA 会议统一到 `oa.admin -> oa.meeting`，高风险动作重新绑定正式叶；旧 `oa.meetings / oa.meeting.view` 停用。
+- [x] 确认采购订单可收货 `OPEN` 状态来自 Workflow V2 审批通过回调，不新增重复 approve/open 端点。
+- [x] OA 资产借用闭环：资产主数据、本人申请、Workflow V2 审批、保管员借出 / 归还和资源唯一占用已落地；登记 `092_oa_asset_loan.sql / seed 056 / seed 057`，三个目标项目编译均 0 warning / 0 error。
+- [x] OA 车辆申请与调度闭环：车辆主数据、本人申请、Workflow V2 审批、派车 / 出车 / 归车和 `oa_resource_booking` 时间段占用已落地；登记 `093_oa_vehicle_dispatch.sql / seed 058 / seed 059`，三个目标项目编译均 0 warning / 0 error。
+- [x] OA 访客申请闭环：本人申请、Workflow V2 审批、管理端到访 / 离开登记与敏感联系方式权限边界已落地；登记 `094_oa_visitor.sql / seed 060 / seed 061`，三个目标项目编译均 0 warning / 0 error。
 
-不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付自动生成点、制造、电子签章、正式毕业确认、车辆 / 证照 / 资产等行政资源仍按后续批次推进，不能标全部完成。本批未执行 Build / DbInit / seed。
+不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付自动生成点、制造、电子签章、正式毕业确认仍按后续批次推进，不能标全部完成。本批未执行 DbInit / seed；访客历史保留周期等待统一合规策略。

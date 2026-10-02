@@ -121,7 +121,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import LogicFlow from '@logicflow/core'
 import '@logicflow/core/dist/index.css'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -408,10 +408,18 @@ async function previewDraft() {
 }
 
 async function createApplication() {
+  if (creating.value) return
   if (!workspaceStore.currentCode || !newApplication.applicationName.trim() ||
       !newApplication.applicationCode.trim() || !newApplication.category.trim()) {
     ElMessage.warning('请填写应用名称、编码和分类')
     return
+  }
+  if (dirty.value) {
+    try {
+      await ElMessageBox.confirm('当前设计尚未保存，创建并打开新应用会丢失本次修改。', '创建工作流应用', {
+        type: 'warning', confirmButtonText: '继续创建', cancelButtonText: '返回保存'
+      })
+    } catch { return }
   }
   creating.value = true
   try {
@@ -432,9 +440,27 @@ async function reload() {
 }
 
 watch(formFields, () => { if (!loading.value) dirty.value = true }, { deep: true })
-watch(() => workspaceStore.currentCode, async () => { if (workspaceStore.currentCode) await loadApplications() })
+
+onBeforeRouteLeave(async () => {
+  if (!dirty.value && !saving.value) return true
+  try {
+    await ElMessageBox.confirm('当前工作流设计尚未保存，离开页面会丢失本次修改。', '离开工作流建模', {
+      type: 'warning', confirmButtonText: '离开页面', cancelButtonText: '继续编辑'
+    })
+    return true
+  } catch {
+    return false
+  }
+})
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (!dirty.value && !saving.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
 
 onMounted(async () => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
   loading.value = true
   await nextTick()
   initFlow()
@@ -445,7 +471,11 @@ onMounted(async () => {
   finally { loading.value = false }
 })
 
-onBeforeUnmount(() => { logicFlow?.destroy(); logicFlow = null })
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  logicFlow?.destroy()
+  logicFlow = null
+})
 </script>
 
 <style scoped lang="scss">

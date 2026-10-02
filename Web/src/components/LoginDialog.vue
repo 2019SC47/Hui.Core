@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
-import { Close, FullScreen } from '@element-plus/icons-vue';
+import { Close } from '@element-plus/icons-vue';
 import mascot22Open from '@/assets/images/22_open.png';
 import mascot22Close from '@/assets/images/22_close.png';
 import mascot33Open from '@/assets/images/33_open.png';
 import mascot33Close from '@/assets/images/33_close.png';
 import LoginPanel from './LoginPanel.vue';
+import QrLoginPanel from './QrLoginPanel.vue';
 const visible = defineModel<boolean>({ default: false });
 const panelRef = ref<InstanceType<typeof LoginPanel>>();
 const isEyesClosed = ref(false);
@@ -20,9 +21,7 @@ function handleOpen() {
       <button type="button" class="close-btn" aria-label="关闭登录窗口" @click="visible = false"><el-icon :size="24"><Close /></el-icon></button>
       <div class="dialog-content-body">
         <div class="qrcode-side">
-          <h3>扫描二维码登录</h3>
-          <div class="qrcode-card"><el-icon :size="62" aria-hidden="true"><FullScreen /></el-icon><span>扫码登录暂未开放</span></div>
-          <p>欢迎来到 PEMS<br />请使用右侧账号密码登录</p>
+          <QrLoginPanel :active="visible" @success="visible = false" />
         </div>
         <div class="vertical-divider" aria-hidden="true"></div>
         <div class="form-side"><LoginPanel ref="panelRef" variant="dialog" :show-agreement="false" @eyes-change="isEyesClosed = $event" @success="visible = false" /></div>
@@ -40,10 +39,6 @@ function handleOpen() {
 .close-btn:hover { background: #f1f2f3; color: #18191c; }
 .close-btn:focus-visible { outline: 2px solid #00aeec; outline-offset: 2px; }
 .qrcode-side { flex: 0 0 230px; text-align: center; }
-.qrcode-side h3 { margin: 0 0 28px; font-size: 20px; line-height: 28px; font-weight: 500; }
-.qrcode-card { width: 180px; height: 180px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; border: 1px solid #e3e5e7; border-radius: 10px; background: #fafbfc; color: #b8c1cc; }
-.qrcode-card span { font-size: 13px; color: #9499a0; }
-.qrcode-side p { margin: 18px 0 0; font-size: 13px; line-height: 22px; color: #61666d; }
 .vertical-divider { flex: 0 0 1px; min-height: 270px; margin: 48px 32px 0; background: #e3e5e7; }
 .form-side { flex: 1; min-width: 0; }
 .dialog-footer { position: relative; z-index: 2; margin-top: 38px; padding: 0 64px; text-align: center; }

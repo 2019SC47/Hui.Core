@@ -22,6 +22,7 @@ import {
   type DesktopUpdateState,
 } from '../shared/bridge';
 import { takeDeepLink } from './deepLink';
+import { cancelDownload, registerPendingDownload } from './download';
 import { checkForUpdates, downloadAndInstall } from './update';
 import { getConfig, patchConfig, readAuth, writeAuth } from './store';
 import { setTrayBadge } from './tray';
@@ -142,13 +143,18 @@ export function registerIpcHandlers(): void {
     shell.showItemInFolder(fullPath);
   });
 
-  /** 带鉴权头的下载交给 Chromium 下载管理器，落盘位置由 download.ts 决定 */
+  /** 带鉴权头的下载交给 Chromium 下载管理器，落盘位置与进度由 download.ts 决定 */
   ipcMain.handle(IPC.fileDownload, (_event, input: DesktopDownloadInput): void => {
     const window = getMainWindow();
     if (!window) {
       return;
     }
+    registerPendingDownload(input.id, input.url, input.fileName ?? '');
     window.webContents.downloadURL(input.url, { headers: input.headers ?? {} });
+  });
+
+  ipcMain.handle(IPC.fileDownloadCancel, (_event, id: string): void => {
+    cancelDownload(id);
   });
 
   ipcMain.handle(IPC.updateCheck, (): Promise<DesktopUpdateState> => checkForUpdates());

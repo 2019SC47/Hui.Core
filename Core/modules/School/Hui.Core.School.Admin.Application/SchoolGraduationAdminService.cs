@@ -137,7 +137,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                         GradeId = input.GradeId,
                         RequiredCredits = input.RequiredCredits,
                         Revision = x.Revision + 1,
-                        UpdatedAt = now
+                        UpdatedAt = now,
                         PassScore = input.PassScore,
                     })
                     .Where(x => x.Id == id && x.SchoolId == input.SchoolId && x.Status == "DRAFT" && x.Revision == input.ExpectedRevision)
@@ -158,7 +158,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                     VersionNo = input.VersionNo,
                     RequiredCredits = input.RequiredCredits,
                     CreatedBy = userId,
-                    CreatedAt = now
+                    CreatedAt = now,
                     PassScore = input.PassScore,
                 }).ExecuteCommandAsync();
             }

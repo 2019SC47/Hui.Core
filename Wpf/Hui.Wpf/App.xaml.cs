@@ -39,6 +39,14 @@ public partial class App : System.Windows.Application
                 services.AddHttpClient<BlogApiClient>(client => client.BaseAddress = new Uri(baseUrl));
                 services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<SocialApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<NotificationApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<DiskApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<WorkflowApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<CoreApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddTransient<LoginWindow>();

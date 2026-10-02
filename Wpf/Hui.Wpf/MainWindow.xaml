@@ -108,6 +108,20 @@
                                 <TextBlock Style="{StaticResource NavLabel}" Text="我的" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavDisk" Style="{StaticResource NavRailButtonStyle}" Tag="网盘"
+                                Click="NavButton_Click" ToolTip="网盘">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE753;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="网盘" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NavWorkbench" Style="{StaticResource NavRailButtonStyle}" Tag="工作台"
+                                Click="NavButton_Click" ToolTip="工作台">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE821;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="工作台" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </DockPanel>
             </Border>

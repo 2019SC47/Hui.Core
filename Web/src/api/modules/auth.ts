@@ -53,3 +53,50 @@ export async function logout(refreshToken: string): Promise<void> {
     { skipAuthRefresh: true },
   );
 }
+
+/**
+ * 扫码登录（服务端契约见 Core AuthController /api/v1/auth/qr/*）：
+ * - create 匿名取码，二维码图由服务端渲染成 SVG 返回，前端不引二维码库；
+ * - state 轮询，token 失效时服务端直接回 expired 而不是抛错；
+ * - exchange 一次性消费，成功返回 TokenDto，失败为裸 401。
+ */
+export type QrLoginState = 'pending' | 'scanned' | 'confirmed' | 'canceled' | 'consumed' | 'expired';
+
+export interface QrCreateDto {
+  token: string;
+  qrContent: string;
+  qrImageSvg: string;
+  expiresAt: string;
+  pollIntervalSeconds: number;
+}
+
+export interface QrStateDto {
+  state: QrLoginState;
+  expiresAt: string;
+  userId?: string;
+  nickname?: string;
+  avatar?: string;
+}
+
+export async function createQrLogin(): Promise<QrCreateDto> {
+  return await http.post<QrCreateDto, QrCreateDto>(
+    '/v1/auth/qr/create',
+    {},
+    { skipAuthRefresh: true },
+  );
+}
+
+export async function getQrLoginState(token: string): Promise<QrStateDto> {
+  return await http.get<QrStateDto, QrStateDto>('/v1/auth/qr/state', {
+    params: { token },
+    skipAuthRefresh: true,
+  });
+}
+
+export async function exchangeQrLogin(token: string): Promise<TokenDto> {
+  return await http.post<TokenDto, TokenDto>(
+    '/v1/auth/qr/exchange',
+    { token },
+    { skipAuthRefresh: true },
+  );
+}

@@ -48,6 +48,25 @@ public class OaRequestController(OaRequestService service) : BaseApiController
     [HttpPost("trips/{id:guid}/cancel")]
     public Task<ApiResponse<object?>> CancelTripAsync(Guid id) => SuccessAsync(service.CancelTripAsync(id, GetUserId()));
 
+    [HttpGet("overtimes")]
+    public Task<ApiResponse<PageResult<OaOvertimeDto>>> GetOvertimesAsync([FromQuery] OaRequestQuery input) => SuccessAsync(service.GetOvertimesAsync(input, GetUserId()));
+
+    [HttpGet("overtimes/{id:guid}")]
+    public async Task<ActionResult<ApiResponse<OaOvertimeDto>>> GetOvertimeAsync(Guid id)
+    {
+        var item = await service.GetOvertimeAsync(id, GetUserId());
+        return SuccessOrNotFound(item);
+    }
+
+    [HttpPost("overtimes/save")]
+    public Task<ApiResponse<Guid>> SaveOvertimeAsync(SaveOaOvertimeInput input) => SuccessAsync(service.SaveOvertimeAsync(input, GetUserId()));
+
+    [HttpPost("overtimes/{id:guid}/submit")]
+    public Task<ApiResponse<Guid>> SubmitOvertimeAsync(Guid id, SubmitOaOvertimeInput input) => SuccessAsync(service.SubmitOvertimeAsync(id, input, GetUserId()));
+
+    [HttpPost("overtimes/{id:guid}/cancel")]
+    public Task<ApiResponse<object?>> CancelOvertimeAsync(Guid id) => SuccessAsync(service.CancelOvertimeAsync(id, GetUserId()));
+
     [HttpGet("expenses")]
     public Task<ApiResponse<PageResult<OaExpenseDto>>> GetExpensesAsync([FromQuery] OaRequestQuery input) => SuccessAsync(service.GetExpensesAsync(input, GetUserId()));
 

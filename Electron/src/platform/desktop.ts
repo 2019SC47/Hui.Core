@@ -7,6 +7,8 @@ import type {
   DesktopConfig,
   DesktopConfigPatch,
   DesktopDownloadInput,
+  DesktopDownloadProgress,
+  DesktopDownloadResult,
   DesktopNotificationInput,
   DesktopPlatform,
   DesktopUpdateState,
@@ -191,8 +193,17 @@ export async function downloadFile(input: DesktopDownloadInput): Promise<void> {
   window.open(input.url, '_blank', 'noopener');
 }
 
-export function onFileDownloaded(handler: (path: string) => void): () => void {
-  return BRIDGE?.file.onDownloaded(handler) ?? (() => {});
+/** 取消进行中的下载；未进入下载管理器时无副作用 */
+export async function cancelDownload(id: string): Promise<void> {
+  await BRIDGE?.file.cancelDownload(id);
+}
+
+export function onFileDownloadProgress(handler: (progress: DesktopDownloadProgress) => void): () => void {
+  return BRIDGE?.file.onProgress(handler) ?? (() => {});
+}
+
+export function onFileDownloadFinished(handler: (result: DesktopDownloadResult) => void): () => void {
+  return BRIDGE?.file.onFinished(handler) ?? (() => {});
 }
 
 export async function checkForUpdates(): Promise<DesktopUpdateState | null> {

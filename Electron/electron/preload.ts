@@ -8,6 +8,8 @@ import {
   type DesktopConfig,
   type DesktopConfigPatch,
   type DesktopDownloadInput,
+  type DesktopDownloadProgress,
+  type DesktopDownloadResult,
   type DesktopNotificationInput,
   type DesktopPlatform,
   type DesktopUpdateState,
@@ -59,8 +61,14 @@ const bridge: DesktopBridge = {
   },
   file: {
     download: (input: DesktopDownloadInput) => ipcRenderer.invoke(IPC.fileDownload, input) as Promise<void>,
-    onDownloaded: (handler: (path: string) => void) => {
-      const listener = (_event: unknown, path: string) => handler(path);
+    cancelDownload: (id: string) => ipcRenderer.invoke(IPC.fileDownloadCancel, id) as Promise<void>,
+    onProgress: (handler: (progress: DesktopDownloadProgress) => void) => {
+      const listener = (_event: unknown, progress: DesktopDownloadProgress) => handler(progress);
+      ipcRenderer.on(IPC.fileDownloadProgress, listener);
+      return () => ipcRenderer.removeListener(IPC.fileDownloadProgress, listener);
+    },
+    onFinished: (handler: (result: DesktopDownloadResult) => void) => {
+      const listener = (_event: unknown, result: DesktopDownloadResult) => handler(result);
       ipcRenderer.on(IPC.fileDownloadDone, listener);
       return () => ipcRenderer.removeListener(IPC.fileDownloadDone, listener);
     },

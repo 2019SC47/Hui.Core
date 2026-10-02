@@ -177,7 +177,13 @@ var upgradeScripts = new[]
     "085_erp_finance_payment_request.sql",
     "086_erp_payment.sql",
     "087_school_graduation.sql",
-    "088_oa_supply.sql"
+    "088_oa_supply.sql",
+    "089_qr_login.sql",
+    "090_oa_overtime.sql",
+    "091_oa_certificate_loan.sql",
+    "092_oa_asset_loan.sql",
+    "093_oa_vehicle_dispatch.sql",
+    "094_oa_visitor.sql"
 };
 
 var historyTableExists = false;

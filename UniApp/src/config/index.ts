@@ -35,6 +35,12 @@ export const API_PATHS = {
   logout: '/api/v1/auth/logout',
   changePassword: '/api/v1/auth/password',
   logoutAll: '/api/v1/auth/logout-all',
+  /** 扫码登录的移动端环节：扫到网页二维码后依次 scan → confirm / cancel。 */
+  qrLogin: {
+    scan: '/api/v1/auth/qr/scan',
+    confirm: '/api/v1/auth/qr/confirm',
+    cancel: '/api/v1/auth/qr/cancel',
+  },
   reports: '/api/v1/reports',
   notifications: '/api/v1/notifications',
   search: {

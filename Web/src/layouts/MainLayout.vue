@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppHeader from '@/components/AppHeader.vue';
+import GlobalAudioPlayer from '@/components/GlobalAudioPlayer.vue';
 </script>
 
 <template>
@@ -9,6 +10,7 @@ import AppHeader from '@/components/AppHeader.vue';
       <router-view />
     </main>
     <footer class="layout-footer">© 2026 PEMS · 内容、社区与协作</footer>
+    <GlobalAudioPlayer />
   </div>
 </template>
 

@@ -159,3 +159,66 @@ OaRequestWorkflowV2Binding
 - [x] 本轮未执行 Build / DbInit / seed。
 
 下一阶段行政资源可继续车辆、证照或资产借用；电子签章仍按专项独立推进。
+
+## 2026-10-02 加班申请与审批
+
+- [x] 新增 `oa_overtime_request`，加班与请假 / 出差保持独立实体；记录组织、员工、部门、时间范围、加班分钟数、结算方式与申请版本。
+- [x] 用户端新增本人分页 / 详情 / 草稿保存 / 提交 / 撤销；只允许 `TIME_OFF / PAYMENT` 两种结算方式，加班分钟数不能超过申请时间范围。
+- [x] 新增 Workflow V2 `oa.overtime` Contract / Binding / Lifecycle；提交使用 `commandId + expectedRevision`，审批通过 / 驳回 / 退回 / 撤销均回写业务申请状态。
+- [x] 修正 `OaRequestWorkflowBridge` 的重复启动前校验：幂等判断统一由 Runtime 先执行，避免成功响应丢失后的同 `commandId` 重试被业务状态提前拦截。
+- [x] 管理端新增 `GET /api/v1/admin/oa/overtimes` 加班台账，沿用 `oa.manage` 权限。
+- [x] 迁移登记为 `090_oa_overtime.sql`；并发 Agent 已占用 `089_qr_login.sql`，本批未覆盖其 DbInit 修改。默认审批路由种子为 `seed/052_oa_overtime_workflow_definition.sql`。
+- [x] `Hui.Core.OA.HttpApi` 编译通过；`Hui.Core.OA.Admin.HttpApi` 最终编译 0 warning / 0 error。本批未执行 DbInit / seed。
+
+第一版加班审批不直接生成考勤、调休余额或薪资事实；车辆 / 证照 / 资产行政资源继续按后续独立批次推进。
+
+## 2026-10-02 证照借用与归还
+
+- [x] 新增 `oa_certificate / oa_certificate_loan`；证照主数据与借用申请分离，申请审批状态与实际 `PENDING / BORROWED / RETURNED` 执行状态分离。
+- [x] 用户端补证照选项、本人借用申请分页 / 详情 / 草稿保存 / 提交 / 撤销；过期或停用证照不能新申请。
+- [x] 新增 Workflow V2 `oa.certificate-loan` Contract / Binding / Lifecycle，默认路由种子为 `seed/054_oa_certificate_workflow_definition.sql`。
+- [x] 审批通过不代表已借出；借出 / 归还由证照保管员确认，使用 `commandId + expectedRevision`。借出时锁证照主记录，同一证照只允许一条 `BORROWED`，数据库部分唯一索引作为并发兜底。
+- [x] 管理端补证照主数据分页 / 保存；保管人必须是当前组织有效员工，证照借出期间不能停用或更换保管人。权限 `oa.certificate.manage` 同时写入 `ApiActionSyncService` 默认映射，避免新库先 seed 后启动 Host 时回落到 `oa.manage`。
+- [x] 修正 OA Workflow V2 显式提交的幂等入口：用印、办公用品、证照借用在非草稿状态不再由业务 Service 提前挡住同 `commandId` 重放，由 Runtime 先判断历史命令；新命令仍由 Binding 拒绝非法状态。
+- [x] 迁移为 `091_oa_certificate_loan.sql`，权限种子 `seed/053_oa_certificate_permissions.sql`；OA 用户端、管理端和 System HttpApi 目标项目均编译 0 warning / 0 error。
+- [ ] DbInit 工具本机验证受现有 NuGet `path1` / `project.assets.json` 环境异常阻塞；未执行 DbInit / seed，不能标记正式库已迁移。
+
+行政资源下一批可继续资产借用或车辆调度；电子签章仍保持专项后置。
+
+## 2026-10-02 资产借用与归还
+
+- [x] 新增 `oa_asset / oa_asset_loan`。第一版资产主数据只保留资产编号、名称、规格、保管人和启停状态，不扩展折旧、盘点和财务账。
+- [x] 用户端补启用资产选项、本人申请分页 / 详情 / 草稿保存 / 提交 / 撤销；申请记录借用用途和预计归还时间。
+- [x] 新增 Workflow V2 `oa.asset-loan` Contract / Binding / Lifecycle，审批通过只代表可借，不自动写实际借出事实。
+- [x] 实际借出 / 归还由资产保管员确认，使用 `commandId + expectedRevision`；借出时锁资产主记录，同一资产只允许一条 `BORROWED`，数据库部分唯一索引继续兜底并发。
+- [x] 管理端补资产主数据分页 / 保存；保管人必须是当前组织有效员工，资产借出期间不能停用或更换保管人。权限为 `oa.asset.manage`。
+- [x] 登记 `092_oa_asset_loan.sql / seed 056 / seed 057`；`Hui.Core.OA.HttpApi`、`Hui.Core.OA.Admin.HttpApi`、`Hui.Core.System.HttpApi` 均编译 0 warning / 0 error。
+- [ ] 本批仍未执行 DbInit / seed；DbInit 本机 NuGet `path1` 环境问题沿用前批结论。
+
+行政资源下一批只剩车辆调度；电子签章继续独立排期。
+
+## 2026-10-02 车辆申请与调度
+
+- [x] 按详细方案新增 `oa_vehicle / oa_vehicle_request / oa_vehicle_dispatch / oa_resource_booking`。车辆申请与实际调度事实分离，不用 Workflow 状态替代派车 / 出车 / 归车状态。
+- [x] 用户端补启用车辆选项、本人申请分页 / 详情 / 草稿保存 / 提交 / 撤销；支持意向车辆可空，开始 / 结束时间、目的地、乘车人数和用车事由按目标字段落地。
+- [x] 新增 Workflow V2 `oa.vehicle` Contract / Binding / Lifecycle；审批通过只表示允许派车，不提前占用车辆。
+- [x] 管理端补车辆主数据、用车申请台账、派车、出车、归车。派车重新校验车辆启用、核载人数、司机有效性和申请版本，不直接信任申请阶段车辆状态。
+- [x] 车辆资源占用使用 `oa_resource_booking`；派车事务先锁车辆再检查 `[start,end)` HELD 冲突并写 booking，归车释放占用，相邻时间段允许接续。
+- [x] 派车 / 出车 / 归车均带 `commandId + expectedRevision`；同一申请只允许一条派车记录，归车里程必须不小于出车里程。
+- [x] 权限拆为 `oa.vehicle.manage / oa.vehicle.dispatch`；登记 `093_oa_vehicle_dispatch.sql / seed 058 / seed 059`。
+- [x] `Hui.Core.OA.HttpApi`、`Hui.Core.OA.Admin.HttpApi`、`Hui.Core.System.HttpApi` 均编译 0 warning / 0 error。
+- [ ] 本批未执行 DbInit / seed；DbInit 本机 NuGet `path1` 环境问题沿用前批结论。
+
+OA 行政资源首批的用品、用印、证照、资产、车辆基础闭环均已具备；电子签章仍按专项独立推进。
+
+## 2026-10-02 访客申请与登记
+
+- [x] 新增 `oa_visitor_request`，按详细方案落访客姓名、联系方式、受访人、来访时间、事由、实际到访 / 离开事实；不接门禁或访客硬件。
+- [x] 用户端补受访人选项、本人申请分页 / 详情 / 草稿保存 / 提交 / 撤销；只允许本人看到自己的联系方式。
+- [x] 新增 Workflow V2 `oa.visitor` Contract / Binding / Lifecycle；联系方式不进入 Workflow 摘要，审批通过与实际到访状态分离。
+- [x] 管理端补访客台账、到访和离开登记；联系方式只通过 `oa.visitor.manage` 管理接口暴露。
+- [x] 实际状态为 `PENDING / ARRIVED / LEFT`；到访 / 离开使用 `commandId + expectedRevision`，支持幂等重放并记录操作人和时间。
+- [x] 登记 `094_oa_visitor.sql / seed 060 / seed 061`；`Hui.Core.OA.HttpApi`、`Hui.Core.OA.Admin.HttpApi`、`Hui.Core.System.HttpApi` 均编译 0 warning / 0 error。
+- [ ] 第一版不做访客历史自动清理，保留周期等待统一合规策略；本批未执行 DbInit / seed。
+
+OA2 行政基础能力现已覆盖用品、用印、证照、资产、车辆和访客；后续可转向协作 / 公文或电子签章专项。

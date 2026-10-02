@@ -218,15 +218,21 @@ async function handleCompleteLogin() {
 
 <style scoped lang="scss">
 .login-container {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
-  padding: 20px;
+  align-items: safe center;
+  justify-content: flex-start;
+  background-color: #132842;
+  background-image: linear-gradient(90deg, rgba(9, 24, 45, .48), rgba(9, 24, 45, .08) 62%, transparent), url('@/assets/login-anime-sea.jpg');
+  background-position: center;
+  background-size: cover;
+  padding: 24px clamp(24px, 8vw, 160px);
 
   .login-box {
-    width: 440px;
+    width: min(440px, 100%);
+    flex: 0 0 auto;
     background: var(--el-bg-color);
     border-radius: 12px;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
@@ -239,7 +245,7 @@ async function handleCompleteLogin() {
       .logo {
         width: 44px;
         height: 44px;
-        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        background: var(--el-color-primary);
         color: #ffffff;
         font-size: 24px;
         font-weight: 700;
@@ -283,7 +289,7 @@ async function handleCompleteLogin() {
         font-size: 15px;
         font-weight: 500;
         border-radius: 8px;
-        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        background: var(--el-color-primary);
         border: none;
 
         &:hover {
@@ -389,5 +395,15 @@ async function handleCompleteLogin() {
       }
     }
   }
+}
+
+@media (max-width: 700px) {
+  .login-container {
+    justify-content: center;
+    padding: 20px;
+    background-position: 70% center;
+  }
+
+  .login-box { padding: 28px 24px 20px; }
 }
 </style>

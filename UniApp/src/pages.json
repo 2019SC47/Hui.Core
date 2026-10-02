@@ -541,6 +541,12 @@
       "style": {
         "navigationBarTitleText": "注册"
       }
+    },
+    {
+      "path": "pages/login/qr-confirm",
+      "style": {
+        "navigationBarTitleText": "扫码登录"
+      }
     }
   ],
   "globalStyle": {

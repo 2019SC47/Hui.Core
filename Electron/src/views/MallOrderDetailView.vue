@@ -53,6 +53,76 @@ function formatTime(value: string | null): string {
   return value ? value.slice(0, 16).replace('T', ' ') : '—';
 }
 
+interface OrderTimelineNode {
+  key: string;
+  label: string;
+  time: string;
+  detail: string;
+  done: boolean;
+}
+
+/** 时间线节点仅由 Core 给出的真实时间戳与金额推导，缺失时间不补造 */
+const orderTimeline = computed<OrderTimelineNode[]>(() => {
+  const current = order.value;
+  if (!current) return [];
+
+  const isPreorder = current.preorderStatus >= 1;
+  const nodes: OrderTimelineNode[] = [
+    { key: 'created', label: '下单成功', time: formatTime(current.createdAt), detail: '', done: true },
+    {
+      key: 'pay',
+      label: isPreorder ? '支付定金' : '支付订单',
+      time: '',
+      detail: current.paidAmount > 0 ? `已支付 ${formatPrice(current.paidAmount)}` : '未支付',
+      done: current.paidAmount > 0,
+    },
+  ];
+
+  if (current.finalPayStartAt) {
+    nodes.push({
+      key: 'final-pay',
+      label: '尾款支付窗口',
+      time: `${formatTime(current.finalPayStartAt)} ~ ${formatTime(current.finalPayEndAt)}`,
+      detail: '',
+      done: current.orderStatus > MallOrderStatuses.PendingFinalPayment,
+    });
+  }
+
+  if (current.expireAt && current.orderStatus === MallOrderStatuses.PendingPayment) {
+    nodes.push({ key: 'expire', label: '付款截止', time: formatTime(current.expireAt), detail: '', done: false });
+  }
+
+  nodes.push({
+    key: 'shipped',
+    label: '商家发货',
+    time: current.shippedAt ? formatTime(current.shippedAt) : '',
+    detail: current.delivery ? `${current.delivery.company} · ${current.delivery.trackingNo}` : '',
+    done: Boolean(current.shippedAt),
+  });
+
+  if (current.orderStatus === MallOrderStatuses.Canceled) {
+    nodes.push({ key: 'canceled', label: '订单已取消', time: '', detail: '', done: true });
+  } else if (current.orderStatus === MallOrderStatuses.Refunded) {
+    nodes.push({
+      key: 'refunded',
+      label: '订单已退款',
+      time: '',
+      detail: `已退款 ${formatPrice(current.refundedAmount)}`,
+      done: true,
+    });
+  } else {
+    nodes.push({
+      key: 'completed',
+      label: '订单完成',
+      time: '',
+      detail: '',
+      done: current.orderStatus === MallOrderStatuses.Completed,
+    });
+  }
+
+  return nodes;
+});
+
 const canCancel = computed(() => order.value?.orderStatus === MallOrderStatuses.PendingPayment);
 const canComplete = computed(() => order.value?.orderStatus === MallOrderStatuses.Shipped);
 const canPay = computed(
@@ -189,6 +259,27 @@ onMounted(() => {
               确认收货
             </el-button>
           </div>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title">订单时间线</h3>
+          <ol class="timeline">
+            <li
+              v-for="(node, index) in orderTimeline"
+              :key="node.key"
+              class="timeline-node"
+              :class="{ done: node.done, last: index === orderTimeline.length - 1 }"
+            >
+              <span class="node-dot" />
+              <div class="node-main">
+                <p class="node-label">
+                  {{ node.label }}
+                  <span v-if="node.time" class="node-time">{{ node.time }}</span>
+                </p>
+                <p v-if="node.detail" class="node-detail">{{ node.detail }}</p>
+              </div>
+            </li>
+          </ol>
         </section>
 
         <section v-if="order.afterSaleStatus !== null" class="card">
@@ -504,5 +595,74 @@ onMounted(() => {
 
 .amount-list .discount {
   color: var(--el-color-success);
+}
+
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-node {
+  position: relative;
+  padding-left: 18px;
+  padding-bottom: 14px;
+}
+
+.timeline-node::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 12px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-line);
+}
+
+.timeline-node.last {
+  padding-bottom: 0;
+}
+
+.timeline-node.last::before {
+  display: none;
+}
+
+.node-dot {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-line);
+}
+
+.timeline-node.done .node-dot {
+  background: var(--el-color-primary);
+}
+
+.node-label {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-placeholder);
+}
+
+.timeline-node.done .node-label {
+  color: var(--text-primary);
+}
+
+.node-time {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.node-detail {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 </style>

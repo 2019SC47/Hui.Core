@@ -2,13 +2,17 @@ using Hui.Core.HttpApi;
 using Hui.Core.System.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QRCoder;
 
 namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
 [IgnoreAntiforgeryToken]
-public class AuthController(AuthService authService, LoginLogService loginLogService) : BaseApiController
+public class AuthController(
+    AuthService authService,
+    QrLoginService qrLoginService,
+    LoginLogService loginLogService) : BaseApiController
 {
     [AllowAnonymous]
     [HttpPost("login")]
@@ -93,6 +97,80 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
 
         await authService.RevokeAllRefreshTokensAsync(userId.Value);
         return Success();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("qr/create")]
+    public async Task<ActionResult<ApiResponse<QrCreateDto>>> CreateQrAsync()
+    {
+        var result = await qrLoginService.CreateAsync(
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString());
+
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(result.QrContent, QRCodeGenerator.ECCLevel.Q);
+        result.QrImageSvg = new SvgQRCode(data).GetGraphic(6, "#18191c", "#ffffff");
+
+        return Success(result);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("qr/state")]
+    public Task<ApiResponse<QrStateDto>> GetQrStateAsync([FromQuery] QrTokenInput input) =>
+        SuccessAsync(qrLoginService.GetStateAsync(input.Token));
+
+    [Authorize]
+    [HttpPost("qr/scan")]
+    public async Task<ActionResult<ApiResponse<object?>>> ScanQrAsync(QrTokenInput input)
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        await qrLoginService.ScanAsync(userId.Value, input.Token, HttpContext.Connection.RemoteIpAddress?.ToString());
+        return Success();
+    }
+
+    [Authorize]
+    [HttpPost("qr/confirm")]
+    public async Task<ActionResult<ApiResponse<object?>>> ConfirmQrAsync(QrTokenInput input)
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        await qrLoginService.ConfirmAsync(userId.Value, input.Token, HttpContext.Connection.RemoteIpAddress?.ToString());
+        return Success();
+    }
+
+    [Authorize]
+    [HttpPost("qr/cancel")]
+    public async Task<ActionResult<ApiResponse<object?>>> CancelQrAsync(QrTokenInput input)
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue)
+        {
+            return Unauthorized();
+        }
+
+        await qrLoginService.CancelAsync(userId.Value, input.Token);
+        return Success();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("qr/exchange")]
+    public async Task<ActionResult<ApiResponse<TokenDto>>> ExchangeQrAsync(QrTokenInput input)
+    {
+        var token = await qrLoginService.ExchangeAsync(
+            input.Token,
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.UserAgent.ToString());
+
+        return token == null ? Unauthorized() : Success(token);
     }
 
     private Guid? TryGetGuidClaim(string type)

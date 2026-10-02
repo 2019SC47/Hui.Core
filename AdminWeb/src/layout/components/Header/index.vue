@@ -27,39 +27,8 @@
         </el-icon>
       </div>
 
-      <!-- 当前业务系统：展开时实时刷新可进入平台 -->
-      <el-dropdown
-        trigger="hover"
-        @command="handleBusinessCommand"
-        @visible-change="handleBusinessDropdownVisible"
-      >
-        <div class="workspace-switch">
-          <span>{{ workspaceStore.current?.name || '未分配平台' }}</span>
-          <el-icon class="arrow-icon"><ArrowDown /></el-icon>
-        </div>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item v-if="businessLoading" disabled>正在加载...</el-dropdown-item>
-            <template v-else>
-              <el-dropdown-item
-                v-for="item in workspaceStore.businessSystems"
-                :key="item.code"
-                :command="item.code"
-                :disabled="item.code === workspaceStore.currentCode"
-              >
-                <el-icon><Check v-if="item.code === workspaceStore.currentCode" /></el-icon>
-                {{ item.name }}
-              </el-dropdown-item>
-              <el-dropdown-item v-if="!workspaceStore.businessSystems.length" disabled>
-                未分配平台
-              </el-dropdown-item>
-            </template>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
       <!-- 用户下拉 -->
-      <el-dropdown trigger="click" @command="handleCommand">
+      <el-dropdown ref="userDropdownRef" trigger="click" @command="handleCommand" @visible-change="handleUserDropdownVisible">
         <div class="user-profile">
           <el-avatar
             :size="32"
@@ -75,7 +44,33 @@
 
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="profile">
+            <li class="workspace-menu" role="none">
+              <button class="workspace-menu-trigger" type="button" aria-haspopup="menu" :title="`当前平台：${workspaceStore.current?.name || '未分配平台'}`">
+                <el-icon><Switch /></el-icon>
+                <span>切换平台</span>
+                <el-icon class="submenu-arrow"><ArrowLeft /></el-icon>
+              </button>
+              <div class="workspace-submenu" role="menu" aria-label="可切换平台">
+                <div class="workspace-submenu-title">当前：{{ workspaceStore.current?.name || '未分配平台' }}</div>
+                <div v-if="businessLoading" class="workspace-submenu-empty">正在加载...</div>
+                <template v-else>
+                  <button
+                    v-for="item in workspaceStore.businessSystems"
+                    :key="item.code"
+                    type="button"
+                    role="menuitem"
+                    class="workspace-option"
+                    :disabled="switchingBusiness || item.code === workspaceStore.currentCode"
+                    @click="handleSwitchBusiness(item.code)"
+                  >
+                    <el-icon><Check v-if="item.code === workspaceStore.currentCode" /></el-icon>
+                    <span>{{ item.name }}</span>
+                  </button>
+                  <div v-if="!workspaceStore.businessSystems.length" class="workspace-submenu-empty">未分配平台</div>
+                </template>
+              </div>
+            </li>
+            <el-dropdown-item divided command="profile">
               <el-icon><User /></el-icon>个人中心
             </el-dropdown-item>
             <el-dropdown-item command="password">
@@ -161,18 +156,21 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import type { DropdownInstance } from 'element-plus'
 import {
   Fold,
   Expand,
   FullScreen,
   ArrowDown,
+  ArrowLeft,
   User,
   Key,
   SwitchButton,
   Brush,
-  Check
+  Check,
+  Switch
 } from '@element-plus/icons-vue'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
@@ -193,9 +191,11 @@ const tabsStore = useTabsStore()
 
 const themeDrawerVisible = ref(false)
 const businessLoading = ref(false)
+const switchingBusiness = ref(false)
+const userDropdownRef = ref<DropdownInstance | null>(null)
 import defaultAvatar from '@/assets/default-avatar.svg'
 
-async function handleBusinessDropdownVisible(visible: boolean) {
+async function handleUserDropdownVisible(visible: boolean) {
   if (!visible || businessLoading.value) return
   businessLoading.value = true
   try {
@@ -208,29 +208,33 @@ async function handleBusinessDropdownVisible(visible: boolean) {
   }
 }
 
-async function handleBusinessCommand(code: string) {
-  await handleSwitchBusiness(code)
-}
-
 async function handleSwitchBusiness(code: string) {
-  if (code === workspaceStore.currentCode) return
+  if (businessLoading.value || switchingBusiness.value || code === workspaceStore.currentCode) return
+  if (!workspaceStore.businessSystems.some(item => item.code === code)) return
   const previousCode = workspaceStore.currentCode
+  switchingBusiness.value = true
   try {
     await permissionStore.setupRoutes(router, code)
     const targetSystem = workspaceStore.businessSystems.find(item => item.code === code)
     const home = permissionStore.getHomeRoute(targetSystem?.homeMenuCode || '')
     if (!home) throw new Error('当前业务系统没有可用页面')
     workspaceStore.setCurrent(code)
+    const navigationFailure = await router.replace({ ...router.resolve(home.path), force: true })
+    if (navigationFailure) throw navigationFailure
     tabsStore.resetWorkspace(code, home)
-    await router.replace({ ...router.resolve(home.path), force: true })
     tabsStore.addTab(router.currentRoute.value)
+    userDropdownRef.value?.handleClose()
     ElMessage.success(`已切换至 ${workspaceStore.current?.name || code}`)
   } catch (error) {
+    if (previousCode && workspaceStore.currentCode !== previousCode) workspaceStore.setCurrent(previousCode)
     if (permissionStore.businessSystemCode === code && previousCode) {
       await permissionStore.setupRoutes(router, previousCode)
     }
+    if (isNavigationFailure(error, NavigationFailureType.aborted)) return
     console.error('[Header] 切换业务系统失败', error)
     ElMessage.error('切换业务系统失败')
+  } finally {
+    switchingBusiness.value = false
   }
 }
 
@@ -330,31 +334,6 @@ async function handleCommand(command: string) {
       }
     }
 
-    .workspace-switch {
-      min-width: 96px;
-      height: 36px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 0 10px;
-      border-radius: var(--pems-radius);
-      cursor: pointer;
-      color: var(--el-text-color-primary);
-      font-size: 13px;
-      font-weight: 500;
-      transition: background-color 0.2s;
-
-      &:hover {
-        background-color: var(--el-fill-color-light);
-      }
-
-      .arrow-icon {
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-      }
-    }
-
     .user-profile {
       display: flex;
       align-items: center;
@@ -390,6 +369,79 @@ async function handleCommand(command: string) {
       }
     }
   }
+}
+
+.workspace-menu {
+  position: relative;
+  list-style: none;
+}
+
+.workspace-menu-trigger,
+.workspace-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-menu-trigger:hover,
+.workspace-menu:focus-within > .workspace-menu-trigger,
+.workspace-option:not(:disabled):hover,
+.workspace-option:not(:disabled):focus-visible {
+  background: var(--el-dropdown-menuItem-hover-fill);
+  color: var(--el-color-primary);
+}
+
+.workspace-menu-trigger .submenu-arrow {
+  margin-left: auto;
+}
+
+.workspace-submenu {
+  display: none;
+  position: absolute;
+  top: -6px;
+  right: 100%;
+  z-index: 2;
+  min-width: 176px;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+  padding: 6px 0;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.workspace-menu:hover .workspace-submenu,
+.workspace-menu:focus-within .workspace-submenu {
+  display: block;
+}
+
+.workspace-submenu-title,
+.workspace-submenu-empty {
+  padding: 7px 16px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.workspace-option {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.workspace-option:disabled {
+  color: var(--el-text-color-placeholder);
+  cursor: default;
 }
 
 .theme-drawer-content {

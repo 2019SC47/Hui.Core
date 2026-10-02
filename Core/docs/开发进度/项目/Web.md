@@ -2,6 +2,83 @@
 
 定位：类 Bilibili 综合内容社区。当前重点：内容社区、个人空间、社交、Chat 对接。
 
+## 2026-10-02 OA工作台用车申请与企业证照借用全生命周期落地
+
+响应 Core OA 业务闭环与全单仓联动要求，完成 Web 端 OA 个人工作台另外两大工作流链路落地：
+
+1. **用车申请与调度全链路 (`/api/v1/oa/vehicle-requests` & `/api/v1/oa/vehicles`)**：
+   - **类型与 API 封装**：`getOaVehicles`、`getOaVehicleRequests`、`getOaVehicleRequest`、`saveOaVehicleRequest`、`submitOaVehicleRequest`、`cancelOaVehicleRequest`。
+   - **交互体验**：新增“发起用车”弹窗，支持选择意向车辆（或选择由调度中心统筹派车）、乘车人数（1~60人）、目的地、起止时间与用车事由。
+   - **申请卡片呈现**：展示单号、已派车辆号牌与车型（或显示“待调度派车”徽标）、目的地与人数、用车起止时间、用车事由。
+   - **并发与撤回控制**：送审提交带 `commandId + expectedRevision` 乐观锁幂等控制，支持草稿保存与审批中撤回。
+
+2. **企业证照借用申请全链路 (`/api/v1/oa/certificate-loans` & `/api/v1/oa/certificates`)**：
+   - **类型与 API 封装**：`getOaCertificates`、`getOaCertificateLoans`、`getOaCertificateLoan`、`saveOaCertificateLoan`、`submitOaCertificateLoan`、`cancelOaCertificateLoan`。
+   - **交互体验**：新增“借用证照”弹窗，自动拉取企业可用证照字典（编号与名称），选择预计归还日期。
+   - **执行状态跟踪**：卡片实时展示证照编号与名称、有效截止期、预计归还日期，以及证照借用执行状态（待出借 `PENDING` / 借用中 `BORROWED` / 已归还 `RETURNED`）。
+   - **审批与撤回**：支持保存草稿、带 `commandId + expectedRevision` 送审及撤回申请。
+
+3. **全量构建验证**：
+   - 执行 `npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 8.31s，0 错误 0 警告，所有页面与分包均打包成功。
+
+## 2026-10-02 全站聚合搜索扩展(商城/小游戏)与OA加班/资产借用申请全链路落地
+
+按照全单仓统一 API 标准与用户工作台体验升级要求，完成两项核心业务功能落地：
+
+1. **全站聚合搜索扩展 (`SearchView.vue`)**：
+   - 完整对齐 Core `SearchContentTypes`（`user`, `blog`, `forum`, `space`, `video`, `podcast`, `game`, `mall`）：
+     - 搜索顶部分类栏扩充 `周边商城 (mall)` 与 `小游戏 (game)` 分类 Tab。
+     - 为搜索结果卡片补齐专属商城徽标（`badge-mall`）与游戏徽标（`badge-game`）。
+     - 搜索结果点击直达实现精准穿透：周边商城直达 `/mall/product/${item.id}`，小游戏直达 `/game/${item.id}`，消除盲区。
+
+2. **OA 个人工作台业务链路扩充 (`WorkbenchView.vue`, `oa.ts`)**：
+   - **加班申请全链路 (`/api/v1/oa/overtimes`)**：
+     - 类型与 API 封装：`getOaOvertimes`、`saveOaOvertime`、`submitOaOvertime`、`cancelOaOvertime`。
+     - 申请卡片呈现：展示单号、审批状态标签、补偿结算标签（调休假 `TIME_OFF` / 计发加班费 `PAYMENT`）、加班起止时间、换算时长（小时/分钟）与加班事由。
+     - 发起与操作：支持选择调休假/计薪加班费、时长时间校验、草稿保存、带 `commandId + expectedRevision` 幂等安全送审与撤回申请。
+   - **资产借用申请全链路 (`/api/v1/oa/asset-loans` & `/api/v1/oa/assets`)**：
+     - 类型与 API 封装：`getOaAssetOptions`、`getOaAssetLoans`、`saveOaAssetLoan`、`submitOaAssetLoan`、`cancelOaAssetLoan`。
+     - 申请卡片呈现：展示单号、审批流状态、资产借用执行状态（待发放 `PENDING` / 使用中 `BORROWED` / 已归还 `RETURNED`）、资产编号、名称与规格、预计归还日期与借用用途。
+     - 发起与操作：动态拉取可用资产下拉列表、选择预计归还日期、草稿保存、带 `commandId + expectedRevision` 乐观锁送审与撤回申请。
+
+3. **全量构建验证**：
+   - 执行 `npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 8.68s，0 错误 0 警告，所有产物与分包正常生成。
+
+## 2026-10-02 全局常驻音频播放条、Chat增量同步踢人、工作台项目成员维护与商城地址管理闭环
+
+按照 `docs/开发路线-Web.md` 与用户端极致体验标准，完成四大核心能力闭环：
+
+1. **全局常驻音频播放条 (`GlobalAudioPlayer.vue` & `useAudioStore.ts`)**：
+   - 彻底解决过去离开播客详情页即中断播放的问题：
+     - 新建 Pinia `useAudioStore`：全局单例接管 `HTMLAudioElement`，精准管理单集元数据（标题、所属播客、封面）、播放/暂停状态、实时播放进度、总时长、音量及显隐。
+     - 开发 `GlobalAudioPlayer.vue`（底部居中微悬浮毛玻璃胶囊条）：高透雾面玻璃底质、旋转黑胶唱片质感封面、单集/专栏双行文本与直达专栏链接、中央悬浮渐变播放控制钮、高精度拖拽进度条与音量调节 Popover、关闭按钮。
+     - 挂载至根布局 `MainLayout.vue`，页面随意切换至博客、论坛、商城、动态、工作台时播客均在后台流畅持续播放。
+     - 重构 `PodcastDetailView.vue`：无缝将播放请求委派至全局 Store，单集列表按全局状态响应高亮与播放/暂停图标。
+
+2. **Chat 增量同步与群主踢人交互 (`ChatView.vue`)**：
+   - **序号增量同步**：引入 Core `/api/v1/chat/sessions/{id}/messages/sync`，自动获取会话中最大消息序号 `sequence`。在 SignalR 重连触发 `onReconnected` 或浏览器窗口切回 `visibilitychange` 时，自动发起增量拉取，无感补齐掉线/息屏期间错过的新消息并更新会话列表未读数。
+   - **群主成员治理**：基于群主权限 `canManageMembers`，在群聊顶部成员栏中为非自己的成员提供轻量化移出按钮（`✕`），二次确认后调用 Core `DELETE /api/v1/chat/sessions/{id}/members/{userId}`，即时更新在线成员列表与群总人数。
+
+3. **工作台协同深化：项目成员维护与父子任务树 (`WorkbenchView.vue`)**：
+   - **项目成员双轨维护**：项目抽屉新增 `任务清单` 与 `项目成员` 双标签切换；项目成员面板展示责任人 (Owner) 与成员清单，支持项目 Owner 通过 Guid 用户 ID 添加新成员、移除普通成员，调用 Core `PUT /api/v1/oa/projects/{id}/members` 带 `expectedRevision` 乐观锁防冲突提交。
+   - **父子任务树与指派**：任务清单中识别 `parentId`，以 `↳ 子任务 · 属于「父级任务」` 缩进徽标层级呈现；根任务卡片提供 `+ 子任务` 快捷入口；新建任务弹窗支持从已有主任务中选择父级任务，并支持从当前项目成员列表中直选指派负责人（`assigneeUserId`）。
+
+4. **商城收货地址管理全链路闭环 (`MallCartView.vue`)**：
+   - 将原单向地址新增升级为完整 CRUD 体验：
+     - 在订单预览结算弹窗中，收货地址卡片展示当前选中态、默认标签与收货明细。
+     - 每张地址卡片提供“设为默认”、“编辑”与“删除”操作，直接调用 Core `saveAddress` 与 `deleteAddress`。
+     - 弹窗动态兼容“新增”与“编辑”模式，支持修改收货人、电话、省市区县、门牌号及是否默认属性，保存后自动刷新选中地址。
+
+5. **全量构建验证**：
+   - 执行 `npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 9.30s，0 错误 0 警告，生产分包输出正常。
+
+## 2026-10-02 独立登录页接入扫码登录
+
+- 原"完善 web 门户扫一扫登录二维码"此前只覆盖顶栏弹窗 `LoginDialog`；独立登录页 `/login` 补齐扫码入口。
+- `LoginView.vue` 经典卡片品牌区右上角新增"扫码登录 / 账号登录"切换，扫码态渲染既有组件 `QrLoginPanel`（`active` 控制建码与轮询），登录成功复用同一 `handleSuccess` 跳转；双栏模式 `DoubleSliderLogin` 保持不动。
+- 复用现成组件与 `/api/v1/auth/qr/*` 接口，未新增协议。`vue-tsc --noEmit` 与 `vite build` 均 exit 0。
+- 备注：`LoginView.vue` 由 WebAgent 维护，本次为追加式改动，未调整原有布局、配色与背景逻辑。
+
 ## 2026-10-02 Chat深度收口、OA工作台(知识/校园/项目/公文)与全新高透登录UI落地
 
 按照 `docs/开发路线-Web.md`（W3~W5）及用户参考图视觉标准，推进 Web 端核心体验与工作台全面闭环：

@@ -203,3 +203,159 @@ export interface OaExpenseDto {
   canceledAt: string | null;
   items: OaExpenseItemDto[];
 }
+
+export interface SaveOaOvertimeInput {
+  id?: string;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  settlementType: string; // TIME_OFF / PAYMENT
+  reason: string;
+  expectedRevision?: number;
+}
+
+export interface SubmitOaOvertimeInput {
+  commandId: string;
+  expectedRevision: number;
+}
+
+export interface OaOvertimeDto {
+  id: string;
+  requestNo: string;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  settlementType: string; // TIME_OFF / PAYMENT
+  reason: string;
+  status: number; // 0: 草稿, 1: 审批中, 2: 已通过, 3: 已驳回, 4: 已撤销
+  workflowInstanceId: string | null;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  canceledAt: string | null;
+  revision: number;
+  createdAt: string;
+}
+
+export interface OaAssetOptionDto {
+  id: string;
+  assetNo: string;
+  name: string;
+  specification: string | null;
+}
+
+export interface SaveOaAssetLoanInput {
+  id?: string;
+  assetId: string;
+  purpose: string;
+  expectedReturnAt: string;
+  expectedRevision?: number;
+}
+
+export interface SubmitOaAssetLoanInput {
+  commandId: string;
+  expectedRevision: number;
+}
+
+export interface OaAssetLoanDto {
+  id: string;
+  requestNo: string;
+  assetId: string;
+  assetNo: string;
+  assetName: string;
+  specification: string | null;
+  purpose: string;
+  expectedReturnAt: string;
+  status: number; // 0: 草稿, 1: 审批中, 2: 已通过, 3: 已驳回, 4: 已撤销
+  executionStatus: string; // PENDING / BORROWED / RETURNED
+  workflowInstanceId: string | null;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  canceledAt: string | null;
+  borrowedAt: string | null;
+  returnedAt: string | null;
+  revision: number;
+  createdAt: string;
+}
+
+export interface OaVehicleOptionDto {
+  id: string;
+  plateNo: string;
+  name: string;
+  capacity: number;
+}
+
+export interface SaveOaVehicleRequestInput {
+  id?: string;
+  vehicleId?: string | null;
+  startAt: string;
+  endAt: string;
+  destination: string;
+  passengerCount: number;
+  purpose: string;
+  expectedRevision?: number;
+}
+
+export interface SubmitOaVehicleRequestInput {
+  commandId: string;
+  expectedRevision: number;
+}
+
+export interface OaVehicleRequestDto {
+  id: string;
+  requestNo: string;
+  vehicleId?: string | null;
+  vehiclePlateNo?: string | null;
+  vehicleName?: string | null;
+  startAt: string;
+  endAt: string;
+  destination: string;
+  passengerCount: number;
+  purpose: string;
+  bookingId?: string | null;
+  status: number; // 0: 草稿, 1: 审批中, 2: 已通过, 3: 已驳回, 4: 已撤销
+  workflowInstanceId?: string | null;
+  submittedAt?: string | null;
+  approvedAt?: string | null;
+  canceledAt?: string | null;
+  revision: number;
+  createdAt: string;
+}
+
+export interface OaCertificateOptionDto {
+  id: string;
+  code: string;
+  name: string;
+  expiresOn?: string | null;
+}
+
+export interface SaveOaCertificateLoanInput {
+  id?: string;
+  certificateId: string;
+  expectedReturnAt: string;
+  expectedRevision?: number;
+}
+
+export interface SubmitOaCertificateLoanInput {
+  commandId: string;
+  expectedRevision: number;
+}
+
+export interface OaCertificateLoanDto {
+  id: string;
+  requestNo: string;
+  certificateId: string;
+  certificateCode: string;
+  certificateName: string;
+  expiresOn?: string | null;
+  expectedReturnAt: string;
+  status: number; // 0: 草稿, 1: 审批中, 2: 已通过, 3: 已驳回, 4: 已撤销
+  executionStatus: string; // PENDING / BORROWED / RETURNED
+  workflowInstanceId?: string | null;
+  submittedAt?: string | null;
+  approvedAt?: string | null;
+  canceledAt?: string | null;
+  borrowedAt?: string | null;
+  returnedAt?: string | null;
+  revision: number;
+  createdAt: string;
+}

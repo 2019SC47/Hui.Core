@@ -26,6 +26,7 @@ import {
   togglePodcastSubscribe,
 } from '@/api/modules/podcast';
 import { uploadFile } from '@/api/modules/storage';
+import { useAudioStore } from '@/stores/audio';
 import { useAuthStore } from '@/stores/auth';
 import { formatCount, formatDuration } from '@/utils/format';
 import type { PodcastDetailDto, PodcastEpisodeDto } from '@/types/podcast';
@@ -33,16 +34,15 @@ import type { PodcastDetailDto, PodcastEpisodeDto } from '@/types/podcast';
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const audioStore = useAudioStore();
 
 const podcast = ref<PodcastDetailDto | null>(null);
 const episodes = ref<PodcastEpisodeDto[]>([]);
 const loading = ref(true);
 const error = ref(false);
 const coverFailed = ref(false);
-const currentPlaying = ref<string | null>(null);
-const currentPlayingTitle = ref('');
-const currentPlayingEpisodeId = ref<string | null>(null);
-const audioRef = ref<HTMLAudioElement | null>(null);
+
+const currentPlayingEpisodeId = computed(() => audioStore.currentEpisode?.id || null);
 
 const isAuthor = computed(() => {
   return Boolean(auth.userId && podcast.value && podcast.value.authorId === auth.userId);
@@ -117,12 +117,12 @@ function play(episode: PodcastEpisodeDto) {
     ElMessage.info(`单集「${episode.title}」暂未配置音频文件`);
     return;
   }
-  void addPodcastEpisodePlay(episode.id);
   episode.playCount++;
-  currentPlayingEpisodeId.value = episode.id;
-  currentPlaying.value = episode.audioUrl;
-  currentPlayingTitle.value = episode.title;
-  ElMessage.success(`正在播放「${episode.title}」`);
+  void audioStore.playEpisode(episode, {
+    id: podcast.value?.id,
+    title: podcast.value?.title,
+    cover: podcast.value?.cover || undefined,
+  });
 }
 
 function goEditPodcast() {
@@ -208,29 +208,13 @@ async function handleDeleteEpisode(episode: PodcastEpisodeDto) {
     await deletePodcastEpisode(podcast.value.id, episode.id);
     ElMessage.success('单集已删除');
     if (currentPlayingEpisodeId.value === episode.id) {
-      if (audioRef.value) {
-        audioRef.value.pause();
-        audioRef.value.src = '';
-      }
-      currentPlaying.value = null;
-      currentPlayingTitle.value = '';
-      currentPlayingEpisodeId.value = null;
+      audioStore.close();
     }
     await loadEpisodes();
   } catch {
     // cancelled
   }
 }
-
-onBeforeUnmount(() => {
-  if (audioRef.value) {
-    audioRef.value.pause();
-    audioRef.value.src = '';
-  }
-  currentPlaying.value = null;
-  currentPlayingTitle.value = '';
-  currentPlayingEpisodeId.value = null;
-});
 
 watch(() => route.params.id, () => void loadData());
 onMounted(() => void loadData());
@@ -307,10 +291,9 @@ onMounted(() => void loadData());
         </div>
       </section>
 
-      <!-- 播放控制条 -->
-      <section v-if="currentPlaying" class="player-bar">
-        <div class="player-title">正在播放：{{ currentPlayingTitle }}</div>
-        <audio ref="audioRef" :src="currentPlaying" controls autoplay class="audio-player" />
+      <!-- 正在播放提示 -->
+      <section v-if="audioStore.visible && audioStore.currentEpisode && audioStore.podcastId === podcast.id" class="player-bar">
+        <div class="player-title">当前正在播放：{{ audioStore.currentEpisode.title }}</div>
       </section>
 
       <!-- 单集列表 -->
@@ -349,13 +332,13 @@ onMounted(() => void loadData());
               <button
                 type="button"
                 class="play-btn"
-                :class="{ 'is-playing': currentPlayingEpisodeId === episode.id }"
+                :class="{ 'is-playing': currentPlayingEpisodeId === episode.id && audioStore.isPlaying }"
                 @click="play(episode)"
               >
                 <el-icon :size="14">
-                  <component :is="currentPlayingEpisodeId === episode.id ? VideoPause : VideoPlay" />
+                  <component :is="(currentPlayingEpisodeId === episode.id && audioStore.isPlaying) ? VideoPause : VideoPlay" />
                 </el-icon>
-                <span>{{ currentPlayingEpisodeId === episode.id ? '播放中' : '播放' }}</span>
+                <span>{{ (currentPlayingEpisodeId === episode.id && audioStore.isPlaying) ? '播放中' : '播放' }}</span>
               </button>
               <button
                 v-if="isAuthor"

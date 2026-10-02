@@ -6,8 +6,7 @@ namespace Hui.Core.OA;
 
 public sealed class OaRequestWorkflowBridge(
     IWorkflowService workflowService,
-    IWorkflowRuntime workflowRuntime,
-    OaRequestWorkflowV2Binding binding) : ITransientDependency
+    IWorkflowRuntime workflowRuntime) : ITransientDependency
 {
     public async Task<Guid> StartAsync(
         string bizType,
@@ -16,14 +15,6 @@ public sealed class OaRequestWorkflowBridge(
         Guid? organizationId = null,
         Guid? commandId = null)
     {
-        var context = new WorkflowBusinessContext
-        {
-            BizType = bizType,
-            BizId = bizId.ToString(),
-            UserId = userId,
-            OrganizationId = organizationId
-        };
-        if (binding.CanHandle(bizType)) await binding.ValidateBeforeStartAsync(context);
         var result = await workflowRuntime.StartBusinessAsync(new StartWorkflowBusinessInput
         {
             BizType = bizType,

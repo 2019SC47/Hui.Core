@@ -125,9 +125,13 @@ Ext.define('Hui.view.main.Main', {
         }, {
             xtype: 'button',
             iconCls: 'x-fa fa-cog',
+            cls: 'hui-context-button',
             ui: 'default-toolbar',
+            width: 44,
+            height: 30,
             margin: '0 12 0 0',
             tooltip: '平台与组织',
+            ariaLabel: '切换平台与组织',
             menu: [{
                 text: '切换平台',
                 menu: { items: [] },

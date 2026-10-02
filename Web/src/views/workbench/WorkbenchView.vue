@@ -27,29 +27,48 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import {
+  cancelOaAssetLoan,
+  cancelOaCertificateLoan,
   cancelOaExpense,
   cancelOaLeave,
   cancelOaMeeting,
+  cancelOaOvertime,
   cancelOaTrip,
+  cancelOaVehicleRequest,
   completeOaMeeting,
   deleteOaSchedule,
+  getOaAssetLoans,
+  getOaAssetOptions,
+  getOaCertificateLoans,
+  getOaCertificates,
   getOaDashboard,
   getOaExpenses,
   getOaLeaves,
   getOaMeetingRooms,
   getOaMeetings,
   getOaNotice,
+  getOaOvertimes,
   getOaSchedules,
   getOaTrips,
+  getOaVehicleRequests,
+  getOaVehicles,
   markOaNoticeRead,
+  saveOaAssetLoan,
+  saveOaCertificateLoan,
   saveOaExpense,
   saveOaLeave,
   saveOaMeeting,
+  saveOaOvertime,
   saveOaSchedule,
   saveOaTrip,
+  saveOaVehicleRequest,
+  submitOaAssetLoan,
+  submitOaCertificateLoan,
   submitOaExpense,
   submitOaLeave,
+  submitOaOvertime,
   submitOaTrip,
+  submitOaVehicleRequest,
 } from '@/api/modules/oa';
 import * as knowledgeApi from '@/api/modules/knowledge';
 import * as schoolApi from '@/api/modules/school';
@@ -57,6 +76,10 @@ import * as collabApi from '@/api/modules/collaboration';
 import * as circApi from '@/api/modules/circulation';
 import { useAuthStore } from '@/stores/auth';
 import type {
+  OaAssetLoanDto,
+  OaAssetOptionDto,
+  OaCertificateLoanDto,
+  OaCertificateOptionDto,
   OaDashboardDto,
   OaExpenseDto,
   OaLeaveDto,
@@ -64,8 +87,11 @@ import type {
   OaMeetingRoomDto,
   OaNoticeDetailDto,
   OaNoticeDto,
+  OaOvertimeDto,
   OaScheduleDto,
   OaTripDto,
+  OaVehicleOptionDto,
+  OaVehicleRequestDto,
 } from '@/types/oa';
 import type { OaKnowledgeDocumentDto, OaKnowledgeVersionDto } from '@/types/knowledge';
 import type {
@@ -117,10 +143,14 @@ const meetingForm = reactive({
 });
 
 // 审批
-const requestType = ref<'leave' | 'trip' | 'expense'>('leave');
+const requestType = ref<'leave' | 'overtime' | 'trip' | 'expense' | 'asset' | 'vehicle' | 'certificate'>('leave');
 const leaves = ref<OaLeaveDto[]>([]);
+const overtimes = ref<OaOvertimeDto[]>([]);
 const trips = ref<OaTripDto[]>([]);
 const expenses = ref<OaExpenseDto[]>([]);
+const assetLoans = ref<OaAssetLoanDto[]>([]);
+const vehicles = ref<OaVehicleRequestDto[]>([]);
+const certificates = ref<OaCertificateLoanDto[]>([]);
 const requestsLoading = ref(false);
 
 const leaveModalVisible = ref(false);
@@ -130,6 +160,16 @@ const leaveForm = reactive({
   startAt: '',
   endAt: '',
   durationHours: 8,
+  reason: '',
+});
+
+const overtimeModalVisible = ref(false);
+const overtimeSaving = ref(false);
+const overtimeForm = reactive({
+  durationMinutes: 120,
+  settlementType: 'TIME_OFF' as 'TIME_OFF' | 'PAYMENT',
+  startAt: '',
+  endAt: '',
   reason: '',
 });
 
@@ -151,6 +191,38 @@ const expenseForm = reactive({
   reason: '',
 });
 
+const assetLoanModalVisible = ref(false);
+const assetLoanSaving = ref(false);
+const assetOptionsLoading = ref(false);
+const assetOptions = ref<OaAssetOptionDto[]>([]);
+const assetLoanForm = reactive({
+  assetId: '',
+  purpose: '',
+  expectedReturnAt: '',
+});
+
+const vehicleModalVisible = ref(false);
+const vehicleSaving = ref(false);
+const vehicleOptionsLoading = ref(false);
+const vehicleOptions = ref<OaVehicleOptionDto[]>([]);
+const vehicleForm = reactive({
+  vehicleId: '',
+  startAt: '',
+  endAt: '',
+  destination: '',
+  passengerCount: 1,
+  purpose: '',
+});
+
+const certificateModalVisible = ref(false);
+const certificateSaving = ref(false);
+const certificateOptionsLoading = ref(false);
+const certificateOptions = ref<OaCertificateOptionDto[]>([]);
+const certificateForm = reactive({
+  certificateId: '',
+  expectedReturnAt: '',
+});
+
 // 公告弹窗
 const noticeModalVisible = ref(false);
 const currentNotice = ref<OaNoticeDetailDto | null>(null);
@@ -161,6 +233,23 @@ const REQUEST_STATUS_MAP: Record<number, { label: string; type: string }> = {
   2: { label: '已通过', type: 'success' },
   3: { label: '已驳回', type: 'danger' },
   4: { label: '已撤销', type: 'info' },
+};
+
+const SETTLEMENT_TYPE_MAP: Record<string, { label: string; type: string }> = {
+  TIME_OFF: { label: '调休假', type: 'primary' },
+  PAYMENT: { label: '加班费', type: 'success' },
+};
+
+const ASSET_LOAN_STATUS_MAP: Record<string, { label: string; type: string }> = {
+  PENDING: { label: '待发放', type: 'info' },
+  BORROWED: { label: '使用中', type: 'warning' },
+  RETURNED: { label: '已归还', type: 'success' },
+};
+
+const CERT_LOAN_STATUS_MAP: Record<string, { label: string; type: string }> = {
+  PENDING: { label: '待出借', type: 'info' },
+  BORROWED: { label: '借用中', type: 'warning' },
+  RETURNED: { label: '已归还', type: 'success' },
 };
 
 const MEETING_STATUS_MAP: Record<number, { label: string; type: string }> = {
@@ -232,17 +321,33 @@ async function loadRequestsData() {
     if (requestType.value === 'leave') {
       const res = await getOaLeaves({ pageIndex: 1, pageSize: 50 });
       leaves.value = res.items || [];
+    } else if (requestType.value === 'overtime') {
+      const res = await getOaOvertimes({ pageIndex: 1, pageSize: 50 });
+      overtimes.value = res.items || [];
     } else if (requestType.value === 'trip') {
       const res = await getOaTrips({ pageIndex: 1, pageSize: 50 });
       trips.value = res.items || [];
-    } else {
+    } else if (requestType.value === 'expense') {
       const res = await getOaExpenses({ pageIndex: 1, pageSize: 50 });
       expenses.value = res.items || [];
+    } else if (requestType.value === 'asset') {
+      const res = await getOaAssetLoans({ pageIndex: 1, pageSize: 50 });
+      assetLoans.value = res.items || [];
+    } else if (requestType.value === 'vehicle') {
+      const res = await getOaVehicleRequests({ pageIndex: 1, pageSize: 50 });
+      vehicles.value = res.items || [];
+    } else if (requestType.value === 'certificate') {
+      const res = await getOaCertificateLoans({ pageIndex: 1, pageSize: 50 });
+      certificates.value = res.items || [];
     }
   } catch {
     leaves.value = [];
+    overtimes.value = [];
     trips.value = [];
     expenses.value = [];
+    assetLoans.value = [];
+    vehicles.value = [];
+    certificates.value = [];
   } finally {
     requestsLoading.value = false;
   }
@@ -556,6 +661,300 @@ async function handleCancelExpense(item: OaExpenseDto) {
   }
 }
 
+// 加班操作
+function openAddOvertime() {
+  const now = new Date();
+  const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  overtimeForm.durationMinutes = 120;
+  overtimeForm.settlementType = 'TIME_OFF';
+  overtimeForm.startAt = now.toISOString().slice(0, 16);
+  overtimeForm.endAt = later.toISOString().slice(0, 16);
+  overtimeForm.reason = '';
+  overtimeModalVisible.value = true;
+}
+
+async function handleSaveOvertime() {
+  if (!overtimeForm.reason.trim()) {
+    ElMessage.warning('请输入加班事由');
+    return;
+  }
+  if (overtimeForm.durationMinutes <= 0) {
+    ElMessage.warning('加班时长必须大于0分钟');
+    return;
+  }
+  overtimeSaving.value = true;
+  try {
+    await saveOaOvertime({
+      durationMinutes: Number(overtimeForm.durationMinutes),
+      settlementType: overtimeForm.settlementType,
+      startAt: new Date(overtimeForm.startAt).toISOString(),
+      endAt: new Date(overtimeForm.endAt).toISOString(),
+      reason: overtimeForm.reason.trim(),
+    });
+    ElMessage.success('加班申请已保存为草稿');
+    overtimeModalVisible.value = false;
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '保存加班申请失败');
+  } finally {
+    overtimeSaving.value = false;
+  }
+}
+
+async function handleSubmitOvertime(item: OaOvertimeDto) {
+  try {
+    const commandId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    await submitOaOvertime(item.id, {
+      commandId,
+      expectedRevision: item.revision,
+    });
+    ElMessage.success('加班申请已送审');
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '送审失败');
+  }
+}
+
+async function handleCancelOvertime(item: OaOvertimeDto) {
+  try {
+    await ElMessageBox.confirm('确定要撤回此加班申请吗？', '撤回申请', { type: 'warning' });
+    await cancelOaOvertime(item.id);
+    ElMessage.success('加班申请已撤回');
+    await loadRequestsData();
+  } catch {
+    // Cancelled
+  }
+}
+
+// 资产借用操作
+async function openAddAssetLoan() {
+  const now = new Date();
+  const returnDate = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  assetLoanForm.assetId = '';
+  assetLoanForm.purpose = '';
+  assetLoanForm.expectedReturnAt = returnDate.toISOString().slice(0, 10);
+  assetLoanModalVisible.value = true;
+  assetOptionsLoading.value = true;
+  try {
+    const list = await getOaAssetOptions();
+    assetOptions.value = list || [];
+    if (assetOptions.value.length > 0) {
+      assetLoanForm.assetId = assetOptions.value[0].id;
+    }
+  } catch {
+    ElMessage.error('加载可借用资产列表失败');
+  } finally {
+    assetOptionsLoading.value = false;
+  }
+}
+
+async function handleSaveAssetLoan() {
+  if (!assetLoanForm.assetId) {
+    ElMessage.warning('请选择需要借用的固定资产');
+    return;
+  }
+  if (!assetLoanForm.purpose.trim()) {
+    ElMessage.warning('请输入资产借用事由');
+    return;
+  }
+  if (!assetLoanForm.expectedReturnAt) {
+    ElMessage.warning('请选择预计归还日期');
+    return;
+  }
+  assetLoanSaving.value = true;
+  try {
+    await saveOaAssetLoan({
+      assetId: assetLoanForm.assetId,
+      purpose: assetLoanForm.purpose.trim(),
+      expectedReturnAt: new Date(assetLoanForm.expectedReturnAt).toISOString(),
+    });
+    ElMessage.success('资产借用申请已保存为草稿');
+    assetLoanModalVisible.value = false;
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '保存资产借用申请失败');
+  } finally {
+    assetLoanSaving.value = false;
+  }
+}
+
+async function handleSubmitAssetLoan(item: OaAssetLoanDto) {
+  try {
+    const commandId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    await submitOaAssetLoan(item.id, {
+      commandId,
+      expectedRevision: item.revision,
+    });
+    ElMessage.success('资产借用申请已送审');
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '送审失败');
+  }
+}
+
+async function handleCancelAssetLoan(item: OaAssetLoanDto) {
+  try {
+    await ElMessageBox.confirm('确定要撤回此资产借用申请吗？', '撤回申请', { type: 'warning' });
+    await cancelOaAssetLoan(item.id);
+    ElMessage.success('资产借用申请已撤回');
+    await loadRequestsData();
+  } catch {
+    // Cancelled
+  }
+}
+
+// 用车操作
+async function openAddVehicle() {
+  const now = new Date();
+  const start = new Date(now.getTime() + 60 * 60 * 1000);
+  const end = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+  vehicleForm.vehicleId = '';
+  vehicleForm.destination = '';
+  vehicleForm.passengerCount = 1;
+  vehicleForm.purpose = '';
+  vehicleForm.startAt = start.toISOString().slice(0, 16);
+  vehicleForm.endAt = end.toISOString().slice(0, 16);
+  vehicleModalVisible.value = true;
+  vehicleOptionsLoading.value = true;
+  try {
+    const list = await getOaVehicles();
+    vehicleOptions.value = list || [];
+  } catch {
+    ElMessage.error('加载可用车辆列表失败');
+  } finally {
+    vehicleOptionsLoading.value = false;
+  }
+}
+
+async function handleSaveVehicle() {
+  if (!vehicleForm.destination.trim()) {
+    ElMessage.warning('请输入目的地');
+    return;
+  }
+  if (!vehicleForm.purpose.trim()) {
+    ElMessage.warning('请输入用车事由');
+    return;
+  }
+  if (!vehicleForm.startAt || !vehicleForm.endAt) {
+    ElMessage.warning('请选择用车起止时间');
+    return;
+  }
+  vehicleSaving.value = true;
+  try {
+    await saveOaVehicleRequest({
+      vehicleId: vehicleForm.vehicleId || null,
+      destination: vehicleForm.destination.trim(),
+      passengerCount: Number(vehicleForm.passengerCount) || 1,
+      purpose: vehicleForm.purpose.trim(),
+      startAt: new Date(vehicleForm.startAt).toISOString(),
+      endAt: new Date(vehicleForm.endAt).toISOString(),
+    });
+    ElMessage.success('用车申请已保存为草稿');
+    vehicleModalVisible.value = false;
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '保存用车申请失败');
+  } finally {
+    vehicleSaving.value = false;
+  }
+}
+
+async function handleSubmitVehicle(item: OaVehicleRequestDto) {
+  try {
+    const commandId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    await submitOaVehicleRequest(item.id, {
+      commandId,
+      expectedRevision: item.revision,
+    });
+    ElMessage.success('用车申请已送审');
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '送审失败');
+  }
+}
+
+async function handleCancelVehicle(item: OaVehicleRequestDto) {
+  try {
+    await ElMessageBox.confirm('确定要撤回此用车申请吗？', '撤回申请', { type: 'warning' });
+    await cancelOaVehicleRequest(item.id);
+    ElMessage.success('用车申请已撤回');
+    await loadRequestsData();
+  } catch {
+    // Cancelled
+  }
+}
+
+// 证照借用操作
+async function openAddCertificate() {
+  const now = new Date();
+  const returnDate = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  certificateForm.certificateId = '';
+  certificateForm.expectedReturnAt = returnDate.toISOString().slice(0, 10);
+  certificateModalVisible.value = true;
+  certificateOptionsLoading.value = true;
+  try {
+    const list = await getOaCertificates();
+    certificateOptions.value = list || [];
+    if (certificateOptions.value.length > 0) {
+      certificateForm.certificateId = certificateOptions.value[0].id;
+    }
+  } catch {
+    ElMessage.error('加载可借用证照列表失败');
+  } finally {
+    certificateOptionsLoading.value = false;
+  }
+}
+
+async function handleSaveCertificate() {
+  if (!certificateForm.certificateId) {
+    ElMessage.warning('请选择需要借用的证照');
+    return;
+  }
+  if (!certificateForm.expectedReturnAt) {
+    ElMessage.warning('请选择预计归还日期');
+    return;
+  }
+  certificateSaving.value = true;
+  try {
+    await saveOaCertificateLoan({
+      certificateId: certificateForm.certificateId,
+      expectedReturnAt: new Date(certificateForm.expectedReturnAt).toISOString(),
+    });
+    ElMessage.success('证照借用申请已保存为草稿');
+    certificateModalVisible.value = false;
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '保存证照借用申请失败');
+  } finally {
+    certificateSaving.value = false;
+  }
+}
+
+async function handleSubmitCertificate(item: OaCertificateLoanDto) {
+  try {
+    const commandId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+    await submitOaCertificateLoan(item.id, {
+      commandId,
+      expectedRevision: item.revision,
+    });
+    ElMessage.success('证照借用申请已送审');
+    await loadRequestsData();
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '送审失败');
+  }
+}
+
+async function handleCancelCertificate(item: OaCertificateLoanDto) {
+  try {
+    await ElMessageBox.confirm('确定要撤回此证照借用申请吗？', '撤回申请', { type: 'warning' });
+    await cancelOaCertificateLoan(item.id);
+    ElMessage.success('证照借用申请已撤回');
+    await loadRequestsData();
+  } catch {
+    // Cancelled
+  }
+}
+
 function formatTime(iso: string): string {
   return iso ? iso.replace('T', ' ').slice(0, 16) : '';
 }
@@ -732,8 +1131,17 @@ const projectKeyword = ref('');
 const projectStatus = ref('');
 const currentProject = ref<OaProjectDto | null>(null);
 const projectTasksDrawerVisible = ref(false);
+const projectDrawerTab = ref<'tasks' | 'members'>('tasks');
+const memberSaving = ref(false);
 const projectTasks = ref<OaTaskDto[]>([]);
 const tasksLoading = ref(false);
+
+const isProjectOwner = computed(() => {
+  return Boolean(currentProject.value && auth.userId && currentProject.value.ownerUserId === auth.userId);
+});
+
+const taskMap = computed(() => new Map(projectTasks.value.map((t) => [t.id, t])));
+const rootTasks = computed(() => projectTasks.value.filter((t) => !t.parentId));
 
 const createProjectModalVisible = ref(false);
 const projectSaving = ref(false);
@@ -747,8 +1155,10 @@ const createProjectForm = reactive({
 const createTaskModalVisible = ref(false);
 const taskSaving = ref(false);
 const createTaskForm = reactive({
+  parentId: '' as string | undefined,
   title: '',
   description: '',
+  assigneeUserId: '' as string | undefined,
   dueAt: '',
 });
 
@@ -771,6 +1181,7 @@ async function loadProjectsData() {
 
 async function openProjectTasks(proj: OaProjectDto) {
   currentProject.value = proj;
+  projectDrawerTab.value = 'tasks';
   projectTasksDrawerVisible.value = true;
   await loadTasksData(proj.id);
 }
@@ -784,6 +1195,64 @@ async function loadTasksData(projectId: string) {
     projectTasks.value = [];
   } finally {
     tasksLoading.value = false;
+  }
+}
+
+async function handleAddProjectMember() {
+  if (!currentProject.value) return;
+  try {
+    const { value } = await ElMessageBox.prompt('成员用户 ID（Guid）', '添加项目成员', {
+      inputPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      inputErrorMessage: '请输入正确的用户 ID (Guid)',
+    });
+    const newUserId = value.trim();
+    if (currentProject.value.members.some((m) => m.userId.toLowerCase() === newUserId.toLowerCase())) {
+      ElMessage.warning('该用户已是项目成员');
+      return;
+    }
+    memberSaving.value = true;
+    const currentMemberIds = currentProject.value.members.map((m) => m.userId);
+    await collabApi.updateProjectMembers(currentProject.value.id, {
+      expectedRevision: currentProject.value.revision,
+      memberUserIds: [...currentMemberIds, newUserId],
+    });
+    ElMessage.success('成员添加成功');
+    const updated = await collabApi.getProject(currentProject.value.id);
+    currentProject.value = updated;
+    const idx = projects.value.findIndex((p) => p.id === updated.id);
+    if (idx !== -1) projects.value[idx] = updated;
+  } catch {
+    // cancelled or error
+  } finally {
+    memberSaving.value = false;
+  }
+}
+
+async function handleRemoveProjectMember(memberUserId: string) {
+  if (!currentProject.value) return;
+  try {
+    await ElMessageBox.confirm('确定将该成员从项目中移除吗？', '移除成员', {
+      type: 'warning',
+      confirmButtonText: '确定移除',
+      cancelButtonText: '取消',
+    });
+    memberSaving.value = true;
+    const remaining = currentProject.value.members
+      .filter((m) => m.userId !== memberUserId)
+      .map((m) => m.userId);
+    await collabApi.updateProjectMembers(currentProject.value.id, {
+      expectedRevision: currentProject.value.revision,
+      memberUserIds: remaining,
+    });
+    ElMessage.success('成员已移除');
+    const updated = await collabApi.getProject(currentProject.value.id);
+    currentProject.value = updated;
+    const idx = projects.value.findIndex((p) => p.id === updated.id);
+    if (idx !== -1) projects.value[idx] = updated;
+  } catch {
+    // cancelled
+  } finally {
+    memberSaving.value = false;
   }
 }
 
@@ -818,9 +1287,11 @@ async function handleSaveProject() {
   }
 }
 
-function openCreateTask() {
+function openCreateTask(parentId?: string) {
+  createTaskForm.parentId = parentId || '';
   createTaskForm.title = '';
   createTaskForm.description = '';
+  createTaskForm.assigneeUserId = '';
   createTaskForm.dueAt = '';
   createTaskModalVisible.value = true;
 }
@@ -833,9 +1304,11 @@ async function handleSaveTask() {
   taskSaving.value = true;
   try {
     await collabApi.createTask(currentProject.value.id, {
+      parentId: createTaskForm.parentId || undefined,
       title: createTaskForm.title.trim(),
       description: createTaskForm.description.trim() || undefined,
-      dueAt: createTaskForm.dueAt || undefined,
+      assigneeUserId: createTaskForm.assigneeUserId || undefined,
+      dueAt: createTaskForm.dueAt ? new Date(createTaskForm.dueAt).toISOString() : undefined,
     });
     ElMessage.success('任务创建成功');
     createTaskModalVisible.value = false;
@@ -1321,6 +1794,14 @@ onMounted(() => {
             <button
               type="button"
               class="sub-tab"
+              :class="{ active: requestType === 'overtime' }"
+              @click="requestType = 'overtime'; loadRequestsData()"
+            >
+              加班申请
+            </button>
+            <button
+              type="button"
+              class="sub-tab"
               :class="{ active: requestType === 'trip' }"
               @click="requestType = 'trip'; loadRequestsData()"
             >
@@ -1333,6 +1814,30 @@ onMounted(() => {
               @click="requestType = 'expense'; loadRequestsData()"
             >
               报销申请
+            </button>
+            <button
+              type="button"
+              class="sub-tab"
+              :class="{ active: requestType === 'asset' }"
+              @click="requestType = 'asset'; loadRequestsData()"
+            >
+              资产借用
+            </button>
+            <button
+              type="button"
+              class="sub-tab"
+              :class="{ active: requestType === 'vehicle' }"
+              @click="requestType = 'vehicle'; loadRequestsData()"
+            >
+              用车申请
+            </button>
+            <button
+              type="button"
+              class="sub-tab"
+              :class="{ active: requestType === 'certificate' }"
+              @click="requestType = 'certificate'; loadRequestsData()"
+            >
+              证照借用
             </button>
           </div>
 
@@ -1347,6 +1852,15 @@ onMounted(() => {
               <span>发起请假</span>
             </button>
             <button
+              v-else-if="requestType === 'overtime'"
+              type="button"
+              class="wb-btn primary"
+              @click="openAddOvertime"
+            >
+              <el-icon><Plus /></el-icon>
+              <span>发起加班</span>
+            </button>
+            <button
               v-else-if="requestType === 'trip'"
               type="button"
               class="wb-btn primary"
@@ -1356,13 +1870,40 @@ onMounted(() => {
               <span>发起出差</span>
             </button>
             <button
-              v-else
+              v-else-if="requestType === 'expense'"
               type="button"
               class="wb-btn primary"
               @click="openAddExpense"
             >
               <el-icon><Plus /></el-icon>
               <span>发起报销</span>
+            </button>
+            <button
+              v-else-if="requestType === 'asset'"
+              type="button"
+              class="wb-btn primary"
+              @click="openAddAssetLoan"
+            >
+              <el-icon><Plus /></el-icon>
+              <span>申请借用</span>
+            </button>
+            <button
+              v-else-if="requestType === 'vehicle'"
+              type="button"
+              class="wb-btn primary"
+              @click="openAddVehicle"
+            >
+              <el-icon><Plus /></el-icon>
+              <span>发起用车</span>
+            </button>
+            <button
+              v-else-if="requestType === 'certificate'"
+              type="button"
+              class="wb-btn primary"
+              @click="openAddCertificate"
+            >
+              <el-icon><Plus /></el-icon>
+              <span>借用证照</span>
             </button>
           </div>
         </div>
@@ -1408,6 +1949,61 @@ onMounted(() => {
                   type="button"
                   class="btn-req-action danger"
                   @click="handleCancelLeave(item)"
+                >
+                  撤回申请
+                </button>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <!-- 加班列表 -->
+        <template v-else-if="requestType === 'overtime'">
+          <StateEmpty v-if="!overtimes.length" description="暂无加班申请记录" />
+          <div v-else class="requests-list">
+            <article v-for="item in overtimes" :key="item.id" class="request-card-item">
+              <div class="req-head">
+                <div class="req-head-title">
+                  <span class="req-no">单号：{{ item.requestNo }}</span>
+                  <el-tag
+                    size="small"
+                    :type="(SETTLEMENT_TYPE_MAP[item.settlementType]?.type as any) || 'primary'"
+                  >
+                    {{ SETTLEMENT_TYPE_MAP[item.settlementType]?.label || item.settlementType }}
+                  </el-tag>
+                </div>
+                <el-tag size="small" :type="(REQUEST_STATUS_MAP[item.status]?.type as any) || 'info'">
+                  {{ REQUEST_STATUS_MAP[item.status]?.label }}
+                </el-tag>
+              </div>
+              <div class="req-body">
+                <div class="req-row">
+                  <span class="req-k">加班时长：</span>
+                  <strong class="req-v">{{ (item.durationMinutes / 60).toFixed(1) }} 小时（{{ item.durationMinutes }} 分钟）</strong>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">时间区间：</span>
+                  <span class="req-v">{{ formatTime(item.startAt) }} 至 {{ formatTime(item.endAt) }}</span>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">加班事由：</span>
+                  <span class="req-v">{{ item.reason }}</span>
+                </div>
+              </div>
+              <div v-if="item.status === 0 || item.status === 1" class="req-foot">
+                <button
+                  v-if="item.status === 0"
+                  type="button"
+                  class="btn-req-action primary"
+                  @click="handleSubmitOvertime(item)"
+                >
+                  立即送审
+                </button>
+                <button
+                  v-if="item.status === 1"
+                  type="button"
+                  class="btn-req-action danger"
+                  @click="handleCancelOvertime(item)"
                 >
                   撤回申请
                 </button>
@@ -1468,7 +2064,7 @@ onMounted(() => {
         </template>
 
         <!-- 报销列表 -->
-        <template v-else>
+        <template v-else-if="requestType === 'expense'">
           <StateEmpty v-if="!expenses.length" description="暂无报销单记录" />
           <div v-else class="requests-list">
             <article v-for="item in expenses" :key="item.id" class="request-card-item">
@@ -1506,6 +2102,176 @@ onMounted(() => {
                   type="button"
                   class="btn-req-action danger"
                   @click="handleCancelExpense(item)"
+                >
+                  撤回申请
+                </button>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <!-- 资产借用列表 -->
+        <template v-else-if="requestType === 'asset'">
+          <StateEmpty v-if="!assetLoans.length" description="暂无资产借用申请记录" />
+          <div v-else class="requests-list">
+            <article v-for="item in assetLoans" :key="item.id" class="request-card-item">
+              <div class="req-head">
+                <div class="req-head-title">
+                  <span class="req-no">单号：{{ item.requestNo }}</span>
+                  <el-tag
+                    v-if="item.executionStatus"
+                    size="small"
+                    :type="(ASSET_LOAN_STATUS_MAP[item.executionStatus]?.type as any) || 'info'"
+                  >
+                    {{ ASSET_LOAN_STATUS_MAP[item.executionStatus]?.label || item.executionStatus }}
+                  </el-tag>
+                </div>
+                <el-tag size="small" :type="(REQUEST_STATUS_MAP[item.status]?.type as any) || 'info'">
+                  {{ REQUEST_STATUS_MAP[item.status]?.label }}
+                </el-tag>
+              </div>
+              <div class="req-body">
+                <div class="req-row">
+                  <span class="req-k">借用资产：</span>
+                  <strong class="req-v">【{{ item.assetNo }}】{{ item.assetName }}</strong>
+                  <span v-if="item.specification" class="req-sub-spec">（{{ item.specification }}）</span>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">预计归还日期：</span>
+                  <span class="req-v">{{ item.expectedReturnAt ? item.expectedReturnAt.slice(0, 10) : '-' }}</span>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">借用用途：</span>
+                  <span class="req-v">{{ item.purpose }}</span>
+                </div>
+              </div>
+              <div v-if="item.status === 0 || item.status === 1" class="req-foot">
+                <button
+                  v-if="item.status === 0"
+                  type="button"
+                  class="btn-req-action primary"
+                  @click="handleSubmitAssetLoan(item)"
+                >
+                  立即送审
+                </button>
+                <button
+                  v-if="item.status === 1"
+                  type="button"
+                  class="btn-req-action danger"
+                  @click="handleCancelAssetLoan(item)"
+                >
+                  撤回申请
+                </button>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <!-- 用车列表 -->
+        <template v-else-if="requestType === 'vehicle'">
+          <StateEmpty v-if="!vehicles.length" description="暂无用车申请记录" />
+          <div v-else class="requests-list">
+            <article v-for="item in vehicles" :key="item.id" class="request-card-item">
+              <div class="req-head">
+                <div class="req-head-title">
+                  <span class="req-no">单号：{{ item.requestNo }}</span>
+                  <el-tag
+                    v-if="item.vehiclePlateNo"
+                    size="small"
+                    type="success"
+                  >
+                    {{ item.vehiclePlateNo }} · {{ item.vehicleName }}
+                  </el-tag>
+                  <el-tag v-else size="small" type="info">待调度派车</el-tag>
+                </div>
+                <el-tag size="small" :type="(REQUEST_STATUS_MAP[item.status]?.type as any) || 'info'">
+                  {{ REQUEST_STATUS_MAP[item.status]?.label }}
+                </el-tag>
+              </div>
+              <div class="req-body">
+                <div class="req-row">
+                  <span class="req-k">目的地与人数：</span>
+                  <strong class="req-v">{{ item.destination }} · {{ item.passengerCount }} 人乘车</strong>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">用车时间：</span>
+                  <span class="req-v">{{ formatTime(item.startAt) }} 至 {{ formatTime(item.endAt) }}</span>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">用车事由：</span>
+                  <span class="req-v">{{ item.purpose }}</span>
+                </div>
+              </div>
+              <div v-if="item.status === 0 || item.status === 1" class="req-foot">
+                <button
+                  v-if="item.status === 0"
+                  type="button"
+                  class="btn-req-action primary"
+                  @click="handleSubmitVehicle(item)"
+                >
+                  立即送审
+                </button>
+                <button
+                  v-if="item.status === 1"
+                  type="button"
+                  class="btn-req-action danger"
+                  @click="handleCancelVehicle(item)"
+                >
+                  撤回申请
+                </button>
+              </div>
+            </article>
+          </div>
+        </template>
+
+        <!-- 证照借用列表 -->
+        <template v-else-if="requestType === 'certificate'">
+          <StateEmpty v-if="!certificates.length" description="暂无证照借用申请记录" />
+          <div v-else class="requests-list">
+            <article v-for="item in certificates" :key="item.id" class="request-card-item">
+              <div class="req-head">
+                <div class="req-head-title">
+                  <span class="req-no">单号：{{ item.requestNo }}</span>
+                  <el-tag
+                    v-if="item.executionStatus"
+                    size="small"
+                    :type="(CERT_LOAN_STATUS_MAP[item.executionStatus]?.type as any) || 'info'"
+                  >
+                    {{ CERT_LOAN_STATUS_MAP[item.executionStatus]?.label || item.executionStatus }}
+                  </el-tag>
+                </div>
+                <el-tag size="small" :type="(REQUEST_STATUS_MAP[item.status]?.type as any) || 'info'">
+                  {{ REQUEST_STATUS_MAP[item.status]?.label }}
+                </el-tag>
+              </div>
+              <div class="req-body">
+                <div class="req-row">
+                  <span class="req-k">借用证照：</span>
+                  <strong class="req-v">【{{ item.certificateCode }}】{{ item.certificateName }}</strong>
+                </div>
+                <div class="req-row">
+                  <span class="req-k">预计归还日期：</span>
+                  <span class="req-v">{{ item.expectedReturnAt ? item.expectedReturnAt.slice(0, 10) : '-' }}</span>
+                </div>
+                <div v-if="item.expiresOn" class="req-row">
+                  <span class="req-k">证照有效截止期：</span>
+                  <span class="req-v">{{ item.expiresOn.slice(0, 10) }}</span>
+                </div>
+              </div>
+              <div v-if="item.status === 0 || item.status === 1" class="req-foot">
+                <button
+                  v-if="item.status === 0"
+                  type="button"
+                  class="btn-req-action primary"
+                  @click="handleSubmitCertificate(item)"
+                >
+                  立即送审
+                </button>
+                <button
+                  v-if="item.status === 1"
+                  type="button"
+                  class="btn-req-action danger"
+                  @click="handleCancelCertificate(item)"
                 >
                   撤回申请
                 </button>
@@ -1981,54 +2747,148 @@ onMounted(() => {
         </template>
       </el-dialog>
 
-      <!-- 项目任务清单抽屉 -->
+      <!-- 项目协同抽屉：任务清单与项目成员双面板 -->
       <el-drawer
         v-model="projectTasksDrawerVisible"
-        :title="currentProject ? `【${currentProject.code}】${currentProject.name} · 任务清单` : '项目任务清单'"
-        size="640px"
+        :title="currentProject ? `【${currentProject.code}】${currentProject.name}` : '项目协同管理'"
+        size="680px"
         append-to-body
       >
         <div v-if="currentProject" class="drawer-inner-box">
-          <div class="drawer-action-bar">
-            <span class="drawer-sub-tip">项目修订版本 v{{ currentProject.revision }}</span>
-            <el-button type="primary" size="small" @click="openCreateTask">
-              <el-icon><Plus /></el-icon>
-              <span>新增任务</span>
-            </el-button>
+          <!-- 标签切换 -->
+          <div class="drawer-subtabs-row">
+            <div class="d-tab-group">
+              <button
+                type="button"
+                class="d-tab-chip"
+                :class="{ active: projectDrawerTab === 'tasks' }"
+                @click="projectDrawerTab = 'tasks'"
+              >
+                任务清单 ({{ projectTasks.length }})
+              </button>
+              <button
+                type="button"
+                class="d-tab-chip"
+                :class="{ active: projectDrawerTab === 'members' }"
+                @click="projectDrawerTab = 'members'"
+              >
+                项目成员 ({{ currentProject.members?.length || 0 }})
+              </button>
+            </div>
+            <span class="drawer-sub-tip">修订版本 v{{ currentProject.revision }}</span>
           </div>
 
-          <StateLoading v-if="tasksLoading" :rows="4" />
-          <StateEmpty v-else-if="!projectTasks.length" description="该项目暂无任务，点击上方新增任务" />
+          <!-- 任务视图 -->
+          <div v-if="projectDrawerTab === 'tasks'" class="drawer-panel-body">
+            <div class="drawer-action-bar">
+              <span class="pane-summary">协同执行项与父子任务推进</span>
+              <el-button type="primary" size="small" @click="openCreateTask()">
+                <el-icon><Plus /></el-icon>
+                <span>新增主任务</span>
+              </el-button>
+            </div>
 
-          <div v-else class="task-items-list">
-            <div
-              v-for="task in projectTasks"
-              :key="task.id"
-              class="task-item-card"
-              :class="{ completed: task.status === 'COMPLETED' }"
-            >
-              <div class="task-head">
-                <span class="task-title">{{ task.title }}</span>
-                <el-tag size="small" :type="task.status === 'COMPLETED' ? 'success' : 'warning'">
-                  {{ task.status === 'COMPLETED' ? '已完成' : '进行中' }}
-                </el-tag>
+            <StateLoading v-if="tasksLoading" :rows="4" />
+            <StateEmpty v-else-if="!projectTasks.length" description="该项目暂无任务，点击上方新增任务" />
+
+            <div v-else class="task-items-list">
+              <div
+                v-for="task in projectTasks"
+                :key="task.id"
+                class="task-item-card"
+                :class="{ completed: task.status === 'COMPLETED', isSubtask: !!task.parentId }"
+              >
+                <div class="task-head">
+                  <div class="task-title-wrap">
+                    <span v-if="task.parentId" class="subtask-indent-icon">↳</span>
+                    <span class="task-title">{{ task.title }}</span>
+                    <el-tag v-if="task.parentId" size="small" type="info" class="subtask-tag">
+                      属于：{{ taskMap.get(task.parentId)?.title || '父级任务' }}
+                    </el-tag>
+                  </div>
+                  <el-tag size="small" :type="task.status === 'COMPLETED' ? 'success' : 'warning'">
+                    {{ task.status === 'COMPLETED' ? '已完成' : '进行中' }}
+                  </el-tag>
+                </div>
+                <div v-if="task.description" class="task-desc">{{ task.description }}</div>
+                <div class="task-foot">
+                  <div class="task-foot-meta">
+                    <span v-if="task.dueAt" class="task-due">截止：{{ task.dueAt.slice(0, 16).replace('T', ' ') }}</span>
+                    <span v-else class="task-due">无截止时间</span>
+                    <span v-if="task.assigneeUserId" class="task-assignee">负责人 ID：{{ task.assigneeUserId.slice(0, 8) }}...</span>
+                  </div>
+                  <div class="task-foot-actions">
+                    <el-button
+                      v-if="!task.parentId && task.status !== 'COMPLETED'"
+                      size="small"
+                      link
+                      type="primary"
+                      @click="openCreateTask(task.id)"
+                    >
+                      + 子任务
+                    </el-button>
+                    <el-button
+                      v-if="task.status !== 'COMPLETED'"
+                      type="success"
+                      size="small"
+                      plain
+                      @click="handleCompleteTask(task)"
+                    >
+                      标记完成
+                    </el-button>
+                    <span v-else-if="task.completedAt" class="task-completed-time">
+                      完成于 {{ task.completedAt.slice(0, 16).replace('T', ' ') }}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div v-if="task.description" class="task-desc">{{ task.description }}</div>
-              <div class="task-foot">
-                <span v-if="task.dueAt" class="task-due">截止时间：{{ task.dueAt.slice(0, 16).replace('T', ' ') }}</span>
-                <span v-else class="task-due">未设置截止时间</span>
-                <el-button
-                  v-if="task.status !== 'COMPLETED'"
-                  type="success"
-                  size="small"
-                  plain
-                  @click="handleCompleteTask(task)"
-                >
-                  标记完成
-                </el-button>
-                <span v-else-if="task.completedAt" class="task-completed-time">
-                  完成于 {{ task.completedAt.slice(0, 16).replace('T', ' ') }}
-                </span>
+            </div>
+          </div>
+
+          <!-- 成员维护视图 -->
+          <div v-else class="drawer-panel-body">
+            <div class="drawer-action-bar">
+              <span class="pane-summary">成员权责与协同列表</span>
+              <el-button
+                v-if="isProjectOwner"
+                type="primary"
+                size="small"
+                :loading="memberSaving"
+                @click="handleAddProjectMember"
+              >
+                <el-icon><Plus /></el-icon>
+                <span>添加成员</span>
+              </el-button>
+            </div>
+
+            <div class="members-table-wrap">
+              <div
+                v-for="member in currentProject.members"
+                :key="member.userId"
+                class="project-member-row"
+              >
+                <div class="pm-info">
+                  <span class="pm-avatar">{{ (member.role || 'M').slice(0, 1).toUpperCase() }}</span>
+                  <div class="pm-text">
+                    <span class="pm-uid">{{ member.userId }}</span>
+                    <span class="pm-role-tag" :class="{ owner: member.userId === currentProject.ownerUserId }">
+                      {{ member.userId === currentProject.ownerUserId ? '项目负责人 (Owner)' : (member.role || '项目成员') }}
+                    </span>
+                  </div>
+                </div>
+                <div class="pm-actions">
+                  <el-button
+                    v-if="isProjectOwner && member.userId !== currentProject.ownerUserId"
+                    size="small"
+                    type="danger"
+                    plain
+                    :loading="memberSaving"
+                    @click="handleRemoveProjectMember(member.userId)"
+                  >
+                    移除
+                  </el-button>
+                  <span v-else-if="member.userId === currentProject.ownerUserId" class="owner-pill">主导人</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2071,14 +2931,47 @@ onMounted(() => {
       <!-- 新建任务弹窗 -->
       <el-dialog
         v-model="createTaskModalVisible"
-        title="新增协同任务"
-        width="480px"
+        :title="createTaskForm.parentId ? '新增协同子任务' : '新增协同任务'"
+        width="500px"
         :close-on-click-modal="false"
       >
         <div class="modal-form">
+          <div v-if="createTaskForm.parentId" class="parent-hint-banner">
+            <span>正在为父任务「{{ taskMap.get(createTaskForm.parentId)?.title || '父任务' }}」创建子任务</span>
+          </div>
           <div class="form-group">
             <label class="form-label required">任务标题</label>
             <el-input v-model="createTaskForm.title" placeholder="输入任务名称" maxlength="200" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">所属父任务 (可选)</label>
+            <el-select v-model="createTaskForm.parentId" placeholder="选择父任务或留空作为主任务" class="w-full" clearable>
+              <el-option label="（无父任务 · 作为主任务）" value="" />
+              <el-option
+                v-for="t in rootTasks"
+                :key="t.id"
+                :label="t.title"
+                :value="t.id"
+              />
+            </el-select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">指派负责人 (可选)</label>
+            <el-select
+              v-if="currentProject?.members?.length"
+              v-model="createTaskForm.assigneeUserId"
+              placeholder="选择项目成员"
+              class="w-full"
+              clearable
+            >
+              <el-option
+                v-for="m in currentProject.members"
+                :key="m.userId"
+                :label="`${m.userId.slice(0, 8)}... (${m.role || '成员'})`"
+                :value="m.userId"
+              />
+            </el-select>
+            <el-input v-else v-model="createTaskForm.assigneeUserId" placeholder="输入成员用户 ID (Guid)" />
           </div>
           <div class="form-group">
             <label class="form-label">任务描述</label>
@@ -2382,6 +3275,188 @@ onMounted(() => {
           <div class="dialog-foot">
             <el-button @click="expenseModalVisible = false">取消</el-button>
             <el-button type="primary" :loading="expenseSaving" @click="handleSaveExpense">保存报销单</el-button>
+          </div>
+        </template>
+      </el-dialog>
+
+      <!-- 弹窗 7: 加班申请 -->
+      <el-dialog
+        v-model="overtimeModalVisible"
+        title="发起加班申请"
+        width="520px"
+        :close-on-click-modal="false"
+      >
+        <div class="modal-form">
+          <div class="form-group">
+            <label class="form-label">补偿结算方式</label>
+            <el-radio-group v-model="overtimeForm.settlementType">
+              <el-radio-button label="TIME_OFF">调休假 (优先休息)</el-radio-button>
+              <el-radio-button label="PAYMENT">计发加班费</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label required">开始时间</label>
+              <el-input v-model="overtimeForm.startAt" type="datetime-local" />
+            </div>
+            <div class="form-group">
+              <label class="form-label required">结束时间</label>
+              <el-input v-model="overtimeForm.endAt" type="datetime-local" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">加班时长 (分钟)</label>
+            <el-input-number v-model="overtimeForm.durationMinutes" :min="30" :max="1440" :step="30" />
+            <span class="form-hint" style="margin-left: 10px; font-size: 13px; color: var(--text-secondary, #86909c);">
+              折合约 {{ (overtimeForm.durationMinutes / 60).toFixed(1) }} 小时
+            </span>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">加班事由</label>
+            <el-input v-model="overtimeForm.reason" type="textarea" :rows="3" placeholder="详细说明加班项目、紧急任务与产出内容..." />
+          </div>
+        </div>
+        <template #footer>
+          <div class="dialog-foot">
+            <el-button @click="overtimeModalVisible = false">取消</el-button>
+            <el-button type="primary" :loading="overtimeSaving" @click="handleSaveOvertime">保存申请</el-button>
+          </div>
+        </template>
+      </el-dialog>
+
+      <!-- 弹窗 8: 资产借用申请 -->
+      <el-dialog
+        v-model="assetLoanModalVisible"
+        title="申请借用固定资产"
+        width="520px"
+        :close-on-click-modal="false"
+      >
+        <div class="modal-form">
+          <div class="form-group">
+            <label class="form-label required">选择借用资产</label>
+            <el-select
+              v-model="assetLoanForm.assetId"
+              placeholder="选择可用固定资产"
+              class="w-full"
+              :loading="assetOptionsLoading"
+            >
+              <el-option
+                v-for="opt in assetOptions"
+                :key="opt.id"
+                :label="`【${opt.assetNo}】${opt.name} ${opt.specification ? `(${opt.specification})` : ''}`"
+                :value="opt.id"
+              />
+            </el-select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">预计归还日期</label>
+            <el-input v-model="assetLoanForm.expectedReturnAt" type="date" />
+          </div>
+          <div class="form-group">
+            <label class="form-label required">借用用途与事由</label>
+            <el-input v-model="assetLoanForm.purpose" type="textarea" :rows="3" placeholder="详细说明借用场景、使用地点与项目用途..." />
+          </div>
+        </div>
+        <template #footer>
+          <div class="dialog-foot">
+            <el-button @click="assetLoanModalVisible = false">取消</el-button>
+            <el-button type="primary" :loading="assetLoanSaving" @click="handleSaveAssetLoan">保存申请</el-button>
+          </div>
+        </template>
+      </el-dialog>
+
+      <!-- 弹窗 9: 用车申请 -->
+      <el-dialog
+        v-model="vehicleModalVisible"
+        title="发起用车申请"
+        width="540px"
+        :close-on-click-modal="false"
+      >
+        <div class="modal-form">
+          <div class="form-group">
+            <label class="form-label">意向车辆 (可选，亦可由调度安排)</label>
+            <el-select
+              v-model="vehicleForm.vehicleId"
+              placeholder="选择意向车辆或由调度中心分配"
+              class="w-full"
+              clearable
+              :loading="vehicleOptionsLoading"
+            >
+              <el-option label="（不指定车辆 · 由调度中心自动派车）" value="" />
+              <el-option
+                v-for="v in vehicleOptions"
+                :key="v.id"
+                :label="`${v.plateNo} · ${v.name} (${v.capacity}座)`"
+                :value="v.id"
+              />
+            </el-select>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label required">用车开始时间</label>
+              <el-input v-model="vehicleForm.startAt" type="datetime-local" />
+            </div>
+            <div class="form-group">
+              <label class="form-label required">用车预计结束时间</label>
+              <el-input v-model="vehicleForm.endAt" type="datetime-local" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label required">目的地</label>
+              <el-input v-model="vehicleForm.destination" placeholder="例如：软件产业基地一期" maxlength="150" />
+            </div>
+            <div class="form-group">
+              <label class="form-label required">乘车人数</label>
+              <el-input-number v-model="vehicleForm.passengerCount" :min="1" :max="60" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">用车事由</label>
+            <el-input v-model="vehicleForm.purpose" type="textarea" :rows="3" placeholder="详细说明用车业务背景、接送路线与人员安排..." />
+          </div>
+        </div>
+        <template #footer>
+          <div class="dialog-foot">
+            <el-button @click="vehicleModalVisible = false">取消</el-button>
+            <el-button type="primary" :loading="vehicleSaving" @click="handleSaveVehicle">保存申请</el-button>
+          </div>
+        </template>
+      </el-dialog>
+
+      <!-- 弹窗 10: 证照借用申请 -->
+      <el-dialog
+        v-model="certificateModalVisible"
+        title="申请借用企业证照"
+        width="500px"
+        :close-on-click-modal="false"
+      >
+        <div class="modal-form">
+          <div class="form-group">
+            <label class="form-label required">选择借用证照</label>
+            <el-select
+              v-model="certificateForm.certificateId"
+              placeholder="选择企业证照"
+              class="w-full"
+              :loading="certificateOptionsLoading"
+            >
+              <el-option
+                v-for="cert in certificateOptions"
+                :key="cert.id"
+                :label="`【${cert.code}】${cert.name}`"
+                :value="cert.id"
+              />
+            </el-select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">预计归还日期</label>
+            <el-input v-model="certificateForm.expectedReturnAt" type="date" />
+          </div>
+        </div>
+        <template #footer>
+          <div class="dialog-foot">
+            <el-button @click="certificateModalVisible = false">取消</el-button>
+            <el-button type="primary" :loading="certificateSaving" @click="handleSaveCertificate">保存申请</el-button>
           </div>
         </template>
       </el-dialog>
@@ -3080,6 +4155,18 @@ onMounted(() => {
   color: var(--text-primary, #1f2329);
 }
 
+.req-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.req-sub-spec {
+  font-size: 12px;
+  color: var(--text-secondary, #86909c);
+  font-weight: 400;
+}
+
 .req-body {
   display: flex;
   flex-direction: column;
@@ -3551,6 +4638,166 @@ onMounted(() => {
 .drawer-sub-tip {
   font-size: 12px;
   color: var(--text-secondary, #86909c);
+}
+
+.drawer-subtabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-line, #ebeef5);
+}
+
+.d-tab-group {
+  display: flex;
+  gap: 8px;
+}
+
+.d-tab-chip {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-line, #dcdfe6);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-secondary, #606266);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.d-tab-chip.active {
+  background: var(--primary-color, #2f54eb);
+  color: #ffffff;
+  border-color: var(--primary-color, #2f54eb);
+}
+
+.drawer-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pane-summary {
+  font-size: 13px;
+  color: var(--text-secondary, #86909c);
+}
+
+.task-item-card.isSubtask {
+  margin-left: 20px;
+  border-left: 3px solid var(--primary-color, #2f54eb);
+  background: rgba(47, 84, 235, 0.02);
+}
+
+.task-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.subtask-indent-icon {
+  color: var(--primary-color, #2f54eb);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.subtask-tag {
+  font-size: 11px;
+}
+
+.task-foot-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-assignee {
+  color: var(--primary-color, #2f54eb);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.members-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.project-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-line, #ebeef5);
+  border-radius: 8px;
+}
+
+.pm-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pm-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(47, 84, 235, 0.1);
+  color: var(--primary-color, #2f54eb);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.pm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pm-uid {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #1f2329);
+  font-family: monospace;
+}
+
+.pm-role-tag {
+  font-size: 11px;
+  color: var(--text-secondary, #86909c);
+}
+
+.pm-role-tag.owner {
+  color: #fa8c16;
+  font-weight: 600;
+}
+
+.owner-pill {
+  font-size: 12px;
+  color: #fa8c16;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: #fff7e6;
+  border-radius: 4px;
+}
+
+.parent-hint-banner {
+  padding: 8px 12px;
+  background: rgba(47, 84, 235, 0.08);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--primary-color, #2f54eb);
+  margin-bottom: 12px;
 }
 
 .task-items-list {

@@ -1,7 +1,8 @@
+using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace Hui.Wpf;
 
@@ -29,11 +30,12 @@ public sealed class DiskApiClient(HttpClient http)
         return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
     }
 
-    public async Task<DiskEntryDto> UploadFileAsync(string filePath, Guid? parentId, CancellationToken cancellationToken = default)
+    /// <summary>流式上传；progress 按已发送字节回报 0~1，取消由 cancellationToken 贯穿。</summary>
+    public async Task<DiskEntryDto> UploadFileAsync(string filePath, Guid? parentId, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         await using var stream = File.OpenRead(filePath);
         using var content = new MultipartFormDataContent();
-        var fileContent = new StreamContent(stream);
+        using var fileContent = new ProgressStreamContent(stream, stream.Length, progress);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         content.Add(fileContent, "file", Path.GetFileName(filePath));
         if (parentId.HasValue)
@@ -44,21 +46,66 @@ public sealed class DiskApiClient(HttpClient http)
         return await ApiEnvelopeReader.ReadAsync<DiskEntryDto>(response, cancellationToken);
     }
 
-    /// <summary>流式下载到目标文件；返回实际字节数。取消由 cancellationToken 贯穿。</summary>
-    public async Task<long> DownloadFileAsync(Guid id, string destPath, CancellationToken cancellationToken = default)
+    /// <summary>流式下载到目标文件；progress 按已接收字节回报 0~1，返回实际字节数。</summary>
+    public async Task<long> DownloadFileAsync(Guid id, string destPath, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync($"api/v1/disk/files/{id}/content", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+        }
+        var total = response.Content.Headers.ContentLength ?? -1;
         await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
         await using var target = File.Create(destPath);
         var buffer = new byte[81920];
-        long total = 0;
+        long received = 0;
         int read;
         while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
         {
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            total += read;
+            received += read;
+            if (total > 0) progress?.Report(Math.Min(1d, (double)received / total));
         }
-        return total;
+        progress?.Report(1d);
+        return received;
+    }
+
+    public async Task RenameEntryAsync(Guid id, string name, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PutAsJsonAsync($"api/v1/disk/entries/{id}/rename",
+            new { name }, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task DeleteEntryAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/disk/entries/{id}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+}
+
+/// <summary>上传流包装：声明 Content-Length 并按已发送字节回报进度。</summary>
+internal sealed class ProgressStreamContent(Stream stream, long length, IProgress<double>? progress) : HttpContent
+{
+    private const int BufferSize = 81920;
+
+    protected override async Task SerializeToStreamAsync(Stream target, TransportContext? context)
+    {
+        var buffer = new byte[BufferSize];
+        long sent = 0;
+        int read;
+        while ((read = await stream.ReadAsync(buffer)) > 0)
+        {
+            await target.WriteAsync(buffer.AsMemory(0, read));
+            sent += read;
+            if (length > 0) progress?.Report(Math.Min(1d, (double)sent / length));
+        }
+        progress?.Report(1d);
+    }
+
+    protected override bool TryComputeLength(out long contentLength)
+    {
+        contentLength = length;
+        return true;
     }
 }

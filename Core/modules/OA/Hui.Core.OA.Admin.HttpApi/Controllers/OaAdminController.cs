@@ -34,6 +34,10 @@ public class OaAdminController(OaAdminService service) : BaseApiController
     public Task<ApiResponse<PageResult<OaTripAdminDto>>> GetTripsAsync([FromQuery] OaRequestAdminQuery input) =>
         SuccessAsync(service.GetTripsAsync(input));
 
+    [HttpGet("overtimes")]
+    public Task<ApiResponse<PageResult<OaOvertimeAdminDto>>> GetOvertimesAsync([FromQuery] OaRequestAdminQuery input) =>
+        SuccessAsync(service.GetOvertimesAsync(input));
+
     [HttpGet("expenses")]
     public Task<ApiResponse<PageResult<OaExpenseAdminDto>>> GetExpensesAsync([FromQuery] OaRequestAdminQuery input) =>
         SuccessAsync(service.GetExpensesAsync(input));

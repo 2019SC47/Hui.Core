@@ -98,6 +98,12 @@ public sealed class OaTripAdminDto : OaTripDto
     public string ApplicantName { get; set; } = string.Empty;
 }
 
+public sealed class OaOvertimeAdminDto : OaOvertimeDto
+{
+    public Guid ApplicantUserId { get; set; }
+    public string ApplicantName { get; set; } = string.Empty;
+}
+
 public sealed class OaExpenseAdminDto : OaExpenseDto
 {
     public Guid ApplicantUserId { get; set; }

@@ -16,7 +16,7 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
     ITransientDependency
 {
     public bool CanHandle(string bizType) =>
-        bizType is OaWorkflowBizTypes.Leave or OaWorkflowBizTypes.Trip or OaWorkflowBizTypes.Expense;
+        bizType is OaWorkflowBizTypes.Leave or OaWorkflowBizTypes.Trip or OaWorkflowBizTypes.Expense or OaWorkflowBizTypes.Overtime;
 
     public WorkflowBusinessContract GetContract(string bizType) => bizType switch
     {
@@ -90,6 +90,28 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
                 Summary("itemCount", "明细行数")
             ]
         },
+        OaWorkflowBizTypes.Overtime => new WorkflowBusinessContract
+        {
+            BizType = bizType,
+            ContractVersion = "1",
+            Fields =
+            [
+                Field("startAt", "开始时间", WorkflowDataTypes.DateTime),
+                Field("endAt", "结束时间", WorkflowDataTypes.DateTime),
+                Field("durationMinutes", "加班分钟数", WorkflowDataTypes.Number),
+                Field("settlementType", "结算方式", WorkflowDataTypes.String),
+                Field("reason", "加班事由", WorkflowDataTypes.String)
+            ],
+            Variables = CommonVariables(
+                Variable("durationMinutes", "加班分钟数", WorkflowDataTypes.Number, dynamic: true),
+                Variable("settlementType", "结算方式", WorkflowDataTypes.String, dynamic: true)),
+            SummaryFields =
+            [
+                Summary("requestNo", "申请单号"),
+                Summary("durationMinutes", "加班分钟数"),
+                Summary("settlementType", "结算方式")
+            ]
+        },
         _ => throw new UserFriendlyException("OA Workflow Business Contract 不支持该业务类型。")
     };
 
@@ -122,6 +144,7 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
             OaWorkflowBizTypes.Leave => await BuildLeaveFormDataAsync(id),
             OaWorkflowBizTypes.Trip => await BuildTripFormDataAsync(id),
             OaWorkflowBizTypes.Expense => await BuildExpenseFormDataAsync(id),
+            OaWorkflowBizTypes.Overtime => await BuildOvertimeFormDataAsync(id),
             _ => throw new UserFriendlyException("OA Workflow Business Binding 不支持该业务类型。")
         };
     }
@@ -134,6 +157,7 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
             OaWorkflowBizTypes.Leave => await BuildLeaveSummaryAsync(id),
             OaWorkflowBizTypes.Trip => await BuildTripSummaryAsync(id),
             OaWorkflowBizTypes.Expense => await BuildExpenseSummaryAsync(id),
+            OaWorkflowBizTypes.Overtime => await BuildOvertimeSummaryAsync(id),
             _ => throw new UserFriendlyException("OA Workflow Business Binding 不支持该业务类型。")
         };
     }
@@ -142,11 +166,11 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
     {
         if (context.Patch.ValueKind == JsonValueKind.Object && !context.Patch.EnumerateObject().Any())
             return Task.CompletedTask;
-        throw new UserFriendlyException("OA 请假、出差和报销第一版审批节点不允许直接修改业务字段。");
+        throw new UserFriendlyException("OA 请假、出差、加班和报销第一版审批节点不允许直接修改业务字段。");
     }
 
     public Task OnStartedAsync(WorkflowBusinessLifecycleContext context) =>
-        UpdateLifecycleAsync(context, OaRequestStatuses.Pending, setApprovedAt: false, setCanceledAt: false);
+        UpdateLifecycleAsync(context, OaRequestStatuses.Pending, setApprovedAt: false, setCanceledAt: false, setSubmittedAt: true);
 
     public Task OnReturnedAsync(WorkflowBusinessLifecycleContext context)
     {
@@ -212,6 +236,24 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
         else if (bizType == OaWorkflowBizTypes.Expense)
         {
             data = await BuildExpenseStartDataAsync(id, userId);
+        }
+        else if (bizType == OaWorkflowBizTypes.Overtime)
+        {
+            var row = await db.Queryable<OaOvertimeRequest>()
+                .Where(x => x.Id == id && x.ApplicantUserId == userId)
+                .FirstAsync();
+            data = row == null ? null : new OaWorkflowRequestData
+            {
+                Status = row.Status,
+                Title = $"加班申请 {row.RequestNo}",
+                Variables = new Dictionary<string, JsonElement>
+                {
+                    ["applicantUserId"] = JsonSerializer.SerializeToElement(row.ApplicantUserId),
+                    ["departmentId"] = JsonSerializer.SerializeToElement(row.DepartmentId),
+                    ["durationMinutes"] = JsonSerializer.SerializeToElement(row.DurationMinutes),
+                    ["settlementType"] = JsonSerializer.SerializeToElement(row.SettlementType)
+                }
+            };
         }
         else
         {
@@ -297,6 +339,20 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
         });
     }
 
+    private async Task<JsonElement> BuildOvertimeFormDataAsync(Guid id)
+    {
+        var row = await db.Queryable<OaOvertimeRequest>().Where(x => x.Id == id).FirstAsync();
+        if (row == null) throw new UserFriendlyException("加班申请不存在。");
+        return JsonSerializer.SerializeToElement(new
+        {
+            startAt = row.StartAt,
+            endAt = row.EndAt,
+            durationMinutes = row.DurationMinutes,
+            settlementType = row.SettlementType,
+            reason = row.Reason
+        });
+    }
+
     private async Task<Dictionary<string, JsonElement>> BuildLeaveSummaryAsync(Guid id)
     {
         var row = await db.Queryable<OaLeaveRequest>().Where(x => x.Id == id).FirstAsync();
@@ -335,11 +391,24 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
         };
     }
 
+    private async Task<Dictionary<string, JsonElement>> BuildOvertimeSummaryAsync(Guid id)
+    {
+        var row = await db.Queryable<OaOvertimeRequest>().Where(x => x.Id == id).FirstAsync();
+        if (row == null) throw new UserFriendlyException("加班申请不存在。");
+        return new Dictionary<string, JsonElement>
+        {
+            ["requestNo"] = JsonSerializer.SerializeToElement(row.RequestNo),
+            ["durationMinutes"] = JsonSerializer.SerializeToElement(row.DurationMinutes),
+            ["settlementType"] = JsonSerializer.SerializeToElement(row.SettlementType)
+        };
+    }
+
     private Task UpdateLifecycleAsync(
         WorkflowBusinessLifecycleContext context,
         short status,
         bool setApprovedAt,
-        bool setCanceledAt)
+        bool setCanceledAt,
+        bool setSubmittedAt = false)
     {
         if (!Guid.TryParse(context.BizId, out var id)) return Task.CompletedTask;
         return context.BizType switch
@@ -347,6 +416,7 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
             OaWorkflowBizTypes.Leave => UpdateLeaveLifecycleAsync(id, context, status, setApprovedAt, setCanceledAt),
             OaWorkflowBizTypes.Trip => UpdateTripLifecycleAsync(id, context, status, setApprovedAt, setCanceledAt),
             OaWorkflowBizTypes.Expense => UpdateExpenseLifecycleAsync(id, context, status, setApprovedAt, setCanceledAt),
+            OaWorkflowBizTypes.Overtime => UpdateOvertimeLifecycleAsync(id, context, status, setApprovedAt, setCanceledAt, setSubmittedAt),
             _ => Task.CompletedTask
         };
     }
@@ -387,6 +457,21 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
         }).Where(x => x.Id == id);
         if (approved) update = update.SetColumns(x => new OaExpenseRequest { ApprovedAt = context.OccurredAt });
         if (canceled) update = update.SetColumns(x => new OaExpenseRequest { CanceledAt = context.OccurredAt });
+        return update.ExecuteCommandAsync();
+    }
+
+    private Task UpdateOvertimeLifecycleAsync(Guid id, WorkflowBusinessLifecycleContext context, short status, bool approved, bool canceled, bool submitted)
+    {
+        var update = db.Updateable<OaOvertimeRequest>().SetColumns(x => new OaOvertimeRequest
+        {
+            Status = status,
+            WorkflowInstanceId = context.InstanceId,
+            Revision = x.Revision + 1,
+            UpdatedAt = context.OccurredAt
+        }).Where(x => x.Id == id);
+        if (submitted) update = update.SetColumns(x => new OaOvertimeRequest { SubmittedAt = context.OccurredAt });
+        if (approved) update = update.SetColumns(x => new OaOvertimeRequest { ApprovedAt = context.OccurredAt });
+        if (canceled) update = update.SetColumns(x => new OaOvertimeRequest { CanceledAt = context.OccurredAt });
         return update.ExecuteCommandAsync();
     }
 

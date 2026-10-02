@@ -48,3 +48,18 @@ export function changePassword(currentPassword: string, newPassword: string): Pr
 export function logoutAll(): Promise<void> {
   return request<void>({ url: API_PATHS.logoutAll, method: 'POST' });
 }
+
+/** 手机已扫码：让网页端把二维码状态推进到「待手机确认」，用户还没授权。 */
+export function scanQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.scan, method: 'POST', data: { token } });
+}
+
+/** 手机二次确认：授权后网页端即可用同一 token 换取登录态。 */
+export function confirmQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.confirm, method: 'POST', data: { token } });
+}
+
+/** 拒绝本次登录：网页端轮询到 canceled 后停止等待。 */
+export function cancelQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.cancel, method: 'POST', data: { token } });
+}

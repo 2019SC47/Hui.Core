@@ -176,6 +176,41 @@ public class OaTripDto
     public DateTime? CanceledAt { get; set; }
 }
 
+public sealed class SaveOaOvertimeInput
+{
+    public Guid? Id { get; set; }
+    public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    [Range(1, 1000000)] public int DurationMinutes { get; set; }
+    [Required, StringLength(20)] public string SettlementType { get; set; } = OaOvertimeSettlementTypes.TimeOff;
+    [Required, StringLength(1000)] public string Reason { get; set; } = string.Empty;
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class SubmitOaOvertimeInput
+{
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
+public class OaOvertimeDto
+{
+    public Guid Id { get; set; }
+    public string RequestNo { get; set; } = string.Empty;
+    public DateTime StartAt { get; set; }
+    public DateTime EndAt { get; set; }
+    public int DurationMinutes { get; set; }
+    public string SettlementType { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public short Status { get; set; }
+    public Guid? WorkflowInstanceId { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public DateTime? CanceledAt { get; set; }
+    public int Revision { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 public sealed class SaveOaExpenseInput
 {
     public Guid? Id { get; set; }

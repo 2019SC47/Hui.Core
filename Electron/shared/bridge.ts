@@ -22,6 +22,8 @@ export const IPC = {
   shellOpenExternal: 'aster:shell:open-external',
   shellShowInFolder: 'aster:shell:show-in-folder',
   fileDownload: 'aster:file:download',
+  fileDownloadCancel: 'aster:file:download-cancel',
+  fileDownloadProgress: 'aster:file:download-progress',
   fileDownloadDone: 'aster:file:download-done',
   deepLinkOpen: 'aster:deep-link:open',
   deepLinkTake: 'aster:deep-link:take',
@@ -109,9 +111,30 @@ export interface DesktopNotificationInput {
 }
 
 export interface DesktopDownloadInput {
+  /** 渲染进程生成的传输标识，用于把进度 / 结束 / 取消回调对上同一笔传输 */
+  id: string;
   url: string;
   /** 需要鉴权的下载地址由此带 Authorization 头 */
   headers?: Record<string, string>;
+  /** 期望文件名，主进程仍会做路径清洗 */
+  fileName?: string;
+}
+
+export type DesktopDownloadStatus = 'completed' | 'cancelled' | 'interrupted';
+
+/** 下载进度，由主进程 download 事件回推 */
+export interface DesktopDownloadProgress {
+  id: string;
+  receivedBytes: number;
+  totalBytes: number;
+}
+
+export interface DesktopDownloadResult {
+  id: string;
+  status: DesktopDownloadStatus;
+  path: string;
+  /** 非 completed 时的可读原因 */
+  reason: string;
 }
 
 export type DesktopUpdateStatus =
@@ -169,7 +192,9 @@ export interface DesktopBridge {
   };
   file: {
     download(input: DesktopDownloadInput): Promise<void>;
-    onDownloaded(handler: (path: string) => void): () => void;
+    cancelDownload(id: string): Promise<void>;
+    onProgress(handler: (progress: DesktopDownloadProgress) => void): () => void;
+    onFinished(handler: (result: DesktopDownloadResult) => void): () => void;
   };
   update: {
     check(): Promise<DesktopUpdateState>;

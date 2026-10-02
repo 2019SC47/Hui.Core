@@ -2,6 +2,10 @@ import http from '@/api/http';
 
 import type { PageResult } from '@/types/api';
 import type {
+  OaAssetLoanDto,
+  OaAssetOptionDto,
+  OaCertificateLoanDto,
+  OaCertificateOptionDto,
   OaDashboardDto,
   OaExpenseDto,
   OaLeaveDto,
@@ -13,15 +17,26 @@ import type {
   OaNoticeDetailDto,
   OaNoticeDto,
   OaNoticeQuery,
+  OaOvertimeDto,
   OaRequestQuery,
   OaScheduleDto,
   OaScheduleQuery,
   OaTripDto,
+  OaVehicleOptionDto,
+  OaVehicleRequestDto,
+  SaveOaAssetLoanInput,
+  SaveOaCertificateLoanInput,
   SaveOaExpenseInput,
   SaveOaLeaveInput,
   SaveOaMeetingInput,
+  SaveOaOvertimeInput,
   SaveOaScheduleInput,
   SaveOaTripInput,
+  SaveOaVehicleRequestInput,
+  SubmitOaAssetLoanInput,
+  SubmitOaCertificateLoanInput,
+  SubmitOaOvertimeInput,
+  SubmitOaVehicleRequestInput,
 } from '@/types/oa';
 
 /**
@@ -165,3 +180,108 @@ export async function submitOaExpense(id: string): Promise<string> {
 export async function cancelOaExpense(id: string): Promise<void> {
   await http.post<void, void>(`/v1/oa/expenses/${id}/cancel`);
 }
+
+// 6. 加班申请 (Overtime)
+export async function getOaOvertimes(input: OaRequestQuery = {}): Promise<PageResult<OaOvertimeDto>> {
+  return await http.get<PageResult<OaOvertimeDto>, PageResult<OaOvertimeDto>>('/v1/oa/overtimes', {
+    params: input,
+  });
+}
+
+export async function getOaOvertime(id: string): Promise<OaOvertimeDto> {
+  return await http.get<OaOvertimeDto, OaOvertimeDto>(`/v1/oa/overtimes/${id}`);
+}
+
+export async function saveOaOvertime(input: SaveOaOvertimeInput): Promise<string> {
+  return await http.post<SaveOaOvertimeInput, string>('/v1/oa/overtimes/save', input);
+}
+
+export async function submitOaOvertime(id: string, input: SubmitOaOvertimeInput): Promise<string> {
+  return await http.post<SubmitOaOvertimeInput, string>(`/v1/oa/overtimes/${id}/submit`, input);
+}
+
+export async function cancelOaOvertime(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/oa/overtimes/${id}/cancel`);
+}
+
+// 7. 资产借用与归还 (Asset Loans)
+export async function getOaAssetOptions(): Promise<OaAssetOptionDto[]> {
+  return await http.get<OaAssetOptionDto[], OaAssetOptionDto[]>('/v1/oa/assets');
+}
+
+export async function getOaAssetLoans(input: OaRequestQuery = {}): Promise<PageResult<OaAssetLoanDto>> {
+  return await http.get<PageResult<OaAssetLoanDto>, PageResult<OaAssetLoanDto>>('/v1/oa/asset-loans', {
+    params: input,
+  });
+}
+
+export async function getOaAssetLoan(id: string): Promise<OaAssetLoanDto> {
+  return await http.get<OaAssetLoanDto, OaAssetLoanDto>(`/v1/oa/asset-loans/${id}`);
+}
+
+export async function saveOaAssetLoan(input: SaveOaAssetLoanInput): Promise<string> {
+  return await http.post<SaveOaAssetLoanInput, string>('/v1/oa/asset-loans/save', input);
+}
+
+export async function submitOaAssetLoan(id: string, input: SubmitOaAssetLoanInput): Promise<string> {
+  return await http.post<SubmitOaAssetLoanInput, string>(`/v1/oa/asset-loans/${id}/submit`, input);
+}
+
+export async function cancelOaAssetLoan(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/oa/asset-loans/${id}/cancel`);
+}
+
+// 8. 用车申请与调度 (Vehicle Requests)
+export async function getOaVehicles(): Promise<OaVehicleOptionDto[]> {
+  return await http.get<OaVehicleOptionDto[], OaVehicleOptionDto[]>('/v1/oa/vehicles');
+}
+
+export async function getOaVehicleRequests(input: OaRequestQuery = {}): Promise<PageResult<OaVehicleRequestDto>> {
+  return await http.get<PageResult<OaVehicleRequestDto>, PageResult<OaVehicleRequestDto>>('/v1/oa/vehicle-requests', {
+    params: input,
+  });
+}
+
+export async function getOaVehicleRequest(id: string): Promise<OaVehicleRequestDto> {
+  return await http.get<OaVehicleRequestDto, OaVehicleRequestDto>(`/v1/oa/vehicle-requests/${id}`);
+}
+
+export async function saveOaVehicleRequest(input: SaveOaVehicleRequestInput): Promise<string> {
+  return await http.post<SaveOaVehicleRequestInput, string>('/v1/oa/vehicle-requests/save', input);
+}
+
+export async function submitOaVehicleRequest(id: string, input: SubmitOaVehicleRequestInput): Promise<string> {
+  return await http.post<SubmitOaVehicleRequestInput, string>(`/v1/oa/vehicle-requests/${id}/submit`, input);
+}
+
+export async function cancelOaVehicleRequest(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/oa/vehicle-requests/${id}/cancel`);
+}
+
+// 9. 证照借用与归还 (Certificate Loans)
+export async function getOaCertificates(): Promise<OaCertificateOptionDto[]> {
+  return await http.get<OaCertificateOptionDto[], OaCertificateOptionDto[]>('/v1/oa/certificates');
+}
+
+export async function getOaCertificateLoans(input: OaRequestQuery = {}): Promise<PageResult<OaCertificateLoanDto>> {
+  return await http.get<PageResult<OaCertificateLoanDto>, PageResult<OaCertificateLoanDto>>('/v1/oa/certificate-loans', {
+    params: input,
+  });
+}
+
+export async function getOaCertificateLoan(id: string): Promise<OaCertificateLoanDto> {
+  return await http.get<OaCertificateLoanDto, OaCertificateLoanDto>(`/v1/oa/certificate-loans/${id}`);
+}
+
+export async function saveOaCertificateLoan(input: SaveOaCertificateLoanInput): Promise<string> {
+  return await http.post<SaveOaCertificateLoanInput, string>('/v1/oa/certificate-loans/save', input);
+}
+
+export async function submitOaCertificateLoan(id: string, input: SubmitOaCertificateLoanInput): Promise<string> {
+  return await http.post<SubmitOaCertificateLoanInput, string>(`/v1/oa/certificate-loans/${id}/submit`, input);
+}
+
+export async function cancelOaCertificateLoan(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/oa/certificate-loans/${id}/cancel`);
+}
+

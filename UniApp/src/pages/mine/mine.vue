@@ -302,10 +302,46 @@
         </view>
       </view>
 
+<<<<<<< Updated upstream
       <template v-if="authStore.isLogin">
         <button class="action action--ghost" :loading="refreshing" @tap="onRefresh">刷新 Token</button>
         <button class="action action--danger" @tap="onLogout">退出登录</button>
       </template>
+=======
+    <view class="nav">
+      <text class="nav__caption">消息与账号</text>
+      <view class="nav__row" hover-class="hui-press" @tap="goNotifications">
+        <view class="hui-icon nav__icon hui-icon--bell" />
+        <text class="nav__text">通知中心</text>
+        <text v-if="unreadText" class="nav__badge">{{ unreadText }}</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goRooms">
+        <view class="hui-icon nav__icon hui-icon--mail" />
+        <text class="nav__text">聊天室广场</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goProfileEdit">
+        <view class="hui-icon nav__icon hui-icon--user" />
+        <text class="nav__text">个人资料</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view v-if="scanSupported" class="nav__row" hover-class="hui-press" @tap="goQrScan">
+        <view class="hui-icon nav__icon hui-icon--scan" />
+        <text class="nav__text">扫一扫</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goSecurity">
+        <view class="hui-icon nav__icon hui-icon--lock" />
+        <text class="nav__text">账号安全</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goDiagnose">
+        <view class="hui-icon nav__icon hui-icon--refresh" />
+        <text class="nav__text">开发环境诊断</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+>>>>>>> Stashed changes
     </view>
   </view>
 </template>
@@ -326,6 +362,12 @@ import { useAuthStore } from '@/stores/auth';
 import { useUsersStore } from '@/stores/users';
 import { LOGIN_PAGE, navigateTo, switchTab } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
+import {
+  parseQrLoginToken,
+  QR_LOGIN_CONFIRM_PAGE,
+  QR_LOGIN_SCAN_SUPPORTED,
+  scanQrLoginCode,
+} from '@/utils/qr-login';
 import { maskToken } from '@/utils/token';
 import { showConfirm, showToast } from '@/utils/ui';
 
@@ -339,6 +381,8 @@ const memberBrief = ref('');
 /** 播客订阅摘要，入口副标题用；取 subscriptions 最小页的总数，不拉整列表。 */
 const podcastBrief = ref('');
 const minePagePath = '/pages/mine/mine';
+/** 扫码登录入口只在微信小程序出现：其余端没有稳定的相机扫码能力。 */
+const scanSupported = QR_LOGIN_SCAN_SUPPORTED;
 
 const accessTokenMask = computed(() => maskToken(authStore.accessToken));
 
@@ -605,6 +649,26 @@ function goProfileEdit(): void {
   if (requireLogin()) {
     navigateTo('/pages/profile/edit');
   }
+}
+
+/** 扫码登录：扫到的可能是任意二维码，前缀不匹配就停在本页，不进确认流程。 */
+async function goQrScan(): Promise<void> {
+  if (!requireLogin()) {
+    return;
+  }
+
+  const content = await scanQrLoginCode();
+  if (content === null) {
+    return;
+  }
+
+  const token = parseQrLoginToken(content);
+  if (!token) {
+    showToast('不是本站的登录二维码');
+    return;
+  }
+
+  navigateTo(`${QR_LOGIN_CONFIRM_PAGE}?token=${encodeURIComponent(token)}`);
 }
 
 function goSecurity(): void {

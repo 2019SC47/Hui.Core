@@ -31,7 +31,18 @@ export async function createFolder(input: CreateDiskFolderInput): Promise<string
   return await http.post<string, string>('/v1/disk/folders', input);
 }
 
-export async function uploadFile(file: File, parentId: string | null): Promise<DiskEntryDto> {
+export interface UploadFileOptions {
+  /** 取消上传 */
+  signal?: AbortSignal;
+  /** 上传进度百分比 0~100 */
+  onProgress?: (percent: number) => void;
+}
+
+export async function uploadFile(
+  file: File,
+  parentId: string | null,
+  options: UploadFileOptions = {},
+): Promise<DiskEntryDto> {
   const formData = new FormData();
   formData.append('file', file, file.name);
   if (parentId) {
@@ -39,6 +50,13 @@ export async function uploadFile(file: File, parentId: string | null): Promise<D
   }
   return await http.post<DiskEntryDto, DiskEntryDto>('/v1/disk/files', formData, {
     timeout: 10 * 60 * 1000,
+    signal: options.signal,
+    onUploadProgress: (event) => {
+      if (!options.onProgress || !event.total) {
+        return;
+      }
+      options.onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+    },
   });
 }
 

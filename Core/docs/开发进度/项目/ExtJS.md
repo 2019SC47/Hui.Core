@@ -867,6 +867,57 @@ Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 StockReceipt/alias/stock-receipts-save）；`curl` 冒烟 list/detail/404、save 空400/坏GR·qty≤0 逐字403/happy→DRAFT、post 空cmd·错版本403/happy→POSTED rev+1 全绿；`my-tree?erp` 出 `erp/stock/StockReceipt`、`permission-catalog?erp` 含 `erp.stock.receipt`+`.post`。来源下拉修复属逻辑修复，真实浏览器点选载入回归待用户手测。
 - 未完成：Core 落 receipt 叶+动作 SQL（连同 erp.stock 目录批次）；来源下拉修复浏览器回归待；OA 会议、School 学籍待建；真实库/HTTP 验收未执行。
 
+## 2026-10-02 OA 会议管理页（P4.43）+ permission-catalog 动作归组缺陷修复
+
+接 163000 解除做 `OaMeetingAdminController` 会议管理（只读 + 取消）。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- meetings 列表按 roomId/organizerUserId/status/from/to/keyword(标题)、**无 org 作用域**、StartAt desc→Id、投影 `OaMeetingAdminDto` 只给 GUID 无名字（组织者/成员/操作人靠候选回显）；detail 加 description/minutes/memberIds、缺失 404；cancel `CancelOaMeetingAdminInput{commandId,expectedRevision,reason[Required StringLength500]}`：reason 缺失→400、空cmd/纯空白原因→403「处置命令ID与原因不能为空。」、非 Scheduled/版本→同 cmd 幂等否则 403「会议不存在、版本冲突或当前状态不能取消。」、cmd 用于他会议→403「命令ID已用于其他处置。」、成功 Canceled rev+1 插 action；actions asc、会议缺失→403「会议不存在。」。状态 Scheduled=0/Canceled=1/Completed=2。from&to 且 to<=from→403「查询结束时间必须晚于开始时间。」。管理端无 create/edit。
+- 桩补 `oaMeetings/oaMeetingMembers/oaMeetingActions`(2 Scheduled+1 Completed+1 Canceled 带 1 处置)+四端点；自加 oa.admin 下 `oa.meeting` 叶(复用 oa.manage) + 高风险动作 `oa.meeting.cancel`。
+- **修桩 permission-catalog 归组**：`permissionCatalog()` 原按 `businessSystemCode|menuCode` 定位动作所属页面，但页面按 `permissionCode||code` 归并——共享权限页(如 oa.meeting 用 oa.manage)的高风险动作因 key 不一致被丢。oa.meeting.cancel 是首个命中此缺陷的动作。改归组 key 为 `menuRow.businessSystemCode|(permissionCode||code)`；ERP/system permissionCode==code 行为不变（回归 12 个带动作页面均在）。**同规则请 Core 核对真实 permission-catalog。**
+- 新页 `Hui.view.oa.Meetings`(`widget.oa-meetings`)：查询(会议室+状态+标题+起止日期)+分页主表(组织者/会议室靠 map 回显, 操作 Scheduled→取消|详情/其他→详情)、无新增按钮；详情=只读单头(displayfield)+处置记录 grid(Promise.all 取 detail+actions)；取消=原因必填小窗→confirm→POST cancel{commandId,expectedRevision,reason}；主表默认不自动加载 afterRender 只拉候选。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 Meetings/alias/admin/oa/meetings）；`curl` 冒烟 list/detail/404/actions/cancel 各分支全绿；`my-tree?oa` 出 `oa/Meetings`、`permission-catalog` 在 oa.manage 下出 `oa.meeting.cancel`。同批回归 P4.38/P4.41/P4.42 来源下拉 phantom 修复：三页 load*Lines 均在 bundle、`Combo.getStore()` 0 处。
+- 未完成：Core 落 oa.meeting 叶+动作 SQL、核对真实 permission-catalog 动作归组；浏览器取消/来源下拉回归待；School 学籍待建、Mall 缺菜单种子；真实库/HTTP 验收未执行。
+
+## 2026-10-02 School 学校组织·学校页（P4.44，School 大域首刀）
+
+用户选 School 大域"基础叶子优先"路线（先建学校组织，作其余 School 页的 schoolId 上下文源）。据 `SchoolOrgAdminController` schools 段建 `Hui.view.school.org.School`(`widget.school-org-school`, component `school/org/School`)。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- Core 已把整域 extjs 菜单 seed 写进 `060_school_business_menu.sql`（school.org/school·campus·department、school.academic、school.people、school.teaching…），本页 component/权限码与 060 逐字一致；060 仅登记源码未执行 DbInit，不宣称已落库。桩自加 school.org 目录 + school.org.school 叶。
+- schools 无 org 作用域(keyword+enabled 三态)、Code asc、投影 SchoolDto；**Core 无单条 GET 详情**故编辑用行回填。save code[Required,40]/name[Required,150]/shortName[100]→400；服务级 NormalizeCode(大写)→空白 code 403「编码不能为空。」、空白 name 403「学校名称不能为空。」、id 查不到 403「学校不存在。」(先于 dup)、大小写不敏感 dup 403「学校编码已存在。」、code 存大写；delete 不存在 no-op、有下级数据 403「学校已有下级业务数据，不能删除，可改为停用。」(桩 hasBusinessData 标志模拟)。普通 CRUD 复用页权限无独立动作。
+- 新页查询(关键字+启用)+分页主表(编码/名称/简称/状态 tag/创建/更新/操作 编辑|删除)+新增窗 code/name/shortName/enabled；与兄弟 `erp/master/Warehouse` 逐函数对齐（不自动加载、无候选回显）。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 School class/alias/admin/school/org/schools/-save）；`curl` 冒烟 list(中英 keyword/enabled/Code asc)、save 各分支、delete 两分支全绿；`my-tree?school` 出目录+叶、`permission-catalog` 出 school.org.school。
+- 未完成：School 大域约 15+ 页仅起首叶；后续 schoolScoped 页需共享学校上下文选择器（本页即数据源）；060 执行属 Core/用户侧；浏览器回归待。下一刀 = campus/department → people/Student → 学籍异动。
+
+## 2026-10-02 School 学校组织·校区页（P4.45，首个 schoolScoped 页）
+
+接 P4.44 建 school.org.campus `Hui.view.school.org.Campus`(`widget.school-org-campus`, component `school/org/Campus`)。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。**确立 schoolScoped 页"学校上下文"口径：页面查询条放"学校"下拉（非顶栏/全局），afterRender 拉 schools 候选填列表过滤+编辑来源**。
+
+- Core 060 已种 extjs `school.org.campus` 叶，权限码/component 与本页一致、无需 Core 再补；060 仅登记源码未执行。桩自加 campus 叶 + campuses list/save/delete 端点+种子。
+- campuses 按 `SchoolScopedAdminQuery`(schoolId?/keyword code·name/enabled) 过滤、SchoolId→Code asc、投影含 schoolId 无名字(靠候选回显)；无单条 GET、编辑行回填。save code[Required40]/name[Required150]/address[300]→400；服务序 EnsureSchool→NormalizeCode(大写)→Require name→not-found→本校 dup：学校不存在/编码不能为空/校区名称不能为空/校区不存在/当前学校下已存在相同校区编码 均 403,code 存大写。delete 有教室→403「校区已有教室，不能删除，可改为停用。」(桩 hasClassroom)，Core 无 not-found 早退(桩对齐 200)。普通 CRUD 复用页权限。
+- 新页查询(学校+关键字+启用)+分页主表(学校回显/编码/名称/地址/状态/创建/编辑|删除)+新增窗(学校必填/code/name/address/enabled,新增预选查询所选学校)；与 Warehouse、兄弟 School 逐函数对齐(不自动加载,afterRender 只 loadSchools)。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0(产物含 Campus class/alias/campuses·save)；`curl` list(schoolId 过滤/SchoolId→Code asc/keyword/enabled)、save 各分支、delete 两分支+nop 全绿；`my-tree?school` 出 school + campus 两叶。
+- 未完成：下一刀 department(同源+ParentId/DepartmentType/Sort+下级引用删除检查)→people/Student→academic-change；schoolScoped 页沿用页级学校选择器；060 执行、浏览器回归、真实 Host 属 Core/用户侧。
+
+## 2026-10-02 School 学院/系部页（P4.46，school.org 子系统收口）
+
+接 P4.45 建 school.org.department `Hui.view.school.org.Department`(`widget.school-org-department`, component `school/org/Department`)，school.org 三叶(school/campus/department)建完。沿用页级学校下拉上下文口径。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- Core 060 已种 extjs `school.org.department` 叶(permissionCode/组件与本页一致)，无需 Core 再补。桩加 department 叶+departments 端点+种子(含父子/一条 hasBusinessData)。
+- departments 按 `SchoolDepartmentAdminQuery`(schoolId?/parentId?/departmentType?/keyword/enabled) 过滤、Sort→Code asc、投影含 parentId/schoolId 无名字；无单条 GET、编辑行回填。save code[Req40]/name[Req150]/departmentType[Req20 default COLLEGE]/sort→缺或超长 400；服务序 EnsureSchool→NormalizeCode(code)→Require name→not-found→本校 dup→上级须同校存在→编辑 parent 链环检测,七条 403 逐字(学校不存在/编码不能为空/学院·系部名称不能为空/学院·系部不存在/当前学校下已存在相同学院·系部编码/上级学院·系部不存在或不属于当前学校/学院·系部上级不能形成循环),code·departmentType 存大写。**DepartmentType Core 无枚举→页用文本框默认 COLLEGE 不臆造候选**。delete 有下级院系(parentId)或业务数据(hasBusinessData)→403「学院/系部已有下级或业务数据，不能删除，可改为停用。」,无 not-found 早退(200 nop)。
+- 新页查询(学校+关键字+启用)+主表(学校/上级 deptMap 回显/编码/名称/类型/排序/状态/编辑|删除)+新增窗(学校必填/上级 combo 限本校排除自身随选校联动/编码/名称/类型默认COLLEGE/排序/启用);保存·删除后 loadSources 刷新院系候选与回显;对齐 Campus/Warehouse(不自动加载)。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0(产物含 Department class/alias/departments·save)；`curl` list(Sort→Code asc/departmentType 大小写不敏感/keyword/enabled)、save(缺 deptType400/学校不存在/本校 dup/上级跨校/编辑环/happy 归一)、delete(引用403/无则移除)全绿；`my-tree?school` 出三叶。
+- 未完成：下一子系统 = school.academic(major/grade/class/term/course/classroom,均 schoolScoped+相互外键,更重)或 school.people/Student；060 执行、浏览器回归、真实 Host 属 Core/用户侧。
+
+## 2026-10-02 School 教务基础·年级页（P4.47，academic 子系统首叶）
+
+开 school.academic 子系统,取最轻仅依赖 school 的年级叶先行:建 `Hui.view.school.academic.Grade`(`widget.school-academic-grade`, component `school/academic/Grade`)。沿用 schoolScoped 页级学校下拉口径。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- Core 060 已种 extjs school.academic 目录+grade/major/class/term/course/classroom 六叶,本页权限码/component 与 060 一致、无需 Core 再补;桩自加 academic 目录+grade 叶+grades 端点+种子。
+- grades 按 `SchoolScopedAdminQuery`(schoolId?/keyword code·name/enabled)、**EntryYear desc**、投影含 schoolId 无名字;无单条 GET、编辑行回填。save code[Req40]/name[Req100]/entryYear[Range1900,3000]/graduationYear[nullable Range]→缺失/超长/越界 400;服务序 EnsureSchool→毕业早于入学→not-found→本校 dup→name：学校不存在/毕业年份不能早于入学年份/年级不存在/当前学校下年级编码已存在/年级名称不能为空 均 403,code 存大写,graduationYear 可空。delete 有班级或学生→403「年级已有班级或学生，不能删除，可改为停用。」(桩 hasClassOrStudent),无 not-found 早退(200 nop)。
+- 新页查询(学校+关键字+启用)+主表(学校回显/编码/名称/入学年份/毕业年份空显—/状态/编辑|删除)+新增窗(学校必填/编码/名称/入学年份 number/毕业年份 number 可空/启用);对齐 Campus/Warehouse(不自动加载)。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0(产物含 Grade class/alias/grades·save)；`curl` list(EntryYear desc/schoolId/keyword/enabled)、save(缺 entryYear400/毕业早于入学/学校不存在/本校 dup/编辑不存在/happy 毕业年空)、delete(引用403/无移除)全绿；`my-tree?school` 出 org 三叶+academic 目录+grade 叶。
+- 未完成：academic 剩 major/class/term/course/classroom 五叶(class 需级联 department/major/grade 候选);下一刀 term(次轻)或 major;060 执行、浏览器回归、真实 Host 属 Core/用户侧。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。
@@ -884,3 +935,9 @@ Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿
 按用户最新要求撤回 7ff999c0 的内部视觉改造，Application.scss 恢复该提交之前的样式：蓝色顶栏、Neptune 导航与页签。保留原查询框/Grid 等企业页面修正，不回退业务代码。登录样式统一限定在 .hui-login-card 内，保留本轮登录页参考图优化与密码重置。
 
 验证：Sencha development 构建通过；浏览器刷新内部用户管理页，蓝色顶栏/导航/页签已恢复；编译 CSS 确认品牌样式带登录卡片前缀。没有改登录 API、权限或业务功能。
+
+## 2026-10-02 顶栏平台/组织设置按钮
+
+按用户要求只调整齿轮按钮：透明底、白色图标与下拉箭头，悬停/展开使用浅色高亮，键盘焦点保留清晰边框；尺寸 44×30，补充可访问名称。样式仅作用于 .hui-topbar .hui-context-button，保留蓝色 Neptune 内部框架和原菜单逻辑。
+
+验证：Sencha development Build 通过，Diff 检查通过；浏览器默认/菜单展开/键盘焦点样式及两项菜单入口确认。没有修改接口或组织切换逻辑。

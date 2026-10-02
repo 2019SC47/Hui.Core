@@ -290,6 +290,19 @@ Grid 布局使用 `systemCode + businessSystemCode + menuCode + gridKey + sceneK
 - 密码 Hash 使用 ASP.NET Core Identity `PasswordHasher<SUser>`，不自行设计密码加密格式。
 - JWT 必须校验签名、Issuer、Audience 和有效期。
 
+### 扫码登录
+
+手机端确认、网页端换登录态，二维码内容 `aster://login?t={token}`，库里只存 token 的 SHA-256 Hash。状态机 `pending → scanned → confirmed → consumed`，`confirmed` 前可 `canceled`，超时或查不到对外为 `expired`；TTL 120 秒、轮询 2 秒。
+
+- `POST /api/v1/auth/qr/create`：匿名取码，返回 `token / qrContent / qrImageSvg / expiresAt / pollIntervalSeconds`，二维码图为服务端渲染的 SVG。
+- `GET /api/v1/auth/qr/state?token=`：匿名轮询二维码状态；`scanned` / `confirmed` 起附 `userId / nickname / avatar`。
+- `POST /api/v1/auth/qr/scan`：登录后落 `scanned`。
+- `POST /api/v1/auth/qr/confirm`：登录后落 `confirmed`。
+- `POST /api/v1/auth/qr/cancel`：登录后置 `canceled`。
+- `POST /api/v1/auth/qr/exchange`：匿名一次性换码，成功返回 `TokenDto`；重复调用 401。
+
+`scan` / `confirm` / `cancel` 的身份取 Token 的 `Uid`，客户端不传主体 Id。取码端点按 `sys_config.security.auth.qr_per_minute` 每 IP 限流。表结构见 `sys_qr_login`（`089_qr_login.sql`）。
+
 JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / 环境变量提供。
 
 ## 用户资料
@@ -860,6 +873,80 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 - `GET /api/v1/admin/oa/supply-flows`：用品库存流水，支持 `supplyId / direction` 筛选。
 
 发放按用品 ID 固定顺序加事务行锁；余额扣减、实际发放量、流水和申请执行状态原子提交，库存不足整单失败。申请审批状态与 `executionStatus=PENDING/ISSUED` 分离。数据库迁移为 `088_oa_supply.sql`；`seed/051_oa_supply_workflow_definition.sql` 只在没有 `oa.supply` 路由时补默认 Workflow V2 路由。
+
+## OA 加班申请
+
+加班申请继续使用用户端 `/api/v1/oa`，管理端台账使用 `/api/v1/admin/oa`。第一版只负责申请与审批，不直接写考勤事实或薪资结算结果。
+
+- `GET /api/v1/oa/overtimes`、`GET /api/v1/oa/overtimes/{id}`：本人加班申请分页与详情。
+- `POST /api/v1/oa/overtimes/save`：新增或修改 `DRAFT / REJECTED` 加班申请；输入 `startAt / endAt / durationMinutes / settlementType / reason / expectedRevision`。`durationMinutes` 必须大于 0 且不能超过申请时间范围，`settlementType` 只支持 `TIME_OFF / PAYMENT`。
+- `POST /api/v1/oa/overtimes/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.overtime` 提交审批。相同 `commandId` 重试由 Runtime 先返回原流程实例，不在业务状态校验前误拦截。
+- `POST /api/v1/oa/overtimes/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel。
+- `GET /api/v1/admin/oa/overtimes`：管理端加班台账，沿用 `/api/v1/admin/oa/**` 的 `oa.manage` 权限，可按申请人、状态、时间和关键字筛选。
+
+数据库迁移为 `090_oa_overtime.sql`；`seed/052_oa_overtime_workflow_definition.sql` 仅在没有 `oa.overtime` 路由时补默认 Workflow V2 应用与全局路由。加班申请带 `revision`，Workflow 生命周期变更同步推进版本；本批不实现排班工时计算、调休余额或薪资发放。
+
+## OA 证照借用
+
+证照主数据由管理端维护，借用申请、保管员确认借出与归还使用用户端 `/api/v1/oa`。审批状态与实际占用状态分离。
+
+- `GET /api/v1/oa/certificates`：当前组织启用且未过期的证照选项。
+- `GET /api/v1/oa/certificate-loans`、`GET /api/v1/oa/certificate-loans/{id}`：本人证照借用申请分页 / 详情。
+- `POST /api/v1/oa/certificate-loans/save`：新增或修改 `DRAFT / REJECTED` 申请，输入 `certificateId + expectedReturnAt + expectedRevision`。
+- `POST /api/v1/oa/certificate-loans/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.certificate-loan` 提交审批。
+- `POST /api/v1/oa/certificate-loans/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel；已经借出或归还不能撤销。
+- `POST /api/v1/oa/certificate-loans/{id}/borrow`：证照保管员确认实际借出，输入 `commandId + expectedRevision`；只允许审批通过申请，同一证照同时只能存在一条 `BORROWED`。
+- `POST /api/v1/oa/certificate-loans/{id}/return`：证照保管员确认归还，输入 `commandId + expectedRevision`；只允许当前 `BORROWED` 记录。
+- `GET /api/v1/admin/oa/certificates`、`POST /api/v1/admin/oa/certificates/save`：证照主数据，权限 `oa.certificate.manage`。证照借出期间不能停用或更换保管人。
+
+借出 / 归还命令均幂等；实际借出在事务内锁证照主记录，并由数据库部分唯一索引兜底资源唯一占用。迁移为 `091_oa_certificate_loan.sql`，权限种子为 `seed/053_oa_certificate_permissions.sql`，默认审批路由为 `seed/054_oa_certificate_workflow_definition.sql`。
+
+## OA 资产借用
+
+资产主数据由管理端维护，借用申请、保管员确认借出与归还使用用户端 `/api/v1/oa`。第一版只覆盖可借用资产，不扩展折旧、盘点和资产财务账。
+
+- `GET /api/v1/oa/assets`：当前组织启用资产选项，返回资产编号、名称和规格。
+- `GET /api/v1/oa/asset-loans`、`GET /api/v1/oa/asset-loans/{id}`：本人资产借用申请分页 / 详情。
+- `POST /api/v1/oa/asset-loans/save`：新增或修改 `DRAFT / REJECTED` 申请，输入 `assetId + purpose + expectedReturnAt + expectedRevision`。
+- `POST /api/v1/oa/asset-loans/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.asset-loan` 提交审批。
+- `POST /api/v1/oa/asset-loans/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel；已经借出或归还不能撤销。
+- `POST /api/v1/oa/asset-loans/{id}/borrow`：资产保管员确认实际借出；只允许审批通过申请，同一资产同时只能存在一条 `BORROWED`。
+- `POST /api/v1/oa/asset-loans/{id}/return`：资产保管员确认归还；只允许当前 `BORROWED` 记录。
+- `GET /api/v1/admin/oa/assets`、`POST /api/v1/admin/oa/assets/save`：资产主数据，权限 `oa.asset.manage`。资产借出期间不能停用或更换保管人。
+
+借出 / 归还使用 `commandId + expectedRevision`，事务内锁资产主记录，并由部分唯一索引兜底资源唯一占用。迁移为 `092_oa_asset_loan.sql`，权限种子为 `seed/056_oa_asset_permissions.sql`，默认审批路由为 `seed/057_oa_asset_workflow_definition.sql`。
+
+## OA 车辆申请与调度
+
+车辆申请与实际调度分离。申请人可选择意向车辆，也可不指定；审批通过只代表允许用车，最终车辆与司机由管理端派车时确定。
+
+- `GET /api/v1/oa/vehicles`：当前组织启用车辆选项，返回车牌、名称和核载人数。
+- `GET /api/v1/oa/vehicle-requests`、`GET /api/v1/oa/vehicle-requests/{id}`：本人用车申请分页 / 详情。
+- `POST /api/v1/oa/vehicle-requests/save`：新增或修改 `DRAFT / REJECTED` 申请，输入 `vehicleId? + startAt + endAt + destination + passengerCount + purpose + expectedRevision`。
+- `POST /api/v1/oa/vehicle-requests/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.vehicle` 提交审批。
+- `POST /api/v1/oa/vehicle-requests/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel；已经派车后不允许申请人撤销。
+- `GET /api/v1/admin/oa/vehicles`、`POST /api/v1/admin/oa/vehicles/save`：车辆主数据，权限 `oa.vehicle.manage`。
+- `GET /api/v1/admin/oa/vehicle-requests`：管理端用车申请与派车结果台账，权限 `oa.vehicle.manage`。
+- `POST /api/v1/admin/oa/vehicle-requests/{id}/dispatch`：审批通过后派车，输入 `commandId + vehicleId + driverEmployeeId + expectedRevision`，权限 `oa.vehicle.dispatch`。
+- `POST /api/v1/admin/oa/vehicle-dispatches/{id}/depart`：登记实际出车与起始里程，权限 `oa.vehicle.dispatch`。
+- `POST /api/v1/admin/oa/vehicle-dispatches/{id}/return`：登记归车与结束里程，`endKm >= startKm`，并释放车辆时间占用，权限 `oa.vehicle.dispatch`。
+
+派车事务先锁车辆主记录，再按 `[startAt,endAt)` 检查 `oa_resource_booking` 的 HELD 占用并写 booking，避免无锁先查再插产生重复预约；相邻时间段允许接续。迁移为 `093_oa_vehicle_dispatch.sql`，权限种子为 `seed/058_oa_vehicle_permissions.sql`，默认审批路由为 `seed/059_oa_vehicle_workflow_definition.sql`。
+
+## OA 访客申请
+
+访客申请只覆盖内部预约、审批、到访和离开登记，不接门禁、访客机、证件识别或二维码核验。联系方式属于敏感信息，仅本人申请接口和具备 `oa.visitor.manage` 的管理端接口返回；第一版不自动删除历史记录，保留周期由后续合规策略统一确定。
+
+- `GET /api/v1/oa/visitor-hosts`：当前组织有效受访员工选项。
+- `GET /api/v1/oa/visitor-requests`、`GET /api/v1/oa/visitor-requests/{id}`：本人访客申请分页 / 详情。
+- `POST /api/v1/oa/visitor-requests/save`：新增或修改 `DRAFT / REJECTED` 申请，输入 `visitorName + contact? + hostEmployeeId + startAt + endAt + purpose + expectedRevision`。
+- `POST /api/v1/oa/visitor-requests/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.visitor` 提交审批。
+- `POST /api/v1/oa/visitor-requests/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel；已经到访或离开后不能撤销。
+- `GET /api/v1/admin/oa/visitors`：管理端访客台账，返回联系方式，权限 `oa.visitor.manage`。
+- `POST /api/v1/admin/oa/visitors/{id}/arrive`：审批通过后登记实际到访，输入 `commandId + expectedRevision`。
+- `POST /api/v1/admin/oa/visitors/{id}/leave`：仅已到访记录可登记离开，输入 `commandId + expectedRevision`。
+
+审批状态与实际 `PENDING / ARRIVED / LEFT` 执行状态分离；到访 / 离开命令支持同 `commandId` 幂等重放。迁移为 `094_oa_visitor.sql`，权限种子为 `seed/060_oa_visitor_permissions.sql`，默认审批路由为 `seed/061_oa_visitor_workflow_definition.sql`。
 
 ## School 管理端第一阶段
 

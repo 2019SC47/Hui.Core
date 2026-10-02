@@ -18,6 +18,7 @@ import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import {
   createOrder,
+  deleteAddress,
   getAddresses,
   getCart,
   paySimulated,
@@ -50,9 +51,19 @@ const previewData = ref<MallOrderPreviewDto | null>(null);
 const submittingOrder = ref(false);
 const orderRemark = ref('');
 
-// 地址添加模态
+// 地址添加/编辑模态
 const addressDialogVisible = ref(false);
-const newAddress = ref({
+const addressForm = ref<{
+  id?: string | null;
+  receiverName: string;
+  phone: string;
+  province: string;
+  city: string;
+  district: string;
+  detail: string;
+  isDefault: boolean;
+}>({
+  id: null,
   receiverName: '',
   phone: '',
   province: '',
@@ -175,22 +186,100 @@ async function handleOpenCheckout() {
   }
 }
 
-async function handleSaveNewAddress() {
-  if (!newAddress.value.receiverName || !newAddress.value.phone || !newAddress.value.detail) {
+function openAddAddress() {
+  addressForm.value = {
+    id: null,
+    receiverName: '',
+    phone: '',
+    province: '',
+    city: '',
+    district: '',
+    detail: '',
+    isDefault: !addresses.value.length,
+  };
+  addressDialogVisible.value = true;
+}
+
+function openEditAddress(addr: MallAddressDto) {
+  addressForm.value = {
+    id: addr.id,
+    receiverName: addr.receiverName,
+    phone: addr.phone,
+    province: addr.province || '',
+    city: addr.city || '',
+    district: addr.district || '',
+    detail: addr.detail,
+    isDefault: addr.isDefault,
+  };
+  addressDialogVisible.value = true;
+}
+
+async function handleSaveAddress() {
+  const f = addressForm.value;
+  if (!f.receiverName.trim() || !f.phone.trim() || !f.detail.trim()) {
     ElMessage.warning('请完善收货人姓名、联系手机和详细地址');
     return;
   }
   try {
-    const newId = await saveAddress({
-      ...newAddress.value,
-      isDefault: true,
+    const savedId = await saveAddress({
+      id: f.id || null,
+      receiverName: f.receiverName.trim(),
+      phone: f.phone.trim(),
+      province: f.province.trim() || null,
+      city: f.city.trim() || null,
+      district: f.district.trim() || null,
+      detail: f.detail.trim(),
+      isDefault: f.isDefault,
     });
     ElMessage.success('收货地址已保存');
     addressDialogVisible.value = false;
     addresses.value = await getAddresses();
-    selectedAddressId.value = newId;
+    if (savedId) {
+      selectedAddressId.value = savedId;
+    } else if (f.id) {
+      selectedAddressId.value = f.id;
+    }
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '保存地址失败');
+  }
+}
+
+async function handleDeleteAddress(addr: MallAddressDto) {
+  try {
+    await ElMessageBox.confirm(`确定删除收货地址「${addr.receiverName} - ${addr.detail}」吗？`, '删除地址', {
+      type: 'warning',
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消',
+    });
+    await deleteAddress(addr.id);
+    ElMessage.success('地址已删除');
+    addresses.value = await getAddresses();
+    if (selectedAddressId.value === addr.id) {
+      const def = addresses.value.find((a) => a.isDefault) || addresses.value[0];
+      selectedAddressId.value = def ? def.id : '';
+    }
   } catch {
-    ElMessage.error('保存地址失败');
+    // cancelled
+  }
+}
+
+async function handleSetDefaultAddress(addr: MallAddressDto) {
+  try {
+    await saveAddress({
+      id: addr.id,
+      receiverName: addr.receiverName,
+      phone: addr.phone,
+      province: addr.province,
+      city: addr.city,
+      district: addr.district,
+      detail: addr.detail,
+      isDefault: true,
+    });
+    ElMessage.success('已设为默认地址');
+    addresses.value = await getAddresses();
+    selectedAddressId.value = addr.id;
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '设置默认地址失败');
   }
 }
 
@@ -444,38 +533,69 @@ onMounted(() => {
       >
         <StateLoading v-if="previewLoading" :rows="4" />
         <div v-else-if="previewData" class="preview-dialog-body">
-          <!-- 收货地址选择 -->
+          <!-- 收货地址选择与维护 -->
           <div class="section-block">
             <div class="block-header">
               <span class="block-title">收货地址</span>
-              <button type="button" class="btn-link" @click="addressDialogVisible = true">
-                + 新增地址
+              <button type="button" class="btn-link" @click="openAddAddress">
+                + 新增收货地址
               </button>
             </div>
 
             <div v-if="addresses.length" class="address-options">
-              <el-radio-group v-model="selectedAddressId" class="address-radio-group">
-                <el-radio
+              <div class="address-radio-group">
+                <div
                   v-for="addr in addresses"
                   :key="addr.id"
-                  :value="addr.id"
-                  class="address-radio-item"
+                  class="address-card-row"
+                  :class="{ selected: selectedAddressId === addr.id }"
+                  @click="selectedAddressId = addr.id"
                 >
-                  <div class="addr-box">
-                    <div class="addr-name-row">
-                      <span class="name">{{ addr.receiverName }}</span>
-                      <span class="phone">{{ addr.phone }}</span>
-                      <span v-if="addr.isDefault" class="default-badge">默认</span>
+                  <el-radio :value="addr.id" :model-value="selectedAddressId" class="addr-radio-inner">
+                    <div class="addr-box">
+                      <div class="addr-name-row">
+                        <span class="name">{{ addr.receiverName }}</span>
+                        <span class="phone">{{ addr.phone }}</span>
+                        <span v-if="addr.isDefault" class="default-badge">默认</span>
+                      </div>
+                      <div class="addr-detail">
+                        {{ addr.province || '' }} {{ addr.city || '' }} {{ addr.district || '' }} {{ addr.detail }}
+                      </div>
                     </div>
-                    <div class="addr-detail">
-                      {{ addr.province }} {{ addr.city }} {{ addr.district || '' }} {{ addr.detail }}
-                    </div>
+                  </el-radio>
+
+                  <div class="addr-card-actions">
+                    <button
+                      v-if="!addr.isDefault"
+                      type="button"
+                      class="addr-mini-btn"
+                      title="设为默认"
+                      @click.stop="handleSetDefaultAddress(addr)"
+                    >
+                      设为默认
+                    </button>
+                    <button
+                      type="button"
+                      class="addr-mini-btn"
+                      title="编辑地址"
+                      @click.stop="openEditAddress(addr)"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      class="addr-mini-btn del"
+                      title="删除地址"
+                      @click.stop="handleDeleteAddress(addr)"
+                    >
+                      删除
+                    </button>
                   </div>
-                </el-radio>
-              </el-radio-group>
+                </div>
+              </div>
             </div>
             <div v-else class="no-address">
-              <span>暂无收货地址，请先新增收货信息</span>
+              <span>暂无收货地址，请先点击右上角新增收货地址</span>
             </div>
           </div>
 
@@ -538,36 +658,39 @@ onMounted(() => {
         </template>
       </el-dialog>
 
-      <!-- 新增地址 Dialog -->
+      <!-- 新增/编辑收货地址 Dialog -->
       <el-dialog
         v-model="addressDialogVisible"
-        title="新增收货地址"
+        :title="addressForm.id ? '编辑收货地址' : '新增收货地址'"
         width="480px"
         append-to-body
       >
-        <el-form label-width="80px">
+        <el-form label-width="84px">
           <el-form-item label="收货人" required>
-            <el-input v-model="newAddress.receiverName" placeholder="姓名" />
+            <el-input v-model="addressForm.receiverName" placeholder="收货人姓名" maxlength="20" />
           </el-form-item>
           <el-form-item label="联系电话" required>
-            <el-input v-model="newAddress.phone" placeholder="手机号码" />
+            <el-input v-model="addressForm.phone" placeholder="手机号码" maxlength="20" />
           </el-form-item>
           <el-form-item label="省份" required>
-            <el-input v-model="newAddress.province" placeholder="例如：北京市 / 广东省" />
+            <el-input v-model="addressForm.province" placeholder="例如：北京市 / 广东省" maxlength="50" />
           </el-form-item>
           <el-form-item label="城市" required>
-            <el-input v-model="newAddress.city" placeholder="例如：北京市 / 广州市" />
+            <el-input v-model="addressForm.city" placeholder="例如：北京市 / 广州市" maxlength="50" />
           </el-form-item>
           <el-form-item label="区/县">
-            <el-input v-model="newAddress.district" placeholder="例如：海淀区 / 天河区" />
+            <el-input v-model="addressForm.district" placeholder="例如：海淀区 / 天河区" maxlength="50" />
           </el-form-item>
           <el-form-item label="详细地址" required>
-            <el-input v-model="newAddress.detail" type="textarea" placeholder="街道、门牌号" />
+            <el-input v-model="addressForm.detail" type="textarea" :rows="2" placeholder="街道、小区、楼栋及门牌号" maxlength="200" />
+          </el-form-item>
+          <el-form-item label="默认地址">
+            <el-switch v-model="addressForm.isDefault" />
           </el-form-item>
         </el-form>
         <template #footer>
           <el-button @click="addressDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSaveNewAddress">保存并使用</el-button>
+          <el-button type="primary" @click="handleSaveAddress">保存地址</el-button>
         </template>
       </el-dialog>
     </div>
@@ -1010,13 +1133,57 @@ onMounted(() => {
   width: 100%;
 }
 
-.address-radio-item {
+.address-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
-  margin-right: 0;
   padding: 8px 12px;
   border: 1px solid var(--border-line, #ebeef5);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--bg-card, #ffffff);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.address-card-row.selected {
+  border-color: var(--primary-color, #2f54eb);
+  background: rgba(47, 84, 235, 0.02);
+}
+
+.addr-radio-inner {
+  flex: 1;
+  margin-right: 0;
   height: auto;
+}
+
+.addr-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+.addr-mini-btn {
+  background: transparent;
+  border: none;
+  font-size: 11px;
+  color: var(--text-secondary, #86909c);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.addr-mini-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--primary-color, #2f54eb);
+}
+
+.addr-mini-btn.del:hover {
+  background: #fff1f0;
+  color: #f5222d;
 }
 
 .addr-box {

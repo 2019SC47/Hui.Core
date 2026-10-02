@@ -239,6 +239,150 @@ public sealed class OaRequestService(
                 .ExecuteCommandAsync());
     }
 
+    public async Task<PageResult<OaOvertimeDto>> GetOvertimesAsync(OaRequestQuery input, Guid userId)
+    {
+        var query = db.Queryable<OaOvertimeRequest>()
+            .Where(x => x.ApplicantUserId == userId)
+            .WhereIF(input.Status.HasValue, x => x.Status == input.Status)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new OaOvertimeDto
+            {
+                Id = x.Id,
+                RequestNo = x.RequestNo,
+                StartAt = x.StartAt,
+                EndAt = x.EndAt,
+                DurationMinutes = x.DurationMinutes,
+                SettlementType = x.SettlementType,
+                Reason = x.Reason,
+                Status = x.Status,
+                WorkflowInstanceId = x.WorkflowInstanceId,
+                SubmittedAt = x.SubmittedAt,
+                ApprovedAt = x.ApprovedAt,
+                CanceledAt = x.CanceledAt,
+                Revision = x.Revision,
+                CreatedAt = x.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<OaOvertimeDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<OaOvertimeDto?> GetOvertimeAsync(Guid id, Guid userId) =>
+        await db.Queryable<OaOvertimeRequest>()
+            .Where(x => x.Id == id && x.ApplicantUserId == userId)
+            .Select(x => new OaOvertimeDto
+            {
+                Id = x.Id,
+                RequestNo = x.RequestNo,
+                StartAt = x.StartAt,
+                EndAt = x.EndAt,
+                DurationMinutes = x.DurationMinutes,
+                SettlementType = x.SettlementType,
+                Reason = x.Reason,
+                Status = x.Status,
+                WorkflowInstanceId = x.WorkflowInstanceId,
+                SubmittedAt = x.SubmittedAt,
+                ApprovedAt = x.ApprovedAt,
+                CanceledAt = x.CanceledAt,
+                Revision = x.Revision,
+                CreatedAt = x.CreatedAt
+            }).FirstAsync();
+
+    public async Task<Guid> SaveOvertimeAsync(SaveOaOvertimeInput input, Guid userId)
+    {
+        ValidateTimeRange(input.StartAt, input.EndAt);
+        if (input.DurationMinutes <= 0 || input.DurationMinutes > (input.EndAt - input.StartAt).TotalMinutes)
+            throw new UserFriendlyException("加班时长必须大于 0 且不能超过申请时间范围。");
+        var settlementType = input.SettlementType.Trim().ToUpperInvariant();
+        if (settlementType is not OaOvertimeSettlementTypes.TimeOff and not OaOvertimeSettlementTypes.Payment)
+            throw new UserFriendlyException("加班结算方式只支持调休或加班费。");
+        var reason = input.Reason.Trim();
+        if (string.IsNullOrWhiteSpace(reason)) throw new UserFriendlyException("加班事由不能为空。");
+
+        var employee = await GetEmployeeAsync(userId) ?? throw new UserFriendlyException("当前用户未绑定有效员工档案。");
+        var id = input.Id ?? IdGenerator.New();
+        var now = DateTime.UtcNow;
+        if (input.Id.HasValue)
+        {
+            var affected = await db.Updateable<OaOvertimeRequest>()
+                .SetColumns(x => new OaOvertimeRequest
+                {
+                    OrgId = employee.OrgId,
+                    EmployeeId = employee.Id,
+                    DepartmentId = employee.DeptId,
+                    StartAt = input.StartAt,
+                    EndAt = input.EndAt,
+                    DurationMinutes = input.DurationMinutes,
+                    SettlementType = settlementType,
+                    Reason = reason,
+                    Revision = x.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == id && x.ApplicantUserId == userId &&
+                            (x.Status == OaRequestStatuses.Draft || x.Status == OaRequestStatuses.Rejected) &&
+                            x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (affected != 1) throw new UserFriendlyException("加班申请不存在、状态不可编辑或版本已变化。");
+            return id;
+        }
+
+        await db.Insertable(new OaOvertimeRequest
+        {
+            Id = id,
+            OrgId = employee.OrgId,
+            RequestNo = BuildRequestNo("OT", id, now),
+            ApplicantUserId = userId,
+            EmployeeId = employee.Id,
+            DepartmentId = employee.DeptId,
+            StartAt = input.StartAt,
+            EndAt = input.EndAt,
+            DurationMinutes = input.DurationMinutes,
+            SettlementType = settlementType,
+            Reason = reason,
+            Status = OaRequestStatuses.Draft,
+            CreatedAt = now
+        }).ExecuteCommandAsync();
+        return id;
+    }
+
+    public async Task<Guid> SubmitOvertimeAsync(Guid id, SubmitOaOvertimeInput input, Guid userId)
+    {
+        if (input.CommandId == Guid.Empty) throw new UserFriendlyException("提交命令ID不能为空。");
+        var row = await db.Queryable<OaOvertimeRequest>()
+            .Where(x => x.Id == id && x.ApplicantUserId == userId)
+            .FirstAsync() ?? throw new UserFriendlyException("加班申请不存在。");
+        if (row.Status is (OaRequestStatuses.Draft or OaRequestStatuses.Rejected) && row.Revision != input.ExpectedRevision)
+            throw new UserFriendlyException("加班申请已被其他人修改，请刷新后重试。");
+        return await workflowBridge.StartAsync(OaWorkflowBizTypes.Overtime, id, userId, row.OrgId, input.CommandId);
+    }
+
+    public async Task CancelOvertimeAsync(Guid id, Guid userId)
+    {
+        var row = await db.Queryable<OaOvertimeRequest>()
+            .Where(x => x.Id == id && x.ApplicantUserId == userId)
+            .FirstAsync() ?? throw new UserFriendlyException("加班申请不存在。");
+        if (row.Status is OaRequestStatuses.Draft or OaRequestStatuses.Rejected)
+        {
+            var now = DateTime.UtcNow;
+            var changed = await db.Updateable<OaOvertimeRequest>()
+                .SetColumns(x => new OaOvertimeRequest
+                {
+                    Status = OaRequestStatuses.Canceled,
+                    CanceledAt = now,
+                    Revision = x.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == id && x.ApplicantUserId == userId &&
+                            (x.Status == OaRequestStatuses.Draft || x.Status == OaRequestStatuses.Rejected))
+                .ExecuteCommandAsync();
+            if (changed != 1) throw new UserFriendlyException("加班申请状态已变化，请刷新后重试。");
+            return;
+        }
+        if (row.Status != OaRequestStatuses.Pending || !row.WorkflowInstanceId.HasValue)
+            throw new UserFriendlyException("当前加班申请状态不能撤销。");
+        await workflowBridge.CancelAsync(row.WorkflowInstanceId.Value, userId);
+    }
+
     public async Task<PageResult<OaExpenseDto>> GetExpensesAsync(OaRequestQuery input, Guid userId)
     {
         var query = db.Queryable<OaExpenseRequest>()

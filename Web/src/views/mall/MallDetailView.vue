@@ -304,7 +304,7 @@ onMounted(() => {
               <button
                 type="button"
                 class="btn-cart"
-                :disabled="addingCart || (selectedSku && selectedSku.availableStock <= 0)"
+                :disabled="addingCart || !selectedSku || selectedSku.availableStock <= 0"
                 @click="handleAddToCart"
               >
                 <el-icon><ShoppingCart /></el-icon>
@@ -314,7 +314,7 @@ onMounted(() => {
               <button
                 type="button"
                 class="btn-buy"
-                :disabled="selectedSku && selectedSku.availableStock <= 0"
+                :disabled="!selectedSku || selectedSku.availableStock <= 0"
                 @click="handleBuyNow"
               >
                 <span>立即购买</span>

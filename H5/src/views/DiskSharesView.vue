@@ -6,7 +6,7 @@ import * as diskApi from '@/api/modules/disk';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import type { DiskShareDto } from '@/api/modules/disk';
-import { isExpired, resolveShareHref, shareExpiryLabel } from '@/utils/disk';
+import { isExpired, shareExpiryLabel, shareLinkFor } from '@/utils/disk';
 import { formatDateTime } from '@/utils/format';
 
 const goBack = useNavBack();
@@ -31,7 +31,7 @@ async function load() {
 onMounted(load);
 
 async function copyLink(share: DiskShareDto) {
-  const href = resolveShareHref(share.shareUrl, window.location.origin);
+  const href = shareLinkFor(share, window.location.origin);
   try {
     await navigator.clipboard.writeText(href);
     showToast('链接已复制');

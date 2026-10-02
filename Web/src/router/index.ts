@@ -176,6 +176,36 @@ const router = createRouter({
           component: () => import('@/views/disk/PublicShareView.vue'),
           meta: { title: '文件分享' },
         },
+        {
+          path: 'game',
+          name: 'game-list',
+          component: () => import('@/views/game/GameListView.vue'),
+          meta: { title: '游戏中心' },
+        },
+        {
+          path: 'game/:id',
+          name: 'game-detail',
+          component: () => import('@/views/game/GameDetailView.vue'),
+          meta: { title: '游戏详情' },
+        },
+        {
+          path: 'mall',
+          name: 'mall-list',
+          component: () => import('@/views/mall/MallListView.vue'),
+          meta: { title: '周边商城' },
+        },
+        {
+          path: 'mall/product/:id',
+          name: 'mall-detail',
+          component: () => import('@/views/mall/MallDetailView.vue'),
+          meta: { title: '商品详情' },
+        },
+        {
+          path: 'mall/cart',
+          name: 'mall-cart',
+          component: () => import('@/views/mall/MallCartView.vue'),
+          meta: { title: '我的购物车', requiresAuth: true },
+        },
       ],
     },
     {

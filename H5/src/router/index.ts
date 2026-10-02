@@ -316,6 +316,13 @@ const router = createRouter({
       component: () => import('@/views/DiskView.vue'),
     },
     {
+      // 分享提取对收件人开放，匿名可看；能否下载由 Core 按 token 判定
+      path: '/disk/share/:token?',
+      name: 'disk-share',
+      component: () => import('@/views/DiskShareView.vue'),
+      meta: { anonymous: true },
+    },
+    {
       path: '/disk/recycle',
       name: 'disk-recycle',
       component: () => import('@/views/DiskRecycleView.vue'),

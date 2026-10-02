@@ -1,6 +1,7 @@
 import http from '@/api/http';
 
 import type { PageResult } from '@/types/api';
+import { publicShareContentPath } from '@/utils/disk';
 
 /** 对齐 Core/modules/CloudDisk 用户端 Controller（/api/v1/disk），全部需要登录 */
 
@@ -166,4 +167,41 @@ export async function revokeShare(id: string): Promise<void> {
 
 export async function getUsage(): Promise<DiskUsageDto> {
   return await http.get<DiskUsageDto, DiskUsageDto>('/v1/disk/usage');
+}
+
+/** 匿名分享读取的返回：根是目录时 entries 为其直接子项，根是文件时 entries 为空 */
+export interface PublicDiskShareDto {
+  token: string;
+  root: DiskEntryDto;
+  entries: DiskEntryDto[];
+  expiresAt: string | null;
+}
+
+/**
+ * 匿名读取分享（/api/v1/disk/public/{token}）。根是目录时按 parentId 逐层下钻，
+ * 服务端 IsWithinShare 会把浏览范围限制在本分享子树内，越界由服务端拒绝。
+ */
+export async function getPublicShare(token: string, parentId?: string): Promise<PublicDiskShareDto> {
+  return await http.get<PublicDiskShareDto, PublicDiskShareDto>(
+    `/v1/disk/public/${encodeURIComponent(token)}`,
+    { params: { parentId: parentId || undefined } },
+  );
+}
+
+/** 匿名下载分享文件：路径取自 DTO 的 contentUrl，剥掉 /api 后复用 http 的 baseURL */
+export async function downloadSharedFile(entry: DiskEntryDto): Promise<void> {
+  const path = publicShareContentPath(entry);
+  if (!path) {
+    throw new Error('缺少下载地址');
+  }
+  const blob = await http.get<Blob, Blob>(path, {
+    responseType: 'blob',
+    timeout: 10 * 60 * 1000,
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = entry.name;
+  link.click();
+  URL.revokeObjectURL(url);
 }

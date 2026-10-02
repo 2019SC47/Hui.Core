@@ -1,4 +1,9 @@
 /** 对齐 Core framework PageResult<T> / PageRequest 分页契约 */
+export interface PageRequest {
+  pageIndex?: number;
+  pageSize?: number;
+}
+
 export interface PageResult<T> {
   items: T[];
   totalCount: number;

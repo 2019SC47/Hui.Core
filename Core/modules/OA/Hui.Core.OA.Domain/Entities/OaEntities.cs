@@ -79,6 +79,7 @@ public class OaMeeting
     [SugarColumn(ColumnName = "description", IsNullable = true)] public string? Description { get; set; }
     [SugarColumn(ColumnName = "status")] public short Status { get; set; }
     [SugarColumn(ColumnName = "minutes", IsNullable = true)] public string? Minutes { get; set; }
+    [SugarColumn(ColumnName = "revision")] public int Revision { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
 }

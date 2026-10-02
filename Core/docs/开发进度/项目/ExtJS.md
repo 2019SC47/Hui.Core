@@ -760,6 +760,18 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
   `sencha app build production` EXIT=0，产物含新类与 alias。
 - 未完成：可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
 
+## 2026-10-02 Workflow 实例详情与时间线（P4.33）
+
+收 P4.32 明确留下的最后一块——流程实例详情抽屉。只增强既有 `workflow/Instances` 页，无新菜单、不等 Core 本批新接口。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- 端点取 Core V2 现状：详情 `GET admin/workflow/instances/{id}`→`WorkflowInstanceView`（header + tasks→actors），时间线 `GET .../{id}/timeline`→`List<WorkflowTimelineItem>`。
+  自查 `WorkflowRuntimeService` 坐实访问语义：详情/时间线都按参与者/发起人/`IsMonitor`（启用 Administrator 角色）判定，管理员恒可见；缺失实例详情 `SuccessOrNotFound`→404「资源不存在。」、时间线 `Success([])`→200 空数组。
+  事件中文描述由服务端 `ParseEventDescription` 解析下发，页面只展示不重算。
+- 桩补 `workflowInstanceDetails` 种子（5 实例各带 tasks/actors/events）+ 两个 GET 端点（正则单段=详情、双段=时间线，置于 terminate POST 前互不误命中）；`curl` 冒烟详情命中/404、时间线命中/空数组、无 token 401 全按 Core 文案。
+- 页面：操作列改为任意行出「详情」（running 追加「终止」）；`OpenDetail` 用 `Promise.all` 并行取两端点开 modal 窗口——上部只读 header（内联样式表格）、下部 tabpanel「流程时间线」+「审批节点」两 grid；仍不给无端点动作铺按钮。
+- 验证：`node --check` 桩与页面通过；`sencha app build production` EXIT=0，产物 `app.js`（2294540 字节）含 `Hui.view.workflow.Instances`、`widget.workflow-instances` 与「流程实例详情/审批节点」。
+- 未完成：可视化设计器（单独排期）；真实 Host 冒烟与人工浏览器核对；Core 本批新接口（ERP 收货/库存、OA 会议、School 学籍）待最终契约与 extjs 菜单种子后开页。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

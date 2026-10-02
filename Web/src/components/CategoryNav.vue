@@ -6,9 +6,11 @@ import {
   Document,
   EditPen,
   FolderOpened,
+  Goods,
   Headset,
   Reading,
   Sunny,
+  Trophy,
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
 
@@ -46,6 +48,8 @@ const channels: ChannelTab[] = [
 const quickActions = [
   { name: '写博客', icon: EditPen, to: '/blog/edit' },
   { name: '发动态', icon: ChatDotRound, to: '/dynamic' },
+  { name: '游戏中心', icon: Trophy, to: '/game' },
+  { name: '周边商城', icon: Goods, to: '/mall' },
   { name: '我的网盘', icon: FolderOpened, to: '/disk' },
 ];
 

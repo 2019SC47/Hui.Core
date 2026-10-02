@@ -12,7 +12,7 @@ import {
   deleteConfirmText,
   fileIconOf,
   formatBytes,
-  resolveShareHref,
+  shareLinkFor,
   usagePercent,
 } from '@/utils/disk';
 import { formatTime } from '@/utils/format';
@@ -312,7 +312,7 @@ async function copyShareLink() {
 }
 
 const shareResultHref = computed(() =>
-  shareDialog.result ? resolveShareHref(shareDialog.result.shareUrl, window.location.origin) : '',
+  shareDialog.result ? shareLinkFor(shareDialog.result, window.location.origin) : '',
 );
 
 async function copyText(text: string, okTip: string) {

@@ -29,15 +29,16 @@ export function usagePercent(used: number, quota: number): number {
 }
 
 /**
- * ShareUrl 在 Core 侧只有配置了 cloud_disk.public_base_url 才是绝对地址，
- * 否则是站内相对路径；这里按当前源补齐，不伪造外部域名。
+ * ShareUrl 在 Core 侧只有配置了 cloud_disk.public_base_url 才是绝对地址，否则是站内相对路径；
+ * 而它始终指向 /api/v1/disk/public/{token} 这个 JSON 接口：收件人需要的是可打开的提取页。
+ * 因此只有指向外部页面基址的绝对地址才沿用，其余一律换成本站提取页。
  */
-export function resolveShareHref(shareUrl: string, origin: string): string {
-  if (/^https?:\/\//i.test(shareUrl)) {
-    return shareUrl;
+export function shareLinkFor(share: { token: string; shareUrl: string }, origin: string): string {
+  const url = (share.shareUrl ?? '').trim();
+  if (/^https?:\/\//i.test(url) && !url.includes('/api/')) {
+    return url;
   }
-  const path = shareUrl.startsWith('/') ? shareUrl : `/${shareUrl}`;
-  return `${origin.replace(/\/+$/, '')}${path}`;
+  return sharePageHref(share.token, origin);
 }
 
 /** 分享有效期文案：过期的条目要能看出来，不是简单显示时间 */
@@ -61,6 +62,54 @@ export function isExpired(share: DiskShareDto, now: number): boolean {
   }
   const expire = new Date(share.expiresAt).getTime();
   return !Number.isNaN(expire) && expire <= now;
+}
+
+/** 公开分享的有效期文案：读取端只有 expiresAt，没有完整 DiskShareDto */
+export function shareExpireText(expiresAt: string | null, now: number): string {
+  if (!expiresAt) {
+    return '永久有效';
+  }
+  const expire = new Date(expiresAt).getTime();
+  if (Number.isNaN(expire)) {
+    return '永久有效';
+  }
+  return expire <= now ? '已过期' : `${formatDateTime(expiresAt)} 到期`;
+}
+
+/**
+ * 从粘贴内容里取分享 token：接受裸 token，也接受 Core 的 /api/v1/disk/public/{token}
+ * 与本页 /disk/share/{token} 两种链接；token 服务端按小写比对。
+ */
+export function extractShareToken(input: string): string {
+  const path = input.trim().split(/[?#]/)[0];
+  const segment = path.split('/').filter(Boolean).pop() ?? '';
+  return segment.toLowerCase();
+}
+
+/** Core 的 ShareUrl 指向 JSON 接口，收件人需要的是可打开的提取页地址 */
+export function sharePagePath(token: string): string {
+  return `/disk/share/${token}`;
+}
+
+/** 分享链接的展示与复制统一用本站提取页，绝对地址交给调用方按 origin 补齐 */
+export function sharePageHref(token: string, origin: string): string {
+  return `${origin.replace(/\/+$/, '')}${sharePagePath(token)}`;
+}
+
+/**
+ * 公开文件的下载路径：Core 返回的 contentUrl 带 /api 前缀，剥掉后交给 http 的 baseURL，
+ * 避免拼成 /api/api/...；配置了公网基址时返回绝对地址，axios 会直接使用。
+ */
+export function publicShareContentPath(entry: DiskEntryDto): string {
+  const url = (entry.contentUrl ?? '').trim();
+  if (!url) {
+    return '';
+  }
+  if (/^https?:\/\//i.test(url)) {
+    return url;
+  }
+  const withSlash = url.startsWith('/') ? url : `/${url}`;
+  return withSlash.startsWith('/api/') ? withSlash.slice(4) : withSlash;
 }
 
 /**

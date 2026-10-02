@@ -32,6 +32,8 @@ Ext.define('Hui.view.workflow.Instances', {
                 running: 'hui-tag-warn', approved: 'hui-tag-ok',
                 rejected: 'hui-tag-off', cancelled: 'hui-tag-off', terminated: 'hui-tag-off'
             },
+            APPROVAL_MODE_TEXT = {any: '或签', all: '会签'},
+            HANDLER_STATUS_TEXT = {pending: '待办', approved: '已通过', rejected: '已驳回', cancelled: '已取消'},
             BIZ_SYSTEMS = ['platform', 'community', 'mall', 'oa', 'erp', 'mes', 'school'];
 
         //#region 查询控件
@@ -203,12 +205,13 @@ Ext.define('Hui.view.workflow.Instances', {
                 width: 140,
                 renderer: formatTime
             }, {
-                text: '操作', width: 90, menuDisabled: true,
+                text: '操作', width: 110, menuDisabled: true,
                 renderer: function (value, meta, record) {
-                    if (record.get('status') !== 'running') {
-                        return '<span class="hui-cell-sub">—</span>';
+                    var html = '<a class="hui-link" data-act="detail">详情</a>';
+                    if (record.get('status') === 'running') {
+                        html += '<span class="hui-col-sep">|</span><a class="hui-link" data-act="terminate">终止</a>';
                     }
-                    return '<a class="hui-link" data-act="terminate">终止</a>';
+                    return html;
                 }
             }],
             bbar: {xtype: 'hui-paging'}
@@ -253,11 +256,131 @@ Ext.define('Hui.view.workflow.Instances', {
                 });
         }
 
+        // 实例详情（V2 WorkflowInstanceView）+ 时间线（List<WorkflowTimelineItem>）。
+        // 状态中文、事件描述、操作人姓名与意见都由服务端解析下发，页面只展示不重算；管理员可看任意实例。
+        function headerRow(label, value) {
+            return '<td style="padding:4px 10px;color:#666;white-space:nowrap;text-align:right;">' + label + '</td>' +
+                '<td style="padding:4px 10px;color:#222;">' + value + '</td>';
+        }
+
+        function OpenDetail(record) {
+            var id = record.get('id');
+            Promise.all([
+                Hui.util.Api.request({url: 'admin/workflow/instances/' + id, method: 'GET'}),
+                Hui.util.Api.request({url: 'admin/workflow/instances/' + id + '/timeline', method: 'GET'})
+            ]).then(function (res) {
+                var view = res[0] || {}, events = res[1] || [];
+                var headerHtml = '<table style="width:100%;border-collapse:collapse;font-size:13px;">' +
+                    '<tr>' + headerRow('实例号', Ext.String.htmlEncode(view.instanceNo || '')) +
+                    headerRow('状态', '<span class="hui-tag ' + (STATUS_TAG[view.status] || 'hui-tag-off') + '">' +
+                        Ext.String.htmlEncode(STATUS_TEXT[view.status] || view.status) + '</span>') +
+                    headerRow('发起人', Ext.String.htmlEncode(view.starterName || '—')) + '</tr>' +
+                    '<tr>' + headerRow('标题', Ext.String.htmlEncode(view.title || '')) +
+                    headerRow('业务系统', Ext.String.htmlEncode(view.businessSystemCode || '—')) +
+                    headerRow('业务类型', Ext.String.htmlEncode(view.bizType || '—')) + '</tr>' +
+                    '<tr>' + headerRow('业务号', Ext.String.htmlEncode(view.bizId || '—')) +
+                    headerRow('发起时间', formatTime(view.startedAt)) +
+                    headerRow('结束时间', formatTime(view.completedAt)) + '</tr>' +
+                    '</table>';
+
+                var timelineStore = Ext.create('Ext.data.Store', {
+                    fields: ['sequence', 'eventType', 'nodeKey', 'operatorName', 'description', 'comment', 'occurredAt'],
+                    data: events
+                });
+                var tasksStore = Ext.create('Ext.data.Store', {
+                    fields: ['id', 'taskName', 'approvalMode', 'status', 'createdAt', 'completedAt', 'actors'],
+                    data: view.tasks || []
+                });
+
+                Ext.create('Ext.window.Window', {
+                    title: '流程实例详情',
+                    modal: true,
+                    closable: true,
+                    width: 760,
+                    height: 460,
+                    layout: {type: 'vbox', align: 'stretch'},
+                    items: [{
+                        xtype: 'component',
+                        style: 'padding:10px 8px;',
+                        html: headerHtml
+                    }, {
+                        xtype: 'tabpanel',
+                        flex: 1,
+                        border: false,
+                        margin: '0 8px 8px',
+                        items: [{
+                            title: '流程时间线',
+                            layout: 'fit',
+                            items: [{
+                                xtype: 'gridpanel',
+                                cls: 'hui-erp-grid',
+                                border: false,
+                                hideHeaders: false,
+                                store: timelineStore,
+                                columns: [{
+                                    text: '序', dataIndex: 'sequence', width: 45, align: 'right'
+                                }, {
+                                    text: '时间', dataIndex: 'occurredAt', width: 140, renderer: formatTime
+                                }, {
+                                    text: '事件', dataIndex: 'description', flex: 1,
+                                    renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                                }, {
+                                    text: '操作人', dataIndex: 'operatorName', width: 90,
+                                    renderer: function (v) { return v ? Ext.String.htmlEncode(v) : '—'; }
+                                }, {
+                                    text: '意见', dataIndex: 'comment', width: 180,
+                                    renderer: function (v) { return v ? Ext.String.htmlEncode(v) : ''; }
+                                }]
+                            }]
+                        }, {
+                            title: '审批节点',
+                            layout: 'fit',
+                            items: [{
+                                xtype: 'gridpanel',
+                                cls: 'hui-erp-grid',
+                                border: false,
+                                store: tasksStore,
+                                columns: [{
+                                    text: '节点', dataIndex: 'taskName', flex: 1,
+                                    renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                                }, {
+                                    text: '模式', dataIndex: 'approvalMode', width: 70, align: 'center',
+                                    renderer: function (v) { return APPROVAL_MODE_TEXT[v] || v || '—'; }
+                                }, {
+                                    text: '状态', dataIndex: 'status', width: 80, align: 'center',
+                                    renderer: function (v) { return HANDLER_STATUS_TEXT[v] || v || '—'; }
+                                }, {
+                                    text: '办理人', dataIndex: 'actors', width: 220,
+                                    renderer: function (actors) {
+                                        if (!actors || !actors.length) {
+                                            return '—';
+                                        }
+                                        return Ext.Array.map(actors, function (a) {
+                                            return Ext.String.htmlEncode(a.userName || '') +
+                                                '(' + (HANDLER_STATUS_TEXT[a.status] || a.status) +
+                                                (a.comment ? '：' + Ext.String.htmlEncode(a.comment) : '') + ')';
+                                        }).join('<br/>');
+                                    }
+                                }]
+                            }]
+                        }]
+                    }]
+                }).show();
+            }).catch(function (error) {
+                Ext.toast(error.title || '加载详情失败 (' + error.status + ')');
+            });
+        }
+
         m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
             var target = event.getTarget('[data-act]', 10);
 
-            if (target && target.getAttribute('data-act') === 'terminate') {
+            if (!target) {
+                return;
+            }
+            if (target.getAttribute('data-act') === 'terminate') {
                 Terminate(record);
+            } else if (target.getAttribute('data-act') === 'detail') {
+                OpenDetail(record);
             }
         });
         //#endregion

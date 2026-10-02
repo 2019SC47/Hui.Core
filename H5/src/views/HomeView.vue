@@ -123,6 +123,15 @@ onMounted(() => {
         <van-icon name="arrow" class="home-entry-arrow" />
       </router-link>
 
+      <router-link class="row-list home-entry" :to="{ name: 'disk-share' }">
+        <van-icon name="down" size="20" class="home-entry-icon" />
+        <div class="row__main">
+          <p class="row__title">文件分享提取</p>
+          <p class="row__desc">粘贴分享链接或提取码，无需登录即可下载</p>
+        </div>
+        <van-icon name="arrow" class="home-entry-arrow" />
+      </router-link>
+
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
           :loading="!loaded && !error"

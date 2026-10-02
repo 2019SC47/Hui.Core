@@ -441,3 +441,30 @@
    - `vue-tsc --noEmit && vite build` 0 错误编译通过，耗时 6.74s；
    - 访问 `http://localhost:5173/`、`/video`、`/blog`、`/forum`、`/podcast`、`/search?kw=test` 全部正常返回 200 OK。
 
+## 2026-10-02 游戏中心、周边商城与会员资产钱包全链路接入落地
+
+针对 Core 核心能力中先前 Web 尚未接入的空白模块（游戏中心 Game、会员周边商城 Mall）以及会员中心资产流水能力，完成全套 API、类型定义、业务视图与全局导航打通：
+
+1. **游戏中心全套能力接入（`Game` 模块）**：
+   - 建立 `Web/src/types/game.ts` 与 `Web/src/api/modules/game.ts`，对齐 Core `/api/v1/games` 用户端契约（`getGames`, `getGame`, `followGame`, `unfollowGame`, `getFollowingGames`）；
+   - 新增 `GameListView.vue`（`/game`）：频道 Header、多平台筛选（Steam/Epic/PlayStation/Xbox/Switch）、关键字搜索、“仅看关注”过滤、Metacritic/评分徽标、一键关注与乐观更新、失效封面回退与键盘焦点可访问性支持；
+   - 新增 `GameDetailView.vue`（`/game/:id`）：全景沉浸式 Banner、元数据（开发/发行商、发售日、官网外链）、关注操作栏、专属社区联动（直达论坛游戏板块与群聊频道）、外部官方商店直达链接、长图文游戏介绍。
+2. **周边商城全套能力接入（`Mall` 模块）**：
+   - 建立 `Web/src/types/mall.ts` 与 `Web/src/api/modules/mall.ts`，接入分类、IP、商品分页、商品详情 SKU、商品收藏、购物车 CRUD、地址管理、订单结算预览与订单创建/支付等完整链路；
+   - 新增 `MallListView.vue`（`/mall`）：周边商城业务频道 Header、分类 Chips 切换、IP 作品筛选、推荐/新品/预售角标、会员专享价与原价对比、一键收藏；
+   - 新增 `MallDetailView.vue`（`/mall/product/:id`）：主展示画廊、多 SKU 属性切换（动态展示各规格会员价、原价与实时可用库存）、购买数量增减、预售定金规则提示、加入购物车与立即购买；
+   - 新增 `MallCartView.vue`（`/mall/cart`）：购物车清单、全选/反选、实时数量修改与库存警戒、单项删除确认、会员专属折扣立减金额明细汇总、订单预览 Modal、收货地址选择/快速新增、支持账户余额支付与模拟在线支付。
+3. **会员中心资产钱包与交易流水深化（`VipView.vue`）**：
+   - 扩展 `Web/src/types/member.ts` 与 `Web/src/api/modules/member.ts`，接入 `getMemberAccount` 与 `getAccountFlows`；
+   - 在会员中心 Hero 卡片下方新增“资产与特权”面板：直观展示钱包余额（`¥XX.XX`）、会员积分以及商城折扣特权；
+   - 双 Tab 结构深化：集成“签到打卡记录”与“资产明细流水”，支持按全部/余额/积分多维度筛选交易记录，清晰查看交易时间、业务类型、变动额（正负高亮）、结余金额与备注说明。
+4. **全站导航与路由注册**：
+   - 在 `router/index.ts` 注册 `/game`、`/game/:id`、`/mall`、`/mall/product/:id`、`/mall/cart`；
+   - `AppHeader.vue` 顶栏主导航增加“游戏”（Trophy 图标）与“周边商城”（Goods 图标），快捷操作栏增加“购物车”；
+   - `CategoryNav.vue` 快捷入口补齐“游戏中心”与“周边商城”。
+5. **验证结果**：
+   - 补充 `Web/src/types/api.ts` 的 `PageRequest` 契约规范；
+   - 运行 `npm run build`（`vue-tsc --noEmit && vite build`），0 错误通过，耗时 7.73s；
+   - 本地 Dev Server 测试 `/game`、`/mall`、`/mall/cart`、`/vip` HTTP 状态码均为 200 OK。
+
+

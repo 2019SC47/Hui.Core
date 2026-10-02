@@ -272,3 +272,65 @@ export function confirmMallOrderPaymentApi(id: string, data: ConfirmPaymentInput
 export function shipMallOrderApi(id: string, data: ShipOrderInput): Promise<void> {
   return post<void>(`/admin/mall/orders/${id}/ship`, data)
 }
+
+// 售后
+export interface MallAfterSaleQuery {
+  pageIndex: number
+  pageSize: number
+  orderNo?: string
+  type?: number | null
+  status?: number | null
+}
+
+export interface MallAfterSaleItem {
+  id: string
+  afterSaleNo: string
+  orderId: string
+  orderNo: string
+  userId: string
+  type: number
+  status: number
+  reason: string
+  refundAmount: number
+  adminRemark?: string | null
+  createdAt: string
+  handledAt?: string | null
+  refundedAt?: string | null
+  canceledAt?: string | null
+}
+
+export interface MallRefundItem {
+  id: string
+  provider: string
+  amount: number
+  transactionNo?: string | null
+  refundedAt: string
+}
+
+export interface MallAfterSaleDetail extends MallAfterSaleItem {
+  refunds: MallRefundItem[]
+}
+
+export interface HandleAfterSaleInput {
+  remark?: string
+}
+
+export function getMallAfterSalesApi(params: MallAfterSaleQuery): Promise<PagedResult<MallAfterSaleItem>> {
+  return get<PagedResult<MallAfterSaleItem>>('/admin/mall/after-sales', params as Record<string, unknown>)
+}
+
+export function getMallAfterSaleDetailApi(id: string): Promise<MallAfterSaleDetail> {
+  return get<MallAfterSaleDetail>(`/admin/mall/after-sales/${id}`)
+}
+
+export function approveMallAfterSaleApi(id: string, data: HandleAfterSaleInput): Promise<void> {
+  return post<void>(`/admin/mall/after-sales/${id}/approve`, data)
+}
+
+export function rejectMallAfterSaleApi(id: string, data: HandleAfterSaleInput): Promise<void> {
+  return post<void>(`/admin/mall/after-sales/${id}/reject`, data)
+}
+
+export function refundMallAfterSaleApi(id: string, data: HandleAfterSaleInput): Promise<void> {
+  return post<void>(`/admin/mall/after-sales/${id}/refund`, data)
+}

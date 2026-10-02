@@ -130,3 +130,14 @@
 - 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient、ChatRealtimeService）。
 
 未完成：投稿/编辑/删除稿件、评论、弹幕（接口已存在，本批未接）；Podcast、播放队列续播、收藏历史；编辑已有主题。
+
+## 2026-10-03 N3 第五批：Podcast 播客两级列表与音频播放
+
+- 新增 `Services/PodcastApiClient.cs`，对齐用户端 `/api/v1/podcasts`：分类、列表（categoryId/keyword）、详情、单集分页、单集播放计数、订阅开关。
+- 播客是节目 → 单集两级，`audioUrl` 只在单集上，因此页面做成左列节目列表、右列详情 + 播放条 + 单集列表；选中单集即播。
+- 音频与视频的差异如实处理：Core 只有播放在计数 `episodes/{id}/play`，没有进度上报端点，所以本页不做进度续播，也不伪造本地进度持久；`MediaElement` 高度置 1 只保留控制条，不占画面。
+- 生命周期：`Unloaded` 直接 `Stop()` 并置空 Source；播放计数失败只记 Trace，不影响收听。
+- 四处接线：App.xaml.cs 注册 PodcastApiClient（挂 AuthMessageHandler）；MainWindow.xaml 导航轨新增「播客」（E7F5）；MainWindow.xaml.cs 补 DI 字段、构造参数、GetOrCreatePage 分支、UpdateNavSelection 数组。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有。
+
+未完成：我的订阅列表（`/v1/podcasts/subscriptions`，需登录）；投稿/编辑单集；播放队列续播、收藏历史；视频的投稿/评论/弹幕；编辑已有主题。

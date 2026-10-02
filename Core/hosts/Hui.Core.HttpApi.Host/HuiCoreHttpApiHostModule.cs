@@ -28,6 +28,7 @@ using Hui.Core.OA;
 using Hui.Core.OA.Admin;
 using Hui.Core.School;
 using Hui.Core.School.Admin;
+using Hui.Core.ERP;
 using Hui.Core.ERP.Admin;
 using Hui.Core.Podcast.Admin;
 using Hui.Core.Recommend;
@@ -85,6 +86,7 @@ namespace Hui.Core.HttpApi.Host;
     typeof(OaAdminHttpApiModule),
     typeof(SchoolHttpApiModule),
     typeof(SchoolAdminHttpApiModule),
+    typeof(ErpHttpApiModule),
     typeof(ErpAdminHttpApiModule),
     typeof(PodcastAdminHttpApiModule),
     typeof(RecommendHttpApiModule),

@@ -18,7 +18,8 @@ public sealed class MenuService(ISqlSugarClient db, UserPermissionService permis
         new() { Code = MenuSystemCodes.H5, Name = "H5" },
         new() { Code = MenuSystemCodes.UniApp, Name = "UniApp" },
         new() { Code = MenuSystemCodes.Wpf, Name = "WPF" },
-        new() { Code = MenuSystemCodes.Electron, Name = "Electron" }
+        new() { Code = MenuSystemCodes.Electron, Name = "Electron" },
+        new() { Code = MenuSystemCodes.BigScreen, Name = "BigScreen" }
     ];
 
     public Task<List<BusinessSystemDto>> GetBusinessSystemsAsync() => db.Queryable<SBusinessSystem>()

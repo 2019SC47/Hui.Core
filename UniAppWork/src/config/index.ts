@@ -25,6 +25,8 @@ export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',
   authMe: '/api/v1/auth/me',
+  orgsMine: '/api/v1/system/orgs/mine',
+  orgsSwitch: '/api/v1/system/orgs/switch',
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
   changePassword: '/api/v1/auth/password',

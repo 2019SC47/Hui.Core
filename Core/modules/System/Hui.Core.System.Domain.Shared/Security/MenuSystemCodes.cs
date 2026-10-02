@@ -10,4 +10,5 @@ public static class MenuSystemCodes
     public const string UniApp = "uniapp";
     public const string Wpf = "wpf";
     public const string Electron = "electron";
+    public const string BigScreen = "bigscreen";
 }

@@ -129,6 +129,13 @@
                                 <TextBlock Style="{StaticResource NavLabel}" Text="播客" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavLibrary" Style="{StaticResource NavRailButtonStyle}" Tag="收藏"
+                                Click="NavButton_Click" ToolTip="收藏与历史">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE734;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="收藏" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NavProfile" Style="{StaticResource NavRailButtonStyle}" Tag="我的"
                                 Click="NavButton_Click" ToolTip="我的">
                             <StackPanel>

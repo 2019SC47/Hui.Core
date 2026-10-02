@@ -10,8 +10,10 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context, UserPermissionService permissionService)
     {
         var path = context.Request.Path;
-        if (!path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase) ||
-            IsBootstrapEndpoint(context))
+        var requiresPermission = path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase) ||
+                                 path.StartsWithSegments("/api/v2/erp/dashboard", StringComparison.OrdinalIgnoreCase) ||
+                                 path.StartsWithSegments("/api/v2/mes/dashboard", StringComparison.OrdinalIgnoreCase);
+        if (!requiresPermission || IsBootstrapEndpoint(context))
         {
             await next(context);
             return;

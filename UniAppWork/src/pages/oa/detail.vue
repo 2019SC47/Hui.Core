@@ -223,7 +223,7 @@ async function loadDetail(): Promise<void> {
 
 function openWorkflow(): void {
   if (item.value?.workflowInstanceId) {
-    navigateTo(`/pages/workflow/instance?id=${item.value.workflowInstanceId}&canCancel=1`);
+    navigateTo(`/pages/workflow/instance?id=${item.value.workflowInstanceId}`);
   }
 }
 

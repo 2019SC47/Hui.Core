@@ -160,6 +160,9 @@ public sealed class ApiActionSyncService(
     {
         var path = route.ToLowerInvariant();
         var httpMethod = method.ToUpperInvariant();
+        if (path.StartsWith("/api/v2/erp/dashboard/executive")) return "erp.dashboard.view";
+        if (path.StartsWith("/api/v2/erp/dashboard/supply-chain")) return "erp.dashboard.supply-chain.view";
+        if (path.StartsWith("/api/v2/mes/dashboard/production")) return "mes.dashboard.view";
         if (path.StartsWith("/api/v1/admin/blog/tags")) return "content.blog-tag";
         if (path.StartsWith("/api/v1/admin/blog")) return "content.blog";
         if (path.StartsWith("/api/v1/admin/forum/boards") ||

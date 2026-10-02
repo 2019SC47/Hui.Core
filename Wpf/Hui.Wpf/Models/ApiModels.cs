@@ -309,3 +309,25 @@ public sealed class PodcastEpisodeDto
     public int PlayCount { get; set; }
     public int Sort { get; set; }
 }
+
+/// <summary>跨内容类型的收藏/历史条目；Available=false 表示内容已删除或不可见。</summary>
+public sealed class UserContentActivityDto
+{
+    public string ContentType { get; set; } = string.Empty;
+    public Guid ContentId { get; set; }
+    public DateTime At { get; set; }
+    public bool Available { get; set; }
+    public string? Title { get; set; }
+    public string? Summary { get; set; }
+    public Guid? AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public double? ProgressSeconds { get; set; }
+    public double? DurationSeconds { get; set; }
+}
+
+public sealed class UserContentActivityCountDto
+{
+    public int TotalCount { get; set; }
+    public Dictionary<string, int> ByType { get; set; } = [];
+}

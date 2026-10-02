@@ -182,8 +182,7 @@ onReachBottom(() => {
 
 function openDetail(row: WorkflowTask | WorkflowInstance): void {
   const id = 'instanceId' in row ? row.instanceId : row.id;
-  const cancelFlag = active.value === 'initiated' ? '&canCancel=1' : '';
-  navigateTo(`/pages/workflow/instance?id=${id}${cancelFlag}`);
+  navigateTo(`/pages/workflow/instance?id=${id}`);
 }
 </script>
 

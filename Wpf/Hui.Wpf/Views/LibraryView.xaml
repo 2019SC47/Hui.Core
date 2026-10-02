@@ -1,0 +1,97 @@
+<UserControl x:Class="Hui.Wpf.Views.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <ComboBox x:Name="TypeBox" Width="140" Height="30" SelectedIndex="0"
+                      SelectionChanged="TypeBox_SelectionChanged">
+                <ComboBoxItem Content="全部类型" Tag="" />
+                <ComboBoxItem Content="博客" Tag="blog" />
+                <ComboBoxItem Content="论坛" Tag="forum" />
+                <ComboBoxItem Content="动态" Tag="space" />
+                <ComboBoxItem Content="视频" Tag="video" />
+                <ComboBoxItem Content="播客" Tag="podcast" />
+            </ComboBox>
+            <TextBlock x:Name="CountText" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"
+                       VerticalAlignment="Center" Margin="14,0,0,0" />
+            <Button x:Name="ClearHistoryButton" Content="清空历史" Width="88" Height="30" Margin="14,0,0,0"
+                    Style="{StaticResource SecondaryButtonStyle}" Visibility="Collapsed" Click="ClearHistory_Click" />
+        </StackPanel>
+
+        <TabControl Grid.Row="1" x:Name="Tabs" Margin="0,12,0,0" SelectionChanged="Tabs_SelectionChanged">
+            <TabItem Header="收藏" Tag="favorites">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ListBox Grid.Row="0" x:Name="FavoriteList" Background="Transparent" BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,6">
+                                    <TextBlock Text="{Binding HeadText}" Foreground="{DynamicResource TextBrush}"
+                                               FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SubText}" Foreground="{DynamicResource MutedTextBrush}"
+                                               FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding UnavailableText}" Foreground="{DynamicResource MutedTextBrush}"
+                                               FontSize="11" Margin="0,3,0,0" Visibility="{Binding UnavailableVisibility}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="FavoriteMoreButton" Content="加载更多" Width="96" Height="28"
+                                Click="FavoriteMore_Click" />
+                        <TextBlock x:Name="FavoriteEmpty" Text="还没有收藏" Foreground="{DynamicResource MutedTextBrush}"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="历史" Tag="history">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ListBox Grid.Row="0" x:Name="HistoryList" Background="Transparent" BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="2,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding HeadText}" Foreground="{DynamicResource TextBrush}"
+                                                   FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SubText}" Foreground="{DynamicResource MutedTextBrush}"
+                                                   FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="移除" Tag="{Binding}" Click="RemoveHistoryItem_Click"
+                                            Style="{StaticResource SecondaryButtonStyle}" Height="26" Padding="10,0"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button x:Name="HistoryMoreButton" Content="加载更多" Width="96" Height="28"
+                                Click="HistoryMore_Click" />
+                        <TextBlock x:Name="HistoryEmpty" Text="还没有观看记录" Foreground="{DynamicResource MutedTextBrush}"
+                                   HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

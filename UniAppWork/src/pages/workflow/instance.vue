@@ -123,8 +123,6 @@ import {
 } from '@/api/workflow';
 
 const instanceId = ref('');
-/** 从「我发起」列表进入时由列表页带上：只有发起人可见撤销入口。 */
-const canCancel = ref(false);
 
 const state = ref<'loading' | 'ready' | 'error'>('loading');
 const errorText = ref('加载失败');
@@ -171,6 +169,16 @@ function taskChipClass(status: string): string {
  * 详情接口不下发「我在哪一关」：按节点任务的办理人列表里找到本人待处理的那一关，
  * 审批动作直接提交它的任务 Id。
  */
+/**
+ * 撤销入口按服务端口径判定：详情视图带 starterId，发起人且流程仍在跑才显示。
+ * 审批动作仍按节点任务办理人列表定位本人待处理任务。
+ */
+const canCancel = computed(
+  () =>
+    detail.value?.status === WORKFLOW_INSTANCE_STATUS.running &&
+    detail.value.starterId === currentUserId()
+);
+
 const myPendingTaskId = computed(() => {
   const userId = currentUserId();
   if (!userId || detail.value?.status !== WORKFLOW_INSTANCE_STATUS.running) {
@@ -247,10 +255,14 @@ async function cancel(): Promise<void> {
   if (!(await showConfirm('撤销后流程立即终止，且不可恢复。确定撤销这条申请吗？'))) {
     return;
   }
+  const comment = await promptText('撤销申请', '撤销原因（可选）');
+  if (comment === null) {
+    return;
+  }
 
   acting.value = true;
   try {
-    await cancelWorkflowInstance(instanceId.value);
+    await cancelWorkflowInstance(instanceId.value, comment || undefined);
     showToast('已撤销', 'success');
     await loadAll();
   } catch (error) {
@@ -262,7 +274,6 @@ async function cancel(): Promise<void> {
 
 onLoad((options) => {
   instanceId.value = String(options?.id ?? '');
-  canCancel.value = options?.canCancel === '1';
   if (!instanceId.value) {
     uni.redirectTo({ url: '/pages/error/404' });
     return;

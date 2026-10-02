@@ -11,6 +11,24 @@
         <text class="info__value">{{ row.value || '—' }}</text>
       </view>
 
+      <view v-if="orgs.length" class="section">
+        <text class="section__title">组织归属</text>
+        <view
+          v-for="org in orgs"
+          :key="org.orgId"
+          class="org hui-row-line"
+          hover-class="hui-press"
+          @tap="switchTo(org)"
+        >
+          <view class="org__meta">
+            <text class="org__name hui-ellipsis">{{ org.orgName }}</text>
+            <text class="org__dept hui-ellipsis">{{ org.topDeptName }} / {{ org.deptName }}</text>
+          </view>
+          <text v-if="isCurrentOrg(org)" class="hui-chip is-on">当前</text>
+          <text v-else class="org__switch">切换</text>
+        </view>
+      </view>
+
       <view v-if="authStore.isLogin" class="actions">
         <button class="actions__btn" hover-class="hui-press" @tap="refreshSession">刷新 Token</button>
         <button class="actions__btn actions__btn--danger" hover-class="hui-press" @tap="logout">
@@ -30,16 +48,25 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { ENV_NAME } from '@/config';
-import { getProfile } from '@/api/user';
+import { getProfile, type UserProfile } from '@/api/user';
+import { getAuthMe, listMyOrgs, switchOrg, type AuthMe, type InternalOrg } from '@/api/system';
 import { gotoLogin, relaunchHome } from '@/utils/navigate';
-import { showToast, toastError } from '@/utils/ui';
+import { showToast, toastError, showConfirm } from '@/utils/ui';
 import { useAuthStore } from '@/stores/auth';
+import type { AuthTokens } from '@/api/types';
 
 const authStore = useAuthStore();
 
 const version = '0.1.0';
 const loginName = ref('');
+const orgs = ref<InternalOrg[]>([]);
+const switching = ref(false);
+const me = ref<AuthMe | null>(null);
 const API_BASE_URL_TEXT = ENV_NAME === 'development' ? '本地代理 /api' : '服务端配置地址';
+
+function isCurrentOrg(org: InternalOrg): boolean {
+  return org.orgId === me.value?.orgId;
+}
 
 const ENV_TEXT = computed(() => (ENV_NAME === 'production' ? '生产环境' : ENV_NAME === 'test' ? '测试环境' : '开发环境'));
 
@@ -53,17 +80,58 @@ const infoRows = computed(() => [
 onShow(() => {
   if (!authStore.isLogin) {
     loginName.value = '';
+    orgs.value = [];
+    me.value = null;
     return;
   }
 
   void getProfile()
-    .then((profile) => {
+    .then((profile: UserProfile) => {
       loginName.value = profile.loginName;
     })
     .catch(() => {
       // 资料拿不到不影响本页，账号信息来自本地会话。
     });
+
+  void getAuthMe()
+    .then((value: AuthMe) => {
+      me.value = value;
+    })
+    .catch(() => {
+      me.value = null;
+    });
+
+  // 组织归属只有内部身份才有：公开账号 403 时保持空列表即可
+  void listMyOrgs()
+    .then((list) => {
+      orgs.value = list;
+    })
+    .catch(() => {
+      orgs.value = [];
+    });
 });
+
+/** 切组织 = 换发 Token；切换后整站重启，按 AT02 清掉生产业务缓存与在途请求。 */
+async function switchTo(org: InternalOrg): Promise<void> {
+  if (isCurrentOrg(org) || switching.value) {
+    return;
+  }
+  if (!(await showConfirm(`切换到「${org.orgName}」？切换后当前页面数据会重新加载。`))) {
+    return;
+  }
+
+  switching.value = true;
+  try {
+    const tokens: AuthTokens = await switchOrg(org.orgId);
+    authStore.applyNewTokens(tokens);
+    showToast(`已切换到 ${org.orgName}`, 'success');
+    relaunchHome();
+  } catch (error) {
+    toastError(error, '切换失败');
+  } finally {
+    switching.value = false;
+  }
+}
 
 async function refreshSession(): Promise<void> {
   const refreshed = await authStore.refresh();
@@ -158,6 +226,50 @@ async function logout(): Promise<void> {
       color: $hui-color-danger;
       background-color: $hui-color-danger-light;
     }
+  }
+}
+
+.section {
+  margin-top: $hui-spacing-md;
+
+  &__title {
+    display: block;
+    margin-bottom: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.org {
+  display: flex;
+  align-items: center;
+  gap: $hui-spacing-sm;
+  min-height: $hui-tap-height;
+
+  &__meta {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2rpx;
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: $hui-font-size-sm;
+    line-height: 40rpx;
+    color: $hui-text-color;
+  }
+
+  &__dept {
+    font-size: $hui-font-size-xs;
+    line-height: 32rpx;
+    color: $hui-text-color-secondary;
+  }
+
+  &__switch {
+    flex-shrink: 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-primary-text;
   }
 }
 </style>

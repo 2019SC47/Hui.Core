@@ -128,6 +128,7 @@ export interface WorkflowInstanceView {
   status: string;
   bizType: string;
   bizId: string;
+  starterId: string;
   starterName?: string;
   startedAt: string;
   completedAt?: string;
@@ -199,7 +200,7 @@ export function rejectWorkflowTask(taskId: string, comment?: string): Promise<vo
   return post<void>(API_PATHS.workflow.rejectTask(taskId), comment ? { comment } : undefined);
 }
 
-/** 仅发起人可撤销；成功无响应体。 */
-export function cancelWorkflowInstance(instanceId: string): Promise<void> {
-  return post<void>(API_PATHS.workflow.cancelInstance(instanceId));
+/** 仅发起人可撤销，可附撤销理由；成功无响应体。 */
+export function cancelWorkflowInstance(instanceId: string, comment?: string): Promise<void> {
+  return post<void>(API_PATHS.workflow.cancelInstance(instanceId), comment ? { comment } : undefined);
 }

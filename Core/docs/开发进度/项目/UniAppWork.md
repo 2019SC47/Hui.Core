@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批（请假 / 出差 / 加班）与第二批（报销 + OA dashboard 聚合）已完成。OA 四类申请经真实 Core 联调：建草稿、列表、详情、提交送审均打通；发现并上报两个 Core 侧问题（DateTime 序列化偏差 8 小时、OA dashboard 接口 SQL 500）。其余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由）已发定向请求等 CoreAgent 结论。
+UW0–UW2 前两批全部完成，并已按 CoreAgent 014500/014600 结论接完四处契约（用户侧组织端点 + 切换、`starterId` 撤销口径、撤销理由、退回不做）；OA 请假经 063 种子真实打通「提交送审 → Workflow 实例 running → 负责人审批待办 → 时间线完整」。移动端已无任何待决兼容项。唯一遗留：Core 写入层仍丢 8 小时（见 `20261003-020500` 的复现数据），等 Core 修复后客户端无需改动。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -25,10 +25,29 @@ UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批�
 
 ## 待办
 
-- [ ] UW1 第二批：组织上下文展示与切换（等 Core 用户侧 orgs 接口，见定向请求）、生产通知落点。
+- [ ] 端到端审批往返最后一步：用 hui（默认路由审批人）登录办理 → 发起方看状态翻转（AT07 前半段已通）。
 - [ ] UW2 第三批：用印 / 证照 / 资产 / 车辆 / 物资 / 访客等申请类型按移动适用性接入。
-- [ ] 端到端审批往返：等 Core 种子补 `oa.leave` 等 Workflow Route 与 T01 生产身份后复验（AT07）。
 - [ ] 与互联网 UniApp 分别的 AppID / 真机发布证据（UW6 / AT12）。
+- [ ] 等 Core 修复写入层 8 小时问题与 dashboard 500 后复测时间显示与聚合卡。
+
+## UW1 第二批：组织上下文与切换（2026-10-03）
+
+- [x] `api/system.ts` 增用户侧组织端点：`GET /api/v1/system/orgs/mine`（`InternalLoginOrgDto`：公司 / 一级部门 / 部门名称）+ `POST /api/v1/system/orgs/switch`（免密切换，返回重签 `TokenDto`）。
+- [x] 「我的」页组织归属列表：显示公司 + 部门路径，当前组织带「当前」标记；多组织时行内「切换」，二次确认后换发 Token → `applyNewTokens` 整体替换会话（saveSession 递增会话代数，旧在途请求全部作废）→ 整站重启回工作台（AT02 清缓存口径）。
+- [x] 公开 Token 访问组织端点返回 403：客户端保持空列表，不弹错误。
+
+### 按 Core 结论的契约修正
+
+- [x] `WorkflowInstanceView.starterId`：实例详情撤销入口改服务端口径判定（`starterId == 当前用户` 且 running），删除 `canCancel` 传参方案（`tasks.vue` / `oa/detail.vue` 同步清理）。
+- [x] `cancel` 可选 `{comment}`：撤销前 `promptText` 采集撤销原因。
+- [x] 「退回」动作确认不做，UW1 口径收敛为同意 / 驳回 / 撤销。
+
+### 验证（E2E 突破）
+
+- 063 种子已入库（psql 执行，幂等 DO 块）；Host 带新代码重启（Development / 5000）。
+- **提交送审真实打通**：请假 save → submit 返回实例 Guid → 实例 `running`、节点「负责人审批」待处理（办理人 hui）、时间线 4 条事件（发起流程 / 进入开始 / 进入负责人审批 / 生成待办任务）。
+- 组织端点：公开 Token `orgs/mine` 返回 403（内部身份边界正确）。
+- 待 Core 修复：写入层 8 小时（`20261003-020500` 附 date -u / DB / API 三方对照数据）；dashboard 500。
 
 ## UW2 第二批：报销与工作台聚合（2026-10-03）
 

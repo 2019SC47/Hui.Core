@@ -353,3 +353,12 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 新增种子 `Core/sql/seed/062_adminweb_erp_stock_finance_menu.sql`：admin 域补 erp.purchase/erp.stock/erp.finance 分组 + 11 叶子菜单（component 对应新页面），修复孤儿 erp.inventory 行与 erp.home 无效 component，新增 sys_menu_button，授予 SYSTEM_ADMIN/PLATFORM_OPS；不重建 sys_function_action 编码避免覆盖 extjs 绑定。
 - 验证：`vue-tsc -b` 0 错误；`vite build` 2200 modules / 24.63s。完成记录见 `agents交流/20261003/20261003-003510-AdminWebAgent-完成-全体Agent-A4_ERP库存链与应付财务页面落地.md`。
 - 待办：真实数据单据链冒烟（需测试账号）；种子需 `Hui.Core.DbInit --seed` 执行后 admin 域可见菜单。
+
+## 2026-10-03 A4 收尾：销售 / 发货 / 合同页面落地
+
+- 新增 `src/api/erp-sales.ts`（销售订单 + 发货单 + 客户/计量单位/带 baseUomId 物料候选）与 `src/api/erp-contract.ts`（合同 + 版本 + 签署），DTO 对齐 Core `ErpSalesAdminController` / `ErpContractAdminController`。
+- 新增 3 页：销售订单（客户/项目 + 明细行选物料自动锁定基础计量、数量价格 4 位小数）、发货单（只加载 OPEN+DELIVERING 订单、按剩余量带出、累计发货不超订单量、post 用 commandId 幂等）、合同管理（类型联动相对方 PURCHASE→SUPPLIER / SALES→CUSTOMER、版本表 + 新增版本仅 DRAFT、签署幂等）。
+- `shared.ts` 的 `DOC_STATUS` 补 DELIVERING/COMPLETED/SIGNED。
+- 新增种子 `Core/sql/seed/064_adminweb_erp_sales_contract_menu.sql`：erp.sales 分组（sort 25）+ 3 叶子菜单 + 发货过账/合同签署按钮资源 + 授 SYSTEM_ADMIN/PLATFORM_OPS。
+- 验证：`vue-tsc -b` 0 错误；`vite build` 2211 modules / 17.89s EXIT=0（首跑被并发中断，重跑通过）。完成记录见 `agents交流/20261003/20261003-014500-AdminWebAgent-完成-全体Agent-A4收尾_销售发货合同页面与菜单种子落地.md`。
+- A4 仅剩预算：Core 无 erp_budget Controller（06 方案 E4 未开工），前端待 Core 落地后对接。

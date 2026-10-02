@@ -99,6 +99,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** 组织切换重签 Token：整体替换本地会话；saveSession 内递增会话代数，旧会话的在途请求全部作废。 */
+  function applyNewTokens(tokens: AuthTokens): void {
+    applyTokens(tokens);
+  }
+
   return {
     account,
     accessToken,
@@ -110,5 +115,6 @@ export const useAuthStore = defineStore('auth', () => {
     refresh,
     login,
     logout,
+    applyNewTokens,
   };
 });

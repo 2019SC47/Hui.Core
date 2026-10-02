@@ -333,7 +333,13 @@
     {
       "path": "pages/disk/share",
       "style": {
-        "navigationBarTitleText": "生成分享链接"
+        "navigationBarTitleText": "生成提取码"
+      }
+    },
+    {
+      "path": "pages/disk/share-extract",
+      "style": {
+        "navigationBarTitleText": "分享提取"
       }
     },
     {

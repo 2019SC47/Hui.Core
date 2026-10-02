@@ -190,7 +190,56 @@ export interface MallOrderDto {
   items: MallOrderItemDto[];
 }
 
+export interface MallOrderDetailDto extends MallOrderDto {
+  receiverName: string;
+  receiverPhone: string;
+  receiverAddress: string;
+  remark: string | null;
+  shippedAt?: string | null;
+  completedAt?: string | null;
+  deliveryCompany?: string | null;
+  trackingNo?: string | null;
+}
+
 export interface ToggleMallFavoriteDto {
   favorited: boolean;
   favoriteCount: number;
 }
+
+export interface CreateMallAfterSaleInput {
+  reason: string;
+}
+
+export interface MallAfterSaleQuery extends PageRequest {
+  status?: number;
+}
+
+export interface MallRefundDto {
+  id: string;
+  provider: string;
+  amount: number;
+  transactionNo: string | null;
+  refundedAt: string;
+}
+
+export interface MallAfterSaleDto {
+  id: string;
+  afterSaleNo: string;
+  orderId: string;
+  orderNo: string;
+  userId: string;
+  type: number; // 1: 仅退款, 2: 退货退款
+  status: number; // 0: 待审核, 1: 审核通过待处理, 2: 已退款, 3: 已拒绝, 4: 已取消
+  reason: string;
+  refundAmount: number;
+  adminRemark: string | null;
+  createdAt: string;
+  handledAt: string | null;
+  refundedAt: string | null;
+  canceledAt: string | null;
+}
+
+export interface MallAfterSaleDetailDto extends MallAfterSaleDto {
+  refunds: MallRefundDto[];
+}
+

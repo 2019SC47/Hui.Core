@@ -90,11 +90,18 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 
 ---
 
+## 当前补充：E3 销售与仓储流转
+
+- [x] 完成销售订单实体与管理接口：`erp_sales_order`、`erp_sales_order_item`；
+- [x] 完成销售发货实体与管理接口：`erp_delivery`、`erp_delivery_item`；
+- [x] 完成发货过账闭环：库存扣减、`erp_inventory_transaction` 流水记录、销售订单交付数量更新；
+- [x] 销售订单状态自动流转：部分交付 `DELIVERING`，全部交付 `COMPLETED`。
+
 ## 4. 下一步待办清单
 
-1. **采购订单收货与入库链路（P1）**：
-   - 实现采购收货单（`erp_goods_receipt`）与入库单主从实体及接口；
-   - 建立库存现存量表（`erp_inventory`）与出入库台账更新逻辑。
+1. **ERP E3 收尾（P1）**：
+   - 补齐销售查询接口、详情接口与权限菜单；
+   - 完善仓储调拨、盘点等库存业务。
 2. **AdminWeb 采购页面补齐（P1）**：
    - 参照 ExtJS 采购 4 单契约，完成 Element Plus 风格的采购管理页与主从表单。
 3. **真实起服联调（P1）**：

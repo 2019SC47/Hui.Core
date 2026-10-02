@@ -189,6 +189,9 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/erp/inquiries")) return "erp.purchase.inquiry";
         if (path.StartsWith("/api/v1/admin/erp/quotations")) return "erp.purchase.quotation";
         if (path.StartsWith("/api/v1/admin/erp/purchase-orders")) return "erp.purchase.order";
+        if (path.StartsWith("/api/v1/admin/erp/goods-receipts")) return "erp.purchase.receipt";
+        if (path.StartsWith("/api/v1/admin/erp/stock-receipts")) return "erp.stock.receipt";
+        if (path.StartsWith("/api/v1/admin/erp/inventory")) return "erp.stock.inventory";
         if (path.StartsWith("/api/v1/admin/oa")) return "oa.manage";
         if (path.StartsWith("/api/v1/admin/school/dashboard")) return "school.home";
         if (path.StartsWith("/api/v1/admin/school/org/schools")) return "school.org.school";
@@ -208,6 +211,8 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/school/teaching/schedules")) return "school.teaching.schedule";
         if (path.StartsWith("/api/v1/admin/school/teaching/enrollments")) return "school.teaching.enrollment";
         if (path.StartsWith("/api/v1/admin/school/student/dormitory")) return "school.student.dormitory";
+        if (path.StartsWith("/api/v1/admin/school/student/academic-changes"))
+            return httpMethod == "POST" && path.EndsWith("/review") ? "school.student.academic-change.review" : "school.student.academic-change";
         if (path.StartsWith("/api/v1/admin/school/teaching-operation/sessions")) return "school.teaching.session";
         if (path.StartsWith("/api/v1/admin/school/teaching-operation/attendance")) return "school.teaching.attendance";
         if (path.StartsWith("/api/v1/admin/school/teaching-operation/leaves")) return "school.student.leave";

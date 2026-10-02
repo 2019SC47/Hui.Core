@@ -31,5 +31,26 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      chunkSizeWarningLimit: 800,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('element-plus') || id.includes('@element-plus/icons-vue')) {
+                return 'element-plus';
+              }
+              if (id.includes('vue') || id.includes('pinia')) {
+                return 'vue-vendor';
+              }
+              if (id.includes('axios') || id.includes('@microsoft/signalr')) {
+                return 'network-vendor';
+              }
+              return 'vendor';
+            }
+          },
+        },
+      },
+    },
   };
 });

@@ -71,6 +71,12 @@ const router = createRouter({
           meta: { title: '我的回复', requiresAuth: true },
         },
         {
+          path: 'workbench',
+          name: 'workbench',
+          component: () => import('@/views/workbench/WorkbenchView.vue'),
+          meta: { title: '个人工作台', requiresAuth: true },
+        },
+        {
           path: 'forum',
           name: 'forum',
           component: () => import('@/views/forum/ForumHomeView.vue'),
@@ -147,6 +153,12 @@ const router = createRouter({
           meta: { title: '视频频道' },
         },
         {
+          path: 'video/edit/:id?',
+          name: 'video-edit',
+          component: () => import('@/views/video/VideoEditView.vue'),
+          meta: { title: '投稿视频', requiresAuth: true },
+        },
+        {
           path: 'video/:id',
           name: 'video-detail',
           component: () => import('@/views/video/VideoDetailView.vue'),
@@ -157,6 +169,12 @@ const router = createRouter({
           name: 'podcast',
           component: () => import('@/views/podcast/PodcastListView.vue'),
           meta: { title: '播客' },
+        },
+        {
+          path: 'podcast/edit/:id?',
+          name: 'podcast-edit',
+          component: () => import('@/views/podcast/PodcastEditView.vue'),
+          meta: { title: '播客创作', requiresAuth: true },
         },
         {
           path: 'podcast/:id',
@@ -205,6 +223,12 @@ const router = createRouter({
           name: 'mall-cart',
           component: () => import('@/views/mall/MallCartView.vue'),
           meta: { title: '我的购物车', requiresAuth: true },
+        },
+        {
+          path: 'mall/orders',
+          name: 'mall-orders',
+          component: () => import('@/views/mall/MallOrderListView.vue'),
+          meta: { title: '我的商城订单', requiresAuth: true },
         },
       ],
     },

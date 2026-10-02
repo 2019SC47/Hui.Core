@@ -94,7 +94,7 @@
           </view>
           <view class="sheet__item" hover-class="hui-press" @tap="share(actionEntry)">
             <view class="hui-glyph sheet__item-icon icon-fenxiang" />
-            <text class="sheet__item-text">生成分享链接</text>
+            <text class="sheet__item-text">生成提取码</text>
           </view>
           <view class="sheet__item is-danger" hover-class="hui-press" @tap="remove(actionEntry)">
             <view class="hui-glyph sheet__item-icon icon-shanchu" />

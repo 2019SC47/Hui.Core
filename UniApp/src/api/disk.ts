@@ -50,7 +50,10 @@ export interface DiskShare {
   entryName: string;
   entryType: DiskEntryType;
   token: string;
-  /** 服务端返回的是站内相对路径，拼上接口地址才是可外发的完整链接。 */
+  /**
+   * 服务端返回的分享地址指向 `/api/v1/disk/public/{token}` 这个 JSON 接口，收件人打开只能看到 JSON，
+   * 所以对外只用 token（提取码）；等 Core 把页面地址与接口地址拆开后再改回直发链接。
+   */
   shareUrl: string;
   expiresAt?: string;
   createdAt: string;
@@ -142,4 +145,29 @@ export function revokeShare(id: string): Promise<void> {
 
 export function getUsage(): Promise<DiskUsage> {
   return get<DiskUsage>(API_PATHS.disk.usage);
+}
+
+/** 匿名分享读取：根是目录时 entries 为其直接子项，根是文件时为空数组。 */
+export interface PublicDiskShare {
+  token: string;
+  root: DiskEntry;
+  entries: DiskEntry[];
+  expiresAt?: string;
+}
+
+/** 目录下钻只传 parentId，服务端会校验只能在本分享子树内浏览。 */
+export function getPublicShare(token: string, parentId?: string): Promise<PublicDiskShare> {
+  return get<PublicDiskShare>(API_PATHS.disk.publicShare(token), { parentId: parentId || undefined });
+}
+
+/**
+ * 分享文件下载：地址用服务端下发的 contentUrl，且不带 Authorization。
+ * 匿名端点带着过期 Token 会被认证中间件判成 401，收件人不需要登录。
+ */
+export function downloadPublicEntry(entry: DiskEntry): Promise<string> {
+  if (!entry.contentUrl) {
+    return Promise.reject(new Error('该文件暂不可下载'));
+  }
+
+  return downloadFile(entry.contentUrl, { anonymous: true });
 }

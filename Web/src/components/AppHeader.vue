@@ -17,6 +17,7 @@ import {
   House,
   Medal,
   Moon,
+  OfficeBuilding,
   Reading,
   Search,
   ShoppingCart,
@@ -557,6 +558,11 @@ onBeforeUnmount(() => {
                 <span class="action-label">会员中心</span>
                 <el-icon class="action-arrow"><ArrowRight /></el-icon>
               </div>
+              <div class="menu-action-item" @click="router.push('/mall/orders')">
+                <el-icon class="action-icon"><Goods /></el-icon>
+                <span class="action-label">商城订单</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
               <div class="menu-action-item" @click="router.push('/disk')">
                 <el-icon class="action-icon"><FolderOpened /></el-icon>
                 <span class="action-label">我的网盘</span>
@@ -565,6 +571,11 @@ onBeforeUnmount(() => {
               <div class="menu-action-item" @click="router.push('/creator')">
                 <el-icon class="action-icon"><VideoCameraFilled /></el-icon>
                 <span class="action-label">创作中心</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/workbench')">
+                <el-icon class="action-icon"><OfficeBuilding /></el-icon>
+                <span class="action-label">个人工作台</span>
                 <el-icon class="action-arrow"><ArrowRight /></el-icon>
               </div>
 
@@ -708,7 +719,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- 2. 视频投稿 -->
-            <div class="upload-shortcut-item" @click="goUploadPath('/creator')">
+            <div class="upload-shortcut-item" @click="goUploadPath('/video/edit')">
               <div class="shortcut-icon-box">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="2" y="4" width="20" height="15" rx="3" />
@@ -720,8 +731,19 @@ onBeforeUnmount(() => {
               <span class="shortcut-label">视频投稿</span>
             </div>
 
-            <!-- 3. 投稿管理 -->
-            <div class="upload-shortcut-item" @click="goUploadPath('/creator/drafts')">
+            <!-- 3. 播客创建 -->
+            <div class="upload-shortcut-item" @click="goUploadPath('/podcast/edit')">
+              <div class="shortcut-icon-box">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                </svg>
+              </div>
+              <span class="shortcut-label">播客专栏</span>
+            </div>
+
+            <!-- 4. 投稿管理 -->
+            <div class="upload-shortcut-item" @click="goUploadPath('/creator')">
               <div class="shortcut-icon-box">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="2" y="4" width="20" height="15" rx="3" />
@@ -732,7 +754,7 @@ onBeforeUnmount(() => {
                   <line x1="15" y1="11.5" x2="16.5" y2="11.5" />
                 </svg>
               </div>
-              <span class="shortcut-label">投稿管理</span>
+              <span class="shortcut-label">作品管理</span>
             </div>
           </div>
         </el-popover>

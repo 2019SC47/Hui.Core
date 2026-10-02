@@ -5,6 +5,7 @@ import {
   Document,
   EditPen,
   Files,
+  Headset,
   Plus,
   VideoCameraFilled,
   View,
@@ -131,6 +132,14 @@ function handleViewWork(work: WorkItem) {
   }
 }
 
+function handleEditWork(work: WorkItem) {
+  if (work.type === 'video') {
+    router.push(`/video/edit/${work.id}`);
+  } else {
+    router.push(`/blog/edit/${work.id}`);
+  }
+}
+
 onMounted(() => {
   loadCreatorData();
 });
@@ -145,9 +154,17 @@ onMounted(() => {
       </div>
 
       <div class="quick-create-actions">
-        <button type="button" class="create-btn primary" @click="router.push('/blog/edit')">
+        <button type="button" class="create-btn primary" @click="router.push('/video/edit')">
+          <el-icon :size="15"><VideoCameraFilled /></el-icon>
+          <span>投稿视频</span>
+        </button>
+        <button type="button" class="create-btn outline" @click="router.push('/blog/edit')">
           <el-icon :size="15"><EditPen /></el-icon>
           <span>写博客</span>
+        </button>
+        <button type="button" class="create-btn outline" @click="router.push('/podcast/edit')">
+          <el-icon :size="15"><Headset /></el-icon>
+          <span>发布播客</span>
         </button>
         <button type="button" class="create-btn secondary" @click="router.push('/creator/drafts')">
           <el-icon :size="15"><Files /></el-icon>
@@ -223,6 +240,7 @@ onMounted(() => {
           <span class="col-views">浏览/播放</span>
           <span class="col-status">状态</span>
           <span class="col-time">更新时间</span>
+          <span class="col-op">操作</span>
         </div>
 
         <div
@@ -248,6 +266,16 @@ onMounted(() => {
 
           <div class="col-time">
             <span class="time-text">{{ formatRelativeTime(work.time) }}</span>
+          </div>
+
+          <div class="col-op">
+            <button
+              type="button"
+              class="btn-edit-work"
+              @click.stop="handleEditWork(work)"
+            >
+              编辑
+            </button>
           </div>
         </div>
       </div>
@@ -516,5 +544,36 @@ onMounted(() => {
   text-align: right;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.create-btn.outline {
+  background: var(--bg-card);
+  border: 1px solid #00aeec;
+  color: #00aeec;
+}
+
+.create-btn.outline:hover {
+  background: rgba(0, 174, 236, 0.08);
+}
+
+.col-op {
+  flex: 0 0 70px;
+  text-align: center;
+}
+
+.btn-edit-work {
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #e5e6eb);
+  background: transparent;
+  color: var(--text-regular, #4e5969);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-edit-work:hover {
+  border-color: #00aeec;
+  color: #00aeec;
 }
 </style>

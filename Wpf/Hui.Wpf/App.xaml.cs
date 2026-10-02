@@ -34,9 +34,12 @@ public partial class App : System.Windows.Application
                 services.AddSingleton<ThemeService>();
                 services.AddTransient<AuthMessageHandler>();
                 services.AddHttpClient<AuthApiClient>(client => client.BaseAddress = new Uri(baseUrl));
+                services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<CoreApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddTransient<LoginWindow>();
+                services.AddSingleton<ChatRealtimeService>();
                 services.AddSingleton<MainWindow>();
             })
             .Build();
@@ -49,6 +52,16 @@ public partial class App : System.Windows.Application
             Shutdown();
             return;
         }
+
+        var realtime = _host.Services.GetRequiredService<ChatRealtimeService>();
+        realtime.Configure(baseUrl);
+        _ = realtime.StartAsync().ContinueWith(task =>
+        {
+            if (task.IsFaulted)
+            {
+                System.Diagnostics.Trace.TraceWarning("Chat realtime connect failed: " + task.Exception?.GetBaseException().Message);
+            }
+        });
 
         _host.Services.GetRequiredService<MainWindow>().Show();
     }

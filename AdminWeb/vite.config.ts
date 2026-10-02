@@ -26,6 +26,18 @@ export default defineConfig(({ mode }) => {
         '@': resolve(__dirname, 'src')
       }
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // 全量 Element Plus 由 main.ts 静态引入（动态菜单组件渲染依赖），
+          // 独立成 vendor chunk 稳定缓存；LogicFlow 仅设计器页动态引用，随页面按需加载。
+          manualChunks: {
+            'element-plus': ['element-plus', '@element-plus/icons-vue'],
+            logicflow: ['@logicflow/core', '@logicflow/extension']
+          }
+        }
+      }
+    },
     server: {
       port: 3000,
       host: '0.0.0.0',

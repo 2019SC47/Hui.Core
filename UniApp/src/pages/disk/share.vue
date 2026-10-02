@@ -6,7 +6,7 @@
       </view>
       <view class="target__main">
         <text class="target__name hui-ellipsis">{{ entryName || '所选条目' }}</text>
-        <text class="target__hint">获得链接的人无需登录即可查看，过期后链接自动失效。</text>
+        <text class="target__hint">对方拿到提取码后在「分享提取」里粘贴即可，不需要登录；过期或取消后立即失效。</text>
       </view>
     </view>
 
@@ -27,8 +27,8 @@
     </view>
 
     <view v-if="created" class="result">
-      <text class="result__title">链接已生成</text>
-      <text class="result__link">{{ toFileUrl(created.shareUrl) }}</text>
+      <text class="result__title">提取码已生成</text>
+      <text class="result__code" @tap="copy">{{ created.token }}</text>
       <view class="result__foot">
         <text class="result__hint">{{ expireHint }}</text>
       </view>
@@ -41,19 +41,19 @@
         hover-class="hui-press-dark"
         @tap="submit"
       >
-        {{ submitting ? '生成中…' : created ? '重新生成' : '生成分享链接' }}
+        {{ submitting ? '生成中…' : created ? '重新生成' : '生成提取码' }}
       </view>
-      <view v-if="created" class="foot__ghost" hover-class="hui-press" @tap="copy">复制链接</view>
+      <view v-if="created" class="foot__ghost" hover-class="hui-press" @tap="copy">复制提取码</view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app';
 import { DISK_ENTRY_TYPE, DISK_SHARE_EXPIRE_OPTIONS, createShare, type DiskEntryType, type DiskShare } from '@/api/disk';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
-import { formatTime, toFileUrl } from '@/utils/format';
+import { formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
 
 const entryId = ref('');
@@ -91,11 +91,21 @@ function copy(): void {
   }
 
   uni.setClipboardData({
-    data: toFileUrl(created.value.shareUrl),
-    success: () => showToast('链接已复制', 'success'),
-    fail: () => showToast('复制失败，请长按链接手动复制'),
+    data: created.value.token,
+    success: () => showToast('提取码已复制', 'success'),
+    fail: () => showToast('复制失败，请长按提取码手动复制'),
   });
 }
+
+/** 小程序内直接把提取页作为分享卡片发出去，好友点开即带 token 进入提取页。 */
+onShareAppMessage(() => {
+  const token = created.value?.token;
+
+  return {
+    title: entryName.value ? `分享给你：${entryName.value}` : '网盘文件分享',
+    path: token ? `/pages/disk/share-extract?token=${token}` : '/pages/disk/share-extract',
+  };
+});
 
 onLoad((query) => {
   entryId.value = String(query?.entryId ?? '');
@@ -211,10 +221,11 @@ onLoad((query) => {
     color: $hui-text-color-secondary;
   }
 
-  &__link {
+  &__code {
     display: block;
     margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
     line-height: $hui-line-height-loose;
     color: $hui-color-primary-text;
     word-break: break-all;

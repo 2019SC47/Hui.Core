@@ -8,6 +8,7 @@ import {
   ShoppingCart,
   Star,
   StarFilled,
+  Tickets,
 } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
@@ -203,6 +204,11 @@ onMounted(() => {
               <el-icon :size="18"><ShoppingCart /></el-icon>
             </el-badge>
             <span>购物车</span>
+          </button>
+
+          <button v-if="auth.isLogin" type="button" class="orders-btn" @click="router.push('/mall/orders')">
+            <el-icon :size="16"><Tickets /></el-icon>
+            <span>我的订单</span>
           </button>
         </div>
       </header>
@@ -460,6 +466,25 @@ onMounted(() => {
 .cart-btn:hover {
   background: var(--primary-color, #2f54eb);
   color: #ffffff;
+}
+
+.orders-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-line, #dcdfe6);
+  background: transparent;
+  color: var(--text-regular, #4e5969);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.orders-btn:hover {
+  border-color: var(--primary-color, #2f54eb);
+  color: var(--primary-color, #2f54eb);
 }
 
 .filter-card {

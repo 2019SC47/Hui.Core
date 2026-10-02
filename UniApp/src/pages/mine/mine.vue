@@ -188,6 +188,11 @@
         <text class="nav__text">我的分享</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goShareExtract">
+        <view class="hui-glyph nav__glyph icon-down" />
+        <text class="nav__text">分享提取</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goRecycleBin">
         <view class="hui-glyph nav__glyph icon-shanchu" />
         <text class="nav__text">回收站</text>
@@ -407,6 +412,11 @@ function goShares(): void {
   if (requireLogin()) {
     navigateTo('/pages/disk/shares');
   }
+}
+
+/** 提取他人分享不需要登录：这里只做入口跳转，可见性由服务端的分享 token 判定。 */
+function goShareExtract(): void {
+  navigateTo('/pages/disk/share-extract');
 }
 
 function goRecycleBin(): void {

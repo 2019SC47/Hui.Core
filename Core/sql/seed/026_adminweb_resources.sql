@@ -20,6 +20,7 @@ values
 
     (md5('aster.seed.admin-menu.oa.home')::uuid, null, 'admin', 'oa', 'oa.home', 'oa.manage', 'OA 工作台', 'oa/dashboard', 'dashboard', 'iconfont icon-zhuye', 10, true, true, now()),
     (md5('aster.seed.admin-menu.oa.workflow')::uuid, null, 'admin', 'oa', 'oa.workflow', 'workflow.application.view', '流程中心', 'workflow', null, 'iconfont icon-qiehuan', 20, true, true, now()),
+    (md5('aster.seed.admin-menu.oa.admin')::uuid, null, 'admin', 'oa', 'oa.admin', 'oa.manage', '行政管理', 'oa', null, 'iconfont icon-xitongfanhui', 30, true, true, now()),
 
     (md5('aster.seed.admin-menu.erp.home')::uuid, null, 'admin', 'erp', 'erp.home', 'erp.master.project', 'ERP 工作台', 'erp/home', null, 'iconfont icon-zu', 10, true, true, now())
 on conflict (system_code, code) do update
@@ -73,9 +74,17 @@ with menu_data(parent_code, business_system_code, code, permission_code, name, r
         ('mall.manage', 'mall', 'mall.category', 'mall.manage', '商品分类', 'mall/category', 'mall/category', 'iconfont icon-fenzhi', 10),
         ('mall.manage', 'mall', 'mall.product', 'mall.manage', '商品管理', 'mall/product', 'mall/product', 'iconfont icon-shangcheng', 20),
         ('mall.manage', 'mall', 'mall.order', 'mall.manage', '订单管理', 'mall/order', 'mall/order', 'iconfont icon-charuwenben', 30),
+        ('mall.manage', 'mall', 'mall.after-sale', 'mall.manage', '售后治理', 'mall/after-sale', 'mall/after-sale', 'iconfont icon-charuwenben', 40),
 
         ('oa.workflow', 'oa', 'workflow.designer', 'workflow.application.view', '流程设计器', 'workflow/designer', 'workflow/designer', 'iconfont icon-qiehuan', 10),
         ('oa.workflow', 'oa', 'workflow.todo', 'workflow.manage', '流程任务', 'workflow/todo', 'workflow/todo', 'iconfont icon-renwu', 20),
+        ('oa.workflow', 'oa', 'workflow.application', 'workflow.application.view', '流程应用', 'workflow/application', 'workflow/application', 'iconfont icon-shuju', 30),
+        ('oa.workflow', 'oa', 'workflow.route', 'workflow.application.view', '流程路由', 'workflow/route', 'workflow/route', 'iconfont icon-lianjiehebing', 40),
+        ('oa.workflow', 'oa', 'workflow.instance', 'workflow.manage', '实例监控', 'workflow/instance', 'workflow/instance', 'iconfont icon-chakan', 50),
+
+        ('oa.admin', 'oa', 'oa.notice', 'oa.manage', '公告管理', 'oa/notice', 'oa/notice', 'iconfont icon-xiaoxi', 10),
+        ('oa.admin', 'oa', 'oa.request', 'oa.manage', '行政单据', 'oa/request', 'oa/request', 'iconfont icon-charuwenben', 20),
+        ('oa.admin', 'oa', 'oa.meeting-room', 'oa.manage', '会议室', 'oa/meeting-room', 'oa/meeting-room', 'iconfont icon-zu', 30),
 
         ('erp.home', 'erp', 'erp.partner', 'erp.master.supplier', '往来单位', 'erp/partner', 'erp/partner', 'iconfont icon-zu', 10),
         ('erp.home', 'erp', 'erp.inventory', 'erp.master.material', '库存基础', 'erp/inventory', 'erp/inventory', 'iconfont icon-zu', 20)

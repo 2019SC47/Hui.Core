@@ -67,6 +67,9 @@ export const API_PATHS = {
     shares: '/api/v1/disk/shares',
     share: (id: string) => `/api/v1/disk/shares/${id}`,
     usage: '/api/v1/disk/usage',
+    /** 匿名分享读取：收件人凭 token 访问，不需要登录。 */
+    publicShare: (token: string) => `/api/v1/disk/public/${token}`,
+    publicShareContent: (token: string, id: string) => `/api/v1/disk/public/${token}/files/${id}/content`,
   },
   blog: {
     posts: '/api/v1/blog/posts',

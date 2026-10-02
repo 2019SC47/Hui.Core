@@ -118,7 +118,9 @@ const functionActions = [
     { code: 'system.menu.view', name: '查看菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.menu.save', name: '维护菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
-    { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true }
+    { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
+    { code: 'game.save', name: '维护游戏', menuCode: 'game.view', enabled: true },
+    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1457,6 +1459,79 @@ const workflowInstanceDetails = {
     }
 };
 
+// ===== Game 目录（Admin.GameAdminDto/DetailDto）桩种子，community 业务系统 =====
+// 列表投影 = 基本列 + FillRelated 回填的 followCount/lastSyncedAt/platforms[]；详情再加 description/officialUrl/community。
+// releaseDate 是 DateOnly → 序列化成 "YYYY-MM-DD"；lastSyncedAt 取各 platform.syncedAt 的最大值（FillRelatedAsync）。
+const gameNow = Date.parse('2026-10-02T00:00:00Z');
+const games = [
+    {
+        id: 'g-cyberpunk', name: '赛博朋克 2077', nameEn: 'Cyberpunk 2077',
+        developer: 'CD Projekt Red', publisher: 'CD Projekt', releaseDate: '2020-12-10',
+        score: 8.5, enabled: true, cover: null, banner: null,
+        description: '夜之城的开放世界动作角色扮演。', officialUrl: 'https://cyberpunk.net',
+        community: { forumBoardId: 'fb-cyberpunk', chatSessionId: 'cs-cyberpunk' },
+        platforms: [
+            { platform: 'steam', externalId: '1091590', url: 'https://store.steampowered.com/app/1091590',
+                externalUpdatedAt: new Date(gameNow - 2 * 864e5).toISOString(), priceChangeNumber: 123456, syncedAt: new Date(gameNow - 1 * 864e5).toISOString() },
+            { platform: 'gog', externalId: 'cyberpunk_2077', url: null,
+                externalUpdatedAt: null, priceChangeNumber: null, syncedAt: new Date(gameNow - 3 * 864e5).toISOString() }
+        ],
+        followCount: 3, createdAt: new Date(gameNow - 30 * 864e5).toISOString(), updatedAt: new Date(gameNow - 1 * 864e5).toISOString()
+    },
+    {
+        id: 'g-elden', name: '艾尔登法环', nameEn: 'Elden Ring',
+        developer: 'FromSoftware', publisher: 'Bandai Namco', releaseDate: '2022-02-25',
+        score: 9.4, enabled: true, cover: null, banner: null,
+        description: '辽阔狭地间的动作冒险。', officialUrl: 'https://en.bandainamcoent.eu/elden-ring',
+        community: { forumBoardId: 'fb-elden', chatSessionId: null },
+        platforms: [
+            { platform: 'steam', externalId: '1245620', url: 'https://store.steampowered.com/app/1245620',
+                externalUpdatedAt: new Date(gameNow - 4 * 864e5).toISOString(), priceChangeNumber: null, syncedAt: new Date(gameNow - 4 * 864e5).toISOString() }
+        ],
+        followCount: 5, createdAt: new Date(gameNow - 20 * 864e5).toISOString(), updatedAt: new Date(gameNow - 4 * 864e5).toISOString()
+    },
+    {
+        id: 'g-zelda', name: '塞尔达传说 王国之泪', nameEn: 'Tears of the Kingdom',
+        developer: 'Nintendo EPD', publisher: 'Nintendo', releaseDate: '2023-05-12',
+        score: 9.6, enabled: false, cover: null, banner: null,
+        description: null, officialUrl: null, community: null,
+        platforms: [
+            { platform: 'nintendo', externalId: 'switch-1000', url: null,
+                externalUpdatedAt: null, priceChangeNumber: null, syncedAt: null }
+        ],
+        followCount: 1, createdAt: new Date(gameNow - 10 * 864e5).toISOString(), updatedAt: new Date(gameNow - 10 * 864e5).toISOString()
+    },
+    {
+        id: 'g-balatro', name: '小丑牌', nameEn: 'Balatro',
+        developer: 'LocalThunk', publisher: 'Playstack', releaseDate: '2024-02-20',
+        score: 9.0, enabled: true, cover: null, banner: null,
+        description: '扑克roguelike。', officialUrl: null, community: null,
+        platforms: [
+            { platform: 'steam', externalId: '2379780', url: 'https://store.steampowered.com/app/2379780',
+                externalUpdatedAt: null, priceChangeNumber: null, syncedAt: new Date(gameNow - 6 * 36e5).toISOString() }
+        ],
+        followCount: 2, createdAt: new Date(gameNow - 8 * 864e5).toISOString(), updatedAt: new Date(gameNow - 6 * 36e5).toISOString()
+    }
+];
+
+function gamePlatformsDto(game) {
+    return game.platforms.map((p) => ({
+        platform: p.platform, externalId: p.externalId, url: p.url,
+        externalUpdatedAt: p.externalUpdatedAt, priceChangeNumber: p.priceChangeNumber, syncedAt: p.syncedAt
+    }));
+}
+
+// 列表投影：基本列 + FillRelated 回填 platforms[]/followCount/lastSyncedAt（与 Core GameAdminDto 对齐）
+function gameListDto(game) {
+    return {
+        id: game.id, name: game.name, nameEn: game.nameEn, cover: game.cover, banner: game.banner,
+        developer: game.developer, publisher: game.publisher, releaseDate: game.releaseDate, score: game.score,
+        enabled: game.enabled, followCount: game.followCount, createdAt: game.createdAt, updatedAt: game.updatedAt,
+        lastSyncedAt: game.platforms.map((p) => p.syncedAt).filter(Boolean).sort().slice(-1)[0] || null,
+        platforms: gamePlatformsDto(game)
+    };
+}
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -1651,6 +1726,13 @@ menus.push(
 menus.find((m) => m.id === 'm-wf-app').permissionCode = 'workflow.application.view';
 menus.find((m) => m.id === 'm-wf-route').permissionCode = 'workflow.application.edit';
 menus.find((m) => m.id === 'm-wf-inst').permissionCode = 'workflow.manage';
+
+// Game 目录（community 业务系统，桩自加镜像行）。编码是拟定值，待 Core 确认后落 extjs 菜单/权限种子 SQL。
+// 叶子 code 直接用权限码 game.view（permissionCatalog 页面键取 permissionCode||code，且子动作按 menuCode 归到同码页面）。
+menus.push(
+    menu('m-game-root', null, 'games', '游戏目录', 'games', null, 'x-fa fa-gamepad', 40, 'community'),
+    menu('m-game-index', 'm-game-root', 'game.view', '游戏管理', 'game/index', 'game/Index', 'x-fa fa-clapperboard', 10, 'community')
+);
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {
@@ -4923,6 +5005,105 @@ const server = http.createServer(async (req, res) => {
         instance.completedAt = new Date().toISOString();
         instance.terminateComment = erpText(body.comment) || '管理员终止流程';
         return send(res, 200, null);
+    }
+
+    // ===== Game 目录（community 域，Admin GET/GET{id}/save/sync-steam）=====
+    // 校验分层照 Core：SaveGameAdminInput.Name 有 [Required] → 缺失走 MVC 400；服务层 UserFriendlyException → 403。
+    // 排序 UpdatedAt desc, CreatedAt desc；无 delete 端点（启停随 save.enabled）。文案逐字取 GameAdminService。
+    if (path === '/admin/games' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const kw = erpText(query.keyword).toLowerCase();
+        const platform = erpText(query.platform).toLowerCase();
+        const enabledRaw = erpText(query.enabled);
+        const rows = games.filter((x) => {
+            if (enabledRaw === 'true' && !x.enabled) return false;
+            if (enabledRaw === 'false' && x.enabled) return false;
+            if (platform && !x.platforms.some((p) => p.platform === platform)) return false;
+            if (kw && !(`${x.name}${x.nameEn || ''}${x.developer || ''}`.toLowerCase().includes(kw))) return false;
+            return true;
+        }).sort((a, b) => (String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))) ||
+            String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(gameListDto), query));
+    }
+    if (path === '/admin/games/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // [Required] Name：null/空串先被 MVC 挡成 400（不进服务）
+        if (body.name === null || body.name === undefined || body.name === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '游戏名称不能为空。');
+        if (Number(body.score) < 0) return failBiz(res, '游戏评分不能小于 0。');
+        const now = new Date().toISOString();
+        const gameNow2 = Date.now();
+        let game = null;
+        if (body.id) {
+            game = games.find((x) => x.id === body.id) || null;
+            if (!game) return failBiz(res, '游戏不存在。');
+        } else {
+            game = { id: 'g-' + gameNow2.toString(36), platforms: [], followCount: 0, community: null,
+                createdAt: now, updatedAt: null };
+        }
+        // BuildPlatformsAsync：仅在 Platforms!=null 时重建；空/重复/外部编号被他游占用，全部 403
+        let newPlatforms = null;
+        if (body.platforms !== null && body.platforms !== undefined) {
+            const list = Array.isArray(body.platforms) ? body.platforms : [];
+            const norm = list.map((p) => ({
+                platform: String(p.platform == null ? '' : p.platform).trim().toLowerCase(),
+                externalId: String(p.externalId == null ? '' : p.externalId).trim(),
+                url: erpText(p.url) || null
+            }));
+            if (norm.some((p) => !p.platform || !p.externalId)) return failBiz(res, '游戏平台与外部编号不能为空。');
+            const seen = new Set();
+            for (const p of norm) {
+                const key = p.platform + '\n' + p.externalId;
+                if (seen.has(key)) return failBiz(res, '游戏平台映射存在重复项。');
+                seen.add(key);
+            }
+            const clash = games.some((g) => g.id !== game.id && g.platforms.some((gp) =>
+                norm.some((p) => p.platform === gp.platform && p.externalId === gp.externalId)));
+            if (clash) return failBiz(res, '游戏平台外部编号已关联其他游戏。');
+            const oldByKey = new Map(game.platforms.map((p) => [p.platform + '\n' + p.externalId, p]));
+            newPlatforms = norm.map((p) => {
+                const old = oldByKey.get(p.platform + '\n' + p.externalId);
+                return { platform: p.platform, externalId: p.externalId, url: p.url,
+                    externalUpdatedAt: old ? old.externalUpdatedAt : null,
+                    priceChangeNumber: old ? old.priceChangeNumber : null, syncedAt: old ? old.syncedAt : null };
+            });
+        }
+        const boardId = body.forumBoardId || null;
+        const sessionId = body.chatSessionId || null;
+        Object.assign(game, {
+            name, nameEn: erpText(body.nameEn) || null, cover: erpText(body.cover) || null,
+            banner: erpText(body.banner) || null, description: erpText(body.description) || null,
+            developer: erpText(body.developer) || null, publisher: erpText(body.publisher) || null,
+            releaseDate: erpText(body.releaseDate) ? String(body.releaseDate).slice(0, 10) : null,
+            officialUrl: erpText(body.officialUrl) || null, score: Number(body.score) || 0,
+            enabled: body.enabled === undefined ? true : !!body.enabled,
+            community: boardId || sessionId ? { forumBoardId: boardId, chatSessionId: sessionId } : null,
+            updatedAt: now
+        });
+        if (newPlatforms !== null) game.platforms = newPlatforms;
+        if (!games.some((x) => x.id === game.id)) games.push(game);
+        return send(res, 200, game.id);
+    }
+    // sync-steam 是外部 Steam 目录同步（真机由 Core/外部执行）；桩只回成功占位，不改数据、不臆造同步结果。
+    if (path === '/admin/games/sync-steam' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        return send(res, 200, null);
+    }
+    if (/^\/admin\/games\/[^/]+$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const id = path.split('/')[3];
+        const game = games.find((x) => x.id === id);
+        if (!game) return fail(res, 404, '资源不存在。');
+        const detail = gameListDto(game);
+        detail.description = game.description;
+        detail.officialUrl = game.officialUrl;
+        detail.community = game.community;
+        return send(res, 200, detail);
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

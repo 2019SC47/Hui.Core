@@ -2,8 +2,12 @@ import http from '@/api/http';
 
 import type { PageResult } from '@/types/api';
 import type {
+  CreateMallAfterSaleInput,
   CreateMallOrderInput,
   MallAddressDto,
+  MallAfterSaleDetailDto,
+  MallAfterSaleDto,
+  MallAfterSaleQuery,
   MallCartDto,
   MallCategoryDto,
   MallIpDto,
@@ -88,8 +92,18 @@ export async function getOrders(query: MallOrderQuery): Promise<PageResult<MallO
   });
 }
 
+export async function getOrder(id: string): Promise<import('@/types/mall').MallOrderDetailDto> {
+  return await http.get<import('@/types/mall').MallOrderDetailDto, import('@/types/mall').MallOrderDetailDto>(
+    `/v1/mall/orders/${id}`,
+  );
+}
+
 export async function cancelOrder(id: string): Promise<void> {
   await http.post<void, void>(`/v1/mall/orders/${id}/cancel`);
+}
+
+export async function completeOrder(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/mall/orders/${id}/complete`);
 }
 
 export async function payWithBalance(id: string): Promise<void> {
@@ -99,3 +113,33 @@ export async function payWithBalance(id: string): Promise<void> {
 export async function paySimulated(id: string): Promise<void> {
   await http.post<void, void>(`/v1/mall/orders/${id}/pay-simulated`);
 }
+
+export async function getAfterSales(
+  input: MallAfterSaleQuery = {},
+): Promise<PageResult<MallAfterSaleDto>> {
+  return await http.get<PageResult<MallAfterSaleDto>, PageResult<MallAfterSaleDto>>(
+    '/v1/mall/after-sales',
+    { params: input },
+  );
+}
+
+export async function getAfterSale(id: string): Promise<MallAfterSaleDetailDto> {
+  return await http.get<MallAfterSaleDetailDto, MallAfterSaleDetailDto>(
+    `/v1/mall/after-sales/${id}`,
+  );
+}
+
+export async function createAfterSale(
+  orderId: string,
+  input: CreateMallAfterSaleInput,
+): Promise<string> {
+  return await http.post<CreateMallAfterSaleInput, string>(
+    `/v1/mall/orders/${orderId}/after-sales`,
+    input,
+  );
+}
+
+export async function cancelAfterSale(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/mall/after-sales/${id}/cancel`);
+}
+

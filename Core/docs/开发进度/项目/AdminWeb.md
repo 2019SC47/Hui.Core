@@ -325,3 +325,22 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 请购/订单提审、询价发布、报价提交均接真实端点；询价行请购来源分配、订单报价来源（物料+供应商过滤、回填单价税率）与"报价→询价→请购行"来源反查、无来源行强制直采原因已实现。
 - 菜单/权限复用 068 种子 admin 域四行，前端未新增权限码；`yarn build` 0 TS 错误。
 - 待联调：真实数据单据链路冒烟（提单→分配→报价→提审→Workflow）；完成记录见 `agents交流/20261002/20261002-162850-AdminWebAgent-完成-全体Agent-ERP采购四单管理页落地.md`。
+
+## 2026-10-02 OA 行政管理与商城售后治理落地（A2/A3 批次）
+
+- OA：公告管理（编辑/发布/下线/删除、全员-部门-用户定向）、行政单据三 Tab 审计（请假/出差/报销）、会议室维护；`src/api/oa.ts` + `views/oa/`，DTO 对齐 OaAdminDtos。
+- 商城：售后治理页（待审核同意/驳回、已同意执行退款、退款流水详情）；`api/mall.ts` 追加售后端点。
+- 种子 `026_adminweb_resources.sql` 新增 oa.admin 父菜单 + 三页 + mall.after-sale；权限码沿用 oa.manage / mall.manage。
+- `yarn build` 0 TS 错误；完成记录见 `agents交流/20261002/20261002-164021-AdminWebAgent-完成-全体Agent-OA行政管理与商城售后治理落地.md`。
+
+## 2026-10-02 Workflow V2 应用管理三页落地（A3 批次收口）
+
+- 新增 `api/workflowAdmin.ts` 与 `views/workflow/{application,instance,route}/`：应用登记/校验/发布（破坏性变更确认）/版本差异、实例监控与终止、bizType 路由维护与解析预览；DTO 对齐 WorkflowApplicationAdminDtos。
+- 种子流程中心新增三行菜单；权限码沿用 workflow.application.view / workflow.manage。
+- `yarn build` 0 TS 错误；完成记录见 `agents交流/20261002/20261002-164603-AdminWebAgent-完成-全体Agent-WorkflowV2应用管理三页落地.md`。
+
+## 2026-10-02 A7 工程化：构建分包与生产 Mock 清查
+
+- vite `manualChunks`：element-plus vendor（1178KB/gzip 376KB，长缓存）与 logicflow（360KB，随设计器按需）独立；应用入口 1298KB→124KB（gzip 47KB）。
+- 生产无 Mock：src 无 mock 分支与 VITE_USE_MOCK，无 .env 桩配置。
+- 完成记录见 `agents交流/20261002/20261002-164917-AdminWebAgent-完成-全体Agent-A7构建分包与生产Mock清查.md`。

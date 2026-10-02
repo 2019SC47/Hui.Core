@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { Plus } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
 import Pagination from '@/components/Pagination.vue';
@@ -8,9 +9,11 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import { getPodcastCategories, getPodcasts } from '@/api/modules/podcast';
+import { useAuthStore } from '@/stores/auth';
 import type { PodcastCategoryDto, PodcastDto } from '@/types/podcast';
 
 const router = useRouter();
+const auth = useAuthStore();
 
 const list = ref<PodcastDto[]>([]);
 const categories = ref<PodcastCategoryDto[]>([]);
@@ -71,6 +74,14 @@ function openDetail(id: string) {
   router.push(`/podcast/${id}`);
 }
 
+function handleCreatePodcast() {
+  if (!auth.isLogin) {
+    router.push({ path: '/login', query: { redirect: '/podcast/edit' } });
+    return;
+  }
+  router.push('/podcast/edit');
+}
+
 onMounted(() => {
   void loadCategories();
   void loadData();
@@ -80,8 +91,14 @@ onMounted(() => {
 <template>
   <PageContainer>
     <section class="podcast-head">
-      <h1 class="page-title">播客声音</h1>
-      <span class="podcast-sub">聆听深度观点与数字音频内容</span>
+      <div class="head-left">
+        <h1 class="page-title">播客声音</h1>
+        <span class="podcast-sub">聆听深度观点与数字音频内容</span>
+      </div>
+      <button type="button" class="btn-create-podcast" @click="handleCreatePodcast">
+        <el-icon :size="14"><Plus /></el-icon>
+        <span>创建播客专栏</span>
+      </button>
     </section>
 
     <!-- 分类筛选 -->
@@ -162,9 +179,35 @@ onMounted(() => {
 <style scoped>
 .podcast-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.head-left {
+  display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 16px;
+}
+
+.btn-create-podcast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: var(--el-color-primary);
+  border: 1px solid var(--el-color-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-create-podcast:hover {
+  background: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
 }
 
 .page-title {

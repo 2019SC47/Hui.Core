@@ -158,7 +158,10 @@ var upgradeScripts = new[]
     "066_erp_master_data.sql",
     "067_workflow_v2_form_record.sql",
     "068_erp_purchase_draft.sql",
-    "069_workflow_v2_runtime.sql"
+    "069_workflow_v2_runtime.sql",
+    "070_erp_goods_stock_receipt.sql",
+    "071_oa_meeting_governance.sql",
+    "072_school_academic_change.sql"
 };
 
 var historyTableExists = false;

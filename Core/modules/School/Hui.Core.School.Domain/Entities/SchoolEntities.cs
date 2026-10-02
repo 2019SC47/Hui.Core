@@ -118,6 +118,7 @@ public class SchoolStudent
     [SugarColumn(ColumnName = "name")] public string Name { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "gender", IsNullable = true)] public string? Gender { get; set; }
     [SugarColumn(ColumnName = "enrollment_year")] public int EnrollmentYear { get; set; }
+    [SugarColumn(ColumnName = "academic_revision")] public int AcademicRevision { get; set; }
     [SugarColumn(ColumnName = "enrollment_date", IsNullable = true)] public DateOnly? EnrollmentDate { get; set; }
     [SugarColumn(ColumnName = "graduation_date", IsNullable = true)] public DateOnly? GraduationDate { get; set; }
     [SugarColumn(ColumnName = "status")] public string Status { get; set; } = string.Empty;

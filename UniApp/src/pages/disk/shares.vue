@@ -3,7 +3,7 @@
     <view class="shares__note">
       <view class="hui-glyph is-xs shares__note-icon icon-fenxiang" />
       <text class="shares__note-text">
-        分享链接不需要登录即可打开，只能看到被分享的这个条目；到期或取消后立即失效。
+        把提取码发给对方，对方在「分享提取」里粘贴即可，不需要登录；到期或取消后立即失效。
       </text>
     </view>
 
@@ -11,7 +11,7 @@
       :state="state"
       :error-text="errorText"
       empty-text="还没有分享"
-      empty-hint="在网盘列表里点条目的「更多」，选「生成分享链接」"
+      empty-hint="在网盘列表里点条目的「更多」，选「生成提取码」"
       @retry="loadAll"
     >
       <view class="shares__list">
@@ -25,7 +25,7 @@
               </text>
             </view>
           </view>
-          <view class="row__op" hover-class="hui-press" @tap="copy(share)">复制链接</view>
+          <view class="row__op" hover-class="hui-press" @tap="copy(share)">复制提取码</view>
           <view class="row__op row__op--danger" hover-class="hui-press" @tap="revoke(share)">取消</view>
         </view>
       </view>
@@ -38,7 +38,7 @@ import { ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { DISK_ENTRY_TYPE, listShares, revokeShare, type DiskShare } from '@/api/disk';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
-import { formatTime, timeUntil, toFileUrl } from '@/utils/format';
+import { formatTime, timeUntil } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 
 const list = ref<DiskShare[]>([]);
@@ -72,14 +72,14 @@ async function loadAll(): Promise<void> {
 
 function copy(share: DiskShare): void {
   uni.setClipboardData({
-    data: toFileUrl(share.shareUrl),
-    success: () => showToast('链接已复制', 'success'),
-    fail: () => showToast('复制失败，请长按链接手动复制'),
+    data: share.token,
+    success: () => showToast('提取码已复制', 'success'),
+    fail: () => showToast('复制失败，请稍后重试'),
   });
 }
 
 async function revoke(share: DiskShare): Promise<void> {
-  const accepted = await showConfirm(`取消后「${share.entryName}」的链接立即失效，条目本身不受影响。`, '取消分享');
+  const accepted = await showConfirm(`取消后「${share.entryName}」的提取码立即失效，条目本身不受影响。`, '取消分享');
   if (!accepted || busy.value) {
     return;
   }

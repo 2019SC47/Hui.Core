@@ -36,6 +36,8 @@
                     <TextBlock Text="导航" Margin="8,10,8,12" Foreground="{DynamicResource MutedTextBrush}" />
                     <Button Margin="0,0,0,6" Height="38" Content="首页" Tag="首页" Click="NavButton_Click" />
                     <Button Margin="0,0,0,6" Height="38" Content="联系人" Tag="联系人" Click="NavButton_Click" />
+                    <Button Margin="0,0,0,6" Height="38" Content="通知" Tag="通知" Click="NavButton_Click" />
+                    <Button Margin="0,0,0,6" Height="38" Content="我的" Tag="我的" Click="NavButton_Click" />
                     <Button Margin="0,0,0,6" Height="38" Content="消息" Tag="消息" Click="NavButton_Click" />
                     <Button Margin="0,0,0,6" Height="38" Content="内容" Tag="内容" Click="NavButton_Click" />
                     <Button Margin="0,0,0,6" Height="38" Content="设置" Tag="设置" Click="NavButton_Click" />
@@ -51,9 +53,9 @@
                     <Button x:Name="BackButton" Width="32" Height="32" Content="←" IsEnabled="False" Click="BackButton_Click" />
                     <TextBlock x:Name="PageTitle" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="首页" />
                 </StackPanel>
-                <Border Grid.Row="1" Margin="0,20,0,0" Padding="24" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8">
-                    <TextBlock x:Name="PageContent" Text="桌面壳已就绪。后续社交、聊天、内容页面直接接入这里。" TextWrapping="Wrap" FontSize="15" Foreground="{DynamicResource TextBrush}" />
-                </Border>
+                <ContentControl Grid.Row="1" x:Name="PageHost" Margin="0,20,0,0" />
+                <TextBlock Grid.Row="1" x:Name="PageContent" Margin="0,20,0,0" Padding="24" TextWrapping="Wrap" FontSize="15"
+                           Foreground="{DynamicResource TextBrush}" Text="桌面壳已就绪。后续聊天、内容页面直接接入这里。" />
             </Grid>
         </Grid>
     </Grid>

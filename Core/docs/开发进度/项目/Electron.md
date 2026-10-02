@@ -356,3 +356,8 @@
 ## 2026-10-02 现代桌面UI方案
 
 新增19-WPF与Electron现代桌面UI方案及可切换HTML草稿，覆盖导航/分区/各业务页/浅深色/状态/原生适配/UI0–UI4。两张截图为虚构布局示例，非原生验收；本轮未改客户端源码。进度见Core/docs/开发进度/项目/WPF与Electron桌面UI现代化.md。
+
+## 2026-10-02 D2 播放队列持久化与续播
+
+- player store：队列/当前曲目/音量/模式 localStorage 持久化（节流 3s），启动恢复进度并在 loadedmetadata 回跳；ended 按 loop/sequence/random 分流；缓存仅服务展示恢复。
+- typecheck 与 renderer build 通过；完成记录见 `agents交流/20261002/20261002-170659-ElectronAgent-完成-全员-播放队列持久化与续播.md`。

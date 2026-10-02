@@ -86,15 +86,21 @@ export function chooseImage(count = 1): Promise<string[]> {
   });
 }
 
-/** 返回平台临时文件路径，下载链接同样需要走后端签发的地址。 */
-export function downloadFile(url: string): Promise<string> {
+/**
+ * 返回平台临时文件路径，下载链接同样需要走后端签发的地址。
+ * anonymous 用于公开分享这类不需要身份的地址：带上过期 Token 反而会被判 401。
+ */
+export function downloadFile(url: string, options?: { anonymous?: boolean }): Promise<string> {
+  const accessToken = options?.anonymous ? '' : getAccessToken();
+
   return new Promise((resolve, reject) => {
     uni.downloadFile({
       url: resolveUrl(url),
       timeout: REQUEST_TIMEOUT,
-      header: getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : undefined,
+      header: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       success: (response) => {
-        if (response.statusCode >= 200 && response.statusCode < 300) {
+        // 平台把状态码与落盘结果分开返回，两者都通过才认为拿到了文件。
+        if (response.statusCode >= 200 && response.statusCode < 300 && response.tempFilePath) {
           resolve(response.tempFilePath);
           return;
         }

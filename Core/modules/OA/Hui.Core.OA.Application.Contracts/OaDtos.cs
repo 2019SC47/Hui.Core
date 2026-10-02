@@ -94,6 +94,7 @@ public class OaMeetingDto
 {
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
+    public int Revision { get; set; }
     public Guid OrganizerUserId { get; set; }
     public Guid? RoomId { get; set; }
     public string? RoomName { get; set; }

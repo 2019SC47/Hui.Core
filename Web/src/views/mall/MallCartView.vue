@@ -8,6 +8,7 @@ import {
   Goods,
   Lock,
   ShoppingCart,
+  Tickets,
   Wallet,
 } from '@element-plus/icons-vue';
 
@@ -228,9 +229,10 @@ async function handleConfirmSubmitOrder() {
         try {
           await payWithBalance(orderId);
           ElMessage.success('余额支付成功！可在会员中心查看扣减流水。');
-          await loadCartData();
+          await router.push('/mall/orders');
         } catch (payErr: unknown) {
           ElMessage.error((payErr as Error)?.message || '余额支付失败');
+          await router.push('/mall/orders');
         }
       })
       .catch(async (action) => {
@@ -238,11 +240,11 @@ async function handleConfirmSubmitOrder() {
           try {
             await paySimulated(orderId);
             ElMessage.success('模拟支付成功！');
-            await loadCartData();
           } catch {
             ElMessage.error('支付失败');
           }
         }
+        await router.push('/mall/orders');
       });
   } catch (err: unknown) {
     ElMessage.error((err as Error)?.message || '提交订单失败');
@@ -257,6 +259,10 @@ function formatMoney(amount: number): string {
 
 function goMall() {
   router.push('/mall');
+}
+
+function goOrders() {
+  router.push('/mall/orders');
 }
 
 onMounted(() => {
@@ -275,6 +281,11 @@ onMounted(() => {
         </button>
         <span class="nav-divider">/</span>
         <span class="nav-current">我的购物车</span>
+
+        <button type="button" class="orders-nav-btn" @click="goOrders">
+          <el-icon><Tickets /></el-icon>
+          <span>我的商城订单</span>
+        </button>
       </nav>
 
       <StateEmpty v-if="!auth.isLogin" description="登录后可同步并管理您的购物车商品" />
@@ -604,6 +615,26 @@ onMounted(() => {
 .nav-current {
   color: var(--text-primary, #1f2329);
   font-weight: 500;
+}
+
+.orders-nav-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--border-line, #e5e6eb);
+  padding: 4px 12px;
+  border-radius: 6px;
+  color: var(--text-regular, #4e5969);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.orders-nav-btn:hover {
+  border-color: var(--primary-color, #2f54eb);
+  color: var(--primary-color, #2f54eb);
 }
 
 .empty-cart-card {

@@ -1,6 +1,7 @@
 using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
+using Hui.Core.System.Entities;
 using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;

@@ -232,7 +232,7 @@ export function deleteMallIpApi(id: string): Promise<void> {
 
 // 商品与 SKU
 export function getMallProductsApi(params: MallProductQueryParams): Promise<PagedResult<MallProductItem>> {
-  return get<PagedResult<MallProductItem>>('/admin/mall/products', params as Record<string, unknown>)
+  return get<PagedResult<MallProductItem>>('/admin/mall/products', params as unknown as Record<string, unknown>)
 }
 
 export function getMallProductDetailApi(id: string): Promise<MallProductDetail> {
@@ -258,7 +258,7 @@ export function deleteMallSkuApi(id: string): Promise<void> {
 
 // 订单
 export function getMallOrdersApi(params: MallOrderQueryParams): Promise<PagedResult<MallOrderItem>> {
-  return get<PagedResult<MallOrderItem>>('/admin/mall/orders', params as Record<string, unknown>)
+  return get<PagedResult<MallOrderItem>>('/admin/mall/orders', params as unknown as Record<string, unknown>)
 }
 
 export function getMallOrderDetailApi(id: string): Promise<MallOrderDetail> {
@@ -316,7 +316,7 @@ export interface HandleAfterSaleInput {
 }
 
 export function getMallAfterSalesApi(params: MallAfterSaleQuery): Promise<PagedResult<MallAfterSaleItem>> {
-  return get<PagedResult<MallAfterSaleItem>>('/admin/mall/after-sales', params as Record<string, unknown>)
+  return get<PagedResult<MallAfterSaleItem>>('/admin/mall/after-sales', params as unknown as Record<string, unknown>)
 }
 
 export function getMallAfterSaleDetailApi(id: string): Promise<MallAfterSaleDetail> {

@@ -154,8 +154,15 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db) : ITransientDep
 
         var id = input.Id ?? IdGenerator.New();
         var studentNo = NormalizeCode(input.StudentNo);
-        var exists = input.Id.HasValue && await db.Queryable<SchoolStudent>().AnyAsync(x => x.Id == id);
+        var current = input.Id.HasValue ? await db.Queryable<SchoolStudent>().Where(x => x.Id == id).FirstAsync() : null;
+        var exists = current != null;
         if (input.Id.HasValue && !exists) throw new UserFriendlyException("学生不存在。");
+        if (current != null && (current.SchoolId != input.SchoolId || current.Status != NormalizeCode(input.Status) ||
+            current.ClassId != input.ClassId || current.DepartmentId != input.DepartmentId ||
+            current.MajorId != input.MajorId || current.GradeId != input.GradeId))
+            throw new UserFriendlyException("学校归属不能修改，学籍状态和行政班变更请使用学籍异动接口。");
+        if (current == null && NormalizeCode(input.Status) != "ACTIVE")
+            throw new UserFriendlyException("新建学生的学籍状态必须为ACTIVE。");
         if (await db.Queryable<SchoolStudent>().AnyAsync(x => x.Id != id && x.SchoolId == input.SchoolId && x.StudentNo == studentNo))
             throw new UserFriendlyException("当前学校下学号已存在。");
 
@@ -185,14 +192,19 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db) : ITransientDep
         else
         {
             entity.UpdatedAt = DateTime.UtcNow;
-            await db.Updateable(entity).Where(x => x.Id == id).ExecuteCommandAsync();
+            var changed = await db.Updateable(entity)
+                .UpdateColumns(x => new { x.StudentNo, x.Name, x.Gender, x.EnrollmentYear, x.EnrollmentDate,
+                    x.GraduationDate, x.Enabled, x.UpdatedAt })
+                .Where(x => x.Id == id && x.AcademicRevision == current!.AcademicRevision).ExecuteCommandAsync();
+            if (changed == 0) throw new UserFriendlyException("学籍已变化，请刷新学生档案后重试。");
         }
         return id;
     }
 
     public async Task DeleteStudentAsync(Guid id)
     {
-        var inUse = await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.StudentId == id) ||
+        var inUse = await db.Queryable<SchoolAcademicChange>().AnyAsync(x => x.StudentId == id) ||
+                    await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.StudentId == id) ||
                     await db.Queryable<SchoolAttendanceRecord>().AnyAsync(x => x.StudentId == id) ||
                     await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.StudentId == id) ||
                     await db.Queryable<SchoolExamScore>().AnyAsync(x => x.StudentId == id) ||

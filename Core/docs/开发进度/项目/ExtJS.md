@@ -772,6 +772,17 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
 - 验证：`node --check` 桩与页面通过；`sencha app build production` EXIT=0，产物 `app.js`（2294540 字节）含 `Hui.view.workflow.Instances`、`widget.workflow-instances` 与「流程实例详情/审批节点」。
 - 未完成：可视化设计器（单独排期）；真实 Host 冒烟与人工浏览器核对；Core 本批新接口（ERP 收货/库存、OA 会议、School 学籍）待最终契约与 extjs 菜单种子后开页。
 
+## 2026-10-02 Game 游戏目录页（P4.34，workflow 之后的新域）
+
+与用户确认选 Game 为下一 ExtJS 管理域（体量小、可一次整域收口；Mall 留后续）。走 Core 现有 `api/v1/admin/games`，不依赖 163000 本批未定稿接口。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- 自查控制器/服务/DTO：列表 query keyword/platform/enabled、排序 UpdatedAt→CreatedAt desc、投影 `GameAdminDto`(FillRelated 回填 platforms/followCount/lastSyncedAt)；详情 `GameAdminDetailDto` 未命中→404；save `Name` 有 `[Required]`→**缺失先 400**（区别 Workflow 全 403），服务级校验→403；无 delete；`sync-steam` 是外部动作端点。
+- 桩补 `games` 种子（4 条）+ list/detail/save/sync 端点，校验文案逐字取 `GameAdminService`；save 复刻平台小写去重/他游占用/`Platforms==null` 不重建/community 双空清除；sync 只回 200 null 不臆造外部结果。
+- 新页 `Hui.view.game.Index`(`widget.game-index`) 对齐 `workflow/Applications`；平台映射用可编辑子表格；启停走 save 且**先取详情再整行回传**防存空；工具条「同步 Steam」。
+- 桩自加 extjs `community` 域 games 菜单镜像（目录 games + 叶 game.view→game/Index，权限码一层）+ functionActions game.save/game.sync；`20261002-165200` 回 Core 请确认归属域与命名后落 SQL。
+- 验证：`node --check` 通过；`curl` 冒烟 list/过滤/排序/detail 命中+404/save 七态/sync 全绿；`my-tree?businessSystemCode=community` 出 games+game.view；`permission-catalog` community 出 `game.view→game.save,game.sync`；`sencha app build production` EXIT=0，产物 `app.js`（2305812 字节）含 `Hui.view.game.Index`、`widget.game-index`、`admin/games/sync-steam`。
+- 未完成：Core 确认菜单/权限码与归属后落 SQL；真实 Host 冒烟；下一域 Mall（多页跨多轮，仍需 Core 先补 extjs 菜单种子）。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

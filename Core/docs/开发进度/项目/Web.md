@@ -467,4 +467,116 @@
    - 运行 `npm run build`（`vue-tsc --noEmit && vite build`），0 错误通过，耗时 7.73s；
    - 本地 Dev Server 测试 `/game`、`/mall`、`/mall/cart`、`/vip` HTTP 状态码均为 200 OK。
 
+## 2026-10-02 视频创作投稿与商城订单履约链路推进落地
+
+围绕 W2 创作治理与 W4 商城订单闭环，补全 Web 核心链路中的投稿与订单履约管理能力：
+
+1. **视频创作投稿与编辑链路（W2 创作治理）**：
+   - 新增 `Web/src/views/video/VideoEditView.vue`（`/video/edit/:id?`）：
+     - 视频资源接入：支持拖拽与点击本地视频上传（通过 `uploadFile` 存入存储服务，并由 HTML5 Video 元素自动解析时长），同时支持外部播放直链输入与秒级时长自定义；
+     - 封面管理：支持图片文件上传与外链输入，集成 16:9 画幅预览；
+     - 作品信息：标题限制校验、分类下拉选择（`getCategories`）、Tag 标签交互添加/移除（最多 10 个）、弹幕实时开关配置、500 字多行简介说明；
+     - 发布与草稿：支持一键正式投稿发布（`status: 1`）与暂存草稿（`status: 0`），编辑态自动校验作者身份防越权；
+   - `CreatorView.vue` 创作中心升级：
+     - 快捷动作栏新增“投稿视频”直达按钮；
+     - 最近作品表格新增“操作”列，支持对历史视频与博客直接唤起在线编辑；
+   - `AppHeader.vue` 顶栏右上角“投稿”弹窗卡片中，“视频投稿”快捷入口直接对齐到 `/video/edit`。
+
+2. **商城订单管理与履约流转（W4 会员商城）**：
+   - 补全 `Web/src/types/mall.ts` 的 `MallOrderDetailDto`（包含收货人、联系电话、详细地址、发货时间、承运快递与物流单号）；
+   - 在 `Web/src/api/modules/mall.ts` 中补充 `getOrder` 与 `completeOrder`（确认收货）端点；
+   - 新增 `Web/src/views/mall/MallOrderListView.vue`（`/mall/orders`）：
+     - 订单状态 Tabs 筛选：全部、待付款、待发货、已发货、已完成、已取消；
+     - 订单卡片展示：订单编号、下单时间、订单状态 Pill、多商品封面与规格明细、实付总额与会员折扣立减明细；
+     - 履约交互：待付款支持余额支付、模拟在线支付与订单取消；已发货支持确认收货；支持弹窗查看完整订单配送信息与费用明细；
+   - `MallCartView.vue` 与 `MallListView.vue`：加入“我的商城订单”导航入口，购物车结算后自动引导跳转至订单列表。
+
+3. **路由注册与编译验证**：
+   - 在 `router/index.ts` 中补充注册 `/video/edit/:id?` 与 `/mall/orders`；
+   - 运行 `npm run build`（`vue-tsc --noEmit && vite build`），0 错误通过，耗时 6.97s；
+   - 测试本地 Dev Server，`/video/edit` 与 `/mall/orders` 均正常返回 200 OK。
+
+## 2026-10-02 播客专栏作者创作生态与商城售后退款全链路落地
+
+围绕 W2 声音创作者生态与 W4 商城售后治理闭环，完成播客专栏创建/编辑、单集音频发布与删除、以及订单售后退款全流程建设：
+
+1. **播客专栏创作与编辑（`PodcastEditView.vue`，`/podcast/edit/:id?`）**：
+   - 基础信息配置：专栏标题、分类下拉选择（`getPodcastCategories`）、正方形封面上传（`uploadImage`）与外链输入、专栏简介多行输入；
+   - 创作与草稿支持：支持一键正式发布（`status: 1`）与草稿保存（`status: 0`），基于 `savePodcast` 接口对齐 Core 后端；
+   - 权限保护：在编辑态自动校验是否为主播本人，杜绝非作者篡改；
+   - 全局快捷通道：
+     - `PodcastListView.vue` 顶栏新增“创建播客专栏”按钮；
+     - `CreatorView.vue` 创作中心快捷动作栏补齐“发布播客”按钮；
+     - `AppHeader.vue` 顶栏投稿悬浮菜单新增“播客专栏”直达卡片。
+
+2. **播客单集音频发布与节目治理（`PodcastDetailView.vue`）**：
+   - 作者身份自动感知：通过当前登录用户 ID 与专栏作者 ID 对齐（`isAuthor`）；
+   - 主播专属管理按钮：增加“添加单集”与“编辑专栏”动作栏入口；
+   - 单集发布弹窗（Modal）：
+     - 支持本地音频文件上传（`uploadFile` 存入存储服务，并通过 HTML5 Audio 实例自动解析时长 `durationSeconds`）；
+     - 支持外部音频直链输入，并动态计算时长；
+     - 支持单集标题、Show Notes 简介与排序权重（`sort`）配置；
+     - 调用 `savePodcastEpisode` 接口实时入库并局部无刷新重载单集列表；
+   - 单集删除管理：主播专属单集删除按钮，集成安全二次确认，调用 `deletePodcastEpisode` 接口，支持正在播放状态的同步停止清理与节目总数更新。
+
+3. **商城订单售后与退款闭环（`MallOrderListView.vue`）**：
+   - 售后接口与类型补全：在 `Web/src/types/mall.ts` 与 `Web/src/api/modules/mall.ts` 接入 `CreateMallAfterSaleInput`、`MallAfterSaleDto`、`getAfterSales`、`getAfterSale`、`createAfterSale` 与 `cancelAfterSale`；
+   - 售后申请资格判定：针对已付款但未全额退款的订单（状态为 1 待付尾款、2 待发货、3 已发货、4 已完成），动态展示“申请售后”按钮；
+   - 申请售后弹窗（Dialog）：
+     - 自动展示订单编号、实付款、可退金额（`paidAmount - refundedAmount`）；
+     - 自动判定售后类型：已发货/已完成为“退货退款”，未发货为“仅退款”；
+     - 常见原因快捷选择与详细补充说明，提交调用 `createAfterSale`；
+   - 售后记录抽屉（Drawer）：
+     - 订单列表顶部导航直达“售后与退款记录”抽屉；
+     - 列表展示售后单号、状态 Tag（待审核/审核通过/已退款/已拒绝/已取消）、退款金额、原因与商家审核备注；
+     - 待审核状态下支持用户主动“撤销售后申请”（调用 `cancelAfterSale`）并自动刷新订单状态。
+
+4. **路由与全量构建验证**：
+   - 在 `router/index.ts` 中注册 `/podcast/edit/:id?`（置于 `/podcast/:id` 之前防止路由捕获冲突）；
+   - 运行 `npm run build`（`vue-tsc --noEmit && vite build`），0 错误通过，耗时 7.76s；
+   - 本地 Dev Server 验证 `/podcast/edit` 与 `/mall/orders` 均正常响应 200 OK。
+
+## 2026-10-02 浏览器工作台落地（W5）与首屏分包性能优化（W6）
+
+围绕 `docs/开发路线-Web.md` 的阶段 W5（浏览器工作台）与 W6（构建发布分包性能优化），完成个人端事务中心与前端打包分块深度治理：
+
+1. **浏览器个人工作台落地（`WorkbenchView.vue`，`/workbench`）**：
+   - 定位与权限边界：100% 对齐 Core `/api/v1/oa` 用户端规范，严格杜绝使用任何 `/admin` 接口，社区娱乐导航与个人办公工作台合理解耦；
+   - 建立 `Web/src/types/oa.ts` 与 `Web/src/api/modules/oa.ts`，打通仪表盘、日程、会议、通知及审批申请全套契约；
+   - **Tab 1: 事务概览与待办中心**：
+     - 3 组 KPI 指标卡片（待办审批数、我发起的审批数、处理中的申请数）；
+     - 双栏排布：今日日程时间轴、待参加会议卡片（关联会议室与状态 Pill）；
+     - 工作流待办任务列表（优先级 Tag、当前审批步骤）与站内通知公告（置顶标签、未读状态、点击弹窗查看正文并自动上报标为已读）；
+   - **Tab 2: 个人日程清单**：
+     - 日程分类标签（工作 WORK、会议 MEETING、个人 PERSONAL、提醒 REMINDER）；
+     - 支持快捷新建/编辑日程（起止时间、全天开关、补充说明）与安全删除日程；
+   - **Tab 3: 会议中心与会议室**：
+     - 展示历史与近期会议，状态自适应（待开始、进行中、已结束、已取消）；
+     - 预定新会议弹窗（会议室容量与设备自动关联、会议议题说明）；
+     - 会议组织者支持主动取消会议与提前结束会议；
+   - **Tab 4: 我的申请中心（请假 / 出差 / 报销）**：
+     - 3 种个人高频流程分类切换；
+     - 完整支持草稿、审批中、已通过、已驳回、已撤销全状态流转；
+     - 草稿支持“立即送审”，流转中支持“撤回申请”；
+     - 支持快捷发起请假（事假/年假/病假）、出差（目的地/预算/事由）与日常报销（明细与金额）。
+
+2. **全局入口与路由对齐**：
+   - `router/index.ts` 补充注册 `/workbench`，绑定登录鉴权守卫；
+   - `AppHeader.vue` 用户头像卡片菜单新增“个人工作台”直达项（带 OfficeBuilding 图标）。
+
+3. **Vite 构建分包与性能优化（W6 构建性能）**：
+   - 在 `vite.config.ts` 落地 `manualChunks` 优化切片规则：
+     - `element-plus` 与 `@element-plus/icons-vue` 独立打包（~839 kB）；
+     - `vue`、`vue-router`、`pinia` 拆至 `vue-vendor`（~127 kB）；
+     - `axios`、`@microsoft/signalr` 拆至 `network-vendor`（~107 kB）；
+     - 第三方工具类拆至 `vendor`（~313 kB）；
+   - 优化成果：核心业务入口 `index.js` 从原本庞大的 **1,207 kB** 锐减至 **75.15 kB**（Gzip 仅 **24.93 kB**），首屏加载性能与资源缓存命中率获得质的提升。
+
+4. **验证结果**：
+   - 生产环境构建命令 `npm run build` 耗时 6.66s，0 错误；
+   - 测试本地 Dev Server，`/workbench` 正常返回 200 OK。
+
+
+
+
 

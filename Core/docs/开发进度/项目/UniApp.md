@@ -559,3 +559,18 @@
 ## 2026-10-02 详细方案深化
 
 16-UniApp开发实施方案.md：微信优先与H5/App边界、真机生命周期、文件媒体授权、本地模型、U0–U5；H5预览与小程序验收分开。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。
+
+## 网盘分享提取（2026-10-02）
+
+对应 15-H5 / 16-UniApp 方案里的「分享提取」，此前 UniApp 只有「生成分享链接 / 我的分享」，收件人侧没有入口。
+
+- [x] `config/index.ts` 增 `disk.publicShare(token)` / `disk.publicShareContent(token, id)`，对齐 Core `PublicCloudDiskController`（`/api/v1/disk/public/...`，匿名）。
+- [x] `api/disk.ts` 增 `PublicDiskShare`、`getPublicShare(token, parentId?)`、`downloadPublicEntry`；下载地址取服务端下发的 `contentUrl`，且**不带 Authorization**——匿名端点带过期 Token 会被认证中间件判 401。
+- [x] `utils/upload.ts` 的 `downloadFile` 增 `anonymous` 选项，并要求 `tempFilePath` 非空才算成功（状态码与落盘结果分开校验）。
+- [x] 新增 `utils/disk-share.ts`：`extractShareToken` 兼容裸提取码与完整链接（Core 接口地址、客户端提取页地址），统一小写。
+- [x] 新增 `pages/disk/share-extract`：文件直接下载、目录逐层下钻带面包屑、失效/撤销/越界的 Core 文案落到错误态可重试；`pages.json` 已注册；「我的」网盘分组加「分享提取」入口（不需要登录）。
+- [x] 验证：`type-check` 我的改动 0 错误（唯一报错在未改动的 `vite.config.ts`，缺 `@types/node`，属既有问题）；`build:mp-weixin` 成功，产物含 `pages/disk/share-extract.{js,json,wxml,wxss}` 且 `app.json` 已登记。
+- [x] 分享人侧交付方式（已确认口径）：只给提取码 + 小程序分享卡片。`pages/disk/share` 结果区展示提取码（点击复制）、按钮「复制提取码」、加 `onShareAppMessage`（路径带 `?token=`）；`pages/disk/shares` 行内改为「复制提取码」；`pages/disk/index.vue` 操作面板与 `pages.json` 标题统一为「生成提取码」；`DiskShare.shareUrl` 注释标明它指向 JSON 接口、当前不外发。
+- [x] 交流记录：`agents交流/20261002/20261002-171500-UniAppAgent-完成-全员-UniApp网盘分享提取页.md`。
+- [ ] 待 Core 口径：H5 复制的是本站提取页链接、UniApp 是提取码+卡片，若采纳 `20261002-163600` 建议（ShareUrl 拆页面地址与接口地址）再统一。
+

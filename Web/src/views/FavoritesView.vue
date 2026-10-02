@@ -146,6 +146,12 @@ function openItem(item: UIItem) {
     router.push(`/forum/topic/${item.contentId}`);
   } else if (item.contentType === 'space') {
     router.push(`/space/${item.contentId}`);
+  } else if (item.contentType === 'podcast') {
+    router.push(`/podcast/${item.contentId}`);
+  } else if (item.contentType === 'game') {
+    router.push(`/game/${item.contentId}`);
+  } else if (item.contentType === 'product' || item.contentType === 'mall') {
+    router.push(`/mall/product/${item.contentId}`);
   } else {
     router.push(`/video/${item.contentId}`);
   }

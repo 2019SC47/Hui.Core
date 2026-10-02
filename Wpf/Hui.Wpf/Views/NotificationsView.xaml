@@ -1,0 +1,61 @@
+<UserControl x:Class="Hui.Wpf.Views.NotificationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <ComboBox x:Name="ReadFilter" Width="110" Height="30" SelectedIndex="0" SelectionChanged="ReadFilter_Changed">
+                <ComboBoxItem Content="全部" />
+                <ComboBoxItem Content="未读" />
+                <ComboBoxItem Content="已读" />
+            </ComboBox>
+            <Button Content="全部已读" Width="80" Height="30" Margin="8,0,0,0" Click="MarkAllRead_Click" />
+            <Button Content="刷新" Width="64" Height="30" Margin="8,0,0,0" Click="Refresh_Click" />
+            <TextBlock x:Name="UnreadText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+        </StackPanel>
+
+        <ListBox Grid.Row="1" x:Name="NotificationList" Background="Transparent" BorderThickness="0"
+                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="4,4" Background="Transparent">
+                        <Grid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="标记已读" Click="MarkRead_Click" />
+                                <MenuItem Header="删除" Click="DeleteNotification_Click" />
+                            </ContextMenu>
+                        </Grid.ContextMenu>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,8,0"
+                                 Fill="#e6a23c" Visibility="{Binding UnreadDotVisibility}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding ContentText}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" Visibility="{Binding ContentVisibility}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CreatedAtText}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" Margin="0,0,8,0" />
+                            <Button Content="已读" Width="48" Height="24" FontSize="12"
+                                    Visibility="{Binding MarkReadVisibility}" Click="MarkRead_Click" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,10,0,0">
+            <Button x:Name="LoadMoreButton" Content="加载更多" Width="96" Height="30" Click="LoadMore_Click" />
+            <TextBlock x:Name="EmptyHint" Text="暂无通知" Foreground="{DynamicResource MutedTextBrush}"
+                       HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</UserControl>

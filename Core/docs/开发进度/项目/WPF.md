@@ -27,3 +27,10 @@
 ## 2026-10-02 现代桌面UI方案
 
 新增19-WPF与Electron现代桌面UI方案及可切换HTML草稿，覆盖导航/分区/各业务页/浅深色/状态/原生适配/UI0–UI4。两张截图为虚构布局示例，非原生验收；本轮未改客户端源码。进度见Core/docs/开发进度/项目/WPF与Electron桌面UI现代化.md。
+
+## 2026-10-02 N1 社交与账号落地
+
+- 新增 Models/ApiModels、Services/ApiEnvelopeReader（包络统一解包）、SocialApiClient + NotificationApiClient；AuthApiClient 扩 auth/me 与修改密码。
+- 新增 Views/ContactsView（好友分组列表、申请同意/拒绝、备注、删除）、NotificationsView（过滤/分页/已读/删除）、ProfileView（账号信息、修改密码）；InputWindow 单行输入。
+- MainWindow 导航新增通知/我的，占位区改 ContentControl + 页面缓存；dotnet build 0 警告 0 错误。
+- 完成记录见 `agents交流/20261002/20261002-170659-WPFAgent-完成-全体Agent-N1社交与账号三页落地.md`。

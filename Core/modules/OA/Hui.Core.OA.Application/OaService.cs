@@ -299,12 +299,6 @@ public sealed class OaService(
             if (room == null) throw new UserFriendlyException("会议室不存在或已停用。");
             if (room.Capacity < participants.Count + 1) throw new UserFriendlyException("会议室容量不足。");
 
-            var conflict = await db.Queryable<OaMeeting>().AnyAsync(x =>
-                x.Id != id &&
-                x.RoomId == input.RoomId &&
-                x.Status == OaMeetingStatuses.Scheduled &&
-                x.StartAt < input.EndAt && x.EndAt > input.StartAt);
-            if (conflict) throw new UserFriendlyException("当前时间段会议室已被占用。");
         }
 
         var members = new List<OaMeetingMember>
@@ -324,6 +318,18 @@ public sealed class OaService(
         await unitOfWork.BeginAsync();
         try
         {
+            if (input.RoomId.HasValue)
+            {
+                // 在会议室行锁内重新检查占用，两个预约不能仅凭事务外的空闲预览同时通过。
+                if (await db.Updateable<OaMeetingRoom>().SetColumns(x => x.UpdatedAt == now)
+                    .Where(x => x.Id == input.RoomId && x.Enabled).ExecuteCommandAsync() == 0)
+                    throw new UserFriendlyException("会议室不存在或已停用。");
+                var room = await db.Queryable<OaMeetingRoom>().Where(x => x.Id == input.RoomId).FirstAsync();
+                if (room.Capacity < participants.Count + 1) throw new UserFriendlyException("会议室容量不足。");
+                if (await db.Queryable<OaMeeting>().AnyAsync(x => x.Id != id && x.RoomId == input.RoomId &&
+                    x.Status == OaMeetingStatuses.Scheduled && x.StartAt < input.EndAt && x.EndAt > input.StartAt))
+                    throw new UserFriendlyException("当前时间段会议室已被占用。");
+            }
             if (current == null)
             {
                 await db.Insertable(new OaMeeting
@@ -341,7 +347,7 @@ public sealed class OaService(
             }
             else
             {
-                await db.Updateable<OaMeeting>()
+                var changed = await db.Updateable<OaMeeting>()
                     .SetColumns(x => new OaMeeting
                     {
                         Title = input.Title.Trim(),
@@ -349,10 +355,12 @@ public sealed class OaService(
                         StartAt = input.StartAt,
                         EndAt = input.EndAt,
                         Description = Normalize(input.Description),
+                        Revision = x.Revision + 1,
                         UpdatedAt = now
                     })
-                    .Where(x => x.Id == id && x.OrganizerUserId == userId && x.Status == OaMeetingStatuses.Scheduled)
+                    .Where(x => x.Id == id && x.OrganizerUserId == userId && x.Status == OaMeetingStatuses.Scheduled && x.Revision == current.Revision)
                     .ExecuteCommandAsync();
+                if (changed == 0) throw new UserFriendlyException("会议已被编辑或取消，请刷新后重试。");
                 await db.Deleteable<OaMeetingMember>().Where(x => x.MeetingId == id).ExecuteCommandAsync();
             }
 
@@ -391,10 +399,11 @@ public sealed class OaService(
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Updateable<OaMeeting>()
-                .SetColumns(x => new OaMeeting { Status = OaMeetingStatuses.Canceled, UpdatedAt = DateTime.UtcNow })
+            var changed = await db.Updateable<OaMeeting>()
+                .SetColumns(x => new OaMeeting { Status = OaMeetingStatuses.Canceled, Revision = x.Revision + 1, UpdatedAt = DateTime.UtcNow })
                 .Where(x => x.Id == id && x.OrganizerUserId == userId && x.Status == OaMeetingStatuses.Scheduled)
                 .ExecuteCommandAsync();
+            if (changed == 0) throw new UserFriendlyException("会议状态已变化，不能重复取消。");
             await notificationService.CreateManyAsync(memberIds.Select(memberId => new CreateNotificationInput
             {
                 UserId = memberId,
@@ -414,10 +423,14 @@ public sealed class OaService(
         }
     }
 
-    public Task CompleteMeetingAsync(Guid id, Guid userId) => db.Updateable<OaMeeting>()
-        .SetColumns(x => new OaMeeting { Status = OaMeetingStatuses.Completed, UpdatedAt = DateTime.UtcNow })
-        .Where(x => x.Id == id && x.OrganizerUserId == userId && x.Status == OaMeetingStatuses.Scheduled)
-        .ExecuteCommandAsync();
+    public async Task CompleteMeetingAsync(Guid id, Guid userId)
+    {
+        var changed = await db.Updateable<OaMeeting>()
+            .SetColumns(x => new OaMeeting { Status = OaMeetingStatuses.Completed, Revision = x.Revision + 1, UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.Id == id && x.OrganizerUserId == userId && x.Status == OaMeetingStatuses.Scheduled)
+            .ExecuteCommandAsync();
+        if (changed == 0) throw new UserFriendlyException("会议不存在或当前状态不能完成。");
+    }
 
     private static void ValidateTimeRange(DateTime startAt, DateTime endAt)
     {

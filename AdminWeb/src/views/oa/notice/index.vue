@@ -105,7 +105,7 @@
                   <el-option v-for="item in departments" :key="item.id" :label="item.name" :value="item.id" />
                 </el-select>
                 <el-select v-else-if="target.targetType === 'USER'" v-model="target.targetId" filterable remote :remote-method="searchUsers" :loading="userSearching"
-                  placeholder="输入账号或姓名搜索" style="width: 100%" :model-value="target.targetId" @update:model-value="target.targetId = $event">
+                  placeholder="输入账号或姓名搜索" style="width: 100%">
                   <el-option v-for="item in userOptions" :key="item.id" :label="`${item.name || item.account}（${item.account}）`" :value="item.id" />
                 </el-select>
                 <span v-else class="target-hint">不限定具体对象</span>
@@ -136,6 +136,7 @@ import {
 } from '@/api/oa'
 import { getUsersApi, type UserListItem } from '@/api/system'
 import { getDepartmentsApi, type DepartmentItem } from '@/api/internalOrg'
+import { useAuthStore } from '@/stores/auth'
 import { fmtDate, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -282,7 +283,10 @@ async function remove(row: OaNotice) {
 }
 
 onMounted(async () => {
-  getDepartmentsApi().then(list => { departments.value = list as DepartmentItem[] }).catch(() => {})
+  const orgId = useAuthStore().currentOrg?.orgId
+  if (orgId) {
+    getDepartmentsApi(orgId).then(list => { departments.value = list }).catch(() => {})
+  }
   await loadData()
 })
 </script>

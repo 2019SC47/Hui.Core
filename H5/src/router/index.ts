@@ -277,6 +277,36 @@ const router = createRouter({
       component: () => import('@/views/NotificationListView.vue'),
     },
     {
+      path: '/oa',
+      name: 'oa-home',
+      component: () => import('@/views/OaDashboardView.vue'),
+    },
+    {
+      path: '/oa/notices',
+      name: 'oa-notices',
+      component: () => import('@/views/OaNoticeListView.vue'),
+    },
+    {
+      path: '/oa/notices/:id',
+      name: 'oa-notice-detail',
+      component: () => import('@/views/OaNoticeDetailView.vue'),
+    },
+    {
+      path: '/oa/schedules',
+      name: 'oa-schedules',
+      component: () => import('@/views/OaScheduleView.vue'),
+    },
+    {
+      path: '/oa/meetings',
+      name: 'oa-meetings',
+      component: () => import('@/views/OaMeetingListView.vue'),
+    },
+    {
+      path: '/oa/meetings/:id',
+      name: 'oa-meeting-detail',
+      component: () => import('@/views/OaMeetingDetailView.vue'),
+    },
+    {
       path: '/social/find',
       name: 'social-find',
       component: () => import('@/views/FindFriendsView.vue'),

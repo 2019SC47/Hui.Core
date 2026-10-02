@@ -125,9 +125,9 @@ const REQUEST_BIZ_TEXT: Record<string, string> = {  'oa.leave': '请假',
   'oa.visitor': '访客',
 };
 
-/** 待办的 category 由服务端填实例的 BizType，取自 OaWorkflowBizTypes 十个常量 */
-export function requestBizText(category: string): string {
-  return REQUEST_BIZ_TEXT[category] ?? REQUEST_BIZ_TEXT[category.toLowerCase()] ?? category;
+/** 遇到没登记的业务类型时不拿原始 code 当中文名拼进标题 */
+function knownRequestBiz(category: string): string {
+  return REQUEST_BIZ_TEXT[category] ?? REQUEST_BIZ_TEXT[category.toLowerCase()] ?? '';
 }
 
 const PRIORITY_TEXT: Record<string, string> = {
@@ -143,9 +143,9 @@ export function taskPriorityText(priority: string): string {
   return PRIORITY_TEXT[priority.toLowerCase()] ?? priority;
 }
 
-/** 待办行标题：服务端 Title 已含业务单名，这里只补业务类型，避免两列重复 */
+/** 待办行标题：服务端 Title 已含业务单名，只在能认出业务类型时补前缀，避免两列重复或裸 code */
 export function taskLineOf(task: OaDashboardTaskDto): string {
-  const biz = requestBizText(task.category);
+  const biz = knownRequestBiz(task.category);
   return biz && !task.title.includes(biz) ? `${biz} · ${task.title}` : task.title;
 }
 

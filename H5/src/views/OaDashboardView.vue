@@ -55,7 +55,7 @@ const tasks = computed(() => dashboard.value?.pendingTasks ?? []);
   <div class="oa-page">
     <van-nav-bar title="工作台" left-arrow fixed placeholder @click-left="goBack" />
 
-    <StateBlock :loading="loading && !dashboard" :error="error" @retry="load">
+    <StateBlock :loading="loading && !dashboard" :error="error" :empty="!loading && !error && !dashboard" @retry="load">
       <template v-if="dashboard">
         <section class="hero hero--brand oa-metrics">
           <div v-for="item in counts" :key="item.label" class="oa-metric">

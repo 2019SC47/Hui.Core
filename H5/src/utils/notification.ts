@@ -41,6 +41,8 @@ const detailRoutes: Record<string, (bizId: string) => RouteLocationRaw> = {
   'forum-topic': (bizId) => ({ name: 'topic-detail', params: { id: bizId } }),
   'space-post': (bizId) => ({ name: 'feed-detail', params: { id: bizId } }),
   user: (bizId) => ({ name: 'user-home', params: { userId: bizId } }),
+  // 会议邀请/变更/取消三类通知都写 oa.meeting，落点是会议详情
+  'oa.meeting': (bizId) => ({ name: 'oa-meeting-detail', params: { id: bizId } }),
 };
 
 export function notificationIcon(type: string): string {

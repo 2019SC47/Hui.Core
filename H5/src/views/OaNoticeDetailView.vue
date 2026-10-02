@@ -29,8 +29,13 @@ async function load() {
   }
 }
 
+async function openNotice() {
+  await load();
+  await markRead();
+}
+
 onMounted(() => {
-  void load();
+  void openNotice();
 });
 
 /**
@@ -49,22 +54,18 @@ async function markRead() {
     // 失败提示已由拦截器给出，不额外打断阅读
   }
 }
-
-async function retry() {
-  await load();
-  if (notice.value) {
-    await markRead();
-  }
-}
-
-onMounted(markRead);
 </script>
 
 <template>
   <div class="oa-page">
     <van-nav-bar title="公告详情" left-arrow fixed placeholder @click-left="goBack" />
 
-    <StateBlock :loading="loading" :error="error && !notice" @retry="retry">
+    <StateBlock
+      :loading="loading"
+      :error="error && !notice"
+      :empty="!loading && !error && !notice"
+      @retry="openNotice"
+    >
       <article v-if="notice" class="oa-notice card">
         <h1 class="oa-notice-title">{{ notice.title }}</h1>
         <p class="oa-notice-meta">

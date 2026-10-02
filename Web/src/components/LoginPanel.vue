@@ -9,9 +9,11 @@ import { useAuthStore } from '@/stores/auth';
 withDefaults(
   defineProps<{
     showAgreement?: boolean;
+    variant?: 'default' | 'dialog';
   }>(),
   {
     showAgreement: false,
+    variant: 'default',
   }
 );
 
@@ -131,6 +133,7 @@ function handleThirdParty(name: string) {
 }
 
 async function handleSubmit() {
+  if (submitting.value) return;
   const valid = await formRef.value?.validate().catch(() => false);
   if (!valid) {
     return;
@@ -205,10 +208,10 @@ defineExpose({
 </script>
 
 <template>
-  <div class="login-panel">
+  <div class="login-panel" :class="{ 'is-dialog': variant === 'dialog' }">
     <!-- 顶部模式切换 Tab：密码登录 | 短信登录 -->
-    <div class="tabs-header">
-      <div class="tabs-nav">
+    <div class="tabs-header" :class="{ 'registration-header': mode === 'register' }">
+      <div v-if="variant !== 'dialog' || mode !== 'register'" class="tabs-nav">
         <button
           type="button"
           class="tab-btn"
@@ -227,8 +230,9 @@ defineExpose({
           短信登录
         </button>
       </div>
+      <h3 v-else class="register-title">注册 PEMS</h3>
       <button
-        v-if="mode !== 'register'"
+        v-if="mode !== 'register' && variant !== 'dialog'"
         type="button"
         class="quick-register-link"
         @click="switchMode('register')"
@@ -236,7 +240,7 @@ defineExpose({
         快速注册
       </button>
       <button
-        v-else
+        v-else-if="mode === 'register'"
         type="button"
         class="quick-register-link active"
         @click="switchMode('password')"
@@ -255,14 +259,18 @@ defineExpose({
     >
       <!-- 1. 密码登录表单 -->
       <template v-if="mode === 'password'">
+        <div :class="{ 'credential-group': variant === 'dialog' }">
         <el-form-item prop="account">
           <el-input
             v-model="form.account"
+            aria-label="账号、手机号或邮箱"
+            autocomplete="username"
             placeholder="请输入账号 / 手机号 / 邮箱"
             clearable
           >
             <template #prefix>
-              <el-icon class="input-icon"><User /></el-icon>
+              <span v-if="variant === 'dialog'" class="input-label">账号</span>
+              <el-icon v-else class="input-icon"><User /></el-icon>
             </template>
           </el-input>
         </el-form-item>
@@ -270,13 +278,16 @@ defineExpose({
         <el-form-item prop="password">
           <el-input
             v-model="form.password"
+            aria-label="密码"
+            autocomplete="current-password"
             :type="showPassword ? 'text' : 'password'"
             placeholder="请输入密码"
             @focus="isPasswordFocused = true"
             @blur="isPasswordFocused = false"
           >
             <template #prefix>
-              <el-icon class="input-icon"><Lock /></el-icon>
+              <span v-if="variant === 'dialog'" class="input-label">密码</span>
+              <el-icon v-else class="input-icon"><Lock /></el-icon>
             </template>
             <template #suffix>
               <button
@@ -291,11 +302,13 @@ defineExpose({
                   <Hide v-else />
                 </el-icon>
               </button>
+              <button v-if="variant === 'dialog'" type="button" class="inline-forget" @click="handleForget">忘记密码？</button>
             </template>
           </el-input>
         </el-form-item>
 
-        <div class="form-sub-links">
+        </div>
+        <div v-if="variant !== 'dialog'" class="form-sub-links">
           <button type="button" class="sub-link" @click="switchMode('register')">
             还没有账号？注册
           </button>
@@ -439,7 +452,8 @@ defineExpose({
         </div>
       </template>
 
-      <!-- 主登录/注册按钮（B站标准亮蓝） -->
+      <div class="submit-actions">
+        <button v-if="variant === 'dialog' && mode !== 'register'" type="button" class="register-btn" @click="switchMode('register')">注册</button>
       <button
         type="button"
         class="bili-submit-btn"
@@ -451,6 +465,7 @@ defineExpose({
         <span v-else-if="mode === 'sms'">登录 / 注册</span>
         <span v-else>登 录</span>
       </button>
+      </div>
     </el-form>
 
     <!-- 其他方式登录（仅在登录模式下展示） -->
@@ -881,4 +896,27 @@ defineExpose({
 .agreement-text .link:hover {
   text-decoration: underline;
 }
+.is-dialog .tabs-header { justify-content: center; margin-bottom: 28px; }
+.is-dialog .tabs-nav { gap: 24px; }
+.is-dialog .tab-btn { font-size: 20px; font-weight: 500; }
+.is-dialog :deep(.el-input__wrapper) { height: 48px; background: #fff; padding: 0 16px; box-shadow: 0 0 0 1px #e3e5e7 inset; }
+.is-dialog :deep(.el-form-item) { margin-bottom: 22px; }
+.input-label { color: #18191c; margin-right: 16px; font-size: 14px; }
+.inline-forget { border: 0; background: transparent; color: #00aeec; padding: 0 0 0 8px; cursor: pointer; white-space: nowrap; }
+.submit-actions { display: flex; gap: 12px; }
+.register-btn { flex: 1; height: 44px; margin-top: 4px; border: 1px solid #e3e5e7; border-radius: 8px; background: #fff; color: #18191c; font-size: 15px; cursor: pointer; }
+.is-dialog .bili-submit-btn { flex: 1; width: auto; height: 44px; }
+.is-dialog .social-login-section { margin-top: 26px; }
+.is-dialog .social-divider .line { display: none; }
+.is-dialog .social-icons { gap: 32px; }
+.is-dialog .social-divider { margin-bottom: 16px; }
+@media (max-width: 600px) { .is-dialog .tabs-nav { gap: 18px; } .is-dialog .tab-btn { font-size: 18px; } .input-label { margin-right: 8px; } .is-dialog :deep(.el-input__wrapper) { padding: 0 12px; } }
+.credential-group { border: 1px solid #e3e5e7; border-radius: 8px; overflow: hidden; margin-bottom: 24px; }
+.is-dialog .credential-group :deep(.el-form-item) { margin-bottom: 0; }
+.is-dialog .credential-group :deep(.el-form-item + .el-form-item) { border-top: 1px solid #e3e5e7; }
+.is-dialog .credential-group :deep(.el-input__wrapper) { box-shadow: none; border-radius: 0; }
+.is-dialog .credential-group :deep(.el-input__wrapper.is-focus) { box-shadow: 0 0 0 1px #00aeec inset; }
+.is-dialog .credential-group :deep(.el-form-item__error) { position: static; width: 100%; padding: 4px 16px 8px; }
+.is-dialog .registration-header { justify-content: space-between; }
+.register-title { margin: 0; color: #18191c; font-size: 20px; font-weight: 500; }
 </style>

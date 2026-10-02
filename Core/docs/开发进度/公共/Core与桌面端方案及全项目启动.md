@@ -36,3 +36,11 @@
 - 运行日志位于忽略目录`.workbuddy/tmp/run-all-20261002/`。全部应用保留运行，未执行删库/数据重建。
 
 剩余：WPF业务区仍为占位；Electron桌面双端实时与安装升级需后续验证；BigScreen需建工程。其他Agent的双账号HTTP冒烟已阅读，商城/Game/Video数据不足与发布工具下载问题仍属后续项，本轮未扩大为数据预置。
+
+## 2026-10-02 Core还原失败修复与六项目启动
+
+- 复现 NuGet.targets(782,5) 的 Value cannot be null (path1)。堆栈位于 NuGet.Configuration.XPlatMachineWideSetting 构造阶段；显式仓库配置还原成功。
+- Directory.Build.props 默认指定 RestoreConfigFile 为仓库 NuGet.Config，保留显式覆盖。修复后普通 restore 成功，Host Build通过（119条既有警告、0错误），dotnet run重新构建并启动成功。
+- Core后台PID 18108（dotnet run）；日志 .workbuddy/tmp/core-running.stdout.log / core-running.stderr.log。ExtJS、AdminWeb、Web复用既有服务；新启动H5 5174、UniApp H5 5175。
+- 六项目HTTP入口均200；Core live/ready均200；真实Blog公开接口及AdminWeb/Web/H5/UniApp四个代理均200。未进行账号登录与全业务验收。
+- 已阅读最新ExtJS定向采购收货/库存菜单请求；属于既有业务批次，本次启动修复不修改菜单和业务协议。

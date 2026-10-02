@@ -856,6 +856,31 @@ Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 GoodsReceipt/alias/goods-receipts-save）；`curl` 冒烟 list/detail/404、save 空400/sum≠arrived·坏PO 逐字403/happy、confirm 空cmd·错版本403/happy→CONFIRMED 全绿；`my-tree?erp` 出 `erp/stock/GoodsReceipt`、`permission-catalog?erp` 含 `.confirm`。
 - 未完成：Core 落 goods-receipt 叶+动作 SQL（连同 erp.stock 目录批次）；ERP 入库 stock-receipts(依赖 CONFIRMED 收货, post 高风险)下一刀；OA 会议、School 学籍待建；真实库/HTTP 验收未执行。
 
+## 2026-10-02 ERP 采购入库页（P4.42）+ 来源下拉 select 缺陷修复
+
+接 P4.41 做 `ErpStockAdminController` 采购入库（create+post）。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- stock-receipts 列表按 warehouseId+status、CreatedAt desc、投影 documentNo=receiptNo/sourceId=goodsReceiptId；detail items sourceItemId/materialId/quantity/unitCost/amount。入库只有 create+post，仓库随来源收货单继承、无日期字段。Create Items `[MinLength1]`→空400，服务级逐字403（来源不重复·qty>0·四位/收货单不在组织或未确认(需GR CONFIRMED)/来源行不属于收货单/物料须组织内启用库存管理(stockManaged)）新单 DRAFT·SR 前缀·unitCost 取 GR 行·amount=round(qty*unitCost,2)；Post `{CommandId,ExpectedRevision}` 空cmd→403、非DRAFT/版本冲突→403、同cmd幂等、成功前 stocked+qty>accepted→403 累计入库超过收货合格数量，成功 POSTED 且累计 GR 行 stockedQty。
+- 桩补 `erpSeedStockReceipt`(基于 CONFIRMED GR 902:1 POSTED+1 DRAFT)+`erpStockReceipts/erpStockReceiptItems`+list/detail/save/post；自加 erp.stock 下 `erp.stock.receipt` 叶 + 高风险动作 `.post`。
+- 新页 `Hui.view.erp.stock.StockReceipt`(`widget.erp-stock-receipt`)：查询(仓库+状态)+分页主表(来源 GR 靠 grMap 回显)+操作 DRAFT→过账|详情/POSTED→详情；新增窗选 CONFIRMED GR→`GET goods-receipts/{id}` 载行(物料/合格/已入库只读+本次入库数量可编辑≤剩余,留空不入库)；前端预校验>0·不超剩余；过账 confirm{commandId,expectedRevision}；只读详情含 quantity/unitCost/amount；主表默认不自动加载。
+- **缺陷修复**：自查发现 `Delivery.js`/`GoodsReceipt.js`/`StockReceipt.js` 三页的"来源下拉"用未渲染 phantom ComboBox 承载 `select` 监听、只把 store 复用给渲染 combo，导致选中来源后来源行永不载入（curl/构建无法暴露）。已把 `store`+`select` 直接挂到渲染 combo。`Transfer.js`/`sales/Order.js`/purchase 四单只共享 store、无 select 监听，不受影响。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 StockReceipt/alias/stock-receipts-save）；`curl` 冒烟 list/detail/404、save 空400/坏GR·qty≤0 逐字403/happy→DRAFT、post 空cmd·错版本403/happy→POSTED rev+1 全绿；`my-tree?erp` 出 `erp/stock/StockReceipt`、`permission-catalog?erp` 含 `erp.stock.receipt`+`.post`。来源下拉修复属逻辑修复，真实浏览器点选载入回归待用户手测。
+- 未完成：Core 落 receipt 叶+动作 SQL（连同 erp.stock 目录批次）；来源下拉修复浏览器回归待；OA 会议、School 学籍待建；真实库/HTTP 验收未执行。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。
+
+## 2026-10-02 登录页参考图调整
+
+按用户第二张截图调整登录页：透明 Panel/Form 消除内层白底，统一卡片、锚点标识、带边框输入框与青色主按钮；保留组织/业务系统选择。增加密码显隐与回车提交，卡片适配 1024px 与 390px 窗口。
+
+验证：Sencha development 构建通过；浏览器确认两种尺寸、焦点、显隐、回车、错误提示和失败后按钮恢复；最终刷新无新增运行错误。真实 Core 匿名 prepare 空输入 400、错误凭据 401，错误文案已正确显示。hui 启用但用户两次提供口令均未通过哈希校验，未重置账号，成功登录/组织/业务系统链路待匹配口令复验。
+
+后续：用户明确授权重置本地 hui 密码，已使用现有 UserService 与 IUnitOfWork 完成，旧刷新令牌已撤销。匿名 prepare 成功返回组织，internal login 成功；浏览器组织选择→平台管理→用户管理页完整通过。Web/H5 public Token 的 auth/me 成功，管理接口仍拒绝 public Token（403）。本轮登录问题已闭环。
+
+## 2026-10-02 内部管理样式还原
+
+按用户最新要求撤回 7ff999c0 的内部视觉改造，Application.scss 恢复该提交之前的样式：蓝色顶栏、Neptune 导航与页签。保留原查询框/Grid 等企业页面修正，不回退业务代码。登录样式统一限定在 .hui-login-card 内，保留本轮登录页参考图优化与密码重置。
+
+验证：Sencha development 构建通过；浏览器刷新内部用户管理页，蓝色顶栏/导航/页签已恢复；编译 CSS 确认品牌样式带登录卡片前缀。没有改登录 API、权限或业务功能。

@@ -19,16 +19,16 @@ public sealed class ErpFinanceAdminService(
     {
         var status = input.Status?.Trim().ToUpperInvariant();
         var supplierId = input.SupplierId.GetValueOrDefault();
-        var dueFrom = input.DueFrom?.Date;
-        var dueTo = input.DueTo?.Date;
+        var dueFrom = input.DueFrom?.Date ?? default;
+        var dueTo = input.DueTo?.Date ?? default;
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpPayable, ErpSupplier>((payable, supplier) =>
                 new object[] { JoinType.Inner, payable.SupplierId == supplier.Id })
             .Where((payable, supplier) => payable.OrgId == orgId)
             .WhereIF(input.SupplierId.HasValue, (payable, supplier) => payable.SupplierId == supplierId)
             .WhereIF(!string.IsNullOrWhiteSpace(status), (payable, supplier) => payable.Status == status)
-            .WhereIF(dueFrom.HasValue, (payable, supplier) => payable.DueDate >= dueFrom)
-            .WhereIF(dueTo.HasValue, (payable, supplier) => payable.DueDate <= dueTo)
+            .WhereIF(input.DueFrom.HasValue, (payable, supplier) => payable.DueDate >= dueFrom)
+            .WhereIF(input.DueTo.HasValue, (payable, supplier) => payable.DueDate <= dueTo)
             .OrderBy((payable, supplier) => payable.DueDate, OrderByType.Asc)
             .OrderBy((payable, supplier) => payable.CreatedAt, OrderByType.Desc)
             .Select((payable, supplier) => new ErpPayableDto

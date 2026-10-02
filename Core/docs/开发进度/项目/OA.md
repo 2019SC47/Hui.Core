@@ -140,8 +140,22 @@ OaRequestWorkflowV2Binding
 - [x] 新增 `oa_seal / oa_seal_request`；印章主数据归组织管理，保管人必须是当前组织有效员工。
 - [x] 用户端补当前组织启用印章选项、用印申请列表 / 详情 / 草稿保存 / 提交 / 撤销；申请保存只允许 `DRAFT / REJECTED`，使用 `expectedRevision` 防并发覆盖。
 - [x] `oa.seal` 接入 Workflow V2 Contract / Binding / Lifecycle；提审携带 `commandId + expectedRevision + organizationId`，支持组织路由与重复命令幂等；审批状态与 `execution_status` 分离，审批通过不等于已经用印。
+- [x] `seed/048_oa_seal_erp_payment_workflow_definition.sql` 补 `oa.seal` 默认 Workflow V2 应用与全局路由；仅业务类型尚无路由时创建，不覆盖管理员后续配置。
 - [x] 管理端补印章维护、用印台账和执行接口；执行仅允许已审批申请，输入 `commandId + copies + expectedRevision`，重复命令幂等，实际份数不能超过审批份数。
 - [x] 管理权限 `oa.seal.manage`，执行拆高风险动作 `oa.seal.execute`；`083_oa_seal.sql` 已加入 DbInit，权限种子为 `seed/043_oa_seal_permissions.sql`。
 - [x] 本批不接电子签章，不把实际用印事件回写成 Workflow 审批结果；未执行 Build / DbInit / seed。
 
 下一阶段可继续行政资源或电子签章专项；用印基础闭环不再重复拆状态。
+
+## 2026-10-02 办公用品领用与发放
+
+- [x] 新增 `oa_supply / oa_supply_request / oa_supply_request_item / oa_supply_flow`。用品主数据、申请审批和实际库存执行分离，余额不由客户端直接修改。
+- [x] 用户端补启用品选项、本人领用申请分页 / 详情 / 草稿保存 / 提交 / 撤销；同一申请内用品不重复，编辑只允许 `DRAFT / REJECTED`。
+- [x] `oa.supply` 接入 Workflow V2 Contract / Binding / Lifecycle，提交使用 `commandId + expectedRevision + organizationId`；`seed/051_oa_supply_workflow_definition.sql` 提供无配置环境下的默认审批应用和全局路由。
+- [x] 管理端补用品台账、补库存、领用台账、实际发放和库存流水。补库存使用 `commandId + expectedRevision`；发放只能执行审批通过且未发放申请，实际数量不能超过审批数量。
+- [x] 发放按用品 ID 固定顺序锁余额，库存扣减、申请明细 `issued_quantity`、`OUT` 流水和申请 `ISSUED` 状态同事务；库存不足整单回滚，不允许负库存。
+- [x] 普通管理权限 `oa.supply.manage`，补库存 / 发放拆 `oa.supply.stock-in / oa.supply.issue` 高风险动作。迁移为 `088_oa_supply.sql`，权限种子为 `seed/050_oa_supply_permissions.sql`。
+- [x] 修正既有 OA Workflow V2 生命周期：Runtime 驳回会进入 `OnCompletedAsync`，请假 / 出差 / 报销和用印现已按 `WorkflowActions.Reject` 写 `REJECTED`，不再误写 `APPROVED`。
+- [x] 本轮未执行 Build / DbInit / seed。
+
+下一阶段行政资源可继续车辆、证照或资产借用；电子签章仍按专项独立推进。

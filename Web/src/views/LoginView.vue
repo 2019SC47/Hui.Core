@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { House, Switch } from '@element-plus/icons-vue';
 
 import LoginPanel from '@/components/LoginPanel.vue';
+import BackgroundPicker from '@/components/BackgroundPicker.vue';
 import DoubleSliderLogin from '@/components/DoubleSliderLogin.vue';
 import { BACKGROUND_LIST, DEFAULT_BACKGROUND } from '@/constants/backgrounds';
 
@@ -20,6 +21,7 @@ if (!isSavedValid) {
 
 const currentBackground = computed(() => BACKGROUND_LIST.find((item) => item.file === currentBg.value));
 const isDoubleSlider = ref(false);
+const backgroundPickerVisible = ref(false);
 
 watch(currentBackground, (background) => {
   isDoubleSlider.value = background?.loginLayout !== 'single';
@@ -58,11 +60,10 @@ function goHome() {
       </button>
 
       <div class="nav-right">
-        <select v-model="currentBg" class="nav-btn background-select" aria-label="切换背景">
-          <option v-for="background in BACKGROUND_LIST" :key="background.id" :value="background.file">
-            {{ background.name }}
-          </option>
-        </select>
+        <button type="button" class="nav-btn" @click="backgroundPickerVisible = true">
+          <span class="background-button-mark" aria-hidden="true"></span>
+          <span>切换背景</span>
+        </button>
         <button
           type="button"
           class="nav-btn mode-switch-btn"
@@ -104,6 +105,7 @@ function goHome() {
         </div>
       </transition>
     </main>
+    <BackgroundPicker v-model="currentBg" v-model:visible="backgroundPickerVisible" />
     <footer class="login-footer">
       <p>PEMS Content Ecosystem · 探索无限精彩内容</p>
     </footer>
@@ -155,13 +157,12 @@ function goHome() {
   gap: 8px;
 }
 
-.background-select {
-  max-width: 150px;
-}
-
-.background-select option {
-  background: #f0f4ff;
-  color: #20385f;
+.background-button-mark {
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: linear-gradient(145deg, transparent 45%, rgba(255,255,255,.6) 46%, rgba(255,255,255,.6) 55%, transparent 56%);
 }
 
 .nav-btn {

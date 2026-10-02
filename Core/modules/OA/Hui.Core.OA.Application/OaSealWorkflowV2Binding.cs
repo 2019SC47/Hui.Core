@@ -128,7 +128,9 @@ public sealed class OaSealWorkflowV2Binding(ISqlSugarClient db) :
     }
 
     public Task OnCompletedAsync(WorkflowBusinessLifecycleContext context) =>
-        TransitAsync(context, OaRequestStatuses.Approved, true, false);
+        context.Action == WorkflowActions.Reject
+            ? TransitAsync(context, OaRequestStatuses.Rejected, false, false)
+            : TransitAsync(context, OaRequestStatuses.Approved, true, false);
 
     public Task OnCancelledAsync(WorkflowBusinessLifecycleContext context) =>
         TransitAsync(context, OaRequestStatuses.Canceled, false, true);

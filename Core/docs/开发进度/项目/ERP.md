@@ -134,5 +134,17 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] 付款申请接入 Workflow V2 `erp.payment.request`；提交时同事务进入 `PENDING_APPROVAL` 并预占应付余额，预占查询按应付 ID 固定顺序加事务行锁，审批通过保留预占，退回申请人 / 驳回 / 取消 / 终止释放预占。
 - [x] 新增业务侧取消入口：草稿 / 退回 / 驳回直接取消；审批中复用 Workflow V2 Cancel，不另写第二套审批取消逻辑。
 - [x] 页面权限 `erp.finance`；提交 / 取消拆 `erp.finance.payment-request.submit / cancel` 高风险动作。`085_erp_finance_payment_request.sql` 已加入 DbInit，权限种子为 `seed/045_erp_finance_permissions.sql`。
-- [x] 实际付款 `erp_payment`、付款分摊、银行接口和应付自动生成均未提前实现；`erp.payment.request` 提交依赖已发布并可命中的 Workflow V2 Route。
+- [x] `seed/048_oa_seal_erp_payment_workflow_definition.sql` 已补 `erp.payment.request` 默认 Workflow V2 应用与全局路由；已存在业务路由时不覆盖。
 - [x] 本轮不执行 Build / DbInit / seed。
+
+## 2026-10-02 实际付款与付款分摊
+
+- [x] 新增 `erp_payment / erp_payment_allocation`，记录实际付款事实和应付分摊；第一版只做线下 / 模拟付款，不接银企直联。
+- [x] 新增付款分页、详情和 `POST /api/v1/admin/erp/payments`。请求携带 `commandId / channel / referenceNo / allocations`，付款金额必须等于分摊合计。
+- [x] 关联已审批付款申请时第一版按整单一次执行：供应商、币种、总额和每条应付分摊必须与审批结果完全一致；付款后释放该申请预占并把 `execution_status` 改为 `PAID`。
+- [x] 不关联付款申请时允许登记线下直付，但只能使用 `未付 - 付款申请预占` 的余额，不能挤占其他审批中的付款申请。
+- [x] 应付按 ID 固定顺序加事务行锁；付款、分摊、`paid_amount / reserved_payment_amount / status` 与付款申请执行状态在同一事务更新。应付全额结清后进入 `CLOSED`。
+- [x] `commandId`、`org + channel + referenceNo` 双重防重复；正式付款拆高风险权限 `erp.finance.payment.post`。迁移为 `086_erp_payment.sql`，权限种子为 `seed/046_erp_payment_permissions.sql`。
+- [x] ExtJS 已开发的销售订单、销售发货、仓间调拨、库存余额、库存流水正式菜单写入 `seed/047_extjs_erp_sales_stock_menu.sql`，发货 / 调拨过账动作绑定到对应页面。
+- [x] 应付自动生成点仍未写死，继续等待“确认收货或对账”口径；付款事实不反推或伪造应付来源。
+- [x] 本轮未执行 Build / DbInit / seed。

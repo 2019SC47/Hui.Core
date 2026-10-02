@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   Document,
@@ -27,6 +27,16 @@ const errorMsg = ref('');
 const loadMoreError = ref('');
 const feedItems = ref<RecommendItemDto[]>([]);
 const nextCursor = ref<string | null>(null);
+const feedSentinel = ref<HTMLElement>();
+let feedObserver: IntersectionObserver | undefined;
+
+function observeFeedEnd() {
+  feedObserver?.disconnect();
+  if (feedSentinel.value && nextCursor.value && !loadMoreError.value) {
+    feedObserver?.observe(feedSentinel.value);
+  }
+}
+
 const failedCovers = ref(new Set<string>());
 
 async function loadFeed(isRefresh = false) {
@@ -41,7 +51,7 @@ async function loadFeed(isRefresh = false) {
 
   try {
     const cursor = isRefresh ? null : nextCursor.value;
-    const res = await getRecommendHome(cursor, 24);
+    const res = await getRecommendHome(cursor, 25);
     if (res) {
       const contentKeys = new Set<string>();
       feedItems.value = [...(isRefresh ? [] : feedItems.value), ...(res.items || [])].filter((item) => {
@@ -51,7 +61,7 @@ async function loadFeed(isRefresh = false) {
         return true;
       });
       if (isRefresh) failedCovers.value.clear();
-      nextCursor.value = res.nextCursor || null;
+      nextCursor.value = res.nextCursor && res.nextCursor !== cursor ? res.nextCursor : null;
     }
   } catch (err: any) {
     if (isRefresh) {
@@ -62,6 +72,8 @@ async function loadFeed(isRefresh = false) {
   } finally {
     loading.value = false;
     loadingMore.value = false;
+    await nextTick();
+    observeFeedEnd();
   }
 }
 
@@ -131,25 +143,29 @@ function goAuthorSpace(authorId?: string | null) {
 }
 
 onMounted(() => {
+  feedObserver = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting) && nextCursor.value && !loading.value && !loadingMore.value && !loadMoreError.value) {
+      void loadFeed();
+    }
+  }, { rootMargin: '0px 0px 320px 0px' });
   void loadFeed(true);
 });
+watch([feedSentinel, activeTab], async () => {
+  await nextTick();
+  observeFeedEnd();
+});
+onBeforeUnmount(() => feedObserver?.disconnect());
 </script>
 
 <template>
   <div class="home-view">
+    <div class="home-scenery" aria-hidden="true"></div>
     <div class="home-container">
-      <section class="home-heading">
-        <div>
-          <h1>为你推荐</h1>
-          <p class="home-description">发现视频、专栏与社区的新鲜内容</p>
-        </div>
-        <button type="button" class="refresh-feed" :disabled="loading || loadingMore" @click="loadFeed(true)">刷新推荐</button>
-      </section>
       <CategoryNav v-model="activeTab" />
       <StateLoading v-if="loading" text="加载精彩内容中..." />
       <StateError v-else-if="errorMsg" :description="errorMsg" @retry="loadFeed(true)" />
       <StateEmpty
-        v-else-if="!displayItems.length"
+        v-else-if="!displayItems.length && !nextCursor"
         title="暂无相关推荐内容"
         :description="nextCursor ? '当前内容中暂无此类型，可继续加载或切换频道' : '探索其他频道，或发布你的第一篇作品'"
       />
@@ -159,7 +175,6 @@ onMounted(() => {
             v-for="item in displayItems"
             :key="`${item.contentType}-${item.contentId}`"
             class="feed-card"
-            :class="{ 'is-featured': activeTab === 'all' && item === displayItems[0] && item.cover && !failedCovers.has(`${item.contentType}-${item.contentId}`) }"
           >
             <button type="button" class="card-content" @click="handleItemClick(item)">
               <span class="card-cover-wrap">
@@ -209,16 +224,13 @@ onMounted(() => {
           </article>
         </div>
       </template>
-      <div v-if="nextCursor && !loading && !errorMsg" class="feed-footer">
-        <p v-if="loadMoreError" class="load-more-error" role="alert">{{ loadMoreError }}</p>
-        <button
-          type="button"
-          class="load-more-btn"
-          :disabled="loadingMore"
-          @click="loadFeed(false)"
-        >
-          {{ loadingMore ? '加载中...' : loadMoreError ? '重新加载' : '加载更多' }}
-        </button>
+      <div v-if="!loading && !errorMsg" ref="feedSentinel" class="feed-footer" aria-live="polite" :aria-busy="loadingMore">
+        <template v-if="loadMoreError">
+          <p class="load-more-error" role="alert">{{ loadMoreError }}</p>
+          <button type="button" class="load-more-btn" @click="loadFeed()">重新加载</button>
+        </template>
+        <span v-else-if="loadingMore" class="feed-status"><i class="loading-dot"></i>正在加载更多内容</span>
+        <span v-else-if="!nextCursor && feedItems.length" class="feed-status">已经看到全部内容了</span>
       </div>
     </div>
 
@@ -228,7 +240,7 @@ onMounted(() => {
 <style scoped>
 .home-view {
   min-height: 100vh;
-  background: var(--bg-card);
+  background: var(--bg-page, #f6f8fa);
   position: relative;
 }
 
@@ -236,61 +248,26 @@ onMounted(() => {
   width: 100%;
   max-width: 1480px;
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: 148px 32px 48px;
   box-sizing: border-box;
   position: relative;
   z-index: 3;
 }
 
-.home-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.home-heading h1 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 24px;
-  line-height: 1.4;
-  font-weight: 600;
-}
-
-.home-description {
-  margin: 4px 0 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.refresh-feed {
-  flex-shrink: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--border-line);
-  border-radius: 6px;
-  background: var(--bg-card);
-  color: var(--text-regular);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
 .feed-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 28px 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px 20px;
 }
 
 .feed-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.feed-card.is-featured {
-  grid-column: span 2;
+  padding: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-line);
+  border-radius: 12px;
 }
 
 .card-content {
@@ -318,9 +295,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.is-featured .card-cover-wrap {
-  padding-top: 28.125%;
-}
+
 
 .card-cover-img {
   position: absolute;
@@ -503,26 +478,22 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
-.refresh-feed:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+
 
 .card-content:focus-visible,
 .meta-author:focus-visible,
-.refresh-feed:focus-visible,
 .load-more-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1023px) {
   .feed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
-  .home-container { padding: 20px 16px 32px; }
-  .home-heading h1 { font-size: 20px; }
+  .home-container { padding: 104px 16px 32px; }
+
   .feed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
   .card-summary { display: none; }
   .meta-time { display: none; }
@@ -535,6 +506,14 @@ onMounted(() => {
 }
 
 @media (pointer: coarse) {
-  .refresh-feed, .load-more-btn, .meta-author { min-height: 44px; }
+  .load-more-btn, .meta-author { min-height: 44px; }
 }
+.home-scenery { position: absolute; inset: 0 0 auto; height: 224px; background: linear-gradient(to bottom, transparent 45%, var(--bg-page, #f6f8fa)), url('/assets/backgrounds/bg-user-03.png') center 46% / cover; }
+.home-container :deep(.channel-nav) { padding: 16px; border: 1px solid var(--border-line); border-radius: 12px; background: var(--bg-card); box-shadow: 0 4px 20px #243c5a08; }
+.home-container :deep(.channel-actions) { flex-wrap: wrap; justify-content: flex-end; flex-shrink: 1; }
+.feed-status { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 13px; }
+.loading-dot { width: 10px; height: 10px; border: 2px solid var(--border-line); border-top-color: var(--accent); border-radius: 50%; animation: feed-spin .8s linear infinite; }
+@keyframes feed-spin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) { .home-scenery { height: 170px; } .feed-card { padding: 6px; } .feed-grid { gap: 16px 12px; } }
+@media (prefers-reduced-motion: reduce) { .loading-dot { animation: none; } }
 </style>

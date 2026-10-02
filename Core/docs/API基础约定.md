@@ -770,8 +770,12 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 - `POST /api/v1/admin/erp/payment-requests/save`：新增或修改付款申请草稿；一张申请只能选择同一供应商、同一币种的应付，金额不得超过当前可申请余额，编辑使用 `expectedRevision`。
 - `POST /api/v1/admin/erp/payment-requests/{id}/submit`：高风险权限 `erp.finance.payment-request.submit`；输入 `commandId + expectedRevision`，通过 Workflow V2 `erp.payment.request` 发起审批。生命周期启动时按应付 ID 固定顺序加事务行锁并预占可申请余额，批准后保留预占，退回申请人 / 驳回 / 取消 / 终止时释放。
 - `POST /api/v1/admin/erp/payment-requests/{id}/cancel`：高风险权限 `erp.finance.payment-request.cancel`；草稿 / 退回 / 驳回直接取消，审批中复用 Workflow Cancel 并由生命周期释放预占。
+- `GET /api/v1/admin/erp/payments`、`GET /api/v1/admin/erp/payments/{id}`：实际付款台账和应付分摊详情，查询权限 `erp.finance`。
+- `POST /api/v1/admin/erp/payments`：高风险权限 `erp.finance.payment.post`；输入 `commandId / supplierId / currencyCode / amount / paidAt / channel / referenceNo / allocations[]`。金额必须等于分摊合计，同组织 `commandId` 和 `channel + referenceNo` 均防重复。
 
-`erp_payable` 本批只提供事实表与查询，不自动从收货或对账生成；实际付款、付款分摊和银行接口后置。`erp.payment.request` 提交前必须存在已发布且可命中的 Workflow V2 Route。数据库迁移为 `085_erp_finance_payment_request.sql`。
+付款关联 `requestId` 时第一版必须一次执行整张已审批申请，供应商、币种、总额和每条分摊均与审批结果一致；同事务释放申请预占并把 `executionStatus` 改为 `PAID`。不关联付款申请时属于线下直付，只能使用应付的未预占余额。付款更新 `paidAmount / reservedPaymentAmount`，全额结清后应付进入 `CLOSED`。
+
+`erp_payable` 仍不自动从收货或对账生成；银行接口后置。迁移为 `085_erp_finance_payment_request.sql`、`086_erp_payment.sql`。`seed/048_oa_seal_erp_payment_workflow_definition.sql` 提供 `erp.payment.request` 默认 Workflow V2 应用和全局路由，仅当该业务类型尚无路由时创建，不覆盖管理员配置。
 
 ## OA 会议治理
 
@@ -838,7 +842,24 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 - `GET /api/v1/admin/oa/seal-requests`、`GET /api/v1/admin/oa/seal-requests/{id}`：管理端用印台账，权限 `oa.seal.manage`。
 - `POST /api/v1/admin/oa/seal-requests/{id}/execute`：高风险权限 `oa.seal.execute`；仅审批通过且未执行的申请可登记实际用印，输入 `commandId + copies + expectedRevision`，重复命令幂等，实际份数不能超过审批份数。
 
-数据库迁移为 `083_oa_seal.sql`。本批不接电子签章，也不把实际用印事件回写成审批结果；`oa.seal` 提交依赖已发布并可命中的 Workflow V2 Route。
+数据库迁移为 `083_oa_seal.sql`。本批不接电子签章，也不把实际用印事件回写成审批结果；`seed/048_oa_seal_erp_payment_workflow_definition.sql` 提供 `oa.seal` 默认 Workflow V2 应用和全局路由，仅在尚无路由时创建。
+
+## OA 办公用品领用
+
+用品申请使用用户端 `/api/v1/oa`，用品主数据、补库存、发放与流水使用管理端 `/api/v1/admin/oa`。审批只决定“是否允许领用”，实际扣库存发生在独立发放命令。
+
+- `GET /api/v1/oa/supplies`：当前组织启用办公用品选项，返回当前可用余额供申请人参考。
+- `GET /api/v1/oa/supply-requests`、`GET /api/v1/oa/supply-requests/{id}`：本人领用申请分页 / 详情。
+- `POST /api/v1/oa/supply-requests/save`：新增或修改 `DRAFT / REJECTED` 申请；明细同一用品只能一行，数量必须大于零。
+- `POST /api/v1/oa/supply-requests/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.supply` 提交审批。
+- `POST /api/v1/oa/supply-requests/{id}/cancel`：草稿 / 驳回直接取消，审批中复用 Workflow Cancel；已实际发放不能撤销。
+- `GET /api/v1/admin/oa/supplies`、`POST /api/v1/admin/oa/supplies/save`：用品主数据，权限 `oa.supply.manage`；普通保存不允许直接改库存余额。
+- `POST /api/v1/admin/oa/supplies/{id}/receive`：高风险权限 `oa.supply.stock-in`；输入 `quantity + commandId + expectedRevision`，增加余额并追加 `IN` 流水。
+- `GET /api/v1/admin/oa/supply-requests`、`GET /api/v1/admin/oa/supply-requests/{id}`：管理端领用台账，权限 `oa.supply.manage`。
+- `POST /api/v1/admin/oa/supply-requests/{id}/issue`：高风险权限 `oa.supply.issue`；输入 `commandId + expectedRevision + items[{requestItemId,quantity}]`。必须覆盖全部申请行，每行实际发放量不得超过审批量。
+- `GET /api/v1/admin/oa/supply-flows`：用品库存流水，支持 `supplyId / direction` 筛选。
+
+发放按用品 ID 固定顺序加事务行锁；余额扣减、实际发放量、流水和申请执行状态原子提交，库存不足整单失败。申请审批状态与 `executionStatus=PENDING/ISSUED` 分离。数据库迁移为 `088_oa_supply.sql`；`seed/051_oa_supply_workflow_definition.sql` 只在没有 `oa.supply` 路由时补默认 Workflow V2 路由。
 
 ## School 管理端第一阶段
 
@@ -880,8 +901,15 @@ School 使用 `businessSystemCode=school`。AdminWeb / ExtJS 共用逻辑菜单�
 - `GET /api/v1/admin/school/student/academic-changes/{id}`：学籍异动详情。
 - `POST /api/v1/admin/school/student/academic-changes/{id}/cancel`：撤销本人待审核申请，权限同页面。
 - `POST /api/v1/admin/school/student/academic-changes/{id}/review`：审核通过 / 驳回，独立高风险权限 `school.student.academic-change.review`；请求携带 `commandId + expectedRevision`。
+- `GET /api/v1/admin/school/training-plans`、`GET /api/v1/admin/school/training-plans/{id}?schoolId=`：培养方案分页与详情，权限 `school.student.graduation`。
+- `POST /api/v1/admin/school/training-plans/save`：新增或修改培养方案草稿；按学校、专业、年级和版本维护课程清单、毕业总学分及显式 `passScore`。已发布版本不能覆盖修改。
+- `POST /api/v1/admin/school/training-plans/{id}/publish`：高风险权限 `school.student.graduation.plan-publish`；输入 `schoolId + commandId + expectedRevision`，发布后冻结版本。
+- `GET /api/v1/admin/school/graduation-checks`、`GET /api/v1/admin/school/graduation-checks/{id}?schoolId=`：毕业资格审查历史，权限 `school.student.graduation`。
+- `POST /api/v1/admin/school/graduation-checks`：高风险权限 `school.student.graduation.check`；输入 `schoolId + trainingPlanId + commandId + studentIds[]`。审查只读取已发布成绩，重复课程取已发布最高成绩，课程是否通过使用培养方案冻结的 `passScore`，毕业总学分只统计方案内课程。
 
 学籍异动类型固定为 `SUSPEND / RESUME / WITHDRAW / TRANSFER`。同一学生同一时刻只允许一条 `PENDING` 申请；审核通过后才更新学生主档状态 / 班级与 `academic_revision`，普通学生档案保存不能绕过该状态机。
+
+毕业审查结果为 `PASS / FAIL / MANUAL_REVIEW`。专业或年级与方案不一致时进入人工复核；必修课未通过、方案内学分不足或学籍状态异常会返回可解释 `issues`。每次审查持久化当时的学生学籍版本、培养方案版本、及格线和成绩快照，不直接把学生主档改成“已毕业”。迁移为 `087_school_graduation.sql`。
 
 保存统一使用对应资源下的 `/save`，删除使用 `DELETE /{id}`。School 业务数据只写 `school_*` 表，不读取平台 Organization / Employee / Profile 作为学校主数据。
 
@@ -1008,3 +1036,11 @@ remainingBytes
 
 两个日志保留天数默认都是 180 天，由 `sys_config` 维护。
 
+
+## 登录匿名访问与失败文案
+
+`POST /api/v1/internal/auth/prepare`、`POST /api/v1/internal/auth/login`、`POST /api/v1/auth/login` 允许匿名访问，不要求先取得 Token，登录 Controller 不验证防伪票据。prepare 校验账号密码并返回短期登录票据与组织清单，internal login 校验该票据及所选组织。
+
+凭据无效返回 HTTP 401、`code=1100001`，`msg=账号或密码错误，或账号不可用。`；内部登录票据无效返回同一状态码及错误码，文案为 `登录票据无效或已过期，请重新输入账号密码。`。均显式返回 `success/msg/code/data`，避免 MVC ProblemDetails 覆盖业务失败信息。
+
+门户/H5 的普通用户功能按接口使用 `[Authorize]` 校验登录，公开内容仍允许匿名；不要求内部员工身份或管理菜单权限。资源归属、成员身份等业务限制仍由业务服务检查。`/api/v1/admin/**` 继续要求 internal 平台身份及管理权限。

@@ -25,7 +25,9 @@ public class AuthController(AuthService authService, LoginLogService loginLogSer
             Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
             UserAgent = Request.Headers.UserAgent.ToString()
         });
-        return token == null ? Unauthorized() : Success(token);
+        return token == null
+            ? Unauthorized(ApiResponse<TokenDto>.Fail("账号或密码错误，或账号不可用。", ApiResponseCodes.Unauthorized))
+            : Success(token);
     }
 
     [AllowAnonymous]

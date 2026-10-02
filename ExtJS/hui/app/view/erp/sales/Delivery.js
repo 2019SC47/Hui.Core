@@ -405,31 +405,6 @@ Ext.define('Hui.view.erp.sales.Delivery', {
 
         // 新增发货：选销售订单→拉其明细行→逐行填"本次发货数量"→选仓库
         function openEditor() {
-            var orderCombo = Ext.create('Ext.form.field.ComboBox', {
-                    editable: false,
-                    queryMode: 'local',
-                    displayField: 'text',
-                    valueField: 'value',
-                    store: {fields: ['value', 'text'], data: deliverableOrders},
-                    emptyText: '请选择销售订单',
-                    listeners: {
-                        select: function (combo, selected) {
-                            loadOrderLines(selected[0].get('value'));
-                        }
-                    }
-                }),
-                warehouseCombo = Ext.create('Ext.form.field.ComboBox', {
-                    editable: false,
-                    queryMode: 'local',
-                    displayField: 'text',
-                    valueField: 'value',
-                    store: {fields: ['value', 'text'],
-                        data: Ext.Array.filter(warehouseCandidates, function (item) {
-                            return item.value !== '';
-                        })},
-                    emptyText: '请选择发货仓库'
-                });
-
             var formPanel = Ext.create('Ext.form.Panel', {
                 bodyPadding: 12,
                 defaults: {msgTarget: 'under'},
@@ -448,7 +423,12 @@ Ext.define('Hui.view.erp.sales.Delivery', {
                         valueField: 'value',
                         allowBlank: false,
                         blankText: '请选择销售订单',
-                        store: orderCombo.getStore()
+                        store: {fields: ['value', 'text'], data: deliverableOrders},
+                        listeners: {
+                            select: function (combo, selected) {
+                                loadOrderLines(selected[0].get('value'));
+                            }
+                        }
                     }, {
                         xtype: 'combobox',
                         columnWidth: 0.5,
@@ -460,7 +440,10 @@ Ext.define('Hui.view.erp.sales.Delivery', {
                         valueField: 'value',
                         allowBlank: false,
                         blankText: '请选择发货仓库',
-                        store: warehouseCombo.getStore()
+                        store: {fields: ['value', 'text'],
+                            data: Ext.Array.filter(warehouseCandidates, function (item) {
+                                return item.value !== '';
+                            })}
                     }]
                 }]
             });

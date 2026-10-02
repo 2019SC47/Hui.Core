@@ -19,6 +19,7 @@ Ext.define('Hui.view.login.Login', {
     },
 
     header: false,
+    listeners: { resize: 'onLoginResize' },
     bodyPadding: 0,
     bodyStyle: 'background:#0E1A24 url("resources/images/login-bg.jpg") no-repeat center / cover;',
 
@@ -33,12 +34,10 @@ Ext.define('Hui.view.login.Login', {
         reference: 'loginCard',
         cls: 'hui-login-card',
         border: false,
-        responsiveConfig: {
-            'width < 560': { width: 340 },
-            'width >= 560': { width: 460 }
-        },
-        height: 408,
-        padding: '36 40',
+        width: 600,
+        height: 500,
+        bodyStyle: 'background:transparent;',
+        padding: '48 52',
         layout: {
             type: 'vbox',
             align: 'stretch'
@@ -48,8 +47,8 @@ Ext.define('Hui.view.login.Login', {
         },
         items: [{
             xtype: 'container',
-            height: 56,
-            margin: '2 0 26',
+            height: 86,
+            margin: '0 0 30',
             layout: {
                 type: 'hbox',
                 align: 'middle'
@@ -60,7 +59,7 @@ Ext.define('Hui.view.login.Login', {
                 html: '<i class="x-fa fa-anchor"></i>'
             }, {
                 xtype: 'container',
-                style: 'margin-left:14px;',
+                style: 'margin-left:28px;',
                 layout: {
                     type: 'vbox',
                     align: 'start'
@@ -93,6 +92,7 @@ Ext.define('Hui.view.login.Login', {
                 xtype: 'form',
                 reference: 'loginForm',
                 border: false,
+                bodyStyle: 'background:transparent;',
                 bodyPadding: 0,
                 layout: {
                     type: 'vbox',
@@ -103,7 +103,8 @@ Ext.define('Hui.view.login.Login', {
                 },
                 items: [{
                     xtype: 'container',
-                    height: 48,
+                    height: 64,
+                    cls: 'hui-login-input-row',
                     layout: {
                         type: 'hbox',
                         align: 'middle'
@@ -112,7 +113,7 @@ Ext.define('Hui.view.login.Login', {
                     items: [{
                         cls: 'hui-field-icon',
                         html: '<i class="x-fa fa-user"></i>',
-                        width: 34
+                        width: 60
                     }, {
                         xtype: 'textfield',
                         name: 'account',
@@ -120,12 +121,14 @@ Ext.define('Hui.view.login.Login', {
                         cls: 'hui-field',
                         emptyText: '请输入账号',
                         allowBlank: false,
-                        blankText: '请输入账号'
+                        blankText: '请输入账号',
+                        listeners: { specialkey: 'onCredentialKey' }
                     }]
                 }, {
                     xtype: 'container',
-                    height: 48,
-                    margin: '10 0 0',
+                    height: 64,
+                    cls: 'hui-login-input-row',
+                    margin: '18 0 0',
                     layout: {
                         type: 'hbox',
                         align: 'middle'
@@ -134,7 +137,7 @@ Ext.define('Hui.view.login.Login', {
                     items: [{
                         cls: 'hui-field-icon',
                         html: '<i class="x-fa fa-lock"></i>',
-                        width: 34
+                        width: 60
                     }, {
                         xtype: 'textfield',
                         name: 'password',
@@ -143,20 +146,34 @@ Ext.define('Hui.view.login.Login', {
                         emptyText: '请输入密码',
                         inputType: 'password',
                         allowBlank: false,
-                        blankText: '请输入密码'
+                        blankText: '请输入密码',
+                        listeners: { specialkey: 'onCredentialKey' }
+                    }, {
+                        xtype: 'button',
+                        reference: 'passwordVisibility',
+                        cls: 'hui-password-toggle',
+                        iconCls: 'x-fa fa-eye-slash',
+                        tooltip: '显示密码',
+                        ariaLabel: '显示密码',
+                        width: 48,
+                        height: 48,
+                        handler: 'onTogglePassword'
                     }]
                 }, {
                     xtype: 'button',
                     reference: 'loginButton',
                     text: '下一步',
                     cls: 'hui-login-btn',
-                    height: 44,
-                    margin: '26 0 0',
+                    iconCls: 'x-fa fa-arrow-right',
+                    iconAlign: 'right',
+                    height: 64,
+                    margin: '34 0 0',
                     handler: 'onPrepare'
                 }]
             }, {
                 xtype: 'panel',
                 reference: 'orgPanel',
+                bodyStyle: 'background:transparent;',
                 border: false,
                 bodyPadding: 0,
                 layout: {
@@ -191,6 +208,7 @@ Ext.define('Hui.view.login.Login', {
                 // 业务系统只能在登录时定，运行期不换（顶栏只换组织）；只有一个可进入系统时这一步直接跳过
                 xtype: 'panel',
                 reference: 'businessPanel',
+                bodyStyle: 'background:transparent;',
                 border: false,
                 bodyPadding: 0,
                 layout: {

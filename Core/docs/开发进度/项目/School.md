@@ -81,7 +81,7 @@ School 是 PEMS 平台内验证**高内聚完全独立业务模型**的实验域
    - 移动端（H5 / UniApp）对接学生个人课表、考勤打卡与考试成绩查阅；
    - 教师端课堂快速点名工具落地。
 4. **学生事务继续推进（P2）**：
-   - 奖惩录入 / 发布 / 撤销本批已实现，正式库迁移与页面联调待完成；奖学金 / 资助、毕业资格审查按后续独立批次实现。
+   - 奖惩、奖学金 / 资助、培养方案与毕业资格审查后端均已实现；正式库迁移、页面和 HTTP 角色矩阵联调仍待完成。
 
 ## 2026-10-02 学生奖惩与本人事务查询
 
@@ -90,3 +90,19 @@ School 是 PEMS 平台内验证**高内聚完全独立业务模型**的实验域
 - `080_school_award_discipline.sql`、`seed/041_school_award_discipline_permissions.sql` 已登记；没有开放未开发的菜单。学生已有历史时禁止物理删除。
 - Host编译0错误，DbInit编译0错误；24项PostgreSQL隔离schema集成测试通过，包括并发、隔离、原始快照与权限seed；测试schema已清理。
 - 正式业务库尚未执行080/seed041，HTTP角色矩阵和客户端未验收。完整契约见 `Core/docs/School奖惩与学生事务接口.md`；进度见公共/School学生奖惩接口.md。
+
+## 2026-10-02 奖学金与资助
+
+- [x] 新增奖学金 / 资助项目、本人申请、审核和历史；发布后冻结项目规则，审核同事务占用名额与预算。
+- [x] 学生本人通过账号绑定访问，不能传 `studentId` 查询或申请他人数据；首版只评定资格和金额，不代表实际到账。
+- [x] `084_school_aid.sql` / `seed/044_school_aid_permissions.sql` 已进入增量链；并发 Agent 已完成 PostgreSQL 隔离验证，正式业务库仍未执行迁移。
+
+## 2026-10-02 培养方案与毕业资格审查
+
+- [x] 新增 `school_training_plan / school_training_plan_item`。培养方案按学校 + 专业 + 年级 + 版本维护，只有草稿可改，发布使用 `commandId + expectedRevision` 幂等冻结。
+- [x] 新增 `school_graduation_check`；毕业审查只读取已发布成绩，课程是否通过使用培养方案显式配置并冻结的 `passScore`，重复课程取已发布最高成绩，不复用成绩分段统计口径。
+- [x] 毕业总学分只统计培养方案内课程；必修课程逐项检查最低学分。学生当前专业 / 年级与方案不一致时返回 `MANUAL_REVIEW`，其余缺课程、学分不足或学籍状态异常给出明确 issues。
+- [x] 每次审查冻结学生学籍版本、培养方案版本、及格线、已取得学分和成绩快照；同一 `commandId` 只能对应同一培养方案和同一批学生，重放直接返回原结果。
+- [x] 迁移为 `087_school_graduation.sql`；普通权限 `school.student.graduation`，发布 / 执行审查拆 `school.student.graduation.plan-publish / check` 高风险动作，种子为 `seed/049_school_graduation_permissions.sql`。
+- [x] 本批不自动把学生主档改为“已毕业”，资格审查是可解释事实，正式毕业确认以后续独立业务命令处理。
+- [x] 本轮未执行 Build / DbInit / seed。

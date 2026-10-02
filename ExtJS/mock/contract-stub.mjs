@@ -122,7 +122,9 @@ const functionActions = [
     { code: 'content.game.sync', name: '同步 Steam 目录', menuCode: 'content.game', enabled: true },
     { code: 'erp.sales.delivery.post', name: '发货过账', menuCode: 'erp.sales.delivery', enabled: true },
     { code: 'erp.stock.transfer.post', name: '调拨过账', menuCode: 'erp.stock.transfer', enabled: true },
-    { code: 'erp.stock.goods-receipt.confirm', name: '收货确认', menuCode: 'erp.stock.goods-receipt', enabled: true }
+    { code: 'erp.stock.goods-receipt.confirm', name: '收货确认', menuCode: 'erp.stock.goods-receipt', enabled: true },
+    { code: 'erp.stock.receipt.post', name: '入库过账', menuCode: 'erp.stock.receipt', enabled: true },
+    { code: 'oa.meeting.cancel', name: '取消会议', menuCode: 'oa.meeting', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1503,6 +1505,42 @@ erpSeedGoodsReceipt(0, 'o-root', openPoRoot, 0, [{ srcIndex: 0, arrived: 20, acc
 erpSeedGoodsReceipt(1, 'o-root', openPoRoot, 0, [{ srcIndex: 1, arrived: 30, accepted: 30, rejected: 0 }], 'CONFIRMED');
 erpSeedGoodsReceipt(2, 'o-zs', openPoZs, 0, [{ srcIndex: 0, arrived: 15, accepted: 12, rejected: 3 }, { srcIndex: 1, arrived: 25, accepted: 25, rejected: 0 }], 'DRAFT');
 
+// ===== ERP 采购入库台账种子：ErpStockReceipt/Item（GetStockReceipt*/CreateStockReceipt/PostStockReceipt）
+//       来源行取自 CONFIRMED 收货单 item；过账时累计入库不得超过收货合格量 =====
+const erpStockReceipts = [];
+const erpStockReceiptItems = [];
+
+function erpSeedStockReceipt(index, orgId, grId, lineQtySpec, status) {
+    const gr = erpGoodsReceipts.find((x) => x.id === grId && x.orgId === orgId && x.status === 'CONFIRMED');
+    const grItems = erpGoodsReceiptItems.filter((x) => x.receiptId === grId);
+
+    if (!gr || !grItems.length) return;
+
+    const createdAt = goodsNow + (index + 2) * erpDayMs;
+    const id = erpIdOf(951 + index);
+
+    erpStockReceipts.push({
+        id, orgId,
+        receiptNo: `SR${erpIsoDate(createdAt).replace(/-/g, '')}${String(950000 + index)}`,
+        goodsReceiptId: grId, warehouseId: gr.warehouseId, status,
+        revision: status === 'DRAFT' ? 0 : 1, createdAt: erpIsoTime(createdAt),
+        postedAt: status === 'POSTED' ? erpIsoTime(createdAt + erpDayMs) : null, commandId: null
+    });
+    lineQtySpec.forEach((qty, i) => {
+        const source = grItems[i % grItems.length];
+
+        erpStockReceiptItems.push({
+            id: guid(), receiptId: id, lineNo: i + 1, sourceItemId: source.id, materialId: source.materialId,
+            quantity: qty, unitCost: source.unitCost, amount: Number((qty * source.unitCost).toFixed(2))
+        });
+        if (status === 'POSTED') source.stockedQty = (source.stockedQty || 0) + qty;
+    });
+}
+
+// o-root 的 CONFIRMED 收货单 id = erpIdOf(902)
+erpSeedStockReceipt(0, 'o-root', erpIdOf(902), [18], 'POSTED');
+erpSeedStockReceipt(1, 'o-root', erpIdOf(902), [10], 'DRAFT');
+
 // ===== Workflow / OA（V2 applications + routes）桩种子 =====
 // 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
 // 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
@@ -1846,6 +1884,34 @@ const oaRooms = [
     { id: 'oa-room-2', name: '会议室 B', location: '5F 西区', capacity: 30, equipment: '视频会议终端', description: '可隔成两间', enabled: true, sort: 20, activeScheduledMeeting: true },
     { id: 'oa-room-3', name: '洽谈室', location: '1F 大厅旁', capacity: 6, equipment: null, description: null, enabled: false, sort: 30, activeScheduledMeeting: false }
 ];
+// OA 会议（OaMeetingAdminDto 投影只有 GUID，无名字；组织者/成员/操作人靠前端拉候选回显，同 ERP 靠 map 回显口径）。
+// 状态 OaMeetingStatuses：Scheduled=0 / Canceled=1 / Completed=2。会议无 org 作用域（控制器不按 OrgId 过滤）。
+const oaMeetingUserId = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+const oaMeetingNow = Date.now();
+const oaMeetings = [
+    { id: 'oa-mtg-1', title: '研发中心周会', roomId: 'oa-room-1', organizerUserId: oaMeetingUserId(1),
+        startAt: new Date(oaMeetingNow + 2 * 864e5).toISOString(), endAt: new Date(oaMeetingNow + 2 * 864e5 + 36e5).toISOString(),
+        status: 0, revision: 0, description: '对齐本迭代进度与阻塞。', minutes: null },
+    { id: 'oa-mtg-2', title: '供应链季度复盘', roomId: 'oa-room-2', organizerUserId: oaMeetingUserId(2),
+        startAt: new Date(oaMeetingNow + 5 * 864e5).toISOString(), endAt: new Date(oaMeetingNow + 5 * 864e5 + 72e5).toISOString(),
+        status: 0, revision: 1, description: '复盘上季度交付与库存周转。', minutes: null },
+    { id: 'oa-mtg-3', title: '产品评审会', roomId: 'oa-room-1', organizerUserId: oaMeetingUserId(1),
+        startAt: new Date(oaMeetingNow - 4 * 864e5).toISOString(), endAt: new Date(oaMeetingNow - 4 * 864e5 + 54e5).toISOString(),
+        status: 2, revision: 2, description: '评审下一版功能范围。', minutes: '已确认三项优先级，排期由 PM 跟进。' },
+    { id: 'oa-mtg-4', title: '临时需求对齐', roomId: 'oa-room-3', organizerUserId: oaMeetingUserId(3),
+        startAt: new Date(oaMeetingNow - 1 * 864e5).toISOString(), endAt: new Date(oaMeetingNow - 1 * 864e5 + 36e5).toISOString(),
+        status: 1, revision: 1, description: '与业务方临时沟通。', minutes: null }
+];
+const oaMeetingMembers = [
+    { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(1) }, { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(2) }, { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(3) },
+    { meetingId: 'oa-mtg-2', userId: oaMeetingUserId(2) }, { meetingId: 'oa-mtg-2', userId: oaMeetingUserId(4) },
+    { meetingId: 'oa-mtg-3', userId: oaMeetingUserId(1) }, { meetingId: 'oa-mtg-3', userId: oaMeetingUserId(5) },
+    { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(3) }, { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(2) }
+];
+const oaMeetingActions = [
+    { id: 'oa-mtg-act-1', meetingId: 'oa-mtg-4', commandId: 'c0000000-0000-4000-8000-000000000001', operatorUserId: oaMeetingUserId(1),
+        reason: '业务方临时改期，先取消本场。', occurredAt: new Date(oaMeetingNow - 3 * 864e5).toISOString() }
+];
 
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
@@ -2054,9 +2120,10 @@ menus.push(
     menu('m-oa-admin', null, 'oa.admin', '行政管理', 'oa', null, 'x-fa fa-building', 30, 'oa'),
     menu('m-oa-notice', 'm-oa-admin', 'oa.notice', '公告管理', 'oa/notices', 'oa/Notices', 'x-fa fa-bullhorn', 10, 'oa'),
     menu('m-oa-request', 'm-oa-admin', 'oa.request', '行政单据', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 20, 'oa'),
-    menu('m-oa-room', 'm-oa-admin', 'oa.meeting-room', '会议室', 'oa/rooms', 'oa/Rooms', 'x-fa fa-door-open', 30, 'oa')
+    menu('m-oa-room', 'm-oa-admin', 'oa.meeting-room', '会议室', 'oa/rooms', 'oa/Rooms', 'x-fa fa-door-open', 30, 'oa'),
+    menu('m-oa-meeting', 'm-oa-admin', 'oa.meeting', '会议管理', 'oa/meetings', 'oa/Meetings', 'x-fa fa-users', 40, 'oa')
 );
-['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room'].forEach((id) => {
+['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room', 'm-oa-meeting'].forEach((id) => {
     menus.find((m) => m.id === id).permissionCode = 'oa.manage';
 });
 
@@ -2072,6 +2139,7 @@ menus.push(
 menus.push(
     menu('m-erp-stock', null, 'erp.stock', '库存管理', 'erp/stock', null, 'x-fa fa-warehouse', 20),
     menu('m-erp-stock-goods-receipt', 'm-erp-stock', 'erp.stock.goods-receipt', '采购收货', 'erp/stock/goods-receipt', 'erp/stock/GoodsReceipt', 'iconfont icon-zu', 5),
+    menu('m-erp-stock-receipt', 'm-erp-stock', 'erp.stock.receipt', '采购入库', 'erp/stock/receipt', 'erp/stock/StockReceipt', 'iconfont icon-zu', 6),
     menu('m-erp-stock-transfer', 'm-erp-stock', 'erp.stock.transfer', '仓间调拨', 'erp/stock/transfer', 'erp/stock/Transfer', 'iconfont icon-zu', 10),
     menu('m-erp-stock-inventory', 'm-erp-stock', 'erp.stock.inventory', '库存余额', 'erp/stock/inventory', 'erp/stock/Inventory', 'iconfont icon-zu', 20),
     menu('m-erp-stock-flow', 'm-erp-stock', 'erp.stock.flow', '库存流水', 'erp/stock/flow', 'erp/stock/Flows', 'iconfont icon-zu', 30)
@@ -5005,6 +5073,105 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, id);
         }
 
+        if (path === '/admin/erp/stock-receipts' && req.method === 'GET') {
+            const warehouseId = query.warehouseId || '';
+            const status = erpText(query.status).toUpperCase();
+            const rows = erpStockReceipts
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !warehouseId || x.warehouseId === warehouseId)
+                .filter((x) => !status || x.status === status)
+                .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+                .map((x) => ({ id: x.id, documentNo: x.receiptNo, sourceId: x.goodsReceiptId,
+                    warehouseId: x.warehouseId, status: x.status, revision: x.revision, createdAt: x.createdAt }));
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/erp\/stock-receipts\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpStockReceipts.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpStockReceiptItems.filter((x) => x.receiptId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({ id: x.id, lineNo: x.lineNo, sourceItemId: x.sourceItemId, materialId: x.materialId,
+                    arrivedQty: 0, acceptedQty: 0, rejectedQty: 0, stockedQty: 0, quantity: x.quantity,
+                    unitCost: x.unitCost, amount: x.amount }));
+            return send(res, 200, { id: header.id, documentNo: header.receiptNo, sourceId: header.goodsReceiptId,
+                warehouseId: header.warehouseId, status: header.status, revision: header.revision,
+                createdAt: header.createdAt, items });
+        }
+        // 入库只有 create + post：Items [MinLength1 MaxLength500]→400，其余 CreateStockReceiptAsync 全服务层 403 逐字
+        if (path === '/admin/erp/stock-receipts/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0 || items.length > 500) return fail(res, 400, '请求参数错误。');
+
+            const isFour = (v) => { const n = Number(v); return !isNaN(n) && Math.abs(n - Number(n.toFixed(4))) < 1e-9; };
+            const sourceIds = items.map((x) => x.sourceItemId);
+            if (new Set(sourceIds).size !== sourceIds.length ||
+                items.some((x) => !(Number(x.quantity) > 0) || !isFour(x.quantity))) {
+                return failBiz(res, '入库来源不能重复，数量必须大于零且最多四位小数。');
+            }
+            const gr = erpGoodsReceipts.find((x) => x.orgId === erpOrgId && x.id === body.goodsReceiptId && x.status === 'CONFIRMED');
+            if (!gr) return failBiz(res, '收货单不在当前组织或尚未确认。');
+            const grItems = erpGoodsReceiptItems.filter((x) => x.receiptId === gr.id);
+            const grMap = {};
+            grItems.forEach((x) => { grMap[x.id] = x; });
+            if (!sourceIds.every((sid) => grMap[sid])) return failBiz(res, '入库来源行不属于该收货单。');
+            const materialIds = [...new Set(sourceIds.map((sid) => grMap[sid].materialId))];
+            if (!materialIds.every((mid) => erpMaterials.some((x) => x.orgId === erpOrgId && x.stockManaged && x.id === mid))) {
+                return failBiz(res, '入库物料必须属于当前组织且启用库存管理。');
+            }
+
+            const id = guid(), now = Date.now();
+            erpStockReceipts.push({
+                id, orgId: erpOrgId,
+                receiptNo: `SR${erpIsoDate(now).replace(/-/g, '')}${id.replace(/-/g, '').slice(16)}`,
+                goodsReceiptId: gr.id, warehouseId: gr.warehouseId, status: 'DRAFT', revision: 0,
+                createdAt: erpIsoTime(now), postedAt: null, commandId: null
+            });
+            items.forEach((line, index) => {
+                const source = grMap[line.sourceItemId];
+                const quantity = Number(line.quantity);
+
+                erpStockReceiptItems.push({
+                    id: guid(), receiptId: id, lineNo: index + 1, sourceItemId: source.id, materialId: source.materialId,
+                    quantity, unitCost: source.unitCost, amount: Number((quantity * source.unitCost).toFixed(2))
+                });
+            });
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/stock-receipts\/[^/]+\/post$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req);
+            const receipt = erpStockReceipts.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!erpText(body.commandId)) return failBiz(res, '过账命令ID不能为空。');
+            if (!receipt) return failBiz(res, '入库单不存在、版本冲突或已过账。');
+            if (receipt.status === 'POSTED') {
+                return receipt.commandId === body.commandId
+                    ? send(res, 200, null)
+                    : failBiz(res, '入库单不存在、版本冲突或已过账。');
+            }
+            if (receipt.status !== 'DRAFT' || Number(body.expectedRevision) !== receipt.revision) {
+                return failBiz(res, '入库单不存在、版本冲突或已过账。');
+            }
+            const grItems = {};
+            erpGoodsReceiptItems.filter((x) => x.receiptId === receipt.goodsReceiptId).forEach((x) => { grItems[x.id] = x; });
+            const items = erpStockReceiptItems.filter((x) => x.receiptId === receipt.id);
+            for (const item of items) {
+                const source = grItems[item.sourceItemId];
+                if (!source) return failBiz(res, '入库来源行已失效。');
+                if ((source.stockedQty || 0) + item.quantity > source.acceptedQty) {
+                    return failBiz(res, '累计入库超过收货合格数量。');
+                }
+            }
+            const now = Date.now();
+            receipt.status = 'POSTED';
+            receipt.revision += 1;
+            receipt.postedAt = erpIsoTime(now);
+            receipt.commandId = body.commandId;
+            items.forEach((item) => { grItems[item.sourceItemId].stockedQty = (grItems[item.sourceItemId].stockedQty || 0) + item.quantity; });
+            return send(res, 200, null);
+        }
+
         if (path === '/admin/erp/goods-receipts' && req.method === 'GET') {
             const warehouseId = query.warehouseId || '';
             const status = erpText(query.status).toUpperCase();
@@ -6005,6 +6172,65 @@ const server = http.createServer(async (req, res) => {
         if (oaRooms[idx].activeScheduledMeeting) return failBiz(res, '会议室存在未结束会议，不能删除。');
         oaRooms.splice(idx, 1);
         return send(res, 200, null);
+    }
+
+    // OA 会议（OaMeetingAdminController）：list/detail(404)/cancel/actions。管理端只读+取消，无 create/edit。
+    if (path === '/admin/oa/meetings' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (query.from && query.to && new Date(query.to) <= new Date(query.from)) return failBiz(res, '查询结束时间必须晚于开始时间。');
+        const keyword = (query.keyword || '').trim();
+        const status = shortOrNull(query.status);
+        const rows = oaMeetings.filter((x) => {
+            if (query.roomId && x.roomId !== query.roomId) return false;
+            if (query.organizerUserId && x.organizerUserId !== query.organizerUserId) return false;
+            if (status !== null && x.status !== status) return false;
+            if (query.from && !(new Date(x.endAt) > new Date(query.from))) return false;
+            if (query.to && !(new Date(x.startAt) < new Date(query.to))) return false;
+            if (keyword && !String(x.title).includes(keyword)) return false;
+            return true;
+        }).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)) || String(a.id).localeCompare(String(b.id)));
+        return send(res, 200, page(rows.map((x) => ({ id: x.id, title: x.title, organizerUserId: x.organizerUserId,
+            roomId: x.roomId, startAt: x.startAt, endAt: x.endAt, status: x.status, revision: x.revision })), query));
+    }
+    if (/^\/admin\/oa\/meetings\/[^/]+$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const meeting = oaMeetings.find((x) => x.id === path.split('/')[4]);
+        if (!meeting) return fail(res, 404, '资源不存在。');
+        return send(res, 200, { id: meeting.id, title: meeting.title, organizerUserId: meeting.organizerUserId,
+            roomId: meeting.roomId, startAt: meeting.startAt, endAt: meeting.endAt, status: meeting.status,
+            revision: meeting.revision, description: meeting.description, minutes: meeting.minutes,
+            memberIds: oaMeetingMembers.filter((m) => m.meetingId === meeting.id).map((m) => m.userId) });
+    }
+    if (/^\/admin\/oa\/meetings\/[^/]+\/cancel$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const body = await readBody(req);
+        // [Required, StringLength(500)] → MVC 400；命令ID/空白原因在进服务后 403
+        if (body.reason === null || body.reason === undefined || body.reason === '') return fail(res, 400, 'The Reason field is required.');
+        if (String(body.reason).length > 500) return fail(res, 400, 'The field Reason must be a string with a maximum length of 500.');
+        const commandId = (body.commandId || '').trim();
+        const reason = String(body.reason).trim();
+        if (!commandId || !reason) return failBiz(res, '处置命令ID与原因不能为空。');
+        const meeting = oaMeetings.find((x) => x.id === id);
+        const changed = (meeting && meeting.status === 0 && meeting.revision === Number(body.expectedRevision)) ? 1 : 0;
+        const previous = oaMeetingActions.find((a) => a.commandId === commandId);
+        if (changed === 0) {
+            if (previous && previous.meetingId === id && previous.operatorUserId === user.id && previous.reason === reason) return send(res, 200, null);
+            return failBiz(res, '会议不存在、版本冲突或当前状态不能取消。');
+        }
+        if (previous) return failBiz(res, '命令ID已用于其他处置。');
+        meeting.status = 1;
+        meeting.revision += 1;
+        oaMeetingActions.push({ id: guid(), meetingId: id, commandId, operatorUserId: user.id, reason, occurredAt: new Date().toISOString() });
+        return send(res, 200, null);
+    }
+    if (/^\/admin\/oa\/meetings\/[^/]+\/actions$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        if (!oaMeetings.find((x) => x.id === id)) return failBiz(res, '会议不存在。');
+        return send(res, 200, oaMeetingActions.filter((a) => a.meetingId === id).sort((a, b) => String(a.occurredAt).localeCompare(String(b.occurredAt)))
+            .map((a) => ({ operatorUserId: a.operatorUserId, reason: a.reason, occurredAt: a.occurredAt })));
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

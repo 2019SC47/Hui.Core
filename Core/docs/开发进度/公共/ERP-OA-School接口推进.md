@@ -16,6 +16,12 @@
 - [x] 处理并发迁移编号冲突：保留 School Agent 的 `080_school_award_discipline.sql`，OA / ERP 顺延为 `081 / 082`，未覆盖其他 Agent 文件。
 - [x] OA 用印继续推进：新增印章主数据、用户用印申请、Workflow V2 审批和管理员实际用印；审批状态与执行状态分离，`083_oa_seal.sql` / `seed/043_oa_seal_permissions.sql` 已注册。
 - [x] 并发保留 School Agent 的 `084_school_aid.sql` / `seed/044_school_aid_permissions.sql`，ERP 财务顺延到 `085 / seed 045`，未覆盖 School 改动。
-- [x] ERP 财务前置继续推进：新增应付台账查询、付款申请草稿 / 详情 / 提交预占 / 取消释放及 Workflow V2 Binding；不自动生成应付，不提前实现实际付款。
+- [x] ERP 财务前置继续推进：新增应付台账查询、付款申请草稿 / 详情 / 提交预占 / 取消释放及 Workflow V2 Binding；`085 / seed 045` 已登记。
+- [x] ERP 实际付款继续推进：新增付款 / 分摊事实、申请型整单执行、线下直付、应付结清与并发锁；`086_erp_payment.sql / seed 046` 已登记，应付自动生成点仍未写死。
+- [x] 补 OA 用印与 ERP 付款申请默认 Workflow V2 路由种子 `seed/048`；仅无路由时创建，不覆盖管理员配置。
+- [x] ExtJS 已开发 ERP 销售 / 发货 / 调拨 / 库存余额 / 流水菜单按 Agent 定稿清单写入 `seed/047`，高风险过账动作绑定对应菜单。
+- [x] School 并发 Agent 已完成奖学金 / 资助 `084 / seed 044`；本批继续新增培养方案版本与毕业资格快照审查，登记 `087_school_graduation.sql / seed 049`。
+- [x] OA 行政资源继续推进：办公用品主数据、补库存、领用申请、Workflow V2 审批、实际发放与流水闭环已落地；登记 `088_oa_supply.sql / seed 050 / seed 051`。
+- [x] 修复 OA V2 驳回生命周期：请假 / 出差 / 报销和用印的 `Reject` 不再被 `OnCompletedAsync` 误写成批准。
 
-不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付生成点、实际付款、制造、电子签章、毕业等仍按后续批次推进，不能标全部完成。本批未执行 Build / DbInit / seed。
+不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付自动生成点、制造、电子签章、正式毕业确认、车辆 / 证照 / 资产等行政资源仍按后续批次推进，不能标全部完成。本批未执行 Build / DbInit / seed。

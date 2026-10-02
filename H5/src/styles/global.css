@@ -698,8 +698,8 @@ a {
 :root:root {
   color-scheme: light;
 
-  --h5-magnet-bg: #fde7f0;
-  --h5-magnet-fg: #d4537e;
+  --h5-magnet-bg: var(--h5-primary-soft);
+  --h5-magnet-fg: var(--h5-primary);
 
   --magnet-pink-bg: #fde7f0;   --magnet-pink-fg: #d4537e;
   --magnet-blue-bg: #e6eefc;   --magnet-blue-fg: #2563eb;
@@ -737,8 +737,8 @@ a {
   --h5-shadow-float: 0 6px 18px rgb(0 0 0 / 45%);
   --h5-shadow-sheet: 0 2px 14px rgb(0 0 0 / 35%);
 
-  /* 深色下默认色块改为实粉底 + 白图标 */
-  --h5-magnet-bg: #fb7299;
+  /* 深色下默认色块改为实色强调底 + 白图标 */
+  --h5-magnet-bg: var(--h5-primary);
   --h5-magnet-fg: #ffffff;
 
   --magnet-pink-bg: #fb7299;   --magnet-pink-fg: #ffffff;
@@ -827,3 +827,130 @@ a {
 .hero--brand {
   background: var(--h5-primary);
 }
+
+/* ===== 主题色（accent）切换：默认粉，其余按 data-accent 覆盖强弱两档 ===== */
+:root:root[data-accent='pink'] {
+  --h5-primary: #fb7299;
+  --h5-primary-soft: #fde7f0;
+}
+
+:root:root[data-accent='blue'] {
+  --h5-primary: #2563eb;
+  --h5-primary-soft: #e6eefc;
+}
+
+:root:root[data-accent='green'] {
+  --h5-primary: #16a34a;
+  --h5-primary-soft: #e4f6ea;
+}
+
+:root:root[data-accent='purple'] {
+  --h5-primary: #7c3aed;
+  --h5-primary-soft: #efeafd;
+}
+
+:root:root[data-accent='amber'] {
+  --h5-primary: #d97706;
+  --h5-primary-soft: #fdf1dc;
+}
+
+:root:root[data-accent='teal'] {
+  --h5-primary: #0d9488;
+  --h5-primary-soft: #ddf5f2;
+}
+
+/* 深色下强调色整体提亮一档，软色换成暗调，避免在深底上发灰 */
+:root:root[data-theme='dark'][data-accent='pink'] {
+  --h5-primary: #fb7299;
+  --h5-primary-soft: #3a2530;
+}
+
+:root:root[data-theme='dark'][data-accent='blue'] {
+  --h5-primary: #3b82f6;
+  --h5-primary-soft: #1c2b4a;
+}
+
+:root:root[data-theme='dark'][data-accent='green'] {
+  --h5-primary: #22c55e;
+  --h5-primary-soft: #14311f;
+}
+
+:root:root[data-theme='dark'][data-accent='purple'] {
+  --h5-primary: #8b5cf6;
+  --h5-primary-soft: #2a2140;
+}
+
+:root:root[data-theme='dark'][data-accent='amber'] {
+  --h5-primary: #f59e0b;
+  --h5-primary-soft: #3a2f1a;
+}
+
+:root:root[data-theme='dark'][data-accent='teal'] {
+  --h5-primary: #14b8a6;
+  --h5-primary-soft: #12302e;
+}
+
+/* ===== 渐变封面：项目无图片素材，按参考图的照片位用多层纯 CSS 渐变承载 ===== */
+
+/* 暮色城市：登录页封面 */
+.cover-grad--dusk {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 48%), rgb(0 0 0 / 6%) 58%, transparent 80%),
+    radial-gradient(115% 88% at 84% 6%, rgb(255 176 92 / 52%), transparent 58%),
+    radial-gradient(125% 105% at 10% 94%, rgb(96 60 150 / 60%), transparent 62%),
+    linear-gradient(158deg, #241a33 0%, #3a2448 42%, #6b3a4e 72%, #b4653c 100%);
+}
+
+/* 山海晨光：首页 banner */
+.cover-grad--banner {
+  background:
+    linear-gradient(to right, rgb(0 0 0 / 46%), rgb(0 0 0 / 8%) 62%, transparent 88%),
+    radial-gradient(120% 120% at 80% 10%, rgb(126 206 255 / 44%), transparent 60%),
+    radial-gradient(120% 120% at 6% 98%, rgb(22 74 104 / 62%), transparent 64%),
+    linear-gradient(150deg, #16303f 0%, #1f4a5c 46%, #2f6d7a 74%, #4a8f86 100%);
+}
+
+/* 落日余晖：个人页封面 */
+.cover-grad--sunset {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 46%), rgb(0 0 0 / 4%) 54%, transparent 78%),
+    radial-gradient(118% 92% at 82% 8%, rgb(255 150 88 / 52%), transparent 58%),
+    radial-gradient(130% 108% at 12% 96%, rgb(104 54 132 / 64%), transparent 64%),
+    linear-gradient(158deg, #211733 0%, #3d2148 44%, #7b3d4c 74%, #c26a3e 100%);
+}
+
+/* ===== 彩色应用图标宫格：首页两排入口，实色圆角块 + 白图标（跨主题一致） ===== */
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--h5-gap-lg) var(--h5-gap-sm);
+  padding: var(--h5-gap-lg) var(--h5-gap-sm);
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
+}
+
+.app-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.app-icon i.iconfont {
+  font-size: inherit;
+  line-height: 1;
+}
+
+.app-icon--green { background: #22c55e; }
+.app-icon--red { background: #f2415a; }
+.app-icon--blue { background: #3b82f6; }
+.app-icon--orange { background: #f59e0b; }
+.app-icon--pink { background: #fb7299; }
+.app-icon--purple { background: #8b5cf6; }
+.app-icon--teal { background: #14b8a6; }
+.app-icon--cyan { background: #0ea5e9; }

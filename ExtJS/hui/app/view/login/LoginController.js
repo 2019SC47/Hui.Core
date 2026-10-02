@@ -8,6 +8,31 @@ Ext.define('Hui.view.login.LoginController', {
         'Hui.util.Session'
     ],
 
+    onLoginResize: function (view, width, height) {
+        var card = this.lookupReference('loginCard'),
+            padding = width < 560 ? '24px' : '48px 52px';
+        card.el.setStyle('padding', padding);
+        card.setWidth(Math.min(600, width - 32));
+        card.setHeight(Math.min(500, Math.max(440, height - 32)));
+        card.updateLayout();
+    },
+
+    onCredentialKey: function (field, event) {
+        var button = this.lookupReference('loginButton');
+        if (event.getKey() === event.ENTER && !button.isDisabled()) {
+            this.onPrepare(button);
+        }
+    },
+
+    onTogglePassword: function (button) {
+        var field = this.lookupReference('loginForm').getForm().findField('password'),
+            visible = field.inputEl.dom.type === 'password';
+        field.inputEl.dom.type = visible ? 'text' : 'password';
+        button.setIconCls(visible ? 'x-fa fa-eye' : 'x-fa fa-eye-slash');
+        button.setTooltip(visible ? '隐藏密码' : '显示密码');
+        button.el.dom.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
+    },
+
     // 第一步：校验账号密码，换取 5 分钟有效的 loginTicket 与可选组织列表
     onPrepare: function (button) {
         var me = this,

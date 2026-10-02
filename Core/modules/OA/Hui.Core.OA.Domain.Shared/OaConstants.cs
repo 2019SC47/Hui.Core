@@ -52,6 +52,7 @@ public static class OaWorkflowBizTypes
     public const string Trip = "oa.trip";
     public const string Expense = "oa.expense";
     public const string Seal = "oa.seal";
+    public const string Supply = "oa.supply";
 }
 
 public static class OaStorageBizTypes

@@ -417,31 +417,6 @@ Ext.define('Hui.view.erp.stock.GoodsReceipt', {
 
         // 新增收货：选 OPEN 采购订单→载入其行→逐行填到货/合格/拒收（合格+拒收须等于到货）
         function openEditor() {
-            var poCombo = Ext.create('Ext.form.field.ComboBox', {
-                    editable: false,
-                    queryMode: 'local',
-                    displayField: 'text',
-                    valueField: 'value',
-                    store: {fields: ['value', 'text'], data: deliverablePos},
-                    emptyText: '请选择采购订单',
-                    listeners: {
-                        select: function (combo, selected) {
-                            loadPoLines(selected[0].get('value'));
-                        }
-                    }
-                }),
-                warehouseCombo = Ext.create('Ext.form.field.ComboBox', {
-                    editable: false,
-                    queryMode: 'local',
-                    displayField: 'text',
-                    valueField: 'value',
-                    store: {fields: ['value', 'text'],
-                        data: Ext.Array.filter(warehouseCandidates, function (item) {
-                            return item.value !== '';
-                        })},
-                    emptyText: '请选择收货仓库'
-                });
-
             var formPanel = Ext.create('Ext.form.Panel', {
                 bodyPadding: 12,
                 defaults: {msgTarget: 'under'},
@@ -460,7 +435,12 @@ Ext.define('Hui.view.erp.stock.GoodsReceipt', {
                         valueField: 'value',
                         allowBlank: false,
                         blankText: '请选择采购订单',
-                        store: poCombo.getStore()
+                        store: {fields: ['value', 'text'], data: deliverablePos},
+                        listeners: {
+                            select: function (combo, selected) {
+                                loadPoLines(selected[0].get('value'));
+                            }
+                        }
                     }, {
                         xtype: 'combobox',
                         columnWidth: 0.35,
@@ -472,7 +452,10 @@ Ext.define('Hui.view.erp.stock.GoodsReceipt', {
                         valueField: 'value',
                         allowBlank: false,
                         blankText: '请选择收货仓库',
-                        store: warehouseCombo.getStore()
+                        store: {fields: ['value', 'text'],
+                            data: Ext.Array.filter(warehouseCandidates, function (item) {
+                                return item.value !== '';
+                            })}
                     }, {
                         xtype: 'datefield',
                         columnWidth: 0.25,

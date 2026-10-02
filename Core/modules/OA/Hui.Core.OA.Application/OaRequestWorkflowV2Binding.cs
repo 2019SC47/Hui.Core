@@ -159,7 +159,9 @@ public sealed class OaRequestWorkflowV2Binding(ISqlSugarClient db) :
     }
 
     public Task OnCompletedAsync(WorkflowBusinessLifecycleContext context) =>
-        UpdateLifecycleAsync(context, OaRequestStatuses.Approved, setApprovedAt: true, setCanceledAt: false);
+        context.Action == WorkflowActions.Reject
+            ? UpdateLifecycleAsync(context, OaRequestStatuses.Rejected, setApprovedAt: false, setCanceledAt: false)
+            : UpdateLifecycleAsync(context, OaRequestStatuses.Approved, setApprovedAt: true, setCanceledAt: false);
 
     public Task OnCancelledAsync(WorkflowBusinessLifecycleContext context) =>
         UpdateLifecycleAsync(context, OaRequestStatuses.Canceled, setApprovedAt: false, setCanceledAt: true);

@@ -175,7 +175,9 @@ var upgradeScripts = new[]
     "083_oa_seal.sql",
     "084_school_aid.sql",
     "085_erp_finance_payment_request.sql",
-    "086_erp_payment.sql"
+    "086_erp_payment.sql",
+    "087_school_graduation.sql",
+    "088_oa_supply.sql"
 };
 
 var historyTableExists = false;

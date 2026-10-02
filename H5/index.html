@@ -13,14 +13,19 @@
       (function () {
         var DARK = '(prefers-color-scheme: dark)';
         var dark = true;
+        var accent = 'pink';
         try {
           var saved = localStorage.getItem('aster:h5-theme');
           if (saved === 'light') dark = false;
           else if (saved === 'system') dark = window.matchMedia(DARK).matches;
+          if (localStorage.getItem('aster:h5-accent')) {
+            accent = localStorage.getItem('aster:h5-accent');
+          }
         } catch (error) {
           dark = window.matchMedia(DARK).matches;
         }
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-accent', accent);
       })();
     </script>
   </head>

@@ -11,6 +11,7 @@ const auth = useAuthStore();
 
 const form = reactive({ account: '', password: '' });
 const submitting = ref(false);
+const showPwd = ref(false);
 
 async function onSubmit() {
   if (!form.account.trim()) {
@@ -41,45 +42,45 @@ function toRegister() {
 
 <template>
   <div class="login-page">
-    <header class="hero hero--brand login-cover">
-      <div class="hero__body login-cover__body">
-        <h1 class="login-title">PEMS</h1>
-        <p class="login-sub">登录后开始使用社区</p>
+    <header class="login-cover cover-grad--dusk">
+      <div class="login-cover__body">
+        <p class="login-brand">PEMS</p>
+        <h1 class="login-slogan">在这里<br />收集你的世界</h1>
       </div>
     </header>
 
-    <main class="sheet login-sheet">
+    <main class="login-sheet">
       <van-form @submit="onSubmit">
-        <div class="field">
-          <label class="field__label" for="login-account">账号</label>
-          <div class="field-box">
-            <van-icon name="contact" class="field-box__icon" />
-            <van-field
-              id="login-account"
-              v-model="form.account"
-              class="field-box__input"
-              name="account"
-              placeholder="账号或登录名"
-              autocomplete="username"
-              clearable
-            />
-          </div>
+        <div class="login-box">
+          <van-field
+            v-model="form.account"
+            class="login-field"
+            name="account"
+            placeholder="请输入账号或邮箱"
+            autocomplete="username"
+            clearable
+            left-icon="contact"
+          />
+          <div class="login-box__line" />
+          <van-field
+            v-model="form.password"
+            class="login-field"
+            name="password"
+            :type="showPwd ? 'text' : 'password'"
+            placeholder="请输入密码"
+            autocomplete="current-password"
+            left-icon="lock"
+          >
+            <template #right-icon>
+              <van-icon
+                class="login-eye"
+                :name="showPwd ? 'eye-o' : 'closed-eye'"
+                @click="showPwd = !showPwd"
+              />
+            </template>
+          </van-field>
         </div>
-        <div class="field">
-          <label class="field__label" for="login-password">密码</label>
-          <div class="field-box">
-            <van-icon name="lock" class="field-box__icon" />
-            <van-field
-              id="login-password"
-              v-model="form.password"
-              class="field-box__input"
-              type="password"
-              name="password"
-              placeholder="请输入密码"
-              autocomplete="current-password"
-            />
-          </div>
-        </div>
+
         <div class="login-actions">
           <van-button
             block
@@ -90,7 +91,7 @@ function toRegister() {
           >
             登录
           </van-button>
-          <button type="button" class="login-switch" @click="toRegister">没有账号？注册</button>
+          <button type="button" class="login-switch" @click="toRegister">没有账号？立即注册</button>
         </div>
       </van-form>
     </main>
@@ -99,87 +100,91 @@ function toRegister() {
 
 <style scoped>
 .login-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
-  padding-bottom: calc(var(--h5-gap-xl) + env(safe-area-inset-bottom));
   background: var(--h5-bg);
 }
 
-/* 大封面占屏约四成，文案贴底，表单卡片上提压住封面下沿 */
+/* 渐变封面占屏约 46%，文案贴底；表单面板上提压住封面下沿 */
 .login-cover {
   display: flex;
   align-items: flex-end;
-  min-height: 38vh;
-  padding: max(56px, 10vh) var(--h5-gap-lg) 60px;
+  min-height: 46vh;
+  padding: calc(env(safe-area-inset-top) + 24px) var(--h5-gap-lg) 64px;
 }
 
-.login-title {
-  margin: 0;
-  font-size: 32px;
+.login-cover__body {
+  width: 100%;
+}
+
+.login-brand {
+  margin: 0 0 var(--h5-gap-md);
+  color: rgb(255 255 255 / 78%);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 1px;
-  line-height: 42px;
+  letter-spacing: 4px;
 }
 
-.login-sub {
-  margin: var(--h5-gap-sm) 0 0;
-  color: rgb(255 255 255 / 82%);
-  font-size: 14px;
-  line-height: 22px;
+.login-slogan {
+  margin: 0;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  line-height: 42px;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 32%);
 }
 
 .login-sheet {
-  margin-top: -34px;
-  padding: var(--h5-gap-lg);
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  margin-top: -28px;
+  padding: 28px var(--h5-gap-lg) calc(var(--h5-gap-xl) + env(safe-area-inset-bottom));
+  background: var(--h5-card);
+  border-radius: 24px 24px 0 0;
 }
 
-.field {
-  margin-bottom: var(--h5-gap-md);
-}
-
-/* 常驻标签：placeholder 只作示例，输入后仍能认出字段含义 */
-.field__label {
-  display: block;
-  margin-bottom: var(--h5-gap-xs);
-  color: var(--h5-text-secondary);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.field-box {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-sm);
+/* 两个输入框共用一个圆角浅底容器，中间一条细分割线 */
+.login-box {
+  overflow: hidden;
   padding: 0 var(--h5-gap-md);
   background: var(--h5-fill);
-  border-radius: var(--h5-radius-btn);
+  border-radius: var(--h5-radius-card);
 }
 
-/* 内描边聚焦，不改变盒尺寸 */
-.field-box:focus-within {
-  box-shadow: inset 0 0 0 1px var(--h5-primary);
+.login-field {
+  --van-cell-vertical-padding: 15px;
+  --van-cell-horizontal-padding: 0;
+  --van-cell-background: transparent;
 }
 
-.field-box__icon {
-  flex: none;
+.login-field :deep(.van-field__left-icon) {
+  margin-right: var(--h5-gap-sm);
   color: var(--h5-text-tertiary);
   font-size: 18px;
 }
 
-.field-box__input {
-  --van-cell-vertical-padding: 14px;
-  --van-cell-horizontal-padding: 0;
-  --van-cell-background: transparent;
-
-  flex: 1;
-  min-width: 0;
+.login-field :deep(.van-field__control) {
+  font-size: 15px;
 }
 
-.field-box__input::after {
+.login-field::after {
   display: none;
 }
 
-.field-box__input :deep(.van-field__control) {
-  font-size: 15px;
+.login-box__line {
+  height: 1px;
+  margin-left: 26px;
+  background: var(--h5-border);
+}
+
+.login-eye {
+  flex: none;
+  padding-left: var(--h5-gap-sm);
+  color: var(--h5-text-tertiary);
+  font-size: 18px;
 }
 
 .login-actions {
@@ -190,7 +195,7 @@ function toRegister() {
   display: block;
   width: 100%;
   min-height: 44px;
-  margin-top: var(--h5-gap-xs);
+  margin-top: var(--h5-gap-sm);
   border: 0;
   background: transparent;
   color: var(--h5-primary);

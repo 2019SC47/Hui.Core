@@ -7,6 +7,7 @@ namespace Hui.Core.System.Controllers;
 
 [ApiController]
 [Route("api/v1/internal/auth")]
+[IgnoreAntiforgeryToken]
 public class InternalAuthController(InternalAuthService service, LoginLogService loginLogService) : BaseApiController
 {
     [AllowAnonymous]
@@ -23,7 +24,9 @@ public class InternalAuthController(InternalAuthService service, LoginLogService
             Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
             UserAgent = Request.Headers.UserAgent.ToString()
         });
-        return result == null ? Unauthorized() : Success(result);
+        return result == null
+            ? Unauthorized(ApiResponse<InternalPrepareLoginResult>.Fail("账号或密码错误，或账号不可用。", ApiResponseCodes.Unauthorized))
+            : Success(result);
     }
 
     [AllowAnonymous]
@@ -31,6 +34,8 @@ public class InternalAuthController(InternalAuthService service, LoginLogService
     public async Task<ActionResult<ApiResponse<TokenDto>>> LoginAsync(InternalLoginInput input)
     {
         var result = await service.LoginAsync(input);
-        return result == null ? Unauthorized() : Success(result);
+        return result == null
+            ? Unauthorized(ApiResponse<TokenDto>.Fail("登录票据无效或已过期，请重新输入账号密码。", ApiResponseCodes.Unauthorized))
+            : Success(result);
     }
 }

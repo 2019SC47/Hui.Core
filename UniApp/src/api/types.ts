@@ -66,6 +66,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 会话代数变更后到达的过期响应。用独立子类而不是给 ApiError 加 stale 标记：
+ * 它只由请求层产生、只用于丢弃，独立类型能让 toastError 一处判断，
+ * 也避免所有构造 ApiError 的地方都要考虑这个字段。
+ */
+export class StaleApiError extends ApiError {
+  constructor(readonly staleGeneration: number) {
+    // 少数页面会直接把 message 当错误文案显示，这里写成用户能看懂的话而不是内部术语。
+    super(0, '请求已失效，请重新加载');
+    this.name = 'StaleApiError';
+  }
+}
+
 /** 对应 Core 的 TokenDto；refreshToken 每次刷新后会轮换，旧值立即失效。 */
 export interface AuthTokens {
   /** 当前用户 Id，由服务端返回，客户端不再解析 JWT 声明。 */

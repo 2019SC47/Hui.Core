@@ -1,4 +1,5 @@
 import http from '@/api/http';
+import { buildMessageQuery, type ChatMessageFilter } from '@/utils/chatQuote';
 
 import type { PageResult } from '@/types/api';
 import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto, ChatSessionSettings } from '@/types/chat';
@@ -25,6 +26,16 @@ export async function joinRoom(sessionId: string): Promise<void> {
   await http.post<void, void>(`/v1/chat/rooms/${sessionId}/join`);
 }
 
+/**
+ * 创建公开聊天室：POST /v1/chat/rooms，返回新建会话的 guid（ChatController.CreateRoomAsync）。
+ * 创建者由服务端自动成为成员（CreateMultiUserSession 追加 userId），前端拿 id 直接进详情，不需要再 join。
+ * 入参只带用户实际填写的字段（见 utils/chatRoom.buildCreateRoomInput）；校验在服务端，
+ * 群名为空、超 100 字符、头像超 500 字符都以 UserFriendlyException 原文由拦截器透出。
+ */
+export async function createRoom(input: CreateRoomPayload): Promise<string> {
+  return await http.post<string, string>('/v1/chat/rooms', input);
+}
+
 export async function getMembers(sessionId: string): Promise<ChatMemberDto[]> {
   return await http.get<ChatMemberDto[], ChatMemberDto[]>(`/v1/chat/sessions/${sessionId}/members`);
 }
@@ -43,21 +54,31 @@ export async function hideSession(sessionId: string): Promise<void> {
   await http.delete<void, void>(`/v1/chat/sessions/${sessionId}`);
 }
 
+/**
+ * 历史分页固定 CreatedAt desc；筛选条件全空时整个省略（与 ChatMessageQuery 的可空字段一致）。
+ * 没有关键字搜索参数，Core 未提供就不在前端假装有。
+ */
 export async function getMessages(
   sessionId: string,
   pageIndex: number,
   pageSize: number,
+  filter?: ChatMessageFilter,
 ): Promise<PageResult<ChatMessageDto>> {
   return await http.get<PageResult<ChatMessageDto>, PageResult<ChatMessageDto>>(
     `/v1/chat/sessions/${sessionId}/messages`,
-    { params: { pageIndex, pageSize } },
+    { params: buildMessageQuery({ pageIndex, pageSize, ...filter }) },
   );
 }
 
-export async function sendText(sessionId: string, content: string): Promise<ChatMessageDto> {
+export async function sendText(
+  sessionId: string,
+  content: string,
+  replyMessageId?: string,
+): Promise<ChatMessageDto> {
   return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages`, {
     messageType: 'text',
     content,
+    replyMessageId,
   });
 }
 
@@ -66,11 +87,13 @@ export async function sendMedia(
   messageType: 'image' | 'file',
   content: string,
   fileUrl: string,
+  replyMessageId?: string,
 ): Promise<ChatMessageDto> {
   return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages`, {
     messageType,
     content,
     fileUrl,
+    replyMessageId,
   });
 }
 
@@ -84,12 +107,14 @@ export async function sendVoice(
   content: string,
   fileUrl: string,
   durationSeconds: number,
+  replyMessageId?: string,
 ): Promise<ChatMessageDto> {
   return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages`, {
     messageType: 'voice',
     content,
     fileUrl,
     durationSeconds,
+    replyMessageId,
   });
 }
 

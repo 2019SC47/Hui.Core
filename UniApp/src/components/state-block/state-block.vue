@@ -8,7 +8,7 @@
     <view v-else-if="state === 'error'" class="state-block__hint">
       <text class="state-block__title state-block__title--error">{{ errorText }}</text>
       <text class="state-block__text">网络或权限异常，可以重试一次</text>
-      <view class="state-block__action" hover-class="hui-press" @tap="emit('retry')">重新加载</view>
+      <view class="state-block__action" hover-class="hui-press" @tap="emit('retry')">{{ retryText }}</view>
     </view>
 
     <view v-else-if="state === 'empty'" class="state-block__hint">
@@ -31,6 +31,8 @@ withDefaults(
     /** 空态的补充说明，例如「点击右下角发布第一条」；没有就只显示主句。 */
     emptyHint?: string;
     errorText?: string;
+    /** 重试按钮文案：默认「重新加载」，结算页这类只重算的场景写「重新试算」。 */
+    retryText?: string;
   }>(),
   {
     state: 'ready',
@@ -38,6 +40,7 @@ withDefaults(
     emptyText: '暂无数据',
     emptyHint: '',
     errorText: '加载失败',
+    retryText: '重新加载',
   }
 );
 

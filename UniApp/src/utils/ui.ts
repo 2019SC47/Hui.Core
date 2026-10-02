@@ -1,4 +1,4 @@
-import { ApiError } from '@/api/types';
+import { ApiError, StaleApiError } from '@/api/types';
 
 export function showLoading(title = '加载中...'): void {
   uni.showLoading({ title, mask: true });
@@ -14,6 +14,11 @@ export function showToast(title: string, icon: 'none' | 'success' | 'error' = 'n
 
 /** 后端返回的 traceId 用于让服务端按日志定位，客户端只落控制台。 */
 export function toastError(error: unknown, fallback = '操作失败，请稍后重试'): void {
+  // 会话已切换时丢弃的过期响应：用户早就退出或换号了，再弹上一条请求的失败文案只会造成误导。
+  if (error instanceof StaleApiError) {
+    return;
+  }
+
   if (error instanceof ApiError) {
     if (error.traceId) {
       console.warn(`[API ${error.status}] traceId=${error.traceId}`, error.message);

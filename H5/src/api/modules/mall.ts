@@ -11,13 +11,17 @@ import type {
   MallAddressDto,
   MallCartItemDto,
   MallCategoryDto,
+  MallCountryDto,
   MallIpDto,
+  MallRegionDto,
   MallOrderDetailDto,
   MallOrderDto,
+  MallOrderPreviewDto,
   MallOrderQueryInput,
   MallProductDetailDto,
   MallProductDto,
   MallProductQueryInput,
+  PreviewMallOrderInput,
   SaveMallAddressInput,
 } from '@/types/shop';
 
@@ -29,6 +33,21 @@ export async function getCategories(): Promise<MallCategoryDto[]> {
 
 export async function getIps(): Promise<MallIpDto[]> {
   return await http.get<MallIpDto[], MallIpDto[]>('/v1/mall/ips');
+}
+
+/** 国家字典（公开）；服务端只回 Enabled，按 Sort→Name 排序 */
+export async function getCountries(): Promise<MallCountryDto[]> {
+  return await http.get<MallCountryDto[], MallCountryDto[]>('/v1/mall/countries');
+}
+
+/**
+ * 行政区划字典（公开）；不传 parentId 服务端按 ParentId==null 返回省级。
+ * countryId / parentId 为空即省略该查询参数，服务端只回 Enabled、按 Sort→Name。
+ */
+export async function getRegions(countryId?: string, parentId?: string): Promise<MallRegionDto[]> {
+  return await http.get<MallRegionDto[], MallRegionDto[]>('/v1/mall/regions', {
+    params: { countryId, parentId },
+  });
 }
 
 /** 只出在售；可选筛选参数不传即省略 */
@@ -86,6 +105,19 @@ export async function saveAddress(input: SaveMallAddressInput): Promise<string> 
 
 export async function deleteAddress(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/mall/addresses/${id}`);
+}
+
+/**
+ * POST /v1/mall/orders/preview；确认订单页金额、库存余量与预售尾款窗口的唯一来源。
+ * 入参与下单 Items 同形状（只有 skuId/quantity，不带地址与备注），重复 skuId 由 Core 合并累加。
+ * Core 的 Items 是 [MinLength(1)]，空集合不发这个请求。
+ */
+export async function previewOrder(items: AddMallCartInput[]): Promise<MallOrderPreviewDto> {
+  if (items.length === 0) {
+    return Promise.reject(new Error('没有可试算的商品。'));
+  }
+  const input: PreviewMallOrderInput = { items };
+  return await http.post<MallOrderPreviewDto, MallOrderPreviewDto>('/v1/mall/orders/preview', input);
 }
 
 /** 返回裸 guid（订单 id）；成功后订单快照以详情为准 */

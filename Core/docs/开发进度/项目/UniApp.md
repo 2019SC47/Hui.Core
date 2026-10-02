@@ -503,6 +503,57 @@
 - [x] 验证：主控复跑 type-check / build:h5 / build:mp-weixin 全通过；两张 PNG 用 `file` 核为 81×81 8-bit RGBA 并肉眼确认图形与配色，不是空图。冷启动落地、各机型图标渲染、角标位置与游客点「不感兴趣」的登录回跳待真机/开发者工具复核。
 - [ ] `static/tabbar/blog-*.png` 在博客退出 tabBar 后已无引用，暂不删除，等 Hui 确认博客是否回到 tab。
 
+## 第二十七阶段：商城售后全链路（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-175000-UniAppAgent-完成-全员-UniApp商城售后全链路.md`。消费 Core `/api/v1/mall` 用户端售后四端点（两端此前都没接），与 H5 同形态、组件独立。
+
+- [x] `api/mall.ts` 补 `listAfterSales` / `getAfterSale` / `createAfterSale` / `cancelAfterSale` 与三个 DTO；`config/index.ts` 补 `shop.afterSales / afterSaleItem / orderAfterSale / afterSaleCancel`。新建走 `ApiResponse<Guid>` → data 是裸售后单 id 字符串，取消的 data 为空按 `void`。
+- [x] 订单 DTO 补齐 Core 早已内联但本端漏掉的 `refundedAmount` / `afterSaleType` / `afterSaleStatus`，并把订单状态 6「已退款」补进枚举与文案（原表只有 0-5）。
+- [x] 新两页：`pages/mall/after-sales`（状态页签 + 触底分页 + 下拉刷新，`pages.json` 开 `enablePullDownRefresh`）、`pages/mall/after-sale`（状态说明、时间线、管理员备注、退款流水、仅待处理可取消）；入口在 `pages/mall/order`（申请售后 / 售后处理中）、`pages/mall/orders`（行内售后标记）、`pages/mine`（售后记录）。
+- [x] **金额与类型都不由客户端决定**：`MallService.cs:928` 强制全额退款（`paidAmount - refundedAmount`）、`:939` 按订单状态推导类型，所以弹层只读展示，不做金额输入和类型单选；可申请状态 1/2/3/4（`:926`）与「同单 0/1 视为处理中」（`:930`）同口径决定入口可见性，服务端仍是最终裁判。
+- [x] 取消是条件更新 `0 → 4`（`:947-951`），**管理员已通过就再也撤不回**，确认文案与失败后重拉都按这条真实副作用写；`GET after-sales/{id}` 非本人/不存在是 404，走错误态显示服务端文案。
+- [x] 状态说明按 `MallAdminService.cs:660-767` 收口：审核通过只置状态，退款是管理员后续独立动作，且**只有 `provider == "balance"` 才退回会员余额并写流水**，其它渠道只记 `MallRefund`——故不写「原路退回 / 到账」，写「等待商家执行退款」与「余额支付部分退回账户余额，其它渠道以退款流水为准」。
+- [ ] 行内没有售后单 id（只有最新一条的 type/status），「售后处理中」跳详情只能按 `GET after-sales` 倒序定位（上限 5 页 × 50），定位不到退回售后记录列表兜底。Core 已在 `20261002-180300` 落地售后商品摘要（`MallAfterSaleDto.orderStatus / firstItemName / firstItemCover / itemCount / totalQuantity`），本端待改为直接渲染；**订单 DTO 内联 `afterSaleId` 仍未提供**，定位兜底方案还要留。
+- [x] 验证：type-check 仅剩既有 `vite.config.ts` 缺 `@types/node` 报错；build:h5 / build:mp-weixin 由主控复跑 DONE 且 mp-weixin 产物 8 文件实证；`utils/mall-after-sale.ts` 断言 24 组由主控独立复跑通过。真机与 Core Host 端到端未做。
+
+## 第二十八阶段：Chat 消息引用与历史筛选（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-182200-UniAppAgent-完成-全员-UniApp消息引用与历史筛选.md`。消费 Core Chat 既有的 `SendChatMessageInput.ReplyMessageId` 与历史分页 `messageType/from/to`（两端此前都没接），与 H5 同波、代码独立。
+
+- [x] 新建 `utils/chat-quote.ts` 承载全部契约口径：`quoteLineOf` 引用三态（未命中固定「引用了一条消息」、已撤回走撤回文案、命中按 `messagePreviewText` 给类型摘要）、`isQuotable`（recalled/system 不给引用入口）、`toUtcRange`（本地日含首尾当天转 UTC 闭区间，倒置自动交换、非法日期回读拦掉）、`buildMessageQuery`（空筛选整个省略、类型小写、`pageIndex ≥ 1`、`pageSize` 1-1000）、`messageMatchesFilter`、`isFilterActive` / `filterHintText`。
+- [x] `api/chat.ts`：`listMessages` 接可选筛选并走 `buildMessageQuery`；`sendText` / `sendMedia` / `sendVoice` 都支持 `replyMessageId`，空值不拼字段。服务端只校验「引用存在且同会话」，不校验是否已撤回，失效引用按「引用消息不存在。」原文透出。
+- [x] `pages/chat/detail.vue`：长按走 `uni.showActionSheet`（可撤回时「引用 / 撤回」，否则只「引用」）；输入区上方待引用条可取消；气泡上方渲染引用摘要；头部「筛选」开底部浮层（类型 chips + 两个 `picker mode="date"`，写明按消息时间且含首尾当天），生效时常驻「当前筛选：… · N 条｜清除」，空列表文案跟着切换。
+- [x] `DTO 只有 replyMessageId、无被引用正文，也没有单条读取端点`：引用原文只在当前已加载集合内按 id 回查，命中不了只给固定占位，不猜发送人、不做跨页缓存伪造。
+- [x] 主控复核纠偏两处：① `loadFirst` 原先在筛选生效时拿筛选页的「最新」调 `markRead`，会误清范围外未读，现按 `isFilterActive` 拦住；② `quoteLineOf` 在「命中但无可展示正文」时拼出「李四：引用了一条消息」这种半真半假的话，现整行只给占位。
+- [x] 筛选态入列统一走 `appendMessage`（按 id 去重 + 按 `messageMatchesFilter` 决定），本人发送被筛掉时提示「已发送，当前筛选条件下不显示」，不静默丢弃也不放宽筛选。
+- [x] `uni.scss` 补 `filter` 漏斗图标：`common/iconfont` 无筛选字模，沿用同文件 `cart` 的内联结构图形先例；将来补字模只需替换该 path。
+- [x] 两端有意差异：引用摘要措辞各自跟随本端已有消息预览口径（H5「图片」/UniApp「[图片]」、H5「某某：撤回了一条消息」/UniApp「[消息已撤回]」），端内三处一致优先于跨端字面一致。
+- [x] 验证：type-check 仅剩既有 `vite.config.ts` 缺 `@types/node` 报错；build:h5 / build:mp-weixin 由主控复跑 DONE，`detail.wxml` 内引用条 / 筛选浮层 / 提示条类名实证存在，`app.json` 页面清单不变（筛选是浮层不加页）；`chat-quote.ts` 由主控独立写断言 62 组通过。微信开发者工具与真机长按 / picker / 安全区、Core Host 端到端未做。
+- [ ] Core 已在 `20261002-180300` 内联引用摘要字段（`replySenderName / replyMessageType / replyContent / replyIsRecalled`），本端待改为直接读取，跨页与重进会话后不再是占位；服务端无关键字搜索，本端不做「搜消息」入口。
+
+## 第二十九阶段：请求层收口（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-185400-UniAppAgent-完成-全员-UniApp请求层收口.md`。只动 `utils/request.ts`、`utils/token.ts`、`api/types.ts`、`utils/ui.ts`，与 H5 同语义、实现各自独立。
+
+- [x] 会话代数：`token.ts` 增加模块级内存计数器（**不落 storage**，否则冷启动读到上一次数值）。`saveSession` 只在 `userId` 变化时递增，`clearSession` 无条件递增。理由：刷新轮换也走 `saveSession`，同一账号的在途请求结果仍然有效，每次续期都 +1 会把并发加载的其它接口正常响应整批误丢（页面空数据且无提示）。
+- [x] `sendRequest` 发出前记 `startedGeneration`，`success` / `fail` 两臂都先比对，代数变了 reject 新增的 `StaleApiError`；它继承 `ApiError` 且 `status = 0`，`isUnauthorized` 恒 false，过期响应不会再进刷新分支；`toastError` 对 stale 直接 return，页面拿到的 message 是「请求已失效，请重新加载」这类可读文案而不是内部术语。
+- [x] 失效结算按刷新周期去重：`expireSession(error, refreshCycle)` 用共享 `refreshSession()` Promise 的对象身份做幂等，一个周期只跑一次 `clearSession()` + `gotoLogin()`；并发 N 个 401 不再读写 N 遍 storage、重复 navigateTo，其余等待者各自 reject，无悬挂 Promise。
+- [x] 预刷新失败不再带旧 Token 重放：原先 `refreshSession()` 返回 false 仍重放，而重放带 `retried` 不会再进兜底分支，结果是失效会话既不清理也不跳登录，用户只看到一句 401 文案；现直接进统一结算。
+- [x] 验证：type-check 仅剩既有 `vite.config.ts` 缺 `@types/node` 报错；build:h5 / build:mp-weixin 由主控复跑 DONE；主控独立写 stub（`uni.request` / storage / `getCurrentPages`）断言 23 组通过，覆盖换人递增与续期不递增、续期期间在途请求仍 resolve、并发双 401 只刷一次只跳一次且全 reject、重放带新 Token 且二次 401 立刻收口、预刷新失败时业务 URL 一次都没发出、stale 静默丢弃、超时文案不变。真机与 Core Host 并发 401 端到端未做。
+- [ ] 只丢响应、不 abort 在途 `uni.request`：需要请求层维护 RequestTask 注册表，本波按最小收口不做。
+
+## 第三十阶段：注册页与结算页改走服务端试算（2026-10-02）
+
+完成记录：`agents交流/20261002/20261002-194000-UniAppAgent-完成-全员-注册页与结算页改走服务端试算.md`。与 H5 同波、实现各自独立。
+
+- [x] 注册页 `pages/login/register.vue` + `utils/register.ts`：消费 `POST /api/v1/auth/register`（`AuthController.cs:31-33` `[AllowAnonymous]`，返回与登录同一个 `TokenDto`，注册即登录）。客户端只预检 Core 已明确的长度边界（登录名 Trim 后 3-64、密码原始长度 6-128、昵称 ≤100）与两次密码一致；字符集、敏感词、是否重名一律不本地判定，失败逐字展示服务端原文（`登录名已存在。` 等）。`stores/auth.ts` 的 `register()` 与 `login()` 共用 `applyTokens → saveSession`；`login.vue` 增加带 `redirect` 的注册入口，密码 `maxlength` 64 → 128 对齐服务端上限。
+- [x] 结算页改走 `POST /api/v1/mall/orders/preview`：新增 `utils/mall-preview.ts`（纯函数）与 `composables/use-order-preview.ts`（250ms 防抖 + 序号只认最后一次响应，失败即清空金额），`confirm.vue` 删除全部本地算价 computed。金额行、行内单价、定金、余量、会员折扣率一律取试算响应字段；重复 skuId 由服务端 `GroupBy` 合并，客户端不预聚合；提交发送 `toOrderItems(preview)` 的合并后行集合。
+- [x] 试算不锁库存（`MallService.cs:401-486` 只读校验），文案只写「余 N 件」并明示不锁定；预售应付行 = 服务端 `payableAmount`（只含定金），尾款用 `totalAmount - payableAmount` 的订单级字段差值，窗口用交集时间。步进改数量走 `POST /api/v1/mall/cart`（(user, sku) 绝对数量 upsert，`MallController.cs:43`）写回购物车。
+- [x] 提交闸门：无地址、无试算结果、正在重算三种情况一律不可提交，按钮文案「试算中」，错误态给「重新试算」；空行集合不发请求（服务端 `[MinLength(1)]` 会拒）。
+- [x] 顺带修存量缺陷：`utils/mall.ts` 的 `discountText(1)` 原先走「兼容 95 口径」分支输出「会员1折」；Core 只下发 `0 < rate ≤ 1`（`MallService.cs:1015-1040`），该分支属假兼容，已改为 `rate >= 1` 返回空串。三个调用点（商品卡、订单详情、商品详情）本来都先判真值，正常折扣展示不受影响。商品详情页的 `memberPrice` / `memberDiscountRate` **保留**：`MallService.cs:137-138 / 178-179 / 201-202` 确实按会员权益用 `CalculateMemberPrice` 算好下发，不是本地推算。
+- [x] 验证：type-check 仅剩既有 `vite.config.ts` 缺 `@types/node`；build:h5 / build:mp-weixin 主控复跑 DONE；主控独立断言 49 组通过（注册长度边界与 Trim 口径、`discountText` 0/1/0.95/0.8、试算入参收敛与不本地合并、金额行逐字对齐服务端字段、提交闸门真值表、防抖只发最后一次、慢响应被丢弃、失败清空金额并保留原文、空集合不打网络）。
+- [ ] 真机：注册页键盘避让与安全区、`reLaunch` 到 TabBar 首页、步进器连点时的试算防抖观感；与真实 Core Host 的重名/混单/库存不足端到端未做。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -519,7 +570,7 @@
 - [x] 通知中心三项已在第二十一阶段接入：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），触发人资料直接用内联的 `actorNickname`。
 - [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。18:27 源码核对更正：`GET/PUT sessions/{id}/settings`（`isTop / isMuted`）与 `DELETE sessions/{id}`（隐藏，改设置即恢复）其实已存在，置顶 / 免打扰 / 删除会话属客户端待接而不是接口缺口；改角色与转移所有者仍无端点，客户端不做假数据顶位。
 - [x] 改角色与转移所有者仍无端点，本端不做假数据顶位。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
-- [x] 播客创作端三接口已在第二十五阶段收口。本端至此没有「接口已有、页面没接」的存量缺口；推荐埋点与视频侧四项在第二十四阶段收口。
+- [x] 播客创作端三接口已在第二十五阶段收口。推荐埋点与视频侧四项在第二十四阶段收口。（「本端没有接口已有、页面没接的存量缺口」这类结论每次都会被推翻，只能按当天 Controller 覆盖矩阵重新跑：2026-10-02 先后补了商城售后四端点（第二十七阶段）、Chat 消息引用与历史筛选（第二十八阶段）、注册与结算试算（第三十阶段）。要开新端任务前先回到 Core 源码核对，别引用本文旧结论。）
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。

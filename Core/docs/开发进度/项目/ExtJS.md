@@ -835,6 +835,16 @@ Core `20261002-181600` 已补齐 ERP 销售/发货/调拨运行时权限、契�
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 Transfer/alias/stock-transfers-save）；`curl` 冒烟 list/detail/404、save 400·逐字 403·happy、cancel 错版本·重复取消 403·happy CANCELED、post 空 cmd·错版本 403·happy POSTED·幂等全绿；`my-tree?erp` 出 `erp/stock/Transfer` 叶、`permission-catalog?erp` 含 `erp.stock.transfer.post`。
 - 未完成：Core 落 erp.stock 目录+transfer 叶+post 动作 SQL；至此销售订单/发货/仓间调拨三页建完，ERP 库存剩余族(收货/入库/余额/流水)与 OA 会议、School 学籍契约已按 171500 定稿可推进、菜单待落；真实库验证待完成。
 
+## 2026-10-02 ERP 库存余额/流水只读台账（P4.40，200500 授权）
+
+Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿契约开发。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- inventory/inventory-flows 均 `ErpStockQuery`(warehouseId/materialId 不吃 status)只读分页、org 作用域；余额 `ErpInventoryDto` 无 id/无详情/无写端点(availableQty=onHand-reserved, 排序 WarehouseId→MaterialId)、流水 `ErpInventoryFlowDto` quantity/amount 带符号+结存(排序 PostedAt desc)、flowType PURCHASE_IN/SALE_OUT/TRANSFER_IN/TRANSFER_OUT。
+- 桩补 `erpInventory`+`erpInventoryFlows` 种子 + 两只读端点；自加 erp.stock 目录下 `erp.stock.inventory`/`erp.stock.flow` 两叶。
+- 两页 `Hui.view.erp.stock.Inventory`/`Flows`(`widget.erp-stock-inventory`/`-flows`)：查询(仓库+物料)+只读分页表、无操作列无详情；流水类型入 ok/出 warn tag、数量带符号红绿；重台账默认不自动加载、afterRender 只拉候选。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含两 class/alias/inventory-flows）；`curl` 冒烟 inventory availableQty·totalCount、flows 倒序·warehouse 过滤、my-tree erp 出 Transfer/Inventory/Flows。
+- 未完成：Core 落库存两叶 extjs 菜单 SQL（同发货/调拨一并入菜单批次）；ERP 收货/入库(goods-receipts/stock-receipts 带 confirm/post 高风险)下一刀；OA 会议、School 学籍契约已定稿待建；真实库/HTTP 验收未执行。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

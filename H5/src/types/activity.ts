@@ -59,6 +59,12 @@ export interface UserReplyCountDto {
   byType: Record<string, number>;
 }
 
+/** 点赞 / 收藏 / 浏览历史三种聚合的计数端点响应；byType 的 key 为 blog/forum/space/video，缺失按 0 处理 */
+export interface UserContentActivityCountDto {
+  totalCount: number;
+  byType: Record<string, number>;
+}
+
 /** 草稿只做读取，继续编辑与删除仍走 Blog / Video 原接口 */
 export interface UserDraftDto {
   contentType: string;

@@ -8,8 +8,23 @@ export interface LoginInput {
   password: string;
 }
 
+/** 与 Core 的 RegisterInput 对齐；昵称可空，留空时服务端用登录名兜底。 */
+export interface RegisterInput {
+  loginName: string;
+  password: string;
+  nickname?: string;
+}
+
 export function login(input: LoginInput): Promise<AuthTokens> {
   return request<AuthTokens>({ url: API_PATHS.login, method: 'POST', data: { ...input }, anonymous: true });
+}
+
+/**
+ * 注册即登录：服务端 RegisterAsync 内部走 CreateTokenAsync，返回和登录同一个 TokenDto。
+ * Account 由服务端生成为 U{userId}，LoginName 才是用户自己填的登录名。
+ */
+export function register(input: RegisterInput): Promise<AuthTokens> {
+  return request<AuthTokens>({ url: API_PATHS.register, method: 'POST', data: { ...input }, anonymous: true });
 }
 
 export function logout(refreshToken: string): Promise<void> {

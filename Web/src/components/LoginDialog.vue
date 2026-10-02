@@ -8,9 +8,12 @@ import mascot33Open from '@/assets/images/33_open.png';
 import mascot33Close from '@/assets/images/33_close.png';
 
 import LoginPanel from './LoginPanel.vue';
-import { DEFAULT_BACKGROUND } from '@/constants/backgrounds';
+import { BACKGROUND_LIST, DEFAULT_BACKGROUND } from '@/constants/backgrounds';
 
-const currentBg = computed(() => localStorage.getItem('aster:theme_background') || DEFAULT_BACKGROUND);
+const currentBg = computed(() => {
+  const savedBackground = localStorage.getItem('aster:theme_background');
+  return BACKGROUND_LIST.find((item) => item.file === savedBackground)?.file || DEFAULT_BACKGROUND;
+});
 
 const visible = defineModel<boolean>({ default: false });
 const panelRef = ref<InstanceType<typeof LoginPanel>>();

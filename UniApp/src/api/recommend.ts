@@ -97,6 +97,21 @@ export function listMyLikes(query: { pageIndex: number; pageSize: number }): Pro
   return get<PageResult<ContentActivity>>(API_PATHS.me.likes, { ...query });
 }
 
+/** 点赞计数：{ totalCount, byType }，byType 缺键按 0 处理由界面口径负责。 */
+export function getMyLikeCounts(): Promise<ActivityCounts> {
+  return get<ActivityCounts>(API_PATHS.me.likeCounts);
+}
+
+/** 收藏计数，形状同点赞。 */
+export function getMyFavoriteCounts(): Promise<ActivityCounts> {
+  return get<ActivityCounts>(API_PATHS.me.favoriteCounts);
+}
+
+/** 浏览历史计数，服务端已按内容去重后统计。 */
+export function getMyHistoryCounts(): Promise<ActivityCounts> {
+  return get<ActivityCounts>(API_PATHS.me.historyCounts);
+}
+
 export function listMyFavorites(
   query: { pageIndex: number; pageSize: number }
 ): Promise<PageResult<ContentActivity>> {
@@ -235,4 +250,15 @@ export function removeFavoriteFolderItem(
   contentId: string
 ): Promise<void> {
   return del<void>(API_PATHS.me.folderItem(id, contentType, contentId));
+}
+
+/**
+ * 某内容当前归入了哪些收藏夹，返回文件夹 id 列表，供详情页收藏入口回显勾选。
+ * contentType 只认 blog / forum / space / video，非法值服务端报「不支持的内容类型。」。
+ */
+export function getFavoriteFolderIdsByContent(
+  contentType: string,
+  contentId: string
+): Promise<string[]> {
+  return get<string[]>(API_PATHS.me.folderIdsByContent, { contentType, contentId });
 }

@@ -9,6 +9,10 @@ declare module 'axios' {
     skipAuthRefresh?: boolean;
     /** 后台补报类请求（如播放进度）失败时保持静默，不弹 Toast 打断当前操作 */
     silentError?: boolean;
+    /** 刷新成功后已经重放过的请求：再次 401 说明不是 Token 过期，继续刷新只会白白消耗服务端轮换的 Refresh Token */
+    authRetried?: boolean;
+    /** 请求发出时的会话代数，响应回来时代数已变说明它属于上一个账号的会话，结果必须丢弃 */
+    sessionGeneration?: number;
   }
 }
 
@@ -19,6 +23,7 @@ const http = axios.create({
 
 http.interceptors.request.use((config) => {
   const auth = useAuthStore();
+  config.sessionGeneration = auth.sessionGeneration;
   if (auth.token) {
     config.headers.Authorization = `Bearer ${auth.token}`;
   }
@@ -26,6 +31,9 @@ http.interceptors.request.use((config) => {
 });
 
 let refreshingPromise: Promise<boolean> | null = null;
+
+/** 已完成失效结算的会话代数；代数从 0 起递增，-1 表示还没有结算过 */
+let expiredGeneration = -1;
 
 interface ApiResponse<T> {
   success: boolean;
@@ -67,25 +75,71 @@ function extractMessage(data: unknown): string {
   return '';
 }
 
+/**
+ * 会话已切换时丢弃响应用的新建轻量 Error，而不是复用原 AxiosError：
+ * 成功臂手上只有 Response 根本没有 error，两条臂必须给出同一种可识别的 reject 值；
+ * 同时不把旧账号的响应体和状态码透给调用方，避免页面按上一会话的数据继续处理。
+ */
+function createStaleSessionError(): Error & { staleSession: true } {
+  const error = new Error('会话已切换，响应已丢弃') as Error & { staleSession: true };
+  error.staleSession = true;
+  return error;
+}
+
+function isStaleSession(config?: import('axios').AxiosRequestConfig) {
+  const requestGeneration = config?.sessionGeneration;
+  return requestGeneration !== undefined && requestGeneration !== useAuthStore().sessionGeneration;
+}
+
+/**
+ * 会话失效结算：同一代会话只执行一次 reset + 跳登录，其余等待者拿到同一个失效结论各自 reject。
+ * 并发 401 各自 reset 会触发多次 vue-router 重复导航告警，redirect query 也会被最后一次覆盖。
+ */
+async function expireSession(sessionGeneration: number): Promise<never> {
+  if (sessionGeneration !== expiredGeneration) {
+    expiredGeneration = sessionGeneration;
+    const auth = useAuthStore();
+    auth.reset();
+    const { default: router } = await import('@/router');
+    await router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } });
+  }
+  return Promise.reject(new Error('登录已过期，请重新登录'));
+}
+
 async function handleUnauthorized(config: import('axios').InternalAxiosRequestConfig) {
   const auth = useAuthStore();
+  const requestGeneration = config.sessionGeneration ?? auth.sessionGeneration;
+
+  if (config.authRetried) {
+    return expireSession(requestGeneration);
+  }
+
   refreshingPromise ??= auth.refreshTokens().finally(() => {
     refreshingPromise = null;
   });
   const refreshed = await refreshingPromise;
   if (!refreshed) {
-    auth.reset();
-    const { default: router } = await import('@/router');
-    await router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } });
-    return Promise.reject(new Error('登录已过期，请重新登录'));
+    return expireSession(requestGeneration);
   }
+
+  config.authRetried = true;
   delete config.headers.Authorization;
   return http(config);
 }
 
 http.interceptors.response.use(
-  (response) => unwrapResponse(response.data),
+  (response) => {
+    // 退出登录后才回来的响应仍属于旧账号，静默丢弃比写进界面更安全
+    if (isStaleSession(response.config)) {
+      return Promise.reject(createStaleSessionError());
+    }
+    return unwrapResponse(response.data);
+  },
   async (error) => {
+    if (isStaleSession(error.config)) {
+      return Promise.reject(createStaleSessionError());
+    }
+
     if (!error.response) {
       if (!error.config?.silentError) {
         showToast('网络异常，请稍后重试');

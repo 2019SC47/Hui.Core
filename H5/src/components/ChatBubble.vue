@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { voiceWaveWidth } from '@/utils/chat';
+import { isQuotable } from '@/utils/chatQuote';
 import type { ChatMessageDto } from '@/types/chat';
 
-defineProps<{
+const props = defineProps<{
   message: ChatMessageDto;
   mine: boolean;
   showName: boolean;
@@ -15,9 +16,59 @@ defineProps<{
   voicePlaying?: boolean;
   /** 仅决定是否展示撤回入口，超时判定交给服务端 */
   canRecall?: boolean;
+  /** 带 replyMessageId 时引用条必出现；文本由页面按已加载集合算好传入，组件不判命中与否 */
+  quoteText?: string;
 }>();
 
-defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMessageDto]; recall: [message: ChatMessageDto] }>();
+const emit = defineEmits<{
+  download: [message: ChatMessageDto];
+  playVoice: [message: ChatMessageDto];
+  recall: [message: ChatMessageDto];
+  quote: [message: ChatMessageDto];
+}>();
+
+/** 长按 500ms 进引用；触摸移动或提前松手都取消，避免与滚动、点击播放冲突 */
+const LONG_PRESS_MS = 500;
+let pressTimer: number | undefined;
+let justLongPressed = false;
+
+function cancelPress() {
+  if (pressTimer !== undefined) {
+    clearTimeout(pressTimer);
+    pressTimer = undefined;
+  }
+}
+
+function onPressStart() {
+  cancelPress();
+  // 已撤回与系统消息没有可引用的正文，长按不做引用、也不屏蔽后续点击
+  if (!isQuotable(props.message)) {
+    return;
+  }
+  pressTimer = window.setTimeout(() => {
+    pressTimer = undefined;
+    justLongPressed = true;
+    // 长按后的 touchend 仍会补一个 click，短暂屏蔽窗口内先让位给引用动作
+    window.setTimeout(() => {
+      justLongPressed = false;
+    }, 400);
+    emit('quote', props.message);
+  }, LONG_PRESS_MS);
+}
+
+function guardClick(event: MouseEvent) {
+  if (justLongPressed) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+}
+
+function onContextMenu(event: MouseEvent) {
+  event.preventDefault();
+  if (isQuotable(props.message)) {
+    emit('quote', props.message);
+  }
+}
 </script>
 
 <template>
@@ -26,7 +77,15 @@ defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMess
     <span v-else class="msg-avatar avatar-fb">{{ initial }}</span>
     <div class="msg-main">
       <span v-if="showName && !mine" class="msg-name">{{ name }}</span>
-      <div class="bubble" :class="{ 'bubble--bare': message.messageType === 'image' }">
+      <div v-if="quoteText" class="quote-bar">{{ quoteText }}</div>
+      <div
+        class="bubble"
+        :class="{ 'bubble--bare': message.messageType === 'image' }"
+        @touchstart="onPressStart"
+        @touchend="cancelPress"
+        @touchmove="cancelPress"
+        @contextmenu="onContextMenu"
+      >
         <img
           v-if="message.messageType === 'image' && imageUrl"
           class="bubble-image"
@@ -38,6 +97,7 @@ defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMess
           v-else-if="message.messageType === 'voice'"
           type="button"
           class="bubble-voice"
+          @click.capture="guardClick"
           @click="$emit('playVoice', message)"
         >
           <van-loading v-if="voiceBusy" class="voice-op" size="18" :color="mine ? 'var(--h5-on-cover)' : undefined" />
@@ -45,7 +105,13 @@ defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMess
           <span class="voice-wave" :style="{ width: voiceWaveWidth(message.durationSeconds ?? 0) + 'px' }" />
           <span class="voice-seconds">{{ message.durationSeconds ?? 0 }}"</span>
         </button>
-        <button v-else-if="message.messageType === 'file'" type="button" class="bubble-file" @click="$emit('download', message)">
+        <button
+          v-else-if="message.messageType === 'file'"
+          type="button"
+          class="bubble-file"
+          @click.capture="guardClick"
+          @click="$emit('download', message)"
+        >
           <van-icon name="description" />
           <span class="file-name">{{ message.content || '附件' }}</span>
         </button>
@@ -115,6 +181,30 @@ defineEmits<{ download: [message: ChatMessageDto]; playVoice: [message: ChatMess
   font-size: 15px;
   line-height: 22px;
   word-break: break-word;
+}
+
+/* 引用条：贴在气泡上方的小卡片，左侧竖线示意引用来源；图片等裸气泡也共用同一位置 */
+.quote-bar {
+  max-width: 240px;
+  margin-bottom: 4px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--h5-primary);
+  border-radius: 4px;
+  background: var(--h5-fill);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  word-break: break-word;
+}
+
+.msg--mine .quote-bar {
+  border-left: 0;
+  border-right: 2px solid var(--h5-primary);
+  text-align: right;
 }
 
 /* 尾巴对准头像中线，指向说话的人 */

@@ -215,4 +215,24 @@ page {
     color: $hui-text-color-secondary;
   }
 }
+
+/* 详情页收藏态下的「归入收藏夹」入口：竖排图标 + 文字，与「更多」同一视觉重量 */
+.hui-folder-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: $hui-tap-height;
+  min-height: $hui-tap-height;
+  padding: 0 $hui-spacing-xs;
+  color: $hui-text-color-secondary;
+
+  &__text {
+    margin-top: 2rpx;
+    font-size: $hui-font-size-xs;
+    line-height: 1.2;
+    color: $hui-color-primary-text;
+  }
+}
 </style>

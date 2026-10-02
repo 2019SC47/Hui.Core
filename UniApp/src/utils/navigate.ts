@@ -49,6 +49,11 @@ export function navigateBack(delta = 1): void {
   uni.reLaunch({ url: HOME_PAGE });
 }
 
+/** 注册成功后整站重启式回首页：首页是 TabBar 页，navigateTo 到不了，reLaunch 两边都可用。 */
+export function relaunchHome(): void {
+  uni.reLaunch({ url: HOME_PAGE });
+}
+
 /** 会话过期时多个请求可能同时失败，只允许跳转一次登录页。 */
 export function gotoLogin(redirectUrl?: string): void {
   if (currentPath() === LOGIN_PAGE) {

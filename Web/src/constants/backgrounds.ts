@@ -4,16 +4,20 @@ export interface BackgroundOption {
   category: 'anime' | 'minimal';
   file: string;
   description?: string;
+  loginPosition?: 'left' | 'center' | 'right';
+  loginLayout?: 'single' | 'double';
 }
 
 export const BACKGROUND_LIST: BackgroundOption[] = [
   {
-    id: 'bg-anime-water-city',
-    name: '水之都',
+    id: 'bg-user-01',
+    name: '指定背景 01',
     category: 'anime',
-    file: '/assets/backgrounds/bg-anime-water-city.png',
-    description: '水光潋滟的二次元幻想水之都（4K超清原画）',
+    file: '/assets/backgrounds/bg-user-01.jpg',
+    loginPosition: 'left',
+    loginLayout: 'single',
+    description: '用户提供的第一张背景图，原图保存',
   },
 ];
 
-export const DEFAULT_BACKGROUND = '/assets/backgrounds/bg-anime-water-city.png';
+export const DEFAULT_BACKGROUND = '/assets/backgrounds/bg-user-01.jpg';

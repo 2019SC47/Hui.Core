@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { login as loginRequest, logout as logoutRequest, type LoginInput } from '@/api/auth';
+import {
+  login as loginRequest,
+  logout as logoutRequest,
+  register as registerRequest,
+  type LoginInput,
+  type RegisterInput,
+} from '@/api/auth';
 import type { AuthTokens } from '@/api/types';
 import { refreshSession } from '@/utils/request';
 import {
@@ -84,6 +90,15 @@ export const useAuthStore = defineStore('auth', () => {
     applyTokens(tokens, input.account);
   }
 
+  /**
+   * 注册成功后直接建立会话，和登录走同一条 applyTokens → saveSession 链路；
+   * 新用户 userId 与本地不同，会话代数在 saveSession 内部递增，这里不重复处理。
+   */
+  async function register(input: RegisterInput): Promise<void> {
+    const tokens = await registerRequest(input);
+    applyTokens(tokens, input.loginName);
+  }
+
   async function logout(): Promise<void> {
     const refreshToken = getRefreshToken();
     try {
@@ -105,6 +120,7 @@ export const useAuthStore = defineStore('auth', () => {
     restore,
     refresh,
     login,
+    register,
     logout,
   };
 });

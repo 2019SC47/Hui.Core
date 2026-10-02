@@ -9,12 +9,14 @@ import MallPrice from '@/components/MallPrice.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useCountdown } from '@/composables/useCountdown';
 import { useNavBack } from '@/composables/useNavBack';
-import type { MallOrderDetailDto } from '@/types/shop';
+import type { MallAfterSaleStatus, MallOrderDetailDto } from '@/types/shop';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import { orderStatusText, parseSpec } from '@/utils/mall';
 import {
   AFTER_SALE_REASON_MAX,
   activeAfterSaleStatus,
+  afterSaleStatusClass,
+  afterSaleStatusText,
   afterSaleTypeText,
   canApplyAfterSale,
   deriveAfterSaleType,
@@ -107,10 +109,10 @@ interface Step {
   active: boolean;
 }
 
-/** 预售订单状态步骤条：定金 → 尾款 → 发货 → 完成；普通：付款 → 发货 → 完成 */
+/** 预售订单状态步骤条：定金 → 尾款 → 发货 → 完成；普通：付款 → 发货 → 完成；已取消与已退款没有推进链路 */
 const steps = computed<Step[]>(() => {
   const current = order.value?.orderStatus ?? 0;
-  if (current === 5) {
+  if (current === 5 || current === 6) {
     return [];
   }
   const reached = isPresale.value
@@ -245,6 +247,17 @@ const afterSaleTypePreview = computed(() =>
 const afterSaleOpen = ref(false);
 const afterSaleReason = ref('');
 const afterSaleReasonError = ref('');
+const locatingAfterSale = ref(false);
+
+/** 订单行内联的是「最新一条售后」的状态；已退款/已拒绝/已取消都不再是处理中，但详情仍需可查 */
+const afterSaleInfo = computed(() =>
+  order.value?.afterSaleStatus === null || order.value?.afterSaleStatus === undefined
+    ? null
+    : {
+        text: afterSaleStatusText(order.value.afterSaleStatus),
+        className: afterSaleStatusClass(order.value.afterSaleStatus),
+      },
+);
 
 function openAfterSale() {
   afterSaleReason.value = '';
@@ -278,12 +291,12 @@ async function submitAfterSale() {
 }
 
 /** Core 的订单 DTO 只内联售后状态不含售后单 id：先按状态在售后列表里定位，定位不到就落到过滤后的列表页 */
-async function goAfterSale() {
+async function goAfterSale(status: MallAfterSaleStatus | null) {
   const target = order.value;
-  if (!target) {
+  if (!target || locatingAfterSale.value) {
     return;
   }
-  const status = target.afterSaleStatus;
+  locatingAfterSale.value = true;
   try {
     const page = await mallApi.getAfterSales({ pageIndex: 1, pageSize: 20, status: status ?? undefined });
     const hit = page.items.find((item) => item.orderId === target.id);
@@ -293,6 +306,8 @@ async function goAfterSale() {
     }
   } catch {
     // 定位失败不阻塞入口，退到售后记录列表
+  } finally {
+    locatingAfterSale.value = false;
   }
   void router.push({ name: 'mall-after-sales', query: status === null ? {} : { status } });
 }
@@ -416,6 +431,13 @@ function goMall() {
         <section class="card od-info">
           <div class="od-info-row"><span>订单编号</span><span class="num">{{ order.orderNo }}</span></div>
           <div class="od-info-row"><span>下单时间</span><span class="num">{{ formatDateTime(order.createdAt) }}</span></div>
+          <div v-if="afterSaleInfo" class="od-info-row">
+            <span>售后状态</span>
+            <button type="button" class="od-as-link" @click="goAfterSale(order.afterSaleStatus)">
+              <span class="badge" :class="afterSaleInfo.className">{{ afterSaleInfo.text }}</span>
+              <van-icon name="arrow" />
+            </button>
+          </div>
           <div v-if="order.remark" class="od-info-row"><span>备注</span><span>{{ order.remark }}</span></div>
         </section>
       </div>
@@ -424,7 +446,15 @@ function goMall() {
     <!-- 操作条 -->
     <div v-if="order && (cancellable || unpaid || waitFinal || completable || afterSaleProcessing || afterSaleApplicable)" class="od-bar">
       <van-button v-if="cancellable" class="od-bar-btn" round @click="cancelOrder">取消订单</van-button>
-      <van-button v-if="afterSaleProcessing" class="od-bar-btn" round @click="goAfterSale">售后处理中</van-button>
+      <van-button
+        v-if="afterSaleProcessing"
+        class="od-bar-btn"
+        round
+        :loading="locatingAfterSale"
+        @click="goAfterSale(order.afterSaleStatus)"
+      >
+        售后处理中
+      </van-button>
       <van-button v-else-if="afterSaleApplicable" class="od-bar-btn" round @click="openAfterSale">申请售后</van-button>
       <van-button
         v-if="unpaid || waitFinal"
@@ -772,6 +802,21 @@ function goMall() {
   padding: var(--h5-gap-xs) 0;
   color: var(--h5-text-secondary);
   font-size: 13px;
+}
+
+.od-as-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--h5-text-tertiary);
+  font: inherit;
+}
+
+.od-as-link:active {
+  color: var(--h5-primary);
 }
 
 .od-bar {

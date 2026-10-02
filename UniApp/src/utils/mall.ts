@@ -10,17 +10,13 @@ export function formatMoney(value: number): string {
 }
 
 /**
- * 折扣率兼容 0.95 与 95 两种下发口径，统一成「9.5折」文案；
- * 数值本身来自 Core，客户端不重算折后价。
+ * 折扣率是实付比例，Core 只接受 0 < rate <= 1（`MallService.cs:1036-1038`），1 就是不打折。
+ * 转成「9.5折」文案；不打折返回空串，由调用方决定显不显示——原来把 rate=1 落进
+ * 「兼容 95 口径」的分支，会渲染成「会员1折」，等于向普通用户宣称一折。
  */
 export function discountText(rate: number): string {
   if (!rate || rate >= 1) {
-    const fraction = rate > 10 ? rate / 100 : rate / 10;
-    if (!fraction || fraction >= 1) {
-      return '';
-    }
-
-    return `会员${trimZhe(fraction * 10)}折`;
+    return '';
   }
 
   return `会员${trimZhe(rate * 10)}折`;

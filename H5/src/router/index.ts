@@ -13,6 +13,12 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/RegisterView.vue'),
+      meta: { anonymous: true },
+    },
+    {
       path: '/home',
       name: 'home',
       component: () => import('@/views/HomeView.vue'),
@@ -351,7 +357,8 @@ router.beforeEach((to) => {
   if (!to.meta.anonymous && !auth.isLogin) {
     return { name: 'login', query: { redirect: to.fullPath } };
   }
-  if (to.name === 'login' && auth.isLogin) {
+  // 注册成功即已登录，已登录再停在登录/注册页没有意义
+  if ((to.name === 'login' || to.name === 'register') && auth.isLogin) {
     return { name: 'home' };
   }
   return true;

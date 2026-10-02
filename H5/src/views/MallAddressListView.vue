@@ -41,10 +41,12 @@ function openEdit(address: MallAddressDto) {
 }
 
 function fullAddress(address: MallAddressDto): string {
-  return [address.province, address.city, address.district, address.detail].filter(Boolean).join(' ');
+  return [address.country, address.province, address.city, address.district, address.detail]
+    .filter(Boolean)
+    .join(' ');
 }
 
-/** 无独立设默认接口：整行带 isDefault=true 重新提交 */
+/** 无独立设默认接口：整行带 isDefault=true 重新提交，行政区划 id 必须一并回传，否则服务端按文本重建会丢关联 */
 async function setDefault(address: MallAddressDto) {
   if (address.isDefault) {
     return;
@@ -53,6 +55,10 @@ async function setDefault(address: MallAddressDto) {
     id: address.id,
     receiverName: address.receiverName,
     phone: address.phone,
+    countryId: address.countryId,
+    provinceRegionId: address.provinceRegionId,
+    cityRegionId: address.cityRegionId,
+    districtRegionId: address.districtRegionId,
     province: address.province,
     city: address.city,
     district: address.district,

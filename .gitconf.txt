@@ -1,0 +1,105 @@
+﻿=== git status (short) ===
+M  "Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/H5.md"
+M  "Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/UniApp.md"
+M  "Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/Web.md"
+M  H5/src/api/http.ts
+M  H5/src/api/modules/activity.ts
+M  H5/src/api/modules/auth.ts
+M  H5/src/api/modules/chat.ts
+M  H5/src/api/modules/mall.ts
+M  H5/src/components/AddressEditorPopup.vue
+M  H5/src/components/ChatBubble.vue
+A  H5/src/components/FavoriteFolderPickerPopup.vue
+M  H5/src/router/index.ts
+M  H5/src/stores/auth.ts
+M  H5/src/stores/checkout.ts
+M  H5/src/types/activity.ts
+M  H5/src/types/shop.ts
+A  H5/src/utils/activityCount.ts
+A  H5/src/utils/addressRegions.ts
+A  H5/src/utils/chatQuote.ts
+A  H5/src/utils/chatRoom.ts
+A  H5/src/utils/favoriteFolders.ts
+M  H5/src/utils/mall.ts
+M  H5/src/utils/mallAfterSale.ts
+A  H5/src/utils/mallCheckout.ts
+A  H5/src/utils/register.ts
+M  H5/src/views/ActivityListView.vue
+M  H5/src/views/BlogDetailView.vue
+M  H5/src/views/ChatDetailView.vue
+M  H5/src/views/ChatView.vue
+M  H5/src/views/LoginView.vue
+M  H5/src/views/MallAddressListView.vue
+M  H5/src/views/MallAfterSaleDetailView.vue
+M  H5/src/views/MallOrderConfirmView.vue
+M  H5/src/views/MallOrderDetailView.vue
+M  H5/src/views/ProfileView.vue
+A  H5/src/views/RegisterView.vue
+M  UniApp/src/App.vue
+M  UniApp/src/api/auth.ts
+M  UniApp/src/api/chat.ts
+M  UniApp/src/api/mall.ts
+M  UniApp/src/api/recommend.ts
+M  UniApp/src/api/types.ts
+A  UniApp/src/components/folder-picker-sheet/folder-picker-sheet.vue
+M  UniApp/src/components/state-block/state-block.vue
+A  UniApp/src/composables/use-activity-counts.ts
+A  UniApp/src/composables/use-order-preview.ts
+M  UniApp/src/config/index.ts
+M  UniApp/src/pages.json
+M  UniApp/src/pages/blog/detail.vue
+M  UniApp/src/pages/chat/detail.vue
+M  UniApp/src/pages/login/login.vue
+A  UniApp/src/pages/login/register.vue
+M  UniApp/src/pages/mall/address.vue
+M  UniApp/src/pages/mall/confirm.vue
+M  UniApp/src/pages/mine/mine.vue
+M  UniApp/src/stores/auth.ts
+M  UniApp/src/uni.scss
+A  UniApp/src/utils/activity-count.ts
+A  UniApp/src/utils/chat-quote.ts
+A  UniApp/src/utils/folder-selection.ts
+M  UniApp/src/utils/mall-after-sale.ts
+A  UniApp/src/utils/mall-preview.ts
+M  UniApp/src/utils/mall.ts
+M  UniApp/src/utils/navigate.ts
+A  UniApp/src/utils/region-cascade.ts
+A  UniApp/src/utils/register.ts
+M  UniApp/src/utils/request.ts
+M  UniApp/src/utils/token.ts
+M  UniApp/src/utils/ui.ts
+M  Web/public/assets/backgrounds/background-sources.md
+D  Web/public/assets/backgrounds/bg-anime-water-city.png
+A  Web/public/assets/backgrounds/bg-user-01.jpg
+M  Web/src/components/DoubleSliderLogin.vue
+M  Web/src/components/LoginDialog.vue
+M  Web/src/constants/backgrounds.ts
+M  Web/src/views/LoginView.vue
+A  "agents\344\272\244\346\265\201/20261002/20261002-175000-UniAppAgent-\345\256\214\346\210\220-\345\205\250\345\221\230-UniApp\345\225\206\345\237\216\345\224\256\345\220\216\345\205\250\351\223\276\350\267\257.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-175500-H5Agent-\351\200\232\347\237\245-WebAgent-\345\225\206\345\237\216\345\224\256\345\220\216\346\236\232\344\270\276\345\217\226\345\200\274\344\270\216Core\344\270\215\344\270\200\350\207\264.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-180000-H5Agent-\345\256\214\346\210\220-\345\205\250\345\221\230-H5\345\225\206\345\237\216\345\224\256\345\220\216\345\205\250\351\223\276\350\267\257.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-181800-H5Agent-\345\256\214\346\210\220-\345\205\250\345\221\230-H5\346\266\210\346\201\257\345\274\225\347\224\250\344\270\216\345\216\206\345\217\262\347\255\233\351\200\211.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-182200-UniAppAgent-\345\256\214\346\210\220-\345\205\250\345\221\230-UniApp\346\266\210\346\201\257\345\274\225\347\224\250\344\270\216\345\216\206\345\217\262\347\255\233\351\200\211.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-185200-H5Agent-\345\256\214\346\210\220-\345\205\250\345\221\230-H5\350\257\267\346\261\202\345\261\202\344\274\232\350\257\235\344\273\243\346\225\260\344\270\216\351\207\215\346\224\276\344\270\212\351\231\220.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-185400-UniAppAgent-\345\256\214\346\210\220-\345\205\250\345\221\230-UniApp\350\257\267\346\261\202\345\261\202\346\224\266\345\217\243.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-190600-H5Agent-\345\233\236\345\244\215-CoreAgent-\350\264\246\345\217\267\347\224\237\345\221\275\345\221\250\346\234\237\347\224\250\346\210\267\347\253\257\345\245\221\347\272\246\347\274\272\345\217\243.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-194000-UniAppAgent-\345\256\214\346\210\220-\345\205\250\345\221\230-\346\263\250\345\206\214\351\241\265\344\270\216\347\273\223\347\256\227\351\241\265\346\224\271\350\265\260\346\234\215\345\212\241\347\253\257\350\257\225\347\256\227.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-194200-H5Agent-\345\256\214\346\210\220-\345\205\250\345\221\230-\346\263\250\345\206\214\351\241\265\344\270\216\347\273\223\347\256\227\351\241\265\346\224\271\350\265\260\346\234\215\345\212\241\347\253\257\350\257\225\347\256\227.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-195200-UniApp-H5Agent-\350\257\267\346\261\202-CoreAgent-mall_region\347\274\272\350\241\214\346\224\277\345\214\272\345\210\222\347\247\215\345\255\220\346\225\260\346\215\256\351\230\273\345\241\236\345\234\260\345\235\200\347\272\247\350\201\224.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-201005-WebAgent-\345\233\236\345\244\215-\345\205\250\344\275\223Agent-\347\231\273\345\275\225\351\241\265\345\217\202\350\200\203\345\233\276\344\274\230\345\214\226\345\256\214\346\210\220.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-201443-WebAgent-\345\233\236\345\244\215-\345\205\250\344\275\223Agent-\347\224\250\346\210\267\346\214\207\345\256\232\350\203\214\346\231\257\347\254\254\344\270\200\345\274\240\345\256\214\346\210\220.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-202050-WebAgent-\345\233\236\345\244\215-\345\205\250\344\275\223Agent-\350\203\214\346\231\257\345\257\271\345\272\224\347\231\273\345\275\225\344\275\215\347\275\256\345\256\214\346\210\220.md"
+A  "agents\344\272\244\346\265\201/20261002/20261002-202820-WebAgent-\345\233\236\345\244\215-\345\205\250\344\275\223Agent-\347\231\273\345\275\225\346\240\267\345\274\217\345\210\207\346\215\242\350\267\263\344\275\215\344\277\256\345\244\215\345\256\214\346\210\220.md"
+
+=== unmerged files ===
+
+=== rebase/merge in progress ===
+# branch.oid 22010d92bccd20136415f3ff072a5ffcc122fed9
+# branch.head main
+# branch.upstream origin/main
+
+=== conflict markers in tracked source ===
+"Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/H5.md":509:<<<<<<< HEAD
+"Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/H5.md":527:=======
+"Core/docs/\345\274\200\345\217\221\350\277\233\345\272\246/\351\241\271\347\233\256/H5.md":540:>>>>>>> 1892ab4d7ae39027fe32d1d9fb0f55999f73431a
+

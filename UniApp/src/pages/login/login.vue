@@ -26,7 +26,7 @@
           class="field__input"
           password
           placeholder="请输入密码"
-          :maxlength="64"
+          :maxlength="128"
           @focus="focused = 'password'"
           @blur="focused = ''"
         />
@@ -41,6 +41,11 @@
       >
         {{ submitting ? '登录中' : '登 录' }}
       </button>
+
+      <view class="switch">
+        <text class="switch__text">还没有账号？</text>
+        <text class="switch__link" hover-class="hui-press" @tap="toRegister">注册</text>
+      </view>
     </view>
   </view>
 </template>
@@ -50,7 +55,7 @@ import { ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { ApiError } from '@/api/types';
 import { useAuthStore } from '@/stores/auth';
-import { navigateBack } from '@/utils/navigate';
+import { navigateTo, navigateBack } from '@/utils/navigate';
 import { showToast, toastError } from '@/utils/ui';
 
 const authStore = useAuthStore();
@@ -74,6 +79,12 @@ function afterLogin(): void {
   }
 
   navigateBack();
+}
+
+/** 注册页沿用同一个 redirect，注册成功（即已登录）后回到原本要去的页面。 */
+function toRegister(): void {
+  const query = redirectUrl.value ? `?redirect=${encodeURIComponent(redirectUrl.value)}` : '';
+  navigateTo(`/pages/login/register${query}`);
 }
 
 async function submit(): Promise<void> {
@@ -183,6 +194,27 @@ async function submit(): Promise<void> {
   &[disabled] {
     color: $hui-text-color-inverse;
     background-color: $hui-color-primary-dark;
+  }
+}
+
+.switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: $hui-tap-height;
+  margin-top: $hui-spacing-xs;
+
+  &__text {
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__link {
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
   }
 }
 </style>

@@ -30,6 +30,7 @@ export const CHAT_HUB_URL = API_BASE_URL ? `${API_BASE_URL}/hubs/chat` : '/hubs/
 export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',
+  register: '/api/v1/auth/register',
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
   changePassword: '/api/v1/auth/password',
@@ -115,8 +116,11 @@ export const API_PATHS = {
   },
   me: {
     likes: '/api/v1/me/likes',
+    likeCounts: '/api/v1/me/likes/counts',
     favorites: '/api/v1/me/favorites',
+    favoriteCounts: '/api/v1/me/favorites/counts',
     history: '/api/v1/me/history',
+    historyCounts: '/api/v1/me/history/counts',
     historyItem: (contentType: string, contentId: string) =>
       `/api/v1/me/history/${contentType}/${contentId}`,
     replies: '/api/v1/me/replies',
@@ -124,6 +128,8 @@ export const API_PATHS = {
     drafts: '/api/v1/me/drafts',
     draftCounts: '/api/v1/me/drafts/counts',
     folders: '/api/v1/me/favorite-folders',
+    /** 某内容当前归入了哪些文件夹，回显勾选用；返回 List<Guid>。 */
+    folderIdsByContent: '/api/v1/me/favorite-folders/by-content',
     folder: (id: string) => `/api/v1/me/favorite-folders/${id}`,
     folderItems: (id: string) => `/api/v1/me/favorite-folders/${id}/items`,
     folderItem: (id: string, contentType: string, contentId: string) =>
@@ -192,6 +198,9 @@ export const API_PATHS = {
   shop: {
     categories: '/api/v1/mall/categories',
     ips: '/api/v1/mall/ips',
+    /** 国家与行政区划字典，公开数据、无 Authorize；regions 支持 countryId / parentId 过滤。 */
+    countries: '/api/v1/mall/countries',
+    regions: '/api/v1/mall/regions',
     products: '/api/v1/mall/products',
     product: (id: string) => `/api/v1/mall/products/${id}`,
     favorite: (id: string) => `/api/v1/mall/products/${id}/favorite`,
@@ -202,6 +211,7 @@ export const API_PATHS = {
     saveAddress: '/api/v1/mall/addresses/save',
     address: (id: string) => `/api/v1/mall/addresses/${id}`,
     orders: '/api/v1/mall/orders',
+    previewOrder: '/api/v1/mall/orders/preview',
     order: (id: string) => `/api/v1/mall/orders/${id}`,
     cancelOrder: (id: string) => `/api/v1/mall/orders/${id}/cancel`,
     completeOrder: (id: string) => `/api/v1/mall/orders/${id}/complete`,

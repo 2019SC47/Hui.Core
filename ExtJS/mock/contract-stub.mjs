@@ -1381,6 +1381,56 @@ erpSeedTransfer('o-root', 1, 0, [10], 'POSTED');
 erpSeedTransfer('o-zs', 0, 1, [30], 'DRAFT');
 erpSeedTransfer('o-zs', 1, 0, [5, 7], 'CANCELED');
 
+// ===== ERP 库存余额 / 流水只读台账种子：源码 ErpInventory / ErpInventoryFlow（ErpStockAdminService 只读投影）=====
+//       余额 availableQty = onHandQty - reservedQty；流水 quantity/amount 带符号（入正/出负），flowType 与业务来源对应
+const erpInventory = [];
+const erpInventoryFlows = [];
+const flowNow = Date.parse('2026-09-27T00:00:00Z');
+const FLOW_KINDS = [
+    { type: 'PURCHASE_IN', sign: 1 },
+    { type: 'SALE_OUT', sign: -1 },
+    { type: 'TRANSFER_IN', sign: 1 },
+    { type: 'TRANSFER_OUT', sign: -1 }
+];
+
+(function erpSeedInventoryLedgers() {
+    ['o-root', 'o-zs'].forEach((orgId) => {
+        const warehouses = erpWarehouses.filter((x) => x.orgId === orgId && x.enabled);
+        const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled && x.stockManaged);
+
+        // 每个仓库取前几条启用库存物料做余额，够列表分页与过滤演示
+        warehouses.slice(0, 3).forEach((warehouse, whIndex) => {
+            materials.slice(0, 3).forEach((material, matIndex) => {
+                const onHand = Number((40 + whIndex * 15 + matIndex * 8).toFixed(4));
+                const reserved = Number((matIndex % 2 === 0 ? 6 + matIndex : 0).toFixed(4));
+
+                erpInventory.push({
+                    orgId, warehouseId: warehouse.id, materialId: material.id,
+                    onHandQty: onHand, reservedQty: reserved, availableQty: Number((onHand - reserved).toFixed(4)),
+                    inventoryAmount: Number((onHand * (100 + matIndex * 20)).toFixed(2)), revision: whIndex + matIndex
+                });
+            });
+        });
+
+        // 流水：跨物料拼若干条带符号出入库，postedAt 递增供倒序分页
+        for (let i = 0; i < 8; i++) {
+            const warehouse = warehouses[i % warehouses.length];
+            const material = materials[i % materials.length];
+            const kind = FLOW_KINDS[i % FLOW_KINDS.length];
+            const qty = Number(((i + 1) * 5).toFixed(4)) * kind.sign;
+            const qtyAfter = Number((100 + i * 7).toFixed(4));
+
+            erpInventoryFlows.push({
+                id: guid(), orgId, warehouseId: warehouse.id, materialId: material.id,
+                flowType: kind.type, sourceId: erpIdOf(900 + i), sourceItemId: erpIdOf(950 + i),
+                quantity: qty, amount: Number((qty * 120).toFixed(2)),
+                qtyAfter, amountAfter: Number((qtyAfter * 120).toFixed(2)),
+                postedAt: erpIsoTime(flowNow + i * erpDayMs)
+            });
+        }
+    });
+})();
+
 // ===== Workflow / OA（V2 applications + routes）桩种子 =====
 // 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
 // 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
@@ -1949,7 +1999,9 @@ menus.push(
 // 过账作高风险动作 erp.stock.transfer.post 绑该叶（见上方 functionActions）。调拨只有 create/cancel/post。
 menus.push(
     menu('m-erp-stock', null, 'erp.stock', '库存管理', 'erp/stock', null, 'x-fa fa-warehouse', 20),
-    menu('m-erp-stock-transfer', 'm-erp-stock', 'erp.stock.transfer', '仓间调拨', 'erp/stock/transfer', 'erp/stock/Transfer', 'iconfont icon-zu', 10)
+    menu('m-erp-stock-transfer', 'm-erp-stock', 'erp.stock.transfer', '仓间调拨', 'erp/stock/transfer', 'erp/stock/Transfer', 'iconfont icon-zu', 10),
+    menu('m-erp-stock-inventory', 'm-erp-stock', 'erp.stock.inventory', '库存余额', 'erp/stock/inventory', 'erp/stock/Inventory', 'iconfont icon-zu', 20),
+    menu('m-erp-stock-flow', 'm-erp-stock', 'erp.stock.flow', '库存流水', 'erp/stock/flow', 'erp/stock/Flows', 'iconfont icon-zu', 30)
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -4878,6 +4930,34 @@ const server = http.createServer(async (req, res) => {
                 uomId: line.uomId, quantity: Number(line.quantity), deliveredQty: 0, unitPrice: Number(line.unitPrice)
             }));
             return send(res, 200, id);
+        }
+
+        if (path === '/admin/erp/inventory' && req.method === 'GET') {
+            const warehouseId = query.warehouseId || '';
+            const materialId = query.materialId || '';
+            const rows = erpInventory
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !warehouseId || x.warehouseId === warehouseId)
+                .filter((x) => !materialId || x.materialId === materialId)
+                .sort((a, b) => (a.warehouseId < b.warehouseId ? -1 : a.warehouseId > b.warehouseId ? 1
+                    : a.materialId < b.materialId ? -1 : a.materialId > b.materialId ? 1 : 0))
+                .map((x) => ({ warehouseId: x.warehouseId, materialId: x.materialId, onHandQty: x.onHandQty,
+                    reservedQty: x.reservedQty, availableQty: x.availableQty, inventoryAmount: x.inventoryAmount,
+                    revision: x.revision }));
+            return send(res, 200, page(rows, query));
+        }
+        if (path === '/admin/erp/inventory/flows' && req.method === 'GET') {
+            const warehouseId = query.warehouseId || '';
+            const materialId = query.materialId || '';
+            const rows = erpInventoryFlows
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !warehouseId || x.warehouseId === warehouseId)
+                .filter((x) => !materialId || x.materialId === materialId)
+                .sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0))
+                .map((x) => ({ id: x.id, warehouseId: x.warehouseId, materialId: x.materialId, flowType: x.flowType,
+                    sourceId: x.sourceId, sourceItemId: x.sourceItemId, quantity: x.quantity, amount: x.amount,
+                    qtyAfter: x.qtyAfter, amountAfter: x.amountAfter, postedAt: x.postedAt }));
+            return send(res, 200, page(rows, query));
         }
 
         if (path === '/admin/erp/stock-transfers' && req.method === 'GET') {

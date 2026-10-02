@@ -187,13 +187,15 @@ async function handleDeleteReply(reply: ForumReplyDto) {
   <PageContainer>
     <StateLoading v-if="loading" :rows="10" />
     <StateError v-else-if="loadFailed" @retry="load" />
-    <template v-else-if="topic">
+    <div v-else-if="topic" class="topic-page-layout">
       <nav class="breadcrumb">
         <router-link to="/forum">论坛</router-link>
         <template v-if="boardName">
           <span class="crumb-sep">/</span>
           <router-link :to="`/forum/board/${topic.boardId}`">{{ boardName }}</router-link>
         </template>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current ellipsis-1">{{ topic.title }}</span>
       </nav>
 
       <article class="topic-card">
@@ -307,17 +309,26 @@ async function handleDeleteReply(reply: ForumReplyDto) {
           </div>
         </div>
       </section>
-    </template>
+    </div>
   </PageContainer>
 </template>
 
 <style scoped>
+.topic-page-layout {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
 .breadcrumb {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
   font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.crumb-current {
   color: var(--text-secondary);
 }
 

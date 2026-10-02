@@ -112,7 +112,7 @@ function handleItemClick(item: RecommendItemDto) {
   if (type === 'video') {
     router.push(`/video/${item.contentId}`);
   } else if (type === 'blog') {
-    router.push(`/blog/post/${item.contentId}`);
+    router.push(`/blog/${item.contentId}`);
   } else if (type === 'forum') {
     router.push(`/forum/topic/${item.contentId}`);
   } else if (type === 'podcast') {

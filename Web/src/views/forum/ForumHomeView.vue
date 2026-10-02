@@ -215,7 +215,15 @@ function goNew() {
         <template v-else>
           <StateEmpty v-if="!topics.length" :description="boardId ? '该版块暂无主题，来发第一帖' : '暂无主题，来发第一帖'" />
           <ul v-else class="topic-list">
-            <li v-for="topic in topics" :key="topic.id" class="topic-item" @click="goTopic(topic.id)">
+            <li
+              v-for="topic in topics"
+              :key="topic.id"
+              class="topic-item"
+              role="button"
+              tabindex="0"
+              @click="goTopic(topic.id)"
+              @keydown.enter="goTopic(topic.id)"
+            >
               <div class="topic-main-col">
                 <div class="title-row">
                   <span v-if="topic.isTop" class="tag tag-top">置顶</span>
@@ -432,16 +440,24 @@ function goNew() {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 0;
+  padding: 14px 10px;
   border-bottom: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
   cursor: pointer;
+  outline: none;
+  transition: background-color 0.15s ease;
+}
+
+.topic-item:focus-visible {
+  background-color: var(--el-fill-color-light);
 }
 
 .topic-item:last-child {
   border-bottom: none;
 }
 
-.topic-item:hover .topic-title {
+.topic-item:hover .topic-title,
+.topic-item:focus-visible .topic-title {
   color: var(--el-color-primary);
 }
 

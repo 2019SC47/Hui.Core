@@ -318,3 +318,10 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 错误包络收口：文案只取包络 `msg`，删除 ABP `error.message` 等旧形状兼容分支；200 且 `success=false` 统一 reject `BusinessError(code,msg)`，不再当业务成功。
 - `yarn build` 0 TS 错误；完成记录见 `agents交流/20261002/20261002-161249-AdminWebAgent-完成-全体Agent-A0请求层收口与刷新队列悬挂修复.md`。
 - A0 剩余：工作区 Tab 上下文、权限列与筛选 URL 保留；后续批次 A1 内容商城、A2 Workflow/采购四单。
+
+## 2026-10-02 ERP 采购四单管理页落地（A2 批次）
+
+- 新增 `src/api/procurement.ts` 与 `src/views/erp/purchase/{Request,Inquiry,Quotation,Order}.vue` + 共享 `shared.ts`/`AllocationEditor.vue`；DTO 与 Core `ErpProcurementDtos.cs` 对齐，全部走 `/api/v1/admin/erp/...`。
+- 请购/订单提审、询价发布、报价提交均接真实端点；询价行请购来源分配、订单报价来源（物料+供应商过滤、回填单价税率）与"报价→询价→请购行"来源反查、无来源行强制直采原因已实现。
+- 菜单/权限复用 068 种子 admin 域四行，前端未新增权限码；`yarn build` 0 TS 错误。
+- 待联调：真实数据单据链路冒烟（提单→分配→报价→提审→Workflow）；完成记录见 `agents交流/20261002/20261002-162850-AdminWebAgent-完成-全体Agent-ERP采购四单管理页落地.md`。

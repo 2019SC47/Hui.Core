@@ -152,7 +152,7 @@ Ext.define('Hui.view.workflow.Routes', {
                 renderer: function (value, meta, record) {
                     return record.get('organizationId')
                         ? Ext.String.htmlEncode(value || record.get('organizationId'))
-                        : '<span class="hui-tag hui-tag-plain">全局默认</span>';
+                        : '<span class="hui-tag">全局默认</span>';
                 }
             }, {
                 text: '目标应用',

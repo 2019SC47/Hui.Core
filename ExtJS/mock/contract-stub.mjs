@@ -1315,6 +1315,148 @@ function wfRouteDto(route) {
     };
 }
 
+// 流程实例（V2 Monitor WorkflowInstanceMonitorView）桩种子。status 全小写，
+// 与 Core 的 WorkflowInstanceStatuses 一致（running/approved/rejected/cancelled/terminated）。
+// 桩只提供监控视图字段（列表页绑 GET admin/workflow/instances）；终止读 V1 实例、置 cancelled。
+const workflowInstances = [
+    {
+        id: 'wf-inst-leave-1', instanceNo: 'WF2026100001', title: '张三 请假 5 天',
+        status: 'running', businessSystemCode: 'oa', bizType: 'oa.leave', bizId: 'leave-1001',
+        startedAt: new Date(wfNow - 3 * 864e5).toISOString(), completedAt: null
+    },
+    {
+        id: 'wf-inst-leave-2', instanceNo: 'WF2026090007', title: '李四 请假 1 天',
+        status: 'approved', businessSystemCode: 'oa', bizType: 'oa.leave', bizId: 'leave-1002',
+        startedAt: new Date(wfNow - 6 * 864e5).toISOString(), completedAt: new Date(wfNow - 5 * 864e5).toISOString()
+    },
+    {
+        id: 'wf-inst-pur-1', instanceNo: 'WF2026090012', title: '采购请购 · 服务器机柜',
+        status: 'running', businessSystemCode: 'erp', bizType: 'erp.purchase.request', bizId: 'pur-req-2001',
+        startedAt: new Date(wfNow - 2 * 864e5).toISOString(), completedAt: null
+    },
+    {
+        id: 'wf-inst-pur-2', instanceNo: 'WF2026090003', title: '采购请购 · 办公用品',
+        status: 'rejected', businessSystemCode: 'erp', bizType: 'erp.purchase.request', bizId: 'pur-req-2002',
+        startedAt: new Date(wfNow - 9 * 864e5).toISOString(), completedAt: new Date(wfNow - 8 * 864e5).toISOString()
+    },
+    {
+        id: 'wf-inst-pur-3', instanceNo: 'WF2026080021', title: '采购请购 · 备件（已终止）',
+        status: 'cancelled', businessSystemCode: 'erp', bizType: 'erp.purchase.request', bizId: 'pur-req-2003',
+        startedAt: new Date(wfNow - 12 * 864e5).toISOString(), completedAt: new Date(wfNow - 11 * 864e5).toISOString()
+    }
+];
+
+// 流程实例详情/时间线桩种子，镜像 V2 GetInstanceViewAsync（header + tasks→actors）与 GetTimelineAsync。
+// description 已是 Core ParseEventDescription 解析后的中文文案，页面只展示、不重算；管理员（monitor）可看任意实例。
+const workflowInstanceDetails = {
+    'wf-inst-leave-1': {
+        starterName: '张三',
+        tasks: [
+            {
+                id: 'wf-task-l1-1', taskName: '部门经理审批', approvalMode: 'any', status: 'pending',
+                createdAt: new Date(wfNow - 3 * 864e5 + 36e5).toISOString(), completedAt: null,
+                actors: [
+                    { userId: 'u-mgr-wang', userName: '王经理', status: 'pending', action: null, comment: null, handledAt: null },
+                    { userId: 'u-mgr-zhao', userName: '赵副经理', status: 'pending', action: null, comment: null, handledAt: null }
+                ]
+            }
+        ],
+        events: [
+            { sequence: 1, eventType: 'instance_started', nodeKey: null, operatorUserId: 'u-zhangsan', operatorName: '张三',
+                description: '发起流程', comment: '家中有事，请假 5 天', occurredAt: new Date(wfNow - 3 * 864e5).toISOString() },
+            { sequence: 2, eventType: 'node_entered', nodeKey: 'dept', operatorUserId: null, operatorName: null,
+                description: '进入节点: 部门经理审批', comment: null, occurredAt: new Date(wfNow - 3 * 864e5 + 18e5).toISOString() },
+            { sequence: 3, eventType: 'task_created', nodeKey: 'dept', operatorUserId: null, operatorName: null,
+                description: '生成待办任务', comment: null, occurredAt: new Date(wfNow - 3 * 864e5 + 36e5).toISOString() }
+        ]
+    },
+    'wf-inst-leave-2': {
+        starterName: '李四',
+        tasks: [
+            {
+                id: 'wf-task-l2-1', taskName: '部门经理审批', approvalMode: 'any', status: 'approved',
+                createdAt: new Date(wfNow - 6 * 864e5 + 36e5).toISOString(), completedAt: new Date(wfNow - 5.6 * 864e5).toISOString(),
+                actors: [
+                    { userId: 'u-mgr-wang', userName: '王经理', status: 'approved', action: 'approve', comment: '同意', handledAt: new Date(wfNow - 5.6 * 864e5).toISOString() }
+                ]
+            }
+        ],
+        events: [
+            { sequence: 1, eventType: 'instance_started', nodeKey: null, operatorUserId: 'u-lisi', operatorName: '李四',
+                description: '发起流程', comment: '请假 1 天', occurredAt: new Date(wfNow - 6 * 864e5).toISOString() },
+            { sequence: 2, eventType: 'node_entered', nodeKey: 'dept', operatorUserId: null, operatorName: null,
+                description: '进入节点: 部门经理审批', comment: null, occurredAt: new Date(wfNow - 6 * 864e5 + 18e5).toISOString() },
+            { sequence: 3, eventType: 'task_created', nodeKey: 'dept', operatorUserId: null, operatorName: null,
+                description: '生成待办任务', comment: null, occurredAt: new Date(wfNow - 6 * 864e5 + 36e5).toISOString() },
+            { sequence: 4, eventType: 'task_handled', nodeKey: 'dept', operatorUserId: 'u-mgr-wang', operatorName: '王经理',
+                description: '审批通过', comment: '同意', occurredAt: new Date(wfNow - 5.6 * 864e5).toISOString() },
+            { sequence: 5, eventType: 'instance_completed', nodeKey: null, operatorUserId: null, operatorName: null,
+                description: '流程完成', comment: null, occurredAt: new Date(wfNow - 5 * 864e5).toISOString() }
+        ]
+    },
+    'wf-inst-pur-1': {
+        starterName: '采购部·陈明',
+        tasks: [
+            {
+                id: 'wf-task-p1-1', taskName: '采购经理审批', approvalMode: 'all', status: 'pending',
+                createdAt: new Date(wfNow - 2 * 864e5 + 36e5).toISOString(), completedAt: null,
+                actors: [
+                    { userId: 'u-buy-mgr', userName: '刘采购经理', status: 'pending', action: null, comment: null, handledAt: null },
+                    { userId: 'u-fin-mgr', userName: '钱财务经理', status: 'pending', action: null, comment: null, handledAt: null }
+                ]
+            }
+        ],
+        events: [
+            { sequence: 1, eventType: 'instance_started', nodeKey: null, operatorUserId: 'u-chenming', operatorName: '采购部·陈明',
+                description: '发起流程', comment: '服务器机柜采购请购', occurredAt: new Date(wfNow - 2 * 864e5).toISOString() },
+            { sequence: 2, eventType: 'task_created', nodeKey: 'buy', operatorUserId: null, operatorName: null,
+                description: '生成待办任务', comment: null, occurredAt: new Date(wfNow - 2 * 864e5 + 36e5).toISOString() }
+        ]
+    },
+    'wf-inst-pur-2': {
+        starterName: '采购部·孙倩',
+        tasks: [
+            {
+                id: 'wf-task-p2-1', taskName: '采购经理审批', approvalMode: 'any', status: 'rejected',
+                createdAt: new Date(wfNow - 9 * 864e5 + 36e5).toISOString(), completedAt: new Date(wfNow - 8.4 * 864e5).toISOString(),
+                actors: [
+                    { userId: 'u-buy-mgr', userName: '刘采购经理', status: 'rejected', action: 'reject', comment: '预算不足，本月驳回', handledAt: new Date(wfNow - 8.4 * 864e5).toISOString() }
+                ]
+            }
+        ],
+        events: [
+            { sequence: 1, eventType: 'instance_started', nodeKey: null, operatorUserId: 'u-sunqian', operatorName: '采购部·孙倩',
+                description: '发起流程', comment: '办公用品采购请购', occurredAt: new Date(wfNow - 9 * 864e5).toISOString() },
+            { sequence: 2, eventType: 'task_created', nodeKey: 'buy', operatorUserId: null, operatorName: null,
+                description: '生成待办任务', comment: null, occurredAt: new Date(wfNow - 9 * 864e5 + 36e5).toISOString() },
+            { sequence: 3, eventType: 'task_handled', nodeKey: 'buy', operatorUserId: 'u-buy-mgr', operatorName: '刘采购经理',
+                description: '审批驳回', comment: '预算不足，本月驳回', occurredAt: new Date(wfNow - 8.4 * 864e5).toISOString() },
+            { sequence: 4, eventType: 'instance_rejected', nodeKey: null, operatorUserId: null, operatorName: null,
+                description: '流程已驳回', comment: null, occurredAt: new Date(wfNow - 8 * 864e5).toISOString() }
+        ]
+    },
+    'wf-inst-pur-3': {
+        starterName: '采购部·周浩',
+        tasks: [
+            {
+                id: 'wf-task-p3-1', taskName: '采购经理审批', approvalMode: 'any', status: 'cancelled',
+                createdAt: new Date(wfNow - 12 * 864e5 + 36e5).toISOString(), completedAt: null,
+                actors: [
+                    { userId: 'u-buy-mgr', userName: '刘采购经理', status: 'cancelled', action: null, comment: null, handledAt: null }
+                ]
+            }
+        ],
+        events: [
+            { sequence: 1, eventType: 'instance_started', nodeKey: null, operatorUserId: 'u-zhouhao', operatorName: '采购部·周浩',
+                description: '发起流程', comment: '备件采购请购', occurredAt: new Date(wfNow - 12 * 864e5).toISOString() },
+            { sequence: 2, eventType: 'task_created', nodeKey: 'buy', operatorUserId: null, operatorName: null,
+                description: '生成待办任务', comment: null, occurredAt: new Date(wfNow - 12 * 864e5 + 36e5).toISOString() },
+            { sequence: 3, eventType: 'instance_cancelled', nodeKey: null, operatorUserId: 'u-admin', operatorName: '管理员',
+                description: '流程已撤销', comment: '管理员终止流程', occurredAt: new Date(wfNow - 11 * 864e5).toISOString() }
+        ]
+    }
+};
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -1498,16 +1640,17 @@ const menus = [
     menu('m-erp-pur-order', 'm-erp-home', 'erp.purchase.order', '采购订单', 'erp/purchase/order', 'erp/purchase/Order', 'iconfont icon-zu', 130)
 ];
 
-// 桩自加：extjs 域 Workflow/OA 菜单行。Core 尚未落 extjs 的 workflow sys_menu 种子
-// （见 agents交流/20261001-161500，等 Q1/Q3 与菜单码确认后再由 Core 落库；此处编码为拟定值，可随回复调整）。
-// permissionCode 与菜单码不同：页面码走 workflow.applications/routes，权限码用 Core 现有的 workflow.application.view/edit。
+// 桩自加：extjs 域 Workflow/OA 菜单行。Core 已落 `seed/034_extjs_workflow_menu.sql`（见 agents交流/20261001-163000），
+// 目录 workflow + 三叶 applications/routes/instances 与下方编码逐字一致；permissionCode 用 Core 现有权限码。
 menus.push(
     menu('m-wf-root', null, 'workflow', '流程管理', 'workflow', null, 'x-fa fa-sitemap', 10, 'oa'),
     menu('m-wf-app', 'm-wf-root', 'workflow.applications', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-diagram-project', 10, 'oa'),
-    menu('m-wf-route', 'm-wf-root', 'workflow.routes', '流程路由', 'workflow/routes', 'workflow/Routes', 'x-fa fa-route', 20, 'oa')
+    menu('m-wf-route', 'm-wf-root', 'workflow.routes', '流程路由', 'workflow/routes', 'workflow/Routes', 'x-fa fa-route', 20, 'oa'),
+    menu('m-wf-inst', 'm-wf-root', 'workflow.instances', '流程实例', 'workflow/instances', 'workflow/Instances', 'x-fa fa-list-check', 30, 'oa')
 );
 menus.find((m) => m.id === 'm-wf-app').permissionCode = 'workflow.application.view';
 menus.find((m) => m.id === 'm-wf-route').permissionCode = 'workflow.application.edit';
+menus.find((m) => m.id === 'm-wf-inst').permissionCode = 'workflow.manage';
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {
@@ -4728,6 +4871,58 @@ const server = http.createServer(async (req, res) => {
             result.selectedApplicationId = top[0].applicationId;
         }
         return send(res, 200, result);
+    }
+
+    // 流程实例监控（V2 GET admin/workflow/instances）+ 终止（POST .../{id}/terminate，读 V1 实例置 cancelled）。
+    // 校验/文案对齐 WorkflowAdminService.TerminateAsync；本批只出终止，其余运维动作无端点。
+    if (path === '/admin/workflow/instances' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const kw = erpText(query.keyword);
+        const status = erpText(query.status).toLowerCase();
+        const bizType = erpText(query.bizType).toLowerCase();
+        const bsc = erpText(query.businessSystemCode);
+        const rows = workflowInstances.filter((x) => {
+            if (status && x.status !== status) return false;
+            if (bizType && x.bizType !== bizType) return false;
+            if (bsc && x.businessSystemCode !== bsc) return false;
+            if (kw && !(x.instanceNo.includes(kw) || x.title.includes(kw) || x.bizId.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+        return send(res, 200, page(rows, query));
+    }
+    // 实例详情（V2 GET .../instances/{id} → WorkflowInstanceView）：header 取实例行、tasks 取详情种子；
+    // 未命中走 Core 的 SuccessOrNotFound → 404 包络「资源不存在。」；管理员（monitor）恒可见。
+    if (/^\/admin\/workflow\/instances\/[^/]+$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const instance = workflowInstances.find((x) => x.id === id);
+        if (!instance) return fail(res, 404, '资源不存在。');
+        const detail = workflowInstanceDetails[id] || { starterName: null, tasks: [] };
+        return send(res, 200, {
+            id: instance.id, instanceNo: instance.instanceNo, title: instance.title, status: instance.status,
+            bizType: instance.bizType, bizId: instance.bizId, starterName: detail.starterName,
+            startedAt: instance.startedAt, completedAt: instance.completedAt, tasks: detail.tasks
+        });
+    }
+    // 实例时间线（V2 GET .../instances/{id}/timeline → List<WorkflowTimelineItem>）：
+    // Core 对缺失实例与无权限都返回 Success([])，所以本端点不 404；description 已是服务端解析后的中文。
+    if (/^\/admin\/workflow\/instances\/[^/]+\/timeline$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const detail = workflowInstanceDetails[id];
+        return send(res, 200, detail ? detail.events : []);
+    }
+    if (/^\/admin\/workflow\/instances\/[^/]+\/terminate$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const instance = workflowInstances.find((x) => x.id === id);
+        if (!instance || instance.status !== 'running') return failBiz(res, '流程实例不存在或已结束。');
+        const body = await readBody(req);
+        instance.status = 'cancelled';
+        instance.completedAt = new Date().toISOString();
+        instance.terminateComment = erpText(body.comment) || '管理员终止流程';
+        return send(res, 200, null);
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

@@ -1,12 +1,33 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useRequireLogin } from '@/composables/useRequireLogin';
+import { useAuthStore } from '@/stores/auth';
 
 const route = useRoute();
 const router = useRouter();
 const requireLogin = useRequireLogin();
+const auth = useAuthStore();
+
+/** 后台恢复或冷启动时校验会话：Refresh Token 已过期就立即清会话落地登录页，不等首个 401 再兜底 */
+function checkSession() {
+  if (document.visibilityState !== 'visible') return;
+  if (!auth.isLogin || !auth.refreshTokenExpiresAt) return;
+  if (new Date(auth.refreshTokenExpiresAt).getTime() <= Date.now()) {
+    auth.reset();
+    void router.replace({ name: 'login', query: { redirect: route.fullPath } });
+  }
+}
+
+onMounted(() => {
+  checkSession();
+  document.addEventListener('visibilitychange', checkSession);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', checkSession);
+});
 
 // meta.tab 声明页面归属的底部导航；未声明（登录页等）不显示 Tabbar
 const activeTab = computed(() => (route.meta.tab as string | undefined) ?? '');

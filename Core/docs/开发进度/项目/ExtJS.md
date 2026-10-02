@@ -747,6 +747,19 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
   `sencha app build production` EXIT=0，产物 `app.js`（2286103 字节）含新类/alias/`resolve-preview`；`my-tree?...&businessSystemCode=oa` 出两叶并解析到本页。
 - 未完成：`workflow/Instances` 治理页（Core 已解阻，先读 V2 monitor DTO 与 terminate 端点再补桩建页）；可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
 
+## 2026-10-02 Workflow 流程实例监控页（P4.32）
+
+落地 Workflow/OA 第三张页 `workflow/Instances`（只读监控 + 终止），收全三叶菜单。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- 列表绑 V2 `GET admin/workflow/instances`（`WorkflowInstanceMonitorView`，query status/bizType/businessSystemCode/keyword）；
+  终止 `POST .../{id}/terminate`（body comment），逐字对齐 `WorkflowAdminService.TerminateAsync`：非 running/缺失→403+1300001「流程实例不存在或已结束。」，成功置 `cancelled`；status 小写。
+- 桩补 `workflowInstances` 种子与两端口；自加 `workflow.instances` 菜单叶（component `workflow/Instances`，permissionCode `workflow.manage`，与 Core seed/034 一致）。
+- 新页 `Hui.view.workflow.Instances`（`widget.workflow-instances`）只读：查询卡 + 表格卡，无新增/编辑；状态用已定义的 `hui-tag-ok/warn/off` 映射；
+  不给无端点的运维动作出按钮（遵循 AGENTS 前端规范），「终止」仅 `running` 行出、走 `Ext.Msg.prompt` 收 comment。
+- 验证：`node --check` 通过；`curl` 冒烟 list/四种过滤/终止四态全绿；`my-tree` 出三叶、`permission-catalog` oa 出三权限码（47 页/16 动作）；
+  `sencha app build production` EXIT=0，产物含新类与 alias。
+- 未完成：可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

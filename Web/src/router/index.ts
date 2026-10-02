@@ -125,6 +125,10 @@ const router = createRouter({
           meta: { title: '博客详情' },
         },
         {
+          path: 'blog/post/:id',
+          redirect: (to) => `/blog/${to.params.id}`,
+        },
+        {
           path: 'chat',
           name: 'chat',
           component: () => import('@/views/chat/ChatView.vue'),

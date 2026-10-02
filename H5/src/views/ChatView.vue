@@ -160,11 +160,23 @@ const hub = useChatHub({
 onMounted(() => {
   load();
   void hub.listen();
+  document.addEventListener('visibilitychange', onVisibilityChange);
 });
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   void hub.stop();
 });
+
+/** 后台期间连接可能被系统回收：回前台即确保在线，并静默刷新会话列表的未读与排序 */
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible') return;
+  void hub.resume();
+  if (loading.value || failed.value) return;
+  void chatApi.getSessions().then((list) => {
+    sessions.value = list;
+  }, () => undefined);
+}
 </script>
 
 <template>

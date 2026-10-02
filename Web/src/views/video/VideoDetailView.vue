@@ -8,7 +8,6 @@ import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
-import VideoCard from '@/components/VideoCard.vue';
 import ArtDanmakuPlayer from '@/components/ArtDanmakuPlayer.vue';
 import { reportRecommendEvents } from '@/api/modules/activity';
 import {
@@ -21,8 +20,10 @@ import {
   toggleFavorite as apiToggleFavorite,
   toggleLike as apiToggleLike,
 } from '@/api/modules/video';
+import { follow, getFollowState, unfollow } from '@/api/modules/social';
 import { useAuthStore } from '@/stores/auth';
-import { formatCount, formatRelativeTime } from '@/utils/format';
+import { DEFAULT_AVATAR } from '@/constants/avatar';
+import { formatCount, formatDuration, formatRelativeTime } from '@/utils/format';
 import type { VideoCommentDto, VideoDetailDto, VideoDto } from '@/types/video';
 
 const route = useRoute();
@@ -33,6 +34,8 @@ const video = ref<VideoDetailDto | null>(null);
 const relatedList = ref<VideoDto[]>([]);
 const liked = ref(false);
 const favorited = ref(false);
+const isFollowingAuthor = ref(false);
+const followLoading = ref(false);
 const comments = ref<VideoCommentDto[]>([]);
 const commentContent = ref('');
 const submitting = ref(false);
@@ -45,6 +48,44 @@ let lastProgressSecond = -1;
 function goToSpace(userId?: string) {
   if (userId) {
     router.push(`/space/${userId}`);
+  }
+}
+
+async function checkFollowState(authorId?: string) {
+  if (!auth.isLogin || !authorId || authorId === auth.userId) {
+    isFollowingAuthor.value = false;
+    return;
+  }
+  try {
+    const res = await getFollowState(authorId);
+    isFollowingAuthor.value = res.isFollowing;
+  } catch {
+    isFollowingAuthor.value = false;
+  }
+}
+
+async function handleToggleFollow() {
+  if (!auth.isLogin) {
+    ElMessage.warning('请先登录');
+    router.push({ path: '/login', query: { redirect: route.fullPath } });
+    return;
+  }
+  if (!video.value?.authorId || followLoading.value) return;
+  followLoading.value = true;
+  try {
+    if (isFollowingAuthor.value) {
+      await unfollow(video.value.authorId);
+      isFollowingAuthor.value = false;
+      ElMessage.success('已取消关注');
+    } else {
+      await follow(video.value.authorId);
+      isFollowingAuthor.value = true;
+      ElMessage.success('关注成功');
+    }
+  } catch {
+    ElMessage.error('操作失败');
+  } finally {
+    followLoading.value = false;
   }
 }
 
@@ -66,6 +107,8 @@ async function loadData() {
     progressSeconds.value = data.progressSeconds ?? 0;
     lastProgressSecond = -1;
 
+    void checkFollowState(data.authorId);
+
     // 上报播放与浏览事件
     void addPlay(data.id);
     void reportRecommendEvents([{ contentType: 'video', contentId: data.id, eventType: 'view' }]);
@@ -84,7 +127,7 @@ async function loadData() {
         categoryId: data.categoryId || undefined,
         pageSize: 6,
       });
-      relatedList.value = (relatedRes.items || []).filter((v) => v.id !== data.id).slice(0, 4);
+      relatedList.value = (relatedRes.items || []).filter((v) => v.id !== data.id).slice(0, 5);
     } catch {
       relatedList.value = [];
     }
@@ -177,122 +220,201 @@ onMounted(() => void loadData());
     <StateError v-else-if="error" message="视频加载失败或不存在" @retry="loadData" />
     <StateEmpty v-else-if="!video" description="视频不存在或已被删除" />
 
-    <template v-else>
-      <!-- 播放器区域 -->
-      <div v-if="video.videoUrl" class="player-wrapper">
-        <ArtDanmakuPlayer
-          :url="video.videoUrl"
-          :poster="video.cover || ''"
-          :video-id="video.id"
-          :initial-time="progressSeconds"
-          @timeupdate="handleProgress"
-          @danmaku-sent="video.danmakuCount++"
-        />
-      </div>
-      <section v-else class="player-shell" :style="video.cover ? { backgroundImage: `url(${video.cover})` } : {}">
-        <div class="player-mask">
-          <el-icon :size="52"><VideoPlay /></el-icon>
-          <p class="player-tip">暂无播放源，作者未上传视频文件</p>
-        </div>
-      </section>
-
-      <!-- 视频主体信息 -->
-      <section class="video-card">
-        <h1 class="video-title">{{ video.title }}</h1>
-        <div class="video-meta">
-          <span class="up clickable" @click="goToSpace(video.authorId)">{{ video.authorName || '创作者' }}</span>
-          <span v-if="video.publishedAt">{{ video.publishedAt.slice(0, 10) }}</span>
-          <span>{{ formatCount(video.playCount) }} 播放</span>
-          <span>{{ formatCount(video.danmakuCount) }} 弹幕</span>
-        </div>
-
-        <div class="video-actions">
-          <button type="button" class="action-btn" :class="{ active: liked }" @click="toggleLike">
-            👍 点赞 {{ formatCount(video.likeCount) }}
-          </button>
-          <button type="button" class="action-btn" :class="{ active: favorited }" @click="toggleFavorite">
-            <el-icon :size="14"><Star /></el-icon>
-            {{ favorited ? '已收藏' : '收藏' }} {{ formatCount(video.favoriteCount) }}
-          </button>
-        </div>
-
-        <p v-if="video.description" class="video-desc">{{ video.description }}</p>
-        <div v-if="video.tags && video.tags.length" class="video-tags">
-          <span v-for="tag in video.tags" :key="tag" class="tag-chip">{{ tag }}</span>
-        </div>
-      </section>
-
-      <!-- 评论区域 -->
-      <section class="comment-card">
-        <h2 class="card-title">评论（{{ comments.length }}）</h2>
-        <div class="comment-editor">
-          <el-input
-            v-model="commentContent"
-            type="textarea"
-            :rows="3"
-            maxlength="300"
-            placeholder="发一条友善的评论吧..."
+    <div v-else class="video-layout">
+      <!-- 左侧主栏：播放器、信息、评论 -->
+      <main class="video-main-col">
+        <!-- 播放器区域 -->
+        <div v-if="video.videoUrl" class="player-wrapper">
+          <ArtDanmakuPlayer
+            :url="video.videoUrl"
+            :poster="video.cover || ''"
+            :video-id="video.id"
+            :initial-time="progressSeconds"
+            @timeupdate="handleProgress"
+            @danmaku-sent="video.danmakuCount++"
           />
-          <div class="editor-actions">
-            <el-button
-              type="primary"
-              size="small"
-              :disabled="!commentContent.trim()"
-              :loading="submitting"
-              @click="submitComment"
-            >
-              发布评论
-            </el-button>
+        </div>
+        <section v-else class="player-shell" :style="video.cover ? { backgroundImage: `url(${video.cover})` } : {}">
+          <div class="player-mask">
+            <el-icon :size="52"><VideoPlay /></el-icon>
+            <p class="player-tip">暂无播放源，作者未上传视频文件</p>
           </div>
-        </div>
+        </section>
 
-        <StateEmpty v-if="!comments.length" description="还没有人评论，快来抢沙发吧" />
-        <ul v-else class="comment-list">
-          <li v-for="comment in comments" :key="comment.id" class="comment-item">
-            <div
-              class="comment-avatar-wrap"
-              :class="{ clickable: !!comment.userId }"
-              @click="goToSpace(comment.userId)"
-            >
-              <img
-                v-if="comment.authorAvatar"
-                :src="comment.authorAvatar"
-                :alt="comment.authorName || '用户'"
-                class="comment-avatar"
-              />
-              <span v-else class="comment-avatar-placeholder">
-                {{ (comment.authorName || 'U').slice(0, 1).toUpperCase() }}
-              </span>
+        <!-- 视频主体信息 -->
+        <section class="video-card">
+          <h1 class="video-title">{{ video.title }}</h1>
+          <div class="video-meta">
+            <button type="button" class="author-link" @click="goToSpace(video.authorId)">
+              {{ video.authorName || '创作者' }}
+            </button>
+            <span v-if="video.publishedAt">{{ video.publishedAt.slice(0, 10) }}</span>
+            <span>{{ formatCount(video.playCount) }} 播放</span>
+            <span>{{ formatCount(video.danmakuCount) }} 弹幕</span>
+          </div>
+
+          <div class="video-actions">
+            <button type="button" class="action-btn" :class="{ active: liked }" @click="toggleLike">
+              👍 点赞 {{ formatCount(video.likeCount) }}
+            </button>
+            <button type="button" class="action-btn" :class="{ active: favorited }" @click="toggleFavorite">
+              <el-icon :size="14"><Star /></el-icon>
+              {{ favorited ? '已收藏' : '收藏' }} {{ formatCount(video.favoriteCount) }}
+            </button>
+          </div>
+
+          <p v-if="video.description" class="video-desc">{{ video.description }}</p>
+          <div v-if="video.tags && video.tags.length" class="video-tags">
+            <span v-for="tag in video.tags" :key="tag" class="tag-chip">{{ tag }}</span>
+          </div>
+        </section>
+
+        <!-- 评论区域 -->
+        <section class="comment-card">
+          <h2 class="card-title">评论（{{ comments.length }}）</h2>
+          <div class="comment-editor">
+            <el-input
+              v-model="commentContent"
+              type="textarea"
+              :rows="3"
+              maxlength="300"
+              placeholder="发一条友善的评论吧..."
+            />
+            <div class="editor-actions">
+              <el-button
+                type="primary"
+                size="small"
+                :disabled="!commentContent.trim()"
+                :loading="submitting"
+                @click="submitComment"
+              >
+                发布评论
+              </el-button>
             </div>
-            <div class="comment-body">
-              <div class="comment-head">
-                <span
-                  class="comment-author"
-                  :class="{ clickable: !!comment.userId }"
-                  @click="goToSpace(comment.userId)"
-                >
-                  {{ comment.authorName || '用户' }}
+          </div>
+
+          <StateEmpty v-if="!comments.length" description="还没有人评论，快来抢沙发吧" />
+          <ul v-else class="comment-list">
+            <li v-for="comment in comments" :key="comment.id" class="comment-item">
+              <div
+                class="comment-avatar-wrap"
+                :class="{ clickable: !!comment.userId }"
+                @click="goToSpace(comment.userId)"
+              >
+                <img
+                  v-if="comment.authorAvatar"
+                  :src="comment.authorAvatar"
+                  :alt="comment.authorName || '用户'"
+                  class="comment-avatar"
+                  @error="($event.target as HTMLImageElement).src = DEFAULT_AVATAR"
+                />
+                <span v-else class="comment-avatar-placeholder">
+                  {{ (comment.authorName || 'U').slice(0, 1).toUpperCase() }}
                 </span>
-                <span class="comment-time">{{ formatRelativeTime(comment.createdAt) }}</span>
               </div>
-              <p class="comment-content">{{ comment.content }}</p>
-            </div>
-          </li>
-        </ul>
-      </section>
+              <div class="comment-body">
+                <div class="comment-head">
+                  <span
+                    class="comment-author"
+                    :class="{ clickable: !!comment.userId }"
+                    @click="goToSpace(comment.userId)"
+                  >
+                    {{ comment.authorName || '用户' }}
+                  </span>
+                  <span class="comment-time">{{ formatRelativeTime(comment.createdAt) }}</span>
+                </div>
+                <p class="comment-content">{{ comment.content }}</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </main>
 
-      <!-- 相关视频推荐（仅在有真实内容时展示） -->
-      <section v-if="relatedList.length" class="related-card">
-        <h2 class="card-title">相关视频</h2>
-        <div class="related-grid">
-          <VideoCard v-for="item in relatedList" :key="item.id" :video="item" />
-        </div>
-      </section>
-    </template>
+      <!-- 右侧侧边栏：作者卡片与相关视频 -->
+      <aside class="video-side-col">
+        <!-- UP 主卡片 -->
+        <section class="author-card">
+          <div class="author-profile" @click="goToSpace(video.authorId)">
+            <img
+              :src="video.authorAvatar || DEFAULT_AVATAR"
+              :alt="video.authorName || 'UP主'"
+              class="author-avatar"
+              @error="($event.target as HTMLImageElement).src = DEFAULT_AVATAR"
+            />
+            <div class="author-info">
+              <span class="author-name" :title="video.authorName || '创作者'">{{ video.authorName || '创作者' }}</span>
+              <span class="author-sub">UP 主</span>
+            </div>
+          </div>
+          <button
+            v-if="video.authorId && video.authorId !== auth.userId"
+            type="button"
+            class="follow-btn"
+            :class="{ active: isFollowingAuthor }"
+            :disabled="followLoading"
+            @click="handleToggleFollow"
+          >
+            {{ isFollowingAuthor ? '已关注' : '+ 关注' }}
+          </button>
+        </section>
+
+        <!-- 相关推荐 -->
+        <section v-if="relatedList.length" class="related-card">
+          <h3 class="side-card-title">相关推荐</h3>
+          <div class="related-list">
+            <div
+              v-for="item in relatedList"
+              :key="item.id"
+              class="related-item"
+              role="button"
+              tabindex="0"
+              @click="router.push(`/video/${item.id}`)"
+              @keydown.enter="router.push(`/video/${item.id}`)"
+            >
+              <div class="related-cover">
+                <img
+                  v-if="item.cover"
+                  :src="item.cover"
+                  :alt="item.title"
+                  loading="lazy"
+                  @error="($event.target as HTMLElement).style.display = 'none'"
+                />
+                <span v-else class="thumb-placeholder">🎬</span>
+                <span class="thumb-duration">{{ formatDuration(item.durationSeconds) }}</span>
+              </div>
+              <div class="related-meta">
+                <h4 class="related-title ellipsis-2" :title="item.title">{{ item.title }}</h4>
+                <span class="related-author ellipsis-1">{{ item.authorName || '创作者' }}</span>
+                <span class="related-stats">{{ formatCount(item.playCount) }} 播放 · {{ formatCount(item.danmakuCount) }} 弹幕</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
   </PageContainer>
 </template>
 
 <style scoped>
+.video-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.video-main-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.video-side-col {
+  width: 340px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .player-wrapper {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -353,9 +475,18 @@ onMounted(() => void loadData());
   color: var(--text-secondary);
 }
 
-.video-meta .up {
-  color: var(--el-color-primary);
+.author-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+
+.author-link:hover {
+  text-decoration: underline;
 }
 
 .clickable {
@@ -514,13 +645,183 @@ onMounted(() => void loadData());
   word-break: break-all;
 }
 
-.related-card {
-  margin-top: 24px;
+/* 侧边栏样式 */
+.author-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
 }
 
-.related-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
+.author-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.author-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.author-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.author-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.author-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.follow-btn {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--el-color-primary);
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.follow-btn:hover {
+  opacity: 0.9;
+}
+
+.follow-btn.active {
+  background: var(--el-fill-color);
+  border-color: var(--el-border-color);
+  color: var(--text-secondary);
+}
+
+.related-card {
+  padding: 16px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.side-card-title {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.related-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.related-item {
+  display: flex;
+  gap: 10px;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 4px;
+  transition: background 0.15s ease;
+  outline: none;
+}
+
+.related-item:hover,
+.related-item:focus-visible {
+  background: var(--el-fill-color-light);
+}
+
+.related-cover {
+  position: relative;
+  width: 120px;
+  height: 75px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--el-fill-color);
+  flex-shrink: 0;
+}
+
+.related-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+
+.thumb-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.related-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.related-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.related-author {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.related-stats {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1024px) {
+  .video-layout {
+    flex-direction: column;
+  }
+  .video-side-col {
+    width: 100%;
+  }
 }
 </style>

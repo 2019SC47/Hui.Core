@@ -411,3 +411,33 @@
 - 实际推荐接口联调：按forum/space类型修正首页筛选、标签与跳转；无标题的动态用摘要展示。npm run build通过，5173真实首页加载成功且无页面脚本异常。
 
 汇总：Core/docs/开发进度/公共/Core与桌面端方案及全项目启动.md。
+
+## 2026-10-02 Web 频道与详情页现代化推进（路由收口、双列视频布局、专栏与播客交互体验升级）
+
+围绕首批视觉实施与真实产品收口，推进 Web 频道聚合与详情核心业务链路：
+
+1. **路由与跳转链路收口**：
+   - 修复历史残留的 `/blog/post/:id` 与正式路由 `/blog/:id` 不一致导致的 404 隐患；
+   - 在 `router/index.ts` 中增设重定向规则，兼容外部或历史外链；
+   - 统一 `HomeView.vue`、`MessageView.vue`、`CreatorView.vue`、`SearchView.vue` 中对博客详情的跳转路径。
+2. **全站搜索（`SearchView.vue`）多类型对齐与容错**：
+   - 分类 Tabs 补齐 Core 支持的 `forum`（社区论坛）、`space`（动态）、`podcast`（播客声音）、`user`、`video`、`blog`，并支持历史 `topic`/`post` 兼容映射；
+   - 修复向 Core `/api/v1/search` 传递 `topic`/`post` 导致服务端抛出“不支持的搜索类型”的缺陷；
+   - 修复搜索结果点击跳转与类型 Badge：`forum` -> `/forum/topic/:id`，`space` -> `/dynamic`，`podcast` -> `/podcast/:id`，`blog` -> `/blog/:id`；
+   - 增加封面失效 `@error` 回退占位逻辑与键盘回车（`Enter`）可访问性支持。
+3. **视频详情与列表（`VideoDetailView.vue` & `VideoCard.vue`）**：
+   - 视频详情升级为桌面黄金双栏式响应布局：左侧主栏放置 16:9 弹幕播放器、视频信息卡片、点赞/收藏交互区与全量评论区；右侧放置 UP 主资料卡片与侧栏紧凑推荐列表；
+   - UP 主卡片接入真实关注状态（`getFollowState` / `follow` / `unfollow`），支持一键关注/取消关注及点击直达个人空间；
+   - `VideoCard.vue` 增加作者空间独立点击入口、键盘焦点导航支持与失效封面容错。
+4. **专栏博客（`BlogListView.vue` & `BlogDetailView.vue`）**：
+   - `BlogListView.vue` 建立标准业务频道头部（标题、副标、写博客快捷按钮），提供搜索与多标签交互过滤、卡片键盘操作与封面加载失败回退；
+   - `BlogDetailView.vue` 优化阅读体验（880px 舒适阅读宽度居中、面包屑导航、大图封面展示及错误回退、增强文章与代码块排版）。
+5. **播客声音（`PodcastListView.vue` & `PodcastDetailView.vue`）**：
+   - `PodcastListView.vue` 增加卡片键盘导航与封面失效回退；
+   - `PodcastDetailView.vue` 增加单集播放高亮状态，并在 `onBeforeUnmount` 释放 `<audio>` 播放器资源，彻底杜绝切页面后音频残留播放。
+6. **论坛社区（`ForumHomeView.vue` & `ForumTopicView.vue`）**：
+   - 列表项支持键盘焦点与回车直达；主题详情增加面包屑层级与正文阅读宽度保护。
+7. **验证结果**：
+   - `vue-tsc --noEmit && vite build` 0 错误编译通过，耗时 6.74s；
+   - 访问 `http://localhost:5173/`、`/video`、`/blog`、`/forum`、`/podcast`、`/search?kw=test` 全部正常返回 200 OK。
+

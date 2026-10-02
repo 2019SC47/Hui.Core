@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { Headset, Star, VideoPlay } from '@element-plus/icons-vue';
+import { Headset, Star, VideoPause, VideoPlay } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
@@ -26,8 +26,11 @@ const podcast = ref<PodcastDetailDto | null>(null);
 const episodes = ref<PodcastEpisodeDto[]>([]);
 const loading = ref(true);
 const error = ref(false);
+const coverFailed = ref(false);
 const currentPlaying = ref<string | null>(null);
 const currentPlayingTitle = ref('');
+const currentPlayingEpisodeId = ref<string | null>(null);
+const audioRef = ref<HTMLAudioElement | null>(null);
 
 async function loadData() {
   const paramId = String(route.params.id || '');
@@ -39,6 +42,7 @@ async function loadData() {
 
   loading.value = true;
   error.value = false;
+  coverFailed.value = false;
   try {
     const data = await getPodcast(paramId);
     podcast.value = data;
@@ -82,10 +86,21 @@ function play(episode: PodcastEpisodeDto) {
   }
   void addPodcastEpisodePlay(episode.id);
   episode.playCount++;
+  currentPlayingEpisodeId.value = episode.id;
   currentPlaying.value = episode.audioUrl;
   currentPlayingTitle.value = episode.title;
   ElMessage.success(`正在播放「${episode.title}」`);
 }
+
+onBeforeUnmount(() => {
+  if (audioRef.value) {
+    audioRef.value.pause();
+    audioRef.value.src = '';
+  }
+  currentPlaying.value = null;
+  currentPlayingTitle.value = '';
+  currentPlayingEpisodeId.value = null;
+});
 
 watch(() => route.params.id, () => void loadData());
 onMounted(() => void loadData());
@@ -101,13 +116,19 @@ onMounted(() => void loadData());
       <nav class="breadcrumb">
         <router-link to="/podcast">播客声音</router-link>
         <span class="sep">/</span>
-        <span>{{ podcast.title }}</span>
+        <span class="current ellipsis-1">{{ podcast.title }}</span>
       </nav>
 
       <!-- 播客基本信息 -->
       <section class="info-card">
         <div class="cover-box">
-          <img v-if="podcast.cover" class="info-cover" :src="podcast.cover" :alt="podcast.title" />
+          <img
+            v-if="podcast.cover && !coverFailed"
+            class="info-cover"
+            :src="podcast.cover"
+            :alt="podcast.title"
+            @error="coverFailed = true"
+          />
           <div v-else class="info-cover-placeholder">🎙️</div>
         </div>
         <div class="info-main">
@@ -139,7 +160,7 @@ onMounted(() => void loadData());
       <!-- 播放控制条 -->
       <section v-if="currentPlaying" class="player-bar">
         <div class="player-title">正在播放：{{ currentPlayingTitle }}</div>
-        <audio :src="currentPlaying" controls autoplay class="audio-player" />
+        <audio ref="audioRef" :src="currentPlaying" controls autoplay class="audio-player" />
       </section>
 
       <!-- 单集列表 -->
@@ -147,7 +168,12 @@ onMounted(() => void loadData());
         <h2 class="card-title">全部单集（{{ episodes.length }}）</h2>
         <StateEmpty v-if="!episodes.length" description="该播客暂未发布音频单集" />
         <ul v-else class="episode-list">
-          <li v-for="episode in episodes" :key="episode.id" class="episode-item">
+          <li
+            v-for="episode in episodes"
+            :key="episode.id"
+            class="episode-item"
+            :class="{ 'is-playing': currentPlayingEpisodeId === episode.id }"
+          >
             <div class="episode-main">
               <span class="episode-title" :title="episode.title">{{ episode.title }}</span>
               <span class="episode-meta">
@@ -156,9 +182,16 @@ onMounted(() => void loadData());
                 <span>{{ formatCount(episode.playCount) }} 次播放</span>
               </span>
             </div>
-            <button type="button" class="play-btn" @click="play(episode)">
-              <el-icon :size="14"><VideoPlay /></el-icon>
-              <span>播放</span>
+            <button
+              type="button"
+              class="play-btn"
+              :class="{ 'is-playing': currentPlayingEpisodeId === episode.id }"
+              @click="play(episode)"
+            >
+              <el-icon :size="14">
+                <component :is="currentPlayingEpisodeId === episode.id ? VideoPause : VideoPlay" />
+              </el-icon>
+              <span>{{ currentPlayingEpisodeId === episode.id ? '播放中' : '播放' }}</span>
             </button>
           </li>
         </ul>

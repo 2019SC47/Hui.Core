@@ -127,7 +127,7 @@ function handleViewWork(work: WorkItem) {
   if (work.type === 'video') {
     router.push(`/video/${work.id}`);
   } else {
-    router.push(`/blog/post/${work.id}`);
+    router.push(`/blog/${work.id}`);
   }
 }
 

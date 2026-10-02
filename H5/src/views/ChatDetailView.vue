@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -8,6 +8,7 @@ import * as socialApi from '@/api/modules/social';
 import * as storageApi from '@/api/modules/storage';
 import ChatBubble from '@/components/ChatBubble.vue';
 import { useChatHub } from '@/composables/useChatHub';
+import { useKeyboardInset } from '@/composables/useKeyboardInset';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
@@ -61,6 +62,7 @@ const inviteSelected = ref<string[]>([]);
 const inviting = ref(false);
 const removing = ref(false);
 let pageIndex = 1;
+const resyncing = ref(false);
 
 type VoicePhase = 'idle' | 'recording' | 'uploading';
 const voicePhase = ref<VoicePhase>('idle');
@@ -176,17 +178,22 @@ async function loadFirst() {
 async function loadMore() {
   if (loadingMore.value || finished.value) return;
   loadingMore.value = true;
-  const box = messageBox.value;
-  const prevHeight = box?.scrollHeight ?? 0;
-  const prevTop = box?.scrollTop ?? 0;
   try {
     const result = await chatApi.getMessages(sessionId.value, pageIndex + 1, 30);
-    const older = [...result.items].reverse();
-    messages.value.unshift(...older);
+    // 补历史（resync）会插回最新消息，翻页窗口可能与本地重叠，按 id 去重防重复行
+    const known = new Set(messages.value.map((item) => item.id));
+    const older = [...result.items].reverse().filter((item) => !known.has(item.id));
+    const box = messageBox.value;
+    const prevHeight = box?.scrollHeight ?? 0;
+    const prevTop = box?.scrollTop ?? 0;
+    if (older.length) {
+      messages.value.unshift(...older);
+      ensureAuthors(older);
+      void hydrateImages(older);
+    }
     pageIndex = result.pageIndex;
     finished.value = messages.value.length >= result.totalCount;
-    ensureAuthors(older);
-    void hydrateImages(older);
+    if (!older.length) return;
     // 顶部插入历史消息会把可视内容往下推，补回高度差才不会跳到底部
     await nextTick();
     if (box) box.scrollTop = prevTop + box.scrollHeight - prevHeight;
@@ -534,16 +541,57 @@ function onPushed(message: ChatMessageDto) {
   if (atBottom) void scrollBottom();
 }
 
-const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled });
+const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled, onResumed: () => void resync() });
+
+/** 软键盘顶起输入区：iOS 键盘不改布局视口，用 visualViewport 差值给整页让位，弹出时顺带贴底 */
+const { inset: keyboardInset } = useKeyboardInset();
+watch(keyboardInset, (value, prev) => {
+  if (value > prev) void scrollBottom();
+});
+
+async function resync() {
+  if (!auth.isLogin || resyncing.value || loading.value || failed.value || !messages.value.length) return;
+  resyncing.value = true;
+  try {
+    const result = await chatApi.getMessages(sessionId.value, 1, 30);
+    const known = new Set(messages.value.map((item) => item.id));
+    const fresh = result.items.filter((item) => !known.has(item.id));
+    if (!fresh.length) return;
+    const box = messageBox.value;
+    const atBottom = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    messages.value.push(...fresh);
+    // 补拉的是最新一页，可能与本地窗口交错，按时间归位保证顺序
+    messages.value.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    ensureAuthors(fresh);
+    void hydrateImages(fresh);
+    const latest = messages.value[messages.value.length - 1];
+    if (latest && latest.senderId !== auth.userId) {
+      void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
+    }
+    if (atBottom) await scrollBottom();
+  } catch {
+    // 恢复失败保留现有消息，再次回到前台或滚动加载仍可补齐
+  } finally {
+    resyncing.value = false;
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible') return;
+  void hub.resume();
+  void resync();
+}
 
 onMounted(() => {
   void loadFirst();
   void hub.join(sessionId.value);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   recallTicker = window.setInterval(() => {
     nowTick.value = Date.now();
   }, 10_000);
 });
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   void hub.stop();
   if (recallTicker !== undefined) clearInterval(recallTicker);
   clearVoiceTimer();
@@ -557,7 +605,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="chat-detail">
+  <div class="chat-detail" :style="keyboardInset ? { paddingBottom: `${keyboardInset}px` } : undefined">
     <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="router.back()">
       <template #right>
         <span class="nav-ops">

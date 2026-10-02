@@ -13,6 +13,8 @@ export interface ChatHubHandlers {
   onMessageRecalled?: (message: ChatMessageDto) => void;
   /** 任意成员会话来消息即推送 sessionId（不要求在页内），会话列表用于刷新未读与排序 */
   onSessionChanged?: (sessionId: string) => void;
+  /** 断线重连成功后回调：断开期间漏掉的推送用 REST 补历史，推送通道不作持久事实 */
+  onResumed?: () => void;
 }
 
 /**
@@ -39,9 +41,10 @@ export function useChatHub(handlers: ChatHubHandlers) {
     if (handlers.onSessionChanged) {
       conn.on('SessionChanged', handlers.onSessionChanged);
     }
-    // 重连后是一条全新的连接，不重新入组就再也收不到推送
+    // 重连后是一条全新的连接，不重新入组就再也收不到推送；漏掉的消息由 onResumed 补拉
     conn.onreconnected(() => {
       if (sessionId) void conn.invoke('JoinSession', sessionId).catch(() => undefined);
+      handlers.onResumed?.();
     });
     return conn;
   }
@@ -83,5 +86,19 @@ export function useChatHub(handlers: ChatHubHandlers) {
     if (conn) await conn.stop().catch(() => undefined);
   }
 
-  return { join, listen, stop };
+  /** 前后台恢复：断开的连接立即重启，重连中的交给自动重连，已连接的重新入组；会话列表页退化为只保连接 */
+  async function resume(): Promise<void> {
+    if (!auth.isLogin) return;
+    const target = sessionId;
+    if (!connection || connection.state === signalR.HubConnectionState.Disconnected) {
+      if (target) await join(target);
+      else await listen();
+      return;
+    }
+    if (connection.state === signalR.HubConnectionState.Connected && target) {
+      await connection.invoke('JoinSession', target).catch(() => undefined);
+    }
+  }
+
+  return { join, listen, resume, stop };
 }

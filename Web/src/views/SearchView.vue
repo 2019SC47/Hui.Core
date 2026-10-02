@@ -34,20 +34,31 @@ const loading = ref(false);
 const errorMsg = ref('');
 const searchResults = ref<SearchItemDto[]>([]);
 
+const failedCovers = ref(new Set<string>());
+
 const typeTabs = [
   { id: 'all', name: '全部' },
   { id: 'video', name: '视频', icon: VideoCameraFilled },
   { id: 'blog', name: '专栏博客', icon: Document },
-  { id: 'topic', name: '社区论坛', icon: Reading },
-  { id: 'post', name: '动态', icon: Sunny },
+  { id: 'forum', name: '社区论坛', icon: Reading },
+  { id: 'space', name: '动态', icon: Sunny },
+  { id: 'podcast', name: '播客声音', icon: Headset },
   { id: 'user', name: '用户', icon: User },
 ];
+
+function normalizeTypeForApi(type: string): string | undefined {
+  if (!type || type === 'all') return undefined;
+  if (type === 'topic') return 'forum';
+  if (type === 'post') return 'space';
+  return type;
+}
 
 async function doSearch() {
   const kw = keyword.value.trim();
   if (!kw) {
     searchResults.value = [];
     total.value = 0;
+    failedCovers.value.clear();
     return;
   }
 
@@ -55,19 +66,22 @@ async function doSearch() {
   errorMsg.value = '';
 
   try {
+    const apiContentType = normalizeTypeForApi(activeType.value);
     const res = await search({
       keyword: kw,
-      contentType: activeType.value === 'all' ? undefined : activeType.value,
+      contentType: apiContentType,
       pageIndex: pageIndex.value,
       pageSize: pageSize.value,
     });
     if (res) {
       searchResults.value = res.items || [];
       total.value = res.totalCount || 0;
+      failedCovers.value.clear();
     }
   } catch (err: any) {
     errorMsg.value = err?.message || '搜索服务繁忙，请稍后重试';
     searchResults.value = [];
+    failedCovers.value.clear();
   } finally {
     loading.value = false;
   }
@@ -109,10 +123,14 @@ function getItemBadge(type: string) {
       return { label: '视频', icon: VideoCameraFilled, class: 'badge-video' };
     case 'blog':
       return { label: '专栏', icon: Document, class: 'badge-blog' };
+    case 'forum':
     case 'topic':
       return { label: '论坛', icon: Reading, class: 'badge-topic' };
+    case 'space':
     case 'post':
-      return { label: '动态', icon: Sunny, class: 'badge-post' };
+      return { label: '动态', icon: Sunny, class: 'badge-space' };
+    case 'podcast':
+      return { label: '播客', icon: Headset, class: 'badge-podcast' };
     case 'user':
       return { label: '用户', icon: User, class: 'badge-user' };
     default:
@@ -125,12 +143,14 @@ function handleItemClick(item: SearchItemDto) {
   if (type === 'video') {
     router.push(`/video/${item.id}`);
   } else if (type === 'blog') {
-    router.push(`/blog/post/${item.id}`);
-  } else if (type === 'topic') {
+    router.push(`/blog/${item.id}`);
+  } else if (type === 'forum' || type === 'topic') {
     router.push(`/forum/topic/${item.id}`);
+  } else if (type === 'podcast') {
+    router.push(`/podcast/${item.id}`);
   } else if (type === 'user') {
     router.push(`/space/${item.id}`);
-  } else if (type === 'post') {
+  } else if (type === 'space' || type === 'post') {
     router.push('/dynamic');
   }
 }
@@ -146,7 +166,10 @@ watch(
   () => [route.query.kw, route.query.type],
   () => {
     keyword.value = typeof route.query.kw === 'string' ? route.query.kw : '';
-    activeType.value = typeof route.query.type === 'string' ? route.query.type : 'all';
+    const rawType = typeof route.query.type === 'string' ? route.query.type : 'all';
+    if (rawType === 'topic') activeType.value = 'forum';
+    else if (rawType === 'post') activeType.value = 'space';
+    else activeType.value = rawType;
     void doSearch();
   },
   { immediate: true },
@@ -210,16 +233,20 @@ watch(
             v-for="item in searchResults"
             :key="item.id"
             class="result-item"
+            role="button"
+            tabindex="0"
             @click="handleItemClick(item)"
+            @keydown.enter="handleItemClick(item)"
           >
             <!-- 封面或用户头像 -->
             <div class="item-visual" :class="{ 'is-user': item.type === 'user' }">
               <img
-                v-if="item.cover"
+                v-if="item.cover && !failedCovers.has(item.id)"
                 :src="item.cover"
                 class="item-img"
                 :alt="item.title"
                 loading="lazy"
+                @error="failedCovers.add(item.id)"
               />
               <div v-else class="item-placeholder">
                 <el-icon :size="28"><component :is="getItemBadge(item.type).icon" /></el-icon>
@@ -376,10 +403,12 @@ watch(
   border: 1px solid transparent;
 }
 
-.result-item:hover {
+.result-item:hover,
+.result-item:focus-visible {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
-  border-color: rgba(0, 174, 236, 0.2);
+  border-color: rgba(0, 174, 236, 0.35);
+  outline: none;
 }
 
 .item-visual {
@@ -438,8 +467,13 @@ watch(
   background: rgba(245, 158, 11, 0.85);
 }
 
-.badge-post {
+.badge-post,
+.badge-space {
   background: rgba(236, 72, 153, 0.85);
+}
+
+.badge-podcast {
+  background: rgba(139, 92, 246, 0.85);
 }
 
 .badge-user {

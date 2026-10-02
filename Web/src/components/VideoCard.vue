@@ -51,13 +51,33 @@ const videoPublishDate = computed(() => {
   return '';
 });
 
+const videoAuthorId = computed(() => {
+  if ('authorId' in props.video && props.video.authorId) {
+    return props.video.authorId;
+  }
+  return '';
+});
+
 function openDetail() {
   router.push(`/video/${props.video.id}`);
+}
+
+function openAuthorSpace(e: Event) {
+  e.stopPropagation();
+  if (videoAuthorId.value) {
+    router.push(`/space/${videoAuthorId.value}`);
+  }
 }
 </script>
 
 <template>
-  <div class="video-card" @click="openDetail">
+  <div
+    class="video-card"
+    role="button"
+    tabindex="0"
+    @click="openDetail"
+    @keydown.enter="openDetail"
+  >
     <div
       class="cover"
       :style="coverFailed || !videoCover ? { background: 'linear-gradient(135deg, var(--el-color-primary-light-7), var(--el-color-primary-light-3))' } : undefined"
@@ -86,7 +106,17 @@ function openDetail() {
     </div>
     <p class="title ellipsis-2" :title="videoTitle">{{ videoTitle }}</p>
     <div class="meta">
-      <span class="up ellipsis-1">{{ videoUp }}<template v-if="videoPublishDate"> · {{ videoPublishDate }}</template></span>
+      <button
+        v-if="videoAuthorId"
+        type="button"
+        class="up-btn ellipsis-1"
+        :title="videoUp"
+        @click="openAuthorSpace"
+      >
+        {{ videoUp }}
+      </button>
+      <span v-else class="up ellipsis-1" :title="videoUp">{{ videoUp }}</span>
+      <span v-if="videoPublishDate" class="pub-date">· {{ videoPublishDate }}</span>
       <span class="likes">
         <el-icon :size="12"><Star /></el-icon>
         {{ formatCount(props.video.likeCount) }}
@@ -99,6 +129,30 @@ function openDetail() {
 .video-card {
   cursor: pointer;
   min-width: 0;
+  border-radius: 6px;
+  outline: none;
+}
+
+.video-card:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
+}
+
+.up-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  max-width: 140px;
+  text-align: left;
+  transition: color 0.15s ease;
+}
+
+.up-btn:hover {
+  color: var(--el-color-primary);
 }
 
 .cover {

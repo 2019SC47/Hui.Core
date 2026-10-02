@@ -22,6 +22,8 @@ const pageIndex = ref(1);
 const pageSize = ref(20);
 const totalCount = ref(0);
 
+const failedCovers = ref(new Set<string>());
+
 async function loadCategories() {
   try {
     const cats = await getPodcastCategories();
@@ -43,6 +45,7 @@ async function loadData() {
 
     list.value = res.items || [];
     totalCount.value = res.totalCount || 0;
+    failedCovers.value.clear();
   } catch {
     error.value = true;
     list.value = [];
@@ -114,15 +117,19 @@ onMounted(() => {
           v-for="podcast in list"
           :key="podcast.id"
           class="podcast-card"
+          role="button"
+          tabindex="0"
           @click="openDetail(podcast.id)"
+          @keydown.enter="openDetail(podcast.id)"
         >
           <div class="cover-wrapper">
             <img
-              v-if="podcast.cover"
+              v-if="podcast.cover && !failedCovers.has(podcast.id)"
               class="podcast-cover"
               :src="podcast.cover"
               :alt="podcast.title"
               loading="lazy"
+              @error="failedCovers.add(podcast.id)"
             />
             <div v-else class="podcast-cover-placeholder">
               <span>🎙️</span>
@@ -216,10 +223,12 @@ onMounted(() => {
   transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
 }
 
-.podcast-card:hover {
+.podcast-card:hover,
+.podcast-card:focus-visible {
   background: var(--bg-card-hover);
-  border-color: var(--el-color-primary-light-5);
+  border-color: var(--el-color-primary);
   transform: translateY(-2px);
+  outline: none;
 }
 
 .cover-wrapper {

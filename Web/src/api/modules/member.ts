@@ -1,6 +1,10 @@
 import http from '@/api/http';
 
+import type { PageResult } from '@/types/api';
 import type {
+  MemberAccountDto,
+  MemberAccountFlowDto,
+  MemberAccountFlowQuery,
   MemberCheckinDto,
   MemberCheckinResultDto,
   MemberProfileDto,
@@ -21,4 +25,17 @@ export async function getRecentCheckins(days = 30): Promise<MemberCheckinDto[]> 
   return await http.get<MemberCheckinDto[], MemberCheckinDto[]>('/v1/member/checkins', {
     params: { days },
   });
+}
+
+export async function getMemberAccount(): Promise<MemberAccountDto> {
+  return await http.get<MemberAccountDto, MemberAccountDto>('/v1/member/account');
+}
+
+export async function getAccountFlows(
+  query: MemberAccountFlowQuery,
+): Promise<PageResult<MemberAccountFlowDto>> {
+  return await http.get<PageResult<MemberAccountFlowDto>, PageResult<MemberAccountFlowDto>>(
+    '/v1/member/account/flows',
+    { params: query },
+  );
 }

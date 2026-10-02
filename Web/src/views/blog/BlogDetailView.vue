@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { Star } from '@element-plus/icons-vue';
 
 import CommentList from '@/components/CommentList.vue';
 import PageContainer from '@/components/PageContainer.vue';
@@ -36,6 +37,7 @@ const COMMENT_PAGE_SIZE = 20;
 const loading = ref(true);
 const failed = ref(false);
 const actionLoading = ref(false);
+const coverFailed = ref(false);
 
 const isAuthor = computed(() => auth.isLogin && auth.userId !== '' && auth.userId === post.value?.authorId);
 
@@ -127,7 +129,6 @@ async function handleCommentAdd(payload: { parentId: string | null; replyUserId:
 
 async function handleCommentRemove(commentId: string) {
   await deleteComment(commentId);
-  // 删除根评论会级联删子回复，以重载后的列表为准
   await loadComments(true);
   if (post.value) post.value.commentCount = commentTotal.value;
 }
@@ -136,33 +137,46 @@ async function handleCommentRemove(commentId: string) {
 <template>
   <PageContainer>
     <StateLoading v-if="loading" :rows="10" />
-    <StateError v-else-if="failed" @retry="load" />
-    <template v-else-if="post">
+    <StateError v-else-if="failed" message="博客加载失败或不存在" @retry="load" />
+    <div v-else-if="post" class="blog-reading-layout">
       <nav class="breadcrumb">
-        <router-link to="/blog">博客</router-link>
+        <router-link to="/blog">专栏博客</router-link>
+        <span class="crumb-sep">/</span>
+        <span class="crumb-current ellipsis-1">{{ post.title }}</span>
       </nav>
 
       <article class="post-card">
+        <div v-if="post.cover && !coverFailed" class="post-cover-wrap">
+          <img :src="post.cover" :alt="post.title" class="post-cover-img" @error="coverFailed = true" />
+        </div>
+
         <h1 class="post-title">{{ post.title }}</h1>
         <div class="post-meta">
-          <UserBadge :user-id="post.authorId" :size="26" />
+          <UserBadge :user-id="post.authorId" :size="28" />
+          <span class="meta-dot">·</span>
           <span>{{ formatRelativeTime(post.publishedAt ?? post.createdAt) }}</span>
+          <span class="meta-dot">·</span>
           <span>{{ formatCount(post.viewCount) }} 阅读</span>
           <template v-if="isAuthor">
+            <span class="meta-dot">·</span>
             <button type="button" class="link-btn" @click="router.push(`/blog/edit/${post.id}`)">编辑</button>
             <button type="button" class="link-btn danger" @click="handleDeletePost">删除</button>
           </template>
         </div>
+
         <div v-if="post.tags.length" class="post-tags">
           <span v-for="tag in post.tags" :key="tag.id" class="tag-chip">{{ tag.name }}</span>
         </div>
+
         <div class="post-content">{{ post.content }}</div>
+
         <div class="post-actions">
           <button type="button" class="action-btn" :class="{ active: post.liked }" @click="handleLike">
-            点赞 {{ formatCount(post.likeCount) }}
+            👍 点赞 {{ formatCount(post.likeCount) }}
           </button>
           <button type="button" class="action-btn" :class="{ active: post.favorited }" @click="handleFavorite">
-            收藏 {{ formatCount(post.favoriteCount) }}
+            <el-icon :size="14"><Star /></el-icon>
+            {{ post.favorited ? '已收藏' : '收藏' }} {{ formatCount(post.favoriteCount) }}
           </button>
         </div>
       </article>
@@ -176,39 +190,70 @@ async function handleCommentRemove(commentId: string) {
           </button>
         </div>
       </section>
-    </template>
+    </div>
     <StateEmpty v-else description="博客不存在或未发布" />
   </PageContainer>
 </template>
 
 <style scoped>
+.blog-reading-layout {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
 .breadcrumb {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   font-size: 13px;
   color: var(--text-secondary);
 }
 
 .breadcrumb a {
   color: var(--text-regular);
+  text-decoration: none;
 }
 
 .breadcrumb a:hover {
   color: var(--el-color-primary);
 }
 
+.crumb-sep {
+  color: var(--el-border-color);
+}
+
+.crumb-current {
+  color: var(--text-secondary);
+}
+
 .post-card,
 .comment-card {
   background: var(--bg-card);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  padding: 24px 28px;
+  border-radius: 12px;
+  padding: 32px 36px;
+}
+
+.post-cover-wrap {
+  width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 24px;
+  background: var(--el-fill-color-light);
+}
+
+.post-cover-img {
+  width: 100%;
+  height: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  display: block;
 }
 
 .comment-card {
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
 .comment-more {
@@ -217,21 +262,30 @@ async function handleCommentRemove(commentId: string) {
 }
 
 .more-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 8px 24px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 999px;
+  background: var(--bg-card);
   color: var(--el-color-primary);
+  font-size: 13px;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.more-btn:hover {
+  border-color: var(--el-color-primary);
 }
 
 .more-btn:disabled {
   color: var(--text-secondary);
+  border-color: var(--el-border-color-light);
   cursor: default;
 }
 
 .post-title {
-  margin: 0 0 14px;
-  font-size: 22px;
+  margin: 0 0 16px;
+  font-size: 26px;
+  font-weight: 700;
   line-height: 1.4;
   color: var(--text-primary);
 }
@@ -239,9 +293,15 @@ async function handleCommentRemove(commentId: string) {
 .post-meta {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   font-size: 13px;
   color: var(--text-secondary);
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.meta-dot {
+  color: var(--el-border-color);
 }
 
 .link-btn {
@@ -249,7 +309,7 @@ async function handleCommentRemove(commentId: string) {
   border: none;
   background: transparent;
   font-size: 12px;
-  color: var(--text-regular);
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
@@ -264,23 +324,22 @@ async function handleCommentRemove(commentId: string) {
 .post-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .tag-chip {
-  padding: 1px 8px;
+  padding: 3px 10px;
   border-radius: 4px;
   background: var(--el-color-primary-light-9);
-  font-size: 11px;
-  line-height: 18px;
+  font-size: 12px;
   color: var(--el-color-primary);
 }
 
 .post-content {
-  margin-top: 18px;
-  font-size: 15px;
-  line-height: 1.8;
+  margin-top: 24px;
+  font-size: 16px;
+  line-height: 1.85;
   color: var(--text-primary);
   white-space: pre-wrap;
   word-break: break-word;
@@ -288,35 +347,52 @@ async function handleCommentRemove(commentId: string) {
 
 .post-actions {
   display: flex;
-  gap: 12px;
-  margin-top: 24px;
+  gap: 14px;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .action-btn {
-  padding: 6px 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 24px;
   border: 1px solid var(--el-border-color);
   border-radius: 999px;
   background: var(--bg-card);
   font-size: 13px;
   color: var(--text-regular);
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .action-btn:hover {
   color: var(--el-color-primary);
-  border-color: var(--el-color-primary-light-5);
+  border-color: var(--el-color-primary);
 }
 
 .action-btn.active {
   background: var(--el-color-primary-light-9);
-  border-color: var(--el-color-primary-light-5);
+  border-color: var(--el-color-primary);
   color: var(--el-color-primary);
   font-weight: 600;
 }
 
 .comment-title {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 600;
   color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .post-card,
+  .comment-card {
+    padding: 20px 16px;
+  }
+  .post-title {
+    font-size: 20px;
+  }
 }
 </style>

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { ChatLineSquare, Close, RefreshLeft, Setting } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
@@ -18,14 +19,26 @@ import {
   getMessages,
   getRooms,
   getSessions,
+  getSettings,
+  hideSession,
   joinRoom,
   leaveSession,
   markRead,
+  recallMessage,
   sendMessage,
+  updateGroup,
+  updateMyNickname,
+  updateSettings,
 } from '@/api/modules/chat';
 import * as storageApi from '@/api/modules/storage';
 import { useAuthStore } from '@/stores/auth';
-import type { ChatMemberDto, ChatMessageDto, ChatRoomDto, ChatSessionDto } from '@/types/chat';
+import type {
+  ChatMemberDto,
+  ChatMessageDto,
+  ChatRoomDto,
+  ChatSessionDto,
+  ChatSessionSettingsDto,
+} from '@/types/chat';
 
 const PAGE_SIZE = 30;
 
@@ -57,11 +70,129 @@ const roomsLoading = ref(false);
 const roomsKeywordInput = ref('');
 const roomsKeyword = ref('');
 
+const replyingMessage = ref<ChatMessageDto | null>(null);
+const settingsVisible = ref(false);
+const sessionSettings = ref<ChatSessionSettingsDto>({ isTop: false, isMuted: false });
+const groupNameInput = ref('');
+const myNicknameInput = ref('');
+
 const activeSession = computed(() => sessions.value.find((session) => session.id === activeId.value) ?? null);
 const canAddMember = computed(
   () => activeSession.value?.type === 'group' && activeSession.value?.ownerId === auth.userId,
 );
 const hasMore = computed(() => messages.value.length < totalCount.value);
+
+const sortedSessions = computed(() => {
+  return [...sessions.value].sort((a, b) => {
+    if (a.isTop && !b.isTop) return -1;
+    if (!a.isTop && b.isTop) return 1;
+    return 0;
+  });
+});
+
+function canRecall(message: ChatMessageDto): boolean {
+  if (message.messageType === 'system' || message.messageType === 'recall') return false;
+  const createdAt = new Date(message.createdAt).getTime();
+  const now = Date.now();
+  return now - createdAt < 120 * 1000;
+}
+
+function startReply(message: ChatMessageDto) {
+  replyingMessage.value = message;
+}
+
+function cancelReply() {
+  replyingMessage.value = null;
+}
+
+async function handleRecall(message: ChatMessageDto) {
+  if (!activeSession.value) return;
+  try {
+    await ElMessageBox.confirm('确定撤回这条消息吗？', '撤回消息', {
+      type: 'warning',
+      confirmButtonText: '撤回',
+      cancelButtonText: '取消',
+    });
+    const updated = await recallMessage(activeSession.value.id, message.id);
+    const idx = messages.value.findIndex((m) => m.id === message.id);
+    if (idx !== -1) {
+      messages.value[idx] = updated;
+    }
+    ElMessage.success('已撤回消息');
+  } catch {
+    // 取消
+  }
+}
+
+async function openSettings() {
+  if (!activeSession.value) return;
+  try {
+    sessionSettings.value = await getSettings(activeSession.value.id);
+  } catch {
+    sessionSettings.value = {
+      isTop: activeSession.value.isTop ?? false,
+      isMuted: activeSession.value.isMuted ?? false,
+    };
+  }
+  groupNameInput.value = activeSession.value.name || '';
+  const me = members.value.find((m) => m.userId === auth.userId);
+  myNicknameInput.value = me?.nickname || '';
+  settingsVisible.value = true;
+}
+
+async function saveSettings() {
+  if (!activeSession.value) return;
+  try {
+    await updateSettings(activeSession.value.id, sessionSettings.value);
+    activeSession.value.isTop = sessionSettings.value.isTop;
+    activeSession.value.isMuted = sessionSettings.value.isMuted;
+    ElMessage.success('设置已更新');
+  } catch {
+    ElMessage.error('更新设置失败');
+  }
+}
+
+async function saveGroupName() {
+  if (!activeSession.value || !groupNameInput.value.trim()) return;
+  try {
+    await updateGroup(activeSession.value.id, { name: groupNameInput.value.trim() });
+    activeSession.value.name = groupNameInput.value.trim();
+    ElMessage.success('群聊名称已更新');
+  } catch {
+    ElMessage.error('更新群聊名称失败');
+  }
+}
+
+async function saveMyNickname() {
+  if (!activeSession.value) return;
+  try {
+    await updateMyNickname(activeSession.value.id, myNicknameInput.value.trim());
+    await loadMembers(activeSession.value.id);
+    ElMessage.success('本群昵称已保存');
+  } catch {
+    ElMessage.error('保存昵称失败');
+  }
+}
+
+async function handleHideSession() {
+  if (!activeSession.value) return;
+  try {
+    await ElMessageBox.confirm('隐藏后收到新消息会自动恢复。确定隐藏该会话吗？', '隐藏会话', {
+      type: 'warning',
+      confirmButtonText: '隐藏',
+      cancelButtonText: '取消',
+    });
+    const sessionId = activeSession.value.id;
+    await hideSession(sessionId);
+    settingsVisible.value = false;
+    activeId.value = '';
+    messages.value = [];
+    await loadSessions();
+    ElMessage.success('会话已隐藏');
+  } catch {
+    // 取消
+  }
+}
 
 const TYPE_LABELS: Record<string, string> = { private: '私聊', group: '群聊', room: '聊天室' };
 
@@ -243,9 +374,14 @@ async function handleSend() {
   if (!content) return;
   sending.value = true;
   try {
-    const message = await sendMessage(activeSession.value.id, { messageType: 'text', content });
+    const message = await sendMessage(activeSession.value.id, {
+      messageType: 'text',
+      content,
+      replyMessageId: replyingMessage.value?.id || null,
+    });
     appendMessage(message);
     composerText.value = '';
+    replyingMessage.value = null;
     await nextTick();
     scrollToBottom();
   } finally {
@@ -267,8 +403,10 @@ async function handleUpload(event: Event, messageType: 'image' | 'file') {
       messageType,
       content: file.name,
       fileUrl: uploaded.contentUrl,
+      replyMessageId: replyingMessage.value?.id || null,
     });
     appendMessage(message);
+    replyingMessage.value = null;
     if (messageType === 'image') await hydrateImages([message]);
     await nextTick();
     scrollToBottom();

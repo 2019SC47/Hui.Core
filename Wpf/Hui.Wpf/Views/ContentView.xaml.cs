@@ -17,21 +17,33 @@ public sealed class BlogPostRow
     public string MetaText { get; init; } = string.Empty;
 }
 
+public sealed class BlogCommentRow
+{
+    public string AuthorName { get; init; } = string.Empty;
+    public string CreatedAtText { get; init; } = string.Empty;
+    public string Content { get; init; } = string.Empty;
+    public string ReplyMark { get; init; } = string.Empty;
+    public string LikeText { get; init; } = string.Empty;
+}
+
 public partial class ContentView : UserControl
 {
     private const int PageSize = 20;
 
     private readonly BlogApiClient _blog;
     private readonly ObservableCollection<BlogPostRow> _posts = [];
+    private readonly ObservableCollection<BlogCommentRow> _comments = [];
     private int _pageIndex;
     private bool _hasMore;
     private bool _searchDirty;
+    private BlogPostDetailDto? _currentDetail;
 
     public ContentView(BlogApiClient blog)
     {
         _blog = blog;
         InitializeComponent();
         PostList.ItemsSource = _posts;
+        CommentsList.ItemsSource = _comments;
         Loaded += async (_, _) =>
         {
             if (_posts.Count == 0) await ReloadAsync();
@@ -101,17 +113,108 @@ public partial class ContentView : UserControl
         try
         {
             var detail = await _blog.GetPostAsync(row.Id);
-            DetailHeader.Visibility = Visibility.Visible;
-            DetailBodyHost.Visibility = Visibility.Visible;
+            _currentDetail = detail;
+            DetailPanel.Visibility = Visibility.Visible;
             DetailEmpty.Visibility = Visibility.Collapsed;
             DetailTitle.Text = detail.Title;
             DetailMeta.Text = $"{detail.AuthorName ?? "作者"} · {(detail.PublishedAt ?? detail.CreatedAt):yyyy-MM-dd HH:mm} · {detail.ViewCount} 阅读";
             // 正文当前按纯文本呈现；富文本/Markdown 渲染待 N3 媒体批次统一引入
             DetailContent.Text = detail.Content;
+            UpdateActionButtons();
+            await ReloadCommentsAsync();
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             MessageBox.Show(error.Message, "内容详情加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void UpdateActionButtons()
+    {
+        if (_currentDetail is null) return;
+        LikeText.Text = _currentDetail.Liked ? "已赞" : "点赞";
+        LikeText.Text += $" {_currentDetail.LikeCount}";
+        FavoriteText.Text = _currentDetail.Favorited ? "已收藏" : "收藏";
+        FavoriteText.Text += $" {_currentDetail.FavoriteCount}";
+        // 激活态用强调色文字，未激活回落中性
+        var accent = (System.Windows.Media.Brush)FindResource("AccentBrush");
+        var muted = (System.Windows.Media.Brush)FindResource("MutedTextBrush");
+        LikeText.Foreground = _currentDetail.Liked ? accent : muted;
+        FavoriteText.Foreground = _currentDetail.Favorited ? accent : muted;
+    }
+
+    private async void Like_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentDetail is null) return;
+        try
+        {
+            var result = await _blog.ToggleLikeAsync(_currentDetail.Id);
+            _currentDetail.Liked = result.Active;
+            _currentDetail.LikeCount = result.Count;
+            UpdateActionButtons();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void Favorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentDetail is null) return;
+        try
+        {
+            var result = await _blog.ToggleFavoriteAsync(_currentDetail.Id);
+            _currentDetail.Favorited = result.Active;
+            _currentDetail.FavoriteCount = result.Count;
+            UpdateActionButtons();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task ReloadCommentsAsync()
+    {
+        if (_currentDetail is null) return;
+        try
+        {
+            var page = await _blog.GetCommentsAsync(_currentDetail.Id, 1);
+            _comments.Clear();
+            foreach (var comment in page.Items)
+            {
+                _comments.Add(new BlogCommentRow
+                {
+                    AuthorName = comment.AuthorName ?? "用户",
+                    CreatedAtText = comment.CreatedAt.ToString("MM-dd HH:mm"),
+                    Content = comment.Content,
+                    ReplyMark = comment.ReplyCount > 0 ? $"{comment.ReplyCount} 回复 · " : string.Empty,
+                    LikeText = $"{comment.LikeCount} 赞"
+                });
+            }
+            CommentsHeader.Text = $"评论（{page.TotalCount}）";
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "评论加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void AddComment_Click(object sender, RoutedEventArgs e)
+    {
+        var content = CommentBox.Text.Trim();
+        if (content.Length == 0 || _currentDetail is null) return;
+        try
+        {
+            await _blog.AddCommentAsync(_currentDetail.Id, content);
+            CommentBox.Clear();
+            _currentDetail.CommentCount++;
+            await ReloadCommentsAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "评论失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

@@ -43,25 +43,69 @@
             </StackPanel>
         </Grid>
 
-        <!-- 阅读区：720～840 最大宽，标题作者 + 正文（19 号方案内容详情） -->
+        <!-- 阅读区：阅读宽最大 840，标题作者 + 操作 + 正文 + 评论，单一滚动源 -->
         <Grid Grid.Column="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" x:Name="DetailHeader" Visibility="Collapsed">
-                <TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
-                           TextWrapping="Wrap" />
-                <TextBlock x:Name="DetailMeta" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" />
-            </StackPanel>
-            <Border Grid.Row="1" x:Name="DetailBodyHost" Margin="0,12,0,0" Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="24">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <TextBlock x:Name="DetailContent" Foreground="{DynamicResource TextBrush}" FontSize="14"
-                               LineHeight="24" TextWrapping="Wrap" />
-                </ScrollViewer>
-            </Border>
-            <TextBlock Grid.Row="1" x:Name="DetailEmpty" Text="选择左侧内容阅读"
+            <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="DetailPanel" MaxWidth="840" HorizontalAlignment="Stretch" Visibility="Collapsed">
+                    <TextBlock x:Name="DetailTitle" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                               TextWrapping="Wrap" />
+                    <TextBlock x:Name="DetailMeta" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" />
+
+                    <!-- 作者操作行：点赞/收藏，激活态走强调色 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button x:Name="LikeButton" Style="{StaticResource SecondaryButtonStyle}" Height="30" Padding="12,0"
+                                Click="Like_Click">
+                            <TextBlock x:Name="LikeText" FontSize="13" />
+                        </Button>
+                        <Button x:Name="FavoriteButton" Style="{StaticResource SecondaryButtonStyle}" Height="30" Padding="12,0"
+                                Margin="8,0,0,0" Click="Favorite_Click">
+                            <TextBlock x:Name="FavoriteText" FontSize="13" />
+                        </Button>
+                    </StackPanel>
+
+                    <Border Margin="0,12,0,0" Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="24">
+                        <TextBlock x:Name="DetailContent" Foreground="{DynamicResource TextBrush}" FontSize="14"
+                                   LineHeight="24" TextWrapping="Wrap" />
+                    </Border>
+
+                    <!-- 评论：顶层评论列表 + 发评论，回复嵌套待后续批次 -->
+                    <Border Margin="0,16,0,8" Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="24">
+                        <StackPanel>
+                            <TextBlock x:Name="CommentsHeader" Text="评论" FontWeight="SemiBold" FontSize="15"
+                                       Foreground="{DynamicResource TextBrush}" Margin="0,0,0,10" />
+                            <ItemsControl x:Name="CommentsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="13">
+                                                <Run Text="{Binding AuthorName, Mode=OneWay}" FontWeight="SemiBold" />
+                                                <Run Text="{Binding CreatedAtText, Mode=OneWay}" Foreground="{DynamicResource MutedTextBrush}" FontSize="11" />
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Content}" Foreground="{DynamicResource TextBrush}"
+                                                       FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                            <TextBlock Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="0,2,0,0">
+                                                <Run Text="{Binding ReplyMark, Mode=OneWay}" /><Run Text="{Binding LikeText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="CommentBox" Height="32" VerticalContentAlignment="Center" MaxLength="2000" />
+                                <Button Grid.Column="1" Content="评论" Width="64" Height="32" Margin="8,0,0,0"
+                                        Click="AddComment_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+            <TextBlock x:Name="DetailEmpty" Text="选择左侧内容阅读"
                        Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
         </Grid>

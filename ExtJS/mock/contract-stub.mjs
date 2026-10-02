@@ -120,12 +120,7 @@ const functionActions = [
     { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
     { code: 'game.save', name: '维护游戏', menuCode: 'game.view', enabled: true },
-    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true },
-    { code: 'oa.notice.save', name: '维护公告', menuCode: 'oa.notice.view', enabled: true },
-    { code: 'oa.notice.publish', name: '发布/下线公告', menuCode: 'oa.notice.view', enabled: true },
-    { code: 'oa.notice.delete', name: '删除公告', menuCode: 'oa.notice.view', enabled: true },
-    { code: 'oa.room.save', name: '维护会议室', menuCode: 'oa.room.view', enabled: true },
-    { code: 'oa.room.delete', name: '删除会议室', menuCode: 'oa.room.view', enabled: true }
+    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1806,20 +1801,17 @@ menus.push(
     menu('m-game-index', 'm-game-root', 'game.view', '游戏管理', 'game/index', 'game/Index', 'x-fa fa-clapperboard', 10, 'community')
 );
 
-// OA 公告（oa 业务系统，与 workflow 平级）。编码为拟定值，待 Core 确认落 extjs 菜单/权限种子 SQL。
-// 叶子 code 即权限码 oa.notice.view；发布/下线/删除/维护作为子动作挂其下。
+// OA 行政三页（business_system=oa）。已按 Core 181000 定稿口径收齐：目录 oa.admin + 叶 oa.notice/oa.request/oa.meeting-room，
+// 权限统一复用 oa.manage，普通 CRUD 不拆独立动作（对齐 Core/sql/seed/038_extjs_oa_notice.sql 与 AdminWeb 同一业务页权限口径）。
 menus.push(
-    menu('m-oa-notice', null, 'notices', '公告管理', 'notices', null, 'x-fa fa-bullhorn', 20, 'oa'),
-    menu('m-oa-notice-index', 'm-oa-notice', 'oa.notice.view', '公告列表', 'oa/notices', 'oa/Notices', 'x-fa fa-newspaper', 10, 'oa')
+    menu('m-oa-admin', null, 'oa.admin', '行政管理', 'oa', null, 'x-fa fa-building', 30, 'oa'),
+    menu('m-oa-notice', 'm-oa-admin', 'oa.notice', '公告管理', 'oa/notices', 'oa/Notices', 'x-fa fa-bullhorn', 10, 'oa'),
+    menu('m-oa-request', 'm-oa-admin', 'oa.request', '行政单据', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 20, 'oa'),
+    menu('m-oa-room', 'm-oa-admin', 'oa.meeting-room', '会议室', 'oa/rooms', 'oa/Rooms', 'x-fa fa-door-open', 30, 'oa')
 );
-
-// OA 申请只读三签 + 会议室维护（同 oa 域，拟定码待 Core 确认）
-menus.push(
-    menu('m-oa-request', null, 'requests', '申请查询', 'requests', null, 'x-fa fa-file-signature', 30, 'oa'),
-    menu('m-oa-request-index', 'm-oa-request', 'oa.request.view', '请假/出差/报销', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 10, 'oa'),
-    menu('m-oa-room', null, 'rooms', '会议室', 'rooms', null, 'x-fa fa-door-open', 40, 'oa'),
-    menu('m-oa-room-index', 'm-oa-room', 'oa.room.view', '会议室管理', 'oa/rooms', 'oa/Rooms', 'x-fa fa-chair', 10, 'oa')
-);
+['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room'].forEach((id) => {
+    menus.find((m) => m.id === id).permissionCode = 'oa.manage';
+});
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {

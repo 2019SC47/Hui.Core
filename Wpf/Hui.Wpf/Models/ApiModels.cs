@@ -82,6 +82,7 @@ public class BlogPostDto
     public int ViewCount { get; set; }
     public int CommentCount { get; set; }
     public int LikeCount { get; set; }
+    public int FavoriteCount { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -90,4 +91,44 @@ public sealed class BlogPostDetailDto : BlogPostDto
     public string Content { get; set; } = string.Empty;
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
+}
+
+public sealed class BlogCommentDto
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string? AuthorName { get; set; }
+    public Guid? ParentId { get; set; }
+    public Guid? ReplyUserId { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public int ReplyCount { get; set; }
+    public int LikeCount { get; set; }
+    public bool Liked { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public sealed class ToggleBlogResultDto
+{
+    public bool Active { get; set; }
+    public int Count { get; set; }
+}
+
+public sealed class DiskEntryDto
+{
+    public Guid Id { get; set; }
+    public Guid? ParentId { get; set; }
+    public string EntryType { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? ContentType { get; set; }
+    public long? FileSize { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class DiskUsageDto
+{
+    public long FileCount { get; set; }
+    public long TotalBytes { get; set; }
+    public long QuotaBytes { get; set; }
+    public long RemainingBytes { get; set; }
 }

@@ -43,27 +43,35 @@ async function onSubmit() {
 
     <main class="sheet login-sheet">
       <van-form @submit="onSubmit">
-        <div class="field-box">
-          <van-icon name="contact" class="field-box__icon" />
-          <van-field
-            v-model="form.account"
-            class="field-box__input"
-            name="account"
-            placeholder="请输入账号或登录名"
-            autocomplete="username"
-            clearable
-          />
+        <div class="field">
+          <label class="field__label" for="login-account">账号</label>
+          <div class="field-box">
+            <van-icon name="contact" class="field-box__icon" />
+            <van-field
+              id="login-account"
+              v-model="form.account"
+              class="field-box__input"
+              name="account"
+              placeholder="账号或登录名"
+              autocomplete="username"
+              clearable
+            />
+          </div>
         </div>
-        <div class="field-box">
-          <van-icon name="lock" class="field-box__icon" />
-          <van-field
-            v-model="form.password"
-            class="field-box__input"
-            type="password"
-            name="password"
-            placeholder="请输入密码"
-            autocomplete="current-password"
-          />
+        <div class="field">
+          <label class="field__label" for="login-password">密码</label>
+          <div class="field-box">
+            <van-icon name="lock" class="field-box__icon" />
+            <van-field
+              id="login-password"
+              v-model="form.password"
+              class="field-box__input"
+              type="password"
+              name="password"
+              placeholder="请输入密码"
+              autocomplete="current-password"
+            />
+          </div>
         </div>
         <div class="login-actions">
           <van-button
@@ -100,11 +108,23 @@ async function onSubmit() {
   padding: var(--h5-gap-lg);
 }
 
+.field {
+  margin-bottom: var(--h5-gap-md);
+}
+
+/* 常驻标签：placeholder 只作示例，输入后仍能认出字段含义 */
+.field__label {
+  display: block;
+  margin-bottom: var(--h5-gap-xs);
+  color: var(--h5-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .field-box {
   display: flex;
   align-items: center;
   gap: var(--h5-gap-sm);
-  margin-bottom: var(--h5-gap-md);
   padding: 0 var(--h5-gap-md);
   background: var(--h5-fill);
   border-radius: var(--h5-radius-btn);

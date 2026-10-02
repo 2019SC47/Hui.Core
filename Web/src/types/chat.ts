@@ -14,6 +14,10 @@ export interface ChatSessionDto {
   memberCount: number;
   onlineCount: number;
   unreadCount: number;
+  lastSequence?: number;
+  lastChangeSequence?: number;
+  isTop?: boolean;
+  isMuted?: boolean;
   lastMessage: ChatMessageDto | null;
 }
 
@@ -53,13 +57,20 @@ export interface ChatMessageDto {
   id: string;
   sessionId: string;
   senderId: string;
+  sequence?: number;
+  changeSequence?: number;
   senderName: string | null;
   senderAvatar: string | null;
-  /** text / image / file / system */
+  /** text / image / file / system / recall */
   messageType: string;
   content: string | null;
   fileUrl: string | null;
+  durationSeconds?: number | null;
   replyMessageId: string | null;
+  replySenderName?: string | null;
+  replyMessageType?: string | null;
+  replyContent?: string | null;
+  replyIsRecalled?: boolean;
   createdAt: string;
 }
 
@@ -71,6 +82,11 @@ export interface CreateGroupChatInput {
   name: string;
   avatar?: string | null;
   memberIds: string[];
+}
+
+export interface UpdateGroupChatInput {
+  name: string;
+  avatar?: string | null;
 }
 
 export interface CreateRoomInput {
@@ -87,4 +103,27 @@ export interface SendChatMessageInput {
   content?: string | null;
   fileUrl?: string | null;
   replyMessageId?: string | null;
+}
+
+export interface ChatSessionSettingsDto {
+  isTop: boolean;
+  isMuted: boolean;
+}
+
+export interface UpdateChatSessionSettingsInput {
+  isTop: boolean;
+  isMuted: boolean;
+}
+
+export interface ChatMessageSyncQuery {
+  afterSequence: number;
+  afterChangeSequence?: number;
+  limit?: number;
+}
+
+export interface ChatMessageSyncDto {
+  items: ChatMessageDto[];
+  nextSequence: number;
+  nextChangeSequence: number;
+  hasMore: boolean;
 }

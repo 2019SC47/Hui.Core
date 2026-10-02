@@ -17,6 +17,7 @@ public sealed class ChatSessionDto
     public int OnlineCount { get; set; }
     public int UnreadCount { get; set; }
     public long LastSequence { get; set; }
+    public long LastChangeSequence { get; set; }
     public bool IsTop { get; set; }
     public bool IsMuted { get; set; }
     public ChatMessageDto? LastMessage { get; set; }
@@ -59,6 +60,7 @@ public sealed class ChatMessageDto
     public Guid SessionId { get; set; }
     public Guid SenderId { get; set; }
     public long Sequence { get; set; }
+    public long ChangeSequence { get; set; }
     public string? SenderName { get; set; }
     public string? SenderAvatar { get; set; }
     public string MessageType { get; set; } = string.Empty;
@@ -83,6 +85,7 @@ public sealed class ChatMessageQuery : PageRequest
 public sealed class ChatMessageSyncQuery
 {
     public long AfterSequence { get; set; }
+    public long? AfterChangeSequence { get; set; }
     public int Limit { get; set; } = 50;
 }
 
@@ -90,6 +93,7 @@ public sealed class ChatMessageSyncDto
 {
     public List<ChatMessageDto> Items { get; set; } = [];
     public long NextSequence { get; set; }
+    public long NextChangeSequence { get; set; }
     public bool HasMore { get; set; }
 }
 

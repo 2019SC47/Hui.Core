@@ -167,7 +167,8 @@ var upgradeScripts = new[]
     "075_erp_stock_transfer.sql",
     "076_oa_collaboration.sql",
     "077_oa_knowledge.sql",
-    "078_chat_message_sequence.sql"
+    "078_chat_message_sequence.sql",
+    "079_chat_message_change_sequence.sql"
 };
 
 var historyTableExists = false;

@@ -666,9 +666,11 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `PUT /api/v1/chat/sessions/{id}/settings`：覆盖保存 `isTop / isMuted`。
 - `DELETE /api/v1/chat/sessions/{id}`：只从当前用户会话列表隐藏，不等于退出群聊；收到新消息时自动重新出现。
 - `GET /api/v1/chat/sessions/{id}/messages` 支持 `messageType / from / to` 可选过滤。
-- `GET /api/v1/chat/sessions/{id}/messages/sync?afterSequence=&limit=`：断线 / 后台恢复补拉。按会话内 `sequence` 升序返回，`limit` 为 1-100，结果含 `items / nextSequence / hasMore`。
+- `GET /api/v1/chat/sessions/{id}/messages/sync?afterChangeSequence=&limit=`：断线 / 后台恢复补拉消息变化。发送和撤回都会推进会话内 `changeSequence`，结果按 `changeSequence` 升序返回，客户端按消息 `id` 覆盖本地状态即可恢复离线期间的撤回。`limit` 为 1-100，结果含 `items / nextChangeSequence / hasMore`。
 
-会话列表返回 `isTop / isMuted / lastSequence`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto` 返回会话内单调 `sequence`，`senderName / senderAvatar` 由服务端填充，可直接使用。发送事务先锁会话行递增 `nextSequence`，消息插入失败时序号随事务回滚。
+为兼容本轮已经接入的客户端，`afterSequence` 暂作为 `afterChangeSequence` 的别名，`nextSequence` 暂作为 `nextChangeSequence` 的别名。新代码统一使用 ChangeSequence 命名，不再把消息顺序 `sequence` 与状态变化游标混用。
+
+会话列表返回 `isTop / isMuted / lastSequence / lastChangeSequence`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto` 同时返回不可变的消息顺序 `sequence` 和可推进的状态变化游标 `changeSequence`。发送事务同时递增 `nextSequence / nextChangeSequence`；撤回只递增 `nextChangeSequence`，因此断线补拉能重新收到已经存在但状态发生变化的旧消息。
 
 `PUT /api/v1/chat/sessions/{id}/read/{messageId}` 的已读位置只允许向前推进。服务端以消息 `sequence` 更新 `lastReadSequence`，读取旧消息不会把较新的未读消息清零；隐藏会话时将当时最新序号记为已读，新消息到达后仍会重新出现。
 

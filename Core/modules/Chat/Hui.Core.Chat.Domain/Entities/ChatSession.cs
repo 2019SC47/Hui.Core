@@ -44,6 +44,9 @@ public class ChatSession
     [SugarColumn(ColumnName = "next_sequence")]
     public long NextSequence { get; set; }
 
+    [SugarColumn(ColumnName = "next_change_sequence")]
+    public long NextChangeSequence { get; set; }
+
     [SugarColumn(ColumnName = "last_message_id", IsNullable = true)]
     public Guid? LastMessageId { get; set; }
 

@@ -74,6 +74,7 @@ public sealed class ChatService(
                 OnlineCount = presence.GetSessionOnlineCount(session.Id),
                 UnreadCount = membership.UnreadCount,
                 LastSequence = session.NextSequence,
+                LastChangeSequence = session.NextChangeSequence,
                 IsTop = membership.IsTop,
                 IsMuted = membership.IsMuted
             };
@@ -499,20 +500,25 @@ public sealed class ChatService(
     {
         await EnsureMemberAsync(sessionId, userId);
         if (input.AfterSequence < 0) throw new UserFriendlyException("afterSequence 不能小于 0。");
+        if (input.AfterChangeSequence.HasValue && input.AfterChangeSequence.Value < 0)
+            throw new UserFriendlyException("afterChangeSequence 不能小于 0。");
         if (input.Limit is < 1 or > 100) throw new UserFriendlyException("limit 必须在 1 到 100 之间。");
 
+        var cursor = input.AfterChangeSequence ?? input.AfterSequence;
         var rows = await db.Queryable<ChatMessage>()
-            .Where(x => x.SessionId == sessionId && x.Sequence > input.AfterSequence)
-            .OrderBy(x => x.Sequence)
+            .Where(x => x.SessionId == sessionId && x.ChangeSequence > cursor)
+            .OrderBy(x => x.ChangeSequence)
             .Take(input.Limit + 1)
             .ToListAsync();
         var hasMore = rows.Count > input.Limit;
         if (hasMore) rows.RemoveAt(rows.Count - 1);
         var items = await FillMessageUsersAsync(rows);
+        var nextChangeSequence = items.Count == 0 ? cursor : items[^1].ChangeSequence;
         return new ChatMessageSyncDto
         {
             Items = items,
-            NextSequence = items.Count == 0 ? input.AfterSequence : items[^1].Sequence,
+            NextSequence = nextChangeSequence,
+            NextChangeSequence = nextChangeSequence,
             HasMore = hasMore
         };
     }
@@ -572,6 +578,7 @@ public sealed class ChatService(
                 .SetColumns(x => new ChatSession
                 {
                     NextSequence = x.NextSequence + 1,
+                    NextChangeSequence = x.NextChangeSequence + 1,
                     MessageCount = x.MessageCount + 1,
                     LastMessageId = message.Id,
                     LastMessageAt = message.CreatedAt,
@@ -583,6 +590,10 @@ public sealed class ChatService(
             message.Sequence = await db.Queryable<ChatSession>()
                 .Where(x => x.Id == sessionId)
                 .Select(x => x.NextSequence)
+                .FirstAsync();
+            message.ChangeSequence = await db.Queryable<ChatSession>()
+                .Where(x => x.Id == sessionId)
+                .Select(x => x.NextChangeSequence)
                 .FirstAsync();
 
             await db.Insertable(message).ExecuteCommandAsync();
@@ -659,20 +670,37 @@ public sealed class ChatService(
                 .FirstOrDefault(x => x.FileId == fileId)?.Id;
         }
 
+        long recallChangeSequence = 0;
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Updateable<ChatMessage>()
+            var sessionChanged = await db.Updateable<ChatSession>()
+                .SetColumns(x => new ChatSession
+                {
+                    NextChangeSequence = x.NextChangeSequence + 1,
+                    UpdatedAt = DateTime.UtcNow
+                })
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            if (sessionChanged == 0) throw new UserFriendlyException("会话不存在。");
+            recallChangeSequence = await db.Queryable<ChatSession>()
+                .Where(x => x.Id == sessionId)
+                .Select(x => x.NextChangeSequence)
+                .FirstAsync();
+
+            var changed = await db.Updateable<ChatMessage>()
                 .SetColumns(x => new ChatMessage
                 {
+                    ChangeSequence = recallChangeSequence,
                     MessageType = ChatMessageTypes.Recalled,
                     Content = null,
                     FileUrl = null,
                     DurationSeconds = null,
                     ReplyMessageId = null
                 })
-                .Where(x => x.Id == messageId && x.SessionId == sessionId)
+                .Where(x => x.Id == messageId && x.SessionId == sessionId && x.MessageType != ChatMessageTypes.Recalled)
                 .ExecuteCommandAsync();
+            if (changed == 0) throw new UserFriendlyException("消息已撤回。");
             if (relationId.HasValue)
             {
                 await storageService.DetachAsync(relationId.Value);
@@ -686,6 +714,7 @@ public sealed class ChatService(
         }
 
         message.MessageType = ChatMessageTypes.Recalled;
+        message.ChangeSequence = recallChangeSequence;
         message.Content = null;
         message.FileUrl = null;
         message.DurationSeconds = null;
@@ -1007,6 +1036,7 @@ public sealed class ChatService(
         SessionId = message.SessionId,
         SenderId = message.SenderId,
         Sequence = message.Sequence,
+        ChangeSequence = message.ChangeSequence,
         SenderName = senderName,
         SenderAvatar = senderAvatar,
         MessageType = message.MessageType,

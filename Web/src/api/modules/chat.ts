@@ -4,13 +4,18 @@ import type { PageResult } from '@/types/api';
 import type {
   ChatMemberDto,
   ChatMessageDto,
+  ChatMessageSyncDto,
+  ChatMessageSyncQuery,
   ChatRoomDto,
   ChatRoomQueryInput,
   ChatSessionDto,
+  ChatSessionSettingsDto,
   CreateGroupChatInput,
   CreatePrivateChatInput,
   CreateRoomInput,
   SendChatMessageInput,
+  UpdateChatSessionSettingsInput,
+  UpdateGroupChatInput,
 } from '@/types/chat';
 
 /** 对齐 Core/modules/Chat 用户端 Controller（/api/v1/chat），全部需登录 */
@@ -32,6 +37,10 @@ export async function createGroup(input: CreateGroupChatInput): Promise<string> 
   return await http.post<string, string>('/v1/chat/groups', input);
 }
 
+export async function updateGroup(sessionId: string, input: UpdateGroupChatInput): Promise<void> {
+  await http.put<void, void>(`/v1/chat/sessions/${sessionId}`, input);
+}
+
 export async function createRoom(input: CreateRoomInput): Promise<string> {
   return await http.post<string, string>('/v1/chat/rooms', input);
 }
@@ -42,6 +51,26 @@ export async function getMembers(sessionId: string): Promise<ChatMemberDto[]> {
 
 export async function addMember(sessionId: string, userId: string): Promise<void> {
   await http.post<void, void>(`/v1/chat/sessions/${sessionId}/members`, { userId });
+}
+
+export async function removeMember(sessionId: string, userId: string): Promise<void> {
+  await http.delete<void, void>(`/v1/chat/sessions/${sessionId}/members/${userId}`);
+}
+
+export async function updateMyNickname(sessionId: string, nickname: string): Promise<void> {
+  await http.put<void, void>(`/v1/chat/sessions/${sessionId}/members/me/nickname`, { nickname });
+}
+
+export async function getSettings(sessionId: string): Promise<ChatSessionSettingsDto> {
+  return await http.get<ChatSessionSettingsDto, ChatSessionSettingsDto>(`/v1/chat/sessions/${sessionId}/settings`);
+}
+
+export async function updateSettings(sessionId: string, input: UpdateChatSessionSettingsInput): Promise<void> {
+  await http.put<void, void>(`/v1/chat/sessions/${sessionId}/settings`, input);
+}
+
+export async function hideSession(sessionId: string): Promise<void> {
+  await http.delete<void, void>(`/v1/chat/sessions/${sessionId}`);
 }
 
 export async function joinRoom(sessionId: string): Promise<void> {
@@ -60,8 +89,20 @@ export async function getMessages(sessionId: string, pageIndex: number, pageSize
   );
 }
 
+/** 基于序号的增量同步 */
+export async function syncMessages(sessionId: string, query: ChatMessageSyncQuery): Promise<ChatMessageSyncDto> {
+  return await http.get<ChatMessageSyncDto, ChatMessageSyncDto>(
+    `/v1/chat/sessions/${sessionId}/messages/sync`,
+    { params: query },
+  );
+}
+
 export async function sendMessage(sessionId: string, input: SendChatMessageInput): Promise<ChatMessageDto> {
   return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages`, input);
+}
+
+export async function recallMessage(sessionId: string, messageId: string): Promise<ChatMessageDto> {
+  return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages/${messageId}/recall`);
 }
 
 export async function downloadAttachment(fileUrl: string): Promise<Blob> {

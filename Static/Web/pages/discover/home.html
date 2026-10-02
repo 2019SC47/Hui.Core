@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>首页 - PEMS</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css" />
+  <link rel="stylesheet" href="../../assets/css/theme.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a>
+    <nav class="topnav"><a class="active" href="home.html">首页</a><a href="../content/video.html">视频</a><a href="../content/article.html">专栏</a><a href="../content/forum.html">讨论</a><a href="../content/podcast.html">播客</a><a href="../tools/workbench.html">工作台</a></nav>
+    <form class="searchbar" action="search.html"><i class="iconfont icon-sousuo"></i><input name="q" value="" placeholder="搜索视频、文章、讨论或用户" /><button type="submit">搜索</button></form>
+    <div class="top-actions"><button class="icon-btn" type="button" data-theme-toggle>◐</button><a class="icon-btn notify" href="../system/messages.html"><i class="iconfont icon-xiaoxi"></i></a><a href="../personal/profile.html"><img class="avatar" src="../../assets/images/profile-01.jpg" alt="当前用户" /></a><a class="btn primary publish" href="../creator/studio.html">创作</a></div>
+  </header>
+
+  <main class="main portal">
+    <nav class="channel-strip" aria-label="内容频道"><a class="active" href="#">推荐</a><a href="#">关注</a><a href="#">视频</a><a href="#">专栏</a><a href="#">社区</a><a href="#">播客</a><a href="#">游戏</a><a href="#">技术</a><a href="#">生活</a></nav>
+
+    <div class="page-heading" style="margin-top:20px">
+      <div><div class="eyebrow">DISCOVER</div><h1>今天有什么新内容</h1><p>视频优先但不把所有内容伪装成视频，按真实类型保留自己的阅读与互动方式。</p></div>
+      <button class="btn" type="button" data-toast="已刷新 Mock 推荐流"><i class="iconfont icon-refresh"></i>换一批</button>
+    </div>
+
+    <section class="quick-grid" aria-label="常用应用">
+      <a class="quick-entry" href="../social/dynamic.html"><i class="iconfont icon-dongtai"></i><span><b>关注动态</b><small>好友与关注更新</small></span></a>
+      <a class="quick-entry" href="../social/chat.html"><i class="iconfont icon-xiaoxi"></i><span><b>聊天</b><small>3 条新消息</small></span></a>
+      <a class="quick-entry" href="../tools/disk.html"><i class="iconfont icon-shoucangjia"></i><span><b>网盘</b><small>32% 已使用</small></span></a>
+      <a class="quick-entry" href="../tools/workbench.html"><i class="iconfont icon-renwu"></i><span><b>个人工作台</b><small>5 项个人更新</small></span></a>
+      <a class="quick-entry" href="../commerce/mall.html"><i class="iconfont icon-shangcheng"></i><span><b>周边商城</b><small>会员专享</small></span></a>
+      <a class="quick-entry" href="../personal/profile.html"><i class="iconfont icon-gerenzhongxin"></i><span><b>我的空间</b><small>作品与收藏</small></span></a>
+    </section>
+
+    <div class="section-title"><h2>为你推荐</h2><div class="chips"><button class="chip active">全部</button><button class="chip">最新</button><button class="chip">热门</button></div></div>
+    <section class="grid">
+      <article class="card"><a href="../content/video.html"><div class="cover"><img src="../../assets/images/cover-02.png" alt="视频封面" /><span class="cover-type">视频</span><span class="duration">18:42</span></div><h3>从零搭一个可维护的个人项目：我会先做哪五件事</h3></a><p>真实开发记录，不做“万能架构”演示。</p><div class="card-meta"><span>辉 · 2 小时前</span><span>8.6k 播放</span></div></article>
+      <article class="card"><a href="../content/article.html"><div class="cover"><img src="../../assets/images/cover-03.png" alt="文章封面" /><span class="cover-type">专栏</span></div><h3>为什么长期项目更需要克制：从一次界面重构说起</h3></a><p>设计感来自信息层级，而不是更多特效。</p><div class="card-meta"><span>伊芙 · 今天</span><span>8 分钟阅读</span></div></article>
+      <article class="card"><a href="../content/forum.html"><div class="cover"><div class="cover-placeholder"><span><i class="iconfont icon-xianliaoshequ"></i>开发讨论</span></div><span class="cover-type">论坛</span></div><h3>.NET 10 + PostgreSQL 的项目里，你会怎么安排缓存边界？</h3></a><p>已有 46 条回复，最新回复 12 分钟前。</p><div class="card-meta"><span>后端开发区</span><span>46 回复</span></div></article>
+      <article class="card"><a href="../content/podcast.html"><div class="cover"><img src="../../assets/images/profile-01.jpg" alt="播客封面" /><span class="cover-type">播客</span><span class="duration">42:16</span></div><h3>夜航电台 014：我们为什么总想把工具做得更复杂</h3></a><p>聊聊产品直觉、工程边界和长期维护。</p><div class="card-meta"><span>夜航计划</span><span>1.2k 收听</span></div></article>
+      <article class="card"><a href="../social/dynamic.html"><div class="cover"><img src="../../assets/images/cover-02.png" alt="动态配图" /><span class="cover-type">动态</span></div><h3>今天把工作台的日程和会议模块终于对齐了</h3></a><p>附两张开发过程截图与简短说明。</p><div class="card-meta"><span>阿岚 · 35 分钟前</span><span>28 赞</span></div></article>
+      <article class="card"><a href="../content/video.html"><div class="cover"><div class="cover-placeholder"><span><i class="iconfont icon-shipin"></i>游戏剪辑</span></div><span class="cover-type">视频</span><span class="duration">06:09</span></div><h3>本周游戏瞬间：这个 Boss 机制终于看懂了</h3></a><p>轻量剪辑与路线记录。</p><div class="card-meta"><span>莱因 · 昨天</span><span>3.4k 播放</span></div></article>
+      <article class="card"><a href="../content/article.html"><div class="cover"><img src="../../assets/images/cover-03.png" alt="技术文章封面" /><span class="cover-type">专栏</span></div><h3>把错误处理做简单：业务消息、TraceId 与未知异常</h3></a><p>一套足够实用的 API 错误语义。</p><div class="card-meta"><span>小北 · 昨天</span><span>6 分钟阅读</span></div></article>
+      <article class="card"><a href="../content/forum.html"><div class="cover"><div class="cover-placeholder"><span><i class="iconfont icon-pinglun"></i>社区问答</span></div><span class="cover-type">论坛</span></div><h3>有没有适合周末一个人玩的剧情向作品推荐？</h3></a><p>玩家交流区今日热门讨论。</p><div class="card-meta"><span>兴趣交流</span><span>91 回复</span></div></article>
+    </section>
+
+    <footer class="footer"><span>首页参考：混合推荐 + 真实类型差异</span><span>不使用巨大 Hero，不把商城/网盘挤进主导航</span></footer>
+  </main>
+  <div class="toast" role="status"></div>
+  <script src="../../assets/js/theme.js"></script>
+</body>
+</html>

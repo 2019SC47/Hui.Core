@@ -1,0 +1,50 @@
+import { API_PATHS } from '@/config';
+import type { AuthTokens } from '@/api/types';
+import { request } from '@/utils/request';
+
+/** account 可以是 sys_user.account 或 sys_user.login_name。 */
+export interface LoginInput {
+  account: string;
+  password: string;
+}
+
+export function login(input: LoginInput): Promise<AuthTokens> {
+  return request<AuthTokens>({ url: API_PATHS.login, method: 'POST', data: { ...input }, anonymous: true });
+}
+
+export function logout(refreshToken: string): Promise<void> {
+  return request<void>({
+    url: API_PATHS.logout,
+    method: 'POST',
+    data: { refreshToken },
+    anonymous: true,
+  });
+}
+
+/**
+ * 修改密码：成功 204 NoContent。服务端 ChangePasswordAsync 会连带删除该用户
+ * 全部 Refresh Token（含本机），当前 Access Token 只能自然过期，之后必须重新登录。
+ */
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return request<void>({ url: API_PATHS.changePassword, method: 'PUT', data: { currentPassword, newPassword } });
+}
+
+/** 下线其他设备：无 body、成功 204。撤销该用户全部 Refresh Token，本机在 Access 到期前仍可用。 */
+export function logoutAll(): Promise<void> {
+  return request<void>({ url: API_PATHS.logoutAll, method: 'POST' });
+}
+
+/** 手机已扫码：让网页端把二维码状态推进到「待手机确认」，用户还没授权。 */
+export function scanQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.scan, method: 'POST', data: { token } });
+}
+
+/** 手机二次确认：授权后网页端即可用同一 token 换取登录态。 */
+export function confirmQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.confirm, method: 'POST', data: { token } });
+}
+
+/** 拒绝本次登录：网页端轮询到 canceled 后停止等待。 */
+export function cancelQrLogin(token: string): Promise<void> {
+  return request<void>({ url: API_PATHS.qrLogin.cancel, method: 'POST', data: { token } });
+}

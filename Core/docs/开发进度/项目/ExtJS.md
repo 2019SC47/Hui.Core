@@ -918,6 +918,28 @@ Core 200500 登记发货/调拨菜单清单并授权库存余额/流水按定稿
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0(产物含 Grade class/alias/grades·save)；`curl` list(EntryYear desc/schoolId/keyword/enabled)、save(缺 entryYear400/毕业早于入学/学校不存在/本校 dup/编辑不存在/happy 毕业年空)、delete(引用403/无移除)全绿；`my-tree?school` 出 org 三叶+academic 目录+grade 叶。
 - 未完成：academic 剩 major/class/term/course/classroom 五叶(class 需级联 department/major/grade 候选);下一刀 term(次轻)或 major;060 执行、浏览器回归、真实 Host 属 Core/用户侧。
 
+## 2026-10-03 School 教务基础·学期页（P4.48，academic 第二叶，首个 DateOnly 页）
+
+接 P4.47,取 academic 里仍只依赖 school 的学期叶:建 `Hui.view.school.academic.Term`(`widget.school-academic-term`, component `school/academic/Term`)。沿用 schoolScoped 页级学校下拉口径。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- Core 060 已种 extjs school.academic.term 叶(名称 学期、route school/academic/term、component school/academic/Term、icon iconfont icon-shizhong、sort 40、permissionCode=code),桩按 060 逐字镜像,无需 Core 再补。
+- terms 按 `SchoolTermAdminQuery`(schoolId?/isCurrent?/enabled?/keyword academicYear·name)、**StartDate desc**;startDate/endDate 是 **DateOnly**,线格式 yyyy-MM-dd 非 ISO datetime。save academicYear[Req20]/semester[Range1,4] short/name[Req100]→缺失/超长/越界 400;服务序 EnsureSchool→结束早于开始→Require 学年→not-found→本校(学年+学期) dup→Require 名称：学校不存在/学期结束日期不能早于开始日期/学期不存在/当前学校下相同学年学期已存在/学年不能为空/学期名称不能为空 均 403。学年只 Trim **不转大写**(与 code 不同)。isCurrent=true 走 IUnitOfWork 事务先清本校其他当前学期再落本条。delete 未命中是空操作 200,只有资助项目引用才 403「学期已有资助项目，不能删除，可改为停用。」。Semester 在 Core 只有 [Range(1,4)] 数字、无名称常量,页面按数字出「第N学期」展示文案,取值域交服务端。
+- 新页查询(学校+关键字+当前学期三态+启用)+主表(学校回显/学年/学期/名称/开始日期/结束日期/当前标记/状态/编辑|删除)+新增窗(学校必填/学年/学期 combo1-4/名称/开始日期/结束日期 datefield format+submitFormat Y-m-d/当前学期/启用);保存前把 datefield 的 Date 显式 Ext.Date.format('Y-m-d'),避免 jsonData 发带时区 datetime 打不进 DateOnly。对齐 Grade(不自动加载,afterRender 只拉 schools 候选)。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0(产物含 Term class/alias/terms 路由)；`curl` list(StartDate desc/schoolId+isCurrent/keyword/enabled)、save(缺学年·学期越界·坏日期格式→400,结束早于开始·学校不存在·同学年同学期 dup·编辑不存在·缺 endDate 绑成 0001-01-01 触发结束早于开始→403,happy isCurrent=true→200 且本校其他当前学期清零·他校不受影响)、delete(资助项目403/未命中200/正常移除)全绿；`my-tree?school` 出 academic 目录+grade/term 两叶。
+- 附带修复：开工前解掉两处已提交进 HEAD 的 stash-pop 冲突残留 — `Core/docs/开发进度/项目/H5.md`(两段同日进度都保留、按时间序排)、`UniApp/src/pages/mine/mine.vue`(保留上游新 mrow 分组版,把只存在于旧 nav 块的「扫一扫」入口按新样式补回;`vue-tsc` 对该文件无报错)。
+- 未完成：academic 剩 major/course/classroom/class 四叶;下一刀 major(需 department 候选)或 course/classroom,再 class(级联 department+major+grade+可选班主任);060 执行、浏览器回归、真实 Host 属 Core/用户侧。
+
+## 2026-10-03 School 教务基础·专业页（P4.49，academic 第三叶，首个跨实体必填外键）
+
+接学期页建 `Hui.view.school.academic.Major`(`widget.school-academic-major`, component `school/academic/Major`)。沿用 schoolScoped 页级学校下拉口径。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- Core 060 已种 extjs school.academic.major 叶(专业、route school/academic/major、component school/academic/Major、icon iconfont icon-neirongxiezuo、sort 10、permissionCode=code),桩逐字镜像,无需 Core 再补。
+- majors 按 `SchoolMajorAdminQuery`(schoolId?/**departmentId?**/enabled?/keyword code·name)、**Code asc**;无单条 GET、编辑行回填。save code[Req40]/name[Req150]/educationLevel[Req30 default UNDERGRADUATE]/durationYears[Range1,10 default 4]→400;**服务首行即 EnsureDepartmentAsync(schoolId,departmentId)、不单独 EnsureSchool**,故学校或院系任一处不对都回「学院/系部不存在或不属于当前学校。」(不是「学校不存在。」),随后「编码不能为空。」/「专业不存在。」/「当前学校下专业编码已存在。」/「专业名称不能为空。」;**code 与 educationLevel 都走 NormalizeCode(Trim+大写)**,educationLevel 空串撞 [Required]→400、纯空白漏到服务端报「编码不能为空。」。delete 有班级或学生→403「专业已有班级或学生，不能删除，可改为停用。」(桩 hasClassOrStudent),无 not-found 早退(200 nop)。培养层次 Core 无取值常量(`057_school_phase1.sql:46` 只有 DDL 默认值),页按文本收、默认 UNDERGRADUATE、不臆造候选。
+- 新页查询(学校+学院/系部+关键字+启用),**查询条院系候选跟随学校联动**;主表(学校回显/院系回显/编码/名称/培养层次/学制年/状态/编辑|删除);新增窗 学校(必填)→学院/系部(必填、限本校、随选校重取)/编码/名称/培养层次/学制 number1-10/启用;afterRender 拉 schools+departments 候选、不自动加载;保存后 loadSources 刷新院系候选。对齐 Department/Grade。
+- 验证：`node --check` 通过;`sencha app build production` EXIT=0(产物含 Major class/alias/majors 路由);`curl` list(Code asc/schoolId+departmentId 组合/keyword/enabled)、save(缺 code·缺 educationLevel·学制 0 与 11→400,院系跨校与缺院系→403,本校 dup→403,编辑不存在→403,happy 小写归一大写→200)、delete(引用403/未命中200/正常移除)全绿;`my-tree?school` 出 academic 目录+major/grade/term 三叶。
+- 事故：本轮共享 worktree 出现**连续两次 `git stash -u`**(HEAD 同时推进 eeb837b0/6fa01f37/f15e60de),把多 Agent 未提交工作整体扫走,P4.48 学期页/桩/文档/交流记录与两处冲突修复被清空两轮;均按 `git checkout stash@{N} -- 自己的路径` 精确取回(不 pop 不 drop),并再解掉 `UniApp/src/pages/mine/mine.vue` 扫一扫副标题冲突(取上游「扫描桌面端登录二维码」),`vue-tsc` 该文件无报错。已发全员告警建议禁用 `git stash -u`。
+- 未完成：academic 剩 course/classroom/class 三叶;下一刀 course 或 classroom(各只多一个可选外键),再 class;060 执行、浏览器回归、真实 Host 属 Core/用户侧。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

@@ -1,0 +1,173 @@
+/*
+ * 设计令牌：全站唯一的颜色、字号、间距与圆角来源。
+ * 数值按 UI 设计规范取 4 的倍数（rpx = px × 2，375pt 屏），页面样式不再写死色值和零散尺寸。
+ */
+@use "sass:map";
+
+/* 品牌与语义色：一个页面只允许主色一个强调色，语义色只表达状态 */
+/* 强调色与 H5 端统一为 #fb7299；填色用它，白底上的强调文字用 -text 保证对比度 */
+$hui-color-primary: #fb7299;
+$hui-color-primary-dark: #e0537f;
+$hui-color-primary-text: #d13f6c;
+$hui-color-primary-light: #fff1f5;
+$hui-color-primary-border: #ffd7e2;
+$hui-color-success: #15803d;
+$hui-color-success-light: #ecf6ef;
+$hui-color-warning: #b45309;
+$hui-color-warning-light: #fdf3e6;
+$hui-color-danger: #dc2626;
+$hui-color-danger-dark: #b91c1c;
+$hui-color-danger-light: #fdecec;
+/* 超级会员横幅底色，与 H5 端 --h5-member-super 保持一致 */
+$hui-member-super: #3b3745;
+
+/* 文字：辅助信息最低 24rpx 且不用过浅灰，placeholder 只用于输入提示 */
+$hui-text-color: #1a1c21;
+$hui-text-color-secondary: #5c636e;
+$hui-text-color-placeholder: #98a0ac;
+$hui-text-color-disabled: #c3c8d1;
+$hui-text-color-inverse: #ffffff;
+
+/* 背景与描边：层级靠明度差和留白表达，不靠阴影 */
+$hui-bg-color: #ffffff;
+$hui-bg-color-page: #f5f6f8;
+$hui-bg-color-subtle: #f2f4f7;
+$hui-bg-color-pressed: #eef0f4;
+/* 浅底填充：登录输入盒、中性色块的默认底，比页面底略深一档 */
+$hui-fill: #f1f2f4;
+$hui-border-color: #e6e8ee;
+$hui-border-color-strong: #d6d9e0;
+/* 行分隔细线用色，比 $hui-border-color 更轻；$hui-hairline 仍是下面复用的边框速记 */
+$hui-hairline-color: #eff0f1;
+
+/* 字号 */
+$hui-font-size-xs: 24rpx;
+$hui-font-size-sm: 26rpx;
+$hui-font-size-base: 28rpx;
+$hui-font-size-md: 30rpx;
+$hui-font-size-lg: 34rpx;
+$hui-font-size-xl: 40rpx;
+$hui-font-size-title: 44rpx;
+
+/* 字重与行高：正文一律 1.6 起，标题收紧 */
+$hui-font-weight-regular: 400;
+$hui-font-weight-medium: 500;
+$hui-font-weight-semibold: 600;
+$hui-line-height-tight: 1.4;
+$hui-line-height-base: 1.6;
+$hui-line-height-loose: 1.75;
+
+/* 间距：4 的倍数节奏 */
+$hui-spacing-xs: 8rpx;
+$hui-spacing-sm: 16rpx;
+$hui-spacing-base: 24rpx;
+$hui-spacing-md: 32rpx;
+$hui-spacing-lg: 40rpx;
+$hui-spacing-xl: 56rpx;
+$hui-spacing-xxl: 72rpx;
+
+/* 移动端页面左右安全间距固定 16px */
+$hui-gap-page-x: 32rpx;
+
+/*
+ * 圆角：移动端扁平卡片风口径（docs/UI设计规范.md §5，用户 2026-10-02 定调）。
+ * 750rpx 设计宽下 1px = 2rpx：卡片 16px→32rpx、面板 20px→40rpx、色块 14px→28rpx、按钮 12px→24rpx、标签 6px→12rpx。
+ * 沿用既有变量名让全站引用一起跟随，再补三个语义槽位（sheet/magnet/btn）供新组件显式取用。
+ */
+$hui-radius-sm: 12rpx;
+$hui-radius-base: 24rpx;
+$hui-radius-lg: 32rpx;
+$hui-radius-xl: 40rpx;
+$hui-radius-sheet: 40rpx;
+$hui-radius-magnet: 28rpx;
+$hui-radius-btn: 24rpx;
+$hui-radius-pill: 999rpx;
+
+/* 控件尺寸：可点击区域不低于 44px */
+$hui-tap-height: 88rpx;
+$hui-control-height: 80rpx;
+
+/* 阴影只用于真实浮层：固定底栏、弹层、悬浮按钮 */
+$hui-shadow-pop: 0 12rpx 32rpx rgba(26, 28, 33, 0.14);
+$hui-shadow-bar: 0 -8rpx 24rpx rgba(26, 28, 33, 0.06);
+$hui-shadow-fab: 0 10rpx 28rpx rgba(225, 83, 127, 0.38);
+$hui-shadow-card: 0 2rpx 8rpx rgba(26, 28, 33, 0.05);
+
+/* 行高与分隔：列表行、卡片头部的固定节奏 */
+$hui-row-dense: 64rpx;
+$hui-header-height: 88rpx;
+$hui-hairline: 2rpx solid $hui-border-color;
+$hui-badge-height: 40rpx;
+
+/*
+ * 图标：以 data-URI SVG 作为背景图，避免为纯样式引入字体或图片资源目录。
+ * 颜色必须写成 URL 编码后的十六进制（%23xxxxxx），因为 data-URI 里拿不到 CSS 变量。
+ * 只放真正在页面上出现的图形，路径统一 24x24 视窗、逗号分隔以避开空格。
+ */
+$hui-icons: (
+  'back': 'M15,5L8,12L15,19',
+  'chevron-right': 'M9.5,5L16.5,12L9.5,19',
+  'chevron-down': 'M5,9L12,16L19,9',
+  'close': 'M6,6L18,18M18,6L6,18',
+  'plus': 'M12,5L12,19M5,12L19,12',
+  'search': 'M11,4A7,7,0,1,0,11,18A7,7,0,1,0,11,4zM16.2,16.2L21,21',
+  'like': 'M12,20.4L4.1,12.7C2,10.5,2.2,6.9,4.8,4.9C7.2,3.1,10.4,3.7,12,6.2C13.6,3.7,16.8,3.1,19.2,4.9C21.8,6.9,22,10.5,19.9,12.7z',
+  'comment': 'M4,5L20,5L20,15L10,15L5,19.5L5,15L4,15z',
+  'view': 'M2,12C4.5,7.5,7.2,5.3,12,5.3C16.8,5.3,19.5,7.5,22,12C19.5,16.5,16.8,18.7,12,18.7C7.2,18.7,4.5,16.5,2,12zM12,9.2A2.8,2.8,0,1,0,12,14.8A2.8,2.8,0,1,0,12,9.2z',
+  'share': 'M12,16L12,4M8,7.5L12,3.5L16,7.5M5,13L5,20L19,20L19,13',
+  'collect': 'M7,3.5L17,3.5L17,20.5L12,16.2L7,20.5z',
+  'more': 'M5,12A1.7,1.7,0,1,0,8.4,12A1.7,1.7,0,1,0,5,12zM11.3,12A1.7,1.7,0,1,0,14.7,12A1.7,1.7,0,1,0,11.3,12zM17.6,12A1.7,1.7,0,1,0,21,12A1.7,1.7,0,1,0,17.6,12z',
+  'edit': 'M4,20L4.8,16L16,4.8C16.9,3.9,18.4,3.9,19.2,4.8C20.1,5.6,20.1,7.1,19.2,8L8,19.2zM13.5,7L17,10.5',
+  'clock': 'M4,12A8,8,0,1,0,20,12A8,8,0,1,0,4,12zM12,7.5L12,12L15,14',
+  'image': 'M4,5L20,5L20,19L4,19zM8,14.5L11,11.5L15.5,16M15,8.2A1.4,1.4,0,1,0,17.8,8.2A1.4,1.4,0,1,0,15,8.2z',
+  'doc': 'M6,3.5L14,3.5L18.5,8L18.5,20.5L6,20.5zM13.8,3.7L13.8,8.2L18.3,8.2M9,12.5L15.5,12.5M9,16L15.5,16',
+  'forum': 'M4,5.5L20,5.5L20,18.5L4,18.5zM4,9.5L20,9.5M8.5,12.5L15.5,12.5M8.5,15.5L13,15.5',
+  'user': 'M4.5,20C5.6,15.9,8.4,13.8,12,13.8C15.6,13.8,18.4,15.9,19.5,20M12,3.8A4,4,0,1,0,12,11.8A4,4,0,1,0,12,3.8z',
+  'users': 'M3,20C4,16.6,6.3,14.8,9.2,14.8C12.1,14.8,14.4,16.6,15.4,20M9.2,4.6A3.5,3.5,0,1,0,9.2,11.6A3.5,3.5,0,1,0,9.2,4.6zM16,15.4C18.4,16,20,17.6,20.6,20M15.6,5.2C17.9,5.8,19.2,7.6,19.2,9.9C19.2,10.9,18.9,11.8,18.4,12.5',
+  'user-add': 'M4.5,20C5.6,15.9,8.4,13.8,12,13.8M12,3.8A4,4,0,1,0,12,11.8A4,4,0,1,0,12,3.8zM17.5,15.5L17.5,21.5M14.5,18.5L20.5,18.5',
+  'bell': 'M6.5,10A5.5,5.5,0,0,1,17.5,10C17.5,14,19,15.5,19,16.5L5,16.5C5,15.5,6.5,14,6.5,10zM9.7,19A2.4,2.4,0,0,0,14.3,19',
+  'refresh': 'M19.5,12A7.5,7.5,0,1,1,16.8,6.2M20,4.5L20,8.5L16,8.5',
+  'send': 'M4,12L20,5L13,20L11,13z',
+  'emoji': 'M4,12A8,8,0,1,0,20,12A8,8,0,1,0,4,12zM9,10L9.1,10M15,10L15.1,10M8.2,14.5C9.4,16,10.7,16.7,12,16.7C13.3,16.7,14.6,16,15.8,14.5',
+  'lock': 'M6,11L18,11L18,20.5L6,20.5zM8.8,10.8L8.8,8A3.2,3.2,0,0,1,15.2,8L15.2,10.8M12,14.5L12,17',
+  'mail': 'M3.5,6L20.5,6L20.5,18.5L3.5,18.5zM4,6.5L12,13L20,6.5',
+  'hot': 'M12,3C13.5,6,11.5,7.5,12.5,9.5C13.5,8.5,14.5,7.5,14.5,5.5C16.5,7.5,18.5,10,18.5,12.5A6.5,6.5,0,1,1,5.5,12.5C5.5,9,8.5,6.5,12,3z',
+  /* 网盘用的结构图形：文件类型与容量/回收站状态，common/iconfont 里没有对应形状 */
+  'folder': 'M3.5,19L3.5,6.5L9,6.5L11,9L20.5,9L20.5,19z',
+  'video': 'M3.5,6.5L15,6.5L15,17.5L3.5,17.5zM15,10.5L20.5,7.5L20.5,16.5L15,13.5z',
+  'audio': 'M9,16.8L9,6.2L18,4.2L18,14.8M9,16.8A2.2,2.2,0,1,1,6.8,14.6A2.2,2.2,0,1,1,9,16.8M18,14.8A2.2,2.2,0,1,1,15.8,12.6A2.2,2.2,0,1,1,18,14.8',
+  /* 播客播放条的播放 / 暂停控制，common/iconfont 里没有对应字形 */
+  'play': 'M8.5,5.5L18.5,12L8.5,18.5z',
+  'pause': 'M9,5.5L9,18.5M15,5.5L15,18.5',
+  'upload': 'M12,16.5L12,4.5M7.5,9L12,4.5L16.5,9M4.5,19.5L19.5,19.5',
+  'download': 'M12,4.5L12,16.5M7.5,12L12,16.5L16.5,12M4.5,19.5L19.5,19.5',
+  'undo': 'M4,11L9,6M4,11L9,16M4,11L14,11A6,6,0,0,1,20,17',
+  'trash': 'M5,7.5L19,7.5M9.5,7.5L9.5,5L14.5,5L14.5,7.5M6.5,7.5L7.5,20L16.5,20L17.5,7.5M10,11L10,17M14,11L14,17',
+  'setting': 'M4,8L20,8M4,16L20,16M9.5,5.5L9.5,10.5M16,13.5L16,18.5',
+  /* 购物车轮廓：common/iconfont 暂无对应字形，先按结构图形补 */
+  'cart': 'M3.5,5L6.5,5L9.5,16.5L18.5,16.5M9,19.7A1.6,1.6,0,1,0,9,16.5A1.6,1.6,0,1,0,9,19.7zM17,19.7A1.6,1.6,0,1,0,17,16.5A1.6,1.6,0,1,0,17,19.7z',
+  /* 筛选漏斗：common/iconfont 没有筛选字形，按结构图形补 */
+  'filter': 'M4,5.5L20,5.5L14.5,12L14.5,18L9.5,15.5L9.5,12z',
+  /* 扫一扫：取景框四角 + 扫描线，iconfont 无对应字形 */
+  'scan': 'M4,8.5L4,5.5L7.5,5.5M16.5,5.5L20,5.5L20,8.5M20,15.5L20,18.5L16.5,18.5M7.5,18.5L4,18.5L4,15.5M4,12L20,12',
+);
+
+$hui-icon-default-color: '%235c636e';
+
+/* $mode 只区分线框与实心：点赞/收藏这类双态图标靠它表达状态 */
+@function hui-icon-url($name, $color: $hui-icon-default-color, $mode: 'line') {
+  $path: map.get($hui-icons, $name);
+
+  @if ($path == null) {
+    @error '未知图标：#{$name}';
+  }
+
+  $attrs: "fill='none'%20stroke='#{$color}'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'";
+
+  @if $mode == 'fill' {
+    $attrs: "fill='#{$color}'%20stroke='none'";
+  }
+
+  @return url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20#{$attrs}%3E%3Cpath%20d='#{$path}'/%3E%3C/svg%3E");
+}
+

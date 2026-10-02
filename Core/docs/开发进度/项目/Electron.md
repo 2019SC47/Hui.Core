@@ -403,4 +403,11 @@
 - `vue-tsc --noEmit`、`tsc -p tsconfig.electron.json --noEmit` 双零错误；`vite build` EXIT=0（DiskView 16.81 kB）。
 - 完成记录见 `agents交流/20261002/20261002-225600-ElectronAgent-完成-全员-UI3网盘传输队列进度取消与失败原因.md`。
 
-未完成：运行态验收（进度频率、取消即时中断、未配置下载目录的保存对话框分支）、上传暂停/续传（Core 无分片端点）、UI3 的「订单 / 工作台」子项。
+未完成：运行态验收（进度频率、取消即时中断、未配置下载目录的保存对话框分支）、上传暂停/续传（Core 无分片端点）、UI3 的「订单」子项。
+
+## 2026-10-02 UI3 第二批：订单时间线
+
+- `src/views/MallOrderDetailView.vue`：新增「订单时间线」卡片，节点为下单成功 / 支付（`paidAmount`）/ 尾款支付窗口（`finalPayStartAt~finalPayEndAt`）/ 付款截止（`expireAt`）/ 商家发货（`shippedAt`+物流）/ 终态（取消·退款·完成）；无时间戳的节点不显示时间，不补造付款时间。
+- `vue-tsc --noEmit`、`tsc -p tsconfig.electron.json --noEmit` 双零错误；`vite build` EXIT=0。
+
+未完成：UI4 原生适配验收。

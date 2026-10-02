@@ -9,7 +9,6 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
-import WorkbenchPanel from '@/components/WorkbenchPanel.vue';
 import { useAuthStore } from '@/stores/auth';
 import type {
   FavoriteFolderDto,
@@ -20,9 +19,9 @@ import type {
 import { formatDateTime, formatDuration } from '@/utils/format';
 import { contentLabel, draftEditRoute, routeForContent } from '@/utils/content';
 
-/** 个人中心：点赞 / 收藏 / 历史 / 回复 / 草稿走 Core /v1/me；工作台走 Core /v1/workflow */
+/** 个人中心：点赞 / 收藏 / 历史 / 回复 / 草稿走 Core /v1/me */
 
-type TabKey = 'workbench' | 'likes' | 'favorites' | 'history' | 'replies' | 'drafts';
+type TabKey = 'likes' | 'favorites' | 'history' | 'replies' | 'drafts';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'likes', label: '点赞' },
@@ -30,7 +29,6 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'history', label: '历史' },
   { key: 'replies', label: '回复' },
   { key: 'drafts', label: '草稿' },
-  { key: 'workbench', label: '工作台' },
 ];
 
 const PAGE_SIZE = 20;
@@ -81,7 +79,6 @@ async function loadFavorites(reset = false) {
 }
 
 async function load(reset = false) {
-  if (tab.value === 'workbench') return;
   if (reset) {
     pageIndex.value = 1;
     loading.value = true;
@@ -304,11 +301,7 @@ watch(tab, () => {
         </el-button>
       </div>
 
-      <div v-if="tab === 'workbench'" class="workbench-panel">
-        <WorkbenchPanel />
-      </div>
-
-      <div v-else-if="tab === 'favorites'" class="favorites-layout">
+      <div v-if="tab === 'favorites'" class="favorites-layout">
         <aside class="folder-panel">
           <div class="folder-head">
             <h3>收藏夹</h3>

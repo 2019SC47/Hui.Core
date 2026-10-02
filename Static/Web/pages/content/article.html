@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>文章阅读 - PEMS</title><link rel="stylesheet" href="../../assets/css/iconfont.css" /><link rel="stylesheet" href="../../assets/css/theme.css" /></head>
+<body>
+<header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a><nav class="topnav"><a href="../discover/home.html">首页</a><a href="video.html">视频</a><a class="active" href="article.html">专栏</a><a href="forum.html">讨论</a><a href="podcast.html">播客</a></nav><form class="searchbar" action="../discover/search.html"><i class="iconfont icon-sousuo"></i><input placeholder="搜索专栏" /><button>搜索</button></form><div class="top-actions"><button class="icon-btn" data-theme-toggle>◐</button><a href="../personal/profile.html"><img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" /></a></div></header>
+<main class="main portal">
+  <section class="two-col">
+    <article class="panel reader">
+      <div class="eyebrow">ENGINEERING · 8 MIN READ</div><h1 class="article-title">为什么长期项目更需要克制：从一次界面重构说起</h1>
+      <div class="row between wrap"><div class="post-head"><span class="avatar avatar-letter">伊</span><div><b>伊芙</b><small>今天 17:30 · 最后编辑 18:12</small></div></div><div class="row"><button class="btn soft"><i class="iconfont icon-dianzan"></i> 328</button><button class="btn"><i class="iconfont icon-shoucang"></i> 收藏</button></div></div>
+      <img class="article-image" src="../../assets/images/cover-03.png" alt="文章头图" />
+      <div class="article-body">
+        <p>很多界面在第一眼看上去“不够现代”，并不是因为圆角不够大、阴影不够柔，而是信息没有分层。用户看到的是一整面同权重的元素，自然会觉得乱。</p>
+        <h2 id="structure">先保留已经合理的结构</h2><p>如果导航、路由和主要业务流程本来就成立，视觉改造不应该强行把它们重做。先问三个问题：主操作在哪里、用户第一眼需要看什么、次要信息是否抢了注意力。</p>
+        <blockquote>主题参考的价值，是先把视觉语言试清楚，再把确认过的部分迁回真实项目。</blockquote>
+        <h2 id="density">不同页面需要不同密度</h2><p>内容首页需要封面和浏览节奏；文章页需要阅读宽度；工作台则需要更紧凑的任务和时间信息。如果它们都套成同一种大卡片布局，看上去统一，实际上却损失了场景效率。</p>
+        <pre><code>:root {
+  --accent: #fb7299;
+  --surface: #ffffff;
+  --line: #e8ebf0;
+}</code></pre>
+        <h2 id="ending">最后才是装饰</h2><p>边框、阴影和动画应该服务真实层级。静态主题稿可以试得快一点，但生产页面仍然只吸收经过确认的方案。</p>
+      </div>
+      <div class="rule"></div><div class="row between wrap"><div class="chips"><span class="tag">UI 设计</span><span class="tag">工程实践</span><span class="tag">PEMS</span></div><div class="row"><button class="btn small" data-toast="已复制 Mock 文章链接">复制链接</button><button class="btn small" data-toast="已打开 Mock 举报入口">举报</button></div></div>
+    </article>
+    <aside class="aside stack"><div class="panel toc"><h2>目录</h2><a href="#structure">01 保留合理结构</a><a href="#density">02 场景密度</a><a href="#ending">03 装饰的边界</a></div><div class="panel"><div class="post-head"><span class="avatar avatar-letter">伊</span><div><b>伊芙</b><small>发布 42 篇内容</small></div></div><p class="muted" style="margin-top:14px">记录开发、产品和一些值得留下来的思考。</p><button class="btn primary" style="width:100%" data-toast="已 Mock 关注作者">关注作者</button></div><div class="panel"><h2>相关文章</h2><a class="list-row" href="video.html"><div class="grow"><h3>一次真实的页面重构</h3><p>视频 · 16:24</p></div></a><a class="list-row" href="forum.html"><div class="grow"><h3>你会怎么定义“设计感”？</h3><p>论坛 · 54 回复</p></div></a></div></aside>
+  </section>
+</main><div class="toast"></div><script src="../../assets/js/theme.js"></script></body></html>

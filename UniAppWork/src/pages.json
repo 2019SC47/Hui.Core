@@ -1,0 +1,597 @@
+{
+  "pages": [
+    {
+      "path": "pages/discover/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/blog/index",
+      "style": {
+        "navigationBarTitleText": "博客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/blog/detail",
+      "style": {
+        "navigationBarTitleText": "文章详情"
+      }
+    },
+    {
+      "path": "pages/blog/editor",
+      "style": {
+        "navigationBarTitleText": "写博客"
+      }
+    },
+    {
+      "path": "pages/blog/mine",
+      "style": {
+        "navigationBarTitleText": "我的博客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/blog/drafts",
+      "style": {
+        "navigationBarTitleText": "草稿箱",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/blog/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的博客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/index",
+      "style": {
+        "navigationBarTitleText": "论坛",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/boards",
+      "style": {
+        "navigationBarTitleText": "专区"
+      }
+    },
+    {
+      "path": "pages/forum/subscribes",
+      "style": {
+        "navigationBarTitleText": "订阅版块",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/board",
+      "style": {
+        "navigationBarTitleText": "版块",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/detail",
+      "style": {
+        "navigationBarTitleText": "主题详情"
+      }
+    },
+    {
+      "path": "pages/forum/post",
+      "style": {
+        "navigationBarTitleText": "发帖"
+      }
+    },
+    {
+      "path": "pages/forum/mine",
+      "style": {
+        "navigationBarTitleText": "我的主题",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/forum/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的主题",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/space/index",
+      "style": {
+        "navigationBarTitleText": "动态",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/space/detail",
+      "style": {
+        "navigationBarTitleText": "动态详情"
+      }
+    },
+    {
+      "path": "pages/space/post",
+      "style": {
+        "navigationBarTitleText": "发布动态"
+      }
+    },
+    {
+      "path": "pages/space/user",
+      "style": {
+        "navigationBarTitleText": "个人主页",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/index",
+      "style": {
+        "navigationBarTitleText": "播客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/detail",
+      "style": {
+        "navigationBarTitleText": "播客详情",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/mine",
+      "style": {
+        "navigationBarTitleText": "我的播客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/editor",
+      "style": {
+        "navigationBarTitleText": "编辑播客"
+      }
+    },
+    {
+      "path": "pages/podcast/episodes",
+      "style": {
+        "navigationBarTitleText": "单集管理",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/episode-editor",
+      "style": {
+        "navigationBarTitleText": "编辑单集"
+      }
+    },
+    {
+      "path": "pages/video/index",
+      "style": {
+        "navigationBarTitleText": "视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/video/detail",
+      "style": {
+        "navigationBarTitleText": "视频详情"
+      }
+    },
+    {
+      "path": "pages/video/mine",
+      "style": {
+        "navigationBarTitleText": "我的视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/video/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏的视频",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/follow",
+      "style": {
+        "navigationBarTitleText": "关注"
+      }
+    },
+    {
+      "path": "pages/social/find",
+      "style": {
+        "navigationBarTitleText": "发现用户",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/friends",
+      "style": {
+        "navigationBarTitleText": "好友",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/requests",
+      "style": {
+        "navigationBarTitleText": "好友申请",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/social/groups",
+      "style": {
+        "navigationBarTitleText": "联系人分组"
+      }
+    },
+    {
+      "path": "pages/social/blocks",
+      "style": {
+        "navigationBarTitleText": "黑名单",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/index",
+      "style": {
+        "navigationBarTitleText": "消息",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/detail",
+      "style": {
+        "navigationBarTitleText": "聊天"
+      }
+    },
+    {
+      "path": "pages/chat/settings",
+      "style": {
+        "navigationBarTitleText": "会话设置"
+      }
+    },
+    {
+      "path": "pages/chat/group",
+      "style": {
+        "navigationBarTitleText": "创建群聊"
+      }
+    },
+    {
+      "path": "pages/chat/members",
+      "style": {
+        "navigationBarTitleText": "会话成员",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/rooms",
+      "style": {
+        "navigationBarTitleText": "聊天室",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/chat/room-create",
+      "style": {
+        "navigationBarTitleText": "创建聊天室"
+      }
+    },
+    {
+      "path": "pages/notification/index",
+      "style": {
+        "navigationBarTitleText": "通知中心",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/disk/index",
+      "style": {
+        "navigationBarTitleText": "我的网盘"
+      }
+    },
+    {
+      "path": "pages/disk/recycle",
+      "style": {
+        "navigationBarTitleText": "回收站"
+      }
+    },
+    {
+      "path": "pages/disk/shares",
+      "style": {
+        "navigationBarTitleText": "我的分享"
+      }
+    },
+    {
+      "path": "pages/disk/share",
+      "style": {
+        "navigationBarTitleText": "生成提取码"
+      }
+    },
+    {
+      "path": "pages/disk/share-extract",
+      "style": {
+        "navigationBarTitleText": "分享提取"
+      }
+    },
+    {
+      "path": "pages/mine/member",
+      "style": {
+        "navigationBarTitleText": "会员中心"
+      }
+    },
+    {
+      "path": "pages/mine/asset-flows",
+      "style": {
+        "navigationBarTitleText": "资产流水",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mine/security",
+      "style": {
+        "navigationBarTitleText": "账号安全"
+      }
+    },
+    {
+      "path": "pages/mall/index",
+      "style": {
+        "navigationBarTitleText": "商城",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/category",
+      "style": {
+        "navigationBarTitleText": "商品分类",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/search",
+      "style": {
+        "navigationBarTitleText": "搜索商品",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/product",
+      "style": {
+        "navigationBarTitleText": "商品详情"
+      }
+    },
+    {
+      "path": "pages/mall/cart",
+      "style": {
+        "navigationBarTitleText": "购物车",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/confirm",
+      "style": {
+        "navigationBarTitleText": "确认订单"
+      }
+    },
+    {
+      "path": "pages/mall/address",
+      "style": {
+        "navigationBarTitleText": "收货地址",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/orders",
+      "style": {
+        "navigationBarTitleText": "我的订单",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/order",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/mall/after-sales",
+      "style": {
+        "navigationBarTitleText": "售后记录",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/after-sale",
+      "style": {
+        "navigationBarTitleText": "售后详情"
+      }
+    },
+    {
+      "path": "pages/mall/favorites",
+      "style": {
+        "navigationBarTitleText": "商品收藏",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mine/mine",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/me/activity",
+      "style": {
+        "navigationBarTitleText": "我的互动",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/me/replies",
+      "style": {
+        "navigationBarTitleText": "我的回复",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/me/drafts",
+      "style": {
+        "navigationBarTitleText": "我的草稿",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/me/folders",
+      "style": {
+        "navigationBarTitleText": "收藏夹"
+      }
+    },
+    {
+      "path": "pages/me/folder",
+      "style": {
+        "navigationBarTitleText": "收藏夹",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/profile/edit",
+      "style": {
+        "navigationBarTitleText": "编辑资料"
+      }
+    },
+    {
+      "path": "pages/profile/nickname",
+      "style": {
+        "navigationBarTitleText": "昵称"
+      }
+    },
+    {
+      "path": "pages/profile/bio",
+      "style": {
+        "navigationBarTitleText": "个人简介"
+      }
+    },
+    {
+      "path": "pages/error/404",
+      "style": {
+        "navigationBarTitleText": "页面不存在"
+      }
+    },
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "开发环境诊断"
+      }
+    },
+    {
+      "path": "pages/search/index",
+      "style": {
+        "navigationBarTitleText": "全站搜索"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录"
+      }
+    },
+    {
+      "path": "pages/login/register",
+      "style": {
+        "navigationBarTitleText": "注册"
+      }
+    },
+    {
+      "path": "pages/login/qr-confirm",
+      "style": {
+        "navigationBarTitleText": "扫码登录"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "Hui",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F5F6F8",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#5C636E",
+    "selectedColor": "#FB7299",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/discover/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home-normal.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/forum/index",
+        "text": "论坛",
+        "iconPath": "static/tabbar/forum-normal.png",
+        "selectedIconPath": "static/tabbar/forum-active.png"
+      },
+      {
+        "pagePath": "pages/space/index",
+        "text": "动态",
+        "iconPath": "static/tabbar/space-normal.png",
+        "selectedIconPath": "static/tabbar/space-active.png"
+      },
+      {
+        "pagePath": "pages/chat/index",
+        "text": "消息",
+        "iconPath": "static/tabbar/chat-normal.png",
+        "selectedIconPath": "static/tabbar/chat-active.png"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的",
+        "iconPath": "static/tabbar/mine-normal.png",
+        "selectedIconPath": "static/tabbar/mine-active.png"
+      }
+    ]
+  }
+}

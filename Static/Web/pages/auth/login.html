@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>登录 - PEMS</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css" />
+  <link rel="stylesheet" href="../../assets/css/theme.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-art" aria-label="PEMS 社区场景">
+      <img src="../../assets/images/cover-03.png" alt="PEMS 登录场景参考" />
+      <a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a>
+      <div class="auth-caption">
+        <span class="badge">PEMS Web</span>
+        <h1>回到你的内容、好友<br />和今天要处理的事情。</h1>
+        <p>统一账号连接社区内容、个人工作台、网盘和其他 PEMS 用户能力。</p>
+        <div class="row"><span class="demo-pill">内容社区</span><span class="demo-pill">个人工作台</span><span class="demo-pill">跨端同步</span></div>
+      </div>
+    </section>
+    <section class="auth-main">
+      <div class="auth-top"><a href="../discover/home.html">先逛逛首页</a><button class="icon-btn" type="button" data-theme-toggle aria-label="切换主题">◐</button></div>
+      <div class="auth-box">
+        <div class="eyebrow">WELCOME BACK</div>
+        <h1>登录 PEMS</h1>
+        <p>使用账号密码进入你的个人空间。</p>
+        <form onsubmit="return false">
+          <label class="field">账号<input type="text" value="hui.demo" autocomplete="username" /></label>
+          <label class="field">密码<input type="password" value="12345678" autocomplete="current-password" /></label>
+          <div class="row between"><label class="checkline"><input type="checkbox" checked /> 保持登录</label><button class="text-btn" type="button" data-toast="密码找回为静态示例">忘记密码</button></div>
+          <button class="btn primary" type="submit" data-toast="Mock 登录成功，静态页不会提交真实账号">登录</button>
+        </form>
+        <div class="divider">或者</div>
+        <div class="row"><button class="btn grow" type="button" data-toast="二维码登录为静态示例"><i class="iconfont icon-erweima"></i>二维码登录</button><button class="btn grow" type="button" data-toast="注册入口为静态示例">创建账号</button></div>
+      </div>
+      <div class="auth-bottom">Static Theme Reference · Mock Data</div>
+    </section>
+  </main>
+  <div class="toast" role="status"></div>
+  <script src="../../assets/js/theme.js"></script>
+</body>
+</html>

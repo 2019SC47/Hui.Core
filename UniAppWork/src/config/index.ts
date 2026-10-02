@@ -1,0 +1,42 @@
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+
+export const ENV_NAME = import.meta.env.MODE;
+
+export const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, '');
+
+export const REQUEST_TIMEOUT = 15000;
+
+/** Access Token 到期前 60 秒视为过期，提前刷新避免请求正好落在边界上。 */
+export const TOKEN_REFRESH_AHEAD_MS = 60000;
+
+export const STORAGE_KEYS = {
+  accessToken: 'aster:access-token',
+  refreshToken: 'aster:refresh-token',
+  accessTokenExpiresAt: 'aster:access-token-expires-at',
+  refreshTokenExpiresAt: 'aster:refresh-token-expires-at',
+  account: 'aster:account',
+  userId: 'aster:user-id',
+} as const;
+
+/** 列表分页大小，与各列表页保持一致。 */
+export const PAGE_SIZE = 20;
+
+export const API_PATHS = {
+  healthLive: '/health/live',
+  login: '/api/v1/auth/login',
+  refreshToken: '/api/v1/auth/refresh',
+  logout: '/api/v1/auth/logout',
+  changePassword: '/api/v1/auth/password',
+  logoutAll: '/api/v1/auth/logout-all',
+  /** 扫码登录的移动端环节：扫到网页二维码后依次 scan → confirm / cancel。 */
+  qrLogin: {
+    scan: '/api/v1/auth/qr/scan',
+    confirm: '/api/v1/auth/qr/confirm',
+    cancel: '/api/v1/auth/qr/cancel',
+  },
+  profile: '/api/v1/profile',
+  usersBatch: '/api/v1/users/batch',
+  storage: {
+    files: '/api/v1/storage/files',
+  },
+} as const;

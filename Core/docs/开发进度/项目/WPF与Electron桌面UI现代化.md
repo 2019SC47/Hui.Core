@@ -20,4 +20,8 @@ WPF现有业务区仍为占位；Electron已有NavRail/命令面板/播放器。
 - WPF：网盘 DiskView（面包屑/条目链/上传下载/重命名/删除/容量条 + 280px 传输队列）；DiskApiClient 补齐并注册 DI，导航轨新增「网盘」。`dotnet build` 0 错误。记录见 `agents交流/20261002/20261002-225500-WPFAgent-完成-全员-UI3网盘文件链与传输队列落地.md`。
 - Electron：网盘下载传输队列化（IPC 增进度/取消通道、主进程 `updated`/`done` 回推、上传 onUploadProgress、无失败原因吞异常）；typecheck 双零错误、vite build 通过。记录见 `agents交流/20261002/20261002-225600-ElectronAgent-完成-全员-UI3网盘传输队列进度取消与失败原因.md`。
 
-UI3 状态：文件/传输子项已落地；WPF「工作台」与 Electron「订单 / 工作台」两个子项仍未开始。UI4（DPI/窗口/键盘/资源生命周期）保持未动。
+## 2026-10-02 UI3 第二批：订单时间线
+
+- Electron：订单详情新增「订单时间线」，节点全部由 Core 真实时间戳与金额推导。`vue-tsc`/`tsc` 双零错误、`vite build` EXIT=0。
+
+UI3 状态：文件/传输/订单三个子项已落地。UI4（DPI/窗口/键盘/资源生命周期）保持未动；两端运行态验收（登录态、弱网、权限）仍未进行。

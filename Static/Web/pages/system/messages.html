@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>消息中心 - PEMS</title><link rel="stylesheet" href="../../assets/css/iconfont.css" /><link rel="stylesheet" href="../../assets/css/theme.css" /></head>
+<body>
+<header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a><nav class="topnav"><a href="../discover/home.html">首页</a><a href="../social/dynamic.html">动态</a><a href="../social/chat.html">聊天</a><a class="active" href="messages.html">消息</a></nav><form class="searchbar" action="../discover/search.html"><i class="iconfont icon-sousuo"></i><input placeholder="搜索" /><button>搜索</button></form><div class="top-actions"><button class="icon-btn" data-theme-toggle>◐</button><a href="../personal/profile.html"><img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" /></a></div></header>
+<main class="main portal">
+  <div class="page-heading"><div><div class="eyebrow">NOTIFICATIONS</div><h1>消息中心</h1><p>回复、互动、关注和系统通知集中查看。</p></div><button class="btn" data-toast="已将 Mock 消息标记为已读">全部已读</button></div>
+  <section class="two-col">
+    <div class="panel">
+      <div class="tabs" data-tabs><button class="active" data-tab="reply">回复我的</button><button data-tab="like">收到的赞</button><button data-tab="follow">关注</button><button data-tab="system">系统通知</button></div>
+      <div data-tab-panel="reply">
+        <article class="message-row unread"><span class="avatar avatar-letter">伊</span><div class="grow"><b>伊芙 回复了你的评论</b><p>“这个拆分方式就合理多了，主题稿和生产代码终于不用绑在一起。”</p><small>来自专栏《长期项目里的克制》 · 12 分钟前</small></div><button class="text-btn" data-toast="已打开回复上下文">查看</button></article>
+        <article class="message-row unread"><span class="avatar avatar-letter">北</span><div class="grow"><b>小北 回复了你的论坛主题</b><p>我更倾向 MemoryCache 起步，真正有多实例需求时再切 Redis。</p><small>后端开发区 · 38 分钟前</small></div><button class="text-btn" data-toast="已打开论坛主题">查看</button></article>
+        <article class="message-row"><span class="avatar avatar-letter">林</span><div class="grow"><b>林木 在动态中提到了你</b><p>@辉 你之前说的那个 UI 参考目录现在搭好了吗？</p><small>昨天 21:06</small></div><button class="text-btn">查看</button></article>
+      </div>
+      <div data-tab-panel="like" hidden><div class="empty"><i class="iconfont icon-dianzan"></i><h3>收到的赞</h3><p>静态页使用独立状态展示。</p></div></div>
+      <div data-tab-panel="follow" hidden><div class="empty"><i class="iconfont icon-guanzhu"></i><h3>新关注</h3><p>展示关注者公开资料与关系状态。</p></div></div>
+      <div data-tab-panel="system" hidden><div class="empty"><i class="iconfont icon-bell-off"></i><h3>系统通知</h3><p>系统维护、审核结果和安全提醒放在这里。</p></div></div>
+    </div>
+    <aside class="aside stack"><div class="panel"><h2>消息设置</h2><div class="setting-row"><span><b>回复与提及</b><p>站内消息与实时提醒</p></span><span class="badge green">已开启</span></div><div class="setting-row"><span><b>新关注</b><p>关注关系变化</p></span><span class="badge green">已开启</span></div><div class="setting-row"><span><b>营销消息</b><p>商城活动类通知</p></span><span class="badge">已关闭</span></div></div></aside>
+  </section>
+</main><div class="toast"></div><script src="../../assets/js/theme.js"></script>
+</body></html>

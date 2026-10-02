@@ -1,0 +1,13 @@
+node_modules/
+dist/
+unpackage/
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# 根 .gitignore 全局忽略了 .env 与 .env.*，这里放开非敏感的构建环境文件
+!/.env.example
+!/.env.development
+!/.env.test
+!/.env.production

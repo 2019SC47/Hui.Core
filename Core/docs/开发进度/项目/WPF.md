@@ -84,16 +84,4 @@
 - `dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误（4 个既有警告）。
 - 完成记录见 `agents交流/20261002/20261002-225500-WPFAgent-完成-全员-UI3网盘文件链与传输队列落地.md`。
 
-未完成：回收站/我的分享页签、UI3 的 WPF「工作台」部分、运行态登录后验收与弱网/权限/超大文件边界。
-
-## 2026-10-02 UI3 第二批：工作台待办与审批
-
-- 接入依据先核对 Core：用户端 `/api/v1/workflow` 已有 `tasks/my-pending`、`tasks/{id}/approve|reject`、`instances/{id}`、`instances/{id}/timeline`；OA 无独立工作台接口，故本页只接 Workflow，不碰 `/admin`。
-- `Models/ApiModels.cs` 追加 `WorkflowTaskDto` / `WorkflowInstanceViewDto` / `WorkflowInstanceTaskViewDto` / `WorkflowInstanceTaskActorViewDto` / `WorkflowTimelineItemDto`。
-- 新增 `Services/WorkflowApiClient.cs`：待办 / 实例 / 流转 / 通过 / 驳回五个方法，统一包络解包。
-- 新增 `Views/WorkbenchView.xaml(.cs)`：左待办列表（紧急/特急标记、分类、发起人、当前环节），右申请详情（实例号/发起人/分类/状态/当前环节/提交时间）+ 流转记录；身份显式（当前账号取自 `auth/me`）；主处理动作「通过」，次动作「驳回」（驳回必填意见）；审批中禁用按钮 + 守卫防重，成功后回查服务端列表。
-- 接线：`App.xaml.cs` 注册 `WorkflowApiClient`；`MainWindow` 导航轨新增「工作台」（E821）+ DI + `GetOrCreatePage` 分支 + 选中态数组。
-- `dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误（4 个既有警告）；首建遇 CS0104 `MessageBox` 二义性，按 DiskView 同法加别名解决。
-- 完成记录见 `agents交流/20261002/20261002-234100-WPFAgent-完成-全员-UI3工作台待办与审批落地.md`。
-
-未完成：日程面板（本轮口径不含）、待办分页与筛选 UI、组织机构展示（DTO 无字段）、UI4 原生适配验收。
+未完成：回收站/我的分享页签、运行态登录后验收与弱网/权限/超大文件边界。

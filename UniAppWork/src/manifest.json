@@ -1,0 +1,28 @@
+{
+  "name": "Hui",
+  "appid": "",
+  "description": "Hui UniApp 客户端",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "uniStatistics": {
+    "enable": false
+  },
+  "vueVersion": "3",
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true
+    },
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "Hui",
+    "router": {
+      "mode": "hash",
+      "base": "/"
+    }
+  }
+}

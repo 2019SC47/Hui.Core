@@ -1952,11 +1952,66 @@ const schoolGrades = [
 const gradeDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, code: x.code, name: x.name, entryYear: x.entryYear,
     graduationYear: x.graduationYear, enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
 
+// 学期（SchoolAcademicAdminController.terms 段）。SchoolTermAdminQuery：schoolId? + isCurrent? + enabled? + keyword（学年/名称）。
+// StartDate / EndDate 是 DateOnly，Core 序列化成 yyyy-MM-dd，不是 ISO datetime。list 排序 StartDate desc。
+// hasAidProgram 模拟 DeleteTermAsync 的资助项目引用检查（桩暂不建 aid program 表）。
+const schoolTerms = [
+    { id: 'sch-trm-1', schoolId: 'sch-1', academicYear: '2025-2026', semester: 1, name: '2025-2026 学年第一学期',
+        startDate: '2025-09-01', endDate: '2026-01-18', isCurrent: true, enabled: true,
+        createdAt: new Date(schoolNow - 60 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false },
+    { id: 'sch-trm-2', schoolId: 'sch-1', academicYear: '2025-2026', semester: 2, name: '2025-2026 学年第二学期',
+        startDate: '2026-02-23', endDate: '2026-07-10', isCurrent: false, enabled: true,
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false },
+    { id: 'sch-trm-3', schoolId: 'sch-1', academicYear: '2024-2025', semester: 2, name: '2024-2025 学年第二学期',
+        startDate: '2025-02-17', endDate: '2025-07-04', isCurrent: false, enabled: true,
+        createdAt: new Date(schoolNow - 400 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 200 * 864e5).toISOString(), hasAidProgram: true },
+    { id: 'sch-trm-4', schoolId: 'sch-2', academicYear: '2025-2026', semester: 1, name: '2025 秋季学期',
+        startDate: '2025-09-08', endDate: '2026-01-25', isCurrent: true, enabled: true,
+        createdAt: new Date(schoolNow - 55 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false }
+];
+const termDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, academicYear: x.academicYear, semester: x.semester,
+    name: x.name, startDate: x.startDate, endDate: x.endDate, isCurrent: x.isCurrent,
+    enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 专业（SchoolAcademicAdminController.majors 段）。SchoolMajorAdminQuery：schoolId? + departmentId? + enabled? + keyword（编码/名称）。
+// list 排序 Code asc。DepartmentId 必填且必须属于同一学校：Core SaveMajorAsync 首行就 EnsureDepartmentAsync、不单独 EnsureSchool，
+// 所以学校填错时命中的是「学院/系部不存在或不属于当前学校。」而不是「学校不存在。」
+// EducationLevel 与 DepartmentType 一样没有 Core 常量（只有 DDL 默认值 UNDERGRADUATE），服务按 NormalizeCode 大写存。
+const schoolMajors = [
+    { id: 'sch-maj-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', code: 'CS', name: '计算机科学与技术',
+        educationLevel: 'UNDERGRADUATE', durationYears: 4, enabled: true,
+        createdAt: new Date(schoolNow - 110 * 864e5).toISOString(), updatedAt: null, hasClassOrStudent: true },
+    { id: 'sch-maj-2', schoolId: 'sch-1', departmentId: 'sch-dept-2', code: 'SE', name: '软件工程',
+        educationLevel: 'UNDERGRADUATE', durationYears: 4, enabled: true,
+        createdAt: new Date(schoolNow - 105 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 12 * 864e5).toISOString(), hasClassOrStudent: false },
+    { id: 'sch-maj-3', schoolId: 'sch-1', departmentId: 'sch-dept-1', code: 'AI', name: '人工智能',
+        educationLevel: 'JUNIOR_COLLEGE', durationYears: 3, enabled: false,
+        createdAt: new Date(schoolNow - 40 * 864e5).toISOString(), updatedAt: null, hasClassOrStudent: false },
+    { id: 'sch-maj-4', schoolId: 'sch-2', departmentId: 'sch-dept-4', code: 'LOG', name: '物流管理',
+        educationLevel: 'UNDERGRADUATE', durationYears: 4, enabled: true,
+        createdAt: new Date(schoolNow - 45 * 864e5).toISOString(), updatedAt: null, hasClassOrStudent: false }
+];
+const majorDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, code: x.code, name: x.name,
+    educationLevel: x.educationLevel, durationYears: x.durationYears, enabled: x.enabled,
+    createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
 
     return Number.isFinite(n) && n >= min && n <= max;
+}
+
+// DateOnly 绑定口径：Core 收发 yyyy-MM-dd，缺字段绑成 default(DateOnly) 而不是报缺，
+// 格式不合法才是模型绑定失败。返回 null 表示已按 400 应答，调用方直接结束。
+function dateOnlyOr400(res, value, field) {
+    if (value === null || value === undefined || value === '') return '0001-01-01';
+    const text = String(value).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        fail(res, 400, `The field ${field} is invalid.`);
+        return null;
+    }
+    return text;
 }
 
 // ErpDocumentListDto 的取数与投影：按 org 隔离，keyword 命中单号（询价另命中标题），
@@ -2194,10 +2249,12 @@ menus.push(
 );
 
 // School 教务基础 academic 子系统（business_system=school）。Core 060 已种 school.academic 目录 + major/grade/class/term/course/classroom 六叶。
-// 本刀仅落地 grade 叶（component school/academic/Grade），其余随后续页再加。页级学校下拉作 schoolScoped 上下文。
+// 已落地 grade / term / major 叶（component school/academic/Grade、Term、Major），其余随后续页再加。页级学校下拉作 schoolScoped 上下文。
 menus.push(
     menu('m-school-academic', null, 'school.academic', '教务基础', 'school/academic', null, 'iconfont icon-neirongxiezuo', 30, 'school'),
-    menu('m-school-academic-grade', 'm-school-academic', 'school.academic.grade', '年级', 'school/academic/grade', 'school/academic/Grade', 'iconfont icon-paixu', 20, 'school')
+    menu('m-school-academic-major', 'm-school-academic', 'school.academic.major', '专业', 'school/academic/major', 'school/academic/Major', 'iconfont icon-neirongxiezuo', 10, 'school'),
+    menu('m-school-academic-grade', 'm-school-academic', 'school.academic.grade', '年级', 'school/academic/grade', 'school/academic/Grade', 'iconfont icon-paixu', 20, 'school'),
+    menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -6492,6 +6549,120 @@ const server = http.createServer(async (req, res) => {
         const row = schoolGrades.find((x) => x.id === path.split('/').pop());
         if (row && row.hasClassOrStudent) return failBiz(res, '年级已有班级或学生，不能删除，可改为停用。');
         if (row) schoolGrades.splice(schoolGrades.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 学期（SchoolAcademicAdminController.terms 段）：投影与校验口径见上方 schoolTerms 注释。
+    if (path === '/admin/school/academic/terms' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const isCurrent = query.isCurrent === undefined || query.isCurrent === '' ? null : (query.isCurrent === 'true' || query.isCurrent === '1');
+        const rows = schoolTerms.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (isCurrent !== null && x.isCurrent !== isCurrent) return false;
+            if (keyword && !(String(x.academicYear).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
+        return send(res, 200, page(rows.map(termDtoOf), query));
+    }
+    if (path === '/admin/school/academic/terms/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.academicYear === null || body.academicYear === undefined || body.academicYear === '') return fail(res, 400, 'The AcademicYear field is required.');
+        if (String(body.academicYear).length > 20) return fail(res, 400, 'The field AcademicYear must be a string with a maximum length of 20.');
+        if (!erpInRange(body.semester, 1, 4)) return fail(res, 400, 'The field Semester must be between 1 and 4.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 100) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        // DateOnly 走 yyyy-MM-dd；缺字段绑成 default(DateOnly)，格式不合法是模型绑定失败
+        const startDate = dateOnlyOr400(res, body.startDate, 'StartDate');
+        if (!startDate) return undefined;
+        const endDate = dateOnlyOr400(res, body.endDate, 'EndDate');
+        if (!endDate) return undefined;
+        if (!schoolInfos.find((x) => x.id === body.schoolId)) return failBiz(res, '学校不存在。');
+        if (endDate < startDate) return failBiz(res, '学期结束日期不能早于开始日期。');
+        const academicYear = String(body.academicYear).trim();
+        if (!academicYear) return failBiz(res, '学年不能为空。');
+        const id = body.id || guid();
+        if (body.id && !schoolTerms.find((x) => x.id === id)) return failBiz(res, '学期不存在。');
+        const semester = Number(body.semester);
+        if (schoolTerms.some((x) => x.id !== id && x.schoolId === body.schoolId && x.academicYear === academicYear && x.semester === semester))
+            return failBiz(res, '当前学校下相同学年学期已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '学期名称不能为空。');
+        const now = new Date().toISOString();
+        const existing = schoolTerms.find((x) => x.id === id);
+        const fields = { schoolId: body.schoolId, academicYear, semester, name, startDate, endDate,
+            isCurrent: !!body.isCurrent, enabled: !!body.enabled };
+        // Core 的 IsCurrent 保存先在同一事务里清掉本校其他当前学期
+        if (body.isCurrent) {
+            schoolTerms.forEach((x) => {
+                if (x.schoolId === body.schoolId && x.id !== id && x.isCurrent) Object.assign(x, { isCurrent: false, updatedAt: now });
+            });
+        }
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolTerms.push({ id, ...fields, createdAt: now, updatedAt: null, hasAidProgram: false });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/academic\/terms\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolTerms.find((x) => x.id === path.split('/').pop());
+        // Core 的 DeleteTermAsync 未命中直接提交空操作，只有资助项目引用才 403
+        if (row && row.hasAidProgram) return failBiz(res, '学期已有资助项目，不能删除，可改为停用。');
+        if (row) schoolTerms.splice(schoolTerms.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 专业（SchoolAcademicAdminController.majors 段）：校验顺序与文案逐字照 SchoolAcademicAdminService。
+    if (path === '/admin/school/academic/majors' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolMajors.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en'));
+        return send(res, 200, page(rows.map(majorDtoOf), query));
+    }
+    if (path === '/admin/school/academic/majors/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.code === null || body.code === undefined || body.code === '') return fail(res, 400, 'The Code field is required.');
+        if (String(body.code).length > 40) return fail(res, 400, 'The field Code must be a string with a maximum length of 40.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (body.educationLevel === null || body.educationLevel === undefined || body.educationLevel === '') return fail(res, 400, 'The EducationLevel field is required.');
+        if (String(body.educationLevel).length > 30) return fail(res, 400, 'The field EducationLevel must be a string with a maximum length of 30.');
+        if (!erpInRange(body.durationYears, 1, 10)) return fail(res, 400, 'The field DurationYears must be between 1 and 10.');
+        // Core 首行 EnsureDepartmentAsync：学校错/院系错都归这一条，没有单独的「学校不存在。」
+        const department = schoolDepartments.find((x) => x.id === body.departmentId && x.schoolId === body.schoolId);
+        if (!department) return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        const code = String(body.code).trim().toUpperCase();
+        if (!code) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        const existing = schoolMajors.find((x) => x.id === id);
+        if (body.id && !existing) return failBiz(res, '专业不存在。');
+        if (schoolMajors.some((x) => x.id !== id && x.schoolId === body.schoolId && x.code === code)) return failBiz(res, '当前学校下专业编码已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '专业名称不能为空。');
+        const educationLevel = String(body.educationLevel).trim().toUpperCase();
+        if (!educationLevel) return failBiz(res, '编码不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, departmentId: body.departmentId, code, name, educationLevel,
+            durationYears: Number(body.durationYears), enabled: !!body.enabled };
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolMajors.push({ id, ...fields, createdAt: now, updatedAt: null, hasClassOrStudent: false });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/academic\/majors\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolMajors.find((x) => x.id === path.split('/').pop());
+        if (row && row.hasClassOrStudent) return failBiz(res, '专业已有班级或学生，不能删除，可改为停用。');
+        if (row) schoolMajors.splice(schoolMajors.indexOf(row), 1);
         return send(res, 200, null);
     }
 

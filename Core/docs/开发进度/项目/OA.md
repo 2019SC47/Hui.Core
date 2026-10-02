@@ -86,3 +86,39 @@ WorkflowApplicationRouteResolver
     ↓
 OaRequestWorkflowV2Binding
 ```
+
+## 2026-10-02 会议治理补齐
+
+- [x] 管理端会议补分页列表、详情与成员返回，支持会议室、组织人、状态、时间范围和关键字筛选。
+- [x] 新增会议取消处置：仅 `SCHEDULED` 可取消，请求使用 `commandId + expectedRevision + reason`；重复命令幂等，成功后写 `oa_meeting_action` 并通知参会人员。
+- [x] 新增会议处置记录查询；普通页面继续使用 `oa.manage`，取消拆独立高风险权限 `oa.meeting.cancel`。
+- [x] `071_oa_meeting_governance.sql` 已进入 DbInit 升级链；ExtJS 页面 / 动作契约写入 `seed/036_extjs_erp_oa_school_permissions.sql`。本轮按用户要求不执行数据库迁移。
+
+下一阶段继续公文、任务和用印，不重复改造已闭环的公告 / 日程 / 会议 / 请假 / 出差 / 报销。
+
+## 2026-10-02 项目与任务协作
+
+- [x] 新增 `oa_project / oa_project_member / oa_task`，项目按组织隔离，成员作为用户端可见边界。
+- [x] 项目创建人自动为 `OWNER`；初始成员与后续成员维护都校验当前组织有效员工，负责人覆盖成员时使用 `expectedRevision`。
+- [x] 移除成员前检查其未完成任务，避免留下非成员负责人；任务创建 / 修改时同样要求负责人属于项目。
+- [x] 父任务只允许同项目，修改父级时一次读取项目任务树并在内存防环，不循环查库。
+- [x] 任务完成使用独立 `commandId + expectedRevision`，相同命令重复提交幂等，普通修改不能直接写完成状态。
+- [x] `076_oa_collaboration.sql` 已加入 DbInit 升级链；本轮按用户要求不执行 Build / DbInit。
+
+下一阶段继续知识文档 / 公文 / 用印；行政资源中规则未定的部分不提前补业务口径。
+
+## 2026-10-02 ExtJS 公告菜单对齐
+
+- [x] ExtJS 公告页复用 AdminWeb 逻辑菜单码 `oa.notice` 与页面权限 `oa.manage`，不新增 `oa.notice.view / save / publish / delete`。
+- [x] 新增 `seed/038_extjs_oa_notice.sql`：建立 ExtJS `oa.admin → oa.notice`，route=`oa/notices`、component=`oa/Notices`。
+- [x] 公告普通 CRUD / 发布 / 下线继续使用 `oa.manage`；后续申请台账和会议室页也挂 `oa.admin`，跨客户端不再分叉一套权限命名。
+
+## 2026-10-02 知识文档版本闭环
+
+- [x] 新增 `oa_knowledge_document / oa_knowledge_version`，文档保存当前版本指针，历史版本只追加。
+- [x] 项目文档继承 `oa_project_member` 可见 / 编辑边界；独立文档仅当前组织有效员工访问，首版只支持 `TEAM` 可见范围。
+- [x] 新增文档分页 / 详情 / 创建、版本分页 / 追加接口；详情直接返回当前版本。
+- [x] 追加版本使用 `expectedRevision` 条件更新，服务端生成连续版本号与 SHA-256 checksum；历史内容不覆盖。
+- [x] `077_oa_knowledge.sql` 已加入 DbInit 升级链；本轮不执行 Build / DbInit。
+
+下一阶段继续公文签发 / 归档和传阅签收；电子签章仍按专项后置，不提前混入知识文档。

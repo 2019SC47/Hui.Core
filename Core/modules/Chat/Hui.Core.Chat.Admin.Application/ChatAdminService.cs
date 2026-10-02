@@ -29,6 +29,7 @@ public sealed class ChatAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 OwnerId = row.OwnerId,
                 MemberCount = row.MemberCount,
                 MessageCount = row.MessageCount,
+                LastSequence = row.NextSequence,
                 CreatedAt = row.CreatedAt,
                 UpdatedAt = row.UpdatedAt
             }).ToList();
@@ -46,6 +47,7 @@ public sealed class ChatAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 Id = x.Id,
                 SessionId = x.SessionId,
                 SenderId = x.SenderId,
+                Sequence = x.Sequence,
                 MessageType = x.MessageType,
                 Content = x.Content,
                 FileUrl = x.FileUrl,

@@ -17,6 +17,23 @@ const router = useRouter();
 const auth = useAuthStore();
 const requireLogin = useRequireLogin();
 
+/** 首页功能宫格：图标色块 + 短标签；icon 为空串时走 iconfont */
+interface HomeEntry {
+  name: string;
+  label: string;
+  icon: string;
+  iconfont?: string;
+}
+
+const entries: HomeEntry[] = [
+  { name: 'search', label: '搜索', icon: 'search' },
+  { name: 'blog', label: '博客', icon: 'notes-o' },
+  { name: 'video', label: '视频', icon: 'video-o' },
+  { name: 'podcast', label: '播客', icon: 'music-o' },
+  { name: 'mall', label: '会员商城', icon: '', iconfont: 'icon-shangcheng' },
+  { name: 'disk-share', label: '分享提取', icon: 'down' },
+];
+
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
   usePagedList<SpacePostDto>((pageIndex, pageSize) => spaceApi.getPosts({ pageIndex, pageSize }));
 
@@ -78,59 +95,25 @@ onMounted(() => {
     </header>
 
     <div class="page page--flush">
-      <router-link class="row-list home-entry" :to="{ name: 'search' }">
-        <van-icon name="search" size="20" class="home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">全站搜索</p>
-          <p class="row__desc">搜索用户、视频、博客、论坛与播客</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
+      <nav class="tile-grid home-tiles">
+        <router-link
+          v-for="entry in entries"
+          :key="entry.name"
+          class="tile"
+          :to="{ name: entry.name }"
+        >
+          <span class="magnet">
+            <van-icon v-if="entry.icon" :name="entry.icon" />
+            <i v-else class="iconfont" :class="entry.iconfont" />
+          </span>
+          <span class="tile__label">{{ entry.label }}</span>
+        </router-link>
+      </nav>
 
-      <router-link class="row-list home-entry" :to="{ name: 'blog' }">
-        <van-icon name="notes-o" size="20" class="home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">博客</p>
-          <p class="row__desc">看长文章，也可按标签和关键词检索</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
-
-      <router-link class="row-list home-entry" :to="{ name: 'video' }">
-        <van-icon name="video-o" size="20" class="home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">视频</p>
-          <p class="row__desc">看视频发弹幕，支持最热与点赞排序</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
-
-      <router-link class="row-list home-entry" :to="{ name: 'podcast' }">
-        <van-icon name="music-o" size="20" class="home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">播客</p>
-          <p class="row__desc">按专辑听单集，可订阅追更</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
-
-      <router-link class="row-list home-entry" :to="{ name: 'mall' }">
-        <i class="iconfont icon-shangcheng home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">会员商城</p>
-          <p class="row__desc">IP 好物与预售定金，余额积分一站结算</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
-
-      <router-link class="row-list home-entry" :to="{ name: 'disk-share' }">
-        <van-icon name="down" size="20" class="home-entry-icon" />
-        <div class="row__main">
-          <p class="row__title">文件分享提取</p>
-          <p class="row__desc">粘贴分享链接或提取码，无需登录即可下载</p>
-        </div>
-        <van-icon name="arrow" class="home-entry-arrow" />
-      </router-link>
+      <h2 class="section-head home-feed-head">
+        推荐动态
+        <small v-if="totalCount">{{ totalCount }} 条</small>
+      </h2>
 
       <van-pull-refresh v-model="refreshing" @refresh="refresh">
         <StateBlock
@@ -191,33 +174,11 @@ onMounted(() => {
   line-height: 1;
 }
 
-/* 博客专区入口：复用全局 row 基元，和动态列表保持同一行高语言 */
-.home-entry {
-  display: flex;
-  align-items: center;
-  gap: var(--h5-gap-md);
-  margin-bottom: var(--h5-gap-md);
-  padding: 10px var(--h5-gap-md);
-  color: inherit;
-  text-decoration: none;
+.home-tiles {
+  margin-bottom: var(--h5-gap-lg);
 }
 
-.home-entry:active {
-  background: var(--h5-fill);
-}
-
-.home-entry-icon {
-  flex: none;
-  color: var(--h5-text-secondary);
-}
-
-i.iconfont.home-entry-icon {
-  font-size: 20px;
-}
-
-.home-entry-arrow {
-  flex: none;
-  color: var(--van-gray-7);
-  font-size: 14px;
+.home-feed-head {
+  margin: 0 0 var(--h5-gap-md);
 }
 </style>

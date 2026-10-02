@@ -10,13 +10,13 @@
   --el-border-radius-base: 8px;
 
   /* 现代桌面设计语言：VSCode / Apple Music / NTQQ 风格层次与材质 */
-  --bg-app: #f5f6fa;
-  --bg-rail: rgba(240, 242, 247, 0.94);
-  --bg-rail-rgb: 240, 242, 247;
+  --bg-app: #f3f5f7;
+  --bg-rail: #fbfcfd;
+  --bg-rail-rgb: 251, 252, 253;
   --bg-panel: #ffffff;
   --bg-panel-rgb: 255, 255, 255;
-  --bg-panel-subtle: #f8f9fb;
-  --bg-glass: rgba(255, 255, 255, 0.82);
+  --bg-panel-subtle: #f7f8fa;
+  --bg-glass: rgba(255, 255, 255, 0.97);
   --bg-hover: rgba(0, 0, 0, 0.045);
   --bg-hover-strong: rgba(0, 0, 0, 0.08);
   --bg-active: rgba(251, 114, 153, 0.12);
@@ -27,10 +27,11 @@
   --text-secondary: #8c93a0;
   --text-placeholder: #b5bcc8;
 
-  --border-line: rgba(0, 0, 0, 0.07);
+  --border-line: rgba(28, 38, 50, 0.12);
   --border-subtle: rgba(0, 0, 0, 0.04);
   --border-glass: rgba(255, 255, 255, 0.6);
 
+  --shadow-panel: 0 8px 28px rgba(15, 23, 42, 0.1);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.1);
@@ -48,14 +49,20 @@
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+button:focus-visible,
+.el-input__wrapper:focus-within {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
 html.dark {
-  --bg-app: #121316;
-  --bg-rail: rgba(21, 23, 27, 0.92);
-  --bg-rail-rgb: 21, 23, 27;
-  --bg-panel: #1b1c21;
-  --bg-panel-rgb: 27, 28, 33;
-  --bg-panel-subtle: #16171b;
-  --bg-glass: rgba(27, 28, 33, 0.78);
+  --bg-app: #14171c;
+  --bg-rail: #191d24;
+  --bg-rail-rgb: 25, 29, 36;
+  --bg-panel: #1c2129;
+  --bg-panel-rgb: 28, 33, 41;
+  --bg-panel-subtle: #1f242e;
+  --bg-glass: rgba(28, 33, 41, 0.97);
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-hover-strong: rgba(255, 255, 255, 0.1);
   --bg-active: rgba(251, 114, 153, 0.2);
@@ -66,10 +73,11 @@ html.dark {
   --text-secondary: #717782;
   --text-placeholder: #4e535c;
 
-  --border-line: rgba(255, 255, 255, 0.07);
+  --border-line: rgba(255, 255, 255, 0.09);
   --border-subtle: rgba(255, 255, 255, 0.04);
   --border-glass: rgba(255, 255, 255, 0.09);
 
+  --shadow-panel: 0 10px 32px rgba(0, 0, 0, 0.4);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 18px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);

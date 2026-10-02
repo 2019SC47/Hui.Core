@@ -11,6 +11,13 @@ public sealed class ChatApiClient(HttpClient http)
         return await ApiEnvelopeReader.ReadAsync<List<ChatSessionDto>>(response, cancellationToken);
     }
 
+    public async Task<Guid> CreatePrivateSessionAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/chat/private",
+            new { userId }, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
     /// <summary>消息按 CreatedAt 倒序分页；桌面端展示前先反转，加载更早即取下一页。</summary>
     public async Task<PagedResult<ChatMessageDto>> GetMessagesAsync(Guid sessionId, int pageIndex, int pageSize = 30, CancellationToken cancellationToken = default)
     {

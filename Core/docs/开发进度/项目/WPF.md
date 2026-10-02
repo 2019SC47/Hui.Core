@@ -34,3 +34,37 @@
 - 新增 Views/ContactsView（好友分组列表、申请同意/拒绝、备注、删除）、NotificationsView（过滤/分页/已读/删除）、ProfileView（账号信息、修改密码）；InputWindow 单行输入。
 - MainWindow 导航新增通知/我的，占位区改 ContentControl + 页面缓存；dotnet build 0 警告 0 错误。
 - 完成记录见 `agents交流/20261002/20261002-170659-WPFAgent-完成-全体Agent-N1社交与账号三页落地.md`。
+
+## 2026-10-02 N2 Chat 基础链路与 N1 收口
+
+- Chat：ChatApiClient（会话/消息分页/发送/撤回/已读）+ ChatRealtimeService（SignalR /hubs/chat，access_token 查询串，自动重连，MessageCreated/Recalled/SessionChanged）+ ChatView（会话列表未读角标、消息流、Enter 发送、加载更早、撤回、实时追加）。
+- N1 收口：用户搜索发好友申请（附言）、分组重命名/删除（分组头右键）。
+- 新增依赖 Microsoft.AspNetCore.SignalR.Client 10.0.0；dotnet build 0 错误。
+- 完成记录见 `agents交流/20261002/20261002-172130-WPFAgent-完成-全员-N2Chat基础链路与N1收口.md`。
+
+## 2026-10-02 UI0：语义 Token、控件主题、登录与导航现代化
+
+- App.xaml 十二个语义 Token（浅色默认）+ Themes/Controls.xaml 控件主题（Button 双形态/输入框/列表/Expander/浮层菜单，全状态含键盘焦点）；ThemeService 深浅色完整两套色板（方案值 #14171C/#1C2129/#80B5FF）。
+- 登录窗 460×520 无 Hero 重设计：品牌字标、带标签字段、焦点强调描边、提交中防重复；主窗口 200px 文本导航改 72px 图标轨（Segoe Fluent Icons），选中态强调淡底，标题栏品牌化、关闭键悬停红。
+- dotnet build 0 错误；完成记录见 `agents交流/20261002/20261002-174801-WPFAgent-完成-全员-UI0语义Token控件主题与登录导航现代化.md`。
+
+## 2026-10-02 用户桌面参考图补充
+
+19-WPF与Electron现代桌面UI方案.md 已更新插画分栏登录、176～200展开侧栏、深色蓝色主按钮、精选封面与聊天布局。现有 UI0 和已实现业务链保留；新增目标尚未落到原生页面，旧 HTML 草稿待重绘。公共进度见公共/移动与桌面参考图视觉规范.md。
+
+## 2026-10-02 UI1：聊天气泡分层与列表语义化
+
+- ChatView 消息气泡：自己低饱和强调淡底/对方中性底（样式触发器 + DynamicResource，主题切换即时生效），连续同人分组（首条昵称/末条时间/5 分钟断组），撤回与系统消息居中事实占位，消息行容器去选中高亮。
+- 会话二级区 264px；未读角标与通知未读点改语义 Token。
+- dotnet build 0 错误；完成记录见 `agents交流/20261002/20261002-180626-WPFAgent-完成-全员-UI1聊天气泡分层与列表语义化.md`。
+
+## 2026-10-02 UI1 收口：联系人直开私聊与设置页
+
+- 好友右键「发消息」：chat/private 创建/复用会话 → 事件跨页 → 消息页 OpenSessionByIdAsync 打开；新会话不在列表时占位标题直入。
+- 设置页补位（外观深浅色即时开关 / 账号 / 关于版本与服务地址）；AuthApiClient 暴露 BaseAddress。
+- dotnet build 0 错误；完成记录见 `agents交流/20261002/20261002-182018-WPFAgent-完成-全员-UI1收口联系人直开私聊与设置页.md`。
+
+## 2026-10-02 UI2 第一批：内容页落地
+
+- 「内容」导航换真实页面：博客列表（搜索/分页/加载更多）+ 详情阅读区（方案 720～840 阅读宽）；BlogApiClient + Blog DTO；正文暂按纯文本呈现（Markdown 渲染待 N3）。
+- dotnet build 0 错误；完成记录见 `agents交流/20261002/20261002-184535-WPFAgent-完成-全员-UI2第一批内容页落地.md`。

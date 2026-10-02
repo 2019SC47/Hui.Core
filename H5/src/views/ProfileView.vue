@@ -158,8 +158,8 @@ function goHome(tab?: 'topics') {
               v-if="profile.avatar"
               class="avatar-ring"
               round
-              width="64"
-              height="64"
+              width="72"
+              height="72"
               :src="profile.avatar"
               fit="cover"
             />
@@ -198,13 +198,15 @@ function goHome(tab?: 'topics') {
               粉丝
             </button>
           </div>
+
+          <router-link class="profile-edit" :to="{ name: 'profile-edit' }">编辑资料</router-link>
         </section>
 
         <div class="profile-content">
           <!-- 老项目 card-info 首行：两格入口 + 1px 竖分割线 -->
           <div class="duo">
             <button type="button" class="duo__cell" @click="goHome()">
-              <van-icon name="orders-o" size="22" class="duo__icon" />
+              <span class="magnet"><van-icon name="orders-o" /></span>
               <span class="duo__main">
                 <span class="duo__title">我的动态</span>
                 <span class="duo__sub">{{ counts ? `${counts.posts} 条` : '加载中' }}</span>
@@ -213,7 +215,7 @@ function goHome(tab?: 'topics') {
             </button>
             <div class="duo__split" />
             <button type="button" class="duo__cell" @click="goHome('topics')">
-              <van-icon name="edit" size="22" class="duo__icon" />
+              <span class="magnet"><van-icon name="edit" /></span>
               <span class="duo__main">
                 <span class="duo__title">我的主题</span>
                 <span class="duo__sub">{{
@@ -226,16 +228,8 @@ function goHome(tab?: 'topics') {
 
           <h2 class="section-head">账号信息</h2>
           <div class="row-list">
-            <router-link class="row" :to="{ name: 'profile-edit' }">
-              <van-icon name="contact" size="20" class="row-icon" />
-              <div class="row__main">
-                <p class="row__title">编辑资料</p>
-                <p class="row__desc">昵称、名字、性别、生日、简介与头像</p>
-              </div>
-              <van-icon name="arrow" class="row-arrow" />
-            </router-link>
             <router-link class="row" :to="{ name: 'profile-security' }">
-              <van-icon name="shield-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="shield-o" /></span>
               <div class="row__main">
                 <p class="row__title">账号安全</p>
                 <p class="row__desc">修改密码与撤销其它设备的登录</p>
@@ -266,7 +260,7 @@ function goHome(tab?: 'topics') {
           <div class="row-list">
             <router-link class="row" :to="{ name: 'notifications' }">
               <van-badge :content="unreadCount || ''">
-                <i class="iconfont icon-xiaoxi row-icon" />
+                <span class="magnet magnet--sm"><i class="iconfont icon-xiaoxi" /></span>
               </van-badge>
               <div class="row__main">
                 <p class="row__title">通知中心</p>
@@ -277,7 +271,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'user-home', params: { userId: profile.userId } }">
-              <van-icon name="manager-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="manager-o" /></span>
               <div class="row__main">
                 <p class="row__title">个人主页</p>
                 <p class="row__desc">查看我发布的动态、主题与文章</p>
@@ -285,7 +279,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'blog', query: { scope: 'mine' } }">
-              <van-icon name="notes-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="notes-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的博客</p>
                 <p class="row__desc">{{ blogCount ? `${blogCount} 篇文章与草稿` : '还没有写过文章' }}</p>
@@ -293,7 +287,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'video', query: { scope: 'mine' } }">
-              <van-icon name="video-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="video-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的视频</p>
                 <p class="row__desc">{{ videoCount ? `${videoCount} 个投稿与草稿` : '还没有投过稿' }}</p>
@@ -301,7 +295,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'podcast-mine' }">
-              <van-icon name="music-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="music-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的播客</p>
                 <p class="row__desc">我创建的专辑与单集维护（草稿不进全站列表，入口里列不出来）</p>
@@ -309,7 +303,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'podcast', query: { scope: 'subscriptions' } }">
-              <van-icon name="bookmark-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="bookmark-o" /></span>
               <div class="row__main">
                 <p class="row__title">播客订阅</p>
                 <p class="row__desc">{{ subscribeCount ? `订阅了 ${subscribeCount} 个专辑` : '还没有订阅播客' }}</p>
@@ -317,7 +311,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'favorites' } }">
-              <van-icon name="star-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="star-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的收藏</p>
                 <p class="row__desc">文章、主题、动态与视频的收藏记录</p>
@@ -325,7 +319,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'favorite-folders' }">
-              <van-icon name="records-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="records-o" /></span>
               <div class="row__main">
                 <p class="row__title">收藏夹</p>
                 <p class="row__desc">给文章、主题、动态和视频分组整理</p>
@@ -333,7 +327,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'likes' } }">
-              <van-icon name="like-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="like-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的点赞</p>
                 <p class="row__desc">点赞过哪些内容</p>
@@ -341,7 +335,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'me-activity', params: { kind: 'history' } }">
-              <van-icon name="clock-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="clock-o" /></span>
               <div class="row__main">
                 <p class="row__title">浏览记录</p>
                 <p class="row__desc">最近看过的内容，同一内容只留最后一次</p>
@@ -349,7 +343,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'me-replies' }">
-              <van-icon name="chat-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="chat-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的回复</p>
                 <p class="row__desc">发出去的评论与回复</p>
@@ -357,7 +351,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'me-drafts' }">
-              <van-icon name="document-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="document-o" /></span>
               <div class="row__main">
                 <p class="row__title">草稿箱</p>
                 <p class="row__desc">没写完的文章与视频，点进去继续编辑</p>
@@ -365,7 +359,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'forum-subscribed' }">
-              <van-icon name="bag-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="bag-o" /></span>
               <div class="row__main">
                 <p class="row__title">订阅的版块</p>
                 <p class="row__desc">在论坛版块里点“订阅版块”收进来</p>
@@ -373,7 +367,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'forum-favorites' }">
-              <van-icon name="star-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="star-o" /></span>
               <div class="row__main">
                 <p class="row__title">论坛收藏</p>
                 <p class="row__desc">收藏过的论坛主题</p>
@@ -385,7 +379,7 @@ function goHome(tab?: 'topics') {
           <h2 class="section-head profile-next">社交关系</h2>
           <div class="row-list">
             <router-link class="row" :to="{ name: 'social-friends' }">
-              <van-icon name="friends-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="friends-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的好友</p>
                 <p class="row__desc">
@@ -399,7 +393,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'social-find' }">
-              <van-icon name="search" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="search" /></span>
               <div class="row__main">
                 <p class="row__title">找人</p>
                 <p class="row__desc">搜索用户，加好友或关注</p>
@@ -408,7 +402,7 @@ function goHome(tab?: 'topics') {
             </router-link>
             <router-link class="row" :to="{ name: 'social-requests' }">
               <van-badge :content="pendingRequests || ''">
-                <van-icon name="add-o" size="20" class="row-icon" />
+                <span class="magnet magnet--sm"><van-icon name="add-o" /></span>
               </van-badge>
               <div class="row__main">
                 <p class="row__title">好友申请</p>
@@ -419,7 +413,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'social-groups' }">
-              <van-icon name="label-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="label-o" /></span>
               <div class="row__main">
                 <p class="row__title">联系人分组</p>
                 <p class="row__desc">给好友分组归类，改名与删除</p>
@@ -427,7 +421,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'social-blocks' }">
-              <van-icon name="lock" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="lock" /></span>
               <div class="row__main">
                 <p class="row__title">黑名单</p>
                 <p class="row__desc">拉黑后对方无法关注你或向你发好友申请</p>
@@ -439,7 +433,7 @@ function goHome(tab?: 'topics') {
           <h2 class="section-head profile-next">工具</h2>
           <div class="row-list">
             <router-link class="row" :to="{ name: 'disk' }">
-              <van-icon name="apps-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="apps-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的网盘</p>
                 <p class="row__desc">
@@ -457,7 +451,7 @@ function goHome(tab?: 'topics') {
           <h2 class="section-head profile-next">会员商城</h2>
           <div class="row-list">
             <router-link class="row" :to="{ name: 'member' }">
-              <i class="iconfont icon-gerenzhongxin row-icon" />
+              <span class="magnet magnet--sm"><i class="iconfont icon-gerenzhongxin" /></span>
               <div class="row__main">
                 <p class="row__title">会员中心</p>
                 <p class="row__desc">
@@ -471,7 +465,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'mall-orders' }">
-              <van-icon name="send-gift-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="send-gift-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的订单</p>
                 <p class="row__desc">查看订单状态、付款与确认收货</p>
@@ -479,7 +473,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'mall-after-sales' }">
-              <van-icon name="after-sale" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="after-sale" /></span>
               <div class="row__main">
                 <p class="row__title">售后记录</p>
                 <p class="row__desc">查看退款申请进度、管理员结论与取消申请</p>
@@ -488,7 +482,7 @@ function goHome(tab?: 'topics') {
             </router-link>
             <router-link class="row" :to="{ name: 'mall-cart' }">
               <van-badge :content="cartCount || ''">
-                <van-icon name="shopping-cart-o" size="20" class="row-icon" />
+                <span class="magnet magnet--sm"><van-icon name="shopping-cart-o" /></span>
               </van-badge>
               <div class="row__main">
                 <p class="row__title">购物车</p>
@@ -497,7 +491,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'mall-favorites' }">
-              <van-icon name="like-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="like-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的收藏</p>
                 <p class="row__desc">{{ favoriteCount ? `收藏了 ${favoriteCount} 件商品` : '还没有收藏商品' }}</p>
@@ -505,7 +499,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'mall-addresses' }">
-              <van-icon name="location-o" size="20" class="row-icon" />
+              <span class="magnet magnet--sm"><van-icon name="location-o" /></span>
               <div class="row__main">
                 <p class="row__title">收货地址</p>
                 <p class="row__desc">管理下单用的收货人、电话与地址</p>
@@ -513,7 +507,7 @@ function goHome(tab?: 'topics') {
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
             <router-link class="row" :to="{ name: 'mall' }">
-              <i class="iconfont icon-shangcheng row-icon" />
+              <span class="magnet magnet--sm"><i class="iconfont icon-shangcheng" /></span>
               <div class="row__main">
                 <p class="row__title">去逛逛会员商城</p>
                 <p class="row__desc">IP 专区、新品首发与预售定金</p>
@@ -537,11 +531,11 @@ function goHome(tab?: 'topics') {
 }
 
 .profile-cover {
-  min-height: var(--h5-cover);
-  padding-bottom: 36px;
+  min-height: 176px;
+  padding-bottom: 40px;
 }
 
-/* 居中浮出头像，统计与签名依次向下（老项目 user-info 结构） */
+/* 大圆角头像压住封面下沿，统计与签名依次向下 */
 .profile-sheet {
   padding-bottom: var(--h5-gap-lg);
   text-align: center;
@@ -549,7 +543,7 @@ function goHome(tab?: 'topics') {
 
 .profile-avatar {
   position: absolute;
-  top: -40px;
+  top: -46px;
   left: 50%;
   transform: translateX(-50%);
 }
@@ -562,9 +556,9 @@ function goHome(tab?: 'topics') {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
-  font-size: 26px;
+  width: 72px;
+  height: 72px;
+  font-size: 28px;
 }
 
 .profile-tags {
@@ -608,6 +602,30 @@ function goHome(tab?: 'topics') {
   border-top: 1px solid var(--h5-hairline);
 }
 
+.profile-stats .stat b {
+  font-size: 18px;
+  line-height: 26px;
+}
+
+/* 通栏描边按钮：与下方行列表形成主次 */
+.profile-edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  margin-top: var(--h5-gap-lg);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-btn);
+  color: var(--h5-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.profile-edit:active {
+  background: var(--h5-fill);
+}
+
 .profile-content {
   padding: 0 var(--h5-gap-lg);
 }
@@ -626,7 +644,7 @@ function goHome(tab?: 'topics') {
   flex: 1;
   align-items: center;
   gap: var(--h5-gap-sm);
-  min-height: 60px;
+  min-height: 68px;
   padding: var(--h5-gap-md);
   border: 0;
   background: transparent;
@@ -644,11 +662,6 @@ function goHome(tab?: 'topics') {
   width: 1px;
   margin: 14px 0;
   background: var(--h5-hairline);
-}
-
-.duo__icon {
-  flex: none;
-  color: var(--h5-text-secondary);
 }
 
 .duo__main {
@@ -681,20 +694,11 @@ function goHome(tab?: 'topics') {
 
 .profile-content .section-head {
   margin: var(--h5-gap-lg) 0 var(--h5-gap-sm);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .profile-next {
   margin-top: var(--h5-gap-lg);
-}
-
-.row-icon {
-  flex: none;
-  color: var(--h5-text-secondary);
-}
-
-i.iconfont.row-icon {
-  font-size: 20px;
 }
 
 .row-arrow {

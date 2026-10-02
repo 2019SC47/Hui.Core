@@ -12,6 +12,22 @@ import { usePlayerStore } from '@/stores/player';
 
 const player = usePlayerStore();
 
+const PLAY_MODES = ['sequence', 'loop', 'random'] as const;
+
+const playModeLabel = computed(() => {
+  switch (player.playMode) {
+    case 'loop': return '单曲循环';
+    case 'random': return '随机播放';
+    default: return '顺序播放';
+  }
+});
+
+function cyclePlayMode(): void {
+  const index = PLAY_MODES.indexOf(player.playMode);
+  const next = PLAY_MODES[(index + 1) % PLAY_MODES.length];
+  player.setPlayMode(next);
+}
+
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
@@ -112,8 +128,18 @@ function handleVolumeChange(val: number) {
       </div>
     </div>
 
-    <!-- 右侧：音量与播放列表 -->
+    <!-- 右侧：播放模式、音量与播放列表 -->
     <div class="dock-right">
+      <button
+        class="icon-btn play-mode-toggle"
+        :class="{ active: player.playMode !== 'sequence' }"
+        type="button"
+        :title="`播放模式：${playModeLabel}`"
+        @click="cyclePlayMode"
+      >
+        <span class="play-mode-text">{{ playModeLabel }}</span>
+      </button>
+
       <div class="volume-group">
         <button class="icon-btn" type="button" :title="player.isMuted ? '取消静音' : '静音'" @click="player.toggleMute()">
           <el-icon :size="16">
@@ -360,6 +386,22 @@ function handleVolumeChange(val: number) {
   gap: 14px;
   width: 250px;
   flex: none;
+}
+
+.play-mode-toggle {
+  font-size: 12px;
+  color: var(--text-secondary, #909399);
+  padding: 0 8px;
+  height: 26px;
+  border-radius: 13px;
+  border: 1px solid var(--border-line, #dcdfe6);
+  background: transparent;
+  cursor: pointer;
+}
+
+.play-mode-toggle.active {
+  color: var(--primary-color, #409eff);
+  border-color: var(--primary-color, #409eff);
 }
 
 .volume-group {

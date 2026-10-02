@@ -36,7 +36,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Ellipse Grid.Column="0" Width="8" Height="8" Margin="0,0,8,0"
-                                 Fill="#e6a23c" Visibility="{Binding UnreadDotVisibility}" />
+                                 Fill="{DynamicResource AccentBrush}" Visibility="{Binding UnreadDotVisibility}" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding ContentText}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12"

@@ -64,16 +64,21 @@ School 是 PEMS 平台内验证**高内聚完全独立业务模型**的实验域
 - [x] 完成教学运行闭环：考勤、请假审批、考试、成绩构成、成绩录入发布与更正审计轨迹（`064_school_attendance_exam_grade.sql` 已入升级链）；
 - [x] 完成师生用户端 API 第一版：新增薄账号映射 `school_account_binding`、学生端课表/考勤/考试/成绩/宿舍 API、教师端任课/点名/请假审批/成绩提交更正 API（`065_school_account_binding.sql` 已入升级链）；
 - [x] 权限细粒度拆分：权限由 `school.manage` 全面拆分到页面级业务权限。
+- [x] 完成学籍异动第一版：休学 / 复学 / 退学 / 转班转专业申请、分页详情、撤销和审核；同一学生只允许一条待审核申请，审核通过后才原子更新学生状态 / 班级与 `academic_revision`。
+- [x] 学籍审核使用 `commandId + expectedRevision` 幂等与乐观锁；普通申请 / 撤销使用 `school.student.academic-change`，审核拆 `school.student.academic-change.review` 高风险动作权限。
+- [x] `072_school_academic_change.sql` 已进入 DbInit；ExtJS 只恢复 `school.student` 父目录和本批学籍异动页，不提前放开整个 School 域。当前脚本未实际迁移数据库。
 
 ---
 
 ## 4. 下一步待办清单
 
 1. **数据库脚本落库与环境验证（P0）**：
-   - 待开发环境执行 `DbInit` 将 `060 ~ 065` 脚本完整迁移入本地 `aster` 库。
+   - 待开发环境统一核对并执行尚未落库的 School 升级脚本，包含本批 `072_school_academic_change.sql`；未实际执行前不标记数据库完成。
 2. **管理端 School 菜单启用与页面对接（P1）**：
    - AdminWeb / ExtJS 后续按业务优先级放开 School 页面种子；
    - 优先建设教务排课冲突可视化看板与成绩录入矩阵表格。
 3. **学生与教师端页面对接（P2）**：
    - 移动端（H5 / UniApp）对接学生个人课表、考勤打卡与考试成绩查阅；
    - 教师端课堂快速点名工具落地。
+4. **学生事务继续推进（P2）**：
+   - 奖学金 / 资助、违纪处分与撤销、毕业资格审查按后续独立批次实现。

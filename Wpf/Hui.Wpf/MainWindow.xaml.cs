@@ -14,12 +14,13 @@ public partial class MainWindow : Window
     private readonly AuthApiClient _auth;
     private readonly ChatApiClient _chat;
     private readonly ChatRealtimeService _chatRealtime;
+    private readonly BlogApiClient _blog;
     private readonly Stack<string> _history = new();
     private readonly Forms.NotifyIcon _tray = new();
     private readonly Dictionary<string, UserControl> _pageCache = new();
     private string _current = "首页";
 
-    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime)
+    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog)
     {
         _theme = theme;
         _social = social;
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
         _auth = auth;
         _chat = chat;
         _chatRealtime = chatRealtime;
+        _blog = blog;
         InitializeComponent();
 
         _tray.Text = "Hui";
@@ -59,6 +61,7 @@ public partial class MainWindow : Window
     {
         _current = page;
         PageTitle.Text = page;
+        UpdateNavSelection(page);
 
         var view = GetOrCreatePage(page);
         if (view != null)
@@ -84,14 +87,44 @@ public partial class MainWindow : Window
         if (_pageCache.TryGetValue(page, out var cached)) return cached;
         UserControl? view = page switch
         {
-            "联系人" => new Views.ContactsView(_social),
+            "联系人" => new Views.ContactsView(_social, _chat),
             "通知" => new Views.NotificationsView(_notifications),
             "我的" => new Views.ProfileView(_auth),
             "消息" => new Views.ChatView(_chat, _chatRealtime, new SessionService()),
+            "内容" => new Views.ContentView(_blog),
+            "设置" => new Views.SettingsView(_theme, _auth),
             _ => null
         };
-        if (view != null) _pageCache[page] = view;
+        if (view != null)
+        {
+            if (view is Views.ContactsView contacts)
+            {
+                contacts.OpenChatRequested += async sessionId =>
+                {
+                    Navigate("消息");
+                    if (GetOrCreatePage("消息") is Views.ChatView chatView)
+                    {
+                        await chatView.OpenSessionByIdAsync(sessionId);
+                    }
+                };
+            }
+            _pageCache[page] = view;
+        }
         return view;
+    }
+
+    /// <summary>导航轨选中态：选中项强调淡底 + 强调色文字，其余回落中性。</summary>
+    private void UpdateNavSelection(string page)
+    {
+        foreach (var button in new System.Windows.Controls.Button[] {
+            NavHome, NavChat, NavContacts, NavNotifications, NavContent, NavProfile, NavSettings })
+        {
+            var selected = button.Tag?.ToString() == page;
+            button.Background = selected ? FindResource("AccentSubtleBrush") as System.Windows.Media.Brush : null;
+            button.Foreground = selected
+                ? FindResource("AccentBrush") as System.Windows.Media.Brush
+                : FindResource("MutedTextBrush") as System.Windows.Media.Brush;
+        }
     }
 
     private void ThemeButton_Click(object sender, RoutedEventArgs e) => _theme.Toggle();

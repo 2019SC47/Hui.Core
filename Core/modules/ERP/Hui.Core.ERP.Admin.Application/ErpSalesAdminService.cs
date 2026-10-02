@@ -1,5 +1,6 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Paging;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -9,22 +10,101 @@ namespace Hui.Core.ERP.Admin;
 
 public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public async Task<PageResult<ErpSalesOrderDto>> GetSalesOrdersAsync(Guid orgId, ErpSalesQuery input)
+    {
+        var status = input.Status?.Trim().ToUpperInvariant();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<ErpSalesOrder>().Where(x => x.OrgId == orgId)
+            .WhereIF(input.CustomerId.HasValue, x => x.CustomerId == input.CustomerId)
+            .WhereIF(!string.IsNullOrEmpty(status), x => x.Status == status)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id)
+            .Select(x => new ErpSalesOrderDto
+            {
+                Id = x.Id, OrderNo = x.OrderNo, CustomerId = x.CustomerId, ProjectId = x.ProjectId,
+                OrderDate = x.OrderDate, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt
+            }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<ErpSalesOrderDto?> GetSalesOrderAsync(Guid orgId, Guid id)
+    {
+        var result = await db.Queryable<ErpSalesOrder>().Where(x => x.OrgId == orgId && x.Id == id)
+            .Select(x => new ErpSalesOrderDto
+            {
+                Id = x.Id, OrderNo = x.OrderNo, CustomerId = x.CustomerId, ProjectId = x.ProjectId,
+                OrderDate = x.OrderDate, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt
+            }).FirstAsync();
+        if (result == null) return null;
+        result.Items = await db.Queryable<ErpSalesOrderItem>().Where(x => x.OrderId == id).OrderBy(x => x.LineNo)
+            .Select(x => new ErpSalesOrderLineDto
+            {
+                Id = x.Id, LineNo = x.LineNo, MaterialId = x.MaterialId, UomId = x.UomId,
+                Quantity = x.Quantity, DeliveredQty = x.DeliveredQuantity, UnitPrice = x.UnitPrice
+            }).ToListAsync();
+        return result;
+    }
+
+    public async Task<PageResult<ErpDeliveryDto>> GetDeliveriesAsync(Guid orgId, ErpSalesQuery input)
+    {
+        var status = input.Status?.Trim().ToUpperInvariant();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<ErpDelivery>().Where(x => x.OrgId == orgId)
+            .WhereIF(input.WarehouseId.HasValue, x => x.WarehouseId == input.WarehouseId)
+            .WhereIF(!string.IsNullOrEmpty(status), x => x.Status == status)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id)
+            .Select(x => new ErpDeliveryDto
+            {
+                Id = x.Id, DeliveryNo = x.DeliveryNo, SalesOrderId = x.SalesOrderId,
+                WarehouseId = x.WarehouseId, Status = x.Status, Revision = x.Revision,
+                CreatedAt = x.CreatedAt, PostedAt = x.PostedAt
+            }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<ErpDeliveryDto?> GetDeliveryAsync(Guid orgId, Guid id)
+    {
+        var result = await db.Queryable<ErpDelivery>().Where(x => x.OrgId == orgId && x.Id == id)
+            .Select(x => new ErpDeliveryDto
+            {
+                Id = x.Id, DeliveryNo = x.DeliveryNo, SalesOrderId = x.SalesOrderId,
+                WarehouseId = x.WarehouseId, Status = x.Status, Revision = x.Revision,
+                CreatedAt = x.CreatedAt, PostedAt = x.PostedAt
+            }).FirstAsync();
+        if (result == null) return null;
+        result.Items = await db.Queryable<ErpDeliveryItem>().Where(x => x.DeliveryId == id).OrderBy(x => x.LineNo)
+            .Select(x => new ErpDeliveryLineDto
+            {
+                Id = x.Id, LineNo = x.LineNo, SalesOrderItemId = x.SalesOrderItemId,
+                MaterialId = x.MaterialId, Quantity = x.Quantity
+            }).ToListAsync();
+        return result;
+    }
+
     public async Task<Guid> CreateSalesOrderAsync(Guid orgId, Guid userId, CreateErpSalesOrderInput input)
     {
-        if (input.Items.Count == 0 || input.Items.Count > 500 || input.Items.Any(x => x.Quantity <= 0))
-            throw new UserFriendlyException("销售订单明细不能为空且数量必须大于零。");
+        if (input.OrderDate == default || input.Items.Count is 0 or > 500 ||
+            input.Items.Any(x => x.Quantity <= 0 || x.UnitPrice < 0 || !ValidFourDecimals(x.Quantity) || !ValidFourDecimals(x.UnitPrice)))
+            throw new UserFriendlyException("销售订单日期、数量或价格不合法，数量与价格最多四位小数。");
+        if (!await db.Queryable<ErpCustomer>().AnyAsync(x => x.OrgId == orgId && x.Id == input.CustomerId && x.Enabled))
+            throw new UserFriendlyException("客户不在当前组织或已停用。");
+        if (input.ProjectId.HasValue && !await db.Queryable<ErpProject>()
+                .AnyAsync(x => x.OrgId == orgId && x.Id == input.ProjectId.Value && x.Enabled))
+            throw new UserFriendlyException("项目不在当前组织或已停用。");
+
+        var materialIds = input.Items.Select(x => x.MaterialId).Distinct().ToList();
+        var materials = await db.Queryable<ErpMaterial>()
+            .Where(x => x.OrgId == orgId && x.Enabled && materialIds.Contains(x.Id)).ToListAsync();
+        if (materials.Count != materialIds.Count) throw new UserFriendlyException("销售物料不在当前组织或已停用。");
+        var materialMap = materials.ToDictionary(x => x.Id);
+        if (input.Items.Any(x => materialMap[x.MaterialId].BaseUomId != x.UomId))
+            throw new UserFriendlyException("销售订单当前仅支持物料基础计量单位。");
 
         var id = IdGenerator.New();
         var now = DateTime.UtcNow;
-        var items = input.Items.Select((x, index) => new ErpSalesOrderItem
+        var items = input.Items.Select((line, index) => new ErpSalesOrderItem
         {
-            Id = IdGenerator.New(),
-            OrderId = id,
-            LineNo = index + 1,
-            MaterialId = x.MaterialId,
-            UomId = x.UomId,
-            Quantity = x.Quantity,
-            UnitPrice = x.UnitPrice
+            Id = IdGenerator.New(), OrderId = id, LineNo = index + 1, MaterialId = line.MaterialId,
+            UomId = line.UomId, Quantity = line.Quantity, UnitPrice = line.UnitPrice
         }).ToList();
 
         await unitOfWork.BeginAsync();
@@ -32,14 +112,9 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
         {
             await db.Insertable(new ErpSalesOrder
             {
-                Id = id,
-                OrgId = orgId,
-                OrderNo = $"SO{id:N}",
-                CustomerId = input.CustomerId,
-                ProjectId = input.ProjectId,
-                OrderDate = input.OrderDate,
-                CreatedBy = userId,
-                CreatedAt = now
+                Id = id, OrgId = orgId, OrderNo = $"SO{now:yyyyMMdd}{id.ToString("N")[16..]}",
+                CustomerId = input.CustomerId, ProjectId = input.ProjectId, OrderDate = input.OrderDate.Date,
+                Status = "OPEN", CreatedBy = userId, CreatedAt = now
             }).ExecuteCommandAsync();
             await db.Insertable(items).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
@@ -54,28 +129,36 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
 
     public async Task<Guid> CreateDeliveryAsync(Guid orgId, Guid userId, CreateErpDeliveryInput input)
     {
-        if (input.Items.Count == 0 || input.Items.Count > 500 || input.Items.Any(x => x.Quantity <= 0))
-            throw new UserFriendlyException("发货明细不能为空且数量必须大于零。");
-
+        if (input.Items.Count is 0 or > 500 ||
+            input.Items.Select(x => x.SalesOrderItemId).Distinct().Count() != input.Items.Count ||
+            input.Items.Any(x => x.Quantity <= 0 || !ValidFourDecimals(x.Quantity)))
+            throw new UserFriendlyException("发货来源行不能重复，数量必须大于零且最多四位小数。");
         var order = await db.Queryable<ErpSalesOrder>()
-            .Where(x => x.OrgId == orgId && x.Id == input.SalesOrderId)
+            .Where(x => x.OrgId == orgId && x.Id == input.SalesOrderId && (x.Status == "OPEN" || x.Status == "DELIVERING"))
             .FirstAsync();
-        if (order == null) throw new UserFriendlyException("销售订单不存在。");
+        if (order == null) throw new UserFriendlyException("销售订单不存在或当前状态不能发货。");
+        if (!await db.Queryable<ErpWarehouse>().AnyAsync(x => x.Id == input.WarehouseId && x.OrgId == orgId && x.Enabled))
+            throw new UserFriendlyException("仓库不在当前组织或已停用。");
 
-        var orderItems = await db.Queryable<ErpSalesOrderItem>()
-            .Where(x => x.OrderId == order.Id && input.Items.Select(i => i.SalesOrderItemId).Contains(x.Id))
-            .ToListAsync();
-        if (orderItems.Count != input.Items.Count) throw new UserFriendlyException("发货来源行无效。");
+        var sourceIds = input.Items.Select(x => x.SalesOrderItemId).ToList();
+        var sources = await db.Queryable<ErpSalesOrderItem>()
+            .Where(x => x.OrderId == order.Id && sourceIds.Contains(x.Id)).ToListAsync();
+        if (sources.Count != sourceIds.Count) throw new UserFriendlyException("发货来源行不属于该销售订单。");
+        var sourceMap = sources.ToDictionary(x => x.Id);
+        if (input.Items.Any(x => sourceMap[x.SalesOrderItemId].DeliveredQuantity + x.Quantity > sourceMap[x.SalesOrderItemId].Quantity))
+            throw new UserFriendlyException("发货数量超过订单剩余数量。");
+        var materialIds = sources.Select(x => x.MaterialId).Distinct().ToList();
+        if (await db.Queryable<ErpMaterial>()
+                .Where(x => x.OrgId == orgId && x.Enabled && x.StockManaged && materialIds.Contains(x.Id)).CountAsync() != materialIds.Count)
+            throw new UserFriendlyException("发货物料必须属于当前组织且启用库存管理。");
 
         var id = IdGenerator.New();
-        var items = input.Items.Select((x, index) => new ErpDeliveryItem
+        var now = DateTime.UtcNow;
+        var items = input.Items.Select((line, index) => new ErpDeliveryItem
         {
-            Id = IdGenerator.New(),
-            DeliveryId = id,
-            LineNo = index + 1,
-            SalesOrderItemId = x.SalesOrderItemId,
-            MaterialId = orderItems.First(o => o.Id == x.SalesOrderItemId).MaterialId,
-            Quantity = x.Quantity
+            Id = IdGenerator.New(), DeliveryId = id, LineNo = index + 1,
+            SalesOrderItemId = line.SalesOrderItemId, MaterialId = sourceMap[line.SalesOrderItemId].MaterialId,
+            Quantity = line.Quantity
         }).ToList();
 
         await unitOfWork.BeginAsync();
@@ -83,13 +166,9 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
         {
             await db.Insertable(new ErpDelivery
             {
-                Id = id,
-                OrgId = orgId,
-                DeliveryNo = $"DL{id:N}",
-                SalesOrderId = order.Id,
-                WarehouseId = input.WarehouseId,
-                CreatedBy = userId,
-                CreatedAt = DateTime.UtcNow
+                Id = id, OrgId = orgId, DeliveryNo = $"DL{now:yyyyMMdd}{id.ToString("N")[16..]}",
+                SalesOrderId = order.Id, WarehouseId = input.WarehouseId,
+                CreatedBy = userId, CreatedAt = now
             }).ExecuteCommandAsync();
             await db.Insertable(items).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
@@ -102,86 +181,110 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
         }
     }
 
-    public async Task PostDeliveryAsync(Guid orgId, Guid userId, Guid deliveryId)
+    public async Task PostDeliveryAsync(Guid orgId, Guid userId, Guid id, PostErpDeliveryInput input)
     {
-        var delivery = await db.Queryable<ErpDelivery>()
-            .Where(x => x.OrgId == orgId && x.Id == deliveryId)
-            .FirstAsync();
-        if (delivery == null) throw new UserFriendlyException("销售发货不存在。");
-        if (delivery.Status != "DRAFT") throw new UserFriendlyException("当前发货状态不可过账。");
-
-        var items = await db.Queryable<ErpDeliveryItem>()
-            .Where(x => x.DeliveryId == deliveryId)
-            .ToListAsync();
-        if (items.Count == 0) throw new UserFriendlyException("发货明细为空。");
-
-        var materialIds = items.Select(x => x.MaterialId).Distinct().ToList();
-        var inventories = await db.Queryable<ErpInventory>()
-            .Where(x => x.OrgId == orgId && x.WarehouseId == delivery.WarehouseId && materialIds.Contains(x.MaterialId))
-            .ToListAsync();
-
-        foreach (var item in items)
-        {
-            var inventory = inventories.FirstOrDefault(x => x.MaterialId == item.MaterialId);
-            if (inventory == null || inventory.Quantity - inventory.LockedQuantity < item.Quantity)
-                throw new UserFriendlyException("库存不足。");
-        }
-
+        if (input.CommandId == Guid.Empty) throw new UserFriendlyException("过账命令ID不能为空。");
         await unitOfWork.BeginAsync();
         try
         {
-            foreach (var item in items)
-            {
-                var inventory = inventories.First(x => x.MaterialId == item.MaterialId);
-                inventory.Quantity -= item.Quantity;
-                await db.Updateable(inventory).ExecuteCommandAsync();
-
-                await db.Insertable(new ErpInventoryTransaction
+            var now = DateTime.UtcNow;
+            var changed = await db.Updateable<ErpDelivery>()
+                .SetColumns(x => new ErpDelivery
                 {
-                    Id = IdGenerator.New(),
-                    OrgId = orgId,
-                    WarehouseId = delivery.WarehouseId,
-                    MaterialId = item.MaterialId,
-                    TransactionType = "SALE_OUT",
-                    Quantity = -item.Quantity,
-                    SourceType = "DELIVERY",
-                    SourceId = delivery.Id,
-                    CreatedBy = userId,
-                    CreatedAt = DateTime.UtcNow
-                }).ExecuteCommandAsync();
-
-                await db.Updateable<ErpSalesOrderItem>()
-                    .SetColumns(x => new ErpSalesOrderItem { DeliveredQuantity = x.DeliveredQuantity + item.Quantity })
-                    .Where(x => x.Id == item.SalesOrderItemId)
-                    .ExecuteCommandAsync();
-            }
-
-            await db.Updateable<ErpDelivery>()
-                .SetColumns(x => new ErpDelivery { Status = "POSTED" })
-                .Where(x => x.Id == deliveryId)
+                    Status = "POSTED", Revision = x.Revision + 1, CommandId = input.CommandId,
+                    PostedBy = userId, PostedAt = now
+                })
+                .Where(x => x.Id == id && x.OrgId == orgId && x.Status == "DRAFT" && x.Revision == input.ExpectedRevision)
                 .ExecuteCommandAsync();
-
-            var orderItemIds = items.Select(x => x.SalesOrderItemId).Distinct().ToList();
-            var salesOrderItems = await db.Queryable<ErpSalesOrderItem>()
-                .Where(x => orderItemIds.Contains(x.Id))
-                .ToListAsync();
-
-            var orderIds = salesOrderItems.Select(x => x.OrderId).Distinct().ToList();
-            foreach (var orderId in orderIds)
+            var delivery = await db.Queryable<ErpDelivery>().Where(x => x.Id == id && x.OrgId == orgId).FirstAsync();
+            if (changed == 0)
             {
-                var allItems = await db.Queryable<ErpSalesOrderItem>()
-                    .Where(x => x.OrderId == orderId)
-                    .ToListAsync();
-                var status = allItems.All(x => x.DeliveredQuantity >= x.Quantity)
-                    ? "COMPLETED"
-                    : "DELIVERING";
-
-                await db.Updateable<ErpSalesOrder>()
-                    .SetColumns(x => new ErpSalesOrder { Status = status })
-                    .Where(x => x.Id == orderId)
-                    .ExecuteCommandAsync();
+                if (delivery?.Status == "POSTED" && delivery.CommandId == input.CommandId && delivery.PostedBy == userId)
+                {
+                    await unitOfWork.CommitAsync();
+                    return;
+                }
+                throw new UserFriendlyException("发货单不存在、版本冲突或已过账。");
             }
 
+            if (await db.Updateable<ErpSalesOrder>()
+                    .SetColumns(x => new ErpSalesOrder { Revision = x.Revision + 1, UpdatedAt = now })
+                    .Where(x => x.Id == delivery.SalesOrderId && x.OrgId == orgId &&
+                        (x.Status == "OPEN" || x.Status == "DELIVERING")).ExecuteCommandAsync() == 0)
+                throw new UserFriendlyException("销售订单状态已变化，不能发货。");
+            if (await db.Updateable<ErpWarehouse>().SetColumns(x => x.UpdatedAt == now)
+                    .Where(x => x.Id == delivery.WarehouseId && x.OrgId == orgId && x.Enabled).ExecuteCommandAsync() == 0)
+                throw new UserFriendlyException("仓库已停用或不属于当前组织。");
+
+            var deliveryItems = await db.Queryable<ErpDeliveryItem>().Where(x => x.DeliveryId == id).OrderBy(x => x.LineNo).ToListAsync();
+            var orderItems = await db.Queryable<ErpSalesOrderItem>().Where(x => x.OrderId == delivery.SalesOrderId).ToListAsync();
+            var orderItemMap = orderItems.ToDictionary(x => x.Id);
+            if (deliveryItems.Any(x => !orderItemMap.ContainsKey(x.SalesOrderItemId)))
+                throw new UserFriendlyException("发货来源行已失效。");
+            foreach (var item in deliveryItems)
+            {
+                var source = orderItemMap[item.SalesOrderItemId];
+                if (source.DeliveredQuantity + item.Quantity > source.Quantity)
+                    throw new UserFriendlyException("累计发货数量超过销售订单数量。");
+                source.DeliveredQuantity += item.Quantity;
+            }
+
+            var materialIds = deliveryItems.Select(x => x.MaterialId).Distinct().ToList();
+            var balances = await db.Queryable<ErpInventory>()
+                .Where(x => x.OrgId == orgId && x.WarehouseId == delivery.WarehouseId && materialIds.Contains(x.MaterialId))
+                .ToListAsync();
+            var balanceMap = balances.ToDictionary(x => x.MaterialId);
+            var outgoingByMaterial = deliveryItems.GroupBy(x => x.MaterialId)
+                .ToDictionary(x => x.Key, x => x.Sum(item => item.Quantity));
+            if (materialIds.Any(materialId => !balanceMap.TryGetValue(materialId, out var balance) ||
+                    balance.OnHandQty - balance.ReservedQty < outgoingByMaterial[materialId]))
+                throw new UserFriendlyException("可用库存不足。");
+
+            var flows = new List<ErpInventoryFlow>();
+            foreach (var group in deliveryItems.GroupBy(x => x.MaterialId))
+            {
+                var balance = balanceMap[group.Key];
+                var lines = group.OrderBy(x => x.LineNo).ToList();
+                var totalQty = lines.Sum(x => x.Quantity);
+                var averageCost = balance.OnHandQty == 0 ? 0 : balance.InventoryAmount / balance.OnHandQty;
+                var totalCost = totalQty == balance.OnHandQty
+                    ? balance.InventoryAmount
+                    : decimal.Round(totalQty * averageCost, 2, MidpointRounding.AwayFromZero);
+                var allocatedCost = 0m;
+                var runningQty = balance.OnHandQty;
+                var runningAmount = balance.InventoryAmount;
+                for (var index = 0; index < lines.Count; index++)
+                {
+                    var item = lines[index];
+                    var itemCost = index == lines.Count - 1
+                        ? totalCost - allocatedCost
+                        : decimal.Round(item.Quantity * averageCost, 2, MidpointRounding.AwayFromZero);
+                    allocatedCost += itemCost;
+                    runningQty -= item.Quantity;
+                    runningAmount -= itemCost;
+                    flows.Add(new ErpInventoryFlow
+                    {
+                        Id = IdGenerator.New(), OrgId = orgId, WarehouseId = delivery.WarehouseId,
+                        MaterialId = item.MaterialId, FlowType = "SALE_OUT", SourceId = delivery.Id,
+                        SourceItemId = item.Id, Quantity = -item.Quantity, Amount = -itemCost,
+                        QtyAfter = runningQty, AmountAfter = runningAmount,
+                        CommandId = input.CommandId, PostedBy = userId, PostedAt = now
+                    });
+                }
+                balance.OnHandQty = runningQty;
+                balance.InventoryAmount = runningAmount;
+                balance.Revision++;
+                balance.UpdatedAt = now;
+            }
+
+            await db.Updateable(orderItems).UpdateColumns(x => x.DeliveredQuantity).ExecuteCommandAsync();
+            await db.Updateable(balances)
+                .UpdateColumns(x => new { x.OnHandQty, x.InventoryAmount, x.Revision, x.UpdatedAt }).ExecuteCommandAsync();
+            await db.Insertable(flows).ExecuteCommandAsync();
+
+            var orderStatus = orderItems.All(x => x.DeliveredQuantity >= x.Quantity) ? "COMPLETED" : "DELIVERING";
+            await db.Updateable<ErpSalesOrder>().SetColumns(x => new ErpSalesOrder { Status = orderStatus, UpdatedAt = now })
+                .Where(x => x.Id == delivery.SalesOrderId && x.OrgId == orgId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }
         catch
@@ -190,4 +293,6 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
             throw;
         }
     }
+
+    private static bool ValidFourDecimals(decimal value) => decimal.Round(value, 4) == value;
 }

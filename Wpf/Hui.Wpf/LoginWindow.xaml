@@ -1,17 +1,63 @@
 <Window x:Class="Hui.Wpf.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="420" Height="360" WindowStartupLocation="CenterScreen"
-        ResizeMode="NoResize" Title="Hui 登录"
+        Width="460" Height="520" WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" WindowStyle="None" Title="Hui 登录"
         Background="{DynamicResource AppBackground}">
-    <Grid Margin="40">
-        <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="Hui" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
-            <TextBlock Text="登录桌面客户端" Margin="0,6,0,24" Foreground="{DynamicResource MutedTextBrush}" />
-            <TextBox x:Name="AccountBox" Height="40" Padding="10,7" Margin="0,0,0,12" />
-            <PasswordBox x:Name="PasswordBox" Height="40" Padding="10,7" Margin="0,0,0,12" />
-            <TextBlock x:Name="ErrorText" Foreground="#D92D20" Margin="0,0,0,10" TextWrapping="Wrap" />
-            <Button x:Name="LoginButton" Height="40" Content="登录" Click="LoginButton_Click" />
-        </StackPanel>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <Grid>
+                <TextBlock Margin="16,0" VerticalAlignment="Center" Text="Hui" FontWeight="SemiBold"
+                           Foreground="{DynamicResource MutedTextBrush}" FontSize="12" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Style="{StaticResource TitleBarButtonStyle}" Content="&#xE921;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                            Click="MinButton_Click" />
+                    <Button Style="{StaticResource TitleBarCloseButtonStyle}" Content="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                            Click="CloseButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="48,8,48,32">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 品牌区：字标 + 一句定位，不做装饰性 Hero -->
+            <StackPanel Grid.Row="0" Margin="0,8,0,28">
+                <Border Width="48" Height="48" HorizontalAlignment="Left" CornerRadius="12"
+                        Background="{DynamicResource AccentBrush}">
+                    <TextBlock Text="H" FontSize="24" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentTextBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="登录 Hui" FontSize="22" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextBrush}" Margin="0,16,0,0" />
+                <TextBlock Text="连接你的消息、联系人与内容" FontSize="13"
+                           Foreground="{DynamicResource MutedTextBrush}" Margin="0,6,0,0" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1">
+                <TextBlock Text="账号" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,6" />
+                <TextBox x:Name="AccountBox" Height="38" />
+                <TextBlock Text="密码" FontSize="13" Foreground="{DynamicResource TextBrush}" Margin="0,16,0,6" />
+                <PasswordBox x:Name="PasswordBox" Height="38" />
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12"
+                           Margin="0,10,0,0" TextWrapping="Wrap" />
+                <Button x:Name="LoginButton" Style="{StaticResource PrimaryButtonStyle}" Height="40"
+                        Content="登录" Margin="0,20,0,0" Click="LoginButton_Click" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="2" Text="PEMS · Hui 桌面端" FontSize="11"
+                       Foreground="{DynamicResource MutedTextBrush}" Opacity="0.7"
+                       HorizontalAlignment="Center" />
+        </Grid>
     </Grid>
 </Window>

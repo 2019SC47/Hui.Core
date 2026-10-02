@@ -355,7 +355,7 @@ onMounted(() => {
 
 .badge-top {
   background: rgba(255, 102, 102, 0.15);
-  color: #ff4d4f;
+  color: var(--el-color-danger);
 }
 
 .badge-closed {

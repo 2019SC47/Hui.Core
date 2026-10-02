@@ -120,7 +120,12 @@ const functionActions = [
     { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
     { code: 'game.save', name: '维护游戏', menuCode: 'game.view', enabled: true },
-    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true }
+    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true },
+    { code: 'oa.notice.save', name: '维护公告', menuCode: 'oa.notice.view', enabled: true },
+    { code: 'oa.notice.publish', name: '发布/下线公告', menuCode: 'oa.notice.view', enabled: true },
+    { code: 'oa.notice.delete', name: '删除公告', menuCode: 'oa.notice.view', enabled: true },
+    { code: 'oa.room.save', name: '维护会议室', menuCode: 'oa.room.view', enabled: true },
+    { code: 'oa.room.delete', name: '删除会议室', menuCode: 'oa.room.view', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1532,6 +1537,73 @@ function gameListDto(game) {
     };
 }
 
+// ===== OA 公告（Admin OaNoticeAdminDto/DetailDto）桩种子，business_system=oa =====
+// status: 0 草稿 / 1 已发布 / 2 已下线（OaNoticeStatuses）。target type: ALL / DEPARTMENT / USER。
+// 新建 save 强制草稿；发布/下线/删除的状态约束与文案逐字取 OaAdminService。readCount 由子表统计，桩里直接存值。
+const oaNotices = [
+    {
+        id: 'oa-n-draft', title: '国庆放假安排', content: '10-01 至 10-07 放假，值班另行安排。',
+        noticeType: 'HOLIDAY', status: 0, isTop: false, publishAt: null,
+        expireAt: new Date(gameNow + 30 * 864e5).toISOString(), readCount: 0,
+        targets: [{ targetType: 'ALL', targetId: null }],
+        createdAt: new Date(gameNow - 1 * 864e5).toISOString(), updatedAt: new Date(gameNow - 1 * 864e5).toISOString()
+    },
+    {
+        id: 'oa-n-pub', title: '系统升级公告', content: '本周六 22:00-24:00 停机升级。',
+        noticeType: 'SYSTEM', status: 1, isTop: true, publishAt: new Date(gameNow - 2 * 864e5).toISOString(),
+        expireAt: null, readCount: 12,
+        targets: [{ targetType: 'DEPARTMENT', targetId: 'd-tech' }],
+        createdAt: new Date(gameNow - 3 * 864e5).toISOString(), updatedAt: new Date(gameNow - 2 * 864e5).toISOString()
+    },
+    {
+        id: 'oa-n-off', title: '旧考勤制度说明', content: '原打卡制度自本月起停用。',
+        noticeType: 'POLICY', status: 2, isTop: false, publishAt: new Date(gameNow - 8 * 864e5).toISOString(),
+        expireAt: new Date(gameNow - 1 * 864e5).toISOString(), readCount: 3,
+        targets: [{ targetType: 'USER', targetId: 'u-zhangsan' }],
+        createdAt: new Date(gameNow - 10 * 864e5).toISOString(), updatedAt: new Date(gameNow - 1 * 864e5).toISOString()
+    }
+];
+
+function oaNoticeListDto(x) {
+    return {
+        id: x.id, title: x.title, noticeType: x.noticeType, status: x.status, isTop: x.isTop,
+        publishAt: x.publishAt, expireAt: x.expireAt, readCount: x.readCount, createdAt: x.createdAt
+    };
+}
+
+// ===== OA 申请（leaves/trips/expenses，只读分页）与会议室（维护）桩种子 =====
+// 申请 status：0草稿/1待审/2通过/3驳回/4撤销（OaRequestStatuses）。投影带 applicantName（Core join SUserInfo）。
+// 会议室 save：Name/Location [Required]→缺失400、Capacity [Range(1,10000)]→越界400、更新不存在→403；删除有未结束 scheduled 会议→403。
+const oaLeaves = [
+    { id: 'oa-lv-1', requestNo: 'LV20261001', applicantUserId: 'u-zhangsan', applicantName: '张三',
+        leaveType: 'ANNUAL', startAt: new Date(gameNow + 2 * 864e5).toISOString(), endAt: new Date(gameNow + 4 * 864e5).toISOString(),
+        durationHours: 24, reason: '年假出行', status: 1, workflowInstanceId: 'wf-lv-1',
+        createdAt: new Date(gameNow - 1 * 864e5).toISOString(), approvedAt: null, canceledAt: null },
+    { id: 'oa-lv-2', requestNo: 'LV20260920', applicantUserId: 'u-lisi', applicantName: '李四',
+        leaveType: 'SICK', startAt: new Date(gameNow - 5 * 864e5).toISOString(), endAt: new Date(gameNow - 5 * 864e5).toISOString(),
+        durationHours: 8, reason: '感冒就医', status: 2, workflowInstanceId: 'wf-lv-2',
+        createdAt: new Date(gameNow - 6 * 864e5).toISOString(), approvedAt: new Date(gameNow - 5.5 * 864e5).toISOString(), canceledAt: null }
+];
+const oaTrips = [
+    { id: 'oa-tp-1', requestNo: 'TP20260928', applicantUserId: 'u-chenming', applicantName: '采购部·陈明',
+        destination: '上海', startAt: new Date(gameNow + 1 * 864e5).toISOString(), endAt: new Date(gameNow + 3 * 864e5).toISOString(),
+        reason: '供应商现场审核', estimatedAmount: 3200, status: 1, workflowInstanceId: 'wf-tp-1',
+        createdAt: new Date(gameNow - 2 * 864e5).toISOString(), approvedAt: null, canceledAt: null }
+];
+const oaExpenses = [
+    { id: 'oa-ex-1', requestNo: 'EX20260915', applicantUserId: 'u-zhangsan', applicantName: '张三',
+        expenseType: 'TRAVEL', totalAmount: 1280.5, reason: '上月差旅报销', status: 3, workflowInstanceId: 'wf-ex-1',
+        createdAt: new Date(gameNow - 12 * 864e5).toISOString(), approvedAt: null, canceledAt: null },
+    { id: 'oa-ex-2', requestNo: 'EX20260918', applicantUserId: 'u-lisi', applicantName: '李四',
+        expenseType: 'OFFICE', totalAmount: 320, reason: '办公用品', status: 4, workflowInstanceId: null,
+        createdAt: new Date(gameNow - 9 * 864e5).toISOString(), approvedAt: null, canceledAt: new Date(gameNow - 8 * 864e5).toISOString() }
+];
+const oaRooms = [
+    { id: 'oa-room-1', name: '会议室 A', location: '3F 东区', capacity: 12, equipment: '投影仪、白板', description: null, enabled: true, sort: 10, activeScheduledMeeting: false },
+    { id: 'oa-room-2', name: '会议室 B', location: '5F 西区', capacity: 30, equipment: '视频会议终端', description: '可隔成两间', enabled: true, sort: 20, activeScheduledMeeting: true },
+    { id: 'oa-room-3', name: '洽谈室', location: '1F 大厅旁', capacity: 6, equipment: null, description: null, enabled: false, sort: 30, activeScheduledMeeting: false }
+];
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -1732,6 +1804,21 @@ menus.find((m) => m.id === 'm-wf-inst').permissionCode = 'workflow.manage';
 menus.push(
     menu('m-game-root', null, 'games', '游戏目录', 'games', null, 'x-fa fa-gamepad', 40, 'community'),
     menu('m-game-index', 'm-game-root', 'game.view', '游戏管理', 'game/index', 'game/Index', 'x-fa fa-clapperboard', 10, 'community')
+);
+
+// OA 公告（oa 业务系统，与 workflow 平级）。编码为拟定值，待 Core 确认落 extjs 菜单/权限种子 SQL。
+// 叶子 code 即权限码 oa.notice.view；发布/下线/删除/维护作为子动作挂其下。
+menus.push(
+    menu('m-oa-notice', null, 'notices', '公告管理', 'notices', null, 'x-fa fa-bullhorn', 20, 'oa'),
+    menu('m-oa-notice-index', 'm-oa-notice', 'oa.notice.view', '公告列表', 'oa/notices', 'oa/Notices', 'x-fa fa-newspaper', 10, 'oa')
+);
+
+// OA 申请只读三签 + 会议室维护（同 oa 域，拟定码待 Core 确认）
+menus.push(
+    menu('m-oa-request', null, 'requests', '申请查询', 'requests', null, 'x-fa fa-file-signature', 30, 'oa'),
+    menu('m-oa-request-index', 'm-oa-request', 'oa.request.view', '请假/出差/报销', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 10, 'oa'),
+    menu('m-oa-room', null, 'rooms', '会议室', 'rooms', null, 'x-fa fa-door-open', 40, 'oa'),
+    menu('m-oa-room-index', 'm-oa-room', 'oa.room.view', '会议室管理', 'oa/rooms', 'oa/Rooms', 'x-fa fa-chair', 10, 'oa')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -5104,6 +5191,176 @@ const server = http.createServer(async (req, res) => {
         detail.officialUrl = game.officialUrl;
         detail.community = game.community;
         return send(res, 200, detail);
+    }
+
+    // ===== OA 公告（admin/oa/notices，business_system=oa，与 workflow 平级）=====
+    // 分层：SaveOaNoticeInput 的 Title/Content/NoticeType [Required]、Targets [MinLength1] → 缺失/空 400；
+    // 服务级 UserFriendlyException → 403/1300001，文案逐字取 OaAdminService。新建强制草稿，发布/下线/删除有状态约束。
+    if (path === '/admin/oa/notices' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const kw = erpText(query.keyword);
+        const statusRaw = erpText(query.status);
+        const ntype = erpText(query.noticeType).toUpperCase();
+        const rows = oaNotices.filter((x) => {
+            if (statusRaw !== '' && x.status !== Number(statusRaw)) return false;
+            if (ntype && x.noticeType !== ntype) return false;
+            if (kw && !x.title.includes(kw)) return false;
+            return true;
+        }).sort((a, b) => (Number(b.isTop) - Number(a.isTop)) ||
+            String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) ||
+            String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(oaNoticeListDto), query));
+    }
+    if (path === '/admin/oa/notices/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.title === null || body.title === undefined || body.title === '') return fail(res, 400, 'The Title field is required.');
+        if (body.content === null || body.content === undefined || body.content === '') return fail(res, 400, 'The Content field is required.');
+        if (body.noticeType === null || body.noticeType === undefined || body.noticeType === '') return fail(res, 400, 'The NoticeType field is required.');
+        if (!Array.isArray(body.targets) || body.targets.length === 0) return fail(res, 400, 'The Targets field is required.');
+        const title = String(body.title).trim();
+        const content = String(body.content).trim();
+        const noticeType = String(body.noticeType).trim().toUpperCase();
+        const existing = body.id ? oaNotices.find((x) => x.id === body.id) : null;
+        if (body.id && !existing) return failBiz(res, '公告不存在。');
+        // NormalizeTargets：按 (type,targetId) 去重；含 ALL 折叠为单一 ALL；否则必须 DEPT/USER 且带 targetId
+        const uniq = [];
+        const keyset = new Set();
+        (body.targets || []).forEach((t) => {
+            const type = String(t && t.targetType || '').trim().toUpperCase();
+            const targetId = t && t.targetId ? String(t.targetId) : null;
+            const key = type + '|' + (targetId || '');
+            if (keyset.has(key)) return;
+            keyset.add(key);
+            uniq.push({ type, targetId });
+        });
+        let targets;
+        if (uniq.some((t) => t.type === 'ALL')) {
+            targets = [{ targetType: 'ALL', targetId: null }];
+        } else {
+            if (uniq.length === 0) return failBiz(res, '公告必须设置可见范围。');
+            for (const t of uniq) {
+                if (t.type !== 'DEPARTMENT' && t.type !== 'USER') return failBiz(res, '公告可见范围类型不正确。');
+                if (!t.targetId) return failBiz(res, '部门或人员可见范围必须指定目标。');
+            }
+            targets = uniq.map((t) => ({ targetType: t.type, targetId: t.targetId }));
+        }
+        const now = new Date().toISOString();
+        const expireAt = body.expireAt ? String(body.expireAt) : null;
+        if (existing) {
+            // 更新保留 status（save 不改状态），重建 targets
+            Object.assign(existing, { title, content, noticeType, isTop: !!body.isTop, expireAt, targets, updatedAt: now });
+            return send(res, 200, existing.id);
+        }
+        const created = {
+            id: 'oa-n-' + Date.now().toString(36), title, content, noticeType, status: 0, isTop: !!body.isTop,
+            publishAt: null, expireAt, readCount: 0, targets, createdAt: now, updatedAt: now
+        };
+        oaNotices.push(created);
+        return send(res, 200, created.id);
+    }
+    // 发布：不存在→403 公告不存在。；已发布 no-op；否则置已发布并盖 publishAt（桩不铺开通知派发）
+    if (/^\/admin\/oa\/notices\/[^/]+\/publish$/.test(path) && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const notice = oaNotices.find((x) => x.id === path.split('/')[4]);
+        if (!notice) return failBiz(res, '公告不存在。');
+        if (notice.status !== 1) {
+            notice.status = 1;
+            notice.publishAt = new Date().toISOString();
+            notice.updatedAt = notice.publishAt;
+        }
+        return send(res, 200, null);
+    }
+    // 下线：仅对已发布生效；其它状态 Core 的 Updateable where status==Published 影响 0 行仍返回成功
+    if (/^\/admin\/oa\/notices\/[^/]+\/offline$/.test(path) && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const notice = oaNotices.find((x) => x.id === path.split('/')[4]);
+        if (notice && notice.status === 1) {
+            notice.status = 2;
+            notice.updatedAt = new Date().toISOString();
+        }
+        return send(res, 200, null);
+    }
+    if (/^\/admin\/oa\/notices\/[^/]+$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const notice = oaNotices.find((x) => x.id === path.split('/')[4]);
+        if (!notice) return fail(res, 404, '资源不存在。');
+        const detail = oaNoticeListDto(notice);
+        detail.content = notice.content;
+        detail.targets = notice.targets.map((t) => ({ targetType: t.targetType, targetId: t.targetId }));
+        return send(res, 200, detail);
+    }
+    // 删除：不存在→成功 no-op（Core 直接 return）；已发布→403 需先下线；否则级联删 read/target
+    if (/^\/admin\/oa\/notices\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const idx = oaNotices.findIndex((x) => x.id === path.split('/')[4]);
+        if (idx < 0) return send(res, 200, null);
+        if (oaNotices[idx].status === 1) return failBiz(res, '已发布公告请先下线再删除。');
+        oaNotices.splice(idx, 1);
+        return send(res, 200, null);
+    }
+
+    // ===== OA 申请只读列表 + 会议室维护（admin/oa）=====
+    // 申请排序 CreatedAt desc，query keyword/applicantUserId/status(short)/from/to(createdAt 区间)；投影带 applicantName。
+    if (/^\/admin\/oa\/(leaves|trips|expenses)$/.test(path) && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const kind = path.split('/')[3];
+        const source = kind === 'leaves' ? oaLeaves : kind === 'trips' ? oaTrips : oaExpenses;
+        const kw = erpText(query.keyword);
+        const applicant = erpText(query.applicantUserId);
+        const statusRaw = erpText(query.status);
+        const from = erpText(query.from);
+        const to = erpText(query.to);
+        const rows = source.filter((x) => {
+            if (statusRaw !== '' && x.status !== Number(statusRaw)) return false;
+            if (applicant && x.applicantUserId !== applicant) return false;
+            if (from && x.createdAt < from) return false;
+            if (to && x.createdAt > (to.length === 10 ? to + 'T23:59:59.999Z' : to)) return false;
+            if (kw) {
+                const hay = `${x.requestNo}${x.reason}${x.applicantName}${x.destination || ''}`;
+                if (!hay.includes(kw)) return false;
+            }
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows, query));
+    }
+    // 会议室：list 返回全量 List（Core 不分页），save 走 [Required]/[Range] 与 not-found 403，delete 有未结束会议 403
+    if (path === '/admin/oa/meeting-rooms' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const rows = oaRooms.slice().sort((a, b) => (a.sort - b.sort) || String(a.name).localeCompare(String(b.name)));
+        return send(res, 200, rows.map((x) => ({ id: x.id, name: x.name, location: x.location, capacity: x.capacity, equipment: x.equipment, description: x.description, enabled: x.enabled, sort: x.sort })));
+    }
+    if (path === '/admin/oa/meeting-rooms/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (body.location === null || body.location === undefined || body.location === '') return fail(res, 400, 'The Location field is required.');
+        if (!erpInRange(body.capacity, 1, 10000)) return fail(res, 400, 'The field Capacity must be between 1 and 10000.');
+        const now = new Date().toISOString();
+        if (body.id) {
+            const room = oaRooms.find((x) => x.id === body.id);
+            if (!room) return failBiz(res, '会议室不存在。');
+            Object.assign(room, { name: String(body.name).trim(), location: String(body.location).trim(),
+                capacity: Number(body.capacity), equipment: erpText(body.equipment) || null,
+                description: erpText(body.description) || null, enabled: !!body.enabled, sort: Number(body.sort) || 0 });
+            return send(res, 200, room.id);
+        }
+        const created = { id: 'oa-room-' + Date.now().toString(36), name: String(body.name).trim(),
+            location: String(body.location).trim(), capacity: Number(body.capacity),
+            equipment: erpText(body.equipment) || null, description: erpText(body.description) || null,
+            enabled: body.enabled === undefined ? true : !!body.enabled, sort: Number(body.sort) || 0, activeScheduledMeeting: false };
+        oaRooms.push(created);
+        return send(res, 200, created.id);
+    }
+    if (/^\/admin\/oa\/meeting-rooms\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const idx = oaRooms.findIndex((x) => x.id === path.split('/')[4]);
+        if (idx < 0) return send(res, 200, null);
+        if (oaRooms[idx].activeScheduledMeeting) return failBiz(res, '会议室存在未结束会议，不能删除。');
+        oaRooms.splice(idx, 1);
+        return send(res, 200, null);
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

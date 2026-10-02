@@ -11,7 +11,7 @@ public class ErpSalesOrder
     [SugarColumn(ColumnName = "customer_id")] public Guid CustomerId { get; set; }
     [SugarColumn(ColumnName = "project_id", IsNullable = true)] public Guid? ProjectId { get; set; }
     [SugarColumn(ColumnName = "order_date")] public DateTime OrderDate { get; set; }
-    [SugarColumn(ColumnName = "status")] public string Status { get; set; } = "DRAFT";
+    [SugarColumn(ColumnName = "status")] public string Status { get; set; } = "OPEN";
     [SugarColumn(ColumnName = "revision")] public int Revision { get; set; }
     [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
@@ -40,8 +40,12 @@ public class ErpDelivery
     [SugarColumn(ColumnName = "sales_order_id")] public Guid SalesOrderId { get; set; }
     [SugarColumn(ColumnName = "warehouse_id")] public Guid WarehouseId { get; set; }
     [SugarColumn(ColumnName = "status")] public string Status { get; set; } = "DRAFT";
+    [SugarColumn(ColumnName = "revision")] public int Revision { get; set; }
+    [SugarColumn(ColumnName = "command_id", IsNullable = true)] public Guid? CommandId { get; set; }
     [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "posted_by", IsNullable = true)] public Guid? PostedBy { get; set; }
+    [SugarColumn(ColumnName = "posted_at", IsNullable = true)] public DateTime? PostedAt { get; set; }
 }
 
 [SugarTable("erp_delivery_item")]

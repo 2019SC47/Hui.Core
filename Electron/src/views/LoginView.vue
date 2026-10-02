@@ -94,9 +94,9 @@ async function saveApiOrigin() {
 
     <div class="card">
       <div class="brand">
-        <span class="brand-mark">P</span>
+        <span class="brand-mark">H</span>
         <div class="brand-text">
-          <h1>PEMS 桌面端</h1>
+          <h1>Hui 桌面端</h1>
           <p>登录后同步消息、联系人与动态</p>
         </div>
       </div>
@@ -161,8 +161,8 @@ async function saveApiOrigin() {
 }
 
 .card {
-  width: 384px;
-  padding: 30px 32px 20px;
+  width: 400px;
+  padding: 32px 34px 22px;
   background: var(--bg-panel);
   border: 1px solid var(--border-line);
   border-radius: 10px;
@@ -173,26 +173,27 @@ async function saveApiOrigin() {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 
 .brand-mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
   background: var(--el-color-primary);
   color: #fff;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
 }
 
 .brand-text h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
+  letter-spacing: -0.2px;
 }
 
 .brand-text p {

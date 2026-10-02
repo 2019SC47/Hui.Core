@@ -6,6 +6,9 @@ import AppTitleBar from '@/components/AppTitleBar.vue';
 import CommandPalette from '@/components/CommandPalette.vue';
 import NavRail from '@/components/NavRail.vue';
 import GlobalPlayerDock from '@/components/player/GlobalPlayerDock.vue';
+import { usePlayerStore } from '@/stores/player';
+
+const player = usePlayerStore();
 import { onDeepLink, takeDeepLink } from '@/platform/desktop';
 import { useChatStore } from '@/stores/chat';
 import { parseDeepLink } from '@/utils/deepLink';
@@ -65,7 +68,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 底部常驻沉浸式媒体与状态控制栏 (网易云 / Apple Music 风格) -->
-    <GlobalPlayerDock />
+    <GlobalPlayerDock v-if="player.currentTrack" />
 
     <!-- 全局快速命令面板 (VSCode Command Palette / Ctrl+K) -->
     <CommandPalette v-model:visible="commandPaletteVisible" />

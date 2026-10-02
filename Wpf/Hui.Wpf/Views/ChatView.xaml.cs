@@ -3,6 +3,10 @@ using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 
+using MessageBox = System.Windows.MessageBox;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Application = System.Windows.Application;
+using UserControl = System.Windows.Controls.UserControl;
 
 namespace Hui.Wpf.Views;
 
@@ -25,11 +29,19 @@ public sealed record MessageRow
     public string ContentText { get; init; } = string.Empty;
     public string CreatedAtText { get; init; } = string.Empty;
     public bool IsMine { get; init; }
+    public bool IsRecalled { get; init; }
+    public DateTime CreatedAt { get; init; }
+    /// <summary>系统/撤回消息整行居中，无气泡。</summary>
+    public bool IsCentered { get; init; }
+    /// <summary>连续同一发送人的首条显示昵称、末条显示时间，分组由构建方计算。</summary>
+    public bool ShowHeader { get; init; }
+    public bool ShowTime { get; init; }
 
     public HorizontalAlignment BodyAlignment => IsMine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-    public HorizontalAlignment NameAlignment => IsMine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-    public FontWeight BodyFontWeight => IsRecalled ? FontWeights.Light : FontWeights.Normal;
-    public bool IsRecalled { get; init; }
+    public Visibility IsCenteredVisibility => IsCentered ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility IsBubbleVisibility => IsCentered ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility HeaderVisibility => ShowHeader ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility TimeVisibility => ShowTime ? Visibility.Visible : Visibility.Collapsed;
 }
 
 public partial class ChatView : UserControl
@@ -105,12 +117,60 @@ public partial class ChatView : UserControl
         _ => message.Content ?? string.Empty
     };
 
+    private MessageRow BuildRow(ChatMessageDto message)
+    {
+        var recalled = message.MessageType == "recalled";
+        return new MessageRow
+        {
+            Id = message.Id,
+            SenderId = message.SenderId,
+            SenderName = message.SenderName ?? "成员",
+            ContentText = MessagePreview(message),
+            CreatedAt = message.CreatedAt,
+            CreatedAtText = message.CreatedAt.ToString("HH:mm"),
+            IsMine = message.SenderId == _session.UserId,
+            IsRecalled = recalled,
+            IsCentered = recalled
+        };
+    }
+
+    /// <summary>连续同一发送人的首条显示昵称、末条显示时间；间隔超过 5 分钟按新分组。</summary>
+    private void ApplyGrouping()
+    {
+        for (var i = 0; i < _messages.Count; i++)
+        {
+            var row = _messages[i];
+            if (row.IsCentered) continue;
+            var prev = i > 0 ? _messages[i - 1] : null;
+            var next = i < _messages.Count - 1 ? _messages[i + 1] : null;
+            var newGroupFromPrev = prev == null || prev.IsCentered || prev.SenderId != row.SenderId
+                || (row.CreatedAt - prev.CreatedAt).TotalMinutes > 5;
+            var newGroupToNext = next == null || next.IsCentered || next.SenderId != row.SenderId
+                || (next.CreatedAt - row.CreatedAt).TotalMinutes > 5;
+            var updated = row with { ShowHeader = newGroupFromPrev, ShowTime = newGroupToNext };
+            if (!updated.Equals(row)) _messages[i] = updated;
+        }
+    }
+
     private async void RefreshSessions_Click(object sender, RoutedEventArgs e) => await ReloadSessionsAsync();
 
     private async void SessionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SessionList.SelectedItem is not SessionRow row) return;
         await OpenSessionAsync(row.Id, row.DisplayName);
+    }
+
+    /// <summary>供其他页面（联系人等）跨页打开指定会话；会话列表未包含时以占位标题直接进入。</summary>
+    public async Task OpenSessionByIdAsync(Guid sessionId)
+    {
+        await ReloadSessionsAsync();
+        var row = _sessions.FirstOrDefault(item => item.Id == sessionId);
+        if (row != null)
+        {
+            SessionList.SelectedItem = row;
+            return;
+        }
+        await OpenSessionAsync(sessionId, "私聊");
     }
 
     private async Task OpenSessionAsync(Guid sessionId, string title)
@@ -135,22 +195,16 @@ public partial class ChatView : UserControl
         try
         {
             var page = await _chat.GetMessagesAsync(_currentSessionId, _pageIndex = reset ? 1 : _pageIndex + 1, PageSize);
-            var rows = page.Items.Select(item => new MessageRow
-            {
-                Id = item.Id,
-                SenderId = item.SenderId,
-                SenderName = item.SenderName ?? "成员",
-                ContentText = MessagePreview(item),
-                CreatedAtText = item.CreatedAt.ToString("MM-dd HH:mm"),
-                IsMine = item.SenderId == _session.UserId,
-                IsRecalled = item.MessageType == "recalled"
-            });
             if (reset)
             {
                 _messages.Clear();
             }
             // 服务端倒序返回；反转后旧消息插入头部，新消息保持在尾部
-            foreach (var row in rows.Reverse()) _messages.Insert(0, row);
+            foreach (var item in page.Items.AsEnumerable().Reverse())
+            {
+                _messages.Insert(0, BuildRow(item));
+            }
+            ApplyGrouping();
             _hasMore = _messages.Count < page.TotalCount;
             if (reset)
             {
@@ -186,15 +240,7 @@ public partial class ChatView : UserControl
         {
             var message = await _chat.SendTextAsync(_currentSessionId, content);
             InputBox.Clear();
-            AppendMessage(new MessageRow
-            {
-                Id = message.Id,
-                SenderId = message.SenderId,
-                SenderName = message.SenderName ?? "我",
-                ContentText = MessagePreview(message),
-                CreatedAtText = message.CreatedAt.ToString("MM-dd HH:mm"),
-                IsMine = true
-            });
+            AppendMessage(BuildRow(message));
             await _chat.MarkReadAsync(_currentSessionId, message.Id);
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
@@ -218,15 +264,7 @@ public partial class ChatView : UserControl
                 await ReloadSessionsAsync();
                 return;
             }
-            AppendMessage(new MessageRow
-            {
-                Id = message.Id,
-                SenderId = message.SenderId,
-                SenderName = message.SenderName ?? "成员",
-                ContentText = MessagePreview(message),
-                CreatedAtText = message.CreatedAt.ToString("MM-dd HH:mm"),
-                IsMine = message.SenderId == _session.UserId
-            });
+            AppendMessage(BuildRow(message));
             if (message.SenderId != _session.UserId)
             {
                 try { await _chat.MarkReadAsync(_currentSessionId, message.Id); } catch { /* 已读失败不影响展示 */ }
@@ -239,7 +277,11 @@ public partial class ChatView : UserControl
         Dispatcher.Invoke(() =>
         {
             var row = _messages.FirstOrDefault(item => item.Id == message.Id);
-            if (row != null) _messages[_messages.IndexOf(row)] = row with { IsRecalled = true, ContentText = "[已撤回]" };
+            if (row != null)
+            {
+                _messages[_messages.IndexOf(row)] = row with { IsRecalled = true, IsCentered = true, ContentText = "[已撤回]" };
+                ApplyGrouping();
+            }
         });
     }
 
@@ -255,16 +297,8 @@ public partial class ChatView : UserControl
             var index = _messages.ToList().FindIndex(item => item.Id == row.Id);
             if (index >= 0)
             {
-                _messages[index] = new MessageRow
-                {
-                    Id = message.Id,
-                    SenderId = message.SenderId,
-                    SenderName = message.SenderName ?? row.SenderName,
-                    ContentText = "[已撤回]",
-                    CreatedAtText = row.CreatedAtText,
-                    IsMine = row.IsMine,
-                    IsRecalled = true
-                };
+                _messages[index] = row with { IsRecalled = true, IsCentered = true, ContentText = "[已撤回]" };
+                ApplyGrouping();
             }
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)

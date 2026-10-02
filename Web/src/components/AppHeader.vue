@@ -44,6 +44,7 @@ import {
   getSearchSuggestions,
 } from '@/api/modules/search';
 import { getReceivedRequests } from '@/api/modules/social';
+import { getUnreadCount } from '@/api/modules/notification';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
@@ -56,6 +57,7 @@ const appStore = useAppStore();
 const keyword = ref(typeof route.query.kw === 'string' ? route.query.kw : '');
 const loginVisible = ref(false);
 const pendingRequests = ref(0);
+const unreadNotificationCount = ref(0);
 
 async function loadPendingRequests() {
   if (!auth.isLogin) {
@@ -70,7 +72,23 @@ async function loadPendingRequests() {
   }
 }
 
-watch([() => auth.isLogin, () => route.fullPath], () => void loadPendingRequests(), { immediate: true });
+async function loadUnreadCount() {
+  if (!auth.isLogin) {
+    unreadNotificationCount.value = 0;
+    return;
+  }
+  try {
+    unreadNotificationCount.value = await getUnreadCount();
+  } catch {
+    unreadNotificationCount.value = 0;
+  }
+}
+
+async function loadBadges() {
+  await Promise.all([loadPendingRequests(), loadUnreadCount()]);
+}
+
+watch([() => auth.isLogin, () => route.fullPath], () => void loadBadges(), { immediate: true });
 
 
 watch(
@@ -611,6 +629,12 @@ onBeforeUnmount(() => {
             >
               <template #reference>
                 <button type="button" class="entry-item" :title="entry.name" @click="goEntry(entry)">
+                  <span
+                    v-if="entry.name === '消息' && (unreadNotificationCount > 0 || pendingRequests > 0)"
+                    class="entry-badge"
+                  >
+                    {{ (unreadNotificationCount + pendingRequests) > 99 ? '99+' : (unreadNotificationCount + pendingRequests) }}
+                  </span>
                   <el-icon :size="19"><component :is="entry.icon" /></el-icon>
                   <span>{{ entry.name }}</span>
                 </button>
@@ -1182,6 +1206,7 @@ onBeforeUnmount(() => {
 }
 
 .entry-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1199,6 +1224,26 @@ onBeforeUnmount(() => {
 
 .entry-item:hover {
   background: var(--hover-mask);
+}
+
+.entry-badge {
+  position: absolute;
+  top: 1px;
+  right: 6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #fb7299;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  z-index: 2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  user-select: none;
+  box-sizing: border-box;
 }
 
 

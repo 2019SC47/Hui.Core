@@ -891,12 +891,14 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             .Select((a, o) => new MallAfterSaleDto
             {
                 Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                OrderStatus = o.OrderStatus,
                 UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
                 RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
                 HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillAfterSaleItemSummariesAsync(items);
         return new PageResult<MallAfterSaleDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -907,11 +909,13 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
             .Select((a, o) => new MallAfterSaleDetailDto
             {
                 Id = a.Id, AfterSaleNo = a.AfterSaleNo, OrderId = a.OrderId, OrderNo = o.OrderNo,
+                OrderStatus = o.OrderStatus,
                 UserId = a.UserId, Type = a.Type, Status = a.Status, Reason = a.Reason,
                 RefundAmount = a.RefundAmount, AdminRemark = a.AdminRemark, CreatedAt = a.CreatedAt,
                 HandledAt = a.HandledAt, RefundedAt = a.RefundedAt, CanceledAt = a.CanceledAt
             }).FirstAsync();
         if (item == null) return null;
+        await FillAfterSaleItemSummariesAsync([item]);
         item.Refunds = await db.Queryable<MallRefund>().Where(x => x.AfterSaleId == id)
             .OrderBy(x => x.RefundedAt)
             .Select(x => new MallRefundDto { Id = x.Id, Provider = x.Provider, Amount = x.Amount, TransactionNo = x.TransactionNo, RefundedAt = x.RefundedAt })
@@ -970,6 +974,29 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         var items = await db.Queryable<MallOrderItem>().Where(x => orderIds.Contains(x.OrderId)).ToListAsync();
         var groups = items.GroupBy(x => x.OrderId).ToDictionary(x => x.Key, x => x.Select(MapOrderItem).ToList());
         foreach (var order in orders) order.Items = groups.GetValueOrDefault(order.Id) ?? [];
+    }
+
+    private async Task FillAfterSaleItemSummariesAsync(List<MallAfterSaleDto> afterSales)
+    {
+        if (afterSales.Count == 0) return;
+        var orderIds = afterSales.Select(x => x.OrderId).Distinct().ToList();
+        var rows = await db.Queryable<MallOrderItem>()
+            .Where(x => orderIds.Contains(x.OrderId))
+            .OrderBy(x => x.Id)
+            .Select(x => new { x.Id, x.OrderId, x.ProductName, x.SkuName, x.Cover, x.Quantity })
+            .ToListAsync();
+        var groups = rows.GroupBy(x => x.OrderId).ToDictionary(x => x.Key, x => x.ToList());
+        foreach (var afterSale in afterSales)
+        {
+            if (!groups.TryGetValue(afterSale.OrderId, out var items) || items.Count == 0) continue;
+            var first = items[0];
+            afterSale.FirstItemName = string.IsNullOrWhiteSpace(first.SkuName) || first.SkuName == first.ProductName
+                ? first.ProductName
+                : $"{first.ProductName} / {first.SkuName}";
+            afterSale.FirstItemCover = first.Cover;
+            afterSale.ItemCount = items.Count;
+            afterSale.TotalQuantity = items.Sum(x => x.Quantity);
+        }
     }
 
     private async Task FillOrderAfterSalesAsync(List<MallOrderDto> orders, Guid userId)

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 
 namespace Hui.Wpf;
 
@@ -22,6 +23,7 @@ public partial class LoginWindow : Window
         }
 
         LoginButton.IsEnabled = false;
+        LoginButton.Content = "登录中…";
         ErrorText.Text = string.Empty;
         try
         {
@@ -35,6 +37,15 @@ public partial class LoginWindow : Window
         finally
         {
             LoginButton.IsEnabled = true;
+            LoginButton.Content = "登录";
         }
     }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+
+    private void MinButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 }

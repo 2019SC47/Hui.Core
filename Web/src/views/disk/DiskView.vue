@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type UploadRequestOptions } from 'element-plus';
 import { Document, Folder } from '@element-plus/icons-vue';
 
@@ -13,6 +14,7 @@ import type { DiskEntryDto, DiskShareDto, DiskUsageDto } from '@/types/disk';
 type ViewMode = 'files' | 'recycle' | 'shares';
 interface FolderCrumb { id: string | null; name: string }
 
+const router = useRouter();
 const mode = ref<ViewMode>('files');
 const entries = ref<DiskEntryDto[]>([]);
 const shares = ref<DiskShareDto[]>([]);
@@ -118,11 +120,47 @@ async function remove(entry: DiskEntryDto) {
   }
 }
 
+const shareResultDialog = ref(false);
+const activeShareInfo = ref<{
+  name: string;
+  token: string;
+  shareUrl: string;
+  expiresAt?: string | null;
+} | null>(null);
+
 async function share(entry: DiskEntryDto) {
-  const result = await diskApi.createShare(entry.id);
-  const url = `${window.location.origin}/share/${result.token}`;
-  await navigator.clipboard.writeText(url);
-  ElMessage.success('分享地址已复制');
+  try {
+    const result = await diskApi.createShare(entry.id);
+    const fullUrl = result.shareUrl.startsWith('http')
+      ? result.shareUrl
+      : `${window.location.origin}${result.shareUrl.startsWith('/') ? '' : '/'}${result.shareUrl}`;
+
+    activeShareInfo.value = {
+      name: entry.name,
+      token: result.token,
+      shareUrl: fullUrl,
+      expiresAt: result.expiresAt,
+    };
+    shareResultDialog.value = true;
+    await navigator.clipboard.writeText(fullUrl);
+    ElMessage.success('已生成分享，链接已自动复制');
+  } catch (err: any) {
+    ElMessage.error(err?.message || '创建分享失败');
+  }
+}
+
+async function copyText(text: string, tip: string) {
+  await navigator.clipboard.writeText(text);
+  ElMessage.success(tip);
+}
+
+function openSharePage(url: string) {
+  window.open(url, '_blank');
+}
+
+function getFullShareUrl(item: DiskShareDto): string {
+  if (item.shareUrl.startsWith('http')) return item.shareUrl;
+  return `${window.location.origin}${item.shareUrl.startsWith('/') ? '' : '/'}${item.shareUrl}`;
 }
 
 async function restore(entry: DiskEntryDto) {
@@ -173,6 +211,7 @@ onMounted(load);
         <el-button :type="mode === 'files' ? 'primary' : 'default'" plain @click="switchMode('files')">文件</el-button>
         <el-button :type="mode === 'recycle' ? 'primary' : 'default'" plain @click="switchMode('recycle')">回收站</el-button>
         <el-button :type="mode === 'shares' ? 'primary' : 'default'" plain @click="switchMode('shares')">我的分享</el-button>
+        <el-button plain @click="router.push('/share')">提取分享</el-button>
       </div>
     </div>
 
@@ -235,10 +274,72 @@ onMounted(load);
           <span>{{ item.entryName }}</span>
           <span>{{ item.entryType === 'folder' ? '目录' : '文件' }}</span>
           <span>{{ item.expiresAt ? new Date(item.expiresAt).toLocaleString() : '永久' }}</span>
-          <span class="row-actions"><el-button link type="danger" @click="revoke(item)">取消分享</el-button></span>
+          <span class="row-actions">
+            <el-button
+              link
+              type="primary"
+              @click="copyText(getFullShareUrl(item), '分享链接已复制')"
+            >
+              复制链接
+            </el-button>
+            <el-button
+              link
+              @click="openSharePage(getFullShareUrl(item))"
+            >
+              打开
+            </el-button>
+            <el-button link type="danger" @click="revoke(item)">取消分享</el-button>
+          </span>
         </div>
       </div>
     </template>
+
+    <!-- 分享成功弹窗 -->
+    <el-dialog
+      v-model="shareResultDialog"
+      title="分享成功"
+      width="460px"
+      append-to-body
+      destroy-on-close
+    >
+      <div v-if="activeShareInfo" class="share-dialog-body">
+        <div class="share-res-title">
+          <span class="label">分享资源：</span>
+          <span class="name">{{ activeShareInfo.name }}</span>
+        </div>
+
+        <div class="share-dialog-field">
+          <label>分享链接</label>
+          <div class="field-row">
+            <el-input :model-value="activeShareInfo.shareUrl" readonly size="default" />
+            <el-button type="primary" plain @click="copyText(activeShareInfo.shareUrl, '分享链接已复制')">
+              复制
+            </el-button>
+          </div>
+        </div>
+
+        <div class="share-dialog-field">
+          <label>提取码 (Token)</label>
+          <div class="field-row">
+            <el-input :model-value="activeShareInfo.token" readonly size="default" />
+            <el-button plain @click="copyText(activeShareInfo.token, '提取码已复制')">
+              复制
+            </el-button>
+          </div>
+        </div>
+
+        <p class="share-dialog-tip">
+          {{ activeShareInfo.expiresAt ? `有效期至 ${new Date(activeShareInfo.expiresAt).toLocaleString()}` : '此链接长期有效' }}
+        </p>
+
+        <div class="share-dialog-footer">
+          <el-button @click="shareResultDialog = false">关闭</el-button>
+          <el-button type="primary" @click="openSharePage(activeShareInfo.shareUrl)">
+            打开分享页面
+          </el-button>
+        </div>
+      </div>
+    </el-dialog>
   </PageContainer>
 </template>
 
@@ -253,11 +354,53 @@ onMounted(load);
 .crumbs button { padding: 0; border: 0; background: transparent; color: var(--el-color-primary); cursor: pointer; }
 .disk-table { border: 1px solid var(--el-border-color-lighter); background: var(--bg-card); }
 .table-head, .table-row { display: grid; grid-template-columns: minmax(260px, 1fr) 120px 190px 180px; align-items: center; min-height: 46px; padding: 0 14px; column-gap: 12px; }
+.shares-table .table-head, .shares-table .table-row { grid-template-columns: minmax(220px, 1fr) 90px 180px 200px; }
 .table-head { background: var(--el-fill-color-light); color: var(--text-secondary); font-size: 13px; }
 .table-row { border-top: 1px solid var(--el-border-color-lighter); font-size: 14px; }
 .entry-name { min-width: 0; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--text-primary); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .entry-icon { margin-right: 8px; }
 .row-actions { display: flex; align-items: center; gap: 2px; }
+
+.share-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.share-res-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.share-res-title .label {
+  color: var(--text-secondary);
+}
+.share-res-title .name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.share-dialog-field label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+.field-row {
+  display: flex;
+  gap: 8px;
+}
+.share-dialog-tip {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.share-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
 @media (max-width: 900px) {
   .disk-head { align-items: flex-start; flex-direction: column; }
   .table-head, .table-row { grid-template-columns: minmax(180px, 1fr) 90px 150px; }

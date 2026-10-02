@@ -3,24 +3,27 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { getReceivedRequests } from '@/api/modules/social';
-import { getReplyCounts } from '@/api/modules/activity';
+import { getUnreadSummary } from '@/api/modules/notification';
 import { useAuthStore } from '@/stores/auth';
 
 const router = useRouter();
 const auth = useAuthStore();
 
-const replyCount = ref(2);
-const mentionCount = ref(1);
-const likeCount = ref(3);
+const replyCount = ref(0);
+const mentionCount = ref(0);
+const likeCount = ref(0);
 const systemCount = ref(0);
 const chatCount = ref(0);
 
 async function loadCounts() {
   if (!auth.isLogin) return;
   try {
-    const replies = await getReplyCounts();
-    if (replies) {
-      replyCount.value = replies.totalCount || 0;
+    const summary = await getUnreadSummary();
+    if (summary && summary.byType) {
+      replyCount.value = summary.byType['reply'] || 0;
+      mentionCount.value = summary.byType['mention'] || 0;
+      likeCount.value = summary.byType['like'] || 0;
+      systemCount.value = summary.byType['system'] || 0;
     }
   } catch {}
 

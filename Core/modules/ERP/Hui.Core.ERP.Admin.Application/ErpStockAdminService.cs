@@ -258,7 +258,8 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
             .WhereIF(input.MaterialId.HasValue, x => x.MaterialId == input.MaterialId)
             .OrderBy(x => x.PostedAt, OrderByType.Desc).OrderBy(x => x.Id)
             .Select(x => new ErpInventoryFlowDto { Id = x.Id, WarehouseId = x.WarehouseId, MaterialId = x.MaterialId,
-                SourceId = x.SourceId, Quantity = x.Quantity, Amount = x.Amount, QtyAfter = x.QtyAfter,
+                FlowType = x.FlowType, SourceId = x.SourceId, SourceItemId = x.SourceItemId,
+                Quantity = x.Quantity, Amount = x.Amount, QtyAfter = x.QtyAfter,
                 AmountAfter = x.AmountAfter, PostedAt = x.PostedAt }).ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }

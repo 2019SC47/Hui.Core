@@ -783,6 +783,27 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
 - 验证：`node --check` 通过；`curl` 冒烟 list/过滤/排序/detail 命中+404/save 七态/sync 全绿；`my-tree?businessSystemCode=community` 出 games+game.view；`permission-catalog` community 出 `game.view→game.save,game.sync`；`sencha app build production` EXIT=0，产物 `app.js`（2305812 字节）含 `Hui.view.game.Index`、`widget.game-index`、`admin/games/sync-steam`。
 - 未完成：Core 确认菜单/权限码与归属后落 SQL；真实 Host 冒烟；下一域 Mall（多页跨多轮，仍需 Core 先补 extjs 菜单种子）。
 
+## 2026-10-02 OA 公告页（P4.35，OA 域首张，非 163000 未定稿部分）
+
+盘点 Core 全部 admin 控制器后选 OA 非会议部分（`OaAdminController` 公告/申请/会议室）为下一可推进域——不在 163000"契约未定稿"名单（那条只 gate 会议 `OaMeetingAdminController`），且 oa 域已有 extjs 入口。本轮先出旗舰公告页。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- 自查坐实：list `OaNoticeAdminQuery`(keyword/status short/noticeType)、排序 IsTop→UpdatedAt→CreatedAt desc、投影 `OaNoticeAdminDto`(readCount 子表统计)；详情加 content+targets、未命中→404；status 0草稿/1已发布/2已下线；target ALL/DEPARTMENT/USER。
+- save 分层：`Title/Content/NoticeType [Required]`、`Targets [MinLength1]`→缺失/空 400；服务级→403，文案逐字取 `OaAdminService`（公告不存在。/必须设置可见范围。/类型不正确。/必须指定目标。/已发布公告请先下线再删除。）。新建强制草稿、更新保留状态重建 targets、ALL 折叠、发布幂等、下线仅作用已发布、删除不存在 no-op。
+- 桩补 `oaNotices` 三态种子 + 六端点；自加 oa 域 notices 目录 + `oa.notice.view` 叶(component `oa/Notices`)+ 动作 save/publish/delete，菜单码回 Core 待确认落 SQL。
+- 新页 `Hui.view.oa.Notices`(`widget.oa-notices`) 对齐 erp 单据/Applications：查询卡 + 表格卡(操作随状态 Draft 编辑|发布|删除、Published 编辑|下线、Offline 编辑|发布|删除) + 编辑弹窗(title/content/noticeType/expireAt/isTop + 可见范围可编辑子表)；编辑先取详情、主表不自动加载、防重复。
+- 验证：`node --check` 通过；`curl` 冒烟 list/过滤/detail+404/save 各 400/403 态/publish-offline 链/删除态全绿；`permission-catalog` oa 出 `oa.notice.view→[delete,publish,save]`；`sencha app build production` EXIT=0，产物 `app.js`（2315122 字节）含 `Hui.view.oa.Notices`、`widget.oa-notices`、`admin/oa/notices/save`。
+- 未完成：Core 确认 notices 菜单码后落 SQL；OA 申请三页(只读)与会议室维护页下一刀；OA 会议仍撞 163000 未定稿暂缓；真实 Host 冒烟属用户侧。
+
+## 2026-10-02 OA 申请查询 + 会议室维护（P4.36，续 P4.35）
+
+接 P4.35 把 `OaAdminController` 剩余可推进页补齐（申请三签 + 会议室），均在 163000 未定稿名单外。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- 三申请共用 `OaRequestAdminQuery`(keyword/applicantUserId/status/from/to)、排序 CreatedAt desc、投影带 applicantName；status 0草稿/1待审/2通过/3驳回/4撤销。会议室 `GetMeetingRoomsAsync` **返回全量 List 不分页**；save `Name/Location [Required]`+`Capacity [Range(1,10000)]`→缺失/越界 400、更新不存在→403会议室不存在。、删除有未结束会议→403会议室存在未结束会议，不能删除。
+- 桩补 `oaLeaves/oaTrips/oaExpenses/oaRooms` 种子与端点（三申请同 handler 按 kind 分派；会议室非分页 reader rootProperty `data`）；自加 oa 域 `oa.request.view`(component `oa/Requests`) 与 `oa.room.view`(component `oa/Rooms`)+动作 `oa.room.save/delete` 镜像，回 Core 待确认落 SQL。
+- 新页 `Hui.view.oa.Requests`(`widget.oa-requests`) tabpanel 三签只读、各查询卡+分页表格、无操作列（后端无详情/处置端点，不给无端点动作铺按钮）；`Hui.view.oa.Rooms`(`widget.oa-rooms`) 全量列表+弹窗编辑+删除，量小无查询条件故 afterRender 自动加载。
+- 验证：`node --check` 通过；`curl` 冒烟三申请 list/过滤/中文 keyword(URL 编码后命中)/排序、会议室 list/save 400/403/delete 态全绿；`my-tree?businessSystemCode=oa` 出 workflow/notices/requests/rooms 四目录；`sencha app build production` EXIT=0，产物 `app.js`（2325905 字节）含 `Hui.view.oa.Requests`/`Hui.view.oa.Rooms` 与两 alias。
+- 未完成：Core 确认 notices/request/room 三叶菜单码与归属后落 SQL；OA 会议仍撞 163000 未定稿暂缓；真实 Host 冒烟属用户侧。至此 `OaAdminController` 可推进部分全部建完。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

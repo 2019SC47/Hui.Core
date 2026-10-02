@@ -20,6 +20,7 @@ public sealed class ChatAdminSessionDto
     public Guid? OwnerId { get; set; }
     public int MemberCount { get; set; }
     public int MessageCount { get; set; }
+    public long LastSequence { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -35,6 +36,7 @@ public sealed class ChatAdminMessageDto
     public Guid Id { get; set; }
     public Guid SessionId { get; set; }
     public Guid SenderId { get; set; }
+    public long Sequence { get; set; }
     public string MessageType { get; set; } = string.Empty;
     public string? Content { get; set; }
     public string? FileUrl { get; set; }

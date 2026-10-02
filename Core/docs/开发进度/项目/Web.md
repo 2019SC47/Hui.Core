@@ -2,6 +2,39 @@
 
 定位：类 Bilibili 综合内容社区。当前重点：内容社区、个人空间、社交、Chat 对接。
 
+## 2026-10-02 播客专栏单集创作、商城退款售后、浏览器个人工作台与网盘提取全链路落地
+
+按照 `docs/开发路线-Web.md`（W1~W6 规范）与全单仓用户端 API 约定，全面推进 Web 模块落地：
+
+1. **播客专栏与单集创作者链路 (W2)**：
+   - 新增 `PodcastEditView.vue`（路由 `/podcast/edit/:id?`）：支持播客专栏名称、分类、1:1 封面（支持本地文件上传 `uploadFile` 与 URL 输入）、专栏简介、草稿与公开发布状态。
+   - 增强 `PodcastDetailView.vue`：引入当前用户作者身份校验（`isAuthor`），为作者开放“添加单集”弹窗（支持音频文件上传与 HTML5 Audio 元数据时长自动解析）、单集删除确认与“编辑专栏”快捷跳转。
+   - 入口对齐：在 `AppHeader.vue` 投稿弹窗中新增“播客专栏”快捷入口，在 `CreatorView.vue` 与 `PodcastListView.vue` 新增“发布播客”与“创建播客专栏”入口。
+2. **商城订单售后与退款闭环 (W4)**：
+   - 在 `mall.ts` 扩展 `CreateMallAfterSaleInput`、`MallAfterSaleDto` 与 `getAfterSales / createAfterSale / cancelAfterSale` API，严格对接 Core `/api/v1/mall/after-sales` 真实用户端接口。
+   - 增强 `MallOrderListView.vue`：为已付款/已发货/已完成状态的订单提供“申请售后”入口，自动带出可退金额上限，支持售后原因与详细描述填写；新增“售后与退款记录”右侧抽屉，展示售后状态与撤销售后能力。
+3. **个人事务工作台落地 (W5)**：
+   - 新增 `oa.ts` 类型与 API 模块：对接 Core `/api/v1/oa`（概览仪表盘、通知公告、日程日程、会议、会议室、请假、出差、报销申请）。
+   - 新增 `WorkbenchView.vue`（路由 `/workbench`）：
+     - **事务概览 (Overview)**：待办、我发起、待审批等 KPI 指标卡，今日日程，即将召开会议，待办审批流，公告弹窗与自动标记已读。
+     - **个人日程 (Schedules)**：分类筛选、新增/编辑日程弹窗、删除日程。
+     - **会议中心 (Meetings)**：会议室容量与状态展示、预约会议弹窗、取消与完成会议。
+     - **我的申请 (Requests)**：请假/出差/报销三大流程，草稿/审批中/已通过/已拒绝全生命周期管理，支持撤回与提交。
+   - 导航收口：在个人中心悬浮卡片中加入“个人工作台”快捷入口。
+4. **Vite 代码分包与构建性能提升 (W6)**：
+   - 在 `Web/vite.config.ts` 配置 `rollupOptions.output.manualChunks`，对 `element-plus`、`vue-vendor`、`network-vendor`、通用 `vendor` 进行精细化分离。
+   - 主业务入口从 1,207 kB 优化至 76.15 kB（gzip 后 25.20 kB）。
+5. **网盘公开提取码与分享链接体验对齐**：
+   - 路由配置 `disk/share/:token?` 与 `share/:token?` 双向兼容，响应 Core `074_cloud_disk_share_page_url.sql` 与 `shareUrl` 契约分离。
+   - 重构 `PublicShareView.vue`：提供独立的“网盘文件提取”卡片门户，支持粘贴长链接或直接输入 Token；分享详情支持目录层级递归钻取、面包屑返回上级、单文件下载与列表操作。
+   - 增强 `DiskView.vue`：增加“提取分享”顶栏快捷按钮；创建分享后提供结构化“分享成功”弹窗，提供 Token 与 ShareUrl 一键复制及新窗口直达。
+6. **顶栏未读通知小红点同步与创作草稿联动**：
+   - `AppHeader.vue` 消息图标对齐 B 站真实红点与未读总数（自动合并 System Notifications 与 好友请求），数据变动和路由切换平滑同步。
+   - `MessagePanel.vue` 未读数收口为调用真实 `getUnreadSummary()`。
+   - `DraftsView.vue` & `MyRepliesView.vue`：完善视频草稿直接直达 `/video/edit/:id`，播客草稿直接直达 `/podcast/edit/:id`，回复列表支持播客原内容穿透。
+7. **全量构建验证**：
+   - `npm run build`（`vue-tsc --noEmit && vite build`）通过，0 错误 0 警告。
+
 ## 2026-09-27 高清二次元壁纸扩充（接入 haowallpaper 等 45 款壁纸）与登录页/首页透明顶部重构落地
 
 针对用户指定的壁纸网站（`https://haowallpaper.com/?page=1&typeId=553dff627434cc5683a776216c6045d2&sortType=6&wpType=1`）及“顶部做成透明的，然后加个背景”、“登录页等增加背景”的诉求，完成全套二次元壁纸扩充与登录/首页联动：

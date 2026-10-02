@@ -16,6 +16,7 @@ public sealed class ChatSessionDto
     public int MemberCount { get; set; }
     public int OnlineCount { get; set; }
     public int UnreadCount { get; set; }
+    public long LastSequence { get; set; }
     public bool IsTop { get; set; }
     public bool IsMuted { get; set; }
     public ChatMessageDto? LastMessage { get; set; }
@@ -57,6 +58,7 @@ public sealed class ChatMessageDto
     public Guid Id { get; set; }
     public Guid SessionId { get; set; }
     public Guid SenderId { get; set; }
+    public long Sequence { get; set; }
     public string? SenderName { get; set; }
     public string? SenderAvatar { get; set; }
     public string MessageType { get; set; } = string.Empty;
@@ -64,6 +66,10 @@ public sealed class ChatMessageDto
     public string? FileUrl { get; set; }
     public int? DurationSeconds { get; set; }
     public Guid? ReplyMessageId { get; set; }
+    public string? ReplySenderName { get; set; }
+    public string? ReplyMessageType { get; set; }
+    public string? ReplyContent { get; set; }
+    public bool ReplyIsRecalled { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -72,6 +78,19 @@ public sealed class ChatMessageQuery : PageRequest
     public string? MessageType { get; set; }
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
+}
+
+public sealed class ChatMessageSyncQuery
+{
+    public long AfterSequence { get; set; }
+    public int Limit { get; set; } = 50;
+}
+
+public sealed class ChatMessageSyncDto
+{
+    public List<ChatMessageDto> Items { get; set; } = [];
+    public long NextSequence { get; set; }
+    public bool HasMore { get; set; }
 }
 
 public sealed class ChatSessionSettingsDto

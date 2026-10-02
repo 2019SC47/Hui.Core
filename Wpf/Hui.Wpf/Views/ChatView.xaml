@@ -3,10 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="264" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
+        <!-- 二级区：会话列表（方案 264px） -->
         <Grid Grid.Column="0" Margin="0,0,12,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -27,12 +28,14 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding LastMessageText}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding DisplayName}" Foreground="{DynamicResource TextBrush}"
+                                           FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding LastMessageText}" Foreground="{DynamicResource MutedTextBrush}"
+                                           FontSize="12" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <Border Grid.Column="1" CornerRadius="8" Background="#e6a23c" Padding="5,1"
+                            <Border Grid.Column="1" CornerRadius="9" Background="{DynamicResource DangerBrush}" Padding="6,1"
                                     VerticalAlignment="Center" Visibility="{Binding UnreadVisibility}">
-                                <TextBlock Text="{Binding UnreadText}" FontSize="11" Foreground="White" />
+                                <TextBlock Text="{Binding UnreadText}" FontSize="11" Foreground="#FFFFFF" />
                             </Border>
                         </Grid>
                     </DataTemplate>
@@ -54,27 +57,62 @@
             </DockPanel>
 
             <ListBox Grid.Row="1" x:Name="MessageList" Background="Transparent" BorderThickness="0"
-                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                     HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <!-- 消息行不做选中/悬停高亮，气泡自身承载层次 -->
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="0,3" Background="Transparent">
-                            <Grid.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="撤回" Click="RecallMessage_Click" />
-                                </ContextMenu>
-                            </Grid.ContextMenu>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="70" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{Binding SenderName}" Foreground="{DynamicResource MutedTextBrush}"
-                                       FontSize="12" TextTrimming="CharacterEllipsis" HorizontalAlignment="{Binding NameAlignment}" />
-                            <TextBlock Grid.Column="1" Text="{Binding ContentText}" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextBrush}" HorizontalAlignment="{Binding BodyAlignment}" />
-                            <TextBlock Grid.Column="2" Text="{Binding CreatedAtText}" Foreground="{DynamicResource MutedTextBrush}"
-                                       FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-                        </Grid>
+                        <StackPanel>
+                            <!-- 系统与撤回消息以事实居中占位；普通消息按左右气泡分层，
+                                 连续同一发送人的消息只在首条显示昵称、末条显示时间 -->
+                            <TextBlock Text="{Binding ContentText}" HorizontalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource MutedTextBrush}" Margin="0,4"
+                                       Visibility="{Binding IsCenteredVisibility}" />
+                            <Grid Margin="0,2" Background="Transparent"
+                                  Visibility="{Binding IsBubbleVisibility}">
+                                <Grid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="撤回" Click="RecallMessage_Click" />
+                                    </ContextMenu>
+                                </Grid.ContextMenu>
+                                <StackPanel HorizontalAlignment="{Binding BodyAlignment}">
+                                    <TextBlock Text="{Binding SenderName}" FontSize="11"
+                                               Foreground="{DynamicResource MutedTextBrush}"
+                                               Margin="0,0,2,3" HorizontalAlignment="{Binding BodyAlignment}"
+                                               Visibility="{Binding HeaderVisibility}" />
+                                    <Border CornerRadius="8" Padding="10,7"
+                                            MaxWidth="520" HorizontalAlignment="{Binding BodyAlignment}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMine}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding ContentText}" TextWrapping="Wrap" FontSize="13"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                    </Border>
+                                    <TextBlock Text="{Binding CreatedAtText}" FontSize="11"
+                                               Foreground="{DynamicResource MutedTextBrush}" Opacity="0.8"
+                                               Margin="0,2,2,0" HorizontalAlignment="{Binding BodyAlignment}"
+                                               Visibility="{Binding TimeVisibility}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

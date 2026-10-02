@@ -5,6 +5,8 @@ namespace Hui.Wpf;
 
 public sealed class AuthApiClient(HttpClient http, SessionService session)
 {
+    public HttpClient Http { get; } = http;
+
     public async Task LoginAsync(string account, string password, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync("api/v1/auth/login", new { account, password }, cancellationToken);

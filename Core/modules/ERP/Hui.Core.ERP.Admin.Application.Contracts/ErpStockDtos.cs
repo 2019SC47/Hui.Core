@@ -87,7 +87,9 @@ public sealed class ErpInventoryFlowDto
     public Guid Id { get; set; }
     public Guid WarehouseId { get; set; }
     public Guid MaterialId { get; set; }
+    public string FlowType { get; set; } = string.Empty;
     public Guid SourceId { get; set; }
+    public Guid SourceItemId { get; set; }
     public decimal Quantity { get; set; }
     public decimal Amount { get; set; }
     public decimal QtyAfter { get; set; }

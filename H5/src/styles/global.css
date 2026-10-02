@@ -23,10 +23,19 @@
   /* 超级会员身份色：深色实底 hero，与主色 hero 区分层级，不做渐变 */
   --h5-member-super: #3b3745;
 
-  --h5-radius-card: 8px;
-  --h5-radius-chip: 4px;
-  --h5-radius-sheet: 10px;
+  /* 移动端扁平卡片风：卡片 16、面板 20、按钮 12、图标色块 14（口径见 docs/UI设计规范.md §5） */
+  --h5-radius-card: 16px;
+  --h5-radius-chip: 6px;
+  --h5-radius-sheet: 20px;
   --h5-radius-pill: 999px;
+  --h5-radius-magnet: 14px;
+  --h5-radius-btn: 12px;
+
+  /* 图标色块只用品牌粉系深浅，状态色仅在表达状态时出现 */
+  --h5-magnet-bg: var(--h5-primary-soft);
+  --h5-magnet-fg: var(--h5-primary);
+  --h5-magnet-muted-bg: var(--h5-fill);
+  --h5-magnet-muted-fg: var(--h5-text-secondary);
 
   /* 阴影只给真实浮层（发布胶囊、压图面板），普通卡片靠底色与细边框分层 */
   --h5-shadow-float: 0 4px 12px rgb(24 25 28 / 12%);
@@ -63,7 +72,7 @@
   --van-gray-7: #b1b6bd;
   --van-radius-sm: var(--h5-radius-chip);
   --van-radius-md: var(--h5-radius-card);
-  --van-radius-lg: 12px;
+  --van-radius-lg: 16px;
 
   --van-nav-bar-height: 46px;
   --van-nav-bar-background: var(--h5-card);
@@ -127,8 +136,8 @@
   --van-button-default-text-color: var(--h5-text);
   --van-button-border-width: 1px;
   --van-button-icon-size: 20px;
-  --van-button-radius: var(--h5-radius-card);
-  --van-button-round-radius: var(--h5-radius-card);
+  --van-button-radius: var(--h5-radius-btn);
+  --van-button-round-radius: var(--h5-radius-btn);
   --van-button-normal-font-size: 15px;
   --van-button-normal-padding: 0 16px;
   --van-button-default-height: 44px;
@@ -614,4 +623,71 @@ a {
 .badge--state-muted {
   background: var(--h5-fill);
   color: var(--h5-text-tertiary);
+}
+
+/* ===== 图标色块（移动端扁平卡片风：功能入口与列表前置标识） ===== */
+.magnet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--h5-radius-magnet);
+  background: var(--h5-magnet-bg);
+  color: var(--h5-magnet-fg);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.magnet--sm {
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+}
+
+/* 中性色块：给不承担品牌强调的次要入口，避免整页只有一种粉 */
+.magnet--muted {
+  background: var(--h5-magnet-muted-bg);
+  color: var(--h5-magnet-muted-fg);
+}
+
+.magnet i.iconfont {
+  font-size: inherit;
+  line-height: 1;
+}
+
+/* 四列功能宫格：图标色块在上、短标签在下 */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--h5-gap-lg) var(--h5-gap-sm);
+  padding: var(--h5-gap-lg) var(--h5-gap-sm);
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  border: 0;
+  background: transparent;
+  color: var(--h5-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+.tile:active {
+  opacity: 0.65;
+}
+
+.tile__label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

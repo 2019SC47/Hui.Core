@@ -73,6 +73,7 @@ public sealed class ChatService(
                 MemberCount = session.MemberCount,
                 OnlineCount = presence.GetSessionOnlineCount(session.Id),
                 UnreadCount = membership.UnreadCount,
+                LastSequence = session.NextSequence,
                 IsTop = membership.IsTop,
                 IsMuted = membership.IsMuted
             };
@@ -119,11 +120,34 @@ public sealed class ChatService(
 
     public async Task HideSessionAsync(Guid sessionId, Guid userId)
     {
-        var affected = await db.Updateable<ChatMember>()
-            .SetColumns(x => new ChatMember { IsHidden = true, IsTop = false, UnreadCount = 0 })
-            .Where(x => x.SessionId == sessionId && x.UserId == userId)
-            .ExecuteCommandAsync();
-        if (affected == 0) throw new UserFriendlyException("你不是该会话成员。");
+        await unitOfWork.BeginAsync();
+        try
+        {
+            if (await db.Updateable<ChatSession>()
+                    .SetColumns(x => new ChatSession { MessageCount = x.MessageCount })
+                    .Where(x => x.Id == sessionId)
+                    .ExecuteCommandAsync() == 0)
+                throw new UserFriendlyException("会话不存在。");
+            var session = await db.Queryable<ChatSession>().Where(x => x.Id == sessionId).FirstAsync();
+            var affected = await db.Updateable<ChatMember>()
+                .SetColumns(x => new ChatMember
+                {
+                    IsHidden = true,
+                    IsTop = false,
+                    LastReadMessageId = session.LastMessageId,
+                    LastReadSequence = session.NextSequence,
+                    UnreadCount = 0
+                })
+                .Where(x => x.SessionId == sessionId && x.UserId == userId)
+                .ExecuteCommandAsync();
+            if (affected == 0) throw new UserFriendlyException("你不是该会话成员。");
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<Guid> CreatePrivateAsync(Guid userId, Guid targetUserId)
@@ -471,6 +495,28 @@ public sealed class ChatService(
         return new PageResult<ChatMessageDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<ChatMessageSyncDto> SyncMessagesAsync(Guid sessionId, ChatMessageSyncQuery input, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        if (input.AfterSequence < 0) throw new UserFriendlyException("afterSequence 不能小于 0。");
+        if (input.Limit is < 1 or > 100) throw new UserFriendlyException("limit 必须在 1 到 100 之间。");
+
+        var rows = await db.Queryable<ChatMessage>()
+            .Where(x => x.SessionId == sessionId && x.Sequence > input.AfterSequence)
+            .OrderBy(x => x.Sequence)
+            .Take(input.Limit + 1)
+            .ToListAsync();
+        var hasMore = rows.Count > input.Limit;
+        if (hasMore) rows.RemoveAt(rows.Count - 1);
+        var items = await FillMessageUsersAsync(rows);
+        return new ChatMessageSyncDto
+        {
+            Items = items,
+            NextSequence = items.Count == 0 ? input.AfterSequence : items[^1].Sequence,
+            HasMore = hasMore
+        };
+    }
+
     public async Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input, Guid userId)
     {
         await EnsureMemberAsync(sessionId, userId);
@@ -522,6 +568,23 @@ public sealed class ChatService(
         await unitOfWork.BeginAsync();
         try
         {
+            var sessionChanged = await db.Updateable<ChatSession>()
+                .SetColumns(x => new ChatSession
+                {
+                    NextSequence = x.NextSequence + 1,
+                    MessageCount = x.MessageCount + 1,
+                    LastMessageId = message.Id,
+                    LastMessageAt = message.CreatedAt,
+                    UpdatedAt = message.CreatedAt
+                })
+                .Where(x => x.Id == sessionId)
+                .ExecuteCommandAsync();
+            if (sessionChanged == 0) throw new UserFriendlyException("会话不存在。");
+            message.Sequence = await db.Queryable<ChatSession>()
+                .Where(x => x.Id == sessionId)
+                .Select(x => x.NextSequence)
+                .FirstAsync();
+
             await db.Insertable(message).ExecuteCommandAsync();
             if (storageFileId.HasValue)
             {
@@ -534,16 +597,6 @@ public sealed class ChatService(
                     DisplayName = input.Content
                 }, userId);
             }
-            await db.Updateable<ChatSession>()
-                .SetColumns(x => new ChatSession
-                {
-                    MessageCount = x.MessageCount + 1,
-                    LastMessageId = message.Id,
-                    LastMessageAt = message.CreatedAt,
-                    UpdatedAt = message.CreatedAt
-                })
-                .Where(x => x.Id == sessionId)
-                .ExecuteCommandAsync();
             await db.Updateable<ChatMember>()
                 .SetColumns(x => new ChatMember { UnreadCount = x.UnreadCount + 1, IsHidden = false })
                 .Where(x => x.SessionId == sessionId && x.UserId != userId)
@@ -552,6 +605,7 @@ public sealed class ChatService(
                 .SetColumns(x => new ChatMember
                 {
                     LastReadMessageId = message.Id,
+                    LastReadSequence = message.Sequence,
                     UnreadCount = 0
                 })
                 .Where(x => x.SessionId == sessionId && x.UserId == userId)
@@ -676,18 +730,46 @@ public sealed class ChatService(
     public async Task MarkReadAsync(Guid sessionId, Guid messageId, Guid userId)
     {
         await EnsureMemberAsync(sessionId, userId);
-        if (!await db.Queryable<ChatMessage>().AnyAsync(x => x.Id == messageId && x.SessionId == sessionId))
+        var message = await db.Queryable<ChatMessage>()
+            .Where(x => x.Id == messageId && x.SessionId == sessionId)
+            .FirstAsync();
+        if (message == null) throw new UserFriendlyException("消息不存在。");
+
+        await unitOfWork.BeginAsync();
+        try
         {
-            throw new UserFriendlyException("消息不存在。");
-        }
-        await db.Updateable<ChatMember>()
-            .SetColumns(x => new ChatMember
+            if (await db.Updateable<ChatMember>()
+                    .SetColumns(x => new ChatMember { UnreadCount = x.UnreadCount })
+                    .Where(x => x.SessionId == sessionId && x.UserId == userId)
+                    .ExecuteCommandAsync() == 0)
+                throw new UserFriendlyException("你不是该会话成员。");
+            var member = await db.Queryable<ChatMember>()
+                .Where(x => x.SessionId == sessionId && x.UserId == userId)
+                .FirstAsync();
+            if (message.Sequence <= member.LastReadSequence)
             {
-                LastReadMessageId = messageId,
-                UnreadCount = 0
-            })
-            .Where(x => x.SessionId == sessionId && x.UserId == userId)
-            .ExecuteCommandAsync();
+                await unitOfWork.CommitAsync();
+                return;
+            }
+
+            var unreadCount = await db.Queryable<ChatMessage>()
+                .CountAsync(x => x.SessionId == sessionId && x.Sequence > message.Sequence && x.SenderId != userId);
+            await db.Updateable<ChatMember>()
+                .SetColumns(x => new ChatMember
+                {
+                    LastReadMessageId = messageId,
+                    LastReadSequence = message.Sequence,
+                    UnreadCount = unreadCount
+                })
+                .Where(x => x.SessionId == sessionId && x.UserId == userId)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task LeaveAsync(Guid sessionId, Guid userId)
@@ -852,12 +934,37 @@ public sealed class ChatService(
 
     private async Task<List<ChatMessageDto>> FillMessageUsersAsync(List<ChatMessage> rows)
     {
-        var userIds = rows.Select(x => x.SenderId).Distinct().ToList();
+        if (rows.Count == 0) return [];
+
+        var replyIds = rows.Where(x => x.ReplyMessageId.HasValue)
+            .Select(x => x.ReplyMessageId!.Value)
+            .Distinct()
+            .ToList();
+        var sessionIds = rows.Select(x => x.SessionId).Distinct().ToList();
+        var replies = replyIds.Count == 0
+            ? []
+            : await db.Queryable<ChatMessage>()
+                .Where(x => replyIds.Contains(x.Id) && sessionIds.Contains(x.SessionId))
+                .ToListAsync();
+        var replyMap = replies.ToDictionary(x => x.Id);
+        var userIds = rows.Select(x => x.SenderId)
+            .Concat(replies.Select(x => x.SenderId))
+            .Distinct()
+            .ToList();
         var users = await GetUsersAsync(userIds);
         return rows.Select(x =>
         {
             var user = users.GetValueOrDefault(x.SenderId);
-            return ToMessageDto(x, user.Name, user.Avatar);
+            var dto = ToMessageDto(x, user.Name, user.Avatar);
+            if (!x.ReplyMessageId.HasValue || !replyMap.TryGetValue(x.ReplyMessageId.Value, out var reply) ||
+                reply.SessionId != x.SessionId)
+                return dto;
+
+            dto.ReplySenderName = users.GetValueOrDefault(reply.SenderId).Name;
+            dto.ReplyMessageType = reply.MessageType;
+            dto.ReplyIsRecalled = reply.MessageType == ChatMessageTypes.Recalled;
+            dto.ReplyContent = reply.MessageType == ChatMessageTypes.Text ? reply.Content : null;
+            return dto;
         }).ToList();
     }
 
@@ -899,6 +1006,7 @@ public sealed class ChatService(
         Id = message.Id,
         SessionId = message.SessionId,
         SenderId = message.SenderId,
+        Sequence = message.Sequence,
         SenderName = senderName,
         SenderAvatar = senderAvatar,
         MessageType = message.MessageType,

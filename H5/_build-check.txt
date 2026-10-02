@@ -1,0 +1,245 @@
+﻿[36mvite v6.4.3 [32mbuilding for production...[36m[39m
+transforming...
+node.exe : [33mnode_modules/@microsoft/signalr/dist/esm/Utils.js (190:0): A co
+mment
+所在位置 行:446 字符: 8
++ $out = & "C:\Users\29125\.workbuddy\binaries\node\versions\22.22.2-3\ ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33mnode_modul...0:0): A comment 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+"/*#__PURE__*/"
+
+in "node_modules/@microsoft/signalr/dist/esm/Utils.js" contains an annotation t
+hat Rollup cannot interpret due to the position of the comment. The comment wil
+l be removed to avoid issues.[39m
+[33mnode_modules/@microsoft/signalr/dist/esm/Utils.js (208:0): A comment
+
+"/*#__PURE__*/"
+
+in "node_modules/@microsoft/signalr/dist/esm/Utils.js" contains an annotation t
+hat Rollup cannot interpret due to the position of the comment. The comment wil
+l be removed to avoid issues.[39m
+[32m鉁?[39m 725 modules transformed.
+rendering chunks...
+[33m[plugin vite:reporter] 
+(!) D:/Project/PEMS/H5/src/router/index.ts is dynamically imported by D:/Projec
+t/PEMS/H5/src/api/http.ts but also statically imported by D:/Project/PEMS/H5/sr
+c/main.ts, dynamic import will not move module into another chunk.
+[39m
+computing gzip size...
+[2mdist/[22m[32mindex.html                                                        [39m[1m[2m  0.48 kB[22m[1m[22m[2m 鈹?gzip:  0.31 kB[22m
+[2mdist/[22m[32massets/iconfont-BrHtdmdJ.woff                                     [39m[1m[2m 20.04 kB[22m[1m[22m
+[2mdist/[22m[32massets/iconfont-DVslonIP.ttf                                      [39m[1m[2m 31.36 kB[22m[1m[22m
+[2mdist/[22m[32massets/iconfont-D8tMKAW-.eot                                      [39m[1m[2m 31.52 kB[22m[1m[22m
+[2mdist/[22m[32massets/iconfont-DfQu8pfy.svg                                      [39m[1m[2m153.91 kB[22m[1m[22m[2m 鈹?gzip: 51.33 kB[22m
+[2mdist/[22m[35massets/index-IRGB2ADA.css                                         [39m[1m[2m  0.06 kB[22m[1m[22m[2m 鈹?gzip:  0.08 kB[22m
+[2mdist/[22m[35massets/index-BPY6ZiWc.css                                         [39m[1m[2m  0.40 kB[22m[1m[22m[2m 鈹?gzip:  0.22 kB[22m
+[2mdist/[22m[35massets/SecurityView-CCQQkpMd.css                                  [39m[1m[2m  0.43 kB[22m[1m[22m[2m 鈹?gzip:  0.22 kB[22m
+[2mdist/[22m[35massets/MallFavoriteView-Dc9ybnOF.css                              [39m[1m[2m  0.48 kB[22m[1m[22m[2m 鈹?gzip:  0.27 kB[22m
+[2mdist/[22m[35massets/AddressEditorPopup-2Xoss6zU.css                            [39m[1m[2m  0.53 kB[22m[1m[22m[2m 鈹?gzip:  0.26 kB[22m
+[2mdist/[22m[35massets/HomeView-C9iUuSQQ.css                                      [39m[1m[2m  0.54 kB[22m[1m[22m[2m 鈹?gzip:  0.28 kB[22m
+[2mdist/[22m[35massets/TopicEditView-PpCBP8cR.css                                 [39m[1m[2m  0.55 kB[22m[1m[22m[2m 鈹?gzip:  0.26 kB[22m
+[2mdist/[22m[35massets/usePagedList-BzrbYvYM.css                                  [39m[1m[2m  0.56 kB[22m[1m[22m[2m 鈹?gzip:  0.23 kB[22m
+[2mdist/[22m[35massets/AuthorLine-8Xcrdm0f.css                                    [39m[1m[2m  0.64 kB[22m[1m[22m[2m 鈹?gzip:  0.31 kB[22m
+[2mdist/[22m[35massets/PodcastMineView-accUq24M.css                               [39m[1m[2m  0.77 kB[22m[1m[22m[2m 鈹?gzip:  0.32 kB[22m
+[2mdist/[22m[35massets/index-D-A-V2Q_.css                                         [39m[1m[2m  0.79 kB[22m[1m[22m[2m 鈹?gzip:  0.30 kB[22m
+[2mdist/[22m[35massets/PostCard-BqIUBj94.css                                      [39m[1m[2m  0.87 kB[22m[1m[22m[2m 鈹?gzip:  0.39 kB[22m
+[2mdist/[22m[35massets/PodcastListView-Bk4cCnDw.css                               [39m[1m[2m  0.89 kB[22m[1m[22m[2m 鈹?gzip:  0.34 kB[22m
+[2mdist/[22m[35massets/ProfileEditView-Bghdg225.css                               [39m[1m[2m  0.90 kB[22m[1m[22m[2m 鈹?gzip:  0.37 kB[22m
+[2mdist/[22m[35massets/MallProductListView-BpNLORnE.css                           [39m[1m[2m  0.96 kB[22m[1m[22m[2m 鈹?gzip:  0.40 kB[22m
+[2mdist/[22m[35massets/useChatHub-p_Y1ee2a.css                                    [39m[1m[2m  0.96 kB[22m[1m[22m[2m 鈹?gzip:  0.27 kB[22m
+[2mdist/[22m[35massets/BlogEditView-CV8iP-rG.css                                  [39m[1m[2m  0.98 kB[22m[1m[22m[2m 鈹?gzip:  0.37 kB[22m
+[2mdist/[22m[35massets/LoginView--KFmzaRj.css                                     [39m[1m[2m  1.00 kB[22m[1m[22m[2m 鈹?gzip:  0.44 kB[22m
+[2mdist/[22m[35massets/PodcastEditView-s3qIkMFx.css                               [39m[1m[2m  1.02 kB[22m[1m[22m[2m 鈹?gzip:  0.36 kB[22m
+[2mdist/[22m[35massets/ActivityListView-Btjwvh8e.css                              [39m[1m[2m  1.04 kB[22m[1m[22m[2m 鈹?gzip:  0.40 kB[22m
+[2mdist/[22m[35massets/FeedEditView-Jtvw7Vax.css                                  [39m[1m[2m  1.08 kB[22m[1m[22m[2m 鈹?gzip:  0.35 kB[22m
+[2mdist/[22m[35massets/VideoListView-C12JbH-v.css                                 [39m[1m[2m  1.17 kB[22m[1m[22m[2m 鈹?gzip:  0.41 kB[22m
+[2mdist/[22m[35massets/index-DGnB79RJ.css                                         [39m[1m[2m  1.17 kB[22m[1m[22m[2m 鈹?gzip:  0.38 kB[22m
+[2mdist/[22m[35massets/StateBlock-CM3SLqvz.css                                    [39m[1m[2m  1.19 kB[22m[1m[22m[2m 鈹?gzip:  0.40 kB[22m
+[2mdist/[22m[35massets/MallAddressListView-CxeyLKuX.css                           [39m[1m[2m  1.35 kB[22m[1m[22m[2m 鈹?gzip:  0.45 kB[22m
+[2mdist/[22m[35massets/PodcastCard-pJV5sDI_.css                                   [39m[1m[2m  1.43 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/DiskSharesView-DlA6qW66.css                                [39m[1m[2m  1.50 kB[22m[1m[22m[2m 鈹?gzip:  0.49 kB[22m
+[2mdist/[22m[35massets/BlogListView-CX6O344w.css                                  [39m[1m[2m  1.52 kB[22m[1m[22m[2m 鈹?gzip:  0.48 kB[22m
+[2mdist/[22m[35massets/ActivityRow-DVMpgNyG.css                                   [39m[1m[2m  1.53 kB[22m[1m[22m[2m 鈹?gzip:  0.51 kB[22m
+[2mdist/[22m[35massets/FavoriteFolderDetailView-GyXjeeid.css                      [39m[1m[2m  1.56 kB[22m[1m[22m[2m 鈹?gzip:  0.55 kB[22m
+[2mdist/[22m[35massets/BlogPostCard-BazbbRib.css                                  [39m[1m[2m  1.56 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/SubscribedBoardsView-C2QWR25F.css                          [39m[1m[2m  1.57 kB[22m[1m[22m[2m 鈹?gzip:  0.50 kB[22m
+[2mdist/[22m[35massets/index-MA5Ray2J.css                                         [39m[1m[2m  1.59 kB[22m[1m[22m[2m 鈹?gzip:  0.48 kB[22m
+[2mdist/[22m[35massets/MallProductCard-DUM2go3E.css                               [39m[1m[2m  1.59 kB[22m[1m[22m[2m 鈹?gzip:  0.52 kB[22m
+[2mdist/[22m[35massets/index-2OP_7f_3.css                                         [39m[1m[2m  1.61 kB[22m[1m[22m[2m 鈹?gzip:  0.55 kB[22m
+[2mdist/[22m[35massets/DiskRecycleView-BSIWjn5g.css                               [39m[1m[2m  1.62 kB[22m[1m[22m[2m 鈹?gzip:  0.50 kB[22m
+[2mdist/[22m[35massets/index-LiU5415U.css                                         [39m[1m[2m  1.62 kB[22m[1m[22m[2m 鈹?gzip:  0.51 kB[22m
+[2mdist/[22m[35massets/MemberFlowListView-92U0PQoc.css                            [39m[1m[2m  1.65 kB[22m[1m[22m[2m 鈹?gzip:  0.57 kB[22m
+[2mdist/[22m[35massets/MyDraftListView-BDlOunas.css                               [39m[1m[2m  1.65 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/FavoriteFoldersView-cwwmSJkF.css                           [39m[1m[2m  1.66 kB[22m[1m[22m[2m 鈹?gzip:  0.57 kB[22m
+[2mdist/[22m[35massets/VideoCard-C-y2H0GU.css                                     [39m[1m[2m  1.67 kB[22m[1m[22m[2m 鈹?gzip:  0.56 kB[22m
+[2mdist/[22m[35massets/MallAfterSaleListView-DawGBvem.css                         [39m[1m[2m  1.68 kB[22m[1m[22m[2m 鈹?gzip:  0.50 kB[22m
+[2mdist/[22m[35massets/MallHomeView-C1lbKbWC.css                                  [39m[1m[2m  1.70 kB[22m[1m[22m[2m 鈹?gzip:  0.59 kB[22m
+[2mdist/[22m[35massets/VideoEditView-B3hYLPjA.css                                 [39m[1m[2m  1.72 kB[22m[1m[22m[2m 鈹?gzip:  0.50 kB[22m
+[2mdist/[22m[35massets/ChatSettingsView-CIRwU9EU.css                              [39m[1m[2m  1.75 kB[22m[1m[22m[2m 鈹?gzip:  0.60 kB[22m
+[2mdist/[22m[35massets/MyReplyListView-ULLnS1LF.css                               [39m[1m[2m  1.88 kB[22m[1m[22m[2m 鈹?gzip:  0.57 kB[22m
+[2mdist/[22m[35massets/SearchView-CkevarTe.css                                    [39m[1m[2m  1.88 kB[22m[1m[22m[2m 鈹?gzip:  0.63 kB[22m
+[2mdist/[22m[35massets/BlockedUsersView-DmoRM1Xc.css                              [39m[1m[2m  1.88 kB[22m[1m[22m[2m 鈹?gzip:  0.58 kB[22m
+[2mdist/[22m[35massets/PodcastEpisodeEditView-Db4wyiOG.css                        [39m[1m[2m  1.93 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/index-g3liu6Q1.css                                         [39m[1m[2m  1.99 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[35massets/ForumFavoritesView-l_w0Qavo.css                            [39m[1m[2m  2.05 kB[22m[1m[22m[2m 鈹?gzip:  0.64 kB[22m
+[2mdist/[22m[35massets/PodcastEpisodesView-BYSOPy9i.css                           [39m[1m[2m  2.06 kB[22m[1m[22m[2m 鈹?gzip:  0.59 kB[22m
+[2mdist/[22m[35massets/index-M-yx2bL1.css                                         [39m[1m[2m  2.23 kB[22m[1m[22m[2m 鈹?gzip:  0.59 kB[22m
+[2mdist/[22m[35massets/FollowListView-DSFWTY58.css                                [39m[1m[2m  2.27 kB[22m[1m[22m[2m 鈹?gzip:  0.69 kB[22m
+[2mdist/[22m[35massets/MallOrderListView-DrdsJTfb.css                             [39m[1m[2m  2.28 kB[22m[1m[22m[2m 鈹?gzip:  0.66 kB[22m
+[2mdist/[22m[35massets/MallCartView-R31BeUE1.css                                  [39m[1m[2m  2.36 kB[22m[1m[22m[2m 鈹?gzip:  0.70 kB[22m
+[2mdist/[22m[35massets/ContactGroupsView-DRQy4xSc.css                             [39m[1m[2m  2.54 kB[22m[1m[22m[2m 鈹?gzip:  0.70 kB[22m
+[2mdist/[22m[35massets/index-CxpOk4K7.css                                         [39m[1m[2m  2.74 kB[22m[1m[22m[2m 鈹?gzip:  0.69 kB[22m
+[2mdist/[22m[35massets/FeedDetailView-C4LFblun.css                                [39m[1m[2m  2.87 kB[22m[1m[22m[2m 鈹?gzip:  0.82 kB[22m
+[2mdist/[22m[35massets/DiskShareView-BV67z7mP.css                                 [39m[1m[2m  2.92 kB[22m[1m[22m[2m 鈹?gzip:  0.73 kB[22m
+[2mdist/[22m[35massets/ProfileView-D5MGFsB5.css                                   [39m[1m[2m  2.92 kB[22m[1m[22m[2m 鈹?gzip:  0.83 kB[22m
+[2mdist/[22m[35massets/TopicDetailView-C-MV96yP.css                               [39m[1m[2m  3.01 kB[22m[1m[22m[2m 鈹?gzip:  0.86 kB[22m
+[2mdist/[22m[35massets/index-DbhYXwtV.css                                         [39m[1m[2m  3.12 kB[22m[1m[22m[2m 鈹?gzip:  0.73 kB[22m
+[2mdist/[22m[35massets/UserHomeView-CRYZWJYk.css                                  [39m[1m[2m  3.13 kB[22m[1m[22m[2m 鈹?gzip:  0.87 kB[22m
+[2mdist/[22m[35massets/MemberCenterView-DF5iSaCk.css                              [39m[1m[2m  3.18 kB[22m[1m[22m[2m 鈹?gzip:  0.82 kB[22m
+[2mdist/[22m[35massets/index-B7Anyui2.css                                         [39m[1m[2m  3.24 kB[22m[1m[22m[2m 鈹?gzip:  0.89 kB[22m
+[2mdist/[22m[35massets/index-DgFTm5nu.css                                         [39m[1m[2m  3.33 kB[22m[1m[22m[2m 鈹?gzip:  0.88 kB[22m
+[2mdist/[22m[35massets/FindFriendsView-v-pQ4825.css                               [39m[1m[2m  3.48 kB[22m[1m[22m[2m 鈹?gzip:  0.87 kB[22m
+[2mdist/[22m[35massets/PodcastDetailView-r9A9gXTs.css                             [39m[1m[2m  3.49 kB[22m[1m[22m[2m 鈹?gzip:  0.86 kB[22m
+[2mdist/[22m[35massets/NotificationListView-GxMbzVyr.css                          [39m[1m[2m  3.65 kB[22m[1m[22m[2m 鈹?gzip:  0.90 kB[22m
+[2mdist/[22m[35massets/report-BAd9kkDD.css                                        [39m[1m[2m  3.78 kB[22m[1m[22m[2m 鈹?gzip:  0.87 kB[22m
+[2mdist/[22m[35massets/MallProductDetailView-CQO3FF2E.css                         [39m[1m[2m  3.90 kB[22m[1m[22m[2m 鈹?gzip:  0.96 kB[22m
+[2mdist/[22m[35massets/MallAfterSaleDetailView-wiMSjzeW.css                       [39m[1m[2m  4.04 kB[22m[1m[22m[2m 鈹?gzip:  0.92 kB[22m
+[2mdist/[22m[35massets/ForumView-BSNmULad.css                                     [39m[1m[2m  4.13 kB[22m[1m[22m[2m 鈹?gzip:  1.11 kB[22m
+[2mdist/[22m[35massets/FriendRequestsView-DbPyWCJU.css                            [39m[1m[2m  4.22 kB[22m[1m[22m[2m 鈹?gzip:  1.06 kB[22m
+[2mdist/[22m[35massets/MallOrderConfirmView-DUFJjQsm.css                          [39m[1m[2m  4.46 kB[22m[1m[22m[2m 鈹?gzip:  1.06 kB[22m
+[2mdist/[22m[35massets/FriendsView-Dm5amuBi.css                                   [39m[1m[2m  4.64 kB[22m[1m[22m[2m 鈹?gzip:  1.02 kB[22m
+[2mdist/[22m[35massets/DiskView-C7dXBon7.css                                      [39m[1m[2m  4.80 kB[22m[1m[22m[2m 鈹?gzip:  1.10 kB[22m
+[2mdist/[22m[35massets/ChatView-XfO3GM_p.css                                      [39m[1m[2m  5.26 kB[22m[1m[22m[2m 鈹?gzip:  1.21 kB[22m
+[2mdist/[22m[35massets/index-CjAwa605.css                                         [39m[1m[2m  5.48 kB[22m[1m[22m[2m 鈹?gzip:  1.14 kB[22m
+[2mdist/[22m[35massets/VideoDetailView-BurvXiZV.css                               [39m[1m[2m  5.77 kB[22m[1m[22m[2m 鈹?gzip:  1.36 kB[22m
+[2mdist/[22m[35massets/MallOrderDetailView-AvDgXH-t.css                           [39m[1m[2m  6.09 kB[22m[1m[22m[2m 鈹?gzip:  1.22 kB[22m
+[2mdist/[22m[35massets/BlogDetailView-BWq7Uef8.css                                [39m[1m[2m  6.25 kB[22m[1m[22m[2m 鈹?gzip:  1.21 kB[22m
+[2mdist/[22m[35massets/index-Cpno9zCR.css                                         [39m[1m[2m  7.25 kB[22m[1m[22m[2m 鈹?gzip:  1.51 kB[22m
+[2mdist/[22m[35massets/index-BwUC6FOi.css                                         [39m[1m[2m  7.28 kB[22m[1m[22m[2m 鈹?gzip:  1.35 kB[22m
+[2mdist/[22m[35massets/ChatDetailView-BBJh_Gcp.css                                [39m[1m[2m  7.75 kB[22m[1m[22m[2m 鈹?gzip:  1.76 kB[22m
+[2mdist/[22m[35massets/index-CcDjBxQn.css                                         [39m[1m[2m103.49 kB[22m[1m[22m[2m 鈹?gzip: 55.34 kB[22m
+[2mdist/[22m[36massets/use-id-CEOHtbv2.js                                         [39m[1m[2m  0.15 kB[22m[1m[22m[2m 鈹?gzip:  0.16 kB[22m
+[2mdist/[22m[36massets/useNavBack-DYY3w4iw.js                                     [39m[1m[2m  0.18 kB[22m[1m[22m[2m 鈹?gzip:  0.17 kB[22m
+[2mdist/[22m[36massets/use-tab-status-Drtt7Upf.js                                 [39m[1m[2m  0.19 kB[22m[1m[22m[2m 鈹?gzip:  0.16 kB[22m
+[2mdist/[22m[36massets/forum-2i7BASqk.js                                          [39m[1m[2m  0.24 kB[22m[1m[22m[2m 鈹?gzip:  0.18 kB[22m
+[2mdist/[22m[36massets/profile-C9KUw4mI.js                                        [39m[1m[2m  0.24 kB[22m[1m[22m[2m 鈹?gzip:  0.19 kB[22m
+[2mdist/[22m[36massets/checkout-BmJQX_bF.js                                       [39m[1m[2m  0.28 kB[22m[1m[22m[2m 鈹?gzip:  0.23 kB[22m
+[2mdist/[22m[36massets/user-CoILZEBC.js                                           [39m[1m[2m  0.33 kB[22m[1m[22m[2m 鈹?gzip:  0.20 kB[22m
+[2mdist/[22m[36massets/authors-EoMBzib_.js                                        [39m[1m[2m  0.37 kB[22m[1m[22m[2m 鈹?gzip:  0.28 kB[22m
+[2mdist/[22m[36massets/activity-B9JkkUY-.js                                       [39m[1m[2m  0.41 kB[22m[1m[22m[2m 鈹?gzip:  0.26 kB[22m
+[2mdist/[22m[36massets/storage-CIup-sO2.js                                        [39m[1m[2m  0.41 kB[22m[1m[22m[2m 鈹?gzip:  0.25 kB[22m
+[2mdist/[22m[36massets/member-StL18KQg.js                                         [39m[1m[2m  0.46 kB[22m[1m[22m[2m 鈹?gzip:  0.23 kB[22m
+[2mdist/[22m[36massets/MallPrice.vue_vue_type_script_setup_true_lang-B29TL4Ww.js  [39m[1m[2m  0.50 kB[22m[1m[22m[2m 鈹?gzip:  0.33 kB[22m
+[2mdist/[22m[36massets/notification-B_NNyAX3.js                                   [39m[1m[2m  0.58 kB[22m[1m[22m[2m 鈹?gzip:  0.25 kB[22m
+[2mdist/[22m[36massets/useCountdown-BTb9l-B_.js                                   [39m[1m[2m  0.64 kB[22m[1m[22m[2m 鈹?gzip:  0.39 kB[22m
+[2mdist/[22m[36massets/space-DcvyEcY2.js                                          [39m[1m[2m  0.78 kB[22m[1m[22m[2m 鈹?gzip:  0.29 kB[22m
+[2mdist/[22m[36massets/mall-NTyTucZ3.js                                           [39m[1m[2m  0.93 kB[22m[1m[22m[2m 鈹?gzip:  0.63 kB[22m
+[2mdist/[22m[36massets/index-3Vuiw4to.js                                          [39m[1m[2m  1.05 kB[22m[1m[22m[2m 鈹?gzip:  0.55 kB[22m
+[2mdist/[22m[36massets/index-SJaozHOY.js                                          [39m[1m[2m  1.06 kB[22m[1m[22m[2m 鈹?gzip:  0.57 kB[22m
+[2mdist/[22m[36massets/blog-DAFJ8C-c.js                                           [39m[1m[2m  1.08 kB[22m[1m[22m[2m 鈹?gzip:  0.34 kB[22m
+[2mdist/[22m[36massets/forum-CKCUJaxd.js                                          [39m[1m[2m  1.16 kB[22m[1m[22m[2m 鈹?gzip:  0.36 kB[22m
+[2mdist/[22m[36massets/social-mwaR5l8E.js                                         [39m[1m[2m  1.22 kB[22m[1m[22m[2m 鈹?gzip:  0.71 kB[22m
+[2mdist/[22m[36massets/mallAfterSale-aFkJkya8.js                                  [39m[1m[2m  1.26 kB[22m[1m[22m[2m 鈹?gzip:  0.65 kB[22m
+[2mdist/[22m[36massets/AuthorLine-w5R7fsJX.js                                     [39m[1m[2m  1.28 kB[22m[1m[22m[2m 鈹?gzip:  0.73 kB[22m
+[2mdist/[22m[36massets/activity-BOCy7GXS.js                                       [39m[1m[2m  1.29 kB[22m[1m[22m[2m 鈹?gzip:  0.38 kB[22m
+[2mdist/[22m[36massets/index-BOGRpuhC.js                                          [39m[1m[2m  1.34 kB[22m[1m[22m[2m 鈹?gzip:  0.66 kB[22m
+[2mdist/[22m[36massets/PodcastCard-BNP6zZV5.js                                    [39m[1m[2m  1.39 kB[22m[1m[22m[2m 鈹?gzip:  0.74 kB[22m
+[2mdist/[22m[36massets/PostCard-qhXxtJhA.js                                       [39m[1m[2m  1.40 kB[22m[1m[22m[2m 鈹?gzip:  0.79 kB[22m
+[2mdist/[22m[36massets/index-Cs8hIBH4.js                                          [39m[1m[2m  1.53 kB[22m[1m[22m[2m 鈹?gzip:  0.75 kB[22m
+[2mdist/[22m[36massets/video-D713GgaG.js                                          [39m[1m[2m  1.53 kB[22m[1m[22m[2m 鈹?gzip:  0.45 kB[22m
+[2mdist/[22m[36massets/format-BBvJCxtq.js                                         [39m[1m[2m  1.64 kB[22m[1m[22m[2m 鈹?gzip:  0.68 kB[22m
+[2mdist/[22m[36massets/mall-CQt3sbB5.js                                           [39m[1m[2m  1.66 kB[22m[1m[22m[2m 鈹?gzip:  0.45 kB[22m
+[2mdist/[22m[36massets/chat-BfX8rkrK.js                                           [39m[1m[2m  1.73 kB[22m[1m[22m[2m 鈹?gzip:  0.95 kB[22m
+[2mdist/[22m[36massets/MallProductCard--fmdFYy1.js                                [39m[1m[2m  1.78 kB[22m[1m[22m[2m 鈹?gzip:  0.92 kB[22m
+[2mdist/[22m[36massets/index-DLr5WQUg.js                                          [39m[1m[2m  1.78 kB[22m[1m[22m[2m 鈹?gzip:  0.89 kB[22m
+[2mdist/[22m[36massets/report-BN9hx8DR.js                                         [39m[1m[2m  1.80 kB[22m[1m[22m[2m 鈹?gzip:  0.94 kB[22m
+[2mdist/[22m[36massets/index-Cp2hLDTw.js                                          [39m[1m[2m  1.82 kB[22m[1m[22m[2m 鈹?gzip:  0.94 kB[22m
+[2mdist/[22m[36massets/VideoCard-BKEyB2c2.js                                      [39m[1m[2m  1.84 kB[22m[1m[22m[2m 鈹?gzip:  0.94 kB[22m
+[2mdist/[22m[36massets/index-DUJDe7q-.js                                          [39m[1m[2m  1.93 kB[22m[1m[22m[2m 鈹?gzip:  1.07 kB[22m
+[2mdist/[22m[36massets/BlogPostCard-Dt2yXTm-.js                                   [39m[1m[2m  1.94 kB[22m[1m[22m[2m 鈹?gzip:  0.93 kB[22m
+[2mdist/[22m[36massets/index-Ck7EdmuQ.js                                          [39m[1m[2m  1.97 kB[22m[1m[22m[2m 鈹?gzip:  0.93 kB[22m
+[2mdist/[22m[36massets/chat-Bzv6bR13.js                                           [39m[1m[2m  1.98 kB[22m[1m[22m[2m 鈹?gzip:  0.55 kB[22m
+[2mdist/[22m[36massets/ActivityRow-VRzbc_-C.js                                    [39m[1m[2m  2.02 kB[22m[1m[22m[2m 鈹?gzip:  1.02 kB[22m
+[2mdist/[22m[36massets/social-Bz5jIPIB.js                                         [39m[1m[2m  2.02 kB[22m[1m[22m[2m 鈹?gzip:  0.54 kB[22m
+[2mdist/[22m[36massets/disk-Bg_TNF4f.js                                           [39m[1m[2m  2.04 kB[22m[1m[22m[2m 鈹?gzip:  1.05 kB[22m
+[2mdist/[22m[36massets/index-vOWfsdvx.js                                          [39m[1m[2m  2.05 kB[22m[1m[22m[2m 鈹?gzip:  1.02 kB[22m
+[2mdist/[22m[36massets/MallFavoriteView-CD6TX-Ud.js                               [39m[1m[2m  2.14 kB[22m[1m[22m[2m 鈹?gzip:  1.19 kB[22m
+[2mdist/[22m[36massets/useRecommendTrack-CT3494SC.js                              [39m[1m[2m  2.17 kB[22m[1m[22m[2m 鈹?gzip:  1.04 kB[22m
+[2mdist/[22m[36massets/index-Dt5Wyoaq.js                                          [39m[1m[2m  2.22 kB[22m[1m[22m[2m 鈹?gzip:  1.10 kB[22m
+[2mdist/[22m[36massets/disk-CxYnw2vq.js                                           [39m[1m[2m  2.23 kB[22m[1m[22m[2m 鈹?gzip:  0.89 kB[22m
+[2mdist/[22m[36massets/TopicEditView-Bb9-8iY3.js                                  [39m[1m[2m  2.29 kB[22m[1m[22m[2m 鈹?gzip:  1.24 kB[22m
+[2mdist/[22m[36massets/SubscribedBoardsView-DgJ-S3jR.js                           [39m[1m[2m  2.30 kB[22m[1m[22m[2m 鈹?gzip:  1.27 kB[22m
+[2mdist/[22m[36massets/DiskSharesView-BFMyllct.js                                 [39m[1m[2m  2.39 kB[22m[1m[22m[2m 鈹?gzip:  1.39 kB[22m
+[2mdist/[22m[36massets/PodcastMineView-DecG9OCw.js                                [39m[1m[2m  2.70 kB[22m[1m[22m[2m 鈹?gzip:  1.52 kB[22m
+[2mdist/[22m[36massets/usePagedList-BgETeQkh.js                                   [39m[1m[2m  2.72 kB[22m[1m[22m[2m 鈹?gzip:  1.32 kB[22m
+[2mdist/[22m[36massets/FeedEditView-DGK9rSjN.js                                   [39m[1m[2m  2.86 kB[22m[1m[22m[2m 鈹?gzip:  1.52 kB[22m
+[2mdist/[22m[36massets/MallAddressListView-DUpkLpMI.js                            [39m[1m[2m  2.90 kB[22m[1m[22m[2m 鈹?gzip:  1.50 kB[22m
+[2mdist/[22m[36massets/DiskRecycleView-Bm0tKD7o.js                                [39m[1m[2m  2.93 kB[22m[1m[22m[2m 鈹?gzip:  1.48 kB[22m
+[2mdist/[22m[36massets/podcast-B8X_JYDW.js                                        [39m[1m[2m  3.18 kB[22m[1m[22m[2m 鈹?gzip:  1.47 kB[22m
+[2mdist/[22m[36massets/MemberFlowListView-DdfreS5O.js                             [39m[1m[2m  3.28 kB[22m[1m[22m[2m 鈹?gzip:  1.66 kB[22m
+[2mdist/[22m[36massets/index-hjew76wS.js                                          [39m[1m[2m  3.37 kB[22m[1m[22m[2m 鈹?gzip:  1.59 kB[22m
+[2mdist/[22m[36massets/BlockedUsersView-Dy6uHusB.js                               [39m[1m[2m  3.38 kB[22m[1m[22m[2m 鈹?gzip:  1.90 kB[22m
+[2mdist/[22m[36massets/ForumFavoritesView-_9uF4Y2q.js                             [39m[1m[2m  3.47 kB[22m[1m[22m[2m 鈹?gzip:  1.82 kB[22m
+[2mdist/[22m[36massets/SecurityView-BLBiHpYd.js                                   [39m[1m[2m  3.52 kB[22m[1m[22m[2m 鈹?gzip:  1.71 kB[22m
+[2mdist/[22m[36massets/MallAfterSaleListView-C2Y4im8e.js                          [39m[1m[2m  3.55 kB[22m[1m[22m[2m 鈹?gzip:  1.86 kB[22m
+[2mdist/[22m[36massets/ActivityListView-B0jnz3y4.js                               [39m[1m[2m  3.58 kB[22m[1m[22m[2m 鈹?gzip:  1.77 kB[22m
+[2mdist/[22m[36massets/LoginView-Cej43GN2.js                                      [39m[1m[2m  3.59 kB[22m[1m[22m[2m 鈹?gzip:  1.78 kB[22m
+[2mdist/[22m[36massets/MyDraftListView-CWzBOWwA.js                                [39m[1m[2m  3.61 kB[22m[1m[22m[2m 鈹?gzip:  1.81 kB[22m
+[2mdist/[22m[36massets/MallProductListView-D93RF02S.js                            [39m[1m[2m  3.64 kB[22m[1m[22m[2m 鈹?gzip:  1.75 kB[22m
+[2mdist/[22m[36massets/AddressEditorPopup-DGMK3NsS.js                             [39m[1m[2m  3.66 kB[22m[1m[22m[2m 鈹?gzip:  1.54 kB[22m
+[2mdist/[22m[36massets/HomeView-iGQa55Iv.js                                       [39m[1m[2m  3.67 kB[22m[1m[22m[2m 鈹?gzip:  1.91 kB[22m
+[2mdist/[22m[36massets/PodcastListView-Bl5QTiBX.js                                [39m[1m[2m  3.81 kB[22m[1m[22m[2m 鈹?gzip:  1.91 kB[22m
+[2mdist/[22m[36massets/MallHomeView-BaMnI5Vd.js                                   [39m[1m[2m  3.87 kB[22m[1m[22m[2m 鈹?gzip:  1.76 kB[22m
+[2mdist/[22m[36massets/MyReplyListView-Ri86mYsp.js                                [39m[1m[2m  3.90 kB[22m[1m[22m[2m 鈹?gzip:  1.96 kB[22m
+[2mdist/[22m[36massets/FavoriteFolderDetailView-D2wAWA8c.js                       [39m[1m[2m  3.92 kB[22m[1m[22m[2m 鈹?gzip:  1.85 kB[22m
+[2mdist/[22m[36massets/BlogEditView-CF0aKJGV.js                                   [39m[1m[2m  3.96 kB[22m[1m[22m[2m 鈹?gzip:  1.94 kB[22m
+[2mdist/[22m[36massets/FavoriteFoldersView-C-779Bbn.js                            [39m[1m[2m  4.08 kB[22m[1m[22m[2m 鈹?gzip:  1.94 kB[22m
+[2mdist/[22m[36massets/SearchView-BtmvkbrJ.js                                     [39m[1m[2m  4.31 kB[22m[1m[22m[2m 鈹?gzip:  1.83 kB[22m
+[2mdist/[22m[36massets/ContactGroupsView-lOc_5IEy.js                              [39m[1m[2m  4.35 kB[22m[1m[22m[2m 鈹?gzip:  2.15 kB[22m
+[2mdist/[22m[36massets/BlogListView-B021Xara.js                                   [39m[1m[2m  4.38 kB[22m[1m[22m[2m 鈹?gzip:  2.10 kB[22m
+[2mdist/[22m[36massets/FollowListView-DbJniJ0b.js                                 [39m[1m[2m  4.61 kB[22m[1m[22m[2m 鈹?gzip:  2.11 kB[22m
+[2mdist/[22m[36massets/VideoListView-BGD5H5I1.js                                  [39m[1m[2m  4.70 kB[22m[1m[22m[2m 鈹?gzip:  2.20 kB[22m
+[2mdist/[22m[36massets/PodcastEpisodesView-MooK39_T.js                            [39m[1m[2m  4.70 kB[22m[1m[22m[2m 鈹?gzip:  2.24 kB[22m
+[2mdist/[22m[36massets/MemberCenterView-B1vVkwOI.js                               [39m[1m[2m  4.85 kB[22m[1m[22m[2m 鈹?gzip:  2.21 kB[22m
+[2mdist/[22m[36massets/DiskShareView-fUHi5zKh.js                                  [39m[1m[2m  4.94 kB[22m[1m[22m[2m 鈹?gzip:  2.26 kB[22m
+[2mdist/[22m[36massets/index-DR67qw9B.js                                          [39m[1m[2m  4.99 kB[22m[1m[22m[2m 鈹?gzip:  2.05 kB[22m
+[2mdist/[22m[36massets/FindFriendsView-Cu_-wFg2.js                                [39m[1m[2m  5.13 kB[22m[1m[22m[2m 鈹?gzip:  2.48 kB[22m
+[2mdist/[22m[36massets/index-Luy0RFh3.js                                          [39m[1m[2m  5.14 kB[22m[1m[22m[2m 鈹?gzip:  2.30 kB[22m
+[2mdist/[22m[36massets/MallOrderListView-BisEI0Qq.js                              [39m[1m[2m  5.21 kB[22m[1m[22m[2m 鈹?gzip:  2.40 kB[22m
+[2mdist/[22m[36massets/FriendRequestsView-udJm989F.js                             [39m[1m[2m  5.25 kB[22m[1m[22m[2m 鈹?gzip:  2.34 kB[22m
+[2mdist/[22m[36massets/PodcastEditView-DKH-MppZ.js                                [39m[1m[2m  5.45 kB[22m[1m[22m[2m 鈹?gzip:  2.59 kB[22m
+[2mdist/[22m[36massets/PodcastDetailView-BfOm7xKl.js                              [39m[1m[2m  5.56 kB[22m[1m[22m[2m 鈹?gzip:  2.47 kB[22m
+[2mdist/[22m[36massets/MallAfterSaleDetailView-Dg6V1VW3.js                        [39m[1m[2m  5.82 kB[22m[1m[22m[2m 鈹?gzip:  2.61 kB[22m
+[2mdist/[22m[36massets/FeedDetailView-Cm_ubvHF.js                                 [39m[1m[2m  6.34 kB[22m[1m[22m[2m 鈹?gzip:  2.77 kB[22m
+[2mdist/[22m[36massets/MallCartView-BeGigXNR.js                                   [39m[1m[2m  6.38 kB[22m[1m[22m[2m 鈹?gzip:  2.71 kB[22m
+[2mdist/[22m[36massets/MallOrderConfirmView-Chhr3b74.js                           [39m[1m[2m  6.41 kB[22m[1m[22m[2m 鈹?gzip:  2.83 kB[22m
+[2mdist/[22m[36massets/VideoEditView-BB01kL4X.js                                  [39m[1m[2m  6.56 kB[22m[1m[22m[2m 鈹?gzip:  3.10 kB[22m
+[2mdist/[22m[36massets/StateBlock-CoaFbH_P.js                                     [39m[1m[2m  6.61 kB[22m[1m[22m[2m 鈹?gzip:  2.40 kB[22m
+[2mdist/[22m[36massets/ProfileEditView-DOS1I77_.js                                [39m[1m[2m  6.91 kB[22m[1m[22m[2m 鈹?gzip:  3.13 kB[22m
+[2mdist/[22m[36massets/TopicDetailView-BrYco8Ww.js                                [39m[1m[2m  6.92 kB[22m[1m[22m[2m 鈹?gzip:  2.99 kB[22m
+[2mdist/[22m[36massets/ForumView-B0EPFvGI.js                                      [39m[1m[2m  7.10 kB[22m[1m[22m[2m 鈹?gzip:  3.05 kB[22m
+[2mdist/[22m[36massets/index-B6RceIH2.js                                          [39m[1m[2m  7.32 kB[22m[1m[22m[2m 鈹?gzip:  3.17 kB[22m
+[2mdist/[22m[36massets/PodcastEpisodeEditView-DVEzPQGP.js                         [39m[1m[2m  7.51 kB[22m[1m[22m[2m 鈹?gzip:  3.55 kB[22m
+[2mdist/[22m[36massets/NotificationListView-DBaFbH9G.js                           [39m[1m[2m  7.72 kB[22m[1m[22m[2m 鈹?gzip:  3.46 kB[22m
+[2mdist/[22m[36massets/MallProductDetailView-57kLsK_S.js                          [39m[1m[2m  7.87 kB[22m[1m[22m[2m 鈹?gzip:  3.13 kB[22m
+[2mdist/[22m[36massets/ChatSettingsView-C1v61joi.js                               [39m[1m[2m  8.17 kB[22m[1m[22m[2m 鈹?gzip:  3.23 kB[22m
+[2mdist/[22m[36massets/FriendsView-CFmi6SFS.js                                    [39m[1m[2m  8.51 kB[22m[1m[22m[2m 鈹?gzip:  3.67 kB[22m
+[2mdist/[22m[36massets/index-BErAMled.js                                          [39m[1m[2m 10.00 kB[22m[1m[22m[2m 鈹?gzip:  4.03 kB[22m
+[2mdist/[22m[36massets/index-DltrqslT.js                                          [39m[1m[2m 10.48 kB[22m[1m[22m[2m 鈹?gzip:  4.41 kB[22m
+[2mdist/[22m[36massets/ChatView-Bzy95-Xg.js                                       [39m[1m[2m 11.41 kB[22m[1m[22m[2m 鈹?gzip:  4.99 kB[22m
+[2mdist/[22m[36massets/DiskView-KKLweHnZ.js                                       [39m[1m[2m 12.21 kB[22m[1m[22m[2m 鈹?gzip:  4.83 kB[22m
+[2mdist/[22m[36massets/index-Diq--0lu.js                                          [39m[1m[2m 13.28 kB[22m[1m[22m[2m 鈹?gzip:  5.40 kB[22m
+[2mdist/[22m[36massets/UserHomeView-BWECv2Kf.js                                   [39m[1m[2m 13.36 kB[22m[1m[22m[2m 鈹?gzip:  4.84 kB[22m
+[2mdist/[22m[36massets/MallOrderDetailView-CF0j7w0a.js                            [39m[1m[2m 14.04 kB[22m[1m[22m[2m 鈹?gzip:  5.18 kB[22m
+[2mdist/[22m[36massets/BlogDetailView-C7OTBrmt.js                                 [39m[1m[2m 14.28 kB[22m[1m[22m[2m 鈹?gzip:  5.26 kB[22m
+[2mdist/[22m[36massets/VideoDetailView-C4_cuVZv.js                                [39m[1m[2m 14.46 kB[22m[1m[22m[2m 鈹?gzip:  5.61 kB[22m
+[2mdist/[22m[36massets/ProfileView-BGN8ECK-.js                                    [39m[1m[2m 17.10 kB[22m[1m[22m[2m 鈹?gzip:  5.17 kB[22m
+[2mdist/[22m[36massets/ChatDetailView-JWIvgidS.js                                 [39m[1m[2m 18.13 kB[22m[1m[22m[2m 鈹?gzip:  7.31 kB[22m
+[2mdist/[22m[36massets/useChatHub-CfjOTlQB.js                                     [39m[1m[2m 57.34 kB[22m[1m[22m[2m 鈹?gzip: 15.06 kB[22m
+[2mdist/[22m[36massets/index-rnYTx-LY.js                                          [39m[1m[2m209.29 kB[22m[1m[22m[2m 鈹?gzip: 78.78 kB[22m
+[32m鉁?built in 18.10s[39m
+BUILD_EXIT=0

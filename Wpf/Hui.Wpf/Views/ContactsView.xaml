@@ -96,6 +96,7 @@
                     <Grid Margin="4,2" Background="Transparent">
                         <Grid.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="发消息" Click="ChatFriend_Click" />
                                 <MenuItem Header="设置备注" Click="RemarkFriend_Click" />
                                 <MenuItem Header="删除好友" Click="DeleteFriend_Click" />
                             </ContextMenu>

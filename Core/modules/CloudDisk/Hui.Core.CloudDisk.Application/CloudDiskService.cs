@@ -20,7 +20,7 @@ public sealed class CloudDiskService(
 {
     private const long DefaultQuotaBytes = 5L * 1024 * 1024 * 1024;
     private const long DefaultSuperMemberQuotaBytes = 100L * 1024 * 1024 * 1024;
-    private const string PublicBaseUrlConfigKey = "cloud_disk.public_base_url";
+    private const string SharePageBaseUrlConfigKey = "cloud_disk.share_page_base_url";
     private readonly StorageFtpOptions _ftpOptions = ftpOptions.Value;
 
     public async Task<List<DiskEntryDto>> GetListAsync(Guid userId, Guid? parentId)
@@ -328,7 +328,7 @@ public sealed class CloudDiskService(
             CreatedAt = now
         };
         await db.Insertable(share).ExecuteCommandAsync();
-        return ToShareDto(share, entry, await GetPublicBaseUrlAsync());
+        return ToShareDto(share, entry, await GetSharePageBaseUrlAsync());
     }
 
     public async Task<List<DiskShareDto>> GetSharesAsync(Guid userId)
@@ -343,7 +343,7 @@ public sealed class CloudDiskService(
             .Where(x => x.UserId == userId && entryIds.Contains(x.Id))
             .ToListAsync();
         var entryMap = entries.ToDictionary(x => x.Id);
-        var publicBaseUrl = await GetPublicBaseUrlAsync();
+        var publicBaseUrl = await GetSharePageBaseUrlAsync();
         return shares.Where(x => entryMap.ContainsKey(x.EntryId))
             .Select(x => ToShareDto(x, entryMap[x.EntryId], publicBaseUrl))
             .ToList();
@@ -519,9 +519,9 @@ public sealed class CloudDiskService(
         return dto;
     }
 
-    private async Task<string?> GetPublicBaseUrlAsync()
+    private async Task<string?> GetSharePageBaseUrlAsync()
     {
-        var value = await configService.GetValueAsync(PublicBaseUrlConfigKey);
+        var value = await configService.GetValueAsync(SharePageBaseUrlConfigKey);
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             return null;
@@ -542,7 +542,7 @@ public sealed class CloudDiskService(
 
     private static string BuildShareUrl(string token, string? publicBaseUrl)
     {
-        var path = $"/api/v1/disk/public/{token}";
+        var path = $"/disk/share/{token}";
         return string.IsNullOrWhiteSpace(publicBaseUrl) ? path : publicBaseUrl + path;
     }
 }

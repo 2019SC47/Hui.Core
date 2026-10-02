@@ -8,6 +8,7 @@ namespace Hui.Wpf;
 public partial class App : System.Windows.Application
 {
     private IHost? _host;
+    private string _apiBaseUrl = "http://127.0.0.1:5000/";
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -30,10 +31,12 @@ public partial class App : System.Windows.Application
             .ConfigureServices((context, services) =>
             {
                 var baseUrl = context.Configuration["Api:BaseUrl"] ?? "http://127.0.0.1:5000/";
+                _apiBaseUrl = baseUrl;
                 services.AddSingleton<SessionService>();
                 services.AddSingleton<ThemeService>();
                 services.AddTransient<AuthMessageHandler>();
                 services.AddHttpClient<AuthApiClient>(client => client.BaseAddress = new Uri(baseUrl));
+                services.AddHttpClient<BlogApiClient>(client => client.BaseAddress = new Uri(baseUrl));
                 services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<CoreApiClient>(client => client.BaseAddress = new Uri(baseUrl))
@@ -54,7 +57,7 @@ public partial class App : System.Windows.Application
         }
 
         var realtime = _host.Services.GetRequiredService<ChatRealtimeService>();
-        realtime.Configure(baseUrl);
+        realtime.Configure(_apiBaseUrl);
         _ = realtime.StartAsync().ContinueWith(task =>
         {
             if (task.IsFaulted)

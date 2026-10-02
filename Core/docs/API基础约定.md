@@ -598,6 +598,7 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `GET /api/v1/mall/after-sales`、`GET /api/v1/mall/after-sales/{id}`：我的售后。
 - `POST /api/v1/mall/orders/{id}/after-sales`：发起整单售后。待发货 / 仅付定金为退款，已发货 / 已完成为退货退款。
 - `POST /api/v1/mall/after-sales/{id}/cancel`：取消待审核售后。
+- 售后列表与详情直接返回 `orderStatus / firstItemName / firstItemCover / itemCount / totalQuantity`。商品摘要取订单快照，`itemCount` 是明细行数，`totalQuantity` 是购买件数；客户端不再为列表逐行请求订单详情。
 - 订单 DTO 返回 `expireAt`。普通订单 / 预售定金阶段创建后默认 30 分钟未支付自动关闭；关闭由 `MallOrderExpireJob` 处理并释放锁定库存。
 
 管理端：
@@ -665,8 +666,13 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `PUT /api/v1/chat/sessions/{id}/settings`：覆盖保存 `isTop / isMuted`。
 - `DELETE /api/v1/chat/sessions/{id}`：只从当前用户会话列表隐藏，不等于退出群聊；收到新消息时自动重新出现。
 - `GET /api/v1/chat/sessions/{id}/messages` 支持 `messageType / from / to` 可选过滤。
+- `GET /api/v1/chat/sessions/{id}/messages/sync?afterSequence=&limit=`：断线 / 后台恢复补拉。按会话内 `sequence` 升序返回，`limit` 为 1-100，结果含 `items / nextSequence / hasMore`。
 
-会话列表返回 `isTop / isMuted`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto.senderName / senderAvatar` 由服务端填充，可直接使用。
+会话列表返回 `isTop / isMuted / lastSequence`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto` 返回会话内单调 `sequence`，`senderName / senderAvatar` 由服务端填充，可直接使用。发送事务先锁会话行递增 `nextSequence`，消息插入失败时序号随事务回滚。
+
+`PUT /api/v1/chat/sessions/{id}/read/{messageId}` 的已读位置只允许向前推进。服务端以消息 `sequence` 更新 `lastReadSequence`，读取旧消息不会把较新的未读消息清零；隐藏会话时将当时最新序号记为已读，新消息到达后仍会重新出现。
+
+引用消息由 `ChatMessageDto` 内联 `replySenderName / replyMessageType / replyContent / replyIsRecalled`。分页、发送返回与实时 `MessageCreated` 共用同一批量补全逻辑；只有文本引用返回 `replyContent`，图片 / 文件 / 语音不返回私有文件 URL。被引用消息已撤回时 `replyIsRecalled=true`、`replyContent=null`，客户端显示“原消息已撤回”。
 
 群聊 / 聊天室补充：
 
@@ -722,6 +728,61 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 
 当前记录公开账号登录，以及内部登录 `prepare` 的成功/失败；保存 IP、User-Agent 和失败原因摘要。OperationLog 不代替登录日志。
 
+## ERP 收货、库存与销售
+
+ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和销售出库共享 `erp_inventory / erp_inventory_flow`，库存流水数量使用有符号值：采购入库为正，销售出库为负。
+
+- `GET /goods-receipts`、`GET /goods-receipts/{id}`、`POST /goods-receipts/save`：采购收货，权限 `erp.stock.goods-receipt`。
+- `POST /goods-receipts/{id}/confirm`：确认收货，高风险动作权限 `erp.stock.goods-receipt.confirm`；请求携带 `commandId + expectedRevision`。
+- `GET /stock-receipts`、`GET /stock-receipts/{id}`、`POST /stock-receipts/save`：正式入库单，权限 `erp.stock.receipt`。
+- `POST /stock-receipts/{id}/post`：入库过账，高风险动作权限 `erp.stock.receipt.post`；请求携带 `commandId + expectedRevision`。
+- `GET /inventory`：库存余额，权限 `erp.stock.inventory`。
+- `GET /inventory/flows`：库存流水，权限 `erp.stock.flow`；返回 `flowType / sourceId / sourceItemId / quantity / amount / qtyAfter / amountAfter`。
+- `GET /stock-transfers`、`GET /stock-transfers/{id}`、`POST /stock-transfers/save`：同组织仓间调拨，权限 `erp.stock.transfer`。
+- `POST /stock-transfers/{id}/cancel`：仅草稿可取消，权限同页面并校验 `expectedRevision`。
+- `POST /stock-transfers/{id}/post`：调拨过账，高风险权限 `erp.stock.transfer.post`；请求携带 `commandId + expectedRevision`，同事务扣调出仓、增调入仓并写成对 `TRANSFER_OUT / TRANSFER_IN` 流水。
+- `GET /sales-orders`、`GET /sales-orders/{id}`、`POST /sales-orders/save`：销售订单，权限 `erp.sales.order`。
+- `GET /deliveries`、`GET /deliveries/{id}`、`POST /deliveries/save`：销售发货，权限 `erp.sales.delivery`。
+- `POST /deliveries/{id}/post`：销售出库过账，权限 `erp.sales.delivery.post`；使用移动平均成本扣减库存金额并写 `SALE_OUT` 流水。
+
+收货确认只累计采购订单合格收货量，正式入库过账才增加现存量。仓间调拨按源仓移动平均成本原值转移，数量和库存金额在两仓之间守恒。销售出库过账时再次校验销售订单剩余数量与可用库存；全部订单行交付完成后订单进入 `COMPLETED`，否则为 `DELIVERING`。
+
+## OA 会议治理
+
+- `GET /api/v1/admin/oa/meetings`：分页查询会议，普通页面权限继续复用 `oa.manage`。
+- `GET /api/v1/admin/oa/meetings/{id}`：会议详情及成员。
+- `GET /api/v1/admin/oa/meetings/{id}/actions`：取消等管理处置记录。
+- `POST /api/v1/admin/oa/meetings/{id}/cancel`：仅允许取消已排期会议，请求携带 `commandId + expectedRevision + reason`，独立高风险权限 `oa.meeting.cancel`。
+
+会议取消使用 `commandId` 幂等，成功后通知参会人员。普通会议查询不另拆新的页面权限体系。
+
+## OA 项目与任务协作
+
+用户端项目协作继续使用 `/api/v1/oa`，只允许当前组织的项目成员访问，不走管理端台账权限。
+
+- `GET /api/v1/oa/projects`：分页查询当前用户参与的项目，支持 `keyword / status`。
+- `GET /api/v1/oa/projects/{id}`：项目详情及成员。
+- `POST /api/v1/oa/projects`：创建项目；创建人自动成为 `OWNER`，初始成员必须是当前组织有效员工。
+- `PUT /api/v1/oa/projects/{id}/members`：负责人覆盖维护成员，请求携带 `expectedRevision`；负责人不能移除，待移除成员仍有未完成任务时拒绝。
+- `GET /api/v1/oa/projects/{projectId}/tasks`：分页查询项目任务，支持 `status / assigneeUserId`。
+- `POST /api/v1/oa/projects/{projectId}/tasks`：新增任务；负责人必须是项目成员，父任务必须属于同一项目。
+- `PUT /api/v1/oa/projects/{projectId}/tasks/{id}`：修改未完成任务，请求携带 `expectedRevision`；调整父任务时一次读取项目任务树并在内存检查循环关系。
+- `POST /api/v1/oa/projects/{projectId}/tasks/{id}/complete`：完成任务，请求携带 `commandId + expectedRevision`；相同命令重复提交幂等。
+
+项目成员是协作可见边界。普通任务编辑不能直接写 `DONE`，完成状态只能经过独立完成命令；数据库迁移为 `076_oa_collaboration.sql`。
+
+## OA 知识文档
+
+知识文档继续使用用户端 `/api/v1/oa`。首版只实现团队可见文档和只追加版本，不把知识内容塞回项目表，也不允许覆盖历史版本。
+
+- `GET /api/v1/oa/knowledge-documents`：分页查询可访问文档，支持 `keyword / projectId / status`。项目文档仅项目成员可见；无项目文档仅当前组织有效员工可见。
+- `GET /api/v1/oa/knowledge-documents/{id}`：文档详情并返回当前版本。
+- `POST /api/v1/oa/knowledge-documents`：创建文档元数据，`projectId` 可空；首版 `visibility` 只接受 `TEAM`。
+- `GET /api/v1/oa/knowledge-documents/{id}/versions`：分页读取历史版本，按版本号倒序。
+- `POST /api/v1/oa/knowledge-documents/{id}/versions`：追加版本，请求携带 `expectedRevision / content / versionNote?`；服务端计算 SHA-256 `checksum`，条件递增文档 Revision 并切换 `currentVersionId`，历史版本不修改。
+
+项目文档的编辑权限继承项目成员边界；独立团队文档要求当前账号是当前组织有效员工。数据库迁移为 `077_oa_knowledge.sql`。
+
 ## School 管理端第一阶段
 
 School 使用 `businessSystemCode=school`。AdminWeb / ExtJS 共用逻辑菜单码与业务权限码。
@@ -758,6 +819,12 @@ School 使用 `businessSystemCode=school`。AdminWeb / ExtJS 共用逻辑菜单�
 学生事务：
 
 - `/api/v1/admin/school/student/dormitory/*`：宿舍楼、房间、床位、入住 / 调宿 / 退宿，`school.student.dormitory`。
+- `/api/v1/admin/school/student/academic-changes`：学籍异动分页 / 新增，`school.student.academic-change`。
+- `GET /api/v1/admin/school/student/academic-changes/{id}`：学籍异动详情。
+- `POST /api/v1/admin/school/student/academic-changes/{id}/cancel`：撤销本人待审核申请，权限同页面。
+- `POST /api/v1/admin/school/student/academic-changes/{id}/review`：审核通过 / 驳回，独立高风险权限 `school.student.academic-change.review`；请求携带 `commandId + expectedRevision`。
+
+学籍异动类型固定为 `SUSPEND / RESUME / WITHDRAW / TRANSFER`。同一学生同一时刻只允许一条 `PENDING` 申请；审核通过后才更新学生主档状态 / 班级与 `academic_revision`，普通学生档案保存不能绕过该状态机。
 
 保存统一使用对应资源下的 `/save`，删除使用 `DELETE /{id}`。School 业务数据只写 `school_*` 表，不读取平台 Organization / Employee / Profile 作为学校主数据。
 
@@ -852,8 +919,9 @@ GPA 仅使用已经持久化的 `gradePoint`，按课程学分 `credits` 加权�
 
 分享地址配置：
 
-- `cloud_disk.public_base_url`：例如 `https://files.example.com`。
-- 配置后 `DiskShareDto.shareUrl` 返回绝对地址；未配置或配置无效时继续返回 `/api/v1/disk/public/{token}` 相对地址。
+- `cloud_disk.share_page_base_url`：分享页面基址，例如 `https://www.example.com`。
+- 配置后 `DiskShareDto.shareUrl` 返回 `{base}/disk/share/{token}`；未配置或配置无效时返回 `/disk/share/{token}` 相对页面地址。
+- 公开分享数据接口仍为 `GET /api/v1/disk/public/{token}`；分享内文件继续通过 DTO 的 `contentUrl` 访问，两者不复用 `shareUrl`。
 
 `GET /api/v1/disk/usage` 返回：
 
@@ -868,7 +936,8 @@ remainingBytes
 
 - `cloud_disk.default_quota_bytes`：普通会员，默认 5GB。
 - `cloud_disk.super_member_quota_bytes`：超级会员，默认 100GB。
-- `cloud_disk.public_base_url`：公开分享访问根地址，默认空。
+- `cloud_disk.share_page_base_url`：公开分享页面根地址，默认空。
+- `cloud_disk.public_base_url`：旧配置保留兼容历史环境，不再决定 `DiskShareDto.shareUrl`。
 
 文件上传和物理文件登记都会在写入前校验剩余容量。
 

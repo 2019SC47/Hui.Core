@@ -86,6 +86,8 @@ public class ErpInventoryFlow
     [SugarColumn(ColumnName = "org_id")] public Guid OrgId { get; set; }
     [SugarColumn(ColumnName = "warehouse_id")] public Guid WarehouseId { get; set; }
     [SugarColumn(ColumnName = "material_id")] public Guid MaterialId { get; set; }
+    [SugarColumn(ColumnName = "flow_type")] public string FlowType { get; set; } = "PURCHASE_IN";
+
     [SugarColumn(ColumnName = "source_id")] public Guid SourceId { get; set; }
     [SugarColumn(ColumnName = "source_item_id")] public Guid SourceItemId { get; set; }
     [SugarColumn(ColumnName = "quantity")] public decimal Quantity { get; set; }

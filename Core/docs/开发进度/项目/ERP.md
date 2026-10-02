@@ -92,17 +92,26 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 
 ## 当前补充：E3 销售与仓储流转
 
+- [x] 完成采购收货 / 正式入库接口：收货确认只累计 PO 合格收货量，入库过账才增加 `erp_inventory`；两条命令均使用 `commandId + expectedRevision` 做幂等与乐观锁。
+- [x] 完成库存余额 / 流水查询，`erp_inventory_flow` 统一返回 `flowType / sourceId / sourceItemId`；采购入库为 `PURCHASE_IN` 正数流水。
 - [x] 完成销售订单实体与管理接口：`erp_sales_order`、`erp_sales_order_item`；
 - [x] 完成销售发货实体与管理接口：`erp_delivery`、`erp_delivery_item`；
-- [x] 完成发货过账闭环：库存扣减、`erp_inventory_transaction` 流水记录、销售订单交付数量更新；
+- [x] 完成销售订单 / 发货分页与详情接口；销售发货过账使用 `commandId + expectedRevision`，批量更新库存和订单行，不在循环内访问数据库；
+- [x] 完成发货过账闭环：移动平均成本扣减 `erp_inventory`、写 `SALE_OUT` 负数流水、更新销售订单交付数量；
 - [x] 销售订单状态自动流转：部分交付 `DELIVERING`，全部交付 `COMPLETED`。
+- [x] `070_erp_goods_stock_receipt.sql` 已覆盖采购收货 / 入库 / 现存量，`073_erp_sales_delivery.sql` 已进入 DbInit 升级链；本轮按用户要求不执行编译与数据库迁移，不把脚本标记为已落库。
+- [x] ERP 库存 API 权限收口为 `erp.stock.goods-receipt / receipt / inventory / flow`，确认收货与入库过账拆独立高风险动作权限；ExtJS 菜单 / 按钮种子已写入 `seed/036_extjs_erp_oa_school_permissions.sql`。
+- [x] 完成仓间调拨第一版：草稿、查询、取消、过账；过账在同事务按移动平均成本扣源仓、增目标仓，写成对 `TRANSFER_OUT / TRANSFER_IN` 流水，`075_erp_stock_transfer.sql` 已进入升级链。
+- [x] 补齐销售 / 调拨运行时权限：`PLATFORM_OPS` 获得 `erp.sales.order / delivery / delivery.post / erp.stock.transfer / transfer.post`，高风险过账动作进入 `sys_function_action`；增量种子为 `seed/039_erp_sales_transfer_permissions.sql`，客户端页面未落地前不提前创建空菜单。
 
 ## 4. 下一步待办清单
 
 1. **ERP E3 收尾（P1）**：
-   - 补齐销售查询接口、详情接口与权限菜单；
-   - 完善仓储调拨、盘点等库存业务。
+   - 完善盘点等库存业务；盘盈成本口径在方案定稿前不擅自实现。
+   - 销售菜单待对应客户端页面开发后再放开，不提前种缺少组件的入口。
 2. **AdminWeb 采购页面补齐（P1）**：
    - 参照 ExtJS 采购 4 单契约，完成 Element Plus 风格的采购管理页与主从表单。
 3. **真实起服联调（P1）**：
    - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。
+4. **E4 财务管控（P2）**：
+   - 采购发票 / 应付、付款申请与预算占用按独立批次继续推进。

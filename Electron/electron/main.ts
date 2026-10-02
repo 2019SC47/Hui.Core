@@ -10,6 +10,7 @@ import { registerDownloadHandlers } from './download';
 import { registerIpcHandlers } from './ipc';
 import { getConfig } from './store';
 import { destroyTray, initTray, setTrayBadge } from './tray';
+import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './shortcut';
 import { registerUpdater } from './update';
 import { createMainWindow, markQuitting, registerRendererProtocol, showMainWindow } from './window';
 
@@ -38,6 +39,7 @@ function bootstrap(): void {
   registerRendererProtocol();
   registerIpcHandlers();
   registerDownloadHandlers();
+  registerGlobalShortcuts();
   registerUpdater();
 
   // 系统权限默认关闭，仅放行通知与剪贴板写入
@@ -74,7 +76,10 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => markQuitting());
-  app.on('will-quit', () => destroyTray());
+  app.on('will-quit', () => {
+    unregisterGlobalShortcuts();
+    destroyTray();
+  });
 
   app.on('window-all-closed', () => {
     // 关闭到托盘时窗口只是隐藏，不会走到这里；真正关闭窗口即退出（macOS 保留在 Dock）

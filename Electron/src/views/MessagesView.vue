@@ -674,7 +674,7 @@ onMounted(() => {
 }
 
 .conn-badge.online .status-indicator {
-  background: #34c759;
+  background: var(--el-color-success);
 }
 
 .status-text {
@@ -918,8 +918,8 @@ onMounted(() => {
 }
 
 .message-row.is-self .bubble-body {
-  background: var(--bg-active-solid);
-  color: #ffffff;
+  background: var(--bg-active);
+  color: var(--text-primary);
   border-color: transparent;
 }
 

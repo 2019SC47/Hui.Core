@@ -299,11 +299,16 @@ public class MallAfterSaleDto
     public string AfterSaleNo { get; set; } = string.Empty;
     public Guid OrderId { get; set; }
     public string OrderNo { get; set; } = string.Empty;
+    public short OrderStatus { get; set; }
     public Guid UserId { get; set; }
     public short Type { get; set; }
     public short Status { get; set; }
     public string Reason { get; set; } = string.Empty;
     public decimal RefundAmount { get; set; }
+    public string? FirstItemName { get; set; }
+    public string? FirstItemCover { get; set; }
+    public int ItemCount { get; set; }
+    public int TotalQuantity { get; set; }
     public string? AdminRemark { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? HandledAt { get; set; }

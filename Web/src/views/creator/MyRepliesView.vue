@@ -35,6 +35,7 @@ const typeTabs = [
   { key: 'all', label: '全部' },
   { key: 'video', label: '视频' },
   { key: 'blog', label: '博客' },
+  { key: 'podcast', label: '播客' },
   { key: 'forum', label: '论坛' },
   { key: 'dynamic', label: '动态' },
 ];
@@ -42,6 +43,7 @@ const typeTabs = [
 const typeLabel: Record<string, string> = {
   video: '视频',
   blog: '博客',
+  podcast: '播客',
   forum: '论坛',
   dynamic: '动态',
   space: '动态',
@@ -125,6 +127,8 @@ function openTarget(reply: UIReply) {
     router.push(`/blog/${reply.targetId}`);
   } else if (reply.targetType === 'forum') {
     router.push(`/forum/topic/${reply.targetId}`);
+  } else if (reply.targetType === 'podcast') {
+    router.push(`/podcast/${reply.targetId}`);
   } else if (reply.targetType === 'space' || reply.targetType === 'dynamic') {
     router.push('/dynamic');
   }

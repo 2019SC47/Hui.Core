@@ -14,6 +14,9 @@ public class ChatMessage
     [SugarColumn(ColumnName = "sender_id")]
     public Guid SenderId { get; set; }
 
+    [SugarColumn(ColumnName = "sequence")]
+    public long Sequence { get; set; }
+
     [SugarColumn(ColumnName = "message_type")]
     public string MessageType { get; set; } = ChatMessageTypes.Text;
 

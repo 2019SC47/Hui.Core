@@ -32,12 +32,14 @@ const typeTabs = [
   { key: 'all', label: '全部' },
   { key: 'video', label: '视频' },
   { key: 'blog', label: '博客' },
+  { key: 'podcast', label: '播客' },
   { key: 'dynamic', label: '动态' },
 ];
 
 const typeLabel: Record<string, string> = {
   video: '视频',
   blog: '博客',
+  podcast: '播客',
   dynamic: '动态',
   space: '动态',
 };
@@ -113,7 +115,9 @@ function continueEdit(draft: UIDraft) {
   if (draft.type === 'blog') {
     router.push(`/blog/edit/${draft.contentId}`);
   } else if (draft.type === 'video') {
-    router.push('/creator');
+    router.push(`/video/edit/${draft.contentId}`);
+  } else if (draft.type === 'podcast') {
+    router.push(`/podcast/edit/${draft.contentId}`);
   } else {
     router.push('/dynamic');
   }
@@ -187,7 +191,7 @@ onMounted(() => void loadData());
           <div class="draft-cover-box">
             <img v-if="draft.cover" class="draft-cover" :src="draft.cover" :alt="draft.title" />
             <div v-else class="draft-placeholder">
-              <span>{{ draft.type === 'video' ? '🎬' : draft.type === 'blog' ? '📝' : '💬' }}</span>
+              <span>{{ draft.type === 'video' ? '🎬' : draft.type === 'blog' ? '📝' : draft.type === 'podcast' ? '🎙️' : '💬' }}</span>
             </div>
           </div>
           <div class="draft-main">

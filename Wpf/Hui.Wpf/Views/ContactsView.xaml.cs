@@ -6,6 +6,8 @@ using System.Windows.Data;
 
 using UserControl = System.Windows.Controls.UserControl;
 using MessageBox = System.Windows.MessageBox;
+using MenuItem = System.Windows.Controls.MenuItem;
+using ContextMenu = System.Windows.Controls.ContextMenu;
 
 namespace Hui.Wpf.Views;
 
@@ -39,13 +41,18 @@ public sealed class SearchUserRow
 public partial class ContactsView : UserControl
 {
     private readonly SocialApiClient _social;
+    private readonly ChatApiClient _chat;
+
+    /// <summary>请求主窗口切到消息页并打开指定会话。</summary>
+    public event Action<Guid>? OpenChatRequested;
     private readonly List<ContactGroupDto> _groups = [];
     private readonly ObservableCollection<RequestRow> _requests = [];
     private readonly ObservableCollection<FriendRow> _friends = [];
 
-    public ContactsView(SocialApiClient social)
+    public ContactsView(SocialApiClient social, ChatApiClient chat)
     {
         _social = social;
+        _chat = chat;
         InitializeComponent();
         RequestsList.ItemsSource = _requests;
         Loaded += async (_, _) => await ReloadAsync();
@@ -244,6 +251,20 @@ public partial class ContactsView : UserControl
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             MessageBox.Show(error.Message, "拒绝申请失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void ChatFriend_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not FriendRow row) return;
+        try
+        {
+            var sessionId = await _chat.CreatePrivateSessionAsync(row.FriendId);
+            OpenChatRequested?.Invoke(sessionId);
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "打开会话失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

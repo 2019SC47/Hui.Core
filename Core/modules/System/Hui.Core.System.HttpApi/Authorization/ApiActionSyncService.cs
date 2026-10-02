@@ -174,7 +174,8 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/video/videos")) return "video.list";
         if (path.StartsWith("/api/v1/admin/podcast/categories")) return "podcast.category";
         if (path.StartsWith("/api/v1/admin/podcast/podcasts")) return "podcast.list";
-        if (path.StartsWith("/api/v1/admin/games")) return "content.game";
+        if (path.StartsWith("/api/v1/admin/games"))
+            return httpMethod == "POST" && path.EndsWith("/sync-steam") ? "content.game.sync" : "content.game";
         if (path.StartsWith("/api/v1/admin/mall")) return "mall.manage";
         if (path.StartsWith("/api/v1/admin/erp/projects")) return "erp.master.project";
         if (path.StartsWith("/api/v1/admin/erp/suppliers")) return "erp.master.supplier";
@@ -189,9 +190,19 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/erp/inquiries")) return "erp.purchase.inquiry";
         if (path.StartsWith("/api/v1/admin/erp/quotations")) return "erp.purchase.quotation";
         if (path.StartsWith("/api/v1/admin/erp/purchase-orders")) return "erp.purchase.order";
-        if (path.StartsWith("/api/v1/admin/erp/goods-receipts")) return "erp.purchase.receipt";
-        if (path.StartsWith("/api/v1/admin/erp/stock-receipts")) return "erp.stock.receipt";
+        if (path.StartsWith("/api/v1/admin/erp/goods-receipts"))
+            return httpMethod == "POST" && path.EndsWith("/confirm") ? "erp.stock.goods-receipt.confirm" : "erp.stock.goods-receipt";
+        if (path.StartsWith("/api/v1/admin/erp/stock-receipts"))
+            return httpMethod == "POST" && path.EndsWith("/post") ? "erp.stock.receipt.post" : "erp.stock.receipt";
+        if (path.StartsWith("/api/v1/admin/erp/inventory/flows")) return "erp.stock.flow";
         if (path.StartsWith("/api/v1/admin/erp/inventory")) return "erp.stock.inventory";
+        if (path.StartsWith("/api/v1/admin/erp/stock-transfers"))
+            return httpMethod == "POST" && path.EndsWith("/post") ? "erp.stock.transfer.post" : "erp.stock.transfer";
+        if (path.StartsWith("/api/v1/admin/erp/sales-orders")) return "erp.sales.order";
+        if (path.StartsWith("/api/v1/admin/erp/deliveries"))
+            return httpMethod == "POST" && path.EndsWith("/post") ? "erp.sales.delivery.post" : "erp.sales.delivery";
+        if (path.StartsWith("/api/v1/admin/oa/meetings"))
+            return httpMethod == "POST" && path.EndsWith("/cancel") ? "oa.meeting.cancel" : "oa.manage";
         if (path.StartsWith("/api/v1/admin/oa")) return "oa.manage";
         if (path.StartsWith("/api/v1/admin/school/dashboard")) return "school.home";
         if (path.StartsWith("/api/v1/admin/school/org/schools")) return "school.org.school";

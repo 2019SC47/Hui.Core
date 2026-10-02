@@ -161,7 +161,13 @@ var upgradeScripts = new[]
     "069_workflow_v2_runtime.sql",
     "070_erp_goods_stock_receipt.sql",
     "071_oa_meeting_governance.sql",
-    "072_school_academic_change.sql"
+    "072_school_academic_change.sql",
+    "073_erp_sales_delivery.sql",
+    "074_cloud_disk_share_page_url.sql",
+    "075_erp_stock_transfer.sql",
+    "076_oa_collaboration.sql",
+    "077_oa_knowledge.sql",
+    "078_chat_message_sequence.sql"
 };
 
 var historyTableExists = false;

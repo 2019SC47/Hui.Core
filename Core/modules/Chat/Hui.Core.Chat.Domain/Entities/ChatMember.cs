@@ -20,6 +20,9 @@ public class ChatMember
     [SugarColumn(ColumnName = "last_read_message_id", IsNullable = true)]
     public Guid? LastReadMessageId { get; set; }
 
+    [SugarColumn(ColumnName = "last_read_sequence")]
+    public long LastReadSequence { get; set; }
+
     [SugarColumn(ColumnName = "unread_count")]
     public int UnreadCount { get; set; }
 

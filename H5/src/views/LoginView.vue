@@ -42,24 +42,29 @@ async function onSubmit() {
     </header>
 
     <main class="sheet login-sheet">
-      <h2 class="login-caption">登录</h2>
       <van-form @submit="onSubmit">
-        <van-field
-          v-model="form.account"
-          class="field-line"
-          name="account"
-          placeholder="账号或登录名"
-          autocomplete="username"
-          clearable
-        />
-        <van-field
-          v-model="form.password"
-          class="field-line field-line--last"
-          type="password"
-          name="password"
-          placeholder="请输入密码"
-          autocomplete="current-password"
-        />
+        <div class="field-box">
+          <van-icon name="contact" class="field-box__icon" />
+          <van-field
+            v-model="form.account"
+            class="field-box__input"
+            name="account"
+            placeholder="请输入账号或登录名"
+            autocomplete="username"
+            clearable
+          />
+        </div>
+        <div class="field-box">
+          <van-icon name="lock" class="field-box__icon" />
+          <van-field
+            v-model="form.password"
+            class="field-box__input"
+            type="password"
+            name="password"
+            placeholder="请输入密码"
+            autocomplete="current-password"
+          />
+        </div>
         <div class="login-actions">
           <van-button
             block
@@ -85,21 +90,51 @@ async function onSubmit() {
 }
 
 .login-cover {
-  padding-top: max(80px, 16vh);
+  padding-top: max(72px, 15vh);
+  padding-bottom: 56px;
 }
 
-.login-caption {
-  margin: 0 0 var(--h5-gap-lg);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
+/* 卡片上提压住封面下沿，字段直接起排，标题只留在封面 */
+.login-sheet {
+  margin-top: -32px;
+  padding: var(--h5-gap-lg);
 }
 
-.field-line--last {
-  margin-bottom: var(--h5-gap-xs);
+.field-box {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  margin-bottom: var(--h5-gap-md);
+  padding: 0 var(--h5-gap-md);
+  background: var(--h5-fill);
+  border-radius: var(--h5-radius-btn);
 }
 
-.login-sheet :deep(.van-field__control) {
+/* 内描边聚焦，不改变盒尺寸 */
+.field-box:focus-within {
+  box-shadow: inset 0 0 0 1px var(--h5-primary);
+}
+
+.field-box__icon {
+  flex: none;
+  color: var(--h5-text-tertiary);
+  font-size: 18px;
+}
+
+.field-box__input {
+  --van-cell-vertical-padding: 13px;
+  --van-cell-horizontal-padding: 0;
+  --van-cell-background: transparent;
+
+  flex: 1;
+  min-width: 0;
+}
+
+.field-box__input::after {
+  display: none;
+}
+
+.field-box__input :deep(.van-field__control) {
   font-size: 15px;
 }
 

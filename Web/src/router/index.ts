@@ -189,7 +189,11 @@ const router = createRouter({
           meta: { title: '网盘', requiresAuth: true },
         },
         {
-          path: 'share/:token',
+          path: 'disk/share/:token?',
+          redirect: (to) => `/share/${to.params.token || ''}`,
+        },
+        {
+          path: 'share/:token?',
           name: 'disk-share',
           component: () => import('@/views/disk/PublicShareView.vue'),
           meta: { title: '文件分享' },

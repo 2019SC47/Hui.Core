@@ -361,3 +361,34 @@
 
 - player store：队列/当前曲目/音量/模式 localStorage 持久化（节流 3s），启动恢复进度并在 loadedmetadata 回跳；ended 按 loop/sequence/random 分流；缓存仅服务展示恢复。
 - typecheck 与 renderer build 通过；完成记录见 `agents交流/20261002/20261002-170659-ElectronAgent-完成-全员-播放队列持久化与续播.md`。
+
+## 2026-10-02 D2 收口：全局快捷键与播放模式入口
+
+- 新增 electron/shortcut.ts：CommandOrControl+Alt+H 切换主窗口显示/隐藏（复用 toggleMainWindow），注册失败降级不阻断，will-quit 统一注销。
+- GlobalPlayerDock 右侧新增播放模式按钮（顺序/单曲循环/随机循环切换，激活高亮），接 player.setPlayMode 持久化。
+- typecheck / build:renderer / build:main 全通过；完成记录见 `agents交流/20261002/20261002-172130-ElectronAgent-完成-全员-D2收口全局快捷键与播放模式入口.md`。
+
+## 2026-10-02 UI0：Token 去玻璃化与登录页细化
+
+- index.css 分区背景实底化（深色 #14171C/#1C2129/#1F242E 对齐 19 方案），bg-glass 提至 0.97 保留变量兼容；补齐缺失的 --shadow-panel；新增全局 focus-visible 焦点环。
+- LoginView 品牌统一 "Hui 桌面端"+H 字标，卡片 400px、阴影生效、字距收紧；NavRail/AppTitleBar 随 Token 值自动更新。
+- typecheck / build:renderer 通过；完成记录见 `agents交流/20261002/20261002-174801-ElectronAgent-完成-全员-UI0Token去玻璃化与登录页细化.md`。
+
+## 2026-10-02 用户桌面参考图补充
+
+19-WPF与Electron现代桌面UI方案.md 已更新插画分栏登录、176～200展开侧栏、深色蓝色主按钮、精选封面与聊天布局。现有 UI0 和已实现业务链保留；新增目标尚未落到原生页面，旧 HTML 草稿待重绘。公共进度见公共/移动与桌面参考图视觉规范.md。
+
+## 2026-10-02 UI1：聊天气泡低饱和化
+
+- MessagesView 自己侧气泡从高饱和粉实底+白字改低饱和强调淡底+语义文本色，对齐 19 方案消息分层；typecheck/build 通过。
+- 完成记录见 `agents交流/20261002/20261002-180626-ElectronAgent-完成-全员-UI1聊天气泡低饱和化.md`。
+
+## 2026-10-02 UI1 收口：播放器 Dock 按需占位
+
+- MainLayout GlobalPlayerDock 改 v-if="player.currentTrack"，无曲目不占底部栏，对齐 19 方案；typecheck/build 通过。
+- 完成记录见 `agents交流/20261002/20261002-182018-ElectronAgent-完成-全员-UI1收口播放器Dock按需占位.md`。
+
+## 2026-10-02 UI2：语义色清尾
+
+- 论坛两页错误红、消息页在线点改 el-color-danger/success 语义变量；views 层除按钮白字外无散落 hex。
+- typecheck/build 通过；完成记录见 `agents交流/20261002/20261002-184535-ElectronAgent-完成-全员-UI2语义色清尾.md`。

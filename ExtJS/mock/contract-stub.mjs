@@ -2067,6 +2067,32 @@ const teacherDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.d
     name: x.name, gender: x.gender, title: x.title, phone: x.phone, email: x.email, status: x.status,
     enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
 
+// 行政班（SchoolAcademicAdminController.classes 段）。SchoolClassAdminQuery：schoolId? + departmentId? + majorId? +
+// gradeId? + enabled? + keyword（编码/名称）。list 排序 Code asc；投影只给四个 GUID 无名字，全靠候选回显。
+// save 是 School 域最长的外键校验链，顺序固定：EnsureDepartment → 专业（还必须属于所选院系，不只是同校）→
+// 年级（属本校）→ 班主任（可空、属本校）→ NormalizeCode(code) → not-found → 本校 code dup → Require name。
+// hasStudent 模拟 DeleteClassAsync 的学生引用检查（桩暂不建 student 表）。
+const schoolClasses = [
+    { id: 'sch-cla-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
+        advisorTeacherId: 'sch-tch-1', code: 'CS2024-01', name: '计算机2401班', enabled: true,
+        createdAt: new Date(schoolNow - 90 * 864e5).toISOString(), updatedAt: null, hasStudent: true },
+    { id: 'sch-cla-2', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
+        advisorTeacherId: null, code: 'CS2024-02', name: '计算机2402班', enabled: true,
+        createdAt: new Date(schoolNow - 88 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 6 * 864e5).toISOString(), hasStudent: false },
+    { id: 'sch-cla-3', schoolId: 'sch-1', departmentId: 'sch-dept-2', majorId: 'sch-maj-2', gradeId: 'sch-grd-1',
+        advisorTeacherId: 'sch-tch-2', code: 'SE2023-01', name: '软件工程2301班', enabled: true,
+        createdAt: new Date(schoolNow - 300 * 864e5).toISOString(), updatedAt: null, hasStudent: false },
+    { id: 'sch-cla-4', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-3', gradeId: 'sch-grd-1',
+        advisorTeacherId: 'sch-tch-3', code: 'AI2023-01', name: '人工智能2301班', enabled: false,
+        createdAt: new Date(schoolNow - 295 * 864e5).toISOString(), updatedAt: null, hasStudent: false },
+    { id: 'sch-cla-5', schoolId: 'sch-2', departmentId: 'sch-dept-4', majorId: 'sch-maj-4', gradeId: 'sch-grd-3',
+        advisorTeacherId: 'sch-tch-4', code: 'LOG2024-01', name: '物流2401班', enabled: true,
+        createdAt: new Date(schoolNow - 50 * 864e5).toISOString(), updatedAt: null, hasStudent: false }
+];
+const classDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, majorId: x.majorId,
+    gradeId: x.gradeId, advisorTeacherId: x.advisorTeacherId, code: x.code, name: x.name, enabled: x.enabled,
+    createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -2326,6 +2352,7 @@ menus.push(
     menu('m-school-academic', null, 'school.academic', '教务基础', 'school/academic', null, 'iconfont icon-neirongxiezuo', 30, 'school'),
     menu('m-school-academic-major', 'm-school-academic', 'school.academic.major', '专业', 'school/academic/major', 'school/academic/Major', 'iconfont icon-neirongxiezuo', 10, 'school'),
     menu('m-school-academic-grade', 'm-school-academic', 'school.academic.grade', '年级', 'school/academic/grade', 'school/academic/Grade', 'iconfont icon-paixu', 20, 'school'),
+    menu('m-school-academic-class', 'm-school-academic', 'school.academic.class', '行政班', 'school/academic/class', 'school/academic/Class', 'iconfont icon-zu', 30, 'school'),
     menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school'),
     menu('m-school-academic-course', 'm-school-academic', 'school.academic.course', '课程', 'school/academic/course', 'school/academic/Course', 'iconfont icon-neirongxiezuo', 50, 'school'),
     menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school'),
@@ -6914,6 +6941,62 @@ const server = http.createServer(async (req, res) => {
         const row = schoolTeachers.find((x) => x.id === path.split('/').pop());
         if (row && row.inUse) return failBiz(res, '教师已有班级、教学、审批或账号绑定记录，不能删除，可改为停用。');
         if (row) schoolTeachers.splice(schoolTeachers.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 行政班（SchoolAcademicAdminController.classes 段）：四级外键校验顺序与文案逐字照 SchoolAcademicAdminService。
+    if (path === '/admin/school/academic/classes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolClasses.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (query.majorId && x.majorId !== query.majorId) return false;
+            if (query.gradeId && x.gradeId !== query.gradeId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en'));
+        return send(res, 200, page(rows.map(classDtoOf), query));
+    }
+    if (path === '/admin/school/academic/classes/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.code === null || body.code === undefined || body.code === '') return fail(res, 400, 'The Code field is required.');
+        if (String(body.code).length > 40) return fail(res, 400, 'The field Code must be a string with a maximum length of 40.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (!schoolDepartments.find((x) => x.id === body.departmentId && x.schoolId === body.schoolId))
+            return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        // 专业不只是同校，还必须挂在所选院系下
+        if (!schoolMajors.find((x) => x.id === body.majorId && x.schoolId === body.schoolId && x.departmentId === body.departmentId))
+            return failBiz(res, '专业不存在或不属于当前院系。');
+        if (!schoolGrades.find((x) => x.id === body.gradeId && x.schoolId === body.schoolId))
+            return failBiz(res, '年级不存在或不属于当前学校。');
+        if (body.advisorTeacherId && !schoolTeachers.find((x) => x.id === body.advisorTeacherId && x.schoolId === body.schoolId))
+            return failBiz(res, '班主任/辅导员教师不存在或不属于当前学校。');
+        const code = String(body.code).trim().toUpperCase();
+        if (!code) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        const existing = schoolClasses.find((x) => x.id === id);
+        if (body.id && !existing) return failBiz(res, '行政班不存在。');
+        if (schoolClasses.some((x) => x.id !== id && x.schoolId === body.schoolId && x.code === code))
+            return failBiz(res, '当前学校下行政班编码已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '行政班名称不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, departmentId: body.departmentId, majorId: body.majorId,
+            gradeId: body.gradeId, advisorTeacherId: body.advisorTeacherId || null, code, name, enabled: !!body.enabled };
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolClasses.push({ id, ...fields, createdAt: now, updatedAt: null, hasStudent: false });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/academic\/classes\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolClasses.find((x) => x.id === path.split('/').pop());
+        if (row && row.hasStudent) return failBiz(res, '行政班已有学生，不能删除，可改为停用。');
+        if (row) schoolClasses.splice(schoolClasses.indexOf(row), 1);
         return send(res, 200, null);
     }
 

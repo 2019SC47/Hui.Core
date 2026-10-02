@@ -7,7 +7,11 @@ public sealed class InternalPlatformMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.Request.Path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase))
+        var internalOnly =
+            context.Request.Path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/api/v1/system/orgs/mine", StringComparison.OrdinalIgnoreCase) ||
+            context.Request.Path.StartsWithSegments("/api/v1/system/orgs/switch", StringComparison.OrdinalIgnoreCase);
+        if (internalOnly)
         {
             if (context.User.Identity?.IsAuthenticated != true ||
                 !string.Equals(context.User.FindFirst("Platform")?.Value, "internal", StringComparison.OrdinalIgnoreCase))

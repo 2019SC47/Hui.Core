@@ -30,6 +30,8 @@ public partial class ForumView : UserControl
     private readonly ObservableCollection<ForumTopicRow> _topics = [];
     private readonly ObservableCollection<ForumReplyRow> _replies = [];
     private Guid? _boardId;
+    private string _boardName = string.Empty;
+    private string? _keyword;
     private int _pageIndex;
     private bool _hasMore;
     private ForumTopicDetailDto? _current;
@@ -70,7 +72,7 @@ public partial class ForumView : UserControl
     {
         try
         {
-            var page = await _forum.GetTopicsAsync(_boardId, null, _pageIndex, PageSize);
+            var page = await _forum.GetTopicsAsync(_boardId, _keyword, _pageIndex, PageSize);
             foreach (var topic in page.Items)
             {
                 _topics.Add(new ForumTopicRow
@@ -155,6 +157,7 @@ public partial class ForumView : UserControl
     {
         if (e.NewValue is not ForumBoardTreeDto board) return;
         _boardId = board.Id;
+        _boardName = board.Name;
         await ReloadTopicsAsync();
     }
 
@@ -162,6 +165,24 @@ public partial class ForumView : UserControl
     {
         ClearTreeSelection();
         _boardId = null;
+        _boardName = string.Empty;
+        _keyword = null;
+        SearchBox.Clear();
+        await ReloadTopicsAsync();
+    }
+
+    private void SearchBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter) ApplySearch();
+    }
+
+    private void Search_Click(object sender, RoutedEventArgs e) => ApplySearch();
+
+    private async void ApplySearch()
+    {
+        var keyword = SearchBox.Text.Trim();
+        if (keyword.Length == 0) _keyword = null;
+        else _keyword = keyword;
         await ReloadTopicsAsync();
     }
 
@@ -247,6 +268,54 @@ public partial class ForumView : UserControl
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             MessageBox.Show(error.Message, "回复失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void NewTopic_Click(object sender, RoutedEventArgs e)
+    {
+        if (_boardId is null)
+        {
+            MessageBox.Show("请先选择要发布到的版块。", "Hui", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var draft = TopicEditWindow.Create(_boardName);
+        if (draft is null) return;
+        try
+        {
+            var topicId = await _forum.SaveTopicAsync(new SaveForumTopicInput
+            {
+                BoardId = _boardId.Value,
+                Title = draft.Value.Title,
+                Content = draft.Value.Content
+            });
+            await ReloadTopicsAsync();
+            await LoadDetailAsync(topicId);
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "发表失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void DeleteTopic_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        // 能否删除由服务端裁决，客户端不预先判断是否本人所有
+        var confirm = MessageBox.Show($"删除主题「{_current.Title}」？删除后不可恢复。", "Hui",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+        try
+        {
+            await _forum.DeleteTopicAsync(_current.Id);
+            _current = null;
+            _replies.Clear();
+            DetailPanel.Visibility = Visibility.Collapsed;
+            Placeholder.Visibility = Visibility.Visible;
+            await ReloadTopicsAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "删除失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

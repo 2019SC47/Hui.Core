@@ -192,3 +192,47 @@ public sealed class ToggleForumResultDto
     public bool Active { get; set; }
     public int Count { get; set; }
 }
+
+public sealed class SaveForumTopicInput
+{
+    public Guid? Id { get; set; }
+    public Guid BoardId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Content { get; set; } = string.Empty;
+}
+
+public sealed class SpacePostDto
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public int Visibility { get; set; }
+    public int CommentCount { get; set; }
+    public int LikeCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public List<string> Images { get; set; } = [];
+}
+
+public sealed class SaveSpacePostInput
+{
+    public Guid? Id { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public int Visibility { get; set; }
+    public List<string> Images { get; set; } = [];
+}
+
+public sealed class UserBriefDto
+{
+    public Guid Id { get; set; }
+    public string? Account { get; set; }
+    public string? Nickname { get; set; }
+    public string? Avatar { get; set; }
+}
+
+/// <summary>点赞/收藏类 toggle 的统一返回：先看 Active，再看 Count。</summary>
+public sealed class ToggleResultDto
+{
+    public bool Active { get; set; }
+    public int Count { get; set; }
+}

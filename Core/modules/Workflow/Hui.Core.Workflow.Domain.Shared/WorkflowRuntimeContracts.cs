@@ -82,6 +82,7 @@ public sealed class WorkflowInstanceView
     public string Status { get; set; } = string.Empty;
     public string BizType { get; set; } = string.Empty;
     public string BizId { get; set; } = string.Empty;
+    public Guid StarterId { get; set; }
     public string? StarterName { get; set; }
     public DateTime StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }

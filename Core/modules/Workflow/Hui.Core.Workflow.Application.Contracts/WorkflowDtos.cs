@@ -65,6 +65,11 @@ public sealed class HandleWorkflowTaskInput
     public string? Comment { get; set; }
 }
 
+public sealed class CancelWorkflowInput
+{
+    public string? Comment { get; set; }
+}
+
 public interface IWorkflowService
 {
     Task<Guid> StartAsync(StartWorkflowInput input, Guid userId);

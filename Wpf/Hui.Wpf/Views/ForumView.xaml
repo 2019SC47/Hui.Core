@@ -30,10 +30,18 @@
         <!-- 二级区：主题列表 -->
         <Grid Grid.Column="1" Margin="0,0,16,0">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ListBox Grid.Row="0" x:Name="TopicList" Background="Transparent" BorderThickness="0"
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBox x:Name="SearchBox" Width="192" Height="30" VerticalContentAlignment="Center"
+                         KeyDown="SearchBox_KeyDown" />
+                <Button Content="搜索" Width="52" Height="30" Margin="8,0,0,0" Click="Search_Click" />
+                <Button x:Name="NewTopicButton" Content="发帖" Width="60" Height="30" Margin="8,0,0,0"
+                        Style="{StaticResource PrimaryButtonStyle}" Click="NewTopic_Click" />
+            </StackPanel>
+            <ListBox Grid.Row="1" x:Name="TopicList" Background="Transparent" BorderThickness="0"
                      HorizontalContentAlignment="Stretch" SelectionChanged="TopicList_SelectionChanged"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
@@ -47,7 +55,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,8,0,0">
+            <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,8,0,0">
                 <Button x:Name="LoadMoreButton" Content="加载更多" Width="96" Height="28" Click="LoadMore_Click" />
                 <TextBlock x:Name="EmptyHint" Text="暂无主题" Foreground="{DynamicResource MutedTextBrush}"
                            HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
@@ -71,6 +79,8 @@
                                 Margin="8,0,0,0" Click="Favorite_Click">
                             <TextBlock x:Name="FavoriteText" FontSize="13" />
                         </Button>
+                        <Button x:Name="DeleteTopicButton" Style="{StaticResource SecondaryButtonStyle}" Height="30"
+                                Padding="12,0" Margin="8,0,0,0" Content="删除" Click="DeleteTopic_Click" />
                     </StackPanel>
 
                     <Border Margin="0,12,0,0" Background="{DynamicResource SurfaceBrush}"

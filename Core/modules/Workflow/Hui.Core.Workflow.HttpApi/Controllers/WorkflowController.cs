@@ -2,6 +2,7 @@ using Hui.Core.HttpApi;
 using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Hui.Core.Workflow.Controllers;
 
@@ -52,8 +53,10 @@ public class WorkflowController(WorkflowService service, IWorkflowRuntime runtim
     }
 
     [HttpPost("instances/{id:guid}/cancel")]
-    public Task<ApiResponse<object?>> CancelAsync(Guid id) =>
-        SuccessAsync(service.CancelAsync(id, GetUserId()));
+    public Task<ApiResponse<object?>> CancelAsync(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CancelWorkflowInput? input = null) =>
+        SuccessAsync(service.CancelAsync(id, GetUserId(), input?.Comment));
 
     private Guid GetUserId()
     {

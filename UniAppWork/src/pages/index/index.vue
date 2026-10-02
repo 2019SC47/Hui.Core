@@ -53,7 +53,7 @@
           <text class="hui-tile__label">{{ entry.label }}</text>
         </view>
       </view>
-      <text class="bench__hint">OA 申请、扫码与现场业务从 UW2 起逐步接入</text>
+      <text class="bench__hint">扫码与现场业务从 UW5 起逐步接入</text>
     </view>
   </view>
 </template>
@@ -90,10 +90,10 @@ const HEALTH_TEXT: Record<HealthState, string> = {
   down: '不可达',
 };
 
-/** 待办已接 UW1；其余入口保留占位，业务就绪一批点亮一批。 */
+/** 待办与 OA 申请已接通；其余入口保留占位，业务就绪一批点亮一批。 */
 const ENTRIES = [
   { label: '待办', icon: 'doc', ready: true, url: '/pages/workflow/tasks' },
-  { label: '已办', icon: 'edit', ready: true, url: '/pages/workflow/tasks?tab=completed' },
+  { label: '我的申请', icon: 'edit', ready: true, url: '/pages/oa/index' },
   { label: '扫码', icon: 'scan', ready: false, url: '' },
   { label: '通知', icon: 'bell', ready: false, url: '' },
 ];

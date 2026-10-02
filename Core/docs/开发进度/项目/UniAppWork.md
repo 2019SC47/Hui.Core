@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-UW0 工程隔离与 UW1 第一批（Workflow 审批移动端）已完成。待办 / 已办 / 我发起三签列表、实例详情与时间线、审批同意 / 驳回、发起人撤销均已接 Core 真实接口联调通过。剩余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由）已发 `agents交流/20261003/` 定向请求 CoreAgent。
+UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批（请假 / 出差 / 加班申请全链路）已完成。OA 申请经真实 Core 联调：建草稿、列表、详情、提交送审（服务端报出本地库缺 `oa.leave` Workflow Route 的真实业务错误）均打通。待办 / 已办 / 我发起、实例详情与时间线、审批同意 / 驳回、发起人撤销已接 Core 真实接口联调通过。剩余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由、DateTime 序列化时区偏差）已发 `agents交流/20261003/` 定向请求 CoreAgent。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -26,8 +26,22 @@ UW0 工程隔离与 UW1 第一批（Workflow 审批移动端）已完成。待�
 ## 待办
 
 - [ ] UW1 第二批：组织上下文展示与切换（等 Core 用户侧 orgs 接口，见定向请求）、生产通知落点。
-- [ ] UW2：OA 申请发起与办理（leaves / trips / overtimes / expenses 的 save / submit / cancel 均已有 Core 契约）。
+- [ ] UW2 第二批：报销（明细 + 附件）、用印 / 证照 / 资产 / 车辆等申请类型按移动适用性接入。
+- [ ] 端到端审批往返：等 Core 种子补 `oa.leave` 等 Workflow Route 与 T01 生产身份后复验（AT07）。
 - [ ] 与互联网 UniApp 分别的 AppID / 真机发布证据（UW6 / AT12）。
+
+## UW2 第一批：OA 申请移动端（2026-10-03）
+
+- [x] `api/oa.ts`：对齐 Core `OaRequestController` 的请假 / 出差 / 加班三类契约——list / detail / save / submit / cancel；状态常量（0 草稿 / 1 审批中 / 2 已通过 / 3 已驳回 / 4 已撤销）、假期类型与结算方式枚举对齐 `OaConstants`；加班提交带幂等 `commandId` + `expectedRevision`。
+- [x] 申请中心 `pages/oa/index`：请假 / 出差 / 加班三签，独立分页状态，条目卡按类型显示关键字段与状态胶囊；FAB 唤起 ActionSheet 新建对应表单。
+- [x] 申请详情 `pages/oa/detail`：按类型渲染字段行；动作按状态收敛——草稿给编辑 + 提交送审（二次确认），审批中给撤销；`workflowInstanceId` 存在时给「查看审批进度」直达流程实例页。
+- [x] 表单三页（`leave-form` / `trip-form` / `overtime-form`）：日期 + 时间双选择器组、字段级校验（时间先后、时长 > 0、事由必填、字数上限）；加班时长按起止时间自动推导（不与服务端范围校验冲突），编辑态回填并携带最新 `revision`。
+- [x] 工作台「我的申请」入口点亮，替换原「已办」占位。
+
+### 验证
+
+- `npm run type-check` 页面代码 0 错误；`build:h5` / `build:mp-weixin` 均 DONE，小程序产物新增 `pages/oa` 目录。
+- 真实 Core 联调：经代理建请假草稿成功 → 列表正确显示「事假 · 8 小时 / 草稿 / 申请单号」→ 详情页字段与草稿态动作（编辑 + 提交送审）齐全 → 提交送审真实打到服务端，返回业务错误「业务类型 oa.leave 没有匹配的 Workflow Route。」并经 toast 正确透出（本地库缺 OA 流程路由种子，属 AT07 数据准备）。
 
 ## UW1 第一批：Workflow 审批移动端（2026-10-03）
 

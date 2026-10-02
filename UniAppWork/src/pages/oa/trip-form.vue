@@ -1,0 +1,281 @@
+<template>
+  <view class="form">
+    <view class="panel">
+      <view class="field">
+        <text class="field__label">目的地</text>
+        <input
+          v-model="destination"
+          class="field__input"
+          placeholder="如：上海客户现场"
+          :maxlength="200"
+        />
+      </view>
+
+      <view class="field">
+        <text class="field__label">开始</text>
+        <view class="pickers">
+          <picker mode="date" :value="startDate" @change="onStartDate">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value">{{ startDate || '选择日期' }}</text>
+            </view>
+          </picker>
+          <picker mode="time" :value="startTime" @change="onStartTime">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value">{{ startTime || '时间' }}</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="field__label">结束</text>
+        <view class="pickers">
+          <picker mode="date" :value="endDate" @change="onEndDate">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value">{{ endDate || '选择日期' }}</text>
+            </view>
+          </picker>
+          <picker mode="time" :value="endTime" @change="onEndTime">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value">{{ endTime || '时间' }}</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="field__label">预计费用（元，选填）</text>
+        <input
+          v-model="estimatedAmount"
+          class="field__input"
+          type="digit"
+          placeholder="0"
+          :maxlength="14"
+        />
+      </view>
+
+      <view class="field">
+        <text class="field__label">出差事由</text>
+        <textarea
+          v-model="reason"
+          class="field__textarea"
+          placeholder="请填写出差事由"
+          :maxlength="1000"
+        />
+        <text class="field__count">{{ reason.length }}/1000</text>
+      </view>
+    </view>
+
+    <button class="save" hover-class="hui-press-dark" :disabled="saving" @tap="save">
+      {{ saving ? '保存中' : savingText }}
+    </button>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { onLoad } from '@dcloudio/uni-app';
+import { getOaTrip, saveOaTrip } from '@/api/oa';
+import { navigateBack } from '@/utils/navigate';
+import { showToast, toastError } from '@/utils/ui';
+
+const editId = ref('');
+
+const destination = ref('');
+const startDate = ref('');
+const startTime = ref('09:00');
+const endDate = ref('');
+const endTime = ref('18:00');
+const estimatedAmount = ref('');
+const reason = ref('');
+const saving = ref(false);
+
+const savingText = computed(() => (editId.value ? '保存修改' : '保存草稿'));
+
+function onStartDate(event: { detail: { value: string } }): void {
+  startDate.value = event.detail.value;
+}
+
+function onStartTime(event: { detail: { value: string } }): void {
+  startTime.value = event.detail.value;
+}
+
+function onEndDate(event: { detail: { value: string } }): void {
+  endDate.value = event.detail.value;
+}
+
+function onEndTime(event: { detail: { value: string } }): void {
+  endTime.value = event.detail.value;
+}
+
+function composeDateTime(date: string, time: string): string {
+  return `${date}T${time}:00`;
+}
+
+async function save(): Promise<void> {
+  if (saving.value) {
+    return;
+  }
+  if (!destination.value.trim()) {
+    showToast('请填写目的地');
+    return;
+  }
+  if (!startDate.value || !endDate.value) {
+    showToast('请选择出差时段');
+    return;
+  }
+  const start = composeDateTime(startDate.value, startTime.value);
+  const end = composeDateTime(endDate.value, endTime.value);
+  if (end <= start) {
+    showToast('结束时间必须晚于开始时间');
+    return;
+  }
+  if (!reason.value.trim()) {
+    showToast('请填写出差事由');
+    return;
+  }
+  const amount = Number(estimatedAmount.value || '0');
+  if (!Number.isFinite(amount) || amount < 0) {
+    showToast('预计费用不能为负数');
+    return;
+  }
+
+  saving.value = true;
+  try {
+    await saveOaTrip({
+      id: editId.value || undefined,
+      destination: destination.value.trim(),
+      startAt: start,
+      endAt: end,
+      reason: reason.value.trim(),
+      estimatedAmount: amount,
+    });
+    showToast(editId.value ? '已保存' : '草稿已保存', 'success');
+    navigateBack();
+  } catch (error) {
+    toastError(error, '保存失败');
+  } finally {
+    saving.value = false;
+  }
+}
+
+onLoad(async (options) => {
+  editId.value = String(options?.id ?? '');
+  if (!editId.value) {
+    return;
+  }
+  try {
+    const row = await getOaTrip(editId.value);
+    destination.value = row.destination;
+    startDate.value = row.startAt.slice(0, 10);
+    startTime.value = row.startAt.slice(11, 16);
+    endDate.value = row.endAt.slice(0, 10);
+    endTime.value = row.endAt.slice(11, 16);
+    estimatedAmount.value = String(row.estimatedAmount);
+    reason.value = row.reason;
+  } catch (error) {
+    toastError(error, '加载申请失败');
+    navigateBack();
+  }
+});
+</script>
+
+<style lang="scss" scoped>
+.form {
+  min-height: 100vh;
+  padding: $hui-spacing-sm $hui-gap-page-x calc($hui-spacing-xl + env(safe-area-inset-bottom));
+  background: $hui-bg-color-page;
+}
+
+.panel {
+  padding: $hui-spacing-base;
+  background: $hui-bg-color;
+  border-radius: $hui-radius-lg;
+}
+
+.field {
+  margin-bottom: $hui-spacing-base;
+
+  &__label {
+    display: block;
+    margin-bottom: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    line-height: 40rpx;
+    color: $hui-text-color-secondary;
+  }
+
+  &__picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    background: $hui-fill;
+    border-radius: $hui-radius-btn;
+  }
+
+  &__picker-value {
+    font-size: $hui-font-size-md;
+    color: $hui-text-color;
+  }
+
+  &__input {
+    height: $hui-tap-height;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-md;
+    background: $hui-fill;
+    border-radius: $hui-radius-btn;
+    color: $hui-text-color;
+  }
+
+  &__textarea {
+    width: 100%;
+    height: 200rpx;
+    padding: $hui-spacing-sm $hui-spacing-base;
+    box-sizing: border-box;
+    font-size: $hui-font-size-md;
+    line-height: 44rpx;
+    background: $hui-fill;
+    border-radius: $hui-radius-btn;
+    color: $hui-text-color;
+  }
+
+  &__count {
+    display: block;
+    margin-top: 4rpx;
+    font-size: $hui-font-size-xs;
+    text-align: right;
+    color: $hui-text-color-secondary;
+  }
+}
+
+.pickers {
+  display: flex;
+  gap: $hui-spacing-sm;
+
+  picker {
+    flex: 1;
+  }
+}
+
+.save {
+  margin-top: $hui-spacing-lg;
+  height: 96rpx;
+  line-height: 96rpx;
+  font-size: $hui-font-size-md;
+  font-weight: $hui-font-weight-semibold;
+  letter-spacing: 4rpx;
+  color: $hui-text-color-inverse;
+  background-color: $hui-color-primary;
+  border-radius: $hui-radius-btn;
+
+  &::after {
+    border: none;
+  }
+
+  &[disabled] {
+    color: $hui-text-color-inverse;
+    background-color: $hui-color-primary-dark;
+  }
+}
+</style>

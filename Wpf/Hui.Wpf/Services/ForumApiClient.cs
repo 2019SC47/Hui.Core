@@ -50,4 +50,16 @@ public sealed class ForumApiClient(HttpClient http)
         using var response = await http.PostAsync($"api/v1/forum/topics/{topicId}/favorite", null, cancellationToken);
         return await ApiEnvelopeReader.ReadAsync<ToggleForumResultDto>(response, cancellationToken);
     }
+
+    public async Task<Guid> SaveTopicAsync(SaveForumTopicInput input, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/forum/topics/save", input, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
+    public async Task DeleteTopicAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/forum/topics/{id}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
 }

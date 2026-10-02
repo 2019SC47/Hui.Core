@@ -95,4 +95,26 @@
 - 四处接线：App.xaml.cs 注册 `ForumApiClient` 并挂 `AuthMessageHandler`（like/favorite/reply 需登录，公开读接口带 token 无害）；MainWindow.xaml 导航轨新增「论坛」（E8F2）；MainWindow.xaml.cs 补 DI 字段 / 构造参数 / GetOrCreatePage 分支 / UpdateNavSelection 数组。
 - 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告全为既有文件（AuthApiClient、ChatRealtimeService），本次新增未引入新警告。
 
-未完成：本次只到构建通过，未联调（Core 未起 http://localhost:5000 实测）；发帖/编辑/删主题与关键词搜索未做（DTO 与接口已预留，为主题列表暂不接搜索框）；Space、Video/Podcast、播放队列续播、收藏历史仍属 N3 剩余部分。
+未完成：本次只到构建通过，未联调（Core 未起 http://localhost:5000 实测）；Space、Video/Podcast、播放队列续播、收藏历史仍属 N3 剩余部分。
+
+## 2026-10-03 N3 第二批：论坛补齐全链路
+
+- `ForumApiClient` 增加 `SaveTopicAsync`（`POST /api/v1/forum/topics/save`）与 `DeleteTopicAsync`，`Models` 增加 `SaveForumTopicInput`；删除走 `ApiEnvelopeReader.ReadVoidAsync`，不要求返回体带 data。
+- 主题列表加关键词搜索：回车或按钮触发，空词清空过滤，交互与 ContentView 的搜索保持一致。
+- 新增 `Views/TopicEditWindow`：显示目标版块 + 标题 + 多行正文，空标题/空正文拦截，返回 `(Title, Content)` 元组，取消返回 null。
+- `ForumView` 补「发帖」与「删除」：发帖要求先选版块，成功后刷新列表并直接打开新主题详情；删除弹二次确认，成功后清空回复与详情并回到占位态。能否删除由服务端裁决，客户端不预先判断是否本人所有。
+- 顺带修掉一处既有缺陷：`Services/BlogApiClient.cs` 的 `GetCommentsAsync` 只对 `{postId}` 做了 Replace，`{pageIndex}` 与 `{pageSize}` 以字面量发出，评论分页实际失效；改回插值字符串。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部来自 AuthApiClient / ChatRealtimeService，本次新增未引入新警告。
+
+未完成：编辑已有主题（接口同为 topics/save，传 id 即可，客户端暂未做入口）；Video/Podcast、播放队列续播、收藏历史。
+
+## 2026-10-03 N3 第三批：Space 动态
+
+- 新增 `Services/SpaceApiClient.cs`，对齐用户端 `/api/v1/space`：posts 分页、posts/save、posts/{id} 删除、posts/{id}/like。可见范围 0=公开 1=仅自己 2=好友可见，可见性过滤仍由服务端裁决。
+- 新增 `Services/UserApiClient.cs`：`GET /v1/users/batch?ids=...` 批量取用户简要资料。`SpacePostDto` 不含作者名，沿用 Electron DynamicView 的做法按页收集缺失 userId 一次性补齐，并做跨页缓存。
+- 新增 `Views/SpaceView`：顶部发表区（多行正文 + 可见范围下拉），下方动态流用 `ItemsControl`（行内按钮与选中态不冲突）。列表行显示作者、可见范围、时间、正文与点赞/删除；点赞直接回写 Count 并按服务端结果刷新，删除走二次确认后从集合移除。
+- 用户名取不到时不阻断动态本身：降级显示 userId 短码并记 Trace 警告。
+- 四处接线：App.xaml.cs 注册 SpaceApiClient / UserApiClient（均挂 AuthMessageHandler）；MainWindow.xaml 导航轨新增「动态」（E909）；MainWindow.xaml.cs 补 DI 字段、构造参数、GetOrCreatePage 分支、UpdateNavSelection 数组。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient、ChatRealtimeService），本次新增未引入新警告。
+
+未完成：动态的图片与评论（接口未在本批接入）；编辑已有主题；Video/Podcast、播放队列续播、收藏历史。

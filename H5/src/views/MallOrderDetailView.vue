@@ -158,9 +158,12 @@ function itemSpec(item: MallOrderDetailDto['items'][number]): string {
   return parts.length ? parts.join(' / ') : '默认规格';
 }
 
-// ===== 余额支付：先查账户余额与应付，不足给明确提示 =====
+// ===== 支付：余额扣账户钱，模拟支付只记流水，两者的状态校验都以服务端返回为准 =====
+type PayMethod = 'balance' | 'simulated';
+
 const payOpen = ref(false);
 const payLoading = ref(false);
+const payMethod = ref<PayMethod>('balance');
 const balance = ref(0);
 
 async function openPay() {
@@ -169,6 +172,7 @@ async function openPay() {
   }
   payOpen.value = true;
   payLoading.value = true;
+  payMethod.value = 'balance';
   try {
     const account = await memberApi.getAccount();
     balance.value = account.balance;
@@ -179,14 +183,21 @@ async function openPay() {
 
 const insufficient = computed(() => balance.value < (order.value?.payableAmount ?? 0));
 const shortfall = computed(() => Math.max(0, (order.value?.payableAmount ?? 0) - balance.value));
+const payDisabled = computed(
+  () => payLoading.value || finalWindowDisabled.value || (payMethod.value === 'balance' && insufficient.value),
+);
 
 async function confirmPay() {
-  if (!order.value || acting.value) {
+  if (!order.value || acting.value || payDisabled.value) {
     return;
   }
   acting.value = true;
   try {
-    await mallApi.payWithBalance(order.value.id);
+    if (payMethod.value === 'balance') {
+      await mallApi.payWithBalance(order.value.id);
+    } else {
+      await mallApi.paySimulated(order.value.id);
+    }
     payOpen.value = false;
     showToast('支付成功');
     await load();
@@ -464,7 +475,7 @@ function goMall() {
         :disabled="finalWindowDisabled"
         @click="openPay"
       >
-        {{ waitFinal ? (finalWaitingStart ? '尾款未开放' : '支付尾款') : '余额支付' }}
+        {{ waitFinal ? (finalWaitingStart ? '尾款未开放' : '支付尾款') : '去支付' }}
       </van-button>
       <van-button v-if="completable" class="od-bar-btn od-bar-btn--primary" round type="primary" @click="completeOrder">
         确认收货
@@ -472,15 +483,38 @@ function goMall() {
       <van-button v-if="order.orderStatus === 4" class="od-bar-btn" round @click="goMall">继续逛逛</van-button>
     </div>
 
-    <!-- 余额支付确认 -->
+    <!-- 支付方式二选一：余额走账户扣款，模拟只记流水，都交给服务端做状态校验 -->
     <van-popup v-model:show="payOpen" position="bottom" round safe-area-inset-bottom>
       <div v-if="order" class="od-pay">
-        <div class="od-pay-head">余额支付</div>
-        <div class="od-pay-row"><span>当前余额</span><span class="num">¥{{ formatMoney(balance) }}</span></div>
+        <div class="od-pay-head">{{ waitFinal ? '支付尾款' : '订单支付' }}</div>
         <div class="od-pay-row"><span>{{ waitFinal ? '应付尾款' : '应付金额' }}</span><MallPrice :value="order.payableAmount" /></div>
-        <p v-if="payLoading" class="od-pay-hint">正在读取余额…</p>
-        <p v-else-if="insufficient" class="od-pay-warn">
-          余额不足，还差 ¥{{ formatMoney(shortfall) }}，可联系管理员增加余额后再支付。
+        <div class="od-pay-methods">
+          <button
+            type="button"
+            class="od-pay-method"
+            :class="{ 'od-pay-method--on': payMethod === 'balance' }"
+            @click="payMethod = 'balance'"
+          >
+            <span class="od-pay-method__name">余额支付</span>
+            <span class="od-pay-method__desc">
+              {{ payLoading ? '正在读取余额…' : `当前余额 ¥${formatMoney(balance)}` }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="od-pay-method"
+            :class="{ 'od-pay-method--on': payMethod === 'simulated' }"
+            @click="payMethod = 'simulated'"
+          >
+            <span class="od-pay-method__name">模拟支付</span>
+            <span class="od-pay-method__desc">不经过真实支付渠道</span>
+          </button>
+        </div>
+        <p v-if="payMethod === 'balance' && insufficient" class="od-pay-warn">
+          余额不足，还差 ¥{{ formatMoney(shortfall) }}，可改用模拟支付，或联系管理员增加余额后再支付。
+        </p>
+        <p v-else-if="payMethod === 'simulated'" class="od-pay-hint">
+          只把订单标记为已支付并留下一笔支付记录，不扣余额也不发起真实扣款。
         </p>
         <van-button
           class="od-pay-btn"
@@ -488,7 +522,7 @@ function goMall() {
           round
           type="primary"
           :loading="acting"
-          :disabled="payLoading || insufficient || finalWindowDisabled"
+          :disabled="payDisabled"
           @click="confirmPay"
         >
           确认支付
@@ -858,6 +892,41 @@ function goMall() {
 
 .od-pay-hint {
   margin: var(--h5-gap-xs) 0 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+}
+
+.od-pay-methods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-md);
+}
+
+.od-pay-method {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--h5-gap-md);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-card);
+  font: inherit;
+  text-align: left;
+}
+
+.od-pay-method--on {
+  border-color: var(--h5-primary);
+  background: var(--h5-primary-soft);
+}
+
+.od-pay-method__name {
+  color: var(--h5-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.od-pay-method__desc {
   color: var(--h5-text-tertiary);
   font-size: 12px;
 }

@@ -104,14 +104,23 @@ const birthdayValue = computed(() => formatDateOnly(profile.value?.birthday));
 const genderIndex = computed(() => genderValues.indexOf(profile.value?.gender));
 const genderText = computed(() => (profile.value?.gender ? USER_GENDER_TEXT[profile.value.gender] ?? '未填写' : '未填写'));
 
-const today = computed(() => formatDateOnly(new Date().toISOString()));
+const today = computed(() => formatDateOnly(new Date()));
 
-function formatDateOnly(value?: string): string {
+function formatDateOnly(value?: string | Date): string {
   if (!value) {
     return '';
   }
 
-  const date = new Date(value);
+  // 生日是日历日，Core 可能下发 yyyy-MM-dd，也可能带 T00:00:00[Z] 或 +08:00；取日期前缀才不会因时区退一天。
+  if (typeof value === 'string') {
+    const dateOnly = value.match(/^\d{4}-\d{2}-\d{2}/);
+
+    if (dateOnly) {
+      return dateOnly[0];
+    }
+  }
+
+  const date = typeof value === 'string' ? new Date(value) : value;
 
   if (Number.isNaN(date.getTime())) {
     return '';

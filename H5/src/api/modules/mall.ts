@@ -137,7 +137,7 @@ export async function getOrder(id: string): Promise<MallOrderDetailDto> {
   return await http.get<MallOrderDetailDto, MallOrderDetailDto>(`/v1/mall/orders/${id}`);
 }
 
-/** cancel / complete / pay-balance 成功全部 204 */
+/** cancel / complete / pay-balance / pay-simulated 成功全部 204 */
 export async function cancelOrder(id: string): Promise<void> {
   await http.post<void, void>(`/v1/mall/orders/${id}/cancel`);
 }
@@ -148,6 +148,14 @@ export async function completeOrder(id: string): Promise<void> {
 
 export async function payWithBalance(id: string): Promise<void> {
   await http.post<void, void>(`/v1/mall/orders/${id}/pay-balance`);
+}
+
+/**
+ * 模拟支付：Core 的 MallService.PaySimulatedAsync 写一条 Provider="simulated" 的支付流水并把订单推到待发货，
+ * 不扣余额也不接真实渠道，是目前除余额外唯一的支付出口（Web / Electron 已提供同一选项）。
+ */
+export async function paySimulated(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/mall/orders/${id}/pay-simulated`);
 }
 
 /** status 为售后状态单值，不筛选传 undefined 即省略；结果按 createdAt 倒序 */

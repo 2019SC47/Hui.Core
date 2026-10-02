@@ -222,6 +222,7 @@ export const API_PATHS = {
     cancelOrder: (id: string) => `/api/v1/mall/orders/${id}/cancel`,
     completeOrder: (id: string) => `/api/v1/mall/orders/${id}/complete`,
     payOrder: (id: string) => `/api/v1/mall/orders/${id}/pay-balance`,
+    paySimulatedOrder: (id: string) => `/api/v1/mall/orders/${id}/pay-simulated`,
     afterSales: '/api/v1/mall/after-sales',
     afterSaleItem: (id: string) => `/api/v1/mall/after-sales/${id}`,
     orderAfterSale: (id: string) => `/api/v1/mall/orders/${id}/after-sales`,

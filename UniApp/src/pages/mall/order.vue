@@ -210,6 +210,7 @@ import {
   listAfterSales,
   ORDER_STATUS,
   ORDER_STATUS_TEXT,
+  paySimulated,
   payWithBalance,
   type MallOrderDetail,
 } from '@/api/mall';
@@ -278,7 +279,7 @@ const statusText = computed(() => (order.value ? ORDER_STATUS_TEXT[order.value.o
 const statusHint = computed(() => {
   switch (order.value?.orderStatus) {
     case ORDER_STATUS.pendingPayment:
-      return '请在倒计时结束前用余额支付，超时订单将自动关闭并释放库存';
+      return '请在倒计时结束前完成支付，超时订单将自动关闭并释放库存';
     case ORDER_STATUS.pendingFinal: {
       if (finalWaitingStart.value) {
         return `尚未到尾款支付时间${finalWindowText.value ? `（${finalWindowText.value}）` : ''}。`;
@@ -367,10 +368,10 @@ const payButtonText = computed(() => {
       return '尾款已截止';
     }
 
-    return `余额付尾款 ${formatMoney(data.payableAmount)}`;
+    return `付尾款 ${formatMoney(data.payableAmount)}`;
   }
 
-  return `余额支付 ${formatMoney(data.payableAmount)}`;
+  return `支付 ${formatMoney(data.payableAmount)}`;
 });
 
 const isPreorder = computed(() => {
@@ -466,18 +467,36 @@ async function pay(): Promise<void> {
     return;
   }
 
+  const method = await choosePayMethod();
+  if (!method) {
+    return;
+  }
+
   busy.value = true;
   try {
-    const account = await getMemberAccount();
-    const confirmed = await showConfirm(
-      `当前余额 ${formatMoney(account.balance)}，本单应付 ${formatMoney(data.payableAmount)}。确认使用余额支付？`,
-      '余额支付'
-    );
-    if (!confirmed) {
-      return;
+    if (method === 'balance') {
+      const account = await getMemberAccount();
+      const confirmed = await showConfirm(
+        `当前余额 ${formatMoney(account.balance)}，本单应付 ${formatMoney(data.payableAmount)}。确认使用余额支付？`,
+        '余额支付'
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      await payWithBalance(data.id);
+    } else {
+      const confirmed = await showConfirm(
+        `模拟支付只把订单标记为已支付并留下一笔支付记录，不扣余额也不发起真实扣款。本单金额 ${formatMoney(data.payableAmount)}。`,
+        '模拟支付'
+      );
+      if (!confirmed) {
+        return;
+      }
+
+      await paySimulated(data.id);
     }
 
-    await payWithBalance(data.id);
     showToast('支付成功', 'success');
     await loadOrder();
   } catch (error) {
@@ -487,6 +506,19 @@ async function pay(): Promise<void> {
   } finally {
     busy.value = false;
   }
+}
+
+/** 服务端只开了两个支付出口：pay-balance 扣余额，pay-simulated 记一笔 simulated 流水；没有真实渠道就不给「微信支付」这类入口。 */
+type PayMethod = 'balance' | 'simulated';
+
+function choosePayMethod(): Promise<PayMethod | null> {
+  return new Promise((resolve) => {
+    uni.showActionSheet({
+      itemList: ['余额支付', '模拟支付（不产生真实扣款）'],
+      success: (res) => resolve(res.tapIndex === 0 ? 'balance' : 'simulated'),
+      fail: () => resolve(null),
+    });
+  });
 }
 
 async function cancel(): Promise<void> {

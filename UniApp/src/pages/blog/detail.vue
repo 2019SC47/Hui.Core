@@ -219,6 +219,8 @@ const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
 const likingId = ref('');
 const reportOpen = ref(false);
+/** 收藏态下才出现的「归入收藏夹」浮层开关。 */
+const folderOpen = ref(false);
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
 const dwell = createDwellTracker();
 

@@ -7,6 +7,7 @@ import * as blogApi from '@/api/modules/blog';
 import { createReport, REPORT_TARGET_TYPE } from '@/api/modules/report';
 import * as socialApi from '@/api/modules/social';
 import AuthorLine from '@/components/AuthorLine.vue';
+import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -35,6 +36,7 @@ const submitting = ref(false);
 const liking = ref(false);
 const favoriting = ref(false);
 const shareOpen = ref(false);
+const folderPickerOpen = ref(false);
 const reportOpen = ref(false);
 /** 老项目 share_popup 的举报项；原因用固定文案，对应 Core 的 reason 自由文本（上限 500 字） */
 const reportActions = [
@@ -311,6 +313,14 @@ async function toggleFavorite() {
   } finally {
     favoriting.value = false;
   }
+}
+
+function openFolderPicker() {
+  if (!requireLogin()) {
+    return;
+  }
+  shareOpen.value = false;
+  folderPickerOpen.value = true;
 }
 
 async function copyLink() {
@@ -592,6 +602,7 @@ function openList(scope: 'mine' | 'favorites') {
         <div class="post-more">
           <button type="button" class="post-more-btn" @click="openList('mine')">我的文章</button>
           <button type="button" class="post-more-btn" @click="openList('favorites')">我的收藏</button>
+          <button type="button" class="post-more-btn" @click="openFolderPicker">归入收藏夹</button>
           <button v-if="isMine" type="button" class="post-more-btn" @click="editPost">编辑文章</button>
           <button v-if="isMine" type="button" class="post-more-btn post-more-btn--danger" @click="removePost">
             删除文章

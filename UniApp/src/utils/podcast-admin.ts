@@ -1,5 +1,5 @@
 import type { PageResult } from '@/api/types';
-import type { Podcast } from '@/api/podcast';
+import type { Podcast, PodcastEpisode } from '@/api/podcast';
 
 /**
  * Core 的 `PodcastStatuses` 有 Draft / Published / Hidden 三个常量，
@@ -23,6 +23,14 @@ export interface PodcastStatusOption {
   hint: string;
 }
 
+/** 校验失败时指明归属字段，界面才能把错误就近显示而不是整页弹 toast。 */
+export type PodcastFormField = 'title' | 'cover' | 'audioUrl' | 'status';
+
+export interface PodcastFormIssue {
+  field: PodcastFormField;
+  message: string;
+}
+
 /**
  * 状态选项文案按服务端真实副作用写：
  * 列表与详情固定过滤 `Status == Published`，草稿只有作者本人能读到。
@@ -35,6 +43,12 @@ export const PODCAST_STATUS_OPTIONS: PodcastStatusOption[] = [
 /** 未分类在服务端就是 null，不能造一个假的分类 Id 顶上。 */
 export const NO_CATEGORY_ID = '';
 
+/**
+ * 专辑与单集的 DTO 都不回 status，编辑既有数据时界面拿不到真实状态，
+ * 用这个值表示「还没确认」，避免默认成草稿把已发布内容下架。
+ */
+export const UNKNOWN_PODCAST_STATUS = -1;
+
 export function optionalText(value: string): string | undefined {
   const trimmed = value.trim();
 
@@ -42,69 +56,73 @@ export function optionalText(value: string): string | undefined {
 }
 
 /**
- * 详情页与列表页跳编辑页时可以把已确认的状态带过来（专辑列表的数据源固定是已发布）。
- * 带不过来就是未知：DTO 不回 status，未知时不能默认成草稿，否则一次编辑就把专辑下架了。
+ * 列表页跳编辑页时可以把已确认的状态带过来（「我的播客」的数据源固定只有已发布专辑）。
+ * 带不过来就是未知，保存前必须让用户自己选一次。
  */
-export function parseStatusQuery(raw?: string): number | undefined {
+export function parseStatusQuery(raw?: string): number {
   if (raw === '0') {
     return PODCAST_STATUS.draft;
   }
 
-  return raw === '1' ? PODCAST_STATUS.published : undefined;
+  return raw === '1' ? PODCAST_STATUS.published : UNKNOWN_PODCAST_STATUS;
 }
 
-/** 返回给界面的错误文案，'' 表示通过；文案口径与服务端 UserFriendlyException 对齐。 */
+function validateStatus(status: number): PodcastFormIssue | null {
+  if (status === UNKNOWN_PODCAST_STATUS) {
+    return { field: 'status', message: '请选择状态。' };
+  }
+
+  return status === PODCAST_STATUS.draft || status === PODCAST_STATUS.published
+    ? null
+    : { field: 'status', message: '播客状态无效。' };
+}
+
+/**
+ * 一次只报第一个问题，界面按字段就近显示（服务端也是逐条抛 UserFriendlyException）。
+ */
 export function validatePodcastForm(form: {
   title: string;
   cover: string;
-  status?: number;
-}): string {
+  status: number;
+}): PodcastFormIssue | null {
   const title = form.title.trim();
 
   if (!title) {
-    return '播客标题不能为空。';
+    return { field: 'title', message: '播客标题不能为空。' };
   }
 
   if (title.length > TITLE_MAX_LENGTH) {
-    return `播客标题最多 ${TITLE_MAX_LENGTH} 字。`;
+    return { field: 'title', message: `播客标题最多 ${TITLE_MAX_LENGTH} 字。` };
   }
 
   if (form.cover.trim().length > URL_MAX_LENGTH) {
-    return `封面地址最多 ${URL_MAX_LENGTH} 字。`;
+    return { field: 'cover', message: `封面地址最多 ${URL_MAX_LENGTH} 字。` };
   }
 
-  if (form.status === undefined) {
-    return '请选择专辑状态。';
-  }
-
-  return '';
+  return validateStatus(form.status);
 }
 
 export function validateEpisodeForm(form: {
   title: string;
   audioUrl: string;
-  status?: number;
-}): string {
+  status: number;
+}): PodcastFormIssue | null {
   const title = form.title.trim();
   const audioUrl = form.audioUrl.trim();
 
   if (!title || !audioUrl) {
-    return '单集标题和音频地址不能为空。';
+    return { field: 'title', message: '单集标题和音频地址不能为空。' };
   }
 
   if (title.length > TITLE_MAX_LENGTH) {
-    return `单集标题最多 ${TITLE_MAX_LENGTH} 字。`;
+    return { field: 'title', message: `单集标题最多 ${TITLE_MAX_LENGTH} 字。` };
   }
 
   if (audioUrl.length > URL_MAX_LENGTH) {
-    return `音频地址最多 ${URL_MAX_LENGTH} 字。`;
+    return { field: 'audioUrl', message: `音频地址最多 ${URL_MAX_LENGTH} 字。` };
   }
 
-  if (form.status === undefined) {
-    return '请选择单集状态。';
-  }
-
-  return '';
+  return validateStatus(form.status);
 }
 
 /** 播放器取不到时长时留 0，界面提示手填，绝不编一个值。 */
@@ -169,4 +187,20 @@ export function collectMyPodcasts(pages: Array<PageResult<Podcast>>, userId: str
   });
 
   return picked;
+}
+
+/** 服务端没有读单条单集的端点，编辑时从已取到的分页里按 Id 找回。 */
+export function pickEpisodeById(
+  pages: Array<PageResult<PodcastEpisode>>,
+  episodeId: string
+): PodcastEpisode | null {
+  for (const page of pages) {
+    const matched = page.items.find((episode) => episode.id === episodeId);
+
+    if (matched) {
+      return matched;
+    }
+  }
+
+  return null;
 }

@@ -52,16 +52,16 @@ API 地址通过 Vite 环境变量注入，只有 `VITE_` 前缀会进入客户�
 
 ```text
 src
-├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / disk / recommend / notification / storage / user / system）
-├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、content-card 推荐与互动条目的通用内容卡片、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
+├─ api/          接口定义与协议类型（auth / blog / forum / space / social / chat / disk / podcast / recommend / notification / storage / user / system）
+├─ components/   easycom 组件，state-block 三态、post-card 博客卡片、topic-card 主题卡片、topic-filter-bar 论坛排序与精华筛选条、space-post-card 动态卡片、content-card 推荐与互动条目的通用内容卡片、podcast-card 播客专辑卡、user-avatar 头像与首字占位、state-icon 图标+计数双态操作、time-split 时间分隔
 ├─ composables/  use-paged-list 页码分页与三态、use-cursor-list 游标（`nextCursor`）加载与三态、use-notification-badge 未读数与 tabBar 角标
 ├─ config/       环境变量、存储键、API 路径
-├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ discover（推荐内容）/ me（我的互动三签 / 我的回复 / 我的草稿 / 收藏夹目录 / 夹内条目）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（环境诊断）/ login / error（404 兜底）
+├─ pages/        blog（列表 / 详情 / 编辑 / 我的 / 草稿箱 / 收藏）/ forum（论坛 / 专区 / 版块 / 订阅版块 / 主题详情 / 发帖 / 我的主题 / 收藏）/ space（动态 / 详情 / 发布 / 个人主页）/ social（发现用户 / 关注粉丝 / 好友 / 分组 / 黑名单 / 好友申请）/ chat（会话 / 详情 / 建群 / 成员 / 聊天室广场 / 创建聊天室）/ disk（网盘 / 回收站 / 我的分享 / 创建分享）/ podcast（播客与订阅 / 详情播放 / 我创建的播客 / 专辑编辑 / 单集管理 / 单集编辑）/ discover（推荐内容，tabBar 首页）/ me（我的互动三签 / 我的回复 / 我的草稿 / 收藏夹目录 / 夹内条目）/ notification（通知中心）/ profile（资料首页 / 昵称 / 简介）/ mine / index（开发环境诊断，工具页）/ login / error（404 兜底）
 ├─ platform/     平台差异入口
 ├─ realtime/     SignalR 边界占位
 ├─ stores/       Pinia，auth 管会话，users 管作者资料缓存
 ├─ styles/       iconfont.scss（同步产物，内嵌 woff2 base64，勿手改）
-└─ utils/        request / token（会话存储与过期）/ auth-guard / format / storage / upload / navigate / ui / content-route（`contentType` → 详情页路径）
+└─ utils/        request / token（会话存储与过期）/ auth-guard / format / storage / upload / navigate / ui / content-route（`contentType` → 详情页路径）/ podcast-admin（播客创作校验与扫描）/ audio-duration（播放器探测音频时长）
 scripts/
 └─ sync-iconfont.mjs  从仓库根 common/iconfont 生成 src/styles/iconfont.scss
 ```
@@ -92,7 +92,7 @@ scripts/
 
 | 页面 | 路径 | 能力 |
 |---|---|---|
-| 博客列表 | `pages/blog/index` | 关键字搜索、标签筛选、触底分页、下拉刷新、发布入口（TabBar 启动页） |
+| 博客列表 | `pages/blog/index` | 关键字搜索、标签筛选、触底分页、下拉刷新、发布入口（已退出 tabBar，入口在首页与「我的」页） |
 | 文章详情 | `pages/blog/detail` | 正文分段、封面、标签、一级评论树与回复、评论点赞、文章点赞 / 收藏、作者编辑与删除 |
 | 编辑 | `pages/blog/editor` | 新增与编辑共用表单、存草稿 / 发布、标签多选、字段级校验 |
 | 我的博客 | `pages/blog/mine` | `GET /api/v1/blog/mine` 查本人文章，编辑 / 删除，顶部挂草稿箱入口 |
@@ -153,6 +153,7 @@ scripts/
 - 展示用图片一律 `isPublic=true`：`image` 组件在小程序与 H5 都无法给图片请求带 `Authorization`，私有文件对图片展示等于不可读。头像与博客封面已接入（`pages/profile/edit`、`pages/blog/editor`），保留手填地址入口。
 - 大小上限、文件为空等错误直接用服务端 `UserFriendlyException` 文案，客户端不再复制一份限制。
 - 上传只有 `isPublic`，没有业务归属参数；`bizType` 关系登记目前是管理端能力，用户端接不了。
+- `uploadPublicFile` 是公开上传的显式入口（图片、播客音频共用）：播放器与 `image` 组件同样无法给媒体请求带 `Authorization`，私有文件的 `contentUrl` 会被 Storage 的内容接口 401，站内音频只能存成公开文件。
 
 ## 收藏列表
 
@@ -166,7 +167,7 @@ scripts/
 
 | 页面 | 路径 | 能力 |
 |---|---|---|
-| 推荐内容 | `pages/discover/index` | `GET /recommend/home` 游标加载、下拉刷新、触底续拉、行内「不感兴趣」、类型与推荐原因胶囊、作者头像昵称与时间 |
+| 推荐内容 | `pages/discover/index` | tabBar 首页与冷启动落地页：`GET /recommend/home` 游标加载（游客匿名可看）、下拉刷新、触底续拉、行内「不感兴趣」（登录后可用）、类型与推荐原因胶囊、作者头像昵称与时间、「博客列表」入口 |
 
 - 返回结构是 `{items, nextCursor}` 而不是 `PageResult`：没有总条数，也没有页码，到底只看 `nextCursor` 为空。分页状态因此走 `composables/use-cursor-list`，与页码版 `use-paged-list` 分工不同，不是同一个 composable 的两种模式。
 - 游标是服务端给出的 base64 串（含 `=` 填充），请求侧不交给各端行为不一致的查询串序列化，`listHome()` 自己拼 URL 并对游标做 `encodeURIComponent`，保证服务端拿到的就是它上一次下发的原值。
@@ -282,6 +283,29 @@ scripts/
 - 到期文案：将来时间用 `timeUntil()`（分钟 / 小时 / 天三档，按四舍五入判定档位），已过期用 `formatTime()` 显示具体时间点，不能拿 `timeAgo()` 处理未来时间（会恒显示「刚刚」）。
 - 下载走 `utils/upload.downloadFile`（`uni.downloadFile`），地址优先用服务端内联的 `contentUrl`、缺失时退回 `GET /api/v1/disk/files/{id}/content`，两者都由 `resolveUrl` 补 API 前缀并带 `Authorization`，不拼公开直链。
 
+## 播客创作端（用户端）
+
+浏览侧（列表 / 详情 / 播放 / 订阅）此前已接完，这一节只补创作侧：专辑建改、单集增删改、站内音频上传。路径在 `API_PATHS.podcast`，调用与协议类型在 `src/api/podcast.ts`，纯逻辑（校验、状态、时长换算、扫描合并）在 `src/utils/podcast-admin.ts`。
+
+| 页面 | 路径 | 能力 |
+|---|---|---|
+| 我创建的播客 | `pages/podcast/mine` | 本人专辑列表、新建入口、行内「编辑 / 单集」、下拉刷新 |
+| 专辑编辑 | `pages/podcast/editor` | 标题 / 简介 / 封面（上传或手填）/ 分类 / 状态，新建与编辑同一张表单 |
+| 单集管理 | `pages/podcast/episodes` | 专辑头 + 单集分页列表、行内编辑与删除、添加单集 |
+| 单集编辑 | `pages/podcast/episode-editor` | 标题 / 简介 / 音频上传与时长 / 排序 / 状态 |
+
+- `POST /podcasts/save` 与 `POST /podcasts/{id}/episodes/save` 都是 `Task<Guid>`：200 返回裸 GUID 字符串，客户端按 `string` 收（不是对象），新建专辑拿它直接跳单集管理；`DELETE /podcasts/{id}/episodes/{episodeId}` 是显式 `NoContent()`，按 `void` 收。
+- 专辑与单集的新建、编辑都复用同一个 `save` 端点，服务端按 body 的 `id` 区分 upsert，没有第二个接口。
+- 状态只暴露服务端真正放行的两个值：`PodcastService.ValidateStatus` 只接受 Draft(0) 与 Published(1)，Hidden(2) 抛「播客状态无效。」，界面上就没有第三档。
+- `PodcastDto` / `PodcastEpisodeDto` 不回 `status`，而 `SaveInput.Status` 默认 Draft：编辑既有内容时不回填就会把已发布内容静默降成草稿。界面用 `UNKNOWN_PODCAST_STATUS` 表示「还没确认」，保存前必须显式选一次；只有数据源本身保证是已发布内容的入口（「我创建的播客」「单集管理」扫的是全站已发布列表）才把 `status=1` 带进查询串。
+- 可选字段（`cover` / `description` / `categoryId`、单集 `id`）为空时送 `undefined`，不送空串——服务端把空串当合法值；`categoryId` 的「未分类」就是 null，不拿假 Id 顶。
+- Core 没有「我创建的专辑」列表接口（`GET /podcasts` 固定 `Status == Published`，也没有作者筛选参数），「我创建的播客」只能有界扫描：登录账号当 `keyword`、`pageSize 200`、最多 5 页，再按内联 `authorId` 精确匹配 + 按 Id 去重。没扫完就在页面上说明结果可能不完整，不做假分页、也不本地缓存草稿 Id 假装能列全；草稿专辑不进全站列表，所以列表顶部直接写清「建完就在单集管理里继续维护」。
+- 同样没有读单条单集的接口，编辑单集时按 `pageSize 100` 扫这张专辑的单集、命中即停。
+- 音频链路是 `platform.chooseFiles`（H5 文件选择 / 小程序 `chooseMessageFile`）→ 探测时长 → 公开上传，提交的是返回的 `contentUrl`；后缀不在常见音频格式里时只提醒不硬拦。时长取自 `uni.createInnerAudioContext` 的真实回调（`utils/audio-duration.ts`，4 秒超时兜底），拿不到就按 0 保存并在界面上说明，不编一个数。
+- 排序提示按服务端口径写：`Sort desc, PublishedAt desc, CreatedAt desc`，值大的排前面，相等时看发布时间。
+- 删除单集走 `utils/ui.showConfirm`，文案点清单集名与「音频与专辑的关联一并解除」，成功后本地删行 + 期数减一，不重拉分页；草稿转发布同样有一次确认。表单错误按字段就近显示，成功与失败统一走 toast。
+- 管理入口只认服务端内联的 `authorId`：详情页 `authorId` 等于当前登录 Id 才出现「单集管理 / 编辑专辑」。「我的」页里「我的播客」（我创建的）与「播客订阅」（我订阅的）是两个各归各的入口。
+
 ## 内容不存在
 
 博客、主题、动态三个详情页命中 `ApiError.status === 404` 时 `redirectTo` 到 `pages/error/404`，给「返回上一页 / 回首页」两个出口，不留白屏。
@@ -314,6 +338,7 @@ scripts/
 - 分页直达最新：Forum 回复、Space 评论都是升序分页，最新评论在最后一页，客户端只能逐页触底才能看到；缺少「取最后 N 条」或倒序参数时，详情页只能默认展示最早一批。
 - 私有文件：非公开文件的 `contentUrl` 无法被 `image` 直接读取，缺少短期签名地址；网盘的下载走带 `Authorization` 的内容接口可以绕开，但网盘里的图片没法像博客封面那样直接 `<image>` 预览。
 - 微信登录：Core 未提供「code 换 Token」接口，客户端暂不放按钮；接口就绪后在 `src/platform` 补 `uni.login` 取 `code` 的入口。
+- 播客创作的音频链路只在 H5 侧做过代码走查：mp-weixin 的 `uni.uploadFile` 依赖服务器域名白名单，`InnerAudioContext` 探测时长与文件选择器（`chooseMessageFile`）在真机上的表现均未验证。
 - 实时：Chat / SignalR 服务端已就绪，客户端 `src/realtime/index.ts` 仍是占位，消息靠下拉与触底刷新。
 
 ## Core 已提供、客户端待接的能力
@@ -332,4 +357,5 @@ scripts/
 - 收藏夹缺「某内容已收进哪些夹」的查询，收录面板只能列出全部收藏夹盲选，重复收录在界面上看不出来。
 - 通知：缺删除单条与按类型计未读数；触发人资料不内联，列表每页都要再发一次批量用户请求。
 - 网盘：条目列表不分页、不搜索，没有目录树接口，服务端排序是「条目类型 → 名称」且文件在前；分享 `ShareUrl` 只给相对路径，客户端只能拼 API 地址，缺公网域名配置。
+- 播客创作：没有「我创建的专辑」列表（`GET /podcasts` 固定 `Status == Published`，且不按作者筛选）、`PodcastDto` / `PodcastEpisodeDto` 不回 `status`、也没有读单条单集的接口。客户端现在的兜底分别是账号关键词有界扫描、保存前强制重选状态、按 Id 扫单集分页；补上 `mine` 或 `authorId` 参数、回传 `status`、加 `GET /podcasts/{id}/episodes/{episodeId}` 三处都能去掉。
 - 其他：头像没有预设列表，客户端只能上传或手填地址。`SaveContactGroupInput.Sort` 已改可选，改名不必再回填排序值。

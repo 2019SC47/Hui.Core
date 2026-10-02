@@ -49,9 +49,14 @@
         <text class="nav__text">我的动态</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
-      <view class="nav__row" hover-class="hui-press" @tap="goPodcastSubs">
+      <view class="nav__row" hover-class="hui-press" @tap="goMyPodcasts">
         <view class="hui-icon nav__icon hui-icon--audio" />
         <text class="nav__text">我的播客</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goPodcastSubs">
+        <view class="hui-icon nav__icon hui-icon--users" />
+        <text class="nav__text">播客订阅</text>
         <text v-if="podcastBrief" class="nav__sub hui-ellipsis">{{ podcastBrief }}</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
@@ -154,6 +159,11 @@
         <text class="nav__text">发现用户</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goBlogIndex">
+        <view class="hui-icon nav__icon hui-icon--doc" />
+        <text class="nav__text">博客</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goDiscover">
         <view class="hui-icon nav__icon hui-icon--hot" />
         <text class="nav__text">推荐内容</text>
@@ -210,7 +220,7 @@
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goDiagnose">
         <view class="hui-icon nav__icon hui-icon--refresh" />
-        <text class="nav__text">环境诊断</text>
+        <text class="nav__text">开发环境诊断</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
     </view>
@@ -265,7 +275,7 @@ import { useNotificationBadge } from '@/composables/use-notification-badge';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
 import { useUsersStore } from '@/stores/users';
-import { LOGIN_PAGE, navigateTo } from '@/utils/navigate';
+import { LOGIN_PAGE, navigateTo, switchTab } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { maskToken } from '@/utils/token';
 import { showConfirm, showToast } from '@/utils/ui';
@@ -447,6 +457,12 @@ function goMySpace(): void {
   }
 }
 
+function goMyPodcasts(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/podcast/mine');
+  }
+}
+
 function goPodcastSubs(): void {
   if (requireLogin()) {
     navigateTo('/pages/podcast/index?scope=subscriptions');
@@ -483,10 +499,14 @@ function goFindUsers(): void {
   }
 }
 
+/** 推荐流已提为 tabBar 首页，只能用 switchTab；游客也可浏览，不再 requireLogin。 */
 function goDiscover(): void {
-  if (requireLogin()) {
-    navigateTo('/pages/discover/index');
-  }
+  switchTab('/pages/discover/index');
+}
+
+/** 博客已退出 tabBar，入口保留在这里，用 navigateTo 进入。 */
+function goBlogIndex(): void {
+  navigateTo('/pages/blog/index');
 }
 
 /** `kind` 只决定初始页签，页面内切换不再回传，所以入口拼在 query 上。 */

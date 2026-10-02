@@ -1,7 +1,7 @@
 import { API_PATHS } from '@/config';
 import { get, post, del } from '@/utils/request';
 import type { PageResult } from '@/api/types';
-import { collectMyPodcasts, scanPageCount } from '@/utils/podcast-admin';
+import { collectMyPodcasts, pickEpisodeById, scanPageCount } from '@/utils/podcast-admin';
 
 /**
  * 对齐 Core/modules/Podcast 用户端 Controller（/api/v1/podcasts）。
@@ -170,4 +170,22 @@ export function savePodcastEpisode(podcastId: string, input: SavePodcastEpisodeI
 /** 删除单集控制器显式 NoContent()，204 空体，按 Promise<void> 处理不读返回值。 */
 export function deletePodcastEpisode(podcastId: string, episodeId: string): Promise<void> {
   return del<void>(API_PATHS.podcast.deleteEpisode(podcastId, episodeId));
+}
+
+const EPISODE_SCAN_PAGE_SIZE = 100;
+const EPISODE_SCAN_MAX_PAGES = 5;
+
+/** Core 没有读单条单集的端点，编辑已有单集只能在专辑的单集分页里按 Id 找回来。 */
+export async function findEpisode(podcastId: string, episodeId: string): Promise<PodcastEpisode | null> {
+  const pages: Array<PageResult<PodcastEpisode>> = [];
+  const first = await listEpisodes(podcastId, 1, EPISODE_SCAN_PAGE_SIZE);
+
+  pages.push(first);
+
+  const pageCount = scanPageCount(first.totalCount, EPISODE_SCAN_PAGE_SIZE, EPISODE_SCAN_MAX_PAGES);
+  for (let pageIndex = 2; pageIndex <= pageCount && !pickEpisodeById(pages, episodeId); pageIndex += 1) {
+    pages.push(await listEpisodes(podcastId, pageIndex, EPISODE_SCAN_PAGE_SIZE));
+  }
+
+  return pickEpisodeById(pages, episodeId);
 }

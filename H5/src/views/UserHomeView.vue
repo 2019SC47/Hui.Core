@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { showToast } from 'vant';
+import { showConfirmDialog, showToast } from 'vant';
 
 import * as blogApi from '@/api/modules/blog';
 import * as chatApi from '@/api/modules/chat';
@@ -19,9 +19,10 @@ import VideoCard from '@/components/VideoCard.vue';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
+import { profileFriendActions } from '@/utils/social';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
-import type { FollowStateDto } from '@/types/social';
+import type { FollowStateDto, FriendStateDto } from '@/types/social';
 import type { SpacePostDto } from '@/types/space';
 import type { PublicUserProfileDto } from '@/types/user';
 import type { VideoDto } from '@/types/video';
@@ -45,6 +46,12 @@ const publicProfile = ref<PublicUserProfileDto | null>(null);
 const followState = ref<FollowStateDto | null>(null);
 const followBusy = ref(false);
 const chatBusy = ref(false);
+
+/** friends/{userId}/state 只回 isFriend；null 表示未取到（匿名或失败），不拿 false 冒充结论 */
+const friendState = ref<FriendStateDto | null>(null);
+const moreVisible = ref(false);
+const requestBusy = ref(false);
+const requestEditor = reactive({ visible: false, message: '' });
 
 const isMe = computed(() => auth.userId === userId);
 /** 公开资料是主页唯一的作者来源，匿名也能读，不再打批量用户接口 */
@@ -101,9 +108,10 @@ onMounted(async () => {
     publicProfile.value = data;
   });
   stats.value = await socialApi.getFollowStats(userId).catch(() => null);
-  // follow-state 需登录，匿名浏览主页时不请求，避免被 401 刷新流程打断
+  // follow-state 与 friend-state 都需登录，匿名浏览主页时不请求，避免被 401 刷新流程打断
   if (!isMe.value && auth.isLogin) {
     followState.value = await socialApi.getFollowState(userId).catch(() => null);
+    friendState.value = await socialApi.getFriendState(userId).catch(() => null);
   }
   void posts.reload();
   ensureTabLoaded(activeTab.value);
@@ -170,11 +178,122 @@ function openFollowList(type: 'following' | 'followers') {
 function openProfileEdit() {
   void router.push({ name: 'profile-edit' });
 }
+
+/* ---------- 好友 / 拉黑动作（「更多」面板） ---------- */
+
+interface MoreAction {
+  name: string;
+  key: string;
+  color?: string;
+}
+
+const isFriend = computed(() => friendState.value?.isFriend ?? false);
+
+/**
+ * Core 的 state 只回 isFriend，是否已发过申请查不到，未成为好友时始终给发起入口；
+ * 重复提交、拉黑关系等由服务端 UserFriendlyException 兜底，前端不预判。
+ */
+const moreActions = computed<MoreAction[]>(() => [
+  ...profileFriendActions(isFriend.value),
+  { name: '加入黑名单', key: 'block', color: '#ee0a24' },
+]);
+
+function openMore(): void {
+  moreVisible.value = true;
+  // 进页时未登录或请求失败的兜底：打开面板再补一次，确保动作项不是凭空的「加好友」
+  if (!friendState.value) {
+    void socialApi.getFriendState(userId).then((state) => {
+      friendState.value = state;
+    });
+  }
+}
+
+async function onMoreSelect(action: MoreAction): Promise<void> {
+  moreVisible.value = false;
+  if (!requireLogin()) {
+    return;
+  }
+  if (action.key === 'add') {
+    requestEditor.visible = true;
+    return;
+  }
+  if (action.key === 'remove') {
+    await removeFriend();
+    return;
+  }
+  if (action.key === 'block') {
+    await blockVisitor();
+  }
+}
+
+async function submitFriendRequest(): Promise<void> {
+  if (requestBusy.value) {
+    return;
+  }
+  requestBusy.value = true;
+  try {
+    // 200 + 裸 Guid，这里不消费返回值；失败（已有待处理申请/已是好友/拉黑关系）由拦截器 toast 服务端文案
+    await socialApi.sendFriendRequest(userId, requestEditor.message.trim() || undefined);
+    showToast('申请已发送');
+    requestEditor.visible = false;
+    requestEditor.message = '';
+  } catch {
+    // 失败提示由 http 拦截器统一 toast
+  } finally {
+    requestBusy.value = false;
+  }
+}
+
+async function removeFriend(): Promise<void> {
+  try {
+    await showConfirmDialog({
+      title: '删除好友',
+      message: `删除 ${displayName.value} 会同时解除双向好友关系，不影响关注。`,
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+  try {
+    await socialApi.deleteFriend(userId);
+    friendState.value = { userId, isFriend: false };
+    showToast('已删除');
+  } catch {
+    // 失败提示由 http 拦截器统一 toast
+  }
+}
+
+async function blockVisitor(): Promise<void> {
+  try {
+    await showConfirmDialog({
+      title: '加入黑名单',
+      message:
+        '拉黑后，双方的关注和待处理的好友申请会解除，好友关系仍会保留。需要断开的联系要再单独删除好友。',
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+  try {
+    await socialApi.blockUser(userId);
+    showToast('已拉黑');
+    // Core 拉黑不解除好友关系，本地 isFriend 结论保持不变
+    followState.value = await socialApi.getFollowState(userId).catch(() => followState.value);
+    stats.value = await socialApi.getFollowStats(userId).catch(() => stats.value);
+  } catch {
+    // 失败提示由 http 拦截器统一 toast
+  }
+}
 </script>
 
 <template>
   <div class="user-page">
-    <van-nav-bar class="nav-overlay" title="个人主页" left-arrow fixed />
+    <van-nav-bar class="nav-overlay" title="个人主页" left-arrow fixed>
+      <!-- 匿名浏览不给「更多」入口：state 需登录，避免 401 刷新流程打断浏览 -->
+      <template v-if="!isMe && auth.isLogin" #right>
+        <van-icon name="ellipsis" size="20" @click="openMore" />
+      </template>
+    </van-nav-bar>
     <header class="cover cover--nav user-cover" />
 
     <UserHomeHeader
@@ -313,6 +432,33 @@ function openProfileEdit() {
         </template>
       </div>
     </main>
+
+    <van-action-sheet
+      v-model:show="moreVisible"
+      :title="displayName"
+      :actions="moreActions"
+      cancel-text="取消"
+      close-on-click-action
+      @select="onMoreSelect"
+    />
+
+    <van-popup v-model:show="requestEditor.visible" position="bottom" round safe-area-inset-bottom>
+      <div class="user-request-editor">
+        <h2>发送好友申请</h2>
+        <van-field
+          v-model="requestEditor.message"
+          label="附言"
+          type="textarea"
+          rows="2"
+          autosize
+          placeholder="介绍一下自己（可留空）"
+        />
+        <div class="user-request-editor-actions">
+          <van-button block :disabled="requestBusy" @click="requestEditor.visible = false">取消</van-button>
+          <van-button block type="primary" :loading="requestBusy" @click="submitFriendRequest">发送申请</van-button>
+        </div>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -380,5 +526,35 @@ function openProfileEdit() {
   font-size: 15px;
   font-weight: 600;
   line-height: 24px;
+}
+
+/* 压图导航右侧的自绘图标跟随封面反白文字，不用默认灰 */
+.user-page :deep(.van-nav-bar__right) {
+  color: var(--h5-on-cover);
+}
+
+.user-request-editor {
+  padding: var(--h5-gap-lg);
+}
+
+.user-request-editor h2 {
+  margin: 0 0 var(--h5-gap-md);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.user-request-editor :deep(.van-field) {
+  padding: var(--h5-gap-sm) 0;
+}
+
+.user-request-editor-actions {
+  display: flex;
+  gap: var(--h5-gap-md);
+  margin-top: var(--h5-gap-lg);
+}
+
+.user-request-editor-actions .van-button {
+  height: 44px;
 }
 </style>

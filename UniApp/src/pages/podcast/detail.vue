@@ -34,6 +34,18 @@
           {{ subscribing ? '处理中…' : podcast.subscribed ? '已订阅' : '订阅专辑' }}
         </view>
 
+        <!-- 创作入口只认服务端内联的 authorId，拿不到登录 Id 或非本人一律不显示 -->
+        <view v-if="canManage" class="manage">
+          <view class="manage__item" hover-class="hui-press" @tap="toEpisodeManage">
+            <view class="hui-icon is-xs manage__icon hui-icon--audio" />
+            <text>单集管理</text>
+          </view>
+          <view class="manage__item" hover-class="hui-press" @tap="toAlbumEdit">
+            <view class="hui-icon is-xs manage__icon hui-icon--edit" />
+            <text>编辑专辑</text>
+          </view>
+        </view>
+
         <view v-if="current" class="player">
           <view class="player__btn" hover-class="hui-press" @tap="onBarToggle">
             <view
@@ -104,8 +116,9 @@ import {
 import { ApiError } from '@/api/types';
 import { usePagedList, type ListState } from '@/composables/use-paged-list';
 import { usePodcastAudio } from '@/composables/use-podcast-audio';
-import { requireLogin } from '@/utils/auth-guard';
+import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatCount, formatDuration, formatTime, toFileUrl } from '@/utils/format';
+import { navigateTo } from '@/utils/navigate';
 import { applySubscribeResult, shouldCountPlay } from '@/utils/podcast';
 import { showToast, toastError } from '@/utils/ui';
 
@@ -149,6 +162,21 @@ const statusText = computed(() => {
 
   return time ? `${time} · ${status}` : status;
 });
+
+/** 创作入口的判定只用服务端内联 authorId；专辑与单集的状态 DTO 都不回读，所以不带 status 参数。 */
+const canManage = computed(() => {
+  const userId = currentUserId();
+
+  return Boolean(userId) && podcast.value?.authorId === userId;
+});
+
+function toEpisodeManage(): void {
+  navigateTo(`/pages/podcast/episodes?id=${podcastId.value}`);
+}
+
+function toAlbumEdit(): void {
+  navigateTo(`/pages/podcast/editor?id=${podcastId.value}`);
+}
 
 async function loadAll(): Promise<void> {
   if (!podcastId.value) {
@@ -339,6 +367,30 @@ onUnload(() => {
     color: $hui-text-color-secondary;
     background: $hui-bg-color;
     border: $hui-hairline;
+  }
+}
+
+/* 作者本人的创作入口：次级描边按钮，不与订阅主按钮抢层级 */
+.manage {
+  display: flex;
+  margin-top: $hui-spacing-sm;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-sm;
+    padding: 0 $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__icon {
+    margin-right: $hui-spacing-xs;
   }
 }
 

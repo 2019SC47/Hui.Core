@@ -266,6 +266,10 @@ function afterRelationChange(): void {
   void loadGroups();
 }
 
+function goFind(): void {
+  void router.push({ name: 'social-find' });
+}
+
 function goRequests(): void {
   void router.push({ name: 'social-requests' });
 }
@@ -298,6 +302,9 @@ function goBlocks(): void {
           @click="selectGroup(chip.key)"
         >
           {{ chip.name }}<span v-if="chip.count !== null" class="chip-count">{{ chip.count }}</span>
+        </button>
+        <button type="button" class="chip chip--ghost" @click="goFind">
+          <van-icon name="search" size="13" /> 找人
         </button>
         <button type="button" class="chip chip--ghost" @click="goGroups">
           <van-icon name="label-o" size="13" /> 管理分组

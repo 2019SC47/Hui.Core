@@ -17,6 +17,7 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
 import { formatBytes } from '@/utils/disk';
+import { pendingRequestCount } from '@/utils/social';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -41,6 +42,9 @@ const cartCount = ref(0);
 const favoriteCount = ref(0);
 /** 通知未读数，通知中心入口角标与副标题用 */
 const unreadCount = ref(0);
+/** 好友体系概要：分组+未分组计数、待处理申请数，取不到只让对应入口副标题留空 */
+const friendSummary = ref<{ total: number; groups: number } | null>(null);
+const pendingRequests = ref(0);
 /** 网盘用量，网盘入口副标题用；取不到不影响其它入口 */
 const diskUsage = ref<diskApi.DiskUsageDto | null>(null);
 
@@ -73,13 +77,16 @@ async function load() {
     subscribeCount.value = subscribePage.totalCount;
 
     // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
-    const [memberProfile, cart, favoritePage, unread, disk] = await Promise.all([
-      memberApi.getProfile().catch(() => null),
-      mallApi.getCart().catch(() => []),
-      mallApi.getFavorites(1, 1).catch(() => null),
-      notificationApi.getUnreadCount().catch(() => 0),
-      diskApi.getUsage().catch(() => null),
-    ]);
+    const [memberProfile, cart, favoritePage, unread, disk, groupSummary, receivedRequests] =
+      await Promise.all([
+        memberApi.getProfile().catch(() => null),
+        mallApi.getCart().catch(() => []),
+        mallApi.getFavorites(1, 1).catch(() => null),
+        notificationApi.getUnreadCount().catch(() => 0),
+        diskApi.getUsage().catch(() => null),
+        socialApi.getGroupSummary().catch(() => null),
+        socialApi.getReceivedRequests().catch(() => []),
+      ]);
     if (memberProfile) {
       member.value = {
         balance: memberProfile.balance,
@@ -91,6 +98,15 @@ async function load() {
     favoriteCount.value = favoritePage?.totalCount ?? 0;
     unreadCount.value = unread;
     diskUsage.value = disk;
+    if (groupSummary) {
+      friendSummary.value = {
+        total:
+          groupSummary.ungroupedCount +
+          groupSummary.groups.reduce((sum, group) => sum + group.friendCount, 0),
+        groups: groupSummary.groups.length,
+      };
+    }
+    pendingRequests.value = pendingRequestCount(receivedRequests);
   } catch {
     error.value = true;
   } finally {
@@ -284,10 +300,18 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
-            <router-link class="row" :to="{ name: 'podcast', query: { scope: 'subscriptions' } }">
+            <router-link class="row" :to="{ name: 'podcast-mine' }">
               <van-icon name="music-o" size="20" class="row-icon" />
               <div class="row__main">
                 <p class="row__title">我的播客</p>
+                <p class="row__desc">我创建的专辑与单集维护（草稿不进全站列表，入口里列不出来）</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'podcast', query: { scope: 'subscriptions' } }">
+              <van-icon name="bookmark-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">播客订阅</p>
                 <p class="row__desc">{{ subscribeCount ? `订阅了 ${subscribeCount} 个专辑` : '还没有订阅播客' }}</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
@@ -353,6 +377,60 @@ function goHome(tab?: 'topics') {
               <div class="row__main">
                 <p class="row__title">论坛收藏</p>
                 <p class="row__desc">收藏过的论坛主题</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+          </div>
+
+          <h2 class="section-head profile-next">社交关系</h2>
+          <div class="row-list">
+            <router-link class="row" :to="{ name: 'social-friends' }">
+              <van-icon name="friends-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">我的好友</p>
+                <p class="row__desc">
+                  {{
+                    friendSummary
+                      ? `${friendSummary.total} 位好友 · ${friendSummary.groups} 个分组`
+                      : '好友、分组与黑名单'
+                  }}
+                </p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'social-find' }">
+              <van-icon name="search" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">找人</p>
+                <p class="row__desc">搜索用户，加好友或关注</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'social-requests' }">
+              <van-badge :content="pendingRequests || ''">
+                <van-icon name="add-o" size="20" class="row-icon" />
+              </van-badge>
+              <div class="row__main">
+                <p class="row__title">好友申请</p>
+                <p class="row__desc">
+                  {{ pendingRequests ? `${pendingRequests} 条待处理` : '收到的与发出的好友申请' }}
+                </p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'social-groups' }">
+              <van-icon name="label-o" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">联系人分组</p>
+                <p class="row__desc">给好友分组归类，改名与删除</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'social-blocks' }">
+              <van-icon name="lock" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">黑名单</p>
+                <p class="row__desc">拉黑后对方无法关注你或向你发好友申请</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

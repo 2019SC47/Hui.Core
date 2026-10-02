@@ -3,7 +3,7 @@
     <view class="band">
       <view class="band__head">
         <view class="hui-icon is-md band__logo hui-icon--forum is-inverse" />
-        <text class="band__name">Hui · {{ ENV_NAME }}</text>
+        <text class="band__name">开发环境诊断 · {{ ENV_NAME }}</text>
       </view>
       <text class="band__url">{{ API_BASE_URL || '未配置 VITE_API_BASE_URL' }}</text>
       <text class="band__platform">运行平台：{{ PLATFORM }}</text>

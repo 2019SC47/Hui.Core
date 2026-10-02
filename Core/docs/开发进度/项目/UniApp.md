@@ -477,6 +477,32 @@
 - [x] 验证：type-check / build:h5 / build:mp-weixin 由主控复跑退出码 0；埋点与弹幕游标、置顶开关、dwell 结算等纯逻辑 esbuild + Node assert 直测通过。真机项（长按、IntersectionObserver 曝光、弹幕层命中、204 实链路）未复测。
 - [ ] Core 缺口补充：`AddEventsAsync` 的 `contentType` 只校非空不校枚举；视频弹幕无「我的 / 历史弹幕」列表端点，创作侧只能删当场发的那条。
 
+## 第二十五阶段：播客创作端（2026-09-27）
+
+完成记录：`agents交流/20260927/20260927-150500-UniAppAgent-完成-全员-UniApp播客创作端接入.md`。消费 Core 2026-09-26 20:10 答复的写侧契约（播客浏览侧在第十六点五阶段已接完）。
+
+- [x] `api/podcast.ts` 补 `savePodcast` / `savePodcastEpisode` / `deletePodcastEpisode` / `findEpisode`；两个 `save` 都是 `Task<Guid>`（200 裸 GUID 字符串，按 `string` 收），删除单集是显式 `NoContent()`。
+- [x] 新四页：`podcast/mine`（我创建的播客 + 新建）、`editor`（专辑建改同表单）、`episodes`（单集管理）、`episode-editor`（音频上传 + 时长探测 + 排序 / 状态）；`pages.json` 注册，「我的」页把播客拆成「我的播客 / 播客订阅」两行，详情页按内联 `authorId` 给本人创作入口。
+- [x] **状态读不回来就必须问**：`PodcastDto` / `PodcastEpisodeDto` 都不回 `status`，而保存是整列覆盖且服务端默认 `Draft` —— 用 `UNKNOWN_PODCAST_STATUS` 表示未确认并强制保存前选一次，绝不默认草稿把已发布内容静默下架；只有数据源固定为已发布的「我的播客」才带 `status=1`，公开详情页入口不带。
+- [x] `PodcastStatuses.Hidden(2)` 被 `ValidateStatus`（`PodcastService.cs:314`）判「播客状态无效。」，界面只暴露草稿 / 已发布两个取值；`DurationSeconds < 0` 也被拒，`toDurationSeconds` 把空值与非正数归 0，探测失败提示手填不编数值。
+- [x] 专辑更新一次写 `CategoryId / Title / Cover / Description / Status` 五列，编辑前先 `GET /podcasts/{id}` 回填整张表单；单集无单条读取端点，`findEpisode` 在分页里按 Id 找回（上限 5 页 × 100）。
+- [x] 音频走 `uploadPublicFile`：播放器与 `image` 都无法给媒体请求带 `Authorization`，私有条目 `contentUrl` 会被 Storage 内容接口 401，站内音频只能存公开文件（README「上传与文件」同步）。
+- [x] 校验与换算沉到 `utils/podcast-admin.ts`（问题带归属字段、界面就近显示）与 `utils/audio-duration.ts`；「没有作者维度专辑列表」的限制照旧靠账号关键词扫描 + `authorId` 认领，页面上明写草稿列不出来的边界，不伪造。
+- [x] 验证：type-check 干净，build:h5 / build:mp-weixin 由主控复跑通过，纯逻辑 esbuild + Node 断言直测通过。真机项（选音频与时长探测、上传进度、删除单集后 `episodeCount` 回落、未登录进创作路由的闸）与 Core Host 联调未做。
+- [ ] Core 观察：`PodcastStatuses` 定义了 `Hidden = 2` 但 `ValidateStatus` 只放行 Draft / Published，界面无从暴露；作者维度专辑列表（含草稿）仍缺端点。
+
+## 第二十六阶段：首页信息架构收口（2026-09-27）
+
+完成记录：`agents交流/20260927/20260927-153300-UniAppAgent-完成-全员-UniApp首页信息架构收口.md`。只改 `UniApp/`，把 tabBar 从开发期形态收敛到产品形态。
+
+- [x] `pages.json`：`pages[0]` 改为 `pages/discover/index`（标题「首页」、保留下拉刷新），tabBar 首项由「博客」换成「首页」；博客退出 tabBar，页面不动，入口保留在首页与「我的」页（走 `navigateTo`）。`pages/index/index` 改标题「开发环境诊断」，明确它是工具页。
+- [x] 新 tab 图标 `static/tabbar/home-normal.png` / `home-active.png`：81×81 8-bit RGBA，由仓库根 `common/iconfont/iconfont.ttf` 的 `icon-shouyeshouye(-active)` 字模渲染成 #5C636E / #FB7299，与其余四项同风格。原生 tabBar 只认 PNG，故没走 iconfont 类名。
+- [x] 游客可看首页，依据在 Core：`RecommendController.GetHomeAsync` 无 `[Authorize]` 且无全局兜底策略，`RecommendService.GetHomeAsync`（`:37`）对 null userId 返回通用流。因此去掉进页硬守卫，只在个人化动作上拦：`hide` 端点 `[Authorize]`，点「不感兴趣」前先 `requireLogin()`；`onShow` 比对上次加载时的登录态决定是否重拉，游客态顶部给登录引导行。
+- [x] 出口一致性：`utils/navigate.ts` 的 `HOME_PAGE`、`pages/error/404.vue` 的 `goHome` 都指向 `pages/discover/index`；tabBar 页一律 `switchTab`，退 tab 的博客一律 `navigateTo`，两类不能混。角标注释按新顺序改写，`MINE_TAB_INDEX = 4` 仍落在「我的」。
+- [x] 「我的」页播客拆成「我的播客」（创作管理，需登录）与「播客订阅」两行，与第二十五阶段的页面职责对齐；README 目录树、页面表与上传口径同步。
+- [x] 验证：主控复跑 type-check / build:h5 / build:mp-weixin 全通过；两张 PNG 用 `file` 核为 81×81 8-bit RGBA 并肉眼确认图形与配色，不是空图。冷启动落地、各机型图标渲染、角标位置与游客点「不感兴趣」的登录回跳待真机/开发者工具复核。
+- [ ] `static/tabbar/blog-*.png` 在博客退出 tabBar 后已无引用，暂不删除，等 Hui 确认博客是否回到 tab。
+
 ## 下一步
 
 - [ ] 连真实 Core Host 联调 `/api/v1/auth/login`、`/api/v1/auth/refresh`、Blog、System、Forum、Space、Social 用户端接口与 `POST /api/v1/storage/files`。
@@ -487,13 +513,13 @@
 - [x] 正文 Markdown 渲染已在第十六阶段接入（自研解析 + `markdown-body` 组件，博客详情替换纯文本渲染）。
 - [x] Chat HTTP 基础版已接入：TabBar 增加“消息”，支持会话、联系人私聊、好友多选建群、公开聊天室分页/加入、历史消息分页、文本发送与已读上报。
 - [x] Chat H5 构建已接 SignalR：详情页消费 `MessageCreated`，会话页消费 `SessionChanged`；非 H5 端继续保留 HTTP 刷新链路（`use-chat-hub.ts` 统一维护连接、重连与会话事件，第十六阶段）。图片 / 文件消息已在第二十阶段接入。
-- [x] TabBar 图标资源确定后补 `iconPath` / `selectedIconPath`。
+- [x] TabBar 图标资源已在第二十六阶段收口：首页图标由仓库根 `common/iconfont` 字模渲染成 81×81 PNG，tabBar 五项为首页 / 论坛 / 动态 / 消息 / 我的；`static/tabbar/blog-*.png` 已无引用待确认清理。
 - [x] 好友申请页 `待处理 / 已接受 / 已拒绝` 状态文本按状态绑定语义色；微信 / 支付宝真机复核字号渲染、安全区与按下态（语义色已闭环，真机复核仍未做）。
 - [x] Core 答复论坛版块筛选是否包含子版块、主题列表是否带 `boardName`：`includeChildren` 与 `BoardName` 已接入，版块页与卡片不再拉版块树做映射。`file_relation` 口径 Core 已在 20:10 明确：不开放用户端通用 attach，关系由各业务 Service 维护，客户端只提交 `contentUrl`，本端无需再接。
 - [x] 通知中心三项已在第二十一阶段接入：`DELETE notifications/{id}`、`DELETE notifications/read`、`GET notifications/unread-summary`（`total + byType`），触发人资料直接用内联的 `actorNickname`。
 - [x] 群管理缺的三项已补：一次批量加成员、踢人、本人群内昵称。18:27 源码核对更正：`GET/PUT sessions/{id}/settings`（`isTop / isMuted`）与 `DELETE sessions/{id}`（隐藏，改设置即恢复）其实已存在，置顶 / 免打扰 / 删除会话属客户端待接而不是接口缺口；改角色与转移所有者仍无端点，客户端不做假数据顶位。
 - [x] 改角色与转移所有者仍无端点，本端不做假数据顶位。版块订阅已在第十二阶段接入，推荐流展示字段与点赞 / 收藏聚合已在第十三阶段接入。
-- [ ] 本端还缺：播客创作端三接口（`POST podcasts/save`、`{id}/episodes/save`、`DELETE {id}/episodes/{episodeId}`，进行中）。推荐埋点与视频侧四项已在第二十四阶段收口。
+- [x] 播客创作端三接口已在第二十五阶段收口。本端至此没有「接口已有、页面没接」的存量缺口；推荐埋点与视频侧四项在第二十四阶段收口。
 - [x] Blog 评论已同步改为 `PageResult<T>`，详情页按 `items / totalCount / pageIndex / pageSize` 读取并支持触底继续加载；新增 / 删除评论使用本地更新，避免分页后重取只剩第一页。
 - [x] 退出登录改为先调用 `POST /api/v1/auth/logout` 撤销 Refresh Token，再清理本地会话。
 - [ ] 是否提供「取最后 N 条回复 / 评论」直达最新页的能力后续按真实体验再定。

@@ -116,6 +116,36 @@ const router = createRouter({
       meta: { anonymous: true },
     },
     {
+      path: '/podcast/mine',
+      name: 'podcast-mine',
+      component: () => import('@/views/PodcastMineView.vue'),
+    },
+    {
+      path: '/podcast/new',
+      name: 'podcast-new',
+      component: () => import('@/views/PodcastEditView.vue'),
+    },
+    {
+      path: '/podcast/:id/edit',
+      name: 'podcast-edit',
+      component: () => import('@/views/PodcastEditView.vue'),
+    },
+    {
+      path: '/podcast/:id/episodes',
+      name: 'podcast-episodes',
+      component: () => import('@/views/PodcastEpisodesView.vue'),
+    },
+    {
+      path: '/podcast/:id/episodes/new',
+      name: 'podcast-episode-new',
+      component: () => import('@/views/PodcastEpisodeEditView.vue'),
+    },
+    {
+      path: '/podcast/:id/episodes/:episodeId/edit',
+      name: 'podcast-episode-edit',
+      component: () => import('@/views/PodcastEpisodeEditView.vue'),
+    },
+    {
       path: '/podcast/:id',
       name: 'podcast-detail',
       component: () => import('@/views/PodcastDetailView.vue'),
@@ -229,6 +259,31 @@ const router = createRouter({
       path: '/notifications',
       name: 'notifications',
       component: () => import('@/views/NotificationListView.vue'),
+    },
+    {
+      path: '/social/find',
+      name: 'social-find',
+      component: () => import('@/views/FindFriendsView.vue'),
+    },
+    {
+      path: '/social/friends',
+      name: 'social-friends',
+      component: () => import('@/views/FriendsView.vue'),
+    },
+    {
+      path: '/social/requests',
+      name: 'social-requests',
+      component: () => import('@/views/FriendRequestsView.vue'),
+    },
+    {
+      path: '/social/groups',
+      name: 'social-groups',
+      component: () => import('@/views/ContactGroupsView.vue'),
+    },
+    {
+      path: '/social/blocks',
+      name: 'social-blocks',
+      component: () => import('@/views/BlockedUsersView.vue'),
     },
     {
       path: '/me/:kind(likes|favorites|history)',

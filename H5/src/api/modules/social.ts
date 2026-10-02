@@ -3,7 +3,6 @@ import http from '@/api/http';
 import type { PageResult } from '@/types/api';
 import type {
   BlockedUserDto,
-  ContactGroupDto,
   ContactGroupSummaryDto,
   FollowStateDto,
   FollowStatsDto,
@@ -14,15 +13,24 @@ import type {
   SocialUserDto,
 } from '@/types/social';
 
-/** 对齐 Core/modules/Social 用户端 Controller（/api/v1/social） */
+/**
+ * 对齐 Core/modules/Social 用户端 Controller（/api/v1/social）。
+ * 这里只暴露视图真正消费的能力：不分页的 `GET groups` / `GET blocks` 没有消费方
+ * （列表页走 `groups/summary` 与 `blocks/page`），不在此堆未用的端点。
+ */
 
-export async function searchUsers(
-  pageIndex: number,
-  pageSize: number,
-  keyword?: string,
-): Promise<PageResult<SocialUserDto>> {
+/**
+ * 找人页搜索：服务端按账号 / 登录名 / 名字 / 昵称模糊匹配，已排除本人与禁用用户。
+ * 真实可用参数只有 pageIndex / pageSize / keyword（SocialUserQuery 无其它筛选），
+ * keyword 不生效时必须整个省略而不是传空串。
+ */
+export async function searchUsers(query: {
+  pageIndex: number;
+  pageSize: number;
+  keyword?: string;
+}): Promise<PageResult<SocialUserDto>> {
   return await http.get<PageResult<SocialUserDto>, PageResult<SocialUserDto>>('/v1/social/users', {
-    params: { pageIndex, pageSize, keyword: keyword || undefined },
+    params: { pageIndex: query.pageIndex, pageSize: query.pageSize, keyword: query.keyword },
   });
 }
 
@@ -133,10 +141,6 @@ export async function rejectFriendRequest(id: string): Promise<void> {
   await http.post<void, void>(`/v1/social/requests/${id}/reject`);
 }
 
-export async function getGroups(): Promise<ContactGroupDto[]> {
-  return await http.get<ContactGroupDto[], ContactGroupDto[]>('/v1/social/groups');
-}
-
 /** 分组内联好友计数 + 未分组计数，可整体替代客户端自己数 */
 export async function getGroupSummary(): Promise<ContactGroupSummaryDto> {
   return await http.get<ContactGroupSummaryDto, ContactGroupSummaryDto>('/v1/social/groups/summary');
@@ -157,11 +161,6 @@ export async function saveGroup(input: {
 /** 204；组内好友的 groupId 被服务端置空回到未分组，好友关系不受影响 */
 export async function deleteGroup(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/social/groups/${id}`);
-}
-
-/** 不分页全量黑名单；列表页用分页接口 */
-export async function getBlocks(): Promise<BlockedUserDto[]> {
-  return await http.get<BlockedUserDto[], BlockedUserDto[]>('/v1/social/blocks');
 }
 
 export async function getBlocksPage(

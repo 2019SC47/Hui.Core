@@ -1,4 +1,4 @@
-import type { ContactGroupDto, FriendDto } from '@/types/social';
+import type { ContactGroupDto, FriendDto, SocialUserDto } from '@/types/social';
 
 /**
  * 与 Core 保持一致的 Social 常量与纯逻辑。数值来源：
@@ -108,4 +108,40 @@ export function profileFriendActions(isFriend: boolean): { key: 'add' | 'remove'
   return isFriend
     ? [{ key: 'remove', name: '删除好友' }]
     : [{ key: 'add', name: '加好友' }];
+}
+
+/** 找人页的展示名口径：昵称、名字、账号依次回退，与 Social 各列表行一致 */
+export function socialUserDisplayName(
+  user: Pick<SocialUserDto, 'nickname' | 'name' | 'account'>,
+): string {
+  return user.nickname || user.name || user.account || '社区用户';
+}
+
+/**
+ * 行内关注按钮四级文案（老项目 follow_txt 口径）：互相关注 / 已关注 / 被关注 / 关注。
+ * 服务端关注幂等、取关只删已有关系，所以四种状态都可以直接把当前关系再提交一次 toggle。
+ */
+export function followActionText(isFollowing: boolean, isFollowedBy: boolean): string {
+  if (isFollowing && isFollowedBy) {
+    return '互相关注';
+  }
+  if (isFollowing) {
+    return '已关注';
+  }
+  if (isFollowedBy) {
+    return '被关注';
+  }
+  return '关注';
+}
+
+/**
+ * 找人页「加好友」按钮文案，空串表示不渲染（已是好友）。
+ * Core 的搜索行只内联 isFriend，待处理申请查不到：requestSent 是本次页面内成功发送后的本地标记，
+ * 只用于防连点与给出反馈，跨页面去重仍由服务端「双方已有待处理的好友申请」兜底。
+ */
+export function findAddFriendText(isFriend: boolean, requestSent: boolean): string {
+  if (isFriend) {
+    return '';
+  }
+  return requestSent ? '已申请' : '加好友';
 }

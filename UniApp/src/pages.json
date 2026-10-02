@@ -1,6 +1,14 @@
 {
   "pages": [
     {
+      "path": "pages/discover/index",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
       "path": "pages/blog/index",
       "style": {
         "navigationBarTitleText": "博客",
@@ -144,6 +152,34 @@
         "navigationBarTitleText": "播客详情",
         "enablePullDownRefresh": true,
         "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/mine",
+      "style": {
+        "navigationBarTitleText": "我的播客",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/editor",
+      "style": {
+        "navigationBarTitleText": "编辑播客"
+      }
+    },
+    {
+      "path": "pages/podcast/episodes",
+      "style": {
+        "navigationBarTitleText": "单集管理",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/podcast/episode-editor",
+      "style": {
+        "navigationBarTitleText": "编辑单集"
       }
     },
     {
@@ -395,14 +431,6 @@
       }
     },
     {
-      "path": "pages/discover/index",
-      "style": {
-        "navigationBarTitleText": "推荐内容",
-        "enablePullDownRefresh": true,
-        "backgroundTextStyle": "dark"
-      }
-    },
-    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"
@@ -473,7 +501,7 @@
     {
       "path": "pages/index/index",
       "style": {
-        "navigationBarTitleText": "环境诊断"
+        "navigationBarTitleText": "开发环境诊断"
       }
     },
     {
@@ -503,10 +531,10 @@
     "borderStyle": "white",
     "list": [
       {
-        "pagePath": "pages/blog/index",
-        "text": "博客",
-        "iconPath": "static/tabbar/blog-normal.png",
-        "selectedIconPath": "static/tabbar/blog-active.png"
+        "pagePath": "pages/discover/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home-normal.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
       },
       {
         "pagePath": "pages/forum/index",

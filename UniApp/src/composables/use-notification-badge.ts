@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { getUnreadCount } from '@/api/notification';
 import { useAuthStore } from '@/stores/auth';
 
-/** tabBar 顺序是 博客 / 论坛 / 动态 / 消息 / 我的，未读提醒只打在「我的」这一项。 */
+/** tabBar 顺序是 首页 / 论坛 / 动态 / 消息 / 我的，未读提醒只打在「我的」这一项。 */
 const MINE_TAB_INDEX = 4;
 
 /** tabBar 角标文字最长 4 个字符，再多也只能归到 99+。 */

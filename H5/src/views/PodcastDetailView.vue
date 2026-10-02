@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
 import * as podcastApi from '@/api/modules/podcast';
@@ -9,12 +9,15 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import { useRequireLogin } from '@/composables/useRequireLogin';
+import { useAuthStore } from '@/stores/auth';
 import type { PodcastDetailDto, PodcastEpisodeDto } from '@/types/podcast';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
 
 const route = useRoute();
+const router = useRouter();
 const goBack = useNavBack();
 const requireLogin = useRequireLogin();
+const auth = useAuthStore();
 
 const podcastId = route.params.id as string;
 const podcast = ref<PodcastDetailDto | null>(null);
@@ -25,6 +28,15 @@ const current = ref<PodcastEpisodeDto | null>(null);
 const audio = ref<HTMLAudioElement | null>(null);
 /** 同一页里一集只计一次播放，拖动进度条重播不该刷计数 */
 const counted = new Set<string>();
+
+/**
+ * 编辑入口按服务端内联 authorId 判定，不等接口报错：
+ * 这一页的数据源不是固定已发布（作者能打开自己的草稿），所以跳编辑页不带 status，
+ * 由编辑页置未知态并强制用户在保存前确认。
+ */
+const isAuthor = computed(
+  () => auth.isLogin && !!podcast.value && podcast.value.authorId === auth.userId,
+);
 
 const { items: episodes, loading: episodesLoading, finished: episodesFinished, error: episodesError, loaded: episodesLoaded, totalCount: episodeTotal, load: loadEpisodes, reload: reloadEpisodes } =
   usePagedList<PodcastEpisodeDto>((pageIndex, pageSize) =>
@@ -121,6 +133,14 @@ async function toggleSubscribe() {
           >
             {{ podcast.subscribed ? '已订阅' : '订阅专辑' }}
           </van-button>
+          <div v-if="isAuthor" class="podcast-manage">
+            <van-button size="small" round icon="edit" @click="router.push({ name: 'podcast-edit', params: { id: podcastId } })">
+              编辑专辑
+            </van-button>
+            <van-button size="small" round icon="notes-o" @click="router.push({ name: 'podcast-episodes', params: { id: podcastId } })">
+              单集管理
+            </van-button>
+          </div>
         </div>
 
         <section v-if="current" class="podcast-player card">
@@ -255,8 +275,15 @@ async function toggleSubscribe() {
   padding: 0 var(--h5-gap-xs);
 }
 
-.podcast-actions .van-button {
+.podcast-actions > .van-button {
   height: 40px;
+}
+
+.podcast-manage {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-sm);
 }
 
 .podcast-player {

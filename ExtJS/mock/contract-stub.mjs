@@ -119,8 +119,7 @@ const functionActions = [
     { code: 'system.menu.save', name: '维护菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
-    { code: 'game.save', name: '维护游戏', menuCode: 'game.view', enabled: true },
-    { code: 'game.sync', name: '同步 Steam 目录', menuCode: 'game.view', enabled: true }
+    { code: 'content.game.sync', name: '同步 Steam 目录', menuCode: 'content.game', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1255,6 +1254,52 @@ erpPurchaseRequestItems.concat(erpInquiryItems, erpOrderItems).forEach((x) => {
     if (x.materialId) erpReferencedMaterialIds.add(x.materialId);
 });
 
+// ===== ERP 销售订单种子：源码 ErpSalesOrder/Item 与 ErpSalesAdminService（ErpSalesDtos.cs），
+//       状态内联字符串 OPEN/DELIVERING/COMPLETED；销售订单只有创建端点（无编辑/删除）=====
+const erpSalesOrders = [];
+const erpSalesOrderItems = [];
+const salesNow = Date.parse('2026-09-28T00:00:00Z');
+
+function erpSeedSalesOrder(index, orgId, custIdx, status, lineCount, hasProject) {
+    const customers = erpCustomers.filter((x) => x.orgId === orgId && x.enabled);
+    const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled);
+
+    if (!customers.length || !materials.length) return;
+
+    const createdAt = salesNow + index * erpDayMs;
+    const orderId = erpIdOf(701 + index);
+    const customer = customers[custIdx % customers.length];
+
+    erpSalesOrders.push({
+        id: orderId, orgId, customerId: customer.id,
+        orderNo: `SO${erpIsoDate(createdAt).replace(/-/g, '')}${String(700000 + index)}`,
+        projectId: hasProject && projects.length ? projects[index % projects.length].id : null,
+        orderDate: erpIsoDate(createdAt), status, revision: status === 'OPEN' ? 0 : 1,
+        createdAt: erpIsoTime(createdAt)
+    });
+
+    for (let i = 0; i < lineCount; i++) {
+        const material = materials[(index + i) % materials.length];
+        const quantity = Number(((i + 1) * 10).toFixed(4));
+        const deliveredQty = status === 'COMPLETED' ? quantity
+            : status === 'DELIVERING' ? Number((quantity / 2).toFixed(4)) : 0;
+
+        erpSalesOrderItems.push({
+            id: guid(), orderId, lineNo: i + 1, materialId: material.id, uomId: material.baseUomId,
+            quantity, deliveredQty, unitPrice: Number((120 + i * 15).toFixed(4))
+        });
+    }
+}
+
+erpSeedSalesOrder(0, 'o-root', 0, 'OPEN', 2, true);
+erpSeedSalesOrder(1, 'o-root', 1, 'OPEN', 1, false);
+erpSeedSalesOrder(2, 'o-root', 2, 'DELIVERING', 2, true);
+erpSeedSalesOrder(3, 'o-root', 3, 'COMPLETED', 2, false);
+erpSeedSalesOrder(4, 'o-zs', 0, 'OPEN', 1, true);
+erpSeedSalesOrder(5, 'o-zs', 1, 'DELIVERING', 3, false);
+erpSeedSalesOrder(6, 'o-zs', 2, 'COMPLETED', 2, true);
+
 // ===== Workflow / OA（V2 applications + routes）桩种子 =====
 // 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
 // 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
@@ -1794,11 +1839,10 @@ menus.find((m) => m.id === 'm-wf-app').permissionCode = 'workflow.application.vi
 menus.find((m) => m.id === 'm-wf-route').permissionCode = 'workflow.application.edit';
 menus.find((m) => m.id === 'm-wf-inst').permissionCode = 'workflow.manage';
 
-// Game 目录（community 业务系统，桩自加镜像行）。编码是拟定值，待 Core 确认后落 extjs 菜单/权限种子 SQL。
-// 叶子 code 直接用权限码 game.view（permissionCatalog 页面键取 permissionCode||code，且子动作按 menuCode 归到同码页面）。
+// Game 目录（community 业务系统）。已按 Core `20261002-171500` 定稿收口：不新造 game.view/game.save，
+// 复用 AdminWeb 既有 `content.game`（页面权限即 content.game），挂现有 `m-content` 目录；Steam 同步单独作高风险动作 content.game.sync（见上方 functionActions）。
 menus.push(
-    menu('m-game-root', null, 'games', '游戏目录', 'games', null, 'x-fa fa-gamepad', 40, 'community'),
-    menu('m-game-index', 'm-game-root', 'game.view', '游戏管理', 'game/index', 'game/Index', 'x-fa fa-clapperboard', 10, 'community')
+    menu('m-game-index', 'm-content', 'content.game', '游戏管理', 'game/index', 'game/Index', 'x-fa fa-gamepad', 90, 'community')
 );
 
 // OA 行政三页（business_system=oa）。已按 Core 181000 定稿口径收齐：目录 oa.admin + 叶 oa.notice/oa.request/oa.meeting-room，
@@ -1812,6 +1856,12 @@ menus.push(
 ['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room'].forEach((id) => {
     menus.find((m) => m.id === id).permissionCode = 'oa.manage';
 });
+
+// ERP 销售订单页（business_system=erp）。权限码对齐 Core 181600 已补齐的 erp.sales.order；
+// 发货/调拨及其高风险动作 erp.sales.delivery.post / erp.stock.transfer.post 待对应页面落地时再建菜单并绑定，本批不预建空菜单。
+menus.push(
+    menu('m-erp-sales-order', 'm-erp-home', 'erp.sales.order', '销售订单', 'erp/sales/order', 'erp/sales/Order', 'iconfont icon-zu', 140)
+);
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
     return {
@@ -4671,6 +4721,74 @@ const server = http.createServer(async (req, res) => {
                 x.sourceDocumentType === 'INQUIRY' && !x.effectiveAt && !x.voidedAt)
                 .forEach((x) => { x.effectiveAt = erpIsoTime(now); });
             return send(res, 200, null);
+        }
+
+        if (path === '/admin/erp/sales-orders' && req.method === 'GET') {
+            const customerId = query.customerId || '';
+            const status = erpText(query.status).toUpperCase();
+            const rows = erpSalesOrders
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !customerId || x.customerId === customerId)
+                .filter((x) => !status || x.status === status)
+                .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+                .map((x) => ({ id: x.id, orderNo: x.orderNo, customerId: x.customerId, projectId: x.projectId,
+                    orderDate: x.orderDate, status: x.status, revision: x.revision, createdAt: x.createdAt }));
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/erp\/sales-orders\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpSalesOrders.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpSalesOrderItems.filter((x) => x.orderId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({ id: x.id, lineNo: x.lineNo, materialId: x.materialId, uomId: x.uomId,
+                    quantity: x.quantity, deliveredQty: x.deliveredQty, unitPrice: x.unitPrice }));
+            return send(res, 200, { id: header.id, orderNo: header.orderNo, customerId: header.customerId,
+                projectId: header.projectId, orderDate: header.orderDate, status: header.status,
+                revision: header.revision, createdAt: header.createdAt, items });
+        }
+        // Core 的销售订单只有创建：Items 的 [MinLength(1)]/MaxLength(500) 走 MVC → 400，其余全在服务层 UserFriendlyException → 403
+        if (path === '/admin/erp/sales-orders/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0 || items.length > 500) return fail(res, 400, '请求参数错误。');
+
+            const isFourDecimals = (value) => {
+                const n = Number(value);
+
+                return Number.isFinite(n) && Math.abs(n - Number(n.toFixed(4))) < 1e-9;
+            };
+            const orderDate = erpText(body.orderDate);
+            if (!orderDate || items.some((x) => !(Number(x.quantity) > 0) || Number(x.unitPrice) < 0 ||
+                    !isFourDecimals(x.quantity) || !isFourDecimals(x.unitPrice))) {
+                return failBiz(res, '销售订单日期、数量或价格不合法，数量与价格最多四位小数。');
+            }
+            if (!erpCustomers.some((x) => x.orgId === erpOrgId && x.id === body.customerId && x.enabled)) {
+                return failBiz(res, '客户不在当前组织或已停用。');
+            }
+            if (body.projectId && !erpProjects.some((x) => x.orgId === erpOrgId && x.id === body.projectId && x.enabled)) {
+                return failBiz(res, '项目不在当前组织或已停用。');
+            }
+            const materialIds = items.map((x) => x.materialId);
+            if (new Set(materialIds).size !== materialIds.length ||
+                !materialIds.every((id) => erpMaterials.some((x) => x.orgId === erpOrgId && x.enabled && x.id === id))) {
+                return failBiz(res, '销售物料不在当前组织或已停用。');
+            }
+            if (items.some((x) => erpMaterials.find((m) => m.id === x.materialId).baseUomId !== x.uomId)) {
+                return failBiz(res, '销售订单当前仅支持物料基础计量单位。');
+            }
+
+            const id = guid(), now = Date.now();
+            erpSalesOrders.push({
+                id, orgId: erpOrgId, orderNo: `SO${erpIsoDate(now).replace(/-/g, '')}${id.replace(/-/g, '').slice(16)}`,
+                customerId: body.customerId, projectId: body.projectId || null, orderDate: orderDate.slice(0, 10),
+                status: 'OPEN', revision: 0, createdAt: erpIsoTime(now)
+            });
+            items.forEach((line, index) => erpSalesOrderItems.push({
+                id: guid(), orderId: id, lineNo: index + 1, materialId: line.materialId,
+                uomId: line.uomId, quantity: Number(line.quantity), deliveredQty: 0, unitPrice: Number(line.unitPrice)
+            }));
+            return send(res, 200, id);
         }
 
         if (path === '/admin/erp/purchase-orders' && req.method === 'GET') {

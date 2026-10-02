@@ -668,10 +668,10 @@ onBeforeUnmount(() => {
         <StateEmpty v-else-if="!sessions.length" description="暂无会话，点「新建」开始" />
         <ul v-else class="session-list">
           <li
-            v-for="session in sessions"
+            v-for="session in sortedSessions"
             :key="session.id"
             class="session-item"
-            :class="{ active: session.id === activeId }"
+            :class="{ active: session.id === activeId, 'is-top': session.isTop }"
             @click="openSession(session)"
           >
             <img v-if="session.avatar" class="session-avatar" :src="session.avatar" :alt="sessionName(session)" />
@@ -680,7 +680,10 @@ onBeforeUnmount(() => {
             </span>
             <div class="session-main">
               <div class="session-line">
-                <span class="session-name">{{ sessionName(session) }}</span>
+                <span class="session-name">
+                  <span v-if="session.isTop" class="pin-tag">[顶]</span>
+                  {{ sessionName(session) }}
+                </span>
                 <span v-if="session.type === 'room' && session.onlineCount > 0" class="session-online">
                   {{ session.onlineCount }} 在线
                 </span>
@@ -705,6 +708,7 @@ onBeforeUnmount(() => {
               <h3 class="chat-title">
                 {{ sessionName(activeSession) }}
                 <span class="type-tag">{{ typeLabel(activeSession.type) }}</span>
+                <span v-if="activeSession.isTop" class="pinned-tag">已置顶</span>
               </h3>
               <span v-if="activeSession.type !== 'private'" class="chat-sub">
                 {{ activeSession.memberCount }} 人 · {{ activeSession.onlineCount }} 在线
@@ -712,7 +716,11 @@ onBeforeUnmount(() => {
             </div>
             <div class="chat-head-actions">
               <el-button size="small" @click="membersVisible = !membersVisible">成员</el-button>
-              <el-button size="small" type="danger" plain @click="handleLeave">退出会话</el-button>
+              <el-button size="small" @click="openSettings">
+                <el-icon><Setting /></el-icon>
+                <span>设置</span>
+              </el-button>
+              <el-button size="small" type="danger" plain @click="handleLeave">退出</el-button>
             </div>
           </header>
 
@@ -739,6 +747,9 @@ onBeforeUnmount(() => {
             <StateEmpty v-if="!messages.length && !loadingMessages" description="还没有消息，说点什么吧" />
             <template v-for="message in messages" :key="message.id">
               <div v-if="message.messageType === 'system'" class="system-line">{{ message.content }}</div>
+              <div v-else-if="message.messageType === 'recall'" class="system-line">
+                {{ message.senderId === auth.userId ? '你' : (message.senderName || '对方') }}撤回了一条消息
+              </div>
               <div v-else class="message-row" :class="{ mine: message.senderId === auth.userId }">
                 <img v-if="message.senderAvatar" class="msg-avatar" :src="message.senderAvatar" :alt="displayNameOf(message)" />
                 <span v-else class="msg-avatar avatar-fallback" :style="avatarStyle(message.senderId)">
@@ -746,8 +757,11 @@ onBeforeUnmount(() => {
                 </span>
                 <div class="bubble-wrap">
                   <div v-if="message.senderId !== auth.userId" class="sender-name">{{ displayNameOf(message) }}</div>
-                  <div v-if="quotedMessage(message)" class="quote-box">
-                    回复 {{ displayNameOf(quotedMessage(message)!) }}：{{ quotedMessage(message)!.content || '[消息]' }}
+                  <div v-if="message.replyContent || message.replySenderName" class="quote-box">
+                    回复 @{{ message.replySenderName || '用户' }}：{{ message.replyContent || '[消息]' }}
+                  </div>
+                  <div v-else-if="quotedMessage(message)" class="quote-box">
+                    回复 @{{ displayNameOf(quotedMessage(message)!) }}：{{ quotedMessage(message)!.content || '[消息]' }}
                   </div>
                   <div class="bubble">
                     <img
@@ -768,11 +782,38 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="msg-time">{{ formatChatTime(message.createdAt) }}</div>
                 </div>
+
+                <!-- 消息操作按钮（悬停浮现） -->
+                <div class="msg-actions">
+                  <el-button link size="small" title="回复此消息" @click="startReply(message)">
+                    <el-icon><ChatLineSquare /></el-icon>
+                  </el-button>
+                  <el-button
+                    v-if="message.senderId === auth.userId && canRecall(message)"
+                    link
+                    size="small"
+                    type="danger"
+                    title="撤回消息"
+                    @click="handleRecall(message)"
+                  >
+                    <el-icon><RefreshLeft /></el-icon>
+                  </el-button>
+                </div>
               </div>
             </template>
           </div>
 
           <footer class="composer">
+            <!-- 正在回复提示条 -->
+            <div v-if="replyingMessage" class="replying-banner">
+              <span class="replying-text">
+                回复 @{{ displayNameOf(replyingMessage) }}: {{ replyingMessage.content || '[附件]' }}
+              </span>
+              <el-button link size="small" @click="cancelReply">
+                <el-icon><Close /></el-icon>
+              </el-button>
+            </div>
+
             <input ref="imageInput" hidden type="file" accept="image/*" @change="handleUpload($event, 'image')" />
             <input ref="fileInput" hidden type="file" @change="handleUpload($event, 'file')" />
             <el-input
@@ -841,6 +882,64 @@ onBeforeUnmount(() => {
     </el-dialog>
 
     <UserPickerDialog v-model:visible="pickerVisible" @select="handlePickUser" />
+
+    <!-- 会话设置抽屉 -->
+    <el-drawer
+      v-model="settingsVisible"
+      title="会话设置"
+      size="340px"
+      append-to-body
+    >
+      <div v-if="activeSession" class="settings-drawer-content">
+        <div class="drawer-header-meta">
+          <img v-if="activeSession.avatar" class="drawer-avatar" :src="activeSession.avatar" alt="" />
+          <span v-else class="drawer-avatar avatar-fallback" :style="avatarStyle(activeSession.id)">
+            {{ sessionName(activeSession).slice(0, 1).toUpperCase() }}
+          </span>
+          <div class="drawer-title-info">
+            <h4 class="drawer-session-name">{{ sessionName(activeSession) }}</h4>
+            <span class="drawer-session-sub">{{ typeLabel(activeSession.type) }} · {{ activeSession.memberCount }} 人</span>
+          </div>
+        </div>
+
+        <el-divider />
+
+        <div class="settings-switch-row">
+          <span>置顶会话</span>
+          <el-switch v-model="sessionSettings.isTop" @change="saveSettings" />
+        </div>
+        <div class="settings-switch-row">
+          <span>消息免打扰</span>
+          <el-switch v-model="sessionSettings.isMuted" @change="saveSettings" />
+        </div>
+
+        <template v-if="activeSession.type === 'group'">
+          <el-divider />
+          <div v-if="activeSession.ownerId === auth.userId" class="settings-field-group">
+            <label class="field-label">群聊名称</label>
+            <div class="field-row">
+              <el-input v-model="groupNameInput" size="small" />
+              <el-button size="small" type="primary" plain @click="saveGroupName">保存</el-button>
+            </div>
+          </div>
+
+          <div class="settings-field-group">
+            <label class="field-label">我在本群的昵称</label>
+            <div class="field-row">
+              <el-input v-model="myNicknameInput" placeholder="专属群昵称" size="small" />
+              <el-button size="small" type="primary" plain @click="saveMyNickname">保存</el-button>
+            </div>
+          </div>
+        </template>
+
+        <el-divider />
+
+        <div class="settings-danger-zone">
+          <el-button type="info" plain class="full-btn" @click="handleHideSession">隐藏此会话</el-button>
+          <el-button v-if="activeSession.type !== 'private'" type="danger" plain class="full-btn" @click="handleLeave">退出此群聊</el-button>
+        </div>
+      </div>
+    </el-drawer>
   </PageContainer>
 </template>
 
@@ -1281,5 +1380,140 @@ onBeforeUnmount(() => {
 .composer-media {
   display: flex;
   gap: 6px;
+}
+
+.session-item.is-top {
+  background: var(--el-fill-color-light);
+}
+
+.pin-tag {
+  font-size: 11px;
+  color: var(--el-color-primary);
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+.pinned-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 174, 236, 0.1);
+  color: #00aeec;
+  font-weight: 400;
+}
+
+.message-row {
+  position: relative;
+}
+
+.msg-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  align-self: center;
+  padding: 2px 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.message-row:hover .msg-actions {
+  display: inline-flex;
+}
+
+.replying-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.replying-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-drawer-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawer-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.drawer-title-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.drawer-session-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-session-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.settings-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.settings-field-group {
+  margin-bottom: 14px;
+}
+
+.field-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.field-row {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.full-btn {
+  width: 100%;
 }
 </style>

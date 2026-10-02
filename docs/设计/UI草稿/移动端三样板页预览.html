@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>H5 三样板页预览（扁平卡片风 · 品牌粉）</title>
+<style>
+  :root {
+    --h5-primary: #fb7299;
+    --h5-primary-soft: #fff0f5;
+    --h5-text: #18191c;
+    --h5-text-secondary: #61666d;
+    --h5-text-tertiary: #9499a0;
+    --h5-bg: #f4f5f7;
+    --h5-card: #ffffff;
+    --h5-fill: #f1f2f4;
+    --h5-border: #e6e8eb;
+    --h5-hairline: #eff0f1;
+    --h5-success: #17a258;
+    --h5-radius-card: 16px;
+    --h5-radius-sheet: 20px;
+    --h5-radius-magnet: 14px;
+    --h5-radius-btn: 12px;
+    --h5-gap-xs: 4px; --h5-gap-sm: 8px; --h5-gap-md: 12px; --h5-gap-lg: 16px; --h5-gap-xl: 24px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 56px; background: #eef0f3; color: var(--h5-text);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .note { max-width: 1180px; margin: 0 auto 28px; color: var(--h5-text-secondary); font-size: 13px; }
+  .note b { color: var(--h5-text); }
+  .board { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; }
+  .phone {
+    position: relative; width: 375px; margin: 0; overflow: hidden;
+    background: var(--h5-bg); border-radius: 28px;
+    box-shadow: 0 10px 30px rgb(24 25 28 / 14%);
+  }
+  .cap { width: 375px; margin: 10px 0 0; color: var(--h5-text-tertiary); font-size: 12px; text-align: center; }
+  .wrap { width: 375px; }
+
+  .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ic.sm { width: 17px; height: 17px; }
+  .ic.arrow { width: 16px; height: 16px; color: #b1b6bd; }
+
+  /* 封面带 */
+  .cover { padding: var(--h5-gap-xl) var(--h5-gap-lg) 36px; background: var(--h5-primary); color: #fff; }
+  .cover h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; }
+  .cover--slim { padding-bottom: var(--h5-gap-lg); }
+  .ahead { display: flex; align-items: baseline; justify-content: space-between; }
+  .aside { display: flex; align-items: center; gap: var(--h5-gap-sm); }
+  .cnt { color: rgb(255 255 255 / 82%); font-size: 12px; }
+  .bell { position: relative; display: inline-flex; color: #fff; }
+  .dot { position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+  .body { padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-lg); }
+  .sheet { position: relative; margin: -24px var(--h5-gap-lg) 0; padding: var(--h5-gap-md); background: var(--h5-card); border-radius: var(--h5-radius-sheet); box-shadow: 0 2px 10px rgb(24 25 28 / 6%); }
+
+  /* 图标色块 */
+  .magnet {
+    display: inline-flex; flex: none; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: var(--h5-radius-magnet);
+    background: var(--h5-primary-soft); color: var(--h5-primary);
+  }
+  .magnet--sm { width: 32px; height: 32px; }
+
+  /* 四列宫格 */
+  .tiles {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--h5-gap-lg) var(--h5-gap-sm);
+    padding: var(--h5-gap-lg) var(--h5-gap-sm); margin-bottom: var(--h5-gap-lg);
+    background: var(--h5-card); border-radius: var(--h5-radius-card);
+  }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: var(--h5-gap-sm); color: var(--h5-text); text-decoration: none; }
+  .tl { max-width: 100%; overflow: hidden; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+
+  .shead { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 var(--h5-gap-md); font-size: 16px; font-weight: 600; line-height: 24px; }
+  .shead small { color: var(--h5-text-tertiary); font-size: 12px; font-weight: 400; }
+
+  /* 动态卡 */
+  .post { margin-bottom: var(--h5-gap-md); padding: var(--h5-gap-md); background: var(--h5-card); border: 1px solid var(--h5-border); border-radius: var(--h5-radius-card); }
+  .phead { display: flex; align-items: center; gap: var(--h5-gap-sm); }
+  .pav { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--h5-primary-soft); color: var(--h5-primary); font-size: 13px; font-weight: 600; }
+  .phead b { font-size: 14px; }
+  .phead i { display: block; color: var(--h5-text-tertiary); font-size: 12px; font-style: normal; }
+  .ptext { margin: 10px 0 0; color: var(--h5-text); font-size: 15px; line-height: 24px; }
+  .pm { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--h5-hairline); color: var(--h5-text-tertiary); font-size: 12px; }
+
+  /* 登录 */
+  .login-cover { padding-top: 96px; padding-bottom: 56px; }
+  .login-cover h1 { font-size: 28px; line-height: 36px; }
+  .login-cover p { margin: var(--h5-gap-sm) 0 0; color: rgb(255 255 255 / 82%); font-size: 14px; }
+  .login-sheet { margin-top: -32px; padding: var(--h5-gap-lg); }
+  .lb { display: block; margin-bottom: var(--h5-gap-xs); color: var(--h5-text-secondary); font-size: 13px; line-height: 18px; }
+  .fbox { display: flex; align-items: center; gap: var(--h5-gap-sm); margin-bottom: var(--h5-gap-md); padding: 0 var(--h5-gap-md); background: var(--h5-fill); border-radius: var(--h5-radius-btn); }
+  .fbox .ic { color: var(--h5-text-tertiary); font-size: 18px; }
+  .ph { padding: 13px 0; color: #b1b6bd; font-size: 15px; }
+  .btn-primary {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin-top: var(--h5-gap-xl);
+    border: 0; border-radius: var(--h5-radius-btn); background: var(--h5-primary); color: #fff;
+    font: inherit; font-size: 15px; font-weight: 600;
+  }
+
+  /* 我的 */
+  .pcover { min-height: 176px; padding-bottom: 40px; }
+  .psheet { padding-bottom: var(--h5-gap-lg); text-align: center; }
+  .pav-big {
+    position: absolute; top: -46px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center;
+    width: 72px; height: 72px; border: 2px solid var(--h5-card); border-radius: 50%;
+    background: var(--h5-primary-soft); color: var(--h5-primary); font-size: 28px; font-weight: 600;
+  }
+  .pname { display: flex; align-items: center; justify-content: center; gap: var(--h5-gap-sm); padding-top: var(--h5-gap-xl); }
+  .pname b { font-size: 20px; font-weight: 600; line-height: 28px; }
+  .chip { padding: 1px 8px; border: 1px solid var(--h5-border); border-radius: 999px; color: var(--h5-text-secondary); font-size: 12px; line-height: 18px; }
+  .pbio { margin: var(--h5-gap-sm) auto 0; max-width: 22em; color: var(--h5-text-secondary); font-size: 13px; line-height: 20px; }
+  .stats { display: flex; align-items: center; margin-top: var(--h5-gap-md); padding-top: var(--h5-gap-sm); border-top: 1px solid var(--h5-hairline); }
+  .stats div { flex: 1; color: var(--h5-text-tertiary); font-size: 12px; line-height: 16px; }
+  .stats div + div { border-left: 1px solid var(--h5-hairline); }
+  .stats b { display: block; color: var(--h5-text); font-size: 18px; font-weight: 600; line-height: 26px; }
+  .btn-ghost {
+    display: flex; align-items: center; justify-content: center; height: 40px; margin-top: var(--h5-gap-lg);
+    border: 1px solid var(--h5-border); border-radius: var(--h5-radius-btn); color: var(--h5-text);
+    font-size: 14px; font-weight: 600; text-decoration: none;
+  }
+
+  .rows { overflow: hidden; background: var(--h5-card); border-radius: var(--h5-radius-card); }
+  .row { display: flex; align-items: center; gap: var(--h5-gap-md); min-height: 60px; padding: 10px var(--h5-gap-md); color: inherit; text-decoration: none; }
+  .row + .row { border-top: 1px solid var(--h5-hairline); }
+  .rm { flex: 1; min-width: 0; }
+  .rm b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; }
+  .rm i { display: block; overflow: hidden; color: var(--h5-text-tertiary); font-size: 12px; font-style: normal; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-logout {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; margin-top: var(--h5-gap-xl);
+    border: 1px solid var(--h5-border); border-radius: var(--h5-radius-btn); background: var(--h5-card);
+    color: #ee0a24; font: inherit; font-size: 15px;
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M17 9l5-3v12l-5-3z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12h11L21 7H6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6.5 7-6.5S19 17 19 21"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 16V11a6 6 0 1 0-12 0v5l-2 3h16z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.7 5.6 6 .8-4.4 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.3 9.9l6-.8z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.2l3 1.8"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9-4.6-.8-8-4-8-9V6z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</svg>
+
+<p class="note">
+  <b>H5 三样板页静态预览</b>（非运行截图）：按本轮落地后的令牌与结构手写，品牌粉 <code>#fb7299</code>，卡片圆角 16 / 面板 20 / 按钮 12，图标色块统一品牌粉系。内容为示例数据。真实页面见 <code>H5/src/views/</code>。
+</p>
+
+<div class="board">
+  <!-- 登录 -->
+  <div class="wrap">
+    <figure class="phone">
+      <div class="cover login-cover">
+        <h1>PEMS</h1>
+        <p>登录后开始使用社区</p>
+      </div>
+      <div class="sheet login-sheet">
+        <label class="lb">账号</label>
+        <div class="fbox"><svg class="ic"><use href="#i-user"/></svg><span class="ph">账号或登录名</span></div>
+        <label class="lb">密码</label>
+        <div class="fbox"><svg class="ic"><use href="#i-lock"/></svg><span class="ph">请输入密码</span></div>
+        <button class="btn-primary">登录</button>
+      </div>
+    </figure>
+    <p class="cap">登录：卡片式圆角输入盒 + 常驻标签 + 通栏主按钮</p>
+  </div>
+
+  <!-- 首页 -->
+  <div class="wrap">
+    <figure class="phone">
+      <div class="cover cover--slim">
+        <div class="ahead">
+          <h1>首页</h1>
+          <div class="aside">
+            <span class="cnt">24 条动态</span>
+            <span class="bell"><svg class="ic"><use href="#i-bell"/></svg><i class="dot"></i></span>
+          </div>
+        </div>
+      </div>
+      <div class="body">
+        <nav class="tiles">
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-search"/></svg></span><span class="tl">搜索</span></a>
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-notes"/></svg></span><span class="tl">博客</span></a>
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-video"/></svg></span><span class="tl">视频</span></a>
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-music"/></svg></span><span class="tl">播客</span></a>
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-cart"/></svg></span><span class="tl">会员商城</span></a>
+          <a class="tile"><span class="magnet"><svg class="ic"><use href="#i-down"/></svg></span><span class="tl">分享提取</span></a>
+        </nav>
+        <h2 class="shead">推荐动态 <small>24 条</small></h2>
+        <div class="post">
+          <div class="phead">
+            <span class="pav">阿</span>
+            <div><b>阿宝</b><i>3 小时前</i></div>
+          </div>
+          <p class="ptext">今天在江边拍的晚霞，云被压成一条粉色的带子，看着很安静。</p>
+          <div class="pm">点赞 12 · 评论 4 · 收藏 3</div>
+        </div>
+        <div class="post">
+          <div class="phead">
+            <span class="pav">林</span>
+            <div><b>林一</b><i>昨天 20:41</i></div>
+          </div>
+          <p class="ptext">把上个月的读书笔记整理完了，一共 6 本，比预想的慢一些。</p>
+          <div class="pm">点赞 28 · 评论 9 · 收藏 11</div>
+        </div>
+      </div>
+    </figure>
+    <p class="cap">首页：四列图标宫格 + 「推荐动态」分区标题 + 卡片流</p>
+  </div>
+
+  <!-- 我的 -->
+  <div class="wrap">
+    <figure class="phone">
+      <div class="cover pcover"><h1>我的</h1></div>
+      <div class="sheet psheet">
+        <span class="pav-big">胡</span>
+        <div class="pname"><b>胡晚</b><span class="chip">@huwan</span></div>
+        <p class="pbio">记录生活，收集喜欢的东西。</p>
+        <div class="stats">
+          <div><b>8</b>动态</div>
+          <div><b>185</b>关注</div>
+          <div><b>31</b>粉丝</div>
+        </div>
+        <a class="btn-ghost">编辑资料</a>
+      </div>
+      <div class="body">
+        <h2 class="shead">我的内容</h2>
+        <div class="rows">
+          <a class="row"><span class="magnet magnet--sm"><svg class="ic sm"><use href="#i-bell"/></svg></span><span class="rm"><b>通知中心</b><i>4 条未读</i></span><svg class="ic arrow"><use href="#i-arrow"/></svg></a>
+          <a class="row"><span class="magnet magnet--sm"><svg class="ic sm"><use href="#i-notes"/></svg></span><span class="rm"><b>我的博客</b><i>6 篇文章与草稿</i></span><svg class="ic arrow"><use href="#i-arrow"/></svg></a>
+          <a class="row"><span class="magnet magnet--sm"><svg class="ic sm"><use href="#i-star"/></svg></span><span class="rm"><b>我的收藏</b><i>文章、主题、动态与视频的收藏记录</i></span><svg class="ic arrow"><use href="#i-arrow"/></svg></a>
+          <a class="row"><span class="magnet magnet--sm"><svg class="ic sm"><use href="#i-clock"/></svg></span><span class="rm"><b>浏览记录</b><i>最近看过的内容，同一内容只留最后一次</i></span><svg class="ic arrow"><use href="#i-arrow"/></svg></a>
+          <a class="row"><span class="magnet magnet--sm"><svg class="ic sm"><use href="#i-shield"/></svg></span><span class="rm"><b>账号安全</b><i>修改密码与撤销其它设备的登录</i></span><svg class="ic arrow"><use href="#i-arrow"/></svg></a>
+        </div>
+        <button class="btn-logout">退出登录</button>
+      </div>
+    </figure>
+    <p class="cap">我的：压图头像 72px + 三列统计 18px + 通栏描边按钮 + 图标色块行列表</p>
+  </div>
+</div>
+</body>
+</html>

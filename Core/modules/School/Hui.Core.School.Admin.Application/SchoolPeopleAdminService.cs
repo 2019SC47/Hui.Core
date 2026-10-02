@@ -1,13 +1,14 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.School.Entities;
+using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.School.Admin;
 
-public sealed class SchoolPeopleAdminService(ISqlSugarClient db) : ITransientDependency
+public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
     public async Task<PageResult<SchoolTeacherDto>> GetTeachersAsync(SchoolTeacherAdminQuery input)
     {
@@ -203,17 +204,28 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db) : ITransientDep
 
     public async Task DeleteStudentAsync(Guid id)
     {
-        var inUse = await db.Queryable<SchoolAcademicChange>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolAttendanceRecord>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolExamScore>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolCourseGrade>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolDormitoryAssignment>().AnyAsync(x => x.StudentId == id) ||
-                    await db.Queryable<SchoolAccountBinding>().AnyAsync(x => x.SubjectType == "STUDENT" && x.SubjectId == id);
-        if (inUse)
-            throw new UserFriendlyException("学生已有选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。");
-        await db.Deleteable<SchoolStudent>().Where(x => x.Id == id).ExecuteCommandAsync();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            // 与奖惩录入锁同一学生行，保证依赖检查与删除不会被新记录穿插。
+            var changed = await db.Updateable<SchoolStudent>().SetColumns(x => x.UpdatedAt == DateTime.UtcNow)
+                .Where(x => x.Id == id).ExecuteCommandAsync();
+            if (changed == 0) { await unitOfWork.CommitAsync(); return; }
+            var inUse = await db.Queryable<SchoolAwardDiscipline>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolAcademicChange>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolAttendanceRecord>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolExamScore>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolCourseGrade>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolDormitoryAssignment>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolAccountBinding>().AnyAsync(x => x.SubjectType == "STUDENT" && x.SubjectId == id);
+            if (inUse)
+                throw new UserFriendlyException("学生已有奖惩、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。");
+            await db.Deleteable<SchoolStudent>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch { await unitOfWork.RollbackAsync(); throw; }
     }
 
     private async Task EnsureDepartmentAsync(Guid schoolId, Guid departmentId)

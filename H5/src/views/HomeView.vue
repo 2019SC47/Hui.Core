@@ -17,21 +17,22 @@ const router = useRouter();
 const auth = useAuthStore();
 const requireLogin = useRequireLogin();
 
-/** 首页功能宫格：图标色块 + 短标签；icon 为空串时走 iconfont */
+/** 首页功能宫格：图标色块 + 短标签；icon 为空串时走 iconfont，magnet 只做功能辨识 */
 interface HomeEntry {
   name: string;
   label: string;
   icon: string;
   iconfont?: string;
+  magnet: string;
 }
 
 const entries: HomeEntry[] = [
-  { name: 'search', label: '搜索', icon: 'search' },
-  { name: 'blog', label: '博客', icon: 'notes-o' },
-  { name: 'video', label: '视频', icon: 'video-o' },
-  { name: 'podcast', label: '播客', icon: 'music-o' },
-  { name: 'mall', label: '会员商城', icon: '', iconfont: 'icon-shangcheng' },
-  { name: 'disk-share', label: '分享提取', icon: 'down' },
+  { name: 'search', label: '搜索', icon: 'search', magnet: 'magnet--blue' },
+  { name: 'video', label: '视频', icon: 'video-o', magnet: 'magnet--pink' },
+  { name: 'blog', label: '博客', icon: 'notes-o', magnet: 'magnet--amber' },
+  { name: 'podcast', label: '播客', icon: 'music-o', magnet: 'magnet--purple' },
+  { name: 'mall', label: '会员商城', icon: '', iconfont: 'icon-shangcheng', magnet: 'magnet--red' },
+  { name: 'disk-share', label: '分享提取', icon: 'down', magnet: 'magnet--teal' },
 ];
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
@@ -80,17 +81,20 @@ onMounted(() => {
 
 <template>
   <div ref="pageEl" class="home-page">
-    <header class="cover cover--slim">
-      <div class="page-head">
-        <h1 class="page-title">首页</h1>
-        <div class="home-head-side">
-          <span v-if="totalCount" class="page-count num">{{ totalCount }} 条动态</span>
-          <button type="button" class="home-bell" @click="openNotifications">
-            <van-badge :dot="Boolean(unread)">
-              <i class="iconfont icon-xiaoxi home-bell-icon" />
-            </van-badge>
-          </button>
-        </div>
+    <header class="home-top">
+      <div class="home-top__main">
+        <h1 class="home-brand">首页</h1>
+        <p class="home-sub">{{ totalCount ? `${totalCount} 条动态` : '发现社区里的新内容' }}</p>
+      </div>
+      <div class="home-top__side">
+        <router-link class="home-icon-btn" :to="{ name: 'search' }">
+          <van-icon name="search" size="20" />
+        </router-link>
+        <button type="button" class="home-icon-btn" @click="openNotifications">
+          <van-badge :dot="Boolean(unread)">
+            <i class="iconfont icon-xiaoxi home-icon-font" />
+          </van-badge>
+        </button>
       </div>
     </header>
 
@@ -102,7 +106,7 @@ onMounted(() => {
           class="tile"
           :to="{ name: entry.name }"
         >
-          <span class="magnet">
+          <span class="magnet" :class="entry.magnet">
             <van-icon v-if="entry.icon" :name="entry.icon" />
             <i v-else class="iconfont" :class="entry.iconfont" />
           </span>
@@ -143,33 +147,49 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.home-head-side {
+.home-top {
   display: flex;
   align-items: center;
-  gap: var(--h5-gap-sm);
+  justify-content: space-between;
+  gap: var(--h5-gap-md);
+  padding: calc(env(safe-area-inset-top) + var(--h5-gap-lg)) var(--h5-gap-lg) var(--h5-gap-sm);
 }
 
-/* 主色封面上的提醒点换成白色，否则和底色同色看不见 */
-.home-bell {
-  --van-badge-dot-color: var(--h5-on-cover);
+.home-brand {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+}
 
+.home-sub {
+  margin: 2px 0 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.home-top__side {
   display: flex;
   align-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  margin-right: -6px;
+  gap: var(--h5-gap-lg);
+}
+
+.home-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--h5-on-cover);
+  color: var(--h5-text-secondary);
 }
 
-.home-bell:active {
-  opacity: 0.75;
+.home-icon-btn:active {
+  opacity: 0.6;
 }
 
-.home-bell-icon {
+.home-icon-font {
   font-size: 20px;
   line-height: 1;
 }

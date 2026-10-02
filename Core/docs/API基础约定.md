@@ -6,6 +6,8 @@
 
 # API 基础约定
 
+School 最新增量：学生奖惩管理与本人奖惩/学籍异动查询，共13个端点。路由、输入、DTO、状态、权限与版本/幂等规则见[School学生事务接口](School奖惩与学生事务接口.md)。080与seed041只完成登记，正式库未升级，不能把隔离测试通过当发布完成。
+
 > 目标设计补充（2026-10-02）：[业务详细方案](../../docs/设计/详细方案/README.md)规划整体重建后的/api/v2契约，采用同一JSON包络、显式命令幂等与Revision、用户/管理端分离。新冲突映射及门户游标分页均为待实现设计；本文件现有v1路由和异常行为仍是当前运行事实，不能仅凭新方案认定已切换。
 
 ## 版本
@@ -749,6 +751,16 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 
 收货确认只累计采购订单合格收货量，正式入库过账才增加现存量。仓间调拨按源仓移动平均成本原值转移，数量和库存金额在两仓之间守恒。销售出库过账时再次校验销售订单剩余数量与可用库存；全部订单行交付完成后订单进入 `COMPLETED`，否则为 `DELIVERING`。
 
+### ERP 合同版本与签署
+
+- `GET /api/v1/admin/erp/contracts`、`GET /api/v1/admin/erp/contracts/{id}`：合同分页与详情，页面权限 `erp.contract`。
+- `POST /api/v1/admin/erp/contracts`：创建合同草稿。类型支持 `PURCHASE / SALES / PROJECT`，采购合同相对方必须是供应商，销售合同相对方必须是客户。
+- `GET /api/v1/admin/erp/contracts/{id}/versions`：读取合同历史版本。
+- `POST /api/v1/admin/erp/contracts/{id}/versions`：只允许草稿合同追加版本，请求携带 `expectedRevision / terms / amount`；服务端生成连续版本号与 SHA-256 checksum，历史版本不覆盖。
+- `POST /api/v1/admin/erp/contracts/{id}/sign`：高风险权限 `erp.contract.sign`，请求携带 `versionId + commandId + expectedRevision`。签署后冻结指定版本，主表金额同步为签署版金额，后续不能再追加版本。
+
+合同不会替代采购单、销售单或付款事实。本批只实现合同主档、版本和签署冻结，不提前把合同金额写入预算或应付。数据库迁移为 `082_erp_contract.sql`。
+
 ## OA 会议治理
 
 - `GET /api/v1/admin/oa/meetings`：分页查询会议，普通页面权限继续复用 `oa.manage`。
@@ -784,6 +796,22 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 - `POST /api/v1/oa/knowledge-documents/{id}/versions`：追加版本，请求携带 `expectedRevision / content / versionNote?`；服务端计算 SHA-256 `checksum`，条件递增文档 Revision 并切换 `currentVersionId`，历史版本不修改。
 
 项目文档的编辑权限继承项目成员边界；独立团队文档要求当前账号是当前组织有效员工。数据库迁移为 `077_oa_knowledge.sql`。
+
+## OA 公文与传阅
+
+公文管理端使用 `/api/v1/admin/oa/official-documents`，用户传阅使用 `/api/v1/oa/circulations`。电子签章仍后置，不与本批版次冻结混在一起。
+
+- `GET /api/v1/admin/oa/official-documents`、`GET /api/v1/admin/oa/official-documents/{id}`：公文分页与详情，普通页面权限 `oa.official-document`。
+- `POST /api/v1/admin/oa/official-documents`：创建 `INCOMING / OUTGOING` 公文草稿。
+- `GET /api/v1/admin/oa/official-documents/{id}/revisions`：读取历史版次。
+- `POST /api/v1/admin/oa/official-documents/{id}/revisions`：仅草稿可追加版次，请求携带 `expectedRevision + content`，服务端生成连续版本号和 SHA-256 checksum。
+- `POST /api/v1/admin/oa/official-documents/{id}/issue`：高风险权限 `oa.official-document.issue`；请求显式提供 `documentNo + revisionId + commandId + expectedRevision`。Core 不猜公文编号规则，签发后冻结指定版次并禁止继续追加版本。
+- `POST /api/v1/admin/oa/official-documents/{id}/archive`：高风险权限 `oa.official-document.archive`；仅已签发且未归档公文可归档。
+- `POST /api/v1/admin/oa/official-documents/{id}/circulations`：针对已签发、未归档的冻结版次建立传阅，接收人一次批量校验为当前组织有效员工。
+- `GET /api/v1/oa/circulations`、`GET /api/v1/oa/circulations/{id}`：当前用户收到的传阅及冻结正文。
+- `POST /api/v1/oa/circulations/{id}/acknowledge`：指定接收人签收，输入 `revisionId + commandId + comment?`；重复签收不覆盖首次签收时间和意见，全部接收人签收后传阅自动进入 `CLOSED`。
+
+数据库迁移为 `081_oa_official_document.sql`。归档不会删除历史传阅；已归档公文不能再创建新传阅。
 
 ## School 管理端第一阶段
 

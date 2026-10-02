@@ -8,7 +8,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.School;
 
-public sealed class SchoolPortalService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed partial class SchoolPortalService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
     public async Task<SchoolMeDto> GetMeAsync(Guid userId)
     {

@@ -115,3 +115,13 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
    - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。
 4. **E4 财务管控（P2）**：
    - 采购发票 / 应付、付款申请与预算占用按独立批次继续推进。
+
+## 2026-10-02 合同版本与签署冻结
+
+- [x] 新增 `erp_contract / erp_contract_version`，合同主档与版本分离，版本只追加。
+- [x] 合同类型支持 `PURCHASE / SALES / PROJECT`；采购合同必须绑定供应商，销售合同必须绑定客户，项目 / 币种 / 相对方均做现有主数据校验。
+- [x] 新增合同分页 / 详情 / 创建、版本历史 / 追加、签署接口；版本追加使用 `expectedRevision` 乐观锁并生成 SHA-256 checksum。
+- [x] 签署命令使用 `versionId + commandId + expectedRevision`；签署指定版本后写 `signed_version_id`，主表金额同步为签署版金额，后续不能继续追加版本。
+- [x] 页面权限 `erp.contract`，签署拆高风险动作 `erp.contract.sign`；`082_erp_contract.sql` 已加入 DbInit，前端页面未落地前不提前创建菜单。
+- [x] 本批没有把合同直接写入应付 / 应收 / 预算；应付生成点仍等待“确认收货或对账”业务口径定稿后再推进。
+- [x] 本轮不执行 Build / DbInit。

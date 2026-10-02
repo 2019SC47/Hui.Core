@@ -252,7 +252,7 @@ async function toggleSubscribe() {
   padding-bottom: 30px;
 }
 
-/* 徽标下沿正好压进面板 10px，z-index 高于 .sheet 才能盖住白底 */
+/* 徽标下沿正好压进面板 10px，z-index 高于 .sheet 才能盖住底色 */
 .forum-mark {
   position: absolute;
   bottom: 14px;
@@ -263,9 +263,8 @@ async function toggleSubscribe() {
   justify-content: center;
   width: 46px;
   height: 46px;
-  border: 2px solid var(--h5-card);
-  border-radius: 10px;
-  background: rgb(255 255 255 / 22%);
+  border-radius: var(--h5-radius-magnet);
+  background: var(--h5-primary);
   color: var(--h5-on-cover);
   font-size: 20px;
   font-weight: 600;

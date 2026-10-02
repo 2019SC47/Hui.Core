@@ -53,10 +53,10 @@
   --h5-avatar-sm: 28px;
   --h5-avatar-lg: 56px;
 
-  /* 封面层：Core 暂无封面图字段，用主色实底色带（UI 规范禁止大面积渐变） */
+  /* 封面层：Core 暂无封面图字段，两种主题统一用中性暗底色带承载反白文字（UI 规范禁止大面积渐变） */
   --h5-nav: 46px;
   --h5-cover: 152px;
-  --h5-cover-bg: var(--h5-primary);
+  --h5-cover-bg: #1e2632;
   --h5-on-cover: #ffffff;
 
   --van-primary-color: var(--h5-primary);
@@ -690,4 +690,140 @@ a {
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ===== 主题层：分类辨识色、语义软色与深色令牌 ===== */
+
+/* 浅色（非默认，可由主题设置切到）：软底 + 彩图标 */
+:root:root {
+  color-scheme: light;
+
+  --h5-magnet-bg: #fde7f0;
+  --h5-magnet-fg: #d4537e;
+
+  --magnet-pink-bg: #fde7f0;   --magnet-pink-fg: #d4537e;
+  --magnet-blue-bg: #e6eefc;   --magnet-blue-fg: #2563eb;
+  --magnet-green-bg: #e4f6ea;  --magnet-green-fg: #15803d;
+  --magnet-amber-bg: #fdf1dc;  --magnet-amber-fg: #b8770f;
+  --magnet-purple-bg: #efeafd; --magnet-purple-fg: #6d3fd0;
+  --magnet-teal-bg: #ddf5f2;   --magnet-teal-fg: #0f766e;
+  --magnet-red-bg: #fdeaea;    --magnet-red-fg: #c92f3f;
+
+  --h5-success-soft: #e8f6ee;
+  --h5-danger-soft: #fdeeee;
+}
+
+/* 深色主题（默认目标，见 stores/theme.ts）：参考图的深底 + 实色图标块 */
+:root:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --h5-text: #f3f5f8;
+  --h5-text-secondary: #a4adba;
+  --h5-text-tertiary: #8b97a8;
+
+  --h5-bg: #0f1318;
+  --h5-card: #1a212b;
+  --h5-fill: #242e3b;
+  --h5-border: #2b3543;
+  --h5-hairline: #232c38;
+
+  --h5-primary-soft: #3a2530;
+  --h5-warning-soft: #3a2f1a;
+  --h5-success-soft: #16301f;
+  --h5-danger-soft: #3a1f22;
+
+  --h5-member-super: #232c38;
+
+  --h5-shadow-float: 0 6px 18px rgb(0 0 0 / 45%);
+  --h5-shadow-sheet: 0 2px 14px rgb(0 0 0 / 35%);
+
+  /* 深色下默认色块改为实粉底 + 白图标 */
+  --h5-magnet-bg: #fb7299;
+  --h5-magnet-fg: #ffffff;
+
+  --magnet-pink-bg: #fb7299;   --magnet-pink-fg: #ffffff;
+  --magnet-blue-bg: #3b82f6;   --magnet-blue-fg: #ffffff;
+  --magnet-green-bg: #16a34a;  --magnet-green-fg: #ffffff;
+  --magnet-amber-bg: #ea9a12;  --magnet-amber-fg: #ffffff;
+  --magnet-purple-bg: #7c4ddb; --magnet-purple-fg: #ffffff;
+  --magnet-teal-bg: #0d9488;   --magnet-teal-fg: #ffffff;
+  --magnet-red-bg: #c92f3f;    --magnet-red-fg: #ffffff;
+
+  --van-toast-background: #2c3644;
+  --van-dialog-background: var(--h5-card);
+  --van-popup-background: var(--h5-card);
+  --van-action-sheet-background: var(--h5-card);
+  --van-picker-background: var(--h5-card);
+  --van-picker-option-text-color: var(--h5-text);
+  --van-picker-cancel-action-color: var(--h5-text-secondary);
+  --van-action-sheet-item-background: var(--h5-card);
+  --van-action-sheet-item-text-color: var(--h5-text);
+}
+
+.magnet--pink { background: var(--magnet-pink-bg); color: var(--magnet-pink-fg); }
+.magnet--blue { background: var(--magnet-blue-bg); color: var(--magnet-blue-fg); }
+.magnet--green { background: var(--magnet-green-bg); color: var(--magnet-green-fg); }
+.magnet--amber { background: var(--magnet-amber-bg); color: var(--magnet-amber-fg); }
+.magnet--purple { background: var(--magnet-purple-bg); color: var(--magnet-purple-fg); }
+.magnet--teal { background: var(--magnet-teal-bg); color: var(--magnet-teal-fg); }
+.magnet--red { background: var(--magnet-red-bg); color: var(--magnet-red-fg); }
+
+/* 分组着色：整段列表共用一个辨识色，长列表靠色块分行不靠分割线 */
+.magnets-pink .magnet { background: var(--magnet-pink-bg); color: var(--magnet-pink-fg); }
+.magnets-blue .magnet { background: var(--magnet-blue-bg); color: var(--magnet-blue-fg); }
+.magnets-green .magnet { background: var(--magnet-green-bg); color: var(--magnet-green-fg); }
+.magnets-amber .magnet { background: var(--magnet-amber-bg); color: var(--magnet-amber-fg); }
+.magnets-purple .magnet { background: var(--magnet-purple-bg); color: var(--magnet-purple-fg); }
+.magnets-teal .magnet { background: var(--magnet-teal-bg); color: var(--magnet-teal-fg); }
+.magnets-red .magnet { background: var(--magnet-red-bg); color: var(--magnet-red-fg); }
+
+.badge--state-done {
+  background: var(--h5-success-soft);
+  color: var(--h5-success);
+}
+
+/* ===== 场景封面：有真图显图 + 可读性遮罩，无图落品牌实底 ===== */
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--h5-cover-bg);
+  color: var(--h5-on-cover);
+}
+
+.hero__media,
+.hero__scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero__media {
+  object-fit: cover;
+}
+
+/* 仅压在真实封面图上，保证文字可读；不用于普通容器 */
+.hero__scrim {
+  background: linear-gradient(to top, rgb(0 0 0 / 68%), rgb(0 0 0 / 12%) 62%, rgb(0 0 0 / 4%));
+}
+
+.hero__body {
+  position: relative;
+  z-index: 1;
+}
+
+.section-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+/* 品牌色封面：仅登录等单页品牌时刻使用，常规页面封面走暗面 */
+.cover--brand,
+.hero--brand {
+  background: var(--h5-primary);
 }

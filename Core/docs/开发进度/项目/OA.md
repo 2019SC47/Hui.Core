@@ -122,3 +122,15 @@ OaRequestWorkflowV2Binding
 - [x] `077_oa_knowledge.sql` 已加入 DbInit 升级链；本轮不执行 Build / DbInit。
 
 下一阶段继续公文签发 / 归档和传阅签收；电子签章仍按专项后置，不提前混入知识文档。
+
+## 2026-10-02 公文签发、传阅与归档
+
+- [x] 新增 `oa_official_document / oa_official_revision`，公文正文按版次只追加；签发后冻结指定版次，历史版不覆盖。
+- [x] 公文号不由 Core 猜规则；签发命令显式传入 `documentNo + revisionId + commandId + expectedRevision`，同命令重复提交幂等。
+- [x] 新增 `oa_circulation / oa_circulation_recipient`；传阅只能引用已签发、未归档公文的冻结版次，接收人一次批量校验当前组织有效员工。
+- [x] 用户端补传阅列表 / 详情 / 签收；重复签收不覆盖首次签收时间和意见，全部签收后自动关闭传阅。
+- [x] 公文归档独立于签发；归档不删除历史传阅，但归档后禁止新建传阅。
+- [x] 普通管理权限 `oa.official-document`，签发 / 归档拆 `oa.official-document.issue / archive` 高风险动作；`081_oa_official_document.sql` 已加入 DbInit。
+- [x] 电子签章、收发文编号策略和 Workflow 审批本批均未提前实现；本轮不执行 Build / DbInit。
+
+下一阶段可继续用印执行或行政资源；公文电子签章保持专项后置。

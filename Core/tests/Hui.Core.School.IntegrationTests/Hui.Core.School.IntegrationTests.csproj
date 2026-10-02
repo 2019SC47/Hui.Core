@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../modules/School/Hui.Core.School.Admin.Application/Hui.Core.School.Admin.Application.csproj" />
+    <ProjectReference Include="../../modules/School/Hui.Core.School.Application/Hui.Core.School.Application.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -168,7 +168,10 @@ var upgradeScripts = new[]
     "076_oa_collaboration.sql",
     "077_oa_knowledge.sql",
     "078_chat_message_sequence.sql",
-    "079_chat_message_change_sequence.sql"
+    "079_chat_message_change_sequence.sql",
+    "080_school_award_discipline.sql",
+    "081_oa_official_document.sql",
+    "082_erp_contract.sql"
 };
 
 var historyTableExists = false;

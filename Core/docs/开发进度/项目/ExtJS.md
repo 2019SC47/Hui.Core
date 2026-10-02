@@ -804,6 +804,16 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
 - 验证：`node --check` 通过；`curl` 冒烟三申请 list/过滤/中文 keyword(URL 编码后命中)/排序、会议室 list/save 400/403/delete 态全绿；`my-tree?businessSystemCode=oa` 出 workflow/notices/requests/rooms 四目录；`sencha app build production` EXIT=0，产物 `app.js`（2325905 字节）含 `Hui.view.oa.Requests`/`Hui.view.oa.Rooms` 与两 alias。
 - 未完成：Core 确认 notices/request/room 三叶菜单码与归属后落 SQL；OA 会议仍撞 163000 未定稿暂缓；真实 Host 冒烟属用户侧。至此 `OaAdminController` 可推进部分全部建完。
 
+## 2026-10-02 ERP 销售订单页（P4.37，ERP 销售域首张）
+
+Core `20261002-181600` 已补齐 ERP 销售/发货/调拨运行时权限、契约定稿，销售三接口不在 163000 未定稿名单。本批先做销售订单页。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- 自查坐实：`ErpSalesQuery` 销售订单列表只按 **customerId+status** 过滤（warehouseId 只服务发货列表），无 keyword；排序 CreatedAt desc、投影无 items/customerName（前端 customerMap 回显）。销售订单 **只有创建端点**，`sales-orders/save` 强制新单 OPEN、无编辑/删除。行级 `Items [MinLength1 MaxLength500]`→空 400，其余服务层 403 逐字（日期/数量/价格不合法最多四位小数、客户/项目/物料不在当前组织或已停用、仅支持物料基础计量单位）。状态 OPEN/DELIVERING/COMPLETED。
+- 桩补 `erpSalesOrders/erpSalesOrderItems` 种子（7 单跨两组织、三态混合）+ list/detail/save 三端点（save 仅新建，校验分层照 Core）；自加 erp 域 `erp.sales.order` 叶（component `erp/sales/Order`，父 `erp.home`，权限码对齐 Core 已定 `erp.sales.order`）。发货/调拨及高风险动作 `erp.sales.delivery.post`/`erp.stock.transfer.post` 待对应页落地再建菜单绑定，本批不预建空菜单。
+- 新页 `Hui.view.erp.sales.Order`(`widget.erp-sales-order`)：查询条(客户+状态)+服务端分页主表+只读详情弹窗(单头 Display+明细含已发货)+新增编辑窗(客户必填/项目可选/订单日期必填+行内物料·数量·单价，计量单位随物料 baseUomId 自动带出不开放手填)；主表默认不自动加载、afterRender 只拉候选。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 `Hui.view.erp.sales.Order`/`erp-sales-order`/`admin/erp/sales-orders/save`）；`curl` 冒烟 list 排序/status 过滤、detail+items、404、save 空 items→400、缺日期→403、错 uom→403、happy→200 全绿；`my-tree?businessSystemCode=erp` 出 `erp/sales/Order` 叶、`permission-catalog` 含 `erp.sales.order`。
+- 未完成：Core 确认 `erp.sales.order` 叶菜单码/归属后落 SQL；销售发货页(DRAFT/POSTED、save/post+CommandId/ExpectedRevision)与仓间调拨页下一刀；ERP 收货/库存/流水、OA 会议、School 学籍仍撞 163000 未定稿暂缓；真实 Host 冒烟属用户侧。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

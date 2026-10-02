@@ -16,12 +16,26 @@ import * as videoApi from '@/api/modules/video';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
+import { useThemeStore, type ThemeMode } from '@/stores/theme';
 import { formatBytes } from '@/utils/disk';
 import { pendingRequestCount } from '@/utils/social';
 
 const router = useRouter();
 const auth = useAuthStore();
 const profileStore = useProfileStore();
+const theme = useThemeStore();
+const themeVisible = ref(false);
+/** 外观动作项：复用 store 的取值口径，避免页面上再写一份文案 */
+const themeActions = computed(() =>
+  theme.modeLabels.map((item) => ({ name: item.label, value: item.value })),
+);
+const currentThemeLabel = computed(
+  () => theme.modeLabels.find((item) => item.value === theme.mode)?.label ?? '深色',
+);
+
+function onThemeSelect(action: { name: string; value: ThemeMode }) {
+  theme.setMode(action.value);
+}
 
 const loading = ref(false);
 const error = ref(false);
@@ -144,8 +158,8 @@ function goHome(tab?: 'topics') {
 
 <template>
   <div class="profile-page">
-    <header class="cover profile-cover">
-      <div class="page-head">
+    <header class="hero profile-cover">
+      <div class="hero__body">
         <h1 class="page-title">我的</h1>
       </div>
     </header>
@@ -158,8 +172,8 @@ function goHome(tab?: 'topics') {
               v-if="profile.avatar"
               class="avatar-ring"
               round
-              width="72"
-              height="72"
+              width="76"
+              height="76"
               :src="profile.avatar"
               fit="cover"
             />
@@ -168,10 +182,10 @@ function goHome(tab?: 'topics') {
             </span>
           </div>
 
-          <header class="profile-tags">
+          <div class="profile-id">
             <h1 class="profile-name">{{ profile.nickname || profile.account }}</h1>
             <span class="chip profile-account">@{{ profile.account }}</span>
-          </header>
+          </div>
 
           <p v-if="profile.bio" class="profile-remark">{{ profile.bio }}</p>
 
@@ -199,7 +213,10 @@ function goHome(tab?: 'topics') {
             </button>
           </div>
 
-          <router-link class="profile-edit" :to="{ name: 'profile-edit' }">编辑资料</router-link>
+          <router-link class="profile-edit" :to="{ name: 'profile-edit' }">
+            <van-icon name="edit" />
+            编辑资料
+          </router-link>
         </section>
 
         <div class="profile-content">
@@ -227,7 +244,7 @@ function goHome(tab?: 'topics') {
           </div>
 
           <h2 class="section-head">账号信息</h2>
-          <div class="row-list">
+          <div class="row-list magnets-pink">
             <router-link class="row" :to="{ name: 'profile-security' }">
               <span class="magnet magnet--sm"><van-icon name="shield-o" /></span>
               <div class="row__main">
@@ -257,7 +274,7 @@ function goHome(tab?: 'topics') {
           </div>
 
           <h2 class="section-head profile-next">我的内容</h2>
-          <div class="row-list">
+          <div class="row-list magnets-blue">
             <router-link class="row" :to="{ name: 'notifications' }">
               <van-badge :content="unreadCount || ''">
                 <span class="magnet magnet--sm"><i class="iconfont icon-xiaoxi" /></span>
@@ -377,7 +394,7 @@ function goHome(tab?: 'topics') {
           </div>
 
           <h2 class="section-head profile-next">社交关系</h2>
-          <div class="row-list">
+          <div class="row-list magnets-green">
             <router-link class="row" :to="{ name: 'social-friends' }">
               <span class="magnet magnet--sm"><van-icon name="friends-o" /></span>
               <div class="row__main">
@@ -431,7 +448,7 @@ function goHome(tab?: 'topics') {
           </div>
 
           <h2 class="section-head profile-next">工具</h2>
-          <div class="row-list">
+          <div class="row-list magnets-amber">
             <router-link class="row" :to="{ name: 'disk' }">
               <span class="magnet magnet--sm"><van-icon name="apps-o" /></span>
               <div class="row__main">
@@ -446,10 +463,19 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
+            <button type="button" class="row row-button" @click="themeVisible = true">
+              <span class="magnet magnet--sm"><van-icon name="brush-o" /></span>
+              <div class="row__main">
+                <p class="row__title">外观主题</p>
+                <p class="row__desc">深色、浅色或跟随系统</p>
+              </div>
+              <span class="row__aside">{{ currentThemeLabel }}</span>
+              <van-icon name="arrow" class="row-arrow" />
+            </button>
           </div>
 
           <h2 class="section-head profile-next">会员商城</h2>
-          <div class="row-list">
+          <div class="row-list magnets-purple">
             <router-link class="row" :to="{ name: 'member' }">
               <span class="magnet magnet--sm"><i class="iconfont icon-gerenzhongxin" /></span>
               <div class="row__main">
@@ -520,6 +546,15 @@ function goHome(tab?: 'topics') {
         </div>
       </template>
     </StateBlock>
+
+    <van-action-sheet
+      v-model:show="themeVisible"
+      title="外观主题"
+      :actions="themeActions"
+      cancel-text="取消"
+      close-on-click-action
+      @select="onThemeSelect"
+    />
   </div>
 </template>
 
@@ -531,21 +566,18 @@ function goHome(tab?: 'topics') {
 }
 
 .profile-cover {
-  min-height: 176px;
-  padding-bottom: 40px;
+  min-height: 168px;
+  padding-bottom: 32px;
 }
 
-/* 大圆角头像压住封面下沿，统计与签名依次向下 */
+/* 头像压住封面下沿，身份、统计与签名依次左对齐向下 */
 .profile-sheet {
-  padding-bottom: var(--h5-gap-lg);
-  text-align: center;
+  padding: var(--h5-gap-md) var(--h5-gap-lg) var(--h5-gap-lg);
 }
 
 .profile-avatar {
-  position: absolute;
-  top: -46px;
-  left: 50%;
-  transform: translateX(-50%);
+  width: 76px;
+  margin-top: -52px;
 }
 
 .profile-avatar :deep(.van-image) {
@@ -556,18 +588,18 @@ function goHome(tab?: 'topics') {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
-  font-size: 28px;
+  width: 76px;
+  height: 76px;
+  font-size: 30px;
 }
 
-.profile-tags {
+.profile-id {
   display: flex;
   align-items: center;
-  justify-content: center;
+  flex-wrap: wrap;
   gap: var(--h5-gap-sm);
   min-width: 0;
-  padding-top: var(--h5-gap-xl);
+  margin-top: var(--h5-gap-md);
 }
 
 .profile-name {
@@ -582,24 +614,36 @@ function goHome(tab?: 'topics') {
 
 .profile-account {
   flex: none;
-  max-width: 40%;
+  max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .profile-remark {
-  margin: var(--h5-gap-sm) auto 0;
-  max-width: 22em;
+  margin: var(--h5-gap-sm) 0 0;
   color: var(--h5-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
 
+/* 统计行左对齐、去掉列间竖线，与参考页的紧凑数字块一致 */
 .profile-stats {
-  margin-top: var(--h5-gap-md);
-  padding-top: var(--h5-gap-sm);
+  justify-content: flex-start;
+  margin-top: var(--h5-gap-lg);
+  padding-top: var(--h5-gap-md);
   border-top: 1px solid var(--h5-hairline);
+}
+
+.profile-stats .stat {
+  flex: none;
+  min-width: 72px;
+  padding-right: var(--h5-gap-lg);
+  text-align: left;
+}
+
+.profile-stats .stat + .stat {
+  border-left: 0;
 }
 
 .profile-stats .stat b {
@@ -607,23 +651,24 @@ function goHome(tab?: 'topics') {
   line-height: 26px;
 }
 
-/* 通栏描边按钮：与下方行列表形成主次 */
+/* 主操作：品牌实底按钮，与下方行列表拉开层级 */
 .profile-edit {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  gap: var(--h5-gap-xs);
+  height: 42px;
   margin-top: var(--h5-gap-lg);
-  border: 1px solid var(--h5-border);
   border-radius: var(--h5-radius-btn);
-  color: var(--h5-text);
+  background: var(--h5-primary);
+  color: var(--h5-on-cover);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .profile-edit:active {
-  background: var(--h5-fill);
+  opacity: 0.88;
 }
 
 .profile-content {
@@ -699,6 +744,15 @@ function goHome(tab?: 'topics') {
 
 .profile-next {
   margin-top: var(--h5-gap-lg);
+}
+
+/* 行列表里的按钮行：清掉原生按钮外观，与链接行完全一致 */
+.row-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
 }
 
 .row-arrow {

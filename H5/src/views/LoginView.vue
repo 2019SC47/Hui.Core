@@ -36,9 +36,11 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
-    <header class="cover login-cover">
-      <h1 class="hero-title">PEMS</h1>
-      <p class="hero-sub">登录后开始使用社区</p>
+    <header class="hero hero--brand login-cover">
+      <div class="hero__body login-cover__body">
+        <h1 class="login-title">PEMS</h1>
+        <p class="login-sub">登录后开始使用社区</p>
+      </div>
     </header>
 
     <main class="sheet login-sheet">
@@ -76,7 +78,6 @@ async function onSubmit() {
         <div class="login-actions">
           <van-button
             block
-            round
             type="primary"
             native-type="submit"
             :loading="submitting"
@@ -97,14 +98,31 @@ async function onSubmit() {
   background: var(--h5-bg);
 }
 
+/* 大封面占屏约四成，文案贴底，表单卡片上提压住封面下沿 */
 .login-cover {
-  padding-top: max(72px, 15vh);
-  padding-bottom: 56px;
+  display: flex;
+  align-items: flex-end;
+  min-height: 38vh;
+  padding: max(56px, 10vh) var(--h5-gap-lg) 60px;
 }
 
-/* 卡片上提压住封面下沿，字段直接起排，标题只留在封面 */
+.login-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  line-height: 42px;
+}
+
+.login-sub {
+  margin: var(--h5-gap-sm) 0 0;
+  color: rgb(255 255 255 / 82%);
+  font-size: 14px;
+  line-height: 22px;
+}
+
 .login-sheet {
-  margin-top: -32px;
+  margin-top: -34px;
   padding: var(--h5-gap-lg);
 }
 
@@ -142,7 +160,7 @@ async function onSubmit() {
 }
 
 .field-box__input {
-  --van-cell-vertical-padding: 13px;
+  --van-cell-vertical-padding: 14px;
   --van-cell-horizontal-padding: 0;
   --van-cell-background: transparent;
 

@@ -733,6 +733,20 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0，产物含新类与 `workflow-applications` alias。
 - 未完成：Core 回 161500 的 Q1/Q3 与菜单码确认；`workflow/Routes` 页（ruleSchema 编辑）；流程实例治理页（待冲突定性）；可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
 
+## 2026-10-02 Workflow 流程路由页与 163000 答复收口（P4.31）
+
+接 Core `20261001-163000` 对 161500 的答复，收口菜单/实例页方向并落地 `workflow/Routes`。只改 `ExtJS/hui`、`ExtJS/mock` 与文档，未动 Core 代码/SQL。
+
+- Core 答复全部确认、无需返工：菜单已由 Core 落 `seed/034` 入本机 `aster`（目录 `workflow` + 叶子 `.applications/.routes/.instances`，编码与拟定逐字一致）；
+  `GET admin/workflow/instances` 定为 V2 Monitor 胜出（V1 改名 `legacy-instances`）；本批只出「终止」且仅 `status=='running'`，
+  suspend/resume/reassign/retry/correct 不出端点；V1 `models` 弃用；monitor `status` 大小写 Core 已修为小写。
+- 新页 `Hui.view.workflow.Routes`（`widget.workflow-routes`）对齐 `workflow/Applications` 范式。目标应用下拉只列已发布且启用的 business 应用，
+  bizType 由所选应用带出且只读（须与目标应用一致）；org 空=全局默认；ruleSchema textarea 收 JSON，前端预校验「必须是 JSON 对象」，按 `jsonData` 发真实嵌套对象；
+  操作列「编辑/删除」（routes 有 delete、无独立启停），另出 resolve-preview 预览弹窗（桩仅复刻默认命中与同优先级冲突）。
+- 验证：`node --check` 通过；`curl` 冒烟 routes 全绿（list/两下拉源、save 五类校验逐字 403/1300001、新增→删除→删缺失、preview `oa.leave/o-root` 选默认）；
+  `sencha app build production` EXIT=0，产物 `app.js`（2286103 字节）含新类/alias/`resolve-preview`；`my-tree?...&businessSystemCode=oa` 出两叶并解析到本页。
+- 未完成：`workflow/Instances` 治理页（Core 已解阻，先读 V2 monitor DTO 与 terminate 端点再补桩建页）；可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

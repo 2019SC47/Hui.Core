@@ -438,6 +438,14 @@ export function payWithBalance(id: string): Promise<void> {
   return post<void>(API_PATHS.shop.payOrder(id));
 }
 
+/**
+ * 模拟支付：Core 的 MallService.PaySimulatedAsync 记一条 Provider="simulated" 的支付流水并把订单推到待发货，
+ * 不扣余额也不接真实渠道，是除余额外唯一的支付出口（Web / Electron 已提供同一选项）。
+ */
+export function paySimulated(id: string): Promise<void> {
+  return post<void>(API_PATHS.shop.paySimulatedOrder(id));
+}
+
 /** 售后单行；type / status 见 AFTER_SALE_TYPE / AFTER_SALE_STATUS。 */
 export interface MallAfterSale {
   id: string;

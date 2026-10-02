@@ -291,14 +291,6 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
-            <router-link class="row" :to="{ name: 'oa-home' }">
-              <van-icon class="row-icon" name="bulb-o" />
-              <div class="row__main">
-                <p class="row__title">工作台</p>
-                <p class="row__desc">发给我的公告、我的日程与会议</p>
-              </div>
-              <van-icon name="arrow" class="row-arrow" />
-            </router-link>
             <router-link class="row" :to="{ name: 'user-home', params: { userId: profile.userId } }">
               <van-icon class="row-icon" name="manager-o" />
               <div class="row__main">

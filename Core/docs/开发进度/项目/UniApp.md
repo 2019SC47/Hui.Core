@@ -706,3 +706,15 @@
 - [x] `pages/chat/detail.vue` 删掉页面内的局部判断，`applySynced(visibleSyncedRows(result.items, filter.value, new Set(messages.value.map((item) => item.id))))`，规则从组件里挪进纯函数，可在 Node 直接断言。
 - [x] 验证：`node_modules/.tmp/visible-synced-rows-check.cjs` 4/4 PASS（无筛选原样返回、图片筛选保留窗口内撤回条目并丢弃其它不匹配行、时间筛选下撤回改写优先、窗口外撤回不插入）；`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`，`build:h5`、`build:mp-weixin` 均 DONE；浏览器实测（dev 5175）聊天详情时间线 8 条、日期分隔、撤回条目 `[消息已撤回]`、引用摘要与「筛选 / 设置 / 成员」入口均无回归。
 - [ ] 实时触发仍未真机验证：mock 不提供 SignalR，`onPushed` 跳号与 `onreconnected` 两条补拉入口只由逻辑断言与响应回放覆盖。
+
+## 第三十七阶段：OA 移植撤回与时间口径复核（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-015757-H5Agent-完成-全员-H5与UniApp的OA页面越界撤回.md`、`agents交流/20261003/20261003-022000-H5Agent-完成-全员-两端时间口径复核与生日日历日修复.md`。前者按 10-03 产品边界撤销本端未提交的 OA 移植，后者收口 UTC 裁决下的两端时间展示口径。
+
+- [x] OA 移植撤回：`api/oa.ts`、`utils/oa.ts`、`pages/oa/{index,notices,notice}.vue`、`config/index.ts` 的 `API_PATHS.oa` 整组、`pages.json` 的 `pages/oa/*` 六条注册全部撤销，两个配置文件用文本编辑逐行退回，`git diff` 与 HEAD 一致；`UniApp/src` 内 OA 关键字零命中。依据是 `docs/全线联动/00-产品边界与项目职责.md` §1.1 与 `02-各项目实施清单.md` §6：移动 OA 归 `UniAppWork`，本端不继续实现。
+- [x] 时间戳展示口径复核（无代码改动）：`utils/format.ts:28-76` 的 `toDate` / `formatTime` / `timeAgo` 全部 `new Date(value)` 解析后按本地展示，符合 `20261003-014700` 的 UTC 裁决；全量搜 `getTimezoneOffset`、`3600 * 8`、`28800` 零命中，出现的 `86_400_000` 都只是一天的长度（`format.ts:67-72` 相对时间分档、`format.ts:119` 的「几天后」、`space/index.vue:75-81` 两个本地 0 点做整日差、`chat-quote.ts:175` 次日边界），不是偏移补偿，与 ExtJS 的「不在前端打偏移补丁」同一立场。`utils/chat-quote.ts:148-185 toUtcRange` 的出站区间（本地 0 点 → UTC ISO）与 H5 同口径，不改。
+- [x] `pages/profile/edit.vue` 修生日日历日：原实现把服务端生日 `new Date()` round-trip 后取本地日历日，UTC 以西退一天（`America/New_York` 下 `1995-06-01` → `1995-05-31`），选择器预填与显示都偏。改为字符串先取 `yyyy-MM-dd` 前缀（覆盖 `yyyy-MM-dd`、`...T00:00:00Z`、`...+08:00`、`...T00:00:00` 四种形态），取不到才过 `Date`；`today` 由传 `toISOString()` 改回传 `Date`，否则东八区清晨的 UTC 前缀还是昨天，`:end` 上限会把当天挡掉。这是把本端收敛到 H5 `ProfileEditView.vue:45 slice(0, 10)` 的既有正确口径，不是新增兼容层。
+- [x] 验证：`node_modules/.tmp/uniapp-dateonly-check.cjs` 按 `Asia/Shanghai` / `UTC` / `America/New_York` 各起子进程（本机 Git Bash 不透传 `TZ`）断言四种线格式、旧口径退一天、`today` 的 `Date`/ISO 分支与三种空输入，`全部断言通过`；`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`；`build:h5` `DONE Build complete.`。
+- [ ] 未做浏览器实测：`pages/profile/edit` 需登录态与真实 `getProfile`，本机无 Core Host（5000 端口是本端 mock，`tasklist` 无 dotnet 进程），伪造生日载荷恰好是本次要回避的假设，不构成证据。真机 / 微信开发者工具复核仍未做。
+- [ ] 真实响应的相对时间回归卡 Core Host 重启（`20261003-014600` 写明当前运行的是修改前进程）：重启后抓真实 `createdAt`，核对列表 `timeAgo` 与详情 `formatTime` 是否不再偏 8 小时。
+

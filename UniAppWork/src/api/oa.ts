@@ -149,7 +149,15 @@ export interface OaExpense {
   attachments: OaAttachment[];
 }
 
-export type OaRequest = OaLeave | OaTrip | OaOvertime | OaExpense;
+export type OaRequest =
+  | OaLeave
+  | OaTrip
+  | OaOvertime
+  | OaExpense
+  | OaVehicleRequest
+  | OaSealRequest
+  | OaSupplyRequest
+  | OaVisitorRequest;
 
 /** 报销费用类型：服务端是 ≤30 字自由字符串，客户端收敛为固定选项。 */
 export const OA_EXPENSE_TYPES = {
@@ -352,4 +360,260 @@ export function cancelOaOvertime(id: string): Promise<void> {
 
 export function cancelOaExpense(id: string): Promise<void> {
   return post<void>(API_PATHS.oa.cancelExpense(id));
+}
+
+/* ===== UW2 第三批：用车 / 用印 / 物资 / 访客（四类申请，提交均为 commandId + expectedRevision）===== */
+
+/** 通用执行状态：PENDING 待执行，其余值服务端按业务下发，展示时原样透出。 */
+export const OA_EXECUTION_STATUS_TEXT: Record<string, string> = {
+  PENDING: '待执行',
+  USED: '已用印',
+  ISSUED: '已发放',
+  ARRIVED: '已到访',
+  LEFT: '已离开',
+};
+
+export interface OaVehicleOption {
+  id: string;
+  plateNo: string;
+  name: string;
+  capacity: number;
+}
+
+export interface OaVehicleRequest {
+  id: string;
+  requestNo: string;
+  vehicleId?: string;
+  vehiclePlateNo?: string;
+  vehicleName?: string;
+  startAt: string;
+  endAt: string;
+  destination: string;
+  passengerCount: number;
+  purpose: string;
+  bookingId?: string;
+  status: number;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+}
+
+export interface SaveOaVehicleRequestInput {
+  id?: string;
+  vehicleId?: string;
+  startAt: string;
+  endAt: string;
+  destination: string;
+  passengerCount: number;
+  purpose: string;
+  expectedRevision: number;
+}
+
+export interface OaSealOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface OaSealRequest {
+  id: string;
+  requestNo: string;
+  sealId: string;
+  sealCode: string;
+  sealName: string;
+  documentTitle: string;
+  copies: number;
+  purpose: string;
+  status: number;
+  executionStatus: string;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+}
+
+export interface SaveOaSealRequestInput {
+  id?: string;
+  sealId: string;
+  documentTitle: string;
+  copies: number;
+  purpose: string;
+  expectedRevision: number;
+}
+
+export interface OaSupplyOption {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  balanceQty: number;
+}
+
+export interface OaSupplyRequestItem {
+  id: string;
+  lineNo: number;
+  supplyId: string;
+  supplyCode: string;
+  supplyName: string;
+  unit: string;
+  quantity: number;
+  issuedQuantity: number;
+}
+
+export interface OaSupplyRequest {
+  id: string;
+  requestNo: string;
+  purpose: string;
+  status: number;
+  executionStatus: string;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+  items: OaSupplyRequestItem[];
+}
+
+export interface SaveOaSupplyRequestInput {
+  id?: string;
+  purpose: string;
+  expectedRevision: number;
+  items: Array<{ supplyId: string; quantity: number }>;
+}
+
+export interface OaVisitorHostOption {
+  id: string;
+  name: string;
+}
+
+export interface OaVisitorRequest {
+  id: string;
+  requestNo: string;
+  visitorName: string;
+  contact?: string;
+  hostEmployeeId: string;
+  hostEmployeeName: string;
+  startAt: string;
+  endAt: string;
+  purpose: string;
+  status: number;
+  executionStatus: string;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+}
+
+export interface SaveOaVisitorRequestInput {
+  id?: string;
+  visitorName: string;
+  contact?: string;
+  hostEmployeeId: string;
+  startAt: string;
+  endAt: string;
+  purpose: string;
+  expectedRevision: number;
+}
+
+export function listOaVehicleRequests(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaVehicleRequest>> {
+  return get<PageResult<OaVehicleRequest>>(API_PATHS.oa.vehicles, { pageIndex, pageSize, ...query });
+}
+
+export function listOaSealRequests(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaSealRequest>> {
+  return get<PageResult<OaSealRequest>>(API_PATHS.oa.seals, { pageIndex, pageSize, ...query });
+}
+
+export function listOaSupplyRequests(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaSupplyRequest>> {
+  return get<PageResult<OaSupplyRequest>>(API_PATHS.oa.supplies, { pageIndex, pageSize, ...query });
+}
+
+export function listOaVisitorRequests(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaVisitorRequest>> {
+  return get<PageResult<OaVisitorRequest>>(API_PATHS.oa.visitors, { pageIndex, pageSize, ...query });
+}
+
+export function getVehicleOptions(): Promise<OaVehicleOption[]> {
+  return get<OaVehicleOption[]>(API_PATHS.oa.vehicleOptions);
+}
+
+export function getSealOptions(): Promise<OaSealOption[]> {
+  return get<OaSealOption[]>(API_PATHS.oa.sealOptions);
+}
+
+export function getSupplyOptions(): Promise<OaSupplyOption[]> {
+  return get<OaSupplyOption[]>(API_PATHS.oa.supplyOptions);
+}
+
+export function getVisitorHosts(): Promise<OaVisitorHostOption[]> {
+  return get<OaVisitorHostOption[]>(API_PATHS.oa.visitorHosts);
+}
+
+export function getOaVehicleRequest(id: string): Promise<OaVehicleRequest> {
+  return get<OaVehicleRequest>(API_PATHS.oa.vehicle(id));
+}
+
+export function getOaSealRequest(id: string): Promise<OaSealRequest> {
+  return get<OaSealRequest>(API_PATHS.oa.seal(id));
+}
+
+export function getOaSupplyRequest(id: string): Promise<OaSupplyRequest> {
+  return get<OaSupplyRequest>(API_PATHS.oa.supply(id));
+}
+
+export function getOaVisitorRequest(id: string): Promise<OaVisitorRequest> {
+  return get<OaVisitorRequest>(API_PATHS.oa.visitor(id));
+}
+
+export function saveOaVehicleRequest(input: SaveOaVehicleRequestInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveVehicle, { ...input });
+}
+
+export function saveOaSealRequest(input: SaveOaSealRequestInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveSeal, { ...input });
+}
+
+export function saveOaSupplyRequest(input: SaveOaSupplyRequestInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveSupply, { ...input });
+}
+
+export function saveOaVisitorRequest(input: SaveOaVisitorRequestInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveVisitor, { ...input });
+}
+
+/** 四类申请的提交统一带幂等 CommandId 与乐观版本。 */
+export function submitOaCommandedRequest(type: 'vehicle' | 'seal' | 'supply' | 'visitor', id: string, commandId: string, expectedRevision: number): Promise<string> {
+  const url = {
+    vehicle: API_PATHS.oa.submitVehicle(id),
+    seal: API_PATHS.oa.submitSeal(id),
+    supply: API_PATHS.oa.submitSupply(id),
+    visitor: API_PATHS.oa.submitVisitor(id),
+  }[type];
+  return post<string>(url, { commandId, expectedRevision });
+}
+
+export function cancelOaVehicleRequest(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelVehicle(id));
+}
+
+export function cancelOaSealRequest(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelSeal(id));
+}
+
+export function cancelOaSupplyRequest(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelSupply(id));
+}
+
+export function cancelOaVisitorRequest(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelVisitor(id));
 }

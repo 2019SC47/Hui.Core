@@ -48,6 +48,8 @@ public sealed class PodcastService(
                 Cover = podcast.Cover,
                 Description = podcast.Description,
                 CategoryId = podcast.CategoryId,
+                Status = podcast.Status,
+
                 EpisodeCount = podcast.EpisodeCount,
                 SubscribeCount = podcast.SubscribeCount,
                 Subscribed = false,
@@ -73,6 +75,41 @@ public sealed class PodcastService(
         }
         return new PageResult<PodcastDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
+
+    public async Task<PageResult<PodcastDto>> GetMineAsync(PodcastQuery input, Guid userId)
+    {
+        var keyword = input.Keyword?.Trim();
+        var query = db.Queryable<PodcastInfo, SUser, SUserInfo>((podcast, user, info) => new object[]
+            {
+                JoinType.Inner, podcast.AuthorId == user.Id,
+                JoinType.Left, user.Id == info.UserId
+            })
+            .Where((podcast, user, info) => podcast.AuthorId == userId)
+            .WhereIF(input.CategoryId.HasValue, (podcast, user, info) => podcast.CategoryId == input.CategoryId)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), (podcast, user, info) =>
+                podcast.Title.Contains(keyword!) || podcast.Description!.Contains(keyword!))
+            .OrderBy((podcast, user, info) => podcast.UpdatedAt, OrderByType.Desc)
+            .OrderBy((podcast, user, info) => podcast.CreatedAt, OrderByType.Desc)
+            .Select((podcast, user, info) => new PodcastDto
+            {
+                Id = podcast.Id,
+                Title = podcast.Title,
+                AuthorId = podcast.AuthorId,
+                Author = info.Nickname ?? info.Name ?? user.Account,
+                Cover = podcast.Cover,
+                Description = podcast.Description,
+                CategoryId = podcast.CategoryId,
+                Status = podcast.Status,
+                EpisodeCount = podcast.EpisodeCount,
+                SubscribeCount = podcast.SubscribeCount,
+                Subscribed = false,
+                UpdatedAt = podcast.UpdatedAt ?? podcast.PublishedAt ?? podcast.CreatedAt
+            });
+        RefAsync<int> total = 0;
+        var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<PodcastDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
 
     public async Task<PodcastDetailDto?> GetAsync(Guid id, Guid? userId)
     {
@@ -103,6 +140,8 @@ public sealed class PodcastService(
                 Cover = podcast.Cover,
                 Description = podcast.Description,
                 CategoryId = podcast.CategoryId,
+                Status = podcast.Status,
+
                 EpisodeCount = podcast.EpisodeCount,
                 SubscribeCount = podcast.SubscribeCount,
                 Subscribed = false,
@@ -137,6 +176,8 @@ public sealed class PodcastService(
                 Description = x.Description,
                 DurationSeconds = x.DurationSeconds,
                 AudioUrl = x.AudioUrl,
+                Status = x.Status,
+
                 PublishDate = x.PublishedAt,
                 PlayCount = x.PlayCount,
                 Sort = x.Sort
@@ -145,6 +186,30 @@ public sealed class PodcastService(
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<PodcastEpisodeDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
+
+    public async Task<PodcastEpisodeDto?> GetEpisodeAsync(Guid podcastId, Guid episodeId, Guid? userId)
+    {
+        var podcast = await db.Queryable<PodcastInfo>().Where(x => x.Id == podcastId).FirstAsync();
+        if (podcast == null) return null;
+        var canSeeDraft = userId.HasValue && podcast.AuthorId == userId.Value;
+        return await db.Queryable<PodcastEpisode>()
+            .Where(x => x.Id == episodeId && x.PodcastId == podcastId &&
+                        (x.Status == PodcastStatuses.Published || canSeeDraft))
+            .Select(x => new PodcastEpisodeDto
+            {
+                Id = x.Id,
+                PodcastId = x.PodcastId,
+                Title = x.Title,
+                Description = x.Description,
+                DurationSeconds = x.DurationSeconds,
+                AudioUrl = x.AudioUrl,
+                Status = x.Status,
+                PublishDate = x.PublishedAt,
+                PlayCount = x.PlayCount,
+                Sort = x.Sort
+            }).FirstAsync();
+    }
+
 
     public async Task<Guid> SaveAsync(SavePodcastInput input, Guid userId)
     {
@@ -324,7 +389,7 @@ public sealed class PodcastService(
             {
                 Id = podcast.Id, Title = podcast.Title, AuthorId = podcast.AuthorId,
                 Author = info.Nickname ?? info.Name ?? user.Account, Cover = podcast.Cover,
-                Description = podcast.Description, CategoryId = podcast.CategoryId, EpisodeCount = podcast.EpisodeCount,
+                Description = podcast.Description, CategoryId = podcast.CategoryId, Status = podcast.Status, EpisodeCount = podcast.EpisodeCount,
                 SubscribeCount = podcast.SubscribeCount, Subscribed = true,
                 UpdatedAt = podcast.UpdatedAt ?? podcast.PublishedAt ?? podcast.CreatedAt
             });

@@ -141,3 +141,28 @@
 - 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有。
 
 未完成：我的订阅列表（`/v1/podcasts/subscriptions`，需登录）；投稿/编辑单集；播放队列续播、收藏历史；视频的投稿/评论/弹幕；编辑已有主题。
+
+## 2026-10-03 N3 第六批：收藏与历史（/v1/me）
+
+- 新增 `Services/MeApiClient.cs`，对齐 Core/modules/Recommend 用户端 `/api/v1/me`：favorites、favorites/counts、history、history/counts、history 单条移除与清空。
+- 新增 `Views/LibraryView`：类型过滤（全部/博客/论坛/动态/视频/播客）+ 两个 Tab（收藏 / 历史）+ 分页加载 + 计数展示；历史支持单条移除与清空（二次确认）。
+- 聚合条目只有 `contentType` 与 `contentId`，没有各内容详情页的跳转约定，因此本批**不做选中跳转**，避免出现点了没反应的假入口。
+- `available=false`（内容已删除或不可见）在行内显式标注，不隐藏也不当作可打开项。
+- 视频历史带 `progressSeconds/durationSeconds` 时显示"看到 mm:ss/mm:ss"，其余类型不显示进度。
+- 四处接线：App.xaml.cs 注册 MeApiClient（挂 AuthMessageHandler）；MainWindow.xaml 导航轨新增「收藏」（E734）；MainWindow.xaml.cs 补 DI 字段、构造参数、GetOrCreatePage 分支、UpdateNavSelection 数组。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有。
+
+未完成：收藏夹分组（`/v1/me/favorite-folders`）；播放队列续播；视频投稿/评论/弹幕；播客订阅与单集编辑；论坛编辑主题。
+
+## 2026-10-03 N3 第七批：跨页播放队列与续播
+
+- 新增 `Services/PlayerService.cs`（DI 单例）：视频与播客单集混合队列，上限 100，按 `Id + Kind` 去重；播放模式顺序 / 单曲循环 / 随机；进度、模式、音量按 3 秒节流落盘到 `%LOCALAPPDATA%\Hui\player-queue.json`。
+- 音频（播客）由服务内 `MediaPlayer` 承载，不依赖可视树，因此**离开播客页不中断**；视频因必须有画面，由视频页 `MediaElement` 作为宿主（`AttachVideo` / `DetachVideo`），队列轮到视频时通过 `VideoRequested` 事件请主窗口切到视频页。
+- 启动恢复与 Electron `player.ts` 同口径：恢复队列、当前曲目与位置，但 `IsPlaying` 恒为 false，由用户点播放触发；位置小于 5 秒按未看过处理，不 seek。
+- 新增 `Views/PlayerBarView`：窗口底部常驻播放条（上一首 / 播放暂停 / 下一首、标题、进度条与拖动 seek、模式切换、音量、队列展开）。队列面板做成同一可视树的折叠行，不用 Popup，避免丢失主题资源。
+- `VideoView` 改为委托播放：选中视频入队并由服务驱动宿主播放，续播位置优先取服务本地记录、回落到服务端 `ProgressSeconds`；1 秒 tick 同步进度给服务，每 10 秒上报 Core `/videos/{id}/progress`；`MediaEnded` 交服务 `Advance()`；离页 `DetachVideo` 前先上报一次进度。
+- `PodcastView` 去掉页内 `MediaElement`，单集点击入队并播放、支持「全部加入队列」，播放控制与进度显示全部走服务；离页只停刷新计时器，不再停止音频。
+- 四处接线：App.xaml.cs 注册 `PlayerService` 单例；MainWindow.xaml 底部新增 `PlayerBarHost` 行；MainWindow.xaml.cs 补 DI 字段与构造参数、创建 PlayerBarView、订阅 `VideoRequested` 切页、`GetOrCreatePage` 给视频/播客页注入服务。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient CS9124、ChatRealtimeService CS8619/CS8618/CS0649）。
+
+未完成：收藏夹分组（`/v1/me/favorite-folders`）；视频投稿/评论/弹幕；播客我的订阅列表与单集编辑；论坛编辑已有主题。

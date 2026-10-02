@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ScaleBox from './ScaleBox.vue'
 import { useSessionStore } from '@/stores/session'
+import { dashboardConnectionState } from '@/realtime/dashboardHub'
 
 defineProps<{ title: string; subtitle?: string; dataAsOf?: string; stale?: boolean; demo?: boolean }>()
 
@@ -11,7 +12,8 @@ const route = useRoute()
 const router = useRouter()
 const orgMenuOpen = ref(false)
 const clock = ref(new Date())
-window.setInterval(() => { clock.value = new Date() }, 1000)
+const clockTimer = window.setInterval(() => { clock.value = new Date() }, 1000)
+onBeforeUnmount(() => window.clearInterval(clockTimer))
 
 const clockText = computed(() => new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
@@ -19,6 +21,12 @@ const clockText = computed(() => new Intl.DateTimeFormat('zh-CN', {
 const dateText = computed(() => new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short'
 }).format(clock.value))
+const realtimeText = computed(() => ({
+  connected: '通知通道已连接',
+  connecting: '通知通道连接中',
+  reconnecting: '通知通道重连中',
+  disconnected: '轮询模式'
+}[dashboardConnectionState.value]))
 
 async function switchOrganization(orgId: string) {
   orgMenuOpen.value = false
@@ -54,7 +62,7 @@ function logout() {
         <div class="screen-header__right">
           <div class="status-cluster">
             <span class="status-dot"></span>
-            <span>{{ stale ? '数据陈旧' : '数据正常' }}</span>
+            <span>{{ stale ? '数据陈旧' : '数据正常' }} · {{ realtimeText }}</span>
             <span v-if="demo" class="demo-tag">DEMO</span>
           </div>
           <div class="org-switch">

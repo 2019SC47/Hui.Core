@@ -25,30 +25,51 @@ public sealed class VideoRow
 public partial class VideoView : UserControl
 {
     private const int PageSize = 20;
+    private const int ReportIntervalSeconds = 10;
 
     private readonly VideoApiClient _video;
+    private readonly PlayerService _player;
     private readonly ObservableCollection<VideoRow> _videos = [];
-    private readonly DispatcherTimer _progressTimer;
+    private readonly DispatcherTimer _ticker;
     private Guid? _categoryId;
     private string? _keyword;
     private int _pageIndex;
     private bool _hasMore;
+    private int _tickCount;
     private VideoDetailDto? _current;
 
-    public VideoView(VideoApiClient video)
+    public VideoView(VideoApiClient video, PlayerService player)
     {
         _video = video;
+        _player = player;
         InitializeComponent();
         VideoList.ItemsSource = _videos;
-        _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-        _progressTimer.Tick += async (_, _) => await ReportProgressAsync();
+        _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _ticker.Tick += async (_, _) => await OnTickAsync();
         Loaded += async (_, _) =>
         {
+            _player.AttachVideo(Player);
             await LoadCategoriesAsync();
             await ReloadAsync();
         };
-        // 离开页面必须停掉播放与上报计时器，否则媒体资源不会释放
-        Unloaded += async (_, _) => await StopPlaybackAsync();
+        // 离开页面必须摘掉媒体宿主，否则视频资源不会释放
+        Unloaded += async (_, _) =>
+        {
+            _ticker.Stop();
+            await ReportProgressAsync();
+            _player.DetachVideo();
+        };
+    }
+
+    public async Task PlayFromQueueAsync(PlaybackTrack track)
+    {
+        _player.AttachVideo(Player);
+        if (_current?.Id == track.Id && Player.Source != null)
+        {
+            _player.Resume();
+            return;
+        }
+        await LoadDetailAsync(track.Id);
     }
 
     private async Task LoadCategoriesAsync()
@@ -117,9 +138,23 @@ public partial class VideoView : UserControl
 
             Placeholder.Visibility = Visibility.Collapsed;
             DetailPanel.Visibility = Visibility.Visible;
-            Player.Source = new Uri(_current.VideoUrl);
+
+            var index = _player.Enqueue(new PlaybackTrack
+            {
+                Id = _current.Id,
+                Title = _current.Title,
+                SubTitle = _current.AuthorName ?? "用户",
+                SourceUrl = _current.VideoUrl,
+                Kind = PlaybackKind.Video,
+                DurationSeconds = _current.DurationSeconds
+            });
+            _player.PlayAt(index);
+            // 服务端小于 5 秒按未看过处理，客户端同口径跳过续播
+            if (_current.ProgressSeconds is >= 5) _player.SetPendingSeekSeconds(_current.ProgressSeconds.Value);
+
             await _video.AddPlayAsync(id);
-            _progressTimer.Start();
+            _tickCount = 0;
+            _ticker.Start();
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
@@ -138,16 +173,32 @@ public partial class VideoView : UserControl
         FavoriteText.Text = _current.Favorited ? $"已收藏 {_current.FavoriteCount}" : $"收藏 {_current.FavoriteCount}";
     }
 
+    private async Task OnTickAsync()
+    {
+        if (_current is null || Player.Source is null) return;
+        if (Player.NaturalDuration.HasTimeSpan)
+        {
+            _player.NotifyVideoState(Player.Position, Player.NaturalDuration.TimeSpan);
+            UpdateTimeText();
+        }
+        _tickCount++;
+        if (_tickCount < ReportIntervalSeconds) return;
+        _tickCount = 0;
+        await ReportProgressAsync();
+    }
+
     private void Player_MediaOpened(object sender, RoutedEventArgs e)
     {
-        // 服务端小于 5 秒按未看过处理，客户端同口径跳过续播
-        var progress = _current?.ProgressSeconds;
-        if (progress is >= 5)
+        var pending = _player.ConsumePendingSeekSeconds();
+        var resume = pending >= 5 ? pending : _current?.ProgressSeconds ?? 0;
+        if (resume >= 5 && Player.NaturalDuration.HasTimeSpan && Player.NaturalDuration.TimeSpan.TotalSeconds > resume + 1)
         {
-            Player.Position = TimeSpan.FromSeconds(progress.Value);
+            Player.Position = TimeSpan.FromSeconds(resume);
         }
         UpdateTimeText();
     }
+
+    private void Player_MediaEnded(object sender, RoutedEventArgs e) => _player.Advance();
 
     private void Player_MediaFailed(object sender, ExceptionRoutedEventArgs e)
     {
@@ -174,14 +225,6 @@ public partial class VideoView : UserControl
             // 进度上报失败不影响播放，只记日志
             System.Diagnostics.Trace.TraceWarning("Save video progress failed: " + error.Message);
         }
-    }
-
-    private async Task StopPlaybackAsync()
-    {
-        _progressTimer.Stop();
-        await ReportProgressAsync();
-        Player.Stop();
-        Player.Source = null;
     }
 
     private void CategoryBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -220,24 +263,19 @@ public partial class VideoView : UserControl
         await LoadPageAsync();
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e)
-    {
-        if (Player.Source is null) return;
-        Player.Play();
-        _progressTimer.Start();
-    }
+    private void Play_Click(object sender, RoutedEventArgs e) => _player.Resume();
 
     private void Pause_Click(object sender, RoutedEventArgs e)
     {
-        Player.Pause();
+        _player.Pause();
         UpdateTimeText();
     }
 
     private async void Stop_Click(object sender, RoutedEventArgs e)
     {
-        _progressTimer.Stop();
         await ReportProgressAsync();
-        Player.Stop();
+        _player.Stop();
+        TimeText.Text = string.Empty;
     }
 
     private async void Like_Click(object sender, RoutedEventArgs e)

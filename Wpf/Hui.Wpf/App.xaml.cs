@@ -34,6 +34,7 @@ public partial class App : System.Windows.Application
                 _apiBaseUrl = baseUrl;
                 services.AddSingleton<SessionService>();
                 services.AddSingleton<ThemeService>();
+                services.AddSingleton<PlayerService>();
                 services.AddTransient<AuthMessageHandler>();
                 services.AddHttpClient<AuthApiClient>(client => client.BaseAddress = new Uri(baseUrl));
                 services.AddHttpClient<BlogApiClient>(client => client.BaseAddress = new Uri(baseUrl));

@@ -5,6 +5,7 @@ export interface SnapshotMeta {
   period: string
   isDemo: boolean
   refreshAfterSec: number
+  staleAfterSec: number
 }
 
 export interface Availability { available: boolean; reason?: string | null }
@@ -15,7 +16,7 @@ export interface DashboardEvent { type: string; title: string; description?: str
 
 export interface ExecutiveSnapshot {
   meta: SnapshotMeta
-  procurement: { orderCount: number; openOrderCount: number; orderedAmount: number; receivedAmount: number; statuses: StatusCount[] }
+  procurement: { orderCount: number; openOrderCount: number; orderedAmounts: CurrencyAmount[]; receivedAmounts: CurrencyAmount[]; statuses: StatusCount[] }
   sales: { orderCount: number; openOrderCount: number; orderedAmount: number; deliveredAmount: number; statuses: StatusCount[] }
   inventory: { materialCount: number; onHandQty: number; reservedQty: number; inventoryAmount: number; lowStockMaterialCount: number }
   finance: { canView: boolean; unavailableReason?: string | null; outstandingPayables: CurrencyAmount[]; paidAmounts: CurrencyAmount[] }
@@ -31,11 +32,11 @@ export interface SupplyChainSnapshot {
   meta: SnapshotMeta
   rfq: { totalCount: number; publishedCount: number; overdueCount: number }
   quotations: { totalCount: number; submittedCount: number }
-  purchaseOrders: { totalCount: number; pendingCount: number; overdueCount: number; orderedQty: number; receivedQty: number; orderedAmount: number }
+  purchaseOrders: { totalCount: number; pendingCount: number; overdueCount: number; totalLineCount: number; completedLineCount: number; fulfillmentRate: number; orderedAmounts: CurrencyAmount[] }
   supplierResponses: Availability
   asn: Availability
-  receipts: { receiptCount: number; arrivedQty: number; acceptedQty: number; rejectedQty: number }
+  receipts: { receiptCount: number; lineCount: number; rejectedLineCount: number; cleanReceiptRate: number }
   finance: { canView: boolean; unavailableReason?: string | null; outstandingPayables: CurrencyAmount[]; paidAmounts: CurrencyAmount[] }
-  supplierRanking: { supplierId: string; supplierName: string; orderCount: number; orderedAmount: number; receivedQty: number }[]
+  supplierRanking: { supplierId: string; supplierName: string; orderCount: number; openOrderCount: number; overdueOrderCount: number; orderedAmounts: CurrencyAmount[] }[]
   risks: DashboardRisk[]
 }

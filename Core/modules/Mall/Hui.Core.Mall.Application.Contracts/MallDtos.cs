@@ -174,6 +174,8 @@ public class MallOrderDto
     public DateTime CreatedAt { get; set; }
     public DateTime? ShippedAt { get; set; }
     public short? AfterSaleType { get; set; }
+    public Guid? AfterSaleId { get; set; }
+
     public short? AfterSaleStatus { get; set; }
     public List<MallOrderItemDto> Items { get; set; } = [];
 }

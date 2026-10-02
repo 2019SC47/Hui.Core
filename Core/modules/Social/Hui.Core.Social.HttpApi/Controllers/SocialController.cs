@@ -42,6 +42,10 @@ public class SocialController(SocialService service) : BaseApiController
     [HttpPost("requests/{id:guid}/accept")]
     public Task<ApiResponse<object?>> AcceptRequestAsync(Guid id) => SuccessAsync(service.AcceptRequestAsync(id, GetUserId()));
 
+
+    [HttpPost("requests/{id:guid}/cancel")]
+    public Task<ApiResponse<object?>> CancelSentRequestAsync(Guid id) => SuccessAsync(service.CancelSentRequestAsync(id, GetUserId()));
+
     [HttpPost("requests/{id:guid}/reject")]
     public Task<ApiResponse<object?>> RejectRequestAsync(Guid id) => SuccessAsync(service.RejectRequestAsync(id, GetUserId()));
 

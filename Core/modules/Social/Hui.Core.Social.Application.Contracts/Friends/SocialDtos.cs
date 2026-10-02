@@ -15,6 +15,9 @@ public class SocialUserDto
     public string? Nickname { get; set; }
     public string? Avatar { get; set; }
     public bool IsFriend { get; set; }
+    public bool HasPendingRequestFromMe { get; set; }
+    public bool HasPendingRequestToMe { get; set; }
+
     public bool IsFollowing { get; set; }
     public bool IsFollowedBy { get; set; }
 }
@@ -49,6 +52,10 @@ public sealed class FriendStateDto
 {
     public Guid UserId { get; set; }
     public bool IsFriend { get; set; }
+    public Guid? PendingRequestId { get; set; }
+    public bool HasPendingRequestFromMe { get; set; }
+    public bool HasPendingRequestToMe { get; set; }
+
 }
 
 public sealed class FollowStatsDto

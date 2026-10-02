@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { getMe, getMyOrgs, getMyPermissions, switchOrg, type AuthMe, type LoginOrg } from '@/api/auth'
 import { clearTokens, hasAccessToken, setTokens } from '@/api/http'
 import { canUseScreen, screenRegistry } from '@/app/screenRegistry'
+import { stopDashboardHub } from '@/realtime/dashboardHub'
 
 export const useSessionStore = defineStore('session', () => {
   const me = ref<AuthMe | null>(null)
@@ -24,12 +25,14 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function changeOrganization(orgId: string) {
+    await stopDashboardHub()
     const token = await switchOrg(orgId)
     setTokens(token.accessToken, token.refreshToken)
     await initialize()
   }
 
   function logout() {
+    void stopDashboardHub()
     clearTokens()
     me.value = null
     permissions.value = []

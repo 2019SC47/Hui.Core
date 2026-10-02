@@ -44,6 +44,17 @@
           </view>
         </view>
 
+        <view v-if="supply?.items.length" class="section">
+          <text class="section__title">领用明细（共 {{ supply.items.length }} 项）</text>
+          <view v-for="entry in supply.items" :key="entry.id" class="item hui-row-line">
+            <view class="item__main">
+              <text class="item__type">{{ entry.supplyName }}（{{ entry.unit }}）</text>
+              <text class="item__desc">已发放 {{ entry.issuedQuantity }} {{ entry.unit }}</text>
+            </view>
+            <text class="item__amount">× {{ entry.quantity }}</text>
+          </view>
+        </view>
+
         <view
           v-if="item?.workflowInstanceId"
           class="progress"
@@ -100,17 +111,27 @@ import {
   cancelOaExpense,
   cancelOaLeave,
   cancelOaOvertime,
+  cancelOaSealRequest,
+  cancelOaSupplyRequest,
   cancelOaTrip,
+  cancelOaVehicleRequest,
+  cancelOaVisitorRequest,
   getOaExpense,
   getOaLeave,
   getOaOvertime,
+  getOaSealRequest,
+  getOaSupplyRequest,
   getOaTrip,
+  getOaVehicleRequest,
+  getOaVisitorRequest,
   OA_EXPENSE_TYPE_TEXT,
+  OA_EXECUTION_STATUS_TEXT,
   OA_LEAVE_TYPE_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
   OA_REQUEST_STATUS,
   OA_REQUEST_STATUS_TEXT,
   oaStatusChip,
+  submitOaCommandedRequest,
   submitOaExpense,
   submitOaLeave,
   submitOaOvertime,
@@ -118,10 +139,22 @@ import {
   type OaExpense,
   type OaLeave,
   type OaOvertime,
+  type OaSealRequest,
+  type OaSupplyRequest,
   type OaTrip,
+  type OaVehicleRequest,
+  type OaVisitorRequest,
 } from '@/api/oa';
 
-type DetailType = 'leave' | 'trip' | 'overtime' | 'expense';
+type DetailType =
+  | 'leave'
+  | 'trip'
+  | 'overtime'
+  | 'expense'
+  | 'vehicle'
+  | 'seal'
+  | 'visitor'
+  | 'supply';
 
 const type = ref<DetailType>('leave');
 const id = ref('');
@@ -133,9 +166,13 @@ const leave = ref<OaLeave | null>(null);
 const trip = ref<OaTrip | null>(null);
 const overtime = ref<OaOvertime | null>(null);
 const expense = ref<OaExpense | null>(null);
+const vehicle = ref<OaVehicleRequest | null>(null);
+const seal = ref<OaSealRequest | null>(null);
+const supply = ref<OaSupplyRequest | null>(null);
+const visitor = ref<OaVisitorRequest | null>(null);
 
-const item = computed<OaLeave | OaTrip | OaOvertime | OaExpense | null>(
-  () => leave.value ?? trip.value ?? overtime.value ?? expense.value
+const item = computed<OaLeave | OaTrip | OaOvertime | OaExpense | OaVehicleRequest | OaSealRequest | OaSupplyRequest | OaVisitorRequest | null>(
+  () => leave.value ?? trip.value ?? overtime.value ?? expense.value ?? vehicle.value ?? seal.value ?? supply.value ?? visitor.value
 );
 
 const TYPE_TITLE: Record<DetailType, string> = {
@@ -143,11 +180,25 @@ const TYPE_TITLE: Record<DetailType, string> = {
   trip: '出差申请',
   overtime: '加班申请',
   expense: '报销申请',
+  vehicle: '用车申请',
+  seal: '用印申请',
+  supply: '物资领用',
+  visitor: '访客申请',
 };
 
 const title = computed(() => TYPE_TITLE[type.value]);
 
 const canSubmit = computed(() => item.value?.status === OA_REQUEST_STATUS.draft);
+
+/** 四类行政申请都带乐观版本号；请假 / 出差 / 报销没有。 */
+const commandedRevision = computed(
+  () =>
+    vehicle.value?.revision ??
+    seal.value?.revision ??
+    supply.value?.revision ??
+    visitor.value?.revision ??
+    0
+);
 const canCancel = computed(
   () =>
     item.value?.status === OA_REQUEST_STATUS.pending &&
@@ -195,6 +246,43 @@ const rows = computed<Array<{ label: string; value: string }>>(() => {
       { label: '报销事由', value: expense.value.reason || '—' },
     ];
   }
+  if (type.value === 'vehicle' && vehicle.value) {
+    return [
+      { label: '用车时段', value: formatRange(vehicle.value.startAt, vehicle.value.endAt) },
+      { label: '目的地', value: vehicle.value.destination },
+      { label: '乘车人数', value: `${vehicle.value.passengerCount} 人` },
+      { label: '指派车辆', value: vehicle.value.vehiclePlateNo ? `${vehicle.value.vehiclePlateNo}（${vehicle.value.vehicleName ?? ''}）` : '待调度' },
+      { label: '用车事由', value: vehicle.value.purpose || '—' },
+    ];
+  }
+  if (type.value === 'seal' && seal.value) {
+    return [
+      { label: '印章', value: seal.value.sealName ? `${seal.value.sealName}（${seal.value.sealCode}）` : '—' },
+      { label: '文件标题', value: seal.value.documentTitle },
+      { label: '份数', value: `${seal.value.copies} 份` },
+      { label: '执行状态', value: OA_EXECUTION_STATUS_TEXT[seal.value.executionStatus] || seal.value.executionStatus },
+      { label: '用印事由', value: seal.value.purpose || '—' },
+    ];
+  }
+  if (type.value === 'visitor' && visitor.value) {
+    return [
+      { label: '访客', value: visitor.value.visitorName },
+      { label: '联系方式', value: visitor.value.contact || '—' },
+      { label: '接待人', value: visitor.value.hostEmployeeName },
+      { label: '到访时段', value: formatRange(visitor.value.startAt, visitor.value.endAt) },
+      { label: '执行状态', value: OA_EXECUTION_STATUS_TEXT[visitor.value.executionStatus] || visitor.value.executionStatus },
+      { label: '来访事由', value: visitor.value.purpose || '—' },
+    ];
+  }
+  if (type.value === 'supply' && supply.value) {
+    return [
+      {
+        label: '执行状态',
+        value: OA_EXECUTION_STATUS_TEXT[supply.value.executionStatus] || supply.value.executionStatus,
+      },
+      { label: '领用事由', value: supply.value.purpose || '—' },
+    ];
+  }
   return [];
 });
 
@@ -207,8 +295,16 @@ async function loadDetail(): Promise<void> {
       trip.value = await getOaTrip(id.value);
     } else if (type.value === 'overtime') {
       overtime.value = await getOaOvertime(id.value);
-    } else {
+    } else if (type.value === 'expense') {
       expense.value = await getOaExpense(id.value);
+    } else if (type.value === 'vehicle') {
+      vehicle.value = await getOaVehicleRequest(id.value);
+    } else if (type.value === 'seal') {
+      seal.value = await getOaSealRequest(id.value);
+    } else if (type.value === 'visitor') {
+      visitor.value = await getOaVisitorRequest(id.value);
+    } else {
+      supply.value = await getOaSupplyRequest(id.value);
     }
     state.value = 'ready';
   } catch (error) {
@@ -235,8 +331,10 @@ function edit(): void {
         ? 'trip-form'
         : type.value === 'overtime'
           ? 'overtime-form'
-          : 'expense-form';
-  navigateTo(`/pages/oa/${url}?id=${id.value}`);
+          : type.value === 'expense'
+            ? 'expense-form'
+            : `request-form?type=${type.value}`;
+  navigateTo(`/pages/oa/${url}${url.includes('?') ? '&' : '?'}id=${id.value}`);
 }
 
 /** 加班提交需要幂等 CommandId：客户端生成一次，失败重试沿用同一命令。 */
@@ -264,8 +362,15 @@ async function submit(): Promise<void> {
       await submitOaTrip(id.value);
     } else if (type.value === 'overtime' && overtime.value) {
       await submitOaOvertime(id.value, newCommandId(), overtime.value.revision);
-    } else {
+    } else if (type.value === 'expense') {
       await submitOaExpense(id.value);
+    } else {
+      await submitOaCommandedRequest(
+        type.value as 'vehicle' | 'seal' | 'supply' | 'visitor',
+        id.value,
+        newCommandId(),
+        commandedRevision.value
+      );
     }
     showToast('已提交送审', 'success');
     await loadDetail();
@@ -296,8 +401,16 @@ async function cancel(): Promise<void> {
       await cancelOaTrip(id.value);
     } else if (type.value === 'overtime') {
       await cancelOaOvertime(id.value);
-    } else {
+    } else if (type.value === 'expense') {
       await cancelOaExpense(id.value);
+    } else if (type.value === 'vehicle') {
+      await cancelOaVehicleRequest(id.value);
+    } else if (type.value === 'seal') {
+      await cancelOaSealRequest(id.value);
+    } else if (type.value === 'visitor') {
+      await cancelOaVisitorRequest(id.value);
+    } else {
+      await cancelOaSupplyRequest(id.value);
     }
     showToast('已撤销', 'success');
     await loadDetail();
@@ -317,8 +430,9 @@ onShow(() => {
 
 onLoad((options) => {
   const rawType = options?.type;
-  if (rawType === 'leave' || rawType === 'trip' || rawType === 'overtime' || rawType === 'expense') {
-    type.value = rawType;
+  const known: DetailType[] = ['leave', 'trip', 'overtime', 'expense', 'vehicle', 'seal', 'visitor', 'supply'];
+  if (known.includes(rawType as DetailType)) {
+    type.value = rawType as DetailType;
   }
   id.value = String(options?.id ?? '');
   if (!id.value) {

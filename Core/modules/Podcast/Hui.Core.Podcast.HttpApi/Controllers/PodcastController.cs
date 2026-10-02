@@ -15,6 +15,11 @@ public class PodcastController(PodcastService service) : BaseApiController
     [HttpGet]
     public Task<ApiResponse<PageResult<PodcastDto>>> GetListAsync([FromQuery] PodcastQuery input) => SuccessAsync(service.GetListAsync(input, TryGetUserId()));
 
+    [Authorize]
+    [HttpGet("mine")]
+    public Task<ApiResponse<PageResult<PodcastDto>>> GetMineAsync([FromQuery] PodcastQuery input) =>
+        SuccessAsync(service.GetMineAsync(input, GetUserId()));
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<PodcastDetailDto>>> GetAsync(Guid id)
     {
@@ -25,6 +30,13 @@ public class PodcastController(PodcastService service) : BaseApiController
     [HttpGet("{id:guid}/episodes")]
     public Task<ApiResponse<PageResult<PodcastEpisodeDto>>> GetEpisodesAsync(Guid id, [FromQuery] PodcastEpisodeQuery input) =>
         SuccessAsync(service.GetEpisodesAsync(id, input, TryGetUserId()));
+
+    [HttpGet("{id:guid}/episodes/{episodeId:guid}")]
+    public async Task<ActionResult<ApiResponse<PodcastEpisodeDto>>> GetEpisodeAsync(Guid id, Guid episodeId)
+    {
+        var item = await service.GetEpisodeAsync(id, episodeId, TryGetUserId());
+        return SuccessOrNotFound(item);
+    }
 
     [Authorize]
     [HttpPost("save")]

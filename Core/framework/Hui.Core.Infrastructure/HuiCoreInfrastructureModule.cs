@@ -41,6 +41,11 @@ public class HuiCoreInfrastructureModule : AbpModule
             .GetSection(DatabaseOptions.SectionName)
             .Get<DatabaseOptions>() ?? new DatabaseOptions();
 
+        // PEMS 的 PostgreSQL 时间列按 UTC 瞬时值处理；禁用 SqlSugar 为 Npgsql 打开的旧时间行为，避免 UtcNow 被按本地墙钟再次换算。
+        StaticConfig.AppContext_ConvertInfinityDateTime = true;
+        AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", false);
+        AppContext.SetSwitch("Npgsql.DisableDateTimeInfinityConversions", false);
+
         context.Services.AddScoped<ISqlSugarClient>(serviceProvider =>
         {
             var client = new SqlSugarClient(new ConnectionConfig
@@ -53,7 +58,20 @@ public class HuiCoreInfrastructureModule : AbpModule
             var environment = serviceProvider.GetRequiredService<IHostEnvironment>();
             var logger = serviceProvider.GetRequiredService<ILogger<SqlSugarClient>>();
 
-            client.Aop.OnExecutingChangeSql = JsonbWriteCaster.Rewrite;
+            client.Aop.OnExecutingChangeSql = (sql, parameters) =>
+            {
+                foreach (var parameter in parameters)
+                {
+                    if (parameter.Value is not DateTime value) continue;
+                    parameter.Value = value.Kind switch
+                    {
+                        DateTimeKind.Utc => value,
+                        DateTimeKind.Local => value.ToUniversalTime(),
+                        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+                    };
+                }
+                return JsonbWriteCaster.Rewrite(sql, parameters);
+            };
 
             if (databaseOptions.EnableSqlLog && environment.IsDevelopment())
             {

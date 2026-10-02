@@ -1,0 +1,102 @@
+<UserControl x:Class="Hui.Wpf.Views.PlayerBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 队列面板：与主控制条同处一个可视树，避免 Popup 丢失主题资源 -->
+            <Border Grid.Row="0" x:Name="QueuePanel" Visibility="Collapsed"
+                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                <Grid Margin="12,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock Text="播放队列" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="移除" Width="60" Height="26" Style="{StaticResource SecondaryButtonStyle}"
+                                    Click="Remove_Click" />
+                            <Button Content="清空" Width="60" Height="26" Margin="8,0,0,0"
+                                    Style="{StaticResource SecondaryButtonStyle}" Click="Clear_Click" />
+                        </StackPanel>
+                    </Grid>
+                    <ListBox Grid.Row="1" x:Name="QueueList" MaxHeight="200" Margin="0,8,0,0"
+                             Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="QueueList_MouseDoubleClick">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding KindText}" FontSize="11"
+                                                   Foreground="{DynamicResource MutedTextBrush}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding Title}" FontSize="13"
+                                                   Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding SubTitle}" FontSize="11"
+                                               Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="12,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Width="34" Height="34" Style="{StaticResource SecondaryButtonStyle}" Content="&#xE892;"
+                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                            Click="Prev_Click" ToolTip="上一首" />
+                    <Button x:Name="PlayButton" Width="38" Height="38" Margin="8,0,0,0"
+                            Style="{StaticResource PrimaryButtonStyle}" Content="&#xE768;"
+                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
+                            Click="Play_Click" ToolTip="播放 / 暂停" />
+                    <Button Width="34" Height="34" Margin="8,0,0,0" Style="{StaticResource SecondaryButtonStyle}"
+                            Content="&#xE893;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                            Click="Next_Click" ToolTip="下一首" />
+                </StackPanel>
+
+                <Grid Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="Left" MaxWidth="460" Text="未在播放" />
+                        <TextBlock x:Name="TimeText" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <Slider Grid.Row="1" x:Name="SeekBar" Margin="0,4,0,0" Minimum="0" Maximum="100" Value="0"
+                            IsMoveToPointEnabled="True" ValueChanged="SeekBar_ValueChanged"
+                            PreviewMouseDown="SeekBar_PreviewMouseDown" PreviewMouseUp="SeekBar_PreviewMouseUp" />
+                </Grid>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ModeButton" Width="76" Height="30" Style="{StaticResource SecondaryButtonStyle}"
+                            Content="顺序播放" Click="Mode_Click" ToolTip="播放模式" />
+                    <Slider x:Name="VolumeBar" Width="80" Minimum="0" Maximum="100" Value="80"
+                            VerticalAlignment="Center" Margin="12,0,0,0" ValueChanged="VolumeBar_ValueChanged"
+                            ToolTip="音量" />
+                    <Button Width="34" Height="30" Margin="12,0,0,0" Style="{StaticResource SecondaryButtonStyle}"
+                            Content="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                            Click="Queue_Click" ToolTip="播放队列" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

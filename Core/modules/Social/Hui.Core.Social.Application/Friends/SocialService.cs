@@ -32,6 +32,12 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
                 IsFriend = SqlFunc.Subqueryable<SocialFriend>()
                     .Where(friend => friend.UserId == userId && friend.FriendId == user.Id)
                     .Any(),
+                HasPendingRequestFromMe = SqlFunc.Subqueryable<SocialFriendRequest>()
+                    .Where(request => request.FromUserId == userId && request.ToUserId == user.Id && request.Status == FriendRequestStatus.Pending)
+                    .Any(),
+                HasPendingRequestToMe = SqlFunc.Subqueryable<SocialFriendRequest>()
+                    .Where(request => request.FromUserId == user.Id && request.ToUserId == userId && request.Status == FriendRequestStatus.Pending)
+                    .Any(),
                 IsFollowing = SqlFunc.Subqueryable<SocialFollow>()
                     .Where(follow => follow.FollowerUserId == userId && follow.FollowingUserId == user.Id)
                     .Any(),
@@ -100,7 +106,21 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
     {
         var isFriend = await db.Queryable<SocialFriend>()
             .AnyAsync(x => x.UserId == userId && x.FriendId == targetUserId);
-        return new FriendStateDto { UserId = targetUserId, IsFriend = isFriend };
+        var pendingRequest = await db.Queryable<SocialFriendRequest>()
+            .Where(x => x.Status == FriendRequestStatus.Pending &&
+                        ((x.FromUserId == userId && x.ToUserId == targetUserId) ||
+                         (x.FromUserId == targetUserId && x.ToUserId == userId)))
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .Select(x => new { x.Id, x.FromUserId })
+            .FirstAsync();
+        return new FriendStateDto
+        {
+            UserId = targetUserId,
+            IsFriend = isFriend,
+            PendingRequestId = pendingRequest?.Id,
+            HasPendingRequestFromMe = pendingRequest?.FromUserId == userId,
+            HasPendingRequestToMe = pendingRequest?.FromUserId == targetUserId
+        };
     }
 
     public Task<List<FriendRequestDto>> GetReceivedRequestsAsync(Guid userId) => GetRequestsAsync(userId, true);
@@ -158,6 +178,22 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
     public Task AcceptRequestAsync(Guid requestId, Guid userId) => HandleRequestAsync(requestId, userId, true);
 
     public Task RejectRequestAsync(Guid requestId, Guid userId) => HandleRequestAsync(requestId, userId, false);
+
+    public async Task CancelSentRequestAsync(Guid requestId, Guid userId)
+    {
+        var affected = await db.Updateable<SocialFriendRequest>()
+            .SetColumns(x => new SocialFriendRequest
+            {
+                Status = FriendRequestStatus.Canceled,
+                HandledAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == requestId && x.FromUserId == userId && x.Status == FriendRequestStatus.Pending)
+            .ExecuteCommandAsync();
+        if (affected == 0)
+        {
+            throw new UserFriendlyException("好友申请不存在、已处理或无权撤回。");
+        }
+    }
 
     public async Task UpdateFriendAsync(Guid friendId, UpdateFriendInput input, Guid userId)
     {

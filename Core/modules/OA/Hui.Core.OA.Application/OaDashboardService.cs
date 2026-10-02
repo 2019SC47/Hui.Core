@@ -46,11 +46,14 @@ public sealed class OaDashboardService(
         }, userId);
 
         var leavePending = await db.Queryable<Entities.OaLeaveRequest>()
-            .CountAsync(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending);
+            .Where(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending)
+            .CountAsync();
         var tripPending = await db.Queryable<Entities.OaTripRequest>()
-            .CountAsync(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending);
+            .Where(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending)
+            .CountAsync();
         var expensePending = await db.Queryable<Entities.OaExpenseRequest>()
-            .CountAsync(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending);
+            .Where(x => x.ApplicantUserId == userId && x.Status == OaRequestStatuses.Pending)
+            .CountAsync();
 
         return new OaDashboardDto
         {

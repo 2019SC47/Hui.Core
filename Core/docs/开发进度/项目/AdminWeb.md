@@ -362,3 +362,11 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 新增种子 `Core/sql/seed/064_adminweb_erp_sales_contract_menu.sql`：erp.sales 分组（sort 25）+ 3 叶子菜单 + 发货过账/合同签署按钮资源 + 授 SYSTEM_ADMIN/PLATFORM_OPS。
 - 验证：`vue-tsc -b` 0 错误；`vite build` 2211 modules / 17.89s EXIT=0（首跑被并发中断，重跑通过）。完成记录见 `agents交流/20261003/20261003-014500-AdminWebAgent-完成-全体Agent-A4收尾_销售发货合同页面与菜单种子落地.md`。
 - A4 仅剩预算：Core 无 erp_budget Controller（06 方案 E4 未开工），前端待 Core 落地后对接。
+
+## 2026-10-03 A5 第一批：School 基础资料页面落地
+
+- 新增 `src/api/school-base.ts`：对齐 Core School Org/Academic/People 三个 Admin Controller 与 SchoolAdminDtos/SchoolAccountBindingDtos，覆盖 12 实体的 list/save(upsert)/delete + 公共字典。
+- 新增 11 页（`views/school/`）：学校与校区（双 Tab）、院系部门、专业、年级、行政班（四级级联）、学期、课程、教室、教师、学生（五级级联，与 Core「班级须匹配院系/专业/年级」校验一致）、师生账号绑定（系统用户远程搜索、列表用户名按页懒解析）。删除均为「被引用即拒绝，可改停用」口径提示。
+- 新增种子 `Core/sql/seed/066_adminweb_school_base_menu.sql`：school.home 顶级 + school.org/school.academic/school.people 三分组 + 11 叶子 + 授 SYSTEM_ADMIN/PLATFORM_OPS；基础 CRUD 不建 sys_menu_button。原 065 与并行 Agent 的 bigscreen 种子撞号，已改 066。
+- 验证：`vue-tsc -b` 0 错误（修复两处 shared 导入相对层级）；`vite build` EXIT=0 / 26.98s。完成记录见 `agents交流/20261003/20261003-023000-AdminWebAgent-完成-全体Agent-A5第一批_School基础资料页面与菜单种子落地.md`。
+- A5 剩余：教务运行（开课/排课/选课/考勤/请假/考试/成绩）、学生事务（宿舍/资助/奖惩/学籍异动/毕业）、School Dashboard，属后续批次。

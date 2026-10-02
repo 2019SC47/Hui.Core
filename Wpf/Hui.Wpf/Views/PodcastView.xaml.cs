@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 using MessageBox = System.Windows.MessageBox;
 using UserControl = System.Windows.Controls.UserControl;
@@ -21,6 +22,7 @@ public sealed class EpisodeRow
     public string Title { get; init; } = string.Empty;
     public string MetaText { get; init; } = string.Empty;
     public string AudioUrl { get; init; } = string.Empty;
+    public int DurationSeconds { get; init; }
 }
 
 public partial class PodcastView : UserControl
@@ -28,31 +30,33 @@ public partial class PodcastView : UserControl
     private const int PageSize = 20;
 
     private readonly PodcastApiClient _podcast;
+    private readonly PlayerService _player;
     private readonly ObservableCollection<PodcastRow> _podcasts = [];
     private readonly ObservableCollection<EpisodeRow> _episodes = [];
+    private readonly DispatcherTimer _ticker;
     private Guid? _categoryId;
     private string? _keyword;
     private int _pageIndex;
     private bool _hasMore;
     private PodcastDetailDto? _current;
 
-    public PodcastView(PodcastApiClient podcast)
+    public PodcastView(PodcastApiClient podcast, PlayerService player)
     {
         _podcast = podcast;
+        _player = player;
         InitializeComponent();
         PodcastList.ItemsSource = _podcasts;
         EpisodeList.ItemsSource = _episodes;
+        _ticker = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _ticker.Tick += (_, _) => RefreshPlaying();
         Loaded += async (_, _) =>
         {
             await LoadCategoriesAsync();
             await ReloadAsync();
+            _ticker.Start();
         };
-        // 音频没有进度上报接口，离开页面只需停止播放释放媒体资源
-        Unloaded += (_, _) =>
-        {
-            Player.Stop();
-            Player.Source = null;
-        };
+        // 音频在共享服务里继续播，离页只停刷新计时器
+        Unloaded += (_, _) => _ticker.Stop();
     }
 
     private async Task LoadCategoriesAsync()
@@ -136,7 +140,8 @@ public partial class PodcastView : UserControl
                     Id = episode.Id,
                     Title = episode.Title,
                     MetaText = $"{FormatDuration(episode.DurationSeconds)} · {episode.PlayCount} 播放",
-                    AudioUrl = episode.AudioUrl
+                    AudioUrl = episode.AudioUrl,
+                    DurationSeconds = episode.DurationSeconds
                 });
             }
         }
@@ -157,6 +162,28 @@ public partial class PodcastView : UserControl
         var span = TimeSpan.FromSeconds(seconds);
         return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss") : span.ToString(@"mm\:ss");
     }
+
+    private static string Format(TimeSpan value) =>
+        value.TotalHours >= 1 ? value.ToString(@"h\:mm\:ss") : value.ToString(@"mm\:ss");
+
+    private void RefreshPlaying()
+    {
+        var track = _player.Current;
+        if (track is null || track.Kind != PlaybackKind.Podcast) return;
+        NowPlayingText.Text = track.Title;
+        var duration = _player.Duration;
+        TimeText.Text = duration > TimeSpan.Zero ? $"{Format(_player.Position)} / {Format(duration)}" : string.Empty;
+    }
+
+    private PlaybackTrack ToTrack(EpisodeRow row) => new()
+    {
+        Id = row.Id,
+        Title = row.Title,
+        SubTitle = _current?.Title ?? string.Empty,
+        SourceUrl = row.AudioUrl,
+        Kind = PlaybackKind.Podcast,
+        DurationSeconds = row.DurationSeconds
+    };
 
     private void CategoryBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -193,16 +220,11 @@ public partial class PodcastView : UserControl
             MessageBox.Show("该单集没有音频地址，无法播放。", "Hui", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        _player.PlayAt(_player.Enqueue(ToTrack(row)));
+        NowPlayingText.Text = row.Title;
         try
         {
-            Player.Source = new Uri(row.AudioUrl);
-            NowPlayingText.Text = row.Title;
-            Player.Play();
             await _podcast.AddEpisodePlayAsync(row.Id);
-        }
-        catch (UriFormatException)
-        {
-            MessageBox.Show("音频地址无效，无法播放。", "Hui", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
@@ -211,17 +233,10 @@ public partial class PodcastView : UserControl
         }
     }
 
-    private void Player_MediaOpened(object sender, RoutedEventArgs e)
+    private void EnqueueAll_Click(object sender, RoutedEventArgs e)
     {
-        if (Player.NaturalDuration.HasTimeSpan)
-        {
-            TimeText.Text = $@"00:00:00 / {Player.NaturalDuration.TimeSpan:hh\:mm\:ss}";
-        }
-    }
-
-    private void Player_MediaFailed(object sender, ExceptionRoutedEventArgs e)
-    {
-        TimeText.Text = "播放失败";
+        if (_episodes.Count == 0) return;
+        _player.EnqueueRange(_episodes.Select(ToTrack));
     }
 
     private async void LoadMore_Click(object sender, RoutedEventArgs e)
@@ -231,18 +246,15 @@ public partial class PodcastView : UserControl
         await LoadPageAsync();
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e)
-    {
-        if (Player.Source is null) return;
-        Player.Play();
-    }
+    private void Play_Click(object sender, RoutedEventArgs e) => _player.Resume();
 
-    private void Pause_Click(object sender, RoutedEventArgs e) => Player.Pause();
+    private void Pause_Click(object sender, RoutedEventArgs e) => _player.Pause();
 
     private void Stop_Click(object sender, RoutedEventArgs e)
     {
-        Player.Stop();
+        _player.Stop();
         TimeText.Text = string.Empty;
+        NowPlayingText.Text = "未选择单集";
     }
 
     private async void Subscribe_Click(object sender, RoutedEventArgs e)

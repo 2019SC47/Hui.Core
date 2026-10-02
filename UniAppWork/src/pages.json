@@ -65,6 +65,12 @@
       }
     },
     {
+      "path": "pages/oa/request-form",
+      "style": {
+        "navigationBarTitleText": "行政申请"
+      }
+    },
+    {
       "path": "pages/login/login",
       "style": {
         "navigationBarTitleText": "登录"

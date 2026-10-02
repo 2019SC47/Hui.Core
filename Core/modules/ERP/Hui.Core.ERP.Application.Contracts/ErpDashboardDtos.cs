@@ -8,6 +8,7 @@ public sealed class DashboardSnapshotMetaDto
     public string Period { get; set; } = "current";
     public bool IsDemo { get; set; }
     public int RefreshAfterSec { get; set; }
+    public int StaleAfterSec { get; set; }
 }
 
 public sealed class DashboardAvailabilityDto
@@ -64,8 +65,8 @@ public sealed class ExecutiveProcurementDto
 {
     public int OrderCount { get; set; }
     public int OpenOrderCount { get; set; }
-    public decimal OrderedAmount { get; set; }
-    public decimal ReceivedAmount { get; set; }
+    public List<DashboardCurrencyAmountDto> OrderedAmounts { get; set; } = [];
+    public List<DashboardCurrencyAmountDto> ReceivedAmounts { get; set; } = [];
     public List<DashboardStatusCountDto> Statuses { get; set; } = [];
 }
 
@@ -141,17 +142,18 @@ public sealed class SupplyChainPurchaseOrderDto
     public int TotalCount { get; set; }
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
-    public decimal OrderedQty { get; set; }
-    public decimal ReceivedQty { get; set; }
-    public decimal OrderedAmount { get; set; }
+    public int TotalLineCount { get; set; }
+    public int CompletedLineCount { get; set; }
+    public decimal FulfillmentRate { get; set; }
+    public List<DashboardCurrencyAmountDto> OrderedAmounts { get; set; } = [];
 }
 
 public sealed class SupplyChainReceiptDto
 {
     public int ReceiptCount { get; set; }
-    public decimal ArrivedQty { get; set; }
-    public decimal AcceptedQty { get; set; }
-    public decimal RejectedQty { get; set; }
+    public int LineCount { get; set; }
+    public int RejectedLineCount { get; set; }
+    public decimal CleanReceiptRate { get; set; }
 }
 
 public sealed class SupplyChainFinanceDto
@@ -167,6 +169,7 @@ public sealed class SupplierRankingDto
     public Guid SupplierId { get; set; }
     public string SupplierName { get; set; } = string.Empty;
     public int OrderCount { get; set; }
-    public decimal OrderedAmount { get; set; }
-    public decimal ReceivedQty { get; set; }
+    public int OpenOrderCount { get; set; }
+    public int OverdueOrderCount { get; set; }
+    public List<DashboardCurrencyAmountDto> OrderedAmounts { get; set; } = [];
 }

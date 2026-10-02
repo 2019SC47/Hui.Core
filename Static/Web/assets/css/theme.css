@@ -19,6 +19,13 @@
 /* Static Web reference corrections: keep the current Web portal structure instead of forcing every page into a sidebar shell. */
 :root{--accent:#fb7299;--accent-soft:#fff1f5}
 :root[data-theme=dark]{--accent:#ff84aa;--accent-soft:#3b2530}
+:root[data-palette=ocean]{--accent:#4c8dff;--accent-soft:#edf4ff}:root[data-palette=ocean][data-theme=dark]{--accent:#73a7ff;--accent-soft:#24344f}
+:root[data-palette=rose]{--accent:#fb7299;--accent-soft:#fff1f5}:root[data-palette=rose][data-theme=dark]{--accent:#ff87aa;--accent-soft:#3a2630}
+:root[data-palette=mint]{--accent:#25b8a6;--accent-soft:#e9f8f5}:root[data-palette=mint][data-theme=dark]{--accent:#52d2c0;--accent-soft:#203a36}
+:root[data-palette=violet]{--accent:#8b6bf3;--accent-soft:#f2efff}:root[data-palette=violet][data-theme=dark]{--accent:#a98cff;--accent-soft:#302a48}
+:root[data-palette=amber]{--accent:#e3a33d;--accent-soft:#fff6e8}:root[data-palette=amber][data-theme=dark]{--accent:#f1bc63;--accent-soft:#403522}
+.palette-dock{position:fixed;right:18px;bottom:18px;z-index:95;display:flex;align-items:center;gap:7px;padding:8px 9px;background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);backdrop-filter:blur(12px)}
+.palette-dock button{width:20px;height:20px;border-radius:50%;border:2px solid transparent;padding:0;box-shadow:inset 0 0 0 1px #ffffff44}.palette-dock button.active{border-color:var(--text);transform:scale(1.08)}.palette-dock .mode{width:auto;height:26px;border-radius:999px;border:1px solid var(--line);padding:0 8px;background:var(--surface2);color:var(--muted);font-size:11px;box-shadow:none}.palette-dock [data-palette-choice=ocean]{background:#4c8dff}.palette-dock [data-palette-choice=rose]{background:#fb7299}.palette-dock [data-palette-choice=mint]{background:#25b8a6}.palette-dock [data-palette-choice=violet]{background:#8b6bf3}.palette-dock [data-palette-choice=amber]{background:#e3a33d}
 .main.portal{margin-left:0;margin-right:auto;margin-inline:auto;max-width:1548px;padding:30px 34px 60px}
 .portal-width{width:min(1480px,calc(100% - 64px));margin-inline:auto}
 .channel-strip{display:flex;align-items:center;gap:8px;padding:16px 0 4px;overflow:auto;scrollbar-width:none}

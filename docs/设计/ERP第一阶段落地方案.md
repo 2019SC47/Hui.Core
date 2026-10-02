@@ -1,5 +1,7 @@
 # ERP 第一阶段落地方案
 
+> 2026-10-03说明：本文保留当时“第一阶段不做供应商门户”的历史范围。当前目标已新增独立 [PartnerPortal](详细方案/21-PartnerPortal详细方案.md)；PartnerPortal 通过 Partner API 与 ERP 协作，不改变本文采购库存业务事实归 ERP 的边界。
+
 本文件细化《ERP完整开发方案》的第一阶段。旧 `ERP_A` 和 `ESMS_CP` 只用于核对业务场景；PEMS 的表、状态、接口和权限均重新设计。单据流转关系以《ERP单据流转关系设计》为先决设计。对应字段与约束见 `Core/docs/设计/ERP第一阶段建表草案.sql`。其中 E1 和 E2A 已分别形成 `Core/sql/066_erp_master_data.sql`、`Core/sql/068_erp_purchase_draft.sql` 并注册 DbInit；尚未在数据库执行，其余表仍是评审草案。
 
 ## 1. 交付边界

@@ -411,3 +411,12 @@
 - `vue-tsc --noEmit`、`tsc -p tsconfig.electron.json --noEmit` 双零错误；`vite build` EXIT=0。
 
 未完成：UI4 原生适配验收。
+
+## 2026-10-03 D6 性能维护：下载进度回推节流
+
+- `electron/download.ts`：`item.on('updated')` 原先每次触发都直接 `emitProgress` 推给渲染进程，没有任何节流。新增 `progressState` 与 `THROTTLE_MS`(200) / `THROTTLE_BYTES`(512KB) 双条件：首次进度立即推送，之后按时间窗口或字节增量回推。
+- `done` 分支补齐两件事：清理 `progressState`，避免本次引入的状态表泄漏；`completed` 前补发一次 `receivedBytes=totalBytes`，防止最后一次进度落在节流窗口内导致界面停在非终态百分比。
+- 节流放在主进程侧，桥接契约与渲染行为均未改动（`src/views/DiskView.vue` 仍是收到即更新）。
+- 验证：`tsc -p tsconfig.electron.json --noEmit` EXIT=0。
+
+未完成：本次只做代码层节流，真实大文件与并发下载下的 IPC 频次和界面收敛仍需实机运行态验收。

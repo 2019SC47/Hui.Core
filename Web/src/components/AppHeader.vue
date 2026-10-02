@@ -17,7 +17,6 @@ import {
   House,
   Medal,
   Moon,
-  OfficeBuilding,
   Reading,
   Search,
   ShoppingCart,
@@ -589,11 +588,6 @@ onBeforeUnmount(() => {
               <div class="menu-action-item" @click="router.push('/creator')">
                 <el-icon class="action-icon"><VideoCameraFilled /></el-icon>
                 <span class="action-label">创作中心</span>
-                <el-icon class="action-arrow"><ArrowRight /></el-icon>
-              </div>
-              <div class="menu-action-item" @click="router.push('/workbench')">
-                <el-icon class="action-icon"><OfficeBuilding /></el-icon>
-                <span class="action-label">个人工作台</span>
                 <el-icon class="action-arrow"><ArrowRight /></el-icon>
               </div>
 

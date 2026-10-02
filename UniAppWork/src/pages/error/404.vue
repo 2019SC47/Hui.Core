@@ -19,7 +19,7 @@ function goBack(): void {
 
 /** 首页（推荐流）是 tabBar 页面，普通跳转会被小程序拒绝，只能 switchTab。 */
 function goHome(): void {
-  uni.switchTab({ url: '/pages/discover/index' });
+  uni.switchTab({ url: '/pages/index/index' });
 }
 </script>
 

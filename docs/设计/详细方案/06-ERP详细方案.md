@@ -136,6 +136,20 @@ M=/api/v2/admin/erp。全部为目标契约；所有列表Q，Detail含id/revisi
 
 同一端必须区分管理配置、业务台账与个人审批；AdminWeb/ExtJS不得直接消费用户任务端点，目标提供/api/v2/admin/workflow/me/tasks命令适配，仍校验本人actor，不给管理员自动批准所有任务。
 
+### PartnerPortal 外部协作边界
+
+外部供应商/客户不直接调用上述 `M=/api/v2/admin/erp`。外部协作统一由 Partner 模块暴露 `/api/v2/partner/*`，Partner 先校验 Company/Member/Role/Binding，再调用 ERP 内部 Partner Facade。
+
+ERP 继续拥有外部协作产生的业务事实。Partner 第一阶段要求 ERP 补充：
+
+- `erp_supplier_quotation` 的报价版本、来源和提交信息；
+- `erp_purchase_order_response`：供应商 accepted/change_requested/rejected；
+- `erp_delivery_notice/item`：ASN，和正式 `erp_goods_receipt` 分离；
+- `erp_supplier_invoice/item`：供应商发票提交与内部审核；
+- 后续 `erp_supplier_reconciliation/item`：正式对账。
+
+PO 内部 Workflow 批准与供应商确认是两种状态。供应商拒绝/变更请求不自动取消 PO；ASN 提交不增加库存；发票 accepted 不自动等于应付生成或付款。完整字段、接口和外部字段白名单见 [PartnerPortal详细方案](21-PartnerPortal详细方案.md)。
+
 ## 8. 批次与验收
 
 E1主数据/PR/RFQ/Quote/PO/来源额度→E2收货库存与退货→E3应付付款/销售应收→E4合同预算→E5图纸/制造/MRP→E6MES与看板。每批先DDL与命令规则，再一个管理端真实场景，第二端复验同数据。

@@ -24,6 +24,7 @@ export const PAGE_SIZE = 20;
 export const API_PATHS = {
   healthLive: '/health/live',
   login: '/api/v1/auth/login',
+  authMe: '/api/v1/auth/me',
   refreshToken: '/api/v1/auth/refresh',
   logout: '/api/v1/auth/logout',
   changePassword: '/api/v1/auth/password',
@@ -38,5 +39,15 @@ export const API_PATHS = {
   usersBatch: '/api/v1/users/batch',
   storage: {
     files: '/api/v1/storage/files',
+  },
+  workflow: {
+    myPending: '/api/v1/workflow/tasks/my-pending',
+    myCompleted: '/api/v1/workflow/tasks/my-completed',
+    myInitiated: '/api/v1/workflow/tasks/my-initiated',
+    approveTask: (id: string) => `/api/v1/workflow/tasks/${id}/approve`,
+    rejectTask: (id: string) => `/api/v1/workflow/tasks/${id}/reject`,
+    cancelInstance: (id: string) => `/api/v1/workflow/instances/${id}/cancel`,
+    instance: (id: string) => `/api/v1/workflow/instances/${id}`,
+    timeline: (id: string) => `/api/v1/workflow/instances/${id}/timeline`,
   },
 } as const;

@@ -23,6 +23,11 @@ const active = new Map<string, DownloadItem>();
 /** 在 will-download 之前就被取消的传输 */
 const cancelled = new Set<string>();
 
+/** Chromium updated 触发频率远高于界面需要的刷新率，回推前按时间窗口与字节增量节流 */
+const THROTTLE_MS = 200;
+const THROTTLE_BYTES = 512 * 1024;
+const progressState = new Map<string, { lastAt: number; lastBytes: number }>();
+
 export function registerPendingDownload(id: string, url: string, fileName: string): void {
   pending.set(url, { id, fileName });
 }
@@ -82,9 +87,13 @@ export function registerDownloadHandlers(): void {
       if (!transferId || state !== 'progressing') {
         return;
       }
+      const received = item.getReceivedBytes();
+      if (!shouldEmitProgress(transferId, received)) {
+        return;
+      }
       emitProgress({
         id: transferId,
-        receivedBytes: item.getReceivedBytes(),
+        receivedBytes: received,
         totalBytes: item.getTotalBytes(),
       });
     });
@@ -92,9 +101,18 @@ export function registerDownloadHandlers(): void {
     item.on('done', (_e, state) => {
       if (transferId) {
         active.delete(transferId);
+        progressState.delete(transferId);
       }
       const status: DesktopDownloadStatus =
         state === 'completed' ? 'completed' : state === 'cancelled' ? 'cancelled' : 'interrupted';
+      if (transferId && status === 'completed') {
+        // 最后一次进度可能落在节流窗口内，完成前补发一次，避免界面停在非终态百分比
+        emitProgress({
+          id: transferId,
+          receivedBytes: item.getTotalBytes(),
+          totalBytes: item.getTotalBytes(),
+        });
+      }
       emitFinished({
         id: transferId,
         status,
@@ -103,6 +121,21 @@ export function registerDownloadHandlers(): void {
       });
     });
   });
+}
+
+function shouldEmitProgress(id: string, received: number): boolean {
+  const now = Date.now();
+  const state = progressState.get(id);
+  if (!state) {
+    progressState.set(id, { lastAt: now, lastBytes: received });
+    return true;
+  }
+  if (now - state.lastAt < THROTTLE_MS && received - state.lastBytes < THROTTLE_BYTES) {
+    return false;
+  }
+  state.lastAt = now;
+  state.lastBytes = received;
+  return true;
 }
 
 function emitProgress(progress: DesktopDownloadProgress): void {

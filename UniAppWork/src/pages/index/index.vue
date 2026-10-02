@@ -14,8 +14,8 @@
           <view class="hui-icon hui-icon--primary-user" />
         </view>
         <view class="who__meta">
-          <text class="who__name">{{ authStore.account }}</text>
-          <text class="who__sub">内部身份 · {{ authStore.userId }}</text>
+          <text class="who__name">{{ identityName }}</text>
+          <text class="who__sub">账号 {{ authStore.account }}{{ identityTag }}</text>
         </view>
       </view>
       <view v-else class="who">
@@ -40,14 +40,20 @@
       </view>
 
       <view class="tiles hui-tile-grid">
-        <view v-for="entry in ENTRIES" :key="entry.label" class="hui-tile" hover-class="hui-press">
-          <view class="hui-magnet hui-magnet--muted">
-            <view class="hui-icon" :class="`hui-icon--${entry.icon}`" />
+        <view
+          v-for="entry in ENTRIES"
+          :key="entry.label"
+          class="hui-tile"
+          hover-class="hui-press"
+          @tap="openEntry(entry)"
+        >
+          <view class="hui-magnet" :class="{ 'hui-magnet--muted': !entry.ready }">
+            <view class="hui-icon" :class="entry.ready ? `hui-icon--primary-${entry.icon}` : `hui-icon--${entry.icon}`" />
           </view>
           <text class="hui-tile__label">{{ entry.label }}</text>
         </view>
       </view>
-      <text class="bench__hint">待办、审批与现场业务从 UW1 批次起逐步接入</text>
+      <text class="bench__hint">OA 申请、扫码与现场业务从 UW2 起逐步接入</text>
     </view>
   </view>
 </template>
@@ -55,9 +61,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import { checkHealth } from '@/api/system';
+import { checkHealth, getAuthMe, type AuthMe } from '@/api/system';
 import { ENV_NAME } from '@/config';
-import { gotoLogin } from '@/utils/navigate';
+import { gotoLogin, navigateTo } from '@/utils/navigate';
+import { requireLogin } from '@/utils/auth-guard';
+import { showToast } from '@/utils/ui';
 import { useAuthStore } from '@/stores/auth';
 
 const authStore = useAuthStore();
@@ -65,11 +73,16 @@ const authStore = useAuthStore();
 type HealthState = 'probing' | 'ok' | 'down';
 
 const health = ref<HealthState>('probing');
+const me = ref<AuthMe | null>(null);
 
 const ENV_TEXT = computed(() => (ENV_NAME === 'production' ? '生产环境' : ENV_NAME === 'test' ? '测试环境' : '开发环境'));
 const greeting = computed(() =>
-  authStore.isLogin ? `${authStore.account}，今天也从现场开始` : '生产管理移动工作台'
+  authStore.isLogin ? `${identityName.value}，今天也从现场开始` : '生产管理移动工作台'
 );
+
+/** 姓名（未填时退回账号）；挂了员工身份就在副标题里标出来。 */
+const identityName = computed(() => me.value?.name || authStore.account);
+const identityTag = computed(() => (me.value?.employeeId ? ' · 员工身份' : ''));
 
 const HEALTH_TEXT: Record<HealthState, string> = {
   probing: '检测中',
@@ -77,13 +90,24 @@ const HEALTH_TEXT: Record<HealthState, string> = {
   down: '不可达',
 };
 
-/** 工作台首批只做工程隔离验收：入口展示占位，业务能力按批次接入。 */
+/** 待办已接 UW1；其余入口保留占位，业务就绪一批点亮一批。 */
 const ENTRIES = [
-  { label: '待办', icon: 'doc' },
-  { label: '审批', icon: 'edit' },
-  { label: '扫码', icon: 'scan' },
-  { label: '通知', icon: 'bell' },
+  { label: '待办', icon: 'doc', ready: true, url: '/pages/workflow/tasks' },
+  { label: '已办', icon: 'edit', ready: true, url: '/pages/workflow/tasks?tab=completed' },
+  { label: '扫码', icon: 'scan', ready: false, url: '' },
+  { label: '通知', icon: 'bell', ready: false, url: '' },
 ];
+
+function openEntry(entry: (typeof ENTRIES)[number]): void {
+  if (!entry.ready) {
+    showToast('该功能尚未接入');
+    return;
+  }
+  if (!requireLogin()) {
+    return;
+  }
+  navigateTo(entry.url);
+}
 
 async function probeHealth(): Promise<void> {
   health.value = 'probing';
@@ -95,8 +119,17 @@ async function probeHealth(): Promise<void> {
   }
 }
 
+async function loadIdentity(): Promise<void> {
+  if (!authStore.isLogin) {
+    me.value = null;
+    return;
+  }
+  me.value = await getAuthMe().catch(() => null);
+}
+
 onShow(() => {
   void probeHealth();
+  void loadIdentity();
 });
 </script>
 

@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [uni()],
     server: {
-      port: 5175,
+      port: 5176,
       strictPort: true,
       proxy: {
         '/api': { target: coreOrigin, changeOrigin: true },

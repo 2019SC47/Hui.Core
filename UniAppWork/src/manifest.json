@@ -1,7 +1,7 @@
 {
-  "name": "Hui",
+  "name": "HuiWork",
   "appid": "",
-  "description": "Hui UniApp 客户端",
+  "description": "HuiWork 生产管理移动端",
   "versionName": "0.1.0",
   "versionCode": "100",
   "transformPx": false,
@@ -19,7 +19,7 @@
     "usingComponents": true
   },
   "h5": {
-    "title": "Hui",
+    "title": "HuiWork",
     "router": {
       "mode": "hash",
       "base": "/"

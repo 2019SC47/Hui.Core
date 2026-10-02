@@ -71,12 +71,6 @@ const router = createRouter({
           meta: { title: '我的回复', requiresAuth: true },
         },
         {
-          path: 'workbench',
-          name: 'workbench',
-          component: () => import('@/views/workbench/WorkbenchView.vue'),
-          meta: { title: '个人工作台', requiresAuth: true },
-        },
-        {
           path: 'forum',
           name: 'forum',
           component: () => import('@/views/forum/ForumHomeView.vue'),

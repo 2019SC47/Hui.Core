@@ -8,6 +8,8 @@ AdminWeb已有 [Sidebar / Header / Tabs / AppMain](../../../AdminWeb/src/layout/
 
 AdminWeb面向常规业务管理、配置与审批，强调清楚的摘要、分组表单和可发现的操作。ExtJS面向重数据、批量与键盘效率，强调可配置Grid、锁列、主从分区和连续操作。两端共用业务规则与v2 DTO，界面密度和组件实现分别适配。
 
+2026-10-03 主题补充：AdminWeb 可接入 Aster Theme Palette；ExtJS 不接多主题色，不提供用户皮肤切换，只维护一套固定企业主题。ExtJS 的现代化重点仍是字体、边界、选中态、工具栏、空态和弹窗层级，不通过换皮肤实现。
+
 ## 2. 主框架布局
 
 | 区域 | AdminWeb目标 | ExtJS目标 | 公共规则 |

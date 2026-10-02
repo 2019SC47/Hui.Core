@@ -1,8 +1,8 @@
 {
-  "name": "hui-uniapp",
+  "name": "hui-uniapp-work",
   "version": "0.1.0",
   "private": true,
-  "description": "Hui UniApp 客户端，微信小程序优先，保留 H5 构建",
+  "description": "HuiWork UniApp 客户端，生产管理移动端，微信小程序优先，保留 H5 构建",
   "scripts": {
     "dev:h5": "uni",
     "dev:mp-weixin": "uni -p mp-weixin",

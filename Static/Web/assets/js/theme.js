@@ -1,6 +1,8 @@
 (function () {
   const root = document.documentElement;
-  const storageKey = 'pems-static-theme';
+  const storageKey = 'aster-static-theme';
+  const paletteKey = 'aster-static-palette';
+  const palettes = ['ocean', 'rose', 'mint', 'violet', 'amber'];
 
   function preferredTheme() {
     const saved = localStorage.getItem(storageKey);
@@ -18,7 +20,16 @@
     });
   }
 
+  function applyPalette(palette) {
+    const next = palettes.includes(palette) ? palette : 'rose';
+    root.dataset.palette = next;
+    document.querySelectorAll('[data-palette-choice]').forEach((button) => {
+      button.classList.toggle('active', button.dataset.paletteChoice === next);
+    });
+  }
+
   applyTheme(preferredTheme());
+  applyPalette(localStorage.getItem(paletteKey) || 'rose');
 
   document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-theme-toggle]');
@@ -26,6 +37,12 @@
       const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem(storageKey, next);
       applyTheme(next);
+    }
+
+    const paletteButton = event.target.closest('[data-palette-choice]');
+    if (paletteButton) {
+      localStorage.setItem(paletteKey, paletteButton.dataset.paletteChoice);
+      applyPalette(paletteButton.dataset.paletteChoice);
     }
 
     const toastTrigger = event.target.closest('[data-toast]');
@@ -50,4 +67,11 @@
       });
     }
   });
+
+  const dock = document.createElement('div');
+  dock.className = 'palette-dock';
+  dock.setAttribute('aria-label', '主题色切换');
+  dock.innerHTML = palettes.map((name) => `<button type="button" data-palette-choice="${name}" title="${name}"></button>`).join('') + '<button type="button" class="mode" data-theme-toggle>明暗</button>';
+  document.body.appendChild(dock);
+  applyPalette(root.dataset.palette || 'rose');
 })();

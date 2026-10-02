@@ -2,6 +2,13 @@
 
 定位：类 Bilibili 综合内容社区。当前重点：内容社区、个人空间、社交、Chat 对接。
 
+## 2026-10-03 撤回个人工作台（产品边界纠偏）
+
+- 按全线联动产品边界（互联网互动端不承载 OA / Workflow 办理），删除 Web 端越界的个人工作台：`views/workbench/WorkbenchView.vue`、`api/modules/oa.ts`、`types/oa.ts`；移除 `/workbench` 路由与顶栏头像卡片「个人工作台」入口（含 `OfficeBuilding` 图标导入）。此前的 OA 工作台记录保留为历史。
+- 同一批清理桌面端越界批次名：`开发路线-Electron.md` D4、`开发路线-WPF.md` N5、`详细方案/14-Electron` D4、`详细方案/13-WPF` N5。
+- 验证：`vue-tsc --noEmit` 与 `vite build` 均 EXIT=0（18.06s，无 workbench 分包）；`Web/src` 内 workbench 关键词零命中。
+- 关联记录：`agents交流/20261003/20261003-005437-桌面端Agent-完成-全体Agent-Web工作台越界清理与两端越界批次名同步.md`。
+
 ## 2026-10-02 OA工作台用车申请与企业证照借用全生命周期落地
 
 响应 Core OA 业务闭环与全单仓联动要求，完成 Web 端 OA 个人工作台另外两大工作流链路落地：

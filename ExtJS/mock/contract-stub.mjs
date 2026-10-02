@@ -1995,6 +1995,53 @@ const majorDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.dep
     educationLevel: x.educationLevel, durationYears: x.durationYears, enabled: x.enabled,
     createdAt: x.createdAt, updatedAt: x.updatedAt });
 
+// 课程（SchoolAcademicAdminController.courses 段）。SchoolCourseAdminQuery：schoolId? + departmentId? + enabled? + keyword（编码/名称）。
+// list 排序 Code asc。DepartmentId 可空；有值时 Core 先 EnsureSchool 再 EnsureDepartment（与专业页相反，学校错命中「学校不存在。」）。
+// CourseType / AssessmentMethod 都是 NormalizeCode（必填、转大写），Core 无取值常量，只有 DDL 默认 REQUIRED / EXAM。
+// DeleteCourseAsync 是纯删除：没有引用检查、没有 not-found，未命中也回 200。
+const schoolCourses = [
+    { id: 'sch-crs-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', code: 'C001', name: '高等数学',
+        credits: 5, totalHours: 80, courseType: 'REQUIRED', assessmentMethod: 'EXAM', enabled: true,
+        createdAt: new Date(schoolNow - 108 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-crs-2', schoolId: 'sch-1', departmentId: 'sch-dept-2', code: 'C002', name: '数据结构',
+        credits: 4, totalHours: 64, courseType: 'REQUIRED', assessmentMethod: 'EXAM', enabled: true,
+        createdAt: new Date(schoolNow - 100 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 15 * 864e5).toISOString() },
+    { id: 'sch-crs-3', schoolId: 'sch-1', departmentId: null, code: 'E001', name: '创新创业概论',
+        credits: 2, totalHours: 32, courseType: 'ELECTIVE', assessmentMethod: 'CHECK', enabled: true,
+        createdAt: new Date(schoolNow - 40 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-crs-4', schoolId: 'sch-1', departmentId: 'sch-dept-1', code: 'P001', name: '体育',
+        credits: 1, totalHours: 36, courseType: 'REQUIRED', assessmentMethod: 'CHECK', enabled: false,
+        createdAt: new Date(schoolNow - 35 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-crs-5', schoolId: 'sch-2', departmentId: 'sch-dept-4', code: 'L101', name: '仓储与配送',
+        credits: 3, totalHours: 48, courseType: 'MAJOR', assessmentMethod: 'EXAM', enabled: true,
+        createdAt: new Date(schoolNow - 42 * 864e5).toISOString(), updatedAt: null }
+];
+const courseDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, code: x.code, name: x.name,
+    credits: x.credits, totalHours: x.totalHours, courseType: x.courseType, assessmentMethod: x.assessmentMethod,
+    enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 教室（SchoolAcademicAdminController.classrooms 段）。SchoolClassroomAdminQuery：schoolId? + campusId? + enabled? +
+// keyword（教学楼/教室号/名称）。list 排序 BuildingName 再 RoomNo（Core 两个 OrderBy 拼一条 ORDER BY）。
+// CampusId 必填且属于该学校；重复判定是「校区 + 教学楼 + 教室号」而不是学校维度。ClassroomType 可空且只 trim 不转大写。
+// DeleteClassroomAsync 同样是纯删除。
+const schoolClassrooms = [
+    { id: 'sch-crm-1', schoolId: 'sch-1', campusId: 'sch-cmp-1', buildingName: '1号楼', roomNo: '101',
+        name: '101 多媒体教室', capacity: 120, classroomType: 'MULTIMEDIA', enabled: true,
+        createdAt: new Date(schoolNow - 95 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-crm-2', schoolId: 'sch-1', campusId: 'sch-cmp-1', buildingName: '1号楼', roomNo: '201',
+        name: '201 普通教室', capacity: 60, classroomType: null, enabled: true,
+        createdAt: new Date(schoolNow - 92 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 9 * 864e5).toISOString() },
+    { id: 'sch-crm-3', schoolId: 'sch-1', campusId: 'sch-cmp-2', buildingName: '实验楼', roomNo: '305',
+        name: '305 机房', capacity: 80, classroomType: 'LAB', enabled: true,
+        createdAt: new Date(schoolNow - 30 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-crm-4', schoolId: 'sch-2', campusId: 'sch-cmp-3', buildingName: 'A栋', roomNo: 'A101',
+        name: 'A101 语音室', capacity: 40, classroomType: 'LAB', enabled: false,
+        createdAt: new Date(schoolNow - 38 * 864e5).toISOString(), updatedAt: null }
+];
+const classroomDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, campusId: x.campusId, buildingName: x.buildingName,
+    roomNo: x.roomNo, name: x.name, capacity: x.capacity, classroomType: x.classroomType,
+    enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -2254,7 +2301,9 @@ menus.push(
     menu('m-school-academic', null, 'school.academic', '教务基础', 'school/academic', null, 'iconfont icon-neirongxiezuo', 30, 'school'),
     menu('m-school-academic-major', 'm-school-academic', 'school.academic.major', '专业', 'school/academic/major', 'school/academic/Major', 'iconfont icon-neirongxiezuo', 10, 'school'),
     menu('m-school-academic-grade', 'm-school-academic', 'school.academic.grade', '年级', 'school/academic/grade', 'school/academic/Grade', 'iconfont icon-paixu', 20, 'school'),
-    menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school')
+    menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school'),
+    menu('m-school-academic-course', 'm-school-academic', 'school.academic.course', '课程', 'school/academic/course', 'school/academic/Course', 'iconfont icon-neirongxiezuo', 50, 'school'),
+    menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -6663,6 +6712,120 @@ const server = http.createServer(async (req, res) => {
         const row = schoolMajors.find((x) => x.id === path.split('/').pop());
         if (row && row.hasClassOrStudent) return failBiz(res, '专业已有班级或学生，不能删除，可改为停用。');
         if (row) schoolMajors.splice(schoolMajors.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 课程（SchoolAcademicAdminController.courses 段）：校验顺序与文案逐字照 SchoolAcademicAdminService。
+    if (path === '/admin/school/academic/courses' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolCourses.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en'));
+        return send(res, 200, page(rows.map(courseDtoOf), query));
+    }
+    if (path === '/admin/school/academic/courses/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.code === null || body.code === undefined || body.code === '') return fail(res, 400, 'The Code field is required.');
+        if (String(body.code).length > 40) return fail(res, 400, 'The field Code must be a string with a maximum length of 40.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (!erpInRange(body.credits ?? 0, 0, 99)) return fail(res, 400, 'The field Credits must be between 0 and 99.');
+        if (!erpInRange(body.totalHours ?? 0, 0, 1000)) return fail(res, 400, 'The field TotalHours must be between 0 and 1000.');
+        if (body.courseType === null || body.courseType === undefined || body.courseType === '') return fail(res, 400, 'The CourseType field is required.');
+        if (String(body.courseType).length > 30) return fail(res, 400, 'The field CourseType must be a string with a maximum length of 30.');
+        if (body.assessmentMethod === null || body.assessmentMethod === undefined || body.assessmentMethod === '') return fail(res, 400, 'The AssessmentMethod field is required.');
+        if (String(body.assessmentMethod).length > 30) return fail(res, 400, 'The field AssessmentMethod must be a string with a maximum length of 30.');
+        // 与专业页不同：课程先 EnsureSchool，院系只在填了的时候校验
+        if (!schoolInfos.find((x) => x.id === body.schoolId)) return failBiz(res, '学校不存在。');
+        if (body.departmentId && !schoolDepartments.find((x) => x.id === body.departmentId && x.schoolId === body.schoolId))
+            return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        const code = String(body.code).trim().toUpperCase();
+        if (!code) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        const existing = schoolCourses.find((x) => x.id === id);
+        if (body.id && !existing) return failBiz(res, '课程不存在。');
+        if (schoolCourses.some((x) => x.id !== id && x.schoolId === body.schoolId && x.code === code)) return failBiz(res, '当前学校下课程编码已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '课程名称不能为空。');
+        const courseType = String(body.courseType).trim().toUpperCase();
+        if (!courseType) return failBiz(res, '编码不能为空。');
+        const assessmentMethod = String(body.assessmentMethod).trim().toUpperCase();
+        if (!assessmentMethod) return failBiz(res, '编码不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, departmentId: body.departmentId || null, code, name,
+            credits: Number(body.credits ?? 0), totalHours: Number(body.totalHours ?? 0), courseType,
+            assessmentMethod, enabled: !!body.enabled };
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolCourses.push({ id, ...fields, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/academic\/courses\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolCourses.find((x) => x.id === path.split('/').pop());
+        // Core 的 DeleteCourseAsync 就是 DELETE FROM，未命中与有引用都回 200
+        if (row) schoolCourses.splice(schoolCourses.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 教室（SchoolAcademicAdminController.classrooms 段）
+    if (path === '/admin/school/academic/classrooms' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolClassrooms.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.campusId && x.campusId !== query.campusId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.buildingName).includes(keyword) || String(x.roomNo).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.buildingName).localeCompare(String(b.buildingName)) ||
+            String(a.roomNo).localeCompare(String(b.roomNo)));
+        return send(res, 200, page(rows.map(classroomDtoOf), query));
+    }
+    if (path === '/admin/school/academic/classrooms/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.buildingName === null || body.buildingName === undefined || body.buildingName === '') return fail(res, 400, 'The BuildingName field is required.');
+        if (String(body.buildingName).length > 100) return fail(res, 400, 'The field BuildingName must be a string with a maximum length of 100.');
+        if (body.roomNo === null || body.roomNo === undefined || body.roomNo === '') return fail(res, 400, 'The RoomNo field is required.');
+        if (String(body.roomNo).length > 50) return fail(res, 400, 'The field RoomNo must be a string with a maximum length of 50.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (!erpInRange(body.capacity ?? 0, 0, 10000)) return fail(res, 400, 'The field Capacity must be between 0 and 10000.');
+        if (body.classroomType && String(body.classroomType).length > 30) return fail(res, 400, 'The field ClassroomType must be a string with a maximum length of 30.');
+        if (!schoolInfos.find((x) => x.id === body.schoolId)) return failBiz(res, '学校不存在。');
+        if (!schoolCampuses.find((x) => x.id === body.campusId && x.schoolId === body.schoolId)) return failBiz(res, '校区不存在或不属于当前学校。');
+        const building = String(body.buildingName).trim();
+        if (!building) return failBiz(res, '教学楼不能为空。');
+        const roomNo = String(body.roomNo).trim();
+        if (!roomNo) return failBiz(res, '教室号不能为空。');
+        const id = body.id || guid();
+        const existing = schoolClassrooms.find((x) => x.id === id);
+        if (body.id && !existing) return failBiz(res, '教室不存在。');
+        // 重复判定在「校区 + 教学楼 + 教室号」这一层，不是学校维度
+        if (schoolClassrooms.some((x) => x.id !== id && x.campusId === body.campusId && x.buildingName === building && x.roomNo === roomNo))
+            return failBiz(res, '当前校区教学楼下已存在相同教室号。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '教室名称不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, campusId: body.campusId, buildingName: building, roomNo, name,
+            capacity: Number(body.capacity ?? 0), classroomType: body.classroomType ? String(body.classroomType).trim() : null,
+            enabled: !!body.enabled };
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolClassrooms.push({ id, ...fields, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/academic\/classrooms\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolClassrooms.find((x) => x.id === path.split('/').pop());
+        if (row) schoolClassrooms.splice(schoolClassrooms.indexOf(row), 1);
         return send(res, 200, null);
     }
 

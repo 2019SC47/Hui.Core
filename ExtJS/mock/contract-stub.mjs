@@ -124,7 +124,8 @@ const functionActions = [
     { code: 'erp.stock.transfer.post', name: '调拨过账', menuCode: 'erp.stock.transfer', enabled: true },
     { code: 'erp.stock.goods-receipt.confirm', name: '收货确认', menuCode: 'erp.stock.goods-receipt', enabled: true },
     { code: 'erp.stock.receipt.post', name: '入库过账', menuCode: 'erp.stock.receipt', enabled: true },
-    { code: 'oa.meeting.cancel', name: '取消会议', menuCode: 'oa.meeting', enabled: true }
+    { code: 'oa.meeting.cancel', name: '取消会议', menuCode: 'oa.meeting', enabled: true },
+    { code: 'school.student.academic-change.review', name: '审核学籍异动', menuCode: 'school.student.academic-change', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -2087,7 +2088,11 @@ const schoolClasses = [
         createdAt: new Date(schoolNow - 295 * 864e5).toISOString(), updatedAt: null, hasStudent: false },
     { id: 'sch-cla-5', schoolId: 'sch-2', departmentId: 'sch-dept-4', majorId: 'sch-maj-4', gradeId: 'sch-grd-3',
         advisorTeacherId: 'sch-tch-4', code: 'LOG2024-01', name: '物流2401班', enabled: true,
-        createdAt: new Date(schoolNow - 50 * 864e5).toISOString(), updatedAt: null, hasStudent: false }
+        createdAt: new Date(schoolNow - 50 * 864e5).toISOString(), updatedAt: null, hasStudent: false },
+    // 班级本身启用、但挂靠的院系与专业都已停用：只为跑通 GetTargetClassAsync 的第二条文案
+    { id: 'sch-cla-6', schoolId: 'sch-1', departmentId: 'sch-dept-3', majorId: 'sch-maj-3', gradeId: 'sch-grd-2',
+        advisorTeacherId: null, code: 'EE2024-01', name: '电气2401班', enabled: true,
+        createdAt: new Date(schoolNow - 30 * 864e5).toISOString(), updatedAt: null, hasStudent: false }
 ];
 const classDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, majorId: x.majorId,
     gradeId: x.gradeId, advisorTeacherId: x.advisorTeacherId, code: x.code, name: x.name, enabled: x.enabled,
@@ -2104,25 +2109,99 @@ const classDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.dep
 const schoolStudents = [
     { id: 'sch-stu-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
         classId: 'sch-cla-1', studentNo: 'S2024001', name: '林一', gender: 'MALE', enrollmentYear: 2024,
-        enrollmentDate: '2024-09-02', graduationDate: null, status: 'ACTIVE', enabled: true,
+        enrollmentDate: '2024-09-02', graduationDate: null, status: 'ACTIVE', enabled: true, academicRevision: 1,
         createdAt: new Date(schoolNow - 88 * 864e5).toISOString(), updatedAt: null, inUse: false },
     { id: 'sch-stu-2', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
         classId: 'sch-cla-1', studentNo: 'S2024002', name: '陈二', gender: 'FEMALE', enrollmentYear: 2024,
-        enrollmentDate: '2024-09-02', graduationDate: '2028-06-30', status: 'ACTIVE', enabled: true,
+        enrollmentDate: '2024-09-02', graduationDate: '2028-06-30', status: 'ACTIVE', enabled: true, academicRevision: 1,
         createdAt: new Date(schoolNow - 87 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 20 * 864e5).toISOString(), inUse: true },
     { id: 'sch-stu-3', schoolId: 'sch-1', departmentId: 'sch-dept-2', majorId: 'sch-maj-2', gradeId: 'sch-grd-1',
         classId: 'sch-cla-3', studentNo: 'S2023010', name: '赵三', gender: null, enrollmentYear: 2023,
-        enrollmentDate: null, graduationDate: null, status: 'ACTIVE', enabled: true,
+        enrollmentDate: null, graduationDate: null, status: 'ACTIVE', enabled: true, academicRevision: 1,
         createdAt: new Date(schoolNow - 298 * 864e5).toISOString(), updatedAt: null, inUse: false },
     { id: 'sch-stu-4', schoolId: 'sch-2', departmentId: 'sch-dept-4', majorId: 'sch-maj-4', gradeId: 'sch-grd-3',
         classId: 'sch-cla-5', studentNo: 'L2024001', name: '周四', gender: 'FEMALE', enrollmentYear: 2024,
-        enrollmentDate: '2024-09-05', graduationDate: null, status: 'SUSPENDED', enabled: false,
-        createdAt: new Date(schoolNow - 48 * 864e5).toISOString(), updatedAt: null, inUse: false }
+        enrollmentDate: '2024-09-05', graduationDate: null, status: 'SUSPENDED', enabled: false, academicRevision: 1,
+        createdAt: new Date(schoolNow - 48 * 864e5).toISOString(), updatedAt: null, inUse: false },
+    { id: 'sch-stu-5', schoolId: 'sch-1', departmentId: 'sch-dept-2', majorId: 'sch-maj-2', gradeId: 'sch-grd-1',
+        classId: 'sch-cla-3', studentNo: 'S2022008', name: '吴五', gender: 'MALE', enrollmentYear: 2022,
+        enrollmentDate: '2022-09-01', graduationDate: null, status: 'WITHDRAWN', enabled: true, academicRevision: 2,
+        createdAt: new Date(schoolNow - 640 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 40 * 864e5).toISOString(), inUse: true }
 ];
 const studentDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, majorId: x.majorId,
     gradeId: x.gradeId, classId: x.classId, studentNo: x.studentNo, name: x.name, gender: x.gender,
     enrollmentYear: x.enrollmentYear, enrollmentDate: x.enrollmentDate, graduationDate: x.graduationDate,
     status: x.status, enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 学籍异动（SchoolAcademicChangeAdminController + SchoolAcademicChangeAdminService）。这是 School 域唯一带
+// 状态机与快照并发的接口：申请时把学生当时的 Status/ClassId/AcademicRevision 拍进变更单，批准要按快照命中，
+// 档案被别的流程动过就拒（「学籍已变化，不能按旧快照批准。」）。
+// 状态机（服务第 45-52 行 switch 字面量，源码即权威值域，不是臆造枚举）：
+//   SUSPEND  ACTIVE→SUSPENDED / RESUME  SUSPENDED→ACTIVE / WITHDRAW ACTIVE|SUSPENDED→WITHDRAWN / TRANSFER ACTIVE→ACTIVE(只换班)
+//   其余组合一律「异动类型或当前学籍状态不支持该操作。」
+// 生命周期状态：PENDING→APPROVED|REJECTED，PENDING 可被申请人 CANCELLED；同一学生同时只允许一条 PENDING。
+// academicRevision 与 studentRevision 是并发凭证，Core 的 Dto 不下发（页面只能拿 revision 做 expectedRevision）。
+const academicChangeUser = (index) => `00000000-0000-0000-0000-${String(index).padStart(12, '0')}`;
+const schoolAcademicChanges = [
+    { id: 'sch-chg-1', schoolId: 'sch-1', studentId: 'sch-stu-1', changeType: 'TRANSFER', oldStatus: 'ACTIVE',
+        newStatus: 'ACTIVE', oldClassId: 'sch-cla-1', newClassId: 'sch-cla-2', studentRevision: 1,
+        reason: '宿舍区调整，申请转入计算机2402班。', status: 'PENDING', revision: 0,
+        createdBy: academicChangeUser(1), createdAt: new Date(schoolNow - 2 * 864e5).toISOString(),
+        reviewCommandId: null, reviewedBy: null, reviewedAt: null, reviewComment: null },
+    { id: 'sch-chg-2', schoolId: 'sch-1', studentId: 'sch-stu-3', changeType: 'SUSPEND', oldStatus: 'ACTIVE',
+        newStatus: 'SUSPENDED', oldClassId: 'sch-cla-3', newClassId: null, studentRevision: 1,
+        reason: '因病休学一年，家长已提交医院证明。', status: 'PENDING', revision: 0,
+        createdBy: academicChangeUser(2), createdAt: new Date(schoolNow - 30 * 36e5).toISOString(),
+        reviewCommandId: null, reviewedBy: null, reviewedAt: null, reviewComment: null },
+    { id: 'sch-chg-3', schoolId: 'sch-1', studentId: 'sch-stu-5', changeType: 'WITHDRAW', oldStatus: 'ACTIVE',
+        newStatus: 'WITHDRAWN', oldClassId: 'sch-cla-3', newClassId: null, studentRevision: 1,
+        reason: '学生本人申请退学创业，已谈话确认。', status: 'APPROVED', revision: 1,
+        createdBy: academicChangeUser(1), createdAt: new Date(schoolNow - 45 * 864e5).toISOString(),
+        reviewCommandId: 'c0000000-0000-4000-8000-000000000001', reviewedBy: academicChangeUser(3),
+        reviewedAt: new Date(schoolNow - 41 * 864e5).toISOString(), reviewComment: '已报教务处处务会备案。' },
+    { id: 'sch-chg-4', schoolId: 'sch-1', studentId: 'sch-stu-2', changeType: 'TRANSFER', oldStatus: 'ACTIVE',
+        newStatus: 'ACTIVE', oldClassId: 'sch-cla-1', newClassId: 'sch-cla-2', studentRevision: 1,
+        reason: '家长要求转入计算机2402班。', status: 'REJECTED', revision: 1,
+        createdBy: academicChangeUser(1), createdAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        reviewCommandId: 'c0000000-0000-4000-8000-000000000002', reviewedBy: academicChangeUser(3),
+        reviewedAt: new Date(schoolNow - 9 * 864e5).toISOString(), reviewComment: '理由不充分，暂缓转班。' },
+    { id: 'sch-chg-5', schoolId: 'sch-2', studentId: 'sch-stu-4', changeType: 'WITHDRAW', oldStatus: 'SUSPENDED',
+        newStatus: 'WITHDRAWN', oldClassId: 'sch-cla-5', newClassId: null, studentRevision: 1,
+        reason: '休学期满未申请复学，按退学处理（后由申请人撤回）。', status: 'CANCELLED', revision: 1,
+        createdBy: academicChangeUser(2), createdAt: new Date(schoolNow - 60 * 864e5).toISOString(),
+        reviewCommandId: null, reviewedBy: null, reviewedAt: null, reviewComment: null },
+    // 陈旧快照：这张单拍的是 sch-stu-5 退学之前的学籍，档案后来被批准单改过，批准时必须按快照失配拒绝
+    { id: 'sch-chg-6', schoolId: 'sch-1', studentId: 'sch-stu-5', changeType: 'TRANSFER', oldStatus: 'ACTIVE',
+        newStatus: 'ACTIVE', oldClassId: 'sch-cla-3', newClassId: 'sch-cla-1', studentRevision: 1,
+        reason: '退学前提交的转班申请，批准后学籍已被其他异动改掉。', status: 'PENDING', revision: 0,
+        createdBy: academicChangeUser(1), createdAt: new Date(schoolNow - 50 * 864e5).toISOString(),
+        reviewCommandId: null, reviewedBy: null, reviewedAt: null, reviewComment: null }
+];
+const academicChangeDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId,
+    changeType: x.changeType, oldStatus: x.oldStatus, newStatus: x.newStatus, oldClassId: x.oldClassId,
+    newClassId: x.newClassId, reason: x.reason, status: x.status, revision: x.revision, createdBy: x.createdBy,
+    createdAt: x.createdAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt, reviewComment: x.reviewComment });
+
+// 状态机：照服务第 45-52 行 switch 的字面量条件，返回 null 表示"异动类型或当前学籍状态不支持该操作。"
+function academicNextStatus(kind, studentStatus) {
+    if (kind === 'SUSPEND') return studentStatus === 'ACTIVE' ? 'SUSPENDED' : null;
+    if (kind === 'RESUME') return studentStatus === 'SUSPENDED' ? 'ACTIVE' : null;
+    if (kind === 'WITHDRAW') return studentStatus === 'ACTIVE' || studentStatus === 'SUSPENDED' ? 'WITHDRAWN' : null;
+    if (kind === 'TRANSFER') return studentStatus === 'ACTIVE' ? 'ACTIVE' : null;
+    return null;
+}
+
+// Core GetTargetClassAsync（服务第 132-141 行）：两条文案分别覆盖"班不在本校或已停用"与"班的院系·专业·年级失效"，
+// 后一条把 major(须同校且挂本院系)/grade/department 三张表都要求 enabled，任一失效都回同一句。
+function academicTargetClass(schoolId, classId) {
+    const target = schoolClasses.find((x) => x.id === classId && x.schoolId === schoolId && x.enabled);
+    if (!target) return { error: '目标行政班不属于当前学校或已停用。' };
+    const majorOk = schoolMajors.some((x) => x.id === target.majorId && x.schoolId === schoolId &&
+        x.departmentId === target.departmentId && x.enabled);
+    const gradeOk = schoolGrades.some((x) => x.id === target.gradeId && x.schoolId === schoolId && x.enabled);
+    const deptOk = schoolDepartments.some((x) => x.id === target.departmentId && x.schoolId === schoolId && x.enabled);
+    return majorOk && gradeOk && deptOk ? { target } : { error: '目标行政班的院系、专业或年级已失效。' };
+}
 
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
@@ -2391,6 +2470,16 @@ menus.push(
     menu('m-school-people', null, 'school.people', '师生档案', 'school/people', null, 'iconfont icon-yonghurenwu', 40, 'school'),
     menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school'),
     menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school')
+);
+
+// 学生事务（063 种 extjs school.student 目录；026 曾整域停用 School，036 只把 school.student 目录重新放开）。
+// 学籍异动叶由 036 逐字种出：route school/student/academic-changes、**component school/AcademicChange（不在 student 子目录）**、
+// icon x-fa fa-arrows-rotate、sort 30、permissionCode 同 code；审核动作 school.student.academic-change.review。
+// dormitory / leave 两叶（063/064 已种）等对应页落地再镜像，不预建空入口。
+menus.push(
+    menu('m-school-student', null, 'school.student', '学生事务', 'school/student', null, 'iconfont icon-yonghu1', 60, 'school'),
+    menu('m-school-student-academic-change', 'm-school-student', 'school.student.academic-change', '学籍异动',
+        'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-arrows-rotate', 30, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -7115,6 +7204,127 @@ const server = http.createServer(async (req, res) => {
         if (!row) return send(res, 200, null);
         if (row.inUse) return failBiz(res, '学生已有奖惩、资助、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。');
         schoolStudents.splice(schoolStudents.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // ── 学籍异动（SchoolAcademicChangeAdminController：GET 列表 / GET {id} / POST 申请 / POST {id}/review / POST {id}/cancel）
+    if (path === '/admin/school/student/academic-changes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        // 与其余 schoolScoped 页不同：这里的 SchoolId 是非空 Guid 且服务首行就判空，学校是查询的硬前置
+        if (!query.schoolId) return failBiz(res, '学校ID不能为空。');
+        const changeStatus = (query.status || '').trim().toUpperCase();
+        const rows = schoolAcademicChanges.filter((x) => x.schoolId === query.schoolId &&
+            (!query.studentId || x.studentId === query.studentId) &&
+            (!changeStatus || x.status === changeStatus))
+            .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || String(a.id).localeCompare(String(b.id)));
+        return send(res, 200, page(rows.map(academicChangeDtoOf), query));
+    }
+    if (path === '/admin/school/student/academic-changes' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.changeType === null || body.changeType === undefined || body.changeType === '') return fail(res, 400, 'The ChangeType field is required.');
+        if (String(body.changeType).length > 20) return fail(res, 400, 'The field ChangeType must be a string with a maximum length of 20.');
+        if (body.reason === null || body.reason === undefined || body.reason === '') return fail(res, 400, 'The Reason field is required.');
+        if (String(body.reason).length > 1000) return fail(res, 400, 'The field Reason must be a string with a maximum length of 1000.');
+        const changeKind = String(body.changeType).trim().toUpperCase();
+        const changeReason = String(body.reason).trim();
+        if (!changeReason) return failBiz(res, '异动原因不能为空。');
+        const applyStudent = schoolStudents.find((x) => x.id === body.studentId && x.schoolId === body.schoolId && x.enabled);
+        if (!applyStudent) return failBiz(res, '学生不存在、不属于当前学校或已停用。');
+        const nextStatus = academicNextStatus(changeKind, applyStudent.status);
+        if (!nextStatus) return failBiz(res, '异动类型或当前学籍状态不支持该操作。');
+        if (changeKind === 'TRANSFER') {
+            if (!body.newClassId || body.newClassId === applyStudent.classId) return failBiz(res, '转班/转专业必须指定不同的目标行政班。');
+            const target = academicTargetClass(body.schoolId, body.newClassId);
+            if (target.error) return failBiz(res, target.error);
+        } else if (body.newClassId) return failBiz(res, '只有转班/转专业可以指定目标行政班。');
+        // 事务内 Core 先对学生行做 AcademicRevision+1 的条件更新（防申请与档案修改穿插），桩内单请求顺序执行
+        // 不可能失配，故「学生档案已变化，请刷新后重试。」不模拟；PENDING 唯一性与快照值照 Core 落。
+        if (schoolAcademicChanges.some((x) => x.studentId === applyStudent.id && x.status === 'PENDING')) {
+            return failBiz(res, '该学生已有待审核学籍异动。');
+        }
+        const changeId = guid();
+        applyStudent.academicRevision += 1;
+        schoolAcademicChanges.push({ id: changeId, schoolId: body.schoolId, studentId: applyStudent.id,
+            changeType: changeKind, oldStatus: applyStudent.status, newStatus: nextStatus,
+            oldClassId: applyStudent.classId, newClassId: changeKind === 'TRANSFER' ? body.newClassId : null,
+            studentRevision: applyStudent.academicRevision, reason: changeReason, status: 'PENDING', revision: 0,
+            createdBy: user.userId, createdAt: new Date().toISOString(), reviewCommandId: null, reviewedBy: null,
+            reviewedAt: null, reviewComment: null });
+        return send(res, 200, changeId);
+    }
+    const changeDetail = path.match(/^\/admin\/school\/student\/academic-changes\/([^/]+)$/);
+    if (changeDetail && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolAcademicChanges.find((x) => x.id === changeDetail[1] && x.schoolId === (query.schoolId || ''));
+        if (!row) return fail(res, 404, '资源不存在。');
+        return send(res, 200, academicChangeDtoOf(row));
+    }
+    const changeReview = path.match(/^\/admin\/school\/student\/academic-changes\/([^/]+)\/review$/);
+    if (changeReview && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.decision === null || body.decision === undefined || body.decision === '') return fail(res, 400, 'The Decision field is required.');
+        if (String(body.decision).length > 20) return fail(res, 400, 'The field Decision must be a string with a maximum length of 20.');
+        if (body.comment && String(body.comment).length > 1000) return fail(res, 400, 'The field Comment must be a string with a maximum length of 1000.');
+        const decision = String(body.decision).trim().toUpperCase();
+        const reviewComment = body.comment && String(body.comment).trim() ? String(body.comment).trim() : null;
+        if (!body.commandId || body.commandId === '00000000-0000-0000-0000-000000000000' ||
+            (decision !== 'APPROVE' && decision !== 'REJECT') || (decision === 'REJECT' && reviewComment === null)) {
+            return failBiz(res, '审核命令ID和决定必须合法，驳回须填写理由。');
+        }
+        const decidedStatus = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+        const change = schoolAcademicChanges.find((x) => x.id === changeReview[1] && x.schoolId === body.schoolId);
+        if (!change || change.status !== 'PENDING' || change.revision !== Number(body.expectedRevision)) {
+            // 同 commandId+同操作人+同决定+同意见 = 幂等重放，Core 直接提交返回 200
+            if (change && change.reviewCommandId === body.commandId && change.reviewedBy === user.userId &&
+                change.status === decidedStatus && (change.reviewComment || null) === reviewComment) {
+                return send(res, 200, null);
+            }
+            return failBiz(res, '异动不存在、版本冲突或已处理。');
+        }
+        // Core 先落审核再改学籍，学籍快照失配整笔回滚；桩把顺序倒过来写，观察结果与回滚等价。
+        if (decidedStatus === 'APPROVED') {
+            const applyStudent = schoolStudents.find((x) => x.id === change.studentId && x.schoolId === body.schoolId);
+            if (!applyStudent) return failBiz(res, '学生档案已失效。');
+            let targetClassRow = null;
+            if (change.newClassId) {
+                const target = academicTargetClass(body.schoolId, change.newClassId);
+                if (target.error) return failBiz(res, target.error);
+                targetClassRow = target.target;
+            }
+            if (!applyStudent.enabled || applyStudent.status !== change.oldStatus ||
+                applyStudent.classId !== change.oldClassId || applyStudent.academicRevision !== change.studentRevision) {
+                return failBiz(res, '学籍已变化，不能按旧快照批准。');
+            }
+            const reviewedAt = new Date().toISOString();
+            applyStudent.status = change.newStatus;
+            applyStudent.academicRevision += 1;
+            applyStudent.updatedAt = reviewedAt;
+            if (targetClassRow) {
+                applyStudent.classId = targetClassRow.id;
+                applyStudent.departmentId = targetClassRow.departmentId;
+                applyStudent.majorId = targetClassRow.majorId;
+                applyStudent.gradeId = targetClassRow.gradeId;
+            }
+        }
+        Object.assign(change, { status: decidedStatus, revision: change.revision + 1, reviewCommandId: body.commandId,
+            reviewedBy: user.userId, reviewedAt: new Date().toISOString(), reviewComment });
+        return send(res, 200, null);
+    }
+    const changeCancel = path.match(/^\/admin\/school\/student\/academic-changes\/([^/]+)\/cancel$/);
+    if (changeCancel && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const change = schoolAcademicChanges.find((x) => x.id === changeCancel[1] && x.schoolId === body.schoolId &&
+            x.createdBy === user.userId && x.status === 'PENDING' && x.revision === Number(body.expectedRevision));
+        // Core 的条件更新没命中就一条文案兜全部原因（不存在·非本人·版本冲突·已处理），没有 not-found 分支
+        if (!change) return failBiz(res, '异动不存在、非本人申请、版本冲突或已处理。');
+        change.status = 'CANCELLED';
+        change.revision += 1;
         return send(res, 200, null);
     }
 

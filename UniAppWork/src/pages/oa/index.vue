@@ -1,17 +1,19 @@
 <template>
   <view class="oa">
-    <view class="tabs">
-      <view
-        v-for="tab in TABS"
-        :key="tab.key"
-        class="tabs__item"
-        :class="{ 'is-active': active === tab.key }"
-        hover-class="hui-press"
-        @tap="switchTab(tab.key)"
-      >
-        <text class="tabs__text">{{ tab.label }}</text>
+    <scroll-view class="tabs" scroll-x :show-scrollbar="false">
+      <view class="tabs__inner">
+        <view
+          v-for="tab in TABS"
+          :key="tab.key"
+          class="tabs__item"
+          :class="{ 'is-active': active === tab.key }"
+          hover-class="hui-press"
+          @tap="switchTab(tab.key)"
+        >
+          <text class="tabs__text">{{ tab.label }}</text>
+        </view>
       </view>
-    </view>
+    </scroll-view>
 
     <state-block
       :state="current.state.value"
@@ -66,7 +68,11 @@ import {
   listOaExpenses,
   listOaLeaves,
   listOaOvertimes,
+  listOaSealRequests,
+  listOaSupplyRequests,
   listOaTrips,
+  listOaVehicleRequests,
+  listOaVisitorRequests,
   OA_EXPENSE_TYPE_TEXT,
   OA_LEAVE_TYPE_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
@@ -76,16 +82,32 @@ import {
   type OaLeave,
   type OaOvertime,
   type OaRequest,
+  type OaSealRequest,
+  type OaSupplyRequest,
   type OaTrip,
+  type OaVehicleRequest,
+  type OaVisitorRequest,
 } from '@/api/oa';
 
-type TabKey = 'leaves' | 'trips' | 'overtimes' | 'expenses';
+type TabKey =
+  | 'leaves'
+  | 'trips'
+  | 'overtimes'
+  | 'expenses'
+  | 'vehicles'
+  | 'seals'
+  | 'supplies'
+  | 'visitors';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'leaves', label: '请假' },
   { key: 'trips', label: '出差' },
   { key: 'overtimes', label: '加班' },
   { key: 'expenses', label: '报销' },
+  { key: 'vehicles', label: '用车' },
+  { key: 'seals', label: '用印' },
+  { key: 'supplies', label: '物资' },
+  { key: 'visitors', label: '访客' },
 ];
 
 const active = ref<TabKey>('leaves');
@@ -100,43 +122,110 @@ const overtimesList = usePagedList<OaOvertime>((pageIndex, pageSize) =>
 const expensesList = usePagedList<OaExpense>((pageIndex, pageSize) =>
   listOaExpenses({}, pageIndex, pageSize)
 );
+const vehiclesList = usePagedList<OaVehicleRequest>((pageIndex, pageSize) =>
+  listOaVehicleRequests({}, pageIndex, pageSize)
+);
+const sealsList = usePagedList<OaSealRequest>((pageIndex, pageSize) =>
+  listOaSealRequests({}, pageIndex, pageSize)
+);
+const suppliesList = usePagedList<OaSupplyRequest>((pageIndex, pageSize) =>
+  listOaSupplyRequests({}, pageIndex, pageSize)
+);
+const visitorsList = usePagedList<OaVisitorRequest>((pageIndex, pageSize) =>
+  listOaVisitorRequests({}, pageIndex, pageSize)
+);
 
-const LISTS = { leaves: leavesList, trips: tripsList, overtimes: overtimesList, expenses: expensesList };
+const LISTS = {
+  leaves: leavesList,
+  trips: tripsList,
+  overtimes: overtimesList,
+  expenses: expensesList,
+  vehicles: vehiclesList,
+  seals: sealsList,
+  supplies: suppliesList,
+  visitors: visitorsList,
+};
 
 const TAB_META: Record<TabKey, { empty: string; emptyHint: string }> = {
   leaves: { empty: '还没有请假申请', emptyHint: '点右下角 + 发起第一笔' },
   trips: { empty: '还没有出差申请', emptyHint: '点右下角 + 发起第一笔' },
   overtimes: { empty: '还没有加班申请', emptyHint: '点右下角 + 发起第一笔' },
   expenses: { empty: '还没有报销申请', emptyHint: '点右下角 + 发起第一笔' },
+  vehicles: { empty: '还没有用车申请', emptyHint: '点右下角 + 发起第一笔' },
+  seals: { empty: '还没有用印申请', emptyHint: '点右下角 + 发起第一笔' },
+  supplies: { empty: '还没有物资申请', emptyHint: '点右下角 + 发起第一笔' },
+  visitors: { empty: '还没有访客申请', emptyHint: '点右下角 + 发起第一笔' },
 };
 
 const activeTab = computed(() => TAB_META[active.value]);
 const current = computed(() => LISTS[active.value]);
 
+/** 当前签决定条目类型，列表接口返回的成员类型是确定的，直接按签映射，不做字段嗅探。 */
 function titleOf(row: OaRequest): string {
-  if ('leaveType' in row) {
-    return `${OA_LEAVE_TYPE_TEXT[row.leaveType] || row.leaveType} · ${row.durationHours} 小时`;
+  switch (active.value) {
+    case 'leaves': {
+      const item = row as unknown as OaLeave;
+      return `${OA_LEAVE_TYPE_TEXT[item.leaveType] || item.leaveType} · ${item.durationHours} 小时`;
+    }
+    case 'trips':
+      return `出差 · ${(row as unknown as OaTrip).destination}`;
+    case 'overtimes': {
+      const item = row as unknown as OaOvertime;
+      return `加班 · ${OA_OVERTIME_SETTLEMENT_TEXT[item.settlementType] || item.settlementType}`;
+    }
+    case 'expenses':
+      return `报销 · ¥ ${(row as unknown as OaExpense).totalAmount}`;
+    case 'vehicles': {
+      const item = row as unknown as OaVehicleRequest;
+      return `用车 · ${item.destination} · ${item.passengerCount} 人`;
+    }
+    case 'seals': {
+      const item = row as unknown as OaSealRequest;
+      return `用印 · ${item.documentTitle}`;
+    }
+    case 'supplies':
+      return '物资领用';
+    case 'visitors':
+      return `访客 · ${(row as unknown as OaVisitorRequest).visitorName}`;
   }
-  if ('destination' in row) {
-    return `出差 · ${row.destination}`;
-  }
-  if ('settlementType' in row) {
-    return `加班 · ${OA_OVERTIME_SETTLEMENT_TEXT[row.settlementType] || row.settlementType}`;
-  }
-  return `报销 · ¥ ${row.totalAmount}`;
 }
 
 function infoOf(row: OaRequest): string {
-  // 列表 DTO 不回报销明细（只有详情回），条目行改显示事由摘要
-  if ('items' in row) {
-    return row.reason;
+  switch (active.value) {
+    case 'leaves': {
+      const item = row as unknown as OaLeave;
+      return `${short(item.startAt)} 至 ${short(item.endAt)}`;
+    }
+    case 'trips': {
+      const item = row as unknown as OaTrip;
+      return `${short(item.startAt)} 至 ${short(item.endAt)} · 预计 ¥ ${item.estimatedAmount}`;
+    }
+    case 'overtimes': {
+      const item = row as unknown as OaOvertime;
+      return `${short(item.startAt)} 起，共 ${Math.floor(item.durationMinutes / 60)} 小时 ${item.durationMinutes % 60} 分`;
+    }
+    case 'expenses':
+      // 列表 DTO 不回报销明细，条目行显示事由摘要
+      return (row as unknown as OaExpense).reason;
+    case 'vehicles': {
+      const item = row as unknown as OaVehicleRequest;
+      return `${short(item.startAt)} 起 · ${item.purpose}`;
+    }
+    case 'seals': {
+      const item = row as unknown as OaSealRequest;
+      return `${item.sealName || '用印'} · ${item.copies} 份 · ${item.purpose}`;
+    }
+    case 'supplies':
+      return (row as unknown as OaSupplyRequest).purpose;
+    case 'visitors': {
+      const item = row as unknown as OaVisitorRequest;
+      return `${short(item.startAt)} 起 · 接待人 ${item.hostEmployeeName}`;
+    }
   }
-  const start = row.startAt.slice(0, 16).replace('T', ' ');
-  const end = row.endAt.slice(0, 16).replace('T', ' ');
-  if ('durationMinutes' in row) {
-    return `${start} 起，共 ${Math.floor(row.durationMinutes / 60)} 小时 ${row.durationMinutes % 60} 分`;
-  }
-  return `${start} 至 ${end}`;
+}
+
+function short(value: string): string {
+  return value.slice(0, 16).replace('T', ' ');
 }
 
 function switchTab(key: TabKey): void {
@@ -153,8 +242,8 @@ onShow(() => {
 
 onLoad((options) => {
   const tab = options?.tab;
-  if (tab === 'leaves' || tab === 'trips' || tab === 'overtimes' || tab === 'expenses') {
-    active.value = tab;
+  if (TABS.some((item) => item.key === tab)) {
+    active.value = tab as TabKey;
   }
 });
 
@@ -170,30 +259,67 @@ onReachBottom(() => {
   void LISTS[active.value].loadMore();
 });
 
+type DetailType =
+  | 'leave'
+  | 'trip'
+  | 'overtime'
+  | 'expense'
+  | 'vehicle'
+  | 'seal'
+  | 'visitor'
+  | 'supply';
+
 function openDetail(row: OaRequest): void {
-  const type =
-    active.value === 'leaves'
+  const type: DetailType =
+    'leaveType' in row
       ? 'leave'
-      : active.value === 'trips'
+      : 'estimatedAmount' in row
         ? 'trip'
-        : active.value === 'overtimes'
+        : 'durationMinutes' in row
           ? 'overtime'
-          : 'expense';
+          : 'totalAmount' in row
+            ? 'expense'
+            : 'passengerCount' in row
+              ? 'vehicle'
+              : 'documentTitle' in row
+                ? 'seal'
+                : 'visitorName' in row
+                  ? 'visitor'
+                  : 'supply';
   navigateTo(`/pages/oa/detail?type=${type}&id=${row.id}`);
 }
 
-const CREATE_TYPES = ['请假申请', '出差申请', '加班申请', '报销申请'] as const;
-const CREATE_URLS = [
-  '/pages/oa/leave-form',
-  '/pages/oa/trip-form',
-  '/pages/oa/overtime-form',
-  '/pages/oa/expense-form',
-] as const;
+/** 新建入口两级选择：先人事 / 行政大类，再选具体申请（ActionSheet 上限 6 项）。 */
+const CREATE_GROUPS: Array<{ group: string; types: Array<{ label: string; url: string }> }> = [
+  {
+    group: '人事类',
+    types: [
+      { label: '请假申请', url: '/pages/oa/leave-form' },
+      { label: '出差申请', url: '/pages/oa/trip-form' },
+      { label: '加班申请', url: '/pages/oa/overtime-form' },
+      { label: '报销申请', url: '/pages/oa/expense-form' },
+    ],
+  },
+  {
+    group: '行政类',
+    types: [
+      { label: '用车申请', url: '/pages/oa/request-form?type=vehicle' },
+      { label: '用印申请', url: '/pages/oa/request-form?type=seal' },
+      { label: '物资领用', url: '/pages/oa/request-form?type=supply' },
+      { label: '访客申请', url: '/pages/oa/request-form?type=visitor' },
+    ],
+  },
+];
 
 function create(): void {
   uni.showActionSheet({
-    itemList: [...CREATE_TYPES],
-    success: ({ tapIndex }) => navigateTo(CREATE_URLS[tapIndex]),
+    itemList: CREATE_GROUPS.map((group) => group.group),
+    success: ({ tapIndex }) => {
+      uni.showActionSheet({
+        itemList: CREATE_GROUPS[tapIndex].types.map((type) => type.label),
+        success: ({ tapIndex: inner }) => navigateTo(CREATE_GROUPS[tapIndex].types[inner].url),
+      });
+    },
   });
 }
 </script>
@@ -209,16 +335,21 @@ function create(): void {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
+  white-space: nowrap;
   background: $hui-bg-color;
   border-bottom: $hui-hairline;
+
+  &__inner {
+    display: inline-flex;
+    padding: 0 $hui-spacing-sm;
+  }
 
   &__item {
     position: relative;
     display: flex;
-    flex: 1;
     align-items: center;
     justify-content: center;
+    min-width: 128rpx;
     height: $hui-tap-height;
 
     &.is-active::after {

@@ -25,6 +25,8 @@ public class PodcastDto
     public string? Cover { get; set; }
     public string? Description { get; set; }
     public Guid? CategoryId { get; set; }
+    public short Status { get; set; }
+
     public int EpisodeCount { get; set; }
     public int SubscribeCount { get; set; }
     public bool Subscribed { get; set; }
@@ -47,6 +49,8 @@ public sealed class PodcastEpisodeDto
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public int DurationSeconds { get; set; }
+    public short Status { get; set; }
+
     public string AudioUrl { get; set; } = string.Empty;
     public DateTime? PublishDate { get; set; }
     public int PlayCount { get; set; }

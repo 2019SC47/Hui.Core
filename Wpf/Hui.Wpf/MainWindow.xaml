@@ -20,6 +20,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="42" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 标题栏 -->
@@ -173,5 +174,8 @@
                            Text="桌面壳已就绪。聊天与内容页面将按 N2/N3 阶段接入。" VerticalAlignment="Top" />
             </Grid>
         </Grid>
+
+        <!-- 常驻播放条：音频跨页继续播，视频需切到视频页承载 -->
+        <ContentControl Grid.Row="2" x:Name="PlayerBarHost" />
     </Grid>
 </Window>

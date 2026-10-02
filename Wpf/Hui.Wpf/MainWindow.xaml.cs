@@ -22,12 +22,13 @@ public partial class MainWindow : Window
     private readonly PodcastApiClient _podcast;
     private readonly MeApiClient _me;
     private readonly DiskApiClient _disk;
+    private readonly PlayerService _player;
     private readonly Stack<string> _history = new();
     private readonly Forms.NotifyIcon _tray = new();
     private readonly Dictionary<string, UserControl> _pageCache = new();
     private string _current = "首页";
 
-    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk)
+    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk, PlayerService player)
     {
         _theme = theme;
         _social = social;
@@ -43,7 +44,18 @@ public partial class MainWindow : Window
         _podcast = podcast;
         _me = me;
         _disk = disk;
+        _player = player;
         InitializeComponent();
+
+        PlayerBarHost.Content = new Views.PlayerBarView(_player);
+        _player.VideoRequested += track =>
+        {
+            if (_current != "视频") Navigate("视频");
+            if (GetOrCreatePage("视频") is Views.VideoView view)
+            {
+                _ = view.PlayFromQueueAsync(track);
+            }
+        };
 
         _tray.Text = "Hui";
         _tray.Visible = true;
@@ -108,8 +120,8 @@ public partial class MainWindow : Window
             "内容" => new Views.ContentView(_blog),
             "论坛" => new Views.ForumView(_forum),
             "动态" => new Views.SpaceView(_space, _users),
-            "视频" => new Views.VideoView(_video),
-            "播客" => new Views.PodcastView(_podcast),
+            "视频" => new Views.VideoView(_video, _player),
+            "播客" => new Views.PodcastView(_podcast, _player),
             "收藏" => new Views.LibraryView(_me),
             "网盘" => new Views.DiskView(_disk),
             "设置" => new Views.SettingsView(_theme, _auth),

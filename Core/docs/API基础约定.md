@@ -248,6 +248,15 @@ Business Bound 模块解析流程统一依赖 `IWorkflowApplicationRouteResolver
 用户端补充：
 
 - `POST /api/v1/workflow/instances/{id}/cancel`：仅发起人可撤销运行中的流程实例。
+- `GET /api/v1/system/permissions/me`：内部平台会话自服务接口，返回当前用户全部权限码；管理员返回 `*`。BigScreen 等非 admin 内部客户端用它做页面裁剪，不通过 403 试探权限。
+
+BigScreen Dashboard 首批接口：
+
+- `GET /api/v2/erp/dashboard/executive`：经营总览 Snapshot，权限 `erp.dashboard.view`。返回采购、销售、库存、合同、项目、风险、最新事件等聚合数据；应收/预算尚无事实模型时显式返回 `available=false + reason`。
+- `GET /api/v2/erp/dashboard/supply-chain`：供应链 Snapshot，权限 `erp.dashboard.supply-chain.view`。返回询价、报价、采购订单、收货/质检、供应商排行及异常；PartnerPortal 响应/ASN 未接入时显式标记不可用。
+- 两个 ERP Dashboard 接口都要求 `Platform=internal`。财务金额字段额外按 `erp.dashboard.finance.view` 裁剪；无该权限时返回 `canView=false`，不返回金额。
+- BigScreen Snapshot 的 `meta.generatedAt / dataAsOf` 统一为 UTC；`meta.refreshAfterSec` 是客户端校准建议，不表示缓存有效期。
+- `/api/v2/mes/dashboard/production` 保留为目标契约，当前未实现。仓库没有 MES 生产事实模块前，客户端不得伪造生产实时指标。
 
 认证入口按 IP 做分钟级限流，阈值由 `sys_config` 维护：
 

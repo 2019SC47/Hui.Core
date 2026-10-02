@@ -277,6 +277,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
         app.UseConfiguredEndpoints(options =>
         {
             options.MapHub<ChatHub>("/hubs/chat");
+            options.MapHub<DashboardHub>("/hubs/dashboard");
             options.MapHealthChecks("/health/live", new HealthCheckOptions
             {
                 Predicate = _ => false

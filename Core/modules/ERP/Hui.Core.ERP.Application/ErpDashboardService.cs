@@ -64,8 +64,8 @@ public sealed class ErpDashboardService(
             {
                 OrderCount = purchaseStatuses.Sum(x => x.Count),
                 OpenOrderCount = purchaseStatuses.Where(x => x.Status is "OPEN" or "PARTIALLY_RECEIVED").Sum(x => x.Count),
-                OrderedAmount = purchaseAmounts.OrderedAmount,
-                ReceivedAmount = purchaseAmounts.ReceivedAmount,
+                OrderedAmounts = purchaseAmounts.OrderedAmounts,
+                ReceivedAmounts = purchaseAmounts.ReceivedAmounts,
                 Statuses = purchaseStatuses
             },
             Sales = new ExecutiveSalesDto
@@ -92,7 +92,7 @@ public sealed class ErpDashboardService(
         var now = DateTime.UtcNow;
         var canViewFinance = await permissionService.HasPermissionCodeAsync(userId, "erp.dashboard.finance.view");
         var purchaseAmounts = await GetPurchaseAmountsAsync(orgId);
-        var purchaseQuantities = await GetPurchaseQuantitiesAsync(orgId);
+        var purchaseProgress = await GetPurchaseLineProgressAsync(orgId);
         var receipt = await GetReceiptAsync(orgId);
 
         var rfqTotal = await db.Queryable<ErpInquiry>().CountAsync(x => x.OrgId == orgId);
@@ -127,9 +127,10 @@ public sealed class ErpDashboardService(
                 TotalCount = orderTotal,
                 PendingCount = pendingOrderCount,
                 OverdueCount = overdueOrderCount,
-                OrderedQty = purchaseQuantities.OrderedQty,
-                ReceivedQty = purchaseQuantities.ReceivedQty,
-                OrderedAmount = purchaseAmounts.OrderedAmount
+                TotalLineCount = purchaseProgress.TotalLineCount,
+                CompletedLineCount = purchaseProgress.CompletedLineCount,
+                FulfillmentRate = purchaseProgress.FulfillmentRate,
+                OrderedAmounts = purchaseAmounts.OrderedAmounts
             },
             SupplierResponses = new DashboardAvailabilityDto { Available = false, Reason = "PartnerPortal 供应商响应事实尚未落地。" },
             Asn = new DashboardAvailabilityDto { Available = false, Reason = "ASN 事实模型尚未落地。" },
@@ -154,32 +155,39 @@ public sealed class ErpDashboardService(
             .Select(x => new DashboardStatusCountDto { Status = x.Status, Count = SqlFunc.AggregateCount(x.Id) })
             .ToListAsync();
 
-    private async Task<(decimal OrderedAmount, decimal ReceivedAmount)> GetPurchaseAmountsAsync(Guid orgId)
+    private async Task<(List<DashboardCurrencyAmountDto> OrderedAmounts, List<DashboardCurrencyAmountDto> ReceivedAmounts)> GetPurchaseAmountsAsync(Guid orgId)
     {
-        var rows = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
-                new object[] { JoinType.Inner, item.OrderId == order.Id })
+        var rows = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder, ErpCurrency>((item, order, currency) =>
+                new object[]
+                {
+                    JoinType.Inner, item.OrderId == order.Id,
+                    JoinType.Inner, order.CurrencyId == currency.Id
+                })
             .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
-            .GroupBy((item, order) => item.OrderId)
-            .Select((item, order) => new
+            .GroupBy((item, order, currency) => currency.Code)
+            .Select((item, order, currency) => new
             {
+                CurrencyCode = currency.Code,
                 OrderedAmount = SqlFunc.AggregateSum(item.OrderedQty * item.UnitPrice),
                 ReceivedAmount = SqlFunc.AggregateSum(item.ReceivedQty * item.UnitPrice)
             }).ToListAsync();
-        return (rows.Sum(x => x.OrderedAmount), rows.Sum(x => x.ReceivedAmount));
+        return (
+            rows.Select(x => new DashboardCurrencyAmountDto { CurrencyCode = x.CurrencyCode, Amount = x.OrderedAmount }).ToList(),
+            rows.Select(x => new DashboardCurrencyAmountDto { CurrencyCode = x.CurrencyCode, Amount = x.ReceivedAmount }).ToList());
     }
 
-    private async Task<(decimal OrderedQty, decimal ReceivedQty)> GetPurchaseQuantitiesAsync(Guid orgId)
+    private async Task<(int TotalLineCount, int CompletedLineCount, decimal FulfillmentRate)> GetPurchaseLineProgressAsync(Guid orgId)
     {
-        var rows = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
+        var totalLineCount = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
                 new object[] { JoinType.Inner, item.OrderId == order.Id })
             .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
-            .GroupBy((item, order) => item.OrderId)
-            .Select((item, order) => new
-            {
-                OrderedQty = SqlFunc.AggregateSum(item.OrderedQty),
-                ReceivedQty = SqlFunc.AggregateSum(item.ReceivedQty)
-            }).ToListAsync();
-        return (rows.Sum(x => x.OrderedQty), rows.Sum(x => x.ReceivedQty));
+            .CountAsync();
+        var completedLineCount = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
+                new object[] { JoinType.Inner, item.OrderId == order.Id })
+            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED" && item.ReceivedQty >= item.OrderedQty)
+            .CountAsync();
+        var fulfillmentRate = totalLineCount == 0 ? 0 : Math.Round((decimal)completedLineCount / totalLineCount, 4);
+        return (totalLineCount, completedLineCount, fulfillmentRate);
     }
 
     private async Task<(decimal OrderedAmount, decimal DeliveredAmount)> GetSalesAmountsAsync(Guid orgId)
@@ -226,22 +234,20 @@ public sealed class ErpDashboardService(
     private async Task<SupplyChainReceiptDto> GetReceiptAsync(Guid orgId)
     {
         var receiptCount = await db.Queryable<ErpGoodsReceipt>().CountAsync(x => x.OrgId == orgId);
-        var totals = await db.Queryable<ErpGoodsReceiptItem, ErpGoodsReceipt>((item, receipt) =>
+        var lineCount = await db.Queryable<ErpGoodsReceiptItem, ErpGoodsReceipt>((item, receipt) =>
                 new object[] { JoinType.Inner, item.ReceiptId == receipt.Id })
             .Where((item, receipt) => receipt.OrgId == orgId)
-            .GroupBy((item, receipt) => receipt.OrgId)
-            .Select((item, receipt) => new
-            {
-                ArrivedQty = SqlFunc.AggregateSum(item.ArrivedQty),
-                AcceptedQty = SqlFunc.AggregateSum(item.AcceptedQty),
-                RejectedQty = SqlFunc.AggregateSum(item.RejectedQty)
-            }).FirstAsync();
+            .CountAsync();
+        var rejectedLineCount = await db.Queryable<ErpGoodsReceiptItem, ErpGoodsReceipt>((item, receipt) =>
+                new object[] { JoinType.Inner, item.ReceiptId == receipt.Id })
+            .Where((item, receipt) => receipt.OrgId == orgId && item.RejectedQty > 0)
+            .CountAsync();
         return new SupplyChainReceiptDto
         {
             ReceiptCount = receiptCount,
-            ArrivedQty = totals?.ArrivedQty ?? 0,
-            AcceptedQty = totals?.AcceptedQty ?? 0,
-            RejectedQty = totals?.RejectedQty ?? 0
+            LineCount = lineCount,
+            RejectedLineCount = rejectedLineCount,
+            CleanReceiptRate = lineCount == 0 ? 0 : Math.Round((decimal)(lineCount - rejectedLineCount) / lineCount, 4)
         };
     }
 
@@ -274,21 +280,52 @@ public sealed class ErpDashboardService(
 
     private async Task<List<SupplierRankingDto>> GetSupplierRankingAsync(Guid orgId)
     {
-        return await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
-                new object[] { JoinType.Inner, item.OrderId == order.Id })
-            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
-            .GroupBy((item, order) => new { order.SupplierId, order.SupplierName })
-            .OrderBy((item, order) => SqlFunc.AggregateSum(item.OrderedQty * item.UnitPrice), OrderByType.Desc)
-            .Select((item, order) => new SupplierRankingDto
+        var now = DateTime.UtcNow;
+        var suppliers = await db.Queryable<ErpPurchaseOrder>()
+            .Where(order => order.OrgId == orgId && order.Status != "CANCELED")
+            .GroupBy(order => new { order.SupplierId, order.SupplierName })
+            .OrderBy(order => SqlFunc.AggregateCount(order.Id), OrderByType.Desc)
+            .Select(order => new SupplierRankingDto
             {
                 SupplierId = order.SupplierId,
                 SupplierName = order.SupplierName,
-                OrderCount = SqlFunc.AggregateCount(order.Id),
-                OrderedAmount = SqlFunc.AggregateSum(item.OrderedQty * item.UnitPrice),
-                ReceivedQty = SqlFunc.AggregateSum(item.ReceivedQty)
+                OrderCount = SqlFunc.AggregateCount(order.Id)
             })
             .Take(8)
             .ToListAsync();
+        if (suppliers.Count == 0) return suppliers;
+
+        var supplierIds = suppliers.Select(x => x.SupplierId).ToList();
+        var orderStates = await db.Queryable<ErpPurchaseOrder>()
+            .Where(order => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && order.Status != "CANCELED")
+            .Select(order => new { order.SupplierId, order.Status, order.ExpectedDate })
+            .ToListAsync();
+        var amounts = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder, ErpCurrency>((item, order, currency) =>
+                new object[]
+                {
+                    JoinType.Inner, item.OrderId == order.Id,
+                    JoinType.Inner, order.CurrencyId == currency.Id
+                })
+            .Where((item, order, currency) => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && order.Status != "CANCELED")
+            .GroupBy((item, order, currency) => new { order.SupplierId, currency.Code })
+            .Select((item, order, currency) => new
+            {
+                order.SupplierId,
+                CurrencyCode = currency.Code,
+                Amount = SqlFunc.AggregateSum(item.OrderedQty * item.UnitPrice)
+            })
+            .ToListAsync();
+
+        foreach (var supplier in suppliers)
+        {
+            var states = orderStates.Where(x => x.SupplierId == supplier.SupplierId).ToList();
+            supplier.OpenOrderCount = states.Count(x => x.Status is "OPEN" or "PARTIALLY_RECEIVED");
+            supplier.OverdueOrderCount = states.Count(x => x.ExpectedDate.HasValue && x.ExpectedDate.Value < now && x.Status is "OPEN" or "PARTIALLY_RECEIVED");
+            supplier.OrderedAmounts = amounts.Where(x => x.SupplierId == supplier.SupplierId)
+                .Select(x => new DashboardCurrencyAmountDto { CurrencyCode = x.CurrencyCode, Amount = x.Amount })
+                .ToList();
+        }
+        return suppliers;
     }
 
     private async Task<List<DashboardEventDto>> GetRecentEventsAsync(Guid orgId)
@@ -321,6 +358,7 @@ public sealed class ErpDashboardService(
         Timezone = "UTC",
         Period = "current",
         IsDemo = false,
-        RefreshAfterSec = refreshAfterSec
+        RefreshAfterSec = refreshAfterSec,
+        StaleAfterSec = Math.Max(refreshAfterSec * 3, 60)
     };
 }

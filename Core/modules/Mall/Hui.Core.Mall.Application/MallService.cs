@@ -638,6 +638,8 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         await FillOrderItemsAsync(list);
         await FillOrderAfterSalesAsync(list, userId);
         dto.Items = list[0].Items;
+        dto.AfterSaleId = list[0].AfterSaleId;
+
         dto.AfterSaleType = list[0].AfterSaleType;
         dto.AfterSaleStatus = list[0].AfterSaleStatus;
         dto.Delivery = await db.Queryable<MallDelivery>().Where(x => x.OrderId == id)
@@ -1006,13 +1008,15 @@ public sealed class MallService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         var rows = await db.Queryable<MallAfterSale>()
             .Where(x => x.UserId == userId && orderIds.Contains(x.OrderId))
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new { x.OrderId, x.Type, x.Status })
+            .Select(x => new { x.Id, x.OrderId, x.Type, x.Status })
             .ToListAsync();
         var map = rows.GroupBy(x => x.OrderId).ToDictionary(x => x.Key, x => x.First());
         foreach (var order in orders)
         {
             if (!map.TryGetValue(order.Id, out var afterSale)) continue;
             order.AfterSaleType = afterSale.Type;
+            order.AfterSaleId = afterSale.Id;
+
             order.AfterSaleStatus = afterSale.Status;
         }
     }

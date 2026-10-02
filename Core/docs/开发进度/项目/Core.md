@@ -175,3 +175,16 @@
 
 Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进度.md`。
 
+
+## 2026-10-02 方案与全项目预览
+
+- [x] OA Workflow V2 启动链完成切换：OA Bridge 使用 Business Bound Runtime，不再依赖 Workflow V1 ModelCode。
+- [x] Workflow V2 撤回链确认复用现有 CancelAsync，支持 Instance / BusinessLink / Lifecycle 同步。
+
+- 补Core详细实施方案（docs/设计/详细方案/12-Core开发实施方案.md）；Host已运行，live/ready/Swagger为200。修复Space匿名列表/详情/评论权限查询SQL，模块Build及真实GET/404验证通过。未更改接口或重建数据库。
+
+汇总：Core/docs/开发进度/公共/Core与桌面端方案及全项目启动.md。
+
+## 2026-10-02 详细方案深化
+
+12-Core开发实施方案.md深化：跨端所有权、分页游标/十进制/命令冲突、数据任务/分片上传目标表API、Chat序号补历史与K1–K5交付证据。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

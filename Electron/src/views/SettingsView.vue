@@ -386,6 +386,12 @@ onBeforeUnmount(() => disposeUpdateState());
             {{ app.info ? (app.info.packaged ? ' · 打包版本' : ' · 开发版本') : '' }}
           </span>
         </div>
+        <div v-if="app.info" class="row">
+          <span class="label">凭据保护</span>
+          <span class="value">
+            {{ app.info.secretStorageAvailable ? '系统密钥加密存储' : '系统加密不可用，登录凭据仅本次会话内存保存，重启后需重新登录' }}
+          </span>
+        </div>
         <div class="row">
           <span class="label">检查更新</span>
           <div class="field">

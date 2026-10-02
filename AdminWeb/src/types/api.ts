@@ -27,24 +27,12 @@ export interface ApiResponse<T> {
 }
 
 /**
- * ABP 规范的错误响应结构
+ * HTTP 错误响应包络（模型校验 400 / UserFriendlyException 403 / 404 / 500 均同形）
  */
-export interface AbpErrorResponse {
-  success?: boolean
+export interface ApiErrorEnvelope {
+  success: false
   msg?: string
   code?: number
-  data?: unknown
-  error?: {
-    code?: string
-    message?: string
-    details?: string
-    data?: Record<string, unknown>
-    validationErrors?: Array<{
-      message: string
-      members: string[]
-    }>
-  }
-  traceId?: string
 }
 
 /**

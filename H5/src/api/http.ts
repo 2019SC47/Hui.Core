@@ -13,7 +13,7 @@ declare module 'axios' {
 }
 
 const http = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE,
+  baseURL: import.meta.env.VITE_API_BASE || '/api',
   timeout: 30000,
 });
 

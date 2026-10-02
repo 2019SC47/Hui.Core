@@ -6,6 +6,8 @@
 
 建议技术栈：Electron + Vue 3 + TypeScript + Vite + Pinia + Vue Router。
 
+详细进程边界、布局、IPC/传输、本地模型与发布批次见[Electron实施方案](设计/详细方案/14-Electron开发实施方案.md)。
+
 ## 第一阶段：桌面壳
 
 - Electron Main / Renderer 基础结构。

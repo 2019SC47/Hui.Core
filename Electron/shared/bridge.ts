@@ -98,6 +98,8 @@ export interface DesktopAppInfo {
   platform: DesktopPlatform;
   arch: string;
   packaged: boolean;
+  /** false 时 token 只保留在主进程内存，重启需重新登录 */
+  secretStorageAvailable: boolean;
 }
 
 export interface DesktopNotificationInput {

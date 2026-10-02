@@ -6,6 +6,7 @@ namespace Hui.Core.OA;
 
 public sealed class OaRequestWorkflowBridge(
     IWorkflowService workflowService,
+    IWorkflowRuntime workflowRuntime,
     OaRequestWorkflowV2Binding binding) : ITransientDependency
 {
     public async Task<Guid> StartAsync(string bizType, Guid bizId, Guid userId)
@@ -16,27 +17,18 @@ public sealed class OaRequestWorkflowBridge(
             BizId = bizId.ToString(),
             UserId = userId
         };
-        var start = await binding.GetStartContextAsync(context);
-
-        // W2 Runtime 尚未开放前只在这里保留 V1 兼容入口；OA 业务服务不再直接依赖 ModelCode。
-        return await workflowService.StartAsync(new StartWorkflowInput
+        await binding.ValidateBeforeStartAsync(context);
+        var result = await workflowRuntime.StartBusinessAsync(new StartWorkflowBusinessInput
         {
-            ModelCode = ResolveLegacyModelCode(bizType),
             BizType = bizType,
             BizId = bizId.ToString(),
-            Title = start.Title,
-            Variables = start.Variables
-        }, userId);
+            StarterId = userId,
+            CommandId = Guid.NewGuid()
+        });
+        return result.InstanceId;
     }
 
     public Task CancelAsync(Guid workflowInstanceId, Guid userId) =>
         workflowService.CancelAsync(workflowInstanceId, userId);
 
-    private static string ResolveLegacyModelCode(string bizType) => bizType switch
-    {
-        OaWorkflowBizTypes.Leave => OaWorkflowModelCodes.Leave,
-        OaWorkflowBizTypes.Trip => OaWorkflowModelCodes.Trip,
-        OaWorkflowBizTypes.Expense => OaWorkflowModelCodes.Expense,
-        _ => throw new UserFriendlyException("OA Workflow 不支持该业务类型。")
-    };
 }

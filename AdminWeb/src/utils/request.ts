@@ -1,7 +1,7 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 import { ElMessage } from 'element-plus'
 import { getToken, setToken, getRefreshToken, setRefreshToken, removeToken } from './auth'
-import type { AbpErrorResponse, ApiResponse, TokenResult } from '@/types/api'
+import type { ApiErrorEnvelope, ApiResponse, TokenResult } from '@/types/api'
 
 const request: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -10,6 +10,17 @@ const request: AxiosInstance = axios.create({
     'Content-Type': 'application/json;charset=UTF-8'
   }
 })
+
+/** success=false 的业务失败，调用方可按 code 做机器判断 */
+export class BusinessError extends Error {
+  code: number
+
+  constructor(code: number, msg: string) {
+    super(msg)
+    this.name = 'BusinessError'
+    this.code = code
+  }
+}
 
 // 请求拦截器
 request.interceptors.request.use(
@@ -25,10 +36,61 @@ request.interceptors.request.use(
   }
 )
 
-// 是否正在刷新 Token 标识
-let isRefreshing = false
-// 挂起的重试请求队列
-let retryRequests: Array<(token: string) => void> = []
+/**
+ * 无感刷新共享 Promise：并发 401 只发起一次刷新请求，
+ * 成功返回新 Token、失败整体 reject，所有等待者都会被结算，不遗留悬挂 Promise。
+ */
+let refreshPromise: Promise<string> | null = null
+
+function redirectToLogin(message: string) {
+  removeToken()
+  ElMessage.error(message)
+  if (!window.location.pathname.includes('/login')) {
+    window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
+  }
+}
+
+async function doRefresh(): Promise<string> {
+  const refreshToken = getRefreshToken()
+  try {
+    const res = await axios.post<ApiResponse<TokenResult>>(
+      `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
+      { refreshToken },
+      { headers: { 'Content-Type': 'application/json' } }
+    )
+    if (!res.data?.success || !res.data.data?.accessToken) {
+      throw new Error(res.data?.msg || '刷新失败')
+    }
+    const tokenResult = res.data.data
+    setToken(tokenResult.accessToken)
+    if (tokenResult.refreshToken) {
+      setRefreshToken(tokenResult.refreshToken)
+    }
+    return tokenResult.accessToken
+  } catch (err) {
+    redirectToLogin('登录凭据已过期，请重新登录')
+    throw err
+  }
+}
+
+function beginRefresh(): Promise<string> {
+  if (!refreshPromise) {
+    refreshPromise = doRefresh().finally(() => {
+      refreshPromise = null
+    })
+  }
+  return refreshPromise
+}
+
+function isAuthUrl(url?: string): boolean {
+  return (
+    !!url &&
+    (url.includes('/auth/login') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/internal/auth/prepare') ||
+      url.includes('/internal/auth/login'))
+  )
+}
 
 // 响应拦截器
 request.interceptors.response.use(
@@ -39,7 +101,12 @@ request.interceptors.response.use(
     }
     const body = response.data as ApiResponse<any> | any
     if (body && typeof body === 'object' && 'success' in body && 'code' in body && 'data' in body) {
-      return (body as ApiResponse<any>).data
+      if (!body.success) {
+        const msg = body.msg || '操作失败'
+        ElMessage.error(msg)
+        return Promise.reject(new BusinessError(body.code, msg))
+      }
+      return body.data
     }
     return body
   },
@@ -50,111 +117,37 @@ request.interceptors.response.use(
       console.warn(`[API Error] TraceId: ${traceId}`)
     }
 
-    if (response) {
-      const status = response.status
-      const data = response.data as AbpErrorResponse | undefined
+    if (!response) {
+      ElMessage.error(error.message || '网络连接失败，请检查网络')
+      return Promise.reject(error)
+    }
 
-      // 401 Unauthorized 统一处理：优先尝试无感刷新
-      if (status === 401 && !config._isRetry) {
-        // 如果是登录接口自身或刷新接口自身返回 401，直接失败跳转登录
-        const isAuthUrl =
-          config.url?.includes('/auth/login') ||
-          config.url?.includes('/auth/refresh') ||
-          config.url?.includes('/internal/auth/prepare')
-        const refreshToken = getRefreshToken()
+    const status = response.status
+    const data = response.data as ApiErrorEnvelope | undefined
 
-        if (!isAuthUrl && refreshToken) {
-          if (!isRefreshing) {
-            isRefreshing = true
-            config._isRetry = true
-
-            try {
-              // 发起无感刷新
-              const res = await axios.post<ApiResponse<TokenResult>>(
-                `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
-                { refreshToken },
-                { headers: { 'Content-Type': 'application/json' } }
-              )
-              const tokenResult = res.data.data
-              const newToken = tokenResult.accessToken
-              setToken(newToken)
-              if (tokenResult.refreshToken) {
-                setRefreshToken(tokenResult.refreshToken)
-              }
-
-              // 执行挂起的请求
-              retryRequests.forEach(cb => cb(newToken))
-              retryRequests = []
-
-              // 重放当前请求
-              config.headers.Authorization = `Bearer ${newToken}`
-              return request(config)
-            } catch (refreshErr) {
-              // 刷新失败，强制清空并跳转登录
-              retryRequests = []
-              removeToken()
-              ElMessage.error('登录凭据已过期，请重新登录')
-              if (!window.location.pathname.includes('/login')) {
-                window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
-              }
-              return Promise.reject(refreshErr)
-            } finally {
-              isRefreshing = false
-            }
-          } else {
-            // 正在刷新中，将当前请求排队挂起，等待新 Token 返回后重放
-            return new Promise(resolve => {
-              retryRequests.push((newToken: string) => {
-                config._isRetry = true
-                config.headers.Authorization = `Bearer ${newToken}`
-                resolve(request(config))
-              })
-            })
-          }
-        } else {
-          // 无 RefreshToken 或为登录接口报错
-          removeToken()
-          if (!isAuthUrl) {
-            ElMessage.error('登录状态已失效，请重新登录')
-            if (!window.location.pathname.includes('/login')) {
-              window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
-            }
-          } else {
-            ElMessage.error('账号或密码错误')
-          }
-          return Promise.reject(error)
+    // 401 统一处理：优先尝试无感刷新；登录/刷新接口自身的 401 直接失败
+    if (status === 401 && !config._isRetry) {
+      if (!isAuthUrl(config.url) && getRefreshToken()) {
+        config._isRetry = true
+        try {
+          const newToken = await beginRefresh()
+          config.headers.Authorization = `Bearer ${newToken}`
+          return request(config)
+        } catch (refreshErr) {
+          return Promise.reject(refreshErr)
         }
       }
 
-      // 解析 ABP / ProblemDetails 错误信息
-      let errorMessage =
-        data?.msg ||
-        data?.error?.message ||
-        data?.error?.details ||
-        (data as any)?.detail ||
-        (data as any)?.title ||
-        '请求服务异常'
-
-      if (data?.error?.validationErrors && data.error.validationErrors.length > 0) {
-        errorMessage = data.error.validationErrors.map(v => v.message).join('; ')
+      if (isAuthUrl(config.url)) {
+        ElMessage.error('账号或密码错误')
+      } else {
+        redirectToLogin('登录状态已失效，请重新登录')
       }
-
-      switch (status) {
-        case 403:
-          ElMessage.error(errorMessage || '您没有权限执行此操作')
-          break
-        case 404:
-          ElMessage.error(errorMessage || '请求资源不存在')
-          break
-        case 500:
-        default:
-          ElMessage.error(errorMessage || '服务器内部错误')
-          break
-      }
-    } else {
-      ElMessage.error(error.message || '网络连接失败，请检查网络')
+      return Promise.reject(error)
     }
 
+    // 错误文案统一取包络 msg（ABP error.message 旧形状已收口，不再兼容）
+    ElMessage.error(data?.msg || '请求服务异常')
     return Promise.reject(error)
   }
 )

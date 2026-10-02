@@ -6,6 +6,7 @@ import {
   dialog,
   ipcMain,
   nativeTheme,
+  safeStorage,
   shell,
 } from 'electron';
 import type { OpenDialogOptions } from 'electron';
@@ -36,6 +37,7 @@ function appInfo(): DesktopAppInfo {
     platform: process.platform,
     arch: process.arch,
     packaged: app.isPackaged,
+    secretStorageAvailable: safeStorage.isEncryptionAvailable(),
   };
 }
 

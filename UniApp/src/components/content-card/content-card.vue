@@ -1,8 +1,8 @@
 <template>
   <view class="content-card" :class="{ 'content-card--off': !available }" hover-class="hui-press" @tap="open">
     <view class="content-card__main">
-      <text class="content-card__title">{{ title || '内容已失效或已被删除' }}</text>
-      <text v-if="available && summary" class="content-card__summary">{{ summary }}</text>
+      <text class="content-card__title">{{ available ? title || summary || '内容详情' : '内容已失效或已被删除' }}</text>
+      <text v-if="available && title && summary" class="content-card__summary">{{ summary }}</text>
       <view class="content-card__chips">
         <text class="hui-chip is-pill content-card__type">{{ typeText }}</text>
         <text v-if="available && tagText" class="hui-chip is-pill is-accent content-card__tag">{{ tagText }}</text>

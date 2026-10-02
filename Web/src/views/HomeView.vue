@@ -72,8 +72,8 @@ const displayItems = computed(() => {
   return feedItems.value.filter((item) => {
     if (activeTab.value === 'video') return item.contentType.toLowerCase() === 'video';
     if (activeTab.value === 'blog') return item.contentType.toLowerCase() === 'blog';
-    if (activeTab.value === 'topic') return item.contentType.toLowerCase() === 'topic';
-    if (activeTab.value === 'post') return item.contentType.toLowerCase() === 'post';
+    if (activeTab.value === 'topic') return item.contentType.toLowerCase() === 'forum';
+    if (activeTab.value === 'post') return item.contentType.toLowerCase() === 'space';
     if (activeTab.value === 'podcast') return item.contentType.toLowerCase() === 'podcast';
     return true;
   });
@@ -86,9 +86,9 @@ function getContentBadge(type: string) {
       return { label: '视频', icon: VideoCameraFilled };
     case 'blog':
       return { label: '专栏', icon: Document };
-    case 'topic':
+    case 'forum':
       return { label: '论坛', icon: Reading };
-    case 'post':
+    case 'space':
       return { label: '动态', icon: Sunny };
     case 'podcast':
       return { label: '播客', icon: Headset };
@@ -113,11 +113,11 @@ function handleItemClick(item: RecommendItemDto) {
     router.push(`/video/${item.contentId}`);
   } else if (type === 'blog') {
     router.push(`/blog/post/${item.contentId}`);
-  } else if (type === 'topic') {
+  } else if (type === 'forum') {
     router.push(`/forum/topic/${item.contentId}`);
   } else if (type === 'podcast') {
     router.push(`/podcast/${item.contentId}`);
-  } else if (type === 'post') {
+  } else if (type === 'space') {
     router.push('/dynamic');
   } else {
     router.push('/');
@@ -186,10 +186,10 @@ onMounted(() => {
                 </span>
               </span>
               <span class="card-info">
-                <span class="card-title" :title="item.title || '未命名内容'">
-                  {{ item.title || '未命名内容' }}
+                <span class="card-title" :title="item.title || item.summary || '内容详情'">
+                  {{ item.title || item.summary || '内容详情' }}
                 </span>
-                <span v-if="item.summary" class="card-summary" :title="item.summary">
+                <span v-if="item.title && item.summary" class="card-summary" :title="item.summary">
                   {{ item.summary }}
                 </span>
               </span>

@@ -55,7 +55,9 @@ export function registerRendererProtocol(): void {
     }
     const relativePath = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
     const filePath = path.resolve(distDir, relativePath);
-    if (!filePath.startsWith(distDir)) {
+    // 包含关系必须带目录分隔符判断，否则 dist 同级的 dist-x 等相似前缀目录会被放行
+    const distRoot = distDir.endsWith(path.sep) ? distDir : distDir + path.sep;
+    if (!filePath.startsWith(distRoot)) {
       return new Response('Forbidden', { status: 403 });
     }
     try {
@@ -140,7 +142,17 @@ export function createMainWindow(): BrowserWindow {
   });
 
   window.webContents.on('will-navigate', (event, url) => {
-    const allowed = DEV_SERVER_URL ? url.startsWith(DEV_SERVER_URL) : url.startsWith(`${RENDERER_SCHEME}://app`);
+    // 只放行本应用 origin，避免 http://localhost:5183.evil.com 这类相似前缀地址绕过 startsWith
+    let allowed = false;
+    if (DEV_SERVER_URL) {
+      try {
+        allowed = new URL(url).origin === new URL(DEV_SERVER_URL).origin;
+      } catch {
+        allowed = false;
+      }
+    } else {
+      allowed = url === RENDERER_URL || url.startsWith(`${RENDERER_SCHEME}://app/`);
+    }
     if (!allowed) {
       event.preventDefault();
       openExternal(url);

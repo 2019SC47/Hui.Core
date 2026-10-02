@@ -549,3 +549,13 @@
 - [x] `pages/space/post` 的 textarea、计数器和提交前校验全部统一使用该常量。
 - [x] README 更新动态详情 404 口径：不存在 / 无权查看返回标准 problem+json 404。
 - [x] `npm run type-check`、`npm run build:h5`、`npm run build:mp-weixin` 均通过。
+
+## 2026-10-02 方案与全项目预览
+
+- H5开发端口统一5175，补Core API/health/SignalR代理；有效无标题内容显示摘要，保留available=false失效状态。npm run build:h5通过，真实推荐首页加载成功且无页面脚本异常。
+
+汇总：Core/docs/开发进度/公共/Core与桌面端方案及全项目启动.md。
+
+## 2026-10-02 详细方案深化
+
+16-UniApp开发实施方案.md：微信优先与H5/App边界、真机生命周期、文件媒体授权、本地模型、U0–U5；H5预览与小程序验收分开。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

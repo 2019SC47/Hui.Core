@@ -1,5 +1,5 @@
 import { app, safeStorage } from 'electron';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type {
@@ -51,14 +51,17 @@ function readJson<T>(file: string): Partial<T> | null {
   try {
     return JSON.parse(readFileSync(file, 'utf8')) as Partial<T>;
   } catch {
-    // 首次启动或文件损坏时回退默认值
+    // 首次启动或文件损坏时回退默认值；展示与偏好配置均可重建，不阻塞启动
     return null;
   }
 }
 
+/** 先写临时文件再改名，避免进程被杀时留下半截 JSON */
 function writeJson(file: string, value: unknown): void {
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(value, null, 2), 'utf8');
+  const tmpFile = `${file}.tmp`;
+  writeFileSync(tmpFile, JSON.stringify(value, null, 2), 'utf8');
+  renameSync(tmpFile, file);
 }
 
 let cached: DesktopConfig | null = null;
@@ -115,8 +118,14 @@ function decrypt(value: string): string {
   }
 }
 
+/** 系统加密不可用时的进程内兜底：token 只活在本进程内存，重启后重新登录 */
+let memoryAuth: DesktopAuthTokens | null = null;
+
 /** Access / Refresh Token 用系统密钥加密后落盘，不写进普通配置 */
 export function readAuth(): DesktopAuthTokens | null {
+  if (!safeStorage.isEncryptionAvailable()) {
+    return memoryAuth;
+  }
   const stored = readJson<Record<keyof DesktopAuthTokens, string>>(secretPath());
   if (!stored?.token) {
     return null;
@@ -135,8 +144,20 @@ export function readAuth(): DesktopAuthTokens | null {
 }
 
 export function writeAuth(tokens: DesktopAuthTokens | null): void {
+  memoryAuth = null;
   if (!tokens || !tokens.token) {
     writeJson(secretPath(), {});
+    return;
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    // 明文落盘等于把长期凭据写进普通文件，宁可只存内存并让用户重启后重新登录
+    try {
+      // 清掉旧版本可能残留的明文或失效密文
+      writeJson(secretPath(), {});
+    } catch {
+      // 清理失败不阻断本次会话，登录态仍在内存可用
+    }
+    memoryAuth = tokens;
     return;
   }
   writeJson(secretPath(), {

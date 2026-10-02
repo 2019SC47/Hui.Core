@@ -20,7 +20,7 @@ npm install
 | 命令 | 说明 |
 |---|---|
 | `npm run dev:mp-weixin` | 微信小程序开发构建，产物在 `dist/dev/mp-weixin` |
-| `npm run dev:h5` | H5 开发服务，默认 `http://localhost:5173` |
+| `npm run dev:h5` | H5 开发服务，默认 `http://localhost:5175`；未配置API地址时经Vite代理本机Core |
 | `npm run build:mp-weixin` | 微信小程序生产构建（读取 `.env.production`） |
 | `npm run build:mp-weixin:test` | 微信小程序测试构建（读取 `.env.test`） |
 | `npm run build:h5` | H5 生产构建 |

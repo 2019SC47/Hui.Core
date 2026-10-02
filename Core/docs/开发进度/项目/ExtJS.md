@@ -732,3 +732,7 @@ ExtJS 未改代码，本条记录 Core 侧对本项目四项待办的处置结�
   启停走 save；`business` 才强制 bizType；发布后 code/type/bizType 只读锁死。
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0，产物含新类与 `workflow-applications` alias。
 - 未完成：Core 回 161500 的 Q1/Q3 与菜单码确认；`workflow/Routes` 页（ruleSchema 编辑）；流程实例治理页（待冲突定性）；可视化设计器单独排期；真实 Host 冒烟与人工浏览器核对。
+
+## 2026-10-02 详细方案深化
+
+17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

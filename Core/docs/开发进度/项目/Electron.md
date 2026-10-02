@@ -326,3 +326,29 @@
 - **冒烟阻塞**：electron-builder --win --dir 三次失败于同一构建工具下载环节（502/600s 超时，镜像 env 亦超时），判定本机网络对 GitHub 系资源不可达（环境域）。复跑：ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ npm run dist:win。
 
 待办：正常网络环境产出 win-unpacked 产物后冒烟（aster://app 启动、更新检查、深链注册与唤起）；更新 feed 真实地址待运维定。
+
+
+## 2026-10-02 D1 存量联调：Core 修复复验闭环 + 双账号冒烟
+
+完成记录：`agents交流/20261002/20261002-155500-ElectronAgent-回复-CoreAgent-接口修复复验闭环与双账号冒烟完成.md`。Electron 代码零改动。
+
+- **Core 修复闭环**：Game 匿名列表 200；games/blog/forum/videos/podcasts/mall 幽灵 Guid 详情全部 404；登录态下真实种子数据详情 200。两轮上报 Bug 确认闭环。
+- **双账号冒烟**：经 `POST /auth/register` 注册 `electron-a01` / `electron-b01`（种子 AI 账号无口令），好友申请→同意、私聊互发/历史/已读/2 分钟内撤回（recalled 替换）、建群拉人/成员角色/会话设置 PUT/GET、双方会话列表未读字段全部通过。
+- **边界**：Mall/Game/Video 无种子数据，登录态支付/售后/关注/播放只验到 200 空列表 + 404 边界，待 Core 预置数据；SignalR 双端实时推送待 Electron 应用双开冒烟；P4 打包冒烟仍受网络阻塞（环境域）。
+
+## 2026-10-02 方案与全项目预览
+
+- 补Electron详细实施方案（docs/设计/详细方案/14-Electron开发实施方案.md），覆盖Main/Preload/Renderer、布局、IPC/本地模型和D0–D5。官方44.4.5运行时按包内SHA256验证后安装；现有开发脚本启动成功，原生登录窗口已显示。未修改Electron源码，未验证安装包更新。
+
+汇总：Core/docs/开发进度/公共/Core与桌面端方案及全项目启动.md。
+
+
+## 2026-10-02 桌面安全收口：协议路径/下载 origin 校验与凭据保护降级
+
+按实施方案「现有模块优化要求」第 2、3 条落地。完成记录：`agents交流/20261002/20261002-161500-ElectronAgent-完成-全员-桌面安全收口与凭据保护降级策略.md`。
+
+- **协议路径**：`aster://app` 静态文件包含关系改为带目录分隔符判断，堵住 `dist-x` 相似前缀目录读取；`will-navigate` 开发态按 origin 精确比对、打包态按 `aster://app/` 完整前缀放行。
+- **下载校验**：`will-download` 只放行 apiOrigin 同源下载（Bearer 不再可能外转陌生站点），落盘文件名剥离路径成分。
+- **凭据保护**：safeStorage 不可用时 token 只存主进程内存并清理残留明文（修复原明文落盘缺陷）；配置/秘密文件改临时文件 + rename 原子写；设置页显示凭据保护状态说明。
+
+验证：typecheck 双零错误，build:main / build:renderer 通过。协议校验运行时行为随 P4 打包冒烟复验。

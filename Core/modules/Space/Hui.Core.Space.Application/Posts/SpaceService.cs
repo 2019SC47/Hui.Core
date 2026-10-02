@@ -23,14 +23,24 @@ public sealed class SpaceService(
 {
     public async Task<PageResult<SpacePostDto>> GetListAsync(SpacePostQuery input, Guid? viewerId)
     {
-        var query = db.Queryable<SpacePost>()
-            .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId)
-            .Where(x => x.Visibility == SpaceVisibility.Public ||
-                (viewerId.HasValue && x.UserId == viewerId.Value) ||
-                (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
+        var postQuery = db.Queryable<SpacePost>()
+            .WhereIF(input.UserId.HasValue, x => x.UserId == input.UserId);
+        // 可空身份在C#分支处理，避免SqlSugar把匿名短路条件转成无效SQL。
+        if (viewerId.HasValue)
+        {
+            var viewerUserId = viewerId.Value;
+            postQuery = postQuery.Where(x => x.Visibility == SpaceVisibility.Public ||
+                x.UserId == viewerUserId ||
+                (x.Visibility == SpaceVisibility.Friends &&
                  SqlFunc.Subqueryable<SocialFriend>()
-                     .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
-                     .Any()))
+                     .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerUserId)
+                     .Any()));
+        }
+        else
+        {
+            postQuery = postQuery.Where(x => x.Visibility == SpaceVisibility.Public);
+        }
+        var query = postQuery
             .OrderBy(x => x.CreatedAt, OrderByType.Desc)
             .Select(x => new SpacePostDto
             {
@@ -53,14 +63,22 @@ public sealed class SpaceService(
 
     public async Task<SpacePostDetailDto?> GetAsync(Guid id, Guid? viewerId)
     {
-        var post = await db.Queryable<SpacePost>()
-            .Where(x => x.Id == id &&
-                (x.Visibility == SpaceVisibility.Public ||
-                 (viewerId.HasValue && x.UserId == viewerId.Value) ||
-                 (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
-                  SqlFunc.Subqueryable<SocialFriend>()
-                      .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
-                      .Any())))
+        var postQuery = db.Queryable<SpacePost>().Where(x => x.Id == id);
+        if (viewerId.HasValue)
+        {
+            var viewerUserId = viewerId.Value;
+            postQuery = postQuery.Where(x => x.Visibility == SpaceVisibility.Public ||
+                x.UserId == viewerUserId ||
+                (x.Visibility == SpaceVisibility.Friends &&
+                 SqlFunc.Subqueryable<SocialFriend>()
+                     .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerUserId)
+                     .Any()));
+        }
+        else
+        {
+            postQuery = postQuery.Where(x => x.Visibility == SpaceVisibility.Public);
+        }
+        var post = await postQuery
             .Select(x => new SpacePostDetailDto
             {
                 Id = x.Id,
@@ -426,13 +444,18 @@ public sealed class SpaceService(
 
     private async Task<bool> CanViewAsync(Guid postId, Guid? viewerId)
     {
-        return await db.Queryable<SpacePost>().AnyAsync(x => x.Id == postId &&
-            (x.Visibility == SpaceVisibility.Public ||
-             (viewerId.HasValue && x.UserId == viewerId.Value) ||
-             (viewerId.HasValue && x.Visibility == SpaceVisibility.Friends &&
-              SqlFunc.Subqueryable<SocialFriend>()
-                  .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerId.Value)
-                  .Any())));
+        var postQuery = db.Queryable<SpacePost>().Where(x => x.Id == postId);
+        if (!viewerId.HasValue)
+        {
+            return await postQuery.AnyAsync(x => x.Visibility == SpaceVisibility.Public);
+        }
+        var viewerUserId = viewerId.Value;
+        return await postQuery.AnyAsync(x => x.Visibility == SpaceVisibility.Public ||
+            x.UserId == viewerUserId ||
+            (x.Visibility == SpaceVisibility.Friends &&
+             SqlFunc.Subqueryable<SocialFriend>()
+                 .Where(friend => friend.UserId == x.UserId && friend.FriendId == viewerUserId)
+                 .Any()));
     }
 
     private async Task FillImagesAsync(List<SpacePostDto> posts)

@@ -10,6 +10,8 @@
 
 ## 版本
 
+跨端目标分页/游标、十进制字符串、命令回放、字段错误、导出任务、上传续传及Chat补历史见[Core实施方案](../../docs/设计/详细方案/12-Core开发实施方案.md)。均为待实施v2契约，当前v1字段类型/特殊404不在文档任务中改变。
+
 公开 HTTP API 使用 URL 版本号：
 
 ```text
@@ -89,11 +91,12 @@ pageSize
 
 当前默认来源：
 
-- `http://localhost:5173`：Web / AdminWeb 开发。
+- `http://localhost:5173`：Web 开发。
+- `http://localhost:3000`、`http://localhost:5174`、`http://localhost:5175`、`http://localhost:5183`：AdminWeb、H5、UniApp H5、Electron开发（Development显式配置）。
 - `http://localhost:1841`：ExtJS 开发（仅 Development 配置）。
 - `aster://app`：Electron 打包态渲染进程（自定义协议加载 dist，origin 固定）。
 
-Electron / WPF 等桌面客户端在开发态仍走各自的本地代理，不需要新增来源；打包态必须放行实际 origin。
+浏览器客户端可走开发代理或配置中的明确来源。WPF原生HttpClient不受浏览器CORS限制；Electron打包态必须放行实际 origin。
 
 不在代码中使用 `AllowAnyOrigin + AllowCredentials`。
 
@@ -541,12 +544,12 @@ OA 第一阶段已建立独立 `OA` 模块。普通员工接口使用 `/api/v1/o
 - `GET /api/v1/oa/dashboard`：OA 首页聚合，返回待办、我发起、审批中申请、今日日程、未来会议和最新公告。
 - `GET /api/v1/oa/leaves`、`GET /api/v1/oa/leaves/{id}`：我的请假申请。
 - `POST /api/v1/oa/leaves/save`：新增 / 编辑草稿或已驳回请假。
-- `POST /api/v1/oa/leaves/{id}/submit`：提交请假并启动 `OA_LEAVE` Workflow。
+- `POST /api/v1/oa/leaves/{id}/submit`：提交请假并通过 Workflow Business Bound 启动审批流程，`OA_LEAVE` 为业务类型，由 Route Resolver 匹配具体 Workflow Application。
 - `POST /api/v1/oa/leaves/{id}/cancel`：草稿直接取消；审批中则撤销 Workflow。
 - `GET /api/v1/oa/trips`、`GET /api/v1/oa/trips/{id}`：我的出差申请。
-- `POST /api/v1/oa/trips/save`、`POST /api/v1/oa/trips/{id}/submit`、`POST /api/v1/oa/trips/{id}/cancel`：出差草稿、提交与撤销。
+- `POST /api/v1/oa/trips/save`、`POST /api/v1/oa/trips/{id}/submit`、`POST /api/v1/oa/trips/{id}/cancel`：出差草稿、提交与撤销；提交通过 Workflow Business Bound 启动审批。
 - `GET /api/v1/oa/expenses`、`GET /api/v1/oa/expenses/{id}`：我的报销申请及明细。
-- `POST /api/v1/oa/expenses/save`、`POST /api/v1/oa/expenses/{id}/submit`、`POST /api/v1/oa/expenses/{id}/cancel`：报销草稿、提交与撤销。
+- `POST /api/v1/oa/expenses/save`、`POST /api/v1/oa/expenses/{id}/submit`、`POST /api/v1/oa/expenses/{id}/cancel`：报销草稿、提交与撤销；提交通过 Workflow Business Bound 启动审批。
 - 报销保存可同时传 `fileIds`；Core 使用共享 `file_relation`，`bizType=oa-expense`，不建立 OA 专属附件表。
 
 管理端第一批：

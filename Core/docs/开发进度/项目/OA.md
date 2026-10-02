@@ -65,3 +65,24 @@ W2 就绪后的切换目标：只替换 `OaRequestWorkflowBridge` 的启动 / �
 - `Hui.Core.OA.HttpApi`：0 warning / 0 error。
 - `Hui.Core.OA.Admin.HttpApi`：0 warning / 0 error。
 - `Hui.Core.Workflow.Admin.HttpApi`：0 warning / 0 error。
+
+## 2026-10-02 Workflow V2 正式切换
+
+- [x] `OaRequestWorkflowBridge` 启动入口切换到 `IWorkflowRuntime.StartBusinessAsync`。
+- [x] 请假、出差、报销三类提交继续复用原业务服务，不再依赖 Workflow V1 ModelCode。
+- [x] 撤回继续复用 `WorkflowService.CancelAsync`，已确认该逻辑支持 Workflow V2 Instance、BusinessLink 和 Lifecycle 回调。
+- [x] `OaRequestWorkflowV2Binding` 保持作为唯一业务边界，不向 Workflow 暴露 OA 实体。
+
+当前链路：
+
+```text
+OA Request
+    ↓
+OaRequestWorkflowBridge
+    ↓
+WorkflowRuntime.StartBusinessAsync
+    ↓
+WorkflowApplicationRouteResolver
+    ↓
+OaRequestWorkflowV2Binding
+```

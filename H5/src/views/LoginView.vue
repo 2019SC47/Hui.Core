@@ -32,6 +32,11 @@ async function onSubmit() {
     submitting.value = false;
   }
 }
+
+/** 带上 redirect，深链被拦到登录后再去注册，落地目标不丢 */
+function toRegister() {
+  void router.push({ name: 'register', query: route.query });
+}
 </script>
 
 <template>
@@ -85,6 +90,7 @@ async function onSubmit() {
           >
             登录
           </van-button>
+          <button type="button" class="login-switch" @click="toRegister">没有账号？注册</button>
         </div>
       </van-form>
     </main>
@@ -178,5 +184,22 @@ async function onSubmit() {
 
 .login-actions {
   margin-top: var(--h5-gap-xl);
+}
+
+.login-switch {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: var(--h5-gap-xs);
+  border: 0;
+  background: transparent;
+  color: var(--h5-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+}
+
+.login-switch:active {
+  background: var(--h5-fill);
 }
 </style>

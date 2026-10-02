@@ -95,11 +95,16 @@ export interface MallCartItemDto {
   depositAmount: number | null;
 }
 
-/** 收货地址；列表默认地址排在最前 */
+/** 收货地址；列表默认地址排在最前；regionId 为空表示历史数据只存了文本名 */
 export interface MallAddressDto {
   id: string;
   receiverName: string;
   phone: string;
+  countryId: string | null;
+  country: string | null;
+  provinceRegionId: string | null;
+  cityRegionId: string | null;
+  districtRegionId: string | null;
   province: string;
   city: string;
   district: string | null;
@@ -108,17 +113,46 @@ export interface MallAddressDto {
   isDefault: boolean;
 }
 
-/** POST /v1/mall/addresses/save；id 为空新增、有值整行覆盖（含设默认） */
+/**
+ * POST /v1/mall/addresses/save；id 为空新增、有值整行覆盖（含设默认）。
+ * 带 countryId + 三级 *RegionId 时服务端以 region 名为准；只有文本名则走文本兜底。
+ */
 export interface SaveMallAddressInput {
   id?: string | null;
   receiverName: string;
   phone: string;
-  province: string;
-  city: string;
+  countryId?: string | null;
+  provinceRegionId?: string | null;
+  cityRegionId?: string | null;
+  districtRegionId?: string | null;
+  province?: string | null;
+  city?: string | null;
   district?: string | null;
   detail: string;
   postalCode?: string | null;
   isDefault: boolean;
+}
+
+/** 国家字典（公开，无需登录）；GET /v1/mall/countries 只回 Enabled，按 Sort→Name */
+export interface MallCountryDto {
+  id: string;
+  code: string;
+  name: string;
+  phoneCode: string | null;
+  sort: number;
+  enabled: boolean;
+}
+
+/** 行政区划字典（公开）；GET /v1/mall/regions?countryId=&parentId=，level 1 省 2 市 3 区 */
+export interface MallRegionDto {
+  id: string;
+  countryId: string;
+  parentId: string | null;
+  code: string;
+  name: string;
+  level: number;
+  sort: number;
+  enabled: boolean;
 }
 
 export interface AddMallCartInput {
@@ -130,6 +164,11 @@ export interface AddMallCartInput {
 export interface CreateMallOrderInput {
   addressId: string;
   remark?: string | null;
+  items: AddMallCartInput[];
+}
+
+/** POST /v1/mall/orders/preview；与下单 Items 同形状，不带地址与备注 */
+export interface PreviewMallOrderInput {
   items: AddMallCartInput[];
 }
 
@@ -208,6 +247,46 @@ export interface MallOrderQueryInput {
   pageIndex?: number;
   pageSize?: number;
   status?: number;
+}
+
+/**
+ * POST /v1/mall/orders/preview 试算行；同 skuId 的重复行已被 Core 合并累加。
+ * availableStock 是 Stock - LockedStock 的余量提示，试算本身不锁库存。
+ */
+export interface MallOrderPreviewItemDto {
+  productId: string;
+  skuId: string;
+  productName: string;
+  skuName: string;
+  cover: string | null;
+  specJson: string | null;
+  originalUnitPrice: number;
+  /** 会员折后单价，预售时为折后总价 */
+  payUnitPrice: number;
+  discountAmount: number;
+  depositAmount: number | null;
+  finalAmount: number | null;
+  quantity: number;
+  availableStock: number;
+  totalAmount: number;
+}
+
+/**
+ * POST /v1/mall/orders/preview 试算结果，确认订单页金额的唯一来源。
+ * memberLevel / memberDiscountRate 由 Core 按 SConfig 与会员有效期判定，客户端不得写死折扣。
+ * 预售时 payableAmount 只含定金合计；尾款窗口是多行时间的交集，非预售为 null。
+ */
+export interface MallOrderPreviewDto {
+  memberLevel: 'normal' | 'super';
+  memberDiscountRate: number;
+  originalAmount: number;
+  memberDiscountAmount: number;
+  totalAmount: number;
+  payableAmount: number;
+  saleType: MallSaleType;
+  finalPayStartAt: string | null;
+  finalPayEndAt: string | null;
+  items: MallOrderPreviewItemDto[];
 }
 
 /** 售后类型：0 仅退款、1 退货退款（由订单状态推导，客户端只展示） */

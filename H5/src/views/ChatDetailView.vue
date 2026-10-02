@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { showConfirmDialog, showToast } from 'vant';
+import { showConfirmDialog, showToast, type PickerConfirmEventParams } from 'vant';
 
 import * as chatApi from '@/api/modules/chat';
 import * as socialApi from '@/api/modules/social';
@@ -15,6 +15,17 @@ import { useAuthorStore } from '@/stores/authors';
 import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
 import { formatChatTime } from '@/utils/format';
+import {
+  filterSummaryOf,
+  isFilterActive,
+  matchesMessageFilter,
+  messageTypeFilterOptions,
+  normalizeDayRange,
+  quoteSummaryOf,
+  toUtcRange,
+  type AppliedFilter,
+  type ChatMessageFilter,
+} from '@/utils/chatQuote';
 import {
   GROUP_MEMBER_LIMIT,
   MAX_VOICE_SECONDS,
@@ -63,6 +74,22 @@ const inviting = ref(false);
 const removing = ref(false);
 let pageIndex = 1;
 const resyncing = ref(false);
+
+/** 当前引用的目标消息 id；只有 id，被引用内容仍按「已加载集合内命中」口径渲染 */
+const quotedId = ref('');
+
+/** 引用筛选草稿：类型为 ''（全部）+ 本地日范围；applied 才是生效态 */
+const filterPopup = ref(false);
+const filterType = ref('');
+const filterStart = ref('');
+const filterEnd = ref('');
+const appliedFilter = ref<AppliedFilter | null>(null);
+const typePickerPopup = ref(false);
+const startPickerPopup = ref(false);
+const endPickerPopup = ref(false);
+const startDateValue = ref<string[]>([]);
+const endDateValue = ref<string[]>([]);
+const FILTER_MIN_DATE = new Date(2010, 0, 1);
 
 type VoicePhase = 'idle' | 'recording' | 'uploading';
 const voicePhase = ref<VoicePhase>('idle');
@@ -121,6 +148,123 @@ function initialOf(message: ChatMessageDto): string {
   return (name || '?').slice(0, 1).toUpperCase();
 }
 
+const messageIndex = computed(() => new Map(messages.value.map((item) => [item.id, item])));
+
+/**
+ * 引用条文案：DTO 只有 replyMessageId、没有单条读取端点，原文只查当前已加载集合。
+ * 命中不了就固定「引用了一条消息」，不用缓存伪造跨页/跨会话原文，也不猜发送人。
+ */
+function quoteTextOf(message: ChatMessageDto): string {
+  if (!message.replyMessageId) {
+    return '';
+  }
+  const target = messageIndex.value.get(message.replyMessageId) ?? null;
+  return quoteSummaryOf(target, target ? nameOf(target) : '');
+}
+
+const quotedTarget = computed(() =>
+  quotedId.value ? messageIndex.value.get(quotedId.value) ?? null : null,
+);
+const quotedText = computed(() =>
+  quoteSummaryOf(quotedTarget.value, quotedTarget.value ? nameOf(quotedTarget.value) : ''),
+);
+
+function startQuote(message: ChatMessageDto) {
+  quotedId.value = message.id;
+}
+
+function cancelQuote() {
+  quotedId.value = '';
+}
+
+/** 发送时统一从这里取，乐观追加的是服务端回吐的 DTO，replyMessageId 已随行，渲染口径一致 */
+function quoteForSend(): string | undefined {
+  return quotedId.value || undefined;
+}
+
+const filtered = computed(() => isFilterActive(appliedFilter.value));
+const appliedFilterText = computed(() => (appliedFilter.value ? filterSummaryOf(appliedFilter.value) : ''));
+
+function currentMessageFilter(): ChatMessageFilter | undefined {
+  const applied = appliedFilter.value;
+  return applied ? { messageType: applied.messageType, from: applied.from, to: applied.to } : undefined;
+}
+
+function filterTypeTextOf(value: string): string {
+  return messageTypeFilterOptions.find((item) => item.value === value)?.text ?? '全部';
+}
+
+/**
+ * 本人发送的消息按当前筛选决定是否入列，判定口径与 MessageCreated 推送完全一致。
+ * 被筛掉时明确提示，既不静默丢弃，也不把筛选窗口偷偷放宽成全量。
+ */
+function appendOwnMessage(message: ChatMessageDto): boolean {
+  if (appliedFilter.value && !matchesMessageFilter(message, appliedFilter.value)) {
+    showToast('已发送，当前筛选条件下不显示');
+    return false;
+  }
+  messages.value.push(message);
+  return true;
+}
+
+function applyFilter() {
+  const range = toUtcRange(filterStart.value, filterEnd.value);
+  const days = normalizeDayRange(filterStart.value, filterEnd.value);
+  const next: AppliedFilter = {
+    messageType: filterType.value,
+    from: range.from,
+    to: range.to,
+    startDay: days.startDay || undefined,
+    endDay: days.endDay || undefined,
+  };
+  appliedFilter.value = isFilterActive(next) ? next : null;
+  filterPopup.value = false;
+  void loadFirst();
+}
+
+function resetFilter() {
+  filterType.value = '';
+  filterStart.value = '';
+  filterEnd.value = '';
+  appliedFilter.value = null;
+  filterPopup.value = false;
+  void loadFirst();
+}
+
+function onTypeConfirm({ selectedValues }: PickerConfirmEventParams) {
+  filterType.value = String(selectedValues[0] ?? '');
+  typePickerPopup.value = false;
+}
+
+function todayArray(): string[] {
+  const now = new Date();
+  return [
+    String(now.getFullYear()),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ];
+}
+
+function openStartPicker() {
+  startDateValue.value = filterStart.value ? filterStart.value.split('-') : todayArray();
+  startPickerPopup.value = true;
+}
+
+function openEndPicker() {
+  endDateValue.value = filterEnd.value ? filterEnd.value.split('-') : todayArray();
+  endPickerPopup.value = true;
+}
+
+function onStartConfirm({ selectedValues }: { selectedValues: string[] }) {
+  filterStart.value = selectedValues.join('-');
+  startPickerPopup.value = false;
+}
+
+function onEndConfirm({ selectedValues }: { selectedValues: string[] }) {
+  filterEnd.value = selectedValues.join('-');
+  endPickerPopup.value = false;
+}
+
 function showTimeSplit(index: number): boolean {
   if (index === 0) {
     return true;
@@ -157,13 +301,13 @@ async function loadFirst() {
   failed.value = false;
   try {
     sessions.value = await chatApi.getSessions();
-    const result = await chatApi.getMessages(sessionId.value, 1, 30);
+    const result = await chatApi.getMessages(sessionId.value, 1, 30, currentMessageFilter());
     messages.value = [...result.items].reverse();
     pageIndex = 1;
     finished.value = result.items.length >= result.totalCount;
     ensureAuthors(messages.value);
     const latest = messages.value[messages.value.length - 1];
-    if (latest && latest.senderId !== auth.userId) {
+    if (latest && latest.senderId !== auth.userId && !appliedFilter.value) {
       void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
     }
     void hydrateImages(messages.value);
@@ -179,7 +323,8 @@ async function loadMore() {
   if (loadingMore.value || finished.value) return;
   loadingMore.value = true;
   try {
-    const result = await chatApi.getMessages(sessionId.value, pageIndex + 1, 30);
+    // 翻页沿用生效筛选：服务端分页本身就按筛选条件计数，窗口不会混入范围外消息
+    const result = await chatApi.getMessages(sessionId.value, pageIndex + 1, 30, currentMessageFilter());
     // 补历史（resync）会插回最新消息，翻页窗口可能与本地重叠，按 id 去重防重复行
     const known = new Set(messages.value.map((item) => item.id));
     const older = [...result.items].reverse().filter((item) => !known.has(item.id));
@@ -211,12 +356,13 @@ async function send() {
   if (!content || sending.value) return;
   sending.value = true;
   try {
-    const message = await chatApi.sendText(sessionId.value, content);
-    messages.value.push(message);
+    const message = await chatApi.sendText(sessionId.value, content, quoteForSend());
+    appendOwnMessage(message);
     draft.value = '';
+    quotedId.value = '';
     await scrollBottom();
   } catch {
-    showToast('发送失败');
+    // 「引用消息不存在。」「双方存在拉黑关系…」等服务端原文由拦截器逐字 toast，这里不叠加笼统文案
   } finally {
     sending.value = false;
   }
@@ -231,12 +377,13 @@ async function sendUpload(event: Event, messageType: 'image' | 'file') {
   uploading.value = true;
   try {
     const uploaded = await storageApi.uploadFile(file, false);
-    const message = await chatApi.sendMedia(sessionId.value, messageType, file.name, uploaded.contentUrl);
-    messages.value.push(message);
-    if (messageType === 'image') await hydrateImages([message]);
+    const message = await chatApi.sendMedia(sessionId.value, messageType, file.name, uploaded.contentUrl, quoteForSend());
+    const appended = appendOwnMessage(message);
+    quotedId.value = '';
+    if (appended && messageType === 'image') await hydrateImages([message]);
     await scrollBottom();
   } catch {
-    showToast('附件发送失败');
+    // 上传或发送失败的具体原因由拦截器 toast 服务端原文，这里不叠加笼统文案
   } finally {
     uploading.value = false;
   }
@@ -441,8 +588,9 @@ async function uploadVoice(actualMime: string) {
   const file = new File([blob], voiceFileName(actualMime, Date.now()), { type: actualMime || 'audio/webm' });
   try {
     const uploaded = await storageApi.uploadFile(file, false);
-    const message = await chatApi.sendVoice(sessionId.value, file.name, uploaded.contentUrl, seconds);
-    messages.value.push(message);
+    const message = await chatApi.sendVoice(sessionId.value, file.name, uploaded.contentUrl, seconds, quoteForSend());
+    appendOwnMessage(message);
+    quotedId.value = '';
     await scrollBottom();
   } catch {
     // 发送失败的具体原因（校验、网络）由拦截器 toast，这里不再叠加文案
@@ -528,6 +676,8 @@ function openSettings() {
 /** 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来，按 id 去重 */
 function onPushed(message: ChatMessageDto) {
   if (message.sessionId !== sessionId.value) return;
+  // 筛选生效时按当前条件决定入列：类型/时间不符不入列，也不把筛选态悄悄变回全量
+  if (appliedFilter.value && !matchesMessageFilter(message, appliedFilter.value)) return;
   if (messages.value.some((item) => item.id === message.id)) return;
 
   const box = messageBox.value;
@@ -535,7 +685,8 @@ function onPushed(message: ChatMessageDto) {
   messages.value.push(message);
   ensureAuthors([message]);
   void hydrateImages([message]);
-  if (message.senderId !== auth.userId) {
+  // 已读回执只在无筛选时推进：筛选列表里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
+  if (message.senderId !== auth.userId && !appliedFilter.value) {
     void chatApi.markRead(sessionId.value, message.id).catch(() => undefined);
   }
   if (atBottom) void scrollBottom();
@@ -550,10 +701,12 @@ watch(keyboardInset, (value, prev) => {
 });
 
 async function resync() {
-  if (!auth.isLogin || resyncing.value || loading.value || failed.value || !messages.value.length) return;
+  if (!auth.isLogin || resyncing.value || loading.value || failed.value) return;
+  // 空列表仍可补拉：筛选态下首页可能本就 0 条，回来后有符合条件的新消息也要出现
+  if (!messages.value.length && !filtered.value) return;
   resyncing.value = true;
   try {
-    const result = await chatApi.getMessages(sessionId.value, 1, 30);
+    const result = await chatApi.getMessages(sessionId.value, 1, 30, currentMessageFilter());
     const known = new Set(messages.value.map((item) => item.id));
     const fresh = result.items.filter((item) => !known.has(item.id));
     if (!fresh.length) return;
@@ -565,7 +718,7 @@ async function resync() {
     ensureAuthors(fresh);
     void hydrateImages(fresh);
     const latest = messages.value[messages.value.length - 1];
-    if (latest && latest.senderId !== auth.userId) {
+    if (latest && latest.senderId !== auth.userId && !appliedFilter.value) {
       void chatApi.markRead(sessionId.value, latest.id).catch(() => undefined);
     }
     if (atBottom) await scrollBottom();
@@ -609,13 +762,25 @@ onBeforeUnmount(() => {
     <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="router.back()">
       <template #right>
         <span class="nav-ops">
+          <van-icon name="filter-o" size="20" class="nav-op" :class="{ 'nav-op--on': filtered }" @click="filterPopup = true" />
           <van-icon name="friends-o" size="20" class="nav-op" @click="openMembers" />
           <van-icon name="ellipsis" size="20" class="nav-op" @click="openSettings" />
         </span>
       </template>
     </van-nav-bar>
 
-    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadFirst">
+    <div v-if="filtered" class="filter-bar">
+      <span class="filter-bar-text">筛选生效：{{ appliedFilterText }}（按消息时间）</span>
+      <button type="button" class="filter-bar-reset" @click="resetFilter">重置</button>
+    </div>
+
+    <StateBlock
+      :loading="loading"
+      :error="failed"
+      :empty="!loading && !failed && !messages.length"
+      :empty-text="filtered ? '没有符合筛选条件的消息' : '还没有消息'"
+      @retry="loadFirst"
+    >
       <div ref="messageBox" class="message-box" @scroll.passive="onScroll">
         <button v-if="!finished" type="button" class="history-hint" :disabled="loadingMore" @click="loadMore">
           {{ loadingMore ? '加载中…' : '查看更早消息' }}
@@ -638,9 +803,11 @@ onBeforeUnmount(() => {
             :voice-busy="voiceBusyId === message.id"
             :voice-playing="playingVoiceId === message.id"
             :can-recall="recallable(message)"
+            :quote-text="quoteTextOf(message)"
             @download="downloadFile"
             @play-voice="toggleVoice"
             @recall="recall"
+            @quote="startQuote"
           />
         </template>
       </div>
@@ -649,6 +816,13 @@ onBeforeUnmount(() => {
     <div class="composer">
       <input ref="imageInput" hidden type="file" accept="image/*" @change="sendUpload($event, 'image')" />
       <input ref="fileInput" hidden type="file" @change="sendUpload($event, 'file')" />
+      <div v-if="quotedId" class="quote-strip">
+        <van-icon name="share-o" class="quote-strip-icon" />
+        <span class="quote-strip-text">{{ quotedText }}</span>
+        <button type="button" class="quote-strip-cancel" aria-label="取消引用" @click="cancelQuote">
+          <van-icon name="cross" />
+        </button>
+      </div>
       <div v-if="voicePhase === 'idle'" class="send-row">
         <button type="button" class="tool-btn" :disabled="uploading" aria-label="发送图片" @click="imageInput?.click()">
           <van-icon name="photo-o" />
@@ -774,6 +948,58 @@ onBeforeUnmount(() => {
         <p v-else class="members-empty">{{ friendsLoaded ? '没有可邀请的联系人' : '加载失败，请稍后再试' }}</p>
       </div>
     </van-popup>
+
+    <van-popup v-model:show="filterPopup" position="bottom" round :style="{ maxHeight: '70%' }">
+      <div class="filter-panel">
+        <div class="filter-head">
+          <b>筛选历史消息</b>
+          <span class="filter-ops">
+            <button type="button" class="filter-reset" @click="resetFilter">重置</button>
+            <van-button size="small" type="primary" @click="applyFilter">完成</van-button>
+          </span>
+        </div>
+        <van-cell-group>
+          <van-cell title="消息类型" :value="filterTypeTextOf(filterType)" is-link @click="typePickerPopup = true" />
+          <van-cell title="开始日期" :value="filterStart || '不限'" is-link @click="openStartPicker" />
+          <van-cell title="结束日期" :value="filterEnd || '不限'" is-link @click="openEndPicker" />
+        </van-cell-group>
+        <p class="filter-hint">
+          日期按整天计（含当日），按消息时间筛选；生效期间新消息也按同一条件入列，起止填反会自动对调。
+        </p>
+      </div>
+    </van-popup>
+
+    <van-popup v-model:show="typePickerPopup" position="bottom" round>
+      <van-picker
+        :columns="messageTypeFilterOptions"
+        :model-value="[filterType]"
+        title="消息类型"
+        @cancel="typePickerPopup = false"
+        @confirm="onTypeConfirm"
+      />
+    </van-popup>
+
+    <van-popup v-model:show="startPickerPopup" position="bottom" round>
+      <van-date-picker
+        v-model="startDateValue"
+        title="开始日期"
+        :min-date="FILTER_MIN_DATE"
+        :max-date="new Date()"
+        @cancel="startPickerPopup = false"
+        @confirm="onStartConfirm"
+      />
+    </van-popup>
+
+    <van-popup v-model:show="endPickerPopup" position="bottom" round>
+      <van-date-picker
+        v-model="endDateValue"
+        title="结束日期"
+        :min-date="FILTER_MIN_DATE"
+        :max-date="new Date()"
+        @cancel="endPickerPopup = false"
+        @confirm="onEndConfirm"
+      />
+    </van-popup>
   </div>
 </template>
 
@@ -793,6 +1019,52 @@ onBeforeUnmount(() => {
 
 .nav-op {
   color: var(--h5-text-secondary);
+}
+
+/* 筛选生效时图标转主色，与下方生效条共同构成可见状态 */
+.nav-op--on {
+  color: var(--h5-primary);
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--h5-gap-sm);
+  padding: 6px var(--h5-gap-lg);
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.filter-bar-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.filter-bar-reset {
+  position: relative;
+  flex: none;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: transparent;
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.filter-bar-reset::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
+}
+
+.filter-bar-reset:active {
+  opacity: 0.7;
 }
 
 .message-box {
@@ -836,6 +1108,57 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--h5-hairline);
   background: var(--h5-card);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 引用草稿条：贴在输入区上方，左竖线与气泡引用条同语汇，右侧热区外扩的取消钮 */
+.quote-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--h5-primary);
+  border-radius: 4px;
+  background: var(--h5-fill);
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.quote-strip-icon {
+  flex: none;
+  font-size: 14px;
+}
+
+.quote-strip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.quote-strip-cancel {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--h5-text-tertiary);
+  font-size: 14px;
+}
+
+.quote-strip-cancel::after {
+  content: '';
+  position: absolute;
+  inset: -12px -8px;
+}
+
+.quote-strip-cancel:active {
+  color: var(--h5-text-secondary);
 }
 
 .send-row {
@@ -1094,5 +1417,50 @@ button.member-invite {
 .invite-avatar {
   flex: none;
   margin-right: var(--h5-gap-md);
+}
+
+.filter-panel {
+  padding: var(--h5-gap-lg) 0 calc(var(--h5-gap-lg) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.filter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--h5-gap-lg) var(--h5-gap-sm);
+  font-size: 17px;
+}
+
+.filter-ops {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-md);
+}
+
+button.filter-reset {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: var(--h5-fill);
+  color: var(--h5-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.filter-reset:active {
+  opacity: 0.7;
+}
+
+.filter-panel :deep(.van-cell__value) {
+  color: var(--h5-text-tertiary);
+}
+
+.filter-hint {
+  margin: 0;
+  padding: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
 }
 </style>

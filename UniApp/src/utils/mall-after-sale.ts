@@ -49,9 +49,9 @@ export function afterSaleStatusText(status: number): string {
 /** 详情页状态带下方的一句话说明，只描述当前状态，不承诺未经服务端验证的行为。 */
 export const AFTER_SALE_STATUS_HINT: Record<number, string> = {
   [AFTER_SALE_STATUS.pending]: '等待管理员处理，处理完成前可以取消申请。',
-  [AFTER_SALE_STATUS.approved]: '售后申请已通过，退款将原路退回。',
+  [AFTER_SALE_STATUS.approved]: '售后申请已通过，等待管理员执行退款；此状态已无法取消。',
   [AFTER_SALE_STATUS.rejected]: '很抱歉，本次售后申请未通过，可查看管理员备注。',
-  [AFTER_SALE_STATUS.refunded]: '退款已完成，请留意余额或支付渠道到账。',
+  [AFTER_SALE_STATUS.refunded]: '退款已完成，余额支付部分退回账户余额，其它支付渠道以退款流水为准。',
   [AFTER_SALE_STATUS.canceled]: '售后申请已取消，如需售后可在订单页重新发起。',
 };
 

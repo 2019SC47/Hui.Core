@@ -81,6 +81,24 @@ export function validateAfterSaleReason(reason: string): string {
   return '';
 }
 
+/** 只说明服务端已实现的动作：待处理可取消、通过后由商家发起退款、拒绝或取消后可重新申请 */
+export function afterSaleStatusHint(status: number): string {
+  switch (status) {
+    case 0:
+      return '等待管理员审核，审核通过前可以取消本次申请。';
+    case 1:
+      return '管理员已审核通过，等待商家执行退款；通过后无法再取消本次申请。';
+    case 2:
+      return '管理员已拒绝本次申请，可回到订单重新发起售后。';
+    case 3:
+      return '退款已完成，余额支付部分退回账户余额，其它支付渠道以退款流水为准。';
+    case 4:
+      return '本次申请已取消，可回到订单重新发起售后。';
+    default:
+      return '';
+  }
+}
+
 export interface AfterSaleTimelineNode {
   key: string;
   label: string;
@@ -106,7 +124,7 @@ export function afterSaleTimelineNodes(afterSale: AfterSaleTimelineSource): Afte
     });
   }
   if (afterSale.refundedAt) {
-    nodes.push({ key: 'refunded', label: '退款到账', time: afterSale.refundedAt });
+    nodes.push({ key: 'refunded', label: '退款完成', time: afterSale.refundedAt });
   }
   if (afterSale.canceledAt) {
     nodes.push({ key: 'canceled', label: '取消申请', time: afterSale.canceledAt });

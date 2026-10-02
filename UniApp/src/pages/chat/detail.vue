@@ -2,6 +2,10 @@
   <view class="detail">
     <view class="detail__bar">
       <text class="detail__title hui-ellipsis">{{ title || '会话' }}</text>
+      <view class="detail__more" hover-class="hui-press" @tap="openFilter">
+        <text class="detail__more-text">筛选</text>
+        <view class="hui-icon is-sm hui-icon--filter" />
+      </view>
       <view class="detail__more" hover-class="hui-press" @tap="toSettings">
         <text class="detail__more-text">设置</text>
         <view class="hui-icon is-sm hui-icon--setting" />
@@ -12,8 +16,27 @@
       </view>
     </view>
 
-    <state-block :state="state" :error-text="errorText" empty-text="还没有消息" empty-hint="在下方输入内容，发送第一条消息" @retry="loadFirst">
-      <scroll-view class="messages" scroll-y :scroll-top="scrollTop" @scroll="onScroll">
+    <view v-if="filterHint" class="filter-hint">
+      <text class="filter-hint__text hui-ellipsis">当前筛选：{{ filterHint }} · {{ totalCount }} 条</text>
+      <view class="filter-hint__clear" hover-class="hui-press" @tap="resetFilter">
+        <text class="filter-hint__clear-text">清除</text>
+      </view>
+    </view>
+
+    <state-block
+      :state="state"
+      :error-text="errorText"
+      :empty-text="filterHint ? '没有符合条件的消息' : '还没有消息'"
+      :empty-hint="filterHint ? '调整筛选条件试试，或清除筛选查看全部消息' : '在下方输入内容，发送第一条消息'"
+      @retry="loadFirst"
+    >
+      <scroll-view
+        class="messages"
+        :class="{ 'messages--filtered': Boolean(filterHint), 'messages--quoted': Boolean(quoteId) }"
+        scroll-y
+        :scroll-top="scrollTop"
+        @scroll="onScroll"
+      >
         <view v-if="!finished" class="messages__more" hover-class="hui-press" @tap="loadOlder">
           <text class="messages__more-text">{{ loadingMore ? '加载中…' : '查看更早消息' }}</text>
         </view>
@@ -32,6 +55,9 @@
               @longpress="onMessageLongPress(message)"
             >
               <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
+              <view v-if="message.replyMessageId" class="message__quote">
+                <text class="message__quote-text">{{ quoteLineOf(findLoadedMessage(message.replyMessageId)) }}</text>
+              </view>
               <image
                 v-if="isRenderedImage(message)"
                 class="message__image"
@@ -73,28 +99,83 @@
       </scroll-view>
     </state-block>
 
-    <view v-if="recording" class="recording">
+    <view v-if="recording" class="recording" :class="{ 'recording--quoted': Boolean(quoteId) }">
       <text class="recording__text">录音中 {{ formatDuration(elapsedSeconds) }} · 点按结束并发送</text>
     </view>
 
     <view class="composer">
-      <view class="composer__attach" hover-class="hui-press" @tap="toggleRecord">
-        <view class="hui-icon is-sm" :class="recording ? 'hui-icon--close' : 'hui-icon--audio'" />
+      <view v-if="quoteId" class="quote-bar">
+        <text class="quote-bar__text hui-ellipsis">{{ quoteBarText }}</text>
+        <view class="quote-bar__close" hover-class="hui-press" @tap="cancelQuote">
+          <view class="hui-icon is-sm hui-icon--close" />
+        </view>
       </view>
-      <view class="composer__attach" hover-class="hui-press" @tap="openAttach">
-        <view class="hui-icon is-sm hui-icon--plus" />
+      <view class="composer__row">
+        <view class="composer__attach" hover-class="hui-press" @tap="toggleRecord">
+          <view class="hui-icon is-sm" :class="recording ? 'hui-icon--close' : 'hui-icon--audio'" />
+        </view>
+        <view class="composer__attach" hover-class="hui-press" @tap="openAttach">
+          <view class="hui-icon is-sm hui-icon--plus" />
+        </view>
+        <textarea
+          v-model="draft"
+          class="composer__input"
+          auto-height
+          maxlength="1000"
+          placeholder="发消息"
+          placeholder-class="composer__placeholder"
+        />
+        <button class="composer__send" :disabled="sending || !draft.trim()" hover-class="hui-press-dark" @tap="send">
+          <view class="hui-icon composer__send-icon hui-icon--send is-inverse" />
+        </button>
       </view>
-      <textarea
-        v-model="draft"
-        class="composer__input"
-        auto-height
-        maxlength="1000"
-        placeholder="发消息"
-        placeholder-class="composer__placeholder"
-      />
-      <button class="composer__send" :disabled="sending || !draft.trim()" hover-class="hui-press-dark" @tap="send">
-        <view class="hui-icon composer__send-icon hui-icon--send is-inverse" />
-      </button>
+    </view>
+
+    <view v-if="filterOpen" class="sheet">
+      <view class="sheet__scrim" @tap="closeFilter" />
+      <view class="sheet__panel">
+        <text class="sheet__title">筛选消息</text>
+        <text class="sheet__hint">按消息时间筛选，所选日期包含首尾当天；条件为空即不筛选。</text>
+
+        <text class="sheet__label">消息类型</text>
+        <view class="sheet__chips">
+          <view
+            v-for="option in messageTypeFilterOptions"
+            :key="option.value || 'all'"
+            class="hui-chip is-pill sheet__chip"
+            :class="{ 'is-on': draftType === option.value }"
+            hover-class="hui-press"
+            @tap="draftType = option.value"
+          >
+            {{ option.label }}
+          </view>
+        </view>
+
+        <text class="sheet__label">时间范围</text>
+        <picker mode="date" :value="draftFrom" @change="onDraftFromChange">
+          <view class="sheet__row" hover-class="hui-press">
+            <text class="sheet__row-label">开始日期</text>
+            <text class="sheet__row-value" :class="{ 'sheet__row-value--empty': !draftFrom }">{{ draftFrom || '不限' }}</text>
+            <view class="hui-icon is-sm sheet__row-arrow hui-icon--chevron-right" />
+          </view>
+        </picker>
+        <picker mode="date" :value="draftTo" @change="onDraftToChange">
+          <view class="sheet__row" hover-class="hui-press">
+            <text class="sheet__row-label">结束日期</text>
+            <text class="sheet__row-value" :class="{ 'sheet__row-value--empty': !draftTo }">{{ draftTo || '不限' }}</text>
+            <view class="hui-icon is-sm sheet__row-arrow hui-icon--chevron-right" />
+          </view>
+        </picker>
+        <view class="sheet__row sheet__row--clear" hover-class="hui-press" @tap="clearDraftDates">
+          <text class="sheet__row-label">日期</text>
+          <text class="sheet__row-value sheet__row-value--empty">清除日期</text>
+        </view>
+
+        <view class="sheet__foot">
+          <view class="sheet__ghost" hover-class="hui-press" @tap="resetFilter">重置</view>
+          <view class="sheet__ghost sheet__ghost--strong" hover-class="hui-press" @tap="applyFilter">确定</view>
+        </view>
+      </view>
     </view>
   </view>
 </template>
@@ -111,12 +192,24 @@ import {
   sendText,
   sendVoice,
   type ChatMessage,
+  type ChatMessageListFilters,
 } from '@/api/chat';
 import { uploadPrivateFile } from '@/api/storage';
 import { chooseFiles } from '@/platform';
 import { useChatHub } from '@/composables/use-chat-hub';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { canRecall, messagePreviewText, toDurationSeconds } from '@/utils/chat-message';
+import {
+  EMPTY_CHAT_HISTORY_FILTER,
+  filterHintText,
+  isFilterActive,
+  isQuotable,
+  messageTypeFilterOptions,
+  messageMatchesFilter,
+  quoteLineOf,
+  toUtcRange,
+  type ChatHistoryFilter,
+} from '@/utils/chat-quote';
 import { navigateTo } from '@/utils/navigate';
 import { formatDuration, formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
@@ -125,6 +218,7 @@ import { chooseImage } from '@/utils/upload';
 /** 大小上限按移动端流量取的经验值，远低于 Storage 210MB 请求限制。 */
 const IMAGE_MAX_SIZE = 10 * 1024 * 1024;
 const FILE_MAX_SIZE = 50 * 1024 * 1024;
+const MESSAGE_PAGE_SIZE = 30;
 
 const sessionId = ref('');
 const title = ref('');
@@ -141,6 +235,20 @@ const pageIndex = ref(1);
 const scrollTop = ref(0);
 const userId = computed(() => currentUserId());
 
+/** 引用中的目标消息 id；渲染与发送都按它在当前已加载集合里回查原文，读不回来只显示占位。 */
+const quoteId = ref('');
+
+/** 已生效的历史筛选；分页请求与实时消息入列判定都用它。 */
+const filter = ref<ChatHistoryFilter>({ ...EMPTY_CHAT_HISTORY_FILTER });
+const filterOpen = ref(false);
+const draftType = ref('');
+const draftFrom = ref('');
+const draftTo = ref('');
+
+const quoteTarget = computed(() => findLoadedMessage(quoteId.value));
+const quoteBarText = computed(() => quoteLineOf(quoteTarget.value));
+const filterHint = computed(() => filterHintText(filter.value));
+
 /** 私有附件无法直连展示，取回后的平台本地路径（H5 为 blob 地址，小程序为临时文件）。 */
 const imageUrls = ref<Record<string, string>>({});
 
@@ -155,6 +263,23 @@ let recordTimer: ReturnType<typeof setInterval> | null = null;
 
 function isRenderedImage(message: ChatMessage): boolean {
   return message.messageType === 'image' && Boolean(imageUrls.value[message.id]);
+}
+
+/** 被引用消息只在当前已加载集合里回查；DTO 不回被引用内容，查不到就按占位显示，不伪造。 */
+function findLoadedMessage(id?: string): ChatMessage | null {
+  if (!id) {
+    return null;
+  }
+
+  return messages.value.find((item) => item.id === id) ?? null;
+}
+
+function currentFilters(): ChatMessageListFilters {
+  return {
+    messageType: filter.value.messageType || undefined,
+    from: filter.value.from || undefined,
+    to: filter.value.to || undefined,
+  };
 }
 
 const instance = getCurrentInstance();
@@ -213,14 +338,17 @@ async function hydrateImages(rows: ChatMessage[]): Promise<void> {
 async function loadFirst(): Promise<void> {
   state.value = 'loading';
   try {
-    const result = await listMessages(sessionId.value, 1, 30);
+    const result = await listMessages(sessionId.value, 1, MESSAGE_PAGE_SIZE, currentFilters());
     messages.value = [...result.items].reverse();
     totalCount.value = result.totalCount;
     pageIndex.value = 1;
     finished.value = messages.value.length >= result.totalCount;
     state.value = messages.value.length ? 'ready' : 'empty';
     const latest = messages.value[messages.value.length - 1];
-    if (latest && latest.senderId !== userId.value) void markRead(sessionId.value, latest.id).catch(() => undefined);
+    // 已读回执只在无筛选时推进：筛选页里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
+    if (latest && latest.senderId !== userId.value && !isFilterActive(filter.value)) {
+      void markRead(sessionId.value, latest.id).catch(() => undefined);
+    }
     void hydrateImages(messages.value);
     await scrollBottom();
   } catch (error) {
@@ -233,7 +361,7 @@ async function loadOlder(): Promise<void> {
   if (loadingMore.value || finished.value) return;
   loadingMore.value = true;
   try {
-    const result = await listMessages(sessionId.value, pageIndex.value + 1, 30);
+    const result = await listMessages(sessionId.value, pageIndex.value + 1, MESSAGE_PAGE_SIZE, currentFilters());
     const older = [...result.items].reverse();
     messages.value.unshift(...older);
     pageIndex.value = result.pageIndex;
@@ -247,18 +375,50 @@ async function loadOlder(): Promise<void> {
   }
 }
 
+/**
+ * 实时推送与本地发送回包共用的入列口径：按 id 去重，再按当前筛选决定是否入列；
+ * 不符合筛选的消息不入列也不计数（消息仍在服务端，取消筛选或重新进页按分页链路取回，不伪造插入）。
+ */
+function appendMessage(message: ChatMessage): boolean {
+  if (messages.value.some((item) => item.id === message.id)) {
+    return false;
+  }
+  if (!messageMatchesFilter(message, filter.value)) {
+    return false;
+  }
+
+  const shouldFollow = atBottom.value;
+  messages.value.push(message);
+  totalCount.value += 1;
+  finished.value = messages.value.length >= totalCount.value;
+  if (state.value === 'empty') state.value = 'ready';
+  void hydrateImages([message]);
+  if (message.senderId !== userId.value) {
+    void markRead(sessionId.value, message.id).catch(() => undefined);
+  }
+  if (shouldFollow) void scrollBottom();
+  return true;
+}
+
+/** 发送成功后的统一处理：按当前筛选决定入列；被筛选挡住时只提示，不伪造插入。 */
+function acceptSent(message: ChatMessage): void {
+  const appended = appendMessage(message);
+  if (!appended && isFilterActive(filter.value) && !messages.value.some((item) => item.id === message.id)) {
+    showToast('已发送，当前筛选条件下不显示');
+  }
+}
+
 async function send(): Promise<void> {
   const content = draft.value.trim();
   if (!content || sending.value) return;
   sending.value = true;
   try {
-    const message = await sendText(sessionId.value, content);
-    messages.value.push(message);
-    totalCount.value += 1;
-    state.value = 'ready';
+    const message = await sendText(sessionId.value, content, quoteId.value || undefined);
     draft.value = '';
-    await scrollBottom();
+    quoteId.value = '';
+    acceptSent(message);
   } catch (error) {
+    // 拉黑、引用不存在等由服务端判定，直接透出业务文案
     toastError(error, '发送失败');
   } finally {
     sending.value = false;
@@ -327,15 +487,9 @@ async function pickAndSend(kind: 'image' | 'file'): Promise<void> {
     }
 
     const uploaded = await uploadPrivateFile(filePath);
-    const message = await sendMedia(sessionId.value, kind, uploaded.contentUrl, fileName);
-    if (!messages.value.some((item) => item.id === message.id)) {
-      messages.value.push(message);
-      totalCount.value += 1;
-      finished.value = messages.value.length >= totalCount.value;
-      if (state.value === 'empty') state.value = 'ready';
-    }
-    if (kind === 'image') await hydrateImages([message]);
-    await scrollBottom();
+    const message = await sendMedia(sessionId.value, kind, uploaded.contentUrl, fileName, quoteId.value || undefined);
+    quoteId.value = '';
+    acceptSent(message);
   } catch (error) {
     if (!isCancelError(error)) toastError(error, '附件发送失败');
   } finally {
@@ -425,15 +579,75 @@ async function playVoice(message: ChatMessage): Promise<void> {
   }
 }
 
-/** 撤回入口只用「本人发送且未撤回」判定，是否超 2 分钟交给服务端裁决。 */
+/**
+ * 长按操作：引用对所有未撤回消息开放；撤回入口只用「本人发送且未撤回」判定，
+ * 是否超 2 分钟、引用是否有效等交给服务端裁决，失败按服务端原文提示。
+ */
 function onMessageLongPress(message: ChatMessage): void {
-  if (!canRecall(message, userId.value)) return;
+  if (!isQuotable(message)) return;
+  const recallable = canRecall(message, userId.value);
   uni.showActionSheet({
-    itemList: ['撤回'],
+    itemList: recallable ? ['引用', '撤回'] : ['引用'],
     success: (res) => {
-      if (res.tapIndex === 0) void doRecall(message);
+      if (res.tapIndex === 0) {
+        quoteId.value = message.id;
+        return;
+      }
+      if (recallable) void doRecall(message);
     },
   });
+}
+
+function cancelQuote(): void {
+  quoteId.value = '';
+}
+
+function openFilter(): void {
+  draftType.value = filter.value.messageType;
+  draftFrom.value = filter.value.fromText;
+  draftTo.value = filter.value.toText;
+  filterOpen.value = true;
+}
+
+function closeFilter(): void {
+  filterOpen.value = false;
+}
+
+function onDraftFromChange(event: { detail: { value: string } }): void {
+  draftFrom.value = event.detail.value ?? '';
+}
+
+function onDraftToChange(event: { detail: { value: string } }): void {
+  draftTo.value = event.detail.value ?? '';
+}
+
+/** 日期 picker 没有「清空」项，单独给一个清除行，避免只能改选别的日子。 */
+function clearDraftDates(): void {
+  draftFrom.value = '';
+  draftTo.value = '';
+}
+
+function applyFilter(): void {
+  const range = toUtcRange(draftFrom.value || undefined, draftTo.value || undefined);
+  filter.value = {
+    messageType: draftType.value,
+    from: range.from,
+    to: range.to,
+    fromText: range.fromText,
+    toText: range.toText,
+  };
+  filterOpen.value = false;
+  void loadFirst();
+}
+
+/** 重置回默认全量：清空生效条件与弹层草稿，重新走首页加载。 */
+function resetFilter(): void {
+  filter.value = { ...EMPTY_CHAT_HISTORY_FILTER };
+  draftType.value = '';
+  draftFrom.value = '';
+  draftTo.value = '';
+  filterOpen.value = false;
+  void loadFirst();
 }
 
 async function doRecall(message: ChatMessage): Promise<void> {
@@ -470,14 +684,14 @@ async function uploadAndSendVoice(filePath: string, ms: number): Promise<void> {
   uploading.value = true;
   try {
     const uploaded = await uploadPrivateFile(filePath);
-    const message = await sendVoice(sessionId.value, uploaded.contentUrl, toDurationSeconds(ms));
-    if (!messages.value.some((item) => item.id === message.id)) {
-      messages.value.push(message);
-      totalCount.value += 1;
-      finished.value = messages.value.length >= totalCount.value;
-      if (state.value === 'empty') state.value = 'ready';
-    }
-    await scrollBottom();
+    const message = await sendVoice(
+      sessionId.value,
+      uploaded.contentUrl,
+      toDurationSeconds(ms),
+      quoteId.value || undefined
+    );
+    quoteId.value = '';
+    acceptSent(message);
   } catch (error) {
     if (!isCancelError(error)) toastError(error, '语音发送失败');
   } finally {
@@ -607,22 +821,12 @@ function stopH5Record(): Promise<{ path: string; ms: number }> {
 
 /**
  * 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来：
- * 按 id 去重、非本人消息补 markRead、只有贴底时才跟随滚动。
+ * 统一交给 appendMessage——按 id 去重、按当前筛选决定是否入列，
+ * 不符合筛选的推送不入列也不计数，取消筛选或重新进页时按分页链路取回。
  */
 function onPushed(message: ChatMessage): void {
   if (message.sessionId !== sessionId.value) return;
-  if (messages.value.some((item) => item.id === message.id)) return;
-
-  const shouldFollow = atBottom.value;
-  messages.value.push(message);
-  totalCount.value += 1;
-  finished.value = messages.value.length >= totalCount.value;
-  if (state.value === 'empty') state.value = 'ready';
-  void hydrateImages([message]);
-  if (message.senderId !== userId.value) {
-    void markRead(sessionId.value, message.id).catch(() => undefined);
-  }
-  if (shouldFollow) void scrollBottom();
+  appendMessage(message);
 }
 
 /**
@@ -723,6 +927,28 @@ onUnload(() => {
   padding: $hui-spacing-sm 0;
   box-sizing: border-box;
 
+  /* 提示条与引用条都是真实占位，出现时同步收缩滚动区，否则底栏会盖住列表末尾 */
+  &--quoted {
+    height: calc(
+      100vh - #{$hui-header-height} - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - #{$hui-row-dense} -
+        #{$hui-spacing-xs} - env(safe-area-inset-bottom)
+    );
+  }
+
+  &--filtered {
+    height: calc(
+      100vh - #{$hui-header-height} - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - #{$hui-row-dense} -
+        env(safe-area-inset-bottom)
+    );
+  }
+
+  &--filtered.messages--quoted {
+    height: calc(
+      100vh - #{$hui-header-height} - #{$hui-tap-height} - #{$hui-spacing-sm} * 2 - #{$hui-row-dense} * 2 -
+        #{$hui-spacing-xs} - env(safe-area-inset-bottom)
+    );
+  }
+
   &__more {
     display: flex;
     justify-content: center;
@@ -769,6 +995,10 @@ onUnload(() => {
     padding: $hui-spacing-sm $hui-spacing-base 0;
   }
 
+  &__bubble--bare &__quote {
+    margin: $hui-spacing-sm $hui-spacing-base $hui-spacing-xs;
+  }
+
   &__image {
     display: block;
     width: 320rpx;
@@ -804,6 +1034,30 @@ onUnload(() => {
     color: $hui-text-color-secondary;
   }
 
+  /* 引用条：命中显示「发送人：摘要」，读不回来显示固定占位，不显示 fileUrl */
+  &__quote {
+    margin-bottom: $hui-spacing-xs;
+    padding: $hui-spacing-xs $hui-spacing-sm;
+    background: $hui-bg-color-page;
+    border-left: 6rpx solid $hui-border-color-strong;
+    border-radius: $hui-radius-sm;
+  }
+
+  &__quote-text {
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+    word-break: break-all;
+  }
+
+  &--mine &__quote {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  &--mine &__quote-text {
+    color: $hui-text-color-inverse;
+  }
+
   &__text {
     font-size: $hui-font-size-base;
     line-height: $hui-line-height-base;
@@ -822,12 +1076,15 @@ onUnload(() => {
   right: 0;
   bottom: 0;
   z-index: 20;
-  display: flex;
-  align-items: flex-end;
   padding: $hui-spacing-sm $hui-gap-page-x;
   padding-bottom: calc(#{$hui-spacing-sm} + env(safe-area-inset-bottom));
   background: $hui-bg-color;
   box-shadow: $hui-shadow-bar;
+
+  &__row {
+    display: flex;
+    align-items: flex-end;
+  }
 
   &__input {
     flex: 1;
@@ -881,6 +1138,34 @@ onUnload(() => {
   }
 }
 
+.quote-bar {
+  display: flex;
+  align-items: center;
+  height: $hui-row-dense;
+  margin-bottom: $hui-spacing-xs;
+  padding: 0 $hui-spacing-sm;
+  background: $hui-bg-color-page;
+  border-radius: $hui-radius-base;
+  box-sizing: border-box;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: $hui-row-dense;
+    height: $hui-row-dense;
+    margin-left: $hui-spacing-xs;
+  }
+}
+
 .message__voice {
   display: flex;
   align-items: center;
@@ -926,12 +1211,179 @@ onUnload(() => {
   justify-content: center;
   padding: $hui-spacing-xs 0;
 
+  &--quoted {
+    bottom: calc(
+      #{$hui-tap-height} + #{$hui-spacing-sm} * 2 + #{$hui-row-dense} + #{$hui-spacing-xs} +
+        env(safe-area-inset-bottom)
+    );
+  }
+
   &__text {
     padding: $hui-spacing-xs $hui-spacing-base;
     font-size: $hui-font-size-sm;
     color: $hui-text-color-inverse;
     background: rgba(0, 0, 0, 0.7);
     border-radius: $hui-radius-pill;
+  }
+}
+
+.filter-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: $hui-row-dense;
+  padding: 0 $hui-gap-page-x;
+  background: $hui-color-primary-light;
+  border-bottom: $hui-hairline;
+  box-sizing: border-box;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-xs;
+    color: $hui-color-primary-text;
+  }
+
+  &__clear {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: $hui-row-dense;
+    padding: 0 $hui-spacing-sm;
+  }
+
+  &__clear-text {
+    font-size: $hui-font-size-xs;
+    color: $hui-color-primary-text;
+  }
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+
+  /* 令牌里没有遮罩色，用正文深色 + 透明度压暗背景，与会话外浮层同一手法 */
+  &__scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background: $hui-text-color;
+    opacity: 0.42;
+  }
+
+  &__panel {
+    position: relative;
+    width: 100%;
+    padding: $hui-spacing-base $hui-gap-page-x;
+    padding-bottom: calc(#{$hui-spacing-base} + env(safe-area-inset-bottom));
+    background: $hui-bg-color;
+    border-radius: $hui-radius-xl $hui-radius-xl 0 0;
+    box-shadow: $hui-shadow-pop;
+  }
+
+  &__title {
+    display: block;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__hint {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+
+  &__label {
+    display: block;
+    margin-top: $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: $hui-spacing-sm;
+  }
+
+  &__chip {
+    min-height: $hui-tap-height;
+    padding: $hui-spacing-xs $hui-spacing-base;
+    margin: 0 $hui-spacing-sm $hui-spacing-sm 0;
+    font-size: $hui-font-size-base;
+    line-height: $hui-line-height-tight;
+
+    &.is-on {
+      color: $hui-color-primary-text;
+      background: $hui-color-primary-light;
+    }
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: $hui-tap-height;
+    border-bottom: $hui-hairline;
+
+    &--clear {
+      border-bottom: none;
+    }
+  }
+
+  &__row-label {
+    flex-shrink: 0;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color;
+  }
+
+  &__row-value {
+    flex: 1;
+    min-width: 0;
+    margin-right: $hui-spacing-xs;
+    font-size: $hui-font-size-base;
+    text-align: right;
+    color: $hui-text-color;
+
+    &--empty {
+      color: $hui-text-color-placeholder;
+    }
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: $hui-spacing-sm;
+  }
+
+  &__ghost {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: $hui-tap-height;
+    margin-left: $hui-spacing-base;
+    padding: 0 $hui-spacing-sm;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color-secondary;
+    border-radius: $hui-radius-pill;
+
+    &--strong {
+      color: $hui-color-primary-text;
+      font-weight: $hui-font-weight-medium;
+    }
   }
 }
 </style>

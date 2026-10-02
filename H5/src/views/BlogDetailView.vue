@@ -668,6 +668,12 @@ function openList(scope: 'mine' | 'favorites') {
       close-on-click-action
       @select="submitReport"
     />
+
+    <FavoriteFolderPickerPopup
+      v-model:show="folderPickerOpen"
+      :content-type="RECOMMEND_CONTENT_TYPE.blog"
+      :content-id="postId"
+    />
   </div>
 </template>
 

@@ -2,7 +2,11 @@ import { defineStore } from 'pinia';
 
 import type { MallSaleType } from '@/types/shop';
 
-/** 结算/立即购买带入确认页的商品行快照；金额仅供预估，真正结算以 Core 订单返回为准 */
+/**
+ * 结算/立即购买带入确认页的商品行快照。
+ * 确认页只取 skuId 与 quantity 去调 Core 试算，商品名、价格、定金这些本地字段不再参与展示与提交，
+ * 金额与行集合一律以 orders/preview 的返回为准。
+ */
 export interface CheckoutItem {
   productId: string;
   skuId: string;

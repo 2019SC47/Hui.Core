@@ -1,6 +1,6 @@
 import type { MallSaleType, MallSkuDto } from '@/types/shop';
 
-/** 订单主状态 orderStatus 0-5 → 用户视角文案（3 已发货对用户即“待收货”） */
+/** 订单主状态 orderStatus 0-6 → 用户视角文案（3 已发货对用户即“待收货”，6 由售后退款写入） */
 const ORDER_STATUS_TEXT: Record<number, string> = {
   0: '待付款',
   1: '待付尾款',
@@ -8,6 +8,7 @@ const ORDER_STATUS_TEXT: Record<number, string> = {
   3: '待收货',
   4: '已完成',
   5: '已取消',
+  6: '已退款',
 };
 
 export function orderStatusText(status: number): string {
@@ -26,6 +27,7 @@ export function orderStatusClass(status: number): string {
     case 4:
       return 'badge--state-done';
     default:
+      // 5 已取消 / 6 已退款都是无需用户动作的终态
       return 'badge--state-muted';
   }
 }

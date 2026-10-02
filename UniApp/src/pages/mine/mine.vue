@@ -73,11 +73,13 @@
       <view class="nav__row" hover-class="hui-press" @tap="goActivity('likes')">
         <view class="hui-icon nav__icon hui-icon--like" />
         <text class="nav__text">我的点赞</text>
+        <text v-if="likeBadge" class="nav__badge">{{ likeBadge }}</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goActivity('favorites')">
         <view class="hui-icon nav__icon hui-icon--collect" />
         <text class="nav__text">我的收藏</text>
+        <text v-if="favoriteBadge" class="nav__badge">{{ favoriteBadge }}</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goFolders">
@@ -88,11 +90,13 @@
       <view class="nav__row" hover-class="hui-press" @tap="goActivity('history')">
         <view class="hui-icon nav__icon hui-icon--clock" />
         <text class="nav__text">浏览历史</text>
+        <text v-if="historyBadge" class="nav__badge">{{ historyBadge }}</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goReplies">
         <view class="hui-icon nav__icon hui-icon--comment" />
         <text class="nav__text">我的回复</text>
+        <text v-if="replyBadge" class="nav__badge">{{ replyBadge }}</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
       <view class="nav__row" hover-class="hui-press" @tap="goBoards">
@@ -281,6 +285,8 @@ import { getProfile, type UserProfile } from '@/api/user';
 import { getMemberProfile } from '@/api/member';
 import { listSubscriptions } from '@/api/podcast';
 import { formatMoney } from '@/utils/mall';
+import { useActivityCounts } from '@/composables/use-activity-counts';
+import { formatActivityBadge, totalOf } from '@/utils/activity-count';
 import { useNotificationBadge } from '@/composables/use-notification-badge';
 import { PLATFORM } from '@/platform';
 import { useAuthStore } from '@/stores/auth';
@@ -293,6 +299,7 @@ import { showConfirm, showToast } from '@/utils/ui';
 const authStore = useAuthStore();
 const users = useUsersStore();
 const { unreadCount, refreshBadge } = useNotificationBadge();
+const { likes, favorites, history, replies, loadCounts, reset: resetActivityCounts } = useActivityCounts();
 const refreshing = ref(false);
 const profile = ref<UserProfile | null>(null);
 const memberBrief = ref('');
@@ -310,6 +317,12 @@ const unreadText = computed(() => {
 
   return unreadCount.value > 99 ? '99+' : String(unreadCount.value);
 });
+
+/** 活动入口徽章：总数一律取服务端 totalCount，缺失或为 0 留空，不自造「未读」语义。 */
+const likeBadge = computed(() => formatActivityBadge(totalOf(likes.value)));
+const favoriteBadge = computed(() => formatActivityBadge(totalOf(favorites.value)));
+const historyBadge = computed(() => formatActivityBadge(totalOf(history.value)));
+const replyBadge = computed(() => formatActivityBadge(totalOf(replies.value)));
 
 const displayName = computed(() => profile.value?.nickname || authStore.account || '未登录');
 
@@ -581,6 +594,7 @@ async function onLogout(): Promise<void> {
 
   await authStore.logout();
   profile.value = null;
+  resetActivityCounts();
   await refreshBadge();
   showToast('已退出登录');
 }
@@ -611,9 +625,11 @@ onShow(() => {
     void loadProfile();
     void loadMemberBrief();
     void loadPodcastBrief();
+    void loadCounts();
   } else {
     memberBrief.value = '';
     podcastBrief.value = '';
+    resetActivityCounts();
   }
 
   void refreshBadge();

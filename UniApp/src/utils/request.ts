@@ -1,6 +1,20 @@
 import { API_BASE_URL, API_PATHS, REQUEST_TIMEOUT } from '@/config';
-import { ApiError, type AbpErrorResult, type ApiResponse, type AuthTokens, type ProblemDetails } from '@/api/types';
-import { clearSession, getAccessToken, getRefreshToken, isAccessTokenExpired, saveSession } from '@/utils/token';
+import {
+  ApiError,
+  StaleApiError,
+  type AbpErrorResult,
+  type ApiResponse,
+  type AuthTokens,
+  type ProblemDetails,
+} from '@/api/types';
+import {
+  clearSession,
+  getAccessToken,
+  getRefreshToken,
+  getSessionGeneration,
+  isAccessTokenExpired,
+  saveSession,
+} from '@/utils/token';
 import { gotoLogin } from '@/utils/navigate';
 
 /** 微信小程序不支持 PATCH，方法集合按各端交集收敛。 */
@@ -92,9 +106,38 @@ async function performRefresh(): Promise<boolean> {
   }
 }
 
+/**
+ * 会话失效的统一结算：清理本地会话并跳登录页，再抛出错误给调用方。
+ * 并发请求共享同一个 refreshSession() Promise，用它的对象身份做幂等标记，
+ * 一个刷新周期只结算一次；否则 N 个 401 会读写 N 遍 storage、重复 navigateTo。
+ * 其余等待者仍然各自拿到错误 reject，不会出现永久悬挂的 Promise。
+ */
+let expiredSettledFor: Promise<boolean> | null = null;
+
+function expireSession(error: unknown, refreshCycle: Promise<boolean>): never {
+  if (expiredSettledFor !== refreshCycle) {
+    expiredSettledFor = refreshCycle;
+    clearSession();
+    gotoLogin();
+  }
+
+  throw error;
+}
+
 function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Promise<T> {
   if (!skipAuthHandling && !options.anonymous && !options.retried && isAccessTokenExpired()) {
-    return refreshSession().then(() => sendRequest<T>({ ...options, retried: true }, skipAuthHandling));
+    const refreshCycle = refreshSession();
+
+    // 刷新失败说明 Refresh Token 已经失效，本地只剩旧 Access Token，
+    // 此时仍重放就必然再吃一次 401，而这条重放带 retried 不会再进兜底分支，
+    // 失效会话既不清理也不跳登录，用户只看到一句 401 文案。
+    return refreshCycle.then((refreshed) => {
+      if (!refreshed) {
+        return expireSession(new ApiError(401, '登录已失效，请重新登录。'), refreshCycle);
+      }
+
+      return sendRequest<T>({ ...options, retried: true }, skipAuthHandling);
+    });
   }
 
   const header: Record<string, string> = {
@@ -109,6 +152,8 @@ function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Prom
     }
   }
 
+  const startedGeneration = getSessionGeneration();
+
   return new Promise<T>((resolve, reject) => {
     uni.request({
       url: resolveUrl(options.url),
@@ -118,6 +163,12 @@ function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Prom
       timeout: options.timeout ?? REQUEST_TIMEOUT,
       dataType: 'json',
       success: (response) => {
+        // 响应期间会话被清理或切换过，这份数据属于上一个账号，静默丢弃不弹提示。
+        if (startedGeneration !== getSessionGeneration()) {
+          reject(new StaleApiError(startedGeneration));
+          return;
+        }
+
         const traceId = readTraceId(response.header);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -128,6 +179,11 @@ function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Prom
         reject(toApiError(response.statusCode, response.data, traceId));
       },
       fail: (error) => {
+        if (startedGeneration !== getSessionGeneration()) {
+          reject(new StaleApiError(startedGeneration));
+          return;
+        }
+
         const timedOut = Boolean(error.errMsg?.includes('timeout'));
         reject(new ApiError(0, timedOut ? '请求超时，请稍后重试' : '网络异常，请检查网络'));
       },
@@ -140,13 +196,13 @@ function sendRequest<T>(options: RequestOptions, skipAuthHandling = false): Prom
       throw error;
     }
 
-    if (await refreshSession()) {
+    const refreshCycle = refreshSession();
+
+    if (await refreshCycle) {
       return sendRequest<T>({ ...options, retried: true }, skipAuthHandling);
     }
 
-    clearSession();
-    gotoLogin();
-    throw error;
+    return expireSession(error, refreshCycle);
   });
 }
 

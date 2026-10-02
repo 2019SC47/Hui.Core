@@ -7,6 +7,7 @@ import type {
   FavoriteFolderDto,
   ReplyQueryInput,
   SaveFavoriteFolderInput,
+  UserContentActivityCountDto,
   UserContentActivityDto,
   UserDraftCountDto,
   UserDraftDto,
@@ -23,7 +24,14 @@ export async function getLikes(input: ActivityQueryInput): Promise<PageResult<Us
   );
 }
 
-/** 跨 Blog / Forum / Space / Video 的收藏聚合，单类型的收藏列表仍走各自模块 */
+/** 点赞总数与分类型计数；只在进页拉一次 */
+export async function getLikeCounts(): Promise<UserContentActivityCountDto> {
+  return await http.get<UserContentActivityCountDto, UserContentActivityCountDto>('/v1/me/likes/counts');
+}
+
+/**
+ * 跨 Blog / Forum / Space / Video 的收藏聚合，单类型的收藏列表仍走各自模块
+ */
 export async function getFavorites(
   input: ActivityQueryInput,
 ): Promise<PageResult<UserContentActivityDto>> {
@@ -33,8 +41,28 @@ export async function getFavorites(
   );
 }
 
+/** 收藏总数与分类型计数 */
+export async function getFavoriteCounts(): Promise<UserContentActivityCountDto> {
+  return await http.get<UserContentActivityCountDto, UserContentActivityCountDto>(
+    '/v1/me/favorites/counts',
+  );
+}
+
 export async function getFavoriteFolders(): Promise<FavoriteFolderDto[]> {
   return await http.get<FavoriteFolderDto[], FavoriteFolderDto[]>('/v1/me/favorite-folders');
+}
+
+/**
+ * 返回包含该内容的收藏夹 id 列表（List<Guid>）；用于内容详情页「归入哪些文件夹」回显。
+ * 内容从未被归入时返回空数组，不是错误。
+ */
+export async function getFavoriteFolderIdsByContent(
+  contentType: string,
+  contentId: string,
+): Promise<string[]> {
+  return await http.get<string[], string[]>('/v1/me/favorite-folders/by-content', {
+    params: { contentType, contentId },
+  });
 }
 
 export async function createFavoriteFolder(input: SaveFavoriteFolderInput): Promise<string> {
@@ -73,6 +101,11 @@ export async function getHistory(input: ActivityQueryInput): Promise<PageResult<
     '/v1/me/history',
     { params: input },
   );
+}
+
+/** 浏览历史去重后的总数与分类型计数 */
+export async function getHistoryCounts(): Promise<UserContentActivityCountDto> {
+  return await http.get<UserContentActivityCountDto, UserContentActivityCountDto>('/v1/me/history/counts');
 }
 
 /** Core 的删除端点返回 200 空响应（非 204），axios 视为成功即可 */

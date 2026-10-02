@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
@@ -7,9 +7,21 @@ import * as mallApi from '@/api/modules/mall';
 import AddressEditorPopup from '@/components/AddressEditorPopup.vue';
 import MallPrice from '@/components/MallPrice.vue';
 import { useNavBack } from '@/composables/useNavBack';
-import { useCheckoutStore, type CheckoutItem } from '@/stores/checkout';
-import type { MallAddressDto } from '@/types/shop';
+import { useCheckoutStore } from '@/stores/checkout';
+import type { MallAddressDto, MallOrderPreviewDto } from '@/types/shop';
+import { formatMoney } from '@/utils/format';
 import { saleTypeText } from '@/utils/mall';
+import {
+  buildPreviewItems,
+  createPreviewScheduler,
+  previewAmountRows,
+  previewFinalWindowText,
+  previewLines,
+  previewMemberLevelText,
+  previewPayableLabel,
+  previewSignature,
+  previewSubmittable,
+} from '@/utils/mallCheckout';
 
 const router = useRouter();
 const goBack = useNavBack();
@@ -22,19 +34,78 @@ const editorOpen = ref(false);
 const remark = ref('');
 const submitting = ref(false);
 
-const items = computed(() => checkout.items);
-const isPresale = computed(() => checkout.saleType === 1);
+/** 金额、行集合与尾款窗口的唯一来源；null 表示当前没有可用的试算结果 */
+const preview = ref<MallOrderPreviewDto | null>(null);
+// 进页即开始试算，避免首帧闪出「重新试算」而不是加载态
+const previewLoading = ref(true);
+const previewFailed = ref(false);
 
-const originalTotal = computed(() => items.value.reduce((sum, row) => sum + row.price * row.quantity, 0));
-const memberDiscount = computed(() =>
-  items.value.reduce((sum, row) => sum + (row.price - row.memberPrice) * row.quantity, 0),
+const isPresale = computed(() => preview.value?.saleType === 1);
+const lines = computed(() => (preview.value ? previewLines(preview.value) : []));
+const amountRows = computed(() => (preview.value ? previewAmountRows(preview.value) : []));
+const finalWindowText = computed(() => (preview.value ? previewFinalWindowText(preview.value) : ''));
+const payableLabel = computed(() => (preview.value ? previewPayableLabel(preview.value) : '应付'));
+const payableAmount = computed(() => preview.value?.payableAmount ?? null);
+const memberLevelText = computed(() => (preview.value ? previewMemberLevelText(preview.value) : ''));
+const groupSaleTypeText = computed(() => (preview.value ? saleTypeText(preview.value.saleType) : ''));
+
+/** 没算过、正在重算、试算失败都等于金额不可知，金额不可知就不允许提交 */
+const canSubmit = computed(() => previewSubmittable(preview.value, previewLoading.value, previewFailed.value));
+
+const scheduler = createPreviewScheduler<MallOrderPreviewDto>({
+  load: () => {
+    const items = buildPreviewItems(checkout.items);
+    if (!items) {
+      return Promise.reject(new Error('没有可试算的商品。'));
+    }
+    return mallApi.previewOrder(items);
+  },
+  applied: (value) => {
+    preview.value = value;
+    previewLoading.value = false;
+    previewFailed.value = false;
+  },
+  failed: () => {
+    // 服务端业务文案已由请求层逐字提示，这里只负责把金额区切到失败态
+    preview.value = null;
+    previewLoading.value = false;
+    previewFailed.value = true;
+  },
+});
+
+function requestPreview(immediate = false) {
+  // 商品集合变了，旧金额既不能继续显示，更不能被当成新的一组提交
+  preview.value = null;
+  previewFailed.value = false;
+  previewLoading.value = true;
+  if (immediate) {
+    scheduler.refresh();
+    return;
+  }
+  scheduler.schedule();
+}
+
+/** 混单、库存不足这类拒绝要在购物车里改，留在本页重试只会再失败一次 */
+function backToCart() {
+  void router.replace({ name: 'mall-cart' });
+}
+
+watch(
+  () => previewSignature(checkout.items),
+  (signature) => {
+    if (!signature) {
+      // 结算快照被清空：不再发请求，交给 isEmpty 分支导回购物车
+      preview.value = null;
+      previewLoading.value = false;
+      return;
+    }
+    requestPreview();
+  },
 );
-/** 预估应付：普通按会员价合计，预售按定金合计（尾款另计）；真实金额以订单详情为准 */
-const payableEstimate = computed(() =>
-  isPresale.value
-    ? items.value.reduce((sum, row) => sum + (row.depositAmount ?? row.memberPrice) * row.quantity, 0)
-    : items.value.reduce((sum, row) => sum + row.memberPrice * row.quantity, 0),
-);
+
+onBeforeUnmount(() => {
+  scheduler.dispose();
+});
 
 async function loadAddresses(preferId?: string) {
   const list = await mallApi.getAddresses().catch(() => [] as MallAddressDto[]);
@@ -54,20 +125,20 @@ onMounted(() => {
     return;
   }
   void loadAddresses();
+  requestPreview(true);
 });
 
 const selectedAddress = computed(() => addresses.value.find((item) => item.id === selectedId.value) ?? null);
 
 function fullAddress(address: MallAddressDto): string {
-  return [address.province, address.city, address.district, address.detail].filter(Boolean).join(' ');
-}
-
-function itemSpec(item: CheckoutItem): string {
-  return item.skuName || '默认规格';
+  return [address.country, address.province, address.city, address.district, address.detail]
+    .filter(Boolean)
+    .join(' ');
 }
 
 async function submit() {
-  if (submitting.value) {
+  const confirmed = preview.value;
+  if (submitting.value || !confirmed || !canSubmit.value) {
     return;
   }
   if (!selectedId.value) {
@@ -80,11 +151,13 @@ async function submit() {
     const orderId = await mallApi.createOrder({
       addressId: selectedId.value,
       remark: remark.value.trim() || null,
-      // 只传 skuId/quantity，价格全部由 Core 结算
-      items: items.value.map((row) => ({ skuId: row.skuId, quantity: row.quantity })),
+      // 提交服务端试算出来的行集合（重复 skuId 已被 Core 合并），所见金额即所提交商品
+      items: confirmed.items.map((row) => ({ skuId: row.skuId, quantity: row.quantity })),
     });
     checkout.clear();
     await router.replace({ name: 'mall-order-detail', params: { id: orderId } });
+  } catch {
+    // 地址、库存、预售配置等拒绝都是 Core 的业务文案，已由请求层逐字提示
   } finally {
     submitting.value = false;
   }
@@ -113,29 +186,7 @@ async function submit() {
         <van-icon name="arrow" class="cf-addr-arrow" />
       </section>
 
-      <!-- 商品快照 -->
-      <section class="card cf-items">
-        <div class="cf-group-tag">
-          <span class="badge" :class="isPresale ? 'badge--sale' : 'badge--state-muted'">
-            {{ saleTypeText(checkout.saleType) }}
-          </span>
-          <span class="cf-group-note">普通与预售商品需分开下单</span>
-        </div>
-        <div v-for="item in items" :key="item.skuId" class="cf-line">
-          <van-image v-if="item.cover" class="cf-thumb" :src="item.cover" fit="cover" />
-          <span v-else class="cf-thumb cf-thumb--empty"><i class="iconfont icon-shangcheng" /></span>
-          <div class="cf-line-main">
-            <p class="cf-line-name">{{ item.productName }}</p>
-            <p class="cf-line-sku">{{ itemSpec(item) }}</p>
-          </div>
-          <div class="cf-line-price">
-            <span class="num">{{ isPresale ? `定金 ¥${(item.depositAmount ?? item.memberPrice).toFixed(2)}` : `¥${item.memberPrice.toFixed(2)}` }}</span>
-            <span class="cf-line-qty num">×{{ item.quantity }}</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 备注 -->
+      <!-- 备注：不参与试算，金额失败态下也能填写 -->
       <section class="card cf-remark">
         <van-field
           v-model="remark"
@@ -148,30 +199,85 @@ async function submit() {
         />
       </section>
 
-      <!-- 金额预估（结算口径以 Core 为准） -->
-      <section class="card cf-amount">
-        <div class="cf-amount-row">
-          <span>商品原价合计</span>
-          <span class="num">¥{{ originalTotal.toFixed(2) }}</span>
-        </div>
-        <div v-if="memberDiscount > 0" class="cf-amount-row">
-          <span>会员优惠</span>
-          <span class="num cf-amount-cut">-¥{{ memberDiscount.toFixed(2) }}</span>
-        </div>
-        <div class="cf-amount-row cf-amount-total">
-          <span>{{ isPresale ? '应付定金' : '应付' }}</span>
-          <MallPrice :value="payableEstimate" />
-        </div>
-        <p v-if="isPresale" class="cf-amount-note">尾款按预售时间窗另计，最终金额以订单详情为准</p>
-        <p v-else class="cf-amount-note">最终金额以订单详情为准</p>
+      <!-- 试算进行中 -->
+      <section v-if="previewLoading" class="card cf-state">
+        <van-loading size="22" vertical text="正在试算金额" />
       </section>
+
+      <!-- 试算失败：没有金额就不给提交 -->
+      <section v-else-if="previewFailed || !preview" class="card cf-state">
+        <p class="cf-state-text">金额试算失败，暂时无法提交订单。<br />可重新试算，或回购物车调整商品。</p>
+        <div class="cf-state-actions">
+          <van-button round size="small" class="cf-state-btn" @click="backToCart">返回购物车</van-button>
+          <van-button round type="primary" size="small" class="cf-state-btn" @click="requestPreview(true)">
+            重新试算
+          </van-button>
+        </div>
+      </section>
+
+      <template v-else>
+        <!-- 商品快照：行集合与顺序按服务端试算结果渲染 -->
+        <section class="card cf-items">
+          <div class="cf-group-tag">
+            <span class="badge" :class="isPresale ? 'badge--sale' : 'badge--state-muted'">
+              {{ groupSaleTypeText }}
+            </span>
+            <span class="badge badge--state-muted">{{ memberLevelText }}</span>
+            <span class="cf-group-note">普通与预售商品需分开下单</span>
+          </div>
+
+          <div v-for="line in lines" :key="line.skuId" class="cf-line">
+            <van-image v-if="line.cover" class="cf-thumb" :src="line.cover" fit="cover" />
+            <span v-else class="cf-thumb cf-thumb--empty"><i class="iconfont icon-shangcheng" /></span>
+            <div class="cf-line-main">
+              <p class="cf-line-name">{{ line.productName }}</p>
+              <p class="cf-line-sku">{{ line.specText }}</p>
+              <p class="cf-line-stock num">余 {{ line.availableStock }} 件</p>
+            </div>
+            <div class="cf-line-price">
+              <span class="cf-line-unit num">{{ line.unitText }}</span>
+              <span v-if="line.finalText" class="cf-line-extra num">{{ line.finalText }}</span>
+              <span v-if="line.originalText" class="cf-line-old num">{{ line.originalText }}</span>
+              <span class="cf-line-qty num">×{{ line.quantity }}</span>
+            </div>
+          </div>
+
+          <p class="cf-items-note">库存余量来自试算结果，试算不锁定库存。</p>
+        </section>
+
+        <!-- 金额明细：数值全部是服务端试算返回 -->
+        <section class="card cf-amount">
+          <div
+            v-for="row in amountRows"
+            :key="row.label"
+            class="cf-amount-row"
+            :class="{ 'cf-amount-total': row.tone === 'total' }"
+          >
+            <span>{{ row.label }}</span>
+            <MallPrice v-if="row.tone === 'total'" :value="row.amount" />
+            <span v-else class="num" :class="{ 'cf-amount-cut': row.tone === 'cut' }">
+              {{ row.tone === 'cut' ? '-' : '' }}¥{{ formatMoney(row.amount) }}
+            </span>
+          </div>
+          <p v-if="finalWindowText" class="cf-amount-note">尾款支付时间 {{ finalWindowText }}</p>
+          <p class="cf-amount-note">最终金额以下单后的订单为准。</p>
+        </section>
+      </template>
 
       <div class="cf-bar">
         <div class="cf-bar-main">
-          <span class="cf-bar-label">{{ isPresale ? '定金' : '应付' }}</span>
-          <MallPrice :value="payableEstimate" />
+          <span class="cf-bar-label">{{ payableLabel }}</span>
+          <MallPrice v-if="payableAmount !== null" :value="payableAmount" />
+          <span v-else class="cf-bar-unknown num">--</span>
         </div>
-        <van-button class="cf-bar-btn" round type="primary" :loading="submitting" @click="submit">
+        <van-button
+          class="cf-bar-btn"
+          round
+          type="primary"
+          :loading="submitting"
+          :disabled="!canSubmit"
+          @click="submit"
+        >
           提交订单
         </van-button>
       </div>
@@ -269,6 +375,39 @@ async function submit() {
   font-size: 14px;
 }
 
+.cf-addr:active,
+.cf-picker-item:active {
+  background: var(--h5-fill);
+}
+
+.cf-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--h5-gap-md);
+  min-height: 160px;
+  padding: var(--h5-gap-lg);
+}
+
+.cf-state-text {
+  margin: 0;
+  color: var(--h5-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.cf-state-actions {
+  display: flex;
+  gap: var(--h5-gap-sm);
+}
+
+.cf-state-btn {
+  min-width: 104px;
+  height: 40px;
+}
+
 .cf-items {
   padding: var(--h5-gap-md) var(--h5-gap-lg);
 }
@@ -333,15 +472,47 @@ async function submit() {
   white-space: nowrap;
 }
 
+.cf-line-stock {
+  margin: 1px 0 0;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
 .cf-line-price {
-  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  color: var(--h5-text);
   font-size: 13px;
 }
 
+.cf-line-unit {
+  font-weight: 600;
+}
+
+.cf-line-extra,
+.cf-line-old {
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
+.cf-line-old {
+  text-decoration: line-through;
+}
+
 .cf-line-qty {
-  display: block;
   color: var(--h5-text-tertiary);
   font-size: 12px;
+}
+
+.cf-items-note {
+  margin: var(--h5-gap-xs) 0 0;
+  padding-top: var(--h5-gap-xs);
+  border-top: 1px solid var(--h5-hairline);
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+  line-height: 17px;
 }
 
 .cf-remark {
@@ -377,6 +548,7 @@ async function submit() {
   margin: var(--h5-gap-xs) 0 0;
   color: var(--h5-text-tertiary);
   font-size: 11px;
+  line-height: 17px;
 }
 
 .cf-bar {
@@ -403,6 +575,12 @@ async function submit() {
 .cf-bar-label {
   color: var(--h5-text-secondary);
   font-size: 13px;
+}
+
+.cf-bar-unknown {
+  color: var(--h5-text-tertiary);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .cf-bar-btn {
@@ -432,6 +610,7 @@ async function submit() {
   display: flex;
   align-items: center;
   width: 100%;
+  min-height: 44px;
   padding: var(--h5-gap-md) var(--h5-gap-lg);
   border: 0;
   border-bottom: 1px solid var(--h5-hairline);

@@ -2,6 +2,21 @@ import { STORAGE_KEYS, TOKEN_REFRESH_AHEAD_MS } from '@/config';
 import type { AuthTokens } from '@/api/types';
 import { readStorage, removeStorage, writeStorage } from '@/utils/storage';
 
+/**
+ * 会话代数：纯内存计数器，不能落 storage，否则冷启动会拿到上一次的数值。
+ * 退出登录与切换账号让它 +1，请求层据此判断已经发出的 uni.request 回调回来时
+ * 数据还属不属于当前会话；同一账号的 Token 续期不递增。
+ */
+let sessionGeneration = 0;
+
+export function getSessionGeneration(): number {
+  return sessionGeneration;
+}
+
+export function bumpSessionGeneration(): void {
+  sessionGeneration += 1;
+}
+
 function readNumber(key: string): number {
   const value = Number(readStorage<string>(key, ''));
 
@@ -53,6 +68,12 @@ export function isRefreshTokenExpired(): boolean {
 }
 
 export function saveSession(tokens: AuthTokens, account?: string): void {
+  // 只有换了人才作废旧会话：刷新轮换 Token 也是走这里，但同一账号的在途请求结果仍然有效，
+  // 若每次续期都递增代数，并发加载时其它接口的正常响应会被整批误丢弃。
+  if (readStorage<string>(STORAGE_KEYS.userId, '') !== tokens.userId) {
+    bumpSessionGeneration();
+  }
+
   writeStorage(STORAGE_KEYS.userId, tokens.userId);
   writeStorage(STORAGE_KEYS.accessToken, tokens.accessToken);
   writeStorage(STORAGE_KEYS.accessTokenExpiresAt, String(Date.now() + tokens.expiresIn * 1000));
@@ -69,6 +90,7 @@ export function hasSession(): boolean {
 }
 
 export function clearSession(): void {
+  bumpSessionGeneration();
   Object.values(STORAGE_KEYS).forEach(removeStorage);
 }
 

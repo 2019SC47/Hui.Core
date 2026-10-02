@@ -11,6 +11,7 @@ import type { ChatRoomDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
 import { byIndexName, indexKey } from '@/utils/pinyin';
 import { messagePreview } from '@/utils/chat';
+import { buildCreateRoomInput, isRoomNameValid } from '@/utils/chatRoom';
 
 const router = useRouter();
 const activeTab = ref(0);
@@ -23,6 +24,10 @@ const busy = ref(false);
 const groupPopup = ref(false);
 const groupName = ref('');
 const groupMembers = ref<string[]>([]);
+const roomPopup = ref(false);
+const roomName = ref('');
+const roomPublic = ref(true);
+const roomCreating = ref(false);
 const roomLoading = ref(false);
 const roomFinished = ref(false);
 let roomPageIndex = 0;
@@ -114,6 +119,26 @@ async function createGroup() {
   }
 }
 
+async function createRoom() {
+  if (roomCreating.value) return;
+  if (!isRoomNameValid(roomName.value)) {
+    showToast('请输入群名称（100 字以内）');
+    return;
+  }
+  roomCreating.value = true;
+  try {
+    // 只送用户实际填写的字段（群名 + 是否公开），其余不暴露不提交
+    const sessionId = await chatApi.createRoom(buildCreateRoomInput({ name: roomName.value, isPublic: roomPublic.value }));
+    roomPopup.value = false;
+    roomName.value = '';
+    roomPublic.value = true;
+    // 创建者已被服务端自动加入会话，直接进详情，不需要再 join
+    await router.push({ name: 'chat-detail', params: { sessionId } });
+  } finally {
+    roomCreating.value = false;
+  }
+}
+
 async function loadRooms(reset = false) {
   if (roomLoading.value || (!reset && roomFinished.value)) return;
   if (reset) {
@@ -192,6 +217,11 @@ function onVisibilityChange() {
       <van-tab title="联系人" />
       <van-tab title="聊天室" />
     </van-tabs>
+
+    <div v-if="activeTab === 2" class="room-create-bar">
+      <span class="room-create-tip">发现公开聊天室，或自己创建一个</span>
+      <van-button size="small" type="primary" plain @click="roomPopup = true">创建聊天室</van-button>
+    </div>
 
     <StateBlock
       :loading="loading"
@@ -306,6 +336,29 @@ function onVisibilityChange() {
             </van-cell>
           </van-cell-group>
         </van-checkbox-group>
+      </div>
+    </van-popup>
+
+    <van-popup v-model:show="roomPopup" position="bottom" round safe-area-inset-bottom>
+      <div class="room-panel">
+        <div class="room-head">
+          <b>创建聊天室</b>
+          <van-icon name="cross" @click="roomPopup = false" />
+        </div>
+        <van-field
+          v-model="roomName"
+          maxlength="100"
+          label="群名称"
+          placeholder="请输入聊天室名称"
+        />
+        <van-cell title="公开聊天室" label="公开后可在聊天室列表被发现并加入" center>
+          <template #right-icon>
+            <van-switch v-model="roomPublic" size="20" />
+          </template>
+        </van-cell>
+        <div class="room-actions">
+          <van-button block round type="primary" :loading="roomCreating" @click="createRoom">创建</van-button>
+        </div>
       </div>
     </van-popup>
   </div>
@@ -441,6 +494,38 @@ function onVisibilityChange() {
 .room-more {
   width: calc(100% - var(--h5-gap-lg) * 2);
   margin: var(--h5-gap-md) var(--h5-gap-lg);
+}
+
+.room-create-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--h5-gap-md);
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  padding: var(--h5-gap-sm) var(--h5-gap-md);
+  background: var(--h5-card);
+  border-radius: var(--h5-radius-card);
+}
+
+.room-create-tip {
+  color: var(--h5-text-tertiary);
+  font-size: 13px;
+}
+
+.room-panel {
+  padding: var(--h5-gap-lg) 0 var(--h5-gap-xl);
+}
+
+.room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--h5-gap-lg) var(--h5-gap-md);
+  font-size: 17px;
+}
+
+.room-actions {
+  padding: var(--h5-gap-lg) var(--h5-gap-lg) 0;
 }
 
 /* 通讯录：索引栏贴右侧，分组锚点与通栏行都是白底无分隔线 */

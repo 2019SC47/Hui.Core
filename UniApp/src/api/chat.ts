@@ -1,6 +1,7 @@
 import { API_PATHS } from '@/config';
 import { del, get, post, put } from '@/utils/request';
 import { downloadFile } from '@/utils/upload';
+import { buildMessageQuery } from '@/utils/chat-quote';
 import type { PageResult } from '@/api/types';
 
 /** 服务端 ChatSessionTypes：私聊、群聊、聊天室。退群与加成员只对后两者开放。 */
@@ -106,12 +107,36 @@ export function joinRoom(sessionId: string): Promise<void> {
   return post<void>(API_PATHS.chat.roomJoin(sessionId));
 }
 
-export function listMessages(sessionId: string, pageIndex: number, pageSize: number): Promise<PageResult<ChatMessage>> {
-  return get<PageResult<ChatMessage>>(API_PATHS.chat.messages(sessionId), { pageIndex, pageSize });
+/** 历史消息筛选：messageType 为服务端小写类型，from/to 为 UTC ISO；空值不拼参数。 */
+export interface ChatMessageListFilters {
+  messageType?: string;
+  from?: string;
+  to?: string;
 }
 
-export function sendText(sessionId: string, content: string): Promise<ChatMessage> {
-  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType: 'text', content });
+/** 服务端固定 CreatedAt desc 返回，没有关键字搜索参数。 */
+export function listMessages(
+  sessionId: string,
+  pageIndex: number,
+  pageSize: number,
+  filters: ChatMessageListFilters = {}
+): Promise<PageResult<ChatMessage>> {
+  return get<PageResult<ChatMessage>>(
+    API_PATHS.chat.messages(sessionId),
+    buildMessageQuery({ pageIndex, pageSize, ...filters })
+  );
+}
+
+/**
+ * replyMessageId 服务端只校验「存在且同会话」（不校验是否已撤回）；
+ * 引用不属于本会话时服务端抛「引用消息不存在。」，由界面按原文提示。
+ */
+export function sendText(sessionId: string, content: string, replyMessageId?: string): Promise<ChatMessage> {
+  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), {
+    messageType: 'text',
+    content,
+    ...(replyMessageId ? { replyMessageId } : {}),
+  });
 }
 
 /** 图片/文件消息：fileUrl 传 Storage 返回的 contentUrl，服务端解析 fileId 并登记 file_relation；content 仅作展示名。 */
@@ -119,17 +144,33 @@ export function sendMedia(
   sessionId: string,
   messageType: 'image' | 'file',
   fileUrl: string,
-  content?: string
+  content?: string,
+  replyMessageId?: string
 ): Promise<ChatMessage> {
-  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType, fileUrl, content });
+  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), {
+    messageType,
+    fileUrl,
+    content,
+    ...(replyMessageId ? { replyMessageId } : {}),
+  });
 }
 
 /**
  * 语音消息：音频同样先走私有上传拿到 contentUrl，再带 durationSeconds 发送。
  * 服务端要求 voice 的 durationSeconds 必须有值且 > 0（非 voice 会被强制置 null）。
  */
-export function sendVoice(sessionId: string, fileUrl: string, durationSeconds: number): Promise<ChatMessage> {
-  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), { messageType: 'voice', fileUrl, durationSeconds });
+export function sendVoice(
+  sessionId: string,
+  fileUrl: string,
+  durationSeconds: number,
+  replyMessageId?: string
+): Promise<ChatMessage> {
+  return post<ChatMessage>(API_PATHS.chat.messages(sessionId), {
+    messageType: 'voice',
+    fileUrl,
+    durationSeconds,
+    ...(replyMessageId ? { replyMessageId } : {}),
+  });
 }
 
 /**

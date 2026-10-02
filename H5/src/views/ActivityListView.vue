@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog } from 'vant';
 
@@ -8,7 +8,14 @@ import ActivityRow from '@/components/ActivityRow.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
-import type { UserContentActivityDto } from '@/types/activity';
+import type { UserContentActivityCountDto, UserContentActivityDto } from '@/types/activity';
+import {
+  ACTIVITY_COUNT_TYPES,
+  isCountReady,
+  totalCountOf,
+  typeCountOf,
+} from '@/utils/activityCount';
+import { formatCount } from '@/utils/format';
 
 type Kind = 'likes' | 'favorites' | 'history';
 
@@ -28,9 +35,29 @@ const kind = computed<Kind>(() => {
 });
 const meta = computed(() => kinds[kind.value]);
 
+/** 分类型筛选（空串=全部），与计数口径共用同一套 byType key */
+const contentType = ref('');
+
+/** 计数只在进页 / 切换类型页时拉一次，不做轮询 */
+const counts = ref<UserContentActivityCountDto | null>(null);
+
+function fetchCounts() {
+  const request =
+    kind.value === 'favorites'
+      ? activityApi.getFavoriteCounts()
+      : kind.value === 'history'
+        ? activityApi.getHistoryCounts()
+        : activityApi.getLikeCounts();
+  request
+    .then((result) => {
+      counts.value = result;
+    })
+    .catch(() => undefined);
+}
+
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh, drop } =
   usePagedList<UserContentActivityDto>((pageIndex, pageSize) => {
-    const input = { pageIndex, pageSize };
+    const input = { pageIndex, pageSize, contentType: contentType.value || undefined };
     if (kind.value === 'favorites') {
       return activityApi.getFavorites(input);
     }
@@ -39,6 +66,35 @@ const { items, loading, refreshing, finished, error, loaded, totalCount, load, r
     }
     return activityApi.getLikes(input);
   });
+
+watch(contentType, () => void reload());
+
+watch(
+  kind,
+  () => {
+    contentType.value = '';
+    counts.value = null;
+    fetchCounts();
+    void reload();
+  },
+  { immediate: true },
+);
+
+onMounted(fetchCounts);
+
+/** 头部标签：全部用 totalCount，分类型用 byType，缺失 key 归 0 而不是留空 */
+function tabCount(tab: string): number | null {
+  if (!isCountReady(counts.value)) {
+    return null;
+  }
+  return tab ? typeCountOf(counts.value, tab) : totalCountOf(counts.value);
+}
+
+/** 计数未就绪只显示标签名，就绪后带数字（含 0），不为 0 时不隐藏成不确定态 */
+function tabTitle(label: string, tab: string): string {
+  const count = tabCount(tab);
+  return count === null ? label : `${label} ${formatCount(count)}`;
+}
 
 async function removeHistoryRow(item: UserContentActivityDto) {
   try {
@@ -57,6 +113,9 @@ async function clearAllHistory() {
     return;
   }
   await activityApi.clearHistory();
+  contentType.value = '';
+  counts.value = null;
+  fetchCounts();
   await reload();
 }
 </script>
@@ -65,6 +124,18 @@ async function clearAllHistory() {
   <div class="activity-page">
     <van-nav-bar :title="meta.title" left-arrow fixed placeholder @click-left="goBack" />
 
+    <div class="activity-tabs card">
+      <van-tabs v-model:active="contentType" shrink line-width="20">
+        <van-tab name="" :title="tabTitle('全部', '')" />
+        <van-tab
+          v-for="tab in ACTIVITY_COUNT_TYPES"
+          :key="tab.value"
+          :name="tab.value"
+          :title="tabTitle(tab.label, tab.value)"
+        />
+      </van-tabs>
+    </div>
+
     <div class="activity-body">
       <div class="activity-filter">
         <span>{{ meta.title }}</span>
@@ -72,7 +143,7 @@ async function clearAllHistory() {
           <router-link v-if="kind === 'favorites'" class="folder-manage" :to="{ name: 'favorite-folders' }">收藏夹</router-link>
           <span v-if="loaded" class="activity-filter-count num">{{ totalCount }} 条</span>
           <button
-            v-if="kind === 'history' && totalCount > 0"
+            v-if="kind === 'history' && totalCount > 0 && !contentType"
             type="button"
             class="activity-clear"
             @click="clearAllHistory"
@@ -128,6 +199,12 @@ async function clearAllHistory() {
   border: 1px solid var(--h5-border);
   border-radius: var(--h5-radius-card);
   background: var(--h5-card);
+}
+
+.activity-tabs {
+  margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
+  overflow: hidden;
+  border-radius: var(--h5-radius-card);
 }
 
 .activity-filter {

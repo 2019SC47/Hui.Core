@@ -10,6 +10,8 @@ import { useNavBack } from '@/composables/useNavBack';
 import type { MallAfterSaleDetailDto } from '@/types/shop';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import {
+  activeAfterSaleStatus,
+  afterSaleStatusHint,
   afterSaleStatusText,
   afterSaleTimelineNodes,
   afterSaleTypeText,
@@ -45,27 +47,9 @@ onMounted(load);
 const timeline = computed(() => (afterSale.value ? afterSaleTimelineNodes(afterSale.value) : []));
 const cancellable = computed(() => !!afterSale.value && canCancelAfterSale(afterSale.value.status));
 
-/** 头部说明只描述服务端已实现的动作：待处理可取消、通过后由管理员发起退款、终态可重新申请 */
-const statusHint = computed(() => {
-  switch (afterSale.value?.status) {
-    case 0:
-      return '等待管理员审核，审核通过前可以取消本次申请。';
-    case 1:
-      return '管理员已审核通过，退款由商家发起并原路退回，通过后无法再取消。';
-    case 2:
-      return '管理员已拒绝本次申请，可回到订单重新发起售后。';
-    case 3:
-      return '退款已原路退回，到账明细见下方退款流水。';
-    case 4:
-      return '本次申请已取消，可回到订单重新发起售后。';
-    default:
-      return '';
-  }
-});
-
 /** 服务端没有修改售后单的接口，金额与类型也由订单快照推导，因此明确告知不可改 */
 const immutableHint = computed(() =>
-  afterSale.value?.status === 0
+  afterSale.value && canCancelAfterSale(afterSale.value.status)
     ? '申请内容与退款金额提交后不可修改，如需变更请取消后重新申请。'
     : '申请已进入当前状态，退款金额由服务端按订单已付金额计算，不再支持修改。',
 );
@@ -116,12 +100,14 @@ async function cancelAfterSale() {
     >
       <div v-if="afterSale" class="asd-body">
         <!-- 状态头 -->
-        <section class="asd-status" :class="{ 'asd-status--settled': afterSale.status >= 2 }">
+        <section class="asd-status" :class="{ 'asd-status--settled': !activeAfterSaleStatus(afterSale.status) }">
           <div class="asd-status-top">
             <span class="asd-status-text">{{ afterSaleStatusText(afterSale.status) }}</span>
             <span class="badge asd-status-type">{{ afterSaleTypeText(afterSale.type) }}</span>
           </div>
-          <p v-if="statusHint" class="asd-status-sub">{{ statusHint }}</p>
+          <p v-if="afterSaleStatusHint(afterSale.status)" class="asd-status-sub">
+            {{ afterSaleStatusHint(afterSale.status) }}
+          </p>
         </section>
 
         <!-- 退款金额：由服务端按订单已付金额计算，客户端不可改 -->
@@ -192,7 +178,9 @@ async function cancelAfterSale() {
 
     <div v-if="afterSale" class="asd-bar">
       <van-button class="asd-bar-btn" round @click="goOrder">查看订单</van-button>
-      <van-button v-if="cancellable" class="asd-bar-btn" round @click="cancelAfterSale">取消售后申请</van-button>
+      <van-button v-if="cancellable" class="asd-bar-btn" round :loading="canceling" @click="cancelAfterSale">
+        取消售后申请
+      </van-button>
     </div>
   </div>
 </template>

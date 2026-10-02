@@ -3,6 +3,7 @@ import { showConfirmDialog, showToast } from 'vant';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+import * as activityApi from '@/api/modules/activity';
 import * as blogApi from '@/api/modules/blog';
 import * as diskApi from '@/api/modules/disk';
 import * as forumApi from '@/api/modules/forum';
@@ -18,6 +19,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useProfileStore } from '@/stores/profile';
 import { useThemeStore, type ThemeMode } from '@/stores/theme';
 import { formatBytes } from '@/utils/disk';
+import { totalCountOf } from '@/utils/activityCount';
 import { pendingRequestCount } from '@/utils/social';
 
 const router = useRouter();
@@ -54,6 +56,12 @@ const member = ref<{ balance: number; points: number; checkedInToday: boolean } 
 const cartCount = ref(0);
 /** 商品收藏数，入口副标题用 */
 const favoriteCount = ref(0);
+/** 跨类型活动聚合计数（点赞/收藏/浏览）：总数口径与动态列表页一致，取不到留空不报错 */
+const activityCounts = ref<{ likes: number | null; favorites: number | null; history: number | null }>({
+  likes: null,
+  favorites: null,
+  history: null,
+});
 /** 通知未读数，通知中心入口角标与副标题用 */
 const unreadCount = ref(0);
 /** 好友体系概要：分组+未分组计数、待处理申请数，取不到只让对应入口副标题留空 */
@@ -91,7 +99,7 @@ async function load() {
     subscribeCount.value = subscribePage.totalCount;
 
     // 会员 / 商城概要独立兜底：任一失败只让对应入口副标题留空，不整体报错
-    const [memberProfile, cart, favoritePage, unread, disk, groupSummary, receivedRequests] =
+    const [memberProfile, cart, favoritePage, unread, disk, groupSummary, receivedRequests, likeCnt, favCnt, historyCnt] =
       await Promise.all([
         memberApi.getProfile().catch(() => null),
         mallApi.getCart().catch(() => []),
@@ -100,7 +108,15 @@ async function load() {
         diskApi.getUsage().catch(() => null),
         socialApi.getGroupSummary().catch(() => null),
         socialApi.getReceivedRequests().catch(() => []),
+        activityApi.getLikeCounts().catch(() => null),
+        activityApi.getFavoriteCounts().catch(() => null),
+        activityApi.getHistoryCounts().catch(() => null),
       ]);
+    activityCounts.value = {
+      likes: totalCountOf(likeCnt),
+      favorites: totalCountOf(favCnt),
+      history: totalCountOf(historyCnt),
+    };
     if (memberProfile) {
       member.value = {
         balance: memberProfile.balance,
@@ -331,7 +347,13 @@ function goHome(tab?: 'topics') {
               <span class="magnet magnet--sm"><van-icon name="star-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的收藏</p>
-                <p class="row__desc">文章、主题、动态与视频的收藏记录</p>
+                <p class="row__desc">
+                  {{
+                    activityCounts.favorites != null
+                      ? `已收藏 ${activityCounts.favorites} 条内容`
+                      : '文章、主题、动态与视频的收藏记录'
+                  }}
+                </p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
@@ -347,7 +369,9 @@ function goHome(tab?: 'topics') {
               <span class="magnet magnet--sm"><van-icon name="like-o" /></span>
               <div class="row__main">
                 <p class="row__title">我的点赞</p>
-                <p class="row__desc">点赞过哪些内容</p>
+                <p class="row__desc">
+                  {{ activityCounts.likes != null ? `点赞过 ${activityCounts.likes} 条内容` : '点赞过哪些内容' }}
+                </p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
@@ -355,7 +379,13 @@ function goHome(tab?: 'topics') {
               <span class="magnet magnet--sm"><van-icon name="clock-o" /></span>
               <div class="row__main">
                 <p class="row__title">浏览记录</p>
-                <p class="row__desc">最近看过的内容，同一内容只留最后一次</p>
+                <p class="row__desc">
+                  {{
+                    activityCounts.history != null
+                      ? `浏览过 ${activityCounts.history} 条内容，同一内容只留最后一次`
+                      : '最近看过的内容，同一内容只留最后一次'
+                  }}
+                </p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

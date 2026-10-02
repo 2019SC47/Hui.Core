@@ -150,10 +150,41 @@ export interface MallCartItem {
   depositAmount: number | null;
 }
 
+/** 行政区划字典行，与服务端 MallRegionDto 对齐；level 1 省 / 2 市 / 3 区县。 */
+export interface MallRegion {
+  id: string;
+  countryId: string;
+  parentId: string | null;
+  code: string;
+  name: string;
+  level: number;
+  sort: number;
+  enabled: boolean;
+}
+
+/** 国家字典行，与服务端 MallCountryDto 对齐。 */
+export interface MallCountry {
+  id: string;
+  code: string;
+  name: string;
+  phoneCode: string | null;
+  sort: number;
+  enabled: boolean;
+}
+
+/**
+ * 收货地址。服务端以行政区划为准回名称，regionId 只在当初按区划保存时下发；
+ * 老数据可能只有文本没有 regionId，编辑回填时据此判断能否选中级联。
+ */
 export interface MallAddress {
   id: string;
   receiverName: string;
   phone: string;
+  countryId: string | null;
+  country: string | null;
+  provinceRegionId: string | null;
+  cityRegionId: string | null;
+  districtRegionId: string | null;
   province: string;
   city: string;
   district: string | null;
@@ -162,13 +193,21 @@ export interface MallAddress {
   isDefault: boolean;
 }
 
+/**
+ * 保存入参：区划 id 与文本同时送，服务端优先用 region 解析出的名称，文本只在 region 缺失时兜底。
+ * 两端字段留同一口径，避免「只送 id」或「只送文本」造成界面与服务端口径分叉。
+ */
 export interface SaveMallAddressInput {
   id?: string | null;
   receiverName: string;
   phone: string;
-  province: string;
-  city: string;
-  district?: string;
+  countryId?: string | null;
+  provinceRegionId?: string | null;
+  cityRegionId?: string | null;
+  districtRegionId?: string | null;
+  province?: string | null;
+  city?: string | null;
+  district?: string | null;
   detail: string;
   postalCode?: string;
   isDefault: boolean;
@@ -246,12 +285,70 @@ export interface CreateOrderInput {
   items: Array<{ skuId: string; quantity: number }>;
 }
 
+/** 试算入参行：与下单 Items 同形状，重复 skuId 由服务端合并累加数量。 */
+export interface PreviewOrderItem {
+  skuId: string;
+  quantity: number;
+}
+
+/**
+ * 试算行：单价、金额、数量全部是服务端结果，客户端不参与定价。
+ * availableStock 是 Stock - LockedStock 的时点余量，preview 不锁库存。
+ * 预售行 payUnitPrice 是折后总价、depositAmount 是单件定金、finalAmount 是单件尾款。
+ */
+export interface MallOrderPreviewItem {
+  productId: string;
+  skuId: string;
+  productName: string;
+  skuName: string;
+  cover: string | null;
+  specJson: string | null;
+  originalUnitPrice: number;
+  payUnitPrice: number;
+  discountAmount: number;
+  depositAmount: number | null;
+  finalAmount: number | null;
+  quantity: number;
+  availableStock: number;
+  totalAmount: number;
+}
+
+/**
+ * 试算结果：memberDiscountRate 来自服务端配置，界面只能显示响应值不能写死折扣；
+ * 预售 payableAmount 只含定金合计，尾款窗口是多行时间的交集（服务端已算好）。
+ */
+export interface MallOrderPreview {
+  memberLevel: 'normal' | 'super';
+  memberDiscountRate: number;
+  originalAmount: number;
+  memberDiscountAmount: number;
+  totalAmount: number;
+  payableAmount: number;
+  saleType: number;
+  finalPayStartAt: string | null;
+  finalPayEndAt: string | null;
+  items: MallOrderPreviewItem[];
+}
+
 export function listCategories(): Promise<MallCategory[]> {
   return get<MallCategory[]>(API_PATHS.shop.categories);
 }
 
 export function listIps(): Promise<MallIp[]> {
   return get<MallIp[]>(API_PATHS.shop.ips);
+}
+
+/** 国家字典：只回启用项，按 sort → name 排序。 */
+export function listCountries(): Promise<MallCountry[]> {
+  return get<MallCountry[]>(API_PATHS.shop.countries);
+}
+
+/**
+ * 行政区划字典：不传 parentId 时服务端按 ParentId == null 返回该国家的顶级（省级）；
+ * 取市 / 区县传 parentId。countryId 可选过滤，与 parentId 各自独立生效。
+ */
+export function listRegions(query: { countryId?: string; parentId?: string }): Promise<MallRegion[]> {
+  return get<MallRegion[]>(API_PATHS.shop.regions, { ...query });
 }
 
 /** 只返回在售商品，排序固定 sort desc → isRecommend desc → createdAt desc。 */
@@ -299,6 +396,14 @@ export function saveAddress(input: SaveMallAddressInput): Promise<string> {
 
 export function deleteAddress(id: string): Promise<void> {
   return del<void>(API_PATHS.shop.address(id));
+}
+
+/**
+ * 服务端试算：不落单、不锁库存，只返回金额与行集合。
+ * items 为空服务端按 MinLength 拒绝，调用方应在本地拦住不发请求。
+ */
+export function previewOrder(items: PreviewOrderItem[]): Promise<MallOrderPreview> {
+  return post<MallOrderPreview>(API_PATHS.shop.previewOrder, { items });
 }
 
 /** 返回订单 id；普通与预售混单会被服务端拒绝「普通商品和预售商品请分开下单。」。 */

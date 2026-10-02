@@ -171,7 +171,10 @@ var upgradeScripts = new[]
     "079_chat_message_change_sequence.sql",
     "080_school_award_discipline.sql",
     "081_oa_official_document.sql",
-    "082_erp_contract.sql"
+    "082_erp_contract.sql",
+    "083_oa_seal.sql",
+    "084_school_aid.sql",
+    "085_erp_finance_payment_request.sql"
 };
 
 var historyTableExists = false;

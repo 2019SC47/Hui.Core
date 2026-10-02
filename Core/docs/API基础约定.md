@@ -6,6 +6,8 @@
 
 # API 基础约定
 
+School 资助增量：奖学金/资助项目与本人申请，共18个端点。表结构、路由、DTO、状态、额度并发及权限见 [School奖学金资助接口](School奖学金资助接口.md)。084与seed044已登记，正式库尚未升级。
+
 School 最新增量：学生奖惩管理与本人奖惩/学籍异动查询，共13个端点。路由、输入、DTO、状态、权限与版本/幂等规则见[School学生事务接口](School奖惩与学生事务接口.md)。080与seed041只完成登记，正式库未升级，不能把隔离测试通过当发布完成。
 
 > 目标设计补充（2026-10-02）：[业务详细方案](../../docs/设计/详细方案/README.md)规划整体重建后的/api/v2契约，采用同一JSON包络、显式命令幂等与Revision、用户/管理端分离。新冲突映射及门户游标分页均为待实现设计；本文件现有v1路由和异常行为仍是当前运行事实，不能仅凭新方案认定已切换。
@@ -761,6 +763,16 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 
 合同不会替代采购单、销售单或付款事实。本批只实现合同主档、版本和签署冻结，不提前把合同金额写入预算或应付。数据库迁移为 `082_erp_contract.sql`。
 
+### ERP 应付与付款申请
+
+- `GET /api/v1/admin/erp/payables`：应付台账分页查询，权限 `erp.finance`；返回原额、调整额、已付、付款申请预占、未付余额和当前可申请余额。
+- `GET /api/v1/admin/erp/payment-requests`、`GET /api/v1/admin/erp/payment-requests/{id}`：付款申请分页与详情，权限 `erp.finance`。
+- `POST /api/v1/admin/erp/payment-requests/save`：新增或修改付款申请草稿；一张申请只能选择同一供应商、同一币种的应付，金额不得超过当前可申请余额，编辑使用 `expectedRevision`。
+- `POST /api/v1/admin/erp/payment-requests/{id}/submit`：高风险权限 `erp.finance.payment-request.submit`；输入 `commandId + expectedRevision`，通过 Workflow V2 `erp.payment.request` 发起审批。生命周期启动时按应付 ID 固定顺序加事务行锁并预占可申请余额，批准后保留预占，退回申请人 / 驳回 / 取消 / 终止时释放。
+- `POST /api/v1/admin/erp/payment-requests/{id}/cancel`：高风险权限 `erp.finance.payment-request.cancel`；草稿 / 退回 / 驳回直接取消，审批中复用 Workflow Cancel 并由生命周期释放预占。
+
+`erp_payable` 本批只提供事实表与查询，不自动从收货或对账生成；实际付款、付款分摊和银行接口后置。`erp.payment.request` 提交前必须存在已发布且可命中的 Workflow V2 Route。数据库迁移为 `085_erp_finance_payment_request.sql`。
+
 ## OA 会议治理
 
 - `GET /api/v1/admin/oa/meetings`：分页查询会议，普通页面权限继续复用 `oa.manage`。
@@ -812,6 +824,21 @@ ERP 管理端继续使用 `/api/v1/admin/erp`。采购收货、正式入库和�
 - `POST /api/v1/oa/circulations/{id}/acknowledge`：指定接收人签收，输入 `revisionId + commandId + comment?`；重复签收不覆盖首次签收时间和意见，全部接收人签收后传阅自动进入 `CLOSED`。
 
 数据库迁移为 `081_oa_official_document.sql`。归档不会删除历史传阅；已归档公文不能再创建新传阅。
+
+## OA 用印申请与执行
+
+用户申请使用 `/api/v1/oa/seal-requests`，印章和用印台账管理使用 `/api/v1/admin/oa`。审批状态与实际用印状态是两类事实。
+
+- `GET /api/v1/oa/seals`：当前组织启用印章选项，只返回 `id / code / name`，供员工填写申请。
+- `GET /api/v1/oa/seal-requests`、`GET /api/v1/oa/seal-requests/{id}`：当前用户的用印申请分页与详情。
+- `POST /api/v1/oa/seal-requests/save`：新增或编辑 `DRAFT / REJECTED` 用印申请，输入印章、文件标题、份数、事由和 `expectedRevision`。
+- `POST /api/v1/oa/seal-requests/{id}/submit`：输入 `commandId + expectedRevision`，通过 Workflow V2 `oa.seal` 提交审批；组织 ID 参与路由解析，重复命令幂等，审批生命周期只维护申请状态，不写实际用印结果。
+- `POST /api/v1/oa/seal-requests/{id}/cancel`：草稿直接取消；审批中复用 Workflow Cancel。已经执行用印的申请不能撤销。
+- `GET /api/v1/admin/oa/seals`、`POST /api/v1/admin/oa/seals/save`：印章主数据查询 / 保存，权限 `oa.seal.manage`；保管人必须是当前组织有效员工。
+- `GET /api/v1/admin/oa/seal-requests`、`GET /api/v1/admin/oa/seal-requests/{id}`：管理端用印台账，权限 `oa.seal.manage`。
+- `POST /api/v1/admin/oa/seal-requests/{id}/execute`：高风险权限 `oa.seal.execute`；仅审批通过且未执行的申请可登记实际用印，输入 `commandId + copies + expectedRevision`，重复命令幂等，实际份数不能超过审批份数。
+
+数据库迁移为 `083_oa_seal.sql`。本批不接电子签章，也不把实际用印事件回写成审批结果；`oa.seal` 提交依赖已发布并可命中的 Workflow V2 Route。
 
 ## School 管理端第一阶段
 

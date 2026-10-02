@@ -814,6 +814,27 @@ Core `20261002-181600` 已补齐 ERP 销售/发货/调拨运行时权限、契�
 - 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 `Hui.view.erp.sales.Order`/`erp-sales-order`/`admin/erp/sales-orders/save`）；`curl` 冒烟 list 排序/status 过滤、detail+items、404、save 空 items→400、缺日期→403、错 uom→403、happy→200 全绿；`my-tree?businessSystemCode=erp` 出 `erp/sales/Order` 叶、`permission-catalog` 含 `erp.sales.order`。
 - 未完成：Core 确认 `erp.sales.order` 叶菜单码/归属后落 SQL；销售发货页(DRAFT/POSTED、save/post+CommandId/ExpectedRevision)与仓间调拨页下一刀；ERP 收货/库存/流水、OA 会议、School 学籍仍撞 163000 未定稿暂缓；真实 Host 冒烟属用户侧。
 
+## 2026-10-02 ERP 销售发货页 + Game 菜单编码收口（P4.38，续 P4.37）
+
+处理 Core `20261002-171500` 未闭环更正，并接 P4.37 做销售第二刀。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- **Game 收口**：Core 定稿 ExtJS 游戏页复用 AdminWeb 既有 `content.game`（挂 `m-content`、community 域），不新造 `game.view/game.save`，Steam 同步单列高风险 `content.game.sync`。桩 game 叶改 `content.game`（component `game/Index` 不变、页面无需改），functionActions 删 `game.save`、`game.sync`→`content.game.sync`。
+- 发货契约：`ErpSalesQuery` 发货列表按 warehouseId+status 过滤、org 作用域、CreatedAt desc、投影无 items；只有 create+post。save `Items[MinLength1]`→空 400，其余服务级 403 逐字（来源行不能重复·数量>0·四位小数/订单不存在或状态不能发货/仓库不在组织或停用/来源行不属于订单/超过订单剩余/物料须启用库存管理），新单 DRAFT；post commandId 空→403、非 DRAFT/版本冲突→403「发货单不存在、版本冲突或已过账。」、同 commandId 幂等 200、成功→POSTED 回写订单。状态 DRAFT/POSTED。
+- 桩补 `erpDeliveries/erpDeliveryItems`(2 DRAFT+1 POSTED)+四端点；自加 `erp.sales.delivery` 叶(父 `erp.home`, component `erp/sales/Delivery`)+高风险动作 `erp.sales.delivery.post` 绑叶（落实 181600 页面落地再绑动作）。
+- 新页 `Hui.view.erp.sales.Delivery`(`widget.erp-sales-delivery`)：查询(仓库+状态)+分页主表+操作 DRAFT→过账|详情/POSTED→详情；新增窗选 OPEN/DELIVERING 订单→拉可发行填本次发货数量+选仓库；过账 confirm→post{commandId,expectedRevision}（对齐 Inquiry 发布范式）；主表默认不自动加载。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 Delivery/alias/deliveries-save）；`curl` 冒烟 delivery list/detail、save 400/dup·超余量 403/happy、post 空 cmd·版本冲突 403/happy POSTED/幂等 200 全绿；`my-tree?erp` 出 Order+Delivery 叶、`permission-catalog?erp` 含 `erp.sales.delivery.post`、community 无 `game.view` 残留。
+- 未完成：Core 落发货叶+动作、Game content.game 收口的 extjs 菜单 SQL；仓间调拨页(`erp.stock.transfer/post`)下一刀；ERP 库存/收货族、OA 会议、School 学籍契约已按 171500 定稿（菜单码已拟、seed/036 待落库），可继续推进但正式库验证待完成。
+
+## 2026-10-02 ERP 仓间调拨页（P4.39，收尾 181600 放行三族）
+
+接 P4.38 做 `ErpStockTransferAdminController`。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。
+
+- 调拨有 create+cancel+post 三写端点（无编辑/删除）。Create Items `[MinLength1]`→空 400，服务级 403 逐字（调出调入不能相同/物料不能重复·数量>0·四位/仓库不在组织或停用/物料须启用库存管理）新单 DRAFT；Cancel `{ExpectedRevision}` 非 DRAFT/版本冲突→403 当前状态不能取消；Post `{CommandId,ExpectedRevision}` 空 cmd·版本冲突→403、同 cmd 幂等、成功 POSTED（桩不模拟库存台账）。状态 DRAFT/POSTED/CANCELED。
+- 桩补 `erpStockTransfers/erpStockTransferItems`(2 DRAFT+1 POSTED+1 CANCELED 跨两组织)+五端点；自加 erp 域 `erp.stock` 目录 + `erp.stock.transfer` 叶 + 高风险动作 `erp.stock.transfer.post`。
+- 新页 `Hui.view.erp.stock.Transfer`(`widget.erp-stock-transfer`)：查询(调出仓+调入仓+状态)+分页主表+操作 DRAFT→过账|取消|详情/其他→详情；新增窗(调出仓/调入仓必填+备注+可编辑行物料·数量)；过账/取消 confirm 带 expectedRevision；前端预校验 from≠to；主表默认不自动加载。
+- 验证：`node --check` 通过；`sencha app build production` EXIT=0（产物含 Transfer/alias/stock-transfers-save）；`curl` 冒烟 list/detail/404、save 400·逐字 403·happy、cancel 错版本·重复取消 403·happy CANCELED、post 空 cmd·错版本 403·happy POSTED·幂等全绿；`my-tree?erp` 出 `erp/stock/Transfer` 叶、`permission-catalog?erp` 含 `erp.stock.transfer.post`。
+- 未完成：Core 落 erp.stock 目录+transfer 叶+post 动作 SQL；至此销售订单/发货/仓间调拨三页建完，ERP 库存剩余族(收货/入库/余额/流水)与 OA 会议、School 学籍契约已按 171500 定稿可推进、菜单待落；真实库验证待完成。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

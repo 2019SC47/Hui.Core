@@ -14,5 +14,8 @@
 - [x] OA 公文继续推进：新增草稿 / 只追加版次、显式公文号签发冻结、传阅签收与归档；`081_oa_official_document.sql` 已注册，签发 / 归档拆独立高风险权限。
 - [x] ERP 合同继续推进：新增合同主档 / 只追加版本 / 指定版本签署冻结；`082_erp_contract.sql` 已注册，签署拆 `erp.contract.sign` 高风险权限。
 - [x] 处理并发迁移编号冲突：保留 School Agent 的 `080_school_award_discipline.sql`，OA / ERP 顺延为 `081 / 082`，未覆盖其他 Agent 文件。
+- [x] OA 用印继续推进：新增印章主数据、用户用印申请、Workflow V2 审批和管理员实际用印；审批状态与执行状态分离，`083_oa_seal.sql` / `seed/043_oa_seal_permissions.sql` 已注册。
+- [x] 并发保留 School Agent 的 `084_school_aid.sql` / `seed/044_school_aid_permissions.sql`，ERP 财务顺延到 `085 / seed 045`，未覆盖 School 改动。
+- [x] ERP 财务前置继续推进：新增应付台账查询、付款申请草稿 / 详情 / 提交预占 / 取消释放及 Workflow V2 Binding；不自动生成应付，不提前实现实际付款。
 
-不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付生成点、制造、用印 / 电子签章、资助毕业等仍按后续批次推进，不能标全部完成。本批未执行 Build / DbInit / seed。
+不改客户端源码，不替换单Workflow引擎，不删现有数据库。应付生成点、实际付款、制造、电子签章、毕业等仍按后续批次推进，不能标全部完成。本批未执行 Build / DbInit / seed。

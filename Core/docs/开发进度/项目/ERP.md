@@ -114,7 +114,7 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 3. **真实起服联调（P1）**：
    - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。
 4. **E4 财务管控（P2）**：
-   - 采购发票 / 应付、付款申请与预算占用按独立批次继续推进。
+   - 付款申请与应付事实层已开始落地；后续继续应付来源生成、实际付款、采购发票与预算占用。
 
 ## 2026-10-02 合同版本与签署冻结
 
@@ -125,3 +125,14 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] 页面权限 `erp.contract`，签署拆高风险动作 `erp.contract.sign`；`082_erp_contract.sql` 已加入 DbInit，前端页面未落地前不提前创建菜单。
 - [x] 本批没有把合同直接写入应付 / 应收 / 预算；应付生成点仍等待“确认收货或对账”业务口径定稿后再推进。
 - [x] 本轮不执行 Build / DbInit。
+
+## 2026-10-02 轻量应付与付款申请
+
+- [x] 新增 `erp_payable / erp_payment_request / erp_payment_request_item`；应付台账保存原额、调整、已付和付款申请预占四类事实。
+- [x] 新增应付分页查询，返回未付余额与当前可申请余额；不在本批自动生成应付，避免提前写死“确认收货 / 对账”生成点。
+- [x] 新增付款申请分页 / 详情 / 草稿保存；一张申请只允许同一供应商、同一币种，应付来源一次批量校验，申请金额不能超过当前可申请余额。
+- [x] 付款申请接入 Workflow V2 `erp.payment.request`；提交时同事务进入 `PENDING_APPROVAL` 并预占应付余额，预占查询按应付 ID 固定顺序加事务行锁，审批通过保留预占，退回申请人 / 驳回 / 取消 / 终止释放预占。
+- [x] 新增业务侧取消入口：草稿 / 退回 / 驳回直接取消；审批中复用 Workflow V2 Cancel，不另写第二套审批取消逻辑。
+- [x] 页面权限 `erp.finance`；提交 / 取消拆 `erp.finance.payment-request.submit / cancel` 高风险动作。`085_erp_finance_payment_request.sql` 已加入 DbInit，权限种子为 `seed/045_erp_finance_permissions.sql`。
+- [x] 实际付款 `erp_payment`、付款分摊、银行接口和应付自动生成均未提前实现；`erp.payment.request` 提交依赖已发布并可命中的 Workflow V2 Route。
+- [x] 本轮不执行 Build / DbInit / seed。

@@ -156,3 +156,9 @@ GPA 不硬编码分数换算规则，只对已经保存的 `gradePoint` 按课�
 - School 用户端 HttpApi `--no-restore` 编译仍未进入有效 C# 验证，原因是新项目缺少 `project.assets.json`。
 - 随后 Host restore 被仓库当前 NuGet `Value cannot be null (path1)` 环境问题阻断，该错误同时影响大量既有项目。
 - 本轮未继续反复编译，待 NuGet 环境恢复后做一次 Host 定向 build 即可。
+
+## 2026-10-02 资助接口增量
+
+新增奖学金/资助管理端11个、学生端7个端点，四张业务/历史表，084与seed044。发布冻结规则，审核同事务占用名额预算；本人申请/取消/历史，学生和学期依赖删除保护。详情见 [资助接口](../../School奖学金资助接口.md)。
+
+本批School两端、Host与DbInit编译通过，真实PostgreSQL隔离检查55项通过，测试schema清理。正式库迁移与HTTP鉴权验收待执行，学校级管理员数据授权仍待补齐。

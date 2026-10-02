@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PEMS H5 移动端深色主题预览</title>
+<style>
+  :root {
+    --bg: #0f1318;
+    --card: #1a212b;
+    --fill: #242e3b;
+    --border: #2b3543;
+    --hair: #232c38;
+    --text: #f3f5f8;
+    --text2: #a4adba;
+    --text3: #8b97a8;
+    --pink: #fb7299;
+    --pink-soft: #3a2530;
+    --cover: #1e2632;
+    --blue: #3b82f6;
+    --green: #16a34a;
+    --amber: #ea9a12;
+    --purple: #7c4ddb;
+    --teal: #0d9488;
+    --red: #c92f3f;
+    --page: #f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 56px;
+    background: #0b0e12;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .head { max-width: 1480px; margin: 0 auto 28px; }
+  .head h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .head p { margin: 8px 0 0; color: var(--text3); font-size: 13px; line-height: 1.7; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .legend span {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--text2); font-size: 12px;
+  }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .gallery {
+    max-width: 1480px; margin: 0 auto;
+    display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start;
+  }
+  .phone { width: 228px; }
+  .phone > figcaption {
+    margin: 0 0 8px; color: var(--text3); font-size: 12px; text-align: center;
+  }
+  .screen {
+    width: 228px; height: 452px; overflow: hidden;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 24px;
+    display: flex; flex-direction: column;
+  }
+  .status {
+    flex: none; height: 26px; display: flex; align-items: center; justify-content: center;
+    color: var(--text3); font-size: 11px;
+  }
+  .scroll { flex: 1; overflow: hidden; }
+
+  /* 通用 */
+  .sheet {
+    margin: -22px 10px 0; background: var(--card);
+    border-radius: 20px; padding: 14px 12px 16px;
+  }
+  .cover { background: var(--cover); color: #fff; }
+  .cover-brand { background: var(--pink); color: #fff; }
+  .label { margin: 0 0 4px; color: var(--text2); font-size: 11px; }
+  .box {
+    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px;
+    background: var(--fill); border-radius: 12px;
+  }
+  .box span { font-size: 12px; color: var(--text3); }
+  .btn {
+    display: flex; align-items: center; justify-content: center;
+    height: 40px; border-radius: 12px; background: var(--pink); color: #fff;
+    font-size: 13px; font-weight: 600; margin-top: 16px;
+  }
+  .btn-sm { height: 34px; font-size: 12px; margin-top: 12px; }
+  .ring { border-radius: 50%; border: 1.5px solid var(--text3); display: inline-block; }
+
+  /* 首页 */
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 14px 10px;
+  }
+  .top h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .top small { display: block; margin-top: 2px; color: var(--text3); font-size: 11px; font-weight: 400; }
+  .top-actions { display: flex; gap: 12px; align-items: center; }
+  .grid {
+    margin: 0 10px; padding: 12px 8px; background: var(--card);
+    border-radius: 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 4px;
+  }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .tile span { font-size: 11px; color: var(--text); }
+  .magnet {
+    width: 38px; height: 38px; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .magnet svg { width: 17px; height: 17px; }
+  .m-pink { background: var(--pink); }
+  .m-blue { background: var(--blue); }
+  .m-green { background: var(--green); }
+  .m-amber { background: var(--amber); }
+  .m-purple { background: var(--purple); }
+  .m-teal { background: var(--teal); }
+  .m-red { background: var(--red); }
+  .sec {
+    display: flex; align-items: baseline; gap: 6px;
+    margin: 14px 12px 8px; font-size: 13px; font-weight: 600;
+  }
+  .sec small { color: var(--text3); font-size: 11px; font-weight: 400; }
+  .post { margin: 0 10px 10px; padding: 10px; background: var(--card); border-radius: 16px; }
+  .post-head { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--fill); flex: none; }
+  .avatar-lg { width: 54px; height: 54px; border-radius: 50%; background: var(--fill); }
+  .post-head b { font-size: 12px; font-weight: 500; }
+  .post-head em { margin-left: auto; color: var(--text3); font-size: 11px; font-style: normal; }
+  .post p { margin: 8px 0 0; font-size: 12px; line-height: 1.6; }
+  .thumbs { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  .thumbs i { aspect-ratio: 1; background: var(--fill); border-radius: 6px; display: block; }
+  .thumbs i:nth-child(2) { background: var(--border); }
+  .metrics { margin-top: 8px; display: flex; gap: 14px; color: var(--text3); font-size: 11px; }
+
+  /* 论坛 */
+  .forum-cover { position: relative; height: 96px; padding: 8px 14px; }
+  .forum-cover h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .mark {
+    position: absolute; left: 14px; bottom: 8px;
+    width: 40px; height: 40px; border-radius: 13px; background: var(--pink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 600; color: #fff;
+  }
+  .field {
+    display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+    background: var(--fill); border-radius: 10px; margin-top: 8px;
+  }
+  .field span { color: var(--text3); font-size: 11px; }
+  .chips { display: flex; gap: 6px; margin-top: 10px; }
+  .chip {
+    padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border);
+    color: var(--text2); font-size: 11px;
+  }
+  .chip-on { background: var(--pink); border-color: transparent; color: #fff; }
+  .topic { padding: 9px 12px; border-bottom: 1px solid var(--hair); }
+  .topic:last-child { border-bottom: 0; }
+  .topic-head { display: flex; align-items: center; gap: 6px; }
+  .topic-head b { font-size: 11px; font-weight: 500; }
+  .topic-head em { margin-left: auto; color: var(--text3); font-size: 11px; font-style: normal; }
+  .topic h3 {
+    margin: 5px 0 0; font-size: 12px; line-height: 1.5; font-weight: 400; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .topic-foot { margin-top: 5px; display: flex; gap: 12px; color: var(--text3); font-size: 11px; }
+
+  /* 消息 */
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .row + .row { border-top: 1px solid var(--hair); }
+  .row-main { flex: 1; min-width: 0; }
+  .row-main b { display: block; font-size: 13px; font-weight: 500; }
+  .row-main span {
+    display: block; margin-top: 2px; color: var(--text3); font-size: 11px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .row-aside { flex: none; text-align: right; }
+  .row-aside span { display: block; color: var(--text3); font-size: 11px; }
+  .dot {
+    margin-top: 4px; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 16px; height: 16px; padding: 0 5px; border-radius: 999px;
+    background: var(--pink); color: #fff; font-size: 10px; font-weight: 500;
+  }
+  .group-label { padding: 8px 12px 4px; color: var(--text3); font-size: 11px; }
+
+  /* 我的 */
+  .profile-cover { height: 78px; padding: 8px 14px; }
+  .profile-cover h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .profile-top { margin-top: -38px; }
+  .chip-line { display: flex; gap: 6px; margin-top: 4px; }
+  .mini {
+    padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border);
+    color: var(--text2); font-size: 11px;
+  }
+  .stats {
+    display: flex; gap: 18px; margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid var(--hair);
+  }
+  .stats b { display: block; font-size: 14px; font-weight: 500; }
+  .stats span { color: var(--text3); font-size: 11px; }
+  .list { margin: 10px; background: var(--card); border-radius: 16px; overflow: hidden; }
+  .list .row-main b { font-size: 12px; }
+  .mini-magnet { width: 30px; height: 30px; border-radius: 11px; flex: none; }
+  .arrow { color: var(--text3); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>PEMS H5 移动端 · 深色主题预览</h1>
+  <p>
+    口径：深色底 + 品牌粉强调色 + 可切换主题（深色 / 浅色 / 跟随系统），默认深色。封面为「有真图显图 + 可读性遮罩，无图落中性暗面纯色」，
+    参考图里的大图封面由内容 DTO 的封面字段承载，缺字段不做伪造。本页为静态观感稿，成交由 <code>H5/src/styles/global.css</code> 的
+    <code>:root:root[data-theme='dark']</code> 令牌组驱动。
+  </p>
+  <div class="legend">
+    <span><i style="background:#fb7299"></i>品牌粉 #fb7299</span>
+    <span><i style="background:#1e2632"></i>封面暗面 #1e2632</span>
+    <span><i style="background:#1a212b"></i>卡片 #1a212b</span>
+    <span><i style="background:#242e3b"></i>填充 #242e3b</span>
+    <span><i style="background:#0f1318"></i>页底 #0f1318</span>
+    <span><i style="background:#3b82f6"></i>蓝</span>
+    <span><i style="background:#16a34a"></i>绿</span>
+    <span><i style="background:#ea9a12"></i>琥珀</span>
+    <span><i style="background:#7c4ddb"></i>紫</span>
+    <span><i style="background:#0d9488"></i>青</span>
+    <span><i style="background:#c92f3f"></i>红</span>
+  </div>
+</div>
+
+<div class="gallery">
+
+  <!-- 登录 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>登录 · 品牌粉开屏</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="cover-brand" style="padding:24px 14px 34px">
+          <div style="font-size:20px;font-weight:600;letter-spacing:1px">PEMS</div>
+          <div style="margin-top:4px;font-size:11px;opacity:.85">登录后开始使用社区</div>
+        </div>
+        <div class="sheet">
+          <p class="label">账号</p>
+          <div class="box"><span class="ring" style="width:11px;height:11px"></span><span>账号或登录名</span></div>
+          <p class="label" style="margin-top:10px">密码</p>
+          <div class="box"><span style="width:11px;height:9px;border:1.5px solid #8b97a8;border-radius:2px"></span><span>请输入密码</span></div>
+          <div class="btn">登录</div>
+        </div>
+        <div class="list row" style="margin:10px;">
+          <span class="mini-magnet m-pink"></span>
+          <span class="row-main"><b style="font-size:12px">忘记密码</b><span>请联系管理员重置</span></span>
+          <span class="arrow">›</span>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 首页 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>首页 · 四列宫格 + 推荐动态</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="top">
+          <div>
+            <h2>首页</h2>
+            <small>128 条动态</small>
+          </div>
+          <div class="top-actions">
+            <span class="ring" style="width:15px;height:15px"></span>
+            <span style="width:14px;height:11px;border:1.5px solid #a4adba;border-radius:3px"></span>
+          </div>
+        </div>
+        <div class="grid">
+          <div class="tile"><span class="magnet m-blue"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><span>搜索</span></div>
+          <div class="tile"><span class="magnet m-pink"><svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5l11 7-11 7z"/></svg></span><span>视频</span></div>
+          <div class="tile"><span class="magnet m-amber"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h4"/></svg></span><span>博客</span></div>
+          <div class="tile"><span class="magnet m-purple"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span><span>播客</span></div>
+          <div class="tile"><span class="magnet m-red"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 016 0"/></svg></span><span>商城</span></div>
+          <div class="tile"><span class="magnet m-teal"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 4v11M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></span><span>分享</span></div>
+        </div>
+        <div class="sec">推荐动态 <small>128 条</small></div>
+        <div class="post">
+          <div class="post-head"><span class="avatar"></span><b>阿舟</b><em>3 分钟前</em></div>
+          <p>周末把旧代码翻出来重读，发现注释才是最诚实的文档。</p>
+          <div class="thumbs"><i></i><i></i><i></i></div>
+          <div class="metrics"><span>评论 12</span><span>赞 48</span></div>
+        </div>
+        <div class="post">
+          <div class="post-head"><span class="avatar"></span><b>林一</b><em>20 分钟前</em></div>
+          <p>新版首页的图标色块终于把入口分开了，一眼能扫到想去的页。</p>
+          <div class="metrics"><span>评论 3</span><span>赞 9</span></div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 论坛 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>论坛 · 暗面封面 + 粉徽标</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="cover forum-cover">
+          <h2 style="padding-left:0">前端</h2>
+          <div style="margin-top:2px;font-size:11px;opacity:.82">128 主题 · 640 回复</div>
+          <div class="mark">前</div>
+        </div>
+        <div class="sheet">
+          <div style="font-size:11px;color:var(--text2)">该版块下的主题，按最新回复排序</div>
+          <div class="field"><span>搜索主题标题</span></div>
+          <div class="chips">
+            <span class="chip chip-on">最新回复</span>
+            <span class="chip">最新发布</span>
+            <span class="chip">只看精华</span>
+          </div>
+        </div>
+        <div class="list" style="margin-top:10px">
+          <div class="topic">
+            <div class="topic-head"><span class="avatar" style="width:18px;height:18px"></span><b>阿舟</b><span class="chip chip-on" style="padding:1px 7px">置顶</span><em>2 分钟前</em></div>
+            <h3>Vite 6 的按需加载在移动端首屏到底省了多少？</h3>
+            <div class="topic-foot"><span>回复 32</span><span>赞 88</span><span>浏览 1.2 万</span></div>
+          </div>
+          <div class="topic">
+            <div class="topic-head"><span class="avatar" style="width:18px;height:18px"></span><b>林一</b><span class="chip" style="padding:1px 7px">前端</span><em>1 小时前</em></div>
+            <h3>Pinia 的 store 拆分到什么粒度才不算过度设计</h3>
+            <div class="topic-foot"><span>回复 12</span><span>赞 30</span><span>浏览 3204</span></div>
+          </div>
+          <div class="topic">
+            <div class="topic-head"><span class="avatar" style="width:18px;height:18px"></span><b>小满</b><span class="chip" style="padding:1px 7px">前端</span><em>昨天</em></div>
+            <h3>深色主题下品牌色怎么定才不会显得脏</h3>
+            <div class="topic-foot"><span>回复 7</span><span>赞 19</span><span>浏览 1088</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 视频 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>视频 · 分类胶囊 + 封面行</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="top" style="padding-top:2px">
+          <h2>视频</h2>
+          <div class="top-actions"><span class="ring" style="width:15px;height:15px"></span></div>
+        </div>
+        <div class="chips" style="margin:0 14px 10px">
+          <span class="chip chip-on">全部</span>
+          <span class="chip">技术</span>
+          <span class="chip">生活</span>
+        </div>
+        <div class="list" style="margin:0 10px 10px;padding:0;background:transparent">
+          <div style="background:var(--card);border-radius:16px;overflow:hidden">
+            <div style="position:relative;aspect-ratio:16/9;background:var(--fill);display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#8b97a8" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 9l6 3-6 3z" fill="#8b97a8" stroke="none"/></svg>
+              <span style="position:absolute;right:8px;bottom:8px;padding:0 6px;border-radius:6px;background:rgba(24,25,28,.7);color:#fff;font-size:11px">12:04</span>
+            </div>
+            <div style="padding:10px 12px 12px">
+              <div style="font-size:12px;font-weight:600;line-height:1.5">把整个 H5 换成深色主题，我一共动了三处</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+                <span class="avatar" style="width:18px;height:18px"></span>
+                <span style="font-size:11px;color:var(--text2)">阿舟</span>
+                <span style="margin-left:auto;font-size:11px;color:var(--text3)">2 天前</span>
+              </div>
+              <div class="metrics"><span>播放 3.1 万</span><span>弹幕 412</span><span>赞 2088</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="list" style="margin:0 10px 10px;padding:0;background:transparent">
+          <div style="background:var(--card);border-radius:16px;overflow:hidden">
+            <div style="position:relative;aspect-ratio:16/9;background:var(--border);display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#8b97a8" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 9l6 3-6 3z" fill="#8b97a8" stroke="none"/></svg>
+              <span style="position:absolute;right:8px;bottom:8px;padding:0 6px;border-radius:6px;background:rgba(24,25,28,.7);color:#fff;font-size:11px">08:31</span>
+            </div>
+            <div style="padding:10px 12px 12px">
+              <div style="font-size:12px;font-weight:600;line-height:1.5">移动端圆角到底该给几像素，实测给你看</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+                <span class="avatar" style="width:18px;height:18px"></span>
+                <span style="font-size:11px;color:var(--text2)">小满</span>
+                <span style="margin-left:auto;font-size:11px;color:var(--text3)">4 天前</span>
+              </div>
+              <div class="metrics"><span>播放 8602</span><span>弹幕 96</span><span>赞 431</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 消息 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>消息 · 会话列表</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="top" style="padding-top:2px">
+          <h2>消息</h2>
+          <div class="top-actions"><span class="ring" style="width:15px;height:15px"></span></div>
+        </div>
+        <div class="list" style="margin:0 10px">
+          <div class="row">
+            <span class="avatar" style="width:40px;height:40px"></span>
+            <span class="row-main"><b>阿舟</b><span>新版首页我看了，宫格比之前的横条好读</span></span>
+            <span class="row-aside"><span>14:20</span><span class="dot">2</span></span>
+          </div>
+          <div class="row">
+            <span class="avatar" style="width:40px;height:40px"></span>
+            <span class="row-main"><b>开发小组</b><span>[图片] 这一版的色板定稿了</span></span>
+            <span class="row-aside"><span>12:30</span></span>
+          </div>
+          <div class="row">
+            <span class="avatar" style="width:40px;height:40px"></span>
+            <span class="row-main"><b>林一</b><span>周末去山里拍了几张</span></span>
+            <span class="row-aside"><span>昨天</span></span>
+          </div>
+          <div class="row">
+            <span class="avatar" style="width:40px;height:40px"></span>
+            <span class="row-main"><b>云盘助手</b><span>文件上传完成</span></span>
+            <span class="row-aside"><span>昨天</span></span>
+          </div>
+        </div>
+        <div class="group-label">聊天室</div>
+        <div class="list" style="margin:0 10px">
+          <div class="row">
+            <span class="magnet m-teal" style="width:40px;height:40px;border-radius:13px"></span>
+            <span class="row-main"><b>前端闲聊</b><span>24 人在线</span></span>
+            <span class="row-aside"><span>›</span></span>
+          </div>
+          <div class="row">
+            <span class="magnet m-purple" style="width:40px;height:40px;border-radius:13px"></span>
+            <span class="row-main"><b>深夜代码</b><span>8 人在线</span></span>
+            <span class="row-aside"><span>›</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+  <!-- 我的 -->
+  <figure class="phone" style="margin:0">
+    <figcaption>我的 · 暗面封面 + 分组着色</figcaption>
+    <div class="screen">
+      <div class="status">9:41</div>
+      <div class="scroll">
+        <div class="cover profile-cover">
+          <h2>我的</h2>
+        </div>
+        <div class="sheet profile-top">
+          <span class="avatar-lg" style="border:2px solid var(--card);display:block"></span>
+          <div style="margin-top:10px;font-size:15px;font-weight:600">阿舟</div>
+          <div class="chip-line"><span class="mini">@azhou</span></div>
+          <div class="stats">
+            <div><b>36</b><span>动态</span></div>
+            <div><b>128</b><span>关注</span></div>
+            <div><b>42</b><span>粉丝</span></div>
+          </div>
+          <div class="btn btn-sm">编辑资料</div>
+        </div>
+        <div class="list">
+          <div class="row"><span class="mini-magnet m-blue"></span><span class="row-main"><b>我的博客</b></span><span class="arrow">›</span></div>
+          <div class="row"><span class="mini-magnet m-blue"></span><span class="row-main"><b>我的视频</b></span><span class="arrow">›</span></div>
+          <div class="row"><span class="mini-magnet m-blue"></span><span class="row-main"><b>我的收藏</b></span><span class="arrow">›</span></div>
+        </div>
+        <div class="list">
+          <div class="row"><span class="mini-magnet m-green"></span><span class="row-main"><b>我的好友</b></span><span class="arrow">›</span></div>
+          <div class="row"><span class="mini-magnet m-green"></span><span class="row-main"><b>好友申请</b></span><span class="arrow">›</span></div>
+        </div>
+        <div class="list">
+          <div class="row"><span class="mini-magnet m-amber"></span><span class="row-main"><b>我的网盘</b></span><span class="arrow">›</span></div>
+          <div class="row"><span class="mini-magnet m-amber"></span><span class="row-main"><b>外观主题</b></span><span style="font-size:11px;color:var(--text3)">深色 ›</span></div>
+        </div>
+        <div class="list">
+          <div class="row"><span class="mini-magnet m-purple"></span><span class="row-main"><b>会员中心</b></span><span class="arrow">›</span></div>
+        </div>
+      </div>
+    </div>
+  </figure>
+
+</div>
+</body>
+</html>

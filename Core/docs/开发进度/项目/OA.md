@@ -133,4 +133,15 @@ OaRequestWorkflowV2Binding
 - [x] 普通管理权限 `oa.official-document`，签发 / 归档拆 `oa.official-document.issue / archive` 高风险动作；`081_oa_official_document.sql` 已加入 DbInit。
 - [x] 电子签章、收发文编号策略和 Workflow 审批本批均未提前实现；本轮不执行 Build / DbInit。
 
-下一阶段可继续用印执行或行政资源；公文电子签章保持专项后置。
+公文基础闭环已完成；用印进展见下节，电子签章继续保持专项后置。
+
+## 2026-10-02 用印申请与执行
+
+- [x] 新增 `oa_seal / oa_seal_request`；印章主数据归组织管理，保管人必须是当前组织有效员工。
+- [x] 用户端补当前组织启用印章选项、用印申请列表 / 详情 / 草稿保存 / 提交 / 撤销；申请保存只允许 `DRAFT / REJECTED`，使用 `expectedRevision` 防并发覆盖。
+- [x] `oa.seal` 接入 Workflow V2 Contract / Binding / Lifecycle；提审携带 `commandId + expectedRevision + organizationId`，支持组织路由与重复命令幂等；审批状态与 `execution_status` 分离，审批通过不等于已经用印。
+- [x] 管理端补印章维护、用印台账和执行接口；执行仅允许已审批申请，输入 `commandId + copies + expectedRevision`，重复命令幂等，实际份数不能超过审批份数。
+- [x] 管理权限 `oa.seal.manage`，执行拆高风险动作 `oa.seal.execute`；`083_oa_seal.sql` 已加入 DbInit，权限种子为 `seed/043_oa_seal_permissions.sql`。
+- [x] 本批不接电子签章，不把实际用印事件回写成 Workflow 审批结果；未执行 Build / DbInit / seed。
+
+下一阶段可继续行政资源或电子签章专项；用印基础闭环不再重复拆状态。

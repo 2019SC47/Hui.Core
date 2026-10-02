@@ -119,7 +119,9 @@ const functionActions = [
     { code: 'system.menu.save', name: '维护菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.menu.delete', name: '删除菜单', menuCode: 'system.menu', enabled: true },
     { code: 'system.report.handle', name: '处理举报', menuCode: 'system.report', enabled: true },
-    { code: 'content.game.sync', name: '同步 Steam 目录', menuCode: 'content.game', enabled: true }
+    { code: 'content.game.sync', name: '同步 Steam 目录', menuCode: 'content.game', enabled: true },
+    { code: 'erp.sales.delivery.post', name: '发货过账', menuCode: 'erp.sales.delivery', enabled: true },
+    { code: 'erp.stock.transfer.post', name: '调拨过账', menuCode: 'erp.stock.transfer', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -1300,6 +1302,85 @@ erpSeedSalesOrder(4, 'o-zs', 0, 'OPEN', 1, true);
 erpSeedSalesOrder(5, 'o-zs', 1, 'DELIVERING', 3, false);
 erpSeedSalesOrder(6, 'o-zs', 2, 'COMPLETED', 2, true);
 
+// ===== ERP 销售发货种子：源码 ErpDelivery/Item 与 ErpSalesAdminService（CreateDeliveryAsync/PostDeliveryAsync）
+//       状态 DRAFT/POSTED，发货从销售订单行取来源（salesOrderItemId），过账走 CommandId + ExpectedRevision =====
+const erpDeliveries = [];
+const erpDeliveryItems = [];
+const deliveryNow = Date.parse('2026-09-30T00:00:00Z');
+
+// pickedLines：[{orderItemIndex, qty}]，只从该订单已有明细行里取来源
+function erpSeedDelivery(orgId, orderIdxInOrg, whIdx, pickedLines, status) {
+    const orders = erpSalesOrders.filter((x) => x.orgId === orgId);
+    const order = orders[orderIdxInOrg];
+    const warehouses = erpWarehouses.filter((x) => x.orgId === orgId && x.enabled);
+
+    if (!order || !warehouses.length) return;
+
+    const createdAt = deliveryNow + erpDeliveries.length * erpDayMs;
+    const id = erpIdOf(801 + erpDeliveries.length);
+    const warehouse = warehouses[whIdx % warehouses.length];
+
+    erpDeliveries.push({
+        id, orgId, warehouseId: warehouse.id, salesOrderId: order.id,
+        deliveryNo: `DL${erpIsoDate(createdAt).replace(/-/g, '')}${String(800000 + erpDeliveries.length)}`,
+        status, revision: status === 'POSTED' ? 1 : 0, createdAt: erpIsoTime(createdAt),
+        postedAt: status === 'POSTED' ? erpIsoTime(createdAt + erpDayMs) : null,
+        commandId: status === 'POSTED' ? guid() : null
+    });
+
+    const orderItems = erpSalesOrderItems.filter((x) => x.orderId === order.id).sort((a, b) => a.lineNo - b.lineNo);
+    pickedLines.forEach((pick, index) => {
+        const source = orderItems[pick.orderItemIndex];
+
+        if (!source) return;
+        erpDeliveryItems.push({
+            id: guid(), deliveryId: id, lineNo: index + 1, salesOrderItemId: source.id,
+            materialId: source.materialId, quantity: pick.qty
+        });
+    });
+}
+
+erpSeedDelivery('o-root', 2, 0, [{ orderItemIndex: 0, qty: 5 }], 'DRAFT');
+erpSeedDelivery('o-root', 0, 1, [{ orderItemIndex: 0, qty: 3 }, { orderItemIndex: 1, qty: 4 }], 'DRAFT');
+erpSeedDelivery('o-zs', 1, 0, [{ orderItemIndex: 0, qty: 6 }, { orderItemIndex: 1, qty: 8 }, { orderItemIndex: 2, qty: 10 }], 'POSTED');
+
+// ===== ERP 仓间调拨种子：源码 ErpStockTransfer/Item 与 ErpStockTransferAdminService =====
+//       状态 DRAFT → POSTED（过账）/ CANCELED（取消），只有 create + cancel + post（无编辑/删除）；行只有 物料+数量 =====
+const erpStockTransfers = [];
+const erpStockTransferItems = [];
+const transferNow = Date.parse('2026-09-29T00:00:00Z');
+
+function erpSeedTransfer(orgId, whFromIdx, whToIdx, lineQtySpec, status) {
+    const warehouses = erpWarehouses.filter((x) => x.orgId === orgId && x.enabled);
+    const materials = erpMaterials.filter((x) => x.orgId === orgId && x.enabled && x.stockManaged);
+
+    if (warehouses.length < 2 || !materials.length) return;
+
+    const createdAt = transferNow + erpStockTransfers.length * erpDayMs;
+    const id = erpIdOf(851 + erpStockTransfers.length);
+
+    erpStockTransfers.push({
+        id, orgId,
+        transferNo: `TR${erpIsoDate(createdAt).replace(/-/g, '')}${String(850000 + erpStockTransfers.length)}`,
+        fromWarehouseId: warehouses[whFromIdx % warehouses.length].id,
+        toWarehouseId: warehouses[whToIdx % warehouses.length].id,
+        status, revision: status === 'DRAFT' ? 0 : 1,
+        remark: status === 'CANCELED' ? '重复提交，作废。' : null,
+        createdAt: erpIsoTime(createdAt), postedAt: status === 'POSTED' ? erpIsoTime(createdAt + erpDayMs) : null,
+        commandId: null
+    });
+    lineQtySpec.forEach((qty, index) => {
+        const material = materials[index % materials.length];
+
+        erpStockTransferItems.push({ id: guid(), transferId: id, lineNo: index + 1, materialId: material.id, quantity: qty });
+    });
+}
+
+erpSeedTransfer('o-root', 0, 1, [20, 15], 'DRAFT');
+erpSeedTransfer('o-root', 1, 0, [10], 'POSTED');
+erpSeedTransfer('o-zs', 0, 1, [30], 'DRAFT');
+erpSeedTransfer('o-zs', 1, 0, [5, 7], 'CANCELED');
+
 // ===== Workflow / OA（V2 applications + routes）桩种子 =====
 // 应用是全局定义（Core 的 WorkflowApplicationQuery 不带 orgId），路由按 organizationId（null=全局默认）。
 // 字段与 WorkflowApplicationDto / WorkflowRouteDto 对齐；currentVersionId 非空即"已发布"，路由只能指向已发布且启用的 business 应用。
@@ -1857,10 +1938,18 @@ menus.push(
     menus.find((m) => m.id === id).permissionCode = 'oa.manage';
 });
 
-// ERP 销售订单页（business_system=erp）。权限码对齐 Core 181600 已补齐的 erp.sales.order；
-// 发货/调拨及其高风险动作 erp.sales.delivery.post / erp.stock.transfer.post 待对应页面落地时再建菜单并绑定，本批不预建空菜单。
+// ERP 销售订单/发货页（business_system=erp）。权限码对齐 Core 181600 已补齐的 erp.sales.order / erp.sales.delivery；
+// 发货过账 erp.sales.delivery.post 作高风险动作绑到发货叶（见上方 functionActions）。调拨页待后续刀再建。
 menus.push(
-    menu('m-erp-sales-order', 'm-erp-home', 'erp.sales.order', '销售订单', 'erp/sales/order', 'erp/sales/Order', 'iconfont icon-zu', 140)
+    menu('m-erp-sales-order', 'm-erp-home', 'erp.sales.order', '销售订单', 'erp/sales/order', 'erp/sales/Order', 'iconfont icon-zu', 140),
+    menu('m-erp-sales-delivery', 'm-erp-home', 'erp.sales.delivery', '销售发货', 'erp/sales/delivery', 'erp/sales/Delivery', 'iconfont icon-zu', 150)
+);
+
+// ERP 仓间调拨页（business_system=erp，归 Core 171500 拟定的 erp.stock 目录）。权限码 erp.stock.transfer，
+// 过账作高风险动作 erp.stock.transfer.post 绑该叶（见上方 functionActions）。调拨只有 create/cancel/post。
+menus.push(
+    menu('m-erp-stock', null, 'erp.stock', '库存管理', 'erp/stock', null, 'x-fa fa-warehouse', 20),
+    menu('m-erp-stock-transfer', 'm-erp-stock', 'erp.stock.transfer', '仓间调拨', 'erp/stock/transfer', 'erp/stock/Transfer', 'iconfont icon-zu', 10)
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -4789,6 +4878,200 @@ const server = http.createServer(async (req, res) => {
                 uomId: line.uomId, quantity: Number(line.quantity), deliveredQty: 0, unitPrice: Number(line.unitPrice)
             }));
             return send(res, 200, id);
+        }
+
+        if (path === '/admin/erp/stock-transfers' && req.method === 'GET') {
+            const fromWh = query.fromWarehouseId || '';
+            const toWh = query.toWarehouseId || '';
+            const status = erpText(query.status).toUpperCase();
+            const rows = erpStockTransfers
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !fromWh || x.fromWarehouseId === fromWh)
+                .filter((x) => !toWh || x.toWarehouseId === toWh)
+                .filter((x) => !status || x.status === status)
+                .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+                .map((x) => ({ id: x.id, transferNo: x.transferNo, fromWarehouseId: x.fromWarehouseId,
+                    toWarehouseId: x.toWarehouseId, status: x.status, revision: x.revision, remark: x.remark,
+                    createdAt: x.createdAt, postedAt: x.postedAt }));
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/erp\/stock-transfers\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpStockTransfers.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpStockTransferItems.filter((x) => x.transferId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({ id: x.id, lineNo: x.lineNo, materialId: x.materialId, quantity: x.quantity }));
+            return send(res, 200, { id: header.id, transferNo: header.transferNo, fromWarehouseId: header.fromWarehouseId,
+                toWarehouseId: header.toWarehouseId, status: header.status, revision: header.revision, remark: header.remark,
+                createdAt: header.createdAt, postedAt: header.postedAt, items });
+        }
+        // 调拨只有 create + cancel + post：Items [MinLength1 MaxLength500]→400，其余 ErpStockTransferAdminService 全服务层 403 逐字
+        if (path === '/admin/erp/stock-transfers/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0 || items.length > 500) return fail(res, 400, '请求参数错误。');
+            if (erpText(body.fromWarehouseId) && body.fromWarehouseId === body.toWarehouseId) {
+                return failBiz(res, '调出仓库和调入仓库不能相同。');
+            }
+            const isFour = (v) => { const n = Number(v); return !isNaN(n) && Math.abs(n - Number(n.toFixed(4))) < 1e-9; };
+            const materialIds = items.map((x) => x.materialId);
+            if (new Set(materialIds).size !== materialIds.length ||
+                items.some((x) => !(Number(x.quantity) > 0) || !isFour(x.quantity))) {
+                return failBiz(res, '调拨物料不能重复，数量必须大于零且最多四位小数。');
+            }
+            const whIds = [body.fromWarehouseId, body.toWarehouseId];
+            if (!whIds.every((id) => erpWarehouses.some((x) => x.orgId === erpOrgId && x.enabled && x.id === id))) {
+                return failBiz(res, '调拨仓库不在当前组织或已停用。');
+            }
+            if (!materialIds.every((mid) => erpMaterials.some((x) => x.orgId === erpOrgId && x.enabled &&
+                    x.stockManaged && x.id === mid))) {
+                return failBiz(res, '调拨物料必须属于当前组织且启用库存管理。');
+            }
+
+            const id = guid(), now = Date.now();
+            erpStockTransfers.push({
+                id, orgId: erpOrgId,
+                transferNo: `TR${erpIsoDate(now).replace(/-/g, '')}${id.replace(/-/g, '').slice(16)}`,
+                fromWarehouseId: body.fromWarehouseId, toWarehouseId: body.toWarehouseId,
+                status: 'DRAFT', revision: 0, remark: erpText(body.remark) || null,
+                createdAt: erpIsoTime(now), postedAt: null, commandId: null
+            });
+            items.forEach((line, index) => erpStockTransferItems.push({
+                id: guid(), transferId: id, lineNo: index + 1, materialId: line.materialId, quantity: Number(line.quantity)
+            }));
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/stock-transfers\/[^/]+\/cancel$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req);
+            const transfer = erpStockTransfers.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+            const changed = transfer && transfer.status === 'DRAFT' && Number(body.expectedRevision) === transfer.revision;
+
+            if (!changed) return failBiz(res, '调拨单不存在、版本冲突或当前状态不能取消。');
+            transfer.status = 'CANCELED';
+            transfer.revision += 1;
+            return send(res, 200, null);
+        }
+        if (/^\/admin\/erp\/stock-transfers\/[^/]+\/post$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req);
+            const transfer = erpStockTransfers.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!erpText(body.commandId)) return failBiz(res, '过账命令ID不能为空。');
+            if (!transfer) return failBiz(res, '调拨单不存在、版本冲突或已过账。');
+            if (transfer.status === 'POSTED') {
+                return transfer.commandId === body.commandId
+                    ? send(res, 200, null)
+                    : failBiz(res, '调拨单不存在、版本冲突或已过账。');
+            }
+            if (transfer.status !== 'DRAFT' || Number(body.expectedRevision) !== transfer.revision) {
+                return failBiz(res, '调拨单不存在、版本冲突或已过账。');
+            }
+            const now = Date.now();
+            transfer.status = 'POSTED';
+            transfer.revision += 1;
+            transfer.postedAt = erpIsoTime(now);
+            transfer.commandId = body.commandId;
+            return send(res, 200, null);
+        }
+
+        if (path === '/admin/erp/deliveries' && req.method === 'GET') {
+            const warehouseId = query.warehouseId || '';
+            const status = erpText(query.status).toUpperCase();
+            const rows = erpDeliveries
+                .filter((x) => x.orgId === erpOrgId)
+                .filter((x) => !warehouseId || x.warehouseId === warehouseId)
+                .filter((x) => !status || x.status === status)
+                .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0))
+                .map((x) => ({ id: x.id, deliveryNo: x.deliveryNo, salesOrderId: x.salesOrderId,
+                    warehouseId: x.warehouseId, status: x.status, revision: x.revision,
+                    createdAt: x.createdAt, postedAt: x.postedAt }));
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/erp\/deliveries\/[^/]+$/.test(path) && req.method === 'GET') {
+            const header = erpDeliveries.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!header) return fail(res, 404, '资源不存在。');
+            const items = erpDeliveryItems.filter((x) => x.deliveryId === header.id)
+                .sort((a, b) => a.lineNo - b.lineNo)
+                .map((x) => ({ id: x.id, lineNo: x.lineNo, salesOrderItemId: x.salesOrderItemId,
+                    materialId: x.materialId, quantity: x.quantity }));
+            return send(res, 200, { id: header.id, deliveryNo: header.deliveryNo, salesOrderId: header.salesOrderId,
+                warehouseId: header.warehouseId, status: header.status, revision: header.revision,
+                createdAt: header.createdAt, postedAt: header.postedAt, items });
+        }
+        // 发货也只有创建端点：Items [MinLength1 MaxLength500]→400，其余 CreateDeliveryAsync 全服务层 403 逐字
+        if (path === '/admin/erp/deliveries/save' && req.method === 'POST') {
+            const body = await readBody(req), items = Array.isArray(body.items) ? body.items : [];
+
+            if (items.length === 0 || items.length > 500) return fail(res, 400, '请求参数错误。');
+
+            const isFour = (v) => { const n = Number(v); return !isNaN(n) && Math.abs(n - Number(n.toFixed(4))) < 1e-9; };
+            const sourceIds = items.map((x) => x.salesOrderItemId);
+            if (new Set(sourceIds).size !== sourceIds.length ||
+                items.some((x) => !(Number(x.quantity) > 0) || !isFour(x.quantity))) {
+                return failBiz(res, '发货来源行不能重复，数量必须大于零且最多四位小数。');
+            }
+            const order = erpSalesOrders.find((x) => x.orgId === erpOrgId && x.id === body.salesOrderId &&
+                (x.status === 'OPEN' || x.status === 'DELIVERING'));
+            if (!order) return failBiz(res, '销售订单不存在或当前状态不能发货。');
+            if (!erpWarehouses.some((x) => x.orgId === erpOrgId && x.id === body.warehouseId && x.enabled)) {
+                return failBiz(res, '仓库不在当前组织或已停用。');
+            }
+            const orderItems = erpSalesOrderItems.filter((x) => x.orderId === order.id);
+            const orderItemMap = {};
+            orderItems.forEach((x) => { orderItemMap[x.id] = x; });
+            if (!sourceIds.every((sid) => orderItemMap[sid])) return failBiz(res, '发货来源行不属于该销售订单。');
+            if (items.some((x) => orderItemMap[x.salesOrderItemId].deliveredQty + Number(x.quantity) >
+                    orderItemMap[x.salesOrderItemId].quantity)) {
+                return failBiz(res, '发货数量超过订单剩余数量。');
+            }
+            const materialIds = [...new Set(sourceIds.map((sid) => orderItemMap[sid].materialId))];
+            if (!materialIds.every((mid) => erpMaterials.some((x) => x.orgId === erpOrgId && x.enabled &&
+                    x.stockManaged && x.id === mid))) {
+                return failBiz(res, '发货物料必须属于当前组织且启用库存管理。');
+            }
+
+            const now = Date.now();
+            const id = guid();
+            erpDeliveries.push({
+                id, orgId: erpOrgId, warehouseId: body.warehouseId, salesOrderId: order.id,
+                deliveryNo: `DL${erpIsoDate(now).replace(/-/g, '')}${id.replace(/-/g, '').slice(16)}`,
+                status: 'DRAFT', revision: 0, createdAt: erpIsoTime(now), postedAt: null, commandId: null
+            });
+            items.forEach((line, index) => erpDeliveryItems.push({
+                id: guid(), deliveryId: id, lineNo: index + 1, salesOrderItemId: line.salesOrderItemId,
+                materialId: orderItemMap[line.salesOrderItemId].materialId, quantity: Number(line.quantity)
+            }));
+            return send(res, 200, id);
+        }
+        if (/^\/admin\/erp\/deliveries\/[^/]+\/post$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req);
+            const delivery = erpDeliveries.find((x) => x.orgId === erpOrgId && x.id === path.split('/')[4]);
+
+            if (!erpText(body.commandId)) return failBiz(res, '过账命令ID不能为空。');
+            if (!delivery) return failBiz(res, '发货单不存在、版本冲突或已过账。');
+            if (delivery.status === 'POSTED') {
+                return delivery.commandId === body.commandId
+                    ? send(res, 200, null)
+                    : failBiz(res, '发货单不存在、版本冲突或已过账。');
+            }
+            if (Number(body.expectedRevision) !== delivery.revision) {
+                return failBiz(res, '发货单不存在、版本冲突或已过账。');
+            }
+            const now = Date.now();
+            delivery.status = 'POSTED';
+            delivery.revision += 1;
+            delivery.postedAt = erpIsoTime(now);
+            delivery.commandId = body.commandId;
+            erpDeliveryItems.filter((x) => x.deliveryId === delivery.id).forEach((item) => {
+                const orderItem = erpSalesOrderItems.find((x) => x.id === item.salesOrderItemId);
+
+                if (orderItem) orderItem.deliveredQty = Number(orderItem.deliveredQty) + item.quantity;
+            });
+            const siblings = erpSalesOrderItems.filter((x) => x.orderId === delivery.salesOrderId);
+            const order = erpSalesOrders.find((x) => x.id === delivery.salesOrderId);
+            if (order) order.status = siblings.every((x) => x.deliveredQty >= x.quantity) ? 'COMPLETED' : 'DELIVERING';
+            return send(res, 200, null);
         }
 
         if (path === '/admin/erp/purchase-orders' && req.method === 'GET') {

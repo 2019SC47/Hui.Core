@@ -224,6 +224,13 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/school/student/dormitory")) return "school.student.dormitory";
         if (path.StartsWith("/api/v1/admin/school/student/academic-changes"))
             return httpMethod == "POST" && path.EndsWith("/review") ? "school.student.academic-change.review" : "school.student.academic-change";
+        if (path.StartsWith("/api/v1/admin/school/aid/"))
+        {
+            if (httpMethod == "POST" && path.EndsWith("/publish")) return "school.student.aid.publish";
+            if (httpMethod == "POST" && path.EndsWith("/close")) return "school.student.aid.close";
+            if (httpMethod == "POST" && path.EndsWith("/review")) return "school.student.aid.review";
+            return "school.student.aid";
+        }
         if (path.StartsWith("/api/v1/admin/school/student/award-disciplines"))
         {
             if (httpMethod == "POST" && path.EndsWith("/publish")) return "school.student.award-discipline.publish";

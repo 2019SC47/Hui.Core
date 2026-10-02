@@ -213,6 +213,7 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork uni
             if (changed == 0) { await unitOfWork.CommitAsync(); return; }
             var inUse = await db.Queryable<SchoolAwardDiscipline>().AnyAsync(x => x.StudentId == id) ||
                         await db.Queryable<SchoolAcademicChange>().AnyAsync(x => x.StudentId == id) ||
+                        await db.Queryable<SchoolAidApplication>().AnyAsync(x => x.StudentId == id) ||
                         await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.StudentId == id) ||
                         await db.Queryable<SchoolAttendanceRecord>().AnyAsync(x => x.StudentId == id) ||
                         await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.StudentId == id) ||
@@ -221,7 +222,7 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork uni
                         await db.Queryable<SchoolDormitoryAssignment>().AnyAsync(x => x.StudentId == id) ||
                         await db.Queryable<SchoolAccountBinding>().AnyAsync(x => x.SubjectType == "STUDENT" && x.SubjectId == id);
             if (inUse)
-                throw new UserFriendlyException("学生已有奖惩、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。");
+                throw new UserFriendlyException("学生已有奖惩、资助、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。");
             await db.Deleteable<SchoolStudent>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

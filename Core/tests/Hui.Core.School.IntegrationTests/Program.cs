@@ -47,7 +47,7 @@ try
     await setup.OpenAsync();
     var sqlDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../sql"));
     stage = "isolated migration";
-    foreach (var script in new[] { "057_school_phase1.sql", "065_school_account_binding.sql", "072_school_academic_change.sql", "080_school_award_discipline.sql" })
+    foreach (var script in new[] { "057_school_phase1.sql", "065_school_account_binding.sql", "072_school_academic_change.sql", "080_school_award_discipline.sql", "084_school_aid.sql" })
     {
         var sql = await File.ReadAllTextAsync(Path.Combine(sqlDirectory, script));
         var menuIndex = sql.IndexOf("with menu_data", StringComparison.OrdinalIgnoreCase);
@@ -183,6 +183,109 @@ try
     await ExecuteSqlAsync(setup, await File.ReadAllTextAsync(Path.Combine(sqlDirectory, "seed/041_school_award_discipline_permissions.sql")));
     await using var permissionCount = new NpgsqlCommand("select count(*) from sys_function_action where code like 'school.student.award-discipline%'", setup);
     Check(Convert.ToInt32(await permissionCount.ExecuteScalarAsync()) == 3, "permission seed registers page and two high-risk actions");
+    stage = "aid migration and lifecycle";
+    var termId = IdGenerator.New();
+    await ExecuteSqlAsync(setup, $"insert into school_term(id,school_id,academic_year,semester,name,start_date,end_date,created_at) values('{termId}','{schoolId}','2026',1,'Test term','2026-09-01','2027-01-31',now())");
+    var aid = new SchoolAidAdminService(db, work);
+    SaveSchoolAidProgramInput AidDraft(string code, int quota = 1, decimal budget = 100) => new()
+    {
+        SchoolId = schoolId, TermId = termId, Code = code, Name = code, Description = "Test aid",
+        Quota = quota, TotalBudget = budget, AmountPerPerson = 100,
+        StartsAt = DateTimeOffset.UtcNow.AddHours(-1), EndsAt = DateTimeOffset.UtcNow.AddHours(1)
+    };
+    var programId = await aid.SaveProgramAsync(operatorId, AidDraft("A001"));
+    Check(await portal.GetStudentAidProgramAsync(userId, programId, schoolId) == null, "aid draft hidden");
+    Check(await BusinessFailureAsync(() => aid.SaveProgramAsync(operatorId, AidDraft("A001"))), "aid duplicate code rejected");
+    Check(await BusinessFailureAsync(() => new SchoolAcademicAdminService(db, work).DeleteTermAsync(termId)), "aid protects term history");
+    var publishAid = new SchoolAidCommandInput { SchoolId = schoolId, CommandId = IdGenerator.New(), ExpectedRevision = 0 };
+    await aid.TransitionProgramAsync(programId, operatorId, publishAid, false);
+    Check((await aid.TransitionProgramAsync(programId, operatorId, publishAid, false)).Replayed, "aid publish replay");
+    var editAid = AidDraft("A001"); editAid.Id = programId; editAid.ExpectedRevision = 1;
+    Check(await BusinessFailureAsync(() => aid.SaveProgramAsync(operatorId, editAid)), "published aid rules frozen");
+    Check(await portal.GetStudentAidProgramAsync(otherUserId, programId, otherSchoolId) == null, "aid project school isolation");
+    Check(await BusinessFailureAsync(() => portal.SubmitStudentAidAsync(otherUserId, new() { SchoolId = otherSchoolId, ProgramId = programId, Reason = "Need aid" })), "cross-school aid submit blocked");
+    var applicationId = await portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = programId, Reason = "Need aid" });
+    Check(await portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = programId, Reason = "Need aid" }) == applicationId, "same pending submission returns existing ID");
+    Check(await BusinessFailureAsync(() => portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = programId, Reason = "Changed reason" })), "duplicate submission cannot replace reason");
+    Check(await portal.GetStudentAidApplicationAsync(otherUserId, applicationId, otherSchoolId) == null, "aid application private");
+    Check((await aid.GetApplicationsAsync(new() { SchoolId = schoolId, ProgramId = programId })).Items.Single().StudentNo == "S001", "aid admin joined projection");
+    Check(await BusinessFailureAsync(() => aid.TransitionProgramAsync(programId, operatorId,
+        new() { SchoolId = schoolId, CommandId = IdGenerator.New(), ExpectedRevision = 1, Reason = "Close" }, true)), "pending applications block close");
+    var reviewAid = new ReviewSchoolAidInput { SchoolId = schoolId, CommandId = IdGenerator.New(), ExpectedRevision = 0, Decision = "APPROVE" };
+    async Task<SchoolAidCommandResult> ConcurrentReviewAsync()
+    {
+        using var concurrentDb = CreateDb(builder.ConnectionString);
+        await using var concurrentWork = new UnitOfWork(concurrentDb, NullLogger<UnitOfWork>.Instance);
+        return await new SchoolAidAdminService(concurrentDb, concurrentWork).ReviewAsync(applicationId, operatorId, reviewAid);
+    }
+    var aidResults = await Task.WhenAll(ConcurrentReviewAsync(), ConcurrentReviewAsync());
+    Check(aidResults.Count(x => x.Replayed) == 1 && aidResults.All(x => x.AwardedAmount == 100), "concurrent same approval reserves once");
+    var approvedProgram = await aid.GetProgramAsync(schoolId, programId);
+    Check(approvedProgram!.AwardedCount == 1 && approvedProgram.AwardedAmount == 100 && approvedProgram.Revision == 2, "approved aid capacity and revision");
+    Check(await BusinessFailureAsync(() => aid.ReviewAsync(applicationId, otherUserId, reviewAid)), "approval command cannot change actor");
+    var closeAid = new SchoolAidCommandInput { SchoolId = schoolId, CommandId = IdGenerator.New(), ExpectedRevision = 2, Reason = "Finished" };
+    await aid.TransitionProgramAsync(programId, operatorId, closeAid, true);
+    Check((await aid.ReviewAsync(applicationId, operatorId, reviewAid)).Replayed, "approval replay after close");
+    Check((await aid.TransitionProgramAsync(programId, operatorId, closeAid, true)).Replayed, "close replay");
+    Check((await portal.GetStudentAidActionsAsync(userId, applicationId, schoolId)).Single().AwardedAmount == 100, "student own aid audit");
+    Check((await aid.GetProgramActionsAsync(schoolId, programId)).Count == 2, "aid program audit");
+    var cancelProgramId = await aid.SaveProgramAsync(operatorId, AidDraft("A002"));
+    var editableAid = AidDraft("A002"); editableAid.Id = cancelProgramId; editableAid.Name = "Edited aid";
+    await aid.SaveProgramAsync(operatorId, editableAid);
+    Check((await aid.GetProgramAsync(schoolId, cancelProgramId)) is { Revision: 1, Name: "Edited aid" }, "aid draft edit preserves UTC and advances revision");
+    var invalidMoney = AidDraft("INVALID"); invalidMoney.AmountPerPerson = 0.001m;
+    Check(await BusinessFailureAsync(() => aid.SaveProgramAsync(operatorId, invalidMoney)), "aid rejects precision beyond two decimals");
+    await aid.TransitionProgramAsync(cancelProgramId, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New(), ExpectedRevision = 1 }, false);
+    var cancelApplicationId = await portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = cancelProgramId, Reason = "Cancel test" });
+    var cancelAid = new CancelSchoolStudentAidInput { SchoolId = schoolId, CommandId = IdGenerator.New() };
+    await portal.CancelStudentAidAsync(userId, cancelApplicationId, cancelAid);
+    Check((await portal.CancelStudentAidAsync(userId, cancelApplicationId, cancelAid)).Replayed, "student aid cancellation replay");
+    Check(await BusinessFailureAsync(() => portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = cancelProgramId, Reason = "Cancel test" })), "cancelled aid cannot resubmit");
+    Check(await BusinessFailureAsync(() => aid.ReviewAsync(cancelApplicationId, operatorId,
+        new() { SchoolId = schoolId, CommandId = IdGenerator.New(), Decision = "APPROVE" })), "cancelled aid cannot approve");
+    Check((await aid.GetProgramAsync(schoolId, cancelProgramId))!.AwardedCount == 0, "failed review rolls capacity back");
+    stage = "aid concurrent capacity";
+    var thirdStudentId = IdGenerator.New(); var thirdUserId = IdGenerator.New();
+    await db.Insertable(Student(thirdStudentId, schoolId, "S003")).ExecuteCommandAsync();
+    await db.Insertable(new SchoolAccountBinding { Id = IdGenerator.New(), UserId = thirdUserId, SchoolId = schoolId, SubjectId = thirdStudentId, SubjectType = "STUDENT", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    var capacityId = await aid.SaveProgramAsync(operatorId, AidDraft("A003", 2, 100));
+    await aid.TransitionProgramAsync(capacityId, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New() }, false);
+    var capacityOne = await portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = capacityId, Reason = "One" });
+    var capacityTwo = await portal.SubmitStudentAidAsync(thirdUserId, new() { SchoolId = schoolId, ProgramId = capacityId, Reason = "Two" });
+    async Task<bool> CapacityReviewAsync(Guid application)
+    {
+        using var concurrentDb = CreateDb(builder.ConnectionString);
+        await using var concurrentWork = new UnitOfWork(concurrentDb, NullLogger<UnitOfWork>.Instance);
+        try
+        {
+            await new SchoolAidAdminService(concurrentDb, concurrentWork).ReviewAsync(application, operatorId,
+                new() { SchoolId = schoolId, CommandId = IdGenerator.New(), Decision = "APPROVE" });
+            return true;
+        }
+        catch (UserFriendlyException) { return false; }
+    }
+    var capacityResults = await Task.WhenAll(CapacityReviewAsync(capacityOne), CapacityReviewAsync(capacityTwo));
+    Check(capacityResults.Count(x => x) == 1 && (await aid.GetProgramAsync(schoolId, capacityId))!.AwardedAmount == 100, "concurrent approvals cannot exceed budget");
+    var remaining = (await aid.GetApplicationsAsync(new() { SchoolId = schoolId, ProgramId = capacityId, Status = "PENDING" })).Items.Single();
+    await aid.ReviewAsync(remaining.Id, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New(), Decision = "REJECT", Reason = "Budget exhausted" });
+    Check((await portal.GetStudentAidActionsAsync(remaining.StudentId == studentId ? userId : thirdUserId, remaining.Id, schoolId)).Single().Reason == "Budget exhausted", "student sees rejection reason");
+    var quotaId = await aid.SaveProgramAsync(operatorId, AidDraft("A004", 1, 200));
+    await aid.TransitionProgramAsync(quotaId, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New() }, false);
+    var quotaOne = await portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = quotaId, Reason = "One" });
+    var quotaTwo = await portal.SubmitStudentAidAsync(thirdUserId, new() { SchoolId = schoolId, ProgramId = quotaId, Reason = "Two" });
+    Check((await Task.WhenAll(CapacityReviewAsync(quotaOne), CapacityReviewAsync(quotaTwo))).Count(x => x) == 1
+        && (await aid.GetProgramAsync(schoolId, quotaId))!.AwardedCount == 1, "concurrent approvals cannot exceed quota");
+    var futureDraft = AidDraft("A005"); futureDraft.StartsAt = DateTimeOffset.UtcNow.AddHours(1); futureDraft.EndsAt = DateTimeOffset.UtcNow.AddHours(2);
+    var futureId = await aid.SaveProgramAsync(operatorId, futureDraft);
+    await aid.TransitionProgramAsync(futureId, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New() }, false);
+    Check(await BusinessFailureAsync(() => portal.SubmitStudentAidAsync(userId, new() { SchoolId = schoolId, ProgramId = futureId, Reason = "Early" })), "aid application window enforced");
+    await db.Updateable<SchoolStudent>().SetColumns(x => x.Status == "SUSPENDED").Where(x => x.Id == thirdStudentId).ExecuteCommandAsync();
+    var inactiveId = await aid.SaveProgramAsync(operatorId, AidDraft("A006"));
+    await aid.TransitionProgramAsync(inactiveId, operatorId, new() { SchoolId = schoolId, CommandId = IdGenerator.New() }, false);
+    Check(await BusinessFailureAsync(() => portal.SubmitStudentAidAsync(thirdUserId, new() { SchoolId = schoolId, ProgramId = inactiveId, Reason = "Inactive" })), "inactive student cannot request aid");
+    await ExecuteSqlAsync(setup, await File.ReadAllTextAsync(Path.Combine(sqlDirectory, "seed/044_school_aid_permissions.sql")));
+    await using var aidPermissionCount = new NpgsqlCommand("select count(*) from sys_function_action where code like 'school.student.aid%'", setup);
+    Check(Convert.ToInt32(await aidPermissionCount.ExecuteScalarAsync()) == 4, "aid page and high-risk permission seed");
     Console.WriteLine($"{checks} integration checks passed in isolated schema.");
     return 0;
 }

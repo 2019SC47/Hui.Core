@@ -253,7 +253,22 @@ public sealed class SchoolAcademicAdminService(ISqlSugarClient db, IUnitOfWork u
         return id;
     }
 
-    public Task DeleteTermAsync(Guid id) => db.Deleteable<SchoolTerm>().Where(x => x.Id == id).ExecuteCommandAsync();
+    public async Task DeleteTermAsync(Guid id)
+    {
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var term = await db.Queryable<SchoolTerm>().InSingleAsync(id);
+            if (term == null) { await unitOfWork.CommitAsync(); return; }
+            await db.Updateable<SchoolInfo>().SetColumns(x => x.UpdatedAt == DateTime.UtcNow)
+                .Where(x => x.Id == term.SchoolId).ExecuteCommandAsync();
+            if (await db.Queryable<SchoolAidProgram>().AnyAsync(x => x.TermId == id))
+                throw new UserFriendlyException("学期已有资助项目，不能删除，可改为停用。");
+            await db.Deleteable<SchoolTerm>().Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch { await unitOfWork.RollbackAsync(); throw; }
+    }
 
     public Task<PageResult<SchoolCourseDto>> GetCoursesAsync(SchoolCourseAdminQuery input) =>
         PageAsync(

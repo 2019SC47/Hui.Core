@@ -5,6 +5,7 @@ import MallPrice from '@/components/MallPrice.vue';
 import { useCountdown } from '@/composables/useCountdown';
 import type { MallOrderDto } from '@/types/shop';
 import { orderStatusClass, orderStatusText } from '@/utils/mall';
+import { afterSaleStatusClass, afterSaleStatusText } from '@/utils/mallAfterSale';
 import { formatDateTime } from '@/utils/format';
 
 const props = defineProps<{ order: MallOrderDto }>();
@@ -37,13 +38,26 @@ const payAmount = computed(() =>
 
 const coverCount = computed(() => Math.min(props.order.items.length, 3));
 const moreCount = computed(() => Math.max(0, props.order.items.length - coverCount.value));
+
+/** Core 在订单行内联最新一条售后的状态；无售后为 null，文案与售后详情页同一套口径 */
+const afterSaleBadge = computed(() =>
+  props.order.afterSaleStatus === null
+    ? null
+    : {
+        text: `售后 ${afterSaleStatusText(props.order.afterSaleStatus)}`,
+        className: afterSaleStatusClass(props.order.afterSaleStatus),
+      },
+);
 </script>
 
 <template>
   <router-link class="ocard" :to="{ name: 'mall-order-detail', params: { id: order.id } }">
     <div class="ocard-head">
       <span class="ocard-no num">{{ order.orderNo }}</span>
-      <span class="badge" :class="orderStatusClass(order.orderStatus)">{{ orderStatusText(order.orderStatus) }}</span>
+      <span class="ocard-states">
+        <span v-if="afterSaleBadge" class="badge" :class="afterSaleBadge.className">{{ afterSaleBadge.text }}</span>
+        <span class="badge" :class="orderStatusClass(order.orderStatus)">{{ orderStatusText(order.orderStatus) }}</span>
+      </span>
     </div>
 
     <div class="ocard-items">
@@ -95,6 +109,12 @@ const moreCount = computed(() => Math.max(0, props.order.items.length - coverCou
 .ocard-no {
   color: var(--h5-text-tertiary);
   font-size: 12px;
+}
+
+.ocard-states {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--h5-gap-xs);
 }
 
 .ocard-items {

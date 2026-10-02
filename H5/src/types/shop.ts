@@ -152,8 +152,8 @@ export interface MallOrderItemDto {
 }
 
 /**
- * 订单主状态 orderStatus：0 待付款 / 1 待付尾款 / 2 待发货 / 3 已发货 / 4 已完成 / 5 已取消
- * paymentStatus：0 未付 / 1 部分 / 2 已付；preorderStatus：0 无 / 1 待付定金 / 2 待付尾款 / 3 等同 2 / 4 完成
+ * 订单主状态 orderStatus：0 待付款 / 1 待付尾款 / 2 待发货 / 3 已发货 / 4 已完成 / 5 已取消 / 6 已退款
+ * paymentStatus：0 未付 / 1 部分 / 2 已付 / 3 已退款；preorderStatus：0 无 / 1 待付定金 / 2 待付尾款 / 3 等同 2 / 4 完成
  */
 export interface MallOrderDto {
   id: string;
@@ -168,6 +168,8 @@ export interface MallOrderDto {
   /** 当前阶段待付：普通=totalAmount；预售定金阶段=定金合计；付完定金=尾款合计 */
   payableAmount: number;
   paidAmount: number;
+  /** 已退金额；Core 售后申请的可退金额 = paidAmount - refundedAmount，前端不自行推算部分退款 */
+  refundedAmount: number;
   orderStatus: number;
   paymentStatus: number;
   preorderStatus: number;
@@ -181,6 +183,10 @@ export interface MallOrderDto {
   finalPayEndAt: string | null;
   createdAt: string;
   shippedAt: string | null;
+  /** 该单最新一条售后的类型，无售后为 null；仅用于展示与入口判断，服务端不接受客户端传 type */
+  afterSaleType: MallAfterSaleType | null;
+  /** 该单最新一条售后的状态，无售后为 null */
+  afterSaleStatus: MallAfterSaleStatus | null;
   items: MallOrderItemDto[];
 }
 
@@ -197,9 +203,63 @@ export interface MallOrderDetailDto extends MallOrderDto {
   } | null;
 }
 
-/** GET /v1/mall/orders 查询参数；status 为 0-5 单值，不筛选必须省略 */
+/** GET /v1/mall/orders 查询参数；status 为订单主状态单值，不筛选必须省略 */
 export interface MallOrderQueryInput {
   pageIndex?: number;
   pageSize?: number;
   status?: number;
+}
+
+/** 售后类型：0 仅退款、1 退货退款（由订单状态推导，客户端只展示） */
+export type MallAfterSaleType = 0 | 1;
+
+/** 售后状态：0 待处理、1 已通过、2 已拒绝、3 已退款、4 已取消 */
+export type MallAfterSaleStatus = 0 | 1 | 2 | 3 | 4;
+
+/** GET /v1/mall/after-sales 查询参数；status 不筛选时必须整体省略 */
+export interface MallAfterSaleQueryInput {
+  pageIndex?: number;
+  pageSize?: number;
+  status?: MallAfterSaleStatus;
+}
+
+/** POST /v1/mall/orders/{id}/after-sales；只提交原因，金额与类型都由服务端按订单快照推导 */
+export interface CreateMallAfterSaleInput {
+  reason: string;
+}
+
+/**
+ * GET /v1/mall/after-sales 列表项。
+ * refundAmount 由 Core 按 paidAmount - refundedAmount 落库，申请后不随订单再变；adminRemark 仅管理员处理后有值。
+ */
+export interface MallAfterSaleDto {
+  id: string;
+  /** 'A' + UTC 时间 + hex 前缀 */
+  afterSaleNo: string;
+  orderId: string;
+  orderNo: string;
+  userId: string;
+  type: MallAfterSaleType;
+  status: MallAfterSaleStatus;
+  reason: string;
+  refundAmount: number;
+  adminRemark: string | null;
+  createdAt: string;
+  handledAt: string | null;
+  refundedAt: string | null;
+  canceledAt: string | null;
+}
+
+/** GET /v1/mall/after-sales/{id}；refunds 按 refundedAt 正序，未退款时为空数组 */
+export interface MallAfterSaleDetailDto extends MallAfterSaleDto {
+  refunds: MallRefundDto[];
+}
+
+/** 退款流水：一笔支付对应一条，provider 为原支付渠道标识 */
+export interface MallRefundDto {
+  id: string;
+  provider: string;
+  amount: number;
+  transactionNo: string | null;
+  refundedAt: string;
 }

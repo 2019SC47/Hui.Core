@@ -13,7 +13,7 @@ export const SALE_TYPE_TEXT: Record<number, string> = {
   [SALE_TYPE.preorder]: '预售',
 };
 
-/** 订单状态：0 待付款、1 待付尾款、2 待发货、3 已发货（待收货）、4 已完成、5 已取消。 */
+/** 订单状态：0 待付款、1 待付尾款、2 待发货、3 已发货（待收货）、4 已完成、5 已取消、6 已退款。 */
 export const ORDER_STATUS = {
   pendingPayment: 0,
   pendingFinal: 1,
@@ -21,6 +21,7 @@ export const ORDER_STATUS = {
   shipped: 3,
   completed: 4,
   cancelled: 5,
+  refunded: 6,
 } as const;
 
 export const ORDER_STATUS_TEXT: Record<number, string> = {
@@ -30,7 +31,26 @@ export const ORDER_STATUS_TEXT: Record<number, string> = {
   [ORDER_STATUS.shipped]: '待收货',
   [ORDER_STATUS.completed]: '已完成',
   [ORDER_STATUS.cancelled]: '已取消',
+  [ORDER_STATUS.refunded]: '已退款',
 };
+
+/**
+ * 售后类型：0 仅退款、1 退货退款。服务端按订单状态推导（已发货/已完成 → 退货退款），
+ * 申请接口不收 type，客户端只展示。
+ */
+export const AFTER_SALE_TYPE = {
+  refund: 0,
+  returnRefund: 1,
+} as const;
+
+/** 售后状态：0 待处理、1 已通过、2 已拒绝、3 已退款、4 已取消；只有待处理可取消。 */
+export const AFTER_SALE_STATUS = {
+  pending: 0,
+  approved: 1,
+  rejected: 2,
+  refunded: 3,
+  canceled: 4,
+} as const;
 
 /** 预售阶段：3 与服务端语义等同 2（都是待付尾款），文案统一在「尾款进行中」。 */
 export const PREORDER_STATUS_TEXT: Record<number, string> = {
@@ -193,6 +213,8 @@ export interface MallOrder {
   totalAmount: number;
   payableAmount: number;
   paidAmount: number;
+  /** 已退金额；可退口径 = paidAmount - refundedAmount，由服务端计算。 */
+  refundedAmount: number;
   orderStatus: number;
   paymentStatus: number;
   preorderStatus: number;
@@ -202,6 +224,9 @@ export interface MallOrder {
   finalPayEndAt: string | null;
   createdAt: string;
   shippedAt: string | null;
+  /** 该单最新一条售后的类型 / 状态，无售后为 null。 */
+  afterSaleType: number | null;
+  afterSaleStatus: number | null;
   items: MallOrderItem[];
 }
 
@@ -306,4 +331,62 @@ export function completeOrder(id: string): Promise<void> {
 
 export function payWithBalance(id: string): Promise<void> {
   return post<void>(API_PATHS.shop.payOrder(id));
+}
+
+/** 售后单行；type / status 见 AFTER_SALE_TYPE / AFTER_SALE_STATUS。 */
+export interface MallAfterSale {
+  id: string;
+  afterSaleNo: string;
+  orderId: string;
+  orderNo: string;
+  userId: string;
+  type: number;
+  status: number;
+  reason: string;
+  refundAmount: number;
+  adminRemark: string | null;
+  createdAt: string;
+  handledAt: string | null;
+  refundedAt: string | null;
+  canceledAt: string | null;
+}
+
+/** 单笔退款流水；provider 是退款渠道。 */
+export interface MallRefund {
+  id: string;
+  provider: string;
+  amount: number;
+  transactionNo: string | null;
+  refundedAt: string;
+}
+
+export interface MallAfterSaleDetail extends MallAfterSale {
+  /** 退款流水按 refundedAt 正序。 */
+  refunds: MallRefund[];
+}
+
+export interface MallAfterSaleQuery {
+  pageIndex: number;
+  pageSize: number;
+  status?: number;
+}
+
+/** status 是单值 0-4，不筛选时省略参数。 */
+export function listAfterSales(query: MallAfterSaleQuery): Promise<PageResult<MallAfterSale>> {
+  return get<PageResult<MallAfterSale>>(API_PATHS.shop.afterSales, { ...query });
+}
+
+/** 不存在或不属于当前用户时服务端返回 404。 */
+export function getAfterSale(id: string): Promise<MallAfterSaleDetail> {
+  return get<MallAfterSaleDetail>(API_PATHS.shop.afterSaleItem(id));
+}
+
+/** 可退金额与售后类型由服务端按订单推导，body 只有 reason；data 是售后单 id 字符串。 */
+export function createAfterSale(orderId: string, reason: string): Promise<string> {
+  return post<string>(API_PATHS.shop.orderAfterSale(orderId), { reason });
+}
+
+/** 仅待处理可取消；状态不符时服务端返回业务错误文案。 */
+export function cancelAfterSale(id: string): Promise<void> {
+  return post<void>(API_PATHS.shop.afterSaleCancel(id));
 }

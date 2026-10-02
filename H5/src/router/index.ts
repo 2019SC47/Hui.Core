@@ -212,6 +212,16 @@ const router = createRouter({
       component: () => import('@/views/MallOrderDetailView.vue'),
     },
     {
+      path: '/mall/after-sales',
+      name: 'mall-after-sales',
+      component: () => import('@/views/MallAfterSaleListView.vue'),
+    },
+    {
+      path: '/mall/after-sale/:id',
+      name: 'mall-after-sale-detail',
+      component: () => import('@/views/MallAfterSaleDetailView.vue'),
+    },
+    {
       path: '/user/:userId',
       name: 'user-home',
       component: () => import('@/views/UserHomeView.vue'),

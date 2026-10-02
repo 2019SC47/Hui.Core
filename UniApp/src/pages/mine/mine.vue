@@ -120,6 +120,11 @@
         <text class="nav__text">我的订单</text>
         <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
       </view>
+      <view class="nav__row" hover-class="hui-press" @tap="goMallAfterSales">
+        <view class="hui-icon nav__icon hui-icon--undo" />
+        <text class="nav__text">售后记录</text>
+        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
+      </view>
       <view class="nav__row" hover-class="hui-press" @tap="goMallCart">
         <view class="hui-icon nav__icon hui-icon--cart" />
         <text class="nav__text">购物车</text>
@@ -375,6 +380,12 @@ function goMall(): void {
 function goMallOrders(): void {
   if (requireLogin()) {
     navigateTo('/pages/mall/orders');
+  }
+}
+
+function goMallAfterSales(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/mall/after-sales');
   }
 }
 

@@ -478,6 +478,14 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
+            <router-link class="row" :to="{ name: 'mall-after-sales' }">
+              <van-icon name="after-sale" size="20" class="row-icon" />
+              <div class="row__main">
+                <p class="row__title">售后记录</p>
+                <p class="row__desc">查看退款申请进度、管理员结论与取消申请</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
             <router-link class="row" :to="{ name: 'mall-cart' }">
               <van-badge :content="cartCount || ''">
                 <van-icon name="shopping-cart-o" size="20" class="row-icon" />

@@ -50,6 +50,13 @@
                 <view class="hui-icon is-xs order__count-icon hui-icon--clock" />
                 {{ countdownText(order) }}
               </text>
+              <text
+                v-if="afterSaleMarkText(order)"
+                class="order__after hui-chip"
+                :class="afterSaleStatusChipClass(order.afterSaleStatus ?? -1)"
+              >
+                {{ afterSaleMarkText(order) }}
+              </text>
             </view>
             <text class="order__time">{{ formatTime(order.createdAt) }}</text>
           </view>
@@ -68,6 +75,7 @@ import { listOrders, ORDER_STATUS, ORDER_STATUS_TEXT, type MallOrder } from '@/a
 import { usePagedList } from '@/composables/use-paged-list';
 import { toFileUrl, formatTime } from '@/utils/format';
 import { formatCountdown, formatMoney } from '@/utils/mall';
+import { afterSaleMarkText, afterSaleStatusChipClass } from '@/utils/mall-after-sale';
 import { navigateTo } from '@/utils/navigate';
 import { toastError } from '@/utils/ui';
 
@@ -109,8 +117,8 @@ function statusChipClass(status: number): string {
     return 'is-outline';
   }
 
-  if (status === ORDER_STATUS.cancelled) {
-    return '';
+  if (status === ORDER_STATUS.cancelled || status === ORDER_STATUS.refunded) {
+    return 'is-outline';
   }
 
   return 'is-warn';
@@ -315,6 +323,8 @@ onReachBottom(() => {
   &__money {
     display: flex;
     align-items: center;
+    flex: 1;
+    min-width: 0;
   }
 
   &__pay {
@@ -336,6 +346,26 @@ onReachBottom(() => {
 
   &__count-icon {
     margin-right: 4rpx;
+  }
+
+  /* 售后标记：文案与售后详情页同一来源，色只承担状态语义 */
+  &__after {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    max-width: 240rpx;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    &.is-ok {
+      color: $hui-color-success;
+      background: $hui-color-success-light;
+    }
+
+    &.is-danger {
+      color: $hui-color-danger;
+      background: $hui-color-danger-light;
+    }
   }
 
   &__time {

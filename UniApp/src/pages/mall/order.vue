@@ -124,6 +124,22 @@
         <view v-if="showActions" class="bar">
           <view v-if="canCancel" class="bar__ghost" hover-class="hui-press" @tap="cancel">取消订单</view>
           <view
+            v-if="afterSaleProcessing"
+            class="bar__ghost"
+            hover-class="hui-press"
+            @tap="openActiveAfterSale"
+          >
+            售后处理中
+          </view>
+          <view
+            v-else-if="canApplyAfter"
+            class="bar__ghost"
+            hover-class="hui-press"
+            @tap="openAfterSaleSheet"
+          >
+            申请售后
+          </view>
+          <view
             v-if="canPay"
             class="bar__main"
             :class="{ 'is-off': finalWindowBlocked }"
@@ -136,6 +152,50 @@
         </view>
       </template>
     </state-block>
+
+    <view v-if="afterSaleVisible" class="sheet-mask" @tap="closeAfterSale">
+      <view class="sheet" @tap.stop>
+        <text class="sheet__title">申请售后</text>
+        <view class="sheet__info">
+          <view class="srow">
+            <text class="srow__label">订单号</text>
+            <text class="srow__value hui-ellipsis">{{ order?.orderNo }}</text>
+          </view>
+          <view class="srow">
+            <text class="srow__label">售后类型</text>
+            <text class="srow__value">{{ afterSaleTypeShow }}</text>
+          </view>
+          <view class="srow">
+            <text class="srow__label">可退金额</text>
+            <text class="srow__value srow__value--amount">{{ formatMoney(refundableShow) }}</text>
+          </view>
+        </view>
+        <text class="sheet__note">售后按整单全额退款，类型与金额由订单状态确定，不可修改。</text>
+        <textarea
+          v-model="afterSaleReason"
+          class="reason"
+          :maxlength="500"
+          placeholder="请说明申请售后的原因"
+          placeholder-class="reason__ph"
+        />
+        <view class="reason__foot">
+          <text v-if="afterSaleReasonError" class="reason__error">{{ afterSaleReasonError }}</text>
+          <text class="reason__count">{{ afterSaleReason.length }}/500</text>
+        </view>
+
+        <view class="sheet__ops">
+          <view class="sheet__ghost" hover-class="hui-press" @tap="closeAfterSale">取消</view>
+          <view
+            class="sheet__save"
+            :class="{ 'is-busy': afterSaleSubmitting }"
+            hover-class="hui-press-dark"
+            @tap="submitAfterSale"
+          >
+            {{ afterSaleSubmitting ? '提交中' : '提交申请' }}
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -145,16 +205,26 @@ import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
 import {
   cancelOrder,
   completeOrder,
+  createAfterSale,
   getOrder,
-  payWithBalance,
+  listAfterSales,
   ORDER_STATUS,
   ORDER_STATUS_TEXT,
+  payWithBalance,
   type MallOrderDetail,
 } from '@/api/mall';
 import { getMemberAccount } from '@/api/member';
 import { ApiError } from '@/api/types';
 import { formatTime, toFileUrl } from '@/utils/format';
 import { discountText, finalPayWindowText, formatCountdown, formatMoney } from '@/utils/mall';
+import {
+  afterSaleTypeText,
+  canApplyAfterSale,
+  deriveAfterSaleType,
+  hasActiveAfterSale,
+  refundableAmount,
+  validateAfterSaleReason,
+} from '@/utils/mall-after-sale';
 import { navigateTo } from '@/utils/navigate';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import type { ListState } from '@/composables/use-paged-list';
@@ -164,6 +234,12 @@ const order = ref<MallOrderDetail | null>(null);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
 const busy = ref(false);
+
+const afterSaleVisible = ref(false);
+const afterSaleReason = ref('');
+const afterSaleReasonError = ref('');
+const afterSaleSubmitting = ref(false);
+const afterSaleLocating = ref(false);
 
 const nowTick = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -180,7 +256,22 @@ const canPay = computed(() => {
 });
 const canCancel = computed(() => order.value?.orderStatus === ORDER_STATUS.pendingPayment);
 const canComplete = computed(() => order.value?.orderStatus === ORDER_STATUS.shipped);
-const showActions = computed(() => canPay.value || canCancel.value || canComplete.value);
+
+/** 售后入口：有处理中的售后只显示状态入口，否则按服务端同口径判断能否申请。 */
+const canApplyAfter = computed(() => (order.value ? canApplyAfterSale(order.value) : false));
+const afterSaleProcessing = computed(() => (order.value ? hasActiveAfterSale(order.value) : false));
+const showActions = computed(
+  () => canPay.value || canCancel.value || canComplete.value || canApplyAfter.value || afterSaleProcessing.value
+);
+
+const afterSaleTypeShow = computed(() => {
+  const data = order.value;
+  const type = data ? deriveAfterSaleType(data.orderStatus) : null;
+
+  return type == null ? '' : afterSaleTypeText(type);
+});
+
+const refundableShow = computed(() => (order.value ? refundableAmount(order.value) : 0));
 
 const statusText = computed(() => (order.value ? ORDER_STATUS_TEXT[order.value.orderStatus] ?? '未知状态' : ''));
 
@@ -444,6 +535,76 @@ async function complete(): Promise<void> {
 
 function openProduct(productId: string): void {
   navigateTo(`/pages/mall/product?id=${productId}`);
+}
+
+function openAfterSaleSheet(): void {
+  afterSaleReason.value = '';
+  afterSaleReasonError.value = '';
+  afterSaleVisible.value = true;
+}
+
+function closeAfterSale(): void {
+  afterSaleVisible.value = false;
+}
+
+async function submitAfterSale(): Promise<void> {
+  const data = order.value;
+  if (!data || afterSaleSubmitting.value) {
+    return;
+  }
+
+  const invalid = validateAfterSaleReason(afterSaleReason.value);
+  if (invalid) {
+    afterSaleReasonError.value = invalid;
+    return;
+  }
+
+  afterSaleSubmitting.value = true;
+  try {
+    // 金额与类型由服务端按订单推导，客户端只提交原因；data 是售后单 id 字符串。
+    const newId = await createAfterSale(data.id, afterSaleReason.value.trim());
+    afterSaleVisible.value = false;
+    showToast('售后申请已提交');
+    navigateTo(`/pages/mall/after-sale?id=${newId}`);
+  } catch (error) {
+    toastError(error, '提交失败');
+  } finally {
+    afterSaleSubmitting.value = false;
+  }
+}
+
+/**
+ * 订单行只内联了最新售后的类型与状态，没有 id；处理中的单按创建时间倒序通常在前几页，
+ * 逐页定位后进详情，定位不到（超长历史或请求失败）退回售后记录列表兜底。
+ */
+async function openActiveAfterSale(): Promise<void> {
+  const data = order.value;
+  if (!data || afterSaleLocating.value) {
+    return;
+  }
+
+  afterSaleLocating.value = true;
+  try {
+    const pageSize = 50;
+    for (let pageIndex = 1; pageIndex <= 5; pageIndex += 1) {
+      const page = await listAfterSales({ pageIndex, pageSize });
+      const hit = page.items.find((item) => item.orderId === data.id);
+      if (hit) {
+        navigateTo(`/pages/mall/after-sale?id=${hit.id}`);
+        return;
+      }
+
+      if (pageIndex * pageSize >= page.totalCount) {
+        break;
+      }
+    }
+  } catch (error) {
+    toastError(error, '获取售后单失败');
+  } finally {
+    afterSaleLocating.value = false;
+  }
+
+  navigateTo('/pages/mall/after-sales');
 }
 
 function startTicker(): void {
@@ -827,6 +988,142 @@ onHide(stopTicker);
     &.is-off {
       background: $hui-text-color-disabled;
     }
+  }
+}
+
+.sheet-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(26, 28, 33, 0.45);
+}
+
+.sheet {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: $hui-spacing-md $hui-gap-page-x;
+  padding-bottom: calc(#{$hui-spacing-md} + env(safe-area-inset-bottom));
+  background: $hui-bg-color;
+  border-radius: $hui-radius-xl $hui-radius-xl 0 0;
+  box-shadow: $hui-shadow-pop;
+
+  &__title {
+    display: block;
+    margin-bottom: $hui-spacing-sm;
+    font-size: $hui-font-size-md;
+    font-weight: $hui-font-weight-semibold;
+    color: $hui-text-color;
+  }
+
+  &__note {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
+  }
+
+  &__ops {
+    display: flex;
+    margin-top: $hui-spacing-md;
+  }
+
+  &__ghost {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    height: $hui-tap-height;
+    margin-right: $hui-spacing-sm;
+    font-size: $hui-font-size-base;
+    color: $hui-text-color-secondary;
+    background: $hui-bg-color-page;
+    border-radius: $hui-radius-pill;
+  }
+
+  &__save {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    height: $hui-tap-height;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color-inverse;
+    background: $hui-color-primary;
+    border-radius: $hui-radius-pill;
+
+    &.is-busy {
+      background: $hui-color-primary-dark;
+    }
+  }
+}
+
+.srow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64rpx;
+
+  &__label {
+    flex-shrink: 0;
+    margin-right: $hui-spacing-base;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__value {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-sm;
+    text-align: right;
+    color: $hui-text-color;
+
+    &--amount {
+      font-size: $hui-font-size-base;
+      font-weight: $hui-font-weight-semibold;
+    }
+  }
+}
+
+.reason {
+  width: 100%;
+  height: 200rpx;
+  margin-top: $hui-spacing-sm;
+  padding: $hui-spacing-sm;
+  font-size: $hui-font-size-sm;
+  line-height: $hui-line-height-base;
+  color: $hui-text-color;
+  background: $hui-bg-color-page;
+  border-radius: $hui-radius-base;
+  box-sizing: border-box;
+
+  &__ph {
+    color: $hui-text-color-placeholder;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: $hui-spacing-xs;
+  }
+
+  &__error {
+    font-size: $hui-font-size-xs;
+    color: $hui-color-danger;
+  }
+
+  &__count {
+    margin-left: auto;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-placeholder;
   }
 }
 </style>

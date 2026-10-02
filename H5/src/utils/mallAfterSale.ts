@@ -1,0 +1,126 @@
+import type { MallAfterSaleStatus, MallAfterSaleType } from '@/types/shop';
+
+/** 售后状态文案与类型推导全部对齐 Core /api/v1/mall 用户端契约，不在页面里散落判断 */
+
+/** Core CreateMallAfterSaleInput.Reason 为 [Required, StringLength(500)] */
+export const AFTER_SALE_REASON_MAX = 500;
+
+const AFTER_SALE_STATUS_TEXT: Record<number, string> = {
+  0: '待处理',
+  1: '已通过',
+  2: '已拒绝',
+  3: '已退款',
+  4: '已取消',
+};
+
+/**
+ * 语义色：待处理需要用户关注，已通过等待商家退款，已退款为正向终态；
+ * 已拒绝与已取消都是无需再动作的终态，统一用弱色，不与成功/待办抢注意力。
+ */
+const AFTER_SALE_STATUS_CLASS: Record<number, string> = {
+  0: 'badge--state-warn',
+  1: 'badge--state-doing',
+  2: 'badge--state-muted',
+  3: 'badge--state-done',
+  4: 'badge--state-muted',
+};
+
+export function afterSaleStatusText(status: number): string {
+  return AFTER_SALE_STATUS_TEXT[status] ?? '未知状态';
+}
+
+export function afterSaleStatusClass(status: number): string {
+  return AFTER_SALE_STATUS_CLASS[status] ?? 'badge--state-muted';
+}
+
+/** 类型由 Core 按订单状态推导写入，客户端只展示：0 仅退款、1 退货退款 */
+export function afterSaleTypeText(type: number): string {
+  return type === 1 ? '退货退款' : '仅退款';
+}
+
+/** 申请阶段的推导口径与 MallService.CreateAfterSaleAsync 一致：已发货/已完成走退货退款 */
+export function deriveAfterSaleType(orderStatus: number): MallAfterSaleType {
+  return orderStatus === 3 || orderStatus === 4 ? 1 : 0;
+}
+
+type OrderRefundSource = { orderStatus: number; paidAmount?: number | null; refundedAmount?: number | null };
+
+/** Core 用 paidAmount - refundedAmount 作为全额退款口径；缺字段按 0，且绝不为负 */
+export function refundableAmount(order: OrderRefundSource): number {
+  const paid = order.paidAmount ?? 0;
+  const refunded = order.refundedAmount ?? 0;
+  return Math.max(0, paid - refunded);
+}
+
+/** 服务端只允许待付尾款/待发货/已发货/已完成申请，待付款、已取消、已退款一律拒绝 */
+export function canApplyAfterSale(order: OrderRefundSource): boolean {
+  return (
+    (order.orderStatus === 1 || order.orderStatus === 2 || order.orderStatus === 3 || order.orderStatus === 4) &&
+    refundableAmount(order) > 0
+  );
+}
+
+/** 同单存在待处理或已通过的售后即为「处理中」，服务端不允许重复提交 */
+export function activeAfterSaleStatus(status: MallAfterSaleStatus | null | undefined): boolean {
+  return status === 0 || status === 1;
+}
+
+/** 取消走 Status 0 → 4 的条件更新，管理员已通过就再也撤不了 */
+export function canCancelAfterSale(status: number): boolean {
+  return status === 0;
+}
+
+/** Core 落库时 Reason.Trim()，前端同口径校验；返回错误文案，空串表示通过 */
+export function validateAfterSaleReason(reason: string): string {
+  if (!reason.trim()) {
+    return '请填写售后原因';
+  }
+  if (reason.length > AFTER_SALE_REASON_MAX) {
+    return `售后原因不能超过 ${AFTER_SALE_REASON_MAX} 字`;
+  }
+  return '';
+}
+
+export interface AfterSaleTimelineNode {
+  key: string;
+  label: string;
+  time: string;
+}
+
+type AfterSaleTimelineSource = {
+  status: number;
+  createdAt: string;
+  handledAt?: string | null;
+  refundedAt?: string | null;
+  canceledAt?: string | null;
+};
+
+/** 只渲染服务端已写入的时间节点，缺失的一律不补，避免编造处理进度 */
+export function afterSaleTimelineNodes(afterSale: AfterSaleTimelineSource): AfterSaleTimelineNode[] {
+  const nodes: AfterSaleTimelineNode[] = [{ key: 'created', label: '提交申请', time: afterSale.createdAt }];
+  if (afterSale.handledAt) {
+    nodes.push({
+      key: 'handled',
+      label: afterSale.status === 2 ? '审核拒绝' : '审核通过',
+      time: afterSale.handledAt,
+    });
+  }
+  if (afterSale.refundedAt) {
+    nodes.push({ key: 'refunded', label: '退款到账', time: afterSale.refundedAt });
+  }
+  if (afterSale.canceledAt) {
+    nodes.push({ key: 'canceled', label: '取消申请', time: afterSale.canceledAt });
+  }
+  return nodes;
+}
+
+/** 退款流水渠道取自 MallPayment.Provider，只出现过 balance / simulated 两种 */
+export function refundProviderText(provider: string): string {
+  if (provider === 'balance') {
+    return '余额';
+  }
+  if (provider === 'simulated') {
+    return '模拟支付';
+  }
+  return provider;
+}

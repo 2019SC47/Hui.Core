@@ -429,6 +429,20 @@
       }
     },
     {
+      "path": "pages/mall/after-sales",
+      "style": {
+        "navigationBarTitleText": "售后记录",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/mall/after-sale",
+      "style": {
+        "navigationBarTitleText": "售后详情"
+      }
+    },
+    {
       "path": "pages/mall/favorites",
       "style": {
         "navigationBarTitleText": "商品收藏",

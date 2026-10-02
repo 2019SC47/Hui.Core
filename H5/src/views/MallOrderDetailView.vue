@@ -12,6 +12,15 @@ import { useNavBack } from '@/composables/useNavBack';
 import type { MallOrderDetailDto } from '@/types/shop';
 import { formatDateTime, formatMoney } from '@/utils/format';
 import { orderStatusText, parseSpec } from '@/utils/mall';
+import {
+  AFTER_SALE_REASON_MAX,
+  activeAfterSaleStatus,
+  afterSaleTypeText,
+  canApplyAfterSale,
+  deriveAfterSaleType,
+  refundableAmount,
+  validateAfterSaleReason,
+} from '@/utils/mallAfterSale';
 
 const route = useRoute();
 const router = useRouter();
@@ -225,6 +234,69 @@ async function completeOrder() {
   }
 }
 
+// ===== 售后：可申请状态、金额与类型判定全部走 utils，页面只做交互与展示 =====
+const afterSaleProcessing = computed(() => !!order.value && activeAfterSaleStatus(order.value.afterSaleStatus));
+const afterSaleApplicable = computed(() => !!order.value && canApplyAfterSale(order.value));
+const refundPreview = computed(() => (order.value ? refundableAmount(order.value) : 0));
+const afterSaleTypePreview = computed(() =>
+  afterSaleTypeText(deriveAfterSaleType(order.value?.orderStatus ?? 0)),
+);
+
+const afterSaleOpen = ref(false);
+const afterSaleReason = ref('');
+const afterSaleReasonError = ref('');
+
+function openAfterSale() {
+  afterSaleReason.value = '';
+  afterSaleReasonError.value = '';
+  afterSaleOpen.value = true;
+}
+
+async function submitAfterSale() {
+  const target = order.value;
+  if (!target || acting.value) {
+    return;
+  }
+  const invalid = validateAfterSaleReason(afterSaleReason.value);
+  if (invalid) {
+    afterSaleReasonError.value = invalid;
+    return;
+  }
+  acting.value = true;
+  try {
+    const id = await mallApi.createAfterSale(target.id, { reason: afterSaleReason.value.trim() });
+    afterSaleOpen.value = false;
+    showToast('售后申请已提交');
+    await load();
+    void router.push({ name: 'mall-after-sale-detail', params: { id } });
+  } catch {
+    // 「当前订单状态不能申请售后。」「当前订单没有可退款金额。」「该订单已有处理中的售后申请。」已由拦截器 toast
+    await load();
+  } finally {
+    acting.value = false;
+  }
+}
+
+/** Core 的订单 DTO 只内联售后状态不含售后单 id：先按状态在售后列表里定位，定位不到就落到过滤后的列表页 */
+async function goAfterSale() {
+  const target = order.value;
+  if (!target) {
+    return;
+  }
+  const status = target.afterSaleStatus;
+  try {
+    const page = await mallApi.getAfterSales({ pageIndex: 1, pageSize: 20, status: status ?? undefined });
+    const hit = page.items.find((item) => item.orderId === target.id);
+    if (hit) {
+      void router.push({ name: 'mall-after-sale-detail', params: { id: hit.id } });
+      return;
+    }
+  } catch {
+    // 定位失败不阻塞入口，退到售后记录列表
+  }
+  void router.push({ name: 'mall-after-sales', query: status === null ? {} : { status } });
+}
+
 function goMall() {
   void router.replace({ name: 'mall' });
 }
@@ -350,8 +422,10 @@ function goMall() {
     </StateBlock>
 
     <!-- 操作条 -->
-    <div v-if="order && (cancellable || unpaid || waitFinal || completable)" class="od-bar">
+    <div v-if="order && (cancellable || unpaid || waitFinal || completable || afterSaleProcessing || afterSaleApplicable)" class="od-bar">
       <van-button v-if="cancellable" class="od-bar-btn" round @click="cancelOrder">取消订单</van-button>
+      <van-button v-if="afterSaleProcessing" class="od-bar-btn" round @click="goAfterSale">售后处理中</van-button>
+      <van-button v-else-if="afterSaleApplicable" class="od-bar-btn" round @click="openAfterSale">申请售后</van-button>
       <van-button
         v-if="unpaid || waitFinal"
         class="od-bar-btn od-bar-btn--primary"
@@ -388,6 +462,42 @@ function goMall() {
           @click="confirmPay"
         >
           确认支付
+        </van-button>
+      </div>
+    </van-popup>
+
+    <!-- 申请售后：类型与金额都是服务端口径，只读展示 -->
+    <van-popup v-model:show="afterSaleOpen" position="bottom" round safe-area-inset-bottom>
+      <div v-if="order" class="od-as">
+        <div class="od-as-head">申请售后</div>
+        <div class="od-as-row">
+          <span>订单编号</span>
+          <span class="num">{{ order.orderNo }}</span>
+        </div>
+        <div class="od-as-row">
+          <span>售后类型</span>
+          <span>{{ afterSaleTypePreview }}</span>
+        </div>
+        <p class="od-as-note">类型由订单当前状态自动判定，不需要选择。</p>
+        <div class="od-as-row">
+          <span>退款金额</span>
+          <MallPrice :value="refundPreview" />
+        </div>
+        <p class="od-as-note">按订单已付金额全额退款，金额由服务端计算，不支持自行填写。</p>
+        <van-field
+          v-model="afterSaleReason"
+          label="售后原因"
+          type="textarea"
+          rows="3"
+          autosize
+          placeholder="请说明商品问题或退款原因"
+          :maxlength="AFTER_SALE_REASON_MAX"
+          show-limit-hint
+          :error-message="afterSaleReasonError"
+        />
+        <p class="od-as-tip">提交后申请内容与退款金额都不能修改；待处理期间可在售后详情取消，管理员通过后无法再撤销。</p>
+        <van-button class="od-as-btn" block round type="primary" :loading="acting" @click="submitAfterSale">
+          提交申请
         </van-button>
       </div>
     </van-popup>
@@ -718,5 +828,49 @@ function goMall() {
 
 .od-pay-btn {
   margin-top: var(--h5-gap-lg);
+}
+
+.od-as {
+  padding: var(--h5-gap-lg) var(--h5-gap-lg) var(--h5-gap-md);
+}
+
+.od-as-head {
+  margin-bottom: var(--h5-gap-md);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.od-as-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--h5-gap-xs) 0;
+  font-size: 14px;
+}
+
+.od-as-note {
+  margin: 0 0 var(--h5-gap-xs);
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.od-as :deep(.van-field) {
+  margin-top: var(--h5-gap-sm);
+  padding-left: 0;
+  padding-right: 0;
+  border-top: 1px solid var(--h5-hairline);
+}
+
+.od-as-tip {
+  margin: var(--h5-gap-sm) 0 0;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.od-as-btn {
+  margin-top: var(--h5-gap-md);
 }
 </style>

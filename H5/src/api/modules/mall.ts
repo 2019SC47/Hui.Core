@@ -3,7 +3,11 @@ import http from '@/api/http';
 import type { PageResult } from '@/types/api';
 import type {
   AddMallCartInput,
+  CreateMallAfterSaleInput,
   CreateMallOrderInput,
+  MallAfterSaleDetailDto,
+  MallAfterSaleDto,
+  MallAfterSaleQueryInput,
   MallAddressDto,
   MallCartItemDto,
   MallCategoryDto,
@@ -112,4 +116,29 @@ export async function completeOrder(id: string): Promise<void> {
 
 export async function payWithBalance(id: string): Promise<void> {
   await http.post<void, void>(`/v1/mall/orders/${id}/pay-balance`);
+}
+
+/** status 为售后状态单值，不筛选传 undefined 即省略；结果按 createdAt 倒序 */
+export async function getAfterSales(
+  input: MallAfterSaleQueryInput,
+): Promise<PageResult<MallAfterSaleDto>> {
+  return await http.get<PageResult<MallAfterSaleDto>, PageResult<MallAfterSaleDto>>(
+    '/v1/mall/after-sales',
+    { params: input },
+  );
+}
+
+/** 不存在或非本人订单的售后单 Core 返回 404 problem+json，由拦截器给出可读文案 */
+export async function getAfterSale(id: string): Promise<MallAfterSaleDetailDto> {
+  return await http.get<MallAfterSaleDetailDto, MallAfterSaleDetailDto>(`/v1/mall/after-sales/${id}`);
+}
+
+/** 返回裸 guid（新建售后单 id）；退款金额与售后类型由服务端按订单快照推导，客户端只传原因 */
+export async function createAfterSale(orderId: string, input: CreateMallAfterSaleInput): Promise<string> {
+  return await http.post<string, string>(`/v1/mall/orders/${orderId}/after-sales`, input);
+}
+
+/** 仅待处理（status=0）可取消，条件更新未命中时 Core 抛「当前售后状态不能取消。」 */
+export async function cancelAfterSale(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/mall/after-sales/${id}/cancel`);
 }

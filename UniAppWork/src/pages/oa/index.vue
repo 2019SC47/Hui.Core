@@ -49,7 +49,6 @@
         </view>
       </view>
     </state-block>
-
     <view class="fab" hover-class="hui-press-dark" @tap="create">
       <view class="hui-icon hui-icon--plus is-inverse" />
     </view>
@@ -64,25 +63,29 @@ import { navigateTo } from '@/utils/navigate';
 import { timeAgo } from '@/utils/format';
 import { usePagedList } from '@/composables/use-paged-list';
 import {
+  listOaExpenses,
   listOaLeaves,
   listOaOvertimes,
   listOaTrips,
+  OA_EXPENSE_TYPE_TEXT,
   OA_LEAVE_TYPE_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
   OA_REQUEST_STATUS_TEXT,
   oaStatusChip,
+  type OaExpense,
   type OaLeave,
   type OaOvertime,
   type OaRequest,
   type OaTrip,
 } from '@/api/oa';
 
-type TabKey = 'leaves' | 'trips' | 'overtimes';
+type TabKey = 'leaves' | 'trips' | 'overtimes' | 'expenses';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'leaves', label: '请假' },
   { key: 'trips', label: '出差' },
   { key: 'overtimes', label: '加班' },
+  { key: 'expenses', label: '报销' },
 ];
 
 const active = ref<TabKey>('leaves');
@@ -94,13 +97,17 @@ const tripsList = usePagedList<OaTrip>((pageIndex, pageSize) => listOaTrips({}, 
 const overtimesList = usePagedList<OaOvertime>((pageIndex, pageSize) =>
   listOaOvertimes({}, pageIndex, pageSize)
 );
+const expensesList = usePagedList<OaExpense>((pageIndex, pageSize) =>
+  listOaExpenses({}, pageIndex, pageSize)
+);
 
-const LISTS = { leaves: leavesList, trips: tripsList, overtimes: overtimesList };
+const LISTS = { leaves: leavesList, trips: tripsList, overtimes: overtimesList, expenses: expensesList };
 
 const TAB_META: Record<TabKey, { empty: string; emptyHint: string }> = {
   leaves: { empty: '还没有请假申请', emptyHint: '点右下角 + 发起第一笔' },
   trips: { empty: '还没有出差申请', emptyHint: '点右下角 + 发起第一笔' },
   overtimes: { empty: '还没有加班申请', emptyHint: '点右下角 + 发起第一笔' },
+  expenses: { empty: '还没有报销申请', emptyHint: '点右下角 + 发起第一笔' },
 };
 
 const activeTab = computed(() => TAB_META[active.value]);
@@ -113,10 +120,17 @@ function titleOf(row: OaRequest): string {
   if ('destination' in row) {
     return `出差 · ${row.destination}`;
   }
-  return `加班 · ${OA_OVERTIME_SETTLEMENT_TEXT[row.settlementType] || row.settlementType}`;
+  if ('settlementType' in row) {
+    return `加班 · ${OA_OVERTIME_SETTLEMENT_TEXT[row.settlementType] || row.settlementType}`;
+  }
+  return `报销 · ¥ ${row.totalAmount}`;
 }
 
 function infoOf(row: OaRequest): string {
+  // 列表 DTO 不回报销明细（只有详情回），条目行改显示事由摘要
+  if ('items' in row) {
+    return row.reason;
+  }
   const start = row.startAt.slice(0, 16).replace('T', ' ');
   const end = row.endAt.slice(0, 16).replace('T', ' ');
   if ('durationMinutes' in row) {
@@ -139,7 +153,7 @@ onShow(() => {
 
 onLoad((options) => {
   const tab = options?.tab;
-  if (tab === 'leaves' || tab === 'trips' || tab === 'overtimes') {
+  if (tab === 'leaves' || tab === 'trips' || tab === 'overtimes' || tab === 'expenses') {
     active.value = tab;
   }
 });
@@ -157,12 +171,24 @@ onReachBottom(() => {
 });
 
 function openDetail(row: OaRequest): void {
-  const type = active.value === 'leaves' ? 'leave' : active.value === 'trips' ? 'trip' : 'overtime';
+  const type =
+    active.value === 'leaves'
+      ? 'leave'
+      : active.value === 'trips'
+        ? 'trip'
+        : active.value === 'overtimes'
+          ? 'overtime'
+          : 'expense';
   navigateTo(`/pages/oa/detail?type=${type}&id=${row.id}`);
 }
 
-const CREATE_TYPES = ['请假申请', '出差申请', '加班申请'] as const;
-const CREATE_URLS = ['/pages/oa/leave-form', '/pages/oa/trip-form', '/pages/oa/overtime-form'] as const;
+const CREATE_TYPES = ['请假申请', '出差申请', '加班申请', '报销申请'] as const;
+const CREATE_URLS = [
+  '/pages/oa/leave-form',
+  '/pages/oa/trip-form',
+  '/pages/oa/overtime-form',
+  '/pages/oa/expense-form',
+] as const;
 
 function create(): void {
   uni.showActionSheet({

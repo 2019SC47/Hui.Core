@@ -43,6 +43,10 @@ public partial class App : System.Windows.Application
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<UserApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<VideoApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<PodcastApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<ChatApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<SocialApiClient>(client => client.BaseAddress = new Uri(baseUrl))

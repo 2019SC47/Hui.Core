@@ -118,3 +118,15 @@
 - 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient、ChatRealtimeService），本次新增未引入新警告。
 
 未完成：动态的图片与评论（接口未在本批接入）；编辑已有主题；Video/Podcast、播放队列续播、收藏历史。
+
+## 2026-10-03 N3 第四批：Video 视频列表与播放
+
+- 新增 `Services/VideoApiClient.cs`，对齐用户端 `/api/v1/videos`：分类、列表（categoryId/keyword/sort 三档 latest/popular/liked）、详情、播放计数 `play`、进度上报 `progress`、点赞、收藏。
+- 新增 `Views/VideoView`：左列分类下拉 + 排序 + 关键词搜索 + 列表分页；右列 `MediaElement` 播放器 + 播放/暂停/停止 + 标题作者 + 点赞收藏 + 简介。
+- 续播按服务端口径：`VideoDetailDto.ProgressSeconds` 小于 5 秒视为没看过，不跳进度；到点后 `DispatcherTimer` 每 10 秒上报一次，`MediaOpened` 时定位到上次位置。
+- 资源释放：页面 `Unloaded` 时停计时器、上报一次最终进度、`Player.Stop()` 并置空 Source，避免切页后媒体继续占用。进度上报失败只记 Trace 不弹窗，不打断播放。
+- 播放鉴权无需特殊处理：Core 的 `videoUrl` 是可直链播放的地址，和 Electron `<video :src>` 用法一致，MediaElement 直接吃 URI 即可。
+- 四处接线：App.xaml.cs 注册 VideoApiClient（挂 AuthMessageHandler）；MainWindow.xaml 导航轨新增「视频」（E714）；MainWindow.xaml.cs 补 DI 字段、构造参数、GetOrCreatePage 分支、UpdateNavSelection 数组。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient、ChatRealtimeService）。
+
+未完成：投稿/编辑/删除稿件、评论、弹幕（接口已存在，本批未接）；Podcast、播放队列续播、收藏历史；编辑已有主题。

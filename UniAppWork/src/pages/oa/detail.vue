@@ -19,6 +19,31 @@
           </view>
         </view>
 
+        <view v-if="expense?.items.length" class="section">
+          <text class="section__title">费用明细（共 {{ expense.items.length }} 笔）</text>
+          <view v-for="entry in expense.items" :key="entry.id" class="item hui-row-line">
+            <view class="item__main">
+              <text class="item__type">
+                {{ OA_EXPENSE_TYPE_TEXT[entry.expenseType] || entry.expenseType }}
+              </text>
+              <text class="item__desc hui-ellipsis">
+                {{ formatTime(entry.expenseDate) }}{{ entry.description ? ` · ${entry.description}` : '' }}
+              </text>
+            </view>
+            <text class="item__amount">¥ {{ entry.amount }}</text>
+          </view>
+        </view>
+
+        <view v-if="expense?.attachments.length" class="section">
+          <text class="section__title">附件（{{ expense.attachments.length }}）</text>
+          <view v-for="file in expense.attachments" :key="file.fileId" class="item hui-row-line">
+            <view class="item__main">
+              <text class="item__type hui-ellipsis">{{ file.fileName }}</text>
+              <text class="item__desc">{{ formatBytes(file.fileSize) }}</text>
+            </view>
+          </view>
+        </view>
+
         <view
           v-if="item?.workflowInstanceId"
           class="progress"
@@ -67,31 +92,36 @@
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import stateBlock from '@/components/state-block/state-block.vue';
-import { formatTime } from '@/utils/format';
+import { formatTime, formatBytes } from '@/utils/format';
 import { navigateTo } from '@/utils/navigate';
 import { showToast, toastError, showConfirm } from '@/utils/ui';
 import { ApiError } from '@/api/types';
 import {
+  cancelOaExpense,
   cancelOaLeave,
   cancelOaOvertime,
   cancelOaTrip,
+  getOaExpense,
   getOaLeave,
   getOaOvertime,
   getOaTrip,
+  OA_EXPENSE_TYPE_TEXT,
   OA_LEAVE_TYPE_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
   OA_REQUEST_STATUS,
   OA_REQUEST_STATUS_TEXT,
   oaStatusChip,
+  submitOaExpense,
   submitOaLeave,
   submitOaOvertime,
   submitOaTrip,
+  type OaExpense,
   type OaLeave,
   type OaOvertime,
   type OaTrip,
 } from '@/api/oa';
 
-type DetailType = 'leave' | 'trip' | 'overtime';
+type DetailType = 'leave' | 'trip' | 'overtime' | 'expense';
 
 const type = ref<DetailType>('leave');
 const id = ref('');
@@ -102,15 +132,17 @@ const acting = ref(false);
 const leave = ref<OaLeave | null>(null);
 const trip = ref<OaTrip | null>(null);
 const overtime = ref<OaOvertime | null>(null);
+const expense = ref<OaExpense | null>(null);
 
-const item = computed<OaLeave | OaTrip | OaOvertime | null>(
-  () => leave.value ?? trip.value ?? overtime.value
+const item = computed<OaLeave | OaTrip | OaOvertime | OaExpense | null>(
+  () => leave.value ?? trip.value ?? overtime.value ?? expense.value
 );
 
 const TYPE_TITLE: Record<DetailType, string> = {
   leave: '请假申请',
   trip: '出差申请',
   overtime: '加班申请',
+  expense: '报销申请',
 };
 
 const title = computed(() => TYPE_TITLE[type.value]);
@@ -157,6 +189,12 @@ const rows = computed<Array<{ label: string; value: string }>>(() => {
       { label: '加班事由', value: overtime.value.reason || '—' },
     ];
   }
+  if (type.value === 'expense' && expense.value) {
+    return [
+      { label: '报销合计', value: `¥ ${expense.value.totalAmount}` },
+      { label: '报销事由', value: expense.value.reason || '—' },
+    ];
+  }
   return [];
 });
 
@@ -167,8 +205,10 @@ async function loadDetail(): Promise<void> {
       leave.value = await getOaLeave(id.value);
     } else if (type.value === 'trip') {
       trip.value = await getOaTrip(id.value);
-    } else {
+    } else if (type.value === 'overtime') {
       overtime.value = await getOaOvertime(id.value);
+    } else {
+      expense.value = await getOaExpense(id.value);
     }
     state.value = 'ready';
   } catch (error) {
@@ -193,7 +233,9 @@ function edit(): void {
       ? 'leave-form'
       : type.value === 'trip'
         ? 'trip-form'
-        : 'overtime-form';
+        : type.value === 'overtime'
+          ? 'overtime-form'
+          : 'expense-form';
   navigateTo(`/pages/oa/${url}?id=${id.value}`);
 }
 
@@ -220,8 +262,10 @@ async function submit(): Promise<void> {
       await submitOaLeave(id.value);
     } else if (type.value === 'trip') {
       await submitOaTrip(id.value);
-    } else if (overtime.value) {
+    } else if (type.value === 'overtime' && overtime.value) {
       await submitOaOvertime(id.value, newCommandId(), overtime.value.revision);
+    } else {
+      await submitOaExpense(id.value);
     }
     showToast('已提交送审', 'success');
     await loadDetail();
@@ -250,8 +294,10 @@ async function cancel(): Promise<void> {
       await cancelOaLeave(id.value);
     } else if (type.value === 'trip') {
       await cancelOaTrip(id.value);
-    } else {
+    } else if (type.value === 'overtime') {
       await cancelOaOvertime(id.value);
+    } else {
+      await cancelOaExpense(id.value);
     }
     showToast('已撤销', 'success');
     await loadDetail();
@@ -271,7 +317,7 @@ onShow(() => {
 
 onLoad((options) => {
   const rawType = options?.type;
-  if (rawType === 'leave' || rawType === 'trip' || rawType === 'overtime') {
+  if (rawType === 'leave' || rawType === 'trip' || rawType === 'overtime' || rawType === 'expense') {
     type.value = rawType;
   }
   id.value = String(options?.id ?? '');
@@ -328,6 +374,49 @@ onLoad((options) => {
   margin-top: $hui-spacing-sm;
   background: $hui-bg-color;
   border-radius: $hui-radius-lg;
+
+  &__title {
+    display: block;
+    padding: $hui-spacing-sm 0;
+    font-size: $hui-font-size-base;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $hui-spacing-sm;
+  padding: $hui-spacing-sm 0;
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2rpx;
+    min-width: 0;
+  }
+
+  &__type {
+    font-size: $hui-font-size-sm;
+    line-height: 40rpx;
+    color: $hui-text-color;
+  }
+
+  &__desc {
+    font-size: $hui-font-size-xs;
+    line-height: 32rpx;
+    color: $hui-text-color-secondary;
+  }
+
+  &__amount {
+    flex-shrink: 0;
+    font-size: $hui-font-size-sm;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-text-color;
+  }
 }
 
 .row {

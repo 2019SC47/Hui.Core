@@ -115,6 +115,20 @@
                                 <TextBlock Style="{StaticResource NavLabel}" Text="动态" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavVideo" Style="{StaticResource NavRailButtonStyle}" Tag="视频"
+                                Click="NavButton_Click" ToolTip="视频">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE714;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="视频" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="NavPodcast" Style="{StaticResource NavRailButtonStyle}" Tag="播客"
+                                Click="NavButton_Click" ToolTip="播客">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE7F5;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="播客" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NavProfile" Style="{StaticResource NavRailButtonStyle}" Tag="我的"
                                 Click="NavButton_Click" ToolTip="我的">
                             <StackPanel>

@@ -59,6 +59,12 @@
       }
     },
     {
+      "path": "pages/oa/expense-form",
+      "style": {
+        "navigationBarTitleText": "报销申请"
+      }
+    },
+    {
       "path": "pages/login/login",
       "style": {
         "navigationBarTitleText": "登录"

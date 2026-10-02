@@ -29,6 +29,33 @@
         <button class="who__login" hover-class="hui-press" size="mini" @tap="gotoLogin()">去登录</button>
       </view>
 
+      <view v-if="dashboard" class="dash">
+        <view class="dash__stats">
+          <view class="dash__stat" hover-class="hui-press" @tap="goPending">
+            <text class="dash__num">{{ dashboard.pendingTaskCount }}</text>
+            <text class="dash__label">我的待办</text>
+          </view>
+          <view class="dash__stat" hover-class="hui-press" @tap="goMine">
+            <text class="dash__num">{{ dashboard.initiatedCount }}</text>
+            <text class="dash__label">我发起</text>
+          </view>
+          <view class="dash__stat" hover-class="hui-press" @tap="goMine">
+            <text class="dash__num">{{ dashboard.pendingRequestCount }}</text>
+            <text class="dash__label">处理中申请</text>
+          </view>
+        </view>
+        <view
+          v-for="task in dashboard.pendingTasks.slice(0, 2)"
+          :key="task.id"
+          class="dash__task hui-row-line"
+          hover-class="hui-press"
+          @tap="openInstance(task.instanceId)"
+        >
+          <text class="dash__task-title hui-ellipsis">{{ task.title }}</text>
+          <view class="hui-icon is-xs hui-icon--chevron-right" />
+        </view>
+      </view>
+
       <view class="health hui-row-line">
         <text class="health__label">服务状态</text>
         <view class="health__state" @tap="probeHealth">
@@ -62,6 +89,7 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { checkHealth, getAuthMe, type AuthMe } from '@/api/system';
+import { getOaDashboard, type OaDashboard } from '@/api/oa';
 import { ENV_NAME } from '@/config';
 import { gotoLogin, navigateTo } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
@@ -74,6 +102,7 @@ type HealthState = 'probing' | 'ok' | 'down';
 
 const health = ref<HealthState>('probing');
 const me = ref<AuthMe | null>(null);
+const dashboard = ref<OaDashboard | null>(null);
 
 const ENV_TEXT = computed(() => (ENV_NAME === 'production' ? '生产环境' : ENV_NAME === 'test' ? '测试环境' : '开发环境'));
 const greeting = computed(() =>
@@ -122,9 +151,27 @@ async function probeHealth(): Promise<void> {
 async function loadIdentity(): Promise<void> {
   if (!authStore.isLogin) {
     me.value = null;
+    dashboard.value = null;
     return;
   }
   me.value = await getAuthMe().catch(() => null);
+  dashboard.value = await getOaDashboard().catch(() => null);
+}
+
+function goPending(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/workflow/tasks');
+  }
+}
+
+function goMine(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/oa/index');
+  }
+}
+
+function openInstance(instanceId: string): void {
+  navigateTo(`/pages/workflow/instance?id=${instanceId}`);
 }
 
 onShow(() => {
@@ -237,6 +284,53 @@ onShow(() => {
     &.is-bad {
       color: $hui-color-danger;
     }
+  }
+}
+
+/* OA 聚合卡：三个计数 + 最近待办两行 */
+.dash {
+  margin-top: $hui-spacing-sm;
+
+  &__stats {
+    display: flex;
+    justify-content: space-between;
+    padding: $hui-spacing-sm 0;
+  }
+
+  &__stat {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+  }
+
+  &__num {
+    font-size: $hui-font-size-xl;
+    font-weight: $hui-font-weight-semibold;
+    line-height: 56rpx;
+    color: $hui-text-color;
+  }
+
+  &__label {
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $hui-spacing-sm;
+    padding: $hui-spacing-xs 0;
+  }
+
+  &__task-title {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-sm;
+    line-height: 40rpx;
+    color: $hui-text-color-secondary;
   }
 }
 

@@ -236,3 +236,76 @@ public sealed class ToggleResultDto
     public bool Active { get; set; }
     public int Count { get; set; }
 }
+
+public sealed class VideoCategoryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}
+
+public class VideoDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Cover { get; set; }
+    public int DurationSeconds { get; set; }
+    public Guid AuthorId { get; set; }
+    public string? AuthorName { get; set; }
+    public Guid? CategoryId { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public int PlayCount { get; set; }
+    public int LikeCount { get; set; }
+    public int FavoriteCount { get; set; }
+    public int Status { get; set; }
+}
+
+public sealed class VideoDetailDto : VideoDto
+{
+    public string? Description { get; set; }
+    public string VideoUrl { get; set; } = string.Empty;
+    public List<string> Tags { get; set; } = [];
+    public bool Liked { get; set; }
+    public bool Favorited { get; set; }
+    public double? ProgressSeconds { get; set; }
+}
+
+public sealed class PodcastCategoryDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Sort { get; set; }
+}
+
+public class PodcastDto
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public Guid AuthorId { get; set; }
+    public string Author { get; set; } = string.Empty;
+    public string? Cover { get; set; }
+    public string? Description { get; set; }
+    public Guid? CategoryId { get; set; }
+    public int EpisodeCount { get; set; }
+    public int SubscribeCount { get; set; }
+    public bool Subscribed { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class PodcastDetailDto : PodcastDto
+{
+    public DateTime? PublishedAt { get; set; }
+}
+
+public sealed class PodcastEpisodeDto
+{
+    public Guid Id { get; set; }
+    public Guid PodcastId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int DurationSeconds { get; set; }
+    public string AudioUrl { get; set; } = string.Empty;
+    public string? PublishDate { get; set; }
+    public int PlayCount { get; set; }
+    public int Sort { get; set; }
+}

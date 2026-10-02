@@ -2093,6 +2093,37 @@ const classDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.dep
     gradeId: x.gradeId, advisorTeacherId: x.advisorTeacherId, code: x.code, name: x.name, enabled: x.enabled,
     createdAt: x.createdAt, updatedAt: x.updatedAt });
 
+// 学生（SchoolPeopleAdminController.students 段）。SchoolStudentAdminQuery：schoolId? + departmentId? + majorId? +
+// gradeId? + classId? + status? + enabled? + keyword（学号/姓名）。list 排序 StudentNo asc。
+// save 外键链最深：EnsureDepartment → 专业（须属本院系）→ 年级（须本校）→ **行政班须同时匹配院系+专业+年级四项** →
+// 毕业早于入学 → NormalizeCode(学号) → not-found → **编辑锁定六字段（学校/院系/专业/年级/班级/学籍状态都不许改，
+// 改动一律回「学校归属不能修改，学籍状态和行政班变更请使用学籍异动接口。」）** → 新建状态必须 ACTIVE → 本校学号 dup。
+// EnrollmentDate / GraduationDate 是可空 DateOnly（线格式 yyyy-MM-dd，空值存 null，与学期页的非空 DateOnly 不同）。
+// Core 更新还带 AcademicRevision 乐观并发（「学籍已变化，请刷新学生档案后重试。」）；DTO 不下发该值、桩内单请求顺序执行
+// 不可能命中，故桩不模拟。inUse 模拟 DeleteStudentAsync 的九张表引用检查。
+const schoolStudents = [
+    { id: 'sch-stu-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
+        classId: 'sch-cla-1', studentNo: 'S2024001', name: '林一', gender: 'MALE', enrollmentYear: 2024,
+        enrollmentDate: '2024-09-02', graduationDate: null, status: 'ACTIVE', enabled: true,
+        createdAt: new Date(schoolNow - 88 * 864e5).toISOString(), updatedAt: null, inUse: false },
+    { id: 'sch-stu-2', schoolId: 'sch-1', departmentId: 'sch-dept-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2',
+        classId: 'sch-cla-1', studentNo: 'S2024002', name: '陈二', gender: 'FEMALE', enrollmentYear: 2024,
+        enrollmentDate: '2024-09-02', graduationDate: '2028-06-30', status: 'ACTIVE', enabled: true,
+        createdAt: new Date(schoolNow - 87 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 20 * 864e5).toISOString(), inUse: true },
+    { id: 'sch-stu-3', schoolId: 'sch-1', departmentId: 'sch-dept-2', majorId: 'sch-maj-2', gradeId: 'sch-grd-1',
+        classId: 'sch-cla-3', studentNo: 'S2023010', name: '赵三', gender: null, enrollmentYear: 2023,
+        enrollmentDate: null, graduationDate: null, status: 'ACTIVE', enabled: true,
+        createdAt: new Date(schoolNow - 298 * 864e5).toISOString(), updatedAt: null, inUse: false },
+    { id: 'sch-stu-4', schoolId: 'sch-2', departmentId: 'sch-dept-4', majorId: 'sch-maj-4', gradeId: 'sch-grd-3',
+        classId: 'sch-cla-5', studentNo: 'L2024001', name: '周四', gender: 'FEMALE', enrollmentYear: 2024,
+        enrollmentDate: '2024-09-05', graduationDate: null, status: 'SUSPENDED', enabled: false,
+        createdAt: new Date(schoolNow - 48 * 864e5).toISOString(), updatedAt: null, inUse: false }
+];
+const studentDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, departmentId: x.departmentId, majorId: x.majorId,
+    gradeId: x.gradeId, classId: x.classId, studentNo: x.studentNo, name: x.name, gender: x.gender,
+    enrollmentYear: x.enrollmentYear, enrollmentDate: x.enrollmentDate, graduationDate: x.graduationDate,
+    status: x.status, enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -2358,7 +2389,8 @@ menus.push(
     menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school'),
     // 师生档案（Core 060 extjs 行逐字镜像）。student / account-binding 两叶等对应页面落地再补，不预建空入口。
     menu('m-school-people', null, 'school.people', '师生档案', 'school/people', null, 'iconfont icon-yonghurenwu', 40, 'school'),
-    menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school')
+    menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school'),
+    menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -6997,6 +7029,92 @@ const server = http.createServer(async (req, res) => {
         const row = schoolClasses.find((x) => x.id === path.split('/').pop());
         if (row && row.hasStudent) return failBiz(res, '行政班已有学生，不能删除，可改为停用。');
         if (row) schoolClasses.splice(schoolClasses.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 学生（SchoolPeopleAdminController.students 段）：五级外键 + 编辑锁定的顺序与文案逐字照 SchoolPeopleAdminService。
+    if (path === '/admin/school/people/students' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const status = (query.status || '').trim().toUpperCase();
+        const enabled = query.enabled === undefined || query.enabled === '' ? null : (query.enabled === 'true' || query.enabled === '1');
+        const rows = schoolStudents.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (query.majorId && x.majorId !== query.majorId) return false;
+            if (query.gradeId && x.gradeId !== query.gradeId) return false;
+            if (query.classId && x.classId !== query.classId) return false;
+            if (status && x.status !== status) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.studentNo).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.studentNo).localeCompare(String(b.studentNo), 'en'));
+        return send(res, 200, page(rows.map(studentDtoOf), query));
+    }
+    if (path === '/admin/school/people/students/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.studentNo === null || body.studentNo === undefined || body.studentNo === '') return fail(res, 400, 'The StudentNo field is required.');
+        if (String(body.studentNo).length > 40) return fail(res, 400, 'The field StudentNo must be a string with a maximum length of 40.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 100) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        if (body.gender && String(body.gender).length > 16) return fail(res, 400, 'The field Gender must be a string with a maximum length of 16.');
+        if (!erpInRange(body.enrollmentYear, 1900, 3000)) return fail(res, 400, 'The field EnrollmentYear must be between 1900 and 3000.');
+        // 可空 DateOnly：没填就是 null，填了才按 yyyy-MM-dd 校验
+        let enrollmentDate = null;
+        if (body.enrollmentDate) {
+            enrollmentDate = dateOnlyOr400(res, body.enrollmentDate, 'EnrollmentDate');
+            if (enrollmentDate === null) return;
+        }
+        let graduationDate = null;
+        if (body.graduationDate) {
+            graduationDate = dateOnlyOr400(res, body.graduationDate, 'GraduationDate');
+            if (graduationDate === null) return;
+        }
+        if (body.status === null || body.status === undefined || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        if (!schoolDepartments.find((x) => x.id === body.departmentId && x.schoolId === body.schoolId))
+            return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        if (!schoolMajors.find((x) => x.id === body.majorId && x.schoolId === body.schoolId && x.departmentId === body.departmentId))
+            return failBiz(res, '专业不存在或不属于当前院系。');
+        if (!schoolGrades.find((x) => x.id === body.gradeId && x.schoolId === body.schoolId))
+            return failBiz(res, '年级不存在或不属于当前学校。');
+        // 行政班要同时匹配院系+专业+年级，比行政班页自身的校验更严
+        if (!schoolClasses.find((x) => x.id === body.classId && x.schoolId === body.schoolId && x.departmentId === body.departmentId &&
+            x.majorId === body.majorId && x.gradeId === body.gradeId))
+            return failBiz(res, '行政班与当前院系、专业或年级不匹配。');
+        if (graduationDate && enrollmentDate && graduationDate < enrollmentDate) return failBiz(res, '毕业日期不能早于入学日期。');
+        const studentNo = String(body.studentNo).trim().toUpperCase();
+        if (!studentNo) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        const current = schoolStudents.find((x) => x.id === id);
+        if (body.id && !current) return failBiz(res, '学生不存在。');
+        const status = String(body.status).trim().toUpperCase();
+        if (!status) return failBiz(res, '编码不能为空。');
+        // 编辑只放行学号/姓名/性别/入学年份/两个日期/启用，六个归属与状态字段一律锁死
+        if (current && (current.schoolId !== body.schoolId || current.status !== status || current.classId !== body.classId ||
+            current.departmentId !== body.departmentId || current.majorId !== body.majorId || current.gradeId !== body.gradeId))
+            return failBiz(res, '学校归属不能修改，学籍状态和行政班变更请使用学籍异动接口。');
+        if (!current && status !== 'ACTIVE') return failBiz(res, '新建学生的学籍状态必须为ACTIVE。');
+        if (schoolStudents.some((x) => x.id !== id && x.schoolId === body.schoolId && x.studentNo === studentNo))
+            return failBiz(res, '当前学校下学号已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '学生姓名不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, departmentId: body.departmentId, majorId: body.majorId,
+            gradeId: body.gradeId, classId: body.classId, studentNo, name, gender: erpText(body.gender) || null,
+            enrollmentYear: Number(body.enrollmentYear), enrollmentDate, graduationDate, status, enabled: !!body.enabled };
+        if (current) Object.assign(current, fields, { updatedAt: now });
+        else schoolStudents.push({ id, ...fields, createdAt: now, updatedAt: null, inUse: false });
+        return send(res, 200, id);
+    }
+    if (/^\/admin\/school\/people\/students\/[^/]+$/.test(path) && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolStudents.find((x) => x.id === path.split('/').pop());
+        // Core 先锁行：学生不存在时直接提交并返回 200
+        if (!row) return send(res, 200, null);
+        if (row.inUse) return failBiz(res, '学生已有奖惩、资助、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。');
+        schoolStudents.splice(schoolStudents.indexOf(row), 1);
         return send(res, 200, null);
     }
 

@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批（请假 / 出差 / 加班申请全链路）已完成。OA 申请经真实 Core 联调：建草稿、列表、详情、提交送审（服务端报出本地库缺 `oa.leave` Workflow Route 的真实业务错误）均打通。待办 / 已办 / 我发起、实例详情与时间线、审批同意 / 驳回、发起人撤销已接 Core 真实接口联调通过。剩余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由、DateTime 序列化时区偏差）已发 `agents交流/20261003/` 定向请求 CoreAgent。
+UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批（请假 / 出差 / 加班）与第二批（报销 + OA dashboard 聚合）已完成。OA 四类申请经真实 Core 联调：建草稿、列表、详情、提交送审均打通；发现并上报两个 Core 侧问题（DateTime 序列化偏差 8 小时、OA dashboard 接口 SQL 500）。其余缺口（退回动作、用户侧组织上下文、实例详情 StarterId、撤销理由）已发定向请求等 CoreAgent 结论。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -26,9 +26,23 @@ UW0 工程隔离、UW1 第一批（Workflow 审批移动端）、UW2 第一批�
 ## 待办
 
 - [ ] UW1 第二批：组织上下文展示与切换（等 Core 用户侧 orgs 接口，见定向请求）、生产通知落点。
-- [ ] UW2 第二批：报销（明细 + 附件）、用印 / 证照 / 资产 / 车辆等申请类型按移动适用性接入。
+- [ ] UW2 第三批：用印 / 证照 / 资产 / 车辆 / 物资 / 访客等申请类型按移动适用性接入。
 - [ ] 端到端审批往返：等 Core 种子补 `oa.leave` 等 Workflow Route 与 T01 生产身份后复验（AT07）。
 - [ ] 与互联网 UniApp 分别的 AppID / 真机发布证据（UW6 / AT12）。
+
+## UW2 第二批：报销与工作台聚合（2026-10-03）
+
+- [x] `api/oa.ts` 增报销契约：`OaExpenseDto`（含 `items` 明细与 `attachments` 附件）、save（≥1 笔明细 + `fileIds`）/ submit / cancel；费用类型为服务端自由字符串，客户端收敛为 GENERAL / TRAVEL / MEAL / TRANSPORT / OTHER 五个选项。
+- [x] 报销表单 `pages/oa/expense-form`：动态费用明细行（发生日期 + 类型 + 金额 + 说明，可增删、逐行校验），票据附件走 `chooseImage` + `uploadPrivateFile`（FileId 进 save），编辑态回填明细与附件。
+- [x] 申请中心加「报销」签：标题显示合计金额；列表 DTO 不回 `items`，条目行改显示事由摘要（不显示误导性的「共 0 笔」）。
+- [x] 申请详情报销分支：合计 / 事由 + 费用明细逐笔列表 + 附件列表（文件名 + 大小）。
+- [x] 工作台接 `GET /api/v1/oa/dashboard` 聚合卡：我的待办 / 我发起 / 处理中申请三个计数 + 最近两条待办（直达流程实例页）；接口失败时整卡优雅隐藏。
+
+### 验证
+
+- `npm run type-check` 页面代码 0 错误；`build:h5` / `build:mp-weixin` 均 DONE。
+- 真实 Core 联调：建报销草稿（2 笔明细）成功 → 报销签正确显示「报销 · ¥ 193.5」→ 详情页两笔明细与金额渲染正确 → 工作台聚合卡请求真实发出。
+- 发现 Core 侧两个问题并上报（见 `20261003-014000` 与 `20261003-014600`）：DateTime 序列化偏差 8 小时（影响全端）；`GET /api/v1/oa/dashboard` 返回 500（PG 42601 语法错误，SqlSugar CountAsync 生成的 SQL，`OaDashboardService.cs:49-53` 附近），客户端已按失败降级隐藏聚合卡。
 
 ## UW2 第一批：OA 申请移动端（2026-10-03）
 

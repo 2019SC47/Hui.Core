@@ -51,6 +51,7 @@ export const API_PATHS = {
     timeline: (id: string) => `/api/v1/workflow/instances/${id}/timeline`,
   },
   oa: {
+    dashboard: '/api/v1/oa/dashboard',
     leaves: '/api/v1/oa/leaves',
     saveLeave: '/api/v1/oa/leaves/save',
     submitLeave: (id: string) => `/api/v1/oa/leaves/${id}/submit`,
@@ -66,5 +67,10 @@ export const API_PATHS = {
     submitOvertime: (id: string) => `/api/v1/oa/overtimes/${id}/submit`,
     cancelOvertime: (id: string) => `/api/v1/oa/overtimes/${id}/cancel`,
     overtime: (id: string) => `/api/v1/oa/overtimes/${id}`,
+    expenses: '/api/v1/oa/expenses',
+    saveExpense: '/api/v1/oa/expenses/save',
+    submitExpense: (id: string) => `/api/v1/oa/expenses/${id}/submit`,
+    cancelExpense: (id: string) => `/api/v1/oa/expenses/${id}/cancel`,
+    expense: (id: string) => `/api/v1/oa/expenses/${id}`,
   },
 } as const;

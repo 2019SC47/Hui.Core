@@ -26,6 +26,10 @@ export interface ChatMessage {
   id: string;
   sessionId: string;
   senderId: string;
+  /** 会话内单调递增的消息序号，时间线排序与已读游标都以它为准。 */
+  sequence: number;
+  /** 变更序号：新发消息递增，撤回会改写被撤回那条的值，因此补拉游标只能取它的最大值。 */
+  changeSequence: number;
   senderName?: string;
   senderAvatar?: string;
   messageType: string;
@@ -34,7 +38,23 @@ export interface ChatMessage {
   /** 服务端仅语音消息返回正整数秒；非语音类型服务端会强制置空。 */
   durationSeconds?: number;
   replyMessageId?: string;
+  /**
+   * 引用摘要由服务端 FillMessageUsersAsync 内联，只在被引用消息存在且同会话时下发。
+   * replyContent 仅 text 类型有值，其它类型只给 replyMessageType；已撤回时 replyIsRecalled 为 true。
+   */
+  replySenderName?: string | null;
+  replyMessageType?: string | null;
+  replyContent?: string | null;
+  replyIsRecalled?: boolean;
   createdAt: string;
+}
+
+/** GET sessions/{id}/messages/sync 的返回；游标语义见 syncMessages 注释。 */
+export interface ChatMessageSyncResult {
+  items: ChatMessage[];
+  nextSequence: number;
+  nextChangeSequence: number;
+  hasMore: boolean;
 }
 
 export interface ChatSession {
@@ -125,6 +145,22 @@ export function listMessages(
     API_PATHS.chat.messages(sessionId),
     buildMessageQuery({ pageIndex, pageSize, ...filters })
   );
+}
+
+/**
+ * 断线补拉：按 changeSequence 升序返回该会话游标之后的变更（新消息 + 被改写的旧消息）。
+ * 服务端口径：afterChangeSequence 优先于 afterSequence，两者都不传等于 0；limit 限 1-100，
+ * 返回为空时游标原值返回，因此游标只增不减。撤回不产生新行，只能靠这条通道感知。
+ */
+export function syncMessages(
+  sessionId: string,
+  afterChangeSequence: number,
+  limit = 100
+): Promise<ChatMessageSyncResult> {
+  return get<ChatMessageSyncResult>(API_PATHS.chat.messageSync(sessionId), {
+    afterChangeSequence,
+    limit,
+  });
 }
 
 /**

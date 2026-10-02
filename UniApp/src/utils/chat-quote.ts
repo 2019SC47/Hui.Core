@@ -2,10 +2,45 @@ import type { ChatMessage } from '@/api/chat';
 import { CHAT_MESSAGE_TYPE, messagePreviewText } from '@/utils/chat-message';
 
 /**
- * 引用目标读不回来时的固定占位：服务端 DTO 只回 replyMessageId、不带被引用内容，
- * 客户端只在当前已加载消息里按 id 找原文，找不到就显示这句，绝不伪造跨页/跨会话原文。
+ * 引用目标既没有内联摘要、当前已加载消息里也找不到时的固定占位。
+ * 优先用服务端随消息下发的引用摘要（见 inlineQuoteLineOf），本地只在它缺失时按 id 找一次原文，
+ * 绝不伪造跨页 / 跨会话原文。
  */
 export const QUOTE_MISS_TEXT = '引用了一条消息';
+
+/** 服务端只为 text 下发 replyContent，其它类型只能给类型标签；文案与会话列表摘要同一口径。 */
+const REPLY_TYPE_LABEL: Record<string, string> = {
+  [CHAT_MESSAGE_TYPE.recalled]: '[消息已撤回]',
+  [CHAT_MESSAGE_TYPE.image]: '[图片]',
+  [CHAT_MESSAGE_TYPE.file]: '[文件]',
+  [CHAT_MESSAGE_TYPE.voice]: '[语音]',
+  [CHAT_MESSAGE_TYPE.system]: '[系统消息]',
+};
+
+/**
+ * 内联引用摘要：有值时直接可展示，不再要求被引用那条正好落在已加载分页里。
+ * 缺 replyMessageType 表示服务端没给摘要（目标不可读或历史数据），返回空串交给本地查找兜底。
+ */
+export function inlineQuoteLineOf(message: ChatMessage): string {
+  const type = message.replyMessageType;
+  if (!type) {
+    return '';
+  }
+
+  const summary = message.replyIsRecalled
+    ? REPLY_TYPE_LABEL[CHAT_MESSAGE_TYPE.recalled]
+    : type === CHAT_MESSAGE_TYPE.text
+      ? (message.replyContent ?? '').trim()
+      : REPLY_TYPE_LABEL[type] ?? '';
+
+  if (!summary) {
+    return '';
+  }
+
+  const sender = (message.replySenderName ?? '').trim();
+
+  return sender ? `${sender}：${summary}` : summary;
+}
 
 /** 引用条里的发送人兜底，与气泡内发送人显示口径一致；未命中时不显示任何猜测的发送人。 */
 const QUOTE_SENDER_FALLBACK = '用户';

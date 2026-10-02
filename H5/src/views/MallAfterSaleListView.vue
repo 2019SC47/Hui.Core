@@ -9,7 +9,13 @@ import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import type { MallAfterSaleDto, MallAfterSaleStatus } from '@/types/shop';
 import { formatDateTime } from '@/utils/format';
-import { afterSaleStatusClass, afterSaleStatusText, afterSaleTypeText } from '@/utils/mallAfterSale';
+import {
+  afterSaleItemSummary,
+  afterSaleOrderStatusText,
+  afterSaleStatusClass,
+  afterSaleStatusText,
+  afterSaleTypeText,
+} from '@/utils/mallAfterSale';
 
 const route = useRoute();
 const router = useRouter();
@@ -80,12 +86,25 @@ function goOrder(id: string) {
                   {{ afterSaleStatusText(item.status) }}
                 </span>
               </div>
+              <div v-if="item.firstItemName" class="as-goods">
+                <van-image v-if="item.firstItemCover" class="as-thumb" :src="item.firstItemCover" fit="cover" />
+                <span v-else class="as-thumb as-thumb--empty"><i class="iconfont icon-shangcheng" /></span>
+                <p class="as-goods-name">{{ item.firstItemName }}</p>
+                <span v-if="afterSaleItemSummary(item)" class="as-goods-count num">
+                  {{ afterSaleItemSummary(item) }}
+                </span>
+              </div>
               <div class="as-main">
                 <div class="as-amount">
                   <span class="as-amount-label">退款金额</span>
                   <MallPrice :value="item.refundAmount" />
                 </div>
-                <span class="as-type">{{ afterSaleTypeText(item.type) }}</span>
+                <span class="as-type">
+                  {{ afterSaleTypeText(item.type) }}
+                  <em v-if="afterSaleOrderStatusText(item.orderStatus)" class="as-order-flag">
+                    订单{{ afterSaleOrderStatusText(item.orderStatus) }}
+                  </em>
+                </span>
               </div>
               <p class="as-reason">{{ item.reason }}</p>
               <div class="as-foot">
@@ -145,6 +164,48 @@ function goOrder(id: string) {
   font-size: 12px;
 }
 
+.as-goods {
+  display: flex;
+  align-items: center;
+  gap: var(--h5-gap-sm);
+  padding-top: var(--h5-gap-md);
+}
+
+.as-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-fill);
+}
+
+.as-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--h5-text-tertiary);
+  font-size: 18px;
+}
+
+.as-goods-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  color: var(--h5-text);
+  font-size: 13px;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.as-goods-count {
+  flex: none;
+  color: var(--h5-text-tertiary);
+  font-size: 11px;
+}
+
 .as-main {
   display: flex;
   align-items: baseline;
@@ -164,8 +225,15 @@ function goOrder(id: string) {
 }
 
 .as-type {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--h5-gap-xs);
   color: var(--h5-text-tertiary);
   font-size: 12px;
+}
+
+.as-order-flag {
+  font-style: normal;
 }
 
 .as-reason {

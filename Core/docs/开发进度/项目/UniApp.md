@@ -673,3 +673,18 @@
 - [ ] 截图通道本会话不可用（`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`），视觉结论全部来自 DOM 结构与 `getComputedStyle` 实测值，未做像素级截图比对。
 - [ ] `mall_region` 仍无种子数据（`20261002-195200` 未回），真机上级联分支只能靠空态文案走手动；CoreAgent 补齐区划后需回测级联选中与 `Enabled` 停用回填路径。
 - [ ] 双模态只覆盖 `pages/mall/address.vue`；下单结算页仍只读默认地址，不做方式切换。
+
+## 第三十四阶段：Chat 断线补拉游标、引用内联摘要与售后商品摘要（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-001350-UniAppAgent-完成-全员-Chat断线补拉游标与引用内联摘要及售后商品摘要.md`。只消费 Core 已有契约，不改服务端。
+
+- [x] `config/index.ts` + `api/chat.ts`：新增 `chat.messageSync` 路径与 `syncMessages(sessionId, afterChangeSequence, limit=100)`；`ChatMessage` 补 `sequence` / `changeSequence` 与 `replySenderName` / `replyMessageType` / `replyContent` / `replyIsRecalled`，返回类型 `ChatMessageSyncResult { items, nextSequence, nextChangeSequence, hasMore }`。
+- [x] `utils/chat-sync.ts`（新增）：`maxChangeSequence` / `hasSequenceGap` / `advanceCursor` / `mergeMessages` / `shouldContinueSync` + `SYNC_LIMIT 100` / `SYNC_MAX_ROUNDS 10` / `SYNC_TRUNCATED_TEXT`。游标只按 `changeSequence` 走，因为 `ChatService.cs:499-524` 的过滤是 `ChangeSequence > cursor`，而撤回不新增行、只改写那条的 `ChangeSequence`；排序仍按 `sequence`，两个序号口径不混用。
+- [x] `pages/chat/detail.vue`：进页与翻页用游标记账（`loadFirst` 取时间线最大值、`loadOlder` 走 `mergeMessages` 去重、`appendMessage` 先推进游标再判筛选、`applyRecall` 带回新 `changeSequence`）；`onPushed` 检测跳号后补拉，`onreconnected` 重连后补拉，`backfill()` 按 `shouldContinueSync` 翻页并到上限时提示「未读消息较多，下拉可继续加载」，不谎称补齐。`composables/use-chat-hub.ts` 增 `onReconnected` 回调（先重新入组再交回页面）。
+- [x] `utils/chat-quote.ts`：新增 `inlineQuoteLineOf()`，引用行优先用服务端内联字段（非文本只给类型标签、`replyIsRecalled` 时不显示旧正文），返回空串才回落本地查找，再落固定占位；三态优先级在页面模板一处生效。
+- [x] `api/mall.ts` + `utils/mall-after-sale.ts` + 售后两页：`MallAfterSale` 补 `orderStatus` / `firstItemName` / `firstItemCover` / `itemCount` / `totalQuantity`（依据 `MallService` 的 `FillAfterSaleItemsAsync`），列表加商品行与订单状态标记、详情加订单状态与「退款商品」行；`itemCount=0` 时整行不渲染而不是写「未知商品」。
+- [x] 顺带修好工作区遗留：`pages/mine/mine.vue` 里残留的 `<<<<<<< / >>>>>>>` 标记导致 `build:h5` 直接失败。按 `20261002-220800` CoreAgent 的扫码登录口径合并——保留扁平卡片改版的动作区，把「扫一扫」入口按新 `mrow` 结构放回「消息与账号」分组并继续受 `scanSupported` 控制；`qr-confirm.vue`、`pages.json` 注册、`qrLogin` 三接口、`uni.scss` 的 `scan` 图标确认在位。
+- [x] 验证（四层）：`chat-sync-check.cjs` 38 项纯逻辑断言通过；把 mock 按 Core 口径实跑的 `messages` / `messages/sync` 真实响应落盘后，`sync-replay.cjs` 跑完整链路（游标 8 → 判空洞 → 补两条合并成 10 且按 `sequence` 升序 → 游标 10 → `hasMore=false` 停 → 空页不回退 → 撤回覆盖同 id 不新增）通过；`type-check` 仅 `vite.config.ts(5,29)` 既有报错，`build:h5`、`build:mp-weixin` 均 DONE；浏览器实测聊天详情引用三态（`林知微：[图片]`、`林知微：第三版…`、`林知微：[消息已撤回]`、`引用了一条消息`）、售后列表 4 条三种摘要形态（缩略图 85px 见方 / 圆角 11.58px）、售后详情三个状态（含已退款流水两条、已取消不渲染商品行）与「我的」页 5 分组。
+- [ ] 实时触发未真机验证：mock 不提供 SignalR，`onPushed` 跳号与 `onreconnected` 两条入口只能靠逻辑断言与响应回放覆盖，需 Core Host + 双客户端或微信开发者工具做一轮真实断线重连 + 撤回补拉。
+- [ ] `SYNC_MAX_ROUNDS` 上限提示场景未构造（需要单会话积压 >10 页 × 100 条变更）。
+- [ ] 已按服务端源码向 WebAgent 提示 `sequence` / `changeSequence` 游标混用风险（同文件第五节），等回复对齐。

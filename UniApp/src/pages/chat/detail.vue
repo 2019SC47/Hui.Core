@@ -56,7 +56,7 @@
             >
               <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
               <view v-if="message.replyMessageId" class="message__quote">
-                <text class="message__quote-text">{{ quoteLineOf(findLoadedMessage(message.replyMessageId)) }}</text>
+                <text class="message__quote-text">{{ inlineQuoteLineOf(message) || quoteLineOf(findLoadedMessage(message.replyMessageId)) }}</text>
               </view>
               <image
                 v-if="isRenderedImage(message)"
@@ -191,6 +191,7 @@ import {
   sendMedia,
   sendText,
   sendVoice,
+  syncMessages,
   type ChatMessage,
   type ChatMessageListFilters,
 } from '@/api/chat';
@@ -202,6 +203,7 @@ import { canRecall, messagePreviewText, toDurationSeconds } from '@/utils/chat-m
 import {
   EMPTY_CHAT_HISTORY_FILTER,
   filterHintText,
+  inlineQuoteLineOf,
   isFilterActive,
   isQuotable,
   messageTypeFilterOptions,
@@ -210,6 +212,16 @@ import {
   toUtcRange,
   type ChatHistoryFilter,
 } from '@/utils/chat-quote';
+import {
+  advanceCursor,
+  hasSequenceGap,
+  maxChangeSequence,
+  mergeMessages,
+  shouldContinueSync,
+  SYNC_LIMIT,
+  SYNC_MAX_ROUNDS,
+  SYNC_TRUNCATED_TEXT,
+} from '@/utils/chat-sync';
 import { navigateTo } from '@/utils/navigate';
 import { formatDuration, formatTime } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
@@ -256,6 +268,10 @@ const imageUrls = ref<Record<string, string>>({});
 const voiceUrls = ref<Record<string, string>>({});
 const playingId = ref('');
 
+/** 补拉游标：本页已见过的最大 changeSequence，撤回改写旧消息也会推进它。 */
+const cursor = ref(0);
+const syncing = ref(false);
+
 const recording = ref(false);
 const elapsedSeconds = ref(0);
 let recordStart = 0;
@@ -265,7 +281,7 @@ function isRenderedImage(message: ChatMessage): boolean {
   return message.messageType === 'image' && Boolean(imageUrls.value[message.id]);
 }
 
-/** 被引用消息只在当前已加载集合里回查；DTO 不回被引用内容，查不到就按占位显示，不伪造。 */
+/** 被引用消息在当前已加载集合里回查原文；服务端已下发内联摘要时优先用摘要，这里只是兜底。 */
 function findLoadedMessage(id?: string): ChatMessage | null {
   if (!id) {
     return null;
@@ -344,6 +360,7 @@ async function loadFirst(): Promise<void> {
     pageIndex.value = 1;
     finished.value = messages.value.length >= result.totalCount;
     state.value = messages.value.length ? 'ready' : 'empty';
+    cursor.value = maxChangeSequence(messages.value);
     const latest = messages.value[messages.value.length - 1];
     // 已读回执只在无筛选时推进：筛选页里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
     if (latest && latest.senderId !== userId.value && !isFilterActive(filter.value)) {
@@ -363,7 +380,8 @@ async function loadOlder(): Promise<void> {
   try {
     const result = await listMessages(sessionId.value, pageIndex.value + 1, MESSAGE_PAGE_SIZE, currentFilters());
     const older = [...result.items].reverse();
-    messages.value.unshift(...older);
+    // 补拉可能已经把这几条带进时间线，按 id 去重后再按 sequence 排序，避免同一条消息显示两遍
+    messages.value = mergeMessages(messages.value, older);
     pageIndex.value = result.pageIndex;
     totalCount.value = result.totalCount;
     finished.value = messages.value.length >= result.totalCount;
@@ -383,6 +401,8 @@ function appendMessage(message: ChatMessage): boolean {
   if (messages.value.some((item) => item.id === message.id)) {
     return false;
   }
+  // 游标记的是「本页已见过的变更」，与被筛选条件挡住无关；不先推进就会在补拉时把同一条重复拉回来
+  cursor.value = Math.max(cursor.value, message.changeSequence || 0);
   if (!messageMatchesFilter(message, filter.value)) {
     return false;
   }
@@ -405,6 +425,83 @@ function acceptSent(message: ChatMessage): void {
   const appended = appendMessage(message);
   if (!appended && isFilterActive(filter.value) && !messages.value.some((item) => item.id === message.id)) {
     showToast('已发送，当前筛选条件下不显示');
+  }
+}
+
+/** 把补拉结果并进时间线：撤回条目清掉本地图片/语音缓存，新增条目计入总数并推进已读。 */
+function applySynced(rows: ChatMessage[]): void {
+  if (!rows.length) {
+    return;
+  }
+
+  const known = new Set(messages.value.map((item) => item.id));
+  for (const row of rows) {
+    if (row.messageType === 'recalled' && known.has(row.id)) {
+      if (playingId.value === row.id) {
+        voice?.stop();
+        playingId.value = '';
+      }
+      delete imageUrls.value[row.id];
+      delete voiceUrls.value[row.id];
+    }
+  }
+
+  const before = messages.value.length;
+  messages.value = mergeMessages(messages.value, rows);
+  const added = messages.value.length - before;
+  if (added > 0) {
+    totalCount.value += added;
+    finished.value = messages.value.length >= totalCount.value;
+  }
+  cursor.value = Math.max(cursor.value, maxChangeSequence(rows));
+  if (state.value === 'empty' && messages.value.length) {
+    state.value = 'ready';
+  }
+  void hydrateImages(rows);
+
+  const newest = messages.value[messages.value.length - 1];
+  // 已读只在无筛选时推进，且服务端只认前进；重复 markRead 没有意义，所以只处理本次真正见到的新消息
+  if (newest && !known.has(newest.id) && newest.senderId !== userId.value && !isFilterActive(filter.value)) {
+    void markRead(sessionId.value, newest.id).catch(() => undefined);
+  }
+  if (atBottom.value) void scrollBottom();
+}
+
+/**
+ * 断线 / 跳号补拉：按 changeSequence 游标取回漏掉的变更，覆盖实时通道拿不到的两类情况——
+ * 断开期间的新消息，以及旧消息被撤回（撤回不产生新行，只改写那一条的 changeSequence）。
+ * 只认服务端游标，不自己猜缺了哪几条；翻页到服务端说没有更多或本轮游标没前进为止。
+ */
+async function backfill(): Promise<void> {
+  if (syncing.value) {
+    return;
+  }
+  syncing.value = true;
+  try {
+    let from = cursor.value;
+    let rounds = 0;
+    let truncated = false;
+    while (rounds < SYNC_MAX_ROUNDS) {
+      rounds += 1;
+      const result = await syncMessages(sessionId.value, from, SYNC_LIMIT);
+      applySynced(result.items.filter((item) => messageMatchesFilter(item, filter.value)));
+      const next = advanceCursor(from, result);
+      const keepGoing = shouldContinueSync(from, next, result);
+      from = next;
+      if (!keepGoing) {
+        break;
+      }
+      truncated = result.hasMore;
+    }
+    cursor.value = Math.max(cursor.value, from);
+    if (truncated) {
+      showToast(SYNC_TRUNCATED_TEXT);
+    }
+  } catch (error) {
+    // 补拉失败不打断当前浏览：消息仍在服务端，下拉刷新或重新进页会按分页链路取回
+    toastError(error, '新消息同步失败');
+  } finally {
+    syncing.value = false;
   }
 }
 
@@ -671,6 +768,8 @@ function applyRecall(recalled: ChatMessage): void {
   delete imageUrls.value[recalled.id];
   delete voiceUrls.value[recalled.id];
   messages.value.splice(index, 1, recalled);
+  // 撤回改写了这条的 changeSequence，不推进游标会让后续补拉以为还有没看到的变更
+  cursor.value = Math.max(cursor.value, recalled.changeSequence || 0);
 }
 
 function stopRecordTimer(): void {
@@ -826,7 +925,11 @@ function stopH5Record(): Promise<{ path: string; ms: number }> {
  */
 function onPushed(message: ChatMessage): void {
   if (message.sessionId !== sessionId.value) return;
+  // 先判跳号再入列：appendMessage 会把游标推到这条之后，空洞就看不过了
+  const gap = hasSequenceGap(cursor.value, message);
   appendMessage(message);
+  // 跳号说明中间还有变更没到手（断线期间的消息、以及不产生新行的撤回），按游标补拉
+  if (gap) void backfill();
 }
 
 /**
@@ -838,7 +941,16 @@ function onRecalledPushed(message: ChatMessage): void {
   applyRecall(message);
 }
 
-const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: onRecalledPushed });
+/** 重连后是一条新连接，断开期间的消息与撤回都只能在入组后按游标补一次。 */
+function onHubReconnected(): void {
+  if (sessionId.value) void backfill();
+}
+
+const hub = useChatHub({
+  onMessage: onPushed,
+  onMessageRecalled: onRecalledPushed,
+  onReconnected: onHubReconnected,
+});
 
 onLoad((options) => {
   if (!requireLogin()) return;

@@ -444,11 +444,21 @@ export interface MallAfterSale {
   afterSaleNo: string;
   orderId: string;
   orderNo: string;
+  /** 售后单所属订单的当前状态，由服务端 MallAfterSaleDto.OrderStatus 内联。 */
+  orderStatus: number;
   userId: string;
   type: number;
   status: number;
   reason: string;
   refundAmount: number;
+  /**
+   * 商品摘要由服务端 FillAfterSaleItemsAsync 从订单项内联：订单项缺失时名称与封面为 null，
+   * 数量与条数为 0。列表接口不再下发订单项明细，前端不要按订单号反查补齐。
+   */
+  firstItemName: string | null;
+  firstItemCover: string | null;
+  itemCount: number;
+  totalQuantity: number;
   adminRemark: string | null;
   createdAt: string;
   handledAt: string | null;

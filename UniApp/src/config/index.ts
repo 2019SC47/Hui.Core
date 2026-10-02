@@ -234,6 +234,7 @@ export const API_PATHS = {
     groups: '/api/v1/chat/groups',
     roomJoin: (sessionId: string) => `/api/v1/chat/rooms/${sessionId}/join`,
     messages: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/messages`,
+    messageSync: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/messages/sync`,
     members: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/members`,
     membersBatch: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/members/batch`,
     member: (sessionId: string, userId: string) => `/api/v1/chat/sessions/${sessionId}/members/${userId}`,

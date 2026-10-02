@@ -30,7 +30,29 @@
             <text class="row__label">关联订单</text>
             <view class="row__value row__value--link" hover-class="hui-press" @tap="openOrder(detail.orderId)">
               <text class="row__order-no hui-ellipsis">{{ detail.orderNo }}</text>
+              <text v-if="afterSaleOrderStatusText(detail.orderStatus)" class="row__order-status">
+                {{ afterSaleOrderStatusText(detail.orderStatus) }}
+              </text>
               <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
+            </view>
+          </view>
+          <!-- 商品摘要由服务端从订单项内联；订单项缺失时整行不渲染，不写「未知商品」 -->
+          <view v-if="detail.firstItemName" class="row">
+            <text class="row__label">退款商品</text>
+            <view class="row__value row__value--item">
+              <image
+                v-if="detail.firstItemCover"
+                class="row__thumb"
+                :src="toFileUrl(detail.firstItemCover)"
+                mode="aspectFill"
+              />
+              <view v-else class="row__thumb row__thumb--empty">
+                <view class="hui-icon is-sm hui-icon--image" />
+              </view>
+              <text class="row__item-name hui-ellipsis">{{ detail.firstItemName }}</text>
+              <text v-if="afterSaleItemSummary(detail)" class="row__item-count">
+                {{ afterSaleItemSummary(detail) }}
+              </text>
             </view>
           </view>
           <view class="row row--multiline">
@@ -84,9 +106,11 @@
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { AFTER_SALE_STATUS, cancelAfterSale, getAfterSale, type MallAfterSaleDetail } from '@/api/mall';
-import { formatTime } from '@/utils/format';
+import { formatTime, toFileUrl } from '@/utils/format';
 import { formatMoney } from '@/utils/mall';
 import {
+  afterSaleItemSummary,
+  afterSaleOrderStatusText,
   afterSaleStatusHint,
   afterSaleStatusText,
   afterSaleTimeline,
@@ -246,6 +270,50 @@ onLoad((query) => {
       justify-content: flex-end;
       min-height: $hui-tap-height;
     }
+
+    &--item {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+  }
+
+  &__order-status {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__thumb {
+    flex-shrink: 0;
+    width: 88rpx;
+    height: 88rpx;
+    margin-right: $hui-spacing-sm;
+    border-radius: $hui-radius-sm;
+    background: $hui-fill;
+
+    &--empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  &__item-name {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-sm;
+    text-align: right;
+    color: $hui-text-color;
+  }
+
+  &__item-count {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__order-no {

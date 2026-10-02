@@ -1,4 +1,6 @@
-import type { MallAfterSaleStatus, MallAfterSaleType } from '@/types/shop';
+import { ORDER_STATUS_TEXT } from '@/utils/mall';
+
+import type { MallAfterSaleDto, MallAfterSaleStatus, MallAfterSaleType } from '@/types/shop';
 
 /** 售后状态文案与类型推导全部对齐 Core /api/v1/mall 用户端契约，不在页面里散落判断 */
 
@@ -141,4 +143,26 @@ export function refundProviderText(provider: string): string {
     return '模拟支付';
   }
   return provider;
+}
+
+/**
+ * 售后单携带的订单当前状态文案。这里不复用 orderStatusText：那条兜底是「未知状态」，
+ * 而摘要位上的未知值应当整段不显示，而不是替服务端编一个状态名。
+ */
+export function afterSaleOrderStatusText(orderStatus: number): string {
+  return ORDER_STATUS_TEXT[orderStatus] ?? '';
+}
+
+/**
+ * 商品摘要：服务端只内联首件名称 / 封面 + 条目数 + 合计件数，列表不下发订单项明细。
+ * itemCount 为 0 表示订单项缺失（此时名称与封面同为 null），整行不渲染而不是写「未知商品」。
+ */
+export function afterSaleItemSummary(sale: Pick<MallAfterSaleDto, 'itemCount' | 'totalQuantity'>): string {
+  if (!sale.itemCount) {
+    return '';
+  }
+
+  const quantity = `共 ${sale.totalQuantity} 件`;
+
+  return sale.itemCount > 1 ? `${sale.itemCount} 种商品 · ${quantity}` : quantity;
 }

@@ -2,6 +2,8 @@ import {
   AFTER_SALE_STATUS,
   AFTER_SALE_TYPE,
   ORDER_STATUS,
+  ORDER_STATUS_TEXT,
+  type MallAfterSale,
   type MallAfterSaleDetail,
   type MallOrder,
 } from '@/api/mall';
@@ -148,4 +150,23 @@ export function validateAfterSaleReason(reason: string): string {
   }
 
   return '';
+}
+
+/** 售后单携带的订单当前状态文案；服务端下发的是 short，未知值不编造文案。 */
+export function afterSaleOrderStatusText(orderStatus: number): string {
+  return ORDER_STATUS_TEXT[orderStatus] ?? '';
+}
+
+/**
+ * 商品摘要行：服务端只内联首件名称 / 封面 + 条目数 + 合计件数，列表接口不下发订单项明细。
+ * itemCount 为 0 表示订单项缺失（此时名称与封面也是 null），整行不渲染而不是写「未知商品」。
+ */
+export function afterSaleItemSummary(sale: Pick<MallAfterSale, 'itemCount' | 'totalQuantity'>): string {
+  if (!sale.itemCount) {
+    return '';
+  }
+
+  const quantity = `共 ${sale.totalQuantity} 件`;
+
+  return sale.itemCount > 1 ? `${sale.itemCount} 种商品 · ${quantity}` : quantity;
 }

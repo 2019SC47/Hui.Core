@@ -258,6 +258,11 @@
             <view class="mrow__main"><text class="mrow__title">个人资料</text><text class="mrow__desc">昵称、头像与简介</text></view>
             <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
           </view>
+          <view v-if="scanSupported" class="mrow" hover-class="hui-press" @tap="goQrScan">
+            <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-scan" /></view>
+            <view class="mrow__main"><text class="mrow__title">扫一扫</text><text class="mrow__desc">扫描桌面端登录二维码</text></view>
+            <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
+          </view>
           <view class="mrow" hover-class="hui-press" @tap="goSecurity">
             <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-lock" /></view>
             <view class="mrow__main"><text class="mrow__title">账号安全</text><text class="mrow__desc">修改密码与撤销登录</text></view>
@@ -302,46 +307,10 @@
         </view>
       </view>
 
-<<<<<<< Updated upstream
       <template v-if="authStore.isLogin">
         <button class="action action--ghost" :loading="refreshing" @tap="onRefresh">刷新 Token</button>
         <button class="action action--danger" @tap="onLogout">退出登录</button>
       </template>
-=======
-    <view class="nav">
-      <text class="nav__caption">消息与账号</text>
-      <view class="nav__row" hover-class="hui-press" @tap="goNotifications">
-        <view class="hui-icon nav__icon hui-icon--bell" />
-        <text class="nav__text">通知中心</text>
-        <text v-if="unreadText" class="nav__badge">{{ unreadText }}</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
-      <view class="nav__row" hover-class="hui-press" @tap="goRooms">
-        <view class="hui-icon nav__icon hui-icon--mail" />
-        <text class="nav__text">聊天室广场</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
-      <view class="nav__row" hover-class="hui-press" @tap="goProfileEdit">
-        <view class="hui-icon nav__icon hui-icon--user" />
-        <text class="nav__text">个人资料</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
-      <view v-if="scanSupported" class="nav__row" hover-class="hui-press" @tap="goQrScan">
-        <view class="hui-icon nav__icon hui-icon--scan" />
-        <text class="nav__text">扫一扫</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
-      <view class="nav__row" hover-class="hui-press" @tap="goSecurity">
-        <view class="hui-icon nav__icon hui-icon--lock" />
-        <text class="nav__text">账号安全</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
-      <view class="nav__row" hover-class="hui-press" @tap="goDiagnose">
-        <view class="hui-icon nav__icon hui-icon--refresh" />
-        <text class="nav__text">开发环境诊断</text>
-        <view class="hui-icon is-sm nav__arrow hui-icon--chevron-right" />
-      </view>
->>>>>>> Stashed changes
     </view>
   </view>
 </template>

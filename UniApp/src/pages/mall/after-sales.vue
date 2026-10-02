@@ -39,10 +39,29 @@
             </text>
           </view>
 
+          <view v-if="item.firstItemName" class="as__item">
+            <image
+              v-if="item.firstItemCover"
+              class="as__thumb"
+              :src="toFileUrl(item.firstItemCover)"
+              mode="aspectFill"
+            />
+            <view v-else class="as__thumb as__thumb--empty">
+              <view class="hui-icon is-sm hui-icon--image" />
+            </view>
+            <text class="as__item-name hui-ellipsis">{{ item.firstItemName }}</text>
+            <text v-if="afterSaleItemSummary(item)" class="as__item-count">
+              {{ afterSaleItemSummary(item) }}
+            </text>
+          </view>
+
           <view class="as__body">
             <view class="as__tags">
               <text class="as__type hui-chip">{{ afterSaleTypeText(item.type) }}</text>
               <text class="as__order hui-ellipsis">订单 {{ item.orderNo }}</text>
+              <text v-if="afterSaleOrderStatusText(item.orderStatus)" class="as__order-flag">
+                {{ afterSaleOrderStatusText(item.orderStatus) }}
+              </text>
             </view>
             <text class="as__amount">{{ formatMoney(item.refundAmount) }}</text>
           </view>
@@ -64,10 +83,12 @@ import { computed, ref } from 'vue';
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app';
 import { AFTER_SALE_STATUS, listAfterSales } from '@/api/mall';
 import { usePagedList } from '@/composables/use-paged-list';
-import { formatTime } from '@/utils/format';
+import { formatTime, toFileUrl } from '@/utils/format';
 import { formatMoney } from '@/utils/mall';
 import {
   AFTER_SALE_STATUS_TEXT,
+  afterSaleItemSummary,
+  afterSaleOrderStatusText,
   afterSaleStatusChipClass,
   afterSaleStatusText,
   afterSaleTypeText,
@@ -222,6 +243,49 @@ onReachBottom(() => {
     align-items: center;
     justify-content: space-between;
     margin-top: $hui-spacing-sm;
+  }
+
+  /* 商品摘要行：服务端只内联首件，封面缺失时留同尺寸的浅底图标位，避免名称跳动 */
+  &__item {
+    display: flex;
+    align-items: center;
+    margin-top: $hui-spacing-sm;
+  }
+
+  &__thumb {
+    flex-shrink: 0;
+    width: 88rpx;
+    height: 88rpx;
+    margin-right: $hui-spacing-sm;
+    border-radius: $hui-radius-sm;
+    background: $hui-fill;
+
+    &--empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  &__item-name {
+    flex: 1;
+    min-width: 0;
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color;
+  }
+
+  &__item-count {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
+  }
+
+  &__order-flag {
+    flex-shrink: 0;
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    color: $hui-text-color-secondary;
   }
 
   &__tags {

@@ -310,6 +310,9 @@ export interface CreateMallAfterSaleInput {
 /**
  * GET /v1/mall/after-sales 列表项。
  * refundAmount 由 Core 按 paidAmount - refundedAmount 落库，申请后不随订单再变；adminRemark 仅管理员处理后有值。
+ * orderStatus 与商品摘要四字段由 MallService.FillAfterSaleItemsAsync 从订单项内联：
+ * 订单项缺失时 firstItemName / firstItemCover 为 null、itemCount / totalQuantity 为 0，
+ * 列表接口不下发订单项明细，前端不要按订单号反查补齐。
  */
 export interface MallAfterSaleDto {
   id: string;
@@ -317,11 +320,17 @@ export interface MallAfterSaleDto {
   afterSaleNo: string;
   orderId: string;
   orderNo: string;
+  /** 售后单所属订单的当前状态，口径同 MallOrderDto.orderStatus */
+  orderStatus: number;
   userId: string;
   type: MallAfterSaleType;
   status: MallAfterSaleStatus;
   reason: string;
   refundAmount: number;
+  firstItemName: string | null;
+  firstItemCover: string | null;
+  itemCount: number;
+  totalQuantity: number;
   adminRemark: string | null;
   createdAt: string;
   handledAt: string | null;

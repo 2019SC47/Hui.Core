@@ -1,7 +1,7 @@
 import type { MallSaleType, MallSkuDto } from '@/types/shop';
 
 /** 订单主状态 orderStatus 0-6 → 用户视角文案（3 已发货对用户即“待收货”，6 由售后退款写入） */
-const ORDER_STATUS_TEXT: Record<number, string> = {
+export const ORDER_STATUS_TEXT: Record<number, string> = {
   0: '待付款',
   1: '待付尾款',
   2: '待发货',

@@ -162,7 +162,29 @@ async function cancelAfterSale() {
           </div>
           <div class="asd-info-row">
             <span>关联订单</span>
-            <button type="button" class="asd-link num" @click="goOrder">{{ afterSale.orderNo }} ›</button>
+            <span class="asd-order">
+              <em v-if="afterSaleOrderStatusText(afterSale.orderStatus)" class="asd-order-flag">
+                {{ afterSaleOrderStatusText(afterSale.orderStatus) }}
+              </em>
+              <button type="button" class="asd-link num" @click="goOrder">{{ afterSale.orderNo }} ›</button>
+            </span>
+          </div>
+          <!-- 商品摘要由服务端从订单项内联；订单项缺失时整行不渲染，不写「未知商品」 -->
+          <div v-if="afterSale.firstItemName" class="asd-info-row asd-info-row--goods">
+            <span>退款商品</span>
+            <span class="asd-goods">
+              <van-image
+                v-if="afterSale.firstItemCover"
+                class="asd-thumb"
+                :src="afterSale.firstItemCover"
+                fit="cover"
+              />
+              <span v-else class="asd-thumb asd-thumb--empty"><i class="iconfont icon-shangcheng" /></span>
+              <p class="asd-goods-name">{{ afterSale.firstItemName }}</p>
+              <span v-if="afterSaleItemSummary(afterSale)" class="asd-goods-count num">
+                {{ afterSaleItemSummary(afterSale) }}
+              </span>
+            </span>
           </div>
           <div class="asd-info-row">
             <span>申请时间</span>

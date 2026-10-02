@@ -12,6 +12,8 @@ export interface ChatHubHandlers {
   onMessageRecalled?: (message: ChatMessage) => void;
   /** 任意成员会话来消息即推送 sessionId（不要求在页内），会话列表用于刷新未读与排序 */
   onSessionChanged?: (sessionId: string) => void;
+  /** 自动重连成功：断开期间的推送不会补发，页面据此按游标补拉一次 */
+  onReconnected?: () => void;
 }
 
 export interface ChatHub {
@@ -61,6 +63,7 @@ export function useChatHub(handlers: ChatHubHandlers): ChatHub {
       if (currentSessionId) {
         void conn.invoke('JoinSession', currentSessionId).catch(() => undefined);
       }
+      handlers.onReconnected?.();
     });
 
     return conn;

@@ -1078,6 +1078,23 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 - 桩：`schoolClassSessions` 五行 + sessions 四端点 + session 菜单叶(sch-ses-3 为 CANCELLED 验"取消的不占资源"、sch-ses-4 带考勤引用、sch-ses-5 挂停用教师与停用教室、sch-ses-1 卡住生成数量)。
 - 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2594423，含类名/alias/`teaching-operation/sessions` 路由与「按课表生成」)；**冒烟 67/67 全绿**——list(五种过滤+日期与状态组合+倒序再节次升序+投影字段与"无 createdAt"+401)、save(9 个 400 含"缺日期绑 0001-01-01"；10 条 403 逐条对位；停用教师+停用教室可存；非本班教师可存；三条冲突各就各位且节次为闭区间(1-2 与 2-3 算冲突)；已取消课次不占资源；冲突排在 not-found 之前)、happy(`' scheduled '`+`' manual '`+`'  补课时段  '` 验大写与 trim、空主题存 null、编辑改节次生效)、delete(有考勤 403/未命中 200)、generate(学期两条 403·无课表回 0·tc-3 得 9 节·tc-1 得 33 节·重复生成回 0·`2025-09-04`/`2025-11-06`/`2025-12-29` 三个换算点核对·整学期补齐 tc-2 的 17 节)、my-tree 出 session 叶、catalog 含 `school.teaching.session`。真实浏览器回归待(视口不可见)。A 类剩 **7 页**，下一刀 = `teaching/Attendance`(`GET attendance` 只吃 sessionId/studentId/status，**没有学校与学期过滤**；save 按 (课次,学生) upsert 且要求学生在该班已 ACTIVE 选入)。
 
+- 🔧 顺带修掉 P4.59 的一处真 bug：`Session.js` 的生成提示按 `result.data` 取行数，而 `Hui.util.Api.request` 已把 `ApiResponse.data` 解出来(`Api.js:83-84`)，回调入参本身就是行数——原写法永远提示"未生成课次"。已改为直接用回调入参。
+
+## 2026-10-03 School 教学运行·考勤页（P4.60，A 类第 10 刀，teaching-operation 第二叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/064_school_attendance_exam_grade.sql:156` 已种 extjs `school.teaching.attendance`(考勤/route `school/teaching/attendance`/component `school/teaching/Attendance`/icon `iconfont icon-cc-yes`/sort 60/permissionCode 同 code)，`ApiActionSyncService.cs:264` 亦已映射同码，桩逐字镜像。
+
+- 新页 `Hui.view.school.teaching.Attendance`(`widget.school-teaching-attendance`)，契约源 SchoolTeachingOperationAdminController.attendance 段 + SchoolTeachingOperationAdminService(GetAttendance/SaveAttendance)。
+- 🔴 **考勤查询没有学校维度**：`SchoolAttendanceQuery` 继承 `SchoolAdminQuery` 而非相邻页的 `SchoolScopedAdminQuery`，只有 sessionId?/studentId?/status?。查询条因此**不放学校与学期**(放了也不过滤，是假条件)，课次候选从 `sessions?pageSize=500` 整表取、文字带"日期+节次+教学班"。冒烟锁了"传 schoolId 也不过滤"与"keyword/enabled 不参与过滤"。排序 **RecordedAt desc**；投影 8 列，实体有的 `updatedAt` 也不投影。
+- 🔴 **`save` 入参没有 Id、按(课次,学生)覆盖写入、控制器没有删除考勤的端点**：改课次或改学生不是"移动记录"而是新增一行、旧行永久留着。所以编辑窗把课次与学生锁死(`displayfield` 回显 + `xtype:'hidden'` 承载原值，同排课页任课教师的做法)，只放开状态/记录教师/备注。该能力缺口已回 Core，本端不写绕过逻辑。
+- save 服务顺序逐字镜像并卡位：课次存在 → 学生须在该课次教学班 **ACTIVE 在选** → `Normalize`(纯空白撞「值不能为空。」) → **五项白名单** NORMAL/LATE/EARLY/ABSENT/LEAVE(「考勤状态无效。」) → upsert。三条顺序都验了：课次不存在时不看状态、不在班时不看状态、空白态排在选课检查之后。
+- 学生候选=该课次教学班的 ACTIVE 在选名单(服务端只认这一条)。三条边界都在桩里锁：**判的是教学班不是学校**(跨校 ACTIVE 选课照样拒)、**已 DROPPED 拒**、**学生停用不拒**(sch-stu-4 停用但在选，登记成功)。
+- `RecordedByTeacherId` 服务端**一行校验都没有**(存在性/同校/启用都不查)，交什么写什么；更新时整列覆盖，**留空即把已登记教师清成 null**。候选按课次所属学校取且不过滤启用；编辑时行上 id 不在候选里(别校或已删，桩里 sch-tch-9 即此)会补一条「（原登记值，改选或留空都会覆盖）」，不静默消失。
+- 状态封闭下拉的依据是源码 `allowed` 数组字面值(相邻 session/examType/leaveType 只 Normalize 不校验取值，那些页才给可输入透传)。白名单外脏值列上原样显示、编辑窗取不到该项必须重选。DTO 默认值口径：缺 status 即 NORMAL(不报缺，冒烟验入库)、remark 只 trim 且空白存 null、可空 Guid 留空一律转 null(空串是模型绑定 400)。
+- 与课次页是**真引用联动**：`DeleteSessionAsync` 首行查 `school_attendance_record`。桩因此去掉 P4.59 的假 `hasAttendance` 标志改为真查考勤表，冒烟验"本轮新写考勤的课次随即删不掉"。请假批准(`leaves/{id}/review`，页面在后续批次)会把区间内未取消课次的考勤**覆盖**成 LEAVE、备注固定「已批准请假自动同步」且不写记录教师；桩注释与备注 emptyText 都已提示。
+- 桩：`schoolAttendanceRecords` 四行种子(都能由 API 造出)+ attendance 两端点 + attendance 菜单叶。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2605783，含类名/alias/`teaching-operation/attendance` 与 `.../attendance/save` 两条路由及「录入考勤」)；**考勤冒烟 45/45 全绿**——list(三种过滤各自命中+组合过滤+大小写与带空格 status+空页+keyword/enabled/schoolId 都不过滤+分页第二页+投影 8 列字段名逐一核对)、save(4 个 400 与 remark 300 字边界放行；5 条 403 含三条顺序证明；五项白名单逐个放行；缺 status 走默认；小写入库；空白 remark 转 null；覆盖写不新增行且不改 schoolId；留空清掉记录教师；不存在的教师 id 照写)、课次删除联动(种子行被拦/新写行随即被拦/无考勤可删/未命中 200)、my-tree 出考勤叶且 route/name/sort/code 与 064 逐字一致。**课次链路回归 9/9 全绿**(改共享种子与删除判定后重跑：整学期生成幂等、限定 tc-1 得 0 行、手动课次保存与教师冲突、取消后不占资源、种子课次因真考勤被拦)。真实浏览器回归仍待(视口不可见)。A 类剩 **6 页**，下一刀 = `teaching/Exam`(exam 查询是 schoolScoped 含 termId?/teachingClassId?/examType?/status?，StartTime desc；`SaveSchoolExamInput` **带可空 Id**(与考勤相反，按 id 存在与否 insert/update)，`MaxScore` [Range(1,1000)]，EndTime 必须晚于 StartTime 且两者是 DateTime；控制器只有 exams/exams-save/exams-score 三条，**没有删除考试的端点**)。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

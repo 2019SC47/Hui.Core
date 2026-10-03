@@ -124,7 +124,7 @@ const ENTRIES = [
   { label: '待办', icon: 'doc', ready: true, url: '/pages/workflow/tasks' },
   { label: '我的申请', icon: 'edit', ready: true, url: '/pages/oa/index' },
   { label: '扫码', icon: 'scan', ready: false, url: '' },
-  { label: '通知', icon: 'bell', ready: false, url: '' },
+  { label: '通知', icon: 'bell', ready: true, url: '/pages/notification/index' },
 ];
 
 function openEntry(entry: (typeof ENTRIES)[number]): void {

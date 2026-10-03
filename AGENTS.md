@@ -25,11 +25,11 @@ PEMS 是 Hui 系列的统一单仓库。当前开发重点是 `Core` 后端。
 
 ## 2. 当前阶段
 
-当前处于 **Core 基础设施搭建阶段**。
+当前处于 **Core 业务闭环、跨端联调与容量治理阶段**。
 
 当前已完成基础工程、SqlSugar/PostgreSQL、Memory/Redis 缓存、工作单元、分页、Host、CORS、TraceId、健康检查等基础能力。
 
-当前重点是把 Core 做到可持续开发，再进入 Identity / System 业务能力。
+System、内容社交、媒体、会员商城、Workflow、OA、ERP、School 及 Poll/Circle/Topic 已有不同程度实现。当前重点是完成真实角色与业务链验收，处理存量阻断，再按依赖进入制造、外部协作和平台扩展；具体状态以源码和项目进度为准。
 
 ## 3. 开始任务前必须阅读
 
@@ -47,7 +47,9 @@ PEMS 是 Hui 系列的统一单仓库。当前开发重点是 `Core` 后端。
 | 优化、Bug、注释、重构 | `Core/docs/21-代码优化与注释风格.md` |
 | API / Host | `Core/docs/API基础约定.md` |
 | 基础表 / System 数据模型 | `Core/docs/基础表规划.md` |
-| 跨平台开发路线 | `docs/全平台开发路线.md` |
+| 跨平台开发路线 | `docs/全线联动开发方案.md`、`docs/全线联动/00-产品边界与项目职责.md` |
+| 容量、并发、扩容 | `docs/设计/容量与并发演进规划.md` |
+| 存量优化与近期阻断 | `docs/设计/详细方案/08-优化要求与实施批次.md` |
 | AdminWeb / H5 / UniApp / ExtJS 页面与交互 | `docs/UI设计规范.md` |
 
 跨 Agent 需要协作或确认公共协议时，先阅读 `agents交流/README.md`，并按规则新增交流文件。

@@ -142,7 +142,7 @@ async function submit() {
         v-model:mentions="mentions"
         type="textarea"
         :rows="3"
-        maxlength="1000"
+        :maxlength="1000"
         show-word-limit
         placeholder="写下你的评论"
       />

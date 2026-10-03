@@ -309,7 +309,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
             v-model:mentions="replyMentions"
             type="textarea"
             :rows="3"
-            maxlength="1000"
+            :maxlength="1000"
             show-word-limit
             placeholder="写下你的回复"
           />

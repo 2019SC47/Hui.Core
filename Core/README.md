@@ -2,7 +2,7 @@
 
 Hui 仓库的后端核心工程。
 
-当前阶段先搭建最小可用骨架，重点验证：
+当前进入业务闭环、跨端联调和容量治理阶段。已有 23 个业务模块；实现与真实验收分别查[项目进度](docs/开发进度/项目/Core.md)。技术基线保持：
 
 - ABP 模块化组织方式
 - SqlSugar 作为主 ORM
@@ -21,4 +21,3 @@ Hui 仓库的后端核心工程。
 - `docs/`：开发进度与必要设计说明。
 
 Framework 保持精简。Application / Application.Contracts 属于具体业务模块，不在根 Framework 再建空壳项目。
-

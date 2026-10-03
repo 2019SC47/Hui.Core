@@ -491,7 +491,7 @@ onMounted(resetAndLoad);
                 v-model:mentions="publishMentions"
                 type="textarea"
                 :rows="3"
-                maxlength="1000"
+                :maxlength="1000"
                 show-word-limit
                 placeholder="分享点什么…"
               />

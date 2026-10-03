@@ -223,7 +223,7 @@ onMounted(() => {
             type="textarea"
             :rows="3"
             placeholder="分享生活、技术、心得，开启美好讨论..."
-            maxlength="1000"
+            :maxlength="1000"
             show-word-limit
             class="publish-textarea"
           />

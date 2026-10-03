@@ -42,6 +42,13 @@ export const API_PATHS = {
   storage: {
     files: '/api/v1/storage/files',
   },
+  notifications: {
+    list: '/api/v1/notifications',
+    unreadCount: '/api/v1/notifications/unread-count',
+    read: (id: string) => `/api/v1/notifications/${id}/read`,
+    readAll: '/api/v1/notifications/read-all',
+    item: (id: string) => `/api/v1/notifications/${id}`,
+  },
   workflow: {
     myPending: '/api/v1/workflow/tasks/my-pending',
     myCompleted: '/api/v1/workflow/tasks/my-completed',

@@ -283,7 +283,7 @@ onMounted(() => void loadData());
               v-model:mentions="commentMentions"
               type="textarea"
               :rows="3"
-              maxlength="300"
+              :maxlength="300"
               placeholder="发一条友善的评论吧..."
             />
             <div class="editor-actions">

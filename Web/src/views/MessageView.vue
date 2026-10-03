@@ -172,8 +172,9 @@ function handleNotificationClick(item: NotificationDto) {
   if (item.bizType && item.bizId) {
     const bt = item.bizType.toLowerCase();
     if (bt === 'blog') router.push(`/blog/${item.bizId}`);
-    else if (bt === 'forum' || bt === 'topic') router.push(`/forum/topic/${item.bizId}`);
+    else if (bt === 'forum' || bt === 'topic' || bt === 'forum-topic') router.push(`/forum/topic/${item.bizId}`);
     else if (bt === 'video') router.push(`/video/${item.bizId}`);
+    else if (bt === 'space-post') router.push('/dynamic');
     else if (bt === 'space' || bt === 'user') router.push(`/space/${item.bizId}`);
   }
 }

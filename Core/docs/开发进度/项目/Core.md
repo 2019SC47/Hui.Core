@@ -224,3 +224,13 @@ Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进
 - [x] Circle 已实现 `IPollBindingProvider`：Owner / Admin / Moderator 可绑定 Poll；Circle-bound Poll 当前仅有效成员可投，private Circle 非成员不可经 Poll 绕过源权限。
 - [x] Host 已注册 Circle，JWT 统一认证失败包络覆盖 `/api/v1/**` 与 `/api/v2/**`。Circle HttpApi Build 0 warning / 0 error；Host Release Build 仅 1 个既有 Forum nullable warning、0 error。
 - [ ] 后续：Circle Feed / Topic、Chat Channel、Activity、自定义角色权限、平台级 Circle 管理治理；当前不复制 Forum / Chat / Discord 权限系统。
+
+## 2026-10-03 互联网 @ 提及第一阶段
+
+- [x] 新增公共 `MentionInput / MentionDto` 契约与 `MentionService`，统一校验提及位置、有效用户、去重通知和批量读取。
+- [x] 新增 `sys_content_mention` 与 `110_content_mention.sql`，记录来源类型、来源 ID、根业务、提及人、被提及人和正文位置；不复制业务正文。
+- [x] Notification 增加 `mention` 类型；提及通知继续复用 `sys_notification` 和现有分类未读汇总。
+- [x] Space 动态正文、Space 评论、Blog 评论、Forum 回复、Video 评论已接提及关系和通知；删除内容时同步清理关系。
+- [x] Space 私密/好友可见动态继续由 Space 自身权限判断，不能通过 `@` 向无权查看者泄漏内容。
+- [x] System Application Release `--no-restore` 构建 0 warning / 0 error。
+- [!] Space / Blog / Forum / Video 全链构建当前被 Topic `project.assets.json` 缺失和本机 NuGet `ConfigurationDefaults path1` 环境异常阻断；不是本轮 C# 编译错误，未继续跑长任务。

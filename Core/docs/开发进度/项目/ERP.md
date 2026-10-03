@@ -114,8 +114,8 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 3. **真实起服联调（P1）**：
    - 本机起服 Core Host，由 ExtJS 和 AdminWeb 进行真实采购单据保存与来源行分配端到端冒烟。
 4. **E4 财务管控（P2）**：
-   - 付款申请与应付事实层已开始落地；后续继续应付来源生成、实际付款、采购发票与预算占用。
-
+4. **E4 财务管控（P2）**：
+   - 预算事实层第一版已落地；后续继续应付来源生成、采购发票，以及确认采购/付款等业务的预算自动占用与执行时点。
 ## 2026-10-02 合同版本与签署冻结
 
 - [x] 新增 `erp_contract / erp_contract_version`，合同主档与版本分离，版本只追加。
@@ -173,7 +173,23 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] `ErpDocumentRelationQueryService` 改为统一查询门面；采购关系由 `ErpProcurementRelationResolver` 从直接来源与专属 Link 解析，收货/入库/销售/财务继续读取各自业务事实。
 - [x] 旧 `erp_document_relation` 不再有新的采购写入。`096_erp_conversion_source_model.sql` 会将历史采购关系一次性回填到新字段/Link；运行时 QueryService 不再读取旧表，避免编辑迁移前草稿后出现陈旧双事实源。旧表暂仅保留数据库观察期，后续确认无回滚需求再下线。
 - [x] `095_capacity_and_erp_relation_query.sql` 保留联查/流水索引；`096_erp_conversion_source_model.sql` 已登记 DbInit。
-- [x] ERP Admin Application `Compile` 已通过。完整 HttpApi Compile 仍受共享 `project.assets.json path1` 环境异常阻塞，不是本轮源码错误。
+- [x] 旧 `erp_document_relation` 不再有新的采购写入。`096_erp_conversion_source_model.sql` 将历史采购关系一次性回填到新字段/Link；运行时 QueryService 不再读取旧表。后置 `103_drop_legacy_erp_document_relation.sql` 已负责迁移完成后删除旧表。
 
 后续新业务原则：常规 1:1 / 1:N 下推直接在目标行保存来源行；只有真正 N:M 合并来源才增加目标业务专属 Link；来源执行量在业务生效点事务反写；统一 Graph 查询服务屏蔽物理存储差异。退货、应收、发票、预算、制造/MES 继续沿用该规则。
+
+
+## 2026-10-03 E4 预算事实层第一版
+
+- [x] 按正式详细方案落地 `erp_budget / erp_budget_line / erp_budget_commitment / erp_budget_flow`。物理上四表，业务上仍是“预算池（版本头+额度行）/业务占用/只追加流水”三类事实，不回退到旧式万能预算表。
+- [x] 预算版本状态为 `DRAFT → PUBLISHED → CLOSED`。草稿可维护额度行，发布后冻结；项目和年度作为版本身份，创建后不能通过编辑迁移到另一个版本域。
+- [x] 同组织+项目+年度版本号创建使用 PostgreSQL 事务 advisory lock 串行，避免并发创建拿到相同 `version_no`；组织级预算对 `project_id IS NULL` 单独处理。
+- [x] 额度行保存 `approved_amount / reserved_amount / executed_amount`，可用额度固定为 `approved - reserved - executed`。列表采用“分页预算头 + 一次批量加载本页额度行”汇总，不做 N+1 SUM。
+- [x] Commitment 支持 `reserve / execute / release`。占用只允许已发布预算；执行时 `reserved -= amount`、`executed += amount`；释放只减少 reserved；未结清 Commitment 会阻止预算关闭。
+- [x] 额度变更按 `budget_line` 行锁串行，并使用条件更新兜底，两个并发业务项不能同时花掉最后一份额度。
+- [x] `erp_budget_flow` 只追加，使用 `command_id + budget_line_id + event_type` 防重复。并发重放会在拿锁后再次检查流水；同 command 不同参数会拒绝，不把唯一约束异常当正常幂等。
+- [x] 新增 Admin API：预算分页/详情/保存/发布/关闭、额度占用、Commitment 分页、执行/释放、预算流水分页。
+- [x] 权限口径：页面 `erp.budget`；发布 `erp.budget.publish`；占用/执行/释放 `erp.budget.execute`。`seed/078_erp_budget_permissions.sql` 已登记，AdminWeb 菜单待预算页落地后绑定，不提前创建空菜单。
+- [x] `111_erp_budget.sql` 已登记 DbInit；Executive Dashboard 的 Budget availability 已从 unavailable 改为 available。
+- [ ] 第一版暂不自动接采购订单、合同、付款申请或实际付款。预算“何时 reserve、何时 execute”必须按业务确认点逐链路确定，避免下单和付款重复执行预算。
+- [ ] 定向 HttpApi Compile 当前仍在依赖解析阶段被共享 `project.assets.json / NETSDK1060 path1` 阻塞，未进入本轮源码编译。本轮未执行 DbInit / seed。
 

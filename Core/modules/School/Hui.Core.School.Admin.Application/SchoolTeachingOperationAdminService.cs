@@ -41,34 +41,50 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
             throw new UserFriendlyException("来源课表不存在或不属于当前教学班。");
 
         var id = input.Id ?? IdGenerator.New();
-        var overlap = await db.Queryable<SchoolClassSession>()
-            .Where(x => x.Id != id && x.TermId == input.TermId && x.SessionDate == input.SessionDate && x.Status != "CANCELLED")
-            .Where(x => x.StartSection <= input.EndSection && x.EndSection >= input.StartSection)
-            .ToListAsync();
-        if (overlap.Any(x => x.TeacherId == input.TeacherId)) throw new UserFriendlyException("教师在该课次时间已有安排。");
-        if (overlap.Any(x => x.ClassroomId == input.ClassroomId)) throw new UserFriendlyException("教室在该课次时间已被占用。");
-        if (overlap.Any(x => x.TeachingClassId == input.TeachingClassId)) throw new UserFriendlyException("教学班在该课次时间已有安排。");
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await LockTermAsync(input.SchoolId, input.TermId);
+            var overlap = await db.Queryable<SchoolClassSession>()
+                .Where(x => x.Id != id && x.TermId == input.TermId && x.SessionDate == input.SessionDate && x.Status != "CANCELLED")
+                .Where(x => x.StartSection <= input.EndSection && x.EndSection >= input.StartSection)
+                .ToListAsync();
+            var conflict = GetSessionConflictMessage(
+                overlap,
+                input.TeacherId,
+                input.ClassroomId,
+                input.TeachingClassId,
+                input.StartSection,
+                input.EndSection);
+            if (conflict != null) throw new UserFriendlyException(conflict);
 
-        var exists = input.Id.HasValue && await db.Queryable<SchoolClassSession>().AnyAsync(x => x.Id == id);
-        if (input.Id.HasValue && !exists) throw new UserFriendlyException("实际课次不存在。");
-        var entity = new SchoolClassSession
-        {
-            Id = id, SchoolId = input.SchoolId, TermId = input.TermId, TeachingClassId = input.TeachingClassId,
-            ScheduleId = input.ScheduleId, SessionDate = input.SessionDate, TeacherId = input.TeacherId,
-            ClassroomId = input.ClassroomId, StartSection = input.StartSection, EndSection = input.EndSection,
-            Status = Normalize(input.Status), SourceType = Normalize(input.SourceType), Topic = Optional(input.Topic)
-        };
-        if (!exists)
-        {
-            entity.CreatedAt = DateTime.UtcNow;
-            await db.Insertable(entity).ExecuteCommandAsync();
+            var exists = input.Id.HasValue && await db.Queryable<SchoolClassSession>().AnyAsync(x => x.Id == id);
+            if (input.Id.HasValue && !exists) throw new UserFriendlyException("实际课次不存在。");
+            var entity = new SchoolClassSession
+            {
+                Id = id, SchoolId = input.SchoolId, TermId = input.TermId, TeachingClassId = input.TeachingClassId,
+                ScheduleId = input.ScheduleId, SessionDate = input.SessionDate, TeacherId = input.TeacherId,
+                ClassroomId = input.ClassroomId, StartSection = input.StartSection, EndSection = input.EndSection,
+                Status = Normalize(input.Status), SourceType = Normalize(input.SourceType), Topic = Optional(input.Topic)
+            };
+            if (!exists)
+            {
+                entity.CreatedAt = DateTime.UtcNow;
+                await db.Insertable(entity).ExecuteCommandAsync();
+            }
+            else
+            {
+                entity.UpdatedAt = DateTime.UtcNow;
+                await db.Updateable(entity).Where(x => x.Id == id).ExecuteCommandAsync();
+            }
+            await unitOfWork.CommitAsync();
+            return id;
         }
-        else
+        catch
         {
-            entity.UpdatedAt = DateTime.UtcNow;
-            await db.Updateable(entity).Where(x => x.Id == id).ExecuteCommandAsync();
+            await unitOfWork.RollbackAsync();
+            throw;
         }
-        return id;
     }
 
     public async Task DeleteSessionAsync(Guid id)
@@ -80,49 +96,96 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
 
     public async Task<int> GenerateSessionsAsync(GenerateSchoolClassSessionsInput input)
     {
-        var term = await db.Queryable<SchoolTerm>().Where(x => x.Id == input.TermId && x.SchoolId == input.SchoolId).FirstAsync();
-        if (term == null) throw new UserFriendlyException("学期不存在或不属于当前学校。");
-
-        var schedules = await db.Queryable<SchoolSchedule>()
-            .Where(x => x.SchoolId == input.SchoolId && x.TermId == input.TermId)
-            .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
-            .ToListAsync();
-        if (schedules.Count == 0) return 0;
-
-        var existing = await db.Queryable<SchoolClassSession>()
-            .Where(x => x.SchoolId == input.SchoolId && x.TermId == input.TermId && x.ScheduleId != null)
-            .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
-            .Select(x => new { x.ScheduleId, x.SessionDate, x.StartSection, x.EndSection })
-            .ToListAsync();
-        var existingKeys = existing
-            .Where(x => x.ScheduleId.HasValue)
-            .Select(x => $"{x.ScheduleId!.Value:N}|{x.SessionDate:yyyyMMdd}|{x.StartSection}|{x.EndSection}")
-            .ToHashSet(StringComparer.Ordinal);
-
-        var dayOffset = ((int)term.StartDate.DayOfWeek + 6) % 7;
-        var firstMonday = term.StartDate.AddDays(-dayOffset);
-        var now = DateTime.UtcNow;
-        var rows = new List<SchoolClassSession>();
-        foreach (var schedule in schedules)
+        await unitOfWork.BeginAsync();
+        try
         {
-            for (var week = schedule.StartWeek; week <= schedule.EndWeek; week++)
+            await LockTermAsync(input.SchoolId, input.TermId);
+            var term = await db.Queryable<SchoolTerm>().Where(x => x.Id == input.TermId && x.SchoolId == input.SchoolId).FirstAsync();
+            if (term == null) throw new UserFriendlyException("学期不存在或不属于当前学校。");
+
+            var schedules = await db.Queryable<SchoolSchedule>()
+                .Where(x => x.SchoolId == input.SchoolId && x.TermId == input.TermId)
+                .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
+                .ToListAsync();
+            if (schedules.Count == 0)
             {
-                var date = firstMonday.AddDays((week - 1) * 7 + schedule.DayOfWeek - 1);
-                if (date < term.StartDate || date > term.EndDate) continue;
-                var key = $"{schedule.Id:N}|{date:yyyyMMdd}|{schedule.StartSection}|{schedule.EndSection}";
-                if (!existingKeys.Add(key)) continue;
-                rows.Add(new SchoolClassSession
-                {
-                    Id = IdGenerator.New(), SchoolId = input.SchoolId, TermId = input.TermId,
-                    TeachingClassId = schedule.TeachingClassId, ScheduleId = schedule.Id, SessionDate = date,
-                    TeacherId = schedule.TeacherId, ClassroomId = schedule.ClassroomId,
-                    StartSection = schedule.StartSection, EndSection = schedule.EndSection,
-                    Status = "SCHEDULED", SourceType = "SCHEDULE", CreatedAt = now
-                });
+                await unitOfWork.CommitAsync();
+                return 0;
             }
+
+            var existing = await db.Queryable<SchoolClassSession>()
+                .Where(x => x.SchoolId == input.SchoolId && x.TermId == input.TermId && x.ScheduleId != null)
+                .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
+                .Select(x => new { x.ScheduleId, x.SessionDate, x.StartSection, x.EndSection })
+                .ToListAsync();
+            var existingKeys = existing
+                .Where(x => x.ScheduleId.HasValue)
+                .Select(x => $"{x.ScheduleId!.Value:N}|{x.SessionDate:yyyyMMdd}|{x.StartSection}|{x.EndSection}")
+                .ToHashSet(StringComparer.Ordinal);
+
+            var teacherIds = schedules.Select(x => x.TeacherId).Distinct().ToList();
+            var classroomIds = schedules.Select(x => x.ClassroomId).Distinct().ToList();
+            var teachingClassIds = schedules.Select(x => x.TeachingClassId).Distinct().ToList();
+            var occupied = await db.Queryable<SchoolClassSession>()
+                .Where(x => x.SchoolId == input.SchoolId && x.TermId == input.TermId && x.Status != "CANCELLED")
+                .Where(x => teacherIds.Contains(x.TeacherId) || classroomIds.Contains(x.ClassroomId) || teachingClassIds.Contains(x.TeachingClassId))
+                .ToListAsync();
+            var occupiedByDate = occupied
+                .GroupBy(x => x.SessionDate)
+                .ToDictionary(x => x.Key, x => x.ToList());
+
+            var dayOffset = ((int)term.StartDate.DayOfWeek + 6) % 7;
+            var firstMonday = term.StartDate.AddDays(-dayOffset);
+            var now = DateTime.UtcNow;
+            var rows = new List<SchoolClassSession>();
+            foreach (var schedule in schedules
+                         .OrderBy(x => x.TeachingClassId)
+                         .ThenBy(x => x.DayOfWeek)
+                         .ThenBy(x => x.StartSection)
+                         .ThenBy(x => x.Id))
+            {
+                for (var week = schedule.StartWeek; week <= schedule.EndWeek; week++)
+                {
+                    var date = firstMonday.AddDays((week - 1) * 7 + schedule.DayOfWeek - 1);
+                    if (date < term.StartDate || date > term.EndDate) continue;
+                    var key = $"{schedule.Id:N}|{date:yyyyMMdd}|{schedule.StartSection}|{schedule.EndSection}";
+                    if (!existingKeys.Add(key)) continue;
+
+                    if (!occupiedByDate.TryGetValue(date, out var daySessions))
+                    {
+                        daySessions = [];
+                        occupiedByDate[date] = daySessions;
+                    }
+                    if (GetSessionConflictMessage(
+                            daySessions,
+                            schedule.TeacherId,
+                            schedule.ClassroomId,
+                            schedule.TeachingClassId,
+                            schedule.StartSection,
+                            schedule.EndSection) != null)
+                        continue;
+
+                    var row = new SchoolClassSession
+                    {
+                        Id = IdGenerator.New(), SchoolId = input.SchoolId, TermId = input.TermId,
+                        TeachingClassId = schedule.TeachingClassId, ScheduleId = schedule.Id, SessionDate = date,
+                        TeacherId = schedule.TeacherId, ClassroomId = schedule.ClassroomId,
+                        StartSection = schedule.StartSection, EndSection = schedule.EndSection,
+                        Status = "SCHEDULED", SourceType = "SCHEDULE", CreatedAt = now
+                    };
+                    rows.Add(row);
+                    daySessions.Add(row);
+                }
+            }
+            if (rows.Count > 0) await db.Insertable(rows).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+            return rows.Count;
         }
-        if (rows.Count > 0) await db.Insertable(rows).ExecuteCommandAsync();
-        return rows.Count;
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public Task<PageResult<SchoolAttendanceDto>> GetAttendanceAsync(SchoolAttendanceQuery input) => PageAsync(
@@ -460,6 +523,32 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<TDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task LockTermAsync(Guid schoolId, Guid termId)
+    {
+        var locked = await db.Ado.SqlQueryAsync<Guid>(
+            "select id from school_term where id = @termId and school_id = @schoolId for update",
+            new SugarParameter("@termId", termId),
+            new SugarParameter("@schoolId", schoolId));
+        if (locked.Count == 0) throw new UserFriendlyException("学期不存在或不属于当前学校。");
+    }
+
+    private static string? GetSessionConflictMessage(
+        IEnumerable<SchoolClassSession> sessions,
+        Guid teacherId,
+        Guid classroomId,
+        Guid teachingClassId,
+        int startSection,
+        int endSection)
+    {
+        var overlap = sessions
+            .Where(x => x.Status != "CANCELLED" && x.StartSection <= endSection && x.EndSection >= startSection)
+            .ToList();
+        if (overlap.Any(x => x.TeacherId == teacherId)) return "教师在该课次时间已有安排。";
+        if (overlap.Any(x => x.ClassroomId == classroomId)) return "教室在该课次时间已被占用。";
+        if (overlap.Any(x => x.TeachingClassId == teachingClassId)) return "教学班在该课次时间已有安排。";
+        return null;
     }
 
     private static decimal CalcTotal(SaveSchoolCourseGradeInput input, SchoolGradeScheme scheme) =>

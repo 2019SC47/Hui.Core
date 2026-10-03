@@ -199,7 +199,8 @@ var upgradeScripts = new[]
     "107_topic.sql",
     "108_topic_content_cursor.sql",
     "109_feed_following_cursor.sql",
-    "110_content_mention.sql"
+    "110_content_mention.sql",
+    "111_erp_budget.sql"
 };
 
 var historyTableExists = false;

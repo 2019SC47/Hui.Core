@@ -3,7 +3,7 @@ import type { PagedResult } from '@/types/api'
 
 // ============================================================
 // School Admin 教学运行操作契约（SchoolTeachingOperationAdminController + Service）
-// 课次 / 考勤 / 请假 / 考试 / 成绩；权限码沿用 school.teaching-operation.*
+// 课次 / 考勤 / 请假 / 考试 / 成绩；权限码统一复用 school.teaching.* / school.student.leave，成绩发布与更正使用 school.grade.*
 // 状态与枚举口径：Core 服务层 Normalize 为大写后校验
 // ============================================================
 

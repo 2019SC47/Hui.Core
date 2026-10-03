@@ -183,6 +183,13 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/mall")) return "mall.manage";
         if (path.StartsWith("/api/v1/admin/erp/documents")) return "erp.relation.query";
 
+        if (path.StartsWith("/api/v1/admin/erp/budgets"))
+            return httpMethod == "POST" && path.EndsWith("/publish") ? "erp.budget.publish" : "erp.budget";
+        if (path.StartsWith("/api/v1/admin/erp/budget-lines"))
+            return httpMethod == "POST" && path.EndsWith("/reserve") ? "erp.budget.execute" : "erp.budget";
+        if (path.StartsWith("/api/v1/admin/erp/budget-commitments"))
+            return httpMethod == "POST" && (path.EndsWith("/execute") || path.EndsWith("/release")) ? "erp.budget.execute" : "erp.budget";
+
         if (path.StartsWith("/api/v1/admin/erp/projects")) return "erp.master.project";
         if (path.StartsWith("/api/v1/admin/erp/suppliers")) return "erp.master.supplier";
         if (path.StartsWith("/api/v1/admin/erp/customers")) return "erp.master.customer";

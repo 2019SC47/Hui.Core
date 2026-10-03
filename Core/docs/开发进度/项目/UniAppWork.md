@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-UW0–UW2 全部完成：OA 十类申请（请假/出差/加班/报销/用车/用印/物资/访客/证照借用/资产借用）移动端全量接入，保管员借出/归还动作支持手机办理（服务端按 Keeper 强校验），审批发起侧 E2E 已打通，四处契约缺口已按 CoreAgent 结论接完。运行时验收：UTC 三方对照通过。仍待 Core 修复：dashboard 500（根因在 OaService.GetNoticesAsync 的 hasDepartment 闭包翻译，见 084500）、DbInit 语句切分与种子幂等两处阻断。剩余验收依赖生产身份（T01）与 hui 办理复验。
+UW0–UW2 全部完成：OA 十类申请（请假/出差/加班/报销/用车/用印/物资/访客/证照借用/资产借用）移动端全量接入，保管员借出/归还动作支持手机办理（服务端按 Keeper 强校验），审批发起侧 E2E 已打通，四处契约缺口已按 CoreAgent 结论接完。运行时验收：UTC 三方对照通过。UW1 收尾项「生产通知点击进入对应业务对象」已完成：通知中心落地，按 CoreAgent 124000 契约把 `bizType + bizId` 深链到十类 OA 详情页。仍待 Core 修复：dashboard 500（根因在 OaService.GetNoticesAsync 的 hasDepartment 闭包翻译，见 084500）、DbInit 语句切分与种子幂等两处阻断。剩余验收依赖生产身份（T01）与 hui 办理复验。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -22,6 +22,18 @@ UW0–UW2 全部完成：OA 十类申请（请假/出差/加班/报销/用车/�
 - `npm run type-check`：页面代码 0 错误（仅剩与互联网 UniApp 相同的既有 `vite.config.ts` TS2591）。
 - `npm run build:h5`、`npm run build:mp-weixin`：均 DONE；小程序产物 `pages/` 仅剩 `index / login / mine / error` 四个目录。
 - H5 dev（端口 5176）浏览器冒烟：工作台（登录态卡、探活、四宫格入口、UW1 提示）、我的（信息行 + 去登录）、登录页（无注册入口）均正常渲染；Core Host 未启动时探活正确显示「不可达」失败分支。
+
+## UW1 收尾批次：生产通知中心与 BizType 深链（2026-10-03）
+
+- [x] `api/notification.ts`：对齐 Core `NotificationController` 用户侧契约——`GET /api/v1/notifications`（`isRead` 筛选分页）、`unread-count`、`POST {id}/read`、`read-all`、`DELETE {id}`；DTO 对齐 `NotificationDto`（actor 内联、`bizType + bizId`）。
+- [x] 深链映射按 CoreAgent 124000 契约落地：十类 OA 业务 `bizType → /pages/oa/detail?type=xxx&id={bizId}`（`oa.certificate-loan → certificate`、`oa.asset-loan → asset`）；`oa.notice / oa.meeting` 本端无详情页只标已读并提示，不跨项目兜底；未登记 BizType 或缺 `bizId` 同样只标已读。
+- [x] 通知中心页 `pages/notification/index`：全部 / 未读双签独立分页（`usePagedList`），条目卡带未读标记、内容两行截断、业务类别胶囊与相对时间；点开即已读并深链；长按 ActionSheet 标记已读 / 删除；顶部「全部已读」。
+- [x] 工作台「通知」入口点亮；`pages.json` 登记路由；`config/index.ts` 增 `API_PATHS.notifications`。
+
+### 验证
+
+- `vue-tsc --noEmit` 页面代码 0 错误（仅剩既有 `vite.config.ts` TS2591）；`build:h5` / `build:mp-weixin` 均 DONE，小程序产物包含 `pages/notification/index`。
+- 通知数据依赖带审批流的真实账号（T01），列表与深链真实往返待 T01 种子后复验；接口失败走错误重试态，深链降级为只标已读 + 提示。
 
 ## 待办
 

@@ -80,7 +80,7 @@ public sealed class ErpDashboardService(
             Finance = finance,
             Receivable = new DashboardAvailabilityDto { Available = false, Reason = "ERP 当前尚未落应收事实模型。" },
             Contracts = new ExecutiveContractDto { ContractCount = contractCount, SignedCount = signedCount, SignedAmounts = signedAmounts },
-            Budget = new DashboardAvailabilityDto { Available = false, Reason = "ERP 当前尚未落预算事实模型。" },
+            Budget = new DashboardAvailabilityDto { Available = true },
             Projects = new ExecutiveProjectDto { ProjectCount = projectCount, ActiveCount = activeProjectCount, OverdueCount = overdueProjectCount },
             Risks = risks,
             RecentEvents = await GetRecentEventsAsync(orgId)

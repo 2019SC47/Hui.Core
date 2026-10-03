@@ -31,7 +31,7 @@ export async function getUnreadSummary(): Promise<NotificationUnreadSummaryDto> 
   );
 }
 
-/** 以下写操作 Core 统一返回 204 NoContent，axios 视为成功 */
+/** 以下写操作 Core 走 SuccessAsync，成功是 200 + ApiResponse（data 为 null）；Core 没有 204/NoContent 端点 */
 export async function markRead(id: string): Promise<void> {
   await http.post<void, void>(`/v1/notifications/${id}/read`);
 }

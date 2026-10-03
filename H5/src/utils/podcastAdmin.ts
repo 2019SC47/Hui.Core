@@ -1,19 +1,17 @@
-import type { PageResult } from '@/types/api';
-import type { PodcastDto, PodcastEpisodeDto } from '@/types/podcast';
-
 /**
  * 播客创作端的纯逻辑，口径逐条对齐 Core/modules/Podcast 源码，与 UniApp 端
  * utils/podcast-admin.ts 同一结论；只放无 DOM / 无请求依赖的部分，便于 Node 直测。
  */
 
 /**
- * Core 的 PodcastStatuses 有 Draft(0) / Published(1) / Hidden(2)，
+ * Core 的 PodcastStatuses：Draft(0) / Published(1) / Hidden(2)。
  * 但 PodcastService.ValidateStatus（PodcastService.cs:314-318）只放行 Draft 与 Published，
- * 其余抛「播客状态无效。」；专辑与单集共用这条校验，界面只暴露两个取值。
+ * 其余抛「播客状态无效。」；Hidden 是管理端下线状态，读取 DTO 会返回，用户端不能保存成它。
  */
 export const PODCAST_STATUS = {
   draft: 0,
   published: 1,
+  hidden: 2,
 } as const;
 
 /** 字符串上限与 Core 的 StringLength 同口径（SavePodcastInput / SavePodcastEpisodeInput）。 */
@@ -41,30 +39,30 @@ export const PODCAST_STATUS_OPTIONS: PodcastStatusOption[] = [
 export const NO_CATEGORY_ID = '';
 
 /**
- * PodcastDto / PodcastEpisodeDto 都不回 status，编辑既有数据时读不到真实状态，
- * 而 SaveAsync 是整列覆盖且服务端入参默认 Draft——静默默认草稿会把已发布内容下架。
- * 用这个值表示「还没确认」，保存前必须由用户显式选择。
+ * SaveAsync 是整列覆盖且入参默认 Draft，编辑既有内容必须回填真实状态再提交。
+ * DTO 现在直接给 status；只有 Hidden(2) 落不进这两个选项，返回哨兵值让表单在保存前强制选一次。
  */
 export const UNKNOWN_PODCAST_STATUS = -1;
+
+export function editableStatus(status: number | null | undefined): number {
+  return status === PODCAST_STATUS.draft || status === PODCAST_STATUS.published
+    ? status
+    : UNKNOWN_PODCAST_STATUS;
+}
+
+/** 创作端列表的状态文案：Hidden 由管理端下线，用户端读得到、改不回。 */
+export function podcastStatusText(status: number): string {
+  if (status === PODCAST_STATUS.published) {
+    return '已发布';
+  }
+
+  return status === PODCAST_STATUS.hidden ? '已隐藏' : '草稿';
+}
 
 export function optionalText(value: string): string | undefined {
   const trimmed = value.trim();
 
   return trimmed ? trimmed : undefined;
-}
-
-/**
- * 列表页跳编辑页时可以把已确认的状态带过来（「我的播客」数据源固定只有已发布专辑）。
- * 带不过来就是未知，保存前必须让用户自己选一次。
- */
-export function parseStatusQuery(raw?: string | readonly (string | null)[] | null): number {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-
-  if (value === '0') {
-    return PODCAST_STATUS.draft;
-  }
-
-  return value === '1' ? PODCAST_STATUS.published : UNKNOWN_PODCAST_STATUS;
 }
 
 /** 校验失败时指明归属字段，界面按字段就近显示而不是整页弹 toast。 */
@@ -77,7 +75,7 @@ export interface PodcastFormIssue {
 
 function validateStatus(status: number): PodcastFormIssue | null {
   if (status === UNKNOWN_PODCAST_STATUS) {
-    return { field: 'status', message: '请选择状态。' };
+    return { field: 'status', message: '请选择要保存为草稿还是已发布。' };
   }
 
   return status === PODCAST_STATUS.draft || status === PODCAST_STATUS.published
@@ -160,53 +158,4 @@ export function isLikelyAudioFile(fileName: string): boolean {
   }
 
   return AUDIO_EXTENSIONS.includes(fileName.slice(dotIndex + 1).toLowerCase());
-}
-
-/** 扫描要拉几页：够覆盖服务端匹配总数即可，最多 maxPages 页，不让翻页变成无界拉取。 */
-export function scanPageCount(totalCount: number, pageSize: number, maxPages: number): number {
-  if (pageSize <= 0 || totalCount <= 0) {
-    return 1;
-  }
-
-  return Math.min(maxPages, Math.max(1, Math.ceil(totalCount / pageSize)));
-}
-
-/**
- * 从全站已发布分页里挑出我创建的专辑：
- * 关键词是账号子串匹配，别人的专辑也会进来，只认服务端内联的 authorId；重复 Id 保留先出现的一条。
- */
-export function collectMyPodcasts(pages: Array<PageResult<PodcastDto>>, userId: string): PodcastDto[] {
-  if (!userId) {
-    return [];
-  }
-
-  const picked: PodcastDto[] = [];
-  const seen = new Set<string>();
-
-  pages.forEach((page) => {
-    page.items.forEach((podcast) => {
-      if (podcast.authorId === userId && !seen.has(podcast.id)) {
-        seen.add(podcast.id);
-        picked.push(podcast);
-      }
-    });
-  });
-
-  return picked;
-}
-
-/** Core 没有读单条单集的端点，编辑既有单集只能从已取到的分页里按 Id 找回。 */
-export function pickEpisodeById(
-  pages: Array<PageResult<PodcastEpisodeDto>>,
-  episodeId: string,
-): PodcastEpisodeDto | null {
-  for (const page of pages) {
-    const matched = page.items.find((episode) => episode.id === episodeId);
-
-    if (matched) {
-      return matched;
-    }
-  }
-
-  return null;
 }

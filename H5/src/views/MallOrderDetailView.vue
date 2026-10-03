@@ -258,7 +258,6 @@ const afterSaleTypePreview = computed(() =>
 const afterSaleOpen = ref(false);
 const afterSaleReason = ref('');
 const afterSaleReasonError = ref('');
-const locatingAfterSale = ref(false);
 
 /** 订单行内联的是「最新一条售后」的状态；已退款/已拒绝/已取消都不再是处理中，但详情仍需可查 */
 const afterSaleInfo = computed(() =>
@@ -301,25 +300,19 @@ async function submitAfterSale() {
   }
 }
 
-/** Core 的订单 DTO 只内联售后状态不含售后单 id：先按状态在售后列表里定位，定位不到就落到过滤后的列表页 */
-async function goAfterSale(status: MallAfterSaleStatus | null) {
+/** 订单 DTO 内联最新售后的 id（Core 022000 回复）：有 id 直接进详情，没有才落到过滤后的售后列表 */
+function goAfterSale(status: MallAfterSaleStatus | null) {
   const target = order.value;
-  if (!target || locatingAfterSale.value) {
+
+  if (!target) {
     return;
   }
-  locatingAfterSale.value = true;
-  try {
-    const page = await mallApi.getAfterSales({ pageIndex: 1, pageSize: 20, status: status ?? undefined });
-    const hit = page.items.find((item) => item.orderId === target.id);
-    if (hit) {
-      void router.push({ name: 'mall-after-sale-detail', params: { id: hit.id } });
-      return;
-    }
-  } catch {
-    // 定位失败不阻塞入口，退到售后记录列表
-  } finally {
-    locatingAfterSale.value = false;
+
+  if (target.afterSaleId) {
+    void router.push({ name: 'mall-after-sale-detail', params: { id: target.afterSaleId } });
+    return;
   }
+
   void router.push({ name: 'mall-after-sales', query: status === null ? {} : { status } });
 }
 
@@ -461,7 +454,6 @@ function goMall() {
         v-if="afterSaleProcessing"
         class="od-bar-btn"
         round
-        :loading="locatingAfterSale"
         @click="goAfterSale(order.afterSaleStatus)"
       >
         售后处理中

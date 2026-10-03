@@ -64,13 +64,17 @@ function statusType(status: number): 'warning' | 'success' | 'default' {
   return status === FRIEND_REQUEST_STATUS.accepted ? 'success' : 'default';
 }
 
-async function handle(item: FriendRequestDto, action: 'accept' | 'reject'): Promise<void> {
+async function handle(item: FriendRequestDto, action: 'accept' | 'reject' | 'cancel'): Promise<void> {
   if (busyId.value) {
     return;
   }
-  if (action === 'reject') {
+  if (action !== 'accept') {
     try {
-      await showConfirmDialog({ title: '拒绝申请', message: '拒绝后对方需要重新发送申请。' });
+      await showConfirmDialog(
+        action === 'reject'
+          ? { title: '拒绝申请', message: '拒绝后对方需要重新发送申请。' }
+          : { title: '撤回申请', message: '撤回后对方需要重新发送申请。' },
+      );
     } catch {
       return;
     }
@@ -80,9 +84,13 @@ async function handle(item: FriendRequestDto, action: 'accept' | 'reject'): Prom
     if (action === 'accept') {
       await socialApi.acceptFriendRequest(item.id);
       showToast('已成为好友');
-    } else {
+    } else if (action === 'reject') {
       await socialApi.rejectFriendRequest(item.id);
       showToast('已拒绝');
+    } else {
+      // 服务端只把「自己发出且仍待处理」的行改成已撤回，其他情况统一报错并由拦截器 toast
+      await socialApi.cancelFriendRequest(item.id);
+      showToast('已撤回');
     }
     await loadAll();
   } catch {
@@ -173,9 +181,18 @@ async function handle(item: FriendRequestDto, action: 'accept' | 'reject'): Prom
               <small>@{{ item.account }} · {{ formatTime(item.createdAt) }}</small>
             </span>
           </button>
-          <!-- 发出方向的记录由对方处理；Core 没有撤回申请的端点，不伪造取消入口 -->
+          <!-- 发出方向：待处理的可撤回，其余状态由对方处理，只展示结果 -->
           <span class="request-ops">
-            <van-tag :type="statusType(item.status)" round>
+            <van-button
+              v-if="item.status === FRIEND_REQUEST_STATUS.pending"
+              round
+              size="small"
+              :loading="busyId === item.id"
+              @click="handle(item, 'cancel')"
+            >
+              撤回
+            </van-button>
+            <van-tag v-else :type="statusType(item.status)" round>
               {{ FRIEND_REQUEST_STATUS_TEXT[item.status] }}
             </van-tag>
           </span>

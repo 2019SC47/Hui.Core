@@ -47,7 +47,7 @@ const followState = ref<FollowStateDto | null>(null);
 const followBusy = ref(false);
 const chatBusy = ref(false);
 
-/** friends/{userId}/state 只回 isFriend；null 表示未取到（匿名或失败），不拿 false 冒充结论 */
+/** state 接口内联了双向待申请方向与 pendingRequestId；null 表示未取到（匿名或失败），不拿 false 冒充结论 */
 const friendState = ref<FriendStateDto | null>(null);
 const moreVisible = ref(false);
 const requestBusy = ref(false);
@@ -187,14 +187,18 @@ interface MoreAction {
   color?: string;
 }
 
-const isFriend = computed(() => friendState.value?.isFriend ?? false);
-
 /**
- * Core 的 state 只回 isFriend，是否已发过申请查不到，未成为好友时始终给发起入口；
- * 重复提交、拉黑关系等由服务端 UserFriendlyException 兜底，前端不预判。
+ * 未取到 state 时（匿名或首次请求失败）只能回落到「加好友」，由服务端兜底重复提交；
+ * 取到 state 后按真实 pending 方向给唯一入口，不再靠报错文案猜状态。
  */
 const moreActions = computed<MoreAction[]>(() => [
-  ...profileFriendActions(isFriend.value),
+  ...profileFriendActions(
+    friendState.value ?? {
+      isFriend: false,
+      hasPendingRequestFromMe: false,
+      hasPendingRequestToMe: false,
+    },
+  ),
   { name: '加入黑名单', key: 'block', color: '#ee0a24' },
 ]);
 
@@ -208,6 +212,10 @@ function openMore(): void {
   }
 }
 
+async function refreshFriendState(): Promise<void> {
+  friendState.value = await socialApi.getFriendState(userId).catch(() => friendState.value);
+}
+
 async function onMoreSelect(action: MoreAction): Promise<void> {
   moreVisible.value = false;
   if (!requireLogin()) {
@@ -217,6 +225,14 @@ async function onMoreSelect(action: MoreAction): Promise<void> {
     requestEditor.visible = true;
     return;
   }
+  if (action.key === 'cancel') {
+    await cancelPendingRequest();
+    return;
+  }
+  if (action.key === 'accept') {
+    await acceptPendingRequest();
+    return;
+  }
   if (action.key === 'remove') {
     await removeFriend();
     return;
@@ -224,6 +240,41 @@ async function onMoreSelect(action: MoreAction): Promise<void> {
   if (action.key === 'block') {
     await blockVisitor();
   }
+}
+
+/** 撤回走自己发出的那条 pendingRequestId；服务端只接受 FromUserId 为本人且仍待处理的申请 */
+async function cancelPendingRequest(): Promise<void> {
+  const requestId = friendState.value?.pendingRequestId;
+  if (!requestId) {
+    return;
+  }
+  try {
+    await showConfirmDialog({ title: '撤回申请', message: '撤回后对方需要重新发送申请。' });
+  } catch {
+    return;
+  }
+  try {
+    await socialApi.cancelFriendRequest(requestId);
+    showToast('已撤回');
+  } catch {
+    // 申请可能已被对方处理，失败文案由拦截器 toast
+  }
+  await refreshFriendState();
+}
+
+/** pendingRequestId 就是对方发来的那条申请，直接接受，不必绕去好友申请页 */
+async function acceptPendingRequest(): Promise<void> {
+  const requestId = friendState.value?.pendingRequestId;
+  if (!requestId) {
+    return;
+  }
+  try {
+    await socialApi.acceptFriendRequest(requestId);
+    showToast('已成为好友');
+  } catch {
+    // 失败提示由 http 拦截器统一 toast
+  }
+  await refreshFriendState();
 }
 
 async function submitFriendRequest(): Promise<void> {
@@ -237,6 +288,8 @@ async function submitFriendRequest(): Promise<void> {
     showToast('申请已发送');
     requestEditor.visible = false;
     requestEditor.message = '';
+    // 重读 state，「更多」面板的入口立刻变成「撤回申请」
+    await refreshFriendState();
   } catch {
     // 失败提示由 http 拦截器统一 toast
   } finally {
@@ -256,7 +309,14 @@ async function removeFriend(): Promise<void> {
   }
   try {
     await socialApi.deleteFriend(userId);
-    friendState.value = { userId, isFriend: false };
+    // 成为好友前服务端不允许存在待处理申请，删除后本地直接落到无任何关系的形状
+    friendState.value = {
+      userId,
+      isFriend: false,
+      pendingRequestId: null,
+      hasPendingRequestFromMe: false,
+      hasPendingRequestToMe: false,
+    };
     showToast('已删除');
   } catch {
     // 失败提示由 http 拦截器统一 toast

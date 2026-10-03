@@ -76,12 +76,12 @@ export function getUnreadSummary(): Promise<NotificationUnreadSummary> {
   return get<NotificationUnreadSummary>(API_PATHS.notificationUnreadSummary);
 }
 
-/** 单条删除：DELETE 返回 204；未读记录删除后未读数会同步减少。 */
+/** 单条删除：DELETE 成功是 200 + ApiResponse（data 为 null）；未读记录删除后未读数会同步减少。 */
 export function deleteNotification(id: string): Promise<void> {
   return del<void>(API_PATHS.notificationItem(id));
 }
 
-/** 清空已读：DELETE notifications/read 返回 204，删除该用户全部已读记录，不影响未读与未读汇总。 */
+/** 清空已读：DELETE notifications/read 成功是 200 + ApiResponse（data 为 null），删除该用户全部已读记录，不影响未读与未读汇总。 */
 export function clearRead(): Promise<void> {
   return del<void>(API_PATHS.notificationDeleteRead);
 }

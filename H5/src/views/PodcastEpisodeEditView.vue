@@ -15,6 +15,7 @@ import {
   TITLE_MAX_LENGTH,
   UNKNOWN_PODCAST_STATUS,
   URL_MAX_LENGTH,
+  editableStatus,
   isLikelyAudioFile,
   optionalText,
   toDurationSeconds,
@@ -29,9 +30,8 @@ const podcastId = String(route.params.id ?? '');
 const episodeId = typeof route.params.episodeId === 'string' ? route.params.episodeId : '';
 
 /**
- * PodcastEpisodeDto 不返回 status，而更新是整列覆盖且服务端默认 Draft：
- * 编辑既有单集时真实状态读不回来（列表里已发布与草稿混着），一律置为未知，保存前强制确认；
- * 只有新建才默认草稿。
+ * 更新是整列覆盖且服务端入参默认 Draft，编辑既有单集必须回填 DTO 的真实 status；
+ * Hidden(2) 落不进两个选项，置为未知并强制在保存前选一次。新建默认草稿。
  */
 const form = reactive({
   title: '',
@@ -89,21 +89,18 @@ onMounted(async () => {
 
   loading.value = true;
   try {
-    // Core 没有读单条单集的端点，只能在分页里按 Id 找回
-    const episode = await podcastApi.findEpisode(podcastId, episodeId);
-    if (!episode) {
-      showToast('没找到这一集，请返回列表重新进入');
-      return;
-    }
+    // 单集详情端点：未发布单集只有专辑作者能读到，其他人 404
+    const episode = await podcastApi.getEpisode(podcastId, episodeId);
     form.title = episode.title;
     form.description = episode.description ?? '';
     form.audioUrl = episode.audioUrl;
+    form.status = editableStatus(episode.status);
     audioName.value = '已上传的音频';
     durationText.value = episode.durationSeconds ? String(episode.durationSeconds) : '';
     durationSaved.value = episode.durationSeconds > 0;
     sortText.value = String(episode.sort);
   } catch {
-    // http 拦截器已弹服务端错误文案
+    // http 拦截器已弹服务端错误文案（含 404）
   } finally {
     loading.value = false;
   }
@@ -319,7 +316,9 @@ async function submit() {
         </van-radio-group>
         <p v-if="statusError" class="write-error">{{ statusError }}</p>
         <p v-else-if="statusHint" class="write-hint">{{ statusHint }}</p>
-        <p v-if="statusUnknown" class="write-hint">这一集现在的状态读不回来，保存前确认一次是存草稿还是发布。</p>
+        <p v-if="statusUnknown" class="write-hint">
+          这一集当前不是草稿或已发布（被管理端下线，或详情没读回来），保存前必须选择存草稿还是发布。
+        </p>
       </div>
 
       <div class="write-actions">

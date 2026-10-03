@@ -117,7 +117,7 @@ export async function downloadFile(entry: DiskEntryDto): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-/** 以下三个写操作 Core 显式返回 NoContent（204），axios 侧无返回值可用 */
+/** 以下三个写操作 Core 返回 200 + ApiResponse（data 为 null），响应体没有可消费的字段 */
 export async function renameEntry(id: string, name: string): Promise<void> {
   await http.put<void, void>(`/v1/disk/entries/${id}/rename`, { name });
 }

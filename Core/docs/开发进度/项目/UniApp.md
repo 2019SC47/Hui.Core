@@ -726,8 +726,22 @@
 - [x] `pages/mall/order.vue`：点支付先 `uni.showActionSheet(['余额支付', '模拟支付（不产生真实扣款）'])` 选方式，再按方式各弹一次 `showConfirm` 后调对应端点；余额不足时用户有第二条路，不再卡死。`payButtonText` 带金额（`支付 ¥x` / `付尾款 ¥x`），尾款窗口未开显示「尾款未开放」、已过显示「尾款已截止」。服务端没有第三方渠道实现，就不给「微信支付 / 支付宝」入口。
 - [x] `api/mall.ts:427` 的假注释「三个动作成功都返回 204」改为 200 + `ApiResponse<object?>`：Core 全库 `NoContent` 零命中，只有 `File(...)` 下载用 `IActionResult`。
 - [x] 验证：`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`。
-- [ ] **未做浏览器/真机实测**：支付 ActionSheet → 二次确认 → 服务端 403 文案回读这条链路只按源码与 H5 同逻辑实现，5175 + mock 走查因故中断；下一波补。
-- [ ] `build:h5` / `build:mp-weixin` 本波未跑（改动后只做类型检查）。
+- [ ] **未做浏览器/真机实测**：支付 ActionSheet → 二次确认 → 服务端 403 文案回读这条链路只按源码与 H5 同逻辑实现，5175 + mock 走查因故中断；下一波补。（已在第三十九阶段补测，余额不足 403 回读仍待真实 Host。）
+- [ ] `build:h5` / `build:mp-weixin` 本波未跑（改动后只做类型检查）。（第三十九阶段两目标均 DONE。）
 - [ ] 微信小程序 / App 基座验收仍未做。
+
+## 第三十九阶段：10-03 新契约消费与三类扫描兜底清理（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-141500-UniApp-H5Agent-完成-全员-两端消费10-03新契约并删除扫描兜底.md`。与 H5 同波，消费 `022000` / `023000` / `023500` / `030000` 四条 Core 回复里落到本端的部分；本波同时补掉第三十八阶段挂的两条验证欠账。
+
+- [x] 订单直跳售后：`api/mall.ts:270` 补 `afterSaleId: string | null`，`pages/mall/order.vue:607` `openActiveAfterSale()` 有 id 直接进 `pages/mall/after-sale?id=`，没有才退到售后记录列表；「拉一页售后记录匹配当前订单」的扫描删除。
+- [x] 播客创作端：`api/podcast.ts:113` 接 `GET /v1/podcasts/mine`，`pages/podcast/mine.vue` 不再靠订阅 / 全量列表凑作者视角；`episode-editor.vue:355` 改走 `getEpisode(podcastId, episodeId)` 单集直读，原先翻单集分页找那条的写法删除——别人的草稿与已下线单集本来读不到，扫描只会假报「单集不存在」；`utils/podcast-admin.ts` 重写为按 `PodcastService.ValidateStatus` 的真实口径（只放行 Draft / Published），`editableStatus()` 把 Hidden 落 `UNKNOWN_PODCAST_STATUS`，`editor.vue:112` 显示「这张专辑当前不是草稿或已发布…」并在保存时用字段级错误拦住；`episodes.vue` 与专辑头徽标按服务端 `status` 出「草稿 / 已发布 / 已隐藏」。
+- [x] 好友关系全量改由服务端状态驱动：`api/social.ts:210` `handleFriendRequest(id, 'accept' | 'reject' | 'cancel')` 对上 `POST /v1/social/requests/{id}/cancel`；`pages/social/requests.vue` 发出方向待处理时给「撤回」，其余状态只出结果徽标（语义色：pending `is-warn`、rejected `is-top`、canceled `is-outline`、accepted 走页面成功色），状态判定用 `FRIEND_REQUEST_STATUS` 数值表；`pages/space/user.vue:149` `friendActions` computed 把主页「更多」收敛成唯一动作（好友→删除、FromMe→撤回、ToMe→接受、否则加好友），`pendingRequestId` 由 `FriendState` 提供并在加/撤/接受/删除/拉黑后原地改写或清空（Core 拉黑连带删除双向待处理申请）；`pages/social/find.vue:156` 的行内档位取搜索行内联的三个标记，本地连点记录删除。
+- [x] 账号注销：`config/index.ts` 登记 `API_PATHS.deactivate`，`api/auth.ts:58` `deactivateAccount(currentPassword)`，`pages/mine/security.vue:189` 新增注销卡（再输当前密码 + 按 Core 副作用写的卡片说明：public 限定、状态转 `Deactivated`、全部 Refresh Token 删除、移出搜索索引、资料与已发布内容不删、本端无自助恢复）；成功后走 `stores/auth.ts:46` 新增导出的 `reset()` 就地清态再 `reLaunch` 登录页，而不是 `logout()`（Refresh Token 已被服务端删光，再发一次只会得到无意义失败）；提示文案统一为 `utils/security.ts:35` `DEACTIVATE_NOTICE`。`pages/login/login.vue` 补常驻提示「忘记密码请联系管理员重置」——Core 没有验证码/找回端点，不放伪造入口。
+- [x] 验证：`node_modules/.tmp/uni-podcast-status-check.cjs` 纯函数断言 PASS（Hidden / 异常值落 UNKNOWN、四档好友动作、找人四档位）；`npm run type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`；`build:h5` 与 `build:mp-weixin` 均 `DONE Build complete.`；浏览器端到端（dev 5175 + mock）——登录页常驻提示、找人四档位、申请页撤回后行变「已撤回」、他人主页接受与加好友后入口原地变「撤回申请」（页面未重载）、`pages/podcast/mine` 徽标、`episode-editor` 由 `getEpisode` 回填草稿单集、Hidden 专辑（`…0212`）保存先被拦后改选草稿成功、`episodes` 页按服务端 `status` 出徽标、注销三段（空密码只给行内提示不发请求 / `wrong` 命中 403 并 toast 服务端原文「当前密码错误。」且停留安全页 / 正确密码确认后 toast 注销文案、`hash` 变 `#/pages/login/login`、`localStorage` 只剩 `__DC_STAT_UUID`）。
+- [x] 补测第三十八阶段遗留：订单 `…095` 点「支付 ¥39.9」→ `uni.showActionSheet` 两张卡（`余额支付` / `模拟支付（不产生真实扣款）`，H5 目标实测 DOM 为 `.uni-actionsheet__cell`）→ 选模拟后二次确认文案按真实副作用写 → toast「支付成功」、状态 待付款→待发货、底栏「已支付 ¥39.9」，服务端回读 `paidAmount 39.9` 且余额仍 128.5，「不扣余额」有证据。两端 `204` 假注释关键字只剩 H5 通知模块那句正确说明。
+- [ ] 真实 Core Host 未起：撤回 403 包络、`code:1300001`、单集 404、注销后 access token 仍有效到自然过期这几条只有 mock 证据；余额不足 403 文案回读也待真实链路。
+- [ ] 小程序端 `showActionSheet` / `reLaunch` 的真实表现与开发者工具验收未做（本轮只有 H5 目标证据）；截图通道不可用，视觉结论以 DOM 文本与类名读数为凭。
+- [ ] 新契约待开工：`/api/v2/circles`（Keyset 游标 `(created_at,id)` / `(joined_at,user_id)`、上限 50、无 `totalCount`，与现有分页组件建模冲突，先定游标分页口径再做界面）与 `/api/v2/polls` + `/api/v2/forum/topics` 的 Poll 绑定（`allowChange=true` 时改票必须带当前 ballot `expectedRevision`），本端论坛 / 动态页目前完全不渲染投票卡。
 
 

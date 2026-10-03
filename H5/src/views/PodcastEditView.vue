@@ -15,8 +15,8 @@ import {
   PODCAST_STATUS_OPTIONS,
   TITLE_MAX_LENGTH,
   UNKNOWN_PODCAST_STATUS,
+  editableStatus,
   optionalText,
-  parseStatusQuery,
   validatePodcastForm,
 } from '@/utils/podcastAdmin';
 
@@ -25,12 +25,6 @@ const router = useRouter();
 const goBack = useNavBack();
 
 const podcastId = typeof route.params.id === 'string' ? route.params.id : '';
-/**
- * PodcastDto 不返回 status，而更新是整列覆盖且服务端默认 Draft：
- * 编辑已有专辑时真实状态只能由来源页带（「我的播客」固定已发布），带不过来就是未知，保存前强制确认。
- * 新建没有既有内容可下架，默认草稿是安全的。
- */
-const statusFromQuery = parseStatusQuery(route.query.status);
 
 const loading = ref(false);
 const failed = ref(false);
@@ -48,7 +42,8 @@ const form = reactive({
   description: '',
   cover: '',
   categoryId: NO_CATEGORY_ID,
-  status: podcastId ? statusFromQuery : (PODCAST_STATUS.draft as number),
+  // 更新是整列覆盖且服务端默认 Draft：编辑既有专辑时状态以详情为准，详情没回来之前不允许静默提交
+  status: podcastId ? (UNKNOWN_PODCAST_STATUS as number) : (PODCAST_STATUS.draft as number),
 });
 
 const statusUnknown = computed(() => form.status === UNKNOWN_PODCAST_STATUS);
@@ -66,6 +61,7 @@ async function loadDetail() {
     form.description = detail.description ?? '';
     form.cover = detail.cover ?? '';
     form.categoryId = detail.categoryId ?? NO_CATEGORY_ID;
+    form.status = editableStatus(detail.status);
     if (form.cover) {
       coverItems.value = [{ url: form.cover, status: 'done', message: '' }];
     }
@@ -177,8 +173,8 @@ async function submit() {
     if (podcastId) {
       goBack();
     } else {
-      // Core 没有草稿专辑列表，新建后直接进单集管理继续维护，否则离开就找不回来
-      await router.replace({ name: 'podcast-episodes', params: { id }, query: { status: String(form.status) } });
+      // 新建后直接进单集管理继续维护；专辑状态由单集页自己从详情读，不再靠路由参数传
+      await router.replace({ name: 'podcast-episodes', params: { id } });
     }
   } finally {
     saving.value = false;
@@ -245,7 +241,9 @@ async function submit() {
           </van-radio-group>
           <p v-if="statusError" class="write-error">{{ statusError }}</p>
           <p v-else-if="statusHint" class="write-hint">{{ statusHint }}</p>
-          <p v-if="statusUnknown" class="write-hint">这张专辑现在的状态读不回来，保存前确认一次是存草稿还是发布。</p>
+          <p v-if="statusUnknown" class="write-hint">
+            这张专辑被管理端下线（状态＝已隐藏），用户端不能保存成该状态，必须显式选择草稿或已发布。
+          </p>
         </div>
 
         <div class="write-actions">

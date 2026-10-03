@@ -156,7 +156,7 @@ export async function recallMessage(sessionId: string, messageId: string): Promi
 
 /**
  * 群名称与群头像，只有 `type === 'group'` 且操作者是群主时可用，其它会话与成员会被服务端拒绝。
- * 控制器方法是裸 `Task` 返回，成功是 200 空响应体（不是 204）。
+ * 控制器是 SuccessAsync，成功为 200 + ApiResponse（data 为 null）；Core 全仓没有 NoContent 端点。
  * Core 的实现固定同时写 Name 与 Avatar（ChatService.cs:213-221），只提交一个字段会把另一个清空，
  * 因此调用方必须把当前两项一起下发。
  */
@@ -175,7 +175,7 @@ export async function addMembers(sessionId: string, userIds: string[]): Promise<
 }
 
 /**
- * 移出成员：控制器返回 `IActionResult`，成功是 204 无响应体。
+ * 移出成员：控制器是 SuccessAsync，成功为 200 + ApiResponse（data 为 null）。
  * 服务端只允许所有者操作，且拒绝移除 OwnerId（「不能移除群主/聊天室创建人。」），
  * 不在群里的 id 会被静默忽略（影响行数为 0 也不报错）。
  */
@@ -184,7 +184,7 @@ export async function removeMember(sessionId: string, userId: string): Promise<v
 }
 
 /**
- * 修改本人在该会话内的昵称，控制器是裸 `Task`，成功为 200 空响应体，不要按数据解析返回值。
+ * 修改本人在该会话内的昵称，控制器是 SuccessAsync，成功为 200 + ApiResponse（data 为 null），不要按业务数据解析返回值。
  * 服务端把空白串归一成 null（ChatService.cs:411），即**传空串就是清除群昵称**；
  * 超过 100 字符先于成员校验抛「群昵称最多 100 个字符。」，不是成员时抛「你不是该会话成员。」。
  */

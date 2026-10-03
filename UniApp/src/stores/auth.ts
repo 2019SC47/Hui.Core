@@ -122,5 +122,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     register,
     logout,
+    // 注销账号后本机必须立刻清掉会话，但不能走 logout：服务端的 Refresh Token 已被删光，再发一次退出请求没有意义。
+    reset,
   };
 });

@@ -37,16 +37,26 @@ export function logout(refreshToken: string): Promise<void> {
 }
 
 /**
- * 修改密码：成功 204 NoContent。服务端 ChangePasswordAsync 会连带删除该用户
- * 全部 Refresh Token（含本机），当前 Access Token 只能自然过期，之后必须重新登录。
+ * 修改密码：成功是 200 + ApiResponse（data 为 null），Core 没有 NoContent 端点。
+ * 服务端 ChangePasswordAsync 会连带删除该用户全部 Refresh Token（含本机），
+ * 当前 Access Token 只能自然过期，之后必须重新登录。
  */
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return request<void>({ url: API_PATHS.changePassword, method: 'PUT', data: { currentPassword, newPassword } });
 }
 
-/** 下线其他设备：无 body、成功 204。撤销该用户全部 Refresh Token，本机在 Access 到期前仍可用。 */
+/** 下线其他设备：无 body，成功是 200 + ApiResponse（data 为 null）。撤销该用户全部 Refresh Token，本机在 Access 到期前仍可用。 */
 export function logoutAll(): Promise<void> {
   return request<void>({ url: API_PATHS.logoutAll, method: 'POST' });
+}
+
+/**
+ * 注销账号：校验当前密码后把 State 置为 Deactivated，删除全部 Refresh Token，并把用户移出搜索索引。
+ * 只有 Platform=public 的互联网账号可在用户端注销，内部工作账号被服务端拒绝；
+ * 数据不物理删除，也没有用户端恢复接口，Access Token 仍会有效到自然过期，所以调用方要自己清掉本机登录态。
+ */
+export function deactivateAccount(currentPassword: string): Promise<void> {
+  return request<void>({ url: API_PATHS.deactivate, method: 'POST', data: { currentPassword } });
 }
 
 /** 手机已扫码：让网页端把二维码状态推进到「待手机确认」，用户还没授权。 */

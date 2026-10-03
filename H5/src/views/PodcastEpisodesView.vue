@@ -9,19 +9,13 @@ import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import type { PodcastDetailDto, PodcastEpisodeDto } from '@/types/podcast';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
-import { UNKNOWN_PODCAST_STATUS, parseStatusQuery } from '@/utils/podcastAdmin';
+import { podcastStatusText } from '@/utils/podcastAdmin';
 
 const route = useRoute();
 const router = useRouter();
 const goBack = useNavBack();
 
 const podcastId = String(route.params.id ?? '');
-/**
- * 专辑状态由来源页带过来（「我的播客」固定已发布、创建页刚保存过），DTO 里没有这个字段；
- * 未知时不带到编辑页，避免默认草稿把已发布内容整列覆盖下架。
- */
-const statusQuery = parseStatusQuery(route.query.status);
-const knownStatus = statusQuery === UNKNOWN_PODCAST_STATUS ? '' : String(statusQuery);
 
 const album = ref<PodcastDetailDto | null>(null);
 const albumLoading = ref(false);
@@ -67,11 +61,7 @@ onMounted(() => {
 });
 
 function editAlbum() {
-  void router.push({
-    name: 'podcast-edit',
-    params: { id: podcastId },
-    query: knownStatus ? { status: knownStatus } : {},
-  });
+  void router.push({ name: 'podcast-edit', params: { id: podcastId } });
 }
 
 function editEpisode(episode: PodcastEpisodeDto) {
@@ -122,6 +112,9 @@ async function removeEpisode(episode: PodcastEpisodeDto) {
           <div class="eps-info">
             <h1 class="eps-title">{{ album.title }}</h1>
             <div class="eps-stats">
+              <span v-if="album.status !== 1" class="badge badge--state-warn">
+                {{ podcastStatusText(album.status) }}
+              </span>
               <span class="num">{{ album.episodeCount }} 期</span>
               <span class="num">{{ formatCount(album.subscribeCount) }} 订阅</span>
             </div>
@@ -166,6 +159,9 @@ async function removeEpisode(episode: PodcastEpisodeDto) {
                 <div class="episode-main" @click="editEpisode(episode)">
                   <p class="episode-title">{{ episode.title }}</p>
                   <div class="episode-meta">
+                    <span v-if="episode.status !== 1" class="badge badge--state-warn">
+                      {{ podcastStatusText(episode.status) }}
+                    </span>
                     <span class="num">
                       {{ episode.durationSeconds ? formatDuration(episode.durationSeconds) : '时长未填' }}
                     </span>

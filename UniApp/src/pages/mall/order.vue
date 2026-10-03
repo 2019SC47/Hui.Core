@@ -207,7 +207,6 @@ import {
   completeOrder,
   createAfterSale,
   getOrder,
-  listAfterSales,
   ORDER_STATUS,
   ORDER_STATUS_TEXT,
   paySimulated,
@@ -240,7 +239,6 @@ const afterSaleVisible = ref(false);
 const afterSaleReason = ref('');
 const afterSaleReasonError = ref('');
 const afterSaleSubmitting = ref(false);
-const afterSaleLocating = ref(false);
 
 const nowTick = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -605,35 +603,16 @@ async function submitAfterSale(): Promise<void> {
   }
 }
 
-/**
- * 订单行只内联了最新售后的类型与状态，没有 id；处理中的单按创建时间倒序通常在前几页，
- * 逐页定位后进详情，定位不到（超长历史或请求失败）退回售后记录列表兜底。
- */
-async function openActiveAfterSale(): Promise<void> {
+/** 订单行内联最新售后 id（Core 022000 回复）：有 id 直接进详情，没有才退到售后记录列表。 */
+function openActiveAfterSale(): void {
   const data = order.value;
-  if (!data || afterSaleLocating.value) {
+  if (!data) {
     return;
   }
 
-  afterSaleLocating.value = true;
-  try {
-    const pageSize = 50;
-    for (let pageIndex = 1; pageIndex <= 5; pageIndex += 1) {
-      const page = await listAfterSales({ pageIndex, pageSize });
-      const hit = page.items.find((item) => item.orderId === data.id);
-      if (hit) {
-        navigateTo(`/pages/mall/after-sale?id=${hit.id}`);
-        return;
-      }
-
-      if (pageIndex * pageSize >= page.totalCount) {
-        break;
-      }
-    }
-  } catch (error) {
-    toastError(error, '获取售后单失败');
-  } finally {
-    afterSaleLocating.value = false;
+  if (data.afterSaleId) {
+    navigateTo(`/pages/mall/after-sale?id=${data.afterSaleId}`);
+    return;
   }
 
   navigateTo('/pages/mall/after-sales');

@@ -111,7 +111,7 @@
       </view>
       <text v-if="statusError" class="block__error">{{ statusError }}</text>
       <text v-else-if="statusHint" class="block__tip">{{ statusHint }}</text>
-      <text v-if="statusUnknown" class="block__tip">这张专辑现在的状态读不回来，保存前确认一次是存草稿还是发布。</text>
+      <text v-if="statusUnknown" class="block__tip">这张专辑当前不是草稿或已发布（被管理端下线，或详情没读回来），保存前必须选择存草稿还是发布。</text>
     </view>
 
     <view class="editor__bar">
@@ -148,8 +148,8 @@ import {
   TITLE_MAX_LENGTH,
   UNKNOWN_PODCAST_STATUS,
   URL_MAX_LENGTH,
+  editableStatus,
   optionalText,
-  parseStatusQuery,
   validatePodcastForm,
 } from '@/utils/podcast-admin';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
@@ -253,7 +253,7 @@ async function submit(): Promise<void> {
     showToast('保存成功', 'success');
 
     if (isNew) {
-      // Core 没有草稿专辑列表，新建后不留在这页，否则用户离开就找不回来了
+      // 新专辑还没有单集，直接进单集管理继续填内容
       navigateToEpisodes(id);
     } else {
       navigateBack();
@@ -266,7 +266,7 @@ async function submit(): Promise<void> {
 }
 
 function navigateToEpisodes(id: string): void {
-  uni.navigateTo({ url: `/pages/podcast/episodes?id=${id}&status=${form.status}` });
+  uni.navigateTo({ url: `/pages/podcast/episodes?id=${id}` });
 }
 
 onLoad(async (query) => {
@@ -276,7 +276,7 @@ onLoad(async (query) => {
   }
 
   podcastId.value = query?.id ?? '';
-  form.status = podcastId.value ? parseStatusQuery(query?.status) : PODCAST_STATUS.draft;
+  form.status = podcastId.value ? UNKNOWN_PODCAST_STATUS : PODCAST_STATUS.draft;
 
   listPodcastCategories()
     .then((list) => {
@@ -296,6 +296,7 @@ onLoad(async (query) => {
     form.description = detail.description ?? '';
     form.cover = detail.cover ?? '';
     form.categoryId = detail.categoryId ?? NO_CATEGORY_ID;
+    form.status = editableStatus(detail.status);
   } catch (error) {
     toastError(error, '专辑加载失败');
   }

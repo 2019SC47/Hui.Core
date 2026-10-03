@@ -61,7 +61,18 @@
             <text class="row__sub hui-ellipsis">{{ item.account }} · {{ timeAgo(item.createdAt) }}</text>
           </view>
           <view class="row__ops">
+            <!-- 发出方向：待处理的可撤回，其余状态由对方处理，只展示结果 -->
+            <view
+              v-if="item.status === FRIEND_REQUEST_STATUS.pending"
+              class="row__reject"
+              :class="{ 'row__reject--busy': busyId === item.id }"
+              hover-class="hui-press"
+              @tap="handle(item, 'cancel')"
+            >
+              {{ busyId === item.id ? '处理中…' : '撤回' }}
+            </view>
             <text
+              v-else
               class="row__done hui-chip is-pill"
               :class="statusClass(item.status)"
             >
@@ -129,16 +140,20 @@ function toNotifications(): void {
   navigateTo('/pages/notification/index');
 }
 
-/** 申请状态只用语义色表达：待处理警示、已拒绝危险、已接受走页面内的成功色。 */
+/** 申请状态只用语义色表达：待处理警示、已拒绝危险、已撤回中性、已接受走页面内的成功色。 */
 function statusClass(status: number): string {
   if (status === FRIEND_REQUEST_STATUS.accepted) {
     return 'row__done--accepted';
   }
 
-  return status === FRIEND_REQUEST_STATUS.rejected ? 'is-top' : 'is-warn';
+  if (status === FRIEND_REQUEST_STATUS.rejected) {
+    return 'is-top';
+  }
+
+  return status === FRIEND_REQUEST_STATUS.pending ? 'is-warn' : 'is-outline';
 }
 
-async function handle(item: FriendRequest, action: 'accept' | 'reject'): Promise<void> {
+async function handle(item: FriendRequest, action: 'accept' | 'reject' | 'cancel'): Promise<void> {
   if (busyId.value) {
     return;
   }
@@ -147,10 +162,14 @@ async function handle(item: FriendRequest, action: 'accept' | 'reject'): Promise
     return;
   }
 
+  if (action === 'cancel' && !(await showConfirm('撤回后对方需要重新发送申请。', '撤回申请'))) {
+    return;
+  }
+
   busyId.value = item.id;
   try {
     await handleFriendRequest(item.id, action);
-    showToast(action === 'accept' ? '已成为好友' : '已拒绝', 'success');
+    showToast(action === 'accept' ? '已成为好友' : action === 'cancel' ? '已撤回' : '已拒绝', 'success');
     await loadAll();
   } catch (error) {
     toastError(error, '操作失败');

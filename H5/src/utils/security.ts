@@ -29,3 +29,9 @@ export function passwordChangeError(currentPassword: string, newPassword: string
 export const PASSWORD_CHANGED_NOTICE = '密码已修改。其它设备将在下次续期时失效，本机也可能需要重新登录。';
 
 export const LOGOUT_ALL_NOTICE = '已撤销该账号全部登录凭证，本机在当前 access token 到期前仍可用，之后需重新登录。';
+
+/**
+ * 注销（AuthService.DeactivateAsync）只把账号状态置为不可用、撤销全部 Refresh Token 并从搜索索引移除，
+ * 不会物理删除资料、登录名和已发布内容，Core 也没有用户端恢复端点，所以文案不能写成「数据已清空」。
+ */
+export const DEACTIVATE_NOTICE = '账号已注销，本机登录状态已清除；资料与已发布内容不会被删除，如需找回请联系管理员。';

@@ -8,7 +8,7 @@ import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
 import type { SocialUserDto } from '@/types/social';
-import { findAddFriendText, followActionText, socialUserDisplayName } from '@/utils/social';
+import { FIND_FRIEND_ACTION_TEXT, findFriendAction, followActionText, socialUserDisplayName } from '@/utils/social';
 
 const router = useRouter();
 const goBack = useNavBack();
@@ -18,11 +18,6 @@ const keywordInput = ref('');
 const keyword = ref('');
 /** 同一时间只允许一行的关注在提交 */
 const followBusyId = ref('');
-/**
- * 本次浏览内已成功发出申请的行：Core 查不到「有无待处理申请」，本地标记只用于防连点与状态反馈，
- * 跨页面去重仍由服务端「双方已有待处理的好友申请」报错兜底。
- */
-const sentRequestIds = ref<Record<string, boolean>>({});
 
 const editor = reactive({
   visible: false,
@@ -54,7 +49,20 @@ function displayName(item: SocialUserDto): string {
 }
 
 function addText(item: SocialUserDto): string {
-  return findAddFriendText(item.isFriend, sentRequestIds.value[item.userId] === true);
+  return FIND_FRIEND_ACTION_TEXT[findFriendAction(item)];
+}
+
+function openRequests(): void {
+  void router.push({ name: 'social-requests' });
+}
+
+/** 已由服务端内联的状态：好友只读、已申请不可再点、对方申请过就引导去处理页 */
+function onAddClick(item: SocialUserDto): void {
+  if (findFriendAction(item) === 'incoming') {
+    openRequests();
+    return;
+  }
+  openRequest(item);
 }
 
 function openUser(item: SocialUserDto): void {
@@ -99,7 +107,8 @@ async function submitRequest(): Promise<void> {
   try {
     // 200 + 裸 Guid，不消费返回值；已是好友/已有待处理申请/拉黑关系由服务端报错、拦截器 toast
     await socialApi.sendFriendRequest(target.userId, editor.message.trim() || undefined);
-    sentRequestIds.value = { ...sentRequestIds.value, [target.userId]: true };
+    target.hasPendingRequestFromMe = true;
+    target.hasPendingRequestToMe = false;
     showToast('申请已发送');
     editor.visible = false;
   } catch {
@@ -175,11 +184,11 @@ async function submitRequest(): Promise<void> {
                 {{ followBusyId === item.userId ? '处理中' : followActionText(item.isFollowing, item.isFollowedBy) }}
               </button>
               <button
-                v-if="addText(item)"
+                v-if="findFriendAction(item) !== 'friend'"
                 type="button"
                 class="find-btn find-btn--add"
-                :disabled="sentRequestIds[item.userId] === true"
-                @click="openRequest(item)"
+                :disabled="findFriendAction(item) === 'sent'"
+                @click="onAddClick(item)"
               >
                 {{ addText(item) }}
               </button>

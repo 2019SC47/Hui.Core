@@ -16,6 +16,7 @@
           <view class="head__info">
             <text class="head__title hui-ellipsis">{{ album.title }}</text>
             <view class="head__stats">
+              <text v-if="album.status !== 1" class="podcast-badge">{{ podcastStatusText(album.status) }}</text>
               <text class="head__stat">{{ album.episodeCount }} 期</text>
               <text class="head__stat">{{ formatCount(album.subscribeCount) }} 订阅</text>
             </view>
@@ -53,6 +54,7 @@
               <view class="episode__main" hover-class="hui-press" @tap="editEpisode(episode)">
                 <text class="episode__title hui-ellipsis">{{ episode.title }}</text>
                 <view class="episode__meta">
+                  <text v-if="episode.status !== 1" class="podcast-badge">{{ podcastStatusText(episode.status) }}</text>
                   <text class="episode__stat">{{ episode.durationSeconds ? formatDuration(episode.durationSeconds) : '时长未填' }}</text>
                   <text class="episode__stat">排序 {{ episode.sort }}</text>
                   <text class="episode__stat">{{ formatCount(episode.playCount) }} 播放</text>
@@ -94,12 +96,10 @@ import { usePagedList, type ListState } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatCount, formatDuration, formatTime, toFileUrl } from '@/utils/format';
 import { navigateTo } from '@/utils/navigate';
-import { UNKNOWN_PODCAST_STATUS, parseStatusQuery } from '@/utils/podcast-admin';
+import { podcastStatusText } from '@/utils/podcast-admin';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 
 const podcastId = ref('');
-/** 专辑状态由来源页带过来（列表页固定已发布、创建页刚保存过），DTO 里没有这个字段，空串表示未知。 */
-const albumStatus = ref('');
 const album = ref<PodcastDetail | null>(null);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
@@ -138,7 +138,7 @@ async function reloadAll(): Promise<void> {
 }
 
 function editAlbum(): void {
-  navigateTo(`/pages/podcast/editor?id=${podcastId.value}&status=${albumStatus.value}`);
+  navigateTo(`/pages/podcast/editor?id=${podcastId.value}`);
 }
 
 function openAlbum(): void {
@@ -178,8 +178,6 @@ async function removeEpisode(episode: PodcastEpisode): Promise<void> {
 
 onLoad((query) => {
   podcastId.value = query?.id ?? '';
-  const status = parseStatusQuery(query?.status);
-  albumStatus.value = status === UNKNOWN_PODCAST_STATUS ? '' : String(status);
 
   if (!requireLogin()) {
     return;
@@ -393,6 +391,18 @@ onReachBottom(() => {
       color: $hui-color-danger;
     }
   }
+}
+
+/* 非已发布的专辑/单集：草稿只有自己可见，Hidden 是管理端下线，都要在行上明说 */
+.podcast-badge {
+  flex: none;
+  margin-right: $hui-spacing-sm;
+  padding: 0 $hui-spacing-sm;
+  font-size: $hui-font-size-xs;
+  line-height: 36rpx;
+  color: $hui-color-warning;
+  background: $hui-color-warning-light;
+  border-radius: $hui-radius-pill;
 }
 
 .fab {

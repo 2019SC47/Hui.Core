@@ -60,7 +60,7 @@ export async function logout(refreshToken: string): Promise<void> {
 }
 
 /**
- * 改密：需登录，控制器成功返回 NoContent（204）。
+ * 改密：需登录，200 + ApiResponse<object?>（data 为 null）。
  * Core 的校验是 `[Required]` + `StringLength(128, MinimumLength = 6)`，
  * 且 AuthService.ChangePasswordAsync 改哈希后会**删除该用户全部 Refresh Token**（AuthService.cs:240-242），
  * 当前设备的 access token 在有效期内仍可用，下一次刷新必然失败并被登出。
@@ -70,10 +70,21 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 /**
- * 下线全部设备：需登录，无请求体，成功 204。
+ * 下线全部设备：需登录，无请求体，200 + data null。
  * 实现是 RevokeAllRefreshTokensAsync，撤销该用户**所有** Refresh Token（含当前设备），
  * 因此当前设备不是立刻掉线，而是等 access token 过期后无法续期。
  */
 export async function logoutAll(): Promise<void> {
   await http.post<void, void>('/v1/auth/logout-all');
+}
+
+/**
+ * 注销账号：需登录，200 + data null。Core DeactivateAsync（AuthService.cs:295-330）的真实副作用：
+ * 校验当前密码 → 账号 State 置 2（Deactivated）→ 删除该账号全部 Refresh Token → 从搜索索引移除该用户。
+ * 不物理删除资料、登录名与历史内容，服务端也没有恢复端点，只能由管理员改状态。
+ * Platform 不是 public 的账号会被拒绝「内部工作账号不能通过用户端注销，请联系管理员处理。」
+ * 当前 access token 在有效期内仍然可用，客户端成功后必须自己清掉本地登录态。
+ */
+export async function deactivateAccount(currentPassword: string): Promise<void> {
+  await http.post<void, void>('/v1/auth/deactivate', { currentPassword });
 }

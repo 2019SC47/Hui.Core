@@ -92,6 +92,8 @@ function toRegister() {
             登录
           </van-button>
           <button type="button" class="login-switch" @click="toRegister">没有账号？立即注册</button>
+          <!-- Core 没有验证码找回端点，不给伪造的「忘记密码」入口 -->
+          <p class="login-hint">忘记密码请联系管理员重置</p>
         </div>
       </van-form>
     </main>
@@ -206,5 +208,13 @@ function toRegister() {
 
 .login-switch:active {
   background: var(--h5-fill);
+}
+
+.login-hint {
+  margin: 0;
+  color: var(--h5-text-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
 }
 </style>

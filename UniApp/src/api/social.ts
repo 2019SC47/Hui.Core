@@ -2,17 +2,19 @@ import { API_PATHS } from '@/config';
 import { del, get, post, put } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
-/** 服务端 FriendRequestStatus 是 const short：0 待处理、1 已接受、2 已拒绝。 */
+/** 服务端 FriendRequestStatus 是 const short：0 待处理、1 已接受、2 已拒绝、3 已撤回（本人撤回）。 */
 export const FRIEND_REQUEST_STATUS = {
   pending: 0,
   accepted: 1,
   rejected: 2,
+  canceled: 3,
 } as const;
 
 export const FRIEND_REQUEST_STATUS_TEXT: Record<number, string> = {
   [FRIEND_REQUEST_STATUS.pending]: '待处理',
   [FRIEND_REQUEST_STATUS.accepted]: '已接受',
   [FRIEND_REQUEST_STATUS.rejected]: '已拒绝',
+  [FRIEND_REQUEST_STATUS.canceled]: '已撤回',
 };
 
 /** 搜索结果内联了关系标记，关注按钮状态直接用它，不在客户端推断。 */
@@ -23,6 +25,10 @@ export interface SocialUser {
   nickname?: string;
   avatar?: string;
   isFriend: boolean;
+  /** 我发出的、仍待对方处理的申请 */
+  hasPendingRequestFromMe: boolean;
+  /** 对方发给我、仍待我处理的申请 */
+  hasPendingRequestToMe: boolean;
   isFollowing: boolean;
   isFollowedBy: boolean;
 }
@@ -158,10 +164,17 @@ export function listFriendsPage(query: FriendPageQuery): Promise<PageResult<Frie
   return get<PageResult<Friend>>(API_PATHS.social.friendsPage, { ...query });
 }
 
-/** 单条好友关系查询：个人主页判断「是否好友」用这个，不拉全量好友。 */
+/**
+ * 单条好友关系查询：个人主页判断「是否好友」用这个，不拉全量好友。
+ * 服务端同时给出双方待处理申请的方向和那条申请的 id，客户端不用再猜。
+ */
 export interface FriendState {
   userId: string;
   isFriend: boolean;
+  /** 待处理申请的 id，用于直接接受或撤回；没有申请为 null */
+  pendingRequestId?: string | null;
+  hasPendingRequestFromMe: boolean;
+  hasPendingRequestToMe: boolean;
 }
 
 export function getFriendState(userId: string): Promise<FriendState> {
@@ -190,7 +203,11 @@ export function sendFriendRequest(toUserId: string, message?: string): Promise<s
   return post<string>(API_PATHS.social.requests, { toUserId, message });
 }
 
-export function handleFriendRequest(id: string, action: 'accept' | 'reject'): Promise<void> {
+/**
+ * accept / reject 由收到申请的一方调用；cancel 只能撤回自己发出且仍待处理的申请，
+ * 已处理、非本人或不存在统一报「好友申请不存在、已处理或无权撤回。」
+ */
+export function handleFriendRequest(id: string, action: 'accept' | 'reject' | 'cancel'): Promise<void> {
   return post<void>(API_PATHS.social.requestAction(id, action));
 }
 

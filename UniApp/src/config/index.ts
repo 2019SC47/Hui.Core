@@ -35,6 +35,7 @@ export const API_PATHS = {
   logout: '/api/v1/auth/logout',
   changePassword: '/api/v1/auth/password',
   logoutAll: '/api/v1/auth/logout-all',
+  deactivate: '/api/v1/auth/deactivate',
   /** 扫码登录的移动端环节：扫到网页二维码后依次 scan → confirm / cancel。 */
   qrLogin: {
     scan: '/api/v1/auth/qr/scan',
@@ -156,7 +157,7 @@ export const API_PATHS = {
     requests: '/api/v1/social/requests',
     requestsReceived: '/api/v1/social/requests/received',
     requestsSent: '/api/v1/social/requests/sent',
-    requestAction: (id: string, action: 'accept' | 'reject') => `/api/v1/social/requests/${id}/${action}`,
+    requestAction: (id: string, action: 'accept' | 'reject' | 'cancel') => `/api/v1/social/requests/${id}/${action}`,
     following: (userId: string) => `/api/v1/social/following/${userId}`,
     followings: (userId: string) => `/api/v1/social/users/${userId}/following`,
     followers: (userId: string) => `/api/v1/social/users/${userId}/followers`,
@@ -173,8 +174,12 @@ export const API_PATHS = {
   podcast: {
     categories: '/api/v1/podcasts/categories',
     list: '/api/v1/podcasts',
+    /** 我创建的专辑（含草稿），需登录，服务端按 AuthorId 过滤。 */
+    mine: '/api/v1/podcasts/mine',
     detail: (id: string) => `/api/v1/podcasts/${id}`,
     episodes: (id: string) => `/api/v1/podcasts/${id}/episodes`,
+    /** 单条单集，未发布只有专辑作者可读，否则 404。 */
+    episode: (id: string, episodeId: string) => `/api/v1/podcasts/${id}/episodes/${episodeId}`,
     play: (episodeId: string) => `/api/v1/podcasts/episodes/${episodeId}/play`,
     subscribe: (id: string) => `/api/v1/podcasts/${id}/subscribe`,
     subscriptions: '/api/v1/podcasts/subscriptions',

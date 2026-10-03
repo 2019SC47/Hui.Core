@@ -23,6 +23,8 @@ export interface PodcastDto {
   cover: string | null;
   description: string | null;
   categoryId: string | null;
+  /** Draft(0) / Published(1) / Hidden(2)；Hidden 只在读取 DTO 出现，用户端保存不接受 */
+  status: number;
   episodeCount: number;
   subscribeCount: number;
   /** 未登录时 Core 恒回 false */
@@ -41,6 +43,8 @@ export interface PodcastEpisodeDto {
   title: string;
   description: string | null;
   durationSeconds: number;
+  /** 与专辑同一套取值；未发布单集只有作者本人读得到 */
+  status: number;
   audioUrl: string;
   publishDate: string | null;
   playCount: number;

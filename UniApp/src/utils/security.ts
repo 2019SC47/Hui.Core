@@ -30,3 +30,6 @@ export function validateChangePassword(
 
   return '';
 }
+
+/** 注销后的提示按 Core 真实副作用写：状态置为已注销、撤销全部登录续期，资料与内容不物理删除。 */
+export const DEACTIVATE_NOTICE = '账号已注销，本机登录状态已清除；资料与已发布内容不会被删除，如需找回请联系管理员。';

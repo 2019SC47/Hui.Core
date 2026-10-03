@@ -1,7 +1,6 @@
 import { API_PATHS } from '@/config';
 import { get, post, del } from '@/utils/request';
 import type { PageResult } from '@/api/types';
-import { collectMyPodcasts, pickEpisodeById, scanPageCount } from '@/utils/podcast-admin';
 
 /**
  * 对齐 Core/modules/Podcast 用户端 Controller（/api/v1/podcasts）。
@@ -32,6 +31,8 @@ export interface Podcast {
   cover: string | null;
   description: string | null;
   categoryId: string | null;
+  /** 0 草稿、1 已发布、2 已隐藏（管理端下线）。写接口只接受 0/1，2 只在读取时出现。 */
+  status: number;
   episodeCount: number;
   subscribeCount: number;
   /** 未登录时 Core 恒回 false，不能当作真实的「未订阅」状态展示。 */
@@ -51,6 +52,8 @@ export interface PodcastEpisode {
   title: string;
   description: string | null;
   durationSeconds: number;
+  /** 与专辑同一套状态：0 草稿、1 已发布、2 已隐藏（管理端下线）。 */
+  status: number;
   /** 站内相对路径，拼 API_BASE_URL 后才能给播放器用。 */
   audioUrl: string;
   publishDate: string | null;
@@ -101,40 +104,13 @@ export function listSubscriptions(pageIndex: number, pageSize: number): Promise<
   return get<PageResult<Podcast>>(API_PATHS.podcast.subscriptions, { pageIndex, pageSize });
 }
 
-/** Core 没有「我创建的专辑」端点，只能借全站已发布列表按账号检索，见 listPodcastsCreatedByMe。 */
-const MY_SCAN_PAGE_SIZE = 200;
-/** 扫描上限：超过就承认列表可能不完整，不让翻页变成无界拉取。 */
-const MY_SCAN_MAX_PAGES = 5;
-
-export interface MyPodcastScan {
-  items: Podcast[];
-  /** 服务端匹配到的条目总数（含别人的专辑），用于说明扫描范围。 */
-  scannedTotalCount: number;
-  /** false 表示触达扫描上限，界面要提示列表可能不完整。 */
-  complete: boolean;
-}
-
 /**
- * 我创建的专辑：Core 的列表端点固定只出已发布且不支持按作者筛选，
- * 这里用「登录账号当关键词」把候选压小，再用内联 authorId 精确认领，
- * 逐页扫完匹配集后一次性给出结果，不做假分页。草稿专辑不在数据源里，列不出来。
+ * 我创建的专辑（含草稿）：Core 的 /api/v1/podcasts 固定只出已发布且没有作者维度筛选，
+ * 创作端列表走这个按登录用户过滤的端点，status 就是数据库真实状态。
+ * 服务端按 UpdatedAt desc、CreatedAt desc 排序，keyword / categoryId 可直接透传。
  */
-export async function listPodcastsCreatedByMe(account: string, userId: string): Promise<MyPodcastScan> {
-  const first = await listPodcasts({ pageIndex: 1, pageSize: MY_SCAN_PAGE_SIZE, keyword: account });
-  const pageCount = scanPageCount(first.totalCount, MY_SCAN_PAGE_SIZE, MY_SCAN_MAX_PAGES);
-  const pages: Array<PageResult<Podcast>> = [first];
-
-  for (let pageIndex = 2; pageIndex <= pageCount; pageIndex += 1) {
-    pages.push(await listPodcasts({ pageIndex, pageSize: MY_SCAN_PAGE_SIZE, keyword: account }));
-  }
-
-  const scannedPages = pages.reduce((count, page) => count + page.items.length, 0);
-
-  return {
-    items: collectMyPodcasts(pages, userId),
-    scannedTotalCount: first.totalCount,
-    complete: scannedPages >= first.totalCount || first.totalCount === 0,
-  };
+export function listMyPodcasts(query: PodcastQuery): Promise<PageResult<Podcast>> {
+  return get<PageResult<Podcast>>(API_PATHS.podcast.mine, { ...query });
 }
 
 /** 专辑的新建与编辑共用同一个端点：id 为空即新建，返回值的 Guid 就是专辑 Id。 */
@@ -167,25 +143,15 @@ export function savePodcastEpisode(podcastId: string, input: SavePodcastEpisodeI
   return post<string>(API_PATHS.podcast.saveEpisode(podcastId), { ...input });
 }
 
-/** 删除单集控制器显式 NoContent()，204 空体，按 Promise<void> 处理不读返回值。 */
+/** 删除单集是 SuccessAsync：200 + data null；专辑不存在或非本人会被服务端拒绝，单集不存在时静默返回，幂等。 */
 export function deletePodcastEpisode(podcastId: string, episodeId: string): Promise<void> {
   return del<void>(API_PATHS.podcast.deleteEpisode(podcastId, episodeId));
 }
 
-const EPISODE_SCAN_PAGE_SIZE = 100;
-const EPISODE_SCAN_MAX_PAGES = 5;
-
-/** Core 没有读单条单集的端点，编辑已有单集只能在专辑的单集分页里按 Id 找回来。 */
-export async function findEpisode(podcastId: string, episodeId: string): Promise<PodcastEpisode | null> {
-  const pages: Array<PageResult<PodcastEpisode>> = [];
-  const first = await listEpisodes(podcastId, 1, EPISODE_SCAN_PAGE_SIZE);
-
-  pages.push(first);
-
-  const pageCount = scanPageCount(first.totalCount, EPISODE_SCAN_PAGE_SIZE, EPISODE_SCAN_MAX_PAGES);
-  for (let pageIndex = 2; pageIndex <= pageCount && !pickEpisodeById(pages, episodeId); pageIndex += 1) {
-    pages.push(await listEpisodes(podcastId, pageIndex, EPISODE_SCAN_PAGE_SIZE));
-  }
-
-  return pickEpisodeById(pages, episodeId);
+/**
+ * 读单条单集：Core 10-03 补的端点，编辑已有单集不再扫整本专辑的分页。
+ * 未发布的单集只有专辑作者能读到，其他人或不存在都是 404（SuccessOrNotFound）。
+ */
+export function getEpisode(podcastId: string, episodeId: string): Promise<PodcastEpisode> {
+  return get<PodcastEpisode>(API_PATHS.podcast.episode(podcastId, episodeId));
 }

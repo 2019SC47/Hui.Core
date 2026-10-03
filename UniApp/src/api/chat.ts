@@ -281,7 +281,7 @@ export function updateGroupProfile(sessionId: string, name: string, avatar?: str
   return put<void>(API_PATHS.chat.session(sessionId), { name, avatar });
 }
 
-/** 隐藏会话：DELETE 返回 204。只置成员行 IsHidden 并清置顶与未读，会话和消息不删，收到新消息会自动取消隐藏。 */
+/** 隐藏会话：DELETE 成功是 200 + ApiResponse（data 为 null）。只置成员行 IsHidden 并清置顶与未读，会话和消息不删，收到新消息会自动取消隐藏。 */
 export function hideSession(sessionId: string): Promise<void> {
   return del<void>(API_PATHS.chat.session(sessionId));
 }

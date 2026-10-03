@@ -1,8 +1,8 @@
-import type { ContactGroupDto, FriendDto, SocialUserDto } from '@/types/social';
+import type { ContactGroupDto, FriendDto, FriendStateDto, SocialUserDto } from '@/types/social';
 
 /**
  * 与 Core 保持一致的 Social 常量与纯逻辑。数值来源：
- * - 申请状态 `FriendRequestStatus`（Domain.Shared/FriendRequestStatus.cs）：0 待处理、1 已接受、2 已拒绝
+ * - 申请状态 `FriendRequestStatus`（Domain.Shared/FriendRequestStatus.cs）：0 待处理、1 已接受、2 已拒绝、3 已撤回
  * - 分组名与好友名文案对齐 `SocialService.SaveGroupAsync` / `SendRequestAsync` 的 UserFriendlyException
  * - 好友 PUT 为两列整体覆盖（SocialService.cs UpdateFriendAsync），弹层里缺的字段必须原值回填
  */
@@ -12,12 +12,14 @@ export const FRIEND_REQUEST_STATUS = {
   pending: 0,
   accepted: 1,
   rejected: 2,
+  canceled: 3,
 } as const;
 
 export const FRIEND_REQUEST_STATUS_TEXT: Record<number, string> = {
   [FRIEND_REQUEST_STATUS.pending]: '待处理',
   [FRIEND_REQUEST_STATUS.accepted]: '已接受',
   [FRIEND_REQUEST_STATUS.rejected]: '已拒绝',
+  [FRIEND_REQUEST_STATUS.canceled]: '已撤回',
 };
 
 /** 未分组不是一个分组 ID，用固定档位值表示，避免和真实 Guid 撞车 */
@@ -101,13 +103,52 @@ export function pendingRequestCount(
 }
 
 /**
- * 个人主页「更多」里的好友动作：Core 的 state 接口只回 isFriend，
- * 是否已发过申请无法查询，所以未成为好友时始终给发起入口，重复提交交给服务端报错文案。
+ * 个人主页「更多」里的好友动作：state 接口现在内联了 pending 方向与 pendingRequestId，
+ * 未成为好友时按真实方向给唯一入口，不再始终给「加好友」并靠服务端报错文案猜状态。
  */
-export function profileFriendActions(isFriend: boolean): { key: 'add' | 'remove'; name: string }[] {
-  return isFriend
-    ? [{ key: 'remove', name: '删除好友' }]
-    : [{ key: 'add', name: '加好友' }];
+export type ProfileFriendActionKey = 'add' | 'accept' | 'cancel' | 'remove';
+
+export function profileFriendActions(
+  state: Pick<FriendStateDto, 'isFriend' | 'hasPendingRequestFromMe' | 'hasPendingRequestToMe'>,
+): { key: ProfileFriendActionKey; name: string }[] {
+  if (state.isFriend) {
+    return [{ key: 'remove', name: '删除好友' }];
+  }
+  if (state.hasPendingRequestFromMe) {
+    return [{ key: 'cancel', name: '撤回申请' }];
+  }
+  if (state.hasPendingRequestToMe) {
+    return [{ key: 'accept', name: '接受申请' }];
+  }
+  return [{ key: 'add', name: '加好友' }];
+}
+
+/**
+ * 找人页行内的好友入口档位。服务端搜索行内联了 isFriend 与双向 pending 标记，
+ * 「已申请」不再依赖本次浏览内的本地连点记录，重进页面也保持同一个状态。
+ */
+export type FindFriendActionKey = 'friend' | 'sent' | 'incoming' | 'add';
+
+export const FIND_FRIEND_ACTION_TEXT: Record<FindFriendActionKey, string> = {
+  friend: '好友',
+  sent: '已申请',
+  incoming: '去处理',
+  add: '加好友',
+};
+
+export function findFriendAction(
+  user: Pick<SocialUserDto, 'isFriend' | 'hasPendingRequestFromMe' | 'hasPendingRequestToMe'>,
+): FindFriendActionKey {
+  if (user.isFriend) {
+    return 'friend';
+  }
+  if (user.hasPendingRequestFromMe) {
+    return 'sent';
+  }
+  if (user.hasPendingRequestToMe) {
+    return 'incoming';
+  }
+  return 'add';
 }
 
 /** 找人页的展示名口径：昵称、名字、账号依次回退，与 Social 各列表行一致 */
@@ -132,16 +173,4 @@ export function followActionText(isFollowing: boolean, isFollowedBy: boolean): s
     return '被关注';
   }
   return '关注';
-}
-
-/**
- * 找人页「加好友」按钮文案，空串表示不渲染（已是好友）。
- * Core 的搜索行只内联 isFriend，待处理申请查不到：requestSent 是本次页面内成功发送后的本地标记，
- * 只用于防连点与给出反馈，跨页面去重仍由服务端「双方已有待处理的好友申请」兜底。
- */
-export function findAddFriendText(isFriend: boolean, requestSent: boolean): string {
-  if (isFriend) {
-    return '';
-  }
-  return requestSent ? '已申请' : '加好友';
 }

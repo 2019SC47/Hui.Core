@@ -69,7 +69,7 @@ export async function toggleFavorite(topicId: string): Promise<ToggleResultDto> 
   return await http.post<ToggleResultDto, ToggleResultDto>(`/v1/forum/topics/${topicId}/favorite`);
 }
 
-/* ---------- 版块订阅（ForumController，返回码按源码：订阅裸 Task 200、退订 NoContent 204） ---------- */
+/* ---------- 版块订阅（ForumController，订阅与退订都是 SuccessAsync：200 + ApiResponse，data 为 null） ---------- */
 
 export async function subscribeBoard(boardId: string): Promise<void> {
   await http.post<void, void>(`/v1/forum/boards/${boardId}/subscribe`);

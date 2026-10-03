@@ -63,8 +63,15 @@
         <text class="sheet__title hui-ellipsis">{{ users.nameOf(userId) }}</text>
         <text class="sheet__sub hui-ellipsis">@{{ account }}</text>
         <view class="sheet__item" hover-class="hui-press" @tap="sendMessage">发送消息</view>
-        <view v-if="isFriend" class="sheet__item" hover-class="hui-press" @tap="removeFriend">删除好友</view>
-        <view v-else class="sheet__item" hover-class="hui-press" @tap="addFriend">加好友</view>
+        <view
+          v-for="action in friendActions"
+          :key="action"
+          class="sheet__item"
+          hover-class="hui-press"
+          @tap="runFriendAction(action)"
+        >
+          {{ FRIEND_ACTION_TEXT[action] }}
+        </view>
         <view v-if="followState" class="sheet__item" hover-class="hui-press" @tap="toggleFollow">
           {{ followState.isFollowing ? '取消关注' : '关注' }}
         </view>
@@ -86,8 +93,10 @@ import {
   getFollowState,
   getFollowStats,
   getFriendState,
+  handleFriendRequest,
   sendFriendRequest,
   unfollowUser,
+  type FriendState,
   type FollowState,
   type FollowStats,
 } from '@/api/social';
@@ -103,7 +112,7 @@ const users = useUsersStore();
 const userId = ref('');
 const stats = ref<FollowStats | null>(null);
 const followState = ref<FollowState | null>(null);
-const isFriend = ref(false);
+const friendState = ref<FriendState | null>(null);
 const moreOpen = ref(false);
 const busy = ref(false);
 /** 打开私聊与关注按钮共用 busy 会让头部按钮误显示「处理中」，单独一档。 */
@@ -123,6 +132,40 @@ watch(items, (list) => users.seedAuthors(list), { immediate: true });
 
 const isSelf = computed(() => Boolean(userId.value) && userId.value === currentUserId());
 const account = computed(() => users.profiles[userId.value]?.account ?? '');
+
+type FriendActionKey = 'add' | 'accept' | 'cancel' | 'remove';
+
+const FRIEND_ACTION_TEXT: Record<FriendActionKey, string> = {
+  add: '加好友',
+  accept: '接受申请',
+  cancel: '撤回申请',
+  remove: '删除好友',
+};
+
+/**
+ * 面板里只出一个好友操作，顺序按服务端给的单向标记决定：
+ * 已是好友才让删，我发出的申请只能撤回，对方发来的才轮到接受。
+ */
+const friendActions = computed<FriendActionKey[]>(() => {
+  if (isSelf.value) {
+    return [];
+  }
+
+  const state = friendState.value;
+  if (state?.isFriend) {
+    return ['remove'];
+  }
+
+  if (state?.hasPendingRequestFromMe) {
+    return ['cancel'];
+  }
+
+  if (state?.hasPendingRequestToMe) {
+    return ['accept'];
+  }
+
+  return ['add'];
+});
 
 // 私密与好友可见动态只有本人或部分人能看到，列表为空更可能是无权查看而不是没有内容。
 const emptyText = computed(() => (isSelf.value ? '还没有发布过动态' : '暂时没有可见的动态'));
@@ -192,17 +235,20 @@ async function toggleFollow(): Promise<void> {
   }
 }
 
-/** 好友关系用单条查询判定入口显示「加好友」还是「删除好友」，不再拉全量好友列表。 */
+/**
+ * 好友关系用单条查询判定，不再拉全量好友列表。
+ * 查询失败（含未登录）时留 null，面板按「加好友」渲染，点下去由登录守卫接管，不做猜测。
+ */
 async function loadFriendState(): Promise<void> {
   if (isSelf.value || !currentUserId()) {
-    isFriend.value = false;
+    friendState.value = null;
     return;
   }
 
   try {
-    isFriend.value = (await getFriendState(userId.value)).isFriend;
+    friendState.value = await getFriendState(userId.value);
   } catch {
-    isFriend.value = false;
+    friendState.value = null;
   }
 
   users.ensure([userId.value]);
@@ -241,16 +287,57 @@ async function addFriend(): Promise<void> {
   }
 
   try {
-    await sendFriendRequest(userId.value, message.trim() || undefined);
+    const requestId = await sendFriendRequest(userId.value, message.trim() || undefined);
+    // 服务端返回新建申请的 id，本地直接切到「撤回申请」，不用再回查一次关系。
+    friendState.value = {
+      userId: userId.value,
+      isFriend: false,
+      pendingRequestId: requestId,
+      hasPendingRequestFromMe: true,
+      hasPendingRequestToMe: false,
+    };
     showToast('申请已发送', 'success');
   } catch (error) {
     toastError(error, '发送失败');
   }
 }
 
+async function cancelPendingRequest(): Promise<void> {
+  const pendingRequestId = friendState.value?.pendingRequestId;
+  if (!pendingRequestId) {
+    return;
+  }
+
+  if (!(await showConfirm('撤回后对方需要重新发送申请。', '撤回申请'))) {
+    return;
+  }
+
+  try {
+    await handleFriendRequest(pendingRequestId, 'cancel');
+    showToast('已撤回', 'success');
+    await loadFriendState();
+  } catch (error) {
+    toastError(error, '撤回失败');
+  }
+}
+
+async function acceptPendingRequest(): Promise<void> {
+  const pendingRequestId = friendState.value?.pendingRequestId;
+  if (!pendingRequestId) {
+    return;
+  }
+
+  try {
+    await handleFriendRequest(pendingRequestId, 'accept');
+    showToast('已成为好友', 'success');
+    await loadFriendState();
+  } catch (error) {
+    toastError(error, '接受失败');
+  }
+}
+
 async function removeFriend(): Promise<void> {
-  moreOpen.value = false;
-  if (!isFriend.value) {
+  if (!friendState.value?.isFriend) {
     return;
   }
 
@@ -260,11 +347,38 @@ async function removeFriend(): Promise<void> {
 
   try {
     await deleteFriend(userId.value);
-    isFriend.value = false;
+    // 服务端删好友连带清理双向申请，本地按同一口径写成完整空态，不残留旧的方向标记。
+    friendState.value = {
+      userId: userId.value,
+      isFriend: false,
+      pendingRequestId: null,
+      hasPendingRequestFromMe: false,
+      hasPendingRequestToMe: false,
+    };
     showToast('已删除', 'success');
   } catch (error) {
     toastError(error, '删除失败');
   }
+}
+
+function runFriendAction(action: FriendActionKey): void {
+  moreOpen.value = false;
+  if (action === 'add') {
+    void addFriend();
+    return;
+  }
+
+  if (action === 'cancel') {
+    void cancelPendingRequest();
+    return;
+  }
+
+  if (action === 'accept') {
+    void acceptPendingRequest();
+    return;
+  }
+
+  void removeFriend();
 }
 
 async function addToBlocks(): Promise<void> {
@@ -283,9 +397,17 @@ async function addToBlocks(): Promise<void> {
 
   try {
     await blockUser(userId.value);
-    // 服务端拉黑连带删除双向关注，本地按结果翻转，不额外回查。
+    // 服务端拉黑连带删除双向关注与双向待处理申请，本地按结果翻转，不额外回查。
     if (followState.value) {
       followState.value = { ...followState.value, isFollowing: false, isFollowedBy: false };
+    }
+    if (friendState.value) {
+      friendState.value = {
+        ...friendState.value,
+        pendingRequestId: null,
+        hasPendingRequestFromMe: false,
+        hasPendingRequestToMe: false,
+      };
     }
     void loadStats();
     showToast('已拉黑，已同时解除双向关注');

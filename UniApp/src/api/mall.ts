@@ -266,6 +266,8 @@ export interface MallOrder {
   /** 该单最新一条售后的类型 / 状态，无售后为 null。 */
   afterSaleType: number | null;
   afterSaleStatus: number | null;
+  /** 该单最新一条售后的 id，无售后为 null；列表与详情都回填，历史售后也能直接进详情。 */
+  afterSaleId: string | null;
   items: MallOrderItem[];
 }
 
@@ -424,7 +426,7 @@ export function getOrder(id: string): Promise<MallOrderDetail> {
   return get<MallOrderDetail>(API_PATHS.shop.order(id));
 }
 
-/** 以下三个动作成功都返回 204；状态不满足时服务端返回业务错误文案。 */
+/** 以下三个动作成功都是 200 + ApiResponse（data 为 null）；状态不满足时服务端返回业务错误文案。 */
 
 export function cancelOrder(id: string): Promise<void> {
   return post<void>(API_PATHS.shop.cancelOrder(id));

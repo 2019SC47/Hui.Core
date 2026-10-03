@@ -59,9 +59,15 @@
                     : '+ 关注'
               }}
             </view>
-            <view v-if="!item.isFriend" class="row__add" hover-class="hui-press" @tap="addFriend(item)">
+            <view
+              v-if="!item.isFriend"
+              class="row__add"
+              :class="{ 'row__add--muted': item.hasPendingRequestFromMe }"
+              hover-class="hui-press"
+              @tap="onAddTap(item)"
+            >
               <view class="hui-icon is-sm row__add-icon hui-icon--user-add" />
-              <text>加好友</text>
+              <text>{{ addText(item) }}</text>
             </view>
           </view>
         </view>
@@ -145,6 +151,28 @@ async function toggleFollow(item: SocialUser): Promise<void> {
   }
 }
 
+/** 行内好友入口按服务端内联的申请方向给文案，不用本次浏览的本地记录猜。 */
+function addText(item: SocialUser): string {
+  if (item.hasPendingRequestFromMe) {
+    return '已申请';
+  }
+
+  return item.hasPendingRequestToMe ? '去处理' : '加好友';
+}
+
+function onAddTap(item: SocialUser): void {
+  if (item.hasPendingRequestFromMe) {
+    return;
+  }
+
+  if (item.hasPendingRequestToMe) {
+    navigateTo('/pages/social/requests');
+    return;
+  }
+
+  void addFriend(item);
+}
+
 async function addFriend(item: SocialUser): Promise<void> {
   if (!requireLogin()) {
     return;
@@ -157,6 +185,8 @@ async function addFriend(item: SocialUser): Promise<void> {
 
   try {
     await sendFriendRequest(item.userId, message.trim() || undefined);
+    item.hasPendingRequestFromMe = true;
+    item.hasPendingRequestToMe = false;
     showToast('申请已发送', 'success');
   } catch (error) {
     toastError(error, '发送失败');
@@ -352,6 +382,12 @@ onReachBottom(() => {
     font-size: $hui-font-size-sm;
     color: $hui-color-primary-text;
     border-radius: $hui-radius-pill;
+  }
+
+  /* 已发出的申请不可重复提交，退成中性灰，和「好友」标记同一口径 */
+  &__add--muted {
+    color: $hui-text-color-secondary;
+    background: $hui-fill;
   }
 
   &__add-icon {

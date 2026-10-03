@@ -98,7 +98,7 @@ export async function getFriendsPage(
   );
 }
 
-/** 需登录；Core 只回 isFriend，拉黑与申请状态没有单条查询接口，不在客户端伪造 */
+/** 需登录；服务端把双方 pending 申请方向与 pendingRequestId 一起返回，客户端不靠报错猜状态 */
 export async function getFriendState(userId: string): Promise<FriendStateDto> {
   return await http.get<FriendStateDto, FriendStateDto>(`/v1/social/friends/${userId}/state`);
 }
@@ -114,7 +114,7 @@ export async function updateFriend(
   await http.put<void, void>(`/v1/social/friends/${friendId}`, input);
 }
 
-/** 204；连带删除双向好友关系，不影响关注 */
+/** 200 + ApiResponse<object?>；连带删除双向好友关系，不影响关注 */
 export async function deleteFriend(friendId: string): Promise<void> {
   await http.delete<void, void>(`/v1/social/friends/${friendId}`);
 }
@@ -141,6 +141,11 @@ export async function rejectFriendRequest(id: string): Promise<void> {
   await http.post<void, void>(`/v1/social/requests/${id}/reject`);
 }
 
+/** 只能撤回自己发出且仍为 Pending 的申请；已处理 / 非本人 / 不存在统一报「好友申请不存在、已处理或无权撤回。」 */
+export async function cancelFriendRequest(id: string): Promise<void> {
+  await http.post<void, void>(`/v1/social/requests/${id}/cancel`);
+}
+
 /** 分组内联好友计数 + 未分组计数，可整体替代客户端自己数 */
 export async function getGroupSummary(): Promise<ContactGroupSummaryDto> {
   return await http.get<ContactGroupSummaryDto, ContactGroupSummaryDto>('/v1/social/groups/summary');
@@ -158,7 +163,7 @@ export async function saveGroup(input: {
   return await http.post<string, string>('/v1/social/groups/save', input);
 }
 
-/** 204；组内好友的 groupId 被服务端置空回到未分组，好友关系不受影响 */
+/** 200 + data null；组内好友的 groupId 被服务端置空回到未分组，好友关系不受影响 */
 export async function deleteGroup(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/social/groups/${id}`);
 }
@@ -181,7 +186,7 @@ export async function blockUser(userId: string): Promise<void> {
   await http.post<void, void>(`/v1/social/blocks/${userId}`);
 }
 
-/** 204 */
+/** 200 + data null */
 export async function unblockUser(userId: string): Promise<void> {
   await http.delete<void, void>(`/v1/social/blocks/${userId}`);
 }

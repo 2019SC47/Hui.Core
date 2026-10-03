@@ -59,18 +59,45 @@
         </text>
       </view>
     </view>
+
+    <view class="card">
+      <text class="card__title">注销账号</text>
+      <view class="field">
+        <text class="field__label">当前密码</text>
+        <input
+          v-model="deactivatePassword"
+          class="field__input"
+          :password="true"
+          placeholder="输入当前密码以确认注销"
+          placeholder-class="field__placeholder"
+        />
+      </view>
+
+      <text v-if="deactivateError" class="card__error">{{ deactivateError }}</text>
+      <!-- 内部工作账号被服务端拒绝、且没有用户端恢复接口，这两条边界要写在按钮之前 -->
+      <text class="card__note">仅互联网账号可在用户端注销；内部工作账号会被服务端拒绝，请联系管理员。注销后无法在本端自助恢复。</text>
+
+      <view
+        class="submit submit--danger"
+        :class="{ 'submit--busy': deactivating }"
+        hover-class="hui-press-dark"
+        @tap="submitDeactivate"
+      >
+        {{ deactivating ? '提交中…' : '注销账号' }}
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { changePassword, logoutAll } from '@/api/auth';
+import { changePassword, deactivateAccount, logoutAll } from '@/api/auth';
 import { useAuthStore } from '@/stores/auth';
 import { LOGIN_PAGE, navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
-import { PASSWORD_MAX_LENGTH, validateChangePassword } from '@/utils/security';
+import { DEACTIVATE_NOTICE, PASSWORD_MAX_LENGTH, validateChangePassword } from '@/utils/security';
 
 const authStore = useAuthStore();
 
@@ -80,6 +107,9 @@ const confirmPassword = ref('');
 const passwordError = ref('');
 const changing = ref(false);
 const loggingOut = ref(false);
+const deactivatePassword = ref('');
+const deactivateError = ref('');
+const deactivating = ref(false);
 
 onLoad(() => {
   if (!requireLogin()) {
@@ -151,6 +181,44 @@ async function submitLogoutAll(): Promise<void> {
     loggingOut.value = false;
   }
 }
+
+/**
+ * 注销只改状态、撤销 Refresh Token 并移出搜索索引，当前 Access Token 还会有效到自然过期，
+ * 所以本机登录态必须由页面自己清掉并跳回登录页，不能等请求层报 401 再处理。
+ */
+async function submitDeactivate(): Promise<void> {
+  if (deactivating.value) {
+    return;
+  }
+
+  if (!deactivatePassword.value) {
+    deactivateError.value = '请输入当前密码';
+    return;
+  }
+
+  deactivateError.value = '';
+
+  const accepted = await showConfirm(
+    '注销后账号状态变为已注销，所有设备的登录续期都会被撤销，你也会从现在起被别人搜不到。资料与已发布内容不会删除，但本端没有自助恢复入口，只能联系管理员处理。',
+    '注销账号'
+  );
+  if (!accepted) {
+    return;
+  }
+
+  deactivating.value = true;
+  try {
+    await deactivateAccount(deactivatePassword.value);
+    deactivatePassword.value = '';
+    authStore.reset();
+    showToast(DEACTIVATE_NOTICE);
+    uni.reLaunch({ url: LOGIN_PAGE });
+  } catch (error) {
+    toastError(error, '注销失败');
+  } finally {
+    deactivating.value = false;
+  }
+}
 </script>
 
 <style lang="scss" scoped>
@@ -180,6 +248,14 @@ async function submitLogoutAll(): Promise<void> {
     margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-xs;
     color: $hui-color-danger;
+  }
+
+  &__note {
+    display: block;
+    margin-top: $hui-spacing-xs;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
   }
 }
 
@@ -222,6 +298,14 @@ async function submitLogoutAll(): Promise<void> {
 
   &--busy {
     background: $hui-color-primary-dark;
+  }
+
+  &--danger {
+    background: $hui-color-danger;
+  }
+
+  &--danger#{&}--busy {
+    background: $hui-color-danger-dark;
   }
 }
 

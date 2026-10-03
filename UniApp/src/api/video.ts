@@ -178,7 +178,7 @@ export interface SaveVideoProgressInput {
   durationSeconds: number;
 }
 
-/** 端点 [Authorize]，按 (UserId,VideoId) upsert，成功 204；非已发布视频服务端报错，调用方自行静默。 */
+/** 端点 [Authorize]，按 (UserId,VideoId) upsert，成功 200 + ApiResponse（data 为 null）；非已发布视频服务端报错，调用方自行静默。 */
 export function saveVideoProgress(id: string, input: SaveVideoProgressInput): Promise<void> {
   return post<void>(API_PATHS.video.progress(id), { ...input });
 }
@@ -213,25 +213,25 @@ export function deleteVideoComment(id: string): Promise<void> {
   return del<void>(API_PATHS.video.comment(id));
 }
 
-/** 删除自己的视频，服务端连带清评论 / 弹幕 / 点赞收藏 / 播放进度与推荐条目；成功 204 空体。 */
+/** 删除自己的视频，服务端连带清评论 / 弹幕 / 点赞收藏 / 播放进度与推荐条目；成功 200 + ApiResponse（data 为 null）。 */
 export function deleteVideo(id: string): Promise<void> {
   return del<void>(API_PATHS.video.detail(id));
 }
 
 /**
  * 评论置顶是开关不是排名：核心路由为 PUT /api/v1/videos/comments/{id}/top（无视频段），
- * 取消置顶就是再发一次 isTop: false；只有视频作者可调用，成功 204。
+ * 取消置顶就是再发一次 isTop: false；只有视频作者可调用，成功 200 + data null。
  */
 export function setVideoCommentTop(commentId: string, isTop: boolean): Promise<void> {
   return put<void>(API_PATHS.video.commentTop(commentId), { isTop });
 }
 
-/** 只能删自己的弹幕（服务端按弹幕行归属校验），成功 204，服务端同时把 danmakuCount -1。 */
+/** 只能删自己的弹幕（服务端按弹幕行归属校验），成功 200 + data null，服务端同时把 danmakuCount -1。 */
 export function deleteDanmaku(danmakuId: string): Promise<void> {
   return del<void>(API_PATHS.video.danmakuItem(danmakuId));
 }
 
-/** 视频作者的弹幕总开关，非作者服务端 403；成功 204，本地同步 danmakuEnabled 即可。 */
+/** 视频作者的弹幕总开关，非作者服务端 403；成功 200 + data null，本地同步 danmakuEnabled 即可。 */
 export function setDanmakuEnabled(id: string, enabled: boolean): Promise<void> {
   return put<void>(API_PATHS.video.danmakuEnabled(id), { enabled });
 }

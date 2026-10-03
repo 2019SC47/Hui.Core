@@ -116,7 +116,7 @@
       </view>
       <text v-if="statusError" class="block__error">{{ statusError }}</text>
       <text v-else-if="statusHint" class="block__tip">{{ statusHint }}</text>
-      <text v-if="statusUnknown" class="block__tip">这一集现在的状态读不回来，保存前确认一次是存草稿还是发布。</text>
+      <text v-if="statusUnknown" class="block__tip">这一集当前不是草稿或已发布（被管理端下线，或详情没读回来），保存前必须选择存草稿还是发布。</text>
     </view>
 
     <view class="editor__bar">
@@ -135,7 +135,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { findEpisode, savePodcastEpisode } from '@/api/podcast';
+import { getEpisode, savePodcastEpisode } from '@/api/podcast';
 import { uploadPublicFile } from '@/api/storage';
 import { requireLogin } from '@/utils/auth-guard';
 import { readAudioDuration } from '@/utils/audio-duration';
@@ -149,6 +149,7 @@ import {
   TITLE_MAX_LENGTH,
   UNKNOWN_PODCAST_STATUS,
   URL_MAX_LENGTH,
+  editableStatus,
   isLikelyAudioFile,
   optionalText,
   toDurationSeconds,
@@ -351,19 +352,16 @@ onLoad(async (query) => {
   form.status = UNKNOWN_PODCAST_STATUS;
 
   try {
-    const episode = await findEpisode(podcastId.value, episodeId.value);
-
-    if (!episode) {
-      showToast('没找到这一集，请返回列表重新进入');
-      return;
-    }
+    const episode = await getEpisode(podcastId.value, episodeId.value);
 
     form.title = episode.title;
     form.description = episode.description ?? '';
     form.audioUrl = episode.audioUrl;
     durationText.value = episode.durationSeconds ? String(episode.durationSeconds) : '';
     sortText.value = String(episode.sort);
+    form.status = editableStatus(episode.status);
   } catch (error) {
+    // 单集不存在或属于别人的未发布单集时 Core 返回 404，由这里统一提示
     toastError(error, '单集加载失败');
   }
 });

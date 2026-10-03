@@ -1,14 +1,12 @@
-import type { PageResult } from '@/api/types';
-import type { Podcast, PodcastEpisode } from '@/api/podcast';
-
 /**
  * Core 的 `PodcastStatuses` 有 Draft / Published / Hidden 三个常量，
  * 但 `PodcastService.ValidateStatus` 只放行 Draft 与 Published，其余抛「播客状态无效。」，
- * 专辑与单集的保存共用这条校验，所以创作界面只暴露这两个取值。
+ * 专辑与单集的保存共用这条校验，所以创作界面只暴露这两个取值；Hidden 是管理端下线，读得到、写不回。
  */
 export const PODCAST_STATUS = {
   draft: 0,
   published: 1,
+  hidden: 2,
 } as const;
 
 /** 字符串上限与 Core 的 StringLength 完全同口径，服务端文案是「字段超长」类校验错误。 */
@@ -44,8 +42,8 @@ export const PODCAST_STATUS_OPTIONS: PodcastStatusOption[] = [
 export const NO_CATEGORY_ID = '';
 
 /**
- * 专辑与单集的 DTO 都不回 status，编辑既有数据时界面拿不到真实状态，
- * 用这个值表示「还没确认」，避免默认成草稿把已发布内容下架。
+ * 专辑与单集 DTO 现在会回真实 status，但被管理端下线（Hidden）的行不能直接回写，
+ * 用这个值表示「当前状态不可保存」，保存前必须让用户重新选草稿或已发布。
  */
 export const UNKNOWN_PODCAST_STATUS = -1;
 
@@ -56,20 +54,27 @@ export function optionalText(value: string): string | undefined {
 }
 
 /**
- * 列表页跳编辑页时可以把已确认的状态带过来（「我的播客」的数据源固定只有已发布专辑）。
- * 带不过来就是未知，保存前必须让用户自己选一次。
+ * 读回来的状态只有 Draft / Published 能原样带进编辑表单；
+ * Hidden（管理端下线）或异常值落到 UNKNOWN，强制用户显式重选，避免把「已隐藏」写成假的下架保证。
  */
-export function parseStatusQuery(raw?: string): number {
-  if (raw === '0') {
-    return PODCAST_STATUS.draft;
+export function editableStatus(status: number | null | undefined): number {
+  return status === PODCAST_STATUS.draft || status === PODCAST_STATUS.published
+    ? status
+    : UNKNOWN_PODCAST_STATUS;
+}
+
+/** 创作端列表与专辑头的状态文案；Hidden 由管理端下线，用户端读得到、改不回。 */
+export function podcastStatusText(status: number): string {
+  if (status === PODCAST_STATUS.published) {
+    return '已发布';
   }
 
-  return raw === '1' ? PODCAST_STATUS.published : UNKNOWN_PODCAST_STATUS;
+  return status === PODCAST_STATUS.hidden ? '已隐藏' : '草稿';
 }
 
 function validateStatus(status: number): PodcastFormIssue | null {
   if (status === UNKNOWN_PODCAST_STATUS) {
-    return { field: 'status', message: '请选择状态。' };
+    return { field: 'status', message: '请选择要保存为草稿还是已发布。' };
   }
 
   return status === PODCAST_STATUS.draft || status === PODCAST_STATUS.published
@@ -154,53 +159,4 @@ export function isLikelyAudioFile(fileName: string): boolean {
   }
 
   return AUDIO_EXTENSIONS.includes(fileName.slice(dotIndex + 1).toLowerCase());
-}
-
-/** 扫描要拉几页：够覆盖服务端匹配总数即可，最多 maxPages 页。 */
-export function scanPageCount(totalCount: number, pageSize: number, maxPages: number): number {
-  if (pageSize <= 0 || totalCount <= 0) {
-    return 1;
-  }
-
-  return Math.min(maxPages, Math.max(1, Math.ceil(totalCount / pageSize)));
-}
-
-/**
- * 从按 UpdatedAt 倒序的分页结果里挑出我创建的专辑：
- * 关键词是账号子串匹配，别人的专辑也会进来，只认服务端内联的 authorId；重复 Id 只保留先出现的一条。
- */
-export function collectMyPodcasts(pages: Array<PageResult<Podcast>>, userId: string): Podcast[] {
-  if (!userId) {
-    return [];
-  }
-
-  const picked: Podcast[] = [];
-  const seen = new Set<string>();
-
-  pages.forEach((page) => {
-    page.items.forEach((podcast) => {
-      if (podcast.authorId === userId && !seen.has(podcast.id)) {
-        seen.add(podcast.id);
-        picked.push(podcast);
-      }
-    });
-  });
-
-  return picked;
-}
-
-/** 服务端没有读单条单集的端点，编辑时从已取到的分页里按 Id 找回。 */
-export function pickEpisodeById(
-  pages: Array<PageResult<PodcastEpisode>>,
-  episodeId: string
-): PodcastEpisode | null {
-  for (const page of pages) {
-    const matched = page.items.find((episode) => episode.id === episodeId);
-
-    if (matched) {
-      return matched;
-    }
-  }
-
-  return null;
 }

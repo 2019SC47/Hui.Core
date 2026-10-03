@@ -53,6 +53,9 @@
         <text class="switch__text">还没有账号？</text>
         <text class="switch__link" hover-class="hui-press" @tap="toRegister">注册</text>
       </view>
+
+      <!-- Core 没有验证码找回端点，这里只给真实可行的路径，不放伪造的「忘记密码」入口 -->
+      <text class="hint">忘记密码请联系管理员重置</text>
     </view>
   </view>
 </template>
@@ -236,5 +239,13 @@ async function submit(): Promise<void> {
     font-weight: $hui-font-weight-medium;
     color: $hui-color-primary-text;
   }
+}
+
+.hint {
+  display: block;
+  margin-top: $hui-spacing-sm;
+  font-size: $hui-font-size-xs;
+  text-align: center;
+  color: $hui-text-color-placeholder;
 }
 </style>

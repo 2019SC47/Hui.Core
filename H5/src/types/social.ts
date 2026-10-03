@@ -47,6 +47,10 @@ export interface SocialUserDto {
   nickname?: string | null;
   avatar?: string | null;
   isFriend: boolean;
+  /** 我发出的、仍待对方处理的申请 */
+  hasPendingRequestFromMe: boolean;
+  /** 对方发给我、仍待我处理的申请 */
+  hasPendingRequestToMe: boolean;
   isFollowing: boolean;
   isFollowedBy: boolean;
 }
@@ -55,6 +59,10 @@ export interface SocialUserDto {
 export interface FriendStateDto {
   userId: string;
   isFriend: boolean;
+  /** 待处理申请的 id，用于直接撤回；没有申请为 null */
+  pendingRequestId: string | null;
+  hasPendingRequestFromMe: boolean;
+  hasPendingRequestToMe: boolean;
 }
 
 /**

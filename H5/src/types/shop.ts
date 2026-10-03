@@ -224,6 +224,8 @@ export interface MallOrderDto {
   shippedAt: string | null;
   /** 该单最新一条售后的类型，无售后为 null；仅用于展示与入口判断，服务端不接受客户端传 type */
   afterSaleType: MallAfterSaleType | null;
+  /** 该单最新一条售后的 id，无售后为 null；列表与详情都回填，已取消 / 驳回 / 退款的历史记录同样能进售后详情 */
+  afterSaleId: string | null;
   /** 该单最新一条售后的状态，无售后为 null */
   afterSaleStatus: MallAfterSaleStatus | null;
   items: MallOrderItemDto[];

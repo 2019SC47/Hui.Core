@@ -54,10 +54,11 @@
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ row.submittedAt ? fmtDateTime(row.submittedAt) : '—' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="130" fixed="right">
+      <el-table-column label="操作" width="170" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status === 'DRAFT'" link type="primary" @click="openForm(row as SchoolCourseGradeDto)">修改</el-button>
           <el-button v-if="row.status === 'PUBLISHED'" link type="warning" @click="openCorrect(row as SchoolCourseGradeDto)">更正</el-button>
+          <el-button v-if="row.status === 'PUBLISHED'" link type="primary" @click="openChanges(row as SchoolCourseGradeDto)">留痕</el-button>
           <span v-if="row.status === 'SUBMITTED'">—</span>
         </template>
       </el-table-column>
@@ -120,7 +121,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="schemeForm.teachingClassId" filterable style="width: 100%">
+          <el-select v-model="schemeForm.teachingClassId" filterable style="width: 100%" @change="loadScheme">
             <el-option v-for="item in schemeClasses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -145,6 +146,8 @@
       <el-alert v-if="weightSum !== 100" type="error" :closable="false" show-icon
         :title="`当前合计 ${weightSum}%，三项权重合计必须为 100%。`" />
       <el-alert v-else type="success" :closable="false" show-icon title="权重合计 100%，可保存。" />
+      <el-alert v-if="schemeLoaded" :type="schemeIsDefault ? 'warning' : 'info'" :closable="false" show-icon
+        :title="schemeIsDefault ? '该教学班尚未配置成绩构成，以上为当前生效的默认方案（平时 30 / 期中 20 / 期末 50）。' : '已回读该教学班已保存的成绩构成。'" />
       <template #footer>
         <el-button @click="schemeVisible = false">取消</el-button>
         <el-button type="primary" :loading="schemeSaving" :disabled="weightSum !== 100" @click="saveScheme">保存</el-button>
@@ -218,6 +221,23 @@
         <el-button type="primary" :loading="correctSaving" @click="saveCorrect">提交更正</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="changesVisible" title="更正留痕" width="760px" destroy-on-close>
+      <el-table v-loading="changesLoading" :data="changes" border size="small">
+        <el-table-column label="更正前（平时/期中/期末/总评）" min-width="200" align="center">
+          <template #default="{ row }">{{ row.oldUsualScore }} / {{ row.oldMidtermScore }} / {{ row.oldFinalScore }} / {{ row.oldTotalScore }}</template>
+        </el-table-column>
+        <el-table-column label="更正后（平时/期中/期末/总评）" min-width="200" align="center">
+          <template #default="{ row }">{{ row.newUsualScore }} / {{ row.newMidtermScore }} / {{ row.newFinalScore }} / {{ row.newTotalScore }}</template>
+        </el-table-column>
+        <el-table-column prop="reason" label="原因" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="changedByTeacherName" label="操作教师" width="100" />
+        <el-table-column label="时间" width="170">
+          <template #default="{ row }">{{ fmtDateTime(row.changedAt) }}</template>
+        </el-table-column>
+        <template #empty>该成绩暂无更正记录</template>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -226,7 +246,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   getGradesApi, saveGradeApi, saveGradeSchemeApi, submitGradesApi, publishGradesApi, correctGradeApi,
-  type SchoolCourseGradeDto, type SchoolCourseGradeQuery
+  getGradeSchemeApi, getGradeChangesApi,
+  type SchoolCourseGradeDto, type SchoolCourseGradeQuery, type SchoolGradeChangeLogDto
 } from '@/api/school-teaching-operation'
 import { getTeachingClassesApi } from '@/api/school-teaching'
 import {
@@ -280,6 +301,21 @@ const schemeRules: FormRules = {
 }
 const weightSum = computed(() => schemeForm.usualWeight + schemeForm.midtermWeight + schemeForm.finalWeight)
 const schemeClasses = computed(() => classes.value.filter(item => item.schoolId === schemeForm.schoolId))
+const schemeLoaded = ref(false)
+const schemeIsDefault = ref(false)
+
+/** 选中教学班后回读生效方案（未配置时 Core 返回默认 30/20/50 且 isDefault=true）并回填表单 */
+async function loadScheme() {
+  schemeLoaded.value = false
+  schemeIsDefault.value = false
+  if (!schemeForm.teachingClassId) return
+  const scheme = await getGradeSchemeApi(schemeForm.teachingClassId)
+  schemeForm.usualWeight = scheme.usualWeight
+  schemeForm.midtermWeight = scheme.midtermWeight
+  schemeForm.finalWeight = scheme.finalWeight
+  schemeIsDefault.value = scheme.isDefault
+  schemeLoaded.value = true
+}
 
 const submitVisible = ref(false)
 const publishVisible = ref(false)
@@ -390,6 +426,8 @@ function openScheme() {
   schemeForm.usualWeight = 30
   schemeForm.midtermWeight = 20
   schemeForm.finalWeight = 50
+  schemeLoaded.value = false
+  schemeIsDefault.value = false
   schemeVisible.value = true
 }
 
@@ -458,6 +496,22 @@ async function saveCorrect() {
     await loadData()
   } finally {
     correctSaving.value = false
+  }
+}
+
+const changesVisible = ref(false)
+const changesLoading = ref(false)
+const changes = ref<SchoolGradeChangeLogDto[]>([])
+
+async function openChanges(row: SchoolCourseGradeDto) {
+  changesVisible.value = true
+  changesLoading.value = true
+  changes.value = []
+  try {
+    const result = await getGradeChangesApi(row.id, 1, 50)
+    changes.value = result.items
+  } finally {
+    changesLoading.value = false
   }
 }
 

@@ -164,6 +164,26 @@ export function reviewLeaveApi(id: string, input: ReviewSchoolLeaveInput): Promi
   return post(`/admin/school/teaching-operation/leaves/${id}/review`, input)
 }
 
+/** 仅 PENDING 可作废；作废后不可再审批 */
+export function cancelLeaveApi(id: string): Promise<void> {
+  return post(`/admin/school/teaching-operation/leaves/${id}/cancel`, {})
+}
+
+export interface SchoolLeaveApprovalDto {
+  id: string
+  leaveRequestId: string
+  stepNo: number
+  reviewerTeacherId: string
+  reviewerTeacherName: string
+  decision: string
+  comment?: string | null
+  actedAt: string
+}
+
+export function getLeaveApprovalsApi(id: string, pageIndex: number, pageSize: number): Promise<PagedResult<SchoolLeaveApprovalDto>> {
+  return get(`/admin/school/teaching-operation/leaves/${id}/approvals`, { pageIndex, pageSize } as unknown as Record<string, unknown>)
+}
+
 // ---------------- 考试 ----------------
 
 export interface SchoolExamQuery {
@@ -224,6 +244,18 @@ export function saveExamApi(input: SaveSchoolExamInput): Promise<string> {
 
 export function saveExamScoreApi(input: SaveSchoolExamScoreInput): Promise<void> {
   return post('/admin/school/teaching-operation/exams/score', input)
+}
+
+export interface SchoolExamScoreDto {
+  studentId: string
+  studentNo: string
+  studentName: string
+  score?: number | null
+  remark?: string | null
+}
+
+export function getExamScoresApi(examId: string): Promise<SchoolExamScoreDto[]> {
+  return get(`/admin/school/teaching-operation/exams/${examId}/scores`)
 }
 
 // ---------------- 成绩 ----------------
@@ -301,4 +333,40 @@ export function publishGradesApi(teachingClassId: string): Promise<void> {
 
 export function correctGradeApi(input: CorrectSchoolCourseGradeInput): Promise<void> {
   return post('/admin/school/teaching-operation/grades/correct', input)
+}
+
+/** 未配置构成时返回默认 30/20/50 且 isDefault=true */
+export interface SchoolGradeSchemeDto {
+  schoolId: string
+  teachingClassId: string
+  usualWeight: number
+  midtermWeight: number
+  finalWeight: number
+  isDefault: boolean
+  updatedAt?: string | null
+}
+
+export function getGradeSchemeApi(teachingClassId: string): Promise<SchoolGradeSchemeDto> {
+  return get('/admin/school/teaching-operation/grades/scheme', { teachingClassId } as unknown as Record<string, unknown>)
+}
+
+export interface SchoolGradeChangeLogDto {
+  id: string
+  gradeId: string
+  oldUsualScore: number
+  oldMidtermScore: number
+  oldFinalScore: number
+  oldTotalScore: number
+  newUsualScore: number
+  newMidtermScore: number
+  newFinalScore: number
+  newTotalScore: number
+  reason: string
+  changedByTeacherId: string
+  changedByTeacherName: string
+  changedAt: string
+}
+
+export function getGradeChangesApi(gradeId: string, pageIndex: number, pageSize: number): Promise<PagedResult<SchoolGradeChangeLogDto>> {
+  return get(`/admin/school/teaching-operation/grades/${gradeId}/changes`, { pageIndex, pageSize } as unknown as Record<string, unknown>)
 }

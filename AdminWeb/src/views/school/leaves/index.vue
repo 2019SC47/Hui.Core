@@ -44,10 +44,13 @@
       <el-table-column label="审批时间" width="170">
         <template #default="{ row }">{{ row.reviewedAt ? fmtDateTime(row.reviewedAt) : '—' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.status === 'PENDING'" link type="primary" @click="openReview(row as SchoolLeaveDto)">审批</el-button>
-          <span v-else>—</span>
+          <template v-if="row.status === 'PENDING'">
+            <el-button link type="primary" @click="openReview(row as SchoolLeaveDto)">审批</el-button>
+            <el-button link type="danger" @click="cancel(row as SchoolLeaveDto)">作废</el-button>
+          </template>
+          <el-button v-else link type="primary" @click="openApprovals(row as SchoolLeaveDto)">审批记录</el-button>
         </template>
       </el-table-column>
       <template #empty>
@@ -127,15 +130,38 @@
         <el-button type="primary" :loading="reviewing" @click="submitReview">提交审批</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="approvalsVisible" title="审批记录" width="640px" destroy-on-close>
+      <el-table v-loading="approvalsLoading" :data="approvals" border size="small">
+        <el-table-column label="步骤" width="70" align="center">
+          <template #default="{ row }">{{ row.stepNo }}</template>
+        </el-table-column>
+        <el-table-column prop="reviewerTeacherName" label="审批教师" min-width="110" />
+        <el-table-column label="结论" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.decision === 'APPROVED' ? 'success' : 'danger'" effect="light">
+              {{ APPROVAL_DECISION[row.decision] || row.decision }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="意见" min-width="140" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.comment || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="时间" width="170">
+          <template #default="{ row }">{{ fmtDateTime(row.actedAt) }}</template>
+        </el-table-column>
+        <template #empty>暂无审批记录</template>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getLeavesApi, createLeaveApi, reviewLeaveApi,
-  type SchoolLeaveDto, type SchoolLeaveQuery
+  getLeavesApi, createLeaveApi, reviewLeaveApi, cancelLeaveApi, getLeaveApprovalsApi,
+  type SchoolLeaveDto, type SchoolLeaveQuery, type SchoolLeaveApprovalDto
 } from '@/api/school-teaching-operation'
 import {
   loadSchoolOptions, getStudentsApi, getTeachersApi,
@@ -146,7 +172,10 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 
 const LEAVE_STATUS: Record<string, string> = {
-  PENDING: '待审批', APPROVED: '已批准', REJECTED: '已驳回'
+  PENDING: '待审批', APPROVED: '已批准', REJECTED: '已驳回', CANCELLED: '已作废'
+}
+const APPROVAL_DECISION: Record<string, string> = {
+  APPROVED: '通过', REJECTED: '驳回'
 }
 /** Core 仅 Normalize 大写不校验取值，PERSONAL 为默认值，其余类型可自由扩展 */
 const LEAVE_TYPE: Record<string, string> = {
@@ -285,6 +314,33 @@ async function submitReview() {
     await loadData()
   } finally {
     reviewing.value = false
+  }
+}
+
+async function cancel(row: SchoolLeaveDto) {
+  const confirmed = await ElMessageBox.confirm(
+    `确定作废 ${studentLabel(row.studentId)} 的这条请假申请吗？作废后不可再审批。`,
+    '作废确认', { type: 'warning' }
+  ).catch(() => false)
+  if (!confirmed) return
+  await cancelLeaveApi(row.id)
+  ElMessage.success('已作废')
+  await loadData()
+}
+
+const approvalsVisible = ref(false)
+const approvalsLoading = ref(false)
+const approvals = ref<SchoolLeaveApprovalDto[]>([])
+
+async function openApprovals(row: SchoolLeaveDto) {
+  approvalsVisible.value = true
+  approvalsLoading.value = true
+  approvals.value = []
+  try {
+    const result = await getLeaveApprovalsApi(row.id, 1, 50)
+    approvals.value = result.items
+  } finally {
+    approvalsLoading.value = false
   }
 }
 

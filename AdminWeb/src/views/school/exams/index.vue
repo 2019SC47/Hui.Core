@@ -43,9 +43,10 @@
         <template #default="{ row }">{{ teacherLabel(row.invigilatorTeacherId) }}</template>
       </el-table-column>
       <el-table-column prop="maxScore" label="满分" width="75" align="right" />
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openScore(row as SchoolExamDto)">录成绩</el-button>
+          <el-button link type="primary" @click="openScores(row as SchoolExamDto)">查看成绩</el-button>
           <el-button link type="primary" @click="openForm(row as SchoolExamDto)">编辑</el-button>
         </template>
       </el-table-column>
@@ -155,6 +156,20 @@
         <el-button type="primary" :loading="scoreSaving" @click="saveScore">保存成绩</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="scoresVisible" :title="scoresTarget ? `已录成绩 - ${scoresTarget.name}` : '已录成绩'" width="640px" destroy-on-close>
+      <el-table v-loading="scoresLoading" :data="scores" border size="small">
+        <el-table-column prop="studentNo" label="学号" width="130" />
+        <el-table-column prop="studentName" label="姓名" min-width="110" />
+        <el-table-column label="成绩" width="90" align="right">
+          <template #default="{ row }">{{ row.score ?? '—' }}</template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="140" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.remark || '—' }}</template>
+        </el-table-column>
+        <template #empty>该考试暂无已录成绩</template>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -162,8 +177,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getExamsApi, saveExamApi, saveExamScoreApi,
-  type SchoolExamDto, type SchoolExamQuery
+  getExamsApi, saveExamApi, saveExamScoreApi, getExamScoresApi,
+  type SchoolExamDto, type SchoolExamQuery, type SchoolExamScoreDto
 } from '@/api/school-teaching-operation'
 import { getTeachingClassesApi } from '@/api/school-teaching'
 import {
@@ -362,6 +377,23 @@ async function saveScore() {
     ElMessage.success('成绩已保存')
   } finally {
     scoreSaving.value = false
+  }
+}
+
+const scoresVisible = ref(false)
+const scoresLoading = ref(false)
+const scoresTarget = ref<SchoolExamDto | null>(null)
+const scores = ref<SchoolExamScoreDto[]>([])
+
+async function openScores(row: SchoolExamDto) {
+  scoresTarget.value = row
+  scoresVisible.value = true
+  scoresLoading.value = true
+  scores.value = []
+  try {
+    scores.value = await getExamScoresApi(row.id)
+  } finally {
+    scoresLoading.value = false
   }
 }
 

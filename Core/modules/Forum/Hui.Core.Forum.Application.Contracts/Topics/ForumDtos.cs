@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Paging;
 
 namespace Hui.Core.Forum.Topics;
@@ -62,6 +63,7 @@ public class ForumTopicDto
 public sealed class ForumTopicDetailDto : ForumTopicDto
 {
     public string Content { get; set; } = string.Empty;
+    public List<Guid> TopicIds { get; set; } = [];
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
 }
@@ -72,6 +74,7 @@ public sealed class SaveForumTopicInput
     public Guid BoardId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
+    public List<Guid> TopicIds { get; set; } = [];
 }
 
 public sealed class ForumReplyDto
@@ -86,6 +89,7 @@ public sealed class ForumReplyDto
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
+    public List<MentionDto> Mentions { get; set; } = [];
 }
 
 public sealed class ForumReplyQuery : PageRequest
@@ -97,6 +101,7 @@ public sealed class AddForumReplyInput
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
+    public List<MentionInput> Mentions { get; set; } = [];
 }
 
 public sealed class ToggleForumResultDto

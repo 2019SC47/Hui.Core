@@ -18,6 +18,8 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import Pagination from '@/components/Pagination.vue';
+import MentionInput from '@/components/MentionInput.vue';
+import MentionText from '@/components/MentionText.vue';
 import {
   addComment,
   deletePost,
@@ -27,6 +29,7 @@ import {
   toggleLike,
 } from '@/api/modules/space';
 import type { SpaceCommentDto, SpacePostDto } from '@/types/space';
+import type { MentionInput as MentionInputDto } from '@/types/mention';
 import { useAuthStore } from '@/stores/auth';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
 import { formatRelativeTime } from '@/utils/format';
@@ -43,6 +46,7 @@ const pageSize = ref(15);
 
 // 发布动态
 const publishContent = ref('');
+const publishMentions = ref<MentionInputDto[]>([]);
 const publishing = ref(false);
 
 // 评论展开与交互
@@ -50,6 +54,7 @@ const expandedPostId = ref<string | null>(null);
 const commentsMap = ref<Record<string, SpaceCommentDto[]>>({});
 const commentsLoading = ref<Record<string, boolean>>({});
 const commentInputMap = ref<Record<string, string>>({});
+const commentMentionsMap = ref<Record<string, MentionInputDto[]>>({});
 const commentSubmitting = ref<Record<string, boolean>>({});
 
 // 点赞状态本地追踪
@@ -94,9 +99,11 @@ async function handlePublish() {
       content,
       visibility: 0,
       images: [],
+      mentions: publishMentions.value,
     });
     ElMessage.success('发布成功');
     publishContent.value = '';
+    publishMentions.value = [];
     pageIndex.value = 1;
     loadPosts();
   } catch (err: any) {
@@ -163,9 +170,10 @@ async function handleAddComment(item: SpacePostDto) {
 
   commentSubmitting.value[item.id] = true;
   try {
-    await addComment(item.id, { content });
+    await addComment(item.id, { content, mentions: commentMentionsMap.value[item.id] || [] });
     ElMessage.success('评论已发布');
     commentInputMap.value[item.id] = '';
+    commentMentionsMap.value[item.id] = [];
     item.commentCount += 1;
     await loadComments(item.id);
   } catch (err: any) {
@@ -209,8 +217,9 @@ onMounted(() => {
             <span class="user-greeting">有什么新鲜事想和大家分享？</span>
           </div>
 
-          <el-input
+          <MentionInput
             v-model="publishContent"
+            v-model:mentions="publishMentions"
             type="textarea"
             :rows="3"
             placeholder="分享生活、技术、心得，开启美好讨论..."
@@ -266,7 +275,7 @@ onMounted(() => {
 
               <!-- 动态正文 -->
               <div class="post-body">
-                <p class="post-text">{{ post.content }}</p>
+                <p class="post-text"><MentionText :content="post.content" :mentions="post.mentions" @click-mention="goSpace" /></p>
 
                 <!-- 配图 -->
                 <div v-if="post.images && post.images.length" class="post-images">
@@ -305,11 +314,13 @@ onMounted(() => {
               <!-- 展开的评论区 -->
               <div v-if="expandedPostId === post.id" class="post-comments-panel">
                 <div class="comment-input-box">
-                  <el-input
+                  <MentionInput
                     v-model="commentInputMap[post.id]"
+                    v-model:mentions="commentMentionsMap[post.id]"
                     placeholder="发表你的真知灼见..."
                     size="small"
-                    @keyup.enter="handleAddComment(post)"
+                    submit-on-enter
+                    @submit="handleAddComment(post)"
                   />
                   <button
                     type="button"
@@ -339,7 +350,7 @@ onMounted(() => {
                     <span class="comm-user" @click="goSpace(comm.userId)">
                       用户{{ comm.userId.slice(0, 6) }}:
                     </span>
-                    <span class="comm-text">{{ comm.content }}</span>
+                    <span class="comm-text"><MentionText :content="comm.content" :mentions="comm.mentions" @click-mention="goSpace" /></span>
                     <span class="comm-time">{{ formatRelativeTime(comm.createdAt) }}</span>
                   </div>
                 </div>

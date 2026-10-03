@@ -5,6 +5,7 @@ using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.System.Entities;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -12,7 +13,11 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Blog.Admin;
 
-public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
+public sealed class BlogAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public async Task<PageResult<BlogAdminPostDto>> GetPostsAsync(BlogAdminPostQuery input)
     {
@@ -153,6 +158,8 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork,
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogLike>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<BlogFavorite>().Where(x => x.PostId == id).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.BlogPost, id, Array.Empty<Guid>(), Guid.Empty);
             await db.Deleteable<BlogPost>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

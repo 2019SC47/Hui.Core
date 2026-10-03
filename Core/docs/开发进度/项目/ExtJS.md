@@ -1034,6 +1034,50 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 - **P4.55 两个真机阻塞项更新**：① teaching 的 `sys_api_action` 映射 **Core 已在运行时收口**(`ApiActionSyncService.cs:235-238` 把 offerings/classes/schedules/enrollments 四前缀映射到 `school.teaching.offering/class/schedule/enrollment`，与 060 叶权限码逐字一致)，ExtJS 侧不再等；② **026 整域停用仍在**：`seed/026_extjs_resources.sql:133-136` 把 `system_code='extjs' and business_system_code='school'` 整体停用，而 DbInit 先按 `Core/sql` 顺序跑 060(extjs school 行 visible=true)、**之后**才跑 `--seed`，所以全新库跑完 060 种的 extjs School 十四页入口仍不出菜单；036/066/068/073 只放开 `school.student` 一支与 AdminWeb 侧。老库因 026 已记账不重跑，末态取决于执行历史。已回 Core 请定向放开。
 - 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2552707，产物含类名/alias/`admin/school/teaching/classes` 三处路由与容量预拦文案)；**冒烟 52/52 全绿**——list(倒序·投影 11 字段齐·四个外键过滤各命中·`' active '` 命中四条·编码与中文关键字·401)、save(8 个 400；8 条 403 逐条对位，含"学校错也回开课计划那条""计划与学期不自洽""教师停用与跨校同句""容量 0 合法""纯空白编码与纯空白状态都回「编码不能为空。」""同学期 dup 大小写不敏感""跨学期同编码可复用""编辑撞他人编码")；happy 验归一 trim、新建 updatedAt 为空、编辑后 createdAt 不变且 updatedAt 落值；delete 三分支后测试行清回 5 行；`my-tree?school` 出 teaching 目录 + 两叶、`permission-catalog` 含 `school.teaching.class`。真实浏览器回归待(内置浏览器视口不可见)。A 类剩 **10 页**，下一刀 = `teaching/Schedule`(排课：教师须与教学班任课教师一致 + 教师/教室/教学班三段时段冲突，冲突文案三条各异)。
 
+## 2026-10-03 School 教学运行·排课页（P4.57，A 类第 7 刀，teaching 第三叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：060 的 extjs 行已种 `school.teaching.schedule`(排课/route `school/teaching/schedule`/component `school/teaching/Schedule`/sort 30/permissionCode 同 code)，桩逐字镜像。
+
+- 新页 `Hui.view.school.teaching.Schedule`(`widget.school-teaching-schedule`)，契约源 SchoolTeachingAdminController.schedules 段 + SchoolTeachingAdminService。
+- list 只用 schoolId?/termId?/teachingClassId?/teacherId?/classroomId?/dayOfWeek?——**基类 SchoolAdminQuery 的 keyword 与 enabled 服务端一个都不用**，所以查询条没有关键字框；排序 `.OrderBy(DayOfWeek).OrderBy(StartSection)` 两维都升序。
+- **星期 1=周一取自源码**(`SchoolTeachingOperationAdminService.cs:102-110` 用 `firstMonday + (week-1)*7 + DayOfWeek - 1` 生成课次)，配合 `[Range(1,7)]` 出封闭下拉，映射外存量值原样显示；节次 1-30、周次 1-60 同取 `[Range]`。
+- save 八步逐字镜像：节次先后 → 周次先后 → 教学班(同校**且同学期**) → 教师须与教学班任课教师一致 → 教室(同校**且启用**) → 时段冲突三条(教师→教室→教学班) → 课表记录不存在。两处顺序细节：**冲突判定排在 not-found 之前**(拿不存在的 id 撞时段回的是冲突文案)；首行不 EnsureSchool，学校 ID 错也回教学班那条。五个数值列都带 `[Range]`，缺字段绑 0 即 400。
+- 时段冲突是**闭区间且周次与节次两维都相交**才算(实测三种组合)：1-2 节与 2-3 节共用第 2 节→冲突；周 1-18 与周 18-20 共用第 18 周但节次不交→可存；两维都错开→可存。页面只预拦节次/周次先后两条，三方冲突交服务端裁决。
+- 「教学班在该时间段已有课程。」正常数据下够不到(同班必同师，先撞教师冲突)，只有课表行 teacherId 与教学班**当前**任课教师不一致的脏数据才走到(改教学班教师不回写课表)——桩留 `sch-sch-6` 复现，本端只记录不作为缺陷改。
+- 页面口径：任课教师不给候选，由教学班带出(hidden + displayfield 只读，displayfield 自由文本必须 htmlEncode)；教室编辑窗只列本校启用，但行上已引用的教室停用/已删除仍保留在候选并标注「已停用，保存前需重选」/「（原教室已不存在，保存前需重选）」(P4.56 判据第二次命中)。删除是裸 Deleteable(不查课次/考勤下游、无 not-found)，确认框如实写不承诺删不掉。
+- 桩：`schoolSchedules` 六行(sch-sch-5 挂停用教师+停用教室验回显与必拒、sch-sch-6 教师不一致)+ schedules 三端点 + schedule 菜单叶。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2567213，含类名/alias/三条 schedules 路由/两条预拦文案/带出提示/停用标注)；**冒烟 55/55 全绿**——list(六行按星期→节次升序·投影 13 字段齐·六个过滤各命中·keyword 被服务端忽略仍返回全量·401)、save(6 个 400；11 条 403 逐条对位含停用教室·跨校教室·教师不一致·三方冲突各就各位，另锁"冲突排在 not-found 前"与"空闲时段改不存在行回 not-found")、happy(新建 updatedAt 为空·编辑后 createdAt 不变且 updatedAt 落值·同星期三行按节次升序)、delete(新建行·未命中 200 nop·删种子行也不校验下游)、my-tree 出 teaching 三叶、catalog 含 `school.teaching.schedule`。另跑一轮区间语义复核。真实浏览器回归待(视口不可见)。A 类剩 **9 页**，下一刀 = `teaching/Enrollment`(`GET enrollments` 只吃 teachingClassId/studentId/status、**无 schoolId 过滤**，新增是 `POST enrollments` 集合根、退课 `POST {id}/drop` 无入参)。
+
+## 2026-10-03 School 教学运行·选课页（P4.58，A 类第 8 刀，teaching 四叶收口）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：060:50 的 extjs 行已种 `school.teaching.enrollment`(选课/route `school/teaching/enrollment`/component `school/teaching/Enrollment`/sort 40/permissionCode 同 code)，`ApiActionSyncService.cs:238` 亦已映射同码。**060 种的 teaching 四叶至此全部有真实页面。**
+
+- 新页 `Hui.view.school.teaching.Enrollment`(`widget.school-teaching-enrollment`)，契约源 SchoolTeachingAdminController.enrollments 段 + EnrollAsync/DropEnrollmentAsync。
+- list 只用 teachingClassId?/studentId?/status?：**`school_teaching_class_student` 表不带学校列，这张页连 schoolId 都不能传**(School 域唯一)，排序 EnrolledAt desc，投影 6 字段(两个都是 DateTime，按 UTC 收口口径不二次换算)。
+- **这条链上一个 400 都没有**：`SaveSchoolEnrollmentInput` 两个 Guid 都无验证特性，缺字段绑 `Guid.Empty` 后落到服务端第一条校验，缺教学班回的是 403「教学班不存在。」；页面只用 `allowBlank:false` 挡明显漏选，不做假拦截。
+- EnrollAsync 顺序逐字镜像：教学班存在 → 开课计划存在且 `EnrollmentEnabled` → 学生(属该班所属学校**且启用**) → 已 ACTIVE 拒重复 → `Capacity>0` 时按 ACTIVE 行数判满 → 有 DROPPED 行则翻回 ACTIVE 并**复用原 id**(表有 (班,学生) 唯一约束，不产生第二行)。
+- 关键语义：**退课不是删除**。drop 只改状态写 `droppedAt`，重复退课直接 return(不报错也不刷新时间)，且没有任何删除选课的端点，DROPPED 行永久留痕，"重新选课"是唯一复用路径。
+- 页面无编辑无删除，行操作两个：ACTIVE 行「退课」(confirm→POST `enrollments/{id}/drop`→toast→重载)、其余「重新选课」(confirm→POST `enrollments` 带行上班与学生)，脏状态走重新选课分支——这正是 Core 只判 `=='ACTIVE'`/`=='DROPPED'` 的分支条件，不是本端臆造。
+- 候选按 P4.56/P4.57 判据分两套：查询条列全部教学班与全部学生(含停用)，否则历史行筛不到；新增窗只列"开课计划已开放选课"的班(即 EnrollAsync 第一条校验)，学生跟随所选班的学校且只列启用；查询条的班若不开放就不带进新增窗。
+- 状态值域写在源码里(只可能 ACTIVE/DROPPED)→ 封闭下拉 + 列上中文标签(在选/已退课)，映射外存量值原样显示。学校列由教学班回落；两列同读 `teachingClassId`，而列布局按 `layoutKey>layoutId>itemId>dataIndex` 认列身份、**dataIndex 重复会让位列静默变成不受管列**，故学校列显式给 `itemId`(依据 `GridLayoutManager.js:5`/`:352`)。
+- 桩：`schoolEnrollments` 四行(sch-enr-4 挂未开放选课的班+停用学生，验"历史行列得出但重新选课必拒")；新增 `sch-tc-6`(容量 1)够到「教学班人数已满。」并作为 teaching 族唯一未被引用的可删样本；同时把 `schoolTeachingClasses` 的 `hasSchedule/hasEnrollment` 与课表、选课三份种子对齐(P4.56/P4.57 各建时只按当张页需要填，跨页后已不一致)。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2577071，含类名/alias/`enrollSchoolOfTeachingClass`/「重新选课」「已开放选课」与 enrollments 路由)；**冒烟 44/44 全绿**——list(四行按选课时间倒序·投影 6 字段齐·DROPPED 有退课时间而 ACTIVE 为 null·三个过滤各命中·状态 trim+大写·keyword 被服务端忽略·401)、enroll(缺两个 Guid 都不出 400 而回服务端文案·未开放选课优先于学生校验·学生跨校与停用同句·重复选课·容量 1 判满→退课释放名额→可选入·重新选课返回原 id 并刷新选课时间清掉退课时间·不产生第二行)、drop(未知 id 403·写 DROPPED 与时间·重复退课空操作不刷新时间·401)、清理(退课不减行数·四条种子行回到种子态)、my-tree 出 teaching 四叶、catalog 含 `school.teaching.enrollment`。另跑一轮兄弟页回归：教学班在有课表/有选课时删除均 403、编码 dup 与容量超限 403、排课裸删除与补回、四张 teaching 清单行数一致。真实浏览器回归待(视口不可见)。A 类剩 **8 页**，下一刀 = `teaching-operation/Session`(课次，与排课生成链相连，唯一键去重逻辑见 `SchoolTeachingOperationAdminService.cs:92-125`)。
+
+## 2026-10-03 School 教学运行·实际课次页（P4.59，A 类第 9 刀，teaching-operation 首刀）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单/权限无需 Core 补种：`Core/sql/064_school_attendance_exam_grade.sql:155` 已种 extjs `school.teaching.session`(实际课次/route `school/teaching/session`/component `school/teaching/Session`/sort 50/permissionCode 同 code)，`ApiActionSyncService.cs:263` 亦已映射同码，桩逐字镜像。
+
+- 新页 `Hui.view.school.teaching.Session`(`widget.school-teaching-session`)，契约源 SchoolTeachingOperationAdminController.sessions 段 + SchoolTeachingOperationAdminService(Get/Save/Generate/Delete)。
+- list 只用 schoolId?/termId?/teachingClassId?/date?(DateOnly)/status?（基类 keyword/enabled 不用），排序 **SessionDate desc → StartSection asc**；投影 13 字段且**无 createdAt/updatedAt**；SessionDate 收发 `yyyy-MM-dd`，列上原样显字符串。
+- save 八步逐字镜像：节次先后 → 教学班(同校**且同学期**) → 教师(同校，**不看 Enabled**) → 教室(同校，**不看 Enabled**) → 来源课表(可空，有值才判须属该班) → 同日冲突三条(教师→教室→教学班) → 实际课次不存在。两处文案不可与相邻页互推：教学班那条是「教学班不存在或学校、学期不一致。」(排课页是「…不存在或与学校、学期不一致。」)；`Status`/`SourceType` 的 Normalize 失败文案是**「值不能为空。」**(不是「编码不能为空。」)。
+- 与排课页相反：课次**不要求教师=本班任课教师**、**不要求教师与教室启用**→ 候选不做启用过滤（停用教师+停用教室实测可存；非本班教师实测可存）。
+- `SessionDate` 无 `[Required]`：缺字段绑 `default(DateOnly)`=`0001-01-01` 并原样入库，服务端不报缺；页面把日期设必填，不依赖服务端兜。
+- 状态/来源出封闭下拉的依据是源码字面值（生成链固定写 SCHEDULED/SCHEDULE、DTO 默认 MANUAL、冲突与请假自动同步都判 `status != 'CANCELLED'`）；列上中文标签+原值同屏，映射外存量值原样显示。
+- 「按课表生成」：入参 schoolId+termId+teachingClassId?，唯一 403 是「学期不存在或不属于当前学校。」，**范围内没有课表不是错误而是返回 0 行**（按钮提示分"新增 N 节"与"未生成：所选范围内没有课表，或课次已全部存在"）。日期换算与 Core 同式(firstMonday 回退+`(week-1)*7+dayOfWeek-1`，超学期起止跳过，(课表,日期,节次) 已存在跳过且同批去重)，生成行带 scheduleId 与 SourceType=SCHEDULE。
+- 🔴 复现并回 Core 的一条数据完整性问题：`GenerateSessionsAsync` **只做 (scheduleId,日期,节次) 去重，不跑 SaveSessionAsync 的同日冲突校验，也不看手动课次**。实测先建 2025-09-15 第 1-2 节的手动课次(tc-1/tch-1/crm-1)再对 tc-1 生成，仍插入同日同节次的课表课次，两条互相冲突的课次并存（生成数与无手动课时同为 33）。即"保存拦得住的冲突，生成拦不住"。本端不兜底、不改服务端。
+- 桩：`schoolClassSessions` 五行 + sessions 四端点 + session 菜单叶(sch-ses-3 为 CANCELLED 验"取消的不占资源"、sch-ses-4 带考勤引用、sch-ses-5 挂停用教师与停用教室、sch-ses-1 卡住生成数量)。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2594423，含类名/alias/`teaching-operation/sessions` 路由与「按课表生成」)；**冒烟 67/67 全绿**——list(五种过滤+日期与状态组合+倒序再节次升序+投影字段与"无 createdAt"+401)、save(9 个 400 含"缺日期绑 0001-01-01"；10 条 403 逐条对位；停用教师+停用教室可存；非本班教师可存；三条冲突各就各位且节次为闭区间(1-2 与 2-3 算冲突)；已取消课次不占资源；冲突排在 not-found 之前)、happy(`' scheduled '`+`' manual '`+`'  补课时段  '` 验大写与 trim、空主题存 null、编辑改节次生效)、delete(有考勤 403/未命中 200)、generate(学期两条 403·无课表回 0·tc-3 得 9 节·tc-1 得 33 节·重复生成回 0·`2025-09-04`/`2025-11-06`/`2025-12-29` 三个换算点核对·整学期补齐 tc-2 的 17 节)、my-tree 出 session 叶、catalog 含 `school.teaching.session`。真实浏览器回归待(视口不可见)。A 类剩 **7 页**，下一刀 = `teaching/Attendance`(`GET attendance` 只吃 sessionId/studentId/status，**没有学校与学期过滤**；save 按 (课次,学生) upsert 且要求学生在该班已 ACTIVE 选入)。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

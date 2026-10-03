@@ -2,19 +2,19 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { FEED_PAGE_SIZE, getFeedFollowing, getFeedHome } from '@/api/modules/feed';
 import * as notificationApi from '@/api/modules/notification';
-import * as spaceApi from '@/api/modules/space';
 import * as videoApi from '@/api/modules/video';
-import PostCard from '@/components/PostCard.vue';
+import RecommendCard from '@/components/RecommendCard.vue';
 import StateBlock from '@/components/StateBlock.vue';
-import { usePagedList } from '@/composables/usePagedList';
+import { useCursorList } from '@/composables/useCursorList';
 import { useExposureTrack, track } from '@/composables/useRecommendTrack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
 import { useAuthStore } from '@/stores/auth';
-import type { SpacePostDto } from '@/types/space';
+import type { RecommendItemDto } from '@/types/feed';
 import type { VideoDto } from '@/types/video';
+import { toFeedContentType } from '@/utils/feed';
 import { formatCount, formatDuration } from '@/utils/format';
-import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -40,8 +40,18 @@ const entries: HomeEntry[] = [
   { name: 'disk-share', label: '分享提取', icon: 'down', color: 'app-icon--cyan' },
 ];
 
-const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh } =
-  usePagedList<SpacePostDto>((pageIndex, pageSize) => spaceApi.getPosts({ pageIndex, pageSize }));
+/** 推荐（For You）与关注两条游标流：没有页码也没有 totalCount，到底由服务端游标给出 */
+const recommend = useCursorList<RecommendItemDto>((cursor) => getFeedHome(cursor), FEED_PAGE_SIZE);
+const following = useCursorList<RecommendItemDto>((cursor) => getFeedFollowing(cursor), FEED_PAGE_SIZE);
+
+const activeFeed = ref<string>('recommend');
+
+/** 关注流要登录，首次切到才请求；匿名停在推荐页，不自作主张跳登录 */
+function onFeedTabChange(name: string | number) {
+  if (name === 'following' && auth.isLogin && !following.loaded.value) {
+    void following.reload();
+  }
+}
 
 /** 推荐视频：Core 无「继续观看」列表接口，首页这里取最新一批视频顶替参考图的横向卡片位 */
 const videos = ref<VideoDto[]>([]);
@@ -60,15 +70,20 @@ async function loadVideos() {
   }
 }
 
-/** 首页动态流即 H5 的推荐消费入口：条目进视口记 exposure、真实点击记 click */
+/** 首页内容流是混合类型：类型从卡片的 data-track-type 取，取不到就不上报 */
 const pageEl = ref<HTMLElement | null>(null);
-const { rescan } = useExposureTrack(pageEl, RECOMMEND_CONTENT_TYPE.space);
-watch(() => items.value.length, rescan);
+const trackType = (el: HTMLElement) => toFeedContentType(el.getAttribute('data-track-type') || '');
+const { rescan } = useExposureTrack(pageEl, trackType);
+watch(() => recommend.items.value.length + following.items.value.length, rescan);
 
 function onFeedClick(event: MouseEvent) {
   const node = (event.target as HTMLElement).closest('[data-track-id]');
-  if (node) {
-    track(RECOMMEND_CONTENT_TYPE.space, node.getAttribute('data-track-id') || '', 'click');
+  if (!node) {
+    return;
+  }
+  const type = toFeedContentType(node.getAttribute('data-track-type') || '');
+  if (type) {
+    track(type, node.getAttribute('data-track-id') || '', 'click');
   }
 }
 
@@ -96,7 +111,7 @@ function openNotifications() {
 }
 
 onMounted(() => {
-  void reload();
+  void recommend.reload();
   void loadUnread();
   void loadVideos();
 });
@@ -107,7 +122,7 @@ onMounted(() => {
     <header class="home-top">
       <div class="home-top__main">
         <h1 class="home-brand">PEMS</h1>
-        <p class="home-sub">{{ totalCount ? `${totalCount} 条动态` : '发现社区里的新内容' }}</p>
+        <p class="home-sub">发现社区里的新内容</p>
       </div>
       <div class="home-top__side">
         <router-link class="home-icon-btn" :to="{ name: 'search' }">
@@ -178,34 +193,80 @@ onMounted(() => {
         </div>
       </template>
 
-      <h2 class="section-head home-sec-head">
-        推荐动态
-        <small v-if="totalCount">{{ totalCount }} 条</small>
-      </h2>
+      <van-tabs
+        v-model:active="activeFeed"
+        class="feed-tabs"
+        line-width="24"
+        @change="onFeedTabChange"
+      >
+        <van-tab title="推荐" name="recommend">
+          <van-pull-refresh v-model="recommend.refreshing.value" @refresh="recommend.refresh">
+            <StateBlock
+              :loading="!recommend.loaded.value && !recommend.error.value"
+              :error="recommend.error.value && !recommend.items.value.length"
+              :empty="
+                recommend.loaded.value && !recommend.error.value && recommend.items.value.length === 0
+              "
+              empty-text="暂时没有推荐内容"
+              @retry="recommend.reload"
+            >
+              <van-list
+                v-model:loading="recommend.loading.value"
+                v-model:error="recommend.error.value"
+                class="card-list"
+                :immediate-check="false"
+                :finished="recommend.finished.value"
+                error-text="加载失败，点击重试"
+                finished-text="没有更多了"
+                @load="recommend.load"
+                @click="onFeedClick"
+              >
+                <RecommendCard
+                  v-for="item in recommend.items.value"
+                  :key="`${item.contentType}-${item.contentId}`"
+                  :item="item"
+                />
+              </van-list>
+            </StateBlock>
+          </van-pull-refresh>
+        </van-tab>
 
-      <van-pull-refresh v-model="refreshing" @refresh="refresh">
-        <StateBlock
-          :loading="!loaded && !error"
-          :error="error && !items.length"
-          :empty="loaded && !error && items.length === 0"
-          empty-text="还没有动态"
-          @retry="reload"
-        >
-          <van-list
-            v-model:loading="loading"
-            v-model:error="error"
-            class="card-list"
-            :immediate-check="false"
-            :finished="finished"
-            error-text="加载失败，点击重试"
-            finished-text="没有更多了"
-            @load="load"
-            @click="onFeedClick"
-          >
-            <PostCard v-for="post in items" :key="post.id" :post="post" :data-track-id="post.id" />
-          </van-list>
-        </StateBlock>
-      </van-pull-refresh>
+        <van-tab title="关注" name="following">
+          <div v-if="!auth.isLogin" class="feed-guard">
+            <p class="feed-guard__text">关注流只展示你已关注作者的动态</p>
+            <van-button type="primary" size="small" round @click="requireLogin()">立即登录</van-button>
+          </div>
+          <van-pull-refresh v-else v-model="following.refreshing.value" @refresh="following.refresh">
+            <StateBlock
+              :loading="!following.loaded.value && !following.error.value"
+              :error="following.error.value && !following.items.value.length"
+              :empty="
+                following.loaded.value && !following.error.value && following.items.value.length === 0
+              "
+              empty-text="关注的作者还没有新内容"
+              @retry="following.reload"
+            >
+              <van-list
+                v-model:loading="following.loading.value"
+                v-model:error="following.error.value"
+                class="card-list"
+                :immediate-check="false"
+                :finished="following.finished.value"
+                error-text="加载失败，点击重试"
+                finished-text="没有更多了"
+                @load="following.load"
+                @click="onFeedClick"
+              >
+                <RecommendCard
+                  v-for="item in following.items.value"
+                  :key="`${item.contentType}-${item.contentId}`"
+                  :item="item"
+                />
+              </van-list>
+            </StateBlock>
+          </van-pull-refresh>
+        </van-tab>
+      </van-tabs>
     </div>
   </div>
 </template>
@@ -292,6 +353,34 @@ onMounted(() => {
 
 .home-sec-head {
   margin: 0 0 var(--h5-gap-md);
+}
+
+/* 内容流页签：卡片列表自带左右留白，这里只控制上下节奏 */
+.feed-tabs {
+  margin-bottom: var(--h5-gap-md);
+}
+
+.feed-tabs :deep(.van-tabs__wrap) {
+  margin-bottom: var(--h5-gap-md);
+}
+
+/* 关注流匿名态：说清这一栏为什么空，而不是给一个假的空列表 */
+.feed-guard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--h5-gap-md);
+  padding: var(--h5-gap-xl) var(--h5-gap-lg);
+  border: 1px solid var(--h5-border);
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-card);
+}
+
+.feed-guard__text {
+  margin: 0;
+  color: var(--h5-text-secondary);
+  font-size: 14px;
+  line-height: 22px;
 }
 
 /* 横向卡片带：负边距吃掉页面内边距，让卡片贴屏边滚动 */

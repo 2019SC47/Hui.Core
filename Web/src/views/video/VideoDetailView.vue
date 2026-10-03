@@ -9,6 +9,8 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import ArtDanmakuPlayer from '@/components/ArtDanmakuPlayer.vue';
+import MentionInput from '@/components/MentionInput.vue';
+import MentionText from '@/components/MentionText.vue';
 import { reportRecommendEvents } from '@/api/modules/activity';
 import {
   addComment,
@@ -25,6 +27,7 @@ import { useAuthStore } from '@/stores/auth';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
 import { formatCount, formatDuration, formatRelativeTime } from '@/utils/format';
 import type { VideoCommentDto, VideoDetailDto, VideoDto } from '@/types/video';
+import type { MentionInput as MentionInputDto } from '@/types/mention';
 
 const route = useRoute();
 const router = useRouter();
@@ -38,6 +41,7 @@ const isFollowingAuthor = ref(false);
 const followLoading = ref(false);
 const comments = ref<VideoCommentDto[]>([]);
 const commentContent = ref('');
+const commentMentions = ref<MentionInputDto[]>([]);
 const submitting = ref(false);
 const loading = ref(true);
 const error = ref(false);
@@ -186,9 +190,10 @@ async function submitComment() {
 
   submitting.value = true;
   try {
-    const newComment = await addComment(video.value.id, { content: text });
+    const newComment = await addComment(video.value.id, { content: text, mentions: commentMentions.value });
     comments.value.unshift(newComment);
     commentContent.value = '';
+    commentMentions.value = [];
     ElMessage.success('评论已发布');
   } catch {
     ElMessage.error('发布失败');
@@ -273,8 +278,9 @@ onMounted(() => void loadData());
         <section class="comment-card">
           <h2 class="card-title">评论（{{ comments.length }}）</h2>
           <div class="comment-editor">
-            <el-input
+            <MentionInput
               v-model="commentContent"
+              v-model:mentions="commentMentions"
               type="textarea"
               :rows="3"
               maxlength="300"
@@ -323,7 +329,9 @@ onMounted(() => void loadData());
                   </span>
                   <span class="comment-time">{{ formatRelativeTime(comment.createdAt) }}</span>
                 </div>
-                <p class="comment-content">{{ comment.content }}</p>
+                <p class="comment-content">
+                  <MentionText :content="comment.content" :mentions="comment.mentions" @click-mention="goToSpace" />
+                </p>
               </div>
             </li>
           </ul>

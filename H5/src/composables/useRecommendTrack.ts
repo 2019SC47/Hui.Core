@@ -80,9 +80,19 @@ export function track(contentType: RecommendContentType, contentId: string, even
   scheduleFlush();
 }
 
+/**
+ * 一条内容的类型来源：固定类型，或按元素自取（混合内容流用 data-track-type 区分）。
+ * 取不到类型就跳过上报，不猜类型。
+ */
+type ExposureContentType = RecommendContentType | ((el: HTMLElement) => RecommendContentType | null);
+
 /** 列表条目曝光：给元素加 data-track-id=<contentId>，进视口过半即上报一次 */
-export function useExposureTrack(rootEl: Ref<HTMLElement | null>, contentType: RecommendContentType) {
+export function useExposureTrack(rootEl: Ref<HTMLElement | null>, contentType: ExposureContentType) {
   let observer: IntersectionObserver | null = null;
+
+  function resolve(el: HTMLElement): RecommendContentType | null {
+    return typeof contentType === 'function' ? contentType(el) : contentType;
+  }
 
   function scan() {
     if (!observer || !rootEl.value) {
@@ -110,8 +120,9 @@ export function useExposureTrack(rootEl: Ref<HTMLElement | null>, contentType: R
           const el = entry.target as HTMLElement;
           observer?.unobserve(el);
           const contentId = el.getAttribute('data-track-id');
-          if (contentId) {
-            track(contentType, contentId, 'exposure');
+          const resolved = resolve(el);
+          if (contentId && resolved) {
+            track(resolved, contentId, 'exposure');
           }
         }
       },

@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
@@ -8,7 +9,9 @@ using Hui.Core.Space.Entities;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Mentions;
 using Hui.Core.System.Notifications;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -21,7 +24,9 @@ public sealed class SpaceService(
     IUnitOfWork unitOfWork,
     StorageService storageService,
     NotificationService notificationService,
-    ISearchIndexWriter searchIndexWriter) : ITransientDependency
+    MentionService mentionService,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public async Task<PageResult<SpacePostDto>> GetListAsync(SpacePostQuery input, Guid? viewerId)
     {
@@ -60,6 +65,7 @@ public sealed class SpaceService(
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         await FillImagesAsync(items);
         await FillAuthorsAsync(items);
+        await FillPostMentionsAsync(items);
         return new PageResult<SpacePostDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -100,7 +106,10 @@ public sealed class SpaceService(
         }
 
         post.Images = await GetImagesAsync(id);
+        post.TopicIds = (await topicBindingService.GetTopicsAsync(
+            TopicBindingTargetTypes.SpacePost, id, viewerId)).Select(x => x.Id).ToList();
         await FillAuthorsAsync([post]);
+        await FillPostMentionsAsync([post]);
         if (viewerId.HasValue)
         {
             post.Liked = await db.Queryable<SpaceLike>()
@@ -185,6 +194,8 @@ public sealed class SpaceService(
                     Sort = index
                 }).ToList()).ExecuteCommandAsync();
             }
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.SpacePost, id, input.TopicIds, userId);
 
             var imageFileIds = images
                 .Select(url => StorageService.TryGetFileIdFromContentUrl(url, out var fileId) ? fileId : Guid.Empty)
@@ -199,6 +210,16 @@ public sealed class SpaceService(
                 now,
                 content,
                 images.FirstOrDefault());
+            await mentionService.ReplaceAsync(
+                MentionSourceTypes.SpacePost,
+                id,
+                NotificationBizTypes.SpacePost,
+                id,
+                userId,
+                content,
+                input.Mentions,
+                "有人在动态中 @ 了你",
+                mentionedUserId => CanViewAsync(id, mentionedUserId));
 
             await unitOfWork.CommitAsync();
             return id;
@@ -222,7 +243,7 @@ public sealed class SpaceService(
             throw new UserFriendlyException("只能删除自己的动态。");
         }
 
-        await DeletePostDataAsync(id);
+        await DeletePostDataAsync(id, userId);
     }
 
     public async Task<PageResult<SpaceCommentDto>> GetCommentsAsync(Guid postId, SpaceCommentQuery input, Guid? viewerId)
@@ -263,6 +284,7 @@ public sealed class SpaceService(
                 item.AuthorName = user.Name;
                 item.AuthorAvatar = user.Avatar;
             }
+            await FillCommentMentionsAsync(items);
         }
         return new PageResult<SpaceCommentDto>(items, total, input.PageIndex, input.PageSize);
     }
@@ -306,6 +328,16 @@ public sealed class SpaceService(
                 .SetColumns(x => x.CommentCount == x.CommentCount + 1)
                 .Where(x => x.Id == postId)
                 .ExecuteCommandAsync();
+            await mentionService.ReplaceAsync(
+                MentionSourceTypes.SpaceComment,
+                id,
+                NotificationBizTypes.SpacePost,
+                postId,
+                userId,
+                content,
+                input.Mentions,
+                "有人在动态评论中 @ 了你",
+                mentionedUserId => CanViewAsync(postId, mentionedUserId));
             await notificationService.CreateAsync(new CreateNotificationInput
             {
                 UserId = input.ReplyUserId ?? postOwnerId,
@@ -342,6 +374,7 @@ public sealed class SpaceService(
         await unitOfWork.BeginAsync();
         try
         {
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.SpaceComment, deleteIds);
             await db.Deleteable<SpaceComment>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
             await db.Updateable<SpacePost>()
                 .SetColumns(x => x.CommentCount == x.CommentCount - deleteIds.Count)
@@ -511,11 +544,33 @@ public sealed class SpaceService(
         .Select(x => x.Url)
         .ToListAsync();
 
-    private async Task DeletePostDataAsync(Guid postId)
+    private async Task FillPostMentionsAsync(IReadOnlyCollection<SpacePostDto> posts)
+    {
+        if (posts.Count == 0) return;
+        var mentionMap = await mentionService.GetBySourcesAsync(MentionSourceTypes.SpacePost, posts.Select(x => x.Id).ToList());
+        foreach (var post in posts)
+            post.Mentions = mentionMap.GetValueOrDefault(post.Id) ?? [];
+    }
+
+    private async Task FillCommentMentionsAsync(IReadOnlyCollection<SpaceCommentDto> comments)
+    {
+        if (comments.Count == 0) return;
+        var mentionMap = await mentionService.GetBySourcesAsync(MentionSourceTypes.SpaceComment, comments.Select(x => x.Id).ToList());
+        foreach (var comment in comments)
+            comment.Mentions = mentionMap.GetValueOrDefault(comment.Id) ?? [];
+    }
+
+    private async Task DeletePostDataAsync(Guid postId, Guid userId)
     {
         await unitOfWork.BeginAsync();
         try
         {
+            var commentIds = await db.Queryable<SpaceComment>()
+                .Where(x => x.PostId == postId)
+                .Select(x => x.Id)
+                .ToListAsync();
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.SpaceComment, commentIds);
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.SpacePost, [postId]);
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
                 .ExecuteCommandAsync();
@@ -524,6 +579,8 @@ public sealed class SpaceService(
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.SpacePost, postId, Array.Empty<Guid>(), userId);
             await storageService.RemoveRelationsAsync(StorageBizTypes.SpacePostImage, postId);
             await db.Deleteable<SpacePost>().Where(x => x.Id == postId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();

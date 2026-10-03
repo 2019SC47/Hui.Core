@@ -21,7 +21,7 @@ import {
 } from '@/api/modules/blog';
 import { useAuthStore } from '@/stores/auth';
 import { formatCount, formatRelativeTime } from '@/utils/format';
-import type { BlogCommentDto, BlogPostDetailDto } from '@/types/blog';
+import type { AddBlogCommentInput, BlogCommentDto, BlogPostDetailDto } from '@/types/blog';
 
 const route = useRoute();
 const router = useRouter();
@@ -119,7 +119,7 @@ async function handleDeletePost() {
   router.replace('/blog');
 }
 
-async function handleCommentAdd(payload: { parentId: string | null; replyUserId: string | null; content: string }) {
+async function handleCommentAdd(payload: AddBlogCommentInput) {
   if (!requireLogin()) return;
   await addComment(postId.value, payload);
   ElMessage.success('评论成功');

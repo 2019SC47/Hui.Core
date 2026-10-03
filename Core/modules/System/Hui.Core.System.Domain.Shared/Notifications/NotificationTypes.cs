@@ -5,6 +5,7 @@ public static class NotificationTypes
     public const string System = "system";
     public const string Comment = "comment";
     public const string Reply = "reply";
+    public const string Mention = "mention";
     public const string Like = "like";
     public const string Follow = "follow";
     public const string FriendRequest = "friend-request";
@@ -15,6 +16,7 @@ public static class NotificationBizTypes
     public const string Blog = "blog";
     public const string ForumTopic = "forum-topic";
     public const string SpacePost = "space-post";
+    public const string Video = "video";
     public const string User = "user";
     public const string FriendRequest = "friend-request";
 

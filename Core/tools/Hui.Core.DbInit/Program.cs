@@ -196,7 +196,10 @@ var upgradeScripts = new[]
     "104_circle.sql",
     "105_circle_owner_transfer.sql",
     "106_circle_cursor_indexes.sql",
-    "107_topic.sql"
+    "107_topic.sql",
+    "108_topic_content_cursor.sql",
+    "109_feed_following_cursor.sql",
+    "110_content_mention.sql"
 };
 
 var historyTableExists = false;

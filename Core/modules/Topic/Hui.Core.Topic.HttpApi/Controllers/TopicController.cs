@@ -19,6 +19,10 @@ public class TopicController(TopicService service) : BaseApiController
         return SuccessOrNotFound(item);
     }
 
+    [HttpGet("{id:guid}/contents")]
+    public Task<ApiResponse<TopicContentCursorResultDto>> GetContentsAsync(Guid id, [FromQuery] TopicContentQuery input) =>
+        SuccessAsync(service.GetContentsAsync(id, input));
+
     [Authorize]
     [HttpPost]
     public Task<ApiResponse<Guid>> CreateAsync(CreateTopicInput input) =>

@@ -5,6 +5,7 @@ using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.System.Entities;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -12,7 +13,11 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Forum.Admin;
 
-public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
+public sealed class ForumAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public Task<List<ForumAdminBoardDto>> GetBoardsAsync() => db.Queryable<ForumBoard>()
         .OrderBy(x => x.Sort)
@@ -276,6 +281,8 @@ public sealed class ForumAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             await db.Deleteable<ForumReply>().Where(x => x.TopicId == id).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicLike>().Where(x => x.TopicId == id).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == id).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.ForumTopic, id, Array.Empty<Guid>(), Guid.Empty);
             await db.Deleteable<ForumTopic>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

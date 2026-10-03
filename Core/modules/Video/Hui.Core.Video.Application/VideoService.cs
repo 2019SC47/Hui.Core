@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hui.Core.Content;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
@@ -6,6 +7,9 @@ using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Mentions;
+using Hui.Core.System.Notifications;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Video.Entities;
 using SqlSugar;
@@ -19,7 +23,9 @@ public sealed class VideoService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     StorageService storageService,
-    ISearchIndexWriter searchIndexWriter) : ITransientDependency
+    MentionService mentionService,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public Task<List<VideoCategoryDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
         .Where(x => x.Enabled)
@@ -131,6 +137,8 @@ public sealed class VideoService(
         if (item == null) return null;
         var tags = await db.Queryable<VideoInfo>().Where(x => x.Id == id).Select(x => x.Tags).FirstAsync();
         item.Tags = DeserializeTags(tags);
+        item.TopicIds = (await topicBindingService.GetTopicsAsync(
+            TopicBindingTargetTypes.Video, id, userId)).Select(x => x.Id).ToList();
         if (userId.HasValue)
         {
             var uid = userId.Value;
@@ -214,6 +222,8 @@ public sealed class VideoService(
                     .Where(x => x.Id == id)
                     .ExecuteCommandAsync();
             }
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.Video, id, input.TopicIds, userId);
             await storageService.SyncRelationsAsync("video", id, fileIds, userId);
             await SyncRecommendItemAsync(
                 id,
@@ -252,6 +262,8 @@ public sealed class VideoService(
             await db.Deleteable<VideoLike>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoPlayProgress>().Where(x => x.VideoId == id).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.Video, id, Array.Empty<Guid>(), userId);
             await db.Deleteable<VideoInfo>().Where(x => x.Id == video.Id).ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync("video", id);
             await unitOfWork.CommitAsync();
@@ -417,6 +429,11 @@ public sealed class VideoService(
                 }
             }
             await FillCommentAuthorsAsync(items);
+            var mentionMap = await mentionService.GetBySourcesAsync(
+                MentionSourceTypes.VideoComment,
+                items.Select(x => x.Id).ToList());
+            foreach (var item in items)
+                item.Mentions = mentionMap.GetValueOrDefault(item.Id) ?? [];
         }
         return new PageResult<VideoCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
@@ -443,11 +460,32 @@ public sealed class VideoService(
             Id = IdGenerator.New(), VideoId = videoId, UserId = userId, ParentId = parentId,
             ReplyUserId = replyUserId, Content = content, CreatedAt = DateTime.UtcNow
         };
-        await db.Insertable(row).ExecuteCommandAsync();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(row).ExecuteCommandAsync();
+            await mentionService.ReplaceAsync(
+                MentionSourceTypes.VideoComment,
+                row.Id,
+                NotificationBizTypes.Video,
+                videoId,
+                userId,
+                content,
+                input.Mentions,
+                "有人在视频评论中 @ 了你");
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+
         var result = new VideoCommentDto
         {
             Id = row.Id, VideoId = row.VideoId, UserId = row.UserId, ParentId = row.ParentId,
-            ReplyUserId = row.ReplyUserId, Content = row.Content, IsAuthor = userId == video.AuthorId, CreatedAt = row.CreatedAt
+            ReplyUserId = row.ReplyUserId, Content = row.Content, IsAuthor = userId == video.AuthorId, CreatedAt = row.CreatedAt,
+            Mentions = (await mentionService.GetBySourcesAsync(MentionSourceTypes.VideoComment, [row.Id])).GetValueOrDefault(row.Id) ?? []
         };
         await FillCommentAuthorsAsync([result]);
         return result;
@@ -464,6 +502,7 @@ public sealed class VideoService(
         await unitOfWork.BeginAsync();
         try
         {
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.VideoComment, ids);
             await db.Deleteable<VideoCommentLike>().Where(x => ids.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<VideoComment>().Where(x => ids.Contains(x.Id)).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();

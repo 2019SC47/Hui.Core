@@ -59,3 +59,32 @@ public sealed class TopicBindingDto
     public Guid TargetId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
+
+public sealed class TopicContentQuery
+{
+    public DateTime? BeforeBoundAt { get; set; }
+    public string? BeforeTargetType { get; set; }
+    public Guid? BeforeTargetId { get; set; }
+    [Range(1, TopicLimits.MaxPageSize)] public int Limit { get; set; } = 20;
+}
+
+public sealed class TopicContentDto
+{
+    public string TargetType { get; set; } = string.Empty;
+    public Guid TargetId { get; set; }
+    public string? Title { get; set; }
+    public string? Summary { get; set; }
+    public string? Cover { get; set; }
+    public Guid AuthorId { get; set; }
+    public DateTime ContentCreatedAt { get; set; }
+    public DateTime BoundAt { get; set; }
+}
+
+public sealed class TopicContentCursorResultDto
+{
+    public List<TopicContentDto> Items { get; set; } = [];
+    public DateTime? NextBeforeBoundAt { get; set; }
+    public string? NextBeforeTargetType { get; set; }
+    public Guid? NextBeforeTargetId { get; set; }
+    public bool HasMore { get; set; }
+}

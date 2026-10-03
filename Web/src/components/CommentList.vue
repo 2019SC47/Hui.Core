@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import UserBadge from '@/components/UserBadge.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
+import MentionInput from '@/components/MentionInput.vue';
+import MentionText from '@/components/MentionText.vue';
 import { formatRelativeTime } from '@/utils/format';
 import { useAuthStore } from '@/stores/auth';
+import type { MentionDto, MentionInput as MentionInputDto } from '@/types/mention';
 
 interface CommentItem {
   id: string;
@@ -13,6 +17,7 @@ interface CommentItem {
   replyUserId: string | null;
   content: string;
   createdAt: string;
+  mentions?: MentionDto[];
 }
 
 const props = defineProps<{
@@ -22,13 +27,15 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  add: [payload: { parentId: string | null; replyUserId: string | null; content: string }];
+  add: [payload: { parentId: string | null; replyUserId: string | null; content: string; mentions: MentionInputDto[] }];
   remove: [commentId: string];
 }>();
 
 const auth = useAuthStore();
+const router = useRouter();
 
 const content = ref('');
+const mentions = ref<MentionInputDto[]>([]);
 const replyTarget = ref<CommentItem | null>(null);
 const submitting = ref(false);
 
@@ -57,8 +64,10 @@ async function submit() {
       parentId: replyTarget.value ? (replyTarget.value.parentId ?? replyTarget.value.id) : null,
       replyUserId: replyTarget.value?.userId ?? null,
       content: text,
+      mentions: mentions.value,
     });
     content.value = '';
+    mentions.value = [];
     replyTarget.value = null;
   } finally {
     submitting.value = false;
@@ -75,7 +84,9 @@ async function submit() {
         <div class="comment-item">
           <UserBadge :user-id="comment.userId" :size="30" />
           <div class="comment-main">
-            <div class="comment-content">{{ comment.content }}</div>
+            <div class="comment-content">
+              <MentionText :content="comment.content" :mentions="comment.mentions" @click-mention="(id) => router.push(`/space/${id}`)" />
+            </div>
             <div class="comment-meta">
               <span>{{ formatRelativeTime(comment.createdAt) }}</span>
               <button type="button" class="link-btn" @click="setReplyTarget(comment)">回复</button>
@@ -100,7 +111,7 @@ async function submit() {
                   <UserBadge :user-id="child.replyUserId" :size="18" />
                   <span class="reply-to">：</span>
                 </template>
-                {{ child.content }}
+                <MentionText :content="child.content" :mentions="child.mentions" @click-mention="(id) => router.push(`/space/${id}`)" />
               </div>
               <div class="comment-meta">
                 <span>{{ formatRelativeTime(child.createdAt) }}</span>
@@ -126,8 +137,9 @@ async function submit() {
         <UserBadge :user-id="replyTarget.userId" :size="20" />
         <button type="button" class="link-btn" @click="clearReplyTarget">取消</button>
       </div>
-      <el-input
+      <MentionInput
         v-model="content"
+        v-model:mentions="mentions"
         type="textarea"
         :rows="3"
         maxlength="1000"

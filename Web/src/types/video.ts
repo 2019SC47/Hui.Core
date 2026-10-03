@@ -1,5 +1,7 @@
 /** 对齐 Core/modules/Video 用户端 DTO（/api/v1/videos，见 VideoDtos.cs） */
 
+import type { MentionDto, MentionInput } from '@/types/mention';
+
 export interface VideoCategoryDto {
   id: string;
   name: string;
@@ -67,11 +69,13 @@ export interface VideoCommentDto {
   isAuthor: boolean;
   isTop: boolean;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface AddVideoCommentInput {
   parentId?: string | null;
   content: string;
+  mentions?: MentionInput[];
 }
 
 export interface SaveVideoProgressInput {

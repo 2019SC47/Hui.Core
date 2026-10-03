@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Blog.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
@@ -7,7 +8,9 @@ using Hui.Core.Search;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Mentions;
 using Hui.Core.System.Notifications;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -20,7 +23,9 @@ public sealed class BlogService(
     IUnitOfWork unitOfWork,
     StorageService storageService,
     NotificationService notificationService,
-    ISearchIndexWriter searchIndexWriter) : ITransientDependency
+    MentionService mentionService,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public async Task<PageResult<BlogPostDto>> GetMineAsync(BlogMineQuery input, Guid userId)
     {
@@ -177,6 +182,8 @@ public sealed class BlogService(
         }
 
         post.Tags = await GetPostTagsAsync(id);
+        post.TopicIds = (await topicBindingService.GetTopicsAsync(
+            TopicBindingTargetTypes.BlogPost, id, userId)).Select(x => x.Id).ToList();
         await FillAuthorsAsync([post]);
         if (userId.HasValue)
         {
@@ -274,6 +281,8 @@ public sealed class BlogService(
                 await db.Insertable(tagIds.Select(tagId => new BlogPostTag { PostId = id, TagId = tagId }).ToList())
                     .ExecuteCommandAsync();
             }
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.BlogPost, id, input.TopicIds, userId);
 
             var coverFileIds = StorageService.TryGetFileIdFromContentUrl(input.Cover, out var coverFileId)
                 ? new[] { coverFileId }
@@ -304,7 +313,7 @@ public sealed class BlogService(
             throw new UserFriendlyException("只能删除自己的博客。");
         }
 
-        await DeletePostDataAsync(id);
+        await DeletePostDataAsync(id, userId);
     }
 
     public async Task<PageResult<BlogCommentDto>> GetCommentsAsync(Guid postId, BlogCommentQuery input, Guid? viewerId)
@@ -384,6 +393,11 @@ public sealed class BlogService(
                     item.Liked = true;
                 }
             }
+            var mentionMap = await mentionService.GetBySourcesAsync(
+                MentionSourceTypes.BlogComment,
+                items.Select(x => x.Id).ToList());
+            foreach (var item in items)
+                item.Mentions = mentionMap.GetValueOrDefault(item.Id) ?? [];
         }
         return new PageResult<BlogCommentDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
@@ -427,6 +441,15 @@ public sealed class BlogService(
                 .SetColumns(x => x.CommentCount == x.CommentCount + 1)
                 .Where(x => x.Id == postId)
                 .ExecuteCommandAsync();
+            await mentionService.ReplaceAsync(
+                MentionSourceTypes.BlogComment,
+                id,
+                NotificationBizTypes.Blog,
+                postId,
+                userId,
+                content,
+                input.Mentions,
+                "有人在博客评论中 @ 了你");
             await notificationService.CreateAsync(new CreateNotificationInput
             {
                 UserId = input.ReplyUserId ?? post.AuthorId,
@@ -464,6 +487,7 @@ public sealed class BlogService(
         await unitOfWork.BeginAsync();
         try
         {
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.BlogComment, deleteIds);
             await db.Deleteable<BlogCommentLike>().Where(x => deleteIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<BlogComment>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
             await db.Updateable<BlogPost>()
@@ -593,7 +617,7 @@ public sealed class BlogService(
         }
     }
 
-    private async Task DeletePostDataAsync(Guid postId)
+    private async Task DeletePostDataAsync(Guid postId, Guid userId)
     {
         var commentIds = await db.Queryable<BlogComment>()
             .Where(x => x.PostId == postId)
@@ -602,6 +626,7 @@ public sealed class BlogService(
         await unitOfWork.BeginAsync();
         try
         {
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.BlogComment, commentIds);
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
                 .ExecuteCommandAsync();
@@ -612,6 +637,8 @@ public sealed class BlogService(
             }
             await db.Deleteable<BlogComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogPostTag>().Where(x => x.PostId == postId).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.BlogPost, postId, Array.Empty<Guid>(), userId);
             await db.Deleteable<BlogLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<BlogFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<ContentFavoriteFolderItem>()

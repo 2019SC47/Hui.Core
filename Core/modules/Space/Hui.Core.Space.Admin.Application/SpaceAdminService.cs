@@ -4,13 +4,18 @@ using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.Space.Entities;
 using Hui.Core.System.Entities;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Space.Admin;
 
-public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
+public sealed class SpaceAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public async Task<PageResult<SpaceAdminPostDto>> GetPostsAsync(SpaceAdminPostQuery input)
     {
@@ -89,6 +94,8 @@ public sealed class SpaceAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpaceFavorite>().Where(x => x.PostId == id).ExecuteCommandAsync();
             await db.Deleteable<SpacePostImage>().Where(x => x.PostId == id).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.SpacePost, id, Array.Empty<Guid>(), Guid.Empty);
             await db.Deleteable<SpacePost>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

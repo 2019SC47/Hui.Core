@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Paging;
 
 namespace Hui.Core.Blog.Posts;
@@ -43,6 +44,7 @@ public class BlogPostDto
 public sealed class BlogPostDetailDto : BlogPostDto
 {
     public string Content { get; set; } = string.Empty;
+    public List<Guid> TopicIds { get; set; } = [];
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
 }
@@ -56,6 +58,7 @@ public sealed class SaveBlogPostInput
     public string? Cover { get; set; }
     public short Status { get; set; } = BlogPostStatus.Draft;
     public List<Guid> TagIds { get; set; } = [];
+    public List<Guid> TopicIds { get; set; } = [];
 }
 
 public sealed class BlogTagDto
@@ -78,6 +81,7 @@ public sealed class BlogCommentDto
     public int LikeCount { get; set; }
     public bool Liked { get; set; }
     public DateTime CreatedAt { get; set; }
+    public List<MentionDto> Mentions { get; set; } = [];
 }
 
 public sealed class BlogCommentQuery : PageRequest
@@ -93,6 +97,7 @@ public sealed class AddBlogCommentInput
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
+    public List<MentionInput> Mentions { get; set; } = [];
 }
 
 public sealed class ToggleBlogResultDto

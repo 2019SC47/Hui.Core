@@ -1,14 +1,11 @@
 using Hui.Core.Topic.Entities;
-using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Topic;
 
-public sealed class TopicBindingService(
-    ISqlSugarClient db,
-    IUnitOfWork unitOfWork) : ITopicBindingService, ITransientDependency
+public sealed class TopicBindingService(ISqlSugarClient db) : ITopicBindingService, ITransientDependency
 {
     public async Task SetBindingsAsync(
         string targetType,
@@ -30,58 +27,47 @@ public sealed class TopicBindingService(
             if (activeCount != ids.Count) throw new UserFriendlyException("绑定的 Topic 不存在或已停用。");
         }
 
-        await unitOfWork.BeginAsync();
-        try
+        var existing = await db.Queryable<TopicBinding>()
+            .Where(x => x.TargetType == targetType && x.TargetId == targetId)
+            .Select(x => x.TopicId)
+            .ToListAsync();
+        var removed = existing.Except(ids).ToList();
+        var added = ids.Except(existing).ToList();
+        var now = DateTime.UtcNow;
+
+        if (removed.Count > 0)
         {
-            var existing = await db.Queryable<TopicBinding>()
-                .Where(x => x.TargetType == targetType && x.TargetId == targetId)
-                .Select(x => x.TopicId)
-                .ToListAsync();
-            var removed = existing.Except(ids).ToList();
-            var added = ids.Except(existing).ToList();
-            var now = DateTime.UtcNow;
-
-            if (removed.Count > 0)
-            {
-                await db.Deleteable<TopicBinding>()
-                    .Where(x => x.TargetType == targetType && x.TargetId == targetId && removed.Contains(x.TopicId))
-                    .ExecuteCommandAsync();
-                await db.Updateable<TopicInfo>()
-                    .SetColumns(x => new TopicInfo
-                    {
-                        ContentCount = x.ContentCount - 1,
-                        UpdatedAt = now
-                    })
-                    .Where(x => removed.Contains(x.Id) && x.ContentCount > 0)
-                    .ExecuteCommandAsync();
-            }
-
-            if (added.Count > 0)
-            {
-                await db.Insertable(added.Select(topicId => new TopicBinding
+            await db.Deleteable<TopicBinding>()
+                .Where(x => x.TargetType == targetType && x.TargetId == targetId && removed.Contains(x.TopicId))
+                .ExecuteCommandAsync();
+            await db.Updateable<TopicInfo>()
+                .SetColumns(x => new TopicInfo
                 {
-                    TopicId = topicId,
-                    TargetType = targetType,
-                    TargetId = targetId,
-                    CreatedBy = userId,
-                    CreatedAt = now
-                }).ToList()).ExecuteCommandAsync();
-                await db.Updateable<TopicInfo>()
-                    .SetColumns(x => new TopicInfo
-                    {
-                        ContentCount = x.ContentCount + 1,
-                        UpdatedAt = now
-                    })
-                    .Where(x => added.Contains(x.Id))
-                    .ExecuteCommandAsync();
-            }
-
-            await unitOfWork.CommitAsync();
+                    ContentCount = x.ContentCount - 1,
+                    UpdatedAt = now
+                })
+                .Where(x => removed.Contains(x.Id) && x.ContentCount > 0)
+                .ExecuteCommandAsync();
         }
-        catch
+
+        if (added.Count > 0)
         {
-            await unitOfWork.RollbackAsync();
-            throw;
+            await db.Insertable(added.Select(topicId => new TopicBinding
+            {
+                TopicId = topicId,
+                TargetType = targetType,
+                TargetId = targetId,
+                CreatedBy = userId,
+                CreatedAt = now
+            }).ToList()).ExecuteCommandAsync();
+            await db.Updateable<TopicInfo>()
+                .SetColumns(x => new TopicInfo
+                {
+                    ContentCount = x.ContentCount + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => added.Contains(x.Id))
+                .ExecuteCommandAsync();
         }
     }
 

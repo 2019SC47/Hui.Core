@@ -34,6 +34,23 @@ export function statusTag(status?: string): TagType {
   return (status && DOC_STATUS[status]?.tag) || 'info'
 }
 
+/** 自定义状态字典的文案/颜色，未知值原样透出、颜色回落 info */
+export function statusTextIn(status?: string | null, map?: Record<string, string>): string {
+  return (status && map?.[status]) || status || '—'
+}
+
+export function statusTagIn(status?: string | null, map?: Record<string, string>): TagType {
+  if (!status) return 'info'
+  return (TAG_BY_TEXT[map?.[status] ?? '']) ?? 'info'
+}
+
+const TAG_BY_TEXT: Record<string, TagType> = {
+  草稿: 'warning', 待审批: 'primary', 未上课: 'info', 已完成: 'success',
+  已取消: 'info', 正常: 'success', 迟到: 'warning', 早退: 'warning',
+  缺勤: 'danger', 请假: 'info', 已批准: 'success', 已驳回: 'danger',
+  已提交: 'primary', 已发布: 'success'
+}
+
 export function fmtDate(value?: string | null): string {
   if (!value) return '—'
   const date = new Date(value)

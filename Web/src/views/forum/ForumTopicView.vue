@@ -8,6 +8,8 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserBadge from '@/components/UserBadge.vue';
+import MentionInput from '@/components/MentionInput.vue';
+import MentionText from '@/components/MentionText.vue';
 import {
   addReply,
   deleteReply,
@@ -21,6 +23,7 @@ import {
 import { formatCount, formatRelativeTime } from '@/utils/format';
 import { useAuthStore } from '@/stores/auth';
 import type { ForumReplyDto, ForumTopicDetailDto } from '@/types/forum';
+import type { MentionInput as MentionInputDto } from '@/types/mention';
 
 const route = useRoute();
 const router = useRouter();
@@ -35,6 +38,7 @@ const loadFailed = ref(false);
 const actionLoading = ref(false);
 const submitting = ref(false);
 const replyContent = ref('');
+const replyMentions = ref<MentionInputDto[]>([]);
 const replyTarget = ref<ForumReplyDto | null>(null);
 const REPLY_PAGE_SIZE = 20;
 const replyPage = ref(1);
@@ -155,9 +159,11 @@ async function submitReply() {
       parentId: replyTarget.value ? (replyTarget.value.parentId ?? replyTarget.value.id) : null,
       replyUserId: replyTarget.value?.userId ?? null,
       content,
+      mentions: replyMentions.value,
     });
     ElMessage.success('回复成功');
     replyContent.value = '';
+    replyMentions.value = [];
     replyTarget.value = null;
     await loadReplies(true);
     topic.value.replyCount = replyTotal.value;
@@ -238,7 +244,9 @@ async function handleDeleteReply(reply: ForumReplyDto) {
             <div class="reply-item">
               <UserBadge :user-id="reply.userId" :size="30" />
               <div class="reply-main">
-                <div class="reply-content">{{ reply.content }}</div>
+                <div class="reply-content">
+                  <MentionText :content="reply.content" :mentions="reply.mentions" @click-mention="(id) => router.push(`/space/${id}`)" />
+                </div>
                 <div class="reply-meta">
                   <span>{{ formatRelativeTime(reply.createdAt) }}</span>
                   <button type="button" class="link-btn" @click="setReplyTarget(reply)">回复</button>
@@ -263,7 +271,7 @@ async function handleDeleteReply(reply: ForumReplyDto) {
                       <UserBadge :user-id="child.replyUserId" :size="18" />
                       <span class="reply-to">：</span>
                     </template>
-                    {{ child.content }}
+                    <MentionText :content="child.content" :mentions="child.mentions" @click-mention="(id) => router.push(`/space/${id}`)" />
                   </div>
                   <div class="reply-meta">
                     <span>{{ formatRelativeTime(child.createdAt) }}</span>
@@ -296,8 +304,9 @@ async function handleDeleteReply(reply: ForumReplyDto) {
             <UserBadge :user-id="replyTarget.userId" :size="20" />
             <button type="button" class="link-btn" @click="clearReplyTarget">取消</button>
           </div>
-          <el-input
+          <MentionInput
             v-model="replyContent"
+            v-model:mentions="replyMentions"
             type="textarea"
             :rows="3"
             maxlength="1000"

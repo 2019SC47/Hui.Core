@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Paging;
 using System.ComponentModel.DataAnnotations;
 
@@ -21,10 +22,12 @@ public class SpacePostDto
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<string> Images { get; set; } = [];
+    public List<MentionDto> Mentions { get; set; } = [];
 }
 
 public sealed class SpacePostDetailDto : SpacePostDto
 {
+    public List<Guid> TopicIds { get; set; } = [];
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
 }
@@ -37,6 +40,8 @@ public sealed class SaveSpacePostInput
     public string Content { get; set; } = string.Empty;
     public short Visibility { get; set; } = SpaceVisibility.Public;
     public List<string> Images { get; set; } = [];
+    public List<Guid> TopicIds { get; set; } = [];
+    public List<MentionInput> Mentions { get; set; } = [];
 }
 
 public sealed class SpaceCommentDto
@@ -50,6 +55,7 @@ public sealed class SpaceCommentDto
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
+    public List<MentionDto> Mentions { get; set; } = [];
 }
 
 public sealed class SpaceCommentQuery : PageRequest
@@ -61,6 +67,7 @@ public sealed class AddSpaceCommentInput
     public Guid? ParentId { get; set; }
     public Guid? ReplyUserId { get; set; }
     public string Content { get; set; } = string.Empty;
+    public List<MentionInput> Mentions { get; set; } = [];
 }
 
 public sealed class ToggleSpaceLikeDto

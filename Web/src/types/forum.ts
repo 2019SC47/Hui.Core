@@ -1,5 +1,7 @@
 /** 与 Core/modules/Forum 用户端 DTO 一一对应（docs/Forum接口对接.md） */
 
+import type { MentionDto, MentionInput } from '@/types/mention';
+
 export interface ForumBoardDto {
   id: string;
   parentId: string | null;
@@ -62,10 +64,12 @@ export interface ForumReplyDto {
   content: string;
   createdAt: string;
   updatedAt: string | null;
+  mentions: MentionDto[];
 }
 
 export interface AddForumReplyInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+  mentions?: MentionInput[];
 }

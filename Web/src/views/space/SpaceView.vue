@@ -5,6 +5,8 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 
 import FollowListDialog from '@/components/FollowListDialog.vue';
 import CommentList from '@/components/CommentList.vue';
+import MentionInput from '@/components/MentionInput.vue';
+import MentionText from '@/components/MentionText.vue';
 import PageContainer from '@/components/PageContainer.vue';
 import Pagination from '@/components/Pagination.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
@@ -32,7 +34,8 @@ import type { VideoDto } from '@/types/video';
 import { formatCount, formatRelativeTime } from '@/utils/format';
 import type { BlogPostDto } from '@/types/blog';
 import type { ForumTopicDto } from '@/types/forum';
-import type { SpaceCommentDto, SpacePostDto } from '@/types/space';
+import type { AddSpaceCommentInput, SpaceCommentDto, SpacePostDto } from '@/types/space';
+import type { MentionInput as MentionInputDto } from '@/types/mention';
 import type { FollowStatsDto, FollowStateDto } from '@/types/social';
 import type { UserBriefDto, UserProfileDto } from '@/types/user';
 
@@ -225,6 +228,7 @@ async function loadPosts(pageIndex: number) {
 
 // ---- 发布动态 ----
 const publishContent = ref('');
+const publishMentions = ref<MentionInputDto[]>([]);
 const publishVisibility = ref(0);
 const publishImages = ref<string[]>([]);
 const imageUrl = ref('');
@@ -250,9 +254,15 @@ async function submitPost() {
   }
   publishing.value = true;
   try {
-    await savePost({ content, visibility: publishVisibility.value, images: [...publishImages.value] });
+    await savePost({
+      content,
+      visibility: publishVisibility.value,
+      images: [...publishImages.value],
+      mentions: publishMentions.value,
+    });
     ElMessage.success('发布成功');
     publishContent.value = '';
+    publishMentions.value = [];
     publishImages.value = [];
     publishVisibility.value = 0;
     loadedTabs.add('posts');
@@ -311,7 +321,7 @@ async function loadComments(postId: string, reset = true) {
   }
 }
 
-async function handleCommentAdd(postId: string, payload: { parentId: string | null; replyUserId: string | null; content: string }) {
+async function handleCommentAdd(postId: string, payload: AddSpaceCommentInput) {
   if (!requireLogin()) return;
   await addComment(postId, payload);
   ElMessage.success('评论成功');
@@ -476,8 +486,9 @@ onMounted(resetAndLoad);
         <el-tab-pane label="动态" name="posts">
           <template v-if="isSelf">
             <section class="publisher">
-              <el-input
+              <MentionInput
                 v-model="publishContent"
+                v-model:mentions="publishMentions"
                 type="textarea"
                 :rows="3"
                 maxlength="1000"
@@ -521,7 +532,9 @@ onMounted(resetAndLoad);
                 <span v-else-if="isSelf && post.visibility === 2" class="post-tag">好友可见</span>
                 <button v-if="isSelf" type="button" class="link-btn danger" @click="handleDeletePost(post)">删除</button>
               </div>
-              <div v-if="post.content" class="post-content">{{ post.content }}</div>
+              <div v-if="post.content" class="post-content">
+                <MentionText :content="post.content" :mentions="post.mentions" @click-mention="(id) => router.push(`/space/${id}`)" />
+              </div>
               <div v-if="post.images.length" class="post-images" :class="`img-count-${post.images.length}`">
                 <img v-for="(img, index) in post.images" :key="index" :src="img" loading="lazy" alt="" />
               </div>

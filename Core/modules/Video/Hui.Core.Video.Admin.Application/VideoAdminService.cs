@@ -5,6 +5,7 @@ using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Video.Entities;
 using SqlSugar;
@@ -17,7 +18,8 @@ public sealed class VideoAdminService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     StorageService storageService,
-    ISearchIndexWriter searchIndexWriter) : ITransientDependency
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public Task<List<VideoCategoryAdminDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
         .OrderBy(x => x.Sort)
@@ -179,6 +181,8 @@ public sealed class VideoAdminService(
             await db.Deleteable<VideoLike>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoFavorite>().Where(x => x.VideoId == id).ExecuteCommandAsync();
             await db.Deleteable<VideoPlayProgress>().Where(x => x.VideoId == id).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.Video, id, Array.Empty<Guid>(), Guid.Empty);
             await db.Deleteable<VideoInfo>().Where(x => x.Id == id).ExecuteCommandAsync();
             await storageService.RemoveRelationsAsync("video", id);
             await unitOfWork.CommitAsync();

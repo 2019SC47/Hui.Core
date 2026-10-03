@@ -1,3 +1,4 @@
+using Hui.Core.Content;
 using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
@@ -5,7 +6,9 @@ using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
 using Hui.Core.Search;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Mentions;
 using Hui.Core.System.Notifications;
+using Hui.Core.Topic;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -13,7 +16,13 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Forum.Topics;
 
-public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, NotificationService notificationService, ISearchIndexWriter searchIndexWriter) : ITransientDependency
+public sealed class ForumService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    NotificationService notificationService,
+    MentionService mentionService,
+    ISearchIndexWriter searchIndexWriter,
+    ITopicBindingService topicBindingService) : ITransientDependency
 {
     public async Task<PageResult<ForumFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
     {
@@ -259,6 +268,8 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
 
         await FillBoardNamesAsync([topic]);
         await FillAuthorsAsync([topic]);
+        topic.TopicIds = (await topicBindingService.GetTopicsAsync(
+            TopicBindingTargetTypes.ForumTopic, id, userId)).Select(x => x.Id).ToList();
 
         if (userId.HasValue)
         {
@@ -290,49 +301,53 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         }
 
         var now = DateTime.UtcNow;
-        if (!input.Id.HasValue)
+        var id = input.Id ?? IdGenerator.New();
+        await unitOfWork.BeginAsync();
+        try
         {
-            var id = IdGenerator.New();
-            await db.Insertable(new ForumTopic
+            if (!input.Id.HasValue)
             {
-                Id = id,
-                BoardId = input.BoardId,
-                AuthorId = userId,
-                Title = title,
-                Content = content,
-                Status = ForumTopicStatus.Published,
-                CreatedAt = now
-            }).ExecuteCommandAsync();
+                await db.Insertable(new ForumTopic
+                {
+                    Id = id,
+                    BoardId = input.BoardId,
+                    AuthorId = userId,
+                    Title = title,
+                    Content = content,
+                    Status = ForumTopicStatus.Published,
+                    CreatedAt = now
+                }).ExecuteCommandAsync();
+            }
+            else
+            {
+                var topic = await db.Queryable<ForumTopic>().Where(x => x.Id == id).FirstAsync();
+                if (topic == null) throw new UserFriendlyException("主题不存在。");
+                if (topic.AuthorId != userId) throw new UserFriendlyException("只能修改自己的主题。");
+                if (topic.Status == ForumTopicStatus.Hidden) throw new UserFriendlyException("主题已被管理端隐藏。");
+
+                await db.Updateable<ForumTopic>()
+                    .SetColumns(x => new ForumTopic
+                    {
+                        BoardId = input.BoardId,
+                        Title = title,
+                        Content = content,
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.Id == id)
+                    .ExecuteCommandAsync();
+            }
+
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.ForumTopic, id, input.TopicIds, userId);
             await SyncRecommendItemAsync(id, true);
+            await unitOfWork.CommitAsync();
             return id;
         }
-
-        var topic = await db.Queryable<ForumTopic>().Where(x => x.Id == input.Id.Value).FirstAsync();
-        if (topic == null)
+        catch
         {
-            throw new UserFriendlyException("主题不存在。");
+            await unitOfWork.RollbackAsync();
+            throw;
         }
-        if (topic.AuthorId != userId)
-        {
-            throw new UserFriendlyException("只能修改自己的主题。");
-        }
-        if (topic.Status == ForumTopicStatus.Hidden)
-        {
-            throw new UserFriendlyException("主题已被管理端隐藏。");
-        }
-
-        await db.Updateable<ForumTopic>()
-            .SetColumns(x => new ForumTopic
-            {
-                BoardId = input.BoardId,
-                Title = title,
-                Content = content,
-                UpdatedAt = now
-            })
-            .Where(x => x.Id == input.Id.Value)
-            .ExecuteCommandAsync();
-        await SyncRecommendItemAsync(input.Id.Value, true);
-        return input.Id.Value;
     }
 
     public async Task DeleteTopicAsync(Guid id, Guid userId)
@@ -346,7 +361,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         {
             throw new UserFriendlyException("无权删除该主题。");
         }
-        await DeleteTopicDataAsync(id);
+        await DeleteTopicDataAsync(id, userId);
     }
 
     public async Task ModerateTopicAsync(Guid id, ModerateForumTopicInput input, Guid userId)
@@ -414,6 +429,11 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 item.AuthorName = user.Name;
                 item.AuthorAvatar = user.Avatar;
             }
+            var mentionMap = await mentionService.GetBySourcesAsync(
+                MentionSourceTypes.ForumReply,
+                items.Select(x => x.Id).ToList());
+            foreach (var item in items)
+                item.Mentions = mentionMap.GetValueOrDefault(item.Id) ?? [];
         }
         return new PageResult<ForumReplyDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
@@ -465,6 +485,15 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 })
                 .Where(x => x.Id == topicId)
                 .ExecuteCommandAsync();
+            await mentionService.ReplaceAsync(
+                MentionSourceTypes.ForumReply,
+                id,
+                NotificationBizTypes.ForumTopic,
+                topicId,
+                userId,
+                content,
+                input.Mentions,
+                "有人在论坛回复中 @ 了你");
             await notificationService.CreateAsync(new CreateNotificationInput
             {
                 UserId = input.ReplyUserId ?? topic.AuthorId,
@@ -505,6 +534,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         await unitOfWork.BeginAsync();
         try
         {
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.ForumReply, deleteIds);
             await db.Deleteable<ForumReply>().Where(x => deleteIds.Contains(x.Id)).ExecuteCommandAsync();
             var lastReplyAt = await db.Queryable<ForumReply>()
                 .Where(x => x.TopicId == reply.TopicId)
@@ -604,11 +634,16 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
         }
     }
 
-    private async Task DeleteTopicDataAsync(Guid topicId)
+    private async Task DeleteTopicDataAsync(Guid topicId, Guid userId)
     {
         await unitOfWork.BeginAsync();
         try
         {
+            var replyIds = await db.Queryable<ForumReply>()
+                .Where(x => x.TopicId == topicId)
+                .Select(x => x.Id)
+                .ToListAsync();
+            await mentionService.DeleteBySourcesAsync(MentionSourceTypes.ForumReply, replyIds);
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
                 .ExecuteCommandAsync();
@@ -616,6 +651,8 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             await db.Deleteable<ForumReply>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicLike>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
+            await topicBindingService.SetBindingsAsync(
+                TopicBindingTargetTypes.ForumTopic, topicId, Array.Empty<Guid>(), userId);
             await db.Deleteable<ForumTopic>().Where(x => x.Id == topicId).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

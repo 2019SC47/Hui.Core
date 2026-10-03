@@ -2,6 +2,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Hui.Core.Topic.Application.Contracts\Hui.Core.Topic.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Topic.Domain\Hui.Core.Topic.Domain.csproj" />
+    <ProjectReference Include="..\..\Blog\Hui.Core.Blog.Domain\Hui.Core.Blog.Domain.csproj" />
+    <ProjectReference Include="..\..\Forum\Hui.Core.Forum.Domain\Hui.Core.Forum.Domain.csproj" />
+    <ProjectReference Include="..\..\Space\Hui.Core.Space.Domain\Hui.Core.Space.Domain.csproj" />
+    <ProjectReference Include="..\..\Video\Hui.Core.Video.Domain\Hui.Core.Video.Domain.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
   </ItemGroup>

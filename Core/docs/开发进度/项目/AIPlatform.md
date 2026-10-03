@@ -32,6 +32,13 @@
 
 ## 当前结论
 
-AI Platform 当前处于 **Design Complete / Implementation Not Started**。
+AI Platform 当前处于 **方案完成、尚未实施**。
 
 不得因为已完成详细方案而把模型、Tool、RAG 或 Agent 标记为已实现。
+
+## 2026-10-03 近期实施口径
+
+- AI Platform 已进入 `docs/设计/详细方案/25-重点扩展实施方案.md` 的近期主线。
+- 当前只推进 A0～A4；A5 Action Proposal、A6 Agent Runtime、A7 Runtime/Worker 拆分继续后置。
+- A0 必须使用固定测试集比较 7B/8B 与 14B，记录中文、结构化输出、Tool Calling、长上下文、速度和硬件占用，不凭主观聊天体验选模型。
+- A2 只先做一个标杆业务场景：ERP 采购助手。没有完成权限与 Tool 审计前，不扩第二批业务 Assistant。

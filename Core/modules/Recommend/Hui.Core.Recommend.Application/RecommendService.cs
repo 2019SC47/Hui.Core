@@ -113,6 +113,74 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         };
     }
 
+    public async Task<RecommendFeedDto> GetFollowingAsync(string? cursor, int pageSize, Guid userId)
+    {
+        pageSize = Math.Clamp(pageSize, 1, 50);
+        var cursorValue = DecodeFollowingCursor(cursor);
+        var now = DateTime.UtcNow;
+        var hiddenSince = now.AddDays(-60);
+        var query = db.Queryable<RecommendItem>()
+            .Where(x => x.Enabled && x.PublishedAt <= now && x.AuthorId != null &&
+                (x.ContentType == RecommendContentTypes.Blog ||
+                 x.ContentType == RecommendContentTypes.Forum ||
+                 x.ContentType == RecommendContentTypes.Space ||
+                 x.ContentType == RecommendContentTypes.Video))
+            .Where(x => SqlFunc.Subqueryable<SocialFollow>()
+                .Where(follow => follow.FollowerUserId == userId && follow.FollowingUserId == x.AuthorId!.Value)
+                .Any())
+            .Where(x => !SqlFunc.Subqueryable<RecommendEvent>()
+                .Where(ev => ev.UserId == userId && ev.ContentType == x.ContentType && ev.ContentId == x.ContentId &&
+                    ev.CreatedAt >= hiddenSince &&
+                    (ev.EventType == RecommendEventTypes.Hide || ev.EventType == RecommendEventTypes.Report))
+                .Any());
+
+        if (cursorValue != null)
+        {
+            query = query.Where(
+                "(published_at, content_type, content_id) < (@publishedAt, @contentType, @contentId)",
+                new
+                {
+                    publishedAt = cursorValue.PublishedAt,
+                    contentType = cursorValue.ContentType,
+                    contentId = cursorValue.ContentId
+                });
+        }
+
+        var rows = await query
+            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
+            .OrderBy(x => x.ContentType, OrderByType.Desc)
+            .OrderBy(x => x.ContentId, OrderByType.Desc)
+            .Take(pageSize + 1)
+            .ToListAsync();
+        var hasMore = rows.Count > pageSize;
+        if (hasMore) rows.RemoveAt(rows.Count - 1);
+
+        var authorMap = await GetAuthorMapAsync(rows.Select(x => x.AuthorId));
+        var items = rows.Select(x =>
+        {
+            var author = x.AuthorId.HasValue ? authorMap.GetValueOrDefault(x.AuthorId.Value) : null;
+            return new RecommendItemDto
+            {
+                ContentType = x.ContentType,
+                ContentId = x.ContentId,
+                Title = x.Title,
+                Summary = x.Summary,
+                Cover = x.Cover,
+                AuthorId = x.AuthorId,
+                AuthorName = author?.Name,
+                AuthorAvatar = author?.Avatar,
+                PublishedAt = x.PublishedAt,
+                Reason = "来自你关注的作者"
+            };
+        }).ToList();
+
+        return new RecommendFeedDto
+        {
+            Items = items,
+            NextCursor = hasMore && rows.Count > 0 ? EncodeFollowingCursor(rows[^1]) : null
+        };
+    }
+
     public Task<PageResult<UserContentActivityDto>> GetLikesAsync(UserContentActivityQuery input, Guid userId) =>
         GetActivityAsync(input, userId, false);
 
@@ -949,6 +1017,38 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         }
     }
 
+    private static string EncodeFollowingCursor(RecommendItem item)
+    {
+        var value = $"{item.PublishedAt.ToUniversalTime().Ticks}|{item.ContentType}|{item.ContentId:N}";
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
+    }
+
+    private static FollowingCursor? DecodeFollowingCursor(string? cursor)
+    {
+        if (string.IsNullOrWhiteSpace(cursor)) return null;
+        try
+        {
+            var value = Encoding.UTF8.GetString(Convert.FromBase64String(cursor));
+            var parts = value.Split('|');
+            if (parts.Length != 3 ||
+                !long.TryParse(parts[0], out var ticks) ||
+                ticks <= 0 ||
+                parts[1] is not (RecommendContentTypes.Blog or RecommendContentTypes.Forum or
+                    RecommendContentTypes.Space or RecommendContentTypes.Video) ||
+                !Guid.TryParseExact(parts[2], "N", out var contentId))
+                throw new UserFriendlyException("Feed 游标无效。");
+            return new FollowingCursor(new DateTime(ticks, DateTimeKind.Utc), parts[1], contentId);
+        }
+        catch (UserFriendlyException)
+        {
+            throw;
+        }
+        catch
+        {
+            throw new UserFriendlyException("Feed 游标无效。");
+        }
+    }
+
     private sealed class RankedItem
     {
         public RecommendItem Item { get; init; } = new();
@@ -984,4 +1084,6 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
     }
 
     private sealed record AuthorDisplay(string Name, string? Avatar);
+
+    private sealed record FollowingCursor(DateTime PublishedAt, string ContentType, Guid ContentId);
 }

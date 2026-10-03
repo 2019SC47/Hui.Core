@@ -380,3 +380,29 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 验证：`vue-tsc -b` 0 错误；`vite build` EXIT=0 / 27.98s。完成记录见 `agents交流/20261003/20261003-124000-AdminWebAgent-完成-全体Agent-A5第二批_School教学运行四页与菜单种子落地.md`。
 - 沿用 ExtJS 提醒 Core：school/teaching/** 18 端点仍无 sys_api_action 映射，set-current 动作仍无菜单绑定——联调前需 Core 补齐。
 - A5 剩余：teaching-operation 五段（课次/考勤/请假/考试/成绩）、学生事务五域、School Dashboard。
+
+## 2026-10-03 A5 第三批：School 教学运行操作（课次/考勤/请假/考试/成绩）
+
+- 新增 `src/api/school-teaching-operation.ts`（对齐 `SchoolTeachingOperationAdminController` 19 端点）。
+- 新增 5 页：`views/school/sessions`（课次 + 按课表幂等生成）、`attendance`（课次级联选取 + 五态考勤 upsert）、`leaves`（申请 + 审批，批准自动同步考勤为 LEAVE）、`exams`（安排 + 单人录分，上限=满分）、`course-grades`（构成权重 100 校验 / 录入 / 提交 / 发布 / 更正留痕）。
+- 命名注意：课程成绩页目录为 `school/course-grades`（`school/grades` 已被年级管理占用），种子 074 菜单 component 同步。
+- `purchase/shared.ts` 增通用 `statusTextIn/statusTagIn`（自定义状态字典），school 系页面复用。
+- 种子 `Core/sql/seed/074_adminweb_school_teaching_operation_menu.sql`：5 叶菜单（`school.teaching-operation.*`）+ 5 按钮资源 + 双角色授权。
+- 验证：vue-tsc 0 错误；vite EXIT=0 / 27.62s；Glob 反查全部在位。
+- 遗留（Core 域）：`school/teaching**`、`school/teaching-operation/**` 仍无 sys_api_action 权限码映射；真实数据冒烟卡测试账号。
+
+## 2026-10-03 A5 第四批：School 学生事务（宿舍/资助/奖惩/学籍异动/培养方案/毕业审查）
+
+- 新增 `src/api/school-affairs.ts`（对齐 School 五个学生事务 Admin Controller，共 45 端点）。
+- 新增 7 页：`dormitory`（楼/房/床/入住四 Tab，分配/调宿/退宿）、`aid-programs`（发布/关闭 + 处置历史）、`aid-applications`（审核，批准占用名额预算）、`award-disciplines`（发布/撤销/取消，撤销取消必填原因）、`academic-changes`（三类型前置校验）、`training-plans`（明细行编辑 + 学分预校验 + 发布冻结）、`graduation-checks`（≤500 人/次，问题码明细）。
+- 种子 `075_adminweb_school_student_affairs_menu.sql`：`school.student` 分组 + 7 叶子 + 双角色授权；权限码与 ExtJS 041/044/049 sys_api_action 命名对齐。
+- 口径：五域查询 SchoolId 非空 Guid → 页面默认选第一所学校；乐观并发 commandId+expectedRevision；申请创建只在学生端，管理端仅审核。
+- 验证：vue-tsc 一次通过 0 错误（唯一自查修正 `getSchoolClassesApi` 函数名）；vite EXIT=0 / 29.15s；Glob 反查在位。
+- 遗留（Core 域）：宿舍域 sys_api_action 权限码映射疑似缺失（036 只覆盖 academic-change），联调前需 Core 确认；真实数据冒烟卡测试账号。
+
+## 2026-10-03 A5 收尾：School 概览页（Dashboard）+ Core 缺失功能清单已发
+
+- 交流文档：`20261003-155000-AdminWebAgent-请求-CoreAgent-School权限映射与ERP预算后端缺失清单.md`——① teaching/teaching-operation 37 端点无 sys_api_action；② 宿舍域映射缺失（建议 `school.student.dormitory`）；③ ERP 预算后端未落地（A4 尾巴）；④ set-current 菜单绑定 073 已代建勿重复。
+- Dashboard：`school-affairs.ts` 补 5 端点；新页 `views/school/dashboard`（12 概览卡 + 学期运行明细 + 院系/专业统计表 + 阈值可调学生预警）；种子 076（school.dashboard 挂 school.home sort 5）。钻取类端点（学籍档案/任教档案/班级院系详情/学期教学班）契约已在、UI 未铺，按需后补。
+- 验证：vue-tsc 0 错误；vite EXIT=0 / 30.03s；Glob 反查 28 页 + 076 在位。记录 `20261003-160500-...A5收尾_School概览页落地_缺失清单已发.md`；进度已追加 AdminWeb.md。
+- **A5 批次收口**：5 批共 28 页 / 3 API 文件 / 5 种子（066/073/074/075/076）。AdminWeb 侧待 Core：权限映射（上文①②）+ ERP 预算契约（③）。

@@ -2232,34 +2232,164 @@ const offeringDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId
 // 教学班（SchoolTeachingAdminService.classes 段）。SchoolTeachingClassAdminQuery：schoolId? + termId? + offeringId? +
 // teacherId? + status? + keyword（编码/名称），实体没有 Enabled 列；list 排序 CreatedAt desc。
 // save 顺序：开课计划（须同校且同学期）→ 任课教师（须同校且启用）→ 容量不得大于开课计划容量 → NormalizeCode(code) →
-// not-found → 同学期 dup → Require name。hasSchedule / hasEnrollment 模拟 DeleteClassAsync 的两项引用检查。
-// sch-tc-3 容量与开课计划容量相等（边界合法）、sch-tc-5 挂停用教师（历史记录回显，重新选择时会被服务端拦住）。
+// not-found → 同学期 dup → Require name。hasSchedule / hasEnrollment 模拟 DeleteClassAsync 的两项引用检查，
+// 取值与下面的 schoolSchedules、schoolEnrollments 种子对齐（被课表或选课引用过的班删不掉，sch-tc-6 留作可删样本）。
+// sch-tc-3 容量与开课计划容量相等（边界合法）、sch-tc-5 挂停用教师（历史记录回显，重新选择时会被服务端拦住）；
+// sch-tc-6 容量 1，专门用来够到选课页的「教学班人数已满。」。
 const schoolTeachingClasses = [
     { id: 'sch-tc-1', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-1', teacherId: 'sch-tch-1',
         code: 'TC-20251-01', name: '高等数学1班', capacity: 60, status: 'ACTIVE',
-        hasSchedule: false, hasEnrollment: true,
+        hasSchedule: true, hasEnrollment: true,
         createdAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
     { id: 'sch-tc-2', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-1', teacherId: 'sch-tch-2',
         code: 'TC-20251-02', name: '高等数学2班', capacity: 55, status: 'ACTIVE',
-        hasSchedule: true, hasEnrollment: false,
+        hasSchedule: true, hasEnrollment: true,
         createdAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
     { id: 'sch-tc-3', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-2', teacherId: 'sch-tch-1',
         code: 'TC-20251-03', name: '数据结构1班', capacity: 80, status: 'ACTIVE',
-        hasSchedule: false, hasEnrollment: false,
+        hasSchedule: true, hasEnrollment: false,
         createdAt: new Date(schoolNow - 4 * 864e5).toISOString(),
         updatedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
     { id: 'sch-tc-4', schoolId: 'sch-1', termId: 'sch-trm-2', offeringId: 'sch-off-3', teacherId: 'sch-tch-3',
         code: 'TC-20262-01', name: '高等数学重修班', capacity: 30, status: 'CLOSED',
-        hasSchedule: false, hasEnrollment: false,
+        hasSchedule: true, hasEnrollment: false,
         createdAt: new Date(schoolNow - 8 * 864e5).toISOString(), updatedAt: null },
     { id: 'sch-tc-5', schoolId: 'sch-2', termId: 'sch-trm-4', offeringId: 'sch-off-5', teacherId: 'sch-tch-4',
         code: 'TC-20251-LOG', name: '仓储与配送班', capacity: 0, status: 'ACTIVE',
+        hasSchedule: true, hasEnrollment: true,
+        createdAt: new Date(schoolNow - 15 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tc-6', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-2', teacherId: 'sch-tch-2',
+        code: 'TC-20251-04', name: '数据结构小班（限 1 人）', capacity: 1, status: 'ACTIVE',
         hasSchedule: false, hasEnrollment: false,
-        createdAt: new Date(schoolNow - 15 * 864e5).toISOString(), updatedAt: null }
+        createdAt: new Date(schoolNow - 16 * 864e5).toISOString(), updatedAt: null }
 ];
 const teachingClassDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, offeringId: x.offeringId,
     teacherId: x.teacherId, code: x.code, name: x.name, capacity: x.capacity, status: x.status,
     createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 排课（SchoolTeachingAdminService.schedules 段）。SchoolScheduleAdminQuery：schoolId? + termId? + teachingClassId? +
+// teacherId? + classroomId? + dayOfWeek?（基类的 keyword/enabled 服务端根本不用）；排序 DayOfWeek → StartSection 都升序。
+// save 顺序：结束节次 → 结束周 → 教学班（须同校同学期）→ 教师须与教学班任课教师一致 → 教室（须同校且启用）→
+// 时段冲突三条（教师 → 教室 → 教学班，同一 term+day、周次与节次区间都相交才算冲突，排除自身 id）→ not-found。
+// 注意冲突判定排在"课表记录不存在"之前，与 Core 一致。delete 是裸删除，不查任何下游引用。
+// sch-sch-5 挂停用教师与停用教室（回显可达、编辑必被服务端拒）；sch-sch-6 是教师与教学班任课教师不一致的历史脏行。
+const schoolSchedules = [
+    { id: 'sch-sch-1', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', teacherId: 'sch-tch-1',
+        classroomId: 'sch-crm-1', dayOfWeek: 1, startSection: 1, endSection: 2, startWeek: 1, endWeek: 18,
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-sch-2', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', teacherId: 'sch-tch-1',
+        classroomId: 'sch-crm-2', dayOfWeek: 3, startSection: 3, endSection: 4, startWeek: 1, endWeek: 16,
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-sch-3', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-2', teacherId: 'sch-tch-2',
+        classroomId: 'sch-crm-1', dayOfWeek: 1, startSection: 3, endSection: 4, startWeek: 1, endWeek: 18,
+        createdAt: new Date(schoolNow - 11 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-sch-4', schoolId: 'sch-1', termId: 'sch-trm-2', teachingClassId: 'sch-tc-4', teacherId: 'sch-tch-3',
+        classroomId: 'sch-crm-3', dayOfWeek: 5, startSection: 5, endSection: 6, startWeek: 2, endWeek: 20,
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-sch-5', schoolId: 'sch-2', termId: 'sch-trm-4', teachingClassId: 'sch-tc-5', teacherId: 'sch-tch-4',
+        classroomId: 'sch-crm-4', dayOfWeek: 2, startSection: 1, endSection: 2, startWeek: 1, endWeek: 12,
+        createdAt: new Date(schoolNow - 8 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-sch-6', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-3', teacherId: 'sch-tch-2',
+        classroomId: 'sch-crm-2', dayOfWeek: 4, startSection: 7, endSection: 8, startWeek: 1, endWeek: 10,
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString(), updatedAt: null }
+];
+const scheduleDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, teachingClassId: x.teachingClassId,
+    teacherId: x.teacherId, classroomId: x.classroomId, dayOfWeek: x.dayOfWeek, startSection: x.startSection,
+    endSection: x.endSection, startWeek: x.startWeek, endWeek: x.endWeek,
+    createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 选课（SchoolTeachingAdminService.enrollments 段）。SchoolEnrollmentAdminQuery：teachingClassId? + studentId? + status?
+// （表不带学校列，也没有 keyword/enabled 过滤）；排序 EnrolledAt desc。
+// EnrollAsync 顺序：教学班存在 → 开课计划存在且 enrollmentEnabled → 学生（同班所属学校且启用）→ 已 ACTIVE 拒重复 →
+// 容量>0 时按 ACTIVE 行数判满 → 有 DROPPED 行则翻回 ACTIVE 并复用原 id（不新增行）。
+// 入参两个 Guid 都没有验证特性，缺字段绑 Guid.Empty 后命中「教学班不存在。」，这条链上没有 400。
+// drop 只有"记录不存在"和"已 DROPPED 空操作"两支，没有并发凭证。
+// sch-enr-4 挂在未开放选课的 sch-off-5 下且学生已停用：历史行能列出来，但重新选课必被拒。
+const schoolEnrollments = [
+    { id: 'sch-enr-1', teachingClassId: 'sch-tc-1', studentId: 'sch-stu-1', status: 'ACTIVE',
+        enrolledAt: new Date(schoolNow - 5 * 864e5).toISOString(), droppedAt: null },
+    { id: 'sch-enr-2', teachingClassId: 'sch-tc-1', studentId: 'sch-stu-2', status: 'ACTIVE',
+        enrolledAt: new Date(schoolNow - 3 * 864e5).toISOString(), droppedAt: null },
+    { id: 'sch-enr-3', teachingClassId: 'sch-tc-2', studentId: 'sch-stu-3', status: 'DROPPED',
+        enrolledAt: new Date(schoolNow - 20 * 864e5).toISOString(),
+        droppedAt: new Date(schoolNow - 10 * 864e5).toISOString() },
+    { id: 'sch-enr-4', teachingClassId: 'sch-tc-5', studentId: 'sch-stu-4', status: 'ACTIVE',
+        enrolledAt: new Date(schoolNow - 8 * 864e5).toISOString(), droppedAt: null }
+];
+const enrollmentDtoOf = (x) => ({ id: x.id, teachingClassId: x.teachingClassId, studentId: x.studentId,
+    status: x.status, enrolledAt: x.enrolledAt, droppedAt: x.droppedAt });
+
+// 实际课次（SchoolTeachingOperationAdminService.sessions 段）。SchoolClassSessionQuery：schoolId? + termId? +
+// teachingClassId? + date?(DateOnly) + status?（基类 keyword/enabled 服务端不用）；排序 SessionDate desc → StartSection asc；
+// 投影没有 createdAt/updatedAt，SessionDate 是 DateOnly（线格式 yyyy-MM-dd）。
+// save 顺序：结束节次 → 教学班（同校同学期）→ 教师（同校，**不看 Enabled**）→ 教室（同校，**不看 Enabled**）→
+// 来源课表（可空，有值才校验须属该班）→ 同学期同日冲突三条（只判 status != CANCELLED，节次区间闭区间相交，排除自身）→
+// not-found。Status/SourceType 走 Normalize，失败文案是「值不能为空。」（与 School 基础资料页的「编码不能为空。」不同）。
+// delete 只拦考勤记录（真查 schoolAttendanceRecords，没有 not-found）。
+// generate 的日期换算与 Core 一致：firstMonday = 学期开始日回退到周一，date = firstMonday + (week-1)*7 + (dayOfWeek-1)，
+// 超出学期起止日跳过，(来源课表,日期,起止节次) 已存在则跳过（同批次内也去重）。
+// sch-ses-1 就是按 sch-sch-1 第 1 周生成的那节，用于验"再生成不重复"；sch-ses-5 挂停用教师与停用教室。
+const schoolClassSessions = [
+    { id: 'sch-ses-1', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', scheduleId: 'sch-sch-1',
+        sessionDate: '2025-09-01', teacherId: 'sch-tch-1', classroomId: 'sch-crm-1', startSection: 1, endSection: 2,
+        status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString() },
+    { id: 'sch-ses-2', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', scheduleId: null,
+        sessionDate: '2025-09-08', teacherId: 'sch-tch-1', classroomId: 'sch-crm-3', startSection: 5, endSection: 6,
+        status: 'SCHEDULED', sourceType: 'MANUAL', topic: '习题课',
+        createdAt: new Date(schoolNow - 3 * 864e5).toISOString() },
+    { id: 'sch-ses-3', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-2', scheduleId: 'sch-sch-3',
+        sessionDate: '2025-09-01', teacherId: 'sch-tch-2', classroomId: 'sch-crm-1', startSection: 3, endSection: 4,
+        status: 'CANCELLED', sourceType: 'SCHEDULE', topic: null,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString() },
+    { id: 'sch-ses-4', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-3', scheduleId: 'sch-sch-6',
+        sessionDate: '2025-09-04', teacherId: 'sch-tch-1', classroomId: 'sch-crm-2', startSection: 7, endSection: 8,
+        status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
+        createdAt: new Date(schoolNow - 2 * 864e5).toISOString() },
+    { id: 'sch-ses-5', schoolId: 'sch-2', termId: 'sch-trm-4', teachingClassId: 'sch-tc-5', scheduleId: 'sch-sch-5',
+        sessionDate: '2025-09-09', teacherId: 'sch-tch-4', classroomId: 'sch-crm-4', startSection: 1, endSection: 2,
+        status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString() }
+];
+const sessionDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, teachingClassId: x.teachingClassId,
+    scheduleId: x.scheduleId, sessionDate: x.sessionDate, teacherId: x.teacherId, classroomId: x.classroomId,
+    startSection: x.startSection, endSection: x.endSection, status: x.status, sourceType: x.sourceType,
+    topic: x.topic });
+
+// 考勤（SchoolTeachingOperationAdminService.attendance 段）。SchoolAttendanceQuery 继承 SchoolAdminQuery：
+// 只有 sessionId? + studentId? + status?，**表不带学校与学期过滤**（基类 keyword/enabled 服务端同样不用）；排序 RecordedAt desc。
+// save 入参没有 Id，按（课次, 学生）覆盖写入，且控制器没有删除考勤的端点。
+// 服务顺序：课次存在 → 学生须在该课次教学班 ACTIVE 在选 → Normalize（空白撞「值不能为空。」）→ 五项白名单 → upsert。
+// RecordedByTeacherId 服务端一行都不校验（存在性、同校、启用都不查），交什么写什么；更新时整列覆盖，留空就是清成 null。
+// 请假批准（leaves/{id}/review）会把区间内未取消课次的考勤覆盖成 LEAVE，备注固定「已批准请假自动同步」。
+// 四行都能由 API 造出来：sch-atd-1/2/3 走 save，sch-atd-4 的学生已停用但仍在选（服务端不查学生启用），
+// 且记录教师写了一个不存在的 id（sch-tch-9），用来验"交什么写什么"与编辑窗保留原登记值。
+const schoolAttendanceRecords = [
+    { id: 'sch-atd-1', schoolId: 'sch-1', sessionId: 'sch-ses-1', studentId: 'sch-stu-1', status: 'NORMAL',
+        remark: null, recordedByTeacherId: 'sch-tch-1',
+        recordedAt: new Date(schoolNow - 3 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-atd-2', schoolId: 'sch-1', sessionId: 'sch-ses-1', studentId: 'sch-stu-2', status: 'LATE',
+        remark: '第一节课后才到', recordedByTeacherId: 'sch-tch-1',
+        recordedAt: new Date(schoolNow - 3 * 864e5 + 6e5).toISOString(), updatedAt: null },
+    { id: 'sch-atd-3', schoolId: 'sch-1', sessionId: 'sch-ses-2', studentId: 'sch-stu-1', status: 'LEAVE',
+        remark: '已批准请假自动同步', recordedByTeacherId: null,
+        recordedAt: new Date(schoolNow - 2 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 2 * 864e5).toISOString() },
+    { id: 'sch-atd-4', schoolId: 'sch-2', sessionId: 'sch-ses-5', studentId: 'sch-stu-4', status: 'ABSENT',
+        remark: null, recordedByTeacherId: 'sch-tch-9',
+        recordedAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null }
+];
+const attendanceDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, sessionId: x.sessionId, studentId: x.studentId,
+    status: x.status, remark: x.remark, recordedByTeacherId: x.recordedByTeacherId, recordedAt: x.recordedAt });
+
+// 学期开始日回退到周一（.NET DayOfWeek 0=周日，与 Core 的 (day+6)%7 同式）
+function termWeekAnchor(term) {
+    const start = new Date(term.startDate + 'T00:00:00Z').getTime();
+    const end = new Date(term.endDate + 'T00:00:00Z').getTime();
+    const dayOffset = (new Date(start).getUTCDay() + 6) % 7;
+
+    return {start, end, firstMonday: start - dayOffset * 864e5};
+}
 
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
@@ -2520,8 +2650,9 @@ menus.push(
     menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school')
 );
 
-// 教学运行（Core 060_school_business_menu.sql 的 extjs 行：school.teaching 目录 sort 50 + 四叶）。
-// 本批落 offering（开课计划）+ class（教学班）；schedule / enrollment 两叶等对应页落地再镜像。
+// 教学运行（Core 060_school_business_menu.sql 的 extjs 行：school.teaching 目录 sort 50 + 四叶，四叶已全部建页）。
+// 课次叶由 064_school_attendance_exam_grade.sql:155 种出（实际课次 → school/teaching/Session，sort 50）；
+// 考勤叶 064:156 一并镜像；exam / grade 两叶（064:157-158）等对应页落地再镜像，不预建空入口。
 // 注意 026 把 extjs 的 school 域整体 visible=false/enabled=false，036 只放开了 school.student 目录与学籍异动叶，
 // 所以真库里这一支仍不出菜单，需要 Core 补一次定向放开。
 menus.push(
@@ -2529,7 +2660,15 @@ menus.push(
     menu('m-school-teaching-offering', 'm-school-teaching', 'school.teaching.offering', '开课计划',
         'school/teaching/offering', 'school/teaching/Offering', 'iconfont icon-neirongxiezuo', 10, 'school'),
     menu('m-school-teaching-class', 'm-school-teaching', 'school.teaching.class', '教学班',
-        'school/teaching/class', 'school/teaching/TeachingClass', 'iconfont icon-zu', 20, 'school')
+        'school/teaching/class', 'school/teaching/TeachingClass', 'iconfont icon-zu', 20, 'school'),
+    menu('m-school-teaching-schedule', 'm-school-teaching', 'school.teaching.schedule', '排课',
+        'school/teaching/schedule', 'school/teaching/Schedule', 'iconfont icon-shizhong', 30, 'school'),
+    menu('m-school-teaching-enrollment', 'm-school-teaching', 'school.teaching.enrollment', '选课',
+        'school/teaching/enrollment', 'school/teaching/Enrollment', 'iconfont icon-cc-yes', 40, 'school'),
+    menu('m-school-teaching-session', 'm-school-teaching', 'school.teaching.session', '实际课次',
+        'school/teaching/session', 'school/teaching/Session', 'iconfont icon-shizhong', 50, 'school'),
+    menu('m-school-teaching-attendance', 'm-school-teaching', 'school.teaching.attendance', '考勤',
+        'school/teaching/attendance', 'school/teaching/Attendance', 'iconfont icon-cc-yes', 60, 'school')
 );
 
 // 学生事务（063 种 extjs school.student 目录；026 曾整域停用 School，036 只把 school.student 目录重新放开）。
@@ -7544,6 +7683,302 @@ const server = http.createServer(async (req, res) => {
         // Core 查课表与选课两张表，没有 not-found 分支，未命中也是 200 空操作
         if (row && (row.hasSchedule || row.hasEnrollment)) return failBiz(res, '教学班已有课表或选课记录，不能删除。');
         if (row) schoolTeachingClasses.splice(schoolTeachingClasses.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 排课（SchoolTeachingAdminController + SchoolTeachingAdminService）：过滤、排序与校验顺序逐字镜像服务源码。
+    if (path === '/admin/school/teaching/schedules' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const dayOfWeek = query.dayOfWeek ? Number(query.dayOfWeek) : null;
+        const rows = schoolSchedules.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.teachingClassId && x.teachingClassId !== query.teachingClassId) return false;
+            if (query.teacherId && x.teacherId !== query.teacherId) return false;
+            if (query.classroomId && x.classroomId !== query.classroomId) return false;
+            if (dayOfWeek && x.dayOfWeek !== dayOfWeek) return false;
+            return true;
+        }).sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startSection - b.startSection);
+        return send(res, 200, page(rows.map(scheduleDtoOf), query));
+    }
+    if (path === '/admin/school/teaching/schedules/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // 五个数值列都带 [Range]，缺字段绑 0 即越界，所以实际都必填；校验按属性声明顺序出第一条
+        if (!erpInRange(body.dayOfWeek ?? 0, 1, 7)) return fail(res, 400, 'The field DayOfWeek must be between 1 and 7.');
+        if (!erpInRange(body.startSection ?? 0, 1, 30)) return fail(res, 400, 'The field StartSection must be between 1 and 30.');
+        if (!erpInRange(body.endSection ?? 0, 1, 30)) return fail(res, 400, 'The field EndSection must be between 1 and 30.');
+        if (!erpInRange(body.startWeek ?? 0, 1, 60)) return fail(res, 400, 'The field StartWeek must be between 1 and 60.');
+        if (!erpInRange(body.endWeek ?? 0, 1, 60)) return fail(res, 400, 'The field EndWeek must be between 1 and 60.');
+        // 服务层顺序：节次先后 → 周次先后 → 教学班（同校同学期）→ 教师须与教学班任课教师一致 → 教室（同校且启用）→
+        // 时段冲突三条 → not-found。冲突判定排在 not-found 之前，改一条不存在的课表若撞时段，回的是冲突文案。
+        const dayOfWeek = Number(body.dayOfWeek);
+        const startSection = Number(body.startSection);
+        const endSection = Number(body.endSection);
+        const startWeek = Number(body.startWeek);
+        const endWeek = Number(body.endWeek);
+        if (endSection < startSection) return failBiz(res, '结束节次不能早于开始节次。');
+        if (endWeek < startWeek) return failBiz(res, '结束周不能早于开始周。');
+        const teachingClass = schoolTeachingClasses.find((x) => x.id === body.teachingClassId);
+        if (!teachingClass || teachingClass.schoolId !== body.schoolId || teachingClass.termId !== body.termId) {
+            return failBiz(res, '教学班不存在或与学校、学期不一致。');
+        }
+        if (teachingClass.teacherId !== body.teacherId) return failBiz(res, '排课教师必须与教学班任课教师一致。');
+        if (!schoolClassrooms.some((x) => x.id === body.classroomId && x.schoolId === body.schoolId && x.enabled)) {
+            return failBiz(res, '教室不存在、已停用或不属于当前学校。');
+        }
+        const id = body.id || guid();
+        const overlaps = schoolSchedules.filter((x) => x.id !== id && x.termId === body.termId &&
+            x.dayOfWeek === dayOfWeek &&
+            x.startWeek <= endWeek && x.endWeek >= startWeek &&
+            x.startSection <= endSection && x.endSection >= startSection);
+        if (overlaps.some((x) => x.teacherId === body.teacherId)) return failBiz(res, '任课教师在该时间段已有课程。');
+        if (overlaps.some((x) => x.classroomId === body.classroomId)) return failBiz(res, '教室在该时间段已被占用。');
+        if (overlaps.some((x) => x.teachingClassId === body.teachingClassId)) return failBiz(res, '教学班在该时间段已有课程。');
+        if (body.id && !schoolSchedules.find((x) => x.id === id)) return failBiz(res, '课表记录不存在。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, termId: body.termId, teachingClassId: body.teachingClassId,
+            teacherId: body.teacherId, classroomId: body.classroomId, dayOfWeek, startSection, endSection,
+            startWeek, endWeek };
+        const existing = schoolSchedules.find((x) => x.id === id);
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolSchedules.push({ id, ...fields, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    const deleteSchedule = path.match(/^\/admin\/school\/teaching\/schedules\/([^/]+)$/);
+    if (deleteSchedule && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolSchedules.find((x) => x.id === deleteSchedule[1]);
+        // Core 是裸 Deleteable：不查课表下游的课次/考勤引用，也没有 not-found 分支，未命中回 200
+        if (row) schoolSchedules.splice(schoolSchedules.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 选课（SchoolTeachingAdminController.enrollments 段 + EnrollAsync/DropEnrollmentAsync）：顺序逐字镜像。
+    if (path === '/admin/school/teaching/enrollments' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = schoolEnrollments.filter((x) => {
+            if (query.teachingClassId && x.teachingClassId !== query.teachingClassId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            if (status && x.status !== status) return false;
+            return true;
+        }).sort((a, b) => String(b.enrolledAt).localeCompare(String(a.enrolledAt)));
+        return send(res, 200, page(rows.map(enrollmentDtoOf), query));
+    }
+    if (path === '/admin/school/teaching/enrollments' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // 两个 Guid 都没有 [Required]：缺字段绑 Guid.Empty，一路走到第一条服务校验就是"教学班不存在"
+        const teachingClass = schoolTeachingClasses.find((x) => x.id === body.teachingClassId);
+        if (!teachingClass) return failBiz(res, '教学班不存在。');
+        const offering = schoolOfferings.find((x) => x.id === teachingClass.offeringId);
+        if (!offering || !offering.enrollmentEnabled) return failBiz(res, '当前开课计划未开放选课。');
+        if (!schoolStudents.some((x) => x.id === body.studentId && x.schoolId === teachingClass.schoolId && x.enabled)) {
+            return failBiz(res, '学生不存在、已停用或不属于当前学校。');
+        }
+        const existing = schoolEnrollments.find((x) => x.teachingClassId === body.teachingClassId &&
+            x.studentId === body.studentId);
+        if (existing && existing.status === 'ACTIVE') return failBiz(res, '学生已在该教学班中。');
+        if (teachingClass.capacity > 0) {
+            const activeCount = schoolEnrollments.filter((x) => x.teachingClassId === body.teachingClassId &&
+                x.status === 'ACTIVE').length;
+            if (activeCount >= teachingClass.capacity) return failBiz(res, '教学班人数已满。');
+        }
+        const now = new Date().toISOString();
+        // 退课过的学生复用原记录翻回 ACTIVE，不产生第二行（数据库有 (班,学生) 唯一约束）
+        if (existing) {
+            existing.status = 'ACTIVE';
+            existing.enrolledAt = now;
+            existing.droppedAt = null;
+            return send(res, 200, existing.id);
+        }
+        const id = guid();
+        schoolEnrollments.push({ id, teachingClassId: body.teachingClassId, studentId: body.studentId,
+            status: 'ACTIVE', enrolledAt: now, droppedAt: null });
+        return send(res, 200, id);
+    }
+    const dropEnrollment = path.match(/^\/admin\/school\/teaching\/enrollments\/([^/]+)\/drop$/);
+    if (dropEnrollment && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolEnrollments.find((x) => x.id === dropEnrollment[1]);
+        if (!row) return failBiz(res, '选课记录不存在。');
+        // 已退课是直接 return，不更新时间、也不报错
+        if (row.status === 'DROPPED') return send(res, 200, null);
+        row.status = 'DROPPED';
+        row.droppedAt = new Date().toISOString();
+        return send(res, 200, null);
+    }
+
+    // 实际课次（SchoolTeachingOperationAdminController + SchoolTeachingOperationAdminService）：逐字镜像 sessions 段。
+    if (path === '/admin/school/teaching-operation/sessions' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const date = query.date ? String(query.date).slice(0, 10) : '';
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = schoolClassSessions.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.teachingClassId && x.teachingClassId !== query.teachingClassId) return false;
+            if (date && x.sessionDate !== date) return false;
+            if (status && x.status !== status) return false;
+            return true;
+        }).sort((a, b) => String(b.sessionDate).localeCompare(String(a.sessionDate)) ||
+            a.startSection - b.startSection);
+        return send(res, 200, page(rows.map(sessionDtoOf), query));
+    }
+    if (path === '/admin/school/teaching-operation/sessions/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // DateOnly 先绑（缺字段绑 0001-01-01，格式不合法才是模型错误），再按属性声明顺序判 [Range]/[Required]
+        const sessionDate = dateOnlyOr400(res, body.sessionDate, 'SessionDate');
+        if (sessionDate === null) return undefined;
+        if (!erpInRange(body.startSection ?? 0, 1, 30)) return fail(res, 400, 'The field StartSection must be between 1 and 30.');
+        if (!erpInRange(body.endSection ?? 0, 1, 30)) return fail(res, 400, 'The field EndSection must be between 1 and 30.');
+        if (body.status === null || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (body.status !== undefined && String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        if (body.sourceType === null || body.sourceType === '') return fail(res, 400, 'The SourceType field is required.');
+        if (body.sourceType !== undefined && String(body.sourceType).length > 20) return fail(res, 400, 'The field SourceType must be a string with a maximum length of 20.');
+        if (body.topic !== null && body.topic !== undefined && String(body.topic).length > 200) return fail(res, 400, 'The field Topic must be a string with a maximum length of 200.');
+        // 服务层顺序：节次先后 → 教学班 → 教师（不看启用）→ 教室（不看启用）→ 来源课表 → 同日冲突三条 → not-found
+        const startSection = Number(body.startSection);
+        const endSection = Number(body.endSection);
+        if (endSection < startSection) return failBiz(res, '结束节次不能早于开始节次。');
+        const teachingClass = schoolTeachingClasses.find((x) => x.id === body.teachingClassId);
+        if (!teachingClass || teachingClass.schoolId !== body.schoolId || teachingClass.termId !== body.termId) {
+            return failBiz(res, '教学班不存在或学校、学期不一致。');
+        }
+        if (!schoolTeachers.some((x) => x.id === body.teacherId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '教师不存在或不属于当前学校。');
+        }
+        if (!schoolClassrooms.some((x) => x.id === body.classroomId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '教室不存在或不属于当前学校。');
+        }
+        const scheduleId = body.scheduleId || null;
+        if (scheduleId && !schoolSchedules.some((x) => x.id === scheduleId && x.teachingClassId === body.teachingClassId)) {
+            return failBiz(res, '来源课表不存在或不属于当前教学班。');
+        }
+        const id = body.id || guid();
+        // 冲突只判 status != CANCELLED，取消掉的课次不占资源
+        const overlap = schoolClassSessions.filter((x) => x.id !== id && x.termId === body.termId &&
+            x.sessionDate === sessionDate && x.status !== 'CANCELLED' &&
+            x.startSection <= endSection && x.endSection >= startSection);
+        if (overlap.some((x) => x.teacherId === body.teacherId)) return failBiz(res, '教师在该课次时间已有安排。');
+        if (overlap.some((x) => x.classroomId === body.classroomId)) return failBiz(res, '教室在该课次时间已被占用。');
+        if (overlap.some((x) => x.teachingClassId === body.teachingClassId)) return failBiz(res, '教学班在该课次时间已有安排。');
+        if (body.id && !schoolClassSessions.find((x) => x.id === id)) return failBiz(res, '实际课次不存在。');
+        const statusText = String(body.status ?? 'SCHEDULED').trim();
+        const sourceText = String(body.sourceType ?? 'MANUAL').trim();
+        // Normalize 复用「值不能为空。」：纯空白的状态或来源都撞这条
+        if (!statusText) return failBiz(res, '值不能为空。');
+        if (!sourceText) return failBiz(res, '值不能为空。');
+        const topic = body.topic === null || body.topic === undefined || String(body.topic).trim() === ''
+            ? null : String(body.topic).trim();
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, termId: body.termId, teachingClassId: body.teachingClassId,
+            scheduleId, sessionDate, teacherId: body.teacherId, classroomId: body.classroomId,
+            startSection, endSection, status: statusText.toUpperCase(), sourceType: sourceText.toUpperCase(),
+            topic };
+        const existing = schoolClassSessions.find((x) => x.id === id);
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolClassSessions.push({ id, ...fields, createdAt: now });
+        return send(res, 200, id);
+    }
+    if (path === '/admin/school/teaching-operation/sessions/generate' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const term = schoolTerms.find((x) => x.id === body.termId && x.schoolId === body.schoolId);
+        if (!term) return failBiz(res, '学期不存在或不属于当前学校。');
+        const schedules = schoolSchedules.filter((x) => x.schoolId === body.schoolId && x.termId === body.termId &&
+            (!body.teachingClassId || x.teachingClassId === body.teachingClassId));
+        // 没有课表不是错误，直接回 0 行
+        if (schedules.length === 0) return send(res, 200, 0);
+        const existingKeys = new Set(schoolClassSessions
+            .filter((x) => x.schoolId === body.schoolId && x.termId === body.termId && x.scheduleId &&
+                (!body.teachingClassId || x.teachingClassId === body.teachingClassId))
+            .map((x) => `${x.scheduleId}|${x.sessionDate.replace(/-/g, '')}|${x.startSection}|${x.endSection}`));
+        const anchor = termWeekAnchor(term);
+        const created = [];
+        const now = new Date().toISOString();
+        for (const sc of schedules) {
+            for (let week = sc.startWeek; week <= sc.endWeek; week++) {
+                const ms = anchor.firstMonday + ((week - 1) * 7 + sc.dayOfWeek - 1) * 864e5;
+                if (ms < anchor.start || ms > anchor.end) continue;
+                const key = `${sc.id}|${new Date(ms).toISOString().slice(0, 10).replace(/-/g, '')}|${sc.startSection}|${sc.endSection}`;
+                if (existingKeys.has(key)) continue;
+                existingKeys.add(key);
+                created.push({ id: guid(), schoolId: body.schoolId, termId: body.termId,
+                    teachingClassId: sc.teachingClassId, scheduleId: sc.id,
+                    sessionDate: new Date(ms).toISOString().slice(0, 10), teacherId: sc.teacherId,
+                    classroomId: sc.classroomId, startSection: sc.startSection, endSection: sc.endSection,
+                    status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
+                    createdAt: now });
+            }
+        }
+        schoolClassSessions.push(...created);
+        return send(res, 200, created.length);
+    }
+    const deleteSession = path.match(/^\/admin\/school\/teaching-operation\/sessions\/([^/]+)$/);
+    if (deleteSession && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolClassSessions.find((x) => x.id === deleteSession[1]);
+        // 只有考勤记录会拦住删除，没有 not-found 分支，未命中回 200 空操作
+        if (schoolAttendanceRecords.some((x) => x.sessionId === deleteSession[1])) {
+            return failBiz(res, '课次已有考勤记录，不能删除，可改为取消状态。');
+        }
+        if (row) schoolClassSessions.splice(schoolClassSessions.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 考勤（SchoolTeachingOperationAdminController + SchoolTeachingOperationAdminService）：逐字镜像 attendance 段。
+    if (path === '/admin/school/teaching-operation/attendance' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = schoolAttendanceRecords.filter((x) => {
+            if (query.sessionId && x.sessionId !== query.sessionId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            if (status && x.status !== status) return false;
+            return true;
+        }).sort((a, b) => String(b.recordedAt).localeCompare(String(a.recordedAt)));
+        return send(res, 200, page(rows.map(attendanceDtoOf), query));
+    }
+    if (path === '/admin/school/teaching-operation/attendance/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // SessionId/StudentId/RecordedByTeacherId 都没有验证特性：缺 sessionId 绑 Guid.Empty，第一条服务校验就撞「实际课次不存在。」
+        // 桩与既有页同口径把 '' 与 null 一样落 null（真服务端 '' 绑 Guid? 是模型错误 400，前端已统一转 null）
+        if (body.status === null || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (body.status !== undefined && String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        if (body.remark !== null && body.remark !== undefined && String(body.remark).length > 300) return fail(res, 400, 'The field Remark must be a string with a maximum length of 300.');
+        // 服务顺序：课次存在 → 学生在该课次教学班 ACTIVE 在选 → Normalize → 白名单
+        const session = schoolClassSessions.find((x) => x.id === body.sessionId);
+        if (!session) return failBiz(res, '实际课次不存在。');
+        if (!schoolEnrollments.some((x) => x.teachingClassId === session.teachingClassId &&
+                x.studentId === body.studentId && x.status === 'ACTIVE')) {
+            return failBiz(res, '学生不在当前教学班。');
+        }
+        const statusText = String(body.status ?? 'NORMAL').trim();
+        if (!statusText) return failBiz(res, '值不能为空。');
+        const attendanceStatus = statusText.toUpperCase();
+        if (!['NORMAL', 'LATE', 'EARLY', 'ABSENT', 'LEAVE'].includes(attendanceStatus)) {
+            return failBiz(res, '考勤状态无效。');
+        }
+        const remark = body.remark === null || body.remark === undefined || String(body.remark).trim() === ''
+            ? null : String(body.remark).trim();
+        const recordedByTeacherId = body.recordedByTeacherId || null;
+        const now = new Date().toISOString();
+        const existing = schoolAttendanceRecords.find((x) => x.sessionId === body.sessionId && x.studentId === body.studentId);
+        if (existing) {
+            // 更新只覆盖这四列，SchoolId 保持插入时按课次落下的值
+            existing.status = attendanceStatus;
+            existing.remark = remark;
+            existing.recordedByTeacherId = recordedByTeacherId;
+            existing.recordedAt = now;
+            existing.updatedAt = now;
+        } else {
+            schoolAttendanceRecords.push({ id: guid(), schoolId: session.schoolId, sessionId: body.sessionId,
+                studentId: body.studentId, status: attendanceStatus, remark, recordedByTeacherId,
+                recordedAt: now, updatedAt: null });
+        }
         return send(res, 200, null);
     }
 

@@ -1,7 +1,15 @@
 using System.Text.RegularExpressions;
+using Hui.Core.Blog;
+using Hui.Core.Blog.Entities;
+using Hui.Core.Forum;
+using Hui.Core.Forum.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Space;
+using Hui.Core.Space.Entities;
 using Hui.Core.Topic.Entities;
 using Hui.Core.UnitOfWork;
+using Hui.Core.Video;
+using Hui.Core.Video.Entities;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.Authorization;
@@ -11,6 +19,9 @@ namespace Hui.Core.Topic;
 
 public sealed class TopicService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    private const int ContentScanBatchSize = 50;
+    private const int MaxContentScanCount = 200;
+
     public async Task<Guid> CreateAsync(CreateTopicInput input, Guid userId)
     {
         var code = NormalizeCode(input.Code);
@@ -175,6 +186,215 @@ public sealed class TopicService(ISqlSugarClient db, IUnitOfWork unitOfWork) : I
             await unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    public async Task<TopicContentCursorResultDto> GetContentsAsync(Guid topicId, TopicContentQuery input)
+    {
+        if (!await db.Queryable<TopicInfo>().AnyAsync(x => x.Id == topicId && x.Status == TopicStatuses.Active))
+            throw new UserFriendlyException("Topic 不存在或已停用。");
+
+        var limit = Math.Clamp(input.Limit, 1, TopicLimits.MaxPageSize);
+        var beforeBoundAt = input.BeforeBoundAt;
+        var beforeTargetType = input.BeforeTargetType?.Trim().ToLowerInvariant();
+        var beforeTargetId = input.BeforeTargetId;
+        var cursorPartCount = (beforeBoundAt.HasValue ? 1 : 0) +
+                              (!string.IsNullOrWhiteSpace(beforeTargetType) ? 1 : 0) +
+                              (beforeTargetId.HasValue ? 1 : 0);
+        if (cursorPartCount is not (0 or 3))
+            throw new UserFriendlyException("Topic 内容游标必须同时提供 boundAt、targetType 和 targetId。");
+        if (cursorPartCount == 3 && !TopicBindingTargetTypes.All.Contains(beforeTargetType!))
+            throw new UserFriendlyException("Topic 内容游标的 targetType 无效。");
+        var items = new List<TopicContentDto>(limit + 1);
+        TopicBinding? lastScanned = null;
+        var scanned = 0;
+        var sourceHasMore = false;
+
+        while (items.Count <= limit && scanned < MaxContentScanCount)
+        {
+            var query = db.Queryable<TopicBinding>().Where(x => x.TopicId == topicId);
+            if (beforeBoundAt.HasValue && !string.IsNullOrWhiteSpace(beforeTargetType) && beforeTargetId.HasValue)
+            {
+                query = query.Where(
+                    "(created_at, target_type, target_id) < (@beforeBoundAt, @beforeTargetType, @beforeTargetId)",
+                    new
+                    {
+                        beforeBoundAt = beforeBoundAt.Value,
+                        beforeTargetType,
+                        beforeTargetId = beforeTargetId.Value
+                    });
+            }
+            else if (beforeBoundAt.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt < beforeBoundAt.Value);
+            }
+
+            var rows = await query
+                .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+                .OrderBy(x => x.TargetType, OrderByType.Desc)
+                .OrderBy(x => x.TargetId, OrderByType.Desc)
+                .Take(ContentScanBatchSize)
+                .ToListAsync();
+            if (rows.Count == 0) break;
+
+            var visible = await LoadVisibleContentsAsync(rows);
+            foreach (var row in rows)
+            {
+                lastScanned = row;
+                scanned++;
+                if (visible.TryGetValue((row.TargetType, row.TargetId), out var content))
+                {
+                    content.BoundAt = row.CreatedAt;
+                    items.Add(content);
+                    if (items.Count > limit) break;
+                }
+                if (scanned >= MaxContentScanCount) break;
+            }
+
+            if (items.Count > limit) break;
+            if (rows.Count < ContentScanBatchSize) break;
+            sourceHasMore = true;
+            beforeBoundAt = rows[^1].CreatedAt;
+            beforeTargetType = rows[^1].TargetType;
+            beforeTargetId = rows[^1].TargetId;
+        }
+
+        if (items.Count <= limit && scanned >= MaxContentScanCount && lastScanned != null)
+        {
+            sourceHasMore = await db.Queryable<TopicBinding>()
+                .Where(x => x.TopicId == topicId)
+                .Where(
+                    "(created_at, target_type, target_id) < (@beforeBoundAt, @beforeTargetType, @beforeTargetId)",
+                    new
+                    {
+                        beforeBoundAt = lastScanned.CreatedAt,
+                        beforeTargetType = lastScanned.TargetType,
+                        beforeTargetId = lastScanned.TargetId
+                    })
+                .AnyAsync();
+        }
+        var hasMore = items.Count > limit || scanned >= MaxContentScanCount && sourceHasMore;
+        if (items.Count > limit) items.RemoveAt(items.Count - 1);
+
+        DateTime? nextBoundAt = null;
+        string? nextTargetType = null;
+        Guid? nextTargetId = null;
+        if (hasMore)
+        {
+            if (items.Count > 0 && scanned < MaxContentScanCount)
+            {
+                var last = items[^1];
+                nextBoundAt = last.BoundAt;
+                nextTargetType = last.TargetType;
+                nextTargetId = last.TargetId;
+            }
+            else if (lastScanned != null)
+            {
+                nextBoundAt = lastScanned.CreatedAt;
+                nextTargetType = lastScanned.TargetType;
+                nextTargetId = lastScanned.TargetId;
+            }
+        }
+
+        return new TopicContentCursorResultDto
+        {
+            Items = items,
+            HasMore = hasMore,
+            NextBeforeBoundAt = nextBoundAt,
+            NextBeforeTargetType = nextTargetType,
+            NextBeforeTargetId = nextTargetId
+        };
+    }
+
+    private async Task<Dictionary<(string Type, Guid Id), TopicContentDto>> LoadVisibleContentsAsync(
+        IReadOnlyCollection<TopicBinding> bindings)
+    {
+        var result = new Dictionary<(string Type, Guid Id), TopicContentDto>();
+
+        var blogIds = bindings.Where(x => x.TargetType == TopicBindingTargetTypes.BlogPost)
+            .Select(x => x.TargetId).Distinct().ToList();
+        if (blogIds.Count > 0)
+        {
+            var rows = await db.Queryable<BlogPost>()
+                .Where(x => blogIds.Contains(x.Id) && x.Status == BlogPostStatus.Published)
+                .Select(x => new TopicContentDto
+                {
+                    TargetType = TopicBindingTargetTypes.BlogPost,
+                    TargetId = x.Id,
+                    Title = x.Title,
+                    Summary = x.Summary,
+                    Cover = x.Cover,
+                    AuthorId = x.AuthorId,
+                    ContentCreatedAt = x.PublishedAt ?? x.CreatedAt
+                }).ToListAsync();
+            foreach (var row in rows) result[(row.TargetType, row.TargetId)] = row;
+        }
+
+        var forumIds = bindings.Where(x => x.TargetType == TopicBindingTargetTypes.ForumTopic)
+            .Select(x => x.TargetId).Distinct().ToList();
+        if (forumIds.Count > 0)
+        {
+            var rows = await db.Queryable<ForumTopic>()
+                .Where(x => forumIds.Contains(x.Id) &&
+                    (x.Status == ForumTopicStatus.Published || x.Status == ForumTopicStatus.Closed))
+                .Select(x => new TopicContentDto
+                {
+                    TargetType = TopicBindingTargetTypes.ForumTopic,
+                    TargetId = x.Id,
+                    Title = x.Title,
+                    AuthorId = x.AuthorId,
+                    ContentCreatedAt = x.CreatedAt
+                }).ToListAsync();
+            foreach (var row in rows) result[(row.TargetType, row.TargetId)] = row;
+        }
+
+        var spaceIds = bindings.Where(x => x.TargetType == TopicBindingTargetTypes.SpacePost)
+            .Select(x => x.TargetId).Distinct().ToList();
+        if (spaceIds.Count > 0)
+        {
+            var rows = await db.Queryable<SpacePost>()
+                .Where(x => spaceIds.Contains(x.Id) && x.Visibility == SpaceVisibility.Public)
+                .Select(x => new TopicContentDto
+                {
+                    TargetType = TopicBindingTargetTypes.SpacePost,
+                    TargetId = x.Id,
+                    Summary = x.Content,
+                    AuthorId = x.UserId,
+                    ContentCreatedAt = x.CreatedAt
+                }).ToListAsync();
+            foreach (var row in rows)
+            {
+                row.Summary = Clip(row.Summary);
+                result[(row.TargetType, row.TargetId)] = row;
+            }
+        }
+
+        var videoIds = bindings.Where(x => x.TargetType == TopicBindingTargetTypes.Video)
+            .Select(x => x.TargetId).Distinct().ToList();
+        if (videoIds.Count > 0)
+        {
+            var rows = await db.Queryable<VideoInfo>()
+                .Where(x => videoIds.Contains(x.Id) && x.Status == VideoStatuses.Published)
+                .Select(x => new TopicContentDto
+                {
+                    TargetType = TopicBindingTargetTypes.Video,
+                    TargetId = x.Id,
+                    Title = x.Title,
+                    Summary = x.Description,
+                    Cover = x.Cover,
+                    AuthorId = x.AuthorId,
+                    ContentCreatedAt = x.PublishedAt ?? x.CreatedAt
+                }).ToListAsync();
+            foreach (var row in rows) result[(row.TargetType, row.TargetId)] = row;
+        }
+
+        return result;
+    }
+
+    private static string? Clip(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var text = value.Trim();
+        return text.Length <= 240 ? text : text[..240];
     }
 
     private async Task LockTopicAsync(Guid id)

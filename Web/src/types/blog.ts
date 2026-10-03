@@ -1,5 +1,7 @@
 /** 与 Core/modules/Blog 用户端 DTO 一一对应（docs/Blog接口对接.md） */
 
+import type { MentionDto, MentionInput } from '@/types/mention';
+
 export interface BlogTagDto {
   id: string;
   name: string;
@@ -56,10 +58,12 @@ export interface BlogCommentDto {
   replyUserId: string | null;
   content: string;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface AddBlogCommentInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+  mentions?: MentionInput[];
 }

@@ -71,6 +71,8 @@
                         Style="{StaticResource SecondaryButtonStyle}" Click="ModeCart_Click" />
                 <Button x:Name="ModeOrders" Height="30" Padding="14,0" Margin="8,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Click="ModeOrders_Click" />
+                <Button x:Name="ModeAddresses" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ModeAddresses_Click" />
                 <Button Content="刷新" Height="30" Padding="14,0" Margin="8,0,0,0" Click="Refresh_Click" />
             </StackPanel>
 
@@ -271,6 +273,49 @@
                            Style="{StaticResource MutedText}" Visibility="Collapsed" />
                 <Button Grid.Row="2" x:Name="OrdersMoreButton" Content="加载更多" Height="30" Margin="0,8,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Click="OrdersMore_Click" Visibility="Collapsed" />
+            </Grid>
+
+            <!-- 地址态 -->
+            <Grid Grid.Row="1" x:Name="AddressesPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Button Grid.Row="0" Content="新增地址" Height="30" Padding="14,0" HorizontalAlignment="Left"
+                        Click="AddressAdd_Click" />
+                <ListBox Grid.Row="1" x:Name="AddressList" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding ReceiverName}" Foreground="{DynamicResource TextBrush}"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Phone}" Margin="10,0,0,0" Style="{StaticResource MutedText}" />
+                                        <TextBlock Text="{Binding DefaultMark}" Margin="10,0,0,0" FontSize="11"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding FullAddress}" Margin="0,3,0,0" Style="{StaticResource MutedText}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="设默认" Width="52" Height="26" Margin="10,0,0,0"
+                                        Style="{StaticResource SecondaryButtonStyle}" Click="AddressDefault_Click" />
+                                <Button Grid.Column="2" Content="编辑" Width="52" Height="26" Margin="6,0,0,0"
+                                        Style="{StaticResource SecondaryButtonStyle}" Click="AddressEdit_Click" />
+                                <Button Grid.Column="3" Content="删除" Width="52" Height="26" Margin="6,0,0,0"
+                                        Style="{StaticResource SecondaryButtonStyle}" Click="AddressDelete_Click" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Grid>
 
             <TextBlock Grid.Row="2" x:Name="StatusText" Margin="0,10,0,0" Style="{StaticResource MutedText}" TextWrapping="Wrap" />

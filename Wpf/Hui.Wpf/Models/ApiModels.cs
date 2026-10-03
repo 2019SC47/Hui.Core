@@ -419,10 +419,52 @@ public sealed class MallAddressDto
     public Guid Id { get; set; }
     public string ReceiverName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
+    public Guid? CountryId { get; set; }
+    public string? Country { get; set; }
+    public Guid? ProvinceRegionId { get; set; }
+    public Guid? CityRegionId { get; set; }
+    public Guid? DistrictRegionId { get; set; }
     public string Province { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string? District { get; set; }
     public string Detail { get; set; } = string.Empty;
+    public string? PostalCode { get; set; }
+    public bool IsDefault { get; set; }
+}
+
+public sealed class MallCountryDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class MallRegionDto
+{
+    public Guid Id { get; set; }
+    public Guid CountryId { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public short Level { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; }
+}
+
+public sealed class SaveMallAddressInput
+{
+    public Guid? Id { get; set; }
+    public string ReceiverName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public Guid? CountryId { get; set; }
+    public Guid? ProvinceRegionId { get; set; }
+    public Guid? CityRegionId { get; set; }
+    public Guid? DistrictRegionId { get; set; }
+    public string? Province { get; set; }
+    public string? City { get; set; }
+    public string? District { get; set; }
+    public string Detail { get; set; } = string.Empty;
+    public string? PostalCode { get; set; }
     public bool IsDefault { get; set; }
 }
 

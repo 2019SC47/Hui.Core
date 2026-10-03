@@ -58,6 +58,34 @@ public sealed class MallApiClient(HttpClient http)
         return await ApiEnvelopeReader.ReadAsync<List<MallAddressDto>>(response, cancellationToken);
     }
 
+    public async Task<Guid> SaveAddressAsync(SaveMallAddressInput input, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/mall/addresses/save", input, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
+    public async Task DeleteAddressAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/mall/addresses/{id}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task<List<MallCountryDto>> GetCountriesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync("api/v1/mall/countries", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<List<MallCountryDto>>(response, cancellationToken);
+    }
+
+    /// <summary>parentId 为空时按国家取顶级（省/州），否则按父级取子级（市/区县）</summary>
+    public async Task<List<MallRegionDto>> GetRegionsAsync(Guid? countryId, Guid? parentId, CancellationToken cancellationToken = default)
+    {
+        var url = "api/v1/mall/regions?";
+        if (countryId.HasValue) url += $"countryId={countryId.Value}&";
+        if (parentId.HasValue) url += $"parentId={parentId.Value}&";
+        using var response = await http.GetAsync(url, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<List<MallRegionDto>>(response, cancellationToken);
+    }
+
     public async Task<MallOrderPreviewDto> PreviewOrderAsync(IReadOnlyCollection<CreateMallOrderItemInput> items, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync("api/v1/mall/orders/preview", new { items }, cancellationToken);

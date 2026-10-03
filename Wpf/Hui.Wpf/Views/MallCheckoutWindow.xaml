@@ -43,7 +43,7 @@
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
-            <TextBlock x:Name="NoAddressHint" Text="暂无收货地址，请先在 Web / Electron / H5 端创建地址后再结算。"
+            <TextBlock x:Name="NoAddressHint" Text="暂无收货地址，请先到「地址」页新增后再结算。"
                        Foreground="{DynamicResource DangerBrush}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 

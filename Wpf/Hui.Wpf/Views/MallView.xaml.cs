@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using Application = System.Windows.Application;
+using MessageBox = System.Windows.MessageBox;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace Hui.Wpf.Views;
@@ -35,6 +36,7 @@ public partial class MallView : UserControl
         ModeProducts.Content = "商品";
         ModeCart.Content = "购物车";
         ModeOrders.Content = "订单";
+        ModeAddresses.Content = "地址";
         Loaded += async (_, _) => await InitializeAsync();
     }
 
@@ -179,6 +181,10 @@ public partial class MallView : UserControl
         {
             await LoadOrdersAsync(reset: true);
         }
+        else if (_mode == "addresses")
+        {
+            await LoadAddressesAsync();
+        }
         else
         {
             await LoadProductsSafeAsync();
@@ -320,6 +326,12 @@ public partial class MallView : UserControl
         await LoadOrdersAsync(reset: true);
     }
 
+    private async void ModeAddresses_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateModeUi("addresses");
+        await LoadAddressesAsync();
+    }
+
     private async void ToggleCart_Click(object sender, RoutedEventArgs e)
     {
         UpdateModeUi(_mode == "cart" ? "products" : "cart");
@@ -332,9 +344,11 @@ public partial class MallView : UserControl
         ModeProducts.Style = mode == "products" ? null : (Style)FindResource("SecondaryButtonStyle");
         ModeCart.Style = mode == "cart" ? null : (Style)FindResource("SecondaryButtonStyle");
         ModeOrders.Style = mode == "orders" ? null : (Style)FindResource("SecondaryButtonStyle");
+        ModeAddresses.Style = mode == "addresses" ? null : (Style)FindResource("SecondaryButtonStyle");
         ProductsPanel.Visibility = mode == "products" ? Visibility.Visible : Visibility.Collapsed;
         CartPanel.Visibility = mode == "cart" ? Visibility.Visible : Visibility.Collapsed;
         OrdersPanel.Visibility = mode == "orders" ? Visibility.Visible : Visibility.Collapsed;
+        AddressesPanel.Visibility = mode == "addresses" ? Visibility.Visible : Visibility.Collapsed;
         if (mode == "products") StatusText.Text = string.Empty;
     }
 
@@ -544,6 +558,111 @@ public partial class MallView : UserControl
             await LoadOrdersAsync(reset: true);
             await RefreshCartBadgeAsync();
             await LoadCartAsync();
+        }
+    }
+
+    private sealed class MallAddressRow
+    {
+        public MallAddressRow(MallAddressDto source) => Source = source;
+
+        public MallAddressDto Source { get; }
+        public string ReceiverName => Source.ReceiverName;
+        public string Phone => Source.Phone;
+        public string DefaultMark => Source.IsDefault ? "（默认）" : string.Empty;
+        public string FullAddress
+        {
+            get
+            {
+                var region = $"{Source.Country}{Source.Province}{Source.City}{Source.District}";
+                return region + Source.Detail;
+            }
+        }
+    }
+
+    private async Task LoadAddressesAsync()
+    {
+        if (_loading || !IsLoaded) return;
+        _loading = true;
+        try
+        {
+            var addresses = await _mall.GetAddressesAsync();
+            AddressList.ItemsSource = addresses.Select(item => new MallAddressRow(item)).ToList();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async void AddressAdd_Click(object sender, RoutedEventArgs e) => await OpenAddressEditorAsync(null);
+
+    private async void AddressEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: MallAddressRow row })
+        {
+            await OpenAddressEditorAsync(row.Source);
+        }
+    }
+
+    private async Task OpenAddressEditorAsync(MallAddressDto? existing)
+    {
+        var window = new MallAddressEditWindow(_mall, existing)
+        {
+            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+        };
+        if (window.ShowDialog() == true)
+        {
+            StatusText.Text = existing is null ? "地址已新增" : "地址已保存";
+            await LoadAddressesAsync();
+        }
+    }
+
+    private async void AddressDefault_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: MallAddressRow row } || row.Source.IsDefault) return;
+        try
+        {
+            var source = row.Source;
+            await _mall.SaveAddressAsync(new SaveMallAddressInput
+            {
+                Id = source.Id,
+                ReceiverName = source.ReceiverName,
+                Phone = source.Phone,
+                CountryId = source.CountryId,
+                ProvinceRegionId = source.ProvinceRegionId,
+                CityRegionId = source.CityRegionId,
+                DistrictRegionId = source.DistrictRegionId,
+                Detail = source.Detail,
+                PostalCode = source.PostalCode,
+                IsDefault = true
+            });
+            StatusText.Text = "已设为默认地址";
+            await LoadAddressesAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private async void AddressDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: MallAddressRow row }) return;
+        if (MessageBox.Show($"确定删除 {row.Source.ReceiverName} 的这条收货地址吗？", "删除地址",
+                MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        try
+        {
+            await _mall.DeleteAddressAsync(row.Source.Id);
+            StatusText.Text = "地址已删除";
+            await LoadAddressesAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
         }
     }
 }

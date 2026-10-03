@@ -25,21 +25,21 @@ npm run preview
 ```text
 src/
   api/         http.ts（Axios 实例 + 401 无感刷新重放）、modules/ 按域接口
-  components/  StateBlock 三态、AuthorLine 作者行、PostCard 动态卡片、BlogPostCard 文章行、VideoCard 视频卡片、PodcastCard 专辑行、FollowRow 关注行、UserHomeHeader 主页头部
-  composables/ usePagedList 分页三态、useChatHub 聊天 SignalR 连接、useRequireLogin 写操作引导登录、useNavBack 回退兜底
+  components/  StateBlock 三态、AuthorLine 作者行、PostCard 动态卡片、BlogPostCard 文章行、VideoCard 视频卡片、PodcastCard 专辑行、RecommendCard 推荐流卡片、FollowRow 关注行、UserHomeHeader 主页头部
+  composables/ usePagedList 分页三态、useCursorList 游标三态、useChatHub 聊天 SignalR 连接、useRequireLogin 写操作引导登录、useNavBack 回退兜底
   router/      路由与守卫（meta.anonymous / meta.tab）
   stores/      auth（Token）、profile、authors（评论 / 回复作者的批量缓存）
   styles/      global.css（--h5-* 设计令牌、Vant 变量覆盖、公共结构类、安全区域）
   types/       与 Core DTO 对齐的类型
   utils/       format 时间、forum 分类树展开
-  views/       登录 / 首页动态流 / 论坛 / 主题详情 / 发帖 / 动态详情 / 发布动态 / 博客列表 / 文章详情 / 写文章 / 视频列表 / 视频详情 / 投稿视频 / 播客列表 / 播客详情 / 用户主页 / 关注粉丝 / 我的 / 编辑资料 / 消息 / 聊天详情 / 聊天设置
+  views/       登录 / 首页推荐流 / 论坛 / 主题详情 / 发帖 / 动态详情 / 发布动态 / 博客列表 / 文章详情 / 写文章 / 视频列表 / 视频详情 / 投稿视频 / 播客列表 / 播客详情 / 用户主页 / 关注粉丝 / 我的 / 编辑资料 / 消息 / 聊天详情 / 聊天设置
 ```
 
 ## 接口与路由
 
 | 页面 | 路由 | Core 接口 |
 |---|---|---|
-| 首页信息流 | `/home` | `GET /api/v1/space/posts` |
+| 首页信息流 | `/home`（推荐 / 关注两个页签） | `GET /api/v2/feed/home`（匿名可读，游标是候选池偏移）、`GET /api/v2/feed/following`（需登录，游标是 `publishedAt + contentType + contentId` 三键）；旧 `GET /api/v1/recommend/home` 是同一实现，仍保留 |
 | 动态详情 | `/feed/:id` | `GET /api/v1/space/posts/{id}`（`liked` / `favorited` 回填当前用户状态）+ `posts/{id}/comments`（分页）+ `posts/{id}/like`、`posts/{id}/favorite` |
 | 发布动态 | `/feed/new` | `POST /api/v1/space/posts/save` |
 | 论坛 | `/forum` | `GET /api/v1/forum/boards/tree`、`GET /api/v1/forum/topics`（`boardId` / `keyword` / `sort=lastReply\|createdAt` / `isEssence`） |

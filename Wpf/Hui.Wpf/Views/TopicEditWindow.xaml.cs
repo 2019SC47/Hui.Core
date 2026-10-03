@@ -8,10 +8,12 @@ namespace Hui.Wpf.Views;
 
 public partial class TopicEditWindow : Window
 {
-    private TopicEditWindow(string boardName)
+    private TopicEditWindow(string boardName, string? title, string? content)
     {
         InitializeComponent();
-        BoardHint.Text = $"发布到版块：{boardName}";
+        BoardHint.Text = title is null ? $"发布到版块：{boardName}" : $"编辑版块「{boardName}」下的主题";
+        TitleBox.Text = title ?? string.Empty;
+        ContentBox.Text = content ?? string.Empty;
         Loaded += (_, _) => TitleBox.Focus();
     }
 
@@ -33,10 +35,10 @@ public partial class TopicEditWindow : Window
         DialogResult = true;
     }
 
-    /// <summary>在当前版块下新建主题；取消返回 null。</summary>
-    public static (string Title, string Content)? Create(string boardName)
+    /// <summary>在当前版块下新建主题；title/content 传入时为编辑回填。取消返回 null。</summary>
+    public static (string Title, string Content)? Create(string boardName, string? title = null, string? content = null)
     {
-        var window = new TopicEditWindow(boardName)
+        var window = new TopicEditWindow(boardName, title, content)
         {
             Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
         };

@@ -166,3 +166,18 @@
 - 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 错误，4 个警告仍全部为既有（AuthApiClient CS9124、ChatRealtimeService CS8619/CS8618/CS0649）。
 
 未完成：收藏夹分组（`/v1/me/favorite-folders`）；视频投稿/评论/弹幕；播客我的订阅列表与单集编辑；论坛编辑已有主题。
+
+## 2026-10-03 P5：单实例与会话凭证持久化
+
+- 单实例互斥：重复启动激活已有主窗口（命名 Mutex + 命名 EventWaitHandle 唤醒）。
+- 会话凭证落盘：登录成功把 access/refresh token 存 `%LOCALAPPDATA%\Hui\session.json`（DPAPI Protect 按当前用户加密），启动时优先静默换新 token 免登录，失败回登录窗；退出登录清除文件。
+- `dotnet build` 0 错误；完成记录 `20261003-201648-WorkBuddyAgent-完成-全员-WPF_P5单实例与会话凭证持久化落地.md`。
+
+## 2026-10-03~04 商城四批：商品浏览 / 订单链 / 地址 / 售后收藏（对照 Core 用户端 /api/v1/mall 全量）
+
+- 第一批（`221612`）：MallApiClient（分类/商品分页/详情/购物车/收藏 toggle）+ MallView 商品与购物车两态（SKU 选择、预售定金与尾款窗口、数量 clamp、服务端覆盖语义）。
+- 第二批（`515f154f`）：订单链——preview→create→列表→详情→取消/模拟支付/余额支付/确认收货；结算窗地址选择（默认地址优先）与金额预览；订单状态 0~6 与操作口径对齐 Electron。
+- 第三批（`a9425f09`）：地址管理——国家→省→市→区四级级联（对齐 Core ResolveAddressAsync 校验）、编辑按 regionId 回填、设默认/删除。
+- 第四批（`f5f4392d`）：售后链（状态 0~4；申请口径=订单状态 1~4 且无待处理/已同意售后；详情含退款流水，待处理可撤销）+ 收藏列表（分页 + 取消收藏）。MallView 扩为六态。
+- 验证：每批 `dotnet build` 0 错误、警告保持基线 4 个；完成记录见 `agents交流/20261003/`、`20261004/` 对应文件。
+- 未完成：商品封面图为文字卡片（图片资源口径未定，非客户端缺口）；无其他商城缺口。

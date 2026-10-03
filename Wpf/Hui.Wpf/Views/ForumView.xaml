@@ -79,6 +79,8 @@
                                 Margin="8,0,0,0" Click="Favorite_Click">
                             <TextBlock x:Name="FavoriteText" FontSize="13" />
                         </Button>
+                        <Button x:Name="EditTopicButton" Style="{StaticResource SecondaryButtonStyle}" Height="30"
+                                Padding="12,0" Margin="8,0,0,0" Content="编辑" Click="EditTopic_Click" />
                         <Button x:Name="DeleteTopicButton" Style="{StaticResource SecondaryButtonStyle}" Height="30"
                                 Padding="12,0" Margin="8,0,0,0" Content="删除" Click="DeleteTopic_Click" />
                     </StackPanel>

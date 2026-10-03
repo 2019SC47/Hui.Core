@@ -297,6 +297,30 @@ public partial class ForumView : UserControl
         }
     }
 
+    private async void EditTopic_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        // 能否编辑由服务端裁决，客户端不预先判断是否本人所有
+        var draft = TopicEditWindow.Create(_boardName, _current.Title, _current.Content);
+        if (draft is null) return;
+        try
+        {
+            await _forum.SaveTopicAsync(new SaveForumTopicInput
+            {
+                Id = _current.Id,
+                BoardId = _current.BoardId,
+                Title = draft.Value.Title,
+                Content = draft.Value.Content
+            });
+            await ReloadTopicsAsync();
+            await LoadDetailAsync(_current.Id);
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "保存失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async void DeleteTopic_Click(object sender, RoutedEventArgs e)
     {
         if (_current is null) return;

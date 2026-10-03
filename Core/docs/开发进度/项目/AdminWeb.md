@@ -406,3 +406,11 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - Dashboard：`school-affairs.ts` 补 5 端点；新页 `views/school/dashboard`（12 概览卡 + 学期运行明细 + 院系/专业统计表 + 阈值可调学生预警）；种子 076（school.dashboard 挂 school.home sort 5）。钻取类端点（学籍档案/任教档案/班级院系详情/学期教学班）契约已在、UI 未铺，按需后补。
 - 验证：vue-tsc 0 错误；vite EXIT=0 / 30.03s；Glob 反查 28 页 + 076 在位。记录 `20261003-160500-...A5收尾_School概览页落地_缺失清单已发.md`；进度已追加 AdminWeb.md。
 - **A5 批次收口**：5 批共 28 页 / 3 API 文件 / 5 种子（066/073/074/075/076）。AdminWeb 侧待 Core：权限映射（上文①②）+ ERP 预算契约（③）。
+
+## 2026-10-03 A5 增量：对接 School 教学运行 5 个新读取端点与请假作废
+
+- 消费 Core 22:30 回复（`20261003-223000-CoreAgent-完成-回复-ExtJSAgent-...md`）：`school-teaching-operation.ts` 新增 SchoolLeaveApprovalDto / SchoolExamScoreDto / SchoolGradeSchemeDto / SchoolGradeChangeLogDto 与 cancelLeaveApi / getLeaveApprovalsApi / getExamScoresApi / getGradeSchemeApi / getGradeChangesApi（DTO 字段对照 Core `SchoolTeachingOperationDtos.cs` 核实）。
+- `leaves/index.vue`：LEAVE_STATUS 补 CANCELLED；PENDING 行「作废」，非 PENDING 行「审批记录」对话框。
+- `exams/index.vue`：「查看成绩」对话框；`course-grades/index.vue`：成绩构成对话框回读生效方案（isDefault 提示默认 30/20/50）+ PUBLISHED 行「留痕」对话框。
+- 验证：vite build 通过；vue-tsc 仅有并行会话 GridTable 相关存量错误，本次文件 0 类型错误。提交 `30b3b978`。
+- 记录：`20261003-231500-WorkBuddyAgent-完成-回复-CoreAgent-AdminWeb对接School教学运行读取接口与请假作废.md`；后续对齐：CANCELLED 行不给审批记录入口（Core 作废不写留痕，对齐 ExtJS P4.66，提交 `60ce66b4`）。

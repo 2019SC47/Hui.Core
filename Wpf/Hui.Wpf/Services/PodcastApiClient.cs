@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Http.Json;
 
 namespace Hui.Wpf;
 
@@ -41,5 +42,23 @@ public sealed class PodcastApiClient(HttpClient http)
     {
         using var response = await http.PostAsync($"api/v1/podcasts/{podcastId}/subscribe", null, cancellationToken);
         return await ApiEnvelopeReader.ReadAsync<ToggleResultDto>(response, cancellationToken);
+    }
+
+    public async Task<PagedResult<PodcastDto>> GetSubscriptionsAsync(int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/podcasts/subscriptions?pageIndex={pageIndex}&pageSize={pageSize}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<PodcastDto>>(response, cancellationToken);
+    }
+
+    public async Task<Guid> SaveEpisodeAsync(Guid podcastId, SavePodcastEpisodeInput input, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync($"api/v1/podcasts/{podcastId}/episodes/save", input, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
+    public async Task DeleteEpisodeAsync(Guid podcastId, Guid episodeId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/podcasts/{podcastId}/episodes/{episodeId}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
     }
 }

@@ -20,14 +20,18 @@ public sealed class EpisodeRow
 {
     public Guid Id { get; init; }
     public string Title { get; init; } = string.Empty;
-    public string MetaText { get; init; } = string.Empty;
+    public string? Description { get; init; }
     public string AudioUrl { get; init; } = string.Empty;
     public int DurationSeconds { get; init; }
+    public short Status { get; init; }
+    public int Sort { get; init; }
+    public string MetaText { get; init; } = string.Empty;
 }
 
 public partial class PodcastView : UserControl
 {
     private const int PageSize = 20;
+    private const string StatusPublishedText = " · 已发布";
 
     private readonly PodcastApiClient _podcast;
     private readonly PlayerService _player;
@@ -37,7 +41,10 @@ public partial class PodcastView : UserControl
     private Guid? _categoryId;
     private string? _keyword;
     private int _pageIndex;
+    private int _subPageIndex;
     private bool _hasMore;
+    private bool _subHasMore;
+    private bool _subscriptionsMode;
     private PodcastDetailDto? _current;
 
     public PodcastView(PodcastApiClient podcast, PlayerService player)
@@ -75,9 +82,20 @@ public partial class PodcastView : UserControl
         }
     }
 
+    private void ShowMode(bool subscriptions)
+    {
+        _subscriptionsMode = subscriptions;
+        CategoryBox.Visibility = subscriptions ? Visibility.Collapsed : Visibility.Visible;
+        SearchStack.Visibility = subscriptions ? Visibility.Collapsed : Visibility.Visible;
+        SubscriptionsButton.Visibility = subscriptions ? Visibility.Collapsed : Visibility.Visible;
+        BackToAllButton.Visibility = subscriptions ? Visibility.Visible : Visibility.Collapsed;
+        EmptyHint.Text = subscriptions ? "暂无订阅" : "暂无播客";
+    }
+
     private async Task ReloadAsync()
     {
         _pageIndex = 1;
+        _subPageIndex = 1;
         _podcasts.Clear();
         await LoadPageAsync();
     }
@@ -86,7 +104,17 @@ public partial class PodcastView : UserControl
     {
         try
         {
-            var page = await _podcast.GetPodcastsAsync(_categoryId, _keyword, _pageIndex, PageSize);
+            PagedResult<PodcastDto> page;
+            if (_subscriptionsMode)
+            {
+                page = await _podcast.GetSubscriptionsAsync(_subPageIndex, PageSize);
+                _subHasMore = _podcasts.Count + page.Items.Count < page.TotalCount;
+            }
+            else
+            {
+                page = await _podcast.GetPodcastsAsync(_categoryId, _keyword, _pageIndex, PageSize);
+                _hasMore = _podcasts.Count + page.Items.Count < page.TotalCount;
+            }
             foreach (var item in page.Items)
             {
                 _podcasts.Add(new PodcastRow
@@ -96,8 +124,9 @@ public partial class PodcastView : UserControl
                     MetaText = $"{item.Author} · {item.EpisodeCount} 集 · {item.SubscribeCount} 订阅"
                 });
             }
-            _hasMore = _podcasts.Count < page.TotalCount;
-            LoadMoreButton.Visibility = _hasMore ? Visibility.Visible : Visibility.Collapsed;
+            LoadMoreButton.Visibility = (_subscriptionsMode ? _subHasMore : _hasMore)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             EmptyHint.Visibility = _podcasts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
@@ -139,9 +168,13 @@ public partial class PodcastView : UserControl
                 {
                     Id = episode.Id,
                     Title = episode.Title,
-                    MetaText = $"{FormatDuration(episode.DurationSeconds)} · {episode.PlayCount} 播放",
+                    Description = episode.Description,
                     AudioUrl = episode.AudioUrl,
-                    DurationSeconds = episode.DurationSeconds
+                    DurationSeconds = episode.DurationSeconds,
+                    Status = episode.Status,
+                    Sort = episode.Sort,
+                    MetaText = $"{FormatDuration(episode.DurationSeconds)} · {episode.PlayCount} 播放"
+                        + (episode.Status == 1 ? StatusPublishedText : episode.Status == 0 ? " · 草稿" : " · 隐藏")
                 });
             }
         }
@@ -189,7 +222,7 @@ public partial class PodcastView : UserControl
     {
         if (CategoryBox.SelectedItem is not CategoryOption option) return;
         _categoryId = option.Id;
-        _ = ReloadAsync();
+        if (!_subscriptionsMode) _ = ReloadAsync();
     }
 
     private void SearchBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -212,9 +245,9 @@ public partial class PodcastView : UserControl
         await LoadDetailAsync(row.Id);
     }
 
-    private async void EpisodeList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void PlayEpisode_Click(object sender, RoutedEventArgs e)
     {
-        if (EpisodeList.SelectedItem is not EpisodeRow row) return;
+        if ((sender as System.Windows.Controls.Button)?.DataContext is not EpisodeRow row) return;
         if (string.IsNullOrWhiteSpace(row.AudioUrl))
         {
             MessageBox.Show("该单集没有音频地址，无法播放。", "Hui", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -222,14 +255,79 @@ public partial class PodcastView : UserControl
         }
         _player.PlayAt(_player.Enqueue(ToTrack(row)));
         NowPlayingText.Text = row.Title;
+        _ = CountPlayAsync(row.Id);
+    }
+
+    private async Task CountPlayAsync(Guid episodeId)
+    {
         try
         {
-            await _podcast.AddEpisodePlayAsync(row.Id);
+            await _podcast.AddEpisodePlayAsync(episodeId);
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             // 播放计数失败不影响收听
             System.Diagnostics.Trace.TraceWarning("Add episode play failed: " + error.Message);
+        }
+    }
+
+    private async void AddEpisode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        var input = PodcastEpisodeEditWindow.Edit(_current.Id, _current.Title, null);
+        if (input is null) return;
+        try
+        {
+            await _podcast.SaveEpisodeAsync(_current.Id, input);
+            await LoadEpisodesAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "保存失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void EditEpisode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        if ((sender as System.Windows.Controls.Button)?.DataContext is not EpisodeRow row) return;
+        var existing = new SavePodcastEpisodeInput
+        {
+            Id = row.Id,
+            Title = row.Title,
+            Description = row.Description,
+            AudioUrl = row.AudioUrl,
+            DurationSeconds = row.DurationSeconds,
+            Sort = row.Sort,
+            Status = row.Status
+        };
+        var input = PodcastEpisodeEditWindow.Edit(_current.Id, _current.Title, existing);
+        if (input is null) return;
+        try
+        {
+            await _podcast.SaveEpisodeAsync(_current.Id, input);
+            await LoadEpisodesAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "保存失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void DeleteEpisode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        if ((sender as System.Windows.Controls.Button)?.DataContext is not EpisodeRow row) return;
+        if (MessageBox.Show($"将删除单集「{row.Title}」，此操作不可恢复。", "删除单集",
+                MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        try
+        {
+            await _podcast.DeleteEpisodeAsync(_current.Id, row.Id);
+            await LoadEpisodesAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "删除失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -241,12 +339,20 @@ public partial class PodcastView : UserControl
 
     private async void LoadMore_Click(object sender, RoutedEventArgs e)
     {
-        if (!_hasMore) return;
-        _pageIndex++;
+        if (_subscriptionsMode)
+        {
+            if (!_subHasMore) return;
+            _subPageIndex++;
+        }
+        else
+        {
+            if (!_hasMore) return;
+            _pageIndex++;
+        }
         await LoadPageAsync();
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e) => _player.Resume();
+    private async void Play_Click(object sender, RoutedEventArgs e) => _player.Resume();
 
     private void Pause_Click(object sender, RoutedEventArgs e) => _player.Pause();
 
@@ -271,5 +377,17 @@ public partial class PodcastView : UserControl
         {
             MessageBox.Show(error.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private async void ShowSubscriptions_Click(object sender, RoutedEventArgs e)
+    {
+        ShowMode(true);
+        await ReloadAsync();
+    }
+
+    private async void BackToAll_Click(object sender, RoutedEventArgs e)
+    {
+        ShowMode(false);
+        await ReloadAsync();
     }
 }

@@ -318,10 +318,22 @@ public sealed class PodcastEpisodeDto
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public int DurationSeconds { get; set; }
+    public short Status { get; set; }
     public string AudioUrl { get; set; } = string.Empty;
     public string? PublishDate { get; set; }
     public int PlayCount { get; set; }
     public int Sort { get; set; }
+}
+
+public sealed class SavePodcastEpisodeInput
+{
+    public Guid? Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string AudioUrl { get; set; } = string.Empty;
+    public int DurationSeconds { get; set; }
+    public int Sort { get; set; }
+    public short Status { get; set; }
 }
 
 /// <summary>跨内容类型的收藏/历史条目；Available=false 表示内容已删除或不可见。</summary>

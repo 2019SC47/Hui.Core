@@ -11,17 +11,25 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ComboBox Grid.Row="0" x:Name="CategoryBox" Height="30" DisplayMemberPath="Name"
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="SubscriptionsButton" Content="我的订阅" Height="30" Padding="14,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ShowSubscriptions_Click" />
+                <Button x:Name="BackToAllButton" Content="返回全部播客" Height="30" Padding="14,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Visibility="Collapsed"
+                        Click="BackToAll_Click" />
+            </StackPanel>
+            <ComboBox Grid.Row="1" x:Name="CategoryBox" Height="30" DisplayMemberPath="Name"
                       SelectedValuePath="Id" SelectionChanged="CategoryBox_SelectionChanged" />
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+            <StackPanel Grid.Row="2" x:Name="SearchStack" Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBox x:Name="SearchBox" Width="230" Height="30" VerticalContentAlignment="Center"
                          KeyDown="SearchBox_KeyDown" />
                 <Button Content="搜索" Width="52" Height="30" Margin="8,0,0,0" Click="Search_Click" />
             </StackPanel>
-            <ListBox Grid.Row="2" x:Name="PodcastList" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
+            <ListBox Grid.Row="3" x:Name="PodcastList" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
                      HorizontalContentAlignment="Stretch" SelectionChanged="PodcastList_SelectionChanged"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
@@ -35,7 +43,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <StackPanel Grid.Row="3" HorizontalAlignment="Center" Margin="0,8,0,0">
+            <StackPanel Grid.Row="4" HorizontalAlignment="Center" Margin="0,8,0,0">
                 <Button x:Name="LoadMoreButton" Content="加载更多" Width="96" Height="28" Click="LoadMore_Click" />
                 <TextBlock x:Name="EmptyHint" Text="暂无播客" Foreground="{DynamicResource MutedTextBrush}"
                            HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
@@ -79,22 +87,41 @@
                     </Border>
 
                     <Grid Margin="0,16,0,0">
-                        <TextBlock Text="单集" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
-                                   VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="单集" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                            <Button x:Name="AddEpisodeButton" Content="新增单集" FontSize="12" Height="26" Padding="8,0"
+                                    Margin="12,0,0,0" Style="{StaticResource SecondaryButtonStyle}"
+                                    Click="AddEpisode_Click" />
+                        </StackPanel>
                         <Button Content="全部加入队列" Width="110" Height="28" HorizontalAlignment="Right"
                                 Style="{StaticResource SecondaryButtonStyle}" Click="EnqueueAll_Click" />
                     </Grid>
                     <ListBox x:Name="EpisodeList" Margin="0,6,0,0" Background="Transparent" BorderThickness="0"
-                             HorizontalContentAlignment="Stretch" SelectionChanged="EpisodeList_SelectionChanged"
+                             HorizontalContentAlignment="Stretch"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="2,4">
-                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="13"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding MetaText}" Foreground="{DynamicResource MutedTextBrush}"
-                                               FontSize="11" Margin="0,3,0,0" />
-                                </StackPanel>
+                                <Grid Margin="2,4" Background="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="13"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding MetaText}" Foreground="{DynamicResource MutedTextBrush}"
+                                                   FontSize="11" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                                Margin="10,0,0,0">
+                                        <Button Content="播放" FontSize="12" Height="24" Padding="8,0"
+                                                Style="{StaticResource SecondaryButtonStyle}" Click="PlayEpisode_Click" />
+                                        <Button Content="编辑" FontSize="12" Height="24" Padding="8,0" Margin="6,0,0,0"
+                                                Style="{StaticResource SecondaryButtonStyle}" Click="EditEpisode_Click" />
+                                        <Button Content="删除" FontSize="12" Height="24" Padding="8,0" Margin="6,0,0,0"
+                                                Style="{StaticResource SecondaryButtonStyle}" Click="DeleteEpisode_Click" />
+                                    </StackPanel>
+                                </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

@@ -413,3 +413,100 @@ public sealed class SaveMallCartInput
     public Guid SkuId { get; set; }
     public int Quantity { get; set; }
 }
+
+public sealed class MallAddressDto
+{
+    public Guid Id { get; set; }
+    public string ReceiverName { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Province { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string? District { get; set; }
+    public string Detail { get; set; } = string.Empty;
+    public bool IsDefault { get; set; }
+}
+
+public sealed class CreateMallOrderItemInput
+{
+    public Guid SkuId { get; set; }
+    public int Quantity { get; set; }
+}
+
+public sealed class MallOrderPreviewItemDto
+{
+    public Guid ProductId { get; set; }
+    public Guid SkuId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string SkuName { get; set; } = string.Empty;
+    public decimal PayUnitPrice { get; set; }
+    public decimal? DepositAmount { get; set; }
+    public decimal? FinalAmount { get; set; }
+    public int Quantity { get; set; }
+    public int AvailableStock { get; set; }
+    public decimal TotalAmount { get; set; }
+}
+
+public sealed class MallOrderPreviewDto
+{
+    public string MemberLevel { get; set; } = "normal";
+    public decimal MemberDiscountRate { get; set; } = 1m;
+    public decimal OriginalAmount { get; set; }
+    public decimal MemberDiscountAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public decimal PayableAmount { get; set; }
+    public short SaleType { get; set; }
+    public DateTime? FinalPayStartAt { get; set; }
+    public DateTime? FinalPayEndAt { get; set; }
+    public List<MallOrderPreviewItemDto> Items { get; set; } = [];
+}
+
+public class MallOrderDto
+{
+    public Guid Id { get; set; }
+    public string OrderNo { get; set; } = string.Empty;
+    public decimal OriginalAmount { get; set; }
+    public decimal MemberDiscountAmount { get; set; }
+    public decimal TotalAmount { get; set; }
+    public decimal PayableAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public short OrderStatus { get; set; }
+    public short PaymentStatus { get; set; }
+    public short PreorderStatus { get; set; }
+    public DateTime? ExpireAt { get; set; }
+    public DateTime? FinalPayStartAt { get; set; }
+    public DateTime? FinalPayEndAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? ShippedAt { get; set; }
+    public short? AfterSaleStatus { get; set; }
+    public List<MallOrderItemDto> Items { get; set; } = [];
+}
+
+public sealed class MallOrderItemDto
+{
+    public Guid ProductId { get; set; }
+    public Guid SkuId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string SkuName { get; set; } = string.Empty;
+    public decimal PayUnitPrice { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal? DepositAmount { get; set; }
+    public decimal? FinalAmount { get; set; }
+    public int Quantity { get; set; }
+    public decimal TotalAmount { get; set; }
+}
+
+public sealed class MallOrderDetailDto : MallOrderDto
+{
+    public string ReceiverName { get; set; } = string.Empty;
+    public string ReceiverPhone { get; set; } = string.Empty;
+    public string ReceiverAddress { get; set; } = string.Empty;
+    public string? Remark { get; set; }
+    public MallDeliveryDto? Delivery { get; set; }
+}
+
+public sealed class MallDeliveryDto
+{
+    public string Company { get; set; } = string.Empty;
+    public string TrackingNo { get; set; } = string.Empty;
+    public DateTime ShippedAt { get; set; }
+}

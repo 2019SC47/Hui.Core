@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using Application = System.Windows.Application;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace Hui.Wpf.Views;
@@ -17,6 +18,15 @@ public partial class MallView : UserControl
     private bool _loading;
     private bool _suppressDetail;
     private string _mode = "products";
+    private short? _orderStatusFilter;
+    private int _orderPageIndex;
+    private bool _hasMoreOrders;
+
+    /// <summary>对齐 Core MallOrderStatuses：0 待付款 1 待尾款 2 待发货 3 已发货 4 已完成 5 已取消 6 已退款</summary>
+    private static readonly Dictionary<short, string> OrderStatusLabels = new()
+    {
+        [0] = "待付款", [1] = "待尾款", [2] = "待发货", [3] = "已发货", [4] = "已完成", [5] = "已取消", [6] = "已退款"
+    };
 
     public MallView(MallApiClient mall)
     {
@@ -24,6 +34,7 @@ public partial class MallView : UserControl
         InitializeComponent();
         ModeProducts.Content = "商品";
         ModeCart.Content = "购物车";
+        ModeOrders.Content = "订单";
         Loaded += async (_, _) => await InitializeAsync();
     }
 
@@ -164,6 +175,10 @@ public partial class MallView : UserControl
         {
             await LoadCartAsync();
         }
+        else if (_mode == "orders")
+        {
+            await LoadOrdersAsync(reset: true);
+        }
         else
         {
             await LoadProductsSafeAsync();
@@ -299,6 +314,12 @@ public partial class MallView : UserControl
         await LoadCartAsync();
     }
 
+    private async void ModeOrders_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateModeUi("orders");
+        await LoadOrdersAsync(reset: true);
+    }
+
     private async void ToggleCart_Click(object sender, RoutedEventArgs e)
     {
         UpdateModeUi(_mode == "cart" ? "products" : "cart");
@@ -310,8 +331,10 @@ public partial class MallView : UserControl
         _mode = mode;
         ModeProducts.Style = mode == "products" ? null : (Style)FindResource("SecondaryButtonStyle");
         ModeCart.Style = mode == "cart" ? null : (Style)FindResource("SecondaryButtonStyle");
+        ModeOrders.Style = mode == "orders" ? null : (Style)FindResource("SecondaryButtonStyle");
         ProductsPanel.Visibility = mode == "products" ? Visibility.Visible : Visibility.Collapsed;
         CartPanel.Visibility = mode == "cart" ? Visibility.Visible : Visibility.Collapsed;
+        OrdersPanel.Visibility = mode == "orders" ? Visibility.Visible : Visibility.Collapsed;
         if (mode == "products") StatusText.Text = string.Empty;
     }
 
@@ -389,6 +412,138 @@ public partial class MallView : UserControl
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
+        }
+    }
+
+    private sealed class MallOrderRow
+    {
+        public MallOrderRow(MallOrderDto source) => Source = source;
+
+        public MallOrderDto Source { get; }
+        public Guid Id => Source.Id;
+        public string TitleText => $"订单 {Source.OrderNo}";
+        public string StatusText => OrderStatusLabels.GetValueOrDefault(Source.OrderStatus, $"状态 {Source.OrderStatus}");
+        public string AmountText => "应付 ¥" + Source.PayableAmount.ToString("0.##");
+        public string ItemsText
+        {
+            get
+            {
+                var first = Source.Items.FirstOrDefault();
+                if (first is null) return string.Empty;
+                var text = $"{first.ProductName}（{first.SkuName}） × {first.Quantity}";
+                if (Source.Items.Count > 1) text += $" 等 {Source.Items.Count} 件";
+                return text;
+            }
+        }
+        public string TimeText => "下单时间 " + Source.CreatedAt.ToString("yyyy-MM-dd HH:mm");
+    }
+
+    private async void OrderStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _orderStatusFilter = OrderStatusFilter.SelectedItem is ComboBoxItem { Tag: string tag } && tag.Length > 0
+            ? short.Parse(tag) : null;
+        await LoadOrdersAsync(reset: true);
+    }
+
+    private async Task LoadOrdersAsync(bool reset)
+    {
+        if (_loading || !IsLoaded) return;
+        _loading = true;
+        try
+        {
+            if (reset)
+            {
+                _orderPageIndex = 1;
+                OrderList.ItemsSource = null;
+                OrdersEmptyHint.Visibility = Visibility.Collapsed;
+            }
+            var page = await _mall.GetOrdersAsync(_orderStatusFilter, _orderPageIndex);
+            var rows = page.Items.Select(item => new MallOrderRow(item)).ToList();
+            if (reset)
+            {
+                OrderList.ItemsSource = rows;
+            }
+            else if (OrderList.ItemsSource is List<MallOrderRow> existing)
+            {
+                existing.AddRange(rows);
+                OrderList.Items.Refresh();
+            }
+            _hasMoreOrders = page.Items.Count > 0 && OrderList.Items.Count < page.TotalCount;
+            _orderPageIndex++;
+            OrdersMoreButton.Visibility = _hasMoreOrders ? Visibility.Visible : Visibility.Collapsed;
+            if (OrderList.Items.Count == 0) OrdersEmptyHint.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async void OrdersMore_Click(object sender, RoutedEventArgs e) => await LoadOrdersAsync(reset: false);
+
+    private async void OrderList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OrderList.SelectedItem is not MallOrderRow row) return;
+        OrderList.SelectedIndex = -1;
+        var window = new MallOrderDetailWindow(_mall, row.Id)
+        {
+            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+        };
+        window.ShowDialog();
+        // 详情内可能取消/支付/收货，回来刷新列表与购物车徽标
+        await LoadOrdersAsync(reset: true);
+        await RefreshCartBadgeAsync();
+    }
+
+    private async void Checkout_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        List<MallCartDto> cart;
+        try
+        {
+            cart = await _mall.GetCartAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+            return;
+        }
+        if (cart.Count == 0)
+        {
+            StatusText.Text = "购物车是空的";
+            return;
+        }
+        await OpenCheckoutAsync(cart.Select(item => new CreateMallOrderItemInput { SkuId = item.SkuId, Quantity = item.Quantity }).ToList());
+    }
+
+    private async void BuyNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedSku is null)
+        {
+            StatusText.Text = "请先选择规格";
+            return;
+        }
+        if (!TryReadQuantity(out var quantity)) return;
+        await OpenCheckoutAsync([new CreateMallOrderItemInput { SkuId = _selectedSku.Id, Quantity = quantity }]);
+    }
+
+    private async Task OpenCheckoutAsync(List<CreateMallOrderItemInput> items)
+    {
+        var window = new MallCheckoutWindow(_mall, items)
+        {
+            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+        };
+        if (window.ShowDialog() == true)
+        {
+            StatusText.Text = "下单成功，可在「订单」页查看进度";
+            UpdateModeUi("orders");
+            await LoadOrdersAsync(reset: true);
+            await RefreshCartBadgeAsync();
+            await LoadCartAsync();
         }
     }
 }

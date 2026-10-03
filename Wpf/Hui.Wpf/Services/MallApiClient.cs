@@ -51,4 +51,60 @@ public sealed class MallApiClient(HttpClient http)
         using var response = await http.PostAsync($"api/v1/mall/products/{productId}/favorite", null, cancellationToken);
         return await ApiEnvelopeReader.ReadAsync<ToggleMallFavoriteDto>(response, cancellationToken);
     }
+
+    public async Task<List<MallAddressDto>> GetAddressesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync("api/v1/mall/addresses", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<List<MallAddressDto>>(response, cancellationToken);
+    }
+
+    public async Task<MallOrderPreviewDto> PreviewOrderAsync(IReadOnlyCollection<CreateMallOrderItemInput> items, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/mall/orders/preview", new { items }, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<MallOrderPreviewDto>(response, cancellationToken);
+    }
+
+    public async Task<Guid> CreateOrderAsync(Guid addressId, string? remark, IReadOnlyCollection<CreateMallOrderItemInput> items, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/mall/orders", new { addressId, remark, items }, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
+    public async Task<PagedResult<MallOrderDto>> GetOrdersAsync(short? status, int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/mall/orders?pageIndex={pageIndex}&pageSize={pageSize}";
+        if (status.HasValue) url += $"&status={status.Value}";
+        using var response = await http.GetAsync(url, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<MallOrderDto>>(response, cancellationToken);
+    }
+
+    public async Task<MallOrderDetailDto> GetOrderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/mall/orders/{id}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<MallOrderDetailDto>(response, cancellationToken);
+    }
+
+    public async Task CancelOrderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/orders/{id}/cancel", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task CompleteOrderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/orders/{id}/complete", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task PaySimulatedAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/orders/{id}/pay-simulated", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task PayWithBalanceAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/orders/{id}/pay-balance", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
 }

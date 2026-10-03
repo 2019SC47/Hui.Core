@@ -69,6 +69,8 @@
                 <Button x:Name="ModeProducts" Height="30" Padding="14,0" Click="ModeProducts_Click" />
                 <Button x:Name="ModeCart" Height="30" Padding="14,0" Margin="8,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Click="ModeCart_Click" />
+                <Button x:Name="ModeOrders" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ModeOrders_Click" />
                 <Button Content="刷新" Height="30" Padding="14,0" Margin="8,0,0,0" Click="Refresh_Click" />
             </StackPanel>
 
@@ -168,6 +170,8 @@
                             <Button Content="加入购物车" Height="32" Padding="14,0" Click="AddCart_Click" />
                             <Button x:Name="FavoriteButton" Height="32" Padding="14,0" Margin="8,0,0,0"
                                     Style="{StaticResource SecondaryButtonStyle}" Click="Favorite_Click" />
+                            <Button Content="立即购买" Height="32" Padding="14,0" Margin="8,0,0,0"
+                                    Click="BuyNow_Click" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -179,6 +183,7 @@
             <Grid Grid.Row="1" x:Name="CartPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <ListBox x:Name="CartList" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -214,6 +219,58 @@
                 </ListBox>
                 <TextBlock x:Name="CartEmptyHint" Text="购物车是空的" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Style="{StaticResource MutedText}" Visibility="Collapsed" />
+                <Button Grid.Row="1" x:Name="CheckoutButton" Content="去结算" Height="34" Padding="20,0"
+                        HorizontalAlignment="Right" Margin="0,10,0,0" Click="Checkout_Click" />
+            </Grid>
+
+            <!-- 订单态 -->
+            <Grid Grid.Row="1" x:Name="OrdersPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ComboBox Grid.Row="0" x:Name="OrderStatusFilter" Width="130" Height="30" HorizontalAlignment="Left"
+                          SelectionChanged="OrderStatusFilter_SelectionChanged">
+                    <ComboBoxItem Content="全部状态" Tag="" IsSelected="True" />
+                    <ComboBoxItem Content="待付款" Tag="0" />
+                    <ComboBoxItem Content="待尾款" Tag="1" />
+                    <ComboBoxItem Content="待发货" Tag="2" />
+                    <ComboBoxItem Content="已发货" Tag="3" />
+                    <ComboBoxItem Content="已完成" Tag="4" />
+                    <ComboBoxItem Content="已取消" Tag="5" />
+                    <ComboBoxItem Content="已退款" Tag="6" />
+                </ComboBox>
+                <ListBox Grid.Row="1" x:Name="OrderList" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="OrderList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding TitleText}" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ItemsText}" Margin="0,3,0,0" Style="{StaticResource MutedText}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding TimeText}" Margin="0,3,0,0" Style="{StaticResource MutedText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding AmountText}" Margin="10,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="{Binding StatusText}" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" x:Name="OrdersEmptyHint" Text="暂无订单" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Style="{StaticResource MutedText}" Visibility="Collapsed" />
+                <Button Grid.Row="2" x:Name="OrdersMoreButton" Content="加载更多" Height="30" Margin="0,8,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="OrdersMore_Click" Visibility="Collapsed" />
             </Grid>
 
             <TextBlock Grid.Row="2" x:Name="StatusText" Margin="0,10,0,0" Style="{StaticResource MutedText}" TextWrapping="Wrap" />

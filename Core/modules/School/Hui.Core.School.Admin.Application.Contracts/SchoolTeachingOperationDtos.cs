@@ -83,6 +83,19 @@ public sealed class SchoolLeaveDto
     public DateTime? ReviewedAt { get; set; }
 }
 
+public sealed class SchoolLeaveApprovalDto
+{
+    public Guid Id { get; set; }
+    public Guid LeaveRequestId { get; set; }
+    public int StepNo { get; set; }
+    public Guid ReviewerTeacherId { get; set; }
+    public string ReviewerTeacherName { get; set; } = string.Empty;
+    public string Decision { get; set; } = string.Empty;
+    public string? Comment { get; set; }
+    public DateTime ActedAt { get; set; }
+}
+
+
 public sealed class SchoolExamDto
 {
     public Guid Id { get; set; }
@@ -98,6 +111,45 @@ public sealed class SchoolExamDto
     public decimal MaxScore { get; set; }
     public string Status { get; set; } = string.Empty;
 }
+
+public sealed class SchoolExamScoreDto
+{
+    public Guid StudentId { get; set; }
+    public string StudentNo { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+    public decimal? Score { get; set; }
+    public string? Remark { get; set; }
+}
+
+public sealed class SchoolGradeSchemeDto
+{
+    public Guid SchoolId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public decimal UsualWeight { get; set; }
+    public decimal MidtermWeight { get; set; }
+    public decimal FinalWeight { get; set; }
+    public bool IsDefault { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class SchoolGradeChangeLogDto
+{
+    public Guid Id { get; set; }
+    public Guid GradeId { get; set; }
+    public decimal OldUsualScore { get; set; }
+    public decimal OldMidtermScore { get; set; }
+    public decimal OldFinalScore { get; set; }
+    public decimal OldTotalScore { get; set; }
+    public decimal NewUsualScore { get; set; }
+    public decimal NewMidtermScore { get; set; }
+    public decimal NewFinalScore { get; set; }
+    public decimal NewTotalScore { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public Guid ChangedByTeacherId { get; set; }
+    public string ChangedByTeacherName { get; set; } = string.Empty;
+    public DateTime ChangedAt { get; set; }
+}
+
 
 public sealed class SchoolCourseGradeDto
 {

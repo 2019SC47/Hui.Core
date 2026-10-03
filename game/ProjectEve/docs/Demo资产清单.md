@@ -1,50 +1,552 @@
-# Demo 资产候选清单
+# ProjectEve 资产候选清单
 
-核查日期：2026-10-03。仅完成官方页面检索与选型建议，未购买、下载或导入；Unity 6000.0.30f1 的实际兼容性尚未验证。价格、下载档位和许可可能变化，以取得资产时的页面及包内文件为准。
+核查日期：2026-10-03。
 
-## 推荐组合
+本文件用于记录 ProjectEve 当前阶段可用的免费或低成本游戏资产候选。优先满足 `游戏资产需求清单.md` 中的 P0 项，并优先选择 CC0、明确允许商业游戏使用、可直接取得原始模型/纹理/音频的资源。
 
-先用风格化低多边形做山洞样板：Kenney 洞穴 + Quaternius 角色/怪物/武器 + Kenney 音效。统一岩石色调、角色比例和灯光。选型方向不固化玩家、同行者或敌人的正式设计。
+当前工程：Unity 6000.0.30f1，Built-in Render Pipeline，固定斜俯视 2.5D，成熟比例的风格化幻想方向。
 
-| 类别 | 官方资产 | 已核实信息 | 本项目用途与接入检查 |
-|---|---|---|---|
-| 洞穴，首选 | [Kenney Modular Cave Kit](https://kenney.nl/assets/modular-cave-kit) | 免费，40 个文件，CC0，模块化 3D | 替换方块岩壁与通道；检查是否包含足够的地面/洞口模块，按样板补足轮廓、碰撞和遮挡处理。不能只换模型后保留直线走廊。 |
-| 玩家临时外观 | [Quaternius RPG Character Pack](https://quaternius.com/packs/rpgcharacters.html) | 6 个角色，页面标注带动画，FBX/OBJ/Blend/glTF，旧页标注 CC0 | 选一个轮廓清楚的固定人形替换蓝胶囊；确认骨骼映射、实际动作清单和手部武器挂点。其职业装扮不决定玩家的永久职业。 |
-| 同行者候选，M3 | [Quaternius Ultimate Modular Women Pack](https://quaternius.com/packs/ultimatemodularwomen.html) | 10 个角色、24 个动画，提供 Humanoid rig 版本，旧页标注 CC0 | 只选择一个固定外观作为临时同行者；不开放玩家捏脸或服装编辑。正式身份、外貌和武器仍待定。 |
-| 普通敌人 | [Quaternius Animated Monster Pack](https://quaternius.com/packs/animatedmonster.html) | 4 个怪物，各有动画，FBX/OBJ/Blend，旧页标注 CC0 | 先选一种适合近战教学的怪物；非人形不能直接套人类动作，检查原包攻击/受击/死亡动作和命中时刻。物种选择只用于原型。 |
-| 剑、箱子及道具 | [Quaternius Ultimate RPG Pack](https://quaternius.com/packs/ultimaterpg.html) | 106 个模型，FBX/OBJ/Blend，旧页标注 CC0 | 挑一把剑、少量容器/道具替换细长方块；统一缩放、握持方向和材质，不整包堆进场景。 |
-| 石块与洞外植被 | [Quaternius Ultimate Nature Pack](https://quaternius.com/packs/ultimatenature.html) | 150 个模型，FBX/OBJ/Blend，旧页标注 CC0 | 小石块、洞外树木和草地候选；先在洞口样板中确认与洞穴模型的形状、色调一致。 |
-| 人类动作补充 | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) | 通用人形、支持 Unity 重定向；整个产品有 120+ 动作，但免费档只覆盖一部分 | 下载前检查免费档是否包含所需剑击、翻滚、受击和死亡；不能把整个库的动作数量当成免费数量。仍需 Animator、重定向及攻击判定同步。 |
-| 撞击反馈音效 | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | 免费，130 个文件，CC0 | 先试听挑选命中、落地与物品碰撞；具体剑刃挥动、脚步和洞穴环境声仍需另选。 |
+第三方资产当前临时加入 `.gitignore`，不提交 Git。原始下载包和许可保存到 `.local/assets/`，只有项目自制代码、场景、材质和配置正常提交。
 
-## 有预算时的洞穴候选
+## 1. 当前推荐组合
 
-[Stylized Caves — KumaBeer](https://assetstore.unity.com/packages/3d/environments/dungeons/stylized-caves-118196)：核查时页面显示 US$45，税费另计；版本 3.0，标注 Unity 2022.3.5f1 下兼容 Built-in 与 URP，不兼容 HDRP，使用 Unity Asset Store EULA。
+第一阶段不追求单一大型资产包，而按用途组合：
 
-它可作为手绘洞穴方向的候选。当前项目使用 Built-in，但页面没有证明 Unity 6 中的 Shader、材质与场景全部可用，购买前需看预览并确认版本支持。此处仅列候选，未购买；不建议在未完成一个免费样板前同时购买多套环境。
+- 玩家与女性同行者：Quaternius Universal Base Characters + Modular Character Outfits – Fantasy。
+- 人形动画：Quaternius Universal Animation Library 2，必要时补 Human Melee Animations FREE。
+- 普通敌人：Quaternius Bestiary – Dungeon Monsters。
+- 精英与 Boss：Quaternius Ultimate Monsters 中挑选少量样板。
+- 洞穴：继续使用 Kenney Modular Cave Kit。
+- 遗迹与室内箱庭：KayKit Dungeon Pack。
+- 自然环境：现有 Kenney Nature Kit，后续补 Poly Haven / ambientCG 材质。
+- 营地、武器、宝箱、探索道具：Quaternius Fantasy Props MegaKit。
+- VFX：Kenney Particle Pack 起步，必要时测试 Asset Store 免费 Cartoon FX。
+- 战斗音效：Sonniss GDC 免费包 + Kenney Impact Sounds + OpenGameArt CC0 剑术音效。
+- UI：Kenney UI RPG Expansion + Game Icons + Input Prompts。
 
-## 动画备用来源
+当前最值得优先测试的五个包：
 
-[Mixamo](https://www.mixamo.com/)：Adobe 的 [官方 FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) 说明角色和动作可免费用于包括商业游戏的项目，需要 Adobe ID，并列有账号类型及中国地区账号限制。因此不把它作为本项目必需的下载渠道。只在账号可用且所选角色重定向正常时，用它补缺失的人类动作。
+1. Quaternius Universal Base Characters。
+2. Quaternius Modular Character Outfits – Fantasy。
+3. Quaternius Universal Animation Library 2。
+4. Quaternius Bestiary – Dungeon Monsters。
+5. KayKit Dungeon Pack。
 
-## 许可核查结论
+## 2. 已接入资产
 
-Kenney 的上述两个单品页明确标注 CC0，官方 [支持说明](https://kenney.nl/support) 说明资产可商用且无需署名。
+| 类别 | 资产 | 当前用途 | 许可状态 | 结论 |
+|---|---|---|---|---|
+| 洞穴 | Kenney Modular Cave Kit 1.0 | 山洞样板 | 包内许可已核对，CC0 | 保留，可继续用于序章 |
+| 自然环境 | Kenney Nature Kit | 第一章自然区域样板 | 官方 CC0 | 保留，可继续用于区域 A |
+| 玩家临时模型 | Quaternius RPG Characters 2020 / Warrior | M2 玩家样板 | 取得包内 License.txt，CC0 | 仅临时使用，计划替换 |
+| 敌人临时模型 | Quaternius Animated Monsters 2018 / Skeleton | M2 普通敌人 | 取得包内 License.txt，CC0 | 仅临时使用，计划替换 |
+| 武器临时模型 | Quaternius Warrior Sword | M2 旧铁剑 | 随 Character 包核验 | 仅临时使用 |
+| 字体 | Noto Sans CJK SC | 中文 UI | SIL OFL 1.1 | 保留 |
 
-Quaternius 的上述旧单品页仍标 CC0，但 [当前统一许可页](https://quaternius.com/license.html) 已改为 QAL v1.0，更新日期为 2026-08-28：允许个人与商业项目使用，不要求署名，但禁止将资产本身作为资产包再分发。页面与实际下载包需逐项核对，不能统一记录为“CC0 已确认”。保留取得时的页面、包内许可及版本；若仍矛盾，先不把原始素材放进可公开分发的仓库。
+这些资产目前用于样板验证，不代表最终美术方向。
 
-以上是页面信息的记录，不代表已完成每个下载档位或文件的许可验收。
+## 3. 人物资产
 
-## 下一批实际接入顺序
+### CHR-01 玩家：Quaternius Universal Base Characters
 
-1. 核实并取得一个洞穴包、一个玩家模型、一种敌人、一把剑与少量命中音效；先不引入其余大包。
-2. 在独立样板场景导入。验证格式、材质、比例、碰撞与骨骼，截图确认风格能搭配。
-3. 玩家和敌人保留现有移动、生命与战斗规则，只替换显示模型并接 Animator；按动作的有效帧同步伤害。
-4. 洞穴补轮廓、前景遮挡、主通路光线和少量环境道具，再迁入山洞 Demo。
-5. 独立 Windows Player 检查字体/HUD、角色动作、材质丢失、攻击反馈及完整流程；资产替换不能绕过 P0 显示修复。
+官方页面：`https://quaternius.com/packs/universalbasecharacters.html`
 
-原包与许可按来源分别保存；第三方原始素材与项目自己修改的材质、Prefab、动画控制器分开组织。只有实际取得并验证后才登记为“已接入”。
+推荐级别：强烈推荐。
 
-## 2026-10-03 实际接入
+已核实特点：
 
-已取得并接入 Kenney Modular Cave Kit 1.0、作者在 OpenGameArt 发布的 Quaternius RPG Characters 2020 与 Animated Monsters 2018 原包，以及 Noto Sans CJK 中文字体。两份 Quaternius 原包 License.txt 均确认 CC0，三个压缩包完整性通过。其余候选仍未接入，未购买付费资产；详见资产接入与UI验收.md。
+- 提供男性和女性基础人物。
+- 包含 Regular 等不同身体比例。
+- Humanoid 骨架。
+- 有多种头发。
+- Regular 比例更接近当前希望的成熟比例，而不是强 Q 版。
+- 可与 Quaternius 通用动画和服装体系组合。
+
+本项目使用方式：
+
+- 玩家固定为一套外观，不开放捏脸。
+- 只把模块化能力当制作工具，不做运行时换装系统。
+- 优先测试 Regular 男性角色。
+- 验证 T/A Pose、脚底高度、手部武器挂点、Animator 重定向和镜头下脸部辨识度。
+
+注意：Quaternius 当前具体 Pack 页面与统一许可页存在许可表述差异，实际下载必须同时保留页面信息和包内许可。
+
+### CHR-02 女性同行者：Base Characters + Modular Character Outfits – Fantasy
+
+官方页面：`https://quaternius.com/packs/modularcharacteroutfitsfantasy.html`
+
+推荐级别：强烈推荐。
+
+已核实特点：
+
+- 幻想服装模块可与 Universal Base Characters 搭配。
+- 支持 Humanoid 工作流。
+- 适合固定组合出一套长期同行角色外观。
+
+本项目使用方式：
+
+- 只制作一个固定女性形象。
+- 不开放玩家换装。
+- 第一阶段先选清晰轮廓、不过度厚重的服装。
+- 正式发型、颜色、身份和武器仍按剧情方案决定，不由资产包反向决定设定。
+
+### CHR-03 普通敌人：Quaternius Bestiary – Dungeon Monsters
+
+官方页面：`https://quaternius.com/packs/bestiarydungeonmonsterskit.html`
+
+推荐级别：强烈推荐。
+
+优势：
+
+- 适合风格化幻想世界。
+- 有多种敌人轮廓。
+- 部分为 Humanoid，便于共享通用动作。
+- 比当前 Skeleton 更适合建立“近战、远程、重型”三种基础敌人角色。
+
+接入时先挑 2 个近战和 1 个远程，不整包导入。
+
+### CHR-04 精英与 Boss：Quaternius Ultimate Monsters
+
+官方页面：`https://quaternius.com/packs/ultimatemonsters.html`
+
+推荐级别：推荐。
+
+用途：
+
+- 先从大型轮廓清楚的怪物里选择一个精英和一个大型 Boss 样板。
+- 不直接作为正式章节 Boss 设定。
+- 必须检查攻击预警、受击、死亡动作是否完整。
+
+### 人物备选：KayKit Adventurers / Skeletons
+
+官方页面：
+
+- `https://kaylousberg.itch.io/kaykit-adventurers`
+- `https://kaylousberg.itch.io/kaykit-skeletons`
+
+许可：CC0，可商业使用，无需署名。
+
+结论：授权最简单，接入成本低，但整体偏卡通。适合原型和备用敌人，不作为当前正式人物首选。
+
+## 4. 动画资产
+
+### ANM-01～04：Quaternius Universal Animation Library 2
+
+官方页面：`https://quaternius.com/packs/universalanimationlibrary.html`
+
+推荐级别：强烈推荐。
+
+重点验证：
+
+- Idle / Walk / Run。
+- 普攻连段。
+- 重攻击。
+- 四方向闪避或可映射闪避动作。
+- Hit / Death。
+- 盾牌动作。
+- 施法动作。
+
+接入要求：
+
+- 统一 Humanoid 重定向。
+- 优先使用原地动画，避免 Root Motion 与当前 CharacterController 冲突。
+- 攻击判定继续由项目代码控制，根据动作有效帧调整命中时机。
+- 不因为动画包存在大量动作就全部加入 Animator。
+
+### 备选：Human Melee Animations FREE
+
+Unity Asset Store 搜索名：`Human Melee Animations FREE`。
+
+推荐级别：推荐用于对比。
+
+用途：
+
+- 与 UAL 的剑术动作对比手感。
+- 若重击、翻滚、持剑姿态明显更好，可只引入缺失动作。
+
+许可：Unity Asset Store EULA，不是 CC0。必须保留取得记录，不能把原始资产重新打包分发。
+
+### Mixamo
+
+官方页面：`https://www.mixamo.com/`
+
+结论：只作为补动作来源，不作为核心依赖。
+
+原因：
+
+- 需要 Adobe 账号。
+- 可用于商业游戏，但下载和账号可用性受地区与账号状态影响。
+- 若通用动画库已经覆盖需求，没有必要额外增加动画来源。
+
+## 5. 环境资产
+
+### ENV-01 洞穴：Kenney Modular Cave Kit
+
+官方页面：`https://kenney.nl/assets/modular-cave-kit`
+
+状态：已接入。
+
+结论：继续保留。序章重点应放在地图轮廓、光照、前景遮挡和场景组织，不需要为了换资产重做一次山洞。
+
+### ENV-02 自然环境：Kenney Nature Kit
+
+状态：已接入。
+
+适合：
+
+- 树木。
+- 岩石。
+- 草和植物。
+- 帐篷与部分营地道具。
+
+结论：第一章区域 A 可以继续使用。若后续正式画面过于低模，再逐步替换，不急于整套推翻。
+
+### ENV-03 地表材质：Poly Haven
+
+官方页面：`https://polyhaven.com/`
+
+许可：全部 CC0。
+
+推荐用途：
+
+- 岩石。
+- 旧石墙。
+- 泥土。
+- 山路。
+- 旧木材。
+
+接入原则：
+
+- 只选择 1K / 2K 材质。
+- 在 Built-in Standard Shader 下自己建立 Material。
+- 不直接追求照片级真实，需统一色相、饱和度和粗糙度，使其适配风格化模型。
+
+### ENV-03 材质备选：ambientCG
+
+官方页面：`https://ambientcg.com/`
+
+许可：CC0。
+
+用途与 Poly Haven 相同。优先作为补缺，而不是同时维护两套重复材质库。
+
+### ENV-05/06 遗迹与箱庭：KayKit Dungeon Pack
+
+官方页面：`https://kaylousberg.itch.io/kaykit-dungeon-pack`
+
+推荐级别：强烈推荐。
+
+许可：CC0，可商用，无需署名。
+
+主要价值：
+
+- 模块化墙体、地板和楼梯。
+- 门、宝箱、桶、家具。
+- 陷阱和室内探索道具。
+- 非常适合序章后半遗迹、第一章地下区域和解谜空间。
+
+先建立独立样板场景验证比例、碰撞、镜头遮挡，再决定是否进入正式地图。
+
+### ENV-06 据点建筑备选：KayKit Medieval Hexagon
+
+官方页面：`https://kaylousberg.itch.io/kaykit-medieval-hexagon`
+
+许可：CC0。
+
+结论：适合作为据点和建筑布局样板，但视觉偏低模，不直接锁定正式据点画风。
+
+## 6. 武器、营地和探索道具
+
+### WPN-01 / ENV-05：Quaternius Fantasy Props MegaKit
+
+官方页面：`https://quaternius.com/packs/fantasypropsmegakit.html`
+
+推荐级别：强烈推荐。
+
+主要用途：
+
+- 剑、盾、双手武器。
+- 箱子和容器。
+- 营地家具。
+- 市场与据点道具。
+- 药剂和探索物件。
+
+优势是风格统一，可以减少从多个小包拼凑导致的材质差异。
+
+接入时只挑第一章实际用到的资产，不整包进入 `Assets`。
+
+### WPN-02 法杖和法器
+
+优先先从 Fantasy Props MegaKit 内筛选。
+
+若缺少合适法杖，再单独搜索，不为了法器提前引入一套新的美术体系。
+
+## 7. VFX
+
+### VFX-01：Kenney Particle Pack
+
+官方页面：`https://kenney.nl/assets/particle-pack`
+
+许可：CC0。
+
+适合：
+
+- 命中火花。
+- 尘土。
+- 简单烟雾。
+- 基础元素效果纹理。
+
+结论：可作为底层素材，但最终剑迹、火焰和冰霜效果仍应由 Unity 粒子系统重新组合。
+
+### VFX-02：Asset Store 免费 Cartoon FX
+
+候选：
+
+- Cartoon FX Remaster Free。
+- Simple FX – Cartoon Particles。
+
+结论：作为效果质量参考和补缺使用。
+
+必须单独验证：
+
+- Unity 6。
+- Built-in Render Pipeline。
+- Shader 是否无需额外插件。
+- Asset Store EULA 的再分发限制。
+
+## 8. 音效与音乐
+
+### AUD-01：Sonniss GDC Game Audio Bundle
+
+官方页面：`https://gdc.sonniss.com/`
+
+推荐级别：强烈推荐。
+
+特点：高质量、大体量、可用于商业项目，适合从中挑选少量需要的音效。
+
+建议筛选：
+
+- 剑刃挥动。
+- 武器撞击。
+- 石块碰撞。
+- 脚步。
+- 怪物声音。
+- 洞穴、树林环境声。
+
+不要把整个大包导入 Unity。
+
+### AUD-01：Kenney Impact Sounds
+
+官方页面：`https://kenney.nl/assets/impact-sounds`
+
+许可：CC0。
+
+适合当前 Demo 先替换：命中、掉落、箱子、简单物品碰撞。
+
+### AUD-01：OpenGameArt CC0 剑术音效
+
+优先关键词：
+
+- Fantasy Weapons and Apparel SFX Library。
+- 20 Sword SFX。
+
+接入前逐个确认条目的许可确实为 CC0。
+
+### AUD-02 环境音
+
+优先从 Sonniss 和 OpenGameArt 筛选：
+
+- Cave ambience。
+- Forest ambience。
+- Campfire。
+- Wind。
+- Water。
+
+必须选择可循环或容易无缝剪辑的素材。
+
+### AUD-03 音乐
+
+当前只做原型音乐，不决定正式 OST。
+
+可从 OpenGameArt 的 CC0 Fantasy Music Collection 中筛选：
+
+- 菜单。
+- 探索。
+- 战斗。
+- Boss。
+
+正式剧情音乐以后再统一规划。
+
+## 9. UI 资产
+
+### UI-01：Kenney UI RPG Expansion
+
+官方页面：`https://kenney.nl/assets/ui-pack-rpg-expansion`
+
+许可：CC0。
+
+用途：装备、菜单和 RPG 风格基础 UI 元素。
+
+### UI-01：Kenney Game Icons
+
+用途：剑、盾、元素、宝箱、任务、设置等基础图标。
+
+结论：优先使用同一套 Kenney 图标，避免 UI 图标风格混杂。
+
+### UI-01：Kenney Input Prompts
+
+推荐级别：强烈推荐。
+
+用途：
+
+- 键盘鼠标提示。
+- Xbox / PlayStation / Steam Deck 等手柄提示。
+- 后续输入设备切换显示。
+
+即使当前只做 Windows 键鼠，也值得早期统一输入提示资源。
+
+### UI 备选：Game-icons.net
+
+官方页面：`https://game-icons.net/`
+
+许可：CC BY 3.0。
+
+优点：图标量大。
+
+限制：必须署名。只有 Kenney 找不到对应图标时再使用，并统一登记到 Credits。
+
+## 10. 暂不优先的资产
+
+### Quaternius Stylized Nature MegaKit
+
+质量比当前自然样板更完整，但 Unity Source 偏 URP，当前项目为 Built-in。
+
+暂不优先的原因：
+
+- 当前最大短板不是自然植被数量。
+- 免费版与完整 Source 版内容存在差别。
+- 为此切换渲染管线没有收益。
+
+如果以后整体美术升级，再重新评估。
+
+### 大型付费洞穴包
+
+现有 Kenney Cave 已经能支撑序章。免费资产与关卡布局没有充分发挥前，不购买大型洞穴包。
+
+## 11. 授权规则
+
+### Kenney
+
+优先级最高。官方资产通常明确为 CC0，可商用，无需署名。
+
+每次实际取得仍保留对应资产页和包内说明。
+
+### KayKit
+
+当前筛选的免费包页面明确标注 CC0，可商业使用，无需署名。
+
+接入时保留 itch.io 页面信息和包内许可。
+
+### Poly Haven / ambientCG
+
+均以 CC0 为主要许可策略，适合材质和环境补充。
+
+不因为 CC0 就直接整库下载，只取项目实际使用内容。
+
+### Quaternius
+
+需要特别处理。
+
+具体 Pack 页面仍可能标注 CC0，但 Quaternius 于 2026-08-28 发布统一 QAL v1.0。QAL 允许个人、教育和商业游戏使用，不要求署名，但限制将资产本身作为资产包重新分发。
+
+实际下载时必须同时保留：
+
+1. 下载日期。
+2. 对应 Pack 页面。
+3. 当时统一许可页。
+4. 压缩包中的 License / Readme。
+5. 原始压缩包 SHA256。
+
+若页面和包内许可冲突，暂停公开分发原始素材，先确认许可。
+
+### Unity Asset Store
+
+按 Asset Store EULA 使用。
+
+可以随游戏构建发布，但不能把原始资源单独作为资产包重新分发。不要把 Asset Store 资源错误记录为 CC0。
+
+### OpenGameArt / Game-icons.net
+
+每个条目单独确认许可。
+
+CC0 可直接使用；CC BY 必须登记作者和署名文本。禁止只凭网站名称推断全部内容许可相同。
+
+## 12. Built-in Render Pipeline 接入规则
+
+当前不因为第三方资产切换到 URP。
+
+处理原则：
+
+- 优先拿原始 FBX / GLTF / Texture。
+- 自己创建 Built-in Standard 或项目专用材质。
+- 不直接搬第三方 URP Unity 工程。
+- PBR 纹理按需要映射 Albedo、Normal、Metallic、Smoothness。
+- 统一整体颜色、明暗和饱和度，不允许照片级材质直接混入低多边形模型。
+
+若未来确实决定升级 URP，再单独出迁移方案。
+
+## 13. 接入顺序
+
+### P0 第一批
+
+1. Universal Base Characters。
+2. Modular Character Outfits – Fantasy。
+3. Universal Animation Library 2。
+4. Bestiary – Dungeon Monsters。
+5. Fantasy Props MegaKit。
+6. KayKit Dungeon Pack。
+7. Human Melee Animations FREE，用于动作对比。
+8. Sonniss / Kenney / OpenGameArt 战斗音效。
+9. Kenney UI RPG / Game Icons / Input Prompts。
+
+目标：先把“技术 Demo 感”最明显的玩家、动画、敌人、场景道具和 UI 提升起来。
+
+### P1 第二批
+
+- Ultimate Monsters 中挑精英和 Boss。
+- Poly Haven / ambientCG 地表材质。
+- 火焰、冰霜和精英 VFX。
+- 环境音。
+- 原型音乐。
+
+### P2 后续
+
+- 正式据点建筑。
+- 正式章节 Boss 专用模型。
+- 完整装备图标。
+- 正式 OST。
+- 章节宣传图、加载图和美术边饰。
+
+## 14. 实际下载与登记要求
+
+所有新资产统一走：
+
+```text
+.local/assets/incoming/<需求编号>/
+```
+
+确认许可和内容后再进入 Unity `Assets/ThirdParty/`。
+
+每个实际接入包至少记录：
+
+- 名称。
+- 作者。
+- 官方页面。
+- 下载日期。
+- 许可类型。
+- 是否需要署名。
+- 原始压缩包 SHA256。
+- 实际导入文件清单。
+- Unity 6 / Built-in 验证结果。
+- 已知问题。
+
+第三方资产仍按当前约定临时 Git 忽略。项目自己的 Material、Prefab、Animator Controller 和脚本不属于第三方原始资产，应正常提交。

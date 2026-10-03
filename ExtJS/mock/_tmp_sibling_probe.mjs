@@ -43,9 +43,9 @@ for (let i = 0; i < 60; i += 1) {
 const lists = [
     '/admin/school/org/schools', '/admin/school/org/campuses', '/admin/school/org/departments',
     '/admin/school/academic/terms', '/admin/school/academic/grades', '/admin/school/academic/majors',
-    '/admin/school/academic/classes', '/admin/school/academic/classrooms',
+    '/admin/school/academic/classes', '/admin/school/academic/classrooms', '/admin/school/academic/courses',
     '/admin/school/people/teachers', '/admin/school/people/students',
-    '/admin/school/people/account-bindings', '/admin/school/student/leaves'
+    '/admin/school/people/account-bindings', '/admin/school/teaching/offerings', '/admin/oa/leaves'
 ];
 for (const path of lists) {
     const r = await api('GET', path, { query: { pageSize: '500', pageIndex: '1' } });

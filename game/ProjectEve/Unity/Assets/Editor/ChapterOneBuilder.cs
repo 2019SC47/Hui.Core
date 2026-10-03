@@ -109,7 +109,9 @@ namespace ProjectEve.EditorTools
                     var source = materials[index];
                     var color = source != null && source.HasProperty("_Color") ? source.color : new Color(.4f, .5f, .3f);
                     var brightness = Mathf.Max(color.r, color.g, color.b);
-                    if (color.g > color.r * 1.2f && color.b > color.r * 1.15f)
+                    if (source != null && source.name.ToLowerInvariant().Contains("stone"))
+                        color = new Color(brightness * .55f, brightness * .57f, brightness * .53f);
+                    else if (color.g > color.r * 1.2f && color.b > color.r * 1.15f)
                         color = new Color(.13f + brightness * .16f, .22f + brightness * .3f, .11f + brightness * .15f);
                     else if (color.r > color.g * 1.15f)
                         color = new Color(brightness * .48f, brightness * .32f, brightness * .2f);

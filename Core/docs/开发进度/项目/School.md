@@ -106,3 +106,13 @@ School 是 PEMS 平台内验证**高内聚完全独立业务模型**的实验域
 - [x] 迁移为 `087_school_graduation.sql`；普通权限 `school.student.graduation`，发布 / 执行审查拆 `school.student.graduation.plan-publish / check` 高风险动作，种子为 `seed/049_school_graduation_permissions.sql`。
 - [x] 本批不自动把学生主档改为“已毕业”，资格审查是可解释事实，正式毕业确认以后续独立业务命令处理。
 - [x] 本轮未执行 Build / DbInit / seed。
+
+## 2026-10-03 教学运行读取接口与请假作废收口
+
+- [x] 管理端新增待审批请假作废：`POST /api/v1/admin/school/teaching-operation/leaves/{id}/cancel`，仅允许 `PENDING -> CANCELLED`，使用条件更新避免与审批并发互相覆盖。
+- [x] 恢复请假审批历史：`GET /leaves/{id}/approvals`。
+- [x] 恢复考试成绩读取：`GET /exams/{examId}/scores`，按教学班 ACTIVE 学生返回成绩矩阵所需数据。
+- [x] 恢复成绩构成读取：`GET /grades/scheme?teachingClassId=`；无自定义方案时返回当前计算实际使用的默认 `30/20/50`，并标记 `isDefault=true`。
+- [x] 恢复成绩更正历史：`GET /grades/{gradeId}/changes`，分页返回前后成绩、原因、操作教师与时间。
+- [ ] 定向 Build 仍被现有 `project.assets.json / NETSDK1060 path1` 环境问题阻塞，未进入 C# 编译阶段。
+

@@ -247,6 +247,30 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
                 AppliedAt = x.AppliedAt, ReviewedAt = x.ReviewedAt
             }), input);
 
+    public async Task<PageResult<SchoolLeaveApprovalDto>> GetLeaveApprovalsAsync(Guid leaveId, PageRequest input)
+    {
+        if (!await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.Id == leaveId))
+            throw new UserFriendlyException("请假申请不存在。");
+
+        return await PageAsync(
+            db.Queryable<SchoolLeaveApproval, SchoolTeacher>((approval, teacher) =>
+                    new object[] { JoinType.Inner, approval.ReviewerTeacherId == teacher.Id })
+                .Where((approval, teacher) => approval.LeaveRequestId == leaveId)
+                .OrderBy((approval, teacher) => approval.ActedAt, OrderByType.Desc)
+                .Select((approval, teacher) => new SchoolLeaveApprovalDto
+                {
+                    Id = approval.Id,
+                    LeaveRequestId = approval.LeaveRequestId,
+                    StepNo = approval.StepNo,
+                    ReviewerTeacherId = approval.ReviewerTeacherId,
+                    ReviewerTeacherName = teacher.Name,
+                    Decision = approval.Decision,
+                    Comment = approval.Comment,
+                    ActedAt = approval.ActedAt
+                }), input);
+    }
+
+
     public async Task<Guid> CreateLeaveAsync(SaveSchoolLeaveInput input)
     {
         if (input.EndDate < input.StartDate) throw new UserFriendlyException("请假结束日期不能早于开始日期。");
@@ -363,6 +387,38 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
                 ClassroomId = x.ClassroomId, InvigilatorTeacherId = x.InvigilatorTeacherId, MaxScore = x.MaxScore, Status = x.Status
             }), input);
 
+    public async Task<List<SchoolExamScoreDto>> GetExamScoresAsync(Guid examId)
+    {
+        var exam = await db.Queryable<SchoolExam>().Where(x => x.Id == examId).FirstAsync();
+        if (exam == null) throw new UserFriendlyException("考试不存在。");
+
+        var students = await db.Queryable<SchoolTeachingClassStudent, SchoolStudent>((classStudent, student) =>
+                new object[] { JoinType.Inner, classStudent.StudentId == student.Id })
+            .Where((classStudent, student) => classStudent.TeachingClassId == exam.TeachingClassId && classStudent.Status == "ACTIVE")
+            .OrderBy((classStudent, student) => student.StudentNo)
+            .Select((classStudent, student) => new SchoolExamScoreDto
+            {
+                StudentId = student.Id,
+                StudentNo = student.StudentNo,
+                StudentName = student.Name
+            }).ToListAsync();
+        if (students.Count == 0) return students;
+
+        var studentIds = students.Select(x => x.StudentId).ToList();
+        var scores = await db.Queryable<SchoolExamScore>()
+            .Where(x => x.ExamId == examId && studentIds.Contains(x.StudentId))
+            .ToListAsync();
+        var scoreMap = scores.ToDictionary(x => x.StudentId);
+        foreach (var student in students)
+        {
+            if (!scoreMap.TryGetValue(student.StudentId, out var score)) continue;
+            student.Score = score.Score;
+            student.Remark = score.Remark;
+        }
+        return students;
+    }
+
+
     public async Task<Guid> SaveExamAsync(SaveSchoolExamInput input)
     {
         if (input.EndTime <= input.StartTime) throw new UserFriendlyException("考试结束时间必须晚于开始时间。");
@@ -411,6 +467,66 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         else
             await db.Updateable<SchoolExamScore>().SetColumns(x => new SchoolExamScore { Score = input.Score, Remark = Optional(input.Remark), UpdatedAt = now }).Where(x => x.Id == existing.Id).ExecuteCommandAsync();
     }
+
+    public async Task<SchoolGradeSchemeDto> GetGradeSchemeAsync(Guid teachingClassId)
+    {
+        var teachingClass = await db.Queryable<SchoolTeachingClass>().Where(x => x.Id == teachingClassId).FirstAsync();
+        if (teachingClass == null) throw new UserFriendlyException("教学班不存在。");
+
+        var scheme = await db.Queryable<SchoolGradeScheme>()
+            .Where(x => x.TeachingClassId == teachingClassId)
+            .FirstAsync();
+        if (scheme == null)
+            return new SchoolGradeSchemeDto
+            {
+                SchoolId = teachingClass.SchoolId,
+                TeachingClassId = teachingClassId,
+                UsualWeight = 30,
+                MidtermWeight = 20,
+                FinalWeight = 50,
+                IsDefault = true
+            };
+
+        return new SchoolGradeSchemeDto
+        {
+            SchoolId = scheme.SchoolId,
+            TeachingClassId = scheme.TeachingClassId,
+            UsualWeight = scheme.UsualWeight,
+            MidtermWeight = scheme.MidtermWeight,
+            FinalWeight = scheme.FinalWeight,
+            UpdatedAt = scheme.UpdatedAt
+        };
+    }
+
+    public async Task<PageResult<SchoolGradeChangeLogDto>> GetGradeChangesAsync(Guid gradeId, PageRequest input)
+    {
+        if (!await db.Queryable<SchoolCourseGrade>().AnyAsync(x => x.Id == gradeId))
+            throw new UserFriendlyException("成绩不存在。");
+
+        return await PageAsync(
+            db.Queryable<SchoolGradeChangeLog, SchoolTeacher>((change, teacher) =>
+                    new object[] { JoinType.Inner, change.ChangedByTeacherId == teacher.Id })
+                .Where((change, teacher) => change.GradeId == gradeId)
+                .OrderBy((change, teacher) => change.ChangedAt, OrderByType.Desc)
+                .Select((change, teacher) => new SchoolGradeChangeLogDto
+                {
+                    Id = change.Id,
+                    GradeId = change.GradeId,
+                    OldUsualScore = change.OldUsualScore,
+                    OldMidtermScore = change.OldMidtermScore,
+                    OldFinalScore = change.OldFinalScore,
+                    OldTotalScore = change.OldTotalScore,
+                    NewUsualScore = change.NewUsualScore,
+                    NewMidtermScore = change.NewMidtermScore,
+                    NewFinalScore = change.NewFinalScore,
+                    NewTotalScore = change.NewTotalScore,
+                    Reason = change.Reason,
+                    ChangedByTeacherId = change.ChangedByTeacherId,
+                    ChangedByTeacherName = teacher.Name,
+                    ChangedAt = change.ChangedAt
+                }), input);
+    }
+
 
     public async Task SaveGradeSchemeAsync(SaveSchoolGradeSchemeInput input)
     {

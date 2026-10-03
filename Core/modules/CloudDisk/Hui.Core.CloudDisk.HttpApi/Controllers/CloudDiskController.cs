@@ -60,6 +60,10 @@ public class CloudDiskController(CloudDiskService service) : BaseApiController
     [HttpGet("recycle-bin")]
     public Task<ApiResponse<List<DiskEntryDto>>> GetRecycleBinAsync() => SuccessAsync(service.GetRecycleBinAsync(GetUserId()));
 
+    [HttpGet("recycle-bin/page")]
+    public Task<ApiResponse<PageResult<DiskEntryDto>>> GetRecycleBinPageAsync([FromQuery] DiskRecycleQuery input) =>
+        SuccessAsync(service.GetRecycleBinPageAsync(GetUserId(), input));
+
     [HttpPost("recycle-bin/{id:guid}/restore")]
     public Task<ApiResponse<object?>> RestoreAsync(Guid id) => SuccessAsync(service.RestoreAsync(id, GetUserId()));
 
@@ -74,6 +78,10 @@ public class CloudDiskController(CloudDiskService service) : BaseApiController
 
     [HttpGet("shares")]
     public Task<ApiResponse<List<DiskShareDto>>> GetSharesAsync() => SuccessAsync(service.GetSharesAsync(GetUserId()));
+
+    [HttpGet("shares/page")]
+    public Task<ApiResponse<PageResult<DiskShareDto>>> GetSharesPageAsync([FromQuery] DiskShareQuery input) =>
+        SuccessAsync(service.GetSharesPageAsync(GetUserId(), input));
 
     [HttpDelete("shares/{id:guid}")]
     public Task<ApiResponse<object?>> RevokeShareAsync(Guid id) => SuccessAsync(service.RevokeShareAsync(id, GetUserId()));

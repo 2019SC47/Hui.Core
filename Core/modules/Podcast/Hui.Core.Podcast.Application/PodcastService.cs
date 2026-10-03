@@ -1,5 +1,6 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Search;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -14,7 +15,8 @@ namespace Hui.Core.Podcast;
 public sealed class PodcastService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    StorageService storageService) : ITransientDependency
+    StorageService storageService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public Task<List<PodcastCategoryDto>> GetCategoriesAsync() => db.Queryable<PodcastCategory>()
         .Where(x => x.Enabled)
@@ -251,6 +253,23 @@ public sealed class PodcastService(
                     }).Where(x => x.Id == id).ExecuteCommandAsync();
             }
             await storageService.SyncRelationsAsync("podcast", id, fileIds, userId);
+            if (input.Status == PodcastStatuses.Published)
+            {
+                await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.Podcast,
+                    ContentId = id,
+                    Title = title,
+                    Summary = NormalizeOptional(input.Description),
+                    Cover = NormalizeOptional(input.Cover),
+                    AuthorId = userId,
+                    PublishedAt = now
+                });
+            }
+            else
+            {
+                await searchIndexWriter.RemoveAsync(SearchContentTypes.Podcast, id);
+            }
             await unitOfWork.CommitAsync();
             return id;
         }

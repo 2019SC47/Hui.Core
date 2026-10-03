@@ -5,7 +5,7 @@ using Hui.Core.System;
 
 namespace Hui.Core.Space;
 
-[DependsOn(typeof(SpaceDomainModule), typeof(SpaceApplicationContractsModule), typeof(SocialDomainModule), typeof(StorageApplicationModule), typeof(HuiCoreSystemApplicationModule))]
+[DependsOn(typeof(SpaceDomainModule), typeof(SpaceApplicationContractsModule), typeof(SocialDomainModule), typeof(StorageApplicationModule), typeof(HuiCoreSystemApplicationModule), typeof(Hui.Core.Poll.PollApplicationContractsModule))]
 public class SpaceApplicationModule : AbpModule
 {
 }

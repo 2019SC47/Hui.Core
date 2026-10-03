@@ -43,6 +43,10 @@ public class WorkflowInstanceMonitorController(IWorkflowRuntime runtime) : BaseA
     public Task<ApiResponse<PageResult<WorkflowInstanceMonitorView>>> GetListAsync([FromQuery] WorkflowInstanceMonitorQuery input) =>
         SuccessAsync(runtime.GetMonitorListAsync(input));
 
+    [HttpPost("{id:guid}/terminate")]
+    public Task<ApiResponse<object?>> TerminateAsync(Guid id, TerminateWorkflowInstanceInput input) =>
+        SuccessAsync(runtime.TerminateInstanceAsync(id, GetUserId(), input.Comment));
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<WorkflowInstanceView>>> GetDetailAsync(Guid id)
     {

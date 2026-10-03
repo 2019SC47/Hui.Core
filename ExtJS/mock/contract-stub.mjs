@@ -125,6 +125,8 @@ const functionActions = [
     { code: 'erp.stock.goods-receipt.confirm', name: '收货确认', menuCode: 'erp.stock.goods-receipt', enabled: true },
     { code: 'erp.stock.receipt.post', name: '入库过账', menuCode: 'erp.stock.receipt', enabled: true },
     { code: 'oa.meeting.cancel', name: '取消会议', menuCode: 'oa.meeting', enabled: true },
+    // Core 067 只登记动作、没有写 menu_id（绑菜单是 031 的活），桩按页面叶 school.academic.term 挂。
+    { code: 'school.academic.term.set-current', name: '设为当前学期', menuCode: 'school.academic.term', enabled: true },
     { code: 'school.student.academic-change.review', name: '审核学籍异动', menuCode: 'school.student.academic-change', enabled: true }
 ];
 
@@ -586,9 +588,10 @@ const members = users.map((user, i) => ({
     points: (i * 91) % 5000
 }));
 
-// ===== 系统通知（只放 Type=System 的接收记录，管理端按接收记录展示）=====
+// ===== 系统通知：点对点记录 + 不按用户展开的广播主体 =====
 const notificationTitles = ['平台维护通知', '内容规范调整', '积分规则变更', '版本更新说明', '账号安全提醒'];
 const notifications = [];
+const notificationBroadcasts = [];
 for (let i = 0; i < 40; i++) {
     const to = users[(i * 4) % users.length];
     const createdAt = new Date(Date.now() - i * 5 * 3600000);
@@ -598,11 +601,25 @@ for (let i = 0; i < 40; i++) {
         id: `nt-${String(i + 1).padStart(3, '0')}`,
         userId: to.id,
         userName: userNameOf(to.id),
+        isBroadcast: false,
         title: `${notificationTitles[i % notificationTitles.length]} · ${i + 1}`,
         content: i % 7 === 0 ? null : `第 ${i + 1} 条系统通知正文，用于验证列表列宽与换行表现。`,
         isRead,
         readAt: isRead ? new Date(createdAt.getTime() + 36e5).toISOString() : null,
         createdAt: createdAt.toISOString()
+    });
+}
+for (let i = 0; i < 3; i++) {
+    notificationBroadcasts.push({
+        id: `nt-broadcast-${i + 1}`,
+        userId: null,
+        userName: '全体广播',
+        isBroadcast: true,
+        title: `全体广播 · ${i + 1}`,
+        content: `第 ${i + 1} 条广播正文只保存一份，不按用户复制。`,
+        isRead: false,
+        readAt: null,
+        createdAt: new Date(Date.now() - (i * 12 + 1) * 3600000).toISOString()
     });
 }
 
@@ -965,19 +982,19 @@ const erpReferencedProjectIds = new Set();
 const erpReferencedSupplierIds = new Set();
 const erpReferencedMaterialIds = new Set();
 
-// ===== ERP 采购四单种子：源码 ErpPurchaseRequest/Item、ErpInquiry/Item、ErpSupplierQuotation/Item、
-//       ErpPurchaseOrder/Item 与 ErpDocumentRelation（068_erp_purchase_draft.sql）=====
+// ===== ERP 采购四单种子：直接来源字段 + 目标业务专属 Link。=====
 // Core 的链路是"请购(APPROVED) → 询价(PUBLISHED) → 报价(SUBMITTED) → 订单(DRAFT)"，
-// 来源分配与可用量扣减都落在 ErpDocumentRelation 上，桩照同一形状建内存表。
+// 普通单来源直接写目标行；多来源才写 Link；请购/报价累计下单量写 orderedQty。
 const erpPurchaseRequests = [];
 const erpPurchaseRequestItems = [];
 const erpInquiries = [];
 const erpInquiryItems = [];
+const erpInquiryItemLinks = [];
 const erpQuotations = [];
 const erpQuotationItems = [];
 const erpOrders = [];
 const erpOrderItems = [];
-const erpRelations = [];
+const erpOrderItemLinks = [];
 
 const erpDayMs = 864e5;
 const erpIsoDate = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -988,19 +1005,6 @@ let erpDocSeq = 0;
 function erpDocNo(prefix) {
     erpDocSeq += 1;
     return `${prefix}${erpIsoDate(Date.now()).replace(/-/g, '')}${String(100000 + erpDocSeq)}`;
-}
-
-// 等于 Core `ErpDocumentRelation`：来源与目标各是 (文档类型, 文档号, 节点类型, 节点 id, 行号) 五元组
-function erpLink(orgId, source, sourceNodeType, sourceNode, target, targetNodeType, targetNode, relatedQty, effectiveAt) {
-    erpRelations.push({
-        id: guid(), orgId,
-        sourceDocumentType: source.type, sourceDocumentId: source.id, sourceDocumentNo: source.no,
-        sourceNodeType, sourceNodeId: sourceNode.id, sourceLineNo: sourceNode.lineNo,
-        targetDocumentType: target.type, targetDocumentId: target.id, targetDocumentNo: target.no,
-        targetNodeType, targetNodeId: targetNode.id, targetLineNo: targetNode.lineNo,
-        linkType: 'DERIVED_FROM', relatedQty,
-        effectiveAt: effectiveAt || null, voidedAt: null
-    });
 }
 
 // 一条全链路种子：请购(APPROVED) → 询价(PUBLISHED) → 报价(SUBMITTED) → 订单(DRAFT)，
@@ -1033,7 +1037,7 @@ function erpSeedChain(orgId, offset, lineCount) {
             id: guid(), requestId, lineNo: i + 1, materialId: material.id,
             materialName: material.name, specification: material.specification, uomId: material.baseUomId,
             quantity: 20 * (i + 1), requiredDate: erpIsoDate(now + (i + 3) * erpDayMs),
-            remark: i === 0 ? '首批先到' : null
+            orderedQty: 0, remark: i === 0 ? '首批先到' : null
         });
     }
     erpPurchaseRequestItems.push(...requestItems);
@@ -1050,14 +1054,11 @@ function erpSeedChain(orgId, offset, lineCount) {
     requestItems.forEach((source, i) => {
         const item = {
             id: guid(), inquiryId, lineNo: i + 1, materialId: source.materialId, uomId: source.uomId,
-            quantity: source.quantity, requiredDate: source.requiredDate, remark: null
+            quantity: source.quantity, sourceRequestItemId: source.id,
+            requiredDate: source.requiredDate, remark: null
         };
 
         inquiryItems.push(item);
-        // 全额分配到对应请购行；询价已发布，来源边记为生效
-        erpLink(orgId, { id: requestId, no: requestNo, type: 'PURCHASE_REQUEST' },
-            'PURCHASE_REQUEST_ITEM', source, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' },
-            'INQUIRY_ITEM', item, source.quantity, erpIsoTime(now - erpDayMs));
     });
     erpInquiryItems.push(...inquiryItems);
 
@@ -1074,13 +1075,10 @@ function erpSeedChain(orgId, offset, lineCount) {
         const item = {
             id: guid(), quotationId, inquiryItemId: inquiryItem.id, quantity: inquiryItem.quantity,
             unitPrice: Number((118.5 + i * 12).toFixed(4)), taxRate: 0.13,
-            deliveryDate: erpIsoDate(now + (i + 10) * erpDayMs), remark: null
+            orderedQty: 0, deliveryDate: erpIsoDate(now + (i + 10) * erpDayMs), remark: null
         };
 
         quotationItems.push(item);
-        erpLink(orgId, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM', inquiryItem,
-            { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' }, 'SUPPLIER_QUOTATION_ITEM',
-            item, item.quantity, erpIsoTime(now - erpDayMs));
     });
     erpQuotationItems.push(...quotationItems);
 
@@ -1099,17 +1097,11 @@ function erpSeedChain(orgId, offset, lineCount) {
             id: guid(), orderId, lineNo: i + 1, materialId: inquiryItem.materialId,
             materialName: requestItems[i].materialName, specification: requestItems[i].specification,
             uomId: inquiryItem.uomId, orderedQty: quotationItem.quantity, unitPrice: quotationItem.unitPrice,
-            taxRate: quotationItem.taxRate, expectedDate: quotationItem.deliveryDate, remark: null
+            taxRate: quotationItem.taxRate, expectedDate: quotationItem.deliveryDate, remark: null,
+            quotationItemId: quotationItem.id, sourceRequestItemId: requestItems[i].id
         };
 
         erpOrderItems.push(orderItem);
-        // Core 的订单保存不置 EffectiveAt（订单没有提交端点，边一直是计划态），照抄
-        erpLink(orgId, { id: requestId, no: requestNo, type: 'PURCHASE_REQUEST' },
-            'PURCHASE_REQUEST_ITEM', requestItems[i], { id: orderId, no: orderNo, type: 'PURCHASE_ORDER' },
-            'PURCHASE_ORDER_ITEM', orderItem, orderItem.orderedQty, null);
-        erpLink(orgId, { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' },
-            'SUPPLIER_QUOTATION_ITEM', quotationItem, { id: orderId, no: orderNo, type: 'PURCHASE_ORDER' },
-            'PURCHASE_ORDER_ITEM', orderItem, orderItem.orderedQty, null);
     });
 }
 
@@ -1136,12 +1128,12 @@ function erpSeedDraftRequest(orgId, offset) {
         erpPurchaseRequestItems.push({
             id: guid(), requestId, lineNo: i + 1, materialId: material.id, materialName: material.name,
             specification: material.specification, uomId: material.baseUomId, quantity: 5 * (i + 1),
-            requiredDate: erpIsoDate(now + (i + 5) * erpDayMs), remark: null
+            orderedQty: 0, requiredDate: erpIsoDate(now + (i + 5) * erpDayMs), remark: null
         });
     }
 }
 
-// 草稿询价：来源边停在计划态（未发布），跑到询价单编辑与发布两条分支
+// 草稿询价：直接保存单一请购来源，跑到询价单编辑与发布两条分支
 function erpSeedDraftInquiry(orgId) {
     const request = erpPurchaseRequests.find((x) => x.orgId === orgId && x.status === 'APPROVED');
     const projects = erpProjects.filter((x) => x.orgId === orgId && x.enabled);
@@ -1162,13 +1154,11 @@ function erpSeedDraftInquiry(orgId) {
     items.forEach((source, i) => {
         const item = {
             id: guid(), inquiryId, lineNo: i + 1, materialId: source.materialId, uomId: source.uomId,
-            quantity: source.quantity, requiredDate: source.requiredDate, remark: null
+            quantity: source.quantity, sourceRequestItemId: source.id,
+            requiredDate: source.requiredDate, remark: null
         };
 
         erpInquiryItems.push(item);
-        erpLink(orgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
-            'PURCHASE_REQUEST_ITEM', source, { id: inquiryId, no: inquiryNo, type: 'INQUIRY' },
-            'INQUIRY_ITEM', item, source.quantity, null);
     });
 }
 
@@ -1197,13 +1187,10 @@ function erpSeedDraftQuotation(orgId) {
         const item = {
             id: guid(), quotationId, inquiryItemId: inquiryItem.id, quantity: inquiryItem.quantity,
             unitPrice: Number((131.2 + i * 9).toFixed(4)), taxRate: 0.09,
-            deliveryDate: erpIsoDate(now + (i + 12) * erpDayMs), remark: null
+            orderedQty: 0, deliveryDate: erpIsoDate(now + (i + 12) * erpDayMs), remark: null
         };
 
         erpQuotationItems.push(item);
-        erpLink(orgId, { id: inquiry.id, no: inquiry.inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM', inquiryItem,
-            { id: quotationId, no: quotationNo, type: 'SUPPLIER_QUOTATION' }, 'SUPPLIER_QUOTATION_ITEM',
-            item, item.quantity, null);
     });
 }
 
@@ -1968,7 +1955,11 @@ const schoolTerms = [
         createdAt: new Date(schoolNow - 400 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 200 * 864e5).toISOString(), hasAidProgram: true },
     { id: 'sch-trm-4', schoolId: 'sch-2', academicYear: '2025-2026', semester: 1, name: '2025 秋季学期',
         startDate: '2025-09-08', endDate: '2026-01-25', isCurrent: true, enabled: true,
-        createdAt: new Date(schoolNow - 55 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false }
+        createdAt: new Date(schoolNow - 55 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false },
+    // 停用的历史学期：只为跑通 SetCurrentTermAsync 的「停用学期不能设为当前学期。」
+    { id: 'sch-trm-5', schoolId: 'sch-1', academicYear: '2023-2024', semester: 1, name: '2023-2024 学年第一学期',
+        startDate: '2023-09-01', endDate: '2024-01-19', isCurrent: false, enabled: false,
+        createdAt: new Date(schoolNow - 700 * 864e5).toISOString(), updatedAt: null, hasAidProgram: false }
 ];
 const termDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, academicYear: x.academicYear, semester: x.semester,
     name: x.name, startDate: x.startDate, endDate: x.endDate, isCurrent: x.isCurrent,
@@ -2203,6 +2194,73 @@ function academicTargetClass(schoolId, classId) {
     return majorOk && gradeOk && deptOk ? { target } : { error: '目标行政班的院系、专业或年级已失效。' };
 }
 
+// 开课计划（SchoolTeachingAdminController.offerings 段 + SchoolTeachingAdminService）。
+// SchoolCourseOfferingAdminQuery：schoolId? + termId? + departmentId? + courseId? + status? + keyword（编码/名称），list 排序 CreatedAt desc。
+// save 顺序：结束周早于开始周 → 学校 → 学期（须本校）→ 院系（须本校）→ 课程（须本校；三条外键校验都不看 Enabled，
+// 与"教师须启用"那类校验不同）→ NormalizeCode(编码) → 编辑 not-found → 同学期编码 dup → Require(名称)。
+// Status 也走 NormalizeCode：纯空白能漏过 [Required]，落到服务里回的是「编码不能为空。」（方法名带的固定文案）。
+// Core 对 Status 没有取值常量，只有 DDL 默认 DRAFT，所以桩里出现 DRAFT / PUBLISHED / CLOSED 都只是示例数据。
+// delete 只拦教学班引用（「开课计划已有教学班，不能删除。」），无 not-found，未命中照样 200。
+const schoolOfferings = [
+    { id: 'sch-off-1', schoolId: 'sch-1', termId: 'sch-trm-1', departmentId: 'sch-dept-1', courseId: 'sch-crs-1',
+        code: 'T20251-MATH', name: '高等数学（计算机学院）', capacity: 120, startWeek: 1, endWeek: 18,
+        enrollmentEnabled: true, status: 'PUBLISHED', hasTeachingClass: true,
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-off-2', schoolId: 'sch-1', termId: 'sch-trm-1', departmentId: 'sch-dept-2', courseId: 'sch-crs-2',
+        code: 'T20251-DATA', name: '数据结构（软件工程）', capacity: 80, startWeek: 1, endWeek: 16,
+        enrollmentEnabled: true, status: 'PUBLISHED', hasTeachingClass: false,
+        createdAt: new Date(schoolNow - 3 * 864e5).toISOString(), updatedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-off-3', schoolId: 'sch-1', termId: 'sch-trm-2', departmentId: 'sch-dept-1', courseId: 'sch-crs-1',
+        code: 'T20262-MATH-R', name: '高等数学（重修班）', capacity: 40, startWeek: 2, endWeek: 20,
+        enrollmentEnabled: false, status: 'DRAFT', hasTeachingClass: false,
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString(), updatedAt: null },
+    // 课程的开课院系与开课计划的归属院系是两回事，Core 不做一致性校验：这里故意让系里没院系的通识课挂在已停用的电气学院
+    { id: 'sch-off-4', schoolId: 'sch-1', termId: 'sch-trm-1', departmentId: 'sch-dept-3', courseId: 'sch-crs-3',
+        code: 'T20251-INC', name: '创新创业概论（通识）', capacity: 200, startWeek: 1, endWeek: 12,
+        enrollmentEnabled: true, status: 'CLOSED', hasTeachingClass: false,
+        createdAt: new Date(schoolNow - 10 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-off-5', schoolId: 'sch-2', termId: 'sch-trm-4', departmentId: 'sch-dept-4', courseId: 'sch-crs-5',
+        code: 'T20251-LOG', name: '仓储与配送', capacity: 60, startWeek: 1, endWeek: 18,
+        enrollmentEnabled: false, status: 'DRAFT', hasTeachingClass: false,
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(), updatedAt: null }
+];
+const offeringDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, departmentId: x.departmentId,
+    courseId: x.courseId, code: x.code, name: x.name, capacity: x.capacity, startWeek: x.startWeek,
+    endWeek: x.endWeek, enrollmentEnabled: x.enrollmentEnabled, status: x.status,
+    createdAt: x.createdAt, updatedAt: x.updatedAt });
+
+// 教学班（SchoolTeachingAdminService.classes 段）。SchoolTeachingClassAdminQuery：schoolId? + termId? + offeringId? +
+// teacherId? + status? + keyword（编码/名称），实体没有 Enabled 列；list 排序 CreatedAt desc。
+// save 顺序：开课计划（须同校且同学期）→ 任课教师（须同校且启用）→ 容量不得大于开课计划容量 → NormalizeCode(code) →
+// not-found → 同学期 dup → Require name。hasSchedule / hasEnrollment 模拟 DeleteClassAsync 的两项引用检查。
+// sch-tc-3 容量与开课计划容量相等（边界合法）、sch-tc-5 挂停用教师（历史记录回显，重新选择时会被服务端拦住）。
+const schoolTeachingClasses = [
+    { id: 'sch-tc-1', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-1', teacherId: 'sch-tch-1',
+        code: 'TC-20251-01', name: '高等数学1班', capacity: 60, status: 'ACTIVE',
+        hasSchedule: false, hasEnrollment: true,
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tc-2', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-1', teacherId: 'sch-tch-2',
+        code: 'TC-20251-02', name: '高等数学2班', capacity: 55, status: 'ACTIVE',
+        hasSchedule: true, hasEnrollment: false,
+        createdAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tc-3', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-2', teacherId: 'sch-tch-1',
+        code: 'TC-20251-03', name: '数据结构1班', capacity: 80, status: 'ACTIVE',
+        hasSchedule: false, hasEnrollment: false,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-tc-4', schoolId: 'sch-1', termId: 'sch-trm-2', offeringId: 'sch-off-3', teacherId: 'sch-tch-3',
+        code: 'TC-20262-01', name: '高等数学重修班', capacity: 30, status: 'CLOSED',
+        hasSchedule: false, hasEnrollment: false,
+        createdAt: new Date(schoolNow - 8 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tc-5', schoolId: 'sch-2', termId: 'sch-trm-4', offeringId: 'sch-off-5', teacherId: 'sch-tch-4',
+        code: 'TC-20251-LOG', name: '仓储与配送班', capacity: 0, status: 'ACTIVE',
+        hasSchedule: false, hasEnrollment: false,
+        createdAt: new Date(schoolNow - 15 * 864e5).toISOString(), updatedAt: null }
+];
+const teachingClassDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, offeringId: x.offeringId,
+    teacherId: x.teacherId, code: x.code, name: x.name, capacity: x.capacity, status: x.status,
+    createdAt: x.createdAt, updatedAt: x.updatedAt });
+
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
 function erpInRange(value, min, max) {
     const n = Number(value);
@@ -2247,16 +2305,6 @@ function erpDocListRows(source, orgId, query, noField, extraKeywordFields, suppl
         });
 }
 
-// 来源候选的可用量扣减：Core 只把"已生效(EffectiveAt≠null)且未作废"的订单占用扣掉
-function erpApplyUsedQty(rows, key, sourceNodeType) {
-    rows.forEach((row) => {
-        row.availableQuantity -= erpRelations
-            .filter((x) => x.sourceNodeType === sourceNodeType && x.targetNodeType === 'PURCHASE_ORDER_ITEM' &&
-                x.effectiveAt && !x.voidedAt && x.sourceNodeId === row[key])
-            .reduce((sum, x) => sum + Number(x.relatedQty || 0), 0);
-    });
-}
-
 function erpRequestSourceCandidates(orgId, materialId) {
     const rows = erpPurchaseRequestItems
         .filter((item) => {
@@ -2271,12 +2319,12 @@ function erpRequestSourceCandidates(orgId, materialId) {
             return {
                 requestId: request.id, requestNo: request.requestNo, requestItemId: item.id,
                 lineNo: item.lineNo, materialId: item.materialId, materialName: item.materialName,
-                uomId: item.uomId, quantity: item.quantity, availableQuantity: item.quantity
+                uomId: item.uomId, quantity: item.quantity,
+                availableQuantity: Number(item.quantity) - Number(item.orderedQty || 0)
             };
         })
         .sort((a, b) => String(b.requestNo).localeCompare(String(a.requestNo)));
 
-    erpApplyUsedQty(rows, 'requestItemId', 'PURCHASE_REQUEST_ITEM');
     return rows;
 }
 
@@ -2299,11 +2347,11 @@ function erpQuotationSourceCandidates(orgId, materialId, supplierId) {
             quotationId: quotation.id, quotationNo: quotation.quotationNo, quotationItemId: item.id,
             supplierId: quotation.supplierId, currencyId: quotation.currencyId,
             materialId: inquiryItem.materialId, uomId: inquiryItem.uomId, quantity: item.quantity,
-            availableQuantity: item.quantity, unitPrice: item.unitPrice, taxRate: item.taxRate
+            availableQuantity: Number(item.quantity) - Number(item.orderedQty || 0),
+            unitPrice: item.unitPrice, taxRate: item.taxRate
         });
     });
     rows.sort((a, b) => String(b.quotationNo).localeCompare(String(a.quotationNo)));
-    erpApplyUsedQty(rows, 'quotationItemId', 'SUPPLIER_QUOTATION_ITEM');
     return rows;
 }
 
@@ -2470,6 +2518,18 @@ menus.push(
     menu('m-school-people', null, 'school.people', '师生档案', 'school/people', null, 'iconfont icon-yonghurenwu', 40, 'school'),
     menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school'),
     menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school')
+);
+
+// 教学运行（Core 060_school_business_menu.sql 的 extjs 行：school.teaching 目录 sort 50 + 四叶）。
+// 本批落 offering（开课计划）+ class（教学班）；schedule / enrollment 两叶等对应页落地再镜像。
+// 注意 026 把 extjs 的 school 域整体 visible=false/enabled=false，036 只放开了 school.student 目录与学籍异动叶，
+// 所以真库里这一支仍不出菜单，需要 Core 补一次定向放开。
+menus.push(
+    menu('m-school-teaching', null, 'school.teaching', '教学运行', 'school/teaching', null, 'iconfont icon-renwu', 50, 'school'),
+    menu('m-school-teaching-offering', 'm-school-teaching', 'school.teaching.offering', '开课计划',
+        'school/teaching/offering', 'school/teaching/Offering', 'iconfont icon-neirongxiezuo', 10, 'school'),
+    menu('m-school-teaching-class', 'm-school-teaching', 'school.teaching.class', '教学班',
+        'school/teaching/class', 'school/teaching/TeachingClass', 'iconfont icon-zu', 20, 'school')
 );
 
 // 学生事务（063 种 extjs school.student 目录；026 曾整域停用 School，036 只把 school.student 目录重新放开）。
@@ -3885,8 +3945,8 @@ const server = http.createServer(async (req, res) => {
         // ===== 系统通知：管理端只有分页查询与群发，标记已读/删除只在用户端 =====
         if (path === '/admin/system/notifications' && req.method === 'GET') {
             const keyword = (query.keyword || '').trim();
-            const list = notifications
-                .filter((x) => (!query.userId || x.userId === query.userId) &&
+            const list = notifications.concat(notificationBroadcasts)
+                .filter((x) => (!query.userId || x.userId === query.userId || x.isBroadcast) &&
                     (!query.from || x.createdAt >= new Date(query.from).toISOString()) &&
                     (!query.to || x.createdAt <= new Date(query.to).toISOString()) &&
                     (!keyword || x.title.includes(keyword) || (x.content || '').includes(keyword) ||
@@ -3903,15 +3963,22 @@ const server = http.createServer(async (req, res) => {
             if (title.length > 200) return fail(res, 400, 'The field Title must be a string with a maximum length of 200.');
             if (content && content.length > 500) return fail(res, 400, 'The field Content must be a string with a maximum length of 500.');
 
-            // Core 口径：指定收件人时只发那一个（且要求启用），不指定就发全部启用用户；无人可发返回 0 而不是报错
+            // 指定用户仍是一人一行；全员发送只新增一个广播主体，返回值仍是当前启用用户数。
             const targets = body.userId
                 ? users.filter((u) => u.id === body.userId && u.state === 1)
                 : users.filter((u) => u.state === 1);
             const now = new Date().toISOString();
-            targets.forEach((u) => notifications.unshift({
-                id: guid(), userId: u.id, userName: userNameOf(u.id), title, content,
-                isRead: false, readAt: null, createdAt: now
-            }));
+            if (body.userId) {
+                targets.forEach((u) => notifications.unshift({
+                    id: guid(), userId: u.id, userName: userNameOf(u.id), isBroadcast: false, title, content,
+                    isRead: false, readAt: null, createdAt: now
+                }));
+            } else if (targets.length) {
+                notificationBroadcasts.unshift({
+                    id: guid(), userId: null, userName: '全体广播', isBroadcast: true, title, content,
+                    isRead: false, readAt: null, createdAt: now
+                });
+            }
             return send(res, 200, targets.length);
         }
 
@@ -5021,7 +5088,11 @@ const server = http.createServer(async (req, res) => {
                     x.status === 'DRAFT' && x.revision === Number(body.revision));
 
                 if (!current) return failBiz(res, '请购单不存在、已提交或已被其他人修改。');
-                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                const oldItemIds = erpPurchaseRequestItems.filter((x) => x.requestId === id).map((x) => x.id);
+                if (erpInquiryItems.some((x) => x.sourceRequestItemId && oldItemIds.includes(x.sourceRequestItemId)) ||
+                    erpInquiryItemLinks.some((x) => oldItemIds.includes(x.sourceRequestItemId)) ||
+                    erpOrderItems.some((x) => x.sourceRequestItemId && oldItemIds.includes(x.sourceRequestItemId)) ||
+                    erpOrderItemLinks.some((x) => oldItemIds.includes(x.sourceRequestItemId))) {
                     return failBiz(res, '请购单已有下游来源分配，不能改写明细。');
                 }
                 Object.assign(current, {
@@ -5043,7 +5114,7 @@ const server = http.createServer(async (req, res) => {
                     id: guid(), requestId: id, lineNo: index + 1, materialId: material.id,
                     materialName: material.name, specification: material.specification, uomId: material.baseUomId,
                     quantity: Number(item.quantity), requiredDate: erpIsoDate(new Date(item.requiredDate).getTime()),
-                    remark: erpText(item.remark) || null
+                    orderedQty: 0, remark: erpText(item.remark) || null
                 });
             });
             return send(res, 200, id);
@@ -5070,11 +5141,10 @@ const server = http.createServer(async (req, res) => {
                 .map((x) => ({
                     id: x.id, lineNo: x.lineNo, materialId: x.materialId, uomId: x.uomId, quantity: x.quantity,
                     requiredDate: x.requiredDate, remark: x.remark,
-                    // Core 这里按 TargetNode 聚合、不看 EffectiveAt，草稿询价的计划来源也回显
-                    requestAllocations: erpRelations
-                        .filter((r) => r.orgId === erpOrgId && r.targetNodeType === 'INQUIRY_ITEM' &&
-                            r.targetNodeId === x.id && r.sourceNodeType === 'PURCHASE_REQUEST_ITEM' && !r.voidedAt)
-                        .map((r) => ({ requestItemId: r.sourceNodeId, quantity: r.relatedQty }))
+                    requestAllocations: x.sourceRequestItemId
+                        ? [{ requestItemId: x.sourceRequestItemId, quantity: x.quantity }]
+                        : erpInquiryItemLinks.filter((link) => link.targetItemId === x.id)
+                            .map((link) => ({ requestItemId: link.sourceRequestItemId, quantity: link.relatedQty }))
                 }));
             return send(res, 200, {
                 id: header.id, inquiryNo: header.inquiryNo, projectId: header.projectId, title: header.title,
@@ -5144,7 +5214,8 @@ const server = http.createServer(async (req, res) => {
                 const header = erpInquiries.find((x) => x.orgId === erpOrgId && x.id === id && x.status === 'DRAFT');
 
                 if (!header) return failBiz(res, '询价单不存在或已发布。');
-                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                const oldItemIds = erpInquiryItems.filter((x) => x.inquiryId === id).map((x) => x.id);
+                if (erpQuotationItems.some((x) => oldItemIds.includes(x.inquiryItemId))) {
                     return failBiz(res, '询价单已有下游报价来源，不能改写明细。');
                 }
                 inquiryNo = header.inquiryNo;
@@ -5152,14 +5223,8 @@ const server = http.createServer(async (req, res) => {
                     projectId: body.projectId || null, title,
                     quoteDeadlineAt: body.quoteDeadlineAt || null
                 });
-                // 改明细时清掉本单的计划来源边（Core 删 EffectiveAt 为空且未作废的那些）
-                for (let i = erpRelations.length - 1; i >= 0; i--) {
-                    const rel = erpRelations[i];
-
-                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
-                        erpRelations.splice(i, 1);
-                    }
-                }
+                for (let i = erpInquiryItemLinks.length - 1; i >= 0; i--)
+                    if (oldItemIds.includes(erpInquiryItemLinks[i].targetItemId)) erpInquiryItemLinks.splice(i, 1);
                 removeBy(erpInquiryItems, 'inquiryId', id);
             } else {
                 erpInquiries.push({
@@ -5169,9 +5234,11 @@ const server = http.createServer(async (req, res) => {
             }
             const created = items.map((item, index) => {
                 const material = materialMap[item.materialId];
+                const allocations = allocsOf(item);
                 const row = {
                     id: guid(), inquiryId: id, lineNo: index + 1, materialId: material.id,
                     uomId: material.baseUomId, quantity: Number(item.quantity),
+                    sourceRequestItemId: allocations.length === 1 ? allocations[0].requestItemId : null,
                     requiredDate: item.requiredDate ? erpIsoDate(new Date(item.requiredDate).getTime()) : null,
                     remark: erpText(item.remark) || null
                 };
@@ -5180,14 +5247,15 @@ const server = http.createServer(async (req, res) => {
                 return row;
             });
 
-            created.forEach((row, index) => allocsOf(items[index]).forEach((allocation) => {
-                const source = sourceMap[allocation.requestItemId];
-                const request = requestMap[source.requestId];
-
-                erpLink(erpOrgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
-                    'PURCHASE_REQUEST_ITEM', source, { id, no: inquiryNo, type: 'INQUIRY' },
-                    'INQUIRY_ITEM', row, allocation.quantity, null);
-            }));
+            created.forEach((row, index) => {
+                const allocations = allocsOf(items[index]);
+                if (allocations.length <= 1) return;
+                allocations.forEach((allocation) => erpInquiryItemLinks.push({
+                    targetItemId: row.id,
+                    sourceRequestItemId: allocation.requestItemId,
+                    relatedQty: Number(allocation.quantity)
+                }));
+            });
             return send(res, 200, id);
         }
         if (/^\/admin\/erp\/inquiries\/[^/]+\/publish$/.test(path) && req.method === 'POST') {
@@ -5200,10 +5268,15 @@ const server = http.createServer(async (req, res) => {
             if (inquiry.quoteDeadlineAt && new Date(inquiry.quoteDeadlineAt).getTime() <= now) {
                 return failBiz(res, '报价截止时间必须晚于当前时间。');
             }
-            if (!erpInquiryItems.some((x) => x.inquiryId === id)) return failBiz(res, '询价单缺少明细。');
-            const plannedEdges = erpRelations.filter((x) => x.orgId === erpOrgId && x.targetDocumentId === id &&
-                x.sourceDocumentType === 'PURCHASE_REQUEST' && !x.effectiveAt && !x.voidedAt);
-            const requestIds = [...new Set(plannedEdges.map((x) => x.sourceDocumentId))];
+            const inquiryItems = erpInquiryItems.filter((x) => x.inquiryId === id);
+            if (!inquiryItems.length) return failBiz(res, '询价单缺少明细。');
+            const itemIds = inquiryItems.map((x) => x.id);
+            const requestItemIds = [...new Set(inquiryItems.filter((x) => x.sourceRequestItemId)
+                .map((x) => x.sourceRequestItemId)
+                .concat(erpInquiryItemLinks.filter((x) => itemIds.includes(x.targetItemId))
+                    .map((x) => x.sourceRequestItemId)))];
+            const requestIds = [...new Set(erpPurchaseRequestItems.filter((x) => requestItemIds.includes(x.id))
+                .map((x) => x.requestId))];
 
             if (requestIds.length > 0) {
                 const approved = erpPurchaseRequests.filter((x) => x.orgId === erpOrgId &&
@@ -5213,7 +5286,6 @@ const server = http.createServer(async (req, res) => {
             }
             inquiry.status = 'PUBLISHED';
             inquiry.publishedAt = erpIsoTime(now);
-            plannedEdges.forEach((x) => { x.effectiveAt = erpIsoTime(now); });
             return send(res, 200, null);
         }
 
@@ -5279,18 +5351,12 @@ const server = http.createServer(async (req, res) => {
                 if (header.inquiryId !== body.inquiryId || header.supplierId !== body.supplierId) {
                     return failBiz(res, '报价单不能更换询价单或供应商。');
                 }
-                if (erpRelations.some((x) => x.orgId === erpOrgId && x.sourceDocumentId === id && !x.voidedAt)) {
+                const oldItemIds = erpQuotationItems.filter((x) => x.quotationId === id).map((x) => x.id);
+                if (erpOrderItems.some((x) => x.quotationItemId && oldItemIds.includes(x.quotationItemId))) {
                     return failBiz(res, '报价已被订单引用，不能改写明细。');
                 }
                 quotationNo = header.quotationNo;
                 Object.assign(header, { currencyId: body.currencyId, validUntil });
-                for (let i = erpRelations.length - 1; i >= 0; i--) {
-                    const rel = erpRelations[i];
-
-                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
-                        erpRelations.splice(i, 1);
-                    }
-                }
                 removeBy(erpQuotationItems, 'quotationId', id);
             } else {
                 if (erpQuotations.some((x) => x.orgId === erpOrgId &&
@@ -5306,18 +5372,13 @@ const server = http.createServer(async (req, res) => {
                 const row = {
                     id: guid(), quotationId: id, inquiryItemId: x.inquiryItemId, quantity: Number(x.quantity),
                     unitPrice: Number(x.unitPrice), taxRate: Number(x.taxRate),
+                    orderedQty: 0,
                     deliveryDate: x.deliveryDate ? erpIsoDate(new Date(x.deliveryDate).getTime()) : null,
                     remark: erpText(x.remark) || null
                 };
 
                 erpQuotationItems.push(row);
                 return row;
-            });
-
-            created.forEach((row) => {
-                erpLink(erpOrgId, { id: inquiry.id, no: inquiry.inquiryNo, type: 'INQUIRY' }, 'INQUIRY_ITEM',
-                    inquiryItemMap[row.inquiryItemId], { id, no: quotationNo, type: 'SUPPLIER_QUOTATION' },
-                    'SUPPLIER_QUOTATION_ITEM', row, row.quantity, null);
             });
             return send(res, 200, id);
         }
@@ -5338,9 +5399,6 @@ const server = http.createServer(async (req, res) => {
             if (!erpQuotationItems.some((x) => x.quotationId === id)) return failBiz(res, '报价单缺少明细。');
             quotation.status = 'SUBMITTED';
             quotation.submittedAt = erpIsoTime(now);
-            erpRelations.filter((x) => x.orgId === erpOrgId && x.targetDocumentId === id &&
-                x.sourceDocumentType === 'INQUIRY' && !x.effectiveAt && !x.voidedAt)
-                .forEach((x) => { x.effectiveAt = erpIsoTime(now); });
             return send(res, 200, null);
         }
 
@@ -5841,20 +5899,16 @@ const server = http.createServer(async (req, res) => {
             if (!header) return fail(res, 404, '资源不存在。');
             const items = erpOrderItems.filter((x) => x.orderId === header.id)
                 .sort((a, b) => a.lineNo - b.lineNo)
-                .map((x) => {
-                    const sources = erpRelations.filter((r) => r.orgId === erpOrgId &&
-                        r.targetDocumentId === header.id && r.targetNodeId === x.id && !r.voidedAt);
-                    const quotationEdge = sources.find((r) => r.sourceNodeType === 'SUPPLIER_QUOTATION_ITEM');
-
-                    return {
+                .map((x) => ({
                         id: x.id, lineNo: x.lineNo, materialId: x.materialId, materialName: x.materialName,
                         specification: x.specification, uomId: x.uomId, orderedQty: x.orderedQty,
                         unitPrice: x.unitPrice, taxRate: x.taxRate, expectedDate: x.expectedDate, remark: x.remark,
-                        quotationItemId: quotationEdge ? quotationEdge.sourceNodeId : null,
-                        requestAllocations: sources.filter((r) => r.sourceNodeType === 'PURCHASE_REQUEST_ITEM')
-                            .map((r) => ({ requestItemId: r.sourceNodeId, quantity: r.relatedQty }))
-                    };
-                });
+                        quotationItemId: x.quotationItemId || null,
+                        requestAllocations: x.sourceRequestItemId
+                            ? [{ requestItemId: x.sourceRequestItemId, quantity: x.orderedQty }]
+                            : erpOrderItemLinks.filter((link) => link.targetItemId === x.id)
+                                .map((link) => ({ requestItemId: link.sourceRequestItemId, quantity: link.relatedQty }))
+                    }));
             return send(res, 200, {
                 id: header.id, orderNo: header.orderNo, projectId: header.projectId, supplierId: header.supplierId,
                 supplierName: header.supplierName, currencyId: header.currencyId, orderDate: header.orderDate,
@@ -5914,10 +5968,9 @@ const server = http.createServer(async (req, res) => {
                 x.status === 'APPROVED' && requestIds.includes(x.id));
 
             if (requests.length !== requestIds.length) return failBiz(res, '订单请购来源不在当前组织或已失效。');
-            const requestItemMap = {}, requestMap = {};
+            const requestItemMap = {};
 
             requestItems.forEach((x) => { requestItemMap[x.id] = x; });
-            requests.forEach((x) => { requestMap[x.id] = x; });
             const quotationItemIds = [...new Set(items.filter((x) => x.quotationItemId).map((x) => x.quotationItemId))];
             const quotationItems = erpQuotationItems.filter((x) => quotationItemIds.includes(x.id));
 
@@ -5940,14 +5993,15 @@ const server = http.createServer(async (req, res) => {
             const inquiryItemMap = {};
 
             inquiryItems.forEach((x) => { inquiryItemMap[x.id] = x; });
-            // 该询价行"允许的请购来源"= 已生效的 询价行←请购行 边，订单的请购分配必须落在里面
+            // 该询价行允许的请购来源来自直接来源字段或多来源 Link。
             const inquiryRequestSources = {};
-
-            erpRelations.filter((x) => x.orgId === erpOrgId && x.sourceNodeType === 'PURCHASE_REQUEST_ITEM' &&
-                x.targetNodeType === 'INQUIRY_ITEM' && inquiryItemIds.includes(x.targetNodeId) &&
-                x.effectiveAt && !x.voidedAt).forEach((x) => {
-                (inquiryRequestSources[x.targetNodeId] = inquiryRequestSources[x.targetNodeId] || new Set())
-                    .add(x.sourceNodeId);
+            inquiryItems.forEach((x) => {
+                if (x.sourceRequestItemId)
+                    (inquiryRequestSources[x.id] = inquiryRequestSources[x.id] || new Set()).add(x.sourceRequestItemId);
+            });
+            erpInquiryItemLinks.filter((x) => inquiryItemIds.includes(x.targetItemId)).forEach((x) => {
+                (inquiryRequestSources[x.targetItemId] = inquiryRequestSources[x.targetItemId] || new Set())
+                    .add(x.sourceRequestItemId);
             });
             for (const line of items) {
                 const material = materialMap[line.materialId];
@@ -5958,14 +6012,17 @@ const server = http.createServer(async (req, res) => {
                     if (requestItem.materialId !== material.id || requestItem.uomId !== material.baseUomId) {
                         return failBiz(res, '订单请购来源物料或单位不一致。');
                     }
+                    if (Number(requestItem.orderedQty || 0) + Number(allocation.quantity) > Number(requestItem.quantity)) {
+                        return failBiz(res, '订单请购来源数量超过当前可下单数量。');
+                    }
                 }
                 if (!line.quotationItemId) continue;
                 const quotationItem = quotationItemMap[line.quotationItemId];
                 const inquiryItem = inquiryItemMap[quotationItem.inquiryItemId];
 
                 if (inquiryItem.materialId !== material.id || inquiryItem.uomId !== material.baseUomId ||
-                    Number(quotationItem.quantity) < Number(line.orderedQty)) {
-                    return failBiz(res, '订单报价来源物料、单位或数量不一致。');
+                    Number(quotationItem.orderedQty || 0) + Number(line.orderedQty) > Number(quotationItem.quantity)) {
+                    return failBiz(res, '订单报价来源物料、单位或可用数量不一致。');
                 }
                 if (quotationMap[quotationItem.quotationId].inquiryId !== inquiryItem.inquiryId) {
                     return failBiz(res, '报价与询价来源不一致。');
@@ -5997,13 +6054,9 @@ const server = http.createServer(async (req, res) => {
                     currencyId: body.currencyId, expectedDate, directPurchaseReason: directReason || null,
                     revision: header.revision + 1
                 });
-                for (let i = erpRelations.length - 1; i >= 0; i--) {
-                    const rel = erpRelations[i];
-
-                    if (rel.orgId === erpOrgId && rel.targetDocumentId === id && !rel.effectiveAt && !rel.voidedAt) {
-                        erpRelations.splice(i, 1);
-                    }
-                }
+                const oldItemIds = erpOrderItems.filter((x) => x.orderId === id).map((x) => x.id);
+                for (let i = erpOrderItemLinks.length - 1; i >= 0; i--)
+                    if (oldItemIds.includes(erpOrderItemLinks[i].targetItemId)) erpOrderItemLinks.splice(i, 1);
                 removeBy(erpOrderItems, 'orderId', id);
             } else {
                 erpOrders.push({
@@ -6015,31 +6068,25 @@ const server = http.createServer(async (req, res) => {
             }
             items.forEach((line, index) => {
                 const material = materialMap[line.materialId];
+                const allocations = allocsOf(line);
                 const row = {
                     id: guid(), orderId: id, lineNo: index + 1, materialId: material.id,
                     materialName: material.name, specification: material.specification, uomId: material.baseUomId,
                     orderedQty: Number(line.orderedQty), unitPrice: Number(line.unitPrice),
                     taxRate: Number(line.taxRate),
+                    quotationItemId: line.quotationItemId || null,
+                    sourceRequestItemId: allocations.length === 1 ? allocations[0].requestItemId : null,
                     expectedDate: line.expectedDate ? erpIsoDate(new Date(line.expectedDate).getTime()) : null,
                     remark: erpText(line.remark) || null
                 };
 
                 erpOrderItems.push(row);
-                allocsOf(line).forEach((allocation) => {
-                    const source = requestItemMap[allocation.requestItemId];
-                    const request = requestMap[source.requestId];
-
-                    erpLink(erpOrgId, { id: request.id, no: request.requestNo, type: 'PURCHASE_REQUEST' },
-                        'PURCHASE_REQUEST_ITEM', source, { id, no: orderNo, type: 'PURCHASE_ORDER' },
-                        'PURCHASE_ORDER_ITEM', row, allocation.quantity, null);
-                });
-                if (!line.quotationItemId) return;
-                const quotationItem = quotationItemMap[line.quotationItemId];
-                const quotation = quotationMap[quotationItem.quotationId];
-
-                erpLink(erpOrgId, { id: quotation.id, no: quotation.quotationNo, type: 'SUPPLIER_QUOTATION' },
-                    'SUPPLIER_QUOTATION_ITEM', quotationItem, { id, no: orderNo, type: 'PURCHASE_ORDER' },
-                    'PURCHASE_ORDER_ITEM', row, row.orderedQty, null);
+                if (allocations.length > 1)
+                    allocations.forEach((allocation) => erpOrderItemLinks.push({
+                        targetItemId: row.id,
+                        sourceRequestItemId: allocation.requestItemId,
+                        relatedQty: Number(allocation.quantity)
+                    }));
             });
             return send(res, 200, id);
         }
@@ -6192,8 +6239,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, result);
     }
 
-    // 流程实例监控（V2 GET admin/workflow/instances）+ 终止（POST .../{id}/terminate，读 V1 实例置 cancelled）。
-    // 校验/文案对齐 WorkflowAdminService.TerminateAsync；本批只出终止，其余运维动作无端点。
+    // 流程实例监控与终止均走 V2 Runtime；终止进入 terminated，不再落旧 V1 表。
     if (path === '/admin/workflow/instances' && req.method === 'GET') {
         if (!internalUser(req)) return fail(res, 401, '未登录');
         const kw = erpText(query.keyword);
@@ -6238,9 +6284,30 @@ const server = http.createServer(async (req, res) => {
         const instance = workflowInstances.find((x) => x.id === id);
         if (!instance || instance.status !== 'running') return failBiz(res, '流程实例不存在或已结束。');
         const body = await readBody(req);
-        instance.status = 'cancelled';
-        instance.completedAt = new Date().toISOString();
-        instance.terminateComment = erpText(body.comment) || '管理员终止流程';
+        const now = new Date().toISOString();
+        const comment = erpText(body.comment) || '管理员终止流程';
+        instance.status = 'terminated';
+        instance.completedAt = now;
+        instance.terminateComment = comment;
+        const detail = workflowInstanceDetails[id];
+        if (detail) {
+            detail.tasks.forEach((task) => {
+                if (task.status === 'pending') {
+                    task.status = 'cancelled';
+                    task.completedAt = now;
+                }
+            });
+            detail.events.push({
+                sequence: detail.events.length + 1,
+                eventType: 'instance_terminated',
+                nodeKey: null,
+                operatorUserId: user.id,
+                operatorName: user.account,
+                description: '流程已终止',
+                comment,
+                occurredAt: now
+            });
+        }
         return send(res, 200, null);
     }
 
@@ -6838,6 +6905,21 @@ const server = http.createServer(async (req, res) => {
         if (row) schoolTerms.splice(schoolTerms.indexOf(row), 1);
         return send(res, 200, null);
     }
+    // 设为当前学期（Core 025500 §三新增高风险端点，权限 school.academic.term.set-current）。
+    // SetCurrentTermAsync 无入参、无并发凭证：两条 403 后在事务里清掉本校其他当前学期，返回 data:null。
+    const setCurrentTerm = path.match(/^\/admin\/school\/academic\/terms\/([^/]+)\/current$/);
+    if (setCurrentTerm && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolTerms.find((x) => x.id === setCurrentTerm[1]);
+        if (!row) return failBiz(res, '学期不存在。');
+        if (!row.enabled) return failBiz(res, '停用学期不能设为当前学期。');
+        const now = new Date().toISOString();
+        schoolTerms.forEach((x) => {
+            if (x.schoolId === row.schoolId && x.id !== row.id && x.isCurrent) Object.assign(x, { isCurrent: false, updatedAt: now });
+        });
+        Object.assign(row, { isCurrent: true, updatedAt: now });
+        return send(res, 200, null);
+    }
 
     // 专业（SchoolAcademicAdminController.majors 段）：校验顺序与文案逐字照 SchoolAcademicAdminService。
     if (path === '/admin/school/academic/majors' && req.method === 'GET') {
@@ -7325,6 +7407,143 @@ const server = http.createServer(async (req, res) => {
         if (!change) return failBiz(res, '异动不存在、非本人申请、版本冲突或已处理。');
         change.status = 'CANCELLED';
         change.revision += 1;
+        return send(res, 200, null);
+    }
+
+    // 开课计划（SchoolTeachingAdminController + SchoolTeachingAdminService）：过滤、排序与校验顺序逐字镜像服务源码。
+    if (path === '/admin/school/teaching/offerings' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = schoolOfferings.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.departmentId && x.departmentId !== query.departmentId) return false;
+            if (query.courseId && x.courseId !== query.courseId) return false;
+            if (status && x.status !== status) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(offeringDtoOf), query));
+    }
+    if (path === '/admin/school/teaching/offerings/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // [Required]/[StringLength]/[Range] 一律 400；StartWeek/EndWeek/Status 有 C# 默认值，缺字段不报缺
+        if (body.code === null || body.code === undefined || body.code === '') return fail(res, 400, 'The Code field is required.');
+        if (String(body.code).length > 50) return fail(res, 400, 'The field Code must be a string with a maximum length of 50.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (!erpInRange(body.capacity ?? 0, 0, 10000)) return fail(res, 400, 'The field Capacity must be between 0 and 10000.');
+        if (!erpInRange(body.startWeek ?? 1, 1, 60)) return fail(res, 400, 'The field StartWeek must be between 1 and 60.');
+        if (!erpInRange(body.endWeek ?? 18, 1, 60)) return fail(res, 400, 'The field EndWeek must be between 1 and 60.');
+        if (body.status === null || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (body.status !== undefined && String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        // 服务层顺序：周次 → 学校 → 学期 → 院系 → 课程 → 编码 → not-found → 同学期 dup → 名称 → 状态
+        const startWeek = Number(body.startWeek ?? 1);
+        const endWeek = Number(body.endWeek ?? 18);
+        if (endWeek < startWeek) return failBiz(res, '结束周不能早于开始周。');
+        if (!schoolInfos.some((x) => x.id === body.schoolId)) return failBiz(res, '学校不存在。');
+        if (!schoolTerms.some((x) => x.id === body.termId && x.schoolId === body.schoolId)) return failBiz(res, '学期不存在或不属于当前学校。');
+        if (!schoolDepartments.some((x) => x.id === body.departmentId && x.schoolId === body.schoolId)) return failBiz(res, '学院/系部不存在或不属于当前学校。');
+        if (!schoolCourses.some((x) => x.id === body.courseId && x.schoolId === body.schoolId)) return failBiz(res, '课程不存在或不属于当前学校。');
+        const code = String(body.code).trim();
+        if (!code) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        if (body.id && !schoolOfferings.find((x) => x.id === id)) return failBiz(res, '开课计划不存在。');
+        if (schoolOfferings.some((x) => x.id !== id && x.schoolId === body.schoolId && x.termId === body.termId &&
+            x.code === code.toUpperCase())) return failBiz(res, '当前学期下开课编码已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '开课名称不能为空。');
+        const statusText = String(body.status ?? 'DRAFT').trim();
+        // NormalizeCode 复用了「编码不能为空。」这条文案：纯空白的状态字段会撞它，而不是"状态不能为空"
+        if (!statusText) return failBiz(res, '编码不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, termId: body.termId, departmentId: body.departmentId,
+            courseId: body.courseId, code: code.toUpperCase(), name, capacity: Number(body.capacity ?? 0),
+            startWeek, endWeek, enrollmentEnabled: !!body.enrollmentEnabled, status: statusText.toUpperCase() };
+        const existing = schoolOfferings.find((x) => x.id === id);
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolOfferings.push({ id, ...fields, hasTeachingClass: false, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    const deleteOffering = path.match(/^\/admin\/school\/teaching\/offerings\/([^/]+)$/);
+    if (deleteOffering && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolOfferings.find((x) => x.id === deleteOffering[1]);
+        // Core 的删除只查教学班引用，没有 not-found 分支，未命中也是 200 空操作
+        if (row && row.hasTeachingClass) return failBiz(res, '开课计划已有教学班，不能删除。');
+        if (row) schoolOfferings.splice(schoolOfferings.indexOf(row), 1);
+        return send(res, 200, null);
+    }
+
+    // 教学班（SchoolTeachingAdminController + SchoolTeachingAdminService）：过滤、排序与校验顺序逐字镜像服务源码。
+    if (path === '/admin/school/teaching/classes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const keyword = (query.keyword || '').trim();
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = schoolTeachingClasses.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.offeringId && x.offeringId !== query.offeringId) return false;
+            if (query.teacherId && x.teacherId !== query.teacherId) return false;
+            if (status && x.status !== status) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(teachingClassDtoOf), query));
+    }
+    if (path === '/admin/school/teaching/classes/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // [Required]/[StringLength]/[Range] 一律 400；Capacity 无默认值缺字段绑 0、Status 有 C# 默认值 ACTIVE
+        if (body.code === null || body.code === undefined || body.code === '') return fail(res, 400, 'The Code field is required.');
+        if (String(body.code).length > 50) return fail(res, 400, 'The field Code must be a string with a maximum length of 50.');
+        if (body.name === null || body.name === undefined || body.name === '') return fail(res, 400, 'The Name field is required.');
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (!erpInRange(body.capacity ?? 0, 0, 10000)) return fail(res, 400, 'The field Capacity must be between 0 and 10000.');
+        if (body.status === null || body.status === '') return fail(res, 400, 'The Status field is required.');
+        if (body.status !== undefined && String(body.status).length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        // 服务层顺序：开课计划（同校同学期）→ 任课教师（同校且启用）→ 容量 → 编码 → not-found → 同学期 dup → 名称 → 状态。
+        // SaveClassAsync 首行不校验学校是否存在，学校 ID 错只会命中开课计划那条。
+        const offering = schoolOfferings.find((x) => x.id === body.offeringId);
+        if (!offering || offering.schoolId !== body.schoolId || offering.termId !== body.termId) {
+            return failBiz(res, '开课计划不存在或与学校、学期不一致。');
+        }
+        if (!schoolTeachers.some((x) => x.id === body.teacherId && x.schoolId === body.schoolId && x.enabled)) {
+            return failBiz(res, '任课教师不存在、已停用或不属于当前学校。');
+        }
+        const capacity = Number(body.capacity ?? 0);
+        if (offering.capacity > 0 && capacity > offering.capacity) {
+            return failBiz(res, '教学班容量不能大于开课计划容量。');
+        }
+        const code = String(body.code).trim();
+        if (!code) return failBiz(res, '编码不能为空。');
+        const id = body.id || guid();
+        if (body.id && !schoolTeachingClasses.find((x) => x.id === id)) return failBiz(res, '教学班不存在。');
+        if (schoolTeachingClasses.some((x) => x.id !== id && x.schoolId === body.schoolId && x.termId === body.termId &&
+            x.code === code.toUpperCase())) return failBiz(res, '当前学期下教学班编码已存在。');
+        const name = String(body.name).trim();
+        if (!name) return failBiz(res, '教学班名称不能为空。');
+        const statusText = String(body.status ?? 'ACTIVE').trim();
+        // NormalizeCode 复用了「编码不能为空。」这条文案：纯空白的教学班状态会撞它
+        if (!statusText) return failBiz(res, '编码不能为空。');
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, termId: body.termId, offeringId: body.offeringId,
+            teacherId: body.teacherId, code: code.toUpperCase(), name, capacity, status: statusText.toUpperCase() };
+        const existing = schoolTeachingClasses.find((x) => x.id === id);
+        if (existing) Object.assign(existing, fields, { updatedAt: now });
+        else schoolTeachingClasses.push({ id, ...fields, hasSchedule: false, hasEnrollment: false,
+            createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    const deleteTeachingClass = path.match(/^\/admin\/school\/teaching\/classes\/([^/]+)$/);
+    if (deleteTeachingClass && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const row = schoolTeachingClasses.find((x) => x.id === deleteTeachingClass[1]);
+        // Core 查课表与选课两张表，没有 not-found 分支，未命中也是 200 空操作
+        if (row && (row.hasSchedule || row.hasEnrollment)) return failBiz(res, '教学班已有课表或选课记录，不能删除。');
+        if (row) schoolTeachingClasses.splice(schoolTeachingClasses.indexOf(row), 1);
         return send(res, 200, null);
     }
 

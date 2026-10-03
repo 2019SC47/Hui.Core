@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpInquiryAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
     {
@@ -29,19 +33,42 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
     {
         var header = await db.Queryable<ErpInquiry>().Where(x => x.OrgId == orgId && x.Id == id).FirstAsync();
         if (header == null) return null;
-        var items = await db.Queryable<ErpInquiryItem>().Where(x => x.InquiryId == id).OrderBy(x => x.LineNo)
-            .Select(x => new ErpInquiryItemDto { Id = x.Id, LineNo = x.LineNo, MaterialId = x.MaterialId,
-                UomId = x.UomId, Quantity = x.Quantity, RequiredDate = x.RequiredDate, Remark = x.Remark })
-            .ToListAsync();
-        var edges = await db.Queryable<ErpDocumentRelation>()
-            .Where(x => x.OrgId == orgId && x.TargetDocumentId == id &&
-                x.SourceNodeType == "PURCHASE_REQUEST_ITEM" && x.VoidedAt == null)
-            .Select(x => new { x.TargetNodeId, x.SourceNodeId, x.RelatedQty }).ToListAsync();
-        var grouped = edges.GroupBy(x => x.TargetNodeId).ToDictionary(x => x.Key,
-            x => x.Select(edge => new ErpRequestAllocationInput { RequestItemId = edge.SourceNodeId,
-                Quantity = edge.RelatedQty ?? 0 }).ToList());
-        foreach (var item in items)
-            if (grouped.TryGetValue(item.Id, out var allocations)) item.RequestAllocations = allocations;
+        var entities = await db.Queryable<ErpInquiryItem>().Where(x => x.InquiryId == id)
+            .OrderBy(x => x.LineNo).ToListAsync();
+        var itemIds = entities.Select(x => x.Id).ToList();
+        var links = itemIds.Count == 0 ? [] : await db.Queryable<ErpInquiryItemLink>()
+            .Where(x => itemIds.Contains(x.TargetItemId)).ToListAsync();
+        var linkMap = links.GroupBy(x => x.TargetItemId).ToDictionary(x => x.Key, x => x.ToList());
+        var items = entities.Select(x =>
+        {
+            var dto = new ErpInquiryItemDto
+            {
+                Id = x.Id,
+                LineNo = x.LineNo,
+                MaterialId = x.MaterialId,
+                UomId = x.UomId,
+                Quantity = x.Quantity,
+                RequiredDate = x.RequiredDate,
+                Remark = x.Remark
+            };
+            if (x.SourceRequestItemId.HasValue)
+            {
+                dto.RequestAllocations.Add(new ErpRequestAllocationInput
+                {
+                    RequestItemId = x.SourceRequestItemId.Value,
+                    Quantity = x.Quantity
+                });
+            }
+            else if (linkMap.TryGetValue(x.Id, out var itemLinks))
+            {
+                dto.RequestAllocations = itemLinks.Select(link => new ErpRequestAllocationInput
+                {
+                    RequestItemId = link.SourceRequestItemId,
+                    Quantity = link.RelatedQty
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
         return new ErpInquiryDetailDto { Id = id, InquiryNo = header.InquiryNo,
             ProjectId = header.ProjectId, Title = header.Title, QuoteDeadlineAt = header.QuoteDeadlineAt,
             Status = header.Status, Items = items };
@@ -75,7 +102,6 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
             .ToListAsync();
         if (requests.Count != requestIds.Count) throw new UserFriendlyException("请购来源不在当前组织或已失效。");
         var sourceMap = requestItems.ToDictionary(x => x.Id);
-        var requestMap = requests.ToDictionary(x => x.Id);
         foreach (var item in input.Items)
             foreach (var allocation in item.RequestAllocations)
             {
@@ -87,11 +113,32 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
         var id = input.Id ?? IdGenerator.New();
         var now = DateTime.UtcNow;
         var inquiryNo = $"IQ{now:yyyyMMdd}{id.ToString("N")[16..]}";
-        var items = input.Items.Select((item, index) => new ErpInquiryItem { Id = IdGenerator.New(),
-            InquiryId = id, LineNo = index + 1, MaterialId = item.MaterialId,
-            UomId = materialMap[item.MaterialId].BaseUomId, Quantity = item.Quantity,
+        var items = input.Items.Select((item, index) => new ErpInquiryItem
+        {
+            Id = IdGenerator.New(),
+            InquiryId = id,
+            LineNo = index + 1,
+            MaterialId = item.MaterialId,
+            UomId = materialMap[item.MaterialId].BaseUomId,
+            Quantity = item.Quantity,
+            SourceRequestItemId = item.RequestAllocations.Count == 1 ? item.RequestAllocations[0].RequestItemId : null,
             RequiredDate = item.RequiredDate?.Date,
-            Remark = string.IsNullOrWhiteSpace(item.Remark) ? null : item.Remark.Trim() }).ToList();
+            Remark = string.IsNullOrWhiteSpace(item.Remark) ? null : item.Remark.Trim()
+        }).ToList();
+        var links = new List<ErpInquiryItemLink>();
+        for (var index = 0; index < input.Items.Count; index++)
+        {
+            if (input.Items[index].RequestAllocations.Count <= 1) continue;
+            links.AddRange(input.Items[index].RequestAllocations.Select(allocation => new ErpInquiryItemLink
+            {
+                TargetItemId = items[index].Id,
+                SourceRequestItemId = allocation.RequestItemId,
+                RelatedQty = allocation.Quantity,
+                CreatedBy = userId,
+                CreatedAt = now
+            }));
+        }
+
         await unitOfWork.BeginAsync();
         try
         {
@@ -100,16 +147,16 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
                 var header = await db.Queryable<ErpInquiry>().Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT").FirstAsync();
                 if (header == null) throw new UserFriendlyException("询价单不存在或已发布。");
                 inquiryNo = header.InquiryNo;
-                if (await db.Queryable<ErpDocumentRelation>()
-                        .AnyAsync(x => x.OrgId == orgId && x.SourceDocumentId == id && x.VoidedAt == null))
+                var oldItemIds = await db.Queryable<ErpInquiryItem>().Where(x => x.InquiryId == id).Select(x => x.Id).ToListAsync();
+                if (oldItemIds.Count > 0 && await db.Queryable<ErpSupplierQuotationItem>()
+                        .AnyAsync(x => oldItemIds.Contains(x.InquiryItemId)))
                     throw new UserFriendlyException("询价单已有下游报价来源，不能改写明细。");
                 await db.Updateable<ErpInquiry>().SetColumns(x => new ErpInquiry {
                     ProjectId = input.ProjectId, Title = input.Title.Trim(),
                     QuoteDeadlineAt = input.QuoteDeadlineAt, UpdatedAt = now })
                     .Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT").ExecuteCommandAsync();
-                await db.Deleteable<ErpDocumentRelation>()
-                    .Where(x => x.OrgId == orgId && x.TargetDocumentId == id && x.EffectiveAt == null && x.VoidedAt == null)
-                    .ExecuteCommandAsync();
+                if (oldItemIds.Count > 0)
+                    await db.Deleteable<ErpInquiryItemLink>().Where(x => oldItemIds.Contains(x.TargetItemId)).ExecuteCommandAsync();
                 await db.Deleteable<ErpInquiryItem>().Where(x => x.InquiryId == id).ExecuteCommandAsync();
             }
             else
@@ -119,23 +166,9 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
                     Status = "DRAFT", CreatedBy = userId, CreatedAt = now }).ExecuteCommandAsync();
             }
             await db.Insertable(items).ExecuteCommandAsync();
-            var edges = new List<ErpDocumentRelation>();
-            for (var index = 0; index < input.Items.Count; index++)
-                foreach (var allocation in input.Items[index].RequestAllocations)
-                {
-                    var source = sourceMap[allocation.RequestItemId];
-                    var request = requestMap[source.RequestId];
-                    edges.Add(new ErpDocumentRelation { Id = IdGenerator.New(), OrgId = orgId,
-                        SourceDocumentType = "PURCHASE_REQUEST", SourceDocumentId = request.Id,
-                        SourceDocumentNo = request.RequestNo, SourceNodeType = "PURCHASE_REQUEST_ITEM",
-                        SourceNodeId = source.Id, SourceLineNo = source.LineNo,
-                        TargetDocumentType = "INQUIRY", TargetDocumentId = id,
-                        TargetDocumentNo = inquiryNo, TargetNodeType = "INQUIRY_ITEM",
-                        TargetNodeId = items[index].Id, TargetLineNo = items[index].LineNo,
-                        LinkType = "DERIVED_FROM", RelatedQty = allocation.Quantity,
-                        CreatedBy = userId, CreatedAt = now });
-                }
-            if (edges.Count > 0) await db.Insertable(edges).ExecuteCommandAsync();
+            if (links.Count > 0) await db.Insertable(links).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.inquiry.saved", cancellationToken));
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -157,15 +190,21 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
             var now = DateTime.UtcNow;
             if (inquiry.QuoteDeadlineAt.HasValue && inquiry.QuoteDeadlineAt <= now)
                 throw new UserFriendlyException("报价截止时间必须晚于当前时间。");
-            var hasItems = await db.Queryable<ErpInquiryItem>().AnyAsync(x => x.InquiryId == id);
-            if (!hasItems) throw new UserFriendlyException("询价单缺少明细。");
-            var requestIds = await db.Queryable<ErpDocumentRelation>()
-                .Where(x => x.OrgId == orgId && x.TargetDocumentId == id &&
-                    x.SourceDocumentType == "PURCHASE_REQUEST" && x.EffectiveAt == null && x.VoidedAt == null)
-                .Select(x => x.SourceDocumentId).ToListAsync();
-            requestIds = requestIds.Distinct().ToList();
-            if (requestIds.Count > 0)
+            var items = await db.Queryable<ErpInquiryItem>().Where(x => x.InquiryId == id).ToListAsync();
+            if (items.Count == 0) throw new UserFriendlyException("询价单缺少明细。");
+            var itemIds = items.Select(x => x.Id).ToList();
+            var requestItemIds = items.Where(x => x.SourceRequestItemId.HasValue)
+                .Select(x => x.SourceRequestItemId!.Value).ToList();
+            var linkedRequestItemIds = await db.Queryable<ErpInquiryItemLink>()
+                .Where(x => itemIds.Contains(x.TargetItemId))
+                .Select(x => x.SourceRequestItemId).ToListAsync();
+            requestItemIds.AddRange(linkedRequestItemIds);
+            requestItemIds = requestItemIds.Distinct().ToList();
+            if (requestItemIds.Count > 0)
             {
+                var requestIds = await db.Queryable<ErpPurchaseRequestItem>()
+                    .Where(x => requestItemIds.Contains(x.Id)).Select(x => x.RequestId).ToListAsync();
+                requestIds = requestIds.Distinct().ToList();
                 var approvedCount = await db.Queryable<ErpPurchaseRequest>()
                     .Where(x => x.OrgId == orgId && requestIds.Contains(x.Id) && x.Status == "APPROVED")
                     .CountAsync();
@@ -176,11 +215,8 @@ public sealed class ErpInquiryAdminService(ISqlSugarClient db, IUnitOfWork unitO
                 .SetColumns(x => new ErpInquiry { Status = "PUBLISHED", PublishedAt = now, UpdatedAt = now })
                 .Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT").ExecuteCommandAsync();
             if (changed == 0) throw new UserFriendlyException("询价单已由其他人发布。");
-            await db.Updateable<ErpDocumentRelation>()
-                .SetColumns(x => new ErpDocumentRelation { EffectiveAt = now })
-                .Where(x => x.OrgId == orgId && x.TargetDocumentId == id &&
-                    x.SourceDocumentType == "PURCHASE_REQUEST" && x.EffectiveAt == null && x.VoidedAt == null)
-                .ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.inquiry.published", cancellationToken));
             await unitOfWork.CommitAsync();
         }
         catch

@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow;
 using SqlSugar;
@@ -12,7 +13,8 @@ namespace Hui.Core.ERP.Admin;
 public sealed class ErpPurchaseOrderAdminService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    IWorkflowRuntime workflowRuntime) : ITransientDependency
+    IWorkflowRuntime workflowRuntime,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
     {
@@ -34,23 +36,47 @@ public sealed class ErpPurchaseOrderAdminService(
     {
         var header = await db.Queryable<ErpPurchaseOrder>().Where(x => x.OrgId == orgId && x.Id == id).FirstAsync();
         if (header == null) return null;
-        var items = await db.Queryable<ErpPurchaseOrderItem>().Where(x => x.OrderId == id).OrderBy(x => x.LineNo)
-            .Select(x => new ErpPurchaseOrderItemDto { Id = x.Id, LineNo = x.LineNo,
-                MaterialId = x.MaterialId, MaterialName = x.MaterialName, Specification = x.Specification,
-                UomId = x.UomId, OrderedQty = x.OrderedQty, UnitPrice = x.UnitPrice,
-                TaxRate = x.TaxRate, ExpectedDate = x.ExpectedDate, Remark = x.Remark }).ToListAsync();
-        var edges = await db.Queryable<ErpDocumentRelation>()
-            .Where(x => x.OrgId == orgId && x.TargetDocumentId == id && x.VoidedAt == null)
-            .Select(x => new { x.TargetNodeId, x.SourceNodeType, x.SourceNodeId, x.RelatedQty }).ToListAsync();
-        var grouped = edges.GroupBy(x => x.TargetNodeId).ToDictionary(x => x.Key, x => x.ToList());
-        foreach (var item in items)
+        var entities = await db.Queryable<ErpPurchaseOrderItem>().Where(x => x.OrderId == id)
+            .OrderBy(x => x.LineNo).ToListAsync();
+        var itemIds = entities.Select(x => x.Id).ToList();
+        var links = itemIds.Count == 0 ? [] : await db.Queryable<ErpPurchaseOrderItemLink>()
+            .Where(x => itemIds.Contains(x.TargetItemId)).ToListAsync();
+        var linkMap = links.GroupBy(x => x.TargetItemId).ToDictionary(x => x.Key, x => x.ToList());
+        var items = entities.Select(x =>
         {
-            if (!grouped.TryGetValue(item.Id, out var sources)) continue;
-            item.QuotationItemId = sources.FirstOrDefault(x => x.SourceNodeType == "SUPPLIER_QUOTATION_ITEM")?.SourceNodeId;
-            item.RequestAllocations = sources.Where(x => x.SourceNodeType == "PURCHASE_REQUEST_ITEM")
-                .Select(x => new ErpRequestAllocationInput { RequestItemId = x.SourceNodeId,
-                    Quantity = x.RelatedQty ?? 0 }).ToList();
-        }
+            var dto = new ErpPurchaseOrderItemDto
+            {
+                Id = x.Id,
+                LineNo = x.LineNo,
+                MaterialId = x.MaterialId,
+                MaterialName = x.MaterialName,
+                Specification = x.Specification,
+                UomId = x.UomId,
+                OrderedQty = x.OrderedQty,
+                UnitPrice = x.UnitPrice,
+                TaxRate = x.TaxRate,
+                ExpectedDate = x.ExpectedDate,
+                Remark = x.Remark,
+                QuotationItemId = x.QuotationItemId
+            };
+            if (x.SourceRequestItemId.HasValue)
+            {
+                dto.RequestAllocations.Add(new ErpRequestAllocationInput
+                {
+                    RequestItemId = x.SourceRequestItemId.Value,
+                    Quantity = x.OrderedQty
+                });
+            }
+            else if (linkMap.TryGetValue(x.Id, out var itemLinks))
+            {
+                dto.RequestAllocations = itemLinks.Select(link => new ErpRequestAllocationInput
+                {
+                    RequestItemId = link.SourceRequestItemId,
+                    Quantity = link.RelatedQty
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
         return new ErpPurchaseOrderDetailDto { Id = id, OrderNo = header.OrderNo,
             ProjectId = header.ProjectId, SupplierId = header.SupplierId, SupplierName = header.SupplierName,
             CurrencyId = header.CurrencyId, OrderDate = header.OrderDate,
@@ -93,7 +119,6 @@ public sealed class ErpPurchaseOrderAdminService(
             .ToListAsync();
         if (requests.Count != requestIds.Count) throw new UserFriendlyException("订单请购来源不在当前组织或已失效。");
         var requestItemMap = requestItems.ToDictionary(x => x.Id);
-        var requestMap = requests.ToDictionary(x => x.Id);
 
         var quotationItemIds = input.Items.Where(x => x.QuotationItemId.HasValue)
             .Select(x => x.QuotationItemId!.Value).Distinct().ToList();
@@ -115,12 +140,13 @@ public sealed class ErpPurchaseOrderAdminService(
             .Where(x => inquiryItemIds.Contains(x.Id)).ToListAsync();
         if (inquiryItems.Count != inquiryItemIds.Count) throw new UserFriendlyException("报价引用的询价明细不存在。");
         var inquiryItemMap = inquiryItems.ToDictionary(x => x.Id);
-        List<ErpDocumentRelation> inquiryRequestEdges = inquiryItemIds.Count == 0 ? [] : await db.Queryable<ErpDocumentRelation>()
-            .Where(x => x.OrgId == orgId && x.TargetNodeType == "INQUIRY_ITEM" &&
-                inquiryItemIds.Contains(x.TargetNodeId) && x.SourceNodeType == "PURCHASE_REQUEST_ITEM" &&
-                x.EffectiveAt != null && x.VoidedAt == null).ToListAsync();
-        var inquiryRequestSources = inquiryRequestEdges.GroupBy(x => x.TargetNodeId)
-            .ToDictionary(x => x.Key, x => x.Select(edge => edge.SourceNodeId).ToHashSet());
+        var inquiryLinks = inquiryItemIds.Count == 0 ? [] : await db.Queryable<ErpInquiryItemLink>()
+            .Where(x => inquiryItemIds.Contains(x.TargetItemId)).ToListAsync();
+        var inquiryRequestSources = inquiryLinks.GroupBy(x => x.TargetItemId)
+            .ToDictionary(x => x.Key, x => x.Select(link => link.SourceRequestItemId).ToHashSet());
+        foreach (var inquiryItem in inquiryItems.Where(x => x.SourceRequestItemId.HasValue))
+            inquiryRequestSources[inquiryItem.Id] = [inquiryItem.SourceRequestItemId!.Value];
+
         foreach (var line in input.Items)
         {
             var material = materialMap[line.MaterialId];
@@ -129,13 +155,15 @@ public sealed class ErpPurchaseOrderAdminService(
                 var requestItem = requestItemMap[allocation.RequestItemId];
                 if (requestItem.MaterialId != material.Id || requestItem.UomId != material.BaseUomId)
                     throw new UserFriendlyException("订单请购来源物料或单位不一致。");
+                if (requestItem.OrderedQty + allocation.Quantity > requestItem.Quantity)
+                    throw new UserFriendlyException("订单请购来源数量超过当前可下单数量。");
             }
             if (!line.QuotationItemId.HasValue) continue;
             var quotationItem = quotationItemMap[line.QuotationItemId.Value];
             var inquiryItem = inquiryItemMap[quotationItem.InquiryItemId];
             if (inquiryItem.MaterialId != material.Id || inquiryItem.UomId != material.BaseUomId ||
-                quotationItem.Quantity < line.OrderedQty)
-                throw new UserFriendlyException("订单报价来源物料、单位或数量不一致。");
+                quotationItem.OrderedQty + line.OrderedQty > quotationItem.Quantity)
+                throw new UserFriendlyException("订单报价来源物料、单位或可用数量不一致。");
             if (quotationMap[quotationItem.QuotationId].InquiryId != inquiryItem.InquiryId)
                 throw new UserFriendlyException("报价与询价来源不一致。");
             if (inquiryRequestSources.TryGetValue(inquiryItem.Id, out var sourceIds) &&
@@ -154,9 +182,24 @@ public sealed class ErpPurchaseOrderAdminService(
             return new ErpPurchaseOrderItem { Id = IdGenerator.New(), OrderId = id, LineNo = index + 1,
                 MaterialId = material.Id, MaterialName = material.Name, Specification = material.Specification,
                 UomId = material.BaseUomId, OrderedQty = line.OrderedQty, ReceivedQty = 0,
+                QuotationItemId = line.QuotationItemId,
+                SourceRequestItemId = line.RequestAllocations.Count == 1 ? line.RequestAllocations[0].RequestItemId : null,
                 UnitPrice = line.UnitPrice, TaxRate = line.TaxRate, ExpectedDate = line.ExpectedDate?.Date,
                 Remark = string.IsNullOrWhiteSpace(line.Remark) ? null : line.Remark.Trim() };
         }).ToList();
+        var links = new List<ErpPurchaseOrderItemLink>();
+        for (var index = 0; index < input.Items.Count; index++)
+        {
+            if (input.Items[index].RequestAllocations.Count <= 1) continue;
+            links.AddRange(input.Items[index].RequestAllocations.Select(allocation => new ErpPurchaseOrderItemLink
+            {
+                TargetItemId = items[index].Id,
+                SourceRequestItemId = allocation.RequestItemId,
+                RelatedQty = allocation.Quantity,
+                CreatedBy = userId,
+                CreatedAt = now
+            }));
+        }
 
         await unitOfWork.BeginAsync();
         try
@@ -177,9 +220,9 @@ public sealed class ErpPurchaseOrderAdminService(
                     .Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT" && x.Revision == input.Revision.Value)
                     .ExecuteCommandAsync();
                 if (changed == 0) throw new UserFriendlyException("订单已被其他人修改。");
-                await db.Deleteable<ErpDocumentRelation>()
-                    .Where(x => x.OrgId == orgId && x.TargetDocumentId == id && x.EffectiveAt == null && x.VoidedAt == null)
-                    .ExecuteCommandAsync();
+                var oldItemIds = await db.Queryable<ErpPurchaseOrderItem>().Where(x => x.OrderId == id).Select(x => x.Id).ToListAsync();
+                if (oldItemIds.Count > 0)
+                    await db.Deleteable<ErpPurchaseOrderItemLink>().Where(x => oldItemIds.Contains(x.TargetItemId)).ExecuteCommandAsync();
                 await db.Deleteable<ErpPurchaseOrderItem>().Where(x => x.OrderId == id).ExecuteCommandAsync();
             }
             else
@@ -191,38 +234,11 @@ public sealed class ErpPurchaseOrderAdminService(
                     Status = "DRAFT", CreatedBy = userId, CreatedAt = now }).ExecuteCommandAsync();
             }
             await db.Insertable(items).ExecuteCommandAsync();
-            var edges = new List<ErpDocumentRelation>();
-            for (var index = 0; index < input.Items.Count; index++)
-            {
-                var line = input.Items[index];
-                var target = items[index];
-                foreach (var allocation in line.RequestAllocations)
-                {
-                    var source = requestItemMap[allocation.RequestItemId];
-                    var request = requestMap[source.RequestId];
-                    edges.Add(new ErpDocumentRelation { Id = IdGenerator.New(), OrgId = orgId,
-                        SourceDocumentType = "PURCHASE_REQUEST", SourceDocumentId = request.Id,
-                        SourceDocumentNo = request.RequestNo, SourceNodeType = "PURCHASE_REQUEST_ITEM",
-                        SourceNodeId = source.Id, SourceLineNo = source.LineNo,
-                        TargetDocumentType = "PURCHASE_ORDER", TargetDocumentId = id,
-                        TargetDocumentNo = orderNo, TargetNodeType = "PURCHASE_ORDER_ITEM",
-                        TargetNodeId = target.Id, TargetLineNo = target.LineNo,
-                        LinkType = "DERIVED_FROM", RelatedQty = allocation.Quantity,
-                        CreatedBy = userId, CreatedAt = now });
-                }
-                if (!line.QuotationItemId.HasValue) continue;
-                var quotationItem = quotationItemMap[line.QuotationItemId.Value];
-                var quotation = quotationMap[quotationItem.QuotationId];
-                edges.Add(new ErpDocumentRelation { Id = IdGenerator.New(), OrgId = orgId,
-                    SourceDocumentType = "SUPPLIER_QUOTATION", SourceDocumentId = quotation.Id,
-                    SourceDocumentNo = quotation.QuotationNo, SourceNodeType = "SUPPLIER_QUOTATION_ITEM",
-                    SourceNodeId = quotationItem.Id, TargetDocumentType = "PURCHASE_ORDER",
-                    TargetDocumentId = id, TargetDocumentNo = orderNo, TargetNodeType = "PURCHASE_ORDER_ITEM",
-                    TargetNodeId = target.Id, TargetLineNo = target.LineNo,
-                    LinkType = "DERIVED_FROM", RelatedQty = target.OrderedQty,
-                    CreatedBy = userId, CreatedAt = now });
-            }
-            if (edges.Count > 0) await db.Insertable(edges).ExecuteCommandAsync();
+            if (links.Count > 0) await db.Insertable(links).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.purchase-order.saved", cancellationToken));
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.purchase-order.saved", cancellationToken));
             await unitOfWork.CommitAsync();
             return id;
         }

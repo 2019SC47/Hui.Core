@@ -20,18 +20,16 @@
     <el-table v-loading="loading" :data="items" border>
       <el-table-column prop="instanceNo" label="实例号" width="180" />
       <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
-      <el-table-column prop="modelName" label="流程" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="businessSystemCode" label="业务系统" width="120" />
       <el-table-column prop="bizType" label="业务类型" width="130" />
-      <el-table-column prop="currentNodeName" label="当前节点" width="130" show-overflow-tooltip>
-        <template #default="{ row }">{{ row.currentNodeName || '—' }}</template>
-      </el-table-column>
+      <el-table-column prop="bizId" label="业务标识" min-width="160" show-overflow-tooltip />
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusMeta(row.status).tag" size="small">{{ statusMeta(row.status).text }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="发起时间" width="160">
-        <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
+        <template #default="{ row }">{{ fmtDateTime(row.startedAt) }}</template>
       </el-table-column>
       <el-table-column label="完成时间" width="160">
         <template #default="{ row }">{{ fmtDateTime(row.completedAt) }}</template>

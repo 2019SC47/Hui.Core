@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.System.Entities;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,9 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpCatalogAdminService(ISqlSugarClient db) : ITransientDependency
+public sealed class ErpCatalogAdminService(
+    ISqlSugarClient db,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public Task<List<ErpUomDto>> GetUomsAsync(bool? enabled) => db.Queryable<ErpUom>()
         .WhereIF(enabled.HasValue, x => x.Enabled == enabled.Value)
@@ -63,6 +66,14 @@ public sealed class ErpCatalogAdminService(ISqlSugarClient db) : ITransientDepen
             throw new UserFriendlyException("币种编码已存在。");
         var exists = input.Id.HasValue && await db.Queryable<ErpCurrency>().AnyAsync(x => x.Id == id);
         if (input.Id.HasValue && !exists) throw new UserFriendlyException("币种不存在。");
+        if (exists)
+        {
+            var current = await db.Queryable<ErpCurrency>().Where(x => x.Id == id).FirstAsync();
+            if (current.Code != code &&
+                (await db.Queryable<ErpSupplierQuotation>().AnyAsync(x => x.CurrencyId == id) ||
+                 await db.Queryable<ErpPurchaseOrder>().AnyAsync(x => x.CurrencyId == id)))
+                throw new UserFriendlyException("币种已被采购业务引用，不能修改编码。");
+        }
         var now = DateTime.UtcNow;
         if (!exists)
             await db.Insertable(new ErpCurrency { Id = id, Code = code, Name = name,
@@ -179,6 +190,7 @@ public sealed class ErpCatalogAdminService(ISqlSugarClient db) : ITransientDepen
                 Specification = Optional(input.Specification), Model = Optional(input.Model), CategoryId = input.CategoryId,
                 BaseUomId = input.BaseUomId, StockManaged = input.StockManaged, SafetyStock = input.SafetyStock,
                 Enabled = input.Enabled, UpdatedAt = now }).Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
+        await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.material.saved");
         return id;
     }
 
@@ -187,6 +199,7 @@ public sealed class ErpCatalogAdminService(ISqlSugarClient db) : ITransientDepen
         var count = await db.Updateable<ErpMaterial>().SetColumns(x => new ErpMaterial { Enabled = enabled, UpdatedAt = DateTime.UtcNow })
             .Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
         if (count == 0) throw new UserFriendlyException("物料不存在。");
+        await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.material.enabled-changed");
     }
 
     public async Task<PageResult<ErpWarehouseDto>> GetWarehousesAsync(Guid orgId, ErpMasterQuery input)

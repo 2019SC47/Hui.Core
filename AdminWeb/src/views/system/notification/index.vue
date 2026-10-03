@@ -148,14 +148,15 @@
             </el-table-column>
             <el-table-column label="阅读状态" width="120" align="center">
               <template #default="{ row }">
-                <el-tag size="small" :type="row.isRead ? 'success' : 'info'" effect="plain">
+                <el-tag v-if="row.isBroadcast" size="small" type="primary" effect="plain">广播</el-tag>
+                <el-tag v-else size="small" :type="row.isRead ? 'success' : 'info'" effect="plain">
                   {{ row.isRead ? '已读' : '未读' }}
                 </el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="readAt" label="阅读时间" width="160" align="center">
               <template #default="{ row }">
-                <span>{{ row.readAt || '-' }}</span>
+                <span>{{ row.isBroadcast ? '-' : (row.readAt || '-') }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="createdAt" label="发送时间" width="160" align="center" />
@@ -192,7 +193,8 @@
     <el-dialog v-model="detailVisible" title="通知明细快照" width="500px">
       <el-descriptions v-if="currentNotification" :column="1" border size="default">
         <el-descriptions-item label="接收用户">
-          {{ currentNotification.userName }} (<code>{{ currentNotification.userId }}</code>)
+          <template v-if="currentNotification.isBroadcast">{{ currentNotification.userName }}</template>
+          <template v-else>{{ currentNotification.userName }} (<code>{{ currentNotification.userId }}</code>)</template>
         </el-descriptions-item>
         <el-descriptions-item label="通知标题">
           {{ currentNotification.title }}
@@ -201,12 +203,13 @@
           <div class="detail-content-text">{{ currentNotification.content || '无正文' }}</div>
         </el-descriptions-item>
         <el-descriptions-item label="状态">
-          <el-tag size="small" :type="currentNotification.isRead ? 'success' : 'info'">
+          <el-tag v-if="currentNotification.isBroadcast" size="small" type="primary">广播</el-tag>
+          <el-tag v-else size="small" :type="currentNotification.isRead ? 'success' : 'info'">
             {{ currentNotification.isRead ? '已读' : '未读' }}
           </el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="阅读时间">
-          {{ currentNotification.readAt || '-' }}
+          {{ currentNotification.isBroadcast ? '-' : (currentNotification.readAt || '-') }}
         </el-descriptions-item>
         <el-descriptions-item label="发送时间">
           {{ currentNotification.createdAt }}

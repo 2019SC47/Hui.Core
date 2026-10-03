@@ -2,6 +2,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.Social.Entities;
 using Hui.Core.Space.Entities;
 using Hui.Core.Storage;
@@ -19,7 +20,8 @@ public sealed class SpaceService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     StorageService storageService,
-    NotificationService notificationService) : ITransientDependency
+    NotificationService notificationService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<SpacePostDto>> GetListAsync(SpacePostQuery input, Guid? viewerId)
     {
@@ -517,6 +519,7 @@ public sealed class SpaceService(
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Space && x.ContentId == postId)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Space, postId);
             await db.Deleteable<SpaceComment>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceLike>().Where(x => x.PostId == postId).ExecuteCommandAsync();
             await db.Deleteable<SpaceFavorite>().Where(x => x.PostId == postId).ExecuteCommandAsync();
@@ -553,6 +556,7 @@ public sealed class SpaceService(
                     .Where(x => x.Id == item.Id)
                     .ExecuteCommandAsync();
             }
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Space, postId);
             return;
         }
 
@@ -569,6 +573,16 @@ public sealed class SpaceService(
                 PublishedAt = now,
                 Enabled = true
             }).ExecuteCommandAsync();
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Space,
+                ContentId = postId,
+                Title = summary ?? content,
+                Summary = summary,
+                Cover = cover,
+                AuthorId = authorId,
+                PublishedAt = now
+            });
             return;
         }
 
@@ -583,6 +597,16 @@ public sealed class SpaceService(
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+        await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+        {
+            ContentType = SearchContentTypes.Space,
+            ContentId = postId,
+            Title = summary ?? content,
+            Summary = summary,
+            Cover = cover,
+            AuthorId = authorId,
+            PublishedAt = item.PublishedAt
+        });
     }
 
     private static string? BuildRecommendSummary(string content)

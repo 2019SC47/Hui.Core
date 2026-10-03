@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -17,7 +18,8 @@ namespace Hui.Core.Video;
 public sealed class VideoService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    StorageService storageService) : ITransientDependency
+    StorageService storageService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public Task<List<VideoCategoryDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
         .Where(x => x.Enabled)
@@ -242,6 +244,7 @@ public sealed class VideoService(
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Video, id);
             if (commentIds.Count > 0)
                 await db.Deleteable<VideoCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<VideoComment>().Where(x => x.VideoId == id).ExecuteCommandAsync();
@@ -318,6 +321,23 @@ public sealed class VideoService(
                 PublishedAt = publishedAt,
                 Enabled = enabled
             }).ExecuteCommandAsync();
+            if (enabled)
+            {
+                await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.Video,
+                    ContentId = videoId,
+                    Title = title,
+                    Summary = summary,
+                    Cover = cover,
+                    AuthorId = authorId,
+                    PublishedAt = publishedAt
+                });
+            }
+            else
+            {
+                await searchIndexWriter.RemoveAsync(SearchContentTypes.Video, videoId);
+            }
             return;
         }
 
@@ -334,6 +354,23 @@ public sealed class VideoService(
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+        if (enabled)
+        {
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Video,
+                ContentId = videoId,
+                Title = title,
+                Summary = summary,
+                Cover = cover,
+                AuthorId = authorId,
+                PublishedAt = publishedAt
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Video, videoId);
+        }
     }
 
     public async Task<PageResult<VideoCommentDto>> GetCommentsAsync(Guid videoId, VideoCommentQuery input, Guid? userId)

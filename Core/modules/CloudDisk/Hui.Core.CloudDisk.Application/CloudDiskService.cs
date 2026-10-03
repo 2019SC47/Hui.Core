@@ -36,9 +36,11 @@ public sealed class CloudDiskService(
     public async Task<Hui.Core.Paging.PageResult<DiskEntryDto>> GetListPageAsync(Guid userId, DiskEntryQuery input)
     {
         var keyword = input.Keyword?.Trim();
+        var entryType = NormalizeEntryType(input.EntryType);
         var query = db.Queryable<DiskEntry>()
             .Where(x => x.UserId == userId && x.ParentId == input.ParentId && x.DeletedAt == null)
             .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Name.Contains(keyword!))
+            .WhereIF(entryType != null, x => x.EntryType == entryType)
             .OrderBy(x => x.EntryType == DiskEntryTypes.Folder, OrderByType.Desc)
             .OrderBy(x => x.Name)
             .OrderBy(x => x.Id);
@@ -153,6 +155,10 @@ public sealed class CloudDiskService(
             throw new UserFriendlyException("网盘文件不存在。");
 
         var stream = await ftp.OpenReadAsync(entry.FtpPath, entry.StoredName);
+        await db.Updateable<DiskEntry>()
+            .SetColumns(x => x.DownloadCount == x.DownloadCount + 1)
+            .Where(x => x.Id == entry.Id)
+            .ExecuteCommandAsync();
         return (stream, entry.Name, entry.ContentType ?? "application/octet-stream");
     }
 
@@ -180,6 +186,18 @@ public sealed class CloudDiskService(
             .OrderBy(x => x.DeletedAt, OrderByType.Desc)
             .ToListAsync();
         return rows.Select(ToDto).ToList();
+    }
+
+    public async Task<Hui.Core.Paging.PageResult<DiskEntryDto>> GetRecycleBinPageAsync(Guid userId, DiskRecycleQuery input)
+    {
+        var query = db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && x.DeletedAt != null && x.RecycleRootId == x.Id)
+            .OrderBy(x => x.DeletedAt, OrderByType.Desc)
+            .OrderBy(x => x.Id);
+        RefAsync<int> total = 0;
+        var rows = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new Hui.Core.Paging.PageResult<DiskEntryDto>(
+            rows.Select(ToDto).ToList(), total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task RestoreAsync(Guid id, Guid userId)
@@ -290,6 +308,11 @@ public sealed class CloudDiskService(
 
     private async Task<long> GetQuotaBytesAsync(Guid userId)
     {
+        var quotaOverride = await db.Queryable<DiskUserQuota>()
+            .Where(x => x.UserId == userId)
+            .FirstAsync();
+        if (quotaOverride != null) return quotaOverride.TotalQuotaBytes;
+
         var now = DateTime.UtcNow;
         var member = await db.Queryable<MemberProfile>()
             .Where(x => x.UserId == userId)
@@ -349,12 +372,39 @@ public sealed class CloudDiskService(
             .ToList();
     }
 
+    public async Task<Hui.Core.Paging.PageResult<DiskShareDto>> GetSharesPageAsync(Guid userId, DiskShareQuery input)
+    {
+        var query = db.Queryable<DiskShare>()
+            .Where(x => x.OwnerId == userId)
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
+            .OrderBy(x => x.Id);
+        RefAsync<int> total = 0;
+        var shares = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (shares.Count == 0)
+            return new Hui.Core.Paging.PageResult<DiskShareDto>([], total.Value, input.PageIndex, input.PageSize);
+
+        var entryIds = shares.Select(x => x.EntryId).Distinct().ToList();
+        var entries = await db.Queryable<DiskEntry>()
+            .Where(x => x.UserId == userId && entryIds.Contains(x.Id))
+            .ToListAsync();
+        var entryMap = entries.ToDictionary(x => x.Id);
+        var publicBaseUrl = await GetSharePageBaseUrlAsync();
+        var items = shares.Where(x => entryMap.ContainsKey(x.EntryId))
+            .Select(x => ToShareDto(x, entryMap[x.EntryId], publicBaseUrl))
+            .ToList();
+        return new Hui.Core.Paging.PageResult<DiskShareDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public Task RevokeShareAsync(Guid id, Guid userId) =>
         db.Deleteable<DiskShare>().Where(x => x.Id == id && x.OwnerId == userId).ExecuteCommandAsync();
 
     public async Task<PublicDiskShareDto> GetPublicShareAsync(string token, Guid? parentId)
     {
         var share = await GetValidShareAsync(token);
+        await db.Updateable<DiskShare>()
+            .SetColumns(x => x.AccessCount == x.AccessCount + 1)
+            .Where(x => x.Id == share.Id)
+            .ExecuteCommandAsync();
         var rows = await db.Queryable<DiskEntry>()
             .Where(x => x.UserId == share.OwnerId && x.DeletedAt == null)
             .ToListAsync();
@@ -393,12 +443,29 @@ public sealed class CloudDiskService(
         if (entry.EntryType != DiskEntryTypes.File || string.IsNullOrWhiteSpace(entry.FtpPath) || string.IsNullOrWhiteSpace(entry.StoredName))
             throw new UserFriendlyException("分享文件不存在。");
         var stream = await ftp.OpenReadAsync(entry.FtpPath, entry.StoredName);
+        await db.Updateable<DiskEntry>()
+            .SetColumns(x => x.DownloadCount == x.DownloadCount + 1)
+            .Where(x => x.Id == entry.Id)
+            .ExecuteCommandAsync();
+        await db.Updateable<DiskShare>()
+            .SetColumns(x => x.AccessCount == x.AccessCount + 1)
+            .Where(x => x.Id == share.Id)
+            .ExecuteCommandAsync();
         return (stream, entry.Name, entry.ContentType ?? "application/octet-stream");
     }
 
     private async Task<DiskEntry> GetOwnedEntryAsync(Guid id, Guid userId) =>
         await db.Queryable<DiskEntry>().Where(x => x.Id == id && x.UserId == userId && x.DeletedAt == null).FirstAsync()
         ?? throw new UserFriendlyException("网盘条目不存在。");
+
+    private static string? NormalizeEntryType(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var entryType = value.Trim().ToLowerInvariant();
+        if (entryType is not (DiskEntryTypes.Folder or DiskEntryTypes.File))
+            throw new UserFriendlyException("网盘条目类型无效。");
+        return entryType;
+    }
 
     private async Task ValidateParentAsync(Guid userId, Guid? parentId)
     {
@@ -505,6 +572,7 @@ public sealed class CloudDiskService(
         FileSize = x.FileSize,
         FileHash = x.FileHash,
         ContentUrl = x.EntryType == DiskEntryTypes.File ? $"/api/v1/disk/files/{x.Id}/content" : null,
+        DownloadCount = x.DownloadCount,
         DeletedAt = x.DeletedAt,
         CreatedAt = x.CreatedAt,
         UpdatedAt = x.UpdatedAt
@@ -534,6 +602,7 @@ public sealed class CloudDiskService(
         EntryId = share.EntryId,
         EntryName = entry.Name,
         EntryType = entry.EntryType,
+        AccessCount = share.AccessCount,
         Token = share.Token,
         ShareUrl = BuildShareUrl(share.Token, publicBaseUrl),
         ExpiresAt = share.ExpiresAt,

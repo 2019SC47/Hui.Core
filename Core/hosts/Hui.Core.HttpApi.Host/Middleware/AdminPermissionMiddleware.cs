@@ -11,6 +11,7 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
     {
         var path = context.Request.Path;
         var requiresPermission = path.StartsWithSegments("/api/v1/admin", StringComparison.OrdinalIgnoreCase) ||
+                                 path.StartsWithSegments("/api/v2/admin", StringComparison.OrdinalIgnoreCase) ||
                                  path.StartsWithSegments("/api/v2/erp/dashboard", StringComparison.OrdinalIgnoreCase) ||
                                  path.StartsWithSegments("/api/v2/mes/dashboard", StringComparison.OrdinalIgnoreCase);
         if (!requiresPermission || IsBootstrapEndpoint(context))

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\..\Search\Hui.Core.Search.Application.Contracts\Hui.Core.Search.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Video.Admin.Application.Contracts\Hui.Core.Video.Admin.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Video.Domain\Hui.Core.Video.Domain.csproj" />
     <ProjectReference Include="..\..\Recommend\Hui.Core.Recommend.Domain\Hui.Core.Recommend.Domain.csproj" />

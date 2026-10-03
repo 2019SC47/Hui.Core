@@ -1,5 +1,6 @@
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Search;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +13,8 @@ namespace Hui.Core.System.Users;
 public sealed class UserService(
     ISqlSugarClient db,
     IPasswordHasher<SUser> passwordHasher,
-    IUnitOfWork unitOfWork) : ITransientDependency
+    IUnitOfWork unitOfWork,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<UserDto>> GetListAsync(UserListInput input)
     {
@@ -235,6 +237,27 @@ public sealed class UserService(
                 await db.Insertable(orgs).ExecuteCommandAsync();
             }
 
+            if (input.State == UserStates.Active)
+            {
+                var displayName = input.Nickname ?? input.Name ?? account;
+                await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.User,
+                    ContentId = id,
+                    Title = displayName,
+                    Summary = input.Bio,
+                    Keywords = string.Join(' ', new[] { account, loginName, input.Name, input.Nickname, input.NameEn }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    Cover = input.Avatar,
+                    AuthorId = id,
+                    AuthorText = displayName,
+                    PublishedAt = existing?.CreatedAt ?? now
+                });
+            }
+            else
+            {
+                await searchIndexWriter.RemoveAsync(SearchContentTypes.User, id);
+            }
+
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -254,6 +277,7 @@ public sealed class UserService(
             await db.Deleteable<SUserRole>().Where(x => x.UserId == id).ExecuteCommandAsync();
             await db.Deleteable<SUserAccount>().Where(x => x.UserId == id).ExecuteCommandAsync();
             await db.Deleteable<SRefreshToken>().Where(x => x.UserId == id).ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.User, id);
             await db.Deleteable<SUserInfo>().Where(x => x.UserId == id).ExecuteCommandAsync();
             await db.Deleteable<SUser>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();

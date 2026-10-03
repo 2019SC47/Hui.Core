@@ -88,8 +88,17 @@ public sealed class ErpPurchaseRequestAdminService(
                     .Where(x => x.Id == id && x.OrgId == orgId && x.Status == "DRAFT" && x.Revision == input.Revision.Value)
                     .ExecuteCommandAsync();
                 if (changed == 0) throw new UserFriendlyException("请购单不存在、已提交或已被其他人修改。");
-                if (await db.Queryable<ErpDocumentRelation>()
-                        .AnyAsync(x => x.OrgId == orgId && x.SourceDocumentId == id && x.VoidedAt == null))
+                var oldItemIds = await db.Queryable<ErpPurchaseRequestItem>()
+                    .Where(x => x.RequestId == id).Select(x => x.Id).ToListAsync();
+                if (oldItemIds.Count > 0 &&
+                    (await db.Queryable<ErpInquiryItem>()
+                         .AnyAsync(x => x.SourceRequestItemId != null && oldItemIds.Contains(x.SourceRequestItemId.Value)) ||
+                     await db.Queryable<ErpInquiryItemLink>()
+                         .AnyAsync(x => oldItemIds.Contains(x.SourceRequestItemId)) ||
+                     await db.Queryable<ErpPurchaseOrderItem>()
+                         .AnyAsync(x => x.SourceRequestItemId != null && oldItemIds.Contains(x.SourceRequestItemId.Value)) ||
+                     await db.Queryable<ErpPurchaseOrderItemLink>()
+                         .AnyAsync(x => oldItemIds.Contains(x.SourceRequestItemId))))
                     throw new UserFriendlyException("请购单已有下游来源分配，不能改写明细。");
                 await db.Deleteable<ErpPurchaseRequestItem>().Where(x => x.RequestId == id).ExecuteCommandAsync();
             }

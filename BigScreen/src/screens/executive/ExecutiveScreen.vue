@@ -11,6 +11,13 @@ const { data, loading, error, stale, refresh } = useSnapshot(getExecutiveSnapsho
 const money = (value: number) => new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
 const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => items.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—'
 const payable = computed(() => data.value?.finance.outstandingPayables.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—')
+const purchaseStatusLabels: Record<string, string> = {
+  DRAFT: '草稿', PENDING_APPROVAL: '审批中', RETURNED: '已退回', REJECTED: '已驳回', TERMINATED: '已终止',
+  OPEN: '执行中', PARTIALLY_RECEIVED: '部分收货', RECEIVED: '已收货', CLOSED: '已关闭', CANCELED: '已取消'
+}
+const salesStatusLabels: Record<string, string> = {
+  OPEN: '待发货', DELIVERING: '发货中', COMPLETED: '已完成', CANCELED: '已取消'
+}
 </script>
 
 <template>
@@ -22,8 +29,8 @@ const payable = computed(() => data.value?.finance.outstandingPayables.map(x => 
       <section class="metric-grid metric-grid--6">
         <MetricCard label="采购订单" :value="data.procurement.orderCount" :note="`${data.procurement.openOrderCount} 笔执行中`" />
         <MetricCard label="采购金额" :value="currencyAmounts(data.procurement.orderedAmounts)" :note="`已收货 ${currencyAmounts(data.procurement.receivedAmounts)}`" />
-        <MetricCard label="销售金额" :value="money(data.sales.orderedAmount)" :note="`已交付 ${money(data.sales.deliveredAmount)}`" />
-        <MetricCard label="库存金额" :value="money(data.inventory.inventoryAmount)" :note="`${data.inventory.materialCount} 种物料`" />
+        <MetricCard label="执行中销售单" :value="data.sales.openOrderCount" :note="`共 ${data.sales.orderCount} 笔销售订单`" />
+        <MetricCard label="库存物料" :value="data.inventory.materialCount" note="按物料跨仓去重" />
         <MetricCard label="低库存" :value="data.inventory.lowStockMaterialCount" note="低于安全库存" :tone="data.inventory.lowStockMaterialCount ? 'warning' : 'default'" />
         <MetricCard label="逾期项目" :value="data.projects.overdueCount" :note="`${data.projects.activeCount} 个启用项目`" :tone="data.projects.overdueCount ? 'danger' : 'default'" />
       </section>
@@ -31,11 +38,11 @@ const payable = computed(() => data.value?.finance.outstandingPayables.map(x => 
       <section class="dashboard-grid dashboard-grid--executive">
         <article class="panel panel--chart">
           <header><div><span class="panel-kicker">PROCUREMENT</span><h2>采购订单状态</h2></div><b>{{ data.procurement.orderCount }}</b></header>
-          <StatusChart :data="data.procurement.statuses" />
+          <StatusChart :data="data.procurement.statuses" :labels="purchaseStatusLabels" />
         </article>
         <article class="panel panel--chart">
           <header><div><span class="panel-kicker">SALES</span><h2>销售订单状态</h2></div><b>{{ data.sales.orderCount }}</b></header>
-          <StatusChart :data="data.sales.statuses" />
+          <StatusChart :data="data.sales.statuses" :labels="salesStatusLabels" />
         </article>
         <article class="panel panel--finance">
           <header><div><span class="panel-kicker">FINANCE</span><h2>资金压力</h2></div></header>
@@ -67,7 +74,7 @@ const payable = computed(() => data.value?.finance.outstandingPayables.map(x => 
         <article class="panel panel--coverage">
           <header><div><span class="panel-kicker">COVERAGE</span><h2>经营数据覆盖</h2></div></header>
           <div class="coverage-list">
-            <div><span>合同</span><strong>{{ data.contracts.signedCount }} / {{ data.contracts.contractCount }}</strong><small>已签 / 全部</small></div>
+            <div><span>合同</span><strong>{{ data.contracts.signedCount }} / {{ data.contracts.contractCount }}</strong><small>已签 / 全部 · {{ currencyAmounts(data.contracts.signedAmounts) }}</small></div>
             <div><span>应收</span><strong>{{ data.receivable.available ? '已接入' : '待接入' }}</strong><small>{{ data.receivable.reason }}</small></div>
             <div><span>预算</span><strong>{{ data.budget.available ? '已接入' : '待接入' }}</strong><small>{{ data.budget.reason }}</small></div>
           </div>

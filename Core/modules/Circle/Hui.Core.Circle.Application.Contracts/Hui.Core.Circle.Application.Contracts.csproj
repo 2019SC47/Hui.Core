@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hui.Core.Circle.Domain.Shared\Hui.Core.Circle.Domain.Shared.csproj" />
+    <ProjectReference Include="..\..\Poll\Hui.Core.Poll.Application.Contracts\Hui.Core.Poll.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\framework\Hui.Core.Domain.Shared\Hui.Core.Domain.Shared.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Application.Contracts" Version="10.6.1" />
+  </ItemGroup>
+</Project>

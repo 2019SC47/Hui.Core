@@ -3,7 +3,7 @@ import * as echarts from 'echarts'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { StatusCount } from '@/types/dashboard'
 
-const props = defineProps<{ data: StatusCount[] }>()
+const props = defineProps<{ data: StatusCount[]; labels?: Record<string, string> }>()
 const root = ref<HTMLDivElement>()
 let chart: echarts.ECharts | null = null
 let observer: ResizeObserver | null = null
@@ -21,7 +21,7 @@ function render() {
       center: ['50%', '43%'],
       label: { show: false },
       itemStyle: { borderWidth: 3, borderColor: '#1a1e26' },
-      data: props.data.map(item => ({ name: item.status, value: item.count }))
+      data: props.data.map(item => ({ name: props.labels?.[item.status] || item.status, value: item.count }))
     }]
   })
 }

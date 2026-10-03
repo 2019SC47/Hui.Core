@@ -17,6 +17,10 @@ public sealed class ReportService(ISqlSugarClient db) : ITransientDependency
         {
             throw new UserFriendlyException("举报目标和原因不能为空。");
         }
+        if (!ReportTargetTypes.All.Contains(targetType))
+        {
+            throw new UserFriendlyException("不支持的举报目标类型。");
+        }
 
         var existing = await db.Queryable<SReport>().FirstAsync(x =>
             x.ReporterUserId == userId && x.TargetType == targetType && x.TargetId == input.TargetId && x.Status == ReportStatuses.Pending);
@@ -66,6 +70,12 @@ public sealed class ReportService(ISqlSugarClient db) : ITransientDependency
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ReportDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PageResult<ReportDto>> GetMineAsync(ReportQuery input, Guid userId)
+    {
+        input.ReporterUserId = userId;
+        return await GetListAsync(input);
     }
 
     public async Task HandleAsync(Guid id, HandleReportInput input, Guid userId)

@@ -9,3 +9,10 @@ public static class NotificationTypes
     public const string Follow = "follow";
     public const string FriendRequest = "friend-request";
 }
+
+public static class NotificationBroadcastTargetTypes
+{
+    public const string All = "ALL";
+    public const string User = "USER";
+    public const string Department = "DEPARTMENT";
+}

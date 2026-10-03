@@ -15,7 +15,7 @@ public sealed class ErpProcurementWorkflowContractProvider : IWorkflowBusinessCo
         "erp.purchase.request" => new WorkflowBusinessContract
         {
             BizType = bizType,
-            ContractVersion = "1",
+            ContractVersion = "2",
             Fields =
             [
                 Field("header.projectId", "项目", WorkflowDataTypes.Guid),
@@ -29,8 +29,7 @@ public sealed class ErpProcurementWorkflowContractProvider : IWorkflowBusinessCo
                 Variable("projectId", "项目", WorkflowDataTypes.Guid),
                 Variable("departmentId", "申请部门", WorkflowDataTypes.Guid),
                 Variable("applicantUserId", "申请人", WorkflowDataTypes.Guid),
-                Variable("itemCount", "明细行数", WorkflowDataTypes.Number),
-                Variable("totalQuantity", "总数量", WorkflowDataTypes.Decimal)
+                Variable("itemCount", "明细行数", WorkflowDataTypes.Number)
             ],
             SummaryFields =
             [

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hui.Core.Poll.Domain.Shared\Hui.Core.Poll.Domain.Shared.csproj" />
+    <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Domain" Version="10.6.1" />
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.221" />
+  </ItemGroup>
+</Project>

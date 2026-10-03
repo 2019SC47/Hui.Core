@@ -183,7 +183,17 @@ var upgradeScripts = new[]
     "091_oa_certificate_loan.sql",
     "092_oa_asset_loan.sql",
     "093_oa_vehicle_dispatch.sql",
-    "094_oa_visitor.sql"
+    "094_oa_visitor.sql",
+    "095_capacity_and_erp_relation_query.sql",
+    "096_erp_conversion_source_model.sql",
+    "097_storage_relation_idempotency.sql",
+    "098_search_document.sql",
+    "099_poll.sql",
+    "100_notification_broadcast.sql",
+    "101_poll_scalability.sql",
+    "102_poll_governance.sql",
+    "103_drop_legacy_erp_document_relation.sql",
+    "104_circle.sql"
 };
 
 var historyTableExists = false;

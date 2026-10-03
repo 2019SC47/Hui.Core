@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow;
 using SqlSugar;
@@ -13,7 +14,8 @@ public sealed class ErpFinanceAdminService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     IWorkflowRuntime workflowRuntime,
-    IWorkflowService workflowService) : ITransientDependency
+    IWorkflowService workflowService,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpPayableDto>> GetPayablesAsync(Guid orgId, ErpPayableQuery input)
     {
@@ -485,6 +487,10 @@ public sealed class ErpFinanceAdminService(
                 if (changed != 1) throw new UserFriendlyException("付款申请执行状态已变化，请刷新后重试。");
             }
 
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.payment.posted", cancellationToken));
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.payment.posted", cancellationToken));
             await unitOfWork.CommitAsync();
             return paymentId;
         }

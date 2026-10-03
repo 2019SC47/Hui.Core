@@ -20,8 +20,9 @@ public sealed class AdminNotificationQuery : PageRequest
 public sealed class AdminNotificationDto
 {
     public Guid Id { get; set; }
-    public Guid UserId { get; set; }
+    public Guid? UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
+    public bool IsBroadcast { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Content { get; set; }
     public bool IsRead { get; set; }
@@ -32,6 +33,7 @@ public sealed class AdminNotificationDto
 public sealed class NotificationDto
 {
     public Guid Id { get; set; }
+    public bool IsBroadcast { get; set; }
     public Guid? ActorUserId { get; set; }
     public string? ActorNickname { get; set; }
     public string? ActorAvatar { get; set; }
@@ -60,6 +62,23 @@ public sealed class CreateNotificationInput
     public string? Content { get; set; }
     public string? BizType { get; set; }
     public Guid? BizId { get; set; }
+}
+
+public sealed class CreateNotificationBroadcastInput
+{
+    public Guid? ActorUserId { get; set; }
+    public string Type { get; set; } = NotificationTypes.System;
+    public string Title { get; set; } = string.Empty;
+    public string? Content { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
+    public List<CreateNotificationBroadcastTargetInput> Targets { get; set; } = [];
+}
+
+public sealed class CreateNotificationBroadcastTargetInput
+{
+    public string TargetType { get; set; } = string.Empty;
+    public Guid? TargetId { get; set; }
 }
 
 public sealed class SendSystemNotificationInput

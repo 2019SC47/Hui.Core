@@ -65,6 +65,8 @@ import { navigateTo } from '@/utils/navigate';
 import { timeAgo } from '@/utils/format';
 import { usePagedList } from '@/composables/use-paged-list';
 import {
+  listOaAssetLoans,
+  listOaCertificateLoans,
   listOaExpenses,
   listOaLeaves,
   listOaOvertimes,
@@ -75,9 +77,12 @@ import {
   listOaVisitorRequests,
   OA_EXPENSE_TYPE_TEXT,
   OA_LEAVE_TYPE_TEXT,
+  OA_LOAN_EXECUTION_STATUS_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
   OA_REQUEST_STATUS_TEXT,
   oaStatusChip,
+  type OaAssetLoan,
+  type OaCertificateLoan,
   type OaExpense,
   type OaLeave,
   type OaOvertime,
@@ -97,7 +102,9 @@ type TabKey =
   | 'vehicles'
   | 'seals'
   | 'supplies'
-  | 'visitors';
+  | 'visitors'
+  | 'certificates'
+  | 'assets';
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'leaves', label: '请假' },
@@ -108,6 +115,8 @@ const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'seals', label: '用印' },
   { key: 'supplies', label: '物资' },
   { key: 'visitors', label: '访客' },
+  { key: 'certificates', label: '证照' },
+  { key: 'assets', label: '资产' },
 ];
 
 const active = ref<TabKey>('leaves');
@@ -134,6 +143,12 @@ const suppliesList = usePagedList<OaSupplyRequest>((pageIndex, pageSize) =>
 const visitorsList = usePagedList<OaVisitorRequest>((pageIndex, pageSize) =>
   listOaVisitorRequests({}, pageIndex, pageSize)
 );
+const certificatesList = usePagedList<OaCertificateLoan>((pageIndex, pageSize) =>
+  listOaCertificateLoans({}, pageIndex, pageSize)
+);
+const assetsList = usePagedList<OaAssetLoan>((pageIndex, pageSize) =>
+  listOaAssetLoans({}, pageIndex, pageSize)
+);
 
 const LISTS = {
   leaves: leavesList,
@@ -144,6 +159,8 @@ const LISTS = {
   seals: sealsList,
   supplies: suppliesList,
   visitors: visitorsList,
+  certificates: certificatesList,
+  assets: assetsList,
 };
 
 const TAB_META: Record<TabKey, { empty: string; emptyHint: string }> = {
@@ -155,6 +172,8 @@ const TAB_META: Record<TabKey, { empty: string; emptyHint: string }> = {
   seals: { empty: '还没有用印申请', emptyHint: '点右下角 + 发起第一笔' },
   supplies: { empty: '还没有物资申请', emptyHint: '点右下角 + 发起第一笔' },
   visitors: { empty: '还没有访客申请', emptyHint: '点右下角 + 发起第一笔' },
+  certificates: { empty: '还没有证照借用', emptyHint: '点右下角 + 发起第一笔' },
+  assets: { empty: '还没有资产借用', emptyHint: '点右下角 + 发起第一笔' },
 };
 
 const activeTab = computed(() => TAB_META[active.value]);
@@ -187,6 +206,14 @@ function titleOf(row: OaRequest): string {
       return '物资领用';
     case 'visitors':
       return `访客 · ${(row as unknown as OaVisitorRequest).visitorName}`;
+    case 'certificates': {
+      const item = row as unknown as OaCertificateLoan;
+      return `证照 · ${item.certificateName}`;
+    }
+    case 'assets': {
+      const item = row as unknown as OaAssetLoan;
+      return `资产 · ${item.assetName}`;
+    }
   }
 }
 
@@ -220,6 +247,14 @@ function infoOf(row: OaRequest): string {
     case 'visitors': {
       const item = row as unknown as OaVisitorRequest;
       return `${short(item.startAt)} 起 · 接待人 ${item.hostEmployeeName}`;
+    }
+    case 'certificates': {
+      const item = row as unknown as OaCertificateLoan;
+      return `应还 ${short(item.expectedReturnAt)} · ${OA_LOAN_EXECUTION_STATUS_TEXT[item.executionStatus] || item.executionStatus}`;
+    }
+    case 'assets': {
+      const item = row as unknown as OaAssetLoan;
+      return `应还 ${short(item.expectedReturnAt)} · ${OA_LOAN_EXECUTION_STATUS_TEXT[item.executionStatus] || item.executionStatus}`;
     }
   }
 }
@@ -267,7 +302,9 @@ type DetailType =
   | 'vehicle'
   | 'seal'
   | 'visitor'
-  | 'supply';
+  | 'supply'
+  | 'certificate'
+  | 'asset';
 
 function openDetail(row: OaRequest): void {
   const type: DetailType =
@@ -307,6 +344,8 @@ const CREATE_GROUPS: Array<{ group: string; types: Array<{ label: string; url: s
       { label: '用印申请', url: '/pages/oa/request-form?type=seal' },
       { label: '物资领用', url: '/pages/oa/request-form?type=supply' },
       { label: '访客申请', url: '/pages/oa/request-form?type=visitor' },
+      { label: '证照借用', url: '/pages/oa/request-form?type=certificate' },
+      { label: '资产借用', url: '/pages/oa/request-form?type=asset' },
     ],
   },
 ];

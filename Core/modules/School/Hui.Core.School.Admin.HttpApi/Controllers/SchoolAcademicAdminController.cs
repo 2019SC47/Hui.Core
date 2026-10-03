@@ -24,6 +24,7 @@ public class SchoolAcademicAdminController(SchoolAcademicAdminService service) :
 
     [HttpGet("terms")] public Task<ApiResponse<PageResult<SchoolTermDto>>> GetTermsAsync([FromQuery] SchoolTermAdminQuery input) => SuccessAsync(service.GetTermsAsync(input));
     [HttpPost("terms/save")] public Task<ApiResponse<Guid>> SaveTermAsync(SaveSchoolTermInput input) => SuccessAsync(service.SaveTermAsync(input));
+    [HttpPost("terms/{id:guid}/current")] public Task<ApiResponse<object?>> SetCurrentTermAsync(Guid id) => SuccessAsync(service.SetCurrentTermAsync(id));
     [HttpDelete("terms/{id:guid}")] public Task<ApiResponse<object?>> DeleteTermAsync(Guid id) => SuccessAsync(service.DeleteTermAsync(id));
 
     [HttpGet("courses")] public Task<ApiResponse<PageResult<SchoolCourseDto>>> GetCoursesAsync([FromQuery] SchoolCourseAdminQuery input) => SuccessAsync(service.GetCoursesAsync(input));

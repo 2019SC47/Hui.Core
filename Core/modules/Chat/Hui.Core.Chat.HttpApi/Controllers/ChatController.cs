@@ -66,6 +66,11 @@ public class ChatController(ChatService service) : BaseApiController
     public Task<ApiResponse<PageResult<ChatMessageDto>>> GetMessagesAsync(Guid sessionId, [FromQuery] ChatMessageQuery input) =>
         SuccessAsync(service.GetMessagesAsync(sessionId, input, GetUserId()));
 
+    [HttpGet("sessions/{sessionId:guid}/messages/history")]
+    public Task<ApiResponse<ChatMessageHistoryDto>> GetMessageHistoryAsync(Guid sessionId, [FromQuery] ChatMessageHistoryQuery input) =>
+        SuccessAsync(service.GetMessageHistoryAsync(sessionId, input, GetUserId()));
+
+
     [HttpGet("sessions/{sessionId:guid}/messages/sync")]
     public Task<ApiResponse<ChatMessageSyncDto>> SyncMessagesAsync(Guid sessionId, [FromQuery] ChatMessageSyncQuery input) =>
         SuccessAsync(service.SyncMessagesAsync(sessionId, input, GetUserId()));

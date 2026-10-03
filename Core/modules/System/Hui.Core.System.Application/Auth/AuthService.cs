@@ -3,10 +3,12 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Hui.Core.System.Entities;
+using Hui.Core.Search;
 using Hui.Core.System.Blacklists;
 using Hui.Core.System.Security;
 using Hui.Core.UnitOfWork;
 using Hui.Core.Identifiers;
+using Hui.Core.System.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -21,7 +23,8 @@ public sealed class AuthService(
     IPasswordHasher<SUser> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
     IUnitOfWork unitOfWork,
-    BlacklistService blacklistService) : ITransientDependency
+    BlacklistService blacklistService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     private readonly JwtOptions _jwt = jwtOptions.Value;
 
@@ -96,6 +99,7 @@ public sealed class AuthService(
 
         var now = DateTime.UtcNow;
         var userId = IdGenerator.New();
+        var nickname = string.IsNullOrWhiteSpace(input.Nickname) ? loginName : input.Nickname.Trim();
         var user = new SUser
         {
             Id = userId,
@@ -113,9 +117,20 @@ public sealed class AuthService(
             await db.Insertable(new SUserInfo
             {
                 UserId = userId,
-                Nickname = string.IsNullOrWhiteSpace(input.Nickname) ? loginName : input.Nickname.Trim(),
+                Nickname = nickname,
                 CreatedAt = now
             }).ExecuteCommandAsync();
+
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.User,
+                ContentId = userId,
+                Title = nickname,
+                Keywords = $"{user.Account} {loginName}",
+                AuthorId = userId,
+                AuthorText = nickname,
+                PublishedAt = now
+            });
 
             var token = await CreateTokenAsync(user, now, "public");
             await unitOfWork.CommitAsync();
@@ -276,6 +291,44 @@ public sealed class AuthService(
             throw;
         }
     }
+
+    public async Task DeactivateAsync(Guid userId, string platform, DeactivateAccountInput input)
+    {
+        if (!string.Equals(platform, "public", StringComparison.OrdinalIgnoreCase))
+            throw new UserFriendlyException("内部工作账号不能通过用户端注销，请联系管理员处理。");
+
+        var user = await db.Queryable<SUser>()
+            .Where(x => x.Id == userId && x.State == UserStates.Active)
+            .FirstAsync() ?? throw new UserFriendlyException("用户不存在或账号已不可用。");
+        if (passwordHasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+            throw new UserFriendlyException("当前密码错误。");
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var affected = await db.Updateable<SUser>()
+                .SetColumns(x => new SUser
+                {
+                    State = UserStates.Deactivated,
+                    UpdatedBy = userId,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == userId && x.State == UserStates.Active)
+                .ExecuteCommandAsync();
+            if (affected == 0) throw new UserFriendlyException("账号状态已变化，请刷新后重试。");
+
+            await db.Deleteable<SRefreshToken>().Where(x => x.UserId == userId).ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.User, userId);
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
 
     public async Task<TokenDto> CreateTokenAsync(
         SUser user,

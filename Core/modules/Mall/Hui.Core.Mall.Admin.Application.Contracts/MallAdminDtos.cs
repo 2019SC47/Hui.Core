@@ -109,6 +109,29 @@ public sealed class SaveMallRegionInput
     public bool Enabled { get; set; } = true;
 }
 
+public sealed class ImportMallRegionsInput
+{
+    public Guid CountryId { get; set; }
+    [Required, MinLength(1)] public List<ImportMallRegionItemInput> Items { get; set; } = [];
+}
+
+public sealed class ImportMallRegionItemInput
+{
+    [Required, StringLength(30)] public string Code { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string Name { get; set; } = string.Empty;
+    [StringLength(30)] public string? ParentCode { get; set; }
+    [Range(1, 3)] public short Level { get; set; }
+    public int Sort { get; set; }
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class ImportMallRegionsResult
+{
+    public int Total { get; set; }
+    public int Inserted { get; set; }
+    public int Updated { get; set; }
+}
+
 public sealed class SaveMallDeliveryCompanyInput
 {
     public Guid? Id { get; set; }

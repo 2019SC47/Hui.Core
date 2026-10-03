@@ -408,12 +408,13 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 草稿聚合只负责统一读取。保存、删除和继续编辑仍走 Blog / Video 自己的接口，避免绕过各模块已有的标签、评论、Storage 和推荐索引清理逻辑。Space 当前没有草稿状态，不在聚合范围内。
 
 ## Search 全站搜索
+## Search 全站搜索
 
-第一版直接使用 PostgreSQL，不引入 Elasticsearch、向量检索或新的统一内容索引表。
+当前仍使用 PostgreSQL，不引入 Elasticsearch、向量检索或独立搜索服务。搜索数据统一进入 `search_document` 投影，Search 不再跨 Recommend / User / Podcast / Game / Mall 业务表分别执行模糊查询和内存归并。
 
 - `GET /api/v1/search?keyword=&contentType=&pageIndex=&pageSize=`：全站搜索。
 - `contentType` 支持 `user / blog / forum / space / video / podcast / game / mall`；不传时综合搜索。
-- Blog / Forum / Space / Video 复用 `recommend_item` 读模型；User / Podcast / Game / Mall 直接查询各自主表。
+- Blog / Forum / Space / Video / User / Podcast / Game / Mall 均由业务写侧同步 `search_document`；`098_search_document.sql` 负责既有数据初始回填。
 - 结果统一返回 `id / type / title / summary / cover / authorId / author / time`。
 - 综合搜索按内容时间倒序，第一版不增加复杂相关性算法。
 - 登录用户执行搜索时自动记录关键词历史；匿名搜索不记录。
@@ -694,6 +695,7 @@ Mall 定位为社区衍生商城，第一版覆盖实体商品、SKU、购物车
 - `GET /api/v1/chat/sessions/{id}/messages` 支持 `messageType / from / to` 可选过滤。
 - `GET /api/v1/chat/sessions/{id}/messages/sync?afterChangeSequence=&limit=`：断线 / 后台恢复补拉消息变化。发送和撤回都会推进会话内 `changeSequence`，结果按 `changeSequence` 升序返回，客户端按消息 `id` 覆盖本地状态即可恢复离线期间的撤回。`limit` 为 1-100，结果含 `items / nextChangeSequence / hasMore`。
 
+- `GET /api/v1/chat/sessions/{id}/messages/history?beforeSequence=&limit=&messageType=`：历史消息 Seek 分页。首次可不传 `beforeSequence` 获取最新一批；继续向前翻页时传上次返回的 `nextBeforeSequence`。服务端按 `sequence` 倒序读取，不执行总数统计；`limit` 为 1-100，结果含 `items / nextBeforeSequence / hasMore`。
 为兼容本轮已经接入的客户端，`afterSequence` 暂作为 `afterChangeSequence` 的别名，`nextSequence` 暂作为 `nextChangeSequence` 的别名。新代码统一使用 ChangeSequence 命名，不再把消息顺序 `sequence` 与状态变化游标混用。
 
 会话列表返回 `isTop / isMuted / lastSequence / lastChangeSequence`，先按置顶排序，再按最后消息时间排序。`ChatMessageDto` 同时返回不可变的消息顺序 `sequence` 和可推进的状态变化游标 `changeSequence`。发送事务同时递增 `nextSequence / nextChangeSequence`；撤回只递增 `nextChangeSequence`，因此断线补拉能重新收到已经存在但状态发生变化的旧消息。
@@ -1139,4 +1141,46 @@ remainingBytes
 
 凭据无效返回 HTTP 401、`code=1100001`，`msg=账号或密码错误，或账号不可用。`；内部登录票据无效返回同一状态码及错误码，文案为 `登录票据无效或已过期，请重新输入账号密码。`。均显式返回 `success/msg/code/data`，避免 MVC ProblemDetails 覆盖业务失败信息。
 
-门户/H5 的普通用户功能按接口使用 `[Authorize]` 校验登录，公开内容仍允许匿名；不要求内部员工身份或管理菜单权限。资源归属、成员身份等业务限制仍由业务服务检查。`/api/v1/admin/**` 继续要求 internal 平台身份及管理权限。
+门户/H5 的普通用户功能按接口使用 `[Authorize]` 校验登录，公开内容仍允许匿名；不要求内部员工身份或管理菜单权限。资源归属、成员身份等业务限制仍由业务服务检查。`/api/v1/admin/**` 与 `/api/v2/admin/**` 均要求 internal 平台身份及管理权限。
+
+## Poll 公共投票
+
+Poll 使用独立 `/api/v2/polls` 契约，不把 `poll_id` 塞进 Forum / Space 等业务主表。业务对象通过代码注册的 Binding Provider 绑定，禁止客户端万能 attach。
+
+用户接口：
+
+- `POST /api/v2/polls`：创建草稿。支持 `single / multiple`；多选使用 `minChoices / maxChoices`，单选固定为 1/1；`allowChange` 决定已投用户是否允许改票；单 Poll 最多 100 个选项。
+- `PUT /api/v2/polls/{id}`：仅草稿可编辑，并使用 `expectedRevision` 防并发覆盖。
+- `POST /api/v2/polls/{id}/publish`、`POST /api/v2/polls/{id}/close`：请求体 `{ expectedRevision }`，状态与 Revision 条件更新。
+- `GET /api/v2/polls/{id}`：投票定义与选项，不返回票数。
+- `POST /api/v2/polls/{id}/ballots`：请求体 `optionIds[] + clientCommandId + expectedRevision?`；首次投票不要求 `expectedRevision`，改票时必须匹配当前 ballot Revision。改票只调整新增/移除选项计数，旧选择不残留。
+- `GET /api/v2/polls/{id}/my-ballot`：当前用户有效 ballot。
+- `GET /api/v2/polls/{id}/result`：结果读取只使用缓存计数，不扫描 ballot 事实表；支持 `always / after_vote / after_end / admin_only`，不可见时返回 `visible=false` 且不返回计数。
+
+管理接口：
+
+- `GET /api/v2/admin/polls`：分页查询 Poll 主表，不扫描 ballot 事实表；支持标题、状态、创建人筛选。
+- `GET /api/v2/admin/polls/{id}`：返回 Poll、选项、Binding 和最近 20 条治理审计，不返回 ballot 大列表。
+- `POST /api/v2/admin/polls/{id}/close`：管理员关闭，要求 `expectedRevision + reason`。
+- `POST /api/v2/admin/polls/{id}/invalidate-ballot`：按 `ballotId + expectedRevision` 作废异常票，保留 ballot/choice 事实和治理审计，同时回退缓存计数。
+- `POST /api/v2/admin/polls/{id}/recount`：要求 `reason`，单 Poll 从有效 ballot/choice 事实集合回算缓存计数。
+- `/api/v2/admin/**` 与 v1 管理接口使用同一 internal + 动态权限链；Poll 管理权限码为 `content.poll`。
+
+Binding 首批入口：
+
+- `POST /api/v2/forum/topics/{id}/polls/{pollId}`、`GET /api/v2/forum/topics/{id}/poll`。
+- `POST /api/v2/space/posts/{id}/polls/{pollId}`、`GET /api/v2/space/posts/{id}/poll`。
+
+Forum / Space 自己实现 `IPollBindingProvider` 并批量返回可读/可投 TargetId；Poll 不依赖源业务表。未来 Circle / Activity 继续实现同一 Provider，不修改 Poll 主表和投票核心。
+
+性能与一致性：
+
+- `poll_ballot / poll_ballot_choice` 是事实表，`poll.total_ballots / total_choices` 与 `poll_option.vote_count` 是可回算缓存。
+- 正常结果读取不执行 `COUNT(*) / GROUP BY`；投票提交批量写 choice，并通过单条 `IN (...)` 更新所选 option 计数，不循环访问数据库。
+- `allowChange=true` 时 ballot 原地推进 Revision；旧 `clientCommandId` 只在发生改票时归档到 `poll_ballot_command`，普通不改票用户不增加重复 command 事实。历史 command 重放不重复计数。
+- 管理作废只把 ballot 状态改为 `invalid`，历史 choice 不删除；普通结果与 recount 只统计 `status=valid`，兼顾审计与查询性能。
+- `resultRevision` 每次结果变化递增，供后续缓存、ETag、SignalR 只推“结果已变化”使用。
+- `101_poll_scalability.sql` 增加 `(poll_id,status,id)` 事实扫描索引及 Binding 稳定查找索引。
+- `102_poll_governance.sql` 增加改票 command 历史与治理审计表；治理审计按 Poll/时间索引，不与普通结果热路径混用。
+- `IPollMaintenanceService.RecountAsync` 仅用于治理回算：单 Poll、单事务、集合 SQL 从事实表恢复缓存计数，并要求操作人和原因；不得放入普通请求热路径。
+- 当前不提前做表分区、Counter Shard 或 MQ 异步计数。单 Poll 达到千万级事实量或出现明显 Poll/Option 行锁等待时，再根据真实 `EXPLAIN / pg_stat_* / QPS` 引入分区或分片计数，API Contract 保持不变。

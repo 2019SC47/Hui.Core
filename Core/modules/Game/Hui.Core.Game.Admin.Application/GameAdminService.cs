@@ -2,6 +2,7 @@ using Hui.Core.Game.Entities;
 using Hui.Core.Game.Steam;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.Search;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -12,7 +13,8 @@ namespace Hui.Core.Game.Admin;
 public sealed class GameAdminService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    SteamCatalogSyncService steamCatalogSyncService) : ITransientDependency
+    SteamCatalogSyncService steamCatalogSyncService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<GameAdminDto>> GetListAsync(GameAdminQuery input)
     {
@@ -143,6 +145,25 @@ public sealed class GameAdminService(
                     })
                     .Where(x => x.Id == id)
                     .ExecuteCommandAsync();
+            }
+
+            if (input.Enabled)
+            {
+                await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.Game,
+                    ContentId = id,
+                    Title = name,
+                    Summary = NormalizeOptional(input.Description),
+                    Keywords = string.Join(' ', new[] { input.NameEn, input.Developer, input.Publisher }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    Cover = NormalizeOptional(input.Cover),
+                    AuthorText = NormalizeOptional(input.Developer),
+                    PublishedAt = now
+                });
+            }
+            else
+            {
+                await searchIndexWriter.RemoveAsync(SearchContentTypes.Game, id);
             }
 
             if (newPlatforms != null)

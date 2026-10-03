@@ -13,28 +13,15 @@ public sealed class ErpSourceCandidateService(ISqlSugarClient db) : ITransientDe
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpPurchaseRequestItem, ErpPurchaseRequest>((item, request) =>
                 new object[] { JoinType.Inner, item.RequestId == request.Id })
-            .Where((item, request) => request.OrgId == orgId && request.Status == "APPROVED")
+            .Where((item, request) => request.OrgId == orgId && request.Status == "APPROVED" && item.OrderedQty < item.Quantity)
             .WhereIF(materialId.HasValue, (item, request) => item.MaterialId == materialId.Value)
             .OrderBy((item, request) => request.CreatedAt, OrderByType.Desc)
             .Select((item, request) => new ErpRequestSourceCandidateDto {
                 RequestId = request.Id, RequestNo = request.RequestNo,
                 RequestItemId = item.Id, LineNo = item.LineNo, MaterialId = item.MaterialId,
                 MaterialName = item.MaterialName, UomId = item.UomId, Quantity = item.Quantity,
-                AvailableQuantity = item.Quantity })
+                AvailableQuantity = item.Quantity - item.OrderedQty })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
-        var itemIds = rows.Select(x => x.RequestItemId).ToList();
-        if (itemIds.Count > 0)
-        {
-            var effectiveEdges = await db.Queryable<ErpDocumentRelation>()
-                .Where(x => x.OrgId == orgId && x.SourceNodeType == "PURCHASE_REQUEST_ITEM" &&
-                    x.TargetNodeType == "PURCHASE_ORDER_ITEM" && x.EffectiveAt != null && x.VoidedAt == null &&
-                    itemIds.Contains(x.SourceNodeId))
-                .Select(x => new { x.SourceNodeId, x.RelatedQty }).ToListAsync();
-            var used = effectiveEdges.GroupBy(x => x.SourceNodeId)
-                .ToDictionary(x => x.Key, x => x.Sum(edge => edge.RelatedQty ?? 0));
-            foreach (var row in rows)
-                row.AvailableQuantity -= used.GetValueOrDefault(row.RequestItemId);
-        }
         return new PageResult<ErpRequestSourceCandidateDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -48,7 +35,7 @@ public sealed class ErpSourceCandidateService(ISqlSugarClient db) : ITransientDe
                     JoinType.Inner, item.QuotationId == quotation.Id,
                     JoinType.Inner, item.InquiryItemId == inquiryItem.Id })
             .Where((item, quotation, inquiryItem) => quotation.OrgId == orgId &&
-                quotation.Status == "SUBMITTED" &&
+                quotation.Status == "SUBMITTED" && item.OrderedQty < item.Quantity &&
                 (quotation.ValidUntil == null || quotation.ValidUntil >= today))
             .WhereIF(materialId.HasValue, (item, quotation, inquiryItem) => inquiryItem.MaterialId == materialId.Value)
             .WhereIF(supplierId.HasValue, (item, quotation, inquiryItem) => quotation.SupplierId == supplierId.Value)
@@ -57,22 +44,9 @@ public sealed class ErpSourceCandidateService(ISqlSugarClient db) : ITransientDe
                 QuotationId = quotation.Id, QuotationNo = quotation.QuotationNo,
                 QuotationItemId = item.Id, SupplierId = quotation.SupplierId, CurrencyId = quotation.CurrencyId,
                 MaterialId = inquiryItem.MaterialId, UomId = inquiryItem.UomId,
-                Quantity = item.Quantity, AvailableQuantity = item.Quantity,
+                Quantity = item.Quantity, AvailableQuantity = item.Quantity - item.OrderedQty,
                 UnitPrice = item.UnitPrice, TaxRate = item.TaxRate })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
-        var itemIds = rows.Select(x => x.QuotationItemId).ToList();
-        if (itemIds.Count > 0)
-        {
-            var effectiveEdges = await db.Queryable<ErpDocumentRelation>()
-                .Where(x => x.OrgId == orgId && x.SourceNodeType == "SUPPLIER_QUOTATION_ITEM" &&
-                    x.TargetNodeType == "PURCHASE_ORDER_ITEM" && x.EffectiveAt != null && x.VoidedAt == null &&
-                    itemIds.Contains(x.SourceNodeId))
-                .Select(x => new { x.SourceNodeId, x.RelatedQty }).ToListAsync();
-            var used = effectiveEdges.GroupBy(x => x.SourceNodeId)
-                .ToDictionary(x => x.Key, x => x.Sum(edge => edge.RelatedQty ?? 0));
-            foreach (var row in rows)
-                row.AvailableQuantity -= used.GetValueOrDefault(row.QuotationItemId);
-        }
         return new PageResult<ErpQuotationSourceCandidateDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }
 }

@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpQuotationAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, Guid inquiryId, ErpDocumentQuery input)
     {
@@ -49,7 +53,7 @@ public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork uni
             throw new UserFriendlyException("报价明细数量、价格、税率或询价行重复不合法。");
         var inquiry = await db.Queryable<ErpInquiry>()
             .Where(x => x.OrgId == orgId && x.Id == input.InquiryId &&
-                (x.Status == "DRAFT" || x.Status == "PUBLISHED")) .FirstAsync();
+                (x.Status == "DRAFT" || x.Status == "PUBLISHED")).FirstAsync();
         if (inquiry == null) throw new UserFriendlyException("询价单不存在或已关闭。");
         if (!await db.Queryable<ErpSupplier>().AnyAsync(x => x.OrgId == orgId && x.Id == input.SupplierId && x.Enabled))
             throw new UserFriendlyException("供应商不在当前组织或已停用。");
@@ -80,16 +84,15 @@ public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork uni
                 if (header == null) throw new UserFriendlyException("报价单不存在或已提交。");
                 if (header.InquiryId != input.InquiryId || header.SupplierId != input.SupplierId)
                     throw new UserFriendlyException("报价单不能更换询价单或供应商。");
-                if (await db.Queryable<ErpDocumentRelation>()
-                        .AnyAsync(x => x.OrgId == orgId && x.SourceDocumentId == id && x.VoidedAt == null))
+                var oldItemIds = await db.Queryable<ErpSupplierQuotationItem>()
+                    .Where(x => x.QuotationId == id).Select(x => x.Id).ToListAsync();
+                if (oldItemIds.Count > 0 && await db.Queryable<ErpPurchaseOrderItem>()
+                        .AnyAsync(x => x.QuotationItemId != null && oldItemIds.Contains(x.QuotationItemId.Value)))
                     throw new UserFriendlyException("报价已被订单引用，不能改写明细。");
                 quotationNo = header.QuotationNo;
                 await db.Updateable<ErpSupplierQuotation>().SetColumns(x => new ErpSupplierQuotation {
                     CurrencyId = input.CurrencyId, ValidUntil = validUntil, UpdatedAt = now })
                     .Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT").ExecuteCommandAsync();
-                await db.Deleteable<ErpDocumentRelation>()
-                    .Where(x => x.OrgId == orgId && x.TargetDocumentId == id && x.EffectiveAt == null && x.VoidedAt == null)
-                    .ExecuteCommandAsync();
                 await db.Deleteable<ErpSupplierQuotationItem>().Where(x => x.QuotationId == id).ExecuteCommandAsync();
             }
             else
@@ -103,19 +106,8 @@ public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork uni
                     Status = "DRAFT", EnteredBy = userId, CreatedAt = now }).ExecuteCommandAsync();
             }
             await db.Insertable(items).ExecuteCommandAsync();
-            var edges = items.Select(item =>
-            {
-                var source = inquiryItemMap[item.InquiryItemId];
-                return new ErpDocumentRelation { Id = IdGenerator.New(), OrgId = orgId,
-                    SourceDocumentType = "INQUIRY", SourceDocumentId = inquiry.Id,
-                    SourceDocumentNo = inquiry.InquiryNo, SourceNodeType = "INQUIRY_ITEM",
-                    SourceNodeId = source.Id, SourceLineNo = source.LineNo,
-                    TargetDocumentType = "SUPPLIER_QUOTATION", TargetDocumentId = id,
-                    TargetDocumentNo = quotationNo, TargetNodeType = "SUPPLIER_QUOTATION_ITEM",
-                    TargetNodeId = item.Id, LinkType = "DERIVED_FROM", RelatedQty = item.Quantity,
-                    CreatedBy = userId, CreatedAt = now };
-            }).ToList();
-            await db.Insertable(edges).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.quotation.saved", cancellationToken));
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -147,11 +139,8 @@ public sealed class ErpQuotationAdminService(ISqlSugarClient db, IUnitOfWork uni
                 .SetColumns(x => new ErpSupplierQuotation { Status = "SUBMITTED", SubmittedAt = now, UpdatedAt = now })
                 .Where(x => x.OrgId == orgId && x.Id == id && x.Status == "DRAFT").ExecuteCommandAsync();
             if (changed == 0) throw new UserFriendlyException("报价单已由其他人提交。");
-            await db.Updateable<ErpDocumentRelation>()
-                .SetColumns(x => new ErpDocumentRelation { EffectiveAt = now })
-                .Where(x => x.OrgId == orgId && x.TargetDocumentId == id &&
-                    x.SourceDocumentType == "INQUIRY" && x.EffectiveAt == null && x.VoidedAt == null)
-                .ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.SupplyChain, "erp.quotation.submitted", cancellationToken));
             await unitOfWork.CommitAsync();
         }
         catch

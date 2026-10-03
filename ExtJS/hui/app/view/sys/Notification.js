@@ -1,6 +1,6 @@
 /**
  * 系统通知：Core 的 `admin/system/notifications` 管理端只有分页查询与群发两件事，
- * 标记已读与删除只在用户端，所以这里不出"已读/删除"入口。列表按接收记录展示（服务端已 join 接收人名）。
+ * 标记已读与删除只在用户端，所以这里不出"已读/删除"入口。点对点按接收人展示，广播只展示一条主体记录。
  */
 Ext.define('Hui.view.sys.Notification', {
     extend: 'Ext.panel.Panel',
@@ -103,7 +103,7 @@ Ext.define('Hui.view.sys.Notification', {
         // 服务端分页只认 pageIndex/pageSize，不支持客户端排序，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 20,
-            fields: ['id', 'userId', 'userName', 'title', 'content', 'isRead', 'readAt', 'createdAt'],
+            fields: ['id', 'userId', 'userName', 'isBroadcast', 'title', 'content', 'isRead', 'readAt', 'createdAt'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/system/notifications'),
@@ -175,14 +175,19 @@ Ext.define('Hui.view.sys.Notification', {
                 text: '状态',
                 dataIndex: 'isRead',
                 width: 80,
-                renderer: function (value) {
+                renderer: function (value, meta, record) {
+                    if (record.get('isBroadcast')) {
+                        return '<span class="hui-tag hui-tag-info">广播</span>';
+                    }
                     return '<span class="hui-tag ' + (value ? 'hui-tag-off">已读' : 'hui-tag-ok">未读') + '</span>';
                 }
             }, {
                 text: '读取时间',
                 dataIndex: 'readAt',
                 width: 150,
-                renderer: dateText
+                renderer: function (value, meta, record) {
+                    return record.get('isBroadcast') ? '—' : dateText(value);
+                }
             }],
             bbar: { xtype: 'hui-paging' }
         });

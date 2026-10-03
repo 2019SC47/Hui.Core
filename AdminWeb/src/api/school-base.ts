@@ -241,6 +241,8 @@ export function deleteSchoolClassApi(id: string) { return del(`/admin/school/aca
 
 export function getTermsApi(query: SchoolTermQuery) { return paged(get<PagedResult<SchoolTermDto>>('/admin/school/academic/terms', query as unknown as Record<string, unknown>)) }
 export function saveTermApi(input: SaveSchoolTermInput) { return post<string>('/admin/school/academic/terms/save', input) }
+/** 设为当前学期：跨学期状态更新走专用端点，同校互斥清标由 Core 处理 */
+export function setCurrentTermApi(id: string) { return post(`/admin/school/academic/terms/${id}/current`, {}) }
 export function deleteTermApi(id: string) { return del(`/admin/school/academic/terms/${id}`) }
 
 export function getCoursesApi(query: SchoolBaseQuery & { departmentId?: string }) { return paged(get<PagedResult<SchoolCourseDto>>('/admin/school/academic/courses', query as unknown as Record<string, unknown>)) }

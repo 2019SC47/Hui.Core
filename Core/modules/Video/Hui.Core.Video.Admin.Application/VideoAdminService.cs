@@ -2,6 +2,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -15,7 +16,8 @@ namespace Hui.Core.Video.Admin;
 public sealed class VideoAdminService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    StorageService storageService) : ITransientDependency
+    StorageService storageService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public Task<List<VideoCategoryAdminDto>> GetCategoriesAsync() => db.Queryable<VideoCategory>()
         .OrderBy(x => x.Sort)
@@ -139,6 +141,24 @@ public sealed class VideoAdminService(
                 .Where(x => x.Id == item.Id)
                 .ExecuteCommandAsync();
         }
+
+        if (parsed == VideoStatuses.Published)
+        {
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Video,
+                ContentId = video.Id,
+                Title = video.Title,
+                Summary = video.Description,
+                Cover = video.Cover,
+                AuthorId = video.AuthorId,
+                PublishedAt = video.PublishedAt ?? video.CreatedAt
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Video, id);
+        }
     }
 
     public async Task DeleteVideoAsync(Guid id)
@@ -151,6 +171,7 @@ public sealed class VideoAdminService(
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Video && x.ContentId == id)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Video, id);
             if (commentIds.Count > 0)
                 await db.Deleteable<VideoCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
             await db.Deleteable<VideoComment>().Where(x => x.VideoId == id).ExecuteCommandAsync();

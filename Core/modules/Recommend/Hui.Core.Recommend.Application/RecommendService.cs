@@ -37,20 +37,30 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         if (userId.HasValue)
         {
             var since = now.AddDays(-60);
-            var events = await db.Queryable<RecommendEvent>()
-                .Where(x => x.UserId == userId.Value && x.CreatedAt >= since)
+            var hiddenRows = await db.Queryable<RecommendEvent>()
+                .Where(x => x.UserId == userId.Value && x.CreatedAt >= since &&
+                    (x.EventType == RecommendEventTypes.Hide || x.EventType == RecommendEventTypes.Report))
+                .GroupBy(x => new { x.ContentType, x.ContentId })
+                .Select(x => new { x.ContentType, x.ContentId })
                 .ToListAsync();
-            foreach (var item in events)
-            {
-                if (item.EventType is RecommendEventTypes.Hide or RecommendEventTypes.Report)
-                {
-                    hidden.Add((item.ContentType, item.ContentId));
-                    continue;
-                }
+            hidden = hiddenRows.Select(x => (x.ContentType, x.ContentId)).ToHashSet();
 
+            var interestRows = await db.Queryable<RecommendEvent>()
+                .Where(x => x.UserId == userId.Value && x.CreatedAt >= since &&
+                    x.EventType != RecommendEventTypes.Hide && x.EventType != RecommendEventTypes.Report)
+                .GroupBy(x => new { x.ContentType, x.EventType })
+                .Select(x => new
+                {
+                    x.ContentType,
+                    x.EventType,
+                    Count = SqlFunc.AggregateCount(x.Id)
+                })
+                .ToListAsync();
+            foreach (var item in interestRows)
+            {
                 var weight = GetEventWeight(item.EventType);
                 if (weight <= 0) continue;
-                typeInterest[item.ContentType] = typeInterest.GetValueOrDefault(item.ContentType) + weight;
+                typeInterest[item.ContentType] = typeInterest.GetValueOrDefault(item.ContentType) + weight * item.Count;
             }
 
             followingUsers = (await db.Queryable<SocialFollow>()
@@ -648,29 +658,45 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         var blogIds = rows.Where(x => x.ContentType == RecommendContentTypes.Blog).Select(x => x.Id).ToList();
         if (blogIds.Count > 0)
         {
-            var children = await db.Queryable<BlogComment>().Where(x => x.ParentId.HasValue && blogIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
-            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            var counts = (await db.Queryable<BlogComment>()
+                    .Where(x => x.ParentId.HasValue && blogIds.Contains(x.ParentId.Value))
+                    .GroupBy(x => x.ParentId)
+                    .Select(x => new { ParentId = x.ParentId, Count = SqlFunc.AggregateCount(x.Id) })
+                    .ToListAsync())
+                .ToDictionary(x => x.ParentId!.Value, x => x.Count);
             foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Blog)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
         }
         var forumIds = rows.Where(x => x.ContentType == RecommendContentTypes.Forum).Select(x => x.Id).ToList();
         if (forumIds.Count > 0)
         {
-            var children = await db.Queryable<ForumReply>().Where(x => x.ParentId.HasValue && forumIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
-            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            var counts = (await db.Queryable<ForumReply>()
+                    .Where(x => x.ParentId.HasValue && forumIds.Contains(x.ParentId.Value))
+                    .GroupBy(x => x.ParentId)
+                    .Select(x => new { ParentId = x.ParentId, Count = SqlFunc.AggregateCount(x.Id) })
+                    .ToListAsync())
+                .ToDictionary(x => x.ParentId!.Value, x => x.Count);
             foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Forum)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
         }
         var spaceIds = rows.Where(x => x.ContentType == RecommendContentTypes.Space).Select(x => x.Id).ToList();
         if (spaceIds.Count > 0)
         {
-            var children = await db.Queryable<SpaceComment>().Where(x => x.ParentId.HasValue && spaceIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
-            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            var counts = (await db.Queryable<SpaceComment>()
+                    .Where(x => x.ParentId.HasValue && spaceIds.Contains(x.ParentId.Value))
+                    .GroupBy(x => x.ParentId)
+                    .Select(x => new { ParentId = x.ParentId, Count = SqlFunc.AggregateCount(x.Id) })
+                    .ToListAsync())
+                .ToDictionary(x => x.ParentId!.Value, x => x.Count);
             foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Space)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
         }
         var videoIds = rows.Where(x => x.ContentType == RecommendContentTypes.Video).Select(x => x.Id).ToList();
         if (videoIds.Count > 0)
         {
-            var children = await db.Queryable<VideoComment>().Where(x => x.ParentId.HasValue && videoIds.Contains(x.ParentId.Value)).Select(x => x.ParentId).ToListAsync();
-            var counts = children.Where(x => x.HasValue).GroupBy(x => x!.Value).ToDictionary(x => x.Key, x => x.Count());
+            var counts = (await db.Queryable<VideoComment>()
+                    .Where(x => x.ParentId.HasValue && videoIds.Contains(x.ParentId.Value))
+                    .GroupBy(x => x.ParentId)
+                    .Select(x => new { ParentId = x.ParentId, Count = SqlFunc.AggregateCount(x.Id) })
+                    .ToListAsync())
+                .ToDictionary(x => x.ParentId!.Value, x => x.Count);
             foreach (var row in rows.Where(x => x.ContentType == RecommendContentTypes.Video)) row.ReplyCount = counts.GetValueOrDefault(row.Id);
         }
     }
@@ -839,12 +865,44 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
         if (contentIds.Count == 0) return;
 
         var since = now.AddDays(-7);
-        var recentEvents = await db.Queryable<RecommendEvent>()
+        var eventCounts = await db.Queryable<RecommendEvent>()
             .Where(x => contentIds.Contains(x.ContentId) && x.CreatedAt >= since)
+            .GroupBy(x => new { x.ContentType, x.ContentId, x.EventType })
+            .Select(x => new
+            {
+                x.ContentType,
+                x.ContentId,
+                x.EventType,
+                Count = SqlFunc.AggregateCount(x.Id)
+            })
+            .ToListAsync();
+        var engagedUsers = await db.Queryable<RecommendEvent>()
+            .Where(x => contentIds.Contains(x.ContentId) && x.CreatedAt >= since &&
+                (x.EventType == RecommendEventTypes.Like || x.EventType == RecommendEventTypes.Comment ||
+                 x.EventType == RecommendEventTypes.Favorite || x.EventType == RecommendEventTypes.Share))
+            .GroupBy(x => new { x.ContentType, x.ContentId, x.UserId })
+            .Select(x => new { x.ContentType, x.ContentId, x.UserId })
+            .ToListAsync();
+        var exposedUsers = await db.Queryable<RecommendEvent>()
+            .Where(x => contentIds.Contains(x.ContentId) && x.CreatedAt >= since &&
+                (x.EventType == RecommendEventTypes.View || x.EventType == RecommendEventTypes.Dwell ||
+                 x.EventType == RecommendEventTypes.Like || x.EventType == RecommendEventTypes.Comment ||
+                 x.EventType == RecommendEventTypes.Favorite || x.EventType == RecommendEventTypes.Share))
+            .GroupBy(x => new { x.ContentType, x.ContentId, x.UserId })
+            .Select(x => new { x.ContentType, x.ContentId, x.UserId })
             .ToListAsync();
         var items = await db.Queryable<RecommendItem>()
             .Where(x => contentIds.Contains(x.ContentId))
             .ToListAsync();
+        var eventCountMap = eventCounts
+            .GroupBy(x => (x.ContentType, x.ContentId))
+            .ToDictionary(x => x.Key, x => x.ToDictionary(row => row.EventType, row => row.Count));
+        var engagedUserMap = engagedUsers
+            .GroupBy(x => (x.ContentType, x.ContentId))
+            .ToDictionary(x => x.Key, x => x.Count());
+        var exposedUserMap = exposedUsers
+            .GroupBy(x => (x.ContentType, x.ContentId))
+            .ToDictionary(x => x.Key, x => x.Count());
 
         var updates = new List<RecommendItem>();
         foreach (var item in items)
@@ -852,29 +910,17 @@ public sealed class RecommendService(ISqlSugarClient db) : ITransientDependency
             var key = (item.ContentType, item.ContentId);
             if (!affected.Contains(key)) continue;
 
-            var events = recentEvents
-                .Where(x => x.ContentId == item.ContentId && x.ContentType == item.ContentType)
-                .ToList();
-            var hot = events.Sum(x => GetEventWeight(x.EventType));
-            var engagedUsers = events
-                .Where(x => x.EventType is RecommendEventTypes.Like or RecommendEventTypes.Comment or
-                    RecommendEventTypes.Favorite or RecommendEventTypes.Share)
-                .Select(x => x.UserId)
-                .Distinct()
-                .Count();
-            var exposedUsers = events
-                .Where(x => x.EventType is RecommendEventTypes.View or RecommendEventTypes.Dwell or
-                    RecommendEventTypes.Like or RecommendEventTypes.Comment or RecommendEventTypes.Favorite or RecommendEventTypes.Share)
-                .Select(x => x.UserId)
-                .Distinct()
-                .Count();
-            var negative = events.Count(x => x.EventType == RecommendEventTypes.Hide) * 8 +
-                           events.Count(x => x.EventType == RecommendEventTypes.Report) * 15;
+            var counts = eventCountMap.GetValueOrDefault(key);
+            var hot = counts?.Sum(x => GetEventWeight(x.Key) * x.Value) ?? 0m;
+            var engagedUserCount = engagedUserMap.GetValueOrDefault(key);
+            var exposedUserCount = exposedUserMap.GetValueOrDefault(key);
+            var negative = (counts?.GetValueOrDefault(RecommendEventTypes.Hide) ?? 0) * 8 +
+                           (counts?.GetValueOrDefault(RecommendEventTypes.Report) ?? 0) * 15;
 
             item.HotScore = Math.Clamp(hot, 0m, 100m);
-            item.QualityScore = exposedUsers == 0
+            item.QualityScore = exposedUserCount == 0
                 ? 0
-                : Math.Clamp(engagedUsers * 100m / exposedUsers - negative, 0m, 100m);
+                : Math.Clamp(engagedUserCount * 100m / exposedUserCount - negative, 0m, 100m);
             item.UpdatedAt = now;
             updates.Add(item);
         }

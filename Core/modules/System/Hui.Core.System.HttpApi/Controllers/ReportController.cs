@@ -1,4 +1,5 @@
 using Hui.Core.HttpApi;
+using Hui.Core.Paging;
 using Hui.Core.System.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,10 @@ public class ReportController(ReportService service) : BaseApiController
 {
     [HttpPost]
     public Task<ApiResponse<Guid>> CreateAsync(CreateReportInput input) => SuccessAsync(service.CreateAsync(input, GetUserId()));
+
+    [HttpGet("mine")]
+    public Task<ApiResponse<PageResult<ReportDto>>> GetMineAsync([FromQuery] ReportQuery input) =>
+        SuccessAsync(service.GetMineAsync(input, GetUserId()));
 
     private Guid GetUserId()
     {

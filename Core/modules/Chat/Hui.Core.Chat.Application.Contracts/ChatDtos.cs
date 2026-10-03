@@ -82,6 +82,20 @@ public sealed class ChatMessageQuery : PageRequest
     public DateTime? To { get; set; }
 }
 
+public sealed class ChatMessageHistoryQuery
+{
+    public long? BeforeSequence { get; set; }
+    public int Limit { get; set; } = 50;
+    public string? MessageType { get; set; }
+}
+
+public sealed class ChatMessageHistoryDto
+{
+    public List<ChatMessageDto> Items { get; set; } = [];
+    public long? NextBeforeSequence { get; set; }
+    public bool HasMore { get; set; }
+}
+
 public sealed class ChatMessageSyncQuery
 {
     public long AfterSequence { get; set; }

@@ -23,7 +23,8 @@ Ext.define('Hui.view.school.academic.Term', {
     // 学期维护：字段与 Core 的 SchoolTermDto / SaveSchoolTermInput 对齐。
     // schoolScoped（页级"学校"下拉作上下文）；无单条 GET，编辑用行回填。列表按开始日期倒序。
     // StartDate / EndDate 是 DateOnly，收发都按 yyyy-MM-dd，不带时间。
-    // 置为当前学期时 Core 在同一事务里清掉本校其他当前学期；删除只拦资助项目引用（无单条停用端点）。
+    // 当前学期走独立高风险端点 terms/{id}/current（Core 在同一事务里清掉本校其他当前学期）；
+    // 表单里的当前标记只读，但 save 仍无条件写 IsCurrent，所以保存时按原行值回传。删除只拦资助项目引用（无单条停用端点）。
     initComponent: function () {
         var me = this,
             schoolMap = {},
@@ -212,9 +213,12 @@ Ext.define('Hui.view.school.academic.Term', {
                     return '<span class="hui-tag ' + (value ? 'hui-tag-ok">启用' : 'hui-tag-off">停用') + '</span>';
                 }
             }, {
-                text: '操作', width: 110, menuDisabled: true,
-                renderer: function () {
-                    return '<a class="hui-link" data-act="edit">编辑</a><span class="hui-col-sep">|</span>' +
+                text: '操作', width: 160, menuDisabled: true,
+                renderer: function (value, meta, record) {
+                    // 停用学期 Core 直接拒（「停用学期不能设为当前学期。」），已是当前的行再点是无操作，都不给入口
+                    return (record.get('enabled') && !record.get('isCurrent') ?
+                            '<a class="hui-link" data-act="current">设为当前</a><span class="hui-col-sep">|</span>' : '') +
+                        '<a class="hui-link" data-act="edit">编辑</a><span class="hui-col-sep">|</span>' +
                         '<a class="hui-link" data-act="delete">删除</a>';
                 }
             }],
@@ -325,9 +329,10 @@ Ext.define('Hui.view.school.academic.Term', {
                     name: 'isCurrent',
                     fieldLabel: '当前学期',
                     xtype: 'checkbox',
-                    boxLabel: '设为本校当前学期（会取消其他学期的当前标记）',
+                    boxLabel: '本校当前学期（切换请走列表"设为当前"）',
                     inputValue: true,
-                    uncheckedValue: false
+                    uncheckedValue: false,
+                    disabled: true
                 }, {
                     name: 'enabled',
                     fieldLabel: '状态',
@@ -400,6 +405,9 @@ Ext.define('Hui.view.school.academic.Term', {
             }
             values = basic.getValues();
             values.id = record ? record.get('id') : null;
+            // isCurrent 在表单里只作展示（禁用项不进 getValues），而 Core 的 save 无条件写 IsCurrent：
+            // 不补回原值会把当前学期悄悄摘掉，所以编辑一律回传行上的值，新增固定 false。
+            values.isCurrent = record ? !!record.get('isCurrent') : false;
             // DateOnly 只收 yyyy-MM-dd，datefield 取出来是 Date，得显式格式化再发
             values.startDate = Ext.Date.format(values.startDate, 'Y-m-d');
             values.endDate = Ext.Date.format(values.endDate, 'Y-m-d');
@@ -439,6 +447,26 @@ Ext.define('Hui.view.school.academic.Term', {
                 });
         }
 
+        function SetCurrent(record) {
+            Ext.Msg.confirm('设为当前学期',
+                '确定把「' + Ext.String.htmlEncode(record.get('academicYear') + ' ' + semesterText(record.get('semester'))) +
+                '」设为本校当前学期？同一学校只会保留一个当前学期，其他学期的当前标记会被取消。',
+                function (choice) {
+                    if (choice !== 'yes') {
+                        return;
+                    }
+                    Hui.util.Api.request({
+                        url: 'admin/school/academic/terms/' + record.get('id') + '/current',
+                        method: 'POST'
+                    }).then(function () {
+                        Ext.toast('已设为当前学期');
+                        ReloadGrid();
+                    }).catch(function (error) {
+                        Ext.toast(error.title || '设置失败 (' + error.status + ')');
+                    });
+                });
+        }
+
         m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
             var target = event.getTarget('[data-act]', 10);
 
@@ -447,6 +475,8 @@ Ext.define('Hui.view.school.academic.Term', {
             }
             if (target.getAttribute('data-act') === 'edit') {
                 openEditor(record);
+            } else if (target.getAttribute('data-act') === 'current') {
+                SetCurrent(record);
             } else {
                 DeleteGrid(record);
             }

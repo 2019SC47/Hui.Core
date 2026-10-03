@@ -37,8 +37,14 @@ public interface IWorkflowRuntime
     Task<WorkflowInstanceView?> GetInstanceViewAsync(Guid instanceId, Guid userId);
     Task<List<WorkflowTimelineItem>> GetTimelineAsync(Guid instanceId, Guid userId);
     Task<PageResult<WorkflowInstanceMonitorView>> GetMonitorListAsync(WorkflowInstanceMonitorQuery input);
+    Task TerminateInstanceAsync(Guid instanceId, Guid userId, string? comment = null);
     Task ApproveTaskAsync(Guid taskId, Guid userId, string? comment = null);
     Task RejectTaskAsync(Guid taskId, Guid userId, string? comment = null);
+}
+
+public sealed class TerminateWorkflowInstanceInput
+{
+    public string? Comment { get; set; }
 }
 
 public sealed class WorkflowTimelineItem

@@ -43,9 +43,10 @@
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openForm(row as SchoolTermDto)">编辑</el-button>
+          <el-button v-if="row.enabled && !row.isCurrent" link type="success" @click="setCurrent(row as SchoolTermDto)">设为当前</el-button>
           <el-button link type="danger" @click="remove(row as SchoolTermDto)">删除</el-button>
         </template>
       </el-table-column>
@@ -83,7 +84,10 @@
           <el-date-picker v-model="form.dateRange" type="daterange" value-format="YYYY-MM-DD"
             start-placeholder="开始" end-placeholder="结束" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="当前学期"><el-switch v-model="form.isCurrent" /></el-form-item>
+        <el-form-item label="当前学期">
+          <!-- 保存无条件回写 isCurrent，编辑态锁定为原行值，防止改其他列时顺手摘掉当前标记 -->
+          <el-switch v-model="form.isCurrent" :disabled="!!form.id" />
+        </el-form-item>
         <el-form-item label="启用"><el-switch v-model="form.enabled" /></el-form-item>
       </el-form>
       <template #footer>
@@ -98,7 +102,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getTermsApi, saveTermApi, deleteTermApi, loadSchoolOptions,
+  getTermsApi, saveTermApi, setCurrentTermApi, deleteTermApi, loadSchoolOptions,
   type SchoolTermDto, type SchoolTermQuery, type SchoolDto
 } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -196,6 +200,15 @@ async function remove(row: SchoolTermDto) {
   } catch { return }
   await deleteTermApi(row.id)
   ElMessage.success('学期已删除')
+  await loadData()
+}
+
+async function setCurrent(row: SchoolTermDto) {
+  try {
+    await ElMessageBox.confirm(`将「${row.name}」设为当前学期？同校其他当前学期会被自动取消标记。`, '设为当前学期', { type: 'warning' })
+  } catch { return }
+  await setCurrentTermApi(row.id)
+  ElMessage.success('已设为当前学期')
   await loadData()
 }
 

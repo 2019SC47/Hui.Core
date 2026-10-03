@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.System.Entities;
 using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
@@ -12,7 +13,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Forum.Topics;
 
-public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, NotificationService notificationService) : ITransientDependency
+public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, NotificationService notificationService, ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<ForumFavoriteDto>> GetFavoritesAsync(PageRequest input, Guid userId)
     {
@@ -611,6 +612,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Forum && x.ContentId == topicId)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Forum, topicId);
             await db.Deleteable<ForumReply>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicLike>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
             await db.Deleteable<ForumTopicFavorite>().Where(x => x.TopicId == topicId).ExecuteCommandAsync();
@@ -649,6 +651,22 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 PublishedAt = topic.CreatedAt,
                 Enabled = enabled
             }).ExecuteCommandAsync();
+            if (enabled)
+            {
+                await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.Forum,
+                    ContentId = topic.Id,
+                    Title = topic.Title,
+                    Summary = summary,
+                    AuthorId = topic.AuthorId,
+                    PublishedAt = topic.CreatedAt
+                });
+            }
+            else
+            {
+                await searchIndexWriter.RemoveAsync(SearchContentTypes.Forum, topic.Id);
+            }
             return;
         }
 
@@ -664,6 +682,22 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+        if (enabled)
+        {
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Forum,
+                ContentId = topic.Id,
+                Title = topic.Title,
+                Summary = summary,
+                AuthorId = topic.AuthorId,
+                PublishedAt = topic.CreatedAt
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Forum, topic.Id);
+        }
     }
 
     private static string? BuildRecommendSummary(string content)

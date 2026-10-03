@@ -4,6 +4,7 @@ using System.Text;
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -11,7 +12,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpContractAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpContractAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpContractDto>> GetListAsync(Guid orgId, ErpContractQuery input)
     {
@@ -108,6 +112,7 @@ public sealed class ErpContractAdminService(ISqlSugarClient db, IUnitOfWork unit
             CreatedBy = userId,
             CreatedAt = now
         }).ExecuteCommandAsync();
+        await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.contract.created");
         return id;
     }
 
@@ -180,7 +185,11 @@ public sealed class ErpContractAdminService(ISqlSugarClient db, IUnitOfWork unit
             })
             .Where(x => x.Id == id && x.OrgId == orgId && x.Status == "DRAFT" && x.Revision == input.ExpectedRevision)
             .ExecuteCommandAsync();
-        if (changed > 0) return;
+        if (changed > 0)
+        {
+            await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.contract.signed");
+            return;
+        }
         var current = await GetContractOrThrowAsync(orgId, id);
         if (current.Status == "SIGNED" && current.SignCommandId == input.CommandId) return;
         throw new UserFriendlyException("合同版本冲突或当前状态不能签署。");

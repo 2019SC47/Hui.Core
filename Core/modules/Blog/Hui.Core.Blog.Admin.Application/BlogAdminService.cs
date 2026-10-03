@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -11,7 +12,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Blog.Admin;
 
-public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<BlogAdminPostDto>> GetPostsAsync(BlogAdminPostQuery input)
     {
@@ -111,6 +112,24 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
                 .Where(x => x.Id == recommendItem.Id)
                 .ExecuteCommandAsync();
         }
+
+        if (status == BlogPostStatus.Published)
+        {
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Blog,
+                ContentId = post.Id,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
+                AuthorId = post.AuthorId,
+                PublishedAt = publishedAt ?? post.CreatedAt
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Blog, id);
+        }
     }
 
     public async Task DeletePostAsync(Guid id)
@@ -125,6 +144,7 @@ public sealed class BlogAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == id)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Blog, id);
             if (commentIds.Count > 0)
             {
                 await db.Deleteable<BlogCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();

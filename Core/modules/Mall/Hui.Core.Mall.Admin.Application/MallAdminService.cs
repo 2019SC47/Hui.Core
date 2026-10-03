@@ -4,6 +4,7 @@ using Hui.Core.Mall.Entities;
 using Hui.Core.Member;
 using Hui.Core.Member.Entities;
 using Hui.Core.Paging;
+using Hui.Core.Search;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -11,7 +12,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Mall.Admin;
 
-public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public Task<List<MallCategoryDto>> GetCategoriesAsync() => db.Queryable<MallCategory>()
         .OrderBy(x => x.Sort)
@@ -208,6 +209,104 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         return id;
     }
 
+    public async Task<ImportMallRegionsResult> ImportRegionsAsync(ImportMallRegionsInput input)
+    {
+        if (!await db.Queryable<MallCountry>().AnyAsync(x => x.Id == input.CountryId))
+            throw new UserFriendlyException("国家不存在。");
+        if (input.Items.Count == 0) throw new UserFriendlyException("行政区划导入数据不能为空。");
+
+        var items = input.Items.Select(x => new
+        {
+            Code = x.Code.Trim().ToUpperInvariant(),
+            Name = x.Name.Trim(),
+            ParentCode = Normalize(x.ParentCode)?.ToUpperInvariant(),
+            x.Level,
+            x.Sort,
+            x.Enabled
+        }).ToList();
+        if (items.Any(x => string.IsNullOrWhiteSpace(x.Code) || string.IsNullOrWhiteSpace(x.Name)))
+            throw new UserFriendlyException("行政区划编码和名称不能为空。");
+        if (items.GroupBy(x => x.Code).Any(x => x.Count() > 1))
+            throw new UserFriendlyException("导入数据存在重复行政区划编码。");
+
+        var existing = await db.Queryable<MallRegion>()
+            .Where(x => x.CountryId == input.CountryId)
+            .ToListAsync();
+        var existingMap = existing.ToDictionary(x => x.Code.ToUpperInvariant());
+        var inputMap = items.ToDictionary(x => x.Code);
+        foreach (var item in items)
+        {
+            if (item.Level == 1)
+            {
+                if (item.ParentCode != null) throw new UserFriendlyException($"一级行政区划 {item.Code} 不能设置上级编码。");
+                continue;
+            }
+            if (item.ParentCode == null) throw new UserFriendlyException($"行政区划 {item.Code} 缺少上级编码。");
+
+            short? parentLevel = null;
+            if (inputMap.TryGetValue(item.ParentCode, out var inputParent)) parentLevel = inputParent.Level;
+            else if (existingMap.TryGetValue(item.ParentCode, out var existingParent)) parentLevel = existingParent.Level;
+            if (!parentLevel.HasValue) throw new UserFriendlyException($"行政区划 {item.Code} 的上级 {item.ParentCode} 不存在。");
+            if (parentLevel.Value != item.Level - 1)
+                throw new UserFriendlyException($"行政区划 {item.Code} 的层级与上级 {item.ParentCode} 不匹配。");
+        }
+
+        var now = DateTime.UtcNow;
+        var idMap = existingMap.ToDictionary(x => x.Key, x => x.Value.Id);
+        foreach (var item in items.Where(x => !idMap.ContainsKey(x.Code))) idMap[item.Code] = IdGenerator.New();
+
+        var inserts = new List<MallRegion>();
+        var updates = new List<MallRegion>();
+        foreach (var item in items)
+        {
+            var parentId = item.ParentCode == null ? (Guid?)null : idMap[item.ParentCode];
+            if (existingMap.TryGetValue(item.Code, out var current))
+            {
+                current.ParentId = parentId;
+                current.Name = item.Name;
+                current.Level = item.Level;
+                current.Sort = item.Sort;
+                current.Enabled = item.Enabled;
+                current.UpdatedAt = now;
+                updates.Add(current);
+            }
+            else
+            {
+                inserts.Add(new MallRegion
+                {
+                    Id = idMap[item.Code], CountryId = input.CountryId, ParentId = parentId,
+                    Code = item.Code, Name = item.Name, Level = item.Level, Sort = item.Sort,
+                    Enabled = item.Enabled, CreatedAt = now
+                });
+            }
+        }
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            if (updates.Count > 0)
+            {
+                await db.Updateable(updates)
+                    .UpdateColumns(x => new { x.ParentId, x.Name, x.Level, x.Sort, x.Enabled, x.UpdatedAt })
+                    .ExecuteCommandAsync();
+            }
+            if (inserts.Count > 0) await db.Insertable(inserts).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+
+        return new ImportMallRegionsResult
+        {
+            Total = items.Count,
+            Inserted = inserts.Count,
+            Updated = updates.Count
+        };
+    }
+
     public async Task DeleteRegionAsync(Guid id)
     {
         if (await db.Queryable<MallRegion>().AnyAsync(x => x.ParentId == id))
@@ -328,6 +427,7 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
         if (input.IpId.HasValue && !await db.Queryable<MallIp>().AnyAsync(x => x.Id == input.IpId.Value)) throw new UserFriendlyException("IP 专区不存在。");
         var id = input.Id ?? IdGenerator.New();
         var now = DateTime.UtcNow;
+        var detailContent = Normalize(input.DetailContent);
         var current = input.Id.HasValue ? await db.Queryable<MallProduct>().Where(x => x.Id == id).FirstAsync() : null;
         if (input.Id.HasValue && current == null) throw new UserFriendlyException("商品不存在。");
         if (current == null)
@@ -335,7 +435,7 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             await db.Insertable(new MallProduct
             {
                 Id = id, CategoryId = input.CategoryId, IpId = input.IpId, Name = input.Name.Trim(),
-                Subtitle = Normalize(input.Subtitle), Cover = Normalize(input.Cover), DetailContent = Normalize(input.DetailContent),
+                Subtitle = Normalize(input.Subtitle), Cover = Normalize(input.Cover), DetailContent = detailContent,
                 SaleType = input.SaleType, Status = input.Status, IsRecommend = input.IsRecommend, IsNew = input.IsNew,
                 Sort = input.Sort, CreatedAt = now
             }).ExecuteCommandAsync();
@@ -345,9 +445,27 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             await db.Updateable<MallProduct>().SetColumns(x => new MallProduct
             {
                 CategoryId = input.CategoryId, IpId = input.IpId, Name = input.Name.Trim(), Subtitle = Normalize(input.Subtitle),
-                Cover = Normalize(input.Cover), DetailContent = Normalize(input.DetailContent), SaleType = input.SaleType,
+                Cover = Normalize(input.Cover), DetailContent = detailContent, SaleType = input.SaleType,
                 Status = input.Status, IsRecommend = input.IsRecommend, IsNew = input.IsNew, Sort = input.Sort, UpdatedAt = now
             }).Where(x => x.Id == id).ExecuteCommandAsync();
+        }
+
+        if (input.Status == MallProductStatuses.OnSale)
+        {
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Mall,
+                ContentId = id,
+                Title = input.Name.Trim(),
+                Summary = Normalize(input.Subtitle),
+                Keywords = detailContent is { Length: > 4000 } ? detailContent[..4000] : detailContent,
+                Cover = Normalize(input.Cover),
+                PublishedAt = now
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Mall, id);
         }
         return id;
     }
@@ -362,6 +480,7 @@ public sealed class MallAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork)
             var skuIds = await db.Queryable<MallSku>().Where(x => x.ProductId == id).Select(x => x.Id).ToListAsync();
             if (skuIds.Count > 0) await db.Deleteable<MallCart>().Where(x => skuIds.Contains(x.SkuId)).ExecuteCommandAsync();
             await db.Deleteable<MallSku>().Where(x => x.ProductId == id).ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Mall, id);
             await db.Deleteable<MallProduct>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

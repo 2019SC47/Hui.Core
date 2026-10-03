@@ -104,10 +104,3 @@ public static class OaStorageBizTypes
 {
     public const string Expense = "oa-expense";
 }
-
-public static class OaWorkflowModelCodes
-{
-    public const string Leave = "OA_LEAVE";
-    public const string Trip = "OA_TRIP";
-    public const string Expense = "OA_EXPENSE";
-}

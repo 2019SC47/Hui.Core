@@ -81,7 +81,7 @@
       </template>
 
       <!-- 物资 -->
-      <template v-else>
+      <template v-else-if="type === 'supply'">
         <view class="field">
           <text class="field__label">领用事由</text>
           <textarea v-model="purpose" class="field__textarea" placeholder="请填写领用事由" :maxlength="1000" />
@@ -118,6 +118,60 @@
               :maxlength="14"
             />
           </view>
+        </view>
+      </template>
+
+      <!-- 证照借用 -->
+      <template v-else-if="type === 'certificate'">
+        <view class="field">
+          <text class="field__label">证照</text>
+          <picker mode="selector" :range="certificateLabels" :value="certificateIndex" @change="onCertificate">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value" :class="{ 'is-empty': !certificateLabels.length }">
+                {{ certificateLabels[certificateIndex] || (certificateLabels.length ? '选择证照' : '暂无可选证照') }}
+              </text>
+              <view class="hui-icon is-xs hui-icon--chevron-down" />
+            </view>
+          </picker>
+        </view>
+        <view class="field">
+          <text class="field__label">预计归还日期</text>
+          <picker mode="date" :value="returnDate" @change="onReturnDate">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value" :class="{ 'is-empty': !returnDate }">
+                {{ returnDate || '选择日期' }}
+              </text>
+            </view>
+          </picker>
+        </view>
+      </template>
+
+      <!-- 资产借用 -->
+      <template v-else-if="type === 'asset'">
+        <view class="field">
+          <text class="field__label">资产</text>
+          <picker mode="selector" :range="assetLabels" :value="assetIndex" @change="onAsset">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value" :class="{ 'is-empty': !assetLabels.length }">
+                {{ assetLabels[assetIndex] || (assetLabels.length ? '选择资产' : '暂无可选资产') }}
+              </text>
+              <view class="hui-icon is-xs hui-icon--chevron-down" />
+            </view>
+          </picker>
+        </view>
+        <view class="field">
+          <text class="field__label">借用事由</text>
+          <textarea v-model="purpose" class="field__textarea" placeholder="请填写借用事由" :maxlength="1000" />
+        </view>
+        <view class="field">
+          <text class="field__label">预计归还日期</text>
+          <picker mode="date" :value="returnDate" @change="onReturnDate">
+            <view class="field__picker" hover-class="hui-press">
+              <text class="field__picker-value" :class="{ 'is-empty': !returnDate }">
+                {{ returnDate || '选择日期' }}
+              </text>
+            </view>
+          </picker>
         </view>
       </template>
 
@@ -166,6 +220,10 @@
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import {
+  getAssetOptions,
+  getCertificateOptions,
+  getOaAssetLoan,
+  getOaCertificateLoan,
   getOaSealRequest,
   getOaSupplyRequest,
   getOaVehicleRequest,
@@ -176,8 +234,12 @@ import {
   getVisitorHosts,
   saveOaSealRequest,
   saveOaSupplyRequest,
+  saveOaAssetLoan,
+  saveOaCertificateLoan,
   saveOaVehicleRequest,
   saveOaVisitorRequest,
+  type OaAssetOption,
+  type OaCertificateOption,
   type OaSealOption,
   type OaSupplyOption,
   type OaVehicleOption,
@@ -186,13 +248,15 @@ import {
 import { navigateBack } from '@/utils/navigate';
 import { showToast, toastError } from '@/utils/ui';
 
-type FormType = 'vehicle' | 'seal' | 'supply' | 'visitor';
+type FormType = 'vehicle' | 'seal' | 'supply' | 'visitor' | 'certificate' | 'asset';
 
 const TYPE_TITLE: Record<FormType, string> = {
   vehicle: '用车申请',
   seal: '用印申请',
   supply: '物资领用',
   visitor: '访客申请',
+  certificate: '证照借用',
+  asset: '资产借用',
 };
 
 const type = ref<FormType>('vehicle');
@@ -203,6 +267,11 @@ const vehicleOptions = ref<OaVehicleOption[]>([]);
 const sealOptions = ref<OaSealOption[]>([]);
 const supplyOptions = ref<OaSupplyOption[]>([]);
 const hostOptions = ref<OaVisitorHostOption[]>([]);
+const certificateOptions = ref<OaCertificateOption[]>([]);
+const assetOptions = ref<OaAssetOption[]>([]);
+
+const certificateIndex = ref(0);
+const assetIndex = ref(0);
 
 const vehicleIndex = ref(0);
 const sealIndex = ref(0);
@@ -221,6 +290,7 @@ const endDate = ref('');
 const endTime = ref('18:00');
 
 const purpose = ref('');
+const returnDate = ref('');
 
 interface SupplyEntry {
   supplyIndex: number;
@@ -237,6 +307,8 @@ const vehicleLabels = computed(() => vehicleOptions.value.map((option) => `${opt
 const sealLabels = computed(() => sealOptions.value.map((option) => `${option.name}（${option.code}）`));
 const hostLabels = computed(() => hostOptions.value.map((option) => option.name));
 const supplyLabels = computed(() => supplyOptions.value.map((option) => `${option.name}（余 ${option.balanceQty}${option.unit}）`));
+const certificateLabels = computed(() => certificateOptions.value.map((option) => `${option.name}（${option.code}）`));
+const assetLabels = computed(() => assetOptions.value.map((option) => `${option.assetNo} ${option.name}`));
 
 function onVehicle(event: { detail: { value: number | string } }): void {
   vehicleIndex.value = Number(event.detail.value);
@@ -269,6 +341,18 @@ function onEndDate(event: { detail: { value: string } }): void {
 
 function onEndTime(event: { detail: { value: string } }): void {
   endTime.value = event.detail.value;
+}
+
+function onCertificate(event: { detail: { value: number | string } }): void {
+  certificateIndex.value = Number(event.detail.value);
+}
+
+function onAsset(event: { detail: { value: number | string } }): void {
+  assetIndex.value = Number(event.detail.value);
+}
+
+function onReturnDate(event: { detail: { value: string } }): void {
+  returnDate.value = event.detail.value;
 }
 
 function addItem(): void {
@@ -412,6 +496,61 @@ async function save(): Promise<void> {
     return;
   }
 
+  if (type.value === 'certificate') {
+    const certificateId = certificateOptions.value[certificateIndex.value]?.id;
+    if (!certificateId) {
+      showToast('请选择证照');
+      return;
+    }
+    if (!returnDate.value) {
+      showToast('请选择预计归还日期');
+      return;
+    }
+    saving.value = true;
+    try {
+      await saveOaCertificateLoan({
+        id: editId.value || undefined,
+        certificateId,
+        expectedReturnAt: `${returnDate.value}T18:00:00`,
+        expectedRevision: revision.value,
+      });
+      finish();
+    } finally {
+      saving.value = false;
+    }
+    return;
+  }
+
+  if (type.value === 'asset') {
+    const assetId = assetOptions.value[assetIndex.value]?.id;
+    if (!assetId) {
+      showToast('请选择资产');
+      return;
+    }
+    if (!purpose.value.trim()) {
+      showToast('请填写借用事由');
+      return;
+    }
+    if (!returnDate.value) {
+      showToast('请选择预计归还日期');
+      return;
+    }
+    saving.value = true;
+    try {
+      await saveOaAssetLoan({
+        id: editId.value || undefined,
+        assetId,
+        purpose: purpose.value.trim(),
+        expectedReturnAt: `${returnDate.value}T18:00:00`,
+        expectedRevision: revision.value,
+      });
+      finish();
+    } finally {
+      saving.value = false;
+    }
+    return;
+  }
+
   // 物资领用：明细逐行校验
   if (!purpose.value.trim()) {
     showToast('请填写领用事由');
@@ -462,6 +601,10 @@ async function loadOptions(): Promise<void> {
       sealOptions.value = await getSealOptions();
     } else if (type.value === 'visitor') {
       hostOptions.value = await getVisitorHosts();
+    } else if (type.value === 'certificate') {
+      certificateOptions.value = await getCertificateOptions();
+    } else if (type.value === 'asset') {
+      assetOptions.value = await getAssetOptions();
     } else {
       supplyOptions.value = await getSupplyOptions();
       items.value[0].unit = supplyOptions.value[0]?.unit ?? '';
@@ -474,7 +617,7 @@ async function loadOptions(): Promise<void> {
 
 onLoad(async (options) => {
   const raw = options?.type;
-  if (raw === 'vehicle' || raw === 'seal' || raw === 'supply' || raw === 'visitor') {
+  if (raw === 'vehicle' || raw === 'seal' || raw === 'supply' || raw === 'visitor' || raw === 'certificate' || raw === 'asset') {
     type.value = raw;
   }
   uni.setNavigationBarTitle({ title: TYPE_TITLE[type.value] });
@@ -502,6 +645,17 @@ onLoad(async (options) => {
       sealIndex.value = Math.max(sealOptions.value.findIndex((option) => option.id === row.sealId), 0);
       documentTitle.value = row.documentTitle;
       copies.value = String(row.copies);
+      purpose.value = row.purpose;
+    } else if (type.value === 'certificate') {
+      const row = await getOaCertificateLoan(editId.value);
+      revision.value = row.revision;
+      certificateIndex.value = Math.max(certificateOptions.value.findIndex((option) => option.id === row.certificateId), 0);
+      returnDate.value = row.expectedReturnAt.slice(0, 10);
+    } else if (type.value === 'asset') {
+      const row = await getOaAssetLoan(editId.value);
+      revision.value = row.revision;
+      assetIndex.value = Math.max(assetOptions.value.findIndex((option) => option.id === row.assetId), 0);
+      returnDate.value = row.expectedReturnAt.slice(0, 10);
       purpose.value = row.purpose;
     } else if (type.value === 'visitor') {
       const row = await getOaVisitorRequest(editId.value);

@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.System.Entities;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,9 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpMasterAdminService(ISqlSugarClient db) : ITransientDependency
+public sealed class ErpMasterAdminService(
+    ISqlSugarClient db,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpProjectDto>> GetProjectsAsync(Guid orgId, ErpMasterQuery input)
     {
@@ -56,6 +59,7 @@ public sealed class ErpMasterAdminService(ISqlSugarClient db) : ITransientDepend
                 ManagerUserId = input.ManagerUserId, StartDate = input.StartDate, EndDate = input.EndDate,
                 Enabled = input.Enabled, Description = Optional(input.Description), UpdatedAt = now })
                 .Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
+        await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.project.saved");
         return id;
     }
 
@@ -64,6 +68,7 @@ public sealed class ErpMasterAdminService(ISqlSugarClient db) : ITransientDepend
         var count = await db.Updateable<ErpProject>().SetColumns(x => new ErpProject { Enabled = enabled, UpdatedAt = DateTime.UtcNow })
             .Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
         if (count == 0) throw new UserFriendlyException("项目不存在。");
+        await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.project.enabled-changed");
     }
 
     public async Task DeleteProjectAsync(Guid orgId, Guid id)
@@ -72,7 +77,9 @@ public sealed class ErpMasterAdminService(ISqlSugarClient db) : ITransientDepend
             await db.Queryable<ErpInquiry>().AnyAsync(x => x.OrgId == orgId && x.ProjectId == id) ||
             await db.Queryable<ErpPurchaseOrder>().AnyAsync(x => x.OrgId == orgId && x.ProjectId == id))
             throw new UserFriendlyException("项目已被采购单据引用，请停用。");
-        await db.Deleteable<ErpProject>().Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
+        var deleted = await db.Deleteable<ErpProject>().Where(x => x.OrgId == orgId && x.Id == id).ExecuteCommandAsync();
+        if (deleted > 0)
+            await dashboardNotifier.NotifyAsync(orgId, DashboardScreenCodes.Executive, "erp.project.deleted");
     }
 
     public async Task<PageResult<ErpSupplierDto>> GetSuppliersAsync(Guid orgId, ErpMasterQuery input)

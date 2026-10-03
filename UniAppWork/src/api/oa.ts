@@ -157,7 +157,9 @@ export type OaRequest =
   | OaVehicleRequest
   | OaSealRequest
   | OaSupplyRequest
-  | OaVisitorRequest;
+  | OaVisitorRequest
+  | OaCertificateLoan
+  | OaAssetLoan;
 
 /** 报销费用类型：服务端是 ≤30 字自由字符串，客户端收敛为固定选项。 */
 export const OA_EXPENSE_TYPES = {
@@ -616,4 +618,145 @@ export function cancelOaSupplyRequest(id: string): Promise<void> {
 
 export function cancelOaVisitorRequest(id: string): Promise<void> {
   return post<void>(API_PATHS.oa.cancelVisitor(id));
+}
+
+/* ===== UW2 收尾批次：证照借用 / 资产借用（借出与归还是保管员动作，服务端按 KeeperEmployeeId 强校验）===== */
+
+export const OA_LOAN_EXECUTION_STATUS_TEXT: Record<string, string> = {
+  PENDING: '待借出',
+  BORROWED: '已借出',
+  RETURNED: '已归还',
+};
+
+export interface OaCertificateOption {
+  id: string;
+  code: string;
+  name: string;
+  expiresOn?: string;
+}
+
+export interface OaCertificateLoan {
+  id: string;
+  requestNo: string;
+  certificateId: string;
+  certificateCode: string;
+  certificateName: string;
+  expiresOn?: string;
+  expectedReturnAt: string;
+  status: number;
+  executionStatus: string;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+}
+
+export interface SaveOaCertificateLoanInput {
+  id?: string;
+  certificateId: string;
+  expectedReturnAt: string;
+  expectedRevision: number;
+}
+
+export interface OaAssetOption {
+  id: string;
+  assetNo: string;
+  name: string;
+  specification?: string;
+}
+
+export interface OaAssetLoan {
+  id: string;
+  requestNo: string;
+  assetId: string;
+  assetNo: string;
+  assetName: string;
+  specification?: string;
+  purpose: string;
+  expectedReturnAt: string;
+  status: number;
+  executionStatus: string;
+  workflowInstanceId?: string;
+  revision: number;
+  createdAt: string;
+}
+
+export interface SaveOaAssetLoanInput {
+  id?: string;
+  assetId: string;
+  purpose: string;
+  expectedReturnAt: string;
+  expectedRevision: number;
+}
+
+export function listOaCertificateLoans(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaCertificateLoan>> {
+  return get<PageResult<OaCertificateLoan>>(API_PATHS.oa.certificatesLoans, { pageIndex, pageSize, ...query });
+}
+
+export function listOaAssetLoans(
+  query: OaRequestQuery,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaAssetLoan>> {
+  return get<PageResult<OaAssetLoan>>(API_PATHS.oa.assetsLoans, { pageIndex, pageSize, ...query });
+}
+
+export function getCertificateOptions(): Promise<OaCertificateOption[]> {
+  return get<OaCertificateOption[]>(API_PATHS.oa.certificateOptions);
+}
+
+export function getAssetOptions(): Promise<OaAssetOption[]> {
+  return get<OaAssetOption[]>(API_PATHS.oa.assetOptions);
+}
+
+export function getOaCertificateLoan(id: string): Promise<OaCertificateLoan> {
+  return get<OaCertificateLoan>(API_PATHS.oa.certificateLoan(id));
+}
+
+export function getOaAssetLoan(id: string): Promise<OaAssetLoan> {
+  return get<OaAssetLoan>(API_PATHS.oa.assetLoan(id));
+}
+
+export function saveOaCertificateLoan(input: SaveOaCertificateLoanInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveCertificateLoan, { ...input });
+}
+
+export function saveOaAssetLoan(input: SaveOaAssetLoanInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveAssetLoan, { ...input });
+}
+
+/** 借出 / 归还都是保管员动作；服务端按保管员身份与状态机强校验。 */
+export function confirmOaLoanAction(
+  type: 'certificate' | 'asset',
+  action: 'borrow' | 'return',
+  id: string,
+  commandId: string,
+  expectedRevision: number
+): Promise<void> {
+  const url =
+    type === 'certificate'
+      ? action === 'borrow'
+        ? API_PATHS.oa.certificateBorrow(id)
+        : API_PATHS.oa.certificateReturn(id)
+      : action === 'borrow'
+        ? API_PATHS.oa.assetBorrow(id)
+        : API_PATHS.oa.assetReturn(id);
+  return post<void>(url, { commandId, expectedRevision });
+}
+
+export function cancelOaCertificateLoan(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelCertificateLoan(id));
+}
+
+export function cancelOaAssetLoan(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelAssetLoan(id));
+}
+
+/** 证照 / 资产借用提交与其它行政申请一样带幂等 CommandId 与乐观版本。 */
+export function submitOaLoanRequest(type: 'certificate' | 'asset', id: string, commandId: string, expectedRevision: number): Promise<string> {
+  const url = type === 'certificate' ? API_PATHS.oa.submitCertificateLoan(id) : API_PATHS.oa.submitAssetLoan(id);
+  return post<string>(url, { commandId, expectedRevision });
 }

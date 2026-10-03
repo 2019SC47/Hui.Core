@@ -33,6 +33,7 @@ public class ErpPurchaseRequestItem
     [SugarColumn(ColumnName = "specification", IsNullable = true)] public string? Specification { get; set; }
     [SugarColumn(ColumnName = "uom_id")] public Guid UomId { get; set; }
     [SugarColumn(ColumnName = "quantity")] public decimal Quantity { get; set; }
+    [SugarColumn(ColumnName = "ordered_qty")] public decimal OrderedQty { get; set; }
     [SugarColumn(ColumnName = "required_date")] public DateTime RequiredDate { get; set; }
     [SugarColumn(ColumnName = "remark", IsNullable = true)] public string? Remark { get; set; }
 }
@@ -62,8 +63,19 @@ public class ErpInquiryItem
     [SugarColumn(ColumnName = "material_id")] public Guid MaterialId { get; set; }
     [SugarColumn(ColumnName = "uom_id")] public Guid UomId { get; set; }
     [SugarColumn(ColumnName = "quantity")] public decimal Quantity { get; set; }
+    [SugarColumn(ColumnName = "source_request_item_id", IsNullable = true)] public Guid? SourceRequestItemId { get; set; }
     [SugarColumn(ColumnName = "required_date", IsNullable = true)] public DateTime? RequiredDate { get; set; }
     [SugarColumn(ColumnName = "remark", IsNullable = true)] public string? Remark { get; set; }
+}
+
+[SugarTable("erp_inquiry_item_link")]
+public class ErpInquiryItemLink
+{
+    [SugarColumn(ColumnName = "target_item_id", IsPrimaryKey = true)] public Guid TargetItemId { get; set; }
+    [SugarColumn(ColumnName = "source_request_item_id", IsPrimaryKey = true)] public Guid SourceRequestItemId { get; set; }
+    [SugarColumn(ColumnName = "related_qty")] public decimal RelatedQty { get; set; }
+    [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
 }
 
 [SugarTable("erp_supplier_quotation")]
@@ -90,6 +102,7 @@ public class ErpSupplierQuotationItem
     [SugarColumn(ColumnName = "quotation_id")] public Guid QuotationId { get; set; }
     [SugarColumn(ColumnName = "inquiry_item_id")] public Guid InquiryItemId { get; set; }
     [SugarColumn(ColumnName = "quantity")] public decimal Quantity { get; set; }
+    [SugarColumn(ColumnName = "ordered_qty")] public decimal OrderedQty { get; set; }
     [SugarColumn(ColumnName = "unit_price")] public decimal UnitPrice { get; set; }
     [SugarColumn(ColumnName = "tax_rate")] public decimal TaxRate { get; set; }
     [SugarColumn(ColumnName = "delivery_date", IsNullable = true)] public DateTime? DeliveryDate { get; set; }
@@ -130,37 +143,38 @@ public class ErpPurchaseOrderItem
     [SugarColumn(ColumnName = "uom_id")] public Guid UomId { get; set; }
     [SugarColumn(ColumnName = "ordered_qty")] public decimal OrderedQty { get; set; }
     [SugarColumn(ColumnName = "received_qty")] public decimal ReceivedQty { get; set; }
+    [SugarColumn(ColumnName = "quotation_item_id", IsNullable = true)] public Guid? QuotationItemId { get; set; }
+    [SugarColumn(ColumnName = "source_request_item_id", IsNullable = true)] public Guid? SourceRequestItemId { get; set; }
     [SugarColumn(ColumnName = "unit_price")] public decimal UnitPrice { get; set; }
     [SugarColumn(ColumnName = "tax_rate")] public decimal TaxRate { get; set; }
     [SugarColumn(ColumnName = "expected_date", IsNullable = true)] public DateTime? ExpectedDate { get; set; }
     [SugarColumn(ColumnName = "remark", IsNullable = true)] public string? Remark { get; set; }
 }
 
-[SugarTable("erp_document_relation")]
-public class ErpDocumentRelation
+[SugarTable("erp_purchase_order_item_link")]
+public class ErpPurchaseOrderItemLink
 {
-    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
-    [SugarColumn(ColumnName = "org_id")] public Guid OrgId { get; set; }
-    [SugarColumn(ColumnName = "source_document_type")] public string SourceDocumentType { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "source_document_id")] public Guid SourceDocumentId { get; set; }
-    [SugarColumn(ColumnName = "source_document_no")] public string SourceDocumentNo { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "source_node_type")] public string SourceNodeType { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "source_node_id")] public Guid SourceNodeId { get; set; }
-    [SugarColumn(ColumnName = "source_line_no", IsNullable = true)] public int? SourceLineNo { get; set; }
-    [SugarColumn(ColumnName = "target_document_type")] public string TargetDocumentType { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "target_document_id")] public Guid TargetDocumentId { get; set; }
-    [SugarColumn(ColumnName = "target_document_no")] public string TargetDocumentNo { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "target_node_type")] public string TargetNodeType { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "target_node_id")] public Guid TargetNodeId { get; set; }
-    [SugarColumn(ColumnName = "target_line_no", IsNullable = true)] public int? TargetLineNo { get; set; }
-    [SugarColumn(ColumnName = "link_type")] public string LinkType { get; set; } = string.Empty;
-    [SugarColumn(ColumnName = "related_qty", IsNullable = true)] public decimal? RelatedQty { get; set; }
-    [SugarColumn(ColumnName = "related_amount", IsNullable = true)] public decimal? RelatedAmount { get; set; }
-    [SugarColumn(ColumnName = "currency_id", IsNullable = true)] public Guid? CurrencyId { get; set; }
+    [SugarColumn(ColumnName = "target_item_id", IsPrimaryKey = true)] public Guid TargetItemId { get; set; }
+    [SugarColumn(ColumnName = "source_request_item_id", IsPrimaryKey = true)] public Guid SourceRequestItemId { get; set; }
+    [SugarColumn(ColumnName = "related_qty")] public decimal RelatedQty { get; set; }
     [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
-    [SugarColumn(ColumnName = "effective_at", IsNullable = true)] public DateTime? EffectiveAt { get; set; }
-    [SugarColumn(ColumnName = "voided_by", IsNullable = true)] public Guid? VoidedBy { get; set; }
-    [SugarColumn(ColumnName = "voided_at", IsNullable = true)] public DateTime? VoidedAt { get; set; }
-    [SugarColumn(ColumnName = "void_reason", IsNullable = true)] public string? VoidReason { get; set; }
+}
+
+[SugarTable("erp_conversion_rule")]
+public class ErpConversionRule
+{
+    [SugarColumn(ColumnName = "code", IsPrimaryKey = true)] public string Code { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "source_type")] public string SourceType { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "target_type")] public string TargetType { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "source_mode")] public string SourceMode { get; set; } = "DIRECT";
+    [SugarColumn(ColumnName = "allow_push")] public bool AllowPush { get; set; }
+    [SugarColumn(ColumnName = "allow_pull")] public bool AllowPull { get; set; }
+    [SugarColumn(ColumnName = "allow_split")] public bool AllowSplit { get; set; }
+    [SugarColumn(ColumnName = "allow_merge")] public bool AllowMerge { get; set; }
+    [SugarColumn(ColumnName = "quantity_control")] public string QuantityControl { get; set; } = "NONE";
+    [SugarColumn(ColumnName = "sort")] public int Sort { get; set; }
+    [SugarColumn(ColumnName = "enabled")] public bool Enabled { get; set; } = true;
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
 }

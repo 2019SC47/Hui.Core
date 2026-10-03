@@ -6,6 +6,15 @@ public sealed class DiskEntryQuery : PageRequest
 {
     public Guid? ParentId { get; set; }
     public string? Keyword { get; set; }
+    public string? EntryType { get; set; }
+}
+
+public sealed class DiskRecycleQuery : PageRequest
+{
+}
+
+public sealed class DiskShareQuery : PageRequest
+{
 }
 
 public sealed class DiskEntryDto
@@ -18,6 +27,7 @@ public sealed class DiskEntryDto
     public long? FileSize { get; set; }
     public string? FileHash { get; set; }
     public string? ContentUrl { get; set; }
+    public long DownloadCount { get; set; }
     public DateTime? DeletedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -71,6 +81,7 @@ public sealed class DiskShareDto
     public Guid EntryId { get; set; }
     public string EntryName { get; set; } = string.Empty;
     public string EntryType { get; set; } = string.Empty;
+    public long AccessCount { get; set; }
     public string Token { get; set; } = string.Empty;
     public string ShareUrl { get; set; } = string.Empty;
     public DateTime? ExpiresAt { get; set; }

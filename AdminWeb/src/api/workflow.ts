@@ -29,34 +29,6 @@ export interface ApproveTaskInput {
   comment: string
 }
 
-export interface WorkflowModelItem {
-  id: string
-  modelCode: string
-  modelName: string
-  category: string
-  refFormCode?: string | null
-  version: string
-  isPublished: boolean
-  isActive: boolean
-  graphData: Record<string, unknown>
-  publishedGraphData?: Record<string, unknown> | null
-  globalConfig?: Record<string, unknown> | null
-  createdAt: string
-  updatedAt?: string | null
-  publishedAt?: string | null
-}
-
-export interface SaveWorkflowModelDraftInput {
-  id?: string | null
-  modelCode: string
-  modelName: string
-  category: string
-  refFormCode?: string | null
-  graphData: Record<string, unknown>
-  globalConfig?: Record<string, unknown> | null
-  isActive: boolean
-}
-
 interface WorkflowTaskDto {
   id: string
   instanceId: string
@@ -121,27 +93,6 @@ export async function approveWorkflowTaskApi(data: ApproveTaskInput): Promise<vo
     ? `/workflow/tasks/${data.taskId}/approve`
     : `/workflow/tasks/${data.taskId}/reject`
   return post<void>(url, { comment: data.comment })
-}
-
-export async function getWorkflowModelsApi(params: {
-  pageIndex?: number
-  pageSize?: number
-  keyword?: string
-  category?: string
-} = {}): Promise<PagedResult<WorkflowModelItem>> {
-  return get<PagedResult<WorkflowModelItem>>('/admin/workflow/models', params)
-}
-
-export async function getWorkflowModelApi(id: string): Promise<WorkflowModelItem> {
-  return get<WorkflowModelItem>(`/admin/workflow/models/${id}`)
-}
-
-export async function saveWorkflowModelDraftApi(data: SaveWorkflowModelDraftInput): Promise<string> {
-  return post<string>('/admin/workflow/models/draft', data)
-}
-
-export async function publishWorkflowModelApi(id: string): Promise<{ version: string }> {
-  return post<{ version: string }>(`/admin/workflow/models/${id}/publish`)
 }
 
 function mapTaskToItem(item: WorkflowTaskDto): WorkflowTaskItem {

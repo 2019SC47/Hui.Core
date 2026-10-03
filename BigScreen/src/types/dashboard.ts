@@ -17,8 +17,8 @@ export interface DashboardEvent { type: string; title: string; description?: str
 export interface ExecutiveSnapshot {
   meta: SnapshotMeta
   procurement: { orderCount: number; openOrderCount: number; orderedAmounts: CurrencyAmount[]; receivedAmounts: CurrencyAmount[]; statuses: StatusCount[] }
-  sales: { orderCount: number; openOrderCount: number; orderedAmount: number; deliveredAmount: number; statuses: StatusCount[] }
-  inventory: { materialCount: number; onHandQty: number; reservedQty: number; inventoryAmount: number; lowStockMaterialCount: number }
+  sales: { orderCount: number; openOrderCount: number; statuses: StatusCount[] }
+  inventory: { materialCount: number; lowStockMaterialCount: number }
   finance: { canView: boolean; unavailableReason?: string | null; outstandingPayables: CurrencyAmount[]; paidAmounts: CurrencyAmount[] }
   receivable: Availability
   contracts: { contractCount: number; signedCount: number; signedAmounts: CurrencyAmount[] }
@@ -30,7 +30,7 @@ export interface ExecutiveSnapshot {
 
 export interface SupplyChainSnapshot {
   meta: SnapshotMeta
-  rfq: { totalCount: number; publishedCount: number; overdueCount: number }
+  rfq: { totalCount: number; publishedCount: number; deadlinePassedCount: number }
   quotations: { totalCount: number; submittedCount: number }
   purchaseOrders: { totalCount: number; pendingCount: number; overdueCount: number; totalLineCount: number; completedLineCount: number; fulfillmentRate: number; orderedAmounts: CurrencyAmount[] }
   supplierResponses: Availability

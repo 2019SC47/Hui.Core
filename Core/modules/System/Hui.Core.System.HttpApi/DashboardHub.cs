@@ -1,4 +1,5 @@
 using Hui.Core.System.Authorization;
+using Hui.Core.System.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
@@ -9,9 +10,9 @@ public sealed class DashboardHub(UserPermissionService permissionService) : Hub
 {
     private static readonly (string Permission, string Screen)[] ScreenPermissions =
     [
-        ("erp.dashboard.view", "executive"),
-        ("erp.dashboard.supply-chain.view", "supply-chain"),
-        ("mes.dashboard.view", "production")
+        ("erp.dashboard.view", DashboardScreenCodes.Executive),
+        ("erp.dashboard.supply-chain.view", DashboardScreenCodes.SupplyChain),
+        ("mes.dashboard.view", DashboardScreenCodes.Production)
     ];
 
     public override async Task OnConnectedAsync()

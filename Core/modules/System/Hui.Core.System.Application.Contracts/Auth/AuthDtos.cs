@@ -39,6 +39,13 @@ public sealed class ChangePasswordInput
     public string NewPassword { get; set; } = string.Empty;
 }
 
+public sealed class DeactivateAccountInput
+{
+    [Required]
+    public string CurrentPassword { get; set; } = string.Empty;
+}
+
+
 public sealed class AuthMeDto
 {
     public Guid UserId { get; set; }

@@ -9,8 +9,9 @@ export interface SendNotificationInput {
 
 export interface AdminNotificationItem {
   id: string
-  userId: string
+  userId?: string | null
   userName: string
+  isBroadcast: boolean
   title: string
   content?: string | null
   isRead: boolean
@@ -35,7 +36,7 @@ export async function sendSystemNotificationApi(data: SendNotificationInput): Pr
 }
 
 /**
- * 查询系统通知接收流水记录
+ * 查询系统通知记录。广播只返回一条主体记录，不按接收人展开。
  */
 export async function getAdminNotificationsApi(params: AdminNotificationQuery): Promise<PagedResult<AdminNotificationItem>> {
   return get<PagedResult<AdminNotificationItem>>('/admin/system/notifications', params as Record<string, unknown>)

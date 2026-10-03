@@ -12,6 +12,7 @@ public class DiskEntry
     [SugarColumn(ColumnName = "name")] public string Name { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "content_type", IsNullable = true)] public string? ContentType { get; set; }
     [SugarColumn(ColumnName = "file_size", IsNullable = true)] public long? FileSize { get; set; }
+    [SugarColumn(ColumnName = "download_count")] public long DownloadCount { get; set; }
     [SugarColumn(ColumnName = "file_hash", IsNullable = true)] public string? FileHash { get; set; }
     [SugarColumn(ColumnName = "ftp_server_code", IsNullable = true)] public string? FtpServerCode { get; set; }
     [SugarColumn(ColumnName = "ftp_path", IsNullable = true)] public string? FtpPath { get; set; }

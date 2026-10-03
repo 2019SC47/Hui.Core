@@ -1,5 +1,6 @@
 using Hui.Core.Game.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Search;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp.DependencyInjection;
@@ -9,7 +10,8 @@ namespace Hui.Core.Game.Steam;
 public sealed class SteamCatalogSyncService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    SteamCatalogClient client) : ITransientDependency
+    SteamCatalogClient client,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task SyncAsync(CancellationToken cancellationToken)
     {
@@ -124,6 +126,19 @@ public sealed class SteamCatalogSyncService(
             {
                 await db.Updateable(updatePlatforms).ExecuteCommandAsync();
             }
+            await searchIndexWriter.UpsertManyAsync(newGames.Concat(updateGames)
+                .Where(x => x.Enabled)
+                .Select(x => new SearchIndexDocumentInput
+                {
+                    ContentType = SearchContentTypes.Game,
+                    ContentId = x.Id,
+                    Title = x.Name,
+                    Summary = x.Description,
+                    Keywords = string.Join(' ', new[] { x.NameEn, x.Developer, x.Publisher }.Where(value => !string.IsNullOrWhiteSpace(value))),
+                    Cover = x.Cover,
+                    AuthorText = x.Developer,
+                    PublishedAt = x.UpdatedAt ?? x.CreatedAt
+                }).ToList());
             await unitOfWork.CommitAsync();
         }
         catch

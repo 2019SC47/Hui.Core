@@ -137,31 +137,6 @@ public sealed class OaAdminService(
         if (notice.Status == OaNoticeStatuses.Published) return;
 
         var targets = await db.Queryable<OaNoticeTarget>().Where(x => x.NoticeId == id).ToListAsync();
-        var userIds = new HashSet<Guid>();
-        if (targets.Any(x => x.TargetType == OaNoticeTargetTypes.All))
-        {
-            var allUsers = await db.Queryable<SUser>().Where(x => x.State == 1).Select(x => x.Id).ToListAsync();
-            foreach (var targetUserId in allUsers) userIds.Add(targetUserId);
-        }
-        else
-        {
-            foreach (var targetUserId in targets.Where(x => x.TargetType == OaNoticeTargetTypes.User && x.TargetId.HasValue).Select(x => x.TargetId!.Value))
-                userIds.Add(targetUserId);
-            var departmentIds = targets
-                .Where(x => x.TargetType == OaNoticeTargetTypes.Department && x.TargetId.HasValue)
-                .Select(x => x.TargetId!.Value)
-                .Distinct()
-                .ToList();
-            if (departmentIds.Count > 0)
-            {
-                var departmentUsers = await db.Queryable<SEmployee>()
-                    .Where(x => x.State == 1 && departmentIds.Contains(x.DeptId))
-                    .Select(x => x.UserId)
-                    .ToListAsync();
-                foreach (var targetUserId in departmentUsers) userIds.Add(targetUserId);
-            }
-        }
-
         var now = DateTime.UtcNow;
         await unitOfWork.BeginAsync();
         try
@@ -175,16 +150,20 @@ public sealed class OaAdminService(
                 })
                 .Where(x => x.Id == id && x.Status != OaNoticeStatuses.Published)
                 .ExecuteCommandAsync();
-            await notificationService.CreateManyAsync(userIds.Select(targetUserId => new CreateNotificationInput
+            await notificationService.CreateBroadcastAsync(new CreateNotificationBroadcastInput
             {
-                UserId = targetUserId,
                 ActorUserId = userId,
                 Type = NotificationTypes.System,
                 Title = $"新公告：{notice.Title}",
                 Content = notice.Content,
                 BizType = "oa.notice",
-                BizId = id
-            }).ToList());
+                BizId = id,
+                Targets = targets.Select(target => new CreateNotificationBroadcastTargetInput
+                {
+                    TargetType = target.TargetType,
+                    TargetId = target.TargetId
+                }).ToList()
+            });
             await unitOfWork.CommitAsync();
         }
         catch

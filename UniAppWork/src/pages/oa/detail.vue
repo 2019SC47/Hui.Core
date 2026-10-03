@@ -67,7 +67,7 @@
       </view>
     </state-block>
 
-    <view v-if="canSubmit || canCancel" class="bar">
+    <view v-if="canSubmit || canCancel || loanAction" class="bar">
       <button
         v-if="canSubmit"
         class="bar__btn bar__btn--secondary"
@@ -85,6 +85,16 @@
         @tap="submit"
       >
         提交送审
+      </button>
+      <button
+        v-if="loanAction"
+        class="bar__btn"
+        :class="loanAction === 'borrow' ? 'bar__btn--secondary' : 'bar__btn--primary'"
+        hover-class="hui-press"
+        :disabled="acting"
+        @tap="confirmLoan"
+      >
+        {{ loanAction === 'borrow' ? '办理借出' : '办理归还' }}
       </button>
       <button
         v-if="!canSubmit && canCancel"
@@ -108,6 +118,8 @@ import { navigateTo } from '@/utils/navigate';
 import { showToast, toastError, showConfirm } from '@/utils/ui';
 import { ApiError } from '@/api/types';
 import {
+  cancelOaAssetLoan,
+  cancelOaCertificateLoan,
   cancelOaExpense,
   cancelOaLeave,
   cancelOaOvertime,
@@ -116,6 +128,8 @@ import {
   cancelOaTrip,
   cancelOaVehicleRequest,
   cancelOaVisitorRequest,
+  getOaAssetLoan,
+  getOaCertificateLoan,
   getOaExpense,
   getOaLeave,
   getOaOvertime,
@@ -124,9 +138,11 @@ import {
   getOaTrip,
   getOaVehicleRequest,
   getOaVisitorRequest,
+  confirmOaLoanAction,
   OA_EXPENSE_TYPE_TEXT,
   OA_EXECUTION_STATUS_TEXT,
   OA_LEAVE_TYPE_TEXT,
+  OA_LOAN_EXECUTION_STATUS_TEXT,
   OA_OVERTIME_SETTLEMENT_TEXT,
   OA_REQUEST_STATUS,
   OA_REQUEST_STATUS_TEXT,
@@ -135,7 +151,10 @@ import {
   submitOaExpense,
   submitOaLeave,
   submitOaOvertime,
+  submitOaLoanRequest,
   submitOaTrip,
+  type OaAssetLoan,
+  type OaCertificateLoan,
   type OaExpense,
   type OaLeave,
   type OaOvertime,
@@ -154,7 +173,9 @@ type DetailType =
   | 'vehicle'
   | 'seal'
   | 'visitor'
-  | 'supply';
+  | 'supply'
+  | 'certificate'
+  | 'asset';
 
 const type = ref<DetailType>('leave');
 const id = ref('');
@@ -166,13 +187,15 @@ const leave = ref<OaLeave | null>(null);
 const trip = ref<OaTrip | null>(null);
 const overtime = ref<OaOvertime | null>(null);
 const expense = ref<OaExpense | null>(null);
+const certificateLoan = ref<OaCertificateLoan | null>(null);
+const assetLoan = ref<OaAssetLoan | null>(null);
 const vehicle = ref<OaVehicleRequest | null>(null);
 const seal = ref<OaSealRequest | null>(null);
 const supply = ref<OaSupplyRequest | null>(null);
 const visitor = ref<OaVisitorRequest | null>(null);
 
-const item = computed<OaLeave | OaTrip | OaOvertime | OaExpense | OaVehicleRequest | OaSealRequest | OaSupplyRequest | OaVisitorRequest | null>(
-  () => leave.value ?? trip.value ?? overtime.value ?? expense.value ?? vehicle.value ?? seal.value ?? supply.value ?? visitor.value
+const item = computed<OaLeave | OaTrip | OaOvertime | OaExpense | OaVehicleRequest | OaSealRequest | OaSupplyRequest | OaVisitorRequest | OaCertificateLoan | OaAssetLoan | null>(
+  () => leave.value ?? trip.value ?? overtime.value ?? expense.value ?? vehicle.value ?? seal.value ?? supply.value ?? visitor.value ?? certificateLoan.value ?? assetLoan.value
 );
 
 const TYPE_TITLE: Record<DetailType, string> = {
@@ -184,6 +207,8 @@ const TYPE_TITLE: Record<DetailType, string> = {
   seal: '用印申请',
   supply: '物资领用',
   visitor: '访客申请',
+  certificate: '证照借用',
+  asset: '资产借用',
 };
 
 const title = computed(() => TYPE_TITLE[type.value]);
@@ -197,6 +222,8 @@ const commandedRevision = computed(
     seal.value?.revision ??
     supply.value?.revision ??
     visitor.value?.revision ??
+    certificateLoan.value?.revision ??
+    assetLoan.value?.revision ??
     0
 );
 const canCancel = computed(
@@ -283,6 +310,22 @@ const rows = computed<Array<{ label: string; value: string }>>(() => {
       { label: '领用事由', value: supply.value.purpose || '—' },
     ];
   }
+  if (type.value === 'certificate' && certificateLoan.value) {
+    return [
+      { label: '证照', value: certificateLoan.value.certificateName ? `${certificateLoan.value.certificateName}（${certificateLoan.value.certificateCode}）` : '—' },
+      { label: '应还时间', value: formatTime(certificateLoan.value.expectedReturnAt) },
+      { label: '执行状态', value: OA_LOAN_EXECUTION_STATUS_TEXT[certificateLoan.value.executionStatus] || certificateLoan.value.executionStatus },
+    ];
+  }
+  if (type.value === 'asset' && assetLoan.value) {
+    return [
+      { label: '资产', value: assetLoan.value.assetName ? `${assetLoan.value.assetName}（${assetLoan.value.assetNo}）` : '—' },
+      { label: '规格', value: assetLoan.value.specification || '—' },
+      { label: '应还时间', value: formatTime(assetLoan.value.expectedReturnAt) },
+      { label: '执行状态', value: OA_LOAN_EXECUTION_STATUS_TEXT[assetLoan.value.executionStatus] || assetLoan.value.executionStatus },
+      { label: '借用事由', value: assetLoan.value.purpose || '—' },
+    ];
+  }
   return [];
 });
 
@@ -303,6 +346,10 @@ async function loadDetail(): Promise<void> {
       seal.value = await getOaSealRequest(id.value);
     } else if (type.value === 'visitor') {
       visitor.value = await getOaVisitorRequest(id.value);
+    } else if (type.value === 'certificate') {
+      certificateLoan.value = await getOaCertificateLoan(id.value);
+    } else if (type.value === 'asset') {
+      assetLoan.value = await getOaAssetLoan(id.value);
     } else {
       supply.value = await getOaSupplyRequest(id.value);
     }
@@ -364,6 +411,8 @@ async function submit(): Promise<void> {
       await submitOaOvertime(id.value, newCommandId(), overtime.value.revision);
     } else if (type.value === 'expense') {
       await submitOaExpense(id.value);
+    } else if (type.value === 'certificate' || type.value === 'asset') {
+      await submitOaLoanRequest(type.value, id.value, newCommandId(), commandedRevision.value);
     } else {
       await submitOaCommandedRequest(
         type.value as 'vehicle' | 'seal' | 'supply' | 'visitor',
@@ -376,6 +425,60 @@ async function submit(): Promise<void> {
     await loadDetail();
   } catch (error) {
     toastError(error, '提交失败');
+  } finally {
+    acting.value = false;
+  }
+}
+
+/**
+ * 借出 / 归还是证照与资产的保管员动作：服务端按 KeeperEmployeeId 强校验，
+ * 借出要求已审批且待借出，归还要求已借出；非保管员提交会被服务端拒绝并透出文案。
+ */
+const loanAction = computed<'borrow' | 'return' | null>(() => {
+  const execution = certificateLoan.value?.executionStatus ?? assetLoan.value?.executionStatus;
+  if (type.value !== 'certificate' && type.value !== 'asset') {
+    return null;
+  }
+  if (item.value?.status !== OA_REQUEST_STATUS.approved) {
+    return null;
+  }
+  if (execution === 'PENDING') {
+    return 'borrow';
+  }
+  if (execution === 'BORROWED') {
+    return 'return';
+  }
+  return null;
+});
+
+async function confirmLoan(): Promise<void> {
+  const action = loanAction.value;
+  if (!action || acting.value) {
+    return;
+  }
+  if (
+    !(await showConfirm(
+      action === 'borrow'
+        ? '确认已把证照/资产实物交给借用人？'
+        : '确认已收到借用人归还的实物？'
+    ))
+  ) {
+    return;
+  }
+
+  acting.value = true;
+  try {
+    await confirmOaLoanAction(
+      type.value as 'certificate' | 'asset',
+      action,
+      id.value,
+      newCommandId(),
+      commandedRevision.value
+    );
+    showToast(action === 'borrow' ? '已办理借出' : '已办理归还', 'success');
+    await loadDetail();
+  } catch (error) {
+    toastError(error, action === 'borrow' ? '借出失败' : '归还失败');
   } finally {
     acting.value = false;
   }
@@ -409,6 +512,10 @@ async function cancel(): Promise<void> {
       await cancelOaSealRequest(id.value);
     } else if (type.value === 'visitor') {
       await cancelOaVisitorRequest(id.value);
+    } else if (type.value === 'certificate') {
+      await cancelOaCertificateLoan(id.value);
+    } else if (type.value === 'asset') {
+      await cancelOaAssetLoan(id.value);
     } else {
       await cancelOaSupplyRequest(id.value);
     }
@@ -430,7 +537,7 @@ onShow(() => {
 
 onLoad((options) => {
   const rawType = options?.type;
-  const known: DetailType[] = ['leave', 'trip', 'overtime', 'expense', 'vehicle', 'seal', 'visitor', 'supply'];
+  const known: DetailType[] = ['leave', 'trip', 'overtime', 'expense', 'vehicle', 'seal', 'visitor', 'supply', 'certificate', 'asset'];
   if (known.includes(rawType as DetailType)) {
     type.value = rawType as DetailType;
   }

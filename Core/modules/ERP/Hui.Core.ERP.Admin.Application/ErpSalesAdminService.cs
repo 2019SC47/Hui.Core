@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpSalesAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpSalesOrderDto>> GetSalesOrdersAsync(Guid orgId, ErpSalesQuery input)
     {
@@ -117,6 +121,8 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
                 Status = "OPEN", CreatedBy = userId, CreatedAt = now
             }).ExecuteCommandAsync();
             await db.Insertable(items).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.sales-order.created", cancellationToken));
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -285,6 +291,8 @@ public sealed class ErpSalesAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
             var orderStatus = orderItems.All(x => x.DeliveredQuantity >= x.Quantity) ? "COMPLETED" : "DELIVERING";
             await db.Updateable<ErpSalesOrder>().SetColumns(x => new ErpSalesOrder { Status = orderStatus, UpdatedAt = now })
                 .Where(x => x.Id == delivery.SalesOrderId && x.OrgId == orgId).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.delivery.posted", cancellationToken));
             await unitOfWork.CommitAsync();
         }
         catch

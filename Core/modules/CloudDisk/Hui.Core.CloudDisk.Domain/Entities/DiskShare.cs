@@ -9,6 +9,7 @@ public class DiskShare
     [SugarColumn(ColumnName = "entry_id")] public Guid EntryId { get; set; }
     [SugarColumn(ColumnName = "owner_id")] public Guid OwnerId { get; set; }
     [SugarColumn(ColumnName = "token")] public string Token { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "access_count")] public long AccessCount { get; set; }
     [SugarColumn(ColumnName = "expires_at", IsNullable = true)] public DateTime? ExpiresAt { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
 }

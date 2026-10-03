@@ -1,6 +1,7 @@
 using Hui.Core.Paging;
 using Hui.Core.Identifiers;
 using Hui.Core.Podcast.Entities;
+using Hui.Core.Search;
 using Hui.Core.Storage.Entities;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -10,7 +11,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Podcast.Admin;
 
-public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork, ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public Task<List<PodcastCategoryAdminDto>> GetCategoriesAsync() => db.Queryable<PodcastCategory>()
         .OrderBy(x => x.Sort)
@@ -100,6 +101,25 @@ public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWo
                 .Where(x => x.Id == id)
                 .ExecuteCommandAsync();
         if (affected == 0) throw new UserFriendlyException("播客不存在。");
+
+        if (parsed == PodcastStatuses.Published)
+        {
+            var podcast = await db.Queryable<PodcastInfo>().Where(x => x.Id == id).FirstAsync();
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Podcast,
+                ContentId = podcast.Id,
+                Title = podcast.Title,
+                Summary = podcast.Description,
+                Cover = podcast.Cover,
+                AuthorId = podcast.AuthorId,
+                PublishedAt = podcast.PublishedAt ?? podcast.CreatedAt
+            });
+        }
+        else
+        {
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Podcast, id);
+        }
     }
 
     public async Task DeleteAsync(Guid id)
@@ -124,6 +144,7 @@ public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWo
             await db.Deleteable<FileRelation>()
                 .Where(x => x.BizType == "podcast" && x.BizId == id)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Podcast, id);
             await db.Deleteable<PodcastInfo>().Where(x => x.Id == id).ExecuteCommandAsync();
             await unitOfWork.CommitAsync();
         }

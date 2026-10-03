@@ -22,6 +22,8 @@
 - [x] BigScreen 登录、组织切换、权限裁剪已接现有内部认证；新增 `GET /api/v1/system/permissions/me` 作为非 admin 的会话自服务权限入口。
 - [x] BigScreen HTTP 已补 Refresh Token 无感续期；并发 401 只刷新一次，失败清理会话回登录页，满足长时间展示基础要求。
 - [x] Dashboard SignalR 通道骨架已落：`/hubs/dashboard` 强制 internal Token，并按组织 + Screen 权限分组；BigScreen 页面进入后订阅对应 Screen 的刷新通知，切组织/退出会断开旧连接。
+- [x] ERP 首批写侧刷新通知已接入：询价/报价、采购订单及审批状态、收货确认/库存入库、销售订单/发货过账、合同、项目、付款、物料安全库存等核心变化在提交后触发对应 Screen 重拉 Snapshot。
+- [x] SignalR 长运行恢复已补：JWT 查询串统一支持 `/hubs/*`；首次连接失败每 15 秒轻量重试；通知撞上轮询时合并为一次尾随刷新，页面卸载后不再重新挂定时器。
 - [x] 经营/供应链首屏已落 1920×1080 `ScaleBox`、`ScreenShell`、指标卡、风险、陈旧数据保留与数据源未接入状态。
 - [ ] 真实 1080P/4K/Kiosk/持续运行验证尚未开始。
 
@@ -51,11 +53,23 @@
 - `ExecutiveSnapshot` 当前覆盖采购、销售、库存、合同、项目、应付/付款、风险与最新业务事件；应收、预算没有事实模型时返回 `available=false + reason`。
 - `SupplyChainSnapshot` 当前覆盖询价、报价、采购订单、收货批次/拒收行、应付/付款、供应商订单排行与异常；PartnerPortal 响应和 ASN 未落事实模型时明确返回未接入。
 - 采购金额已改为按币种返回，禁止把不同币种直接相加；采购履约改为单据明细行完成率，禁止跨物料/UOM 直接汇总数量。
+- 采购金额、履约率、供应商排行只统计 `OPEN / PARTIALLY_RECEIVED / RECEIVED / CLOSED` 有效执行订单，不把草稿、退回、拒绝、终止订单混入经营金额。
+- 收货质量只统计 `CONFIRMED` 收货单；采购收货闭环补齐 `OPEN → PARTIALLY_RECEIVED → RECEIVED`，部分收货后允许继续收货。
+- 组织级库存按物料跨仓汇总后判断安全库存；同一物料不会因多仓重复计数。错误的跨物料 `OnHandQty / ReservedQty` 总量已从 Dashboard DTO 删除。
+- 销售订单模型没有币种字段，库存成本也没有币种/汇率维度，因此经营屏不再展示“销售金额 / 库存金额”这两个无可靠币种语义的 KPI，改为执行中销售单与库存物料数。
+- 项目结束日、采购预计到货日、应付到期日统一按“早于今天”判逾期，今天到期不提前报红；询价报价截止只展示“已到截止时间”，在正式关闭/定标流程落地前不再伪装成异常风险。
+- 供应商排行按有效采购订单数排序，金额仅按币种分别展示；标题已从“采购额排行”改为“订单排行”。
+- 新增只读核对脚本 `sql/verify/erp_dashboard_snapshot_checks.sql`，用于按组织逐项对比采购、收货、库存、销售、合同、项目和财务 Snapshot；该目录不在 DbInit 注册迁移列表内。
+- ERP 币种编码增加历史一致性保护：被供应商报价或采购订单引用后不可改编码，避免历史单据和 Dashboard 币种标签随基础资料改名。
 - Snapshot Meta 已增加 `staleAfterSec`；前端按 `dataAsOf` 真实年龄判断陈旧，不再只在请求失败时标记 stale。
 - 前端已建立登录、组织上下文、权限 Screen Registry、HTTP Snapshot 定时校准、Refresh Token 无感续期与 stale 保留。
-- Dashboard Hub 服务端/客户端连接骨架已建设，但 ERP/MES 写侧尚未接业务变更广播器；Header 只显示“通知通道已连接”，当前不宣称业务实时推送完成，HTTP Snapshot 轮询仍是主路径。
-- Core 验证：ERP Dashboard HttpApi、System HttpApi、Host `Compile` 通过；Host 只有既有 Forum nullable warning。
+- Dashboard Hub 已完成 ERP 首批写侧接线；通知只负责让客户端重拉 HTTP Snapshot，不传业务事实。客户端首次连接失败会每 15 秒重试，自动重连成功后立即重拉当前 Screen Snapshot；自动重连彻底结束后也继续进入轻量重试。MES 尚未接写侧，HTTP Snapshot 轮询仍是断线/漏通知兜底。
+- 实时通知增加 120ms 合并窗口；同一事务连续产生多个 DashboardChanged 时合并为一次重拉。若通知撞上正在执行的 HTTP 请求，则保留一次尾随刷新，避免旧快照覆盖最新提交。
+- Dashboard notifier 提供 Contracts 层 Null 实现；ERP Admin 独立宿主不依赖 SignalR 也可正常解析服务，System HttpApi 启动时显式替换为 SignalR 实现。
+- ERP 写侧已覆盖：询价保存/发布、报价保存/提交、采购订单保存与 Workflow 状态变化、收货单创建/确认、库存入库过账、销售订单创建、发货过账、合同创建/签署、项目保存/启停/删除、实际付款过账、物料保存/启停。库存调拨不广播，因为当前经营库存指标按组织级物料汇总，仓间调拨不改变该口径。
+- 经营屏继续使用现有真实聚合补充展示：合同已签金额按币种显示；供应链屏展示收货无拒收率及采购完成行数，不新增前端自行统计口径。
+- Core 验证：`Hui.Core.ERP.Application` 最新改动 build 0 warning / 0 error；`System.Application.Contracts` build 0 warning / 0 error；本轮改动 `git diff --check` 通过。最新一次复核已包含日期边界、无币种金额移除、询价截止语义和组织级库存口径。
 - BigScreen 前端源码已完成首批搭建，但当前目录尚未安装 npm 依赖。在线安装按 30 秒上限中止；`npm install --offline` 明确因本机缓存缺 `@babel/parser` 失败，因此当前环境仍无法执行源码 type-check / vite build。
-- 本轮新增 Dashboard Hub 后，`System.HttpApi` 在当前工具会话中无法重新 restore/build：NuGet 初始化报 `ConfigurationDefaults path1=null`，属于执行环境配置问题；Hub 源码尚需在正常 VS/dotnet 环境 restore 后补一次编译验证。
+- 本轮新增 Dashboard Hub / ERP Admin notifier 接线后，`System.HttpApi` 与 `ERP.Admin.Application` 在当前工具会话中无法完成最终 build：既有 `project.assets.json` / NuGet 初始化报 `ConfigurationDefaults path1=null`。已停止追执行环境；这些项目需在正常 VS/dotnet 环境 restore 后补最终编译验证。
 
-当前属于“B0 契约 + B1 工程骨架与两张真实 ERP Screen 已落地，待依赖安装和真实数据联调”的状态，不能标记为业务验收完成。
+当前属于“B0 契约 + B1 两张真实 ERP Screen + 首批写侧刷新通知已落地，待前端依赖安装、Host 正常环境编译和真实数据联调”的状态，不能标记为业务验收完成。

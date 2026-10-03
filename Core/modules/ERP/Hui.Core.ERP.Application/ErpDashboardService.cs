@@ -9,13 +9,15 @@ public sealed class ErpDashboardService(
     ISqlSugarClient db,
     UserPermissionService permissionService) : ITransientDependency
 {
+    private static readonly string[] EffectivePurchaseOrderStatuses = ["OPEN", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED"];
+
     public async Task<ExecutiveSnapshotDto> GetExecutiveAsync(Guid orgId, Guid userId)
     {
         var now = DateTime.UtcNow;
+        var today = now.Date;
         var purchaseStatuses = await GetPurchaseOrderStatusesAsync(orgId);
         var salesStatuses = await GetSalesOrderStatusesAsync(orgId);
         var purchaseAmounts = await GetPurchaseAmountsAsync(orgId);
-        var salesAmounts = await GetSalesAmountsAsync(orgId);
         var inventory = await GetInventoryAsync(orgId);
         var canViewFinance = await permissionService.HasPermissionCodeAsync(userId, "erp.dashboard.finance.view");
         var finance = canViewFinance
@@ -36,9 +38,9 @@ public sealed class ErpDashboardService(
         var projectCount = await db.Queryable<ErpProject>().CountAsync(x => x.OrgId == orgId);
         var activeProjectCount = await db.Queryable<ErpProject>().CountAsync(x => x.OrgId == orgId && x.Enabled);
         var overdueProjectCount = await db.Queryable<ErpProject>()
-            .CountAsync(x => x.OrgId == orgId && x.Enabled && x.EndDate.HasValue && x.EndDate.Value < now);
+            .CountAsync(x => x.OrgId == orgId && x.Enabled && x.EndDate.HasValue && x.EndDate.Value < today);
         var overdueOrderCount = await db.Queryable<ErpPurchaseOrder>()
-            .CountAsync(x => x.OrgId == orgId && x.ExpectedDate.HasValue && x.ExpectedDate.Value < now &&
+            .CountAsync(x => x.OrgId == orgId && x.ExpectedDate.HasValue && x.ExpectedDate.Value < today &&
                              (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED"));
 
         var risks = new List<DashboardRiskDto>();
@@ -52,7 +54,7 @@ public sealed class ErpDashboardService(
         if (canViewFinance)
         {
             var overduePayableCount = await db.Queryable<ErpPayable>()
-                .CountAsync(x => x.OrgId == orgId && x.Status == "OPEN" && x.DueDate.HasValue && x.DueDate.Value < now);
+                .CountAsync(x => x.OrgId == orgId && x.Status == "OPEN" && x.DueDate.HasValue && x.DueDate.Value < today);
             if (overduePayableCount > 0)
                 risks.Add(new DashboardRiskDto { Code = "payable-overdue", Level = "danger", Title = "应付逾期", Description = "存在超过到期日的未结应付。", Count = overduePayableCount });
         }
@@ -71,9 +73,7 @@ public sealed class ErpDashboardService(
             Sales = new ExecutiveSalesDto
             {
                 OrderCount = salesStatuses.Sum(x => x.Count),
-                OpenOrderCount = salesStatuses.Where(x => x.Status != "CLOSED" && x.Status != "CANCELED").Sum(x => x.Count),
-                OrderedAmount = salesAmounts.OrderedAmount,
-                DeliveredAmount = salesAmounts.DeliveredAmount,
+                OpenOrderCount = salesStatuses.Where(x => x.Status is "OPEN" or "DELIVERING").Sum(x => x.Count),
                 Statuses = salesStatuses
             },
             Inventory = inventory,
@@ -90,6 +90,7 @@ public sealed class ErpDashboardService(
     public async Task<SupplyChainSnapshotDto> GetSupplyChainAsync(Guid orgId, Guid userId)
     {
         var now = DateTime.UtcNow;
+        var today = now.Date;
         var canViewFinance = await permissionService.HasPermissionCodeAsync(userId, "erp.dashboard.finance.view");
         var purchaseAmounts = await GetPurchaseAmountsAsync(orgId);
         var purchaseProgress = await GetPurchaseLineProgressAsync(orgId);
@@ -97,7 +98,7 @@ public sealed class ErpDashboardService(
 
         var rfqTotal = await db.Queryable<ErpInquiry>().CountAsync(x => x.OrgId == orgId);
         var rfqPublished = await db.Queryable<ErpInquiry>().CountAsync(x => x.OrgId == orgId && x.Status == "PUBLISHED");
-        var rfqOverdue = await db.Queryable<ErpInquiry>()
+        var rfqDeadlinePassed = await db.Queryable<ErpInquiry>()
             .CountAsync(x => x.OrgId == orgId && x.Status == "PUBLISHED" && x.QuoteDeadlineAt.HasValue && x.QuoteDeadlineAt.Value < now);
         var quotationTotal = await db.Queryable<ErpSupplierQuotation>().CountAsync(x => x.OrgId == orgId);
         var quotationSubmitted = await db.Queryable<ErpSupplierQuotation>().CountAsync(x => x.OrgId == orgId && x.Status == "SUBMITTED");
@@ -105,22 +106,20 @@ public sealed class ErpDashboardService(
         var pendingOrderCount = await db.Queryable<ErpPurchaseOrder>()
             .CountAsync(x => x.OrgId == orgId && (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED"));
         var overdueOrderCount = await db.Queryable<ErpPurchaseOrder>()
-            .CountAsync(x => x.OrgId == orgId && x.ExpectedDate.HasValue && x.ExpectedDate.Value < now &&
+            .CountAsync(x => x.OrgId == orgId && x.ExpectedDate.HasValue && x.ExpectedDate.Value < today &&
                              (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED"));
 
         var finance = canViewFinance
             ? await GetSupplyChainFinanceAsync(orgId)
             : new SupplyChainFinanceDto { CanView = false, UnavailableReason = "无财务大屏权限。" };
         var risks = new List<DashboardRiskDto>();
-        if (rfqOverdue > 0)
-            risks.Add(new DashboardRiskDto { Code = "rfq-overdue", Title = "询价截止超时", Description = "已发布询价超过报价截止时间。", Count = rfqOverdue });
         if (overdueOrderCount > 0)
             risks.Add(new DashboardRiskDto { Code = "po-overdue", Level = "danger", Title = "采购订单交付逾期", Description = "订单已超过预计到货日期且未全部收货。", Count = overdueOrderCount });
 
         return new SupplyChainSnapshotDto
         {
             Meta = CreateMeta(now, 30),
-            Rfq = new SupplyChainRfqDto { TotalCount = rfqTotal, PublishedCount = rfqPublished, OverdueCount = rfqOverdue },
+            Rfq = new SupplyChainRfqDto { TotalCount = rfqTotal, PublishedCount = rfqPublished, DeadlinePassedCount = rfqDeadlinePassed },
             Quotations = new SupplyChainQuotationDto { TotalCount = quotationTotal, SubmittedCount = quotationSubmitted },
             PurchaseOrders = new SupplyChainPurchaseOrderDto
             {
@@ -163,7 +162,7 @@ public sealed class ErpDashboardService(
                     JoinType.Inner, item.OrderId == order.Id,
                     JoinType.Inner, order.CurrencyId == currency.Id
                 })
-            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
+            .Where((item, order) => order.OrgId == orgId && EffectivePurchaseOrderStatuses.Contains(order.Status))
             .GroupBy((item, order, currency) => currency.Code)
             .Select((item, order, currency) => new
             {
@@ -180,67 +179,53 @@ public sealed class ErpDashboardService(
     {
         var totalLineCount = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
                 new object[] { JoinType.Inner, item.OrderId == order.Id })
-            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
+            .Where((item, order) => order.OrgId == orgId && EffectivePurchaseOrderStatuses.Contains(order.Status))
             .CountAsync();
         var completedLineCount = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder>((item, order) =>
                 new object[] { JoinType.Inner, item.OrderId == order.Id })
-            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED" && item.ReceivedQty >= item.OrderedQty)
+            .Where((item, order) => order.OrgId == orgId && EffectivePurchaseOrderStatuses.Contains(order.Status) && item.ReceivedQty >= item.OrderedQty)
             .CountAsync();
         var fulfillmentRate = totalLineCount == 0 ? 0 : Math.Round((decimal)completedLineCount / totalLineCount, 4);
         return (totalLineCount, completedLineCount, fulfillmentRate);
     }
 
-    private async Task<(decimal OrderedAmount, decimal DeliveredAmount)> GetSalesAmountsAsync(Guid orgId)
-    {
-        var rows = await db.Queryable<ErpSalesOrderItem, ErpSalesOrder>((item, order) =>
-                new object[] { JoinType.Inner, item.OrderId == order.Id })
-            .Where((item, order) => order.OrgId == orgId && order.Status != "CANCELED")
-            .GroupBy((item, order) => item.OrderId)
-            .Select((item, order) => new
-            {
-                OrderedAmount = SqlFunc.AggregateSum(item.Quantity * item.UnitPrice),
-                DeliveredAmount = SqlFunc.AggregateSum(item.DeliveredQuantity * item.UnitPrice)
-            }).ToListAsync();
-        return (rows.Sum(x => x.OrderedAmount), rows.Sum(x => x.DeliveredAmount));
-    }
-
     private async Task<ExecutiveInventoryDto> GetInventoryAsync(Guid orgId)
     {
-        var totals = await db.Queryable<ErpInventory>()
+        var inventoryByMaterial = await db.Queryable<ErpInventory>()
             .Where(x => x.OrgId == orgId)
-            .GroupBy(x => x.OrgId)
+            .GroupBy(x => x.MaterialId)
             .Select(x => new
             {
-                MaterialCount = SqlFunc.AggregateCount(x.MaterialId),
+                MaterialId = x.MaterialId,
                 OnHandQty = SqlFunc.AggregateSum(x.OnHandQty),
-                ReservedQty = SqlFunc.AggregateSum(x.ReservedQty),
-                InventoryAmount = SqlFunc.AggregateSum(x.InventoryAmount)
-            }).FirstAsync();
-        var lowStockCount = await db.Queryable<ErpInventory, ErpMaterial>((stock, material) =>
-                new object[] { JoinType.Inner, stock.MaterialId == material.Id })
-            .Where((stock, material) => stock.OrgId == orgId && material.OrgId == orgId && material.StockManaged &&
-                                        stock.OnHandQty - stock.ReservedQty < material.SafetyStock)
-            .CountAsync();
+                ReservedQty = SqlFunc.AggregateSum(x.ReservedQty)
+            }).ToListAsync();
+        var inventoryMap = inventoryByMaterial.ToDictionary(x => x.MaterialId);
+        var stockManagedMaterials = await db.Queryable<ErpMaterial>()
+            .Where(x => x.OrgId == orgId && x.Enabled && x.StockManaged)
+            .Select(x => new { x.Id, x.SafetyStock })
+            .ToListAsync();
+        var lowStockCount = stockManagedMaterials.Count(material =>
+            !inventoryMap.TryGetValue(material.Id, out var inventory) ||
+            inventory.OnHandQty - inventory.ReservedQty < material.SafetyStock);
         return new ExecutiveInventoryDto
         {
-            MaterialCount = totals?.MaterialCount ?? 0,
-            OnHandQty = totals?.OnHandQty ?? 0,
-            ReservedQty = totals?.ReservedQty ?? 0,
-            InventoryAmount = totals?.InventoryAmount ?? 0,
+            MaterialCount = inventoryByMaterial.Count,
             LowStockMaterialCount = lowStockCount
         };
     }
 
     private async Task<SupplyChainReceiptDto> GetReceiptAsync(Guid orgId)
     {
-        var receiptCount = await db.Queryable<ErpGoodsReceipt>().CountAsync(x => x.OrgId == orgId);
+        var receiptCount = await db.Queryable<ErpGoodsReceipt>()
+            .CountAsync(x => x.OrgId == orgId && x.Status == "CONFIRMED");
         var lineCount = await db.Queryable<ErpGoodsReceiptItem, ErpGoodsReceipt>((item, receipt) =>
                 new object[] { JoinType.Inner, item.ReceiptId == receipt.Id })
-            .Where((item, receipt) => receipt.OrgId == orgId)
+            .Where((item, receipt) => receipt.OrgId == orgId && receipt.Status == "CONFIRMED")
             .CountAsync();
         var rejectedLineCount = await db.Queryable<ErpGoodsReceiptItem, ErpGoodsReceipt>((item, receipt) =>
                 new object[] { JoinType.Inner, item.ReceiptId == receipt.Id })
-            .Where((item, receipt) => receipt.OrgId == orgId && item.RejectedQty > 0)
+            .Where((item, receipt) => receipt.OrgId == orgId && receipt.Status == "CONFIRMED" && item.RejectedQty > 0)
             .CountAsync();
         return new SupplyChainReceiptDto
         {
@@ -280,9 +265,9 @@ public sealed class ErpDashboardService(
 
     private async Task<List<SupplierRankingDto>> GetSupplierRankingAsync(Guid orgId)
     {
-        var now = DateTime.UtcNow;
+        var today = DateTime.UtcNow.Date;
         var suppliers = await db.Queryable<ErpPurchaseOrder>()
-            .Where(order => order.OrgId == orgId && order.Status != "CANCELED")
+            .Where(order => order.OrgId == orgId && EffectivePurchaseOrderStatuses.Contains(order.Status))
             .GroupBy(order => new { order.SupplierId, order.SupplierName })
             .OrderBy(order => SqlFunc.AggregateCount(order.Id), OrderByType.Desc)
             .Select(order => new SupplierRankingDto
@@ -297,7 +282,7 @@ public sealed class ErpDashboardService(
 
         var supplierIds = suppliers.Select(x => x.SupplierId).ToList();
         var orderStates = await db.Queryable<ErpPurchaseOrder>()
-            .Where(order => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && order.Status != "CANCELED")
+            .Where(order => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && EffectivePurchaseOrderStatuses.Contains(order.Status))
             .Select(order => new { order.SupplierId, order.Status, order.ExpectedDate })
             .ToListAsync();
         var amounts = await db.Queryable<ErpPurchaseOrderItem, ErpPurchaseOrder, ErpCurrency>((item, order, currency) =>
@@ -306,7 +291,7 @@ public sealed class ErpDashboardService(
                     JoinType.Inner, item.OrderId == order.Id,
                     JoinType.Inner, order.CurrencyId == currency.Id
                 })
-            .Where((item, order, currency) => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && order.Status != "CANCELED")
+            .Where((item, order, currency) => order.OrgId == orgId && supplierIds.Contains(order.SupplierId) && EffectivePurchaseOrderStatuses.Contains(order.Status))
             .GroupBy((item, order, currency) => new { order.SupplierId, currency.Code })
             .Select((item, order, currency) => new
             {
@@ -320,7 +305,8 @@ public sealed class ErpDashboardService(
         {
             var states = orderStates.Where(x => x.SupplierId == supplier.SupplierId).ToList();
             supplier.OpenOrderCount = states.Count(x => x.Status is "OPEN" or "PARTIALLY_RECEIVED");
-            supplier.OverdueOrderCount = states.Count(x => x.ExpectedDate.HasValue && x.ExpectedDate.Value < now && x.Status is "OPEN" or "PARTIALLY_RECEIVED");
+            supplier.OverdueOrderCount = states.Count(x => x.ExpectedDate.HasValue && x.ExpectedDate.Value < today &&
+                x.Status is "OPEN" or "PARTIALLY_RECEIVED");
             supplier.OrderedAmounts = amounts.Where(x => x.SupplierId == supplier.SupplierId)
                 .Select(x => new DashboardCurrencyAmountDto { CurrencyCode = x.CurrencyCode, Amount = x.Amount })
                 .ToList();

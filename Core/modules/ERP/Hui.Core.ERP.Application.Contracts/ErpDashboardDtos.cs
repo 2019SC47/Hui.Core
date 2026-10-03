@@ -74,17 +74,12 @@ public sealed class ExecutiveSalesDto
 {
     public int OrderCount { get; set; }
     public int OpenOrderCount { get; set; }
-    public decimal OrderedAmount { get; set; }
-    public decimal DeliveredAmount { get; set; }
     public List<DashboardStatusCountDto> Statuses { get; set; } = [];
 }
 
 public sealed class ExecutiveInventoryDto
 {
     public int MaterialCount { get; set; }
-    public decimal OnHandQty { get; set; }
-    public decimal ReservedQty { get; set; }
-    public decimal InventoryAmount { get; set; }
     public int LowStockMaterialCount { get; set; }
 }
 
@@ -128,7 +123,7 @@ public sealed class SupplyChainRfqDto
 {
     public int TotalCount { get; set; }
     public int PublishedCount { get; set; }
-    public int OverdueCount { get; set; }
+    public int DeadlinePassedCount { get; set; }
 }
 
 public sealed class SupplyChainQuotationDto

@@ -34,6 +34,8 @@
     <ProjectReference Include="..\..\modules\ERP\Hui.Core.ERP.Admin.HttpApi\Hui.Core.ERP.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\ERP\Hui.Core.ERP.HttpApi\Hui.Core.ERP.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.HttpApi\Hui.Core.Podcast.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Poll\Hui.Core.Poll.HttpApi\Hui.Core.Poll.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Circle\Hui.Core.Circle.HttpApi\Hui.Core.Circle.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Podcast\Hui.Core.Podcast.Admin.HttpApi\Hui.Core.Podcast.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Recommend\Hui.Core.Recommend.HttpApi\Hui.Core.Recommend.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Search\Hui.Core.Search.HttpApi\Hui.Core.Search.HttpApi.csproj" />

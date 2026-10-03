@@ -1,10 +1,4 @@
-using Hui.Core.Game.Entities;
-using Hui.Core.Mall;
-using Hui.Core.Mall.Entities;
 using Hui.Core.Paging;
-using Hui.Core.Podcast;
-using Hui.Core.Podcast.Entities;
-using Hui.Core.Recommend.Entities;
 using Hui.Core.Search.Entities;
 using Hui.Core.System.Entities;
 using SqlSugar;
@@ -21,17 +15,24 @@ public sealed class SearchService(ISqlSugarClient db) : ITransientDependency
         if (string.IsNullOrWhiteSpace(keyword)) throw new UserFriendlyException("搜索关键词不能为空。");
 
         var contentType = NormalizeContentType(input.ContentType);
-        PageResult<SearchItemDto> result;
+        var query = db.Queryable<SearchDocument>()
+            .WhereIF(contentType != null, x => x.ContentType == contentType)
+            .Where(x => x.SearchText.Contains(keyword))
+            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
+            .OrderBy(x => x.ContentId, OrderByType.Desc)
+            .Select(x => new SearchItemDto
+            {
+                Id = x.ContentId,
+                Type = x.ContentType,
+                Title = x.Title,
+                Summary = x.Summary,
+                Cover = x.Cover,
+                AuthorId = x.AuthorId,
+                Author = x.AuthorText,
+                Time = x.PublishedAt
+            });
 
-        if (contentType != null)
-        {
-            result = await SearchByTypeAsync(contentType, keyword, input.PageIndex, input.PageSize);
-        }
-        else
-        {
-            result = await SearchAllAsync(keyword, input.PageIndex, input.PageSize);
-        }
-
+        var result = await ToPageAsync(query, input.PageIndex, input.PageSize);
         await FillAuthorsAsync(result.Items);
         NormalizeItems(result.Items);
 
@@ -93,175 +94,16 @@ public sealed class SearchService(ISqlSugarClient db) : ITransientDependency
             .ToListAsync();
         if (history.Count >= limit) return history;
 
-        var remaining = limit - history.Count;
-        var titles = await db.Queryable<RecommendItem>()
-            .Where(x => x.Enabled && x.Title != null && x.Title.Contains(value))
-            .OrderBy(x => x.HotScore, OrderByType.Desc)
+        var titles = await db.Queryable<SearchDocument>()
+            .Where(x => x.Title.Contains(value))
             .OrderBy(x => x.PublishedAt, OrderByType.Desc)
-            .Select(x => x.Title!)
-            .Take(remaining * 2)
+            .Select(x => x.Title)
+            .Take(limit - history.Count)
             .ToListAsync();
         return history.Concat(titles)
-            .Where(x => !string.IsNullOrWhiteSpace(x))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(limit)
             .ToList();
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchAllAsync(string keyword, int pageIndex, int pageSize)
-    {
-        var take = checked(pageIndex * pageSize);
-        var recommend = await SearchRecommendAsync(keyword, null, 1, take);
-        var users = await SearchUsersAsync(keyword, 1, take);
-        var podcasts = await SearchPodcastsAsync(keyword, 1, take);
-        var games = await SearchGamesAsync(keyword, 1, take);
-        var mall = await SearchMallAsync(keyword, 1, take);
-
-        var skip = (pageIndex - 1) * pageSize;
-        var items = recommend.Items
-            .Concat(users.Items)
-            .Concat(podcasts.Items)
-            .Concat(games.Items)
-            .Concat(mall.Items)
-            .OrderByDescending(x => x.Time)
-            .ThenBy(x => x.Type)
-            .ThenBy(x => x.Title)
-            .Skip(skip)
-            .Take(pageSize)
-            .ToList();
-
-        var total = recommend.TotalCount + users.TotalCount + podcasts.TotalCount + games.TotalCount + mall.TotalCount;
-        return new PageResult<SearchItemDto>(items, total, pageIndex, pageSize);
-    }
-
-    private Task<PageResult<SearchItemDto>> SearchByTypeAsync(string contentType, string keyword, int pageIndex, int pageSize)
-    {
-        if (SearchContentTypes.IsRecommendIndexed(contentType))
-            return SearchRecommendAsync(keyword, contentType, pageIndex, pageSize);
-
-        return contentType switch
-        {
-            SearchContentTypes.User => SearchUsersAsync(keyword, pageIndex, pageSize),
-            SearchContentTypes.Podcast => SearchPodcastsAsync(keyword, pageIndex, pageSize),
-            SearchContentTypes.Game => SearchGamesAsync(keyword, pageIndex, pageSize),
-            SearchContentTypes.Mall => SearchMallAsync(keyword, pageIndex, pageSize),
-            _ => throw new UserFriendlyException("不支持的搜索类型。")
-        };
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchRecommendAsync(
-        string keyword,
-        string? contentType,
-        int pageIndex,
-        int pageSize)
-    {
-        var query = db.Queryable<RecommendItem>()
-            .Where(x => x.Enabled)
-            .Where(x => x.ContentType == SearchContentTypes.Blog ||
-                        x.ContentType == SearchContentTypes.Forum ||
-                        x.ContentType == SearchContentTypes.Space ||
-                        x.ContentType == SearchContentTypes.Video)
-            .WhereIF(contentType != null, x => x.ContentType == contentType)
-            .Where(x => x.Title!.Contains(keyword) || x.Summary!.Contains(keyword))
-            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
-            .Select(x => new SearchItemDto
-            {
-                Id = x.ContentId,
-                Type = x.ContentType,
-                Title = x.Title ?? x.Summary ?? string.Empty,
-                Summary = x.Summary,
-                Cover = x.Cover,
-                AuthorId = x.AuthorId,
-                Time = x.PublishedAt
-            });
-        return await ToPageAsync(query, pageIndex, pageSize);
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchUsersAsync(string keyword, int pageIndex, int pageSize)
-    {
-        var query = db.Queryable<SUser, SUserInfo>((user, info) => new object[]
-            {
-                JoinType.Left, user.Id == info.UserId
-            })
-            .Where((user, info) => user.State == 1)
-            .Where((user, info) =>
-                user.Account.Contains(keyword) || user.LoginName.Contains(keyword) ||
-                info.Name!.Contains(keyword) || info.Nickname!.Contains(keyword) || info.NameEn!.Contains(keyword))
-            .OrderBy((user, info) => user.CreatedAt, OrderByType.Desc)
-            .Select((user, info) => new SearchItemDto
-            {
-                Id = user.Id,
-                Type = SearchContentTypes.User,
-                Title = info.Nickname ?? info.Name ?? user.Account,
-                Summary = info.Bio,
-                Cover = info.Avatar,
-                AuthorId = user.Id,
-                Author = info.Nickname ?? info.Name ?? user.Account,
-                Time = user.CreatedAt
-            });
-        return await ToPageAsync(query, pageIndex, pageSize);
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchPodcastsAsync(string keyword, int pageIndex, int pageSize)
-    {
-        var query = db.Queryable<PodcastInfo>()
-            .Where(x => x.Status == PodcastStatuses.Published)
-            .Where(x => x.Title.Contains(keyword) || x.Description!.Contains(keyword))
-            .OrderBy(x => x.UpdatedAt, OrderByType.Desc)
-            .OrderBy(x => x.PublishedAt, OrderByType.Desc)
-            .Select(x => new SearchItemDto
-            {
-                Id = x.Id,
-                Type = SearchContentTypes.Podcast,
-                Title = x.Title,
-                Summary = x.Description,
-                Cover = x.Cover,
-                AuthorId = x.AuthorId,
-                Time = x.UpdatedAt ?? x.PublishedAt ?? x.CreatedAt
-            });
-        return await ToPageAsync(query, pageIndex, pageSize);
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchGamesAsync(string keyword, int pageIndex, int pageSize)
-    {
-        var query = db.Queryable<GameInfo>()
-            .Where(x => x.Enabled)
-            .Where(x =>
-                x.Name.Contains(keyword) || x.NameEn!.Contains(keyword) || x.Description!.Contains(keyword) ||
-                x.Developer!.Contains(keyword) || x.Publisher!.Contains(keyword))
-            .OrderBy(x => x.UpdatedAt, OrderByType.Desc)
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new SearchItemDto
-            {
-                Id = x.Id,
-                Type = SearchContentTypes.Game,
-                Title = x.Name,
-                Summary = x.Description,
-                Cover = x.Cover,
-                Author = x.Developer,
-                Time = x.UpdatedAt ?? x.CreatedAt
-            });
-        return await ToPageAsync(query, pageIndex, pageSize);
-    }
-
-    private async Task<PageResult<SearchItemDto>> SearchMallAsync(string keyword, int pageIndex, int pageSize)
-    {
-        var query = db.Queryable<MallProduct>()
-            .Where(x => x.Status == MallProductStatuses.OnSale)
-            .Where(x => x.Name.Contains(keyword) || x.Subtitle!.Contains(keyword) || x.DetailContent!.Contains(keyword))
-            .OrderBy(x => x.Sort)
-            .OrderBy(x => x.UpdatedAt, OrderByType.Desc)
-            .OrderBy(x => x.CreatedAt, OrderByType.Desc)
-            .Select(x => new SearchItemDto
-            {
-                Id = x.Id,
-                Type = SearchContentTypes.Mall,
-                Title = x.Name,
-                Summary = x.Subtitle,
-                Cover = x.Cover,
-                Time = x.UpdatedAt ?? x.CreatedAt
-            });
-        return await ToPageAsync(query, pageIndex, pageSize);
     }
 
     private static async Task<PageResult<SearchItemDto>> ToPageAsync(

@@ -148,3 +148,32 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] ExtJS 已开发的销售订单、销售发货、仓间调拨、库存余额、库存流水正式菜单写入 `seed/047_extjs_erp_sales_stock_menu.sql`，发货 / 调拨过账动作绑定到对应页面。
 - [x] 应付自动生成点仍未写死，继续等待“确认收货或对账”口径；付款事实不反推或伪造应付来源。
 - [x] 本轮未执行 Build / DbInit / seed。
+
+## 2026-10-03 Dashboard 实时刷新与 Workflow 数量口径修正
+
+- [x] ERP 写侧接入 `IDashboardChangeNotifier`，业务提交成功后只发送“Snapshot 已变化”通知；Dashboard 事实仍由 `/api/v2/erp/dashboard/**` 重新读取，不把业务数据塞进 SignalR。
+- [x] 通知挂在 `IUnitOfWork.OnCommitted` 的事务型写入口，推送失败不反向影响 ERP 提交；无 System HttpApi 的独立宿主使用 `NullDashboardChangeNotifier`，避免 ERP Application 因缺少大屏基础设施而 DI 失败。
+- [x] 采购收货状态补齐 `OPEN → PARTIALLY_RECEIVED → RECEIVED`，部分收货订单可以继续创建后续收货单。
+- [x] 请购 / 采购订单 Workflow 启动变量不再跨物料、跨 UOM 汇总 `totalQuantity`。请购 Business Contract 移除该变量并升为 `contractVersion=2`；旧已发布 v1 仍使用自身 Contract Snapshot，不改历史版本。
+- [x] 采购订单 `totalAmount` 保留，因为一张采购订单只允许单一 `currencyId`，该金额具备明确币种上下文。
+- [x] ERP 币种被供应商报价或采购订单引用后禁止修改编码，防止历史单据币种标签漂移。
+- [x] `System.Application.Contracts` 与 `Hui.Core.ERP.Application` 本轮均 build 0 warning / 0 error；ERP Admin / System HttpApi 最终 build 仍受当前执行环境 NuGet `ConfigurationDefaults path1=null` 阻塞。
+
+
+## 2026-10-03 ERP 单据联查与来源模型第二版
+
+- [x] 保留 `GET /api/v1/admin/erp/documents/{type}/{id}/relations` Graph 契约，继续支持 `upstream / downstream / both`、深度、Planned / Effective / Voided、行级数量金额和库存流水下钻。
+- [x] 修正第一版“所有分录转换统一写 `erp_document_relation`”的容量假设。单据头千万级时，分录转换边会按平均行数和链路环节成倍放大，全局宽关系表可能轻易进入数亿级。
+- [x] 新采购链改为“直接来源优先”：报价行直接保存 `inquiry_item_id`；单来源询价行保存 `source_request_item_id`；采购订单行直接保存 `quotation_item_id` 和单一 `source_request_item_id`。
+- [x] 只有多来源合并时才写目标业务专属窄 Link：`erp_inquiry_item_link`、`erp_purchase_order_item_link`。Link 只保存目标行、来源行、关联数量和审计字段，不重复保存单号、行号、目标单据类型等可 JOIN 数据。
+- [x] 请购行和报价行增加 `ordered_qty`。来源候选直接使用 `原数量 - ordered_qty`，不再在保存路径对大关系表 `SUM(related_qty)`。
+- [x] 采购订单审批通过时，在 Workflow V2 同一事务内对请购/报价来源做条件更新并反写 `ordered_qty`；并发超量时直接回滚审批完成，避免两个草稿同时审批导致来源超量。
+- [x] 新增轻量 `erp_conversion_rule`，登记 Source/Target、Direct/Mixed 来源模式、Push/Pull、Split/Merge 和数量控制方式。字段映射继续由业务 C# 负责，不提前实现大型 BOS 转换引擎。
+- [x] 新增 `GET /api/v1/admin/erp/documents/conversion-rules`，供客户端判断允许的上下游转换能力。
+- [x] `ErpDocumentRelationQueryService` 改为统一查询门面；采购关系由 `ErpProcurementRelationResolver` 从直接来源与专属 Link 解析，收货/入库/销售/财务继续读取各自业务事实。
+- [x] 旧 `erp_document_relation` 不再有新的采购写入。`096_erp_conversion_source_model.sql` 会将历史采购关系一次性回填到新字段/Link；运行时 QueryService 不再读取旧表，避免编辑迁移前草稿后出现陈旧双事实源。旧表暂仅保留数据库观察期，后续确认无回滚需求再下线。
+- [x] `095_capacity_and_erp_relation_query.sql` 保留联查/流水索引；`096_erp_conversion_source_model.sql` 已登记 DbInit。
+- [x] ERP Admin Application `Compile` 已通过。完整 HttpApi Compile 仍受共享 `project.assets.json path1` 环境异常阻塞，不是本轮源码错误。
+
+后续新业务原则：常规 1:1 / 1:N 下推直接在目标行保存来源行；只有真正 N:M 合并来源才增加目标业务专属 Link；来源执行量在业务生效点事务反写；统一 Graph 查询服务屏蔽物理存储差异。退货、应收、发票、预算、制造/MES 继续沿用该规则。
+

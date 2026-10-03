@@ -22,6 +22,8 @@ using Hui.Core.Game.Admin;
 using Hui.Core.Video;
 using Hui.Core.Video.Admin;
 using Hui.Core.Podcast;
+using Hui.Core.Poll;
+using Hui.Core.Circle;
 using Hui.Core.Mall;
 using Hui.Core.Mall.Admin;
 using Hui.Core.OA;
@@ -80,6 +82,8 @@ namespace Hui.Core.HttpApi.Host;
     typeof(VideoHttpApiModule),
     typeof(VideoAdminHttpApiModule),
     typeof(PodcastHttpApiModule),
+    typeof(PollHttpApiModule),
+    typeof(CircleHttpApiModule),
     typeof(MallHttpApiModule),
     typeof(MallAdminHttpApiModule),
     typeof(OaHttpApiModule),
@@ -135,7 +139,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
                     {
                         var accessToken = context.Request.Query["access_token"];
                         if (!string.IsNullOrWhiteSpace(accessToken) &&
-                            context.HttpContext.Request.Path.StartsWithSegments("/hubs/chat"))
+                            context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
                         {
                             context.Token = accessToken;
                         }

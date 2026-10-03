@@ -496,6 +496,32 @@ public sealed class ChatService(
         return new PageResult<ChatMessageDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
+
+    public async Task<ChatMessageHistoryDto> GetMessageHistoryAsync(Guid sessionId, ChatMessageHistoryQuery input, Guid userId)
+    {
+        await EnsureMemberAsync(sessionId, userId);
+        if (input.BeforeSequence.HasValue && input.BeforeSequence.Value <= 0)
+            throw new UserFriendlyException("beforeSequence 必须大于 0。");
+        if (input.Limit is < 1 or > 100) throw new UserFriendlyException("limit 必须在 1 到 100 之间。");
+
+        var query = db.Queryable<ChatMessage>()
+            .Where(x => x.SessionId == sessionId)
+            .WhereIF(input.BeforeSequence.HasValue, x => x.Sequence < input.BeforeSequence!.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.MessageType), x => x.MessageType == input.MessageType!.Trim().ToLowerInvariant())
+            .OrderBy(x => x.Sequence, OrderByType.Desc)
+            .Take(input.Limit + 1);
+        var rows = await query.ToListAsync();
+        var hasMore = rows.Count > input.Limit;
+        if (hasMore) rows.RemoveAt(rows.Count - 1);
+        var items = await FillMessageUsersAsync(rows);
+        return new ChatMessageHistoryDto
+        {
+            Items = items,
+            NextBeforeSequence = items.Count == 0 ? null : items[^1].Sequence,
+            HasMore = hasMore
+        };
+    }
+
     public async Task<ChatMessageSyncDto> SyncMessagesAsync(Guid sessionId, ChatMessageSyncQuery input, Guid userId)
     {
         await EnsureMemberAsync(sessionId, userId);

@@ -44,6 +44,10 @@ public class MallAdminController(MallAdminService service) : BaseApiController
     [HttpPost("regions/save")]
     public Task<ApiResponse<Guid>> SaveRegionAsync(SaveMallRegionInput input) => SuccessAsync(service.SaveRegionAsync(input));
 
+    [HttpPost("regions/import")]
+    public Task<ApiResponse<ImportMallRegionsResult>> ImportRegionsAsync(ImportMallRegionsInput input) =>
+        SuccessAsync(service.ImportRegionsAsync(input));
+
     [HttpDelete("regions/{id:guid}")]
     public Task<ApiResponse<object?>> DeleteRegionAsync(Guid id) => SuccessAsync(service.DeleteRegionAsync(id));
 

@@ -18,11 +18,11 @@ const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => i
     <template v-else-if="data">
       <div v-if="stale" class="stale-banner">刷新暂时中断，当前展示最近一次成功快照。{{ error }}</div>
       <section class="metric-grid metric-grid--6">
-        <MetricCard label="已发布询价" :value="data.rfq.publishedCount" :note="`${data.rfq.overdueCount} 笔已超报价截止`" :tone="data.rfq.overdueCount ? 'warning' : 'default'" />
+        <MetricCard label="已发布询价" :value="data.rfq.publishedCount" :note="`${data.rfq.deadlinePassedCount} 笔已到报价截止`" />
         <MetricCard label="已提交报价" :value="data.quotations.submittedCount" :note="`共 ${data.quotations.totalCount} 份报价`" />
         <MetricCard label="执行中采购单" :value="data.purchaseOrders.pendingCount" :note="`总计 ${data.purchaseOrders.totalCount} 笔`" />
         <MetricCard label="采购金额" :value="currencyAmounts(data.purchaseOrders.orderedAmounts)" note="有效采购订单，按币种分列" />
-        <MetricCard label="收货批次" :value="data.receipts.receiptCount" :note="`${data.receipts.rejectedLineCount} 个明细存在拒收`" :tone="data.receipts.rejectedLineCount ? 'warning' : 'default'" />
+        <MetricCard label="收货批次" :value="data.receipts.receiptCount" :note="`无拒收率 ${(data.receipts.cleanReceiptRate * 100).toFixed(1)}% · 拒收 ${data.receipts.rejectedLineCount} 行`" :tone="data.receipts.rejectedLineCount ? 'warning' : 'default'" />
         <MetricCard label="交付逾期" :value="data.purchaseOrders.overdueCount" note="未完全收货" :tone="data.purchaseOrders.overdueCount ? 'danger' : 'default'" />
       </section>
 
@@ -35,12 +35,12 @@ const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => i
             <i></i><div><span>采购订单</span><strong>{{ data.purchaseOrders.totalCount }}</strong><small>执行中 {{ data.purchaseOrders.pendingCount }}</small></div>
             <i></i><div><span>收货</span><strong>{{ data.receipts.receiptCount }}</strong><small>拒收行 {{ data.receipts.rejectedLineCount }}</small></div>
           </div>
-          <div class="progress-block"><span>采购明细完成率</span><strong>{{ (data.purchaseOrders.fulfillmentRate * 100).toFixed(1) }}%</strong>
+          <div class="progress-block"><span>采购明细完成率 · {{ data.purchaseOrders.completedLineCount }} / {{ data.purchaseOrders.totalLineCount }} 行</span><strong>{{ (data.purchaseOrders.fulfillmentRate * 100).toFixed(1) }}%</strong>
             <div><i :style="{ width: `${data.purchaseOrders.fulfillmentRate * 100}%` }"></i></div>
           </div>
         </article>
         <article class="panel supplier-panel">
-          <header><div><span class="panel-kicker">SUPPLIER</span><h2>供应商采购额排行</h2></div></header>
+          <header><div><span class="panel-kicker">SUPPLIER</span><h2>供应商订单排行</h2></div></header>
           <div class="ranking-list">
             <div v-for="(supplier, index) in data.supplierRanking" :key="supplier.supplierId">
               <span class="rank-index">{{ String(index + 1).padStart(2, '0') }}</span>

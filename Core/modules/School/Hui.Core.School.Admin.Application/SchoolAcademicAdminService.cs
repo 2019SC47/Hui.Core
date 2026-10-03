@@ -253,6 +253,33 @@ public sealed class SchoolAcademicAdminService(ISqlSugarClient db, IUnitOfWork u
         return id;
     }
 
+    public async Task SetCurrentTermAsync(Guid id)
+    {
+        var term = await db.Queryable<SchoolTerm>().Where(x => x.Id == id).FirstAsync()
+            ?? throw new UserFriendlyException("学期不存在。");
+        if (!term.Enabled) throw new UserFriendlyException("停用学期不能设为当前学期。");
+
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Updateable<SchoolTerm>()
+                .SetColumns(x => new SchoolTerm { IsCurrent = false, UpdatedAt = now })
+                .Where(x => x.SchoolId == term.SchoolId && x.Id != id && x.IsCurrent)
+                .ExecuteCommandAsync();
+            await db.Updateable<SchoolTerm>()
+                .SetColumns(x => new SchoolTerm { IsCurrent = true, UpdatedAt = now })
+                .Where(x => x.Id == id && x.Enabled)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
     public async Task DeleteTermAsync(Guid id)
     {
         await unitOfWork.BeginAsync();

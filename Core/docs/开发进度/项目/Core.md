@@ -188,3 +188,28 @@ Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进
 ## 2026-10-02 详细方案深化
 
 12-Core开发实施方案.md深化：跨端所有权、分页游标/十进制/命令冲突、数据任务/分片上传目标表API、Chat序号补历史与K1–K5交付证据。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。
+
+## 2026-10-03 Chat 历史游标与 Search 统一投影
+
+- [x] Chat 新增 `/api/v1/chat/sessions/{id}/messages/history`，使用 `beforeSequence + limit` Seek 分页，复用 `chat_message(session_id, sequence)` 现有索引，不做 `COUNT(*)`；旧 `/messages` 与 `/messages/sync` 保持兼容。
+- [x] Search 新增独立 `search_document` 投影，不扩展 `recommend_item` 为万能表；SearchService 已停止跨 Recommend / User / Podcast / Game / Mall 主表查询和内存归并。
+- [x] Blog / Forum / Space / Video / Podcast / Game / Mall / User 写侧已同步搜索投影；隐藏、下架、注销、删除同步移除，Steam 游戏同步使用批量 Upsert。
+- [x] `098_search_document.sql` 已登记 DbInit，并单独应用本机 `aster`，完成既有数据回填。
+- [x] Search HttpApi 编译通过；主 Host 全依赖图最终 Build 2 个既有 nullable warning、0 error；`git diff --check` 通过。
+- 后续搜索性能仍按真实数据量评估 PGroonga / OpenSearch / Elasticsearch / Meilisearch 等倒排方案；当前统一投影先消除跨业务表扫描与多路内存归并，不提前引入外部搜索基础设施。
+
+## 2026-10-03 Poll 扩展性与大数据性能基线
+
+- [x] 新增独立 Poll 模块与 `099_poll.sql`；本机 `aster` 已单脚本应用。
+- [x] Poll 从单选扩展为 `single / multiple` 统一 ballot 模型，多选严格校验 `minChoices / maxChoices`，单 Poll 最多 100 个选项；choice 批量写入，option 计数使用单条集合更新，无逐选项数据库循环。
+- [x] 投票定义增加 `revision` 乐观并发控制，结果增加 `result_revision`；发布、关闭、投票都会推进结果版本，为后续缓存 / ETag / SignalR 提供稳定变化序号。
+- [x] 结果策略已支持 `always / after_vote / after_end / admin_only`；普通详情不返回计数，隐藏结果不会通过 DTO 泄漏票数。
+- [x] 新增 `IPollBindingProvider / IPollBindingService`。Forum Topic、Space Post 已实现 Provider；新增 v2 源业务绑定/查询入口。Poll 不反向依赖 Forum / Space，Circle / Activity 后续复用同一契约。
+- [x] 新增 `101_poll_scalability.sql` 并单独落库：补 `(poll_id,status,id)` 事实扫描索引，Binding 目标索引增加创建时间稳定排序。
+- [x] Poll HttpApi 编译 0 warning / 0 error；Forum Binding 编译仅 1 个既有 nullable warning；Space Binding 0 warning；主 Host Release 全依赖 Build 119 个既有 warning、0 error。
+- [x] POLL2 完成：`allow_change=true` 改票、ballot `expectedRevision`、旧 command 按改票发生时归档、异常 ballot `invalid` 作废、治理审计、正式 Admin close/invalidate/recount 接口。
+- [x] `/api/v2/admin/**` 纳入现有 internal + 动态 API 权限链；Poll 管理权限固定为 `content.poll`，`072_poll_admin_permission.sql` 为 CONTENT_ADMIN / COMMUNITY_ADMIN 补角色权限。
+- [x] 新增 `102_poll_governance.sql` 并单独落库本机 `aster`：`poll_ballot_command` 只保存改票历史 command，`poll_governance_audit` 保存关闭/作废/recount 原因和版本变化。
+- [x] 管理详情不加载 ballot 列表；异常票按 `ballotId` 定点治理，普通结果仍只读缓存计数。管理员作废保留 choice 事实，recount 只统计 `status=valid`。
+- [x] POLL2 最终 Poll HttpApi Build 0 warning / 0 error；主 Host Release 全依赖 Build 仅 1 个 Forum 既有 nullable warning、0 error。
+- [ ] 超大单 Poll 后续门槛：仅在真实千万级单 Poll 或出现明显 Poll/Option 热行锁等待后评估分区、Counter Shard / 异步聚合；当前不提前引入 MQ 或分区复杂度。

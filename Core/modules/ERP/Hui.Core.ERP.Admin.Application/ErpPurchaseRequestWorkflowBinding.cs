@@ -42,8 +42,7 @@ public sealed class ErpPurchaseRequestWorkflowBinding(ISqlSugarClient db) :
             ["projectId"] = JsonSerializer.SerializeToElement(request.ProjectId),
             ["departmentId"] = JsonSerializer.SerializeToElement(request.DepartmentId),
             ["applicantUserId"] = JsonSerializer.SerializeToElement(request.ApplicantUserId),
-            ["itemCount"] = JsonSerializer.SerializeToElement(items.Count),
-            ["totalQuantity"] = JsonSerializer.SerializeToElement(items.Sum(x => x.Quantity))
+            ["itemCount"] = JsonSerializer.SerializeToElement(items.Count)
         };
         return new WorkflowBusinessStartContext
         {

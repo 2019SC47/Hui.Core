@@ -122,35 +122,29 @@ export function getApplicationVersionDiffApi(id: string, fromVersionId: string, 
   return get(`/admin/workflow/applications/${id}/versions/diff`, { fromVersionId, toVersionId })
 }
 
-// ---------------- 实例监控（V1 遗留 + V2 运行实例） ----------------
+// ---------------- 实例监控（Workflow V2） ----------------
 
 export interface WorkflowInstanceRow {
   id: string
   instanceNo: string
-  modelCode: string
-  modelName: string
-  modelVersion: string
+  title: string
+  status: string
+  businessSystemCode: string
   bizType: string
   bizId: string
-  title: string
-  category: string
-  priority: string
-  starterId: string
-  currentNodeName?: string | null
-  status: string
-  createdAt: string
+  startedAt: string
   completedAt?: string | null
 }
 
 export interface WorkflowInstanceQuery extends PagedRequest {
   status?: string
-  category?: string
   bizType?: string
+  businessSystemCode?: string
   keyword?: string
 }
 
 export function getInstancesApi(query: WorkflowInstanceQuery): Promise<PagedResult<WorkflowInstanceRow>> {
-  return get('/admin/workflow/legacy-instances', { ...query, keyword: query.keyword?.trim() || undefined })
+  return get('/admin/workflow/instances', { ...query, keyword: query.keyword?.trim() || undefined })
 }
 
 export function terminateInstanceApi(id: string, comment?: string): Promise<void> {

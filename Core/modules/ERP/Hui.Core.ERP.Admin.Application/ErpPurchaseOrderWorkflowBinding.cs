@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Hui.Core.ERP.Entities;
+using Hui.Core.System.Dashboard;
 using Hui.Core.System.Entities;
+using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow;
 using SqlSugar;
 using Volo.Abp;
@@ -10,7 +12,10 @@ namespace Hui.Core.ERP.Admin;
 
 // ERP 采购订单的 Workflow V2 Business Binding + Lifecycle。
 [ExposeServices(typeof(IWorkflowBusinessBinding), typeof(IWorkflowBusinessLifecycleHandler))]
-public sealed class ErpPurchaseOrderWorkflowBinding(ISqlSugarClient db) :
+public sealed class ErpPurchaseOrderWorkflowBinding(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) :
     IWorkflowBusinessBinding,
     IWorkflowBusinessLifecycleHandler,
     ITransientDependency
@@ -36,7 +41,6 @@ public sealed class ErpPurchaseOrderWorkflowBinding(ISqlSugarClient db) :
             ["supplierId"] = JsonSerializer.SerializeToElement(order.SupplierId),
             ["currencyId"] = JsonSerializer.SerializeToElement(order.CurrencyId),
             ["itemCount"] = JsonSerializer.SerializeToElement(items.Count),
-            ["totalQuantity"] = JsonSerializer.SerializeToElement(items.Sum(x => x.OrderedQty)),
             ["totalAmount"] = JsonSerializer.SerializeToElement(totalAmount)
         };
         return new WorkflowBusinessStartContext
@@ -73,10 +77,11 @@ public sealed class ErpPurchaseOrderWorkflowBinding(ISqlSugarClient db) :
     {
         if (!Guid.TryParse(context.BizId, out var orderId)) return;
         var statuses = SubmittableStatuses;
-        await db.Updateable<ErpPurchaseOrder>()
+        var changed = await db.Updateable<ErpPurchaseOrder>()
             .SetColumns(x => new ErpPurchaseOrder { Status = "PENDING_APPROVAL", SubmittedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow })
             .Where(x => x.Id == orderId && statuses.Contains(x.Status))
             .ExecuteCommandAsync();
+        if (changed > 0) await NotifyBothAfterCommitAsync(orderId, "erp.purchase-order.submitted");
     }
 
     public async Task OnReturnedAsync(WorkflowBusinessLifecycleContext context) =>
@@ -87,22 +92,19 @@ public sealed class ErpPurchaseOrderWorkflowBinding(ISqlSugarClient db) :
         if (context.Action == WorkflowActions.Reject)
         {
             await TransitAsync(context.BizId, "PENDING_APPROVAL", "REJECTED");
+            return;
         }
-        else
-        {
-            if (!Guid.TryParse(context.BizId, out var orderId)) return;
-            var now = DateTime.UtcNow;
-            await db.Updateable<ErpPurchaseOrder>()
-                .SetColumns(x => new ErpPurchaseOrder { Status = "OPEN", ApprovedAt = now, UpdatedAt = now })
-                .Where(x => x.Id == orderId && x.Status == "PENDING_APPROVAL")
-                .ExecuteCommandAsync();
 
-            // 关键业务闭环：激活单据流转关系，锁定请购单已购数量
-            await db.Updateable<ErpDocumentRelation>()
-                .SetColumns(x => new ErpDocumentRelation { EffectiveAt = now })
-                .Where(x => x.TargetDocumentType == "PURCHASE_ORDER" && x.TargetDocumentId == orderId && x.VoidedAt == null && x.EffectiveAt == null)
-                .ExecuteCommandAsync();
-        }
+        if (!Guid.TryParse(context.BizId, out var orderId)) return;
+        var now = DateTime.UtcNow;
+        var changed = await db.Updateable<ErpPurchaseOrder>()
+            .SetColumns(x => new ErpPurchaseOrder { Status = "OPEN", ApprovedAt = now, UpdatedAt = now })
+            .Where(x => x.Id == orderId && x.Status == "PENDING_APPROVAL")
+            .ExecuteCommandAsync();
+        if (changed == 0) return;
+
+        await ApplySourceWritebackAsync(orderId);
+        await NotifyBothAfterCommitAsync(orderId, "erp.purchase-order.approved");
     }
 
     public async Task OnCancelledAsync(WorkflowBusinessLifecycleContext context) =>
@@ -114,10 +116,62 @@ public sealed class ErpPurchaseOrderWorkflowBinding(ISqlSugarClient db) :
     private async Task TransitAsync(string bizId, string from, string to)
     {
         if (!Guid.TryParse(bizId, out var orderId)) return;
-        await db.Updateable<ErpPurchaseOrder>()
+        var changed = await db.Updateable<ErpPurchaseOrder>()
             .SetColumns(x => new ErpPurchaseOrder { Status = to, UpdatedAt = DateTime.UtcNow })
             .Where(x => x.Id == orderId && x.Status == from)
             .ExecuteCommandAsync();
+        if (changed > 0) await NotifyBothAfterCommitAsync(orderId, $"erp.purchase-order.{to.ToLowerInvariant()}");
+    }
+
+    private async Task ApplySourceWritebackAsync(Guid orderId)
+    {
+        var items = await db.Queryable<ErpPurchaseOrderItem>()
+            .Where(x => x.OrderId == orderId).ToListAsync();
+        var itemIds = items.Select(x => x.Id).ToList();
+        var links = itemIds.Count == 0 ? [] : await db.Queryable<ErpPurchaseOrderItemLink>()
+            .Where(x => itemIds.Contains(x.TargetItemId)).ToListAsync();
+
+        var requestQty = new Dictionary<Guid, decimal>();
+        foreach (var item in items.Where(x => x.SourceRequestItemId.HasValue))
+            requestQty[item.SourceRequestItemId!.Value] = requestQty.GetValueOrDefault(item.SourceRequestItemId.Value) + item.OrderedQty;
+        foreach (var link in links)
+            requestQty[link.SourceRequestItemId] = requestQty.GetValueOrDefault(link.SourceRequestItemId) + link.RelatedQty;
+
+        foreach (var allocation in requestQty)
+        {
+            var affected = await db.Updateable<ErpPurchaseRequestItem>()
+                .SetColumns(x => new ErpPurchaseRequestItem { OrderedQty = x.OrderedQty + allocation.Value })
+                .Where(x => x.Id == allocation.Key && x.OrderedQty + allocation.Value <= x.Quantity)
+                .ExecuteCommandAsync();
+            if (affected == 0)
+                throw new UserFriendlyException("请购来源可下单数量已变化，请刷新采购订单后重新提交。");
+        }
+
+        var quotationQty = items.Where(x => x.QuotationItemId.HasValue)
+            .GroupBy(x => x.QuotationItemId!.Value)
+            .ToDictionary(x => x.Key, x => x.Sum(item => item.OrderedQty));
+        foreach (var allocation in quotationQty)
+        {
+            var affected = await db.Updateable<ErpSupplierQuotationItem>()
+                .SetColumns(x => new ErpSupplierQuotationItem { OrderedQty = x.OrderedQty + allocation.Value })
+                .Where(x => x.Id == allocation.Key && x.OrderedQty + allocation.Value <= x.Quantity)
+                .ExecuteCommandAsync();
+            if (affected == 0)
+                throw new UserFriendlyException("报价来源可下单数量已变化，请刷新采购订单后重新提交。");
+        }
+    }
+    private async Task NotifyBothAfterCommitAsync(Guid orderId, string topic)
+    {
+        var orgId = await db.Queryable<ErpPurchaseOrder>()
+            .Where(x => x.Id == orderId)
+            .Select(x => x.OrgId)
+            .FirstAsync();
+        if (orgId == Guid.Empty) return;
+
+        unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+            orgId, DashboardScreenCodes.Executive, topic, cancellationToken));
+        unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+            orgId, DashboardScreenCodes.SupplyChain, topic, cancellationToken));
     }
 
     private async Task<ErpPurchaseOrder?> GetOrderAsync(WorkflowBusinessContext context)

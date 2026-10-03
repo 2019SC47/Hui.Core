@@ -1,4 +1,5 @@
 using Hui.Core.System.Entities;
+using Hui.Core.Search;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
 using Hui.Core.UnitOfWork;
@@ -8,7 +9,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.System.Users;
 
-public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork, StorageService storageService) : ITransientDependency
+public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork, StorageService storageService, ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<List<PublicUserDto>> GetBatchAsync(List<Guid> ids)
     {
@@ -95,13 +96,14 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
         await unitOfWork.BeginAsync();
         try
         {
-            if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == userId && x.State == 1))
+            var user = await db.Queryable<SUser>().Where(x => x.Id == userId && x.State == 1).FirstAsync();
+            if (user == null)
             {
                 throw new UserFriendlyException("用户不存在或已禁用。");
             }
 
-            var exists = await db.Queryable<SUserInfo>().AnyAsync(x => x.UserId == userId);
-            if (exists)
+            var currentInfo = await db.Queryable<SUserInfo>().Where(x => x.UserId == userId).FirstAsync();
+            if (currentInfo != null)
             {
                 await db.Updateable<SUserInfo>()
                     .SetColumns(x => new SUserInfo
@@ -140,6 +142,20 @@ public sealed class PublicUserService(ISqlSugarClient db, IUnitOfWork unitOfWork
                 ? new[] { avatarFileId }
                 : Array.Empty<Guid>();
             await storageService.SyncRelationsAsync(StorageBizTypes.Avatar, userId, avatarFileIds, userId);
+
+            var displayName = input.Nickname ?? input.Name ?? user.Account;
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.User,
+                ContentId = userId,
+                Title = displayName,
+                Summary = input.Bio,
+                Keywords = string.Join(' ', new[] { user.Account, user.LoginName, input.Name, input.Nickname, currentInfo?.NameEn }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                Cover = input.Avatar,
+                AuthorId = userId,
+                AuthorText = displayName,
+                PublishedAt = user.CreatedAt
+            });
 
             await unitOfWork.CommitAsync();
         }

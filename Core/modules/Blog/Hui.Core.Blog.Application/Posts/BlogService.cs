@@ -3,6 +3,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
+using Hui.Core.Search;
 using Hui.Core.Storage;
 using Hui.Core.Storage.Files;
 using Hui.Core.System.Entities;
@@ -18,7 +19,8 @@ public sealed class BlogService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     StorageService storageService,
-    NotificationService notificationService) : ITransientDependency
+    NotificationService notificationService,
+    ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
     public async Task<PageResult<BlogPostDto>> GetMineAsync(BlogMineQuery input, Guid userId)
     {
@@ -603,6 +605,7 @@ public sealed class BlogService(
             await db.Deleteable<RecommendItem>()
                 .Where(x => x.ContentType == RecommendContentTypes.Blog && x.ContentId == postId)
                 .ExecuteCommandAsync();
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Blog, postId);
             if (commentIds.Count > 0)
             {
                 await db.Deleteable<BlogCommentLike>().Where(x => commentIds.Contains(x.CommentId)).ExecuteCommandAsync();
@@ -644,6 +647,7 @@ public sealed class BlogService(
                     .Where(x => x.Id == item.Id)
                     .ExecuteCommandAsync();
             }
+            await searchIndexWriter.RemoveAsync(SearchContentTypes.Blog, postId);
             return;
         }
 
@@ -662,6 +666,16 @@ public sealed class BlogService(
                 PublishedAt = publishedAt,
                 Enabled = true
             }).ExecuteCommandAsync();
+            await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+            {
+                ContentType = SearchContentTypes.Blog,
+                ContentId = postId,
+                Title = post.Title,
+                Summary = post.Summary,
+                Cover = post.Cover,
+                AuthorId = authorId,
+                PublishedAt = publishedAt
+            });
             return;
         }
 
@@ -678,6 +692,16 @@ public sealed class BlogService(
             })
             .Where(x => x.Id == item.Id)
             .ExecuteCommandAsync();
+        await searchIndexWriter.UpsertAsync(new SearchIndexDocumentInput
+        {
+            ContentType = SearchContentTypes.Blog,
+            ContentId = postId,
+            Title = post.Title,
+            Summary = post.Summary,
+            Cover = post.Cover,
+            AuthorId = authorId,
+            PublishedAt = publishedAt
+        });
     }
 
     private async Task FillTagsAsync<T>(List<T> posts) where T : BlogPostDto

@@ -1,6 +1,7 @@
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -8,7 +9,10 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.ERP.Admin;
 
-public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class ErpStockAdminService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
     public async Task<PageResult<ErpStockDocumentDto>> GetGoodsReceiptsAsync(Guid orgId, ErpStockQuery input)
     {
@@ -46,7 +50,8 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
                 !ValidQuantity(x.AcceptedQty) || !ValidQuantity(x.RejectedQty)))
             throw new UserFriendlyException("收货数量必须合法、最多四位小数，合格与拒收之和必须等于到货量，来源行不能重复。");
         var order = await db.Queryable<ErpPurchaseOrder>()
-            .Where(x => x.OrgId == orgId && x.Id == input.PurchaseOrderId && x.Status == "OPEN").FirstAsync();
+            .Where(x => x.OrgId == orgId && x.Id == input.PurchaseOrderId &&
+                        (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED")).FirstAsync();
         if (order == null) throw new UserFriendlyException("采购订单不在当前组织或尚未批准。");
         if (!await db.Queryable<ErpWarehouse>().AnyAsync(x => x.Id == input.WarehouseId && x.OrgId == orgId && x.Enabled))
             throw new UserFriendlyException("仓库不在当前组织或已停用。");
@@ -69,6 +74,8 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
                 PurchaseOrderId = order.Id, WarehouseId = input.WarehouseId, ReceiptDate = input.ReceiptDate.Date,
                 CreatedBy = userId, CreatedAt = now }).ExecuteCommandAsync();
             await db.Insertable(items).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.goods-receipt.created", cancellationToken));
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -96,7 +103,8 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
             }
             // 先更新订单头持有行锁，再批量读取/更新来源行，防止不同收货单同时超收。
             var locked = await db.Updateable<ErpPurchaseOrder>().SetColumns(x => x.Revision == x.Revision + 1)
-                .Where(x => x.Id == receipt.PurchaseOrderId && x.OrgId == orgId && x.Status == "OPEN").ExecuteCommandAsync();
+                .Where(x => x.Id == receipt.PurchaseOrderId && x.OrgId == orgId &&
+                            (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED")).ExecuteCommandAsync();
             if (locked == 0) throw new UserFriendlyException("采购订单状态已变化，不能收货。");
             var items = await db.Queryable<ErpGoodsReceiptItem>().Where(x => x.ReceiptId == id).ToListAsync();
             var sourceIds = items.Select(x => x.OrderItemId).ToList();
@@ -111,6 +119,15 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
                 source.ReceivedQty += item.AcceptedQty;
             }
             await db.Updateable(sources).UpdateColumns(x => x.ReceivedQty).ExecuteCommandAsync();
+            var remainingLineCount = await db.Queryable<ErpPurchaseOrderItem>()
+                .CountAsync(x => x.OrderId == receipt.PurchaseOrderId && x.ReceivedQty < x.OrderedQty);
+            var orderStatus = remainingLineCount == 0 ? "RECEIVED" : "PARTIALLY_RECEIVED";
+            await db.Updateable<ErpPurchaseOrder>()
+                .SetColumns(x => new ErpPurchaseOrder { Status = orderStatus, UpdatedAt = now })
+                .Where(x => x.Id == receipt.PurchaseOrderId && x.OrgId == orgId &&
+                            (x.Status == "OPEN" || x.Status == "PARTIALLY_RECEIVED"))
+                .ExecuteCommandAsync();
+            NotifyBothAfterCommit(orgId, "erp.goods-receipt.confirmed");
             await unitOfWork.CommitAsync();
         }
         catch { await unitOfWork.RollbackAsync(); throw; }
@@ -232,6 +249,8 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
             if (balances.Count > 0) await db.Updateable(balances).UpdateColumns(x => new { x.OnHandQty, x.InventoryAmount, x.Revision, x.UpdatedAt }).ExecuteCommandAsync();
             if (created.Count > 0) await db.Insertable(created).ExecuteCommandAsync();
             await db.Insertable(flows).ExecuteCommandAsync();
+            unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+                orgId, DashboardScreenCodes.Executive, "erp.stock-receipt.posted", cancellationToken));
             await unitOfWork.CommitAsync();
         }
         catch { await unitOfWork.RollbackAsync(); throw; }
@@ -265,4 +284,12 @@ public sealed class ErpStockAdminService(ISqlSugarClient db, IUnitOfWork unitOfW
     }
 
     private static bool ValidQuantity(decimal value) => decimal.Round(value, 4) == value;
+
+    private void NotifyBothAfterCommit(Guid orgId, string topic)
+    {
+        unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+            orgId, DashboardScreenCodes.Executive, topic, cancellationToken));
+        unitOfWork.OnCommitted(cancellationToken => dashboardNotifier.NotifyAsync(
+            orgId, DashboardScreenCodes.SupplyChain, topic, cancellationToken));
+    }
 }

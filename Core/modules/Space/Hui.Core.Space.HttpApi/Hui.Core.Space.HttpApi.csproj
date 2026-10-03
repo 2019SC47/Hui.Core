@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\..\framework\Hui.Core.HttpApi\Hui.Core.HttpApi.csproj" />
+    <ProjectReference Include="..\..\Poll\Hui.Core.Poll.Application.Contracts\Hui.Core.Poll.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Space.Application\Hui.Core.Space.Application.csproj" />
     <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="10.6.1" />
   </ItemGroup>

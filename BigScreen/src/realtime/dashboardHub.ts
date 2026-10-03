@@ -15,7 +15,14 @@ export const dashboardConnectionState = ref<DashboardConnectionState>('disconnec
 
 let connection: HubConnection | null = null
 let starting: Promise<void> | null = null
-const listeners = new Set<(message: DashboardChangedMessage) => void>()
+let retryTimer = 0
+const listeners = new Set<{ screen: DashboardScreen; listener: () => void }>()
+
+function scheduleStartRetry() {
+  window.clearTimeout(retryTimer)
+  if (listeners.size === 0 || !connection) return
+  retryTimer = window.setTimeout(() => { void startDashboardHub() }, 15000)
+}
 
 function getConnection() {
   if (connection) return connection
@@ -27,11 +34,19 @@ function getConnection() {
     .build()
 
   connection.on('DashboardChanged', (message: DashboardChangedMessage) => {
-    listeners.forEach(listener => listener(message))
+    listeners.forEach(subscription => {
+      if (subscription.screen === message.screen) subscription.listener()
+    })
   })
   connection.onreconnecting(() => { dashboardConnectionState.value = 'reconnecting' })
-  connection.onreconnected(() => { dashboardConnectionState.value = 'connected' })
-  connection.onclose(() => { dashboardConnectionState.value = 'disconnected' })
+  connection.onreconnected(() => {
+    dashboardConnectionState.value = 'connected'
+    listeners.forEach(subscription => subscription.listener())
+  })
+  connection.onclose(() => {
+    dashboardConnectionState.value = 'disconnected'
+    scheduleStartRetry()
+  })
   return connection
 }
 
@@ -40,29 +55,39 @@ export async function startDashboardHub() {
   if (hub.state === HubConnectionState.Connected || hub.state === HubConnectionState.Connecting) return
   if (starting) return starting
 
+  window.clearTimeout(retryTimer)
   dashboardConnectionState.value = 'connecting'
-  starting = hub.start()
-    .then(() => { dashboardConnectionState.value = 'connected' })
-    .catch(() => { dashboardConnectionState.value = 'disconnected' })
-    .finally(() => { starting = null })
-  return starting
+  const startPromise = hub.start()
+    .then(() => {
+      if (connection === hub) dashboardConnectionState.value = 'connected'
+    })
+    .catch(() => {
+      if (connection !== hub) return
+      dashboardConnectionState.value = 'disconnected'
+      scheduleStartRetry()
+    })
+    .finally(() => {
+      if (starting === startPromise) starting = null
+    })
+  starting = startPromise
+  return startPromise
 }
 
 export function subscribeDashboard(screen: DashboardScreen, listener: () => void) {
-  const handler = (message: DashboardChangedMessage) => {
-    if (message.screen === screen) listener()
-  }
-  listeners.add(handler)
+  const subscription = { screen, listener }
+  listeners.add(subscription)
   void startDashboardHub()
-  return () => listeners.delete(handler)
+  return () => listeners.delete(subscription)
 }
 
 export async function stopDashboardHub() {
   listeners.clear()
-  starting = null
+  window.clearTimeout(retryTimer)
   if (!connection) return
   const hub = connection
   connection = null
   dashboardConnectionState.value = 'disconnected'
   if (hub.state !== HubConnectionState.Disconnected) await hub.stop()
+  if (starting) await starting.catch(() => undefined)
+  starting = null
 }

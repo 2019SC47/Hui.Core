@@ -114,10 +114,19 @@ Ext.define('Hui.view.school.people.Student', {
                 store: {fields: ['value', 'text'], data: [{value: '', text: '全部班级'}]},
                 value: ''
             }),
-            S_Status = Ext.create('Hui.component.ClearText', {
-                width: 100,
-                emptyText: '学籍状态',
-                selectOnFocus: true
+            S_Status = Ext.create('Ext.form.field.ComboBox', {
+                // Core 025500 §二：StudentStatus 是业务状态不是自由文本，流程只用这三值，改状态只能走学籍异动
+                width: 120,
+                editable: false,
+                queryMode: 'local',
+                displayField: 'text',
+                valueField: 'value',
+                store: {
+                    fields: ['value', 'text'],
+                    data: [{value: '', text: '全部学籍状态'}, {value: 'ACTIVE', text: '在读'},
+                        {value: 'SUSPENDED', text: '休学'}, {value: 'WITHDRAWN', text: '退学'}]
+                },
+                value: ''
             }),
             S_Keyword = Ext.create('Hui.component.ClearText', {
                 width: 150,
@@ -144,7 +153,7 @@ Ext.define('Hui.view.school.people.Student', {
                 majorId: S_Major.getValue() || '',
                 gradeId: S_Grade.getValue() || '',
                 classId: S_Class.getValue() || '',
-                status: (S_Status.getValue() || '').trim(),
+                status: S_Status.getValue() || '',
                 keyword: (S_Keyword.getValue() || '').trim(),
                 enabled: S_Enabled.getValue() === undefined ? '' : S_Enabled.getValue()
             };
@@ -368,7 +377,13 @@ Ext.define('Hui.view.school.people.Student', {
             }, {
                 text: '学籍状态',
                 dataIndex: 'status',
-                width: 90
+                width: 90,
+                renderer: function (value) {
+                    // Core 025500 §二把 StudentStatus 定为业务状态（不是自由文本），列上给中文；库里若还有别的值原样显示
+                    var labels = {ACTIVE: '在读', SUSPENDED: '休学', WITHDRAWN: '退学'};
+
+                    return Ext.String.htmlEncode(labels[value] || value || '—');
+                }
             }, {
                 text: '启用',
                 dataIndex: 'enabled',
@@ -574,9 +589,19 @@ Ext.define('Hui.view.school.people.Student', {
                 }, {
                     name: 'status',
                     fieldLabel: '学籍状态',
+                    xtype: 'combo',
+                    editable: false,
+                    queryMode: 'local',
+                    displayField: 'text',
+                    valueField: 'value',
                     allowBlank: false,
-                    maxLength: 20,
-                    disabled: isEdit
+                    blankText: '请选择学籍状态',
+                    disabled: isEdit,
+                    store: {
+                        fields: ['value', 'text'],
+                        data: [{value: 'ACTIVE', text: '在读'}, {value: 'SUSPENDED', text: '休学'},
+                            {value: 'WITHDRAWN', text: '退学'}]
+                    }
                 }, {
                     name: 'enabled',
                     fieldLabel: '启用',

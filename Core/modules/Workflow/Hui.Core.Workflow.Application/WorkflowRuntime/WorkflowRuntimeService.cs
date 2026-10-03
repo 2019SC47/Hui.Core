@@ -144,6 +144,7 @@ public sealed class WorkflowRuntimeService(
             "instance_completed" => ("流程完成", comment),
             "instance_rejected" => ("流程已驳回", comment),
             "instance_cancelled" => ("流程已撤销", comment),
+            "instance_terminated" => ("流程已终止", comment),
             _ => (ev.EventType, comment)
         };
     }
@@ -174,6 +175,90 @@ public sealed class WorkflowRuntimeService(
             })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<WorkflowInstanceMonitorView>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task TerminateInstanceAsync(Guid instanceId, Guid userId, string? comment = null)
+    {
+        var instance = await db.Queryable<WorkflowInstance>()
+            .Where(x => x.Id == instanceId)
+            .FirstAsync();
+        if (instance == null || instance.Status != WorkflowInstanceStatuses.Running)
+            throw new UserFriendlyException("流程实例不存在或已结束。");
+
+        var now = DateTime.UtcNow;
+        var cleanComment = string.IsNullOrWhiteSpace(comment) ? "管理员终止流程" : comment.Trim();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var changed = await db.Updateable<WorkflowInstance>()
+                .SetColumns(x => new WorkflowInstance
+                {
+                    Status = WorkflowInstanceStatuses.Terminated,
+                    CompletedAt = now,
+                    CurrentSummary = cleanComment
+                })
+                .Where(x => x.Id == instanceId && x.Status == WorkflowInstanceStatuses.Running)
+                .ExecuteCommandAsync();
+            if (changed == 0) throw new UserFriendlyException("流程实例已由其他人处理。");
+
+            await db.Updateable<WorkflowExecution>()
+                .SetColumns(x => new WorkflowExecution { State = "terminated", CompletedAt = now })
+                .Where(x => x.InstanceId == instanceId && x.State == "running")
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowNodeInstance>()
+                .SetColumns(x => new WorkflowNodeInstance { Status = "terminated", CompletedAt = now })
+                .Where(x => x.InstanceId == instanceId && x.Status == "running")
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowTask>()
+                .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Cancelled, CompletedAt = now })
+                .Where(x => x.InstanceId == instanceId && x.Status == WorkflowTaskStatuses.Pending)
+                .ExecuteCommandAsync();
+
+            var taskIds = await db.Queryable<WorkflowTask>()
+                .Where(x => x.InstanceId == instanceId)
+                .Select(x => x.Id)
+                .ToListAsync();
+            if (taskIds.Count > 0)
+            {
+                await db.Updateable<WorkflowTaskActor>()
+                    .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
+                    .Where(x => taskIds.Contains(x.TaskId) && x.Status == "pending")
+                    .ExecuteCommandAsync();
+            }
+
+            await db.Updateable<WorkflowBusinessLink>()
+                .SetColumns(x => new WorkflowBusinessLink { Status = "terminated", CompletedAt = now })
+                .Where(x => x.InstanceId == instanceId)
+                .ExecuteCommandAsync();
+            await AppendEventAsync(instanceId, "instance_terminated", null,
+                new JsonObject { ["comment"] = cleanComment, ["operatorUserId"] = userId.ToString() },
+                userId, now);
+
+            var lifecycle = bindings.OfType<IWorkflowBusinessLifecycleHandler>()
+                .FirstOrDefault(x => x.CanHandle(instance.BizType));
+            if (lifecycle != null)
+            {
+                await lifecycle.OnTerminatedAsync(new WorkflowBusinessLifecycleContext
+                {
+                    InstanceId = instance.Id,
+                    ApplicationId = instance.ApplicationId,
+                    ApplicationVersionId = instance.ApplicationVersionId,
+                    BizType = instance.BizType,
+                    BizId = instance.BizId,
+                    Purpose = "approval",
+                    OperatorUserId = userId,
+                    Action = "terminate",
+                    OccurredAt = now
+                });
+            }
+
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     private Task<bool> IsMonitorAsync(Guid userId) =>

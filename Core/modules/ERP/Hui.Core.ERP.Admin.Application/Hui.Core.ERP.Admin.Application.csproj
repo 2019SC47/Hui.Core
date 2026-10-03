@@ -3,6 +3,7 @@
     <ProjectReference Include="..\Hui.Core.ERP.Admin.Application.Contracts\Hui.Core.ERP.Admin.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.ERP.Domain\Hui.Core.ERP.Domain.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Application.Contracts\Hui.Core.System.Application.Contracts.csproj" />
     <ProjectReference Include="..\..\System\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
     <ProjectReference Include="..\..\Workflow\Hui.Core.Workflow.Application.Contracts\Hui.Core.Workflow.Application.Contracts.csproj" />
     <ProjectReference Include="..\..\Workflow\Hui.Core.Workflow.Domain.Shared\Hui.Core.Workflow.Domain.Shared.csproj" />

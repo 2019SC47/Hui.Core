@@ -99,6 +99,21 @@ public class AuthController(
         return Success();
     }
 
+
+    [Authorize]
+    [HttpPost("deactivate")]
+    public async Task<ActionResult<ApiResponse<object?>>> DeactivateAsync(DeactivateAccountInput input)
+    {
+        var userId = TryGetGuidClaim("Uid") ?? TryGetGuidClaim("sub");
+        if (!userId.HasValue) return Unauthorized();
+
+        await authService.DeactivateAsync(
+            userId.Value,
+            User.FindFirst("Platform")?.Value ?? "public",
+            input);
+        return Success();
+    }
+
     [AllowAnonymous]
     [HttpPost("qr/create")]
     public async Task<ActionResult<ApiResponse<QrCreateDto>>> CreateQrAsync()

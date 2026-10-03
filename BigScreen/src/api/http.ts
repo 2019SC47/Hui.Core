@@ -36,18 +36,6 @@ function unwrapResponse<T>(data: T | ApiResponse<T>): T {
   return data
 }
 
-function extractErrorMessage(data: unknown): string {
-  if (!data || typeof data !== 'object') return ''
-  const record = data as Record<string, unknown>
-  if (typeof record.msg === 'string' && record.msg) return record.msg
-  if (record.error && typeof record.error === 'object') {
-    const error = record.error as Record<string, unknown>
-    if (typeof error.message === 'string' && error.message) return error.message
-  }
-  if (typeof record.detail === 'string' && record.detail) return record.detail
-  return ''
-}
-
 http.interceptors.response.use(response => unwrapResponse(response.data), async (error: AxiosError<unknown>) => {
   const config = error.config as (InternalAxiosRequestConfig & { _isRetry?: boolean }) | undefined
   if (error.response?.status === 401 && config && !config._isRetry && !isAuthRequest(config.url)) {
@@ -68,6 +56,18 @@ http.interceptors.response.use(response => unwrapResponse(response.data), async 
   const message = extractErrorMessage(error.response?.data) || error.message
   return Promise.reject(new Error(message))
 })
+
+function extractErrorMessage(data: unknown): string {
+  if (!data || typeof data !== 'object') return ''
+  const record = data as Record<string, unknown>
+  if (typeof record.msg === 'string' && record.msg) return record.msg
+  if (record.error && typeof record.error === 'object') {
+    const error = record.error as Record<string, unknown>
+    if (typeof error.message === 'string' && error.message) return error.message
+  }
+  if (typeof record.detail === 'string' && record.detail) return record.detail
+  return ''
+}
 
 let refreshPromise: Promise<string> | null = null
 

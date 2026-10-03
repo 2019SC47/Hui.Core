@@ -58,6 +58,8 @@ public partial class App : System.Windows.Application
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<DiskApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
+                services.AddHttpClient<MallApiClient>(client => client.BaseAddress = new Uri(baseUrl))
+                    .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddHttpClient<CoreApiClient>(client => client.BaseAddress = new Uri(baseUrl))
                     .AddHttpMessageHandler<AuthMessageHandler>();
                 services.AddTransient<LoginWindow>();

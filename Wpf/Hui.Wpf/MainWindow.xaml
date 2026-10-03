@@ -144,6 +144,13 @@
                                 <TextBlock Style="{StaticResource NavLabel}" Text="我的" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="NavMall" Style="{StaticResource NavRailButtonStyle}" Tag="商城"
+                                Click="NavButton_Click" ToolTip="商城">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE7BF;" />
+                                <TextBlock Style="{StaticResource NavLabel}" Text="商城" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="NavDisk" Style="{StaticResource NavRailButtonStyle}" Tag="网盘"
                                 Click="NavButton_Click" ToolTip="网盘">
                             <StackPanel>

@@ -265,10 +265,24 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         return id;
     }
 
+    public async Task CancelLeaveAsync(Guid id)
+    {
+        var affected = await db.Updateable<SchoolLeaveRequest>()
+            .SetColumns(x => new SchoolLeaveRequest { Status = "CANCELLED", UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.Id == id && x.Status == "PENDING")
+            .ExecuteCommandAsync();
+        if (affected > 0) return;
+
+        if (!await db.Queryable<SchoolLeaveRequest>().AnyAsync(x => x.Id == id))
+            throw new UserFriendlyException("请假申请不存在。");
+        throw new UserFriendlyException("只有待审批请假可以作废。");
+    }
+
     public async Task ReviewLeaveAsync(Guid id, ReviewSchoolLeaveInput input)
     {
         var request = await db.Queryable<SchoolLeaveRequest>().Where(x => x.Id == id).FirstAsync();
         if (request == null) throw new UserFriendlyException("请假申请不存在。");
+
         if (request.Status != "PENDING") throw new UserFriendlyException("当前请假申请已处理。");
         if (!await db.Queryable<SchoolTeacher>().AnyAsync(x => x.Id == input.ReviewerTeacherId && x.SchoolId == request.SchoolId))
             throw new UserFriendlyException("审批教师不存在或不属于当前学校。");

@@ -331,3 +331,85 @@ public sealed class UserContentActivityCountDto
     public int TotalCount { get; set; }
     public Dictionary<string, int> ByType { get; set; } = [];
 }
+
+public sealed class MallCategoryDto
+{
+    public Guid Id { get; set; }
+    public Guid? ParentId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Icon { get; set; }
+    public int Sort { get; set; }
+}
+
+public class MallProductDto
+{
+    public Guid Id { get; set; }
+    public Guid CategoryId { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public Guid? IpId { get; set; }
+    public string? IpName { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Subtitle { get; set; }
+    public string? Cover { get; set; }
+    /// <summary>0=现货 1=预售</summary>
+    public int SaleType { get; set; }
+    public decimal MinPrice { get; set; }
+    public decimal MinMemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; }
+    public decimal? MinDepositAmount { get; set; }
+    public int SoldCount { get; set; }
+    public bool IsRecommend { get; set; }
+    public bool IsNew { get; set; }
+    public bool Favorited { get; set; }
+}
+
+public sealed class MallSkuDto
+{
+    public Guid Id { get; set; }
+    public string SkuName { get; set; } = string.Empty;
+    public string? SpecValuesJson { get; set; }
+    public decimal Price { get; set; }
+    public decimal MemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; }
+    public decimal? OriginalPrice { get; set; }
+    public int AvailableStock { get; set; }
+    public int SoldCount { get; set; }
+    public decimal? DepositAmount { get; set; }
+    public decimal? FinalAmount { get; set; }
+    public DateTime? FinalPayStart { get; set; }
+    public DateTime? FinalPayEnd { get; set; }
+}
+
+public sealed class MallProductDetailDto : MallProductDto
+{
+    public string? DetailContent { get; set; }
+    public List<MallSkuDto> Skus { get; set; } = [];
+}
+
+public sealed class MallCartDto
+{
+    public Guid Id { get; set; }
+    public Guid ProductId { get; set; }
+    public Guid SkuId { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string SkuName { get; set; } = string.Empty;
+    public string? Cover { get; set; }
+    public decimal Price { get; set; }
+    public decimal MemberPrice { get; set; }
+    public decimal MemberDiscountRate { get; set; }
+    public int Quantity { get; set; }
+    public int AvailableStock { get; set; }
+    public int SaleType { get; set; }
+    public decimal? DepositAmount { get; set; }
+}
+
+public sealed class ToggleMallFavoriteDto
+{
+    public bool Active { get; set; }
+}
+
+public sealed class SaveMallCartInput
+{
+    public Guid SkuId { get; set; }
+    public int Quantity { get; set; }
+}

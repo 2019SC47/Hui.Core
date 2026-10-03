@@ -1,0 +1,54 @@
+using System.Net.Http;
+using System.Net.Http.Json;
+
+namespace Hui.Wpf;
+
+public sealed class MallApiClient(HttpClient http)
+{
+    public async Task<List<MallCategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync("api/v1/mall/categories", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<List<MallCategoryDto>>(response, cancellationToken);
+    }
+
+    public async Task<PagedResult<MallProductDto>> GetProductsAsync(Guid? categoryId, string? keyword, bool? recommend, int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/mall/products?pageIndex={pageIndex}&pageSize={pageSize}";
+        if (categoryId.HasValue) url += $"&categoryId={categoryId.Value}";
+        if (!string.IsNullOrWhiteSpace(keyword)) url += $"&keyword={Uri.EscapeDataString(keyword.Trim())}";
+        if (recommend.HasValue) url += $"&recommend={recommend.Value.ToString().ToLowerInvariant()}";
+        using var response = await http.GetAsync(url, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<MallProductDto>>(response, cancellationToken);
+    }
+
+    public async Task<MallProductDetailDto> GetProductAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/mall/products/{id}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<MallProductDetailDto>(response, cancellationToken);
+    }
+
+    public async Task<List<MallCartDto>> GetCartAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync("api/v1/mall/cart", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<List<MallCartDto>>(response, cancellationToken);
+    }
+
+    /// <summary>同 Sku 以本次提交数量覆盖</summary>
+    public async Task SaveCartAsync(Guid skuId, int quantity, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/v1/mall/cart", new { skuId, quantity }, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task RemoveCartAsync(Guid skuId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/mall/cart/{skuId}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task<ToggleMallFavoriteDto> ToggleFavoriteAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/products/{productId}/favorite", null, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<ToggleMallFavoriteDto>(response, cancellationToken);
+    }
+}

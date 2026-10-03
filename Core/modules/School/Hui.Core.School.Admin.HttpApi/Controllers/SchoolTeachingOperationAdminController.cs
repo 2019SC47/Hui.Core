@@ -33,6 +33,10 @@ public sealed class SchoolTeachingOperationAdminController(SchoolTeachingOperati
     [HttpPost("leaves")]
     public Task<ApiResponse<Guid>> CreateLeaveAsync([FromBody] SaveSchoolLeaveInput input) => SuccessAsync(service.CreateLeaveAsync(input));
 
+    [HttpPost("leaves/{id:guid}/cancel")]
+    public Task<ApiResponse<object?>> CancelLeaveAsync(Guid id) => SuccessAsync(service.CancelLeaveAsync(id));
+
+
     [HttpPost("leaves/{id:guid}/review")]
     public Task<ApiResponse<object?>> ReviewLeaveAsync(Guid id, [FromBody] ReviewSchoolLeaveInput input) => SuccessAsync(service.ReviewLeaveAsync(id, input));
 

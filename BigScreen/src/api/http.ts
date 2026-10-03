@@ -27,15 +27,28 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
-http.interceptors.response.use(response => {
-  const body = response.data as ApiResponse<unknown> | unknown
-  if (body && typeof body === 'object' && 'success' in body && 'data' in body) {
-    const envelope = body as ApiResponse<unknown>
+function unwrapResponse<T>(data: T | ApiResponse<T>): T {
+  if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
+    const envelope = data as ApiResponse<T>
     if (!envelope.success) throw new Error(envelope.msg)
     return envelope.data
   }
-  return body
-}, async (error: AxiosError<ApiResponse<unknown>>) => {
+  return data
+}
+
+function extractErrorMessage(data: unknown): string {
+  if (!data || typeof data !== 'object') return ''
+  const record = data as Record<string, unknown>
+  if (typeof record.msg === 'string' && record.msg) return record.msg
+  if (record.error && typeof record.error === 'object') {
+    const error = record.error as Record<string, unknown>
+    if (typeof error.message === 'string' && error.message) return error.message
+  }
+  if (typeof record.detail === 'string' && record.detail) return record.detail
+  return ''
+}
+
+http.interceptors.response.use(response => unwrapResponse(response.data), async (error: AxiosError<unknown>) => {
   const config = error.config as (InternalAxiosRequestConfig & { _isRetry?: boolean }) | undefined
   if (error.response?.status === 401 && config && !config._isRetry && !isAuthRequest(config.url)) {
     const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
@@ -52,7 +65,7 @@ http.interceptors.response.use(response => {
       redirectToLogin()
     }
   }
-  const message = error.response?.data?.msg || error.message
+  const message = extractErrorMessage(error.response?.data) || error.message
   return Promise.reject(new Error(message))
 })
 

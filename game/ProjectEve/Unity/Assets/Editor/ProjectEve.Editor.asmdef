@@ -1,0 +1,5 @@
+{
+  "name": "ProjectEve.Editor",
+  "references": ["ProjectEve.Gameplay", "Unity.InputSystem", "Unity.ugui"],
+  "includePlatforms": ["Editor"]
+}

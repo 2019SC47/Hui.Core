@@ -1,0 +1,6 @@
+{
+  "name": "ProjectEve.Tests",
+  "references": ["ProjectEve.Gameplay"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

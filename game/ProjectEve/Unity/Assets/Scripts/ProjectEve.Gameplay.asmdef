@@ -1,0 +1,4 @@
+{
+  "name": "ProjectEve.Gameplay",
+  "references": ["Unity.InputSystem", "Unity.ugui"]
+}

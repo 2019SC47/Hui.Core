@@ -22,13 +22,14 @@ public partial class MainWindow : Window
     private readonly PodcastApiClient _podcast;
     private readonly MeApiClient _me;
     private readonly DiskApiClient _disk;
+    private readonly MallApiClient _mall;
     private readonly PlayerService _player;
     private readonly Stack<string> _history = new();
     private readonly Forms.NotifyIcon _tray = new();
     private readonly Dictionary<string, UserControl> _pageCache = new();
     private string _current = "首页";
 
-    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk, PlayerService player)
+    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk, MallApiClient mall, PlayerService player)
     {
         _theme = theme;
         _social = social;
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         _podcast = podcast;
         _me = me;
         _disk = disk;
+        _mall = mall;
         _player = player;
         InitializeComponent();
 
@@ -124,6 +126,7 @@ public partial class MainWindow : Window
             "播客" => new Views.PodcastView(_podcast, _player),
             "收藏" => new Views.LibraryView(_me),
             "网盘" => new Views.DiskView(_disk),
+            "商城" => new Views.MallView(_mall),
             "设置" => new Views.SettingsView(_theme, _auth),
             _ => null
         };
@@ -149,7 +152,7 @@ public partial class MainWindow : Window
     private void UpdateNavSelection(string page)
     {
         foreach (var button in new System.Windows.Controls.Button[] {
-            NavHome, NavChat, NavContacts, NavNotifications, NavContent, NavForum, NavSpace, NavVideo, NavPodcast, NavLibrary, NavDisk, NavProfile, NavSettings })
+            NavHome, NavChat, NavContacts, NavNotifications, NavContent, NavForum, NavSpace, NavVideo, NavPodcast, NavLibrary, NavMall, NavDisk, NavProfile, NavSettings })
         {
             var selected = button.Tag?.ToString() == page;
             button.Background = selected ? FindResource("AccentSubtleBrush") as System.Windows.Media.Brush : null;

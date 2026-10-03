@@ -433,7 +433,7 @@ public sealed class BlogService(
                 ActorUserId = userId,
                 Type = input.ReplyUserId.HasValue ? NotificationTypes.Reply : NotificationTypes.Comment,
                 Title = input.ReplyUserId.HasValue ? "有人回复了你的评论" : "有人评论了你的博客",
-                BizType = "blog",
+                BizType = NotificationBizTypes.Blog,
                 BizId = postId
             });
             await unitOfWork.CommitAsync();
@@ -556,7 +556,7 @@ public sealed class BlogService(
                         ActorUserId = userId,
                         Type = NotificationTypes.Like,
                         Title = "有人赞了你的博客",
-                        BizType = "blog",
+                        BizType = NotificationBizTypes.Blog,
                         BizId = postId
                     });
                 }

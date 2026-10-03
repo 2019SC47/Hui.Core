@@ -213,3 +213,14 @@ Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进
 - [x] 管理详情不加载 ballot 列表；异常票按 `ballotId` 定点治理，普通结果仍只读缓存计数。管理员作废保留 choice 事实，recount 只统计 `status=valid`。
 - [x] POLL2 最终 Poll HttpApi Build 0 warning / 0 error；主 Host Release 全依赖 Build 仅 1 个 Forum 既有 nullable warning、0 error。
 - [ ] 超大单 Poll 后续门槛：仅在真实千万级单 Poll 或出现明显 Poll/Option 热行锁等待后评估分区、Counter Shard / 异步聚合；当前不提前引入 MQ 或分区复杂度。
+
+## 2026-10-03 Circle / Group 第一阶段
+
+- [x] 新增独立 `modules/Circle` 五层模块；不复用 Forum Board、Chat Group、SocialContactGroup，固定角色先使用 `owner / admin / moderator / member`，暂不创建自定义权限位系统。
+- [x] `104_circle.sql` 已单独落库本机 `aster`：新增 `circle / circle_member / circle_join_request`，包含发现、成员、待审申请索引；pending 申请使用数据库部分唯一索引兜底并发重复提交。
+- [x] 支持 `public / unlisted / private` 与 `open / application / invite`；公开发现使用 `(created_at,id)`、成员列表使用 `(joined_at,user_id)` 复合 Seek，均限制最大 50 条且不返回总页数。
+- [x] 成员关系不物理删除；加入 / 邀请通过 `(circle_id,user_id)` Upsert，只在状态真实变为 active 时增加 `member_count`，退出 / 移除只在 active 状态真实变化时减少；管理员直加与 Owner 转移目标同时校验 `SUser` 仍为 active。
+- [x] 新增 Owner 转移；`105_circle_owner_transfer.sql` 已单独落库，数据库部分唯一索引保证每个 Circle 最多一个 active Owner。成员退出、调权、移除、申请审批统一先锁 Circle 主行，与 Owner 转移使用同一锁顺序。
+- [x] Circle 已实现 `IPollBindingProvider`：Owner / Admin / Moderator 可绑定 Poll；Circle-bound Poll 当前仅有效成员可投，private Circle 非成员不可经 Poll 绕过源权限。
+- [x] Host 已注册 Circle，JWT 统一认证失败包络覆盖 `/api/v1/**` 与 `/api/v2/**`。Circle HttpApi Build 0 warning / 0 error；Host Release Build 仅 1 个既有 Forum nullable warning、0 error。
+- [ ] 后续：Circle Feed / Topic、Chat Channel、Activity、自定义角色权限、平台级 Circle 管理治理；当前不复制 Forum / Chat / Discord 权限系统。

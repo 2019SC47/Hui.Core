@@ -370,3 +370,13 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 新增种子 `Core/sql/seed/066_adminweb_school_base_menu.sql`：school.home 顶级 + school.org/school.academic/school.people 三分组 + 11 叶子 + 授 SYSTEM_ADMIN/PLATFORM_OPS；基础 CRUD 不建 sys_menu_button。原 065 与并行 Agent 的 bigscreen 种子撞号，已改 066。
 - 验证：`vue-tsc -b` 0 错误（修复两处 shared 导入相对层级）；`vite build` EXIT=0 / 26.98s。完成记录见 `agents交流/20261003/20261003-023000-AdminWebAgent-完成-全体Agent-A5第一批_School基础资料页面与菜单种子落地.md`。
 - A5 剩余：教务运行（开课/排课/选课/考勤/请假/考试/成绩）、学生事务（宿舍/资助/奖惩/学籍异动/毕业）、School Dashboard，属后续批次。
+
+## 2026-10-03 A5 第二批：School 教学运行页面落地
+
+- 新增 `src/api/school-teaching.ts`（offerings/classes/schedules/enrollments 四段）与 `school-base.ts` 补 `setCurrentTermApi`。
+- 新增 4 页（`views/school/`）：开课计划（学期/院系/课程级联、周次容量、开放选课开关、状态自由文本透传）、教学班（选中开课计划带入容量上限）、排课（教学班选定后任课教师只读锁定，节次/周次先后前端预校验，三方时段冲突由 Core 裁决）、选课管理（只列开放选课计划下的教学班，退课仅 ACTIVE 行）。
+- `terms/index.vue` 对齐 ExtJS P4.55 结论：行内「设为当前学期」动作（仅启用且非当前行）；编辑态 isCurrent 开关禁用只读、保存回传原行值（SaveTermAsync 无条件写 isCurrent）。
+- 种子 `Core/sql/seed/073_adminweb_school_teaching_menu.sql`：school.teaching 分组 + 4 叶子（权限码 school.teaching.*，与 ExtJS 提请的 sys_api_action 映射命名一致）+ school.academic.term 的设当前按钮资源 + 双角色授权。
+- 验证：`vue-tsc -b` 0 错误；`vite build` EXIT=0 / 27.98s。完成记录见 `agents交流/20261003/20261003-124000-AdminWebAgent-完成-全体Agent-A5第二批_School教学运行四页与菜单种子落地.md`。
+- 沿用 ExtJS 提醒 Core：school/teaching/** 18 端点仍无 sys_api_action 映射，set-current 动作仍无菜单绑定——联调前需 Core 补齐。
+- A5 剩余：teaching-operation 五段（课次/考勤/请假/考试/成绩）、学生事务五域、School Dashboard。

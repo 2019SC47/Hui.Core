@@ -1141,7 +1141,7 @@ remainingBytes
 
 凭据无效返回 HTTP 401、`code=1100001`，`msg=账号或密码错误，或账号不可用。`；内部登录票据无效返回同一状态码及错误码，文案为 `登录票据无效或已过期，请重新输入账号密码。`。均显式返回 `success/msg/code/data`，避免 MVC ProblemDetails 覆盖业务失败信息。
 
-门户/H5 的普通用户功能按接口使用 `[Authorize]` 校验登录，公开内容仍允许匿名；不要求内部员工身份或管理菜单权限。资源归属、成员身份等业务限制仍由业务服务检查。`/api/v1/admin/**` 与 `/api/v2/admin/**` 均要求 internal 平台身份及管理权限。
+门户/H5 的普通用户功能按接口使用 `[Authorize]` 校验登录，公开内容仍允许匿名；不要求内部员工身份或管理菜单权限。资源归属、成员身份等业务限制仍由业务服务检查。`/api/v1/**` 与 `/api/v2/**` 的认证失败都返回统一 `success/msg/code/data` 包络；`/api/v1/admin/**` 与 `/api/v2/admin/**` 均要求 internal 平台身份及管理权限。
 
 ## Poll 公共投票
 
@@ -1170,7 +1170,7 @@ Binding 首批入口：
 
 - `POST /api/v2/forum/topics/{id}/polls/{pollId}`、`GET /api/v2/forum/topics/{id}/poll`。
 - `POST /api/v2/space/posts/{id}/polls/{pollId}`、`GET /api/v2/space/posts/{id}/poll`。
-
+Forum / Space / Circle 自己实现 `IPollBindingProvider` 并批量返回可读/可投 TargetId；Poll 不依赖源业务表。Activity 后续继续实现同一 Provider，不修改 Poll 主表和投票核心。
 Forum / Space 自己实现 `IPollBindingProvider` 并批量返回可读/可投 TargetId；Poll 不依赖源业务表。未来 Circle / Activity 继续实现同一 Provider，不修改 Poll 主表和投票核心。
 
 性能与一致性：
@@ -1184,3 +1184,22 @@ Forum / Space 自己实现 `IPollBindingProvider` 并批量返回可读/可投 T
 - `102_poll_governance.sql` 增加改票 command 历史与治理审计表；治理审计按 Poll/时间索引，不与普通结果热路径混用。
 - `IPollMaintenanceService.RecountAsync` 仅用于治理回算：单 Poll、单事务、集合 SQL 从事实表恢复缓存计数，并要求操作人和原因；不得放入普通请求热路径。
 - 当前不提前做表分区、Counter Shard 或 MQ 异步计数。单 Poll 达到千万级事实量或出现明显 Poll/Option 行锁等待时，再根据真实 `EXPLAIN / pg_stat_* / QPS` 引入分区或分片计数，API Contract 保持不变。
+
+## Circle / Group 长期社区
+
+Circle 使用独立 `/api/v2/circles` 契约，不复用 Forum Board、Chat Group 或 SocialContactGroup。第一阶段只提供长期社区身份、成员关系、固定治理角色和 Poll Binding；Feed、Chat Channel、Activity、自定义权限位后置。
+
+- `POST /api/v2/circles`：创建 Circle；创建者同时成为唯一 active `owner`，`memberCount=1`。
+- `GET /api/v2/circles`：公开 Circle 发现列表；`joinedOnly=true` 查询当前用户已加入 Circle，使用 `(beforeCreatedAt,beforeId) + limit` 复合 Seek，不返回总页数。
+- `GET /api/v2/circles/{id}`：公开 / unlisted 可直接读取；private 仅有效成员可读。
+- `PUT /api/v2/circles/{id}`：Owner / Admin 修改资料，使用 `expectedRevision` 防并发覆盖。
+- `POST /api/v2/circles/{id}/close`：仅 Owner 关闭；关闭后保留历史和成员，但不再接受新成员或 Circle 投票。
+- `POST /api/v2/circles/{id}/owner/transfer`：仅 Owner；新 Owner 必须是有效成员。旧 Owner 自动降为 Admin，所有权和两边角色在同一事务完成。
+- `POST /api/v2/circles/{id}/join`：`open` 直接加入、`application` 创建待审申请、`invite` 拒绝自助加入。
+- `POST /api/v2/circles/{id}/leave`：普通成员退出；Owner 必须先转移所有权。
+- `GET /api/v2/circles/{id}/members`：有效成员使用 `(beforeJoinedAt,beforeUserId) + limit` 复合 Seek；成员关系不物理删除。
+- `POST /api/v2/circles/{id}/members`、`PUT .../role`、`DELETE .../members/{userId}`：Owner / Admin 成员治理；Admin 不能创建、调整或移除其他 Admin。
+- `GET /api/v2/circles/{id}/join-requests`、`POST .../{requestId}/review`：申请制 Circle 的待审队列与审批。
+- `POST /api/v2/circles/{id}/polls/{pollId}`、`GET /api/v2/circles/{id}/polls/latest`：复用 Poll Binding。Owner / Admin / Moderator 可绑定；Circle-bound Poll 当前只允许有效成员投票，private Circle 非成员不能绕过 Circle 权限读取 Poll。
+
+Circle 成员并发规则：加入 / 邀请使用 `(circle_id,user_id)` Upsert，只在成员状态真实从非 active 变成 active 时增加 `member_count`；退出 / 移除只在 active 状态真实变化时减少。成员治理、退出与 Owner 转移统一先锁 Circle 主行；数据库部分唯一索引保证每个 Circle 最多一个 active Owner。

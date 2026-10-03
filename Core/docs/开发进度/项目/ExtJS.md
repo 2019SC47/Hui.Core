@@ -1018,6 +1018,22 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 - 两个真机阻塞项已回 Core(配置缺口，非桩问题)：① Core/sql 里 `/api/v1/admin/school/teaching/**` **没有任何 sys_api_action 权限码映射**(060 只为 org/academic/people 的十一条 url 前缀映射了权限码)，而 `UserPermissionService.HasApiPermissionAsync` 对未登记或权限码为空的动作直接 return false——非管理员角色调 teaching 与 teaching-operation 全部端点都会撞「无权限执行该操作。」；② 026 把 extjs 的 school 域整体停用、036 只放开 school.student 目录与异动叶，已建好的 org/academic/people 十一页加这张 teaching 页在真库里仍不出菜单。
 - 验证：`node --check` 桩 + Term/Student/Offering 三页通过；production 构建 EXIT=0(产物含 `widget.school-teaching-offering` 4 处、admin/school/teaching/offerings 3 处、`terms/'+id+'/current`)；**冒烟 64/64 全绿**——设为当前(切换·同校互斥清标·updatedAt 落值·未知学期 403·停用学期 403·401·切回原状·编辑非当前学期不误伤当前标记)、list(5 条创建时间倒序·投影恰 14 字段·五个过滤各命中·状态小写入参·中文与编码关键字·pageSize=2 翻页·多条件与·未登录 401)、save(9 个 400；10 条 403 逐条对位含"名称校验排在状态之前"；happy `' off-smoke-01 '`+`'  冒烟开课  '`+`' draft '` 验归一 trim；停用房系与停用课程可存；跨学期同编码可复用；编辑改四项且 createdAt 不变；删除三条分支)、my-tree?school 出 teaching 目录与开课叶、permission-catalog 含开课码与 set-current 动作。A 类剩 **11 页**，下一刀 = teaching/TeachingClass(容量受开课计划约束、是排课与选课的前置)。
 
+## 2026-10-03 School 教学运行·教学班页（P4.56，A 类第 6 刀，teaching 第二叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/060_school_business_menu.sql` 的 extjs 行已种出 `school.teaching.class`(教学班/route `school/teaching/class`/component `school/teaching/TeachingClass`/sort 20/permissionCode 同 code)，桩逐字镜像。
+
+- 新页 `Hui.view.school.teaching.TeachingClass`(`widget.school-teaching-class`)，契约源 `SchoolTeachingAdminController.classes` 段 + `SchoolTeachingAdminService`。
+- list 过滤 schoolId?/termId?/offeringId?/teacherId?/status?/keyword(编码·名称)，排序 **CreatedAt desc**；`SchoolTeachingClass` **无 Enabled 列**，故没有启用状态条件与列(与开课计划页同形，与 org/academic/people 相反)。
+- save 顺序：**开课计划 → 任课教师 → 容量 → 编码 → 编辑不存在 → 同学期 dup → 名称 → 状态**。开课计划必须同校**且同学期**；任课教师必须同校**且启用**——与开课计划页"四条外键都不看 Enabled"相反，是 teaching 族第一条看 Enabled 的外键校验。`SaveClassAsync` 首行**不 EnsureSchool**，学校 ID 错命中的是「开课计划不存在或与学校、学期不一致。」(与专业页·教师页同形，三页文案不能互推)。
+- 容量只在 `offering.Capacity > 0` 时比较，故开课计划容量 0(不限)时教学班 0-10000 任意值合法。前端按同一口径预拦并复用 Core 原句「教学班容量不能大于开课计划容量。」。
+- 级联：学校 → 学期 → **开课计划随学校+学期两维** → 教师随学校；换学期必须重取开课计划候选。教师候选两套口径：编辑窗只给启用教师(服务端就这条拒)，查询条不限停用(历史记录要能按人筛)，列表回显用全量 map 使停用教师不显示成"未知教师"。
+- 自查抓到第一版一处静默丢值：编辑窗严格只列启用教师时，行上已引用的停用教师被 `setValue` 抹成空白下拉，保存才撞「任课教师不存在、已停用或不属于当前学校。」→ 改为编辑分支保留该行教师并标注「已停用，保存前需重选」，新增分支只列启用候选且旧值不在候选时留空。
+- 教学班状态仍无 Core 取值常量(`SchoolTeachingOperationAdminService` 只比对学生/选课/考勤状态，从不比对教学班 Status，源码只有 DDL 默认 `'ACTIVE'`)→ 按 025500 §二 口径继续文本框，不臆造下拉。
+- 删除拦课表与选课两类引用(一条文案「教学班已有课表或选课记录，不能删除。」)，无 not-found，未命中 200。
+- 桩：`schoolTeachingClasses` 五行(tc-3 容量等于开课计划容量验边界、tc-5 挂停用教师验回显、tc-1/tc-2 分别带选课与课表引用验删除两条分支)+ classes 三端点 + 菜单镜像。
+- **P4.55 两个真机阻塞项更新**：① teaching 的 `sys_api_action` 映射 **Core 已在运行时收口**(`ApiActionSyncService.cs:235-238` 把 offerings/classes/schedules/enrollments 四前缀映射到 `school.teaching.offering/class/schedule/enrollment`，与 060 叶权限码逐字一致)，ExtJS 侧不再等；② **026 整域停用仍在**：`seed/026_extjs_resources.sql:133-136` 把 `system_code='extjs' and business_system_code='school'` 整体停用，而 DbInit 先按 `Core/sql` 顺序跑 060(extjs school 行 visible=true)、**之后**才跑 `--seed`，所以全新库跑完 060 种的 extjs School 十四页入口仍不出菜单；036/066/068/073 只放开 `school.student` 一支与 AdminWeb 侧。老库因 026 已记账不重跑，末态取决于执行历史。已回 Core 请定向放开。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2552707，产物含类名/alias/`admin/school/teaching/classes` 三处路由与容量预拦文案)；**冒烟 52/52 全绿**——list(倒序·投影 11 字段齐·四个外键过滤各命中·`' active '` 命中四条·编码与中文关键字·401)、save(8 个 400；8 条 403 逐条对位，含"学校错也回开课计划那条""计划与学期不自洽""教师停用与跨校同句""容量 0 合法""纯空白编码与纯空白状态都回「编码不能为空。」""同学期 dup 大小写不敏感""跨学期同编码可复用""编辑撞他人编码")；happy 验归一 trim、新建 updatedAt 为空、编辑后 createdAt 不变且 updatedAt 落值；delete 三分支后测试行清回 5 行；`my-tree?school` 出 teaching 目录 + 两叶、`permission-catalog` 含 `school.teaching.class`。真实浏览器回归待(内置浏览器视口不可见)。A 类剩 **10 页**，下一刀 = `teaching/Schedule`(排课：教师须与教学班任课教师一致 + 教师/教室/教学班三段时段冲突，冲突文案三条各异)。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。

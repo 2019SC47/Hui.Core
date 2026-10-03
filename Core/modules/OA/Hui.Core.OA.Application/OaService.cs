@@ -372,7 +372,7 @@ public sealed class OaService(
                 Type = NotificationTypes.System,
                 Title = current == null ? $"会议邀请：{input.Title.Trim()}" : $"会议变更：{input.Title.Trim()}",
                 Content = $"会议时间：{input.StartAt:yyyy-MM-dd HH:mm} - {input.EndAt:yyyy-MM-dd HH:mm}",
-                BizType = "oa.meeting",
+                BizType = NotificationBizTypes.OaMeeting,
                 BizId = id
             }).ToList());
             await unitOfWork.CommitAsync();
@@ -411,7 +411,7 @@ public sealed class OaService(
                 Type = NotificationTypes.System,
                 Title = $"会议取消：{meeting.Title}",
                 Content = $"原定于 {meeting.StartAt:yyyy-MM-dd HH:mm} 开始的会议已取消。",
-                BizType = "oa.meeting",
+                BizType = NotificationBizTypes.OaMeeting,
                 BizId = id
             }).ToList());
             await unitOfWork.CommitAsync();

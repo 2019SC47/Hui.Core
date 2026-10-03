@@ -156,7 +156,7 @@ public sealed class OaAdminService(
                 Type = NotificationTypes.System,
                 Title = $"新公告：{notice.Title}",
                 Content = notice.Content,
-                BizType = "oa.notice",
+                BizType = NotificationBizTypes.OaNotice,
                 BizId = id,
                 Targets = targets.Select(target => new CreateNotificationBroadcastTargetInput
                 {

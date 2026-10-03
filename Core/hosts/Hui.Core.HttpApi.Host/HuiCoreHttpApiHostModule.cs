@@ -24,6 +24,7 @@ using Hui.Core.Video.Admin;
 using Hui.Core.Podcast;
 using Hui.Core.Poll;
 using Hui.Core.Circle;
+using Hui.Core.Topic;
 using Hui.Core.Mall;
 using Hui.Core.Mall.Admin;
 using Hui.Core.OA;
@@ -84,6 +85,7 @@ namespace Hui.Core.HttpApi.Host;
     typeof(PodcastHttpApiModule),
     typeof(PollHttpApiModule),
     typeof(CircleHttpApiModule),
+    typeof(TopicHttpApiModule),
     typeof(MallHttpApiModule),
     typeof(MallAdminHttpApiModule),
     typeof(OaHttpApiModule),
@@ -147,8 +149,10 @@ public class HuiCoreHttpApiHostModule : AbpModule
                     },
                     OnChallenge = async context =>
                     {
+                        var path = context.HttpContext.Request.Path;
                         if (context.Response.HasStarted ||
-                            !context.HttpContext.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+                            (!path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase) &&
+                             !path.StartsWithSegments("/api/v2", StringComparison.OrdinalIgnoreCase)))
                         {
                             return;
                         }
@@ -163,7 +167,9 @@ public class HuiCoreHttpApiHostModule : AbpModule
                     },
                     OnForbidden = context =>
                     {
-                        if (!context.HttpContext.Request.Path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase))
+                        var path = context.HttpContext.Request.Path;
+                        if (!path.StartsWithSegments("/api/v1", StringComparison.OrdinalIgnoreCase) &&
+                            !path.StartsWithSegments("/api/v2", StringComparison.OrdinalIgnoreCase))
                         {
                             return Task.CompletedTask;
                         }

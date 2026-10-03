@@ -37,6 +37,11 @@
    - 删除零引用 `OaWorkflowModelCodes`。
    - V1 Workflow 客户端类型/API 包装再次全仓扫描为 0 引用。
 
+6. 通知 BizType 契约登记
+   - `System.Domain.Shared` 新增统一 `NotificationBizTypes`。
+   - Blog / Forum / Space / Social / OA 现有真实通知写入全部改用统一常量，裸 BizType 字符串扫描归零。
+   - 已向 UniAppWork 明确 OA 十类申请的 `bizType + bizId` 页面映射；`oa.notice / oa.meeting` 当前无移动承载页时只标已读，不跨产品线兜底。
+
 ## 验证
 
 - ERP Admin Application：Compile 通过；仅原有 nullable warning。

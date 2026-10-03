@@ -35,6 +35,11 @@ public class CircleController(CircleService service) : BaseApiController
         SuccessAsync(service.CloseAsync(id, input.ExpectedRevision, GetUserId()));
 
     [Authorize]
+    [HttpPost("{id:guid}/owner/transfer")]
+    public Task<ApiResponse<object?>> TransferOwnerAsync(Guid id, TransferCircleOwnerInput input) =>
+        SuccessAsync(service.TransferOwnerAsync(id, input, GetUserId()));
+
+    [Authorize]
     [HttpPost("{id:guid}/join")]
     public Task<ApiResponse<CircleJoinResultDto>> JoinAsync(Guid id, CircleJoinInput input) =>
         SuccessAsync(service.JoinAsync(id, input, GetUserId()));
@@ -78,7 +83,7 @@ public class CircleController(CircleService service) : BaseApiController
     public Task<ApiResponse<object?>> BindPollAsync(Guid id, Guid pollId) =>
         SuccessAsync(service.BindPollAsync(id, pollId, GetUserId()));
 
-    [HttpGet("{id:guid}/poll")]
+    [HttpGet("{id:guid}/polls/latest")]
     public Task<ApiResponse<Guid?>> GetLatestPollAsync(Guid id) =>
         SuccessAsync(service.GetLatestPollIdAsync(id, TryGetUserId()));
 

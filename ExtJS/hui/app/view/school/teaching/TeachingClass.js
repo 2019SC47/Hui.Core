@@ -493,6 +493,13 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
             });
 
             if (isEdit) {
+                var rowTeacherId = record.get('teacherId'),
+                    rowTeacher = Ext.Array.findBy(teacherRows, function (item) {
+                        return item.id === rowTeacherId;
+                    }),
+                    // 停用教师不能从候选里抹掉：抹掉就成了空白下拉，用户不知道该重选哪一项
+                    teacherList = teacherOptions(record.get('schoolId'), '', true);
+
                 form.getForm().setValues({
                     schoolId: record.get('schoolId'),
                     code: record.get('code'),
@@ -500,12 +507,18 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
                     capacity: record.get('capacity'),
                     status: record.get('status')
                 });
+                if (rowTeacher && !rowTeacher.enabled) {
+                    teacherList.push({
+                        value: rowTeacher.id,
+                        text: rowTeacher.name + '（' + rowTeacher.employeeNo + '，已停用，保存前需重选）'
+                    });
+                }
                 reseed(term, termOptions(record.get('schoolId'), ''), '');
                 reseed(offering, offeringOptions(record.get('schoolId'), record.get('termId'), ''), '');
-                reseed(teacher, teacherOptions(record.get('schoolId'), '', true), '');
+                reseed(teacher, teacherList, '');
                 term.setValue(record.get('termId'));
                 offering.setValue(record.get('offeringId'));
-                teacher.setValue(record.get('teacherId'));
+                teacher.setValue(rowTeacherId);
             } else {
                 var presetSchoolId = S_School.getValue() || '';
 
@@ -517,11 +530,14 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
                 if (presetSchoolId) {
                     reseed(term, termOptions(presetSchoolId, ''), '');
                     reseed(offering, offeringOptions(presetSchoolId, S_Term.getValue(), ''), '');
+                    // 查询条允许筛停用教师，新增窗只给启用教师：旧值不在候选里就留空，不带着必被服务端拒的值提交
                     reseed(teacher, teacherOptions(presetSchoolId, '', true), '');
                     // 查询条已选中的三项带进新增窗，省去重选
                     term.setValue(S_Term.getValue() || null);
                     offering.setValue(S_Offering.getValue() || null);
-                    teacher.setValue(S_Teacher.getValue() || null);
+                    if (teacher.store.findRecord('value', S_Teacher.getValue())) {
+                        teacher.setValue(S_Teacher.getValue());
+                    }
                 }
             }
             win.show();

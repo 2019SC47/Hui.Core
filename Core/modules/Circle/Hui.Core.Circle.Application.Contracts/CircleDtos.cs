@@ -27,6 +27,12 @@ public sealed class CircleStateCommandInput
     public int ExpectedRevision { get; set; }
 }
 
+public sealed class TransferCircleOwnerInput
+{
+    public Guid NewOwnerUserId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
 public sealed class CircleListQuery
 {
     [StringLength(100)] public string? Keyword { get; set; }

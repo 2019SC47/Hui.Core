@@ -169,7 +169,7 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             ActorUserId = userId,
             Type = NotificationTypes.FriendRequest,
             Title = "收到新的好友申请",
-            BizType = "friend-request",
+            BizType = NotificationBizTypes.FriendRequest,
             BizId = id
         });
         return id;
@@ -436,7 +436,7 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
             ActorUserId = userId,
             Type = NotificationTypes.Follow,
             Title = "有人关注了你",
-            BizType = "user",
+            BizType = NotificationBizTypes.User,
             BizId = userId
         });
     }
@@ -586,7 +586,7 @@ public sealed class SocialService(ISqlSugarClient db, IUnitOfWork unitOfWork, No
                     ActorUserId = request.ToUserId,
                     Type = NotificationTypes.FriendRequest,
                     Title = "好友申请已通过",
-                    BizType = "friend-request",
+                    BizType = NotificationBizTypes.FriendRequest,
                     BizId = request.Id
                 });
             }

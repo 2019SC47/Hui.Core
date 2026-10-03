@@ -68,7 +68,7 @@ public sealed class OaMeetingAdminService(ISqlSugarClient db, IUnitOfWork unitOf
             await notifications.CreateManyAsync(members.Distinct().Select(memberId => new CreateNotificationInput
             {
                 UserId = memberId, ActorUserId = userId, Type = NotificationTypes.System, Title = $"会议已取消：{meeting.Title}",
-                Content = reason, BizType = "oa.meeting", BizId = id
+                Content = reason, BizType = NotificationBizTypes.OaMeeting, BizId = id
             }).ToList());
             await unitOfWork.CommitAsync();
         }

@@ -10,6 +10,28 @@ public static class NotificationTypes
     public const string FriendRequest = "friend-request";
 }
 
+public static class NotificationBizTypes
+{
+    public const string Blog = "blog";
+    public const string ForumTopic = "forum-topic";
+    public const string SpacePost = "space-post";
+    public const string User = "user";
+    public const string FriendRequest = "friend-request";
+
+    public const string OaNotice = "oa.notice";
+    public const string OaMeeting = "oa.meeting";
+    public const string OaLeave = "oa.leave";
+    public const string OaTrip = "oa.trip";
+    public const string OaExpense = "oa.expense";
+    public const string OaOvertime = "oa.overtime";
+    public const string OaSeal = "oa.seal";
+    public const string OaSupply = "oa.supply";
+    public const string OaCertificateLoan = "oa.certificate-loan";
+    public const string OaAssetLoan = "oa.asset-loan";
+    public const string OaVehicle = "oa.vehicle";
+    public const string OaVisitor = "oa.visitor";
+}
+
 public static class NotificationBroadcastTargetTypes
 {
     public const string All = "ALL";

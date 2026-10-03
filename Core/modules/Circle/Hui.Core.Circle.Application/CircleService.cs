@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 using Hui.Core.Circle.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Poll;
+using Hui.Core.System.Entities;
+using Hui.Core.System.Users;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -139,7 +141,13 @@ public sealed class CircleService(
             var keyword = input.Keyword.Trim();
             query = query.Where(x => x.Name.Contains(keyword) || x.Code.Contains(keyword));
         }
-        if (input.BeforeCreatedAt.HasValue)
+        if (input.BeforeCreatedAt.HasValue && input.BeforeId.HasValue)
+        {
+            query = query.Where(
+                "(created_at, id) < (@beforeCreatedAt, @beforeId)",
+                new { beforeCreatedAt = input.BeforeCreatedAt.Value, beforeId = input.BeforeId.Value });
+        }
+        else if (input.BeforeCreatedAt.HasValue)
         {
             query = query.Where(x => x.CreatedAt < input.BeforeCreatedAt.Value);
         }
@@ -175,73 +183,84 @@ public sealed class CircleService(
 
     public async Task<CircleJoinResultDto> JoinAsync(Guid circleId, CircleJoinInput input, Guid userId)
     {
-        var circle = await GetCircleRequiredAsync(circleId);
-        if (circle.Status != CircleStatuses.Active) throw new UserFriendlyException("当前 Circle 不接受新成员。");
-        if (await IsActiveMemberAsync(circleId, userId)) return new CircleJoinResultDto { State = CircleJoinStates.Joined };
-
-        if (circle.JoinPolicy == CircleJoinPolicies.Open)
+        await unitOfWork.BeginAsync();
+        try
         {
-            await unitOfWork.BeginAsync();
-            try
+            await LockCircleAsync(circleId);
+            var circle = await GetCircleRequiredAsync(circleId);
+            if (circle.Status != CircleStatuses.Active) throw new UserFriendlyException("当前 Circle 不接受新成员。");
+            if (await IsActiveMemberAsync(circleId, userId))
+            {
+                await unitOfWork.CommitAsync();
+                return new CircleJoinResultDto { State = CircleJoinStates.Joined };
+            }
+
+            if (circle.JoinPolicy == CircleJoinPolicies.Open)
             {
                 await ActivateMemberAsync(circleId, userId, CircleMemberRoles.Member, DateTime.UtcNow);
                 await unitOfWork.CommitAsync();
                 return new CircleJoinResultDto { State = CircleJoinStates.Joined };
             }
-            catch
-            {
-                await unitOfWork.RollbackAsync();
-                throw;
-            }
-        }
 
-        if (circle.JoinPolicy == CircleJoinPolicies.Invite)
-            throw new UserFriendlyException("当前 Circle 仅允许邀请加入。");
+            if (circle.JoinPolicy == CircleJoinPolicies.Invite)
+                throw new UserFriendlyException("当前 Circle 仅允许邀请加入。");
 
-        var message = string.IsNullOrWhiteSpace(input.Message) ? null : input.Message.Trim();
-        if (message?.Length > 500) throw new UserFriendlyException("申请说明不能超过 500 个字符。");
-        var existing = await db.Queryable<CircleJoinRequest>()
-            .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleJoinRequestStatuses.Pending)
-            .FirstAsync();
-        if (existing != null) return new CircleJoinResultDto { State = CircleJoinStates.Pending, RequestId = existing.Id };
-
-        var request = new CircleJoinRequest
-        {
-            Id = IdGenerator.New(),
-            CircleId = circleId,
-            UserId = userId,
-            Message = message,
-            Status = CircleJoinRequestStatuses.Pending,
-            CreatedAt = DateTime.UtcNow
-        };
-        var inserted = await db.Ado.ExecuteCommandAsync(
-            """
-            insert into circle_join_request(id,circle_id,user_id,message,status,created_at)
-            values(@id,@circleId,@userId,@message,'pending',@createdAt)
-            on conflict do nothing
-            """,
-            new SugarParameter("@id", request.Id),
-            new SugarParameter("@circleId", circleId),
-            new SugarParameter("@userId", userId),
-            new SugarParameter("@message", (object?)message ?? DBNull.Value),
-            new SugarParameter("@createdAt", request.CreatedAt));
-        if (inserted == 0)
-        {
-            request = await db.Queryable<CircleJoinRequest>()
+            var message = string.IsNullOrWhiteSpace(input.Message) ? null : input.Message.Trim();
+            if (message?.Length > 500) throw new UserFriendlyException("申请说明不能超过 500 个字符。");
+            var existing = await db.Queryable<CircleJoinRequest>()
                 .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleJoinRequestStatuses.Pending)
-                .FirstAsync() ?? throw new UserFriendlyException("加入申请状态已变化，请重试。");
+                .FirstAsync();
+            if (existing != null)
+            {
+                await unitOfWork.CommitAsync();
+                return new CircleJoinResultDto { State = CircleJoinStates.Pending, RequestId = existing.Id };
+            }
+
+            var request = new CircleJoinRequest
+            {
+                Id = IdGenerator.New(),
+                CircleId = circleId,
+                UserId = userId,
+                Message = message,
+                Status = CircleJoinRequestStatuses.Pending,
+                CreatedAt = DateTime.UtcNow
+            };
+            var inserted = await db.Ado.ExecuteCommandAsync(
+                """
+                insert into circle_join_request(id,circle_id,user_id,message,status,created_at)
+                values(@id,@circleId,@userId,@message,'pending',@createdAt)
+                on conflict do nothing
+                """,
+                new SugarParameter("@id", request.Id),
+                new SugarParameter("@circleId", circleId),
+                new SugarParameter("@userId", userId),
+                new SugarParameter("@message", (object?)message ?? DBNull.Value),
+                new SugarParameter("@createdAt", request.CreatedAt));
+            if (inserted == 0)
+            {
+                request = await db.Queryable<CircleJoinRequest>()
+                    .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleJoinRequestStatuses.Pending)
+                    .FirstAsync() ?? throw new UserFriendlyException("加入申请状态已变化，请重试。");
+            }
+            await unitOfWork.CommitAsync();
+            return new CircleJoinResultDto { State = CircleJoinStates.Pending, RequestId = request.Id };
         }
-        return new CircleJoinResultDto { State = CircleJoinStates.Pending, RequestId = request.Id };
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task LeaveAsync(Guid circleId, Guid userId)
     {
-        var circle = await GetCircleRequiredAsync(circleId);
-        if (circle.OwnerUserId == userId) throw new UserFriendlyException("Owner 不能直接退出 Circle，请先转移所有权。");
-
         await unitOfWork.BeginAsync();
         try
         {
+            await LockCircleAsync(circleId);
+            var circle = await GetCircleRequiredAsync(circleId);
+            if (circle.OwnerUserId == userId) throw new UserFriendlyException("Owner 不能直接退出 Circle，请先转移所有权。");
+
             var affected = await db.Updateable<CircleMember>()
                 .SetColumns(x => new CircleMember { Status = CircleMemberStatuses.Left, UpdatedAt = DateTime.UtcNow })
                 .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleMemberStatuses.Active)
@@ -262,7 +281,16 @@ public sealed class CircleService(
         if (!await CanReadAsync(circle, viewerId)) throw new AbpAuthorizationException("无权查看 Circle 成员。");
         var limit = Math.Clamp(input.Limit, 1, CircleLimits.MaxPageSize);
         var query = db.Queryable<CircleMember>().Where(x => x.CircleId == circleId && x.Status == CircleMemberStatuses.Active);
-        if (input.BeforeJoinedAt.HasValue) query = query.Where(x => x.JoinedAt < input.BeforeJoinedAt.Value);
+        if (input.BeforeJoinedAt.HasValue && input.BeforeUserId.HasValue)
+        {
+            query = query.Where(
+                "(joined_at, user_id) < (@beforeJoinedAt, @beforeUserId)",
+                new { beforeJoinedAt = input.BeforeJoinedAt.Value, beforeUserId = input.BeforeUserId.Value });
+        }
+        else if (input.BeforeJoinedAt.HasValue)
+        {
+            query = query.Where(x => x.JoinedAt < input.BeforeJoinedAt.Value);
+        }
         var rows = await query
             .OrderBy(x => x.JoinedAt, OrderByType.Desc)
             .OrderBy(x => x.UserId, OrderByType.Desc)
@@ -282,15 +310,67 @@ public sealed class CircleService(
     public async Task AddMemberAsync(Guid circleId, AddCircleMemberInput input, Guid actorUserId)
     {
         if (input.UserId == Guid.Empty) throw new UserFriendlyException("用户不能为空。");
-        var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
+        await EnsureActiveUserAsync(input.UserId);
         var role = NormalizeAssignableRole(input.RoleCode);
-        if (role == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
-            throw new AbpAuthorizationException("只有 Owner 可以添加 Admin。");
 
         await unitOfWork.BeginAsync();
         try
         {
+            await LockCircleAsync(circleId);
+            var circle = await GetCircleRequiredAsync(circleId);
+            if (circle.Status != CircleStatuses.Active) throw new UserFriendlyException("当前 Circle 不接受新成员。");
+            var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
+            if (role == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
+                throw new AbpAuthorizationException("只有 Owner 可以添加 Admin。");
+
             await ActivateMemberAsync(circleId, input.UserId, role, DateTime.UtcNow);
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task TransferOwnerAsync(Guid circleId, TransferCircleOwnerInput input, Guid actorUserId)
+    {
+        if (input.NewOwnerUserId == Guid.Empty) throw new UserFriendlyException("新 Owner 不能为空。");
+        if (input.NewOwnerUserId == actorUserId) return;
+        await EnsureActiveUserAsync(input.NewOwnerUserId);
+
+        var circle = await GetCircleRequiredAsync(circleId);
+        if (circle.OwnerUserId != actorUserId) throw new AbpAuthorizationException("只有 Circle Owner 可以转移所有权。");
+        if (circle.Status == CircleStatuses.Disabled) throw new UserFriendlyException("已停用 Circle 不能转移所有权。");
+        if (circle.Revision != input.ExpectedRevision) throw new UserFriendlyException("Circle 已被修改，请刷新后重试。");
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var now = DateTime.UtcNow;
+            var circleUpdated = await db.Updateable<CircleInfo>()
+                .SetColumns(x => new CircleInfo
+                {
+                    OwnerUserId = input.NewOwnerUserId,
+                    Revision = x.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == circleId && x.OwnerUserId == actorUserId && x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (circleUpdated == 0) throw new UserFriendlyException("Circle 状态或版本已变化，请刷新后重试。");
+
+            var oldOwnerUpdated = await db.Updateable<CircleMember>()
+                .SetColumns(x => new CircleMember { RoleCode = CircleMemberRoles.Admin, UpdatedAt = now })
+                .Where(x => x.CircleId == circleId && x.UserId == actorUserId && x.Status == CircleMemberStatuses.Active && x.RoleCode == CircleMemberRoles.Owner)
+                .ExecuteCommandAsync();
+            if (oldOwnerUpdated == 0) throw new UserFriendlyException("Owner 成员状态异常，请刷新后重试。");
+
+            var newOwnerUpdated = await db.Updateable<CircleMember>()
+                .SetColumns(x => new CircleMember { RoleCode = CircleMemberRoles.Owner, UpdatedAt = now })
+                .Where(x => x.CircleId == circleId && x.UserId == input.NewOwnerUserId && x.Status == CircleMemberStatuses.Active)
+                .ExecuteCommandAsync();
+            if (newOwnerUpdated == 0) throw new UserFriendlyException("新 Owner 必须是当前 Circle 的有效成员。");
+
             await unitOfWork.CommitAsync();
         }
         catch
@@ -302,40 +382,56 @@ public sealed class CircleService(
 
     public async Task ChangeMemberRoleAsync(Guid circleId, Guid memberUserId, ChangeCircleMemberRoleInput input, Guid actorUserId)
     {
-        var circle = await GetCircleRequiredAsync(circleId);
-        if (memberUserId == circle.OwnerUserId) throw new UserFriendlyException("Owner 角色不能通过成员接口修改。");
-        var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
         var role = NormalizeAssignableRole(input.RoleCode);
-        if (role == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
-            throw new AbpAuthorizationException("只有 Owner 可以设置 Admin。");
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await LockCircleAsync(circleId);
+            var circle = await GetCircleRequiredAsync(circleId);
+            if (memberUserId == circle.OwnerUserId) throw new UserFriendlyException("Owner 角色不能通过成员接口修改。");
+            var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
+            if (role == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
+                throw new AbpAuthorizationException("只有 Owner 可以设置 Admin。");
 
-        var target = await db.Queryable<CircleMember>()
-            .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
-            .FirstAsync() ?? throw new UserFriendlyException("成员不存在。");
-        if (target.RoleCode == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
-            throw new AbpAuthorizationException("只有 Owner 可以调整 Admin。");
+            var target = await db.Queryable<CircleMember>()
+                .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
+                .FirstAsync() ?? throw new UserFriendlyException("成员不存在。");
+            if (target.RoleCode == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
+                throw new AbpAuthorizationException("只有 Owner 可以调整 Admin。");
 
-        await db.Updateable<CircleMember>()
-            .SetColumns(x => new CircleMember { RoleCode = role, UpdatedAt = DateTime.UtcNow })
-            .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
-            .ExecuteCommandAsync();
+            await db.Updateable<CircleMember>()
+                .SetColumns(x => new CircleMember { RoleCode = role, UpdatedAt = DateTime.UtcNow })
+                .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
+                .ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task RemoveMemberAsync(Guid circleId, Guid memberUserId, Guid actorUserId)
     {
-        var circle = await GetCircleRequiredAsync(circleId);
-        if (memberUserId == circle.OwnerUserId) throw new UserFriendlyException("不能移除 Circle Owner。");
-        var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
-        var target = await db.Queryable<CircleMember>()
-            .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
-            .FirstAsync();
-        if (target == null) return;
-        if (target.RoleCode == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
-            throw new AbpAuthorizationException("只有 Owner 可以移除 Admin。");
-
         await unitOfWork.BeginAsync();
         try
         {
+            await LockCircleAsync(circleId);
+            var circle = await GetCircleRequiredAsync(circleId);
+            if (memberUserId == circle.OwnerUserId) throw new UserFriendlyException("不能移除 Circle Owner。");
+            var actorRole = await EnsureMemberManagerAsync(circleId, actorUserId);
+            var target = await db.Queryable<CircleMember>()
+                .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
+                .FirstAsync();
+            if (target == null)
+            {
+                await unitOfWork.CommitAsync();
+                return;
+            }
+            if (target.RoleCode == CircleMemberRoles.Admin && actorRole != CircleMemberRoles.Owner)
+                throw new AbpAuthorizationException("只有 Owner 可以移除 Admin。");
+
             var affected = await db.Updateable<CircleMember>()
                 .SetColumns(x => new CircleMember { Status = CircleMemberStatuses.Removed, UpdatedAt = DateTime.UtcNow })
                 .Where(x => x.CircleId == circleId && x.UserId == memberUserId && x.Status == CircleMemberStatuses.Active)
@@ -372,11 +468,12 @@ public sealed class CircleService(
 
     public async Task ReviewJoinRequestAsync(Guid circleId, Guid requestId, ReviewCircleJoinRequestInput input, Guid actorUserId)
     {
-        await EnsureMemberManagerAsync(circleId, actorUserId);
         var now = DateTime.UtcNow;
         await unitOfWork.BeginAsync();
         try
         {
+            await LockCircleAsync(circleId);
+            await EnsureMemberManagerAsync(circleId, actorUserId);
             var request = await db.Queryable<CircleJoinRequest>()
                 .Where(x => x.Id == requestId && x.CircleId == circleId && x.Status == CircleJoinRequestStatuses.Pending)
                 .FirstAsync() ?? throw new UserFriendlyException("加入申请不存在或已处理。");
@@ -439,6 +536,15 @@ public sealed class CircleService(
                 .Where(x => x.Id == circleId)
                 .ExecuteCommandAsync();
         }
+        await db.Updateable<CircleJoinRequest>()
+            .SetColumns(x => new CircleJoinRequest
+            {
+                Status = CircleJoinRequestStatuses.Cancelled,
+                HandledAt = now,
+                UpdatedAt = now
+            })
+            .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleJoinRequestStatuses.Pending)
+            .ExecuteCommandAsync();
         return affected;
     }
 
@@ -459,6 +565,12 @@ public sealed class CircleService(
         db.Queryable<CircleMember>()
             .AnyAsync(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleMemberStatuses.Active);
 
+    private async Task EnsureActiveUserAsync(Guid userId)
+    {
+        if (!await db.Queryable<SUser>().AnyAsync(x => x.Id == userId && x.State == UserStates.Active))
+            throw new UserFriendlyException("用户不存在或已停用。");
+    }
+
     private async Task<string?> GetActiveRoleAsync(Guid circleId, Guid userId) =>
         await db.Queryable<CircleMember>()
             .Where(x => x.CircleId == circleId && x.UserId == userId && x.Status == CircleMemberStatuses.Active)
@@ -476,6 +588,14 @@ public sealed class CircleService(
     private async Task<CircleInfo> GetCircleRequiredAsync(Guid id) =>
         await db.Queryable<CircleInfo>().Where(x => x.Id == id).FirstAsync()
         ?? throw new UserFriendlyException("Circle 不存在。");
+
+    private async Task LockCircleAsync(Guid circleId)
+    {
+        var locked = await db.Ado.SqlQueryAsync<Guid>(
+            "select id from circle where id = @circleId for update",
+            new SugarParameter("@circleId", circleId));
+        if (locked.Count == 0) throw new UserFriendlyException("Circle 不存在。");
+    }
 
     private static CircleDto ToDto(CircleInfo circle, string? role) => new()
     {

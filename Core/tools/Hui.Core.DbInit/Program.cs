@@ -193,7 +193,10 @@ var upgradeScripts = new[]
     "101_poll_scalability.sql",
     "102_poll_governance.sql",
     "103_drop_legacy_erp_document_relation.sql",
-    "104_circle.sql"
+    "104_circle.sql",
+    "105_circle_owner_transfer.sql",
+    "106_circle_cursor_indexes.sql",
+    "107_topic.sql"
 };
 
 var historyTableExists = false;

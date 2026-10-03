@@ -471,7 +471,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                 ActorUserId = userId,
                 Type = input.ReplyUserId.HasValue ? NotificationTypes.Reply : NotificationTypes.Comment,
                 Title = input.ReplyUserId.HasValue ? "有人回复了你的论坛回复" : "有人回复了你的主题",
-                BizType = "forum-topic",
+                BizType = NotificationBizTypes.ForumTopic,
                 BizId = topicId
             });
             await unitOfWork.CommitAsync();
@@ -567,7 +567,7 @@ public sealed class ForumService(ISqlSugarClient db, IUnitOfWork unitOfWork, Not
                         ActorUserId = userId,
                         Type = NotificationTypes.Like,
                         Title = "有人赞了你的主题",
-                        BizType = "forum-topic",
+                        BizType = NotificationBizTypes.ForumTopic,
                         BizId = topicId
                     });
                 }

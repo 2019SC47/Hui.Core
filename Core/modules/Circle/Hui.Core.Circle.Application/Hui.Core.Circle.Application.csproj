@@ -3,6 +3,8 @@
     <ProjectReference Include="..\Hui.Core.Circle.Application.Contracts\Hui.Core.Circle.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Circle.Domain\Hui.Core.Circle.Domain.csproj" />
     <ProjectReference Include="..\..\Poll\Hui.Core.Poll.Application.Contracts\Hui.Core.Poll.Application.Contracts.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Domain.Shared\Hui.Core.System.Domain.Shared.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
   </ItemGroup>

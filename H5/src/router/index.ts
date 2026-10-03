@@ -69,6 +69,29 @@ const router = createRouter({
       name: 'forum-favorites',
       component: () => import('@/views/ForumFavoritesView.vue'),
     },
+    // Core 的 Topic 是跨四类内容的话题聚合，与论坛「主题帖」无关，路由用 hashtag 前缀区分
+    {
+      path: '/hashtags',
+      name: 'hashtags',
+      component: () => import('@/views/HashtagListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/hashtags/new',
+      name: 'hashtag-new',
+      component: () => import('@/views/HashtagEditView.vue'),
+    },
+    {
+      path: '/hashtags/:id/edit',
+      name: 'hashtag-edit',
+      component: () => import('@/views/HashtagEditView.vue'),
+    },
+    {
+      path: '/hashtags/:id',
+      name: 'hashtag-detail',
+      component: () => import('@/views/HashtagDetailView.vue'),
+      meta: { anonymous: true },
+    },
     {
       path: '/blog',
       name: 'blog',

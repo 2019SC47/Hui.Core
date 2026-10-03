@@ -1,6 +1,6 @@
 import { API_PATHS } from '@/config';
 import { del, get, post } from '@/utils/request';
-import type { PageResult } from '@/api/types';
+import type { MentionDto, MentionInput, PageResult } from '@/api/types';
 
 /** 1 已发布、2 隐藏（仅管理端可设置，用户端查不到）、3 已关闭。 */
 export const FORUM_TOPIC_STATUS = {
@@ -100,6 +100,8 @@ export interface ForumReply {
   content: string;
   createdAt: string;
   updatedAt?: string;
+  /** 论坛主帖正文没有提及能力，只有回复带 mentions（`ForumDtos.cs:92`）。 */
+  mentions: MentionDto[];
 }
 
 export interface ForumToggleResult {
@@ -175,7 +177,7 @@ export function listReplies(
 
 export function addReply(
   topicId: string,
-  input: { parentId?: string; replyUserId?: string; content: string }
+  input: { parentId?: string; replyUserId?: string; content: string; mentions: MentionInput[] }
 ): Promise<string> {
   return post<string>(API_PATHS.forum.replies(topicId), { ...input });
 }

@@ -1,5 +1,7 @@
 /** 与 Core/modules/Space 用户端 Controller（/api/v1/space）一一对应 */
 
+import type { MentionDto, MentionInput } from './mention';
+
 export interface SpacePostQueryInput {
   pageIndex?: number;
   pageSize?: number;
@@ -20,6 +22,8 @@ export interface SpacePostDto {
   createdAt: string;
   updatedAt: string | null;
   images: string[];
+  /** 正文里的 @ 提及位置，Core 从 `sys_content_mention` 批量回填；无提及时为空数组 */
+  mentions: MentionDto[];
 }
 
 export interface SpacePostDetailDto extends SpacePostDto {
@@ -32,6 +36,7 @@ export interface SaveSpacePostInput {
   content: string;
   visibility: number;
   images: string[];
+  mentions: MentionInput[];
 }
 
 export interface SpaceCommentDto {
@@ -42,10 +47,12 @@ export interface SpaceCommentDto {
   replyUserId: string | null;
   content: string;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface AddSpaceCommentInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+  mentions: MentionInput[];
 }

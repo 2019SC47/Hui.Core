@@ -1,75 +1,122 @@
+import { RECOMMEND_CONTENT_TYPE, type RecommendContentType } from './recommend-track';
+import { FEED_DETAIL_ROUTE, FEED_TYPE_ICON, FEED_TYPE_LABEL } from './feed';
+import type { TopicContentDto } from '@/types/topic';
+
 /**
- * 话题集群的纯逻辑，取值全部对齐 Core/modules/Topic：
- * - TopicLimits.MaxTopicsPerTarget = 10，MaxNameLength = 100，MaxDescriptionLength = 1000；
- * - Code 正则来自 TopicService.NormalizeCode；
- * - targetType 词表来自 TopicBindingTargetTypes。
+ * Topic（话题）纯逻辑：游标编解码、类型映射与表单校验口径。
+ * 校验文案与 Core TopicService 抛出的 UserFriendlyException 保持一致，
+ * 客户端拦住的错误和服务端回的错误不会出现两种说法。
  */
 
-import type { RouteLocationRaw } from 'vue-router';
-
-import { contentTypeLabel, detailTarget } from './activity';
-
-export const TOPIC_MAX_PER_CONTENT = 10;
-export const TOPIC_MAX_PAGE_SIZE = 50;
+/** Core 默认 20、上限 50（TopicLimits.MaxPageSize） */
+export const TOPIC_PAGE_SIZE = 20;
 export const TOPIC_NAME_MAX_LENGTH = 100;
 export const TOPIC_DESCRIPTION_MAX_LENGTH = 1000;
-export const TOPIC_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
+
+/** 公开文件的取图地址：话题封面只给 fileId，非公开文件这里会被服务端挡下来 */
+export function topicCoverUrl(fileId: string | null): string {
+  return fileId ? `/api/v1/storage/files/${fileId}/content` : '';
+}
+
+const CURSOR_SEP = '|';
 
 /**
- * 话题绑定目标类型 → 详情页 contentType 词表。
- * 路由表只保留 utils/activity.ts 一份，这里只做词表翻译，不另立一套路由映射。
+ * 列表游标是 (created_at, id) 双键，接口层收成一个字符串后才能直接喂给 useCursorList。
+ * 编解码只搬运服务端下发的原值，客户端不自己造时间戳。
  */
-const TARGET_TO_CONTENT: Record<string, string> = {
-  'blog.post': 'blog',
-  'forum.topic': 'forum',
-  'space.post': 'space',
-  video: 'video',
+export function encodeCursor(parts: Array<string | null | undefined>): string | null {
+  if (parts.some((part) => !part)) {
+    return null;
+  }
+  return parts.join(CURSOR_SEP);
+}
+
+/** 拆开游标；键数不足说明是脏值，按「没有游标」处理而不是带半个条件去请求 */
+export function decodeCursor(cursor: string | null, keys: readonly string[]): Record<string, string> | null {
+  if (!cursor) {
+    return null;
+  }
+  const values = cursor.split(CURSOR_SEP);
+  if (values.length !== keys.length || values.some((value) => !value)) {
+    return null;
+  }
+  return Object.fromEntries(keys.map((key, index) => [key, values[index]]));
+}
+
+export const TOPIC_CURSOR_KEYS = ['beforeCreatedAt', 'beforeId'] as const;
+export const TOPIC_CONTENT_CURSOR_KEYS = ['beforeBoundAt', 'beforeTargetType', 'beforeTargetId'] as const;
+
+/** Core 建码时先 Trim().ToLowerInvariant() 再按 ^[a-z0-9][a-z0-9_-]{1,63}$ 校验 */
+const TOPIC_CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
+
+export function normalizeTopicCode(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+export type TopicFormField = 'code' | 'name' | 'description';
+
+export interface TopicFormIssue {
+  field: TopicFormField;
+  message: string;
+}
+
+/**
+ * 顺序与 Core 一致：先编码再名称，最后说明，两个字段都有问题时给的是服务端会先抛的那一个。
+ * 长度上限由输入框的 maxlength 兜住，这里只校验真的能填出来的非法值。
+ */
+export function validateTopicForm(input: {
+  code: string;
+  name: string;
+  description: string;
+}): TopicFormIssue | null {
+  const code = normalizeTopicCode(input.code);
+  if (!code) {
+    return { field: 'code', message: '请填写 Topic 编码。' };
+  }
+  if (!TOPIC_CODE_PATTERN.test(code)) {
+    return {
+      field: 'code',
+      message: 'Topic 编码只支持 2-64 位小写字母、数字、下划线和短横线，且必须以字母或数字开头。',
+    };
+  }
+  if (!input.name.trim()) {
+    return { field: 'name', message: 'Topic 名称不能为空。' };
+  }
+  return null;
+}
+
+const TOPIC_TARGET_KIND: Record<string, RecommendContentType> = {
+  'blog.post': RECOMMEND_CONTENT_TYPE.blog,
+  'forum.topic': RECOMMEND_CONTENT_TYPE.forum,
+  'space.post': RECOMMEND_CONTENT_TYPE.space,
+  video: RECOMMEND_CONTENT_TYPE.video,
 };
 
-const CONTENT_ICON: Record<string, string> = {
-  blog: 'icon-neirongxiezuo',
-  forum: 'icon-pinglun',
-  space: 'icon-dongtai',
-  video: 'icon-shipin',
-};
-
-/** `forum.topic` 是论坛主题（跳 topic-detail），与话题本身不是一回事 */
-export function topicContentViewType(targetType: string): string | null {
-  return TARGET_TO_CONTENT[targetType] ?? null;
+/** targetType 在 Core 是裸字符串，认不出的类型不猜路由，这行只展示不可点 */
+export function topicTargetKind(targetType: string): RecommendContentType | null {
+  return TOPIC_TARGET_KIND[targetType] ?? null;
 }
 
-/** 拿不到承接页就不渲染成可点击行 */
-export function topicContentTarget(targetType: string, targetId: string): RouteLocationRaw | null {
-  const contentType = topicContentViewType(targetType);
-  return contentType ? detailTarget(contentType, targetId) : null;
+export function topicContentRoute(item: TopicContentDto): { name: string; params: { id: string } } | null {
+  const kind = topicTargetKind(item.targetType);
+  return kind ? { name: FEED_DETAIL_ROUTE[kind], params: { id: item.targetId } } : null;
 }
 
-export function topicContentLabel(targetType: string): string {
-  const contentType = topicContentViewType(targetType);
-  return contentType ? contentTypeLabel(contentType) : '内容';
+export function topicTypeLabel(targetType: string): string {
+  const kind = topicTargetKind(targetType);
+  return kind ? FEED_TYPE_LABEL[kind] : '';
 }
 
-export function topicContentIcon(targetType: string): string {
-  const contentType = topicContentViewType(targetType);
-  return (contentType ? CONTENT_ICON[contentType] : '') || 'icon-chakan';
+export function topicTypeIcon(targetType: string): string {
+  const kind = topicTargetKind(targetType);
+  return kind ? FEED_TYPE_ICON[kind] : '';
 }
 
-/** 去空、去重并压到服务端上限：Core 超过 10 个直接抛「单个内容最多绑定 10 个 Topic。」 */
-export function normalizeTopicIds(ids: readonly string[]): string[] {
-  const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
-  return unique.slice(0, TOPIC_MAX_PER_CONTENT);
+/** 动态没有标题，正文被 Core 截到 240 字，这里与推荐卡同一口径用摘要顶标题 */
+export function topicContentTitle(item: TopicContentDto): string {
+  return item.title?.trim() || item.summary?.trim() || '';
 }
 
-/** 内容流条目的标题：动态只有摘要，博客有标题 + 摘要 */
-export function topicContentTitle(item: { title?: string | null; summary?: string | null }): string {
-  return item.title?.trim() || item.summary?.trim() || '未命名内容';
-}
-
-export function topicContentSummary(item: { title?: string | null; summary?: string | null }): string {
+export function topicContentSummary(item: TopicContentDto): string {
   return item.title?.trim() ? item.summary?.trim() || '' : '';
-}
-
-/** 编码合法性前置提示，与 Core 正则同口径；实际判定仍以服务端为准 */
-export function topicCodeValid(code: string): boolean {
-  return TOPIC_CODE_PATTERN.test(code.trim().toLowerCase());
 }

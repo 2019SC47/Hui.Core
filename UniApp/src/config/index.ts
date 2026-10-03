@@ -106,6 +106,17 @@ export const API_PATHS = {
     like: (topicId: string) => `/api/v1/forum/topics/${topicId}/like`,
     favorite: (topicId: string) => `/api/v1/forum/topics/${topicId}/favorite`,
   },
+  /**
+   * Core 的 Topic 是横跨博客 / 论坛 / 动态 / 视频的话题聚合，和论坛的「主题」不是一回事，
+   * 所以页面与目录一律用 hashtag 命名。列表与聚合内容都是游标流，没有页码也没有 totalCount。
+   * 新建走 list 的 POST，编辑走 detail 的 PUT。
+   */
+  topic: {
+    list: '/api/v2/topics',
+    detail: (id: string) => `/api/v2/topics/${id}`,
+    contents: (id: string) => `/api/v2/topics/${id}/contents`,
+    follow: (id: string) => `/api/v2/topics/${id}/follow`,
+  },
   space: {
     posts: '/api/v1/space/posts',
     savePost: '/api/v1/space/posts/save',
@@ -115,8 +126,17 @@ export const API_PATHS = {
     like: (postId: string) => `/api/v1/space/posts/${postId}/like`,
     favorite: (postId: string) => `/api/v1/space/posts/${postId}/favorite`,
   },
+  /**
+   * Core FeedController（`api/v2/feed`，FEED0）。home 是 For You 推荐流、following 是关注作者时间流，
+   * 两者都是游标流：没有页码也没有 totalCount。home 匿名可读（服务端 userId 走可空 TryGetUserId），
+   * following 是 [Authorize]。v1 的 `recommend/home` 与这里同源，客户端统一走 v2 入口。
+   */
+  feed: {
+    home: '/api/v2/feed/home',
+    following: '/api/v2/feed/following',
+  },
+  /** 行为埋点与「不感兴趣」仍在 RecommendController（`api/v1/recommend`），两个端点都 [Authorize]。 */
   recommend: {
-    home: '/api/v1/recommend/home',
     events: '/api/v1/recommend/events/batch',
     hide: (contentType: string, contentId: string) =>
       `/api/v1/recommend/items/${contentType}/${contentId}/hide`,

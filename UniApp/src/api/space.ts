@@ -1,6 +1,6 @@
 import { API_PATHS } from '@/config';
 import { del, get, post } from '@/utils/request';
-import type { PageResult } from '@/api/types';
+import type { MentionDto, MentionInput, PageResult } from '@/api/types';
 
 /** 服务端 SpaceVisibility 是 const short，不是枚举：0 公开、1 仅自己、2 好友可见。 */
 export const SPACE_VISIBILITY = {
@@ -41,6 +41,8 @@ export interface SpacePost {
   updatedAt?: string;
   /** 图片地址数组，按 sort 返回；上传侧存的是站内相对地址。 */
   images: string[];
+  /** 服务端校验后的提及位置，正文里只有 `@显示名`，关系靠 userId 落库。 */
+  mentions: MentionDto[];
 }
 
 export interface SpacePostDetail extends SpacePost {
@@ -56,6 +58,7 @@ export interface SpaceComment {
   replyUserId?: string;
   content: string;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface SaveSpacePostInput {
@@ -63,6 +66,7 @@ export interface SaveSpacePostInput {
   content: string;
   visibility: number;
   images: string[];
+  mentions: MentionInput[];
 }
 
 export interface SpaceLikeResult {
@@ -102,7 +106,7 @@ export function listComments(
 
 export function addComment(
   postId: string,
-  input: { parentId?: string; replyUserId?: string; content: string }
+  input: { parentId?: string; replyUserId?: string; content: string; mentions: MentionInput[] }
 ): Promise<string> {
   return post<string>(API_PATHS.space.comments(postId), { ...input });
 }

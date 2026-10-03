@@ -1,13 +1,18 @@
 import { ref, type Ref } from 'vue';
 import type { ListState } from '@/composables/use-paged-list';
-import type { RecommendFeed, RecommendItem } from '@/api/recommend';
+
+/** 游标流的返回形状：条目 + 下一页游标，游标为空即到底。 */
+export interface CursorFeed<T> {
+  items: T[];
+  nextCursor?: string | null;
+}
 
 /**
- * 游标分页列表（推荐流这类没有 totalCount 的接口）。
+ * 游标分页列表（推荐流、话题列表这类没有 totalCount 的接口）。
  * 结束与否只看服务端 `nextCursor` 是否为空，客户端不解析游标内容。
  */
-export function useCursorList(fetcher: (cursor?: string) => Promise<RecommendFeed>) {
-  const items = ref<RecommendItem[]>([]) as Ref<RecommendItem[]>;
+export function useCursorList<T>(fetcher: (cursor?: string) => Promise<CursorFeed<T>>) {
+  const items = ref<T[]>([]) as Ref<T[]>;
   const state = ref<ListState>('loading');
   const loadingMore = ref(false);
   const finished = ref(false);
@@ -59,7 +64,7 @@ export function useCursorList(fetcher: (cursor?: string) => Promise<RecommendFee
   }
 
   /** 「不感兴趣」之后本地去掉一行，行数少于阈值时页面仍停在当前游标。 */
-  function replaceItems(next: RecommendItem[]): void {
+  function replaceItems(next: T[]): void {
     items.value = next;
     state.value = next.length ? 'ready' : 'empty';
   }

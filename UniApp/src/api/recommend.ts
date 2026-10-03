@@ -52,15 +52,27 @@ export interface RecommendItem {
 
 export interface RecommendFeed {
   items: RecommendItem[];
-  /** 不透明游标，`null` 表示没有下一页；服务端内部按偏移量实现，客户端不解析它。 */
+  /** 不透明游标，`null` 或缺字段表示没有下一页；客户端只原样送回，不解析它。 */
   nextCursor?: string | null;
 }
 
-export function listHome(cursor?: string): Promise<RecommendFeed> {
-  /** 游标是 base64（含 `=` 填充），不交给各端不一致的查询串序列化，这里自己拼以保证服务端收到原值。 */
-  const query = `pageSize=${PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+/**
+ * 游标是 base64：home 的游标是候选池偏移，following 的是 `(publishedAt, contentType, contentId)` 三键，
+ * 都可能带 `+` `/` `=`。不交给各端不一致的查询串序列化，这里自己拼以保证服务端收到原值。
+ * 服务端把 pageSize 夹在 1..50，`PAGE_SIZE` 已在区间内；非法游标不会被静默重置，直接返回「Feed 游标无效。」。
+ */
+function feedQuery(cursor?: string): string {
+  return `pageSize=${PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+}
 
-  return get<RecommendFeed>(`${API_PATHS.recommend.home}?${query}`);
+/** For You 推荐流，匿名可读；登录后服务端按最近行为与关注关系排序。 */
+export function listFeedHome(cursor?: string): Promise<RecommendFeed> {
+  return get<RecommendFeed>(`${API_PATHS.feed.home}?${feedQuery(cursor)}`);
+}
+
+/** 关注流：只出已关注作者的已发布内容，按发布时间倒序，端点 [Authorize]。 */
+export function listFeedFollowing(cursor?: string): Promise<RecommendFeed> {
+  return get<RecommendFeed>(`${API_PATHS.feed.following}?${feedQuery(cursor)}`);
 }
 
 /** 「不感兴趣」按内容维度屏蔽，服务端幂等，成功后本地移掉该行即可。 */

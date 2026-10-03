@@ -44,7 +44,7 @@
                     删除
                   </view>
                 </view>
-                <text class="comment__content">{{ thread.content }}</text>
+                <mention-text class="comment__content" :content="thread.content" :mentions="thread.mentions" />
               </view>
             </view>
 
@@ -62,7 +62,7 @@
                       删除
                     </view>
                   </view>
-                  <text class="comment__content">{{ child.content }}</text>
+                  <mention-text class="comment__content" :content="child.content" :mentions="child.mentions" />
                 </view>
               </view>
             </view>
@@ -98,12 +98,21 @@
             <view v-if="replyTarget" class="composer__cancel" hover-class="hui-press" @tap="clearReply">取消回复</view>
           </view>
           <textarea
-            v-model="draft"
+            :value="draft"
             class="composer__input"
             :focus="true"
             :maxlength="1000"
-            placeholder="友善发言"
+            placeholder="友善发言，输入 @ 提及某人"
             placeholder-class="composer__placeholder"
+            @input="onDraftInput"
+          />
+          <mention-panel
+            v-if="mentionOpen"
+            :users="mentionCandidates"
+            :loading="mentionSearching"
+            :failed="mentionSearchFailed"
+            :avatars="mentionAvatars"
+            @pick="pickMention"
           />
           <view class="composer__foot">
             <view class="composer__ghost" hover-class="hui-press" @tap="closeInput">收起</view>
@@ -163,6 +172,13 @@ import {
 } from '@/utils/recommend-events';
 import { canReport } from '@/utils/report';
 import { navigateBack, navigateTo } from '@/utils/navigate';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  toMentionDtos,
+} from '@/utils/mention';
+import { useMention } from '@/composables/use-mention';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { timeAgo, toFileUrl } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
@@ -193,6 +209,23 @@ const inputFocused = ref(false);
 const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<SpaceComment | null>(null);
+
+const {
+  knownMentions,
+  mentionCandidates,
+  mentionOpen,
+  mentionSearching,
+  mentionSearchFailed,
+  mentionAvatars,
+  onInput: onDraftInput,
+  pick: pickMention,
+  reset: resetMentions,
+} = useMention({
+  get: () => draft.value,
+  set: (value) => {
+    draft.value = value;
+  },
+});
 const reportOpen = ref(false);
 /** 收藏态下出现的「归入收藏夹」浮层开关。 */
 const folderOpen = ref(false);
@@ -369,6 +402,8 @@ function closeInput(): void {
   inputFocused.value = false;
   clearReply();
   draft.value = '';
+  // 草稿都丢了，已选清单留着会把下一次手打的 @名字 认成上一个人。
+  resetMentions();
 }
 
 function replyTo(target: SpaceComment, root?: SpaceComment): void {
@@ -399,6 +434,12 @@ async function submitComment(): Promise<void> {
     return;
   }
 
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   submitting.value = true;
   try {
     const parent = replyTarget.value;
@@ -407,11 +448,13 @@ async function submitComment(): Promise<void> {
       parentId: parent ? parent.id : undefined,
       replyUserId,
       content,
+      mentions,
     });
     if (post.value) {
       post.value.commentCount += 1;
     }
     draft.value = '';
+    resetMentions();
     clearReply();
     // 重取第一页会丢掉已翻到的后面的页，新评论直接按服务端语义接到末尾。
     comments.value.push({
@@ -422,6 +465,7 @@ async function submitComment(): Promise<void> {
       replyUserId,
       content,
       createdAt: new Date().toISOString(),
+      mentions: toMentionDtos(mentions),
     });
     ensureUsers();
     trackRecommendEvent({

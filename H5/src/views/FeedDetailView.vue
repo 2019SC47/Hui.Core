@@ -6,6 +6,8 @@ import { showConfirmDialog, showToast } from 'vant';
 import * as spaceApi from '@/api/modules/space';
 import AuthorLine from '@/components/AuthorLine.vue';
 import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
+import MentionField from '@/components/MentionField.vue';
+import MentionText from '@/components/MentionText.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -15,6 +17,12 @@ import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { SpaceCommentDto, SpacePostDetailDto } from '@/types/space';
 import { formatTime } from '@/utils/format';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  type KnownMention,
+} from '@/utils/mention';
 import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
@@ -28,6 +36,7 @@ const post = ref<SpacePostDetailDto | null>(null);
 const loading = ref(false);
 const error = ref(false);
 const draft = ref('');
+const knownMentions = ref<KnownMention[]>([]);
 const submitting = ref(false);
 const liking = ref(false);
 const favoriting = ref(false);
@@ -101,11 +110,17 @@ async function submitComment() {
     showToast('说点什么吧');
     return;
   }
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
   submitting.value = true;
   try {
-    await spaceApi.addComment(postId, { content });
+    await spaceApi.addComment(postId, { content, mentions });
     track(RECOMMEND_CONTENT_TYPE.space, postId, 'comment');
     draft.value = '';
+    knownMentions.value = [];
     await reloadComments({ keepDepth: true });
     if (post.value) {
       post.value.commentCount = commentTotal.value;
@@ -202,7 +217,7 @@ async function removeComment(comment: SpaceCommentDto) {
             />
             <span v-if="visibilityLabel" class="chip detail-visibility">{{ visibilityLabel }}</span>
           </div>
-          <p class="detail-content">{{ post.content }}</p>
+          <p class="detail-content"><MentionText :content="post.content" :mentions="post.mentions" /></p>
           <div v-if="post.images.length" class="detail-images">
             <van-image
               v-for="image in post.images"
@@ -262,7 +277,7 @@ async function removeComment(comment: SpaceCommentDto) {
                     <span v-if="comment.replyUserId" class="comment-reply">
                       回复 {{ replyName(comment) }}：
                     </span>
-                    {{ comment.content }}
+                    <MentionText :content="comment.content" :mentions="comment.mentions" />
                   </p>
                 </li>
               </ul>
@@ -273,12 +288,14 @@ async function removeComment(comment: SpaceCommentDto) {
     </StateBlock>
 
     <div v-if="post" class="detail-bar">
-      <van-field
+      <MentionField
         v-model="draft"
+        v-model:known="knownMentions"
         class="detail-input"
-        placeholder="写评论"
-        maxlength="500"
-        @keydown.enter.prevent="submitComment"
+        panel-up
+        placeholder="写评论，输入 @ 提及某人"
+        :maxlength="500"
+        @enter="submitComment"
       />
       <button class="detail-like" :class="{ 'detail-like--on': post.liked }" type="button" @click="toggleLike">
         <van-icon :name="post.liked ? 'like' : 'like-o'" size="20" />
@@ -458,9 +475,13 @@ async function removeComment(comment: SpaceCommentDto) {
 .detail-input {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   border-radius: var(--h5-radius-card);
   background: var(--h5-fill);
+}
+
+/* 输入框内部是 Vant 单元格，圆角要落在它自己身上：外层用 overflow 裁切会连 @ 候选面板一起裁掉 */
+.detail-input :deep(.van-cell) {
+  border-radius: var(--h5-radius-card);
 }
 
 .detail-like {

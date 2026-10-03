@@ -8,6 +8,8 @@ import { createReport, REPORT_TARGET_TYPE } from '@/api/modules/report';
 import * as socialApi from '@/api/modules/social';
 import AuthorLine from '@/components/AuthorLine.vue';
 import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
+import MentionField from '@/components/MentionField.vue';
+import MentionText from '@/components/MentionText.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -18,6 +20,12 @@ import { useAuthorStore } from '@/stores/authors';
 import type { BlogCommentDto, BlogCommentSort, BlogPostDetailDto } from '@/types/blog';
 import type { FollowStateDto } from '@/types/social';
 import { formatTime } from '@/utils/format';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  type KnownMention,
+} from '@/utils/mention';
 import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
@@ -32,6 +40,7 @@ const post = ref<BlogPostDetailDto | null>(null);
 const loading = ref(false);
 const error = ref(false);
 const draft = ref('');
+const knownMentions = ref<KnownMention[]>([]);
 const submitting = ref(false);
 const liking = ref(false);
 const favoriting = ref(false);
@@ -236,15 +245,22 @@ async function submitComment() {
     return;
   }
   const parentFloorId = replyParentId.value;
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
   submitting.value = true;
   try {
     await blogApi.addComment(postId, {
       content,
       parentId: parentFloorId,
       replyUserId: replyTo.value?.userId ?? null,
+      mentions,
     });
     track(RECOMMEND_CONTENT_TYPE.blog, postId, 'comment');
     draft.value = '';
+    knownMentions.value = [];
     replyTo.value = null;
     replyParentId.value = null;
     if (post.value) {
@@ -528,7 +544,7 @@ function openList(scope: 'mine' | 'favorites') {
                   </div>
                   <p class="comment-text">
                     <span v-if="comment.replyUserId" class="comment-reply">回复 {{ commentName(comment) }}：</span>
-                    {{ comment.content }}
+                    <MentionText :content="comment.content" :mentions="comment.mentions" />
                   </p>
                   <div class="comment-tools">
                     <button type="button" class="comment-reply-btn" @click="startReply(comment)">回复</button>
@@ -567,7 +583,7 @@ function openList(scope: 'mine' | 'favorites') {
                       </div>
                       <p class="comment-text">
                         <span v-if="reply.replyUserId" class="comment-reply">回复 {{ commentName(reply) }}：</span>
-                        {{ reply.content }}
+                        <MentionText :content="reply.content" :mentions="reply.mentions" />
                       </p>
                       <div class="comment-tools">
                         <button type="button" class="comment-reply-btn" @click="startReply(reply, comment)">
@@ -612,17 +628,19 @@ function openList(scope: 'mine' | 'favorites') {
     </StateBlock>
 
     <div v-if="post" class="post-bar">
-      <van-field
+      <MentionField
         v-model="draft"
+        v-model:known="knownMentions"
         class="post-input"
-        :placeholder="replyTo ? `回复 ${replyName}：` : '写评论'"
-        maxlength="500"
-        @keydown.enter.prevent="submitComment"
+        panel-up
+        :placeholder="replyTo ? `回复 ${replyName}：` : '写评论，输入 @ 提及某人'"
+        :maxlength="500"
+        @enter="submitComment"
       >
         <template v-if="replyTo" #left-icon>
           <button type="button" class="post-cancel-reply" @click="cancelReply">×</button>
         </template>
-      </van-field>
+      </MentionField>
       <button class="post-action" :class="{ 'post-action--on': post.liked }" type="button" @click="toggleLike">
         <van-icon :name="post.liked ? 'like' : 'like-o'" size="20" />
         <span class="num">{{ post.likeCount }}</span>
@@ -995,9 +1013,13 @@ function openList(scope: 'mine' | 'favorites') {
 .post-input {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   border-radius: var(--h5-radius-card);
   background: var(--h5-fill);
+}
+
+/* 输入框内部是 Vant 单元格，圆角要落在它自己身上：外层用 overflow 裁切会连 @ 候选面板一起裁掉 */
+.post-input :deep(.van-cell) {
+  border-radius: var(--h5-radius-card);
 }
 
 .post-cancel-reply {

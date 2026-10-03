@@ -1,29 +1,28 @@
-/**
- * 对齐 Core/modules/Topic（`/api/v2/topics`，TOPIC0）。
- * 游标分页没有 totalCount：列表用 (createdAt,id) 双键，内容流用 (boundAt,targetType,targetId) 三键。
- */
+/** 与 Core/modules/Topic 用户端 Controller（/api/v2/topics）一一对应；治理与绑定写入由四类内容自己的保存接口承担 */
 
 export interface TopicDto {
   id: string;
+  /** Core 只在编辑与「我的话题」判断里暴露创建人，没有显示名 */
   creatorUserId: string;
   code: string;
   name: string;
   description: string | null;
-  /** 是 Storage 文件 ID，不是可直接渲染的 URL；列表不拿它当封面图 */
+  /** 公开文件的 Id，取图走 /api/v1/storage/files/{id}/content */
   coverFileId: string | null;
-  /** active / disabled，用户端只出 active */
+  /** active / disabled；列表与详情只出 active，disabled 的话题读不到 */
   status: string;
   followerCount: number;
+  /** 绑定成功才 +1，统计的是绑定关系数而非可播内容数 */
   contentCount: number;
-  /** 乐观锁版本，修改话题必须回传当前值 */
+  /** 每次修改 +1，PUT 必须回传 expectedRevision */
   revision: number;
-  /** 登录时 Core 按 viewer 回填；匿名恒为 false */
+  /** 未登录恒 false */
   followed: boolean;
   createdAt: string;
   updatedAt: string | null;
 }
 
-/** 话题列表页的一页：NextBefore* 由服务端给出，客户端原样回传；HasMore 为 false 时两个游标都是 null */
+/** 游标是 (created_at, id) 双键，没有 totalCount，是否还有下一页只看 hasMore */
 export interface TopicCursorResultDto {
   items: TopicDto[];
   nextBeforeCreatedAt: string | null;
@@ -31,22 +30,22 @@ export interface TopicCursorResultDto {
   hasMore: boolean;
 }
 
-/**
- * 话题内容流条目。targetType 取值 `blog.post / forum.topic / space.post / video`（TopicBindingTargetTypes）。
- * 没有 authorName：作者信息由 AuthorLine 走批量用户接口补齐。
- */
 export interface TopicContentDto {
+  /** blog.post / forum.topic / space.post / video */
   targetType: string;
   targetId: string;
+  /** 动态（space.post）没有标题，只有被截断到 240 字的正文 */
   title: string | null;
   summary: string | null;
+  /** 已是可直接渲染的 URL；论坛主题与动态没有封面 */
   cover: string | null;
   authorId: string;
   contentCreatedAt: string;
+  /** 绑定时间：游标与排序都按它走，不是内容本身的发布时间 */
   boundAt: string;
 }
 
-/** 内容流一页：三游标必须同时回传，Core 不接受只给一部分 */
+/** 三键游标 (boundAt, targetType, targetId)，服务端要求三者同时给或同时不给 */
 export interface TopicContentCursorResultDto {
   items: TopicContentDto[];
   nextBeforeBoundAt: string | null;
@@ -55,38 +54,18 @@ export interface TopicContentCursorResultDto {
   hasMore: boolean;
 }
 
-export interface TopicListQueryInput {
-  keyword?: string;
-  followedOnly?: boolean;
-  beforeCreatedAt?: string;
-  beforeId?: string;
-  limit?: number;
-}
-
-export interface TopicContentQueryInput {
-  beforeBoundAt?: string;
-  beforeTargetType?: string;
-  beforeTargetId?: string;
-  limit?: number;
-}
-
+/** POST /v2/topics：Code 建了就改不了，只能新建 */
 export interface CreateTopicInput {
   code: string;
   name: string;
-  description?: string | null;
-  coverFileId?: string | null;
+  description?: string;
+  coverFileId?: string;
 }
 
-/** 修改没有 code：Core 只更新名称 / 说明 / 封面，并以 ExpectedRevision 做乐观锁 */
+/** PUT /v2/topics/{id}：只有创建人本人、且话题仍是 active 时改得动 */
 export interface UpdateTopicInput {
   name: string;
-  description?: string | null;
-  coverFileId?: string | null;
+  description?: string;
+  coverFileId?: string;
   expectedRevision: number;
-}
-
-/** 已选话题的最小形状，供编辑页与选择器传递；只用于界面，不直接当接口入参 */
-export interface TopicBrief {
-  id: string;
-  name: string;
 }

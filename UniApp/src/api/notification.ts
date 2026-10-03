@@ -7,19 +7,22 @@ export const NOTIFICATION_TYPE = {
   system: 'system',
   comment: 'comment',
   reply: 'reply',
+  mention: 'mention',
   like: 'like',
   follow: 'follow',
   friendRequest: 'friend-request',
 } as const;
 
 /**
- * 服务端写入的 bizType 取值来自各模块：blog / forum-topic / space-post / user / friend-request，
+ * 服务端写入的 bizType 取值来自各模块：blog / forum-topic / space-post / video / user / friend-request，
  * 系统通知可以没有 bizType，因此跳转表要允许空。
+ * mention 通知的 bizId 是根内容 Id（评论/回复里的 @ 也跳回所属帖子），不是评论行 Id。
  */
 export const NOTIFICATION_BIZ_TYPE = {
   blog: 'blog',
   forumTopic: 'forum-topic',
   spacePost: 'space-post',
+  video: 'video',
   user: 'user',
   friendRequest: 'friend-request',
 } as const;

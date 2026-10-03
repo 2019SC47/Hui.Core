@@ -1,5 +1,7 @@
 /** 与 Core/modules/Video 用户端 Controller（/api/v1/videos）一一对应；管理端上下架与治理走 /api/v1/admin/videos，H5 不调用 */
 
+import type { MentionDto, MentionInput } from './mention';
+
 /** Core 只认三种排序：缺省（最新发布）、popular（播放量）、liked（点赞数） */
 export type VideoSort = 'latest' | 'popular' | 'liked';
 
@@ -97,12 +99,14 @@ export interface VideoCommentDto {
   isAuthor: boolean;
   isTop: boolean;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface AddVideoCommentInput {
+  /** 回复目标与一级评论归属都由服务端从父评论推导（`VideoService.cs:454`），入参没有 replyUserId */
   parentId?: string | null;
-  replyUserId?: string | null;
   content: string;
+  mentions: MentionInput[];
 }
 
 /** 0=滚动 1=顶部 2=底部 */

@@ -1,5 +1,7 @@
 /** 与 Core/modules/Blog 用户端 Controller（/api/v1/blog）一一对应 */
 
+import type { MentionDto, MentionInput } from './mention';
+
 /** Core 列表只认三种排序：缺省（最新发布）、hot（点赞+评论热度）、mostViewed（浏览量） */
 export type BlogSort = 'latest' | 'hot' | 'mostViewed';
 
@@ -75,12 +77,14 @@ export interface BlogCommentDto {
   likeCount: number;
   liked: boolean;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
 export interface AddBlogCommentInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+  mentions: MentionInput[];
 }
 
 export interface SaveBlogPostInput {

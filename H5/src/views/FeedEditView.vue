@@ -6,6 +6,13 @@ import type { UploaderFileListItem } from 'vant';
 import * as spaceApi from '@/api/modules/space';
 import * as storageApi from '@/api/modules/storage';
 import { useNavBack } from '@/composables/useNavBack';
+import MentionField from '@/components/MentionField.vue';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  type KnownMention,
+} from '@/utils/mention';
 
 const goBack = useNavBack();
 
@@ -14,6 +21,7 @@ const VISIBILITY_FRIENDS = 2;
 const VISIBILITY_PRIVATE = 1;
 
 const content = ref('');
+const knownMentions = ref<KnownMention[]>([]);
 const visibility = ref(VISIBILITY_PUBLIC);
 const submitting = ref(false);
 
@@ -63,12 +71,23 @@ async function submit() {
     showToast('有图片上传失败，请删除后重试');
     return;
   }
+
+  // 位置按最终发出去的正文（已去首尾空格）重算，直接用编辑框草稿会整体错位。
+  const body = content.value.trim();
+  const mentions = rebuildMentions(body, knownMentions.value);
+
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   submitting.value = true;
   try {
     await spaceApi.savePost({
-      content: content.value.trim(),
+      content: body,
       visibility: visibility.value,
       images: images.value.map((item) => item.uploadedUrl!),
+      mentions,
     });
     showToast('发布成功');
     goBack();
@@ -93,15 +112,16 @@ async function submit() {
     </van-nav-bar>
 
     <main class="publish-card card">
-      <van-field
+      <MentionField
         v-model="content"
+        v-model:known="knownMentions"
         class="publish-input"
         type="textarea"
         rows="6"
         autosize
         :maxlength="spaceApi.SPACE_CONTENT_MAX_LENGTH"
         show-word-limit
-        placeholder="分享你的想法"
+        placeholder="分享你的想法，输入 @ 可以提及某人"
       />
 
       <div class="publish-images">
@@ -140,10 +160,11 @@ async function submit() {
 
 .publish-card {
   margin: var(--h5-gap-md) var(--h5-gap-lg) 0;
-  overflow: hidden;
+  /* @ 提及的候选列表浮在输入框下方，卡片裁掉溢出会把列表截断 */
+  overflow: visible;
 }
 
-.publish-input {
+.publish-input :deep(.van-cell) {
   padding: var(--h5-gap-md);
 }
 

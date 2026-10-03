@@ -3,6 +3,7 @@ import { computed } from 'vue';
 
 import type { SpacePostDto } from '@/types/space';
 import AuthorLine from './AuthorLine.vue';
+import MentionText from './MentionText.vue';
 
 const props = defineProps<{ post: SpacePostDto }>();
 
@@ -26,7 +27,7 @@ const visibilityLabel = computed(() => {
       />
       <span v-if="visibilityLabel" class="chip post-visibility">{{ visibilityLabel }}</span>
     </div>
-    <p class="post-content">{{ post.content }}</p>
+    <p class="post-content"><MentionText :content="post.content" :mentions="post.mentions" :links="false" /></p>
     <div v-if="post.images?.length" class="post-images">
       <van-image
         v-for="image in post.images.slice(0, 3)"

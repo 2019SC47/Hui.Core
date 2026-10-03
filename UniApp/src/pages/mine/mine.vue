@@ -209,6 +209,16 @@
             <view class="mrow__main"><text class="mrow__title">推荐内容</text><text class="mrow__desc">按兴趣排序的首页推荐流</text></view>
             <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
           </view>
+          <view class="mrow" hover-class="hui-press" @tap="goHashtags">
+            <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-hot" /></view>
+            <view class="mrow__main"><text class="mrow__title">话题广场</text><text class="mrow__desc">跨博客、论坛、动态、视频的话题</text></view>
+            <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
+          </view>
+          <view class="mrow" hover-class="hui-press" @tap="goFollowingHashtags">
+            <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-collect" /></view>
+            <view class="mrow__main"><text class="mrow__title">我关注的话题</text><text class="mrow__desc">关注过的话题与它们的新内容</text></view>
+            <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
+          </view>
           <view class="mrow" hover-class="hui-press" @tap="goBlocks">
             <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-lock" /></view>
             <view class="mrow__main"><text class="mrow__title">黑名单</text><text class="mrow__desc">拉黑后的用户管理</text></view>
@@ -634,6 +644,17 @@ function goDiscover(): void {
 /** 博客已退出 tabBar，入口保留在这里，用 navigateTo 进入。 */
 function goBlogIndex(): void {
   navigateTo('/pages/blog/index');
+}
+
+/** 话题广场匿名可看；「我关注的」走 followedOnly，未登录先过登录闸。 */
+function goHashtags(): void {
+  navigateTo('/pages/hashtag/index');
+}
+
+function goFollowingHashtags(): void {
+  if (requireLogin()) {
+    navigateTo('/pages/hashtag/index?scope=following');
+  }
 }
 
 /** `kind` 只决定初始页签，页面内切换不再回传，所以入口拼在 query 上。 */

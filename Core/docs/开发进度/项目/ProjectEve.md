@@ -29,3 +29,6 @@ M2.2 完成：名字按钮启用和颜色同步，默认 WASD 朝向、加减速
 
 8 项 Edit Mode 测试、Play Mode 章节与旧存档迁移、Windows Mod 参数/贴图/奖励读档、场景截图和4:3显示回退检查通过。详细记录：game/ProjectEve/docs/第一章区域A开发.md。序章 M3、正式人物、第一章后续区域/Boss/流派、资源包和脚本 Mod 尚未完成；保持另一任务设置的外部资产临时忽略规则。
 
+
+2026-10-03：资产视觉方向进一步收敛为日系二次元 3D Toon 人物 + 风格化幻想环境。Dawn to Dusk Anime Female Adventurer / Mage、3D Creatures、Anime Styled Weapons 调整为 P0；Quaternius 人物与服装改为备选 Humanoid 工作流。同步更新 Demo资产清单、游戏资产需求清单和地图与人物建模升级评估；本轮未下载或导入新资产。
+

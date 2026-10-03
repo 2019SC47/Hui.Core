@@ -10,27 +10,32 @@
 
 ## 1. 当前推荐组合
 
-第一阶段不追求单一大型资产包，而按用途组合：
+最新视觉方向调整为：**人物优先日系二次元 3D Toon，环境保持风格化幻想箱庭**。不追求把 3D 模型做成二维插画的完全复制，而是优先保证大眼、发型轮廓、脸部比例、服装设计和 Toon 光照接近日系动画角色。
 
-- 玩家与女性同行者：Quaternius Universal Base Characters + Modular Character Outfits – Fantasy。
-- 人形动画：Quaternius Universal Animation Library 2，必要时补 Human Melee Animations FREE。
-- 普通敌人：Quaternius Bestiary – Dungeon Monsters。
-- 精英与 Boss：Quaternius Ultimate Monsters 中挑选少量样板。
+第一阶段推荐组合：
+
+- 女性同行者与二次元人物样板：Dawn to Dusk Games 的 Anime Female Adventurer / Female Mage。
+- 玩家人物：继续寻找成熟比例的男性 Anime Toon 候选；Base Rigged Stylized Humanoid Character (YW) 与 Quaternius Universal Base Characters 作为当前备选。
+- 人形动画：优先使用角色自带动画；缺失动作再补 Quaternius Universal Animation Library 2 或 Human Melee Animations FREE。
+- 普通敌人：Dawn to Dusk 3D Creatures 优先；Quaternius Bestiary – Dungeon Monsters 作为风格兼容备选。
+- 精英与 Boss：Dawn to Dusk Creatures 中先挑大型轮廓样板，不足时补 Quaternius Ultimate Monsters。
+- 武器：Dawn to Dusk 3D Anime Styled Weapons Pack 优先；Quaternius Fantasy Props MegaKit 继续负责营地、箱子和探索道具。
 - 洞穴：继续使用 Kenney Modular Cave Kit。
 - 遗迹与室内箱庭：KayKit Dungeon Pack。
-- 自然环境：现有 Kenney Nature Kit，后续补 Poly Haven / ambientCG 材质。
-- 营地、武器、宝箱、探索道具：Quaternius Fantasy Props MegaKit。
-- VFX：Kenney Particle Pack 起步，必要时测试 Asset Store 免费 Cartoon FX。
+- 自然环境：现有 Kenney Nature Kit，后续补 Poly Haven / ambientCG 材质，但统一做风格化处理。
+- VFX：Kenney Particle Pack 起步，后续针对 Toon 风格重做剑迹、火焰、冰霜和受击效果。
 - 战斗音效：Sonniss GDC 免费包 + Kenney Impact Sounds + OpenGameArt CC0 剑术音效。
 - UI：Kenney UI RPG Expansion + Game Icons + Input Prompts。
 
-当前最值得优先测试的五个包：
+当前最值得优先验证的五项：
 
-1. Quaternius Universal Base Characters。
-2. Quaternius Modular Character Outfits – Fantasy。
-3. Quaternius Universal Animation Library 2。
-4. Quaternius Bestiary – Dungeon Monsters。
+1. Dawn to Dusk 3D Anime Female Adventurer。
+2. Dawn to Dusk 3D Anime Female Mage。
+3. Dawn to Dusk 3D Creatures。
+4. Dawn to Dusk 3D Anime Styled Weapons Pack。
 5. KayKit Dungeon Pack。
+
+Quaternius 不再作为人物最终视觉的第一优先级，保留为成熟 Humanoid 工作流、动画和怪物资产的备选。
 
 ## 2. 已接入资产
 
@@ -47,11 +52,77 @@
 
 ## 3. 人物资产
 
+### P0 日系二次元人物候选
+
+#### Dawn to Dusk Games — 3D Anime Female Adventurer
+
+官方页面：`https://dawn-to-dusk-games.itch.io/3d-anime-female-adventurer`
+
+许可：CC0 1.0，可商业使用，无需署名或额外授权。
+
+已核实：
+
+- 免费下载，页面采用 Name your own price。
+- 当前可取得 Model、Textures 和 Unity Custom Package，1.2 版本约 28 MB。
+- 页面标记为 Anime 3D，并明确 Made with Unity。
+- 自带动画、Blend Shape 和 Toon Shader 示例，适合作为女性同行者与项目 Toon 角色管线的第一验证对象。
+
+本项目结论：**P0 强烈推荐**。角色身份和正式外貌仍由剧情决定，此资产先用于验证头身比例、脸部光照、头发高光、描边和动画表现。
+
+#### Dawn to Dusk Games — 3D Anime Female Mage
+
+官方页面：`https://dawn-to-dusk-games.itch.io/3d-anime-female-mage-character`
+
+许可：CC0 1.0。
+
+已核实：
+
+- 免费 Tier 1 提供 FBX、GLB 和贴图，约 7.4 MB。
+- 模型约 10,222 顶点、19,596 三角面，贴图 2048×2048。
+- 带 Rig、动画和 Blend Shape。
+- 作者明确说明 Rigify 导出的 FBX / GLB 骨架层级较特殊，必须实际验证 Unity Humanoid 重定向。
+
+本项目结论：**P0 风格候选**。视觉比通用欧美低模人物更接近日系幻想角色，可作为女性同行者、法系 NPC 或 Toon 材质参考。
+
+#### 413 Games — Anime Maid Character
+
+官方页面：`https://413games.itch.io/maid-character`
+
+许可：CC0 1.0；作者另有许可日志明确说明商业、非商业项目均可使用且无需署名。
+
+已核实：
+
+- 约 4.3 MB。
+- 完整 Rig，包含 Shape Keys。
+- Anime / Cute 方向明显。
+
+本项目结论：**美术与技术参考**。女仆题材不直接决定同行者服装，但非常适合验证二次元脸型、眼睛、头发和表情形变。
+
+#### Girush — Base Rigged Stylized Humanoid Character (YW)
+
+官方页面：`https://opengameart.org/content/base-rigged-stylized-humanoid-character-yw`
+
+许可：CC0 / Public Domain。
+
+已核实：
+
+- 约 4.6 MB。
+- Rigged、Textured，页面明确标记 anime-inspired proportions。
+- 可修改、重纹理和用于商业项目，无需署名。
+
+本项目结论：**玩家男性方向的 P0/P1 过渡候选**。优先评估脸部和头身比例，再决定是否值得继续加工。
+
+#### 其他二次元参考资产
+
+- Anime Character Low Poly / PSX：`https://stephrobertgames.itch.io/anime-character-low-poly-psx`，CC0，已 Rig、支持 Mixamo，约 1.1 MB；风格过于复古低模，仅作参考。
+- Generic Anime Face：`https://opengameart.org/content/generic-anime-face`，CC0，带 Shape Keys；只用于研究二次元脸部拓扑和表情，不作为完整角色。
+
+
 ### CHR-01 玩家：Quaternius Universal Base Characters
 
 官方页面：`https://quaternius.com/packs/universalbasecharacters.html`
 
-推荐级别：强烈推荐。
+推荐级别：P1 备选。Anime Toon 路线验证失败或男性角色缺少更合适候选时再优先考虑。
 
 已核实特点：
 
@@ -75,7 +146,7 @@
 
 官方页面：`https://quaternius.com/packs/modularcharacteroutfitsfantasy.html`
 
-推荐级别：强烈推荐。
+推荐级别：P1 备选。模块化能力强，但当前最终人物视觉优先走更明显的日系 Anime Toon 方向。
 
 已核实特点：
 
@@ -94,7 +165,7 @@
 
 官方页面：`https://quaternius.com/packs/bestiarydungeonmonsterskit.html`
 
-推荐级别：强烈推荐。
+推荐级别：P1 备选。若 Dawn to Dusk Creatures 数量或动作不足，再补本包。
 
 优势：
 
@@ -255,6 +326,23 @@ Unity Asset Store 搜索名：`Human Melee Animations FREE`。
 结论：适合作为据点和建筑布局样板，但视觉偏低模，不直接锁定正式据点画风。
 
 ## 6. 武器、营地和探索道具
+
+### WPN-01：Dawn to Dusk 3D Anime Styled Weapons Pack
+
+官方页面：`https://dawn-to-dusk-games.itch.io/3d-anime-styled-weapons-pack`
+
+许可：CC0 1.0。
+
+推荐级别：P0。
+
+已核实：
+
+- 免费 Tier 1 提供模型和贴图，约 13 MB。
+- 作者使用 Unity 6000.3.10f1 做过测试，但本项目仍需在 6000.0.30f1 + Built-in 下实际验收。
+- 当前免费层以剑类为主；后续法杖等资产需按实际发布内容再确认。
+
+用途：优先替换旧铁剑并建立统一的 Anime 武器材质。不要因为同作者提供 Unity 包就直接搬入全部 Shader，Built-in 项目先使用原始模型与贴图重建材质。
+
 
 ### WPN-01 / ENV-05：Quaternius Fantasy Props MegaKit
 
@@ -434,6 +522,22 @@ Unity Asset Store 搜索名：`Human Melee Animations FREE`。
 
 ## 11. 授权规则
 
+### Dawn to Dusk Games
+
+本轮核实的 Anime Female Adventurer、Female Mage、3D Creatures、Slimes 和 Anime Styled Weapons 页面均明确标注 Creative Commons Zero v1.0 Universal。
+
+使用规则：
+
+- 可用于商业游戏，无需署名或额外授权。
+- 仍保留 itch.io 页面、下载日期、原始压缩包与 SHA256，防止后续页面或版本变化。
+- 免费 Tier 与付费 Tier 内容必须分开登记，不能把付费 Source / Unity Package 当成免费内容。
+- Unity 示例中的 Toon Shader 只作为实现参考；当前 Built-in 工程优先导入模型、纹理和动画后自行建立兼容材质。
+
+### 413 Games / OpenGameArt CC0
+
+Anime Maid Character、Base Rigged Stylized Humanoid Character (YW)、Generic Anime Face 等本轮候选均有明确 CC0 页面。实际接入仍保留原始页面和包内许可，不因为“CC0”就省略来源登记。
+
+
 ### Kenney
 
 优先级最高。官方资产通常明确为 CC0，可商用，无需署名。
@@ -482,6 +586,13 @@ CC0 可直接使用；CC BY 必须登记作者和署名文本。禁止只凭网�
 
 ## 12. Built-in Render Pipeline 接入规则
 
+人物视觉新增 Anime Toon 约束：
+
+- 优先验证角色脸部的分段阴影、眼睛高光、头发高光与轮廓线。
+- 第三方 Shader Graph / URP Toon Shader 不直接作为 Built-in 依赖；必要时重写为 Built-in Shader 或使用兼容实现。
+- 角色材质统一后再比较模型本身，避免不同 Shader 造成错误的风格判断。
+- 斜俯视镜头下仍需保留眼睛、发型和服装大轮廓辨识度，不能只在近距离预览好看。
+
 当前不因为第三方资产切换到 URP。
 
 处理原则：
@@ -498,26 +609,27 @@ CC0 可直接使用；CC BY 必须登记作者和署名文本。禁止只凭网�
 
 ### P0 第一批
 
-1. Universal Base Characters。
-2. Modular Character Outfits – Fantasy。
-3. Universal Animation Library 2。
-4. Bestiary – Dungeon Monsters。
-5. Fantasy Props MegaKit。
-6. KayKit Dungeon Pack。
-7. Human Melee Animations FREE，用于动作对比。
+1. Dawn to Dusk 3D Anime Female Adventurer：验证女性同行者与 Toon 角色管线。
+2. Dawn to Dusk 3D Anime Female Mage：对比脸型、服装、Blend Shape 与法系表现。
+3. Dawn to Dusk 3D Creatures：建立同画风普通敌人样板。
+4. Dawn to Dusk 3D Anime Styled Weapons Pack：替换旧剑并验证 Anime 武器材质。
+5. Base Rigged Stylized Humanoid Character (YW)：评估男性玩家 Anime 化基础模型。
+6. KayKit Dungeon Pack：继续负责遗迹与箱庭关卡结构。
+7. 角色自带动画优先；缺动作再测试 Universal Animation Library 2 / Human Melee Animations FREE。
 8. Sonniss / Kenney / OpenGameArt 战斗音效。
 9. Kenney UI RPG / Game Icons / Input Prompts。
 
-目标：先把“技术 Demo 感”最明显的玩家、动画、敌人、场景道具和 UI 提升起来。
+目标：优先验证“Anime 人物 + Anime 敌人/武器 + 风格化环境”的整体画面是否成立，而不是继续在旧低模人物上投入大量打磨。
 
 ### P1 第二批
 
-- Ultimate Monsters 中挑精英和 Boss。
+- Quaternius Universal Base Characters + Fantasy Outfits，作为玩家/同行者成熟 Humanoid 备选。
+- Quaternius Bestiary / Ultimate Monsters，补充敌人和大型 Boss 样板。
+- 413 Games Anime Maid，用于脸部、头发和 Shape Key 技术参考。
+- Dawn to Dusk Slimes，作为轻型怪物和元素敌人候选。
 - Poly Haven / ambientCG 地表材质。
 - 火焰、冰霜和精英 VFX。
-- 环境音。
-- 原型音乐。
-
+- 环境音与原型音乐。
 ### P2 后续
 
 - 正式据点建筑。

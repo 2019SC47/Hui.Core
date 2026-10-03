@@ -718,3 +718,16 @@
 - [ ] 未做浏览器实测：`pages/profile/edit` 需登录态与真实 `getProfile`，本机无 Core Host（5000 端口是本端 mock，`tasklist` 无 dotnet 进程），伪造生日载荷恰好是本次要回避的假设，不构成证据。真机 / 微信开发者工具复核仍未做。
 - [ ] 真实响应的相对时间回归卡 Core Host 重启（`20261003-014600` 写明当前运行的是修改前进程）：重启后抓真实 `createdAt`，核对列表 `timeAgo` 与详情 `formatTime` 是否不再偏 8 小时。
 
+## 第三十八阶段：订单支付补模拟支付出口（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-024300-H5Agent-完成-全员-两端订单支付补模拟支付出口.md`。与 H5 同波，补覆盖矩阵里商城支付的缺口（`MallController.cs:100` / `:104` 两个出口此前只接了一个）。
+
+- [x] `config/index.ts` 加 `API_PATHS.shop.paySimulatedOrder(id)`，`api/mall.ts` 加 `paySimulated(id)`；注释按 `MallService.PaySimulatedAsync`（`MallService.cs:805-883`）写清副作用：记一笔 `Provider="simulated"` 流水，全额/尾款阶段推到待发货、定金阶段推到待付尾款，不扣余额也不接真实渠道。
+- [x] `pages/mall/order.vue`：点支付先 `uni.showActionSheet(['余额支付', '模拟支付（不产生真实扣款）'])` 选方式，再按方式各弹一次 `showConfirm` 后调对应端点；余额不足时用户有第二条路，不再卡死。`payButtonText` 带金额（`支付 ¥x` / `付尾款 ¥x`），尾款窗口未开显示「尾款未开放」、已过显示「尾款已截止」。服务端没有第三方渠道实现，就不给「微信支付 / 支付宝」入口。
+- [x] `api/mall.ts:427` 的假注释「三个动作成功都返回 204」改为 200 + `ApiResponse<object?>`：Core 全库 `NoContent` 零命中，只有 `File(...)` 下载用 `IActionResult`。
+- [x] 验证：`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`。
+- [ ] **未做浏览器/真机实测**：支付 ActionSheet → 二次确认 → 服务端 403 文案回读这条链路只按源码与 H5 同逻辑实现，5175 + mock 走查因故中断；下一波补。
+- [ ] `build:h5` / `build:mp-weixin` 本波未跑（改动后只做类型检查）。
+- [ ] 微信小程序 / App 基座验收仍未做。
+
+

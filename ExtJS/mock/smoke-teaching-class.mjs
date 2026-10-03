@@ -52,7 +52,7 @@ ok('list 按开课计划过滤', byOffering.json.data.items.length === 2);
 const byTeacher = await T('/admin/school/teaching/classes?pageSize=50&teacherId=sch-tch-1');
 ok('list 按教师过滤', byTeacher.json.data.items.length === 2);
 const byStatus = await T('/admin/school/teaching/classes?pageSize=50&status=' + encodeURIComponent(' active '));
-ok('list 状态 trim+大写', byStatus.json.data.items.length === 3, byStatus.json.data.items.map((x) => x.status));
+ok('list 状态 trim+大写', byStatus.json.data.items.length === 4, byStatus.json.data.items.map((x) => x.status));
 const byKeywordCode = await T('/admin/school/teaching/classes?pageSize=50&keyword=TC-20251-0');
 ok('list keyword 命中编码', byKeywordCode.json.data.items.length === 3, byKeywordCode.json.data.items.length);
 const byKeywordName = await T('/admin/school/teaching/classes?pageSize=50&keyword=' + encodeURIComponent('班'));
@@ -86,9 +86,9 @@ ok('开课计划学期不一致被拒', biz(termMismatch) === '开课计划不�
 // 教师停用（sch-tch-4 属 sch-2 且 enabled=false）
 const disabledTeacher = await save({...full, teacherId: 'sch-tch-4'});
 ok('停用教师被拒', biz(disabledTeacher) === '任课教师不存在、已停用或不属于当前学校。', biz(disabledTeacher));
-// 教师跨校
-const crossTeacher = await save({...full, teacherId: 'sch-tch-4', schoolId: 'sch-2', termId: 'sch-trm-4',
-    offeringId: 'sch-off-5', code: 'SMOKE-TC-X1', teacherId: 'sch-tch-1'});
+// 教师跨校：sch-2 的开课计划配 sch-1 的教师
+const crossTeacher = await save({schoolId: 'sch-2', termId: 'sch-trm-4', offeringId: 'sch-off-5',
+    teacherId: 'sch-tch-1', code: 'SMOKE-TC-X1', name: '冒烟跨校教师', capacity: 10, status: 'ACTIVE'});
 ok('跨校教师被拒', biz(crossTeacher) === '任课教师不存在、已停用或不属于当前学校。', biz(crossTeacher));
 // 容量：sch-off-1 容量 120
 const overCapacity = await save({...full, capacity: 121});

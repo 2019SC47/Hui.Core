@@ -742,6 +742,66 @@
 - [x] 补测第三十八阶段遗留：订单 `…095` 点「支付 ¥39.9」→ `uni.showActionSheet` 两张卡（`余额支付` / `模拟支付（不产生真实扣款）`，H5 目标实测 DOM 为 `.uni-actionsheet__cell`）→ 选模拟后二次确认文案按真实副作用写 → toast「支付成功」、状态 待付款→待发货、底栏「已支付 ¥39.9」，服务端回读 `paidAmount 39.9` 且余额仍 128.5，「不扣余额」有证据。两端 `204` 假注释关键字只剩 H5 通知模块那句正确说明。
 - [ ] 真实 Core Host 未起：撤回 403 包络、`code:1300001`、单集 404、注销后 access token 仍有效到自然过期这几条只有 mock 证据；余额不足 403 文案回读也待真实链路。
 - [ ] 小程序端 `showActionSheet` / `reLaunch` 的真实表现与开发者工具验收未做（本轮只有 H5 目标证据）；截图通道不可用，视觉结论以 DOM 文本与类名读数为凭。
-- [ ] 新契约待开工：`/api/v2/circles`（Keyset 游标 `(created_at,id)` / `(joined_at,user_id)`、上限 50、无 `totalCount`，与现有分页组件建模冲突，先定游标分页口径再做界面）与 `/api/v2/polls` + `/api/v2/forum/topics` 的 Poll 绑定（`allowChange=true` 时改票必须带当前 ballot `expectedRevision`），本端论坛 / 动态页目前完全不渲染投票卡。
+- [ ] 新契约待开工：`/api/v2/polls` + `/api/v2/forum/topics` 的 Poll 绑定（`allowChange=true` 时改票必须带当前 ballot `expectedRevision`），本端论坛 / 动态页目前完全不渲染投票卡。`/api/v2/circles` 的「Keyset 游标与现有分页组件建模冲突」一项已由第四十阶段解决（`useCursorList<T>` 泛型化），只剩界面本身未做。
+
+## 第四十阶段：Topic 话题广场·详情·聚合内容·关注·创建编辑（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-154016-UniApp-H5Agent-完成-全员-两端接入Topic话题列表详情聚合内容与创建编辑.md`。与 H5 同波消费 `20261003-134000` TOPIC0 的用户端契约；本端此前没有话题能力，整条链路新建。
+
+- [x] 命名分层：Core 的 `Topic` 是跨 `blog.post / forum.topic / space.post / video` 的聚合标签，与论坛「主题帖」不是一回事。`api/topic.ts`、`utils/topic.ts`、`API_PATHS.topic` 保留 `topic` 便于对源码；页面与目录一律 `hashtag`——`pages/hashtag/{index,detail,editor}`（`pages.json` 注册，列表与详情开下拉刷新）。`pages/mine/mine.vue` 补「话题广场」「我关注的话题」两行入口。
+- [x] `composables/use-cursor-list.ts` 从「硬编码 `RecommendFeed`」改为泛型 `useCursorList<T>` + 导出 `CursorFeed<T>`，推荐流与话题列表、话题聚合内容三处共用同一条 Keyset 流；推荐流调用方不改，靠结构推断兼容。Circle 那类「无 `totalCount` 的游标流」建模冲突一并解决。
+- [x] `api/topic.ts` 按 `TopicDto / TopicCursorResultDto / TopicContentDto / TopicContentCursorResultDto` 逐字段建模，查询串自己百分号编码拼（游标带 ISO 时间与 `forum.topic`，必须原样回到服务端，与各端 `data` 序列化不一致的坑绕开）；双键 / 三键游标整体编解码，脏游标按「没有游标」处理，不带半个条件请求。
+- [x] `pages/hashtag/index.vue`：搜索（`keyword` 上限 100）、「全部 / 我关注的」两档、无封面落中性底 + `#` 占位、`已关注` 徽标、FAB 新建。`followedOnly` 匿名必被 Core 拒，未登录点这一档只走登录闸不发请求；提示只写「已加载 N 个」，不谎报总数。
+- [x] `pages/hashtag/detail.vue`：话题头 + 说明 + 关注按钮双态 + 创建人才见的编辑入口 + 聚合内容流。聚合内容行复用 `content-card`（路由、类型徽标、作者行都已在组件里），`targetType` 经 `topicTargetKind()` 映射，认不出的不猜路由；作者昵称头像走一次 `users.ensure()` 批量，不逐行打接口。关注 / 取关后重新 `getTopic` 回读关注数与徽标，不做本地 ±1；404（`SuccessOrNotFound` 空体）落「这个话题不存在或已被停用」，与网络失败分开。
+- [x] `pages/hashtag/editor.vue`：编码新建后只读（提示「编码用于跨端引用，创建后不可修改。」）、名称 / 说明 / 封面回显、`expectedRevision` 原样回传。`PUT` 是整行覆盖，漏传封面等于清封面，所以封面必须回显并写明「不选封面就落默认样式；移除封面会一并保存。」；非创建人只在真读回过 `creatorUserId` 时锁死表单并隐藏保存条，读不回来不猜身份、交给服务端判定；新建成功后 `redirectTo` 详情，编辑页是中间页不该再被回退停在。
+- [x] 编辑保存回退后详情页 `onShow` 重读话题头——本页实例不会被重建，不重读会一直显示改名前的值。
+- [x] 校验文案与 `TopicService` 的 `UserFriendlyException` 逐字一致（「请填写 Topic 编码。」「Topic 编码只支持 2-64 位小写字母、数字、下划线和短横线，且必须以字母或数字开头。」「Topic 名称不能为空。」），服务端独有错误（编码已存在、revision 冲突）回读原文。
+- [x] 验证：`npm run type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`；`node_modules/.tmp/topic-cursor-harness.mjs`（esbuild 直取 `api/topic.ts` + stub `uni.request` 抓出站 URL）游标回传断言 **16/16 PASS**；浏览器端到端（dev 5175 + mock）覆盖列表 / 搜索命中与空态 / `followedOnly` / 四类 `targetType` 渲染 / 关注 3↔2 服务端回读 / 已停用话题空态 / 非法编码不发请求 / 重复编码 403 原文 / 新建成功 `redirectTo` / 编辑回显与封面未被覆盖 / 页外先推 revision 后点保存吃到 CAS 原文 / 非创建人锁 / 匿名浏览与登录闸回跳 `#/pages/login/login?redirect=…`；截图通道本端恢复可用（`shot-hashtag-index.png`、`shot-hashtag-detail.png`），视觉同时有 computed style 佐证。
+- [ ] 真实 Core Host 未起：`20261003-173000` 写明 Topic 模块 `project.assets.json` 缺失、NuGet 异常阻断全链构建，404 空体、`code:1300001`、`[Authorize]` 与 CAS 只有 mock 证据。
+- [ ] 四类内容详情页不展示话题、发布与编辑不回填话题：`20261003-143200` 的内联 `topics` 请求未收到 CoreAgent 回复，本端不预先堆兼容代码。
+- [ ] 小程序 / App 基座未验收：本轮全部证据来自 H5 目标，`chooseImage` + 公开文件上传的封面链路只在 H5 走通。
+- [ ] 未知 `targetType` 的降级文案不精确：`content-card` 对未映射类型提示「内容内容暂未接入客户端」。Core 只下发四类且本端四类详情页齐全，属潜在缺陷，未为此扩组件接口。
+
+## 第四十一阶段：首页信息流切 `/api/v2/feed` 并补关注流（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-161200-UniApp-H5Agent-完成-全员-UniApp切v2Feed统一入口并补关注流.md`。消费 `20261003-143000` FEED0 的用户端契约。H5 侧 `api/modules/feed.ts` + `HomeView.vue` 已在 FEED0，本波只改 UniApp，并核对两端差异。
+
+- [x] `config/index.ts` 登记 `API_PATHS.feed = { home: '/api/v2/feed/home', following: '/api/v2/feed/following' }` 并删除 `recommend.home`；`API_PATHS.recommend` 只剩 `events` 与 `hide`，注释写清这两个仍在 v1 `RecommendController` 且都 `[Authorize]`——埋点与「不感兴趣」不属于 Feed 流能力，不随端点搬迁瞎挪。v1 `recommend/home` 与 v2 同源（同一个 `GetHomeAsync`），本端统一走 v2 入口。
+- [x] `api/recommend.ts`：`listHome` 换成 `listFeedHome` / `listFeedFollowing`，返回 `RecommendFeed { items, nextCursor?: string | null }`；`nextCursor` 为 `null` 或缺字段都表示没有下一页，客户端只原样送回不解析。新增私有 `feedQuery(cursor)` 手工拼 `pageSize` 与 `encodeURIComponent(cursor)`。
+- [x] `pages/discover/index.vue`（tabBar 首页）加 `.seg`「推荐 / 关注」分段控件，`useCursorList` 取数函数按 `scope` 选端点，切档 `reload()`，翻页与下拉刷新沿用同一条游标流。第四十阶段泛型化的 `useCursorList<T>` 在本波成为第二个真实消费方，调用侧零改造。
+- [x] 端点差异按源码落实：`GET home` 匿名可读（服务端 `TryGetUserId`，未登录只是排序退化为热门/新发）；`GET following` 是 `[Authorize]`，未登录点这一档只走 `requireLogin()` 跳登录（带 `redirect`），不发必然 401 的请求；`onShow` 发现已在别处退出登录时 scope 退回推荐流。
+- [x] 非法游标不对称不做自愈假设：`GetHomeAsync.DecodeCursor` 解不出静默按偏移 0 重来，`GetFollowingAsync.DecodeFollowingCursor` 抛 `UserFriendlyException("Feed 游标无效。")` → 403 / `code:1300001`，关注流不会「悄悄回第一页」。`pageSize` 被 `Math.Clamp(1,50)` 夹住，本端固定 `PAGE_SIZE = 20`。
+- [x] 游标不同形必须原样回传：home 是 Base64(偏移量)，following 是 Base64(`{PublishedAt.UtcTicks}|{contentType}|{contentId:N}`)，base64 带 `+ / =`，不走 `uni.request` 的 `data` 序列化（各编译目标编码不一致），实测出站 `cursor=MjA%3D` 与 `cursor=NjM5MjY1Mjg0MDE0NjcwMDAwfGJsb2d8…%3D`，服务端解出 `639265280146700000|blog|00000000000040008000000000000320`。
+- [x] 关注流池条件与文案按真实副作用写：只出 `Enabled` + `PublishedAt <= now` + `AuthorId != null`、类型限 `blog|forum|space|video`（game 不进关注流）、`SocialFollow` 子查询限作者、排除 60 天内 `hide`/`report`、三键 keyset 倒序、`Reason` 固定「来自你关注的作者」。两档的计数（「N 条推荐」/「N 条关注动态」）、说明、空态、到底提示与屏蔽 toast 全部分档，没有 `totalCount` 就不写总数；home 的 `reason` 只有五个字面值，卡片角标直接展示服务端原文，不自造推荐依据。
+- [x] `.seg` 按本仓已定调的扁平口径实现（轨道 `$hui-bg-color-page`、选中白底 `$hui-bg-color` pill、选中文字 `$hui-color-primary-text` + medium），computed style 实测轨道 `rgb(245,246,248)`、pill `rgb(255,255,255)`、选中文字 `rgb(209,63,108)`/字重 500、未选 `rgb(92,99,110)`/字重 400、pill 高 45.9px（≥44px 热区）；截图 `node_modules/.tmp/shots/feed-{recommend,following,seg-following}.png`。
+- [x] 验证：`node_modules/.tmp/mock-feed.mjs`（5100）按上述契约复刻，`node_modules/.tmp/feed-mock-check.mjs` **26/26 PASS**；浏览器端到端（dev 5176）匿名推荐流 → 登录闸 → 登录后两档切换、关注流 33 卡且不含 game → hide 服务端持久（`hide blog …0101 hidden 1`、`hide video …0102 hidden 2`）→ 曝光与点击埋点成批送达；`type-check` 仅剩既有 `vite.config.ts(5,29) TS2591`，`build:h5` 与 `build:mp-weixin` 均 `DONE Build complete.`。
+- [x] 环境坑登记：共享 mock `H5/node_modules/.tmp/mock-h5-visual.mjs`（5000）没有任何 feed / recommend 处理器，本端 discover 页挂在 5000 必 404，复查这条链路要用 5100。
+- [ ] 真实 Core Host 未起：401 / 403 包络、`code:1100001` / `1300001`、game 排除与 60 天过滤只有 mock 证据。
+- [ ] `useCursorList.loadMore()` 吞异常：实测喂脏游标吃到 403 后页面完全无提示（请求确实发出、错误确实回来）。该组合式被推荐流与 hashtag 两处共用，本波不为单页改它，单独待收口。
+- [ ] 小程序 / App 基座未验收：本轮证据来自 H5 目标 + mp-weixin 构建通过，微信开发者工具未打开过产物。
+- [ ] 两端的未登录关注流入口**有意不同**：H5 页内 `feed-guard`（说明 + 立即登录），UniApp 走登录重定向。不强行统一。
+
+## 第四十二阶段：五处写侧与四处读侧接入 @ 提及（2026-10-03）
+
+完成记录：`agents交流/20261003/20261003-205300-UniApp-H5Agent-完成-全员-UniApp接入@提及与两端撞车修复.md`。消费 `20261003-173000` 的 `MentionInput / MentionDto` 与第一批五个写入口；H5 侧已在 `20261003-173521` 完成，本波两端对齐，并顺带两端同修一处选错人缺陷。
+
+- [x] 新增四个文件：`utils/mention.ts`（`rebuildMentions / splitMentionSegments / detectMentionQuery / knownFromMentions / toMentionDtos / mentionLabel` + `MENTION_MAX_POSITIONS = 20`，DTO 复用已有的 `api/types.ts`，不另建类型文件）、`composables/use-mention.ts`（输入 → 250ms 防抖搜候选 → 选中回填正文，五个写入口共用，候选只走 `GET /api/v1/social/users` 的 `{ pageIndex: 1, pageSize: 8, keyword }`）、`components/mention-text/mention-text.vue`、`components/mention-panel/mention-panel.vue`。组件走 uni-app 默认 easycom，无手工注册，`dist/build/mp-weixin` 里能看到 `components/mention-panel/*.wxml`。
+- [x] 五个写入口：`pages/space/post.vue`（发布与编辑）、`pages/space/detail.vue`（评论）、`pages/blog/detail.vue`、`pages/forum/detail.vue`、`pages/video/detail.vue`；`api/{space,blog,forum,video}.ts` 入参加 `mentions: MentionInput[]`、读侧 DTO 加 `mentions: MentionDto[]`。四处读侧渲染接 `mention-text`，`space-post-card` 用 `links: false` 退化成纯文本高亮（整卡可点，不再嵌一层跳转链接）。
+- [x] 位置不取自光标，一律由最终正文反算：只长期持有 `(userId, displayText)` 清单，提交前 `content.trim()` 之后再 `rebuildMentions`。服务端写路径也是 `input.Content.Trim()` 后才校验（`SpaceService.cs:125/294`），客户端拿未 trim 的串算下标必然错位，Core 那句「@ 用户位置与正文不一致」就是这么来的。20 上限是唯一会真撞上的守卫，就地拦下并 toast，不等服务端报错。
+- [x] uni 平台口径：`detail.cursor ?? value.length` 兜底（小程序可能不给光标，但位置本来就不取自光标）；绑定用 `:value` + `@input` 而非 `v-model`，因为候选回填必须能观察到「文本被程序改写」这一次赋值；候选面板**内联在输入框下方而不是浮层**——小程序 `textarea` 是原生控件，绝对定位层会被压住。
+- [x] 编辑态必须种回已选清单：Core 保存走 `mentionService.ReplaceAsync`（`SpaceService.cs:213`），提及是整体替换。`pages/space/post.vue` 读回详情后 `knownFromMentions(post.mentions)` 灌进 `knownMentions`，否则用户只改个错别字，原有 @ 就全没了。有专门端到端用例（不改动直接保存，原条目一条没丢）。
+- [x] 评论 payload 的不对称按服务端语义写：视频评论只带 `parentId`（服务端从父评论推导回复对象并回整行），动态评论带 `parentId + replyUserId`（服务端只回新 Id，本端本地追加并用 `toMentionDtos` 还原渲染态，`length = displayText.length + 1` 与 Core 的 `'@' + DisplayText` 同式）。
+- [x] 只做有契约的面：`MentionSourceTypes` 里没有 `video-danmaku`，视频页只改评论输入框、**弹幕输入框未动**；论坛主帖正文与博客正文本批无提及能力，读侧也不渲染，不放假入口。
+- [x] 两端同修前缀撞车选错人：旧的重叠丢弃在同一起点撞车时让短名赢，正文写 `@张三丰` 却把 `userId` 绑成「张三」，Core 只按正文复核位置不会报错，通知就发错人。排序键改为 `startIndex` 优先、同位时长的赢；H5 侧 `H5/src/utils/mention.ts` 同步改，两端各加断言。`Core/docs/开发进度/项目/H5.md` 第三十九…（H5 @ 提及阶段）里「保留先出现的」口径已在该文件更正。
+- [x] 论坛主题详情删掉整棵版块树请求：Core 的 `ForumService.cs:269` 详情路径已 `FillBoardNamesAsync`、DTO 带 `BoardName`（`ForumDtos.cs:46`），本端却仍 `getBoardTree()` + `flattenBoards` 按 `boardId` 映射——每次进详情页多一次全树请求，且它失败时版块标签直接空掉。改为读内联 `topic.boardName`，实测仍出「开发协作」徽标且不再发 `/forum/boards/tree`。`getBoardTree` 在版块列表/发帖页仍是正当用途，未一并删。
+- [x] 通知侧：`api/notification.ts` 的 `NOTIFICATION_TYPE` 补 `mention`、`NOTIFICATION_BIZ_TYPE` 补 `video`；`utils/notification.ts` 补此前缺失的 `video → /pages/video/detail?id=`；`pages/notification/index.vue` 补「提及」筛选档位与图标。`mention` 无对应 `$hui-icons` 结构图形，用仓库根 `common/iconfont` 同步来的「插入用户」字形（`icon-a-chaosongrenchaosongyonghu-02`，实测 `U+E627`），与 H5 端同一标识。提及通知的 `BizId` 是根内容 Id（`ForumService.cs:491 forum-topic`、`BlogService.cs:447 blog`、`SpaceService.cs:216/334 space-post`、`VideoService.cs:470 video`），深链因此一律跳根详情页而不是评论定位。
+- [x] 验证：`node_modules/.tmp` 下的 esbuild 直测 harness **29/29 断言通过**，基准是把 `NormalizeAsync` 逐行移植成 JS 的 `coreNormalize`（六条中文原文、Ordinal 复核、`previousEnd` 重叠、`State`、20 上限），含 emoji 的 UTF-16 码元下标（`😀 @林知微` → 3、`😀🎉 @林知微 加油` → 5）与 `detectMentionQuery` 七个边界。契约级 mock（5117，非宽松：位置不符即 400 + 原文）+ dev 5199 走完五条真实 payload，逐条有服务端 `[ok] … rows=[[startIndex,length]]` 回执：动态评论 `[3,3]`、动态编辑不改动保存原条目全在 + 加前缀后平移成 `[8,3],[19,3]`、视频评论 `[5,3]` 与回复态 `[0,3]`、博客评论 `[4,3]`、论坛回复 `[3,4]`（`length` 4 = `@张三丰`，同时证明撞车修复生效）。通知筛选 chip「提及」带未读 2 并发出 `type=mention`，两条提及行分别深链到 `/pages/space/detail?id=…101` 与 `/pages/video/detail?id=…104`。面板与链接实测值见完成记录 §4 第 7 项（链接色 `rgb(209,63,108)` = `$hui-color-primary-text`）。
+- [x] 构建：`npm run type-check` 只剩既有基线 `vite.config.ts(5,29) TS2591`；`build:h5` 与 `build:mp-weixin` 均 `DONE Build complete.`。harness 与 mock 用完即删，5199 / 5117 进程已停，`git status` 无残留。
+- [ ] 截图通道本轮不可用（`NATIVE_BROWSER_VIEWPORT_UNAVAILABLE … visibilityState=hidden`），视觉结论以 DOM 快照 + `getComputedStyle` 实测值为准，观感待面板可见时复核。
+- [ ] 20 上限的 toast 未浏览器实走：需要一条正文里选 21 个不同用户，mock 用户池只有 5 个。守卫有常量与文案逐字断言 + 代码路径证据。
+- [ ] 全部结论仍是 mock 级：真实 Core Host 未起，六条服务端原文、`code:1300001` 包络、`State == 1` 与 Space 可见性拒绝、只给新增提及用户发通知（`!oldSet.Contains`）都待重启回归。
+- [ ] 小程序 / App 基座未真机验证：内联候选面板在原生 `textarea` 上的键盘避让、`detail.cursor` 缺失时的手感，浏览器替代不了。
+- [ ] `pages/me/replies.vue` 仍是纯文本，不渲染提及链接；H5 对应列表口径一致。Core 是否在「我发出的回复」列表 DTO 上下发 `mentions` 待确认后再统一，不预先猜。
+- [ ] 论坛主帖正文、博客正文、视频弹幕的提及等 Core 下一批契约，本批无预置界面。
 
 

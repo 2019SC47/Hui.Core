@@ -1,5 +1,7 @@
 /** 与 Core/modules/Forum 用户端 Controller（/api/v1/forum）一一对应 */
 
+import type { MentionDto, MentionInput } from './mention';
+
 export interface ForumBoardDto {
   id: string;
   parentId: string | null;
@@ -77,12 +79,14 @@ export interface ForumReplyDto {
   content: string;
   createdAt: string;
   updatedAt: string | null;
+  mentions: MentionDto[];
 }
 
 export interface AddForumReplyInput {
   parentId?: string | null;
   replyUserId?: string | null;
   content: string;
+  mentions: MentionInput[];
 }
 
 /** GET /v1/forum/favorites 的条目：主题摘要 + 收藏发生时间（Core ForumFavoriteDto） */

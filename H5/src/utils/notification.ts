@@ -9,6 +9,7 @@ const icons: Record<string, string> = {
   like: 'icon-dianzan',
   comment: 'icon-pinglun',
   reply: 'icon-huifu',
+  mention: 'icon-a-chaosongrenchaosongyonghu-02',
   follow: 'icon-guanzhu',
   'friend-request': 'icon-yonghu1',
   system: 'icon-xiaoxi',
@@ -18,6 +19,7 @@ const labels: Record<string, string> = {
   like: '点赞',
   comment: '评论',
   reply: '回复',
+  mention: '提及',
   follow: '关注',
   'friend-request': '好友申请',
   system: '系统',
@@ -26,7 +28,7 @@ const labels: Record<string, string> = {
 /** 服务端 type 只接受单值，一个筛选项对应一个类型，不做「点赞评论」这类合并 */
 export const NOTIFICATION_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: '全部类型' },
-  ...['like', 'comment', 'reply', 'follow', 'friend-request', 'system'].map((value) => ({
+  ...['like', 'comment', 'reply', 'mention', 'follow', 'friend-request', 'system'].map((value) => ({
     value,
     label: labels[value] ?? value,
   })),
@@ -40,6 +42,7 @@ const detailRoutes: Record<string, (bizId: string) => RouteLocationRaw> = {
   blog: (bizId) => ({ name: 'blog-detail', params: { id: bizId } }),
   'forum-topic': (bizId) => ({ name: 'topic-detail', params: { id: bizId } }),
   'space-post': (bizId) => ({ name: 'feed-detail', params: { id: bizId } }),
+  video: (bizId) => ({ name: 'video-detail', params: { id: bizId } }),
   user: (bizId) => ({ name: 'user-home', params: { userId: bizId } }),
 };
 

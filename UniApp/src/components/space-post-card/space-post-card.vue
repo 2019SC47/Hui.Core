@@ -20,9 +20,14 @@
       </view>
     </view>
 
-    <text v-if="post.content" class="space-card__text" :class="{ 'space-card__text--clamp': clamp }">
-      {{ post.content }}
-    </text>
+    <mention-text
+      v-if="post.content"
+      class="space-card__text"
+      :class="{ 'space-card__text--clamp': clamp }"
+      :content="post.content"
+      :mentions="post.mentions"
+      :links="false"
+    />
 
     <view v-if="post.images.length" class="space-card__images" :class="gridClass">
       <image

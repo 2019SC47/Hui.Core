@@ -71,7 +71,7 @@
           @tap="open(item)"
         >
           <view class="row__icon" :class="{ 'row__icon--unread': !item.isRead }">
-            <view class="hui-icon is-md" :class="iconOf(item.type)" />
+            <view :class="iconOf(item.type)" />
           </view>
           <view class="row__main">
             <view class="row__head">
@@ -137,18 +137,24 @@ const TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: NOTIFICATION_TYPE.like, label: '点赞' },
   { value: NOTIFICATION_TYPE.comment, label: '评论' },
   { value: NOTIFICATION_TYPE.reply, label: '回复' },
+  { value: NOTIFICATION_TYPE.mention, label: '提及' },
   { value: NOTIFICATION_TYPE.follow, label: '关注' },
   { value: NOTIFICATION_TYPE.friendRequest, label: '好友申请' },
   { value: NOTIFICATION_TYPE.system, label: '系统' },
 ];
 
+/**
+ * 图形类名整串返回：多数类型用 $hui-icons 的 data-URI 背景图，提及没有对应 SVG 结构图形，
+ * 用 common/iconfont 同步来的「插入用户」字形，与 H5 端同一标识。
+ */
 const TYPE_ICONS: Record<string, string> = {
-  [NOTIFICATION_TYPE.like]: 'hui-icon--like',
-  [NOTIFICATION_TYPE.comment]: 'hui-icon--comment',
-  [NOTIFICATION_TYPE.reply]: 'hui-icon--comment',
-  [NOTIFICATION_TYPE.follow]: 'hui-icon--user-add',
-  [NOTIFICATION_TYPE.friendRequest]: 'hui-icon--users',
-  [NOTIFICATION_TYPE.system]: 'hui-icon--bell',
+  [NOTIFICATION_TYPE.like]: 'hui-icon is-md hui-icon--like',
+  [NOTIFICATION_TYPE.comment]: 'hui-icon is-md hui-icon--comment',
+  [NOTIFICATION_TYPE.reply]: 'hui-icon is-md hui-icon--comment',
+  [NOTIFICATION_TYPE.mention]: 'hui-glyph is-md icon-a-chaosongrenchaosongyonghu-02',
+  [NOTIFICATION_TYPE.follow]: 'hui-icon is-md hui-icon--user-add',
+  [NOTIFICATION_TYPE.friendRequest]: 'hui-icon is-md hui-icon--users',
+  [NOTIFICATION_TYPE.system]: 'hui-icon is-md hui-icon--bell',
 };
 
 const { unreadCount, unreadKnown, refreshBadge } = useNotificationBadge();
@@ -251,7 +257,7 @@ function pickType(value: string): void {
 }
 
 function iconOf(type: string): string {
-  return TYPE_ICONS[type] ?? 'hui-icon--bell';
+  return TYPE_ICONS[type] ?? 'hui-icon is-md hui-icon--bell';
 }
 
 function routeOf(item: Notification): string {
@@ -535,6 +541,9 @@ onReachBottom(() => {
     height: 72rpx;
     background: $hui-bg-color-subtle;
     border-radius: 50%;
+
+    /* 提及行是 iconfont 字形，颜色只能靠 color 继承，取和 data-URI 灰阶图形同档的次级灰 */
+    color: $hui-text-color-secondary;
 
     &--unread {
       background: $hui-color-primary-light;

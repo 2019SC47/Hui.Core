@@ -62,7 +62,7 @@
                     删除
                   </view>
                 </view>
-                <text class="comment__content">{{ thread.content }}</text>
+                <mention-text class="comment__content" :content="thread.content" :mentions="thread.mentions" />
                 <view class="comment__ops">
                   <view class="comment__like" :class="{ 'is-on': thread.liked }" hover-class="hui-press" @tap.stop="likeComment(thread.id)">
                     <view
@@ -95,7 +95,7 @@
                       删除
                     </view>
                   </view>
-                  <text class="comment__content">{{ reply.content }}</text>
+                  <mention-text class="comment__content" :content="reply.content" :mentions="reply.mentions" />
                   <view class="comment__ops">
                     <view class="comment__like" :class="{ 'is-on': reply.liked }" hover-class="hui-press" @tap.stop="likeComment(reply.id)">
                       <view
@@ -137,12 +137,21 @@
             <view v-if="replyTarget" class="composer__cancel" hover-class="hui-press" @tap="clearReply">取消回复</view>
           </view>
           <textarea
-            v-model="draft"
+            :value="draft"
             class="composer__input"
             :focus="true"
             :maxlength="500"
-            placeholder="友善发言"
+            placeholder="友善发言，输入 @ 提及某人"
             placeholder-class="composer__placeholder"
+            @input="onDraftInput"
+          />
+          <mention-panel
+            v-if="mentionOpen"
+            :users="mentionCandidates"
+            :loading="mentionSearching"
+            :failed="mentionSearchFailed"
+            :avatars="mentionAvatars"
+            @pick="pickMention"
           />
           <view class="composer__foot">
             <view class="composer__ghost" hover-class="hui-press" @tap="closeInput">收起</view>
@@ -203,6 +212,13 @@ import {
 } from '@/utils/recommend-events';
 import { canReport } from '@/utils/report';
 import { navigateBack, navigateTo } from '@/utils/navigate';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  toMentionDtos,
+} from '@/utils/mention';
+import { useMention } from '@/composables/use-mention';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
@@ -230,6 +246,23 @@ const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
 const likingId = ref('');
 const reportOpen = ref(false);
+
+const {
+  knownMentions,
+  mentionCandidates,
+  mentionOpen,
+  mentionSearching,
+  mentionSearchFailed,
+  mentionAvatars,
+  onInput: onDraftInput,
+  pick: pickMention,
+  reset: resetMentions,
+} = useMention({
+  get: () => draft.value,
+  set: (value) => {
+    draft.value = value;
+  },
+});
 /** 收藏态下才出现的「归入收藏夹」浮层开关。 */
 const folderOpen = ref(false);
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
@@ -347,6 +380,8 @@ function closeInput(): void {
   inputFocused.value = false;
   clearReply();
   draft.value = '';
+  // 草稿都丢了，已选清单留着会把下一次手打的 @名字 认成上一个人。
+  resetMentions();
 }
 
 function replyTo(target: BlogComment, root?: BlogComment): void {
@@ -374,6 +409,12 @@ async function submitComment(): Promise<void> {
     return;
   }
 
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   submitting.value = true;
   try {
     const parent = replyTarget.value;
@@ -381,11 +422,13 @@ async function submitComment(): Promise<void> {
       parentId: parent ? parent.id : undefined,
       replyUserId: parent && parent.userId !== currentUserId() ? parent.userId : undefined,
       content,
+      mentions,
     });
     if (post.value) {
       post.value.commentCount += 1;
     }
     draft.value = '';
+    resetMentions();
     clearReply();
     inputFocused.value = false;
     comments.value.push({
@@ -400,6 +443,7 @@ async function submitComment(): Promise<void> {
       likeCount: 0,
       liked: false,
       createdAt: new Date().toISOString(),
+      mentions: toMentionDtos(mentions),
     });
     ensureUsers();
     trackRecommendEvent({

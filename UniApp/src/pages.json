@@ -183,6 +183,28 @@
       }
     },
     {
+      "path": "pages/hashtag/index",
+      "style": {
+        "navigationBarTitleText": "话题广场",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/hashtag/detail",
+      "style": {
+        "navigationBarTitleText": "话题详情",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/hashtag/editor",
+      "style": {
+        "navigationBarTitleText": "创建话题"
+      }
+    },
+    {
       "path": "pages/video/index",
       "style": {
         "navigationBarTitleText": "视频",

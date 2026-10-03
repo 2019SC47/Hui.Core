@@ -6,6 +6,7 @@ const BIZ_ROUTES: Record<string, (bizId: string) => string> = {
   [NOTIFICATION_BIZ_TYPE.blog]: (bizId) => `/pages/blog/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.forumTopic]: (bizId) => `/pages/forum/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.spacePost]: (bizId) => `/pages/space/detail?id=${bizId}`,
+  [NOTIFICATION_BIZ_TYPE.video]: (bizId) => `/pages/video/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.user]: (bizId) => `/pages/space/user?userId=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.friendRequest]: () => '/pages/social/requests',
 };

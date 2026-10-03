@@ -405,6 +405,22 @@ function goHome(tab?: 'topics') {
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>
+            <router-link class="row" :to="{ name: 'hashtags' }">
+              <van-icon class="row-icon" name="fire-o" />
+              <div class="row__main">
+                <p class="row__title">话题广场</p>
+                <p class="row__desc">博客、论坛、动态与视频按话题聚合</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'hashtags', query: { scope: 'following' } }">
+              <van-icon class="row-icon" name="follow" />
+              <div class="row__main">
+                <p class="row__title">我关注的话题</p>
+                <p class="row__desc">关注过的话题与它们的新内容</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
           </div>
 
           <h2 class="section-head">社交</h2>

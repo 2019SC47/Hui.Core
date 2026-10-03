@@ -72,6 +72,14 @@ export function resolveErrorMessage(error: unknown): string {
   return '加载失败';
 }
 
+/**
+ * Core 的「读不到」走 SuccessOrNotFound：404 是空响应体，拦截器只剩状态码。
+ * 详情页需要把「不存在或已下线」和「网络失败」分开呈现时用它，不要靠文案猜。
+ */
+export function isNotFound(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
 function extractMessage(data: unknown): string {
   if (!data || typeof data !== 'object') {
     return '';

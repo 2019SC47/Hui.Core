@@ -6,6 +6,8 @@ import { showConfirmDialog, showToast } from 'vant';
 import * as forumApi from '@/api/modules/forum';
 import AuthorLine from '@/components/AuthorLine.vue';
 import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
+import MentionField from '@/components/MentionField.vue';
+import MentionText from '@/components/MentionText.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -15,6 +17,12 @@ import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
 import type { ForumReplyDto, ForumTopicDetailDto } from '@/types/forum';
 import { formatTime } from '@/utils/format';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  type KnownMention,
+} from '@/utils/mention';
 import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 
 const route = useRoute();
@@ -28,6 +36,7 @@ const topic = ref<ForumTopicDetailDto | null>(null);
 const loading = ref(false);
 const error = ref(false);
 const draft = ref('');
+const knownMentions = ref<KnownMention[]>([]);
 const submitting = ref(false);
 const liking = ref(false);
 const replyTarget = ref<ForumReplyDto | null>(null);
@@ -114,15 +123,22 @@ async function submitReply() {
     showToast('说点什么吧');
     return;
   }
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
   submitting.value = true;
   try {
     await forumApi.addReply(topicId, {
       content,
       parentId: replyTarget.value?.parentId ?? replyTarget.value?.id ?? null,
       replyUserId: replyTarget.value?.userId ?? null,
+      mentions,
     });
     track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'comment');
     draft.value = '';
+    knownMentions.value = [];
     replyTarget.value = null;
     await reloadReplies({ keepDepth: true });
     if (topic.value) {
@@ -278,7 +294,7 @@ async function removeReply(reply: ForumReplyDto) {
                   </div>
                   <p class="reply-text">
                     <span v-if="reply.replyUserId" class="reply-at">回复 {{ replyName(reply) }}：</span>
-                    {{ reply.content }}
+                    <MentionText :content="reply.content" :mentions="reply.mentions" />
                   </p>
                 </li>
               </ul>
@@ -289,17 +305,19 @@ async function removeReply(reply: ForumReplyDto) {
     </StateBlock>
 
     <div v-if="topic" class="detail-bar">
-      <van-field
+      <MentionField
         v-model="draft"
+        v-model:known="knownMentions"
         class="detail-input"
-        :placeholder="replyTarget ? `回复 ${replyTargetName}` : '写回复'"
-        maxlength="1000"
-        @keydown.enter.prevent="submitReply"
+        panel-up
+        :placeholder="replyTarget ? `回复 ${replyTargetName}` : '写回复，输入 @ 提及某人'"
+        :maxlength="1000"
+        @enter="submitReply"
       >
         <template v-if="replyTarget" #label>
           <span class="bar-reply-tag" @click="cancelReply">回复 {{ replyTargetName }} ✕</span>
         </template>
-      </van-field>
+      </MentionField>
       <button class="bar-action" :class="{ 'bar-action--on': topic.liked }" type="button" @click="toggleLike">
         <van-icon :name="topic.liked ? 'like' : 'like-o'" size="20" />
         <span class="num">{{ topic.likeCount }}</span>
@@ -471,9 +489,13 @@ async function removeReply(reply: ForumReplyDto) {
 
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   border-radius: var(--h5-radius-card);
   background: var(--h5-fill);
+}
+
+/* 输入框内部是 Vant 单元格，圆角要落在它自己身上：外层用 overflow 裁切会连 @ 候选面板一起裁掉 */
+.detail-input :deep(.van-cell) {
+  border-radius: var(--h5-radius-card);
 }
 
 .detail-input :deep(.van-field__label) {

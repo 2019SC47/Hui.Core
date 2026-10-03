@@ -4,7 +4,7 @@
       <view class="hui-cover__row">
         <text class="hui-cover__title">首页</text>
         <view class="discover__cover-side">
-          <text v-if="loadedCount" class="discover__cover-count">{{ loadedCount }} 条推荐</text>
+          <text v-if="loadedCount" class="discover__cover-count">{{ loadedLabel }}</text>
           <view class="discover__bell" hover-class="hui-press-dark" @tap="openNotifications">
             <view class="hui-icon is-sm hui-icon--bell is-inverse" />
             <view v-if="unreadDot" class="discover__bell-dot" />
@@ -29,9 +29,22 @@
         </view>
       </view>
 
+      <view class="seg">
+        <view
+          v-for="tab in tabs"
+          :key="tab.key"
+          class="seg__item"
+          :class="{ 'seg__item--on': scope === tab.key }"
+          hover-class="hui-press"
+          @tap="selectScope(tab.key)"
+        >
+          <text class="seg__text">{{ tab.name }}</text>
+        </view>
+      </view>
+
       <view class="notice">
         <view class="hui-icon is-xs notice__icon hui-icon--hot" />
-        <text class="notice__text">推荐按你的关注与最近浏览排序，点「不感兴趣」后这类内容不再出现。</text>
+        <text class="notice__text">{{ noticeText }}</text>
       </view>
 
       <view v-if="!auth.isLogin" class="notice notice--link" hover-class="hui-press" @tap="goLogin">
@@ -40,11 +53,11 @@
       </view>
 
       <view class="section-head">
-        <text class="section-head__title">推荐动态</text>
+        <text class="section-head__title">{{ sectionTitle }}</text>
         <text v-if="loadedCount" class="section-head__count">{{ loadedCount }} 条</text>
       </view>
 
-      <state-block :state="state" :error-text="errorText" @retry="reload">
+      <state-block :state="state" :error-text="errorText" :empty-text="emptyText" @retry="reload">
         <view class="discover__list">
           <view
             v-for="item in items"
@@ -70,7 +83,7 @@
             />
           </view>
           <view v-if="loadingMore" class="discover__hint">加载中…</view>
-          <view v-else-if="finished && items.length" class="discover__hint">没有更多推荐了，稍后再来看看</view>
+          <view v-else-if="finished && items.length" class="discover__hint">{{ finishedText }}</view>
         </view>
       </state-block>
     </view>
@@ -82,7 +95,8 @@ import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue';
 import { onHide, onLoad, onPullDownRefresh, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app';
 import {
   hideItem,
-  listHome,
+  listFeedFollowing,
+  listFeedHome,
   RECOMMEND_CONTENT_TYPE,
   RECOMMEND_EVENT_TYPE,
   type RecommendItem,
@@ -106,30 +120,39 @@ const TRACKABLE_TYPES: string[] = [
   RECOMMEND_CONTENT_TYPE.video,
 ];
 
+type FeedScope = 'recommend' | 'following';
+
+const tabs: Array<{ key: FeedScope; name: string }> = [
+  { key: 'recommend', name: '推荐' },
+  { key: 'following', name: '关注' },
+];
+
 const auth = useAuthStore();
 const users = useUsersStore();
 const instance = getCurrentInstance();
-
-/**
- * 本页是 tabBar 首页，游客也必须能看：Core 的 GET /api/v1/recommend/home
- * （RecommendController.GetHomeAsync）没有 [Authorize]，userId 走可空的 TryGetUserId，
- * RecommendService.GetHomeAsync 对 null userId 返回通用推荐流，因此匿名直接展示。
- * 需要登录的只有个人化动作：hide 端点 [Authorize]，events 端点 [Authorize]（游客在埋点队列已静默丢弃）。
- */
+const scope = ref<FeedScope>('recommend');
 const hidingId = ref('');
 
-/** 登录态变化后推荐人群不同，回本页时按上次加载时的登录态决定是否重拉。 */
-let loadedWhileLogin = false;
-
+/**
+ * 本页是 tabBar 首页，游客也必须能看：Core 的 GET /api/v2/feed/home（FeedController.GetHomeAsync）
+ * 没有 [Authorize]，userId 走可空的 TryGetUserId，RecommendService.GetHomeAsync 对 null userId
+ * 返回通用推荐流，因此匿名直接展示。
+ * 需要登录的是 following（GET /api/v2/feed/following 是 [Authorize]）与个人化动作：
+ * hide 端点 [Authorize]，events 端点 [Authorize]（游客在埋点队列已静默丢弃）。
+ */
 const { items, state, errorText, loadingMore, finished, load, loadMore, replaceItems } = useCursorList(
   async (cursor) => {
-    const feed = await listHome(cursor);
+    const feed =
+      scope.value === 'following' ? await listFeedFollowing(cursor) : await listFeedHome(cursor);
 
     users.seedAuthors(feed.items);
 
     return feed;
   }
 );
+
+/** 登录态变化后人群与可见流都不同，回本页时按上次加载时的登录态决定是否重拉。 */
+let loadedWhileLogin = false;
 
 function hideKey(item: RecommendItem): string {
   return `${item.contentType}:${item.contentId}`;
@@ -148,6 +171,20 @@ async function reload(): Promise<void> {
   }
 }
 
+/** 「关注」是 [Authorize] 端点：未登录先过登录闸，不发必然被拒的请求。 */
+function selectScope(next: FeedScope): void {
+  if (next === scope.value) {
+    return;
+  }
+
+  if (next === 'following' && !requireLogin()) {
+    return;
+  }
+
+  scope.value = next;
+  void reload();
+}
+
 async function hide(item: RecommendItem): Promise<void> {
   if (hidingId.value) {
     return;
@@ -163,7 +200,7 @@ async function hide(item: RecommendItem): Promise<void> {
     // hide 端点在服务端内部就记 hide 事件（RecommendService.HideAsync），客户端不再重复上报。
     await hideItem(item.contentType, item.contentId);
     replaceItems(items.value.filter((row) => hideKey(row) !== hideKey(item)));
-    showToast('已减少这类推荐', 'success');
+    showToast(scope.value === 'following' ? '已屏蔽，60 天内不再出现' : '已减少这类推荐', 'success');
   } catch (error) {
     toastError(error, '操作失败');
   } finally {
@@ -187,9 +224,30 @@ function trackClick(item: RecommendItem): void {
 const entries = HOME_ENTRIES;
 const { unreadCount, refreshBadge } = useNotificationBadge();
 
-/** 推荐流是游标分页、没有 totalCount，页面能确定知道的只有已加载条数。 */
+/** 两条流都是游标分页、没有 totalCount，页面能确定知道的只有已加载条数。 */
 const loadedCount = computed(() => items.value.length);
 const unreadDot = computed(() => Boolean(unreadCount.value));
+
+const loadedLabel = computed(() =>
+  scope.value === 'following' ? `${loadedCount.value} 条关注动态` : `${loadedCount.value} 条推荐`
+);
+
+const sectionTitle = computed(() => (scope.value === 'following' ? '关注动态' : '推荐动态'));
+
+/** 文案按服务端真实排序口径写：推荐流是兴趣+关注加权，关注流是纯发布时间倒序。 */
+const noticeText = computed(() =>
+  scope.value === 'following'
+    ? '按发布时间倒序，只出你关注作者的内容；60 天内点过「不感兴趣」的不再出现。'
+    : '推荐按你的关注与最近浏览排序，点「不感兴趣」后这类内容 60 天内不再出现。'
+);
+
+const finishedText = computed(() =>
+  scope.value === 'following' ? '关注作者的内容都看完了' : '没有更多推荐了，稍后再来看看'
+);
+
+const emptyText = computed(() =>
+  scope.value === 'following' ? '关注的作者还没有发布内容' : '暂时没有可推荐的内容'
+);
 
 function goEntry(entry: HomeEntry): void {
   if (entry.tab) {
@@ -271,6 +329,11 @@ onLoad(() => {
 
 /** 登录态在别的 tab 变化后回本页要重拉：游客与登录用户的推荐人群不同。 */
 onShow(() => {
+  /** 关注流 [Authorize]：在别处退出登录后，本页要退回匿名也能读的推荐流。 */
+  if (!auth.isLogin && scope.value === 'following') {
+    scope.value = 'recommend';
+  }
+
   if (auth.isLogin !== loadedWhileLogin) {
     void reload();
   }
@@ -363,6 +426,35 @@ onUnload(() => {
     font-size: $hui-font-size-sm;
     text-align: center;
     color: $hui-text-color-secondary;
+  }
+}
+
+.seg {
+  display: flex;
+  margin-bottom: $hui-spacing-base;
+  padding: $hui-spacing-xs;
+  background: $hui-bg-color-page;
+  border-radius: $hui-radius-pill;
+
+  &__item {
+    flex: 1;
+    text-align: center;
+    line-height: 64rpx;
+    border-radius: $hui-radius-pill;
+
+    &--on {
+      background: $hui-bg-color;
+    }
+  }
+
+  &__text {
+    font-size: $hui-font-size-sm;
+    color: $hui-text-color-secondary;
+  }
+
+  &__item--on &__text {
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
   }
 }
 

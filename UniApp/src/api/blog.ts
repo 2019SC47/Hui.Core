@@ -1,6 +1,6 @@
 import { API_PATHS } from '@/config';
 import { del, get, post } from '@/utils/request';
-import type { PageResult } from '@/api/types';
+import type { MentionDto, MentionInput, PageResult } from '@/api/types';
 
 /** 0 草稿、1 已发布、2 隐藏（仅管理端可设置）。 */
 export const BLOG_STATUS = {
@@ -68,6 +68,8 @@ export interface BlogComment {
   likeCount: number;
   liked: boolean;
   createdAt: string;
+  /** 博客正文没有提及能力，只有评论带 mentions（`BlogDtos.cs:84`）。 */
+  mentions: MentionDto[];
 }
 
 export interface BlogToggleResult {
@@ -117,7 +119,7 @@ export function listComments(
 
 export function addComment(
   postId: string,
-  input: { parentId?: string; replyUserId?: string; content: string }
+  input: { parentId?: string; replyUserId?: string; content: string; mentions: MentionInput[] }
 ): Promise<string> {
   return post<string>(API_PATHS.blog.comments(postId), { ...input });
 }

@@ -141,13 +141,14 @@
           </view>
           <view class="comments__editor">
             <input
-              v-model="draft"
+              :value="draft"
               class="comments__input"
               type="text"
               :maxlength="1000"
-              placeholder="友善发言"
+              placeholder="友善发言，输入 @ 提及某人"
               placeholder-class="comments__placeholder"
               confirm-type="send"
+              @input="onDraftInput"
               @confirm="submitComment"
             />
             <view
@@ -159,6 +160,14 @@
               {{ submitting ? '发送中' : '发送' }}
             </view>
           </view>
+          <mention-panel
+            v-if="mentionOpen"
+            :users="mentionCandidates"
+            :loading="mentionSearching"
+            :failed="mentionSearchFailed"
+            :avatars="mentionAvatars"
+            @pick="pickMention"
+          />
 
           <view v-if="commentsState === 'empty'" class="comments__empty">还没有评论，来说两句</view>
           <view
@@ -192,10 +201,10 @@
                   <text v-if="comment.isAuthor" class="hui-chip is-accent comment__flag">UP</text>
                   <text class="comment__time">{{ timeAgo(comment.createdAt) }}</text>
                 </view>
-                <text class="comment__content">
+                <view class="comment__content">
                   <text v-if="comment.replyUserId" class="comment__at">回复 {{ comment.replyUserName || '未知用户' }}：</text>
-                  {{ comment.content }}
-                </text>
+                  <mention-text :content="comment.content" :mentions="comment.mentions" />
+                </view>
                 <view class="comment__ops">
                   <view
                     class="comment__like"
@@ -274,6 +283,12 @@ import { usePagedList, type ListState } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatCount, formatDuration, formatTime, timeAgo, toFileUrl } from '@/utils/format';
 import { navigateBack } from '@/utils/navigate';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+} from '@/utils/mention';
+import { useMention } from '@/composables/use-mention';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
 import {
   applyCommentLikeResult,
@@ -412,6 +427,23 @@ const draft = ref('');
 const submitting = ref(false);
 const replyTarget = ref<VideoComment | null>(null);
 const likingId = ref('');
+
+const {
+  knownMentions,
+  mentionCandidates,
+  mentionOpen,
+  mentionSearching,
+  mentionSearchFailed,
+  mentionAvatars,
+  onInput: onDraftInput,
+  pick: pickMention,
+  reset: resetMentions,
+} = useMention({
+  get: () => draft.value,
+  set: (value) => {
+    draft.value = value;
+  },
+});
 
 const {
   items: comments,
@@ -770,14 +802,22 @@ async function submitComment(): Promise<void> {
     return;
   }
 
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   submitting.value = true;
   try {
     // Core 的 AddVideoCommentInput 只认 parentId，回复目标由服务端从父评论推导。
     const created = await addVideoComment(videoId.value, {
       content,
       parentId: replyTarget.value ? replyTarget.value.id : undefined,
+      mentions,
     });
     draft.value = '';
+    resetMentions();
     clearReply();
     comments.value.push(created);
     trackRecommendEvent({

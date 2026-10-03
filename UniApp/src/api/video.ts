@@ -1,6 +1,6 @@
 import { API_PATHS } from '@/config';
 import { del, get, post, put } from '@/utils/request';
-import type { PageResult } from '@/api/types';
+import type { MentionDto, MentionInput, PageResult } from '@/api/types';
 
 /**
  * 对齐 Core/modules/Video 用户端 Controller（/api/v1/videos）；
@@ -112,12 +112,14 @@ export interface VideoComment {
   isAuthor: boolean;
   isTop: boolean;
   createdAt: string;
+  mentions: MentionDto[];
 }
 
-/** Core 的 AddVideoCommentInput 只认 parentId + content，回复目标由服务端从父评论推导。 */
+/** Core 的 AddVideoCommentInput 只认 parentId + content + mentions，回复目标由服务端从父评论推导。 */
 export interface AddVideoCommentInput {
   parentId?: string;
   content: string;
+  mentions: MentionInput[];
 }
 
 /** 0 滚动、1 顶部、2 底部，与 Core AddVideoDanmakuInput 的 Mode 一致。 */

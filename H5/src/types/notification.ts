@@ -1,7 +1,7 @@
 /** 对齐 Core `/api/v1/notifications`（System 模块 NotificationController），控制器类级 [Authorize]，全部需要登录 */
 
 /** Core 的 NotificationTypes 词表，决定行的图标与文案 */
-export type NotificationType = 'system' | 'comment' | 'reply' | 'like' | 'follow' | 'friend-request';
+export type NotificationType = 'system' | 'comment' | 'reply' | 'mention' | 'like' | 'follow' | 'friend-request';
 
 export interface NotificationDto {
   id: string;
@@ -14,7 +14,7 @@ export interface NotificationDto {
   type: string;
   title: string;
   content: string | null;
-  /** blog / forum-topic / space-post / user / friend-request，系统通知可能没有 */
+  /** blog / forum-topic / space-post / video / user / friend-request，系统通知可能没有 */
   bizType: string | null;
   bizId: string | null;
   isRead: boolean;

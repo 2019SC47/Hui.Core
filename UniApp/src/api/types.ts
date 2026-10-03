@@ -23,6 +23,24 @@ export interface PageResult<T> {
   pageSize: number;
 }
 
+/**
+ * 对应 Core `framework/Hui.Core.Domain.Shared/Content/MentionModels.cs` 的 MentionInput。
+ * `startIndex` 是 UTF-16 码元下标，与 JS 字符串下标同宽，代理对（emoji）不需要折算。
+ */
+export interface MentionInput {
+  userId: string;
+  startIndex: number;
+  displayText: string;
+}
+
+/** 服务端校验后回读的 MentionDto：多一个 length，前端按它切片渲染，不自己数。 */
+export interface MentionDto {
+  userId: string;
+  startIndex: number;
+  length: number;
+  displayText: string;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   msg: string;

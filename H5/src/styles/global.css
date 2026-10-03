@@ -134,6 +134,15 @@
   --van-field-word-limit-color: var(--h5-text-tertiary);
   --van-field-label-margin-right: var(--h5-gap-md);
 
+  /* 上传格子与文件条目默认用 Vant 的浅灰填充，深色主题下是刺眼的白块，落到主题填充色 */
+  --van-uploader-upload-background: var(--h5-fill);
+  --van-uploader-upload-active-color: var(--h5-border);
+  --van-uploader-icon-color: var(--h5-text-tertiary);
+  --van-uploader-border-radius: var(--h5-radius-btn);
+  --van-uploader-file-background: var(--h5-fill);
+  --van-uploader-file-icon-color: var(--h5-text-secondary);
+  --van-uploader-file-name-text-color: var(--h5-text-secondary);
+
   --van-button-primary-background: var(--h5-primary);
   --van-button-primary-border-color: var(--h5-primary);
   --van-button-default-background: var(--h5-card);

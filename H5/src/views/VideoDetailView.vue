@@ -8,6 +8,8 @@ import * as socialApi from '@/api/modules/social';
 import * as videoApi from '@/api/modules/video';
 import AuthorLine from '@/components/AuthorLine.vue';
 import FavoriteFolderPickerPopup from '@/components/FavoriteFolderPickerPopup.vue';
+import MentionField from '@/components/MentionField.vue';
+import MentionText from '@/components/MentionText.vue';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { usePagedList } from '@/composables/usePagedList';
@@ -17,6 +19,12 @@ import { useAuthStore } from '@/stores/auth';
 import type { FollowStateDto } from '@/types/social';
 import type { VideoCommentDto, VideoDanmakuDto, VideoDetailDto } from '@/types/video';
 import { formatCount, formatDuration, formatTime } from '@/utils/format';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  type KnownMention,
+} from '@/utils/mention';
 import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
 import { resolveResumeSeconds, shouldReportProgress } from '@/utils/videoProgress';
 
@@ -34,6 +42,7 @@ const shareOpen = ref(false);
 const reportOpen = ref(false);
 const followState = ref<FollowStateDto | null>(null);
 const draft = ref('');
+const knownMentions = ref<KnownMention[]>([]);
 const submitting = ref(false);
 const replyTo = ref<VideoCommentDto | null>(null);
 const liking = ref(false);
@@ -319,15 +328,21 @@ async function submitComment() {
     showToast('说点什么吧');
     return;
   }
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
   submitting.value = true;
   try {
     await videoApi.addComment(videoId, {
       content,
       parentId: replyTo.value?.id ?? null,
-      replyUserId: replyTo.value?.userId ?? null,
+      mentions,
     });
     track(RECOMMEND_CONTENT_TYPE.video, videoId, 'comment');
     draft.value = '';
+    knownMentions.value = [];
     replyTo.value = null;
     await reloadComments({ keepDepth: true });
   } finally {
@@ -590,12 +605,13 @@ async function removeVideo() {
           </h2>
           <div class="detail-card card">
             <div class="comment-editor">
-              <van-field
+              <MentionField
                 v-model="draft"
+                v-model:known="knownMentions"
                 class="comment-input"
-                :placeholder="replyTo ? `回复 ${replyName}：` : '写评论'"
-                maxlength="1000"
-                @keydown.enter.prevent="submitComment"
+                :placeholder="replyTo ? `回复 ${replyName}：` : '写评论，输入 @ 提及某人'"
+                :maxlength="1000"
+                @enter="submitComment"
               />
               <van-button size="small" type="primary" :loading="submitting" @click="submitComment">
                 发送
@@ -646,7 +662,7 @@ async function removeVideo() {
                   </div>
                   <p class="comment-text">
                     <span v-if="comment.replyUserName" class="comment-reply">回复 {{ comment.replyUserName }}：</span>
-                    {{ comment.content }}
+                    <MentionText :content="comment.content" :mentions="comment.mentions" />
                   </p>
                   <div class="comment-tools">
                     <button type="button" class="comment-act" @click="startReply(comment)">回复</button>
@@ -946,9 +962,13 @@ async function removeVideo() {
 .comment-input {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   border-radius: var(--h5-radius-card);
   background: var(--h5-fill);
+}
+
+/* 输入框内部是 Vant 单元格，圆角要落在它自己身上：外层用 overflow 裁切会连 @ 候选面板一起裁掉 */
+.comment-input :deep(.van-cell) {
+  border-radius: var(--h5-radius-card);
 }
 
 .comment-empty {

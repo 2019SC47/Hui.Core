@@ -79,7 +79,7 @@
                     删除
                   </view>
                 </view>
-                <text class="reply__content">{{ thread.content }}</text>
+                <mention-text class="reply__content" :content="thread.content" :mentions="thread.mentions" />
               </view>
             </view>
 
@@ -108,7 +108,7 @@
                       删除
                     </view>
                   </view>
-                  <text class="reply__content">{{ child.content }}</text>
+                  <mention-text class="reply__content" :content="child.content" :mentions="child.mentions" />
                 </view>
               </view>
             </view>
@@ -154,12 +154,21 @@
             <view v-if="replyTarget" class="composer__cancel" hover-class="hui-press" @tap="clearReply">取消回复</view>
           </view>
           <textarea
-            v-model="draft"
+            :value="draft"
             class="composer__input"
             :focus="true"
             :maxlength="1000"
-            placeholder="友善发言"
+            placeholder="友善发言，输入 @ 提及某人"
             placeholder-class="composer__placeholder"
+            @input="onDraftInput"
+          />
+          <mention-panel
+            v-if="mentionOpen"
+            :users="mentionCandidates"
+            :loading="mentionSearching"
+            :failed="mentionSearchFailed"
+            :avatars="mentionAvatars"
+            @pick="pickMention"
           />
           <view class="composer__foot">
             <view class="composer__ghost" hover-class="hui-press" @tap="closeInput">收起</view>
@@ -201,13 +210,10 @@ import {
   addReply,
   deleteReply,
   deleteTopic,
-  flattenBoards,
-  getBoardTree,
   getTopic,
   listReplies,
   toggleFavorite,
   toggleLike,
-  type FlatForumBoard,
   type ForumReply,
   type ForumTopicDetail,
 } from '@/api/forum';
@@ -223,6 +229,13 @@ import {
 } from '@/utils/recommend-events';
 import { canReport } from '@/utils/report';
 import { navigateBack, navigateTo } from '@/utils/navigate';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  rebuildMentions,
+  toMentionDtos,
+} from '@/utils/mention';
+import { useMention } from '@/composables/use-mention';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
@@ -235,7 +248,6 @@ interface ReplyThread extends ForumReply {
 
 const topicId = ref('');
 const topic = ref<ForumTopicDetail | null>(null);
-const boards = ref<FlatForumBoard[]>([]);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
 
@@ -253,6 +265,23 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<ForumReply | null>(null);
 const reportOpen = ref(false);
+
+const {
+  knownMentions,
+  mentionCandidates,
+  mentionOpen,
+  mentionSearching,
+  mentionSearchFailed,
+  mentionAvatars,
+  onInput: onDraftInput,
+  pick: pickMention,
+  reset: resetMentions,
+} = useMention({
+  get: () => draft.value,
+  set: (value) => {
+    draft.value = value;
+  },
+});
 /** 收藏态下出现的「归入收藏夹」浮层开关。 */
 const folderOpen = ref(false);
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
@@ -265,7 +294,11 @@ const isAuthor = computed(() => Boolean(topic.value?.authorId) && topic.value?.a
 /** 服务端允许作者查看自己已关闭的主题，客户端只按状态收敛回复入口。 */
 const isClosed = computed(() => topic.value?.status === FORUM_TOPIC_STATUS.closed);
 
-const boardName = computed(() => boards.value.find((board) => board.id === topic.value?.boardId)?.name ?? '');
+/**
+ * 版块名直接用主题详情内联的 `boardName`（`ForumService.cs:269` 详情也回填）。
+ * 之前只为这一个标签整棵拉 `/forum/boards/tree` 再按 boardId 映射，多一次请求，且树接口失败时标签就空了。
+ */
+const boardName = computed(() => topic.value?.boardName ?? '');
 
 const paragraphs = computed(() => topic.value?.content.split(/\n{2,}/).filter(Boolean) ?? []);
 
@@ -377,6 +410,8 @@ function closeInput(): void {
   inputFocused.value = false;
   clearReply();
   draft.value = '';
+  // 草稿都丢了，已选清单留着会把下一次手打的 @名字 认成上一个人。
+  resetMentions();
 }
 
 function replyTo(target: ForumReply, root?: ForumReply): void {
@@ -404,6 +439,12 @@ async function submitReply(): Promise<void> {
     return;
   }
 
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   submitting.value = true;
   try {
     const parent = replyTarget.value;
@@ -412,12 +453,14 @@ async function submitReply(): Promise<void> {
       parentId: parent ? parent.id : undefined,
       replyUserId,
       content,
+      mentions,
     });
     if (topic.value) {
       topic.value.replyCount += 1;
       topic.value.lastReplyAt = new Date().toISOString();
     }
     draft.value = '';
+    resetMentions();
     clearReply();
     inputFocused.value = false;
     // 回复按页累积，重取第一页会丢掉已翻到的后面的页，所以直接把新回复接到末尾。
@@ -429,6 +472,7 @@ async function submitReply(): Promise<void> {
       replyUserId,
       content,
       createdAt: new Date().toISOString(),
+      mentions: toMentionDtos(mentions),
     });
     ensureUsers();
     trackRecommendEvent({
@@ -523,14 +567,6 @@ onLoad((query) => {
   }
 
   void loadAll();
-
-  getBoardTree()
-    .then((tree) => {
-      boards.value = flattenBoards(tree);
-    })
-    .catch(() => {
-      /* 版块名只是标识，失败时不阻塞正文 */
-    });
 });
 
 onReachBottom(() => {

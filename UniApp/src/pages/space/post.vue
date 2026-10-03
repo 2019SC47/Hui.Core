@@ -4,19 +4,28 @@
       <text class="block__label">想法</text>
       <view class="writer" :class="{ 'writer--active': focused === 'content' }">
         <textarea
-          v-model="form.content"
+          :value="form.content"
           class="writer__input"
-          placeholder="此刻的想法…"
+          placeholder="此刻的想法…，输入 @ 提及某人"
           placeholder-class="writer__placeholder"
           :maxlength="SPACE_CONTENT_MAX_LENGTH"
           auto-height
           @focus="focused = 'content'"
           @blur="focused = ''"
+          @input="onContentInput"
         />
         <view class="writer__foot">
           <text class="writer__tip">文字与图片不能同时为空。</text>
           <text class="writer__counter">{{ form.content.length }}/{{ SPACE_CONTENT_MAX_LENGTH }} 字</text>
         </view>
+        <mention-panel
+          v-if="mentionOpen"
+          :users="mentionCandidates"
+          :loading="mentionSearching"
+          :failed="mentionSearchFailed"
+          :avatars="mentionAvatars"
+          @pick="pickMention"
+        />
       </view>
     </view>
 
@@ -83,6 +92,13 @@ import {
   savePost,
 } from '@/api/space';
 import { uploadImage } from '@/api/storage';
+import { useMention } from '@/composables/use-mention';
+import {
+  MENTION_LIMIT_MESSAGE,
+  MENTION_MAX_POSITIONS,
+  knownFromMentions,
+  rebuildMentions,
+} from '@/utils/mention';
 import { chooseImage } from '@/utils/upload';
 import { navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
@@ -113,6 +129,23 @@ const uploading = ref(false);
 /** 只做视觉焦点态：textarea 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
+const {
+  knownMentions,
+  mentionCandidates,
+  mentionOpen,
+  mentionSearching,
+  mentionSearchFailed,
+  mentionAvatars,
+  onInput: onContentInput,
+  pick: pickMention,
+  reset: resetMentions,
+} = useMention({
+  get: () => form.content,
+  set: (value) => {
+    form.content = value;
+  },
+});
+
 const submitLabel = computed(() => (form.id ? '保存修改' : '发布'));
 const visibilityTip = computed(() => VISIBILITY_TIPS[form.visibility]);
 
@@ -123,6 +156,8 @@ async function loadPost(id: string): Promise<void> {
     form.content = post.content;
     form.visibility = post.visibility;
     form.images = [...post.images];
+    // 保存是整体替换提及，种不回去就等于把这条动态原有的 @ 全清掉。
+    knownMentions.value = knownFromMentions(post.mentions);
   } catch (error) {
     toastError(error, '加载失败');
   }
@@ -187,6 +222,13 @@ async function submit(): Promise<void> {
     return;
   }
 
+  // 位置按最终发出去的正文重算，用编辑过程中的光标位置一定会错位。
+  const mentions = rebuildMentions(content, knownMentions.value);
+  if (mentions.length > MENTION_MAX_POSITIONS) {
+    showToast(MENTION_LIMIT_MESSAGE);
+    return;
+  }
+
   if (!form.id && !(await showConfirm('动态发布后对所有可见范围内的人立即生效。', '发布动态'))) {
     return;
   }
@@ -198,7 +240,9 @@ async function submit(): Promise<void> {
       content,
       visibility: form.visibility,
       images: form.images,
+      mentions,
     });
+    resetMentions();
     showToast(form.id ? '已保存' : '已发布', 'success');
     navigateBack();
   } catch (error) {
@@ -219,6 +263,7 @@ onLoad((options) => {
     void loadPost(String(id));
   }
 });
+
 </script>
 
 <style lang="scss" scoped>

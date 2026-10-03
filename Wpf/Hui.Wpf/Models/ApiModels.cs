@@ -121,6 +121,7 @@ public sealed class DiskEntryDto
     public string Name { get; set; } = string.Empty;
     public string? ContentType { get; set; }
     public long? FileSize { get; set; }
+    public DateTime? DeletedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -131,6 +132,19 @@ public sealed class DiskUsageDto
     public long TotalBytes { get; set; }
     public long QuotaBytes { get; set; }
     public long RemainingBytes { get; set; }
+}
+
+public sealed class DiskShareDto
+{
+    public Guid Id { get; set; }
+    public Guid EntryId { get; set; }
+    public string EntryName { get; set; } = string.Empty;
+    public string EntryType { get; set; } = string.Empty;
+    public long AccessCount { get; set; }
+    public string Token { get; set; } = string.Empty;
+    public string ShareUrl { get; set; } = string.Empty;
+    public DateTime? ExpiresAt { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class ForumBoardDto

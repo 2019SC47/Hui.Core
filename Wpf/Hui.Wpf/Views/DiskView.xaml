@@ -47,6 +47,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- 列表行内小按钮 -->
+        <Style x:Key="RowButtonStyle" TargetType="Button">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -65,11 +72,22 @@
             </Grid.RowDefinitions>
 
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-                <Button Content="上传文件" Height="30" Padding="14,0" Click="Upload_Click" />
-                <Button Content="新建文件夹" Height="30" Padding="14,0" Margin="8,0,0,0" Click="NewFolder_Click" />
+                <Button x:Name="UploadButton" Content="上传文件" Height="30" Padding="14,0" Click="Upload_Click" />
+                <Button x:Name="NewFolderButton" Content="新建文件夹" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Click="NewFolder_Click" />
                 <Button Content="刷新" Height="30" Padding="14,0" Margin="8,0,0,0" Click="Refresh_Click" />
-                <Button x:Name="TransferToggle" Height="30" Padding="14,0" Margin="8,0,0,0"
+                <Button x:Name="BackToFilesButton" Content="返回文件列表" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Visibility="Collapsed"
+                        Click="BackToFiles_Click" />
+                <Button x:Name="EmptyRecycleButton" Content="清空回收站" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Visibility="Collapsed"
+                        Click="EmptyRecycle_Click" />
+                <Button x:Name="TransferToggle" Height="30" Padding="14,0" Margin="16,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Click="ToggleTransfers_Click" />
+                <Button Content="回收站" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ShowRecycle_Click" />
+                <Button Content="我的分享" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ShowShares_Click" />
             </StackPanel>
 
             <ItemsControl Grid.Row="1" x:Name="Breadcrumb" Margin="0,0,0,8">
@@ -127,13 +145,96 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+
+                <ListBox x:Name="RecycleList" Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,3" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Glyph}" FontSize="15" Margin="0,0,10,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"
+                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" Width="90" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                <TextBlock Grid.Column="3" Text="{Binding TimeText}" Width="120" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                <StackPanel Grid.Column="4" Orientation="Horizontal" Margin="10,0,0,0"
+                                            VerticalAlignment="Center">
+                                    <Button Content="恢复" Style="{StaticResource RowButtonStyle}"
+                                            Click="RestoreRecycle_Click" />
+                                    <Button Content="彻底删除" FontSize="12" Height="24" Padding="8,0"
+                                            Style="{StaticResource SecondaryButtonStyle}" Margin="6,0,0,0"
+                                            Click="DeleteRecycle_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <ListBox x:Name="ShareList" Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,3" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Glyph}" FontSize="15" Margin="0,0,10,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"
+                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Url}" FontSize="11" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource MutedTextBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding MetaText}" VerticalAlignment="Center"
+                                           FontSize="12" TextAlignment="Right"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="10,0,0,0"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="已过期" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource DangerBrush}"
+                                               Visibility="{Binding ExpiredVisibility}" />
+                                    <Button Content="复制链接" Style="{StaticResource RowButtonStyle}"
+                                            Click="CopyShareLink_Click" />
+                                    <Button Content="撤销分享" FontSize="12" Height="24" Padding="8,0"
+                                            Style="{StaticResource SecondaryButtonStyle}" Margin="6,0,0,0"
+                                            Click="RevokeShare_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
                 <TextBlock x:Name="EmptyHint" Text="空文件夹" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed" />
+                <TextBlock x:Name="RecycleEmptyHint" Text="回收站为空" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"
+                           Visibility="Collapsed" />
+                <TextBlock x:Name="ShareEmptyHint" Text="暂无分享" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}"
+                           Visibility="Collapsed" />
                 <TextBlock x:Name="LoadingText" Text="加载中…" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed" />
             </Grid>
 
-            <StackPanel Grid.Row="3" Margin="0,12,0,0">
+            <StackPanel Grid.Row="3" x:Name="UsagePanel" Margin="0,12,0,0">
                 <ProgressBar x:Name="UsageBar" Style="{StaticResource BarStyle}" Maximum="100" Value="0" />
                 <TextBlock x:Name="UsageText" Margin="0,6,0,0" FontSize="12"
                            Foreground="{DynamicResource MutedTextBrush}" />

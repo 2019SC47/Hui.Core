@@ -82,6 +82,42 @@ public sealed class DiskApiClient(HttpClient http)
         using var response = await http.DeleteAsync($"api/v1/disk/entries/{id}", cancellationToken);
         await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
     }
+
+    public async Task<PagedResult<DiskEntryDto>> GetRecycleBinPageAsync(int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/disk/recycle-bin/page?pageIndex={pageIndex}&pageSize={pageSize}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<DiskEntryDto>>(response, cancellationToken);
+    }
+
+    public async Task RestoreAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/disk/recycle-bin/{id}/restore", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task PermanentlyDeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/disk/recycle-bin/{id}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task EmptyRecycleBinAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync("api/v1/disk/recycle-bin", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task<PagedResult<DiskShareDto>> GetSharesPageAsync(int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/disk/shares/page?pageIndex={pageIndex}&pageSize={pageSize}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<DiskShareDto>>(response, cancellationToken);
+    }
+
+    public async Task RevokeShareAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/v1/disk/shares/{id}", cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
 }
 
 /// <summary>上传流包装：声明 Content-Length 并按已发送字节回报进度。</summary>

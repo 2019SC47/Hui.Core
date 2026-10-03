@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 
 namespace Hui.Wpf;
@@ -10,6 +11,12 @@ public partial class MallOrderDetailWindow : Window
     private static readonly Dictionary<short, string> OrderStatusLabels = new()
     {
         [0] = "待付款", [1] = "待尾款", [2] = "待发货", [3] = "已发货", [4] = "已完成", [5] = "已取消", [6] = "已退款"
+    };
+
+    /// <summary>对齐 Core MallAfterSaleStatuses：0 待处理 1 已同意 2 已拒绝 3 已退款 4 已撤销</summary>
+    private static readonly Dictionary<short, string> AfterSaleStatusLabels = new()
+    {
+        [0] = "待处理", [1] = "已同意", [2] = "已拒绝", [3] = "已退款", [4] = "已撤销"
     };
 
     private readonly MallApiClient _mall;
@@ -77,6 +84,7 @@ public partial class MallOrderDetailWindow : Window
             PaySimulatedButton.Visibility = payable ? Visibility.Visible : Visibility.Collapsed;
             PayBalanceButton.Visibility = payable ? Visibility.Visible : Visibility.Collapsed;
             CompleteButton.Visibility = order.OrderStatus == 3 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateAfterSaleUi(order);
         }
         catch (Exception ex)
         {
@@ -86,6 +94,71 @@ public partial class MallOrderDetailWindow : Window
         {
             _loading = false;
         }
+    }
+
+    /// <summary>售后区：可申请=待尾款/待发货/已发货/已完成且无处理中售后（待处理或已同意），口径同 Electron</summary>
+    private void UpdateAfterSaleUi(MallOrderDetailDto order)
+    {
+        var refundable = order.PaidAmount - order.RefundedAmount;
+        ViewAfterSaleButton.Visibility = order.AfterSaleId.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        if (order.AfterSaleStatus.HasValue)
+        {
+            var statusLabel = AfterSaleStatusLabels.GetValueOrDefault(order.AfterSaleStatus.Value, $"状态 {order.AfterSaleStatus}");
+            AfterSaleStateText.Text = $"售后状态：{statusLabel}，点击下方「查看售后单」了解进度";
+        }
+        else
+        {
+            AfterSaleStateText.Text = string.Empty;
+        }
+        var canApply = order.OrderStatus is 1 or 2 or 3 or 4
+            && order.AfterSaleStatus is not (0 or 1);
+        if (!canApply)
+        {
+            AfterSaleCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        AfterSaleCard.Visibility = Visibility.Visible;
+        var typeHint = order.OrderStatus >= 3 ? "退货退款" : "仅退款";
+        AfterSaleTip.Text = $"已支付款项可发起退款（{typeHint}），由平台审核处理。可退金额 ¥{refundable:0.##}。";
+    }
+
+    private async void SubmitAfterSale_Click(object sender, RoutedEventArgs e)
+    {
+        if (_order is null || _acting) return;
+        var reason = AfterSaleReasonBox.Text.Trim();
+        if (reason.Length == 0)
+        {
+            ActionStatus.Text = "请填写售后原因";
+            return;
+        }
+        _acting = true;
+        ActionStatus.Text = string.Empty;
+        try
+        {
+            await _mall.CreateAfterSaleAsync(_order.Id, reason);
+            ActionStatus.Text = "售后申请已提交，等待平台审核";
+            AfterSaleReasonBox.Text = string.Empty;
+            await LoadOrderAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionStatus.Text = ex.Message;
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
+    private void ViewAfterSale_Click(object sender, RoutedEventArgs e)
+    {
+        if (_order?.AfterSaleId is not Guid afterSaleId) return;
+        var window = new MallAfterSaleDetailWindow(_mall, afterSaleId)
+        {
+            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+        };
+        window.ShowDialog();
+        _ = LoadOrderAsync();
     }
 
     private async void Cancel_Click(object sender, RoutedEventArgs e)

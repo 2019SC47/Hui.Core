@@ -511,6 +511,7 @@ public class MallOrderDto
     public decimal TotalAmount { get; set; }
     public decimal PayableAmount { get; set; }
     public decimal PaidAmount { get; set; }
+    public decimal RefundedAmount { get; set; }
     public short OrderStatus { get; set; }
     public short PaymentStatus { get; set; }
     public short PreorderStatus { get; set; }
@@ -520,6 +521,7 @@ public class MallOrderDto
     public DateTime CreatedAt { get; set; }
     public DateTime? ShippedAt { get; set; }
     public short? AfterSaleStatus { get; set; }
+    public Guid? AfterSaleId { get; set; }
     public List<MallOrderItemDto> Items { get; set; } = [];
 }
 
@@ -551,4 +553,44 @@ public sealed class MallDeliveryDto
     public string Company { get; set; } = string.Empty;
     public string TrackingNo { get; set; } = string.Empty;
     public DateTime ShippedAt { get; set; }
+}
+
+public class MallAfterSaleDto
+{
+    public Guid Id { get; set; }
+    public string AfterSaleNo { get; set; } = string.Empty;
+    public Guid OrderId { get; set; }
+    public string OrderNo { get; set; } = string.Empty;
+    public short OrderStatus { get; set; }
+    public short Type { get; set; }
+    public short Status { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public decimal RefundAmount { get; set; }
+    public string? FirstItemName { get; set; }
+    public int ItemCount { get; set; }
+    public int TotalQuantity { get; set; }
+    public string? AdminRemark { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? HandledAt { get; set; }
+    public DateTime? RefundedAt { get; set; }
+    public DateTime? CanceledAt { get; set; }
+}
+
+public sealed class MallAfterSaleDetailDto : MallAfterSaleDto
+{
+    public List<MallRefundDto> Refunds { get; set; } = [];
+}
+
+public sealed class MallRefundDto
+{
+    public Guid Id { get; set; }
+    public string Provider { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
+    public string? TransactionNo { get; set; }
+    public DateTime RefundedAt { get; set; }
+}
+
+public sealed class CreateMallAfterSaleInput
+{
+    public string Reason { get; set; } = string.Empty;
 }

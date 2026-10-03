@@ -135,4 +135,36 @@ public sealed class MallApiClient(HttpClient http)
         using var response = await http.PostAsync($"api/v1/mall/orders/{id}/pay-balance", null, cancellationToken);
         await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
     }
+
+    public async Task<PagedResult<MallAfterSaleDto>> GetAfterSalesAsync(short? status, int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var url = $"api/v1/mall/after-sales?pageIndex={pageIndex}&pageSize={pageSize}";
+        if (status.HasValue) url += $"&status={status.Value}";
+        using var response = await http.GetAsync(url, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<MallAfterSaleDto>>(response, cancellationToken);
+    }
+
+    public async Task<MallAfterSaleDetailDto> GetAfterSaleAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/mall/after-sales/{id}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<MallAfterSaleDetailDto>(response, cancellationToken);
+    }
+
+    public async Task<Guid> CreateAfterSaleAsync(Guid orderId, string reason, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync($"api/v1/mall/orders/{orderId}/after-sales", new { reason }, cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<Guid>(response, cancellationToken);
+    }
+
+    public async Task CancelAfterSaleAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/mall/after-sales/{id}/cancel", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task<PagedResult<MallProductDto>> GetFavoritesAsync(int pageIndex, int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/mall/favorites?pageIndex={pageIndex}&pageSize={pageSize}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<PagedResult<MallProductDto>>(response, cancellationToken);
+    }
 }

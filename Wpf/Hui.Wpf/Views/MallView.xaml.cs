@@ -22,6 +22,11 @@ public partial class MallView : UserControl
     private short? _orderStatusFilter;
     private int _orderPageIndex;
     private bool _hasMoreOrders;
+    private short? _afterSaleStatusFilter;
+    private int _afterSalePageIndex;
+    private bool _hasMoreAfterSales;
+    private int _favoritePageIndex;
+    private bool _hasMoreFavorites;
 
     /// <summary>对齐 Core MallOrderStatuses：0 待付款 1 待尾款 2 待发货 3 已发货 4 已完成 5 已取消 6 已退款</summary>
     private static readonly Dictionary<short, string> OrderStatusLabels = new()
@@ -37,6 +42,8 @@ public partial class MallView : UserControl
         ModeCart.Content = "购物车";
         ModeOrders.Content = "订单";
         ModeAddresses.Content = "地址";
+        ModeAfterSales.Content = "售后";
+        ModeFavorites.Content = "收藏";
         Loaded += async (_, _) => await InitializeAsync();
     }
 
@@ -185,6 +192,14 @@ public partial class MallView : UserControl
         {
             await LoadAddressesAsync();
         }
+        else if (_mode == "aftersales")
+        {
+            await LoadAfterSalesAsync(reset: true);
+        }
+        else if (_mode == "favorites")
+        {
+            await LoadFavoritesAsync(reset: true);
+        }
         else
         {
             await LoadProductsSafeAsync();
@@ -332,6 +347,18 @@ public partial class MallView : UserControl
         await LoadAddressesAsync();
     }
 
+    private async void ModeAfterSales_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateModeUi("aftersales");
+        await LoadAfterSalesAsync(reset: true);
+    }
+
+    private async void ModeFavorites_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateModeUi("favorites");
+        await LoadFavoritesAsync(reset: true);
+    }
+
     private async void ToggleCart_Click(object sender, RoutedEventArgs e)
     {
         UpdateModeUi(_mode == "cart" ? "products" : "cart");
@@ -345,10 +372,14 @@ public partial class MallView : UserControl
         ModeCart.Style = mode == "cart" ? null : (Style)FindResource("SecondaryButtonStyle");
         ModeOrders.Style = mode == "orders" ? null : (Style)FindResource("SecondaryButtonStyle");
         ModeAddresses.Style = mode == "addresses" ? null : (Style)FindResource("SecondaryButtonStyle");
+        ModeAfterSales.Style = mode == "aftersales" ? null : (Style)FindResource("SecondaryButtonStyle");
+        ModeFavorites.Style = mode == "favorites" ? null : (Style)FindResource("SecondaryButtonStyle");
         ProductsPanel.Visibility = mode == "products" ? Visibility.Visible : Visibility.Collapsed;
         CartPanel.Visibility = mode == "cart" ? Visibility.Visible : Visibility.Collapsed;
         OrdersPanel.Visibility = mode == "orders" ? Visibility.Visible : Visibility.Collapsed;
         AddressesPanel.Visibility = mode == "addresses" ? Visibility.Visible : Visibility.Collapsed;
+        AfterSalesPanel.Visibility = mode == "aftersales" ? Visibility.Visible : Visibility.Collapsed;
+        FavoritesPanel.Visibility = mode == "favorites" ? Visibility.Visible : Visibility.Collapsed;
         if (mode == "products") StatusText.Text = string.Empty;
     }
 
@@ -659,6 +690,170 @@ public partial class MallView : UserControl
             await _mall.DeleteAddressAsync(row.Source.Id);
             StatusText.Text = "地址已删除";
             await LoadAddressesAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    /// <summary>对齐 Core MallAfterSaleStatuses：0 待处理 1 已同意 2 已拒绝 3 已退款 4 已撤销</summary>
+    private static readonly Dictionary<short, string> AfterSaleStatusLabels = new()
+    {
+        [0] = "待处理", [1] = "已同意", [2] = "已拒绝", [3] = "已退款", [4] = "已撤销"
+    };
+
+    /// <summary>0=仅退款 1=退货退款（服务端按订单是否已发货自动定）</summary>
+    private static string AfterSaleTypeText(short type) => type == 1 ? "退货退款" : "仅退款";
+
+    private sealed class MallAfterSaleRow
+    {
+        public MallAfterSaleRow(MallAfterSaleDto source) => Source = source;
+
+        public MallAfterSaleDto Source { get; }
+        public Guid Id => Source.Id;
+        public string TitleText
+        {
+            get
+            {
+                var title = $"售后 {Source.AfterSaleNo}（订单 {Source.OrderNo}）";
+                if (!string.IsNullOrWhiteSpace(Source.FirstItemName)) title += $" · {Source.FirstItemName}";
+                if (Source.ItemCount > 1) title += $" 等 {Source.TotalQuantity} 件";
+                return title;
+            }
+        }
+        public string StatusText => AfterSaleStatusLabels.GetValueOrDefault(Source.Status, $"状态 {Source.Status}");
+        public string AmountText => "退款 ¥" + Source.RefundAmount.ToString("0.##");
+        public string ReasonText => Source.Reason;
+        public string TimeText => "申请时间 " + Source.CreatedAt.ToString("yyyy-MM-dd HH:mm");
+    }
+
+    private async void AfterSaleStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        _afterSaleStatusFilter = AfterSaleStatusFilter.SelectedItem is ComboBoxItem { Tag: string tag } && tag.Length > 0
+            ? short.Parse(tag) : null;
+        await LoadAfterSalesAsync(reset: true);
+    }
+
+    private async Task LoadAfterSalesAsync(bool reset)
+    {
+        if (_loading || !IsLoaded) return;
+        _loading = true;
+        try
+        {
+            if (reset)
+            {
+                _afterSalePageIndex = 1;
+                AfterSaleList.ItemsSource = null;
+                AfterSalesEmptyHint.Visibility = Visibility.Collapsed;
+            }
+            var page = await _mall.GetAfterSalesAsync(_afterSaleStatusFilter, _afterSalePageIndex);
+            var rows = page.Items.Select(item => new MallAfterSaleRow(item)).ToList();
+            if (reset)
+            {
+                AfterSaleList.ItemsSource = rows;
+            }
+            else if (AfterSaleList.ItemsSource is List<MallAfterSaleRow> existing)
+            {
+                existing.AddRange(rows);
+                AfterSaleList.Items.Refresh();
+            }
+            _hasMoreAfterSales = page.Items.Count > 0 && AfterSaleList.Items.Count < page.TotalCount;
+            _afterSalePageIndex++;
+            AfterSalesMoreButton.Visibility = _hasMoreAfterSales ? Visibility.Visible : Visibility.Collapsed;
+            if (AfterSaleList.Items.Count == 0) AfterSalesEmptyHint.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async void AfterSalesMore_Click(object sender, RoutedEventArgs e) => await LoadAfterSalesAsync(reset: false);
+
+    private async void AfterSaleList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AfterSaleList.SelectedItem is not MallAfterSaleRow row) return;
+        AfterSaleList.SelectedIndex = -1;
+        var window = new MallAfterSaleDetailWindow(_mall, row.Id)
+        {
+            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+        };
+        window.ShowDialog();
+        await LoadAfterSalesAsync(reset: true);
+    }
+
+    private sealed class MallFavoriteRow
+    {
+        public MallFavoriteRow(MallProductDto source) => Source = source;
+
+        public MallProductDto Source { get; }
+        public Guid Id => Source.Id;
+        public string Name => Source.Name;
+        public string SaleTypeText => Source.SaleType == 1 ? "预售" : string.Empty;
+        public string PriceText => "¥" + Source.MinPrice.ToString("0.##");
+        public string MetaText
+        {
+            get
+            {
+                var text = Source.Subtitle;
+                return string.IsNullOrWhiteSpace(text) ? Source.CategoryName : text!;
+            }
+        }
+    }
+
+    private async Task LoadFavoritesAsync(bool reset)
+    {
+        if (_loading || !IsLoaded) return;
+        _loading = true;
+        try
+        {
+            if (reset)
+            {
+                _favoritePageIndex = 1;
+                FavoriteList.ItemsSource = null;
+                FavoritesEmptyHint.Visibility = Visibility.Collapsed;
+            }
+            var page = await _mall.GetFavoritesAsync(_favoritePageIndex);
+            var rows = page.Items.Select(item => new MallFavoriteRow(item)).ToList();
+            if (reset)
+            {
+                FavoriteList.ItemsSource = rows;
+            }
+            else if (FavoriteList.ItemsSource is List<MallFavoriteRow> existing)
+            {
+                existing.AddRange(rows);
+                FavoriteList.Items.Refresh();
+            }
+            _hasMoreFavorites = page.Items.Count > 0 && FavoriteList.Items.Count < page.TotalCount;
+            _favoritePageIndex++;
+            FavoritesMoreButton.Visibility = _hasMoreFavorites ? Visibility.Visible : Visibility.Collapsed;
+            if (FavoriteList.Items.Count == 0) FavoritesEmptyHint.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async void FavoritesMore_Click(object sender, RoutedEventArgs e) => await LoadFavoritesAsync(reset: false);
+
+    private async void FavoriteRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: MallFavoriteRow row }) return;
+        try
+        {
+            await _mall.ToggleFavoriteAsync(row.Id);
+            StatusText.Text = "已取消收藏";
+            await LoadFavoritesAsync(reset: true);
         }
         catch (Exception ex)
         {

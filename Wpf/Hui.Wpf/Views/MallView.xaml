@@ -73,6 +73,10 @@
                         Style="{StaticResource SecondaryButtonStyle}" Click="ModeOrders_Click" />
                 <Button x:Name="ModeAddresses" Height="30" Padding="14,0" Margin="8,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Click="ModeAddresses_Click" />
+                <Button x:Name="ModeAfterSales" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ModeAfterSales_Click" />
+                <Button x:Name="ModeFavorites" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ModeFavorites_Click" />
                 <Button Content="刷新" Height="30" Padding="14,0" Margin="8,0,0,0" Click="Refresh_Click" />
             </StackPanel>
 
@@ -316,6 +320,99 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+            </Grid>
+
+            <!-- 售后态 -->
+            <Grid Grid.Row="1" x:Name="AfterSalesPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ComboBox Grid.Row="0" x:Name="AfterSaleStatusFilter" Width="130" Height="30" HorizontalAlignment="Left"
+                          SelectionChanged="AfterSaleStatusFilter_SelectionChanged">
+                    <ComboBoxItem Content="全部状态" Tag="" IsSelected="True" />
+                    <ComboBoxItem Content="待处理" Tag="0" />
+                    <ComboBoxItem Content="已同意" Tag="1" />
+                    <ComboBoxItem Content="已拒绝" Tag="2" />
+                    <ComboBoxItem Content="已退款" Tag="3" />
+                    <ComboBoxItem Content="已撤销" Tag="4" />
+                </ComboBox>
+                <ListBox Grid.Row="1" x:Name="AfterSaleList" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="AfterSaleList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding TitleText}" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding ReasonText}" Margin="0,3,0,0" Style="{StaticResource MutedText}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding TimeText}" Margin="0,3,0,0" Style="{StaticResource MutedText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding AmountText}" Margin="10,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="{Binding StatusText}" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" x:Name="AfterSalesEmptyHint" Text="暂无售后单" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Style="{StaticResource MutedText}" Visibility="Collapsed" />
+                <Button Grid.Row="2" x:Name="AfterSalesMoreButton" Content="加载更多" Height="30" Margin="0,8,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="AfterSalesMore_Click" Visibility="Collapsed" />
+            </Grid>
+
+            <!-- 收藏态 -->
+            <Grid Grid.Row="1" x:Name="FavoritesPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ListBox x:Name="FavoriteList" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SaleTypeText}" FontSize="11"
+                                                   Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding MetaText}" Margin="0,3,0,0" Style="{StaticResource MutedText}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding PriceText}" Margin="10,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource DangerBrush}" FontWeight="SemiBold" />
+                                <Button Grid.Column="2" Content="取消收藏" Height="26" Padding="10,0"
+                                        Style="{StaticResource SecondaryButtonStyle}" Click="FavoriteRemove_Click" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="0" x:Name="FavoritesEmptyHint" Text="暂无收藏商品，可在商品详情页收藏"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource MutedText}"
+                           Visibility="Collapsed" />
+                <Button Grid.Row="1" x:Name="FavoritesMoreButton" Content="加载更多" Height="30" Margin="0,8,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="FavoritesMore_Click" Visibility="Collapsed" />
             </Grid>
 
             <TextBlock Grid.Row="2" x:Name="StatusText" Margin="0,10,0,0" Style="{StaticResource MutedText}" TextWrapping="Wrap" />

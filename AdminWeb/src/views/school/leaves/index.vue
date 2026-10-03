@@ -50,7 +50,9 @@
             <el-button link type="primary" @click="openReview(row as SchoolLeaveDto)">审批</el-button>
             <el-button link type="danger" @click="cancel(row as SchoolLeaveDto)">作废</el-button>
           </template>
-          <el-button v-else link type="primary" @click="openApprovals(row as SchoolLeaveDto)">审批记录</el-button>
+          <!-- 已作废单 Core 不写留痕，无审批记录可查 -->
+          <el-button v-else-if="row.status !== 'CANCELLED'" link type="primary" @click="openApprovals(row as SchoolLeaveDto)">审批记录</el-button>
+          <span v-else>—</span>
         </template>
       </el-table-column>
       <template #empty>

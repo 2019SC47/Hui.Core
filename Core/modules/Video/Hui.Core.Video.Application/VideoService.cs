@@ -137,8 +137,9 @@ public sealed class VideoService(
         if (item == null) return null;
         var tags = await db.Queryable<VideoInfo>().Where(x => x.Id == id).Select(x => x.Tags).FirstAsync();
         item.Tags = DeserializeTags(tags);
-        item.TopicIds = (await topicBindingService.GetTopicsAsync(
-            TopicBindingTargetTypes.Video, id, userId)).Select(x => x.Id).ToList();
+        var boundTopics = await topicBindingService.GetTopicsAsync(TopicBindingTargetTypes.Video, id, userId);
+        item.TopicIds = boundTopics.Select(x => x.Id).ToList();
+        item.Topics = boundTopics.Select(x => new TopicBriefDto { Id = x.Id, Name = x.Name, Code = x.Code }).ToList();
         if (userId.HasValue)
         {
             var uid = userId.Value;

@@ -10,6 +10,22 @@ namespace Hui.Core.School.Admin;
 
 public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public async Task<PageResult<SchoolOptionDto>> GetTeacherOptionsAsync(SchoolTeacherAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolTeacher>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId!.Value)
+            .WhereIF(input.DepartmentId.HasValue, x => x.DepartmentId == input.DepartmentId!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.EmployeeNo.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.EmployeeNo)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.EmployeeNo, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SchoolOptionDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<SchoolTeacherDto>> GetTeachersAsync(SchoolTeacherAdminQuery input)
     {
         var keyword = input.Keyword?.Trim();
@@ -41,6 +57,15 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork uni
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0)
+        {
+            var departmentIds = items.Select(x => x.DepartmentId).Distinct().ToList();
+            var departments = await db.Queryable<SchoolDepartment>().Where(x => departmentIds.Contains(x.Id))
+                .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.Code, Name = x.Name }).ToListAsync();
+            var departmentMap = departments.ToDictionary(x => x.Id);
+            foreach (var item in items)
+                if (departmentMap.TryGetValue(item.DepartmentId, out var department)) item.DepartmentName = department.Name;
+        }
         return new PageResult<SchoolTeacherDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -88,10 +113,11 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork uni
                     await db.Queryable<SchoolTeachingClass>().AnyAsync(x => x.TeacherId == id) ||
                     await db.Queryable<SchoolClassSession>().AnyAsync(x => x.TeacherId == id) ||
                     await db.Queryable<SchoolExam>().AnyAsync(x => x.InvigilatorTeacherId == id) ||
+                    await db.Queryable<SchoolGradeChangeLog>().AnyAsync(x => x.ChangedByTeacherId == id) ||
                     await db.Queryable<SchoolLeaveApproval>().AnyAsync(x => x.ReviewerTeacherId == id) ||
                     await db.Queryable<SchoolAccountBinding>().AnyAsync(x => x.SubjectType == "TEACHER" && x.SubjectId == id);
         if (inUse)
-            throw new UserFriendlyException("教师已有班级、教学、审批或账号绑定记录，不能删除，可改为停用。");
+            throw new UserFriendlyException("教师已有班级、教学、成绩更正、审批或账号绑定记录，不能删除，可改为停用。");
         await db.Deleteable<SchoolTeacher>().Where(x => x.Id == id).ExecuteCommandAsync();
     }
 
@@ -131,7 +157,48 @@ public sealed class SchoolPeopleAdminService(ISqlSugarClient db, IUnitOfWork uni
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (items.Count > 0)
+        {
+            var departmentIds = items.Select(x => x.DepartmentId).Distinct().ToList();
+            var majorIds = items.Select(x => x.MajorId).Distinct().ToList();
+            var gradeIds = items.Select(x => x.GradeId).Distinct().ToList();
+            var classIds = items.Select(x => x.ClassId).Distinct().ToList();
+            var departments = await db.Queryable<SchoolDepartment>().Where(x => departmentIds.Contains(x.Id)).ToListAsync();
+            var majors = await db.Queryable<SchoolMajor>().Where(x => majorIds.Contains(x.Id)).ToListAsync();
+            var grades = await db.Queryable<SchoolGrade>().Where(x => gradeIds.Contains(x.Id)).ToListAsync();
+            var classes = await db.Queryable<SchoolClass>().Where(x => classIds.Contains(x.Id)).ToListAsync();
+            var departmentMap = departments.ToDictionary(x => x.Id);
+            var majorMap = majors.ToDictionary(x => x.Id);
+            var gradeMap = grades.ToDictionary(x => x.Id);
+            var classMap = classes.ToDictionary(x => x.Id);
+            foreach (var item in items)
+            {
+                if (departmentMap.TryGetValue(item.DepartmentId, out var department)) item.DepartmentName = department.Name;
+                if (majorMap.TryGetValue(item.MajorId, out var major)) item.MajorName = major.Name;
+                if (gradeMap.TryGetValue(item.GradeId, out var grade)) item.GradeName = grade.Name;
+                if (classMap.TryGetValue(item.ClassId, out var schoolClass)) item.ClassName = schoolClass.Name;
+            }
+        }
         return new PageResult<SchoolStudentDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PageResult<SchoolOptionDto>> GetStudentOptionsAsync(SchoolStudentAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolStudent>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId!.Value)
+            .WhereIF(input.DepartmentId.HasValue, x => x.DepartmentId == input.DepartmentId!.Value)
+            .WhereIF(input.MajorId.HasValue, x => x.MajorId == input.MajorId!.Value)
+            .WhereIF(input.GradeId.HasValue, x => x.GradeId == input.GradeId!.Value)
+            .WhereIF(input.ClassId.HasValue, x => x.ClassId == input.ClassId!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.StudentNo.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.StudentNo)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.StudentNo, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SchoolOptionDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
     public async Task<Guid> SaveStudentAsync(SaveSchoolStudentInput input)

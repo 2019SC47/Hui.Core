@@ -46,14 +46,32 @@ public sealed class SchoolClassSessionDto
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
     public Guid TeachingClassId { get; set; }
+    public string TeachingClassCode { get; set; } = string.Empty;
+    public string TeachingClassName { get; set; } = string.Empty;
     public Guid? ScheduleId { get; set; }
     public DateOnly SessionDate { get; set; }
     public Guid TeacherId { get; set; }
+    public string TeacherNo { get; set; } = string.Empty;
+    public string TeacherName { get; set; } = string.Empty;
     public Guid ClassroomId { get; set; }
+    public string ClassroomCode { get; set; } = string.Empty;
+    public string ClassroomName { get; set; } = string.Empty;
     public int StartSection { get; set; }
     public int EndSection { get; set; }
     public string Status { get; set; } = string.Empty;
     public string SourceType { get; set; } = string.Empty;
+    public string? Topic { get; set; }
+}
+
+public sealed class SchoolClassSessionOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public DateOnly SessionDate { get; set; }
+    public int StartSection { get; set; }
+    public int EndSection { get; set; }
     public string? Topic { get; set; }
 }
 
@@ -62,10 +80,20 @@ public sealed class SchoolAttendanceDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid SessionId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid TeachingClassId { get; set; }
+    public string TeachingClassCode { get; set; } = string.Empty;
+    public string TeachingClassName { get; set; } = string.Empty;
+    public DateOnly SessionDate { get; set; }
+    public int StartSection { get; set; }
+    public int EndSection { get; set; }
     public Guid StudentId { get; set; }
+    public string StudentNo { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public string? Remark { get; set; }
     public Guid? RecordedByTeacherId { get; set; }
+    public string? RecordedByTeacherName { get; set; }
     public DateTime RecordedAt { get; set; }
 }
 
@@ -74,6 +102,8 @@ public sealed class SchoolLeaveDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid StudentId { get; set; }
+    public string? StudentNo { get; set; }
+    public string? StudentName { get; set; }
     public string LeaveType { get; set; } = string.Empty;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
@@ -102,12 +132,18 @@ public sealed class SchoolExamDto
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
     public Guid TeachingClassId { get; set; }
+    public string TeachingClassCode { get; set; } = string.Empty;
+    public string TeachingClassName { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string ExamType { get; set; } = string.Empty;
     public DateTime StartTime { get; set; }
     public DateTime EndTime { get; set; }
     public Guid? ClassroomId { get; set; }
+    public string? ClassroomCode { get; set; }
+    public string? ClassroomName { get; set; }
     public Guid? InvigilatorTeacherId { get; set; }
+    public string? InvigilatorTeacherNo { get; set; }
+    public string? InvigilatorTeacherName { get; set; }
     public decimal MaxScore { get; set; }
     public string Status { get; set; } = string.Empty;
 }
@@ -158,6 +194,9 @@ public sealed class SchoolCourseGradeDto
     public Guid TermId { get; set; }
     public Guid TeachingClassId { get; set; }
     public Guid StudentId { get; set; }
+    public string? StudentNo { get; set; }
+    public string? StudentName { get; set; }
+    public string? TeachingClassName { get; set; }
     public decimal UsualScore { get; set; }
     public decimal MidtermScore { get; set; }
     public decimal FinalScore { get; set; }

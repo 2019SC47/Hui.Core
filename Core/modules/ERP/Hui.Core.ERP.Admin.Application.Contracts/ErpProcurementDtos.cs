@@ -15,9 +15,13 @@ public sealed class ErpDocumentListDto
     public string DocumentNo { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public Guid? ProjectId { get; set; }
+    public string? ProjectNo { get; set; }
+    public string? ProjectName { get; set; }
     // 报价 / 订单单据带供应商，请购 / 询价单据留空。
     public Guid? SupplierId { get; set; }
+    public string? SupplierCode { get; set; }
     public string? SupplierName { get; set; }
+    public int? VersionNo { get; set; }
     public DateTime CreatedAt { get; set; }
     public int Revision { get; set; }
 }
@@ -77,8 +81,11 @@ public sealed class SaveErpPurchaseRequestItemInput
 
 public sealed class ErpPurchaseRequestDetailDto
 {
+    public string? ProjectNo { get; set; }
+    public string? ProjectName { get; set; }
     public Guid Id { get; set; }
     public string RequestNo { get; set; } = string.Empty;
+    public string? DepartmentName { get; set; }
     public Guid? ProjectId { get; set; }
     public Guid ApplicantUserId { get; set; }
     public Guid? DepartmentId { get; set; }
@@ -105,6 +112,7 @@ public sealed class ErpPurchaseRequestItemDto
 public sealed class SaveErpInquiryInput
 {
     public Guid? Id { get; set; }
+    public int? Revision { get; set; }
     public Guid? ProjectId { get; set; }
     [Required, MaxLength(200)] public string Title { get; set; } = string.Empty;
     public DateTime? QuoteDeadlineAt { get; set; }
@@ -130,11 +138,37 @@ public sealed class ErpInquiryDetailDto
 {
     public Guid Id { get; set; }
     public string InquiryNo { get; set; } = string.Empty;
+    public string? ProjectNo { get; set; }
+    public string? ProjectName { get; set; }
     public Guid? ProjectId { get; set; }
     public string Title { get; set; } = string.Empty;
     public DateTime? QuoteDeadlineAt { get; set; }
     public string Status { get; set; } = string.Empty;
+    public int Revision { get; set; }
     public List<ErpInquiryItemDto> Items { get; set; } = [];
+    public List<ErpInquirySupplierDto> Suppliers { get; set; } = [];
+}
+
+public sealed class SaveErpInquirySuppliersInput
+{
+    public int? Revision { get; set; }
+    public List<Guid> SupplierIds { get; set; } = [];
+}
+
+public sealed class PublishErpInquiryInput
+{
+    public int? Revision { get; set; }
+}
+
+public sealed class ErpInquirySupplierDto
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierCode { get; set; } = string.Empty;
+    public string SupplierName { get; set; } = string.Empty;
+    public string ResponseStatus { get; set; } = string.Empty;
+    public DateTime InvitedAt { get; set; }
+    public DateTime? RespondedAt { get; set; }
+    public string? ResponseReason { get; set; }
 }
 
 public sealed class ErpInquiryItemDto
@@ -142,6 +176,8 @@ public sealed class ErpInquiryItemDto
     public Guid Id { get; set; }
     public int LineNo { get; set; }
     public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
     public Guid UomId { get; set; }
     public decimal Quantity { get; set; }
     public DateTime? RequiredDate { get; set; }
@@ -152,6 +188,7 @@ public sealed class ErpInquiryItemDto
 public sealed class SaveErpQuotationInput
 {
     public Guid? Id { get; set; }
+    public int? Revision { get; set; }
     public Guid InquiryId { get; set; }
     public Guid SupplierId { get; set; }
     public Guid CurrencyId { get; set; }
@@ -175,10 +212,148 @@ public sealed class ErpQuotationDetailDto
     public string QuotationNo { get; set; } = string.Empty;
     public Guid InquiryId { get; set; }
     public Guid SupplierId { get; set; }
+    public string SupplierCode { get; set; } = string.Empty;
+    public string SupplierName { get; set; } = string.Empty;
+    public int VersionNo { get; set; }
+    public string Source { get; set; } = string.Empty;
+    public Guid? SupersedesId { get; set; }
     public Guid CurrencyId { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string CurrencyName { get; set; } = string.Empty;
     public DateTime? ValidUntil { get; set; }
     public string Status { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public Guid? SubmittedBy { get; set; }
     public List<ErpQuotationItemDto> Items { get; set; } = [];
+}
+
+public sealed class SubmitErpQuotationInput
+{
+    public int? Revision { get; set; }
+}
+
+public sealed class ErpInquiryComparisonDto
+{
+    public Guid InquiryId { get; set; }
+    public string InquiryNo { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string AwardStatus { get; set; } = "NONE";
+    public bool AwardStarted { get; set; }
+    public bool AwardLocked { get; set; }
+    public List<string> AllowedActions { get; set; } = [];
+    public List<ErpInquiryComparisonSupplierDto> Suppliers { get; set; } = [];
+    public List<ErpInquiryComparisonItemDto> Items { get; set; } = [];
+    public List<ErpGeneratedPurchaseOrderDto> GeneratedPurchaseOrders { get; set; } = [];
+}
+
+public sealed class ErpInquiryComparisonSupplierDto
+{
+    public Guid SupplierId { get; set; }
+    public string SupplierCode { get; set; } = string.Empty;
+    public string SupplierName { get; set; } = string.Empty;
+    public string ResponseStatus { get; set; } = string.Empty;
+}
+
+public sealed class ErpInquiryComparisonItemDto
+{
+    public Guid InquiryItemId { get; set; }
+    public int LineNo { get; set; }
+    public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
+    public Guid UomId { get; set; }
+    public decimal Quantity { get; set; }
+    public DateTime? RequiredDate { get; set; }
+    public decimal AwardedQty { get; set; }
+    public List<ErpInquiryComparisonQuoteDto> Quotes { get; set; } = [];
+}
+
+public sealed class ErpInquiryComparisonQuoteDto
+{
+    public Guid QuotationId { get; set; }
+    public Guid QuotationItemId { get; set; }
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public int VersionNo { get; set; }
+    public Guid CurrencyId { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal TaxRate { get; set; }
+    public DateTime? DeliveryDate { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public decimal AwardedQty { get; set; }
+}
+
+public sealed class SaveErpInquiryAwardsInput
+{
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+    public List<SaveErpInquiryAwardItemInput> Items { get; set; } = [];
+}
+
+public sealed class SaveErpInquiryAwardItemInput
+{
+    public Guid InquiryItemId { get; set; }
+    public Guid QuotationItemId { get; set; }
+    [Range(typeof(decimal), "0.0001", "99999999999999.9999")] public decimal AwardedQty { get; set; }
+}
+
+public sealed class GenerateErpInquiryPurchaseOrdersInput
+{
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class ErpInquiryPurchaseOrderGenerationResultDto
+{
+    public Guid InquiryId { get; set; }
+    public int AwardRevision { get; set; }
+    public bool Replayed { get; set; }
+    public List<ErpGeneratedPurchaseOrderDto> Orders { get; set; } = [];
+}
+
+public sealed class ErpGeneratedPurchaseOrderDto
+{
+    public Guid Id { get; set; }
+    public string OrderNo { get; set; } = string.Empty;
+    public Guid SupplierId { get; set; }
+    public string SupplierName { get; set; } = string.Empty;
+    public Guid CurrencyId { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public int ItemCount { get; set; }
+    public decimal TotalAmount { get; set; }
+}
+
+public sealed class SubmitGeneratedErpPurchaseOrdersInput
+{
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class ErpGeneratedPurchaseOrderBatchSubmitResultDto
+{
+    public Guid InquiryId { get; set; }
+    public int AwardRevision { get; set; }
+    public int SubmittedCount { get; set; }
+    public int SkippedCount { get; set; }
+    public int FailedCount { get; set; }
+    public List<ErpGeneratedPurchaseOrderSubmitItemDto> Orders { get; set; } = [];
+}
+
+public sealed class ErpGeneratedPurchaseOrderSubmitItemDto
+{
+    public Guid Id { get; set; }
+    public string OrderNo { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public string Result { get; set; } = string.Empty;
+    public string? Message { get; set; }
+    public Guid? WorkflowInstanceId { get; set; }
+    public string? WorkflowInstanceNo { get; set; }
 }
 
 public sealed class ErpQuotationItemDto
@@ -221,9 +396,14 @@ public sealed class ErpPurchaseOrderDetailDto
     public Guid Id { get; set; }
     public string OrderNo { get; set; } = string.Empty;
     public Guid? ProjectId { get; set; }
+    public string? ProjectNo { get; set; }
+    public string? ProjectName { get; set; }
     public Guid SupplierId { get; set; }
+    public string SupplierCode { get; set; } = string.Empty;
     public string SupplierName { get; set; } = string.Empty;
     public Guid CurrencyId { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string CurrencyName { get; set; } = string.Empty;
     public DateTime OrderDate { get; set; }
     public DateTime? ExpectedDate { get; set; }
     public string? DirectPurchaseReason { get; set; }

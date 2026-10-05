@@ -68,8 +68,8 @@
           <text class="field__label">附件（票据照片，选填）</text>
           <text class="field__add" hover-class="hui-press" @tap="addAttachments">+ 上传</text>
         </view>
-        <text v-if="attachments.length" class="field__hint">已上传 {{ attachments.length }} 个，点击可移除</text>
-        <view v-for="(file, index) in attachments" :key="file.fileId" class="attach" @tap="removeAttachment(index)">
+        <text v-if="attachments.length" class="field__hint">已上传 {{ attachments.length }} 个 · 点击预览 · 长按移除</text>
+        <view v-for="(file, index) in attachments" :key="file.fileId" class="attach" hover-class="hui-press" @tap="previewOrRemove(index)" @longpress="removeAttachment(index)">
           <text class="attach__name hui-ellipsis">{{ file.fileName }}</text>
           <view class="hui-icon is-xs hui-icon--close" />
         </view>
@@ -92,6 +92,7 @@ import { uploadPrivateFile } from '@/api/storage';
 import { navigateBack } from '@/utils/navigate';
 import { formatBytes } from '@/utils/format';
 import { showToast, toastError } from '@/utils/ui';
+import { useFormGuard, formIsDirty } from '@/composables/use-form-guard';
 
 interface ExpenseEntry {
   expenseDate: string;
@@ -104,6 +105,8 @@ interface PickedAttachment {
   fileId: string;
   fileName: string;
   fileSize: number;
+  /** 本地临时路径：仅本次会话内可用于图片预览。 */
+  previewPath?: string;
 }
 
 const editId = ref('');
@@ -112,6 +115,15 @@ const items = ref<ExpenseEntry[]>([emptyEntry()]);
 const attachments = ref<PickedAttachment[]>([]);
 const uploading = ref(false);
 const saving = ref(false);
+
+const formSnapshot = () => JSON.stringify([reason.value, items.value, attachments.value.map((file) => file.fileId)]);
+let formInitial = '[]';
+/** 编辑态装载完成（或新建默认值就位）后调用，之后用户改动才算脏。 */
+function markFormPristine(): void {
+  formInitial = formSnapshot();
+}
+useFormGuard(() => formInitial !== '[]' && formIsDirty(formSnapshot(), [formInitial]));
+
 
 const typeKeys = Object.keys(OA_EXPENSE_TYPE_TEXT);
 const typeLabels = Object.values(OA_EXPENSE_TYPE_TEXT);
@@ -155,6 +167,7 @@ async function addAttachments(): Promise<void> {
         fileId: file.id,
         fileName: file.originalName || '图片附件',
         fileSize: file.fileSize,
+        previewPath: path,
       });
     }
   } catch (error) {
@@ -162,6 +175,16 @@ async function addAttachments(): Promise<void> {
   } finally {
     uploading.value = false;
   }
+}
+
+/** 点击预览图片；长按才是移除——预览与误触移除分开，避免误删已上传附件。 */
+function previewOrRemove(index: number): void {
+  const file = attachments.value[index];
+  if (file?.previewPath) {
+    uni.previewImage({ urls: [file.previewPath] });
+    return;
+  }
+  removeAttachment(index);
 }
 
 function removeAttachment(index: number): void {
@@ -240,6 +263,7 @@ onLoad(async (options) => {
       fileName: file.fileName,
       fileSize: file.fileSize,
     }));
+    markFormPristine();
   } catch (error) {
     toastError(error, '加载申请失败');
     navigateBack();

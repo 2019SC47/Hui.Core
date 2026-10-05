@@ -44,7 +44,9 @@ body {
     border: 0;
 }
 
-.hui-topbar .hui-context-button.x-btn {
+/* 顶栏按钮一律透明：Neptune 的 default-toolbar 按钮自带 #f5f5f5 白底，摆在纯色顶栏上就是一块白。
+   原先只 gate 了 hui-context-button，后来加的按钮没挂这个类就露白，所以按容器统一收口。 */
+.hui-topbar .x-btn {
     background: transparent;
     border: 1px solid transparent;
     border-radius: 4px;
@@ -53,6 +55,10 @@ body {
     .x-btn-icon-el {
         color: #fff;
         font-size: 16px;
+    }
+
+    .x-btn-inner {
+        color: #fff;
     }
 
     .x-btn-arrow-right:after {
@@ -137,6 +143,89 @@ body {
     cursor: pointer;
 }
 
+/* 顶部三条带（顶栏 / 导航面板头 / 页签条）收到同一个品牌蓝。
+   实测 Neptune 给面板头 #157fcc、页签条 #add2ed，与顶栏 #1784c7 并排像三套皮肤。
+   激活页签回到白底并与下方内容区连成一片，所以页签条下的 strip 同步给白，
+   否则激活页签和内容区之间会横一条蓝线。 */
+.hui-navigation .x-panel-header-default,
+.hui-navigation .x-tool-tool-el {
+    background-color: #1784c7;
+    border-color: #1679b6;
+}
+
+/* tabpanel 用了 plain: true，Ext 对 .x-tab-bar-plain 写的是 background:transparent !important，
+   不加 !important 压不住（实测计算值仍是 transparent）。 */
+.hui-workspace .x-tab-bar-plain {
+    background-color: #1784c7 !important;
+}
+
+/* strip 给白：激活页签与下方白色内容区连成一片，不在中间横一条蓝线。 */
+.hui-workspace .x-tab-bar-strip-default {
+    background-color: #fff;
+}
+
+.hui-workspace .x-tab-default {
+    background-color: transparent;
+    border-color: transparent;
+}
+
+.hui-workspace .x-tab-default .x-tab-inner,
+.hui-workspace .x-tab-default .x-tab-icon-el {
+    color: rgba(255, 255, 255, .82);
+}
+
+.hui-workspace .x-tab-over {
+    background-color: rgba(255, 255, 255, .12);
+}
+
+.hui-workspace .x-tab-active {
+    background-color: #fff;
+}
+
+.hui-workspace .x-tab-active .x-tab-inner,
+.hui-workspace .x-tab-active .x-tab-icon-el {
+    color: #1784c7;
+}
+
+/* 导航与页签区之间 8px 的 splitter 完全透明，会把 body 白透成一条白缝；
+   与横向 splitter 同法只画一条居中细线，8px 拖动热区保持不变。 */
+.hui-app-bg .x-splitter-vertical {
+    background-image: linear-gradient(to right, transparent 3px, #d9dee3 3px, #d9dee3 4px, transparent 4px);
+}
+
+/* 页内面包屑：列表 ↔ 单据同屏切换时标出当前位置与返回入口（照 ERP_A MwContractDeclara 的 breadcrumbPanel）。
+   不复用 .hui-crumb，那条是顶栏蓝底上的白字。 */
+.hui-page-crumb {
+    border-bottom: 1px solid #d7d7d7;
+    background: #f5f7fa;
+}
+
+.hui-crumb-item {
+    padding: 0 7px;
+    color: #606266;
+    font-size: 13px;
+    line-height: 30px;
+    cursor: pointer;
+}
+
+.hui-crumb-item:hover {
+    color: #1784c7;
+}
+
+.hui-crumb-sep {
+    padding: 0 2px;
+    color: #c0c4cc;
+    line-height: 30px;
+}
+
+.hui-crumb-current {
+    padding: 0 7px;
+    color: #303133;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 30px;
+}
+
 /* 页面级轻量样式，不改 Neptune 的结构皮肤。 */
 .hui-action-toolbar .x-btn + .x-btn {
     margin-left: 4px;
@@ -174,7 +263,8 @@ body {
     border-color: #7eadd9;
 }
 
-/* 查询区与下面业务工具栏 / Grid 之间保持 ERP 原版的细分隔线。 */
+/* 查询条与下面 Grid 之间只留一条细分隔线，上方不留额外空白（实测页签条底边与查询条顶边 gap=0）。
+   必须 `!important`：Ext 渲染工具条时写了内联 `border-width: 0; margin: 0`，内联压过一切外部规则。 */
 .hui-query-bar.x-toolbar {
     border-bottom: 1px solid #d7d7d7 !important;
 }
@@ -292,4 +382,38 @@ body {
 .hui-tag-off {
     background: #fdecea;
     color: #b23a2e;
+}
+
+/* 学校首页概览：只读指标卡片网格，与详情窗共用 */
+.hui-stat-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px;
+}
+
+.hui-stat-card {
+    flex: 1 1 190px;
+    min-width: 170px;
+    padding: 12px 14px;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    background: #fafbfc;
+}
+
+.hui-stat-card__label {
+    color: #7b8794;
+    font-size: 12px;
+}
+
+.hui-stat-card__value {
+    margin-top: 6px;
+    color: #1f2a37;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.hui-stat-card__sub {
+    margin-top: 2px;
+    color: #98a2b3;
 }

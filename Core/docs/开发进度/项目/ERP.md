@@ -1,5 +1,61 @@
 # ERP 项目开发方案与推进进度
 
+## 2026-10-04 请购采购员角色待办
+
+- 已审批请购中只要仍存在 `OrderedQty < Quantity` 的明细，就投影为统一待办 `erp-purchase-request-sourcing`。
+- 待办按当前组织分配给固定业务角色 `PURCHASER`，使用 `claimable` 公共采购池，并要求来源权限 `erp.purchase.request`；不把采购员提前展开为多条用户待办。
+- 采购员先领取请购再处理。领取后其他采购员不再看到该条；领取人可释放回公共池。领取状态只属于 WorkItem 工作分派，不改变 ERP 请购、询价或采购订单业务状态。
+- 最早未完成需求日期作为截止时间；逾期标 urgent，3 天内到期标 high。
+- 采购订单审批生效后的来源数量回写会同步重算受影响请购。全部采购完成时关闭待办，部分采购继续保留。
+- Reconcile Provider 可从 `APPROVED + 剩余数量` 事实重建该投影，用于修复异常漏写；正常链路仍由 Workflow/PO 同事务同步。
+- `116_work_item_reconcile_and_purchaser.sql` 只登记 `PURCHASER` 固定角色，不擅自绑定现有系统角色。实际角色通过系统角色维护显式选择固定角色并授予 ERP 采购权限。
+- `117_work_item_claim.sql` 增加 WorkItem 级领取状态与查询索引；未执行正式库升级。
+
+## 2026-10-04 RFQ 生成 PO 后批量送审
+
+- Comparison 现在返回当前定标版本自动生成的采购订单清单，包含订单号、供应商、币种、状态、Revision、行数和金额。
+- 新增 `POST /api/v1/admin/erp/inquiries/{id}/generated-purchase-orders/submit`，用于提交当前定标版本生成的 PO。
+- 批量提交只自动处理“生成后未修改”的 `DRAFT + Revision=0` 订单；已提交、已生效、已退回或后续人工修改的订单直接跳过，避免工作台覆盖采购员后续处理。
+- 每张 PO 使用由批次 `commandId + orderId` 派生的稳定 Workflow CommandId。单张业务失败记录失败原因并继续下一张；已经成功启动的流程不伪装成整批事务回滚。
+- `ErpPurchaseOrderWorkflowBinding.ValidateBeforeStartAsync` 补充状态和空明细校验，批量入口与单张入口共享最终 Workflow 业务边界。
+- 批量返回逐单 `SUBMITTED / SKIPPED / FAILED`、流程实例号和说明，前端可明确展示部分成功结果。
+- 验证：ExtJS `node --check` 与 production build 通过；ERP Application Build 仍仅被既有 `ErpBudgetAdminService.cs:95/440 CS1593` 阻断，本批文件无新增编译错误。
+
+## 2026-10-04 RFQ 定标结果自动生成 PO 草稿
+
+- 新增 `POST /api/v1/admin/erp/inquiries/{id}/generate-purchase-orders`，输入 `commandId + expectedRevision`，只允许当前 RFQ 最新定标版本生成采购订单。
+- 只有 `awardStatus=COMPLETE` 才允许生成。部分定标不能提前生成，避免 PO 创建后定标锁定导致剩余行无法继续定标。
+- 生成按 `supplierId + currencyId` 分组，一次事务批量创建多张 `DRAFT` 采购订单、订单行和请购来源 Link；不循环调用 `SaveAsync`，任一环节失败整批回滚。
+- 自动继承 RFQ 项目、中标报价数量/价格/税率/交期；询价行存在请购来源时按原来源数量顺序分配到各中标 PO 行，保证后续 PO 审批仍能沿用既有请购/报价写回守恒。
+- 无请购来源的询价行生成直采订单行，并在对应 PO 头记录由该 RFQ 定标自动生成的直采原因。
+- 新增 `erp_inquiry_po_generation / erp_inquiry_po_generation_order` 保存生成幂等事实与生成订单集合；同一 `inquiry + awardRevision` 不重复创建，重放返回已有订单。
+- 新增迁移 `114_erp_rfq_generate_po.sql` 并登记 DbInit；未执行迁移。
+- 验证：DbInit Build 0 warning / 0 error。ERP Application Build 仍仅被既有 `ErpBudgetAdminService.cs:95/440 CS1593` 阻断，本批新增服务没有新增编译错误。
+
+
+
+## 2026-10-04 RFQ Core-02 Comparison / Award
+
+- 新增 `113_erp_rfq_award.sql`：`erp_inquiry_award` 保存每次定标版本的行级事实；`erp_inquiry_award_command` 保存幂等命令、来源 Revision、结果 Revision 与 payload hash。
+- 新增 `GET /api/v1/admin/erp/inquiries/{id}/comparison`，一次返回询价行、邀请供应商、当前有效 SUBMITTED 报价、当前定标结果、`awardStatus/awardStarted/awardLocked/allowedActions`。
+- 新增 `POST /api/v1/admin/erp/inquiries/{id}/awards`，支持逐行定标与 split award；同一询价行中标合计不能超过询价数量，单报价行中标数量不能超过该报价数量。
+- 定标按 `commandId + expectedRevision` 幂等与并发保护；同 command 不同 payload 拒绝，保存后推进 RFQ Revision。定标可重复调整并保留历史版本，当前结果以最新 award revision 为准。
+- 一旦出现定标命令，RFQ 冻结新的报价保存/提交，避免定标后供应商再提交 V3 使当前结果失去依据。
+- PO 保存增加定标约束：RFQ 已定标时只能引用当前中标报价行，且累计已批准数量 + 本单数量不能超过中标数量；直采和未进入定标的旧链保持原规则。
+- PO 审批通过写回报价来源时再次按当前定标数量做条件更新，防止并发草稿绕过保存阶段校验。
+- 已存在任何引用该 RFQ 报价行的下游 PO 时禁止重新定标，防止定标历史与订单来源相互冲突。
+- `Hui.Core.DbInit` 已登记 113，Build 成功；未执行迁移。ERP Application Build 仍仅被既有 `ErpBudgetAdminService.cs:95/440 CS1593` 阻断，本批文件没有新增编译错误。
+
+
+## 2026-10-04 RFQ ExtJS 消费第一批
+
+- ExtJS 询价单已消费供应商邀请事实：草稿阶段维护邀请名单，发布前由 Core 校验至少一个有效邀请供应商；供应商选择使用分页 Options，不再全量拉取。
+- ExtJS 报价页按询价邀请名单录入报价，列表展示报价版本，`SUPERSEDED` 历史版本可只读查看；保存/提交均携带 Revision。
+- Core `ErpInquiryItemDto` 补 `materialCode/materialName`，用于询价/报价工作台显示真实物料。Application 按物料 ID 批量查询，不在循环中访问数据库。
+- ExtJS production build 已通过。ERP Admin HttpApi 仍被既有 `ErpBudgetAdminService.cs:95/440 CS1593` 阻断，本批无新增编译错误。
+- 下一步仍是 RFQ Comparison + 行级/拆分定标，完成后再接 PO 生成链。
+
+
 > 业务系统上下文：`businessSystemCode = erp`
 > 
 > 数据库表前缀：`erp_*`
@@ -192,4 +248,19 @@ E1 基础资料 ──► E2 采购供应链闭环 ──► E3 销售与仓储�
 - [x] `111_erp_budget.sql` 已登记 DbInit；Executive Dashboard 的 Budget availability 已从 unavailable 改为 available。
 - [ ] 第一版暂不自动接采购订单、合同、付款申请或实际付款。预算“何时 reserve、何时 execute”必须按业务确认点逐链路确定，避免下单和付款重复执行预算。
 - [ ] 定向 HttpApi Compile 当前仍在依赖解析阶段被共享 `project.assets.json / NETSDK1060 path1` 阻塞，未进入本轮源码编译。本轮未执行 DbInit / seed。
+
+
+## 2026-10-04 RFQ 供应商邀请与报价版本第一批
+
+- [x] 新增 `erp_inquiry_supplier`，RFQ 从“只有询价头/行”推进为明确选择供应商后发布；发布至少要求一个当前组织有效供应商。
+- [x] `erp_inquiry` 增加 Revision，询价保存、供应商维护和发布开始使用并发版本保护。
+- [x] 报价从“一供应商一 RFQ 只能一张”调整为版本链：`version_no + supersedes_id`；同一供应商只允许一份 DRAFT，新版本提交后旧 SUBMITTED 转 `SUPERSEDED`。
+- [x] 报价补 `source/submitted_by/revision`，只允许已发布、未过截止时间、仍有有效邀请的供应商报价。
+- [x] RFQ 详情返回供应商邀请及响应状态；报价列表/详情返回版本和 Revision。
+- [x] 新增供应商轻量 Options，供 RFQ 邀请和其他编辑场景逐步退出 `pageSize=500`。
+- [x] 新增 `112_erp_rfq_supplier_quote_version.sql` 并登记 DbInit；历史报价迁移为邀请事实，旧单报价唯一约束替换为版本唯一约束。
+- [ ] Comparison / 逐行 Award、split award 与定标事实留给 Core-02。
+- [ ] PartnerPortal decline / 外部报价后续复用本轮邀请和报价版本事实，不在 Admin 接口中伪造外部门户身份。
+
+验证：DbInit Build 成功；ERP Admin HttpApi 已编译通过本轮改动文件，最终仍被当前工作区 `ErpBudgetAdminService.cs` 两个既有 `CS1593` 阻断，本轮未修改预算代码。
 

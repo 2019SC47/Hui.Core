@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Hui.Core.Paging;
 
 namespace Hui.Core.System.OperationLogs;
@@ -45,4 +46,23 @@ public sealed class WriteOperationLogInput
     public string? Ip { get; set; }
     public string? UserAgent { get; set; }
     public string? TraceId { get; set; }
+}
+public sealed class OperationLogCursorQuery
+{
+    public Guid? UserId { get; set; }
+    public Guid? OrgId { get; set; }
+    public string? Method { get; set; }
+    public bool? Success { get; set; }
+    public string? Keyword { get; set; }
+    public DateTime? StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
+    [Range(1, 200)] public int Limit { get; set; } = 50;
+    [StringLength(2048)] public string? Cursor { get; set; }
+}
+
+public sealed class OperationLogCursorResultDto
+{
+    public List<OperationLogDto> Items { get; set; } = [];
+    public bool HasMore { get; set; }
+    public string? NextCursor { get; set; }
 }

@@ -127,7 +127,11 @@ const functionActions = [
     { code: 'oa.meeting.cancel', name: '取消会议', menuCode: 'oa.meeting', enabled: true },
     // Core 067 只登记动作、没有写 menu_id（绑菜单是 031 的活），桩按页面叶 school.academic.term 挂。
     { code: 'school.academic.term.set-current', name: '设为当前学期', menuCode: 'school.academic.term', enabled: true },
-    { code: 'school.student.academic-change.review', name: '审核学籍异动', menuCode: 'school.student.academic-change', enabled: true }
+    { code: 'school.student.academic-change.review', name: '审核学籍异动', menuCode: 'school.student.academic-change', enabled: true },
+    // 动作名逐字取 024_school_grade_permissions.sql:3-4；031:47-48 把它们绑到 **admin** 客户端的成绩叶，
+    // 而目录按 (业务系统, permissionCode ?? code) 归组、extjs 同码行共享同一组，所以桩挂 extjs 叶与真实结果一致
+    { code: 'school.grade.publish', name: '发布课程成绩', menuCode: 'school.teaching.grade', enabled: true },
+    { code: 'school.grade.correct', name: '更正已发布成绩', menuCode: 'school.teaching.grade', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -2040,7 +2044,7 @@ const classroomDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, campusId: x.cam
 // 所以学校填错命中的也是「学院/系部不存在或不属于当前学校。」（与专业页同形，与课程/教室页不同）。
 // EmployeeNo 与 Status 都走 NormalizeCode（Trim+大写）；Gender/Title/Phone/Email 走 Optional（只 trim、不转大写、空转 null）。
 // Status Core 无取值常量，`057_school_phase1.sql:79` 只有 DDL 默认 'ACTIVE'。
-// delete 拦六张表引用（班导师/教学班/课次/监考/请假审批/账号绑定），桩用 inUse 标志代；无 not-found 早退。
+// delete 拦六张表引用（班导师/教学班/课次/监考/请假审批/账号绑定），除账号绑定已改成真查 065 表外其余用 inUse 标志代；无 not-found 早退。
 const schoolTeachers = [
     { id: 'sch-tch-1', schoolId: 'sch-1', departmentId: 'sch-dept-1', employeeNo: 'T1001', name: '张伟',
         gender: 'MALE', title: 'PROFESSOR', phone: '13800000001', email: 'zhangwei@nbgt.edu.cn', status: 'ACTIVE',
@@ -2247,7 +2251,7 @@ const schoolTeachingClasses = [
         createdAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
     { id: 'sch-tc-3', schoolId: 'sch-1', termId: 'sch-trm-1', offeringId: 'sch-off-2', teacherId: 'sch-tch-1',
         code: 'TC-20251-03', name: '数据结构1班', capacity: 80, status: 'ACTIVE',
-        hasSchedule: true, hasEnrollment: false,
+        hasSchedule: true, hasEnrollment: true,
         createdAt: new Date(schoolNow - 4 * 864e5).toISOString(),
         updatedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
     { id: 'sch-tc-4', schoolId: 'sch-1', termId: 'sch-trm-2', offeringId: 'sch-off-3', teacherId: 'sch-tch-3',
@@ -2305,6 +2309,8 @@ const scheduleDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId
 // 入参两个 Guid 都没有验证特性，缺字段绑 Guid.Empty 后命中「教学班不存在。」，这条链上没有 400。
 // drop 只有"记录不存在"和"已 DROPPED 空操作"两支，没有并发凭证。
 // sch-enr-4 挂在未开放选课的 sch-off-5 下且学生已停用：历史行能列出来，但重新选课必被拒。
+// sch-enr-5 是本轮成绩页补的夹具：tc-3 有在读学生但没有成绩行，够到 grades/save 的"新增"分支
+// （新增行的 schoolId/termId 由教学班带出，入参里根本没有这两列）。sch-tc-3 的 hasEnrollment 同步改成 true。
 const schoolEnrollments = [
     { id: 'sch-enr-1', teachingClassId: 'sch-tc-1', studentId: 'sch-stu-1', status: 'ACTIVE',
         enrolledAt: new Date(schoolNow - 5 * 864e5).toISOString(), droppedAt: null },
@@ -2314,7 +2320,9 @@ const schoolEnrollments = [
         enrolledAt: new Date(schoolNow - 20 * 864e5).toISOString(),
         droppedAt: new Date(schoolNow - 10 * 864e5).toISOString() },
     { id: 'sch-enr-4', teachingClassId: 'sch-tc-5', studentId: 'sch-stu-4', status: 'ACTIVE',
-        enrolledAt: new Date(schoolNow - 8 * 864e5).toISOString(), droppedAt: null }
+        enrolledAt: new Date(schoolNow - 8 * 864e5).toISOString(), droppedAt: null },
+    { id: 'sch-enr-5', teachingClassId: 'sch-tc-3', studentId: 'sch-stu-1', status: 'ACTIVE',
+        enrolledAt: new Date(schoolNow - 2 * 864e5).toISOString(), droppedAt: null }
 ];
 const enrollmentDtoOf = (x) => ({ id: x.id, teachingClassId: x.teachingClassId, studentId: x.studentId,
     status: x.status, enrolledAt: x.enrolledAt, droppedAt: x.droppedAt });
@@ -2328,6 +2336,9 @@ const enrollmentDtoOf = (x) => ({ id: x.id, teachingClassId: x.teachingClassId, 
 // delete 只拦考勤记录（真查 schoolAttendanceRecords，没有 not-found）。
 // generate 的日期换算与 Core 一致：firstMonday = 学期开始日回退到周一，date = firstMonday + (week-1)*7 + (dayOfWeek-1)，
 // 超出学期起止日跳过，(来源课表,日期,起止节次) 已存在则跳过（同批次内也去重）。
+// Core 20261003-171500 §2 修复后，generate 与 save 共用 GetSessionConflictMessage：教师/教室/教学班三段冲突
+// 只在同学期内按日期取日桶判定（含手工课次、本批次已生成候选），CANCELLED 不占资源，冲突候选直接跳过不报错，
+// 因此"生成成功数量"会小于周次跨度数。课表遍历顺序 TeachingClassId → DayOfWeek → StartSection → Id。
 // sch-ses-1 就是按 sch-sch-1 第 1 周生成的那节，用于验"再生成不重复"；sch-ses-5 挂停用教师与停用教室。
 const schoolClassSessions = [
     { id: 'sch-ses-1', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', scheduleId: 'sch-sch-1',
@@ -2382,6 +2393,628 @@ const schoolAttendanceRecords = [
 const attendanceDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, sessionId: x.sessionId, studentId: x.studentId,
     status: x.status, remark: x.remark, recordedByTeacherId: x.recordedByTeacherId, recordedAt: x.recordedAt });
 
+// 考试（SchoolTeachingOperationAdminService.exams 段）。SchoolExamQuery 继承 SchoolScopedAdminQuery，但
+// GetExamsAsync 只用 schoolId/termId/teachingClassId/examType/status，**基类 keyword 与 enabled 服务端完全不用**；
+// 排序 StartTime desc。save 带可空 Id（有编辑），控制器**没有删除考试的端点**，也没有考试详情的单条 GET。
+// 服务顺序：结束时间必须晚于开始 → 教学班（同校同学期，首行不 EnsureSchool）→ 教室（可空，有值才判同校）→
+// 监考教师（可空，有值才判同校）→ not-found「考试不存在。」→ 名称 Require → ExamType/Status Normalize（空白撞「值不能为空。」）。
+// MaxScore 是 [Range(1, 1000)] decimal；ExamType/Status 源码里没有值域白名单（064:79 只有 DDL 默认 'DRAFT'），
+// 与 attendance 的五项白名单不同，所以桩与页面都按自由文本处理。
+// sch-exm-2 的两个可空外键留 null；sch-exm-3 满分 150 用来验「成绩不能超过考试满分。」按行上的 MaxScore 而不是 100；
+// sch-exm-4 在 sch-2，用来验学校隔离。成绩只有 upsert 端点、没有查询端点，所以已录分数无法回显。
+const schoolExams = [
+    { id: 'sch-exm-1', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', name: '高等数学期末考试',
+        examType: 'FINAL', startTime: '2026-01-05T01:30:00.000Z', endTime: '2026-01-05T04:00:00.000Z',
+        classroomId: 'sch-crm-1', invigilatorTeacherId: 'sch-tch-1', maxScore: 100, status: 'DRAFT',
+        createdAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-exm-2', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', name: '高等数学期中测验',
+        examType: 'MIDTERM', startTime: '2025-11-10T02:00:00.000Z', endTime: '2025-11-10T03:30:00.000Z',
+        classroomId: null, invigilatorTeacherId: null, maxScore: 100, status: 'PUBLISHED',
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 8 * 864e5).toISOString() },
+    { id: 'sch-exm-3', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-3', name: '大学英语补考',
+        examType: 'MAKEUP', startTime: '2026-01-12T01:00:00.000Z', endTime: '2026-01-12T03:00:00.000Z',
+        classroomId: 'sch-crm-3', invigilatorTeacherId: 'sch-tch-2', maxScore: 150, status: 'DRAFT',
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-exm-4', schoolId: 'sch-2', termId: 'sch-trm-4', teachingClassId: 'sch-tc-5', name: '线性代数期末考试',
+        examType: 'FINAL', startTime: '2026-01-08T02:00:00.000Z', endTime: '2026-01-08T04:30:00.000Z',
+        classroomId: 'sch-crm-4', invigilatorTeacherId: 'sch-tch-4', maxScore: 100, status: 'DRAFT',
+        createdAt: new Date(schoolNow - 3 * 864e5).toISOString(), updatedAt: null }
+];
+const examDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, teachingClassId: x.teachingClassId,
+    name: x.name, examType: x.examType, startTime: x.startTime, endTime: x.endTime, classroomId: x.classroomId,
+    invigilatorTeacherId: x.invigilatorTeacherId, maxScore: x.maxScore, status: x.status });
+// SchoolExamScoreDto 只有 5 列、**没有 id 也没有考试 id**，未录分时 score/remark 交 null
+const examScoreDtoOf = (student, score) => ({ studentId: student.id, studentNo: student.studentNo,
+    studentName: student.name, score: score ? score.score : null, remark: score ? score.remark : null });
+
+// 考试成绩（SaveExamScoreAsync）：入参没有 Id，按（考试, 学生）upsert，表有 uk_school_exam_score 唯一约束。
+// 顺序：考试存在 → 分数 > 该行 MaxScore → 学生须在该考试的教学班 ACTIVE 在选。
+// 读取端点是 GET exams/{examId}/scores（Core 22:30 恢复）：**返回非分页数组**，
+// 名单 = 该考试教学班 ACTIVE 在选 InnerJoin 学生、按 StudentNo 升序，未录分的行 score/remark 为 null；
+// 仍然**没有成绩删除端点**，录错只能再 upsert 覆盖或留备注。
+const schoolExamScores = [
+    { id: 'sch-scr-1', examId: 'sch-exm-2', studentId: 'sch-stu-1', score: 86.5, remark: '期中缺考补录',
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 8 * 864e5).toISOString() },
+    { id: 'sch-scr-2', examId: 'sch-exm-2', studentId: 'sch-stu-2', score: 71, remark: null,
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(), updatedAt: null }
+];
+
+// 学生请假（SchoolTeachingOperationAdminService.leaves 段）。SchoolLeaveQuery 是 schoolScoped，
+// 但 GetLeavesAsync 只用 schoolId? + studentId? + status?（**没有学期也没有教学班**，基类 keyword/enabled 同样不用）；
+// 排序 AppliedAt desc；投影 10 列，实体上的 created_at/updated_at 都不下发。
+// 五个端点：GET leaves、POST leaves（集合根创建，管理端可替学生申报）、POST leaves/{id}/review、
+// GET leaves/{id}/approvals（审批留痕分页）、POST leaves/{id}/cancel（PENDING → CANCELLED）。
+// 还是**没有删除、没有编辑、没有重新审核**：status 一旦离开 PENDING 就永久定局（「当前请假申请已处理。」），
+// 作废也只吃 PENDING，批准过的单不能退回待审批、批准时联动过的考勤不回滚（Core 22:30 列为未处理）。
+// create 顺序：结束早于开始 → 学生存在且同校 → 该生同一区间已有 PENDING 申请（重叠判定用闭区间）→
+// LeaveType Normalize / Reason Require（两个都在插入对象初始化器里，所以排在三条服务校验之后；
+// 且 LeaveType 在前，两者都纯空白时报「值不能为空。」而不是原因那条）。
+// ReviewSchoolLeaveInput 只有 Comment 带特性（[StringLength(500)]）：**Approved 缺失绑 false 等于驳回**，
+// 驳回也不要求填意见；审批教师只判"存在且属于该单学校"，不查启用。
+// 批准后的考勤联动（sch-lv-1 专门用来够到这三条）：按该生 ACTIVE 选课班 + 区间内未取消课次找课次，
+// 没有考勤行的新增 LEAVE，已有考勤行的**整行状态覆盖成 LEAVE**并写固定备注，但不动 recordedByTeacherId 与 recordedAt。
+// approvals 入参只有 PageRequest（**没有 schoolId 也没有 keyword**），[Range] 先跑再进服务：
+// 越界 400 排在「请假申请不存在。」前面；投影 8 列，ReviewerTeacherName 取 InnerJoin 的教师行而不是前端本地映射，
+// 排序 ActedAt desc。StepNo 恒为 1（一张单只能审一次），所以现实中一个 id 最多一条留痕。
+// cancel 是条件更新（WHERE id AND status='PENDING'）：命中直接 200 空 body，不读请求体；
+// 未命中才按"行在不在"分成「请假申请不存在。」与「只有待审批请假可以作废。」，
+// 作废不写 school_leave_approval，也不回滚任何东西 → 已作废的单没有审批历史可看。
+const schoolLeaveRequests = [
+    { id: 'sch-lv-1', schoolId: 'sch-1', studentId: 'sch-stu-1', leaveType: 'SICK', startDate: '2025-09-01',
+        endDate: '2025-09-08', reason: '发烧就医，附诊断', status: 'PENDING',
+        appliedAt: new Date(schoolNow - 1 * 864e5).toISOString(), reviewedAt: null,
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-lv-2', schoolId: 'sch-1', studentId: 'sch-stu-2', leaveType: 'PERSONAL', startDate: '2025-09-20',
+        endDate: '2025-09-20', reason: '家中有事', status: 'APPROVED',
+        appliedAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        reviewedAt: new Date(schoolNow - 11 * 864e5).toISOString(),
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 11 * 864e5).toISOString() },
+    { id: 'sch-lv-3', schoolId: 'sch-2', studentId: 'sch-stu-4', leaveType: 'OTHER', startDate: '2025-10-10',
+        endDate: '2025-10-11', reason: '证件办理', status: 'REJECTED',
+        appliedAt: new Date(schoolNow - 6 * 864e5).toISOString(),
+        reviewedAt: new Date(schoolNow - 5 * 864e5).toISOString(),
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 5 * 864e5).toISOString() },
+    // 已作废：Core 里它是 PENDING 直接翻过去的，既没有审批留痕也没有考勤联动
+    { id: 'sch-lv-4', schoolId: 'sch-1', studentId: 'sch-stu-3', leaveType: 'PERSONAL', startDate: '2025-10-20',
+        endDate: '2025-10-20', reason: '家里临时有事，自己撤了', status: 'CANCELLED',
+        appliedAt: new Date(schoolNow - 3 * 864e5).toISOString(), reviewedAt: null,
+        createdAt: new Date(schoolNow - 3 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 2 * 864e5).toISOString() }
+];
+// 审批留痕：StepNo 固定 1（一张单只能审一次）。lva-2 的审批人 sch-tch-4 已离职且停用，
+// InnerJoin 只按主键配对、不看 enabled，所以这条留痕照样查得出来。
+const schoolLeaveApprovals = [
+    { id: 'sch-lva-1', leaveRequestId: 'sch-lv-2', stepNo: 1, reviewerTeacherId: 'sch-tch-1', decision: 'APPROVED',
+        comment: null, actedAt: new Date(schoolNow - 11 * 864e5).toISOString() },
+    { id: 'sch-lva-2', leaveRequestId: 'sch-lv-3', stepNo: 1, reviewerTeacherId: 'sch-tch-4', decision: 'REJECTED',
+        comment: '缺少证明材料', actedAt: new Date(schoolNow - 5 * 864e5).toISOString() }
+];
+const leaveDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId, leaveType: x.leaveType,
+    startDate: x.startDate, endDate: x.endDate, reason: x.reason, status: x.status, appliedAt: x.appliedAt,
+    reviewedAt: x.reviewedAt });
+// ReviewerTeacherName 由调用方把配上的教师行传进来（InnerJoin 已经在调用处筛掉了孤儿留痕）
+const leaveApprovalDtoOf = (x, reviewer) => ({ id: x.id, leaveRequestId: x.leaveRequestId, stepNo: x.stepNo,
+    reviewerTeacherId: x.reviewerTeacherId, reviewerTeacherName: reviewer.name, decision: x.decision,
+    comment: x.comment, actedAt: x.actedAt });
+
+// 学生奖惩（080_school_award_discipline.sql + seed/041）。查询继承的是 **PageRequest**（不是 SchoolScopedAdminQuery）：
+// SchoolId 非空且服务首行 RequireSchool ⇒ 与学籍异动页同属"必须先选学校"的列表；条件只有 studentId?/recordType?/status?/keyword?，
+// keyword 真用（Title 或 Code 的 Contains，trim 后空串不过滤），基类 enabled 那套根本没有。
+// 排序 **CreatedAt desc, Id desc**；投影 16 列，带学号姓名（InnerJoin 学生且**要求 record.SchoolId == student.SchoolId**，
+// 跨校脏行不会出现），也带 Revision/CreatedBy/PublishedAt/RevokedAt —— 与 teaching-operation 各页相反，UpdatedAt 反而不下发。
+// 值域三处都写在 DDL CHECK 里：record_type(AWARD/DISCIPLINE)、status(DRAFT/PUBLISHED/REVOKED/CANCELLED)、
+// action_type(CREATE/EDIT/PUBLISH/REVOKE/CANCEL) ⇒ 页面出封闭下拉有据。
+// 🔴 编号 code 没有唯一约束，服务端也不查重 —— 同校同编号可以重复录入，页面别自作聪明拦。
+// 🔴 DDL 还有两条状态与时间的一致性约束：PUBLISHED/REVOKED ⟺ published_at 非空、REVOKED ⟺ revoked_at 非空，
+//    所以 CANCELLED 的行必须既没发布也没撤销；动作行则 revision = expected_revision + 1、命令类动作必带 command_id、
+//    REVOKE/CANCEL 必带非空原因，且 uk(record_id, revision) ⇒ 历史是一条线性链、不会分叉。
+// 五张种子把四个状态与两个类型都铺开：awd-1 草稿（编辑过一次）、awd-2 已发布（创建+编辑+发布，rev2）、
+// awd-3 已撤销（rev2，带两条命令）、awd-4 已取消（rev1）、awd-5 已发布但学生已退学（join 不看学籍状态与启用）。
+const schoolAwardDisciplines = [
+    { id: 'sch-awd-1', schoolId: 'sch-1', studentId: 'sch-stu-1', recordType: 'AWARD', code: 'AW-2025-001',
+        title: '校级三好学生', reason: '2025 学年综合测评第一', effectiveDate: '2025-09-10', status: 'DRAFT',
+        revision: 1, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 5 * 864e5).toISOString(),
+        updatedBy: '00000000-0000-0000-0000-000000000001',
+        updatedAt: new Date(schoolNow - 4 * 864e5).toISOString(), publishedAt: null, revokedAt: null },
+    { id: 'sch-awd-2', schoolId: 'sch-1', studentId: 'sch-stu-2', recordType: 'DISCIPLINE', code: 'DC-2025-007',
+        title: '期中考试作弊', reason: '监考教师当场记录，该科试卷作废', effectiveDate: '2025-11-02',
+        status: 'PUBLISHED', revision: 2,
+        createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(),
+        updatedBy: '00000000-0000-0000-0000-000000000002',
+        updatedAt: new Date(schoolNow - 18 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 18 * 864e5).toISOString(), revokedAt: null },
+    { id: 'sch-awd-3', schoolId: 'sch-1', studentId: 'sch-stu-1', recordType: 'DISCIPLINE', code: 'DC-2025-011',
+        title: '晚归两次', reason: '宿舍管理员登记', effectiveDate: '2025-12-01', status: 'REVOKED', revision: 2,
+        createdBy: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 30 * 864e5).toISOString(),
+        updatedBy: '00000000-0000-0000-0000-000000000001',
+        updatedAt: new Date(schoolNow - 10 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 25 * 864e5).toISOString(),
+        revokedAt: new Date(schoolNow - 10 * 864e5).toISOString() },
+    { id: 'sch-awd-4', schoolId: 'sch-2', studentId: 'sch-stu-4', recordType: 'AWARD', code: 'AW-2025-003',
+        title: '技能竞赛二等奖', reason: '市级选拔赛', effectiveDate: '2025-10-15', status: 'CANCELLED', revision: 1,
+        createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 15 * 864e5).toISOString(),
+        updatedBy: '00000000-0000-0000-0000-000000000001',
+        updatedAt: new Date(schoolNow - 12 * 864e5).toISOString(), publishedAt: null, revokedAt: null },
+    { id: 'sch-awd-5', schoolId: 'sch-1', studentId: 'sch-stu-5', recordType: 'AWARD', code: 'AW-2025-009',
+        title: '优秀志愿者', reason: '社区服务 40 小时', effectiveDate: '2026-01-05', status: 'PUBLISHED', revision: 1,
+        createdBy: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 8 * 864e5).toISOString(),
+        updatedBy: '00000000-0000-0000-0000-000000000002',
+        updatedAt: new Date(schoolNow - 6 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 6 * 864e5).toISOString(), revokedAt: null }
+];
+// 操作留痕：CREATE 的 expected_revision 固定 -1、command_id 为空；EDIT 由更新分支补写；三个命令各带自己的 command_id。
+// 每张单的 revision 链必须与主表当前 revision 对齐（awd-1 到 1、awd-2 到 2、awd-3 到 2、awd-4 到 1、awd-5 到 1）。
+const schoolAwardDisciplineActions = [
+    { id: 'sch-awa-1', schoolId: 'sch-1', recordId: 'sch-awd-1', actionType: 'CREATE', commandId: null,
+        expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 5 * 864e5).toISOString() },
+    { id: 'sch-awa-2', schoolId: 'sch-1', recordId: 'sch-awd-1', actionType: 'EDIT', commandId: null,
+        expectedRevision: 0, revision: 1, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString() },
+    { id: 'sch-awa-3', schoolId: 'sch-1', recordId: 'sch-awd-2', actionType: 'CREATE', commandId: null,
+        expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString() },
+    { id: 'sch-awa-4', schoolId: 'sch-1', recordId: 'sch-awd-2', actionType: 'EDIT', commandId: null,
+        expectedRevision: 0, revision: 1, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 19 * 864e5).toISOString() },
+    { id: 'sch-awa-5', schoolId: 'sch-1', recordId: 'sch-awd-2', actionType: 'PUBLISH', commandId: 'sch-cmd-2a',
+        expectedRevision: 1, revision: 2, status: 'PUBLISHED', reason: '教务会议批准',
+        operatorId: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 18 * 864e5).toISOString() },
+    { id: 'sch-awa-6', schoolId: 'sch-1', recordId: 'sch-awd-3', actionType: 'CREATE', commandId: null,
+        expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 30 * 864e5).toISOString() },
+    { id: 'sch-awa-7', schoolId: 'sch-1', recordId: 'sch-awd-3', actionType: 'PUBLISH', commandId: 'sch-cmd-3a',
+        expectedRevision: 0, revision: 1, status: 'PUBLISHED', reason: null,
+        operatorId: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 25 * 864e5).toISOString() },
+    { id: 'sch-awa-8', schoolId: 'sch-1', recordId: 'sch-awd-3', actionType: 'REVOKE', commandId: 'sch-cmd-3b',
+        expectedRevision: 1, revision: 2, status: 'REVOKED', reason: '复核发现登记时间有误，撤销后重登',
+        operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 10 * 864e5).toISOString() },
+    { id: 'sch-awa-9', schoolId: 'sch-2', recordId: 'sch-awd-4', actionType: 'CREATE', commandId: null,
+        expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 15 * 864e5).toISOString() },
+    { id: 'sch-awa-10', schoolId: 'sch-2', recordId: 'sch-awd-4', actionType: 'CANCEL', commandId: 'sch-cmd-4',
+        expectedRevision: 0, revision: 1, status: 'CANCELLED', reason: '学生本人申请撤回',
+        operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString() },
+    { id: 'sch-awa-11', schoolId: 'sch-1', recordId: 'sch-awd-5', actionType: 'CREATE', commandId: null,
+        expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 8 * 864e5).toISOString() },
+    { id: 'sch-awa-12', schoolId: 'sch-1', recordId: 'sch-awd-5', actionType: 'PUBLISH', commandId: 'sch-cmd-5',
+        expectedRevision: 0, revision: 1, status: 'PUBLISHED', reason: null,
+        operatorId: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString() }
+];
+// 快照：Core 用 JsonSerializer.Serialize(new { record.StudentId, ... }) 且不传 options，
+// 所以落库的是 **PascalCase** 键名；前端不当结构化数据用，原样显示。
+const awardSnapshotOf = (x) => JSON.stringify({StudentId: x.studentId, RecordType: x.recordType, Code: x.code,
+    Title: x.title, Reason: x.reason, EffectiveDate: x.effectiveDate});
+
+const awardActionDtoOf = (x) => ({ id: x.id, actionType: x.actionType, commandId: x.commandId,
+    expectedRevision: x.expectedRevision, revision: x.revision, status: x.status, reason: x.reason,
+    snapshot: x.snapshot, operatorId: x.operatorId, createdAt: x.createdAt });
+// 学生两列由 InnerJoin 带出，跨校脏行在上游就被 join 条件挡掉
+const awardDisciplineDtoOf = (x, student) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId,
+    studentNo: student.studentNo, studentName: student.name, recordType: x.recordType, code: x.code,
+    title: x.title, reason: x.reason, effectiveDate: x.effectiveDate, status: x.status, revision: x.revision,
+    createdBy: x.createdBy, createdAt: x.createdAt, publishedAt: x.publishedAt, revokedAt: x.revokedAt });
+
+// 种子快照按"当时即现在"补：这几张单的 EDIT 之后没再改过那五个字段，两者相等；
+// 写入分支是逐条落快照的，不依赖这里的推导。
+schoolAwardDisciplineActions.forEach((x) => {
+    if (!x.snapshot) {
+        x.snapshot = awardSnapshotOf(schoolAwardDisciplines.find((r) => r.id === x.recordId));
+    }
+});
+
+// 三个命令共用 TransitionAsync：Core 就是同一个私有方法，参数只有 actionType 与起止状态。
+// 顺序固定：RequireSchool → 命令合法性（commandId 空 / expectedRevision 负 / reason 超长）→
+// 撤销与取消必填原因 → 先按 commandId 找历史判重放 → 条件更新（状态 + 版本）→ 未命中再找一次历史 →
+// 还没有就报"记录不存在、状态不允许或版本冲突"。重放要求同人同动作同版本同意见，否则报另一条。
+function awardTransition(res, entry, recordId, body, actionType, fromStatus, toStatus) {
+    const schoolId = body.schoolId || '';
+    const reason = body.reason === undefined || body.reason === null || String(body.reason).trim() === ''
+        ? null : String(body.reason).trim();
+
+    if (!schoolId) return failBiz(res, '学校ID不能为空。');
+    if (!body.commandId || Number(body.expectedRevision) < 0 || (reason && reason.length > 1000)) {
+        return failBiz(res, '命令ID、版本或处置原因不合法。');
+    }
+    if (actionType !== 'PUBLISH' && reason === null) return failBiz(res, '撤销或取消必须填写原因。');
+
+    const priorOf = () => schoolAwardDisciplineActions.find((x) => x.schoolId === schoolId &&
+        x.recordId === recordId && x.commandId === body.commandId);
+    const replay = (prior) => {
+        if (prior.operatorId !== entry.userId || prior.actionType !== actionType ||
+            prior.expectedRevision !== Number(body.expectedRevision) || prior.reason !== reason) {
+            return failBiz(res, '命令ID已用于其他操作或不同参数。');
+        }
+        return send(res, 200, {id: prior.recordId, revision: prior.revision, status: prior.status, replayed: true});
+    };
+    const prior = priorOf();
+
+    if (prior) return replay(prior);
+
+    const record = schoolAwardDisciplines.find((x) => x.id === recordId && x.schoolId === schoolId &&
+        x.status === fromStatus && x.revision === Number(body.expectedRevision));
+    if (!record) {
+        const raced = priorOf();
+        return raced ? replay(raced) : failBiz(res, '记录不存在、状态不允许或版本冲突，请刷新后重试。');
+    }
+    const now = new Date().toISOString();
+
+    record.status = toStatus;
+    record.revision += 1;
+    record.updatedBy = entry.userId;
+    record.updatedAt = now;
+    if (actionType === 'PUBLISH') record.publishedAt = now;
+    if (actionType === 'REVOKE') record.revokedAt = now;
+    schoolAwardDisciplineActions.push({ id: guid(), schoolId, recordId, actionType, commandId: body.commandId,
+        expectedRevision: Number(body.expectedRevision), revision: record.revision, status: record.status,
+        reason, snapshot: awardSnapshotOf(record), operatorId: entry.userId, createdAt: now });
+    return send(res, 200, {id: record.id, revision: record.revision, status: record.status, replayed: false});
+}
+
+// 账号绑定（SchoolAccountBindingAdminService）。SchoolAccountBindingQuery 继承的是 **PageRequest**（既不是
+// SchoolAdminQuery 也不是 SchoolScopedAdminQuery）：全类只有 schoolId?/userId?/subjectType?/enabled? 四个条件，
+// **基类连 keyword 都没有**；排序 CreatedAt desc；投影 8 列，与 teaching-operation 各页相反，**CreatedAt 与 UpdatedAt 都下发**。
+// 三端点齐全：GET account-bindings、POST account-bindings/save（**入参带可空 Id，有真编辑**）、DELETE account-bindings/{id}
+// （**纯 DELETE，无引用检查也无 not-found，未命中一样 200**）——考勤没有删除、请假没有撤销，这张页是 School 里少见的"三件都有"。
+// save 顺序：NormalizeType → EnsureSubject（主体存在且同校，**不看启用**）→ 给了 Id 却查不到行 → 同(学校,账号,类型) 占用 →
+// 同(类型,主体) 占用 → insert 或**整行覆盖六列**（含 SchoolId/UserId，所以没有考勤那种"定位键锁死"）。
+// 🔴 值域写在源码里（`type is not ("TEACHER" or "STUDENT")`）→ 页面出封闭下拉；空串先撞 [Required] 得 400，
+//    **纯空白漏过 Required 后撞同一条「身份类型仅支持 TEACHER / STUDENT。」**
+// 🔴 列表端点也跑 NormalizeType（NormalizeOptionalType 只在"整串空白"时返回 null）→ **subjectType 传非法值不是空页而是 403**
+// 两条唯一约束在 DDL（065:10-11）：uk(school_id,user_id,subject_type) 与 uk(subject_type,subject_id)，
+//    **第二条不带学校**，但主体必须先满足"属于该学校"，跨校命中不了，实际效果等同同校唯一。
+// Enabled 是 bool 非空且带 ` = true` 初始化：JSON 缺键等于交 true。
+const schoolAccountBindings = [
+    { id: 'sch-bnd-1', schoolId: 'sch-1', userId: '00000000-0000-0000-0000-000000000003', subjectType: 'TEACHER',
+        subjectId: 'sch-tch-1', enabled: true,
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bnd-2', schoolId: 'sch-1', userId: '00000000-0000-0000-0000-000000000004', subjectType: 'STUDENT',
+        subjectId: 'sch-stu-1', enabled: true,
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 5 * 864e5).toISOString() },
+    { id: 'sch-bnd-3', schoolId: 'sch-1', userId: '00000000-0000-0000-0000-000000000007', subjectType: 'STUDENT',
+        subjectId: 'sch-stu-2', enabled: false, createdAt: new Date(schoolNow - 3 * 864e5).toISOString(),
+        updatedAt: null },
+    // 停用教师（sch-tch-4 已离职且 Enabled=false）照样绑得上，因为服务端只判"存在且同校"；这条同时在 sch-2 上验学校隔离
+    { id: 'sch-bnd-4', schoolId: 'sch-2', userId: '00000000-0000-0000-0000-000000000005', subjectType: 'TEACHER',
+        subjectId: 'sch-tch-4', enabled: true, createdAt: new Date(schoolNow - 1 * 864e5).toISOString(),
+        updatedAt: null }
+];
+const accountBindingDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, userId: x.userId,
+    subjectType: x.subjectType, subjectId: x.subjectId, enabled: x.enabled, createdAt: x.createdAt,
+    updatedAt: x.updatedAt });
+
+// 列表与写入共用同一条值域判定：optional 时"整串空白"代表不过滤（返回 null），非法值返回 undefined 由调用方抛业务异常
+function bindingTypeOf(value, optional) {
+    const text = value === undefined || value === null ? '' : String(value);
+    if (optional && text.trim() === '') return null;
+    const type = text.trim().toUpperCase();
+    return type === 'TEACHER' || type === 'STUDENT' ? type : undefined;
+}
+
+// 被账号绑定占住的主体 id 集合：教师/学生删除的引用检查用它真查，不再靠 inUse 标志代表这一项
+function boundSubjectIds(type) {
+    return new Set(schoolAccountBindings.filter((x) => x.subjectType === type).map((x) => x.subjectId));
+}
+
+// 宿舍（SchoolDormitoryAdminService，12 端点四类资源）。四张表在 Core/sql/063_school_dormitory.sql，
+// 菜单 extjs 行也来自 063：school.student.dormitory（宿舍分配 / route school/student/dormitory /
+// component school/student/Dormitory / icon iconfont icon-zhuye / sort 10 / permissionCode 同 code）。
+// 四个查询类**都继承 SchoolScopedAdminQuery**（schoolId? + 基类 keyword + enabled），但服务用法各不相同：
+//   buildings 判 schoolId?/campusId?/enabled?/keyword(code|name)，排序 **Code asc**；
+//   rooms 判 schoolId?/buildingId?/enabled?/keyword(roomNo|name)，排序 **Floor asc → RoomNo asc**（两个 OrderBy 链式）；
+//   beds 判 schoolId?/roomId?/enabled?/availableOnly?/keyword(bedNo)，排序 BedNo asc，
+//        **Occupied 是第二趟查询算出来的**（只算 status=ACTIVE 的入住记录，历史行不算占用），
+//        availableOnly=true 时先取全部 ACTIVE 的 bedId 再排除；
+//   assignments 判 schoolId?/studentId?/buildingId?/roomId?/status?/keyword(学号|姓名)，排序 **CheckInDate desc**，
+//        **五表 InnerJoin**（学生/床位/房间/楼栋）所以投影直接带 StudentNo/StudentName/BuildingName/RoomNo/BedNo，
+//        但也意味着关联不上（学生或床位被物理删）的行不出现；基类的 **enabled 这一列服务根本不判**（表没有该列）。
+// 三条 save 同构：外键(存在且同校) → id/exists → not-found → 同域 dup → Require/Normalize → insert 或整行 update，
+//   楼栋外键是校区、房间外键是楼栋、床位外键是房间；楼栋与房间的 GenderLimit 走 NormalizeGender
+//   （**值域写在源码里：MALE / FEMALE / MIXED**，纯空白先撞「性别限制不能为空。」，别的值撞「性别限制只允许 MALE / FEMALE / MIXED。」）。
+// 三条 delete 都是纯 DELETE + 一条下级引用检查，**都没有 not-found 早退**（未命中 200 空操作）；
+//   床位的引用检查查的是**所有入住记录（含 TRANSFERRED / CHECKED_OUT 历史）**，所以"没占着但住过"的床位也删不掉。
+// 入住三端点没有删除入口：assign 新增 ACTIVE 行；transfer 把老行改成 TRANSFERRED 并**新插一行 ACTIVE**（返回新行 id）；
+//   checkout 把 ACTIVE 改成 CHECKED_OUT。两处 [StringLength(500)] 的 Remark 都是可空，交空串按 Optional 存 null。
+// 🔴 三层启用：assign/transfer 取床位上下文时要求 **床位 enabled && 房间 enabled && 楼栋 enabled && 同校**，
+//    任一层停用都回「床位不存在、已停用或不属于当前学校。」
+// 🔴 性别限制：学生性别为 null/空白直接跳过；否则 M/男 → MALE、F/女 → FEMALE，其余按大写值；
+//    房间与楼栋都必须是 MIXED 或与归一后的性别相等，否则「学生性别与宿舍楼或房间限制不匹配。」
+//    （楼栋 MALE + 房间 MIXED 仍然拦女学生，因为楼栋那一层不过。）
+// 🔴 assign 还要求**学生 enabled**（「学生不存在、已停用或不属于当前学校。」），但 transfer 只查学生存在
+//    （「学生不存在。」），不判学校也不判启用——两条文案与判定范围都不同，不能互推。
+// CheckInDate/TransferDate/CheckOutDate 都是非空 DateOnly 且无 [Required]：缺字段绑 0001-01-01 而不是报缺。
+const schoolDormitoryBuildings = [
+    { id: 'sch-bld-1', schoolId: 'sch-1', campusId: 'sch-cmp-1', code: 'A', name: 'A 号楼', genderLimit: 'MALE',
+        enabled: true, createdAt: new Date(schoolNow - 200 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bld-2', schoolId: 'sch-1', campusId: 'sch-cmp-1', code: 'B', name: 'B 号楼', genderLimit: 'FEMALE',
+        enabled: true, createdAt: new Date(schoolNow - 190 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 30 * 864e5).toISOString() },
+    { id: 'sch-bld-3', schoolId: 'sch-1', campusId: 'sch-cmp-2', code: 'C', name: 'C 号楼（混合）', genderLimit: 'MIXED',
+        enabled: true, createdAt: new Date(schoolNow - 180 * 864e5).toISOString(), updatedAt: null },
+    // 整栋停用：里面的房间和床位即使各自 enabled=true，也照样取不到上下文
+    { id: 'sch-bld-4', schoolId: 'sch-1', campusId: 'sch-cmp-1', code: 'D', name: 'D 号楼（停用）', genderLimit: 'MALE',
+        enabled: false, createdAt: new Date(schoolNow - 170 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bld-5', schoolId: 'sch-2', campusId: 'sch-cmp-3', code: 'E', name: 'E 号楼', genderLimit: 'MIXED',
+        enabled: true, createdAt: new Date(schoolNow - 160 * 864e5).toISOString(), updatedAt: null }
+];
+const schoolDormitoryRooms = [
+    { id: 'sch-rm-1', schoolId: 'sch-1', buildingId: 'sch-bld-1', roomNo: '101', name: '男生一号', floor: 1,
+        genderLimit: 'MALE', enabled: true, createdAt: new Date(schoolNow - 199 * 864e5).toISOString(), updatedAt: null },
+    // 楼栋 MALE + 房间 MIXED：限制仍然生效，用来证明"两层都要过"
+    { id: 'sch-rm-2', schoolId: 'sch-1', buildingId: 'sch-bld-1', roomNo: '102', name: '男生二号', floor: 1,
+        genderLimit: 'MIXED', enabled: true, createdAt: new Date(schoolNow - 198 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-rm-3', schoolId: 'sch-1', buildingId: 'sch-bld-2', roomNo: '201', name: '女生一号', floor: 2,
+        genderLimit: 'FEMALE', enabled: true, createdAt: new Date(schoolNow - 197 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-rm-4', schoolId: 'sch-1', buildingId: 'sch-bld-3', roomNo: '301', name: '混合一号', floor: 3,
+        genderLimit: 'MIXED', enabled: true, createdAt: new Date(schoolNow - 196 * 864e5).toISOString(), updatedAt: null },
+    // 房间自身启用，但所在楼停用
+    { id: 'sch-rm-5', schoolId: 'sch-1', buildingId: 'sch-bld-4', roomNo: '401', name: '停用楼里的房间', floor: 4,
+        genderLimit: 'MALE', enabled: true, createdAt: new Date(schoolNow - 195 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-rm-6', schoolId: 'sch-2', buildingId: 'sch-bld-5', roomNo: '501', name: 'E 楼一号', floor: 1,
+        genderLimit: 'MIXED', enabled: true, createdAt: new Date(schoolNow - 159 * 864e5).toISOString(), updatedAt: null }
+];
+const schoolDormitoryBeds = [
+    { id: 'sch-bed-1', schoolId: 'sch-1', roomId: 'sch-rm-1', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 194 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-2', schoolId: 'sch-1', roomId: 'sch-rm-1', bedNo: '02', enabled: true,
+        createdAt: new Date(schoolNow - 194 * 864e5).toISOString(), updatedAt: null },
+    // 床位自身停用
+    { id: 'sch-bed-3', schoolId: 'sch-1', roomId: 'sch-rm-1', bedNo: '03', enabled: false,
+        createdAt: new Date(schoolNow - 194 * 864e5).toISOString(), updatedAt: null },
+    // 只被历史（CHECKED_OUT）占过：不占床位但删不掉
+    { id: 'sch-bed-4', schoolId: 'sch-1', roomId: 'sch-rm-2', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 193 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-5', schoolId: 'sch-1', roomId: 'sch-rm-3', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 193 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-6', schoolId: 'sch-1', roomId: 'sch-rm-3', bedNo: '02', enabled: true,
+        createdAt: new Date(schoolNow - 193 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-7', schoolId: 'sch-1', roomId: 'sch-rm-4', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 192 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-8', schoolId: 'sch-1', roomId: 'sch-rm-5', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 192 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-bed-9', schoolId: 'sch-2', roomId: 'sch-rm-6', bedNo: '01', enabled: true,
+        createdAt: new Date(schoolNow - 158 * 864e5).toISOString(), updatedAt: null }
+];
+// 三行 ACTIVE + 一行 TRANSFERRED（调宿留下的）+ 一行 CHECKED_OUT（退宿留下的，占着 sch-bed-4 的历史）
+const schoolDormitoryAssignments = [
+    { id: 'sch-asg-1', schoolId: 'sch-1', studentId: 'sch-stu-1', bedId: 'sch-bed-1', checkInDate: '2025-09-01',
+        checkOutDate: null, status: 'ACTIVE', remark: '入学统一分配', checkOutRemark: null,
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-asg-2', schoolId: 'sch-1', studentId: 'sch-stu-2', bedId: 'sch-bed-5', checkInDate: '2025-09-01',
+        checkOutDate: null, status: 'ACTIVE', remark: null, checkOutRemark: null,
+        createdAt: new Date(schoolNow - 20 * 864e5).toISOString(), updatedAt: null },
+    // stu-3 的 gender 是 null：这条就是"性别空白跳过限制"的活证据（楼栋与房间其实都是 MIXED，两说都行）
+    { id: 'sch-asg-3', schoolId: 'sch-1', studentId: 'sch-stu-3', bedId: 'sch-bed-7', checkInDate: '2025-09-02',
+        checkOutDate: null, status: 'ACTIVE', remark: null, checkOutRemark: null,
+        createdAt: new Date(schoolNow - 19 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-asg-4', schoolId: 'sch-1', studentId: 'sch-stu-5', bedId: 'sch-bed-2', checkInDate: '2024-09-01',
+        checkOutDate: '2025-09-01', status: 'TRANSFERRED', remark: null, checkOutRemark: '调宿留下的历史行',
+        createdAt: new Date(schoolNow - 380 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 20 * 864e5).toISOString() },
+    { id: 'sch-asg-5', schoolId: 'sch-1', studentId: 'sch-stu-1', bedId: 'sch-bed-4', checkInDate: '2024-02-26',
+        checkOutDate: '2024-07-05', status: 'CHECKED_OUT', remark: '寒假临时住过', checkOutRemark: '假期退宿',
+        createdAt: new Date(schoolNow - 560 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 430 * 864e5).toISOString() }
+];
+const dormitoryBuildingDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, campusId: x.campusId, code: x.code,
+    name: x.name, genderLimit: x.genderLimit, enabled: x.enabled, createdAt: x.createdAt, updatedAt: x.updatedAt });
+const dormitoryRoomDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, buildingId: x.buildingId, roomNo: x.roomNo,
+    name: x.name, floor: x.floor, genderLimit: x.genderLimit, enabled: x.enabled, createdAt: x.createdAt,
+    updatedAt: x.updatedAt });
+const dormitoryBedDtoOf = (x, occupiedIds) => ({ id: x.id, schoolId: x.schoolId, roomId: x.roomId, bedNo: x.bedNo,
+    enabled: x.enabled, occupied: occupiedIds.has(x.id), createdAt: x.createdAt, updatedAt: x.updatedAt });
+// Core 的入住列表是五表 InnerJoin 出来的名字：关联不上（学生或床位被物理删）是**整行不出现**，
+// 而不是少两个键，所以桩也先 join 再投影，join 不上的直接丢
+function joinAssignmentRows(source) {
+    const joined = [];
+
+    source.forEach((x) => {
+        const brief = studentBriefOf(x.studentId), context = bedContextOf(x.bedId);
+
+        if (brief && context) joined.push(Object.assign({}, x, brief, context));
+    });
+    return joined;
+}
+
+const dormitoryAssignmentDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId,
+    studentNo: x.studentNo, studentName: x.studentName, bedId: x.bedId, buildingName: x.buildingName,
+    roomNo: x.roomNo, bedNo: x.bedNo, checkInDate: x.checkInDate, checkOutDate: x.checkOutDate, status: x.status,
+    remark: x.remark, checkOutRemark: x.checkOutRemark, createdAt: x.createdAt, updatedAt: x.updatedAt });
+function studentBriefOf(studentId) {
+    const student = schoolStudents.find((x) => x.id === studentId);
+
+    return student ? { studentNo: student.studentNo, studentName: student.name } : null;
+}
+
+function bedContextOf(bedId) {
+    const bed = schoolDormitoryBeds.find((x) => x.id === bedId),
+        room = bed && schoolDormitoryRooms.find((x) => x.id === bed.roomId),
+        building = room && schoolDormitoryBuildings.find((x) => x.id === room.buildingId);
+
+    return building ? { buildingName: building.name, roomNo: room.roomNo, bedNo: bed.bedNo } : null;
+}
+// 🔴 三层启用：assign/transfer 取床位上下文时要求 **床位 enabled && 房间 enabled && 楼栋 enabled && 同校**，
+//    任一层停用都回「床位不存在、已停用或不属于当前学校。」
+// 🔴 性别限制：学生性别为 null/空白直接跳过；否则 M/男 → MALE、F/女 → FEMALE，其余按大写值；
+//    房间与楼栋都必须是 MIXED 或与归一后的性别相等，否则「学生性别与宿舍楼或房间限制不匹配。」
+//    （楼栋 MALE + 房间 MIXED 仍然拦女学生，因为楼栋那一层不过。）
+// 🔴 assign 还要求**学生 enabled**（「学生不存在、已停用或不属于当前学校。」），但 transfer 只查学生存在
+//    （「学生不存在。」），不判学校也不判启用——两条文案与判定范围都不同，不能互推。
+// CheckInDate/TransferDate/CheckOutDate 都是非空 DateOnly 且无 [Required]：缺字段绑 0001-01-01 而不是报缺。
+//
+// 入站校验的公共判定（Core 的 MVC 模型错误一律收成 400「请求参数错误。」，桩只关心是不是 400）：
+// textValid = [Required][StringLength]；guidsValid = 非空 Guid 交 null 或空串是模型错误、**缺键绑 Guid.Empty 交给外键校验**；
+// nullableGuidValid = 可空 Guid 只有空串是模型错误；tooLong = 只有 [StringLength] 没有 [Required] 的可空串；
+// boolOrNull = 可空 bool 的绑定域（空白=null，true/false 大小写不敏感，别的字符串是模型错误）；
+// pagingOk = PageRequest 的 [Range(1,int.MaxValue)] 与 [Range(1,1000)]。
+function textValid(value, max) {
+    return !(value === undefined || value === null || value === '' || String(value).length > max);
+}
+
+function guidsValid(body, keys) {
+    return keys.every((key) => body[key] !== '' && body[key] !== null);
+}
+
+function nullableGuidValid(body, key) {
+    return body[key] !== '';
+}
+
+// 可空串只带 [StringLength]：空串合法（服务再按 Optional 收成 null），超长才是模型错误
+function tooLong(value, max) {
+    return value !== undefined && value !== null && String(value).length > max;
+}
+
+function boolOrNull(value) {
+    if (value === undefined || value === null || String(value).trim() === '') return null;
+    const text = String(value).trim().toLowerCase();
+
+    return text === 'true' ? true : text === 'false' ? false : 'invalid';
+}
+
+function pagingOk(query) {
+    const pageIndex = Number(query.pageIndex || 1), pageSize = Number(query.pageSize || 20);
+
+    return pageIndex >= 1 && pageSize >= 1 && pageSize <= 1000;
+}
+
+function trimmedOrEmpty(value) {
+    return value === undefined || value === null ? '' : String(value).trim();
+}
+
+// 床位 → 房间 → 楼栋 的链：列表过滤不看启用，assign/transfer 的上下文判定才看
+function dormChainOf(bedId) {
+    const bed = schoolDormitoryBeds.find((x) => x.id === bedId),
+        room = bed && schoolDormitoryRooms.find((x) => x.id === bed.roomId),
+        building = room && schoolDormitoryBuildings.find((x) => x.id === room.buildingId);
+
+    return bed && room && building ? { bed, room, building } : null;
+}
+
+// 服务里那段 GetBedContextAsync：同校 + 三层都启用，任一条不满足都是同一条文案
+function dormBedContextOf(schoolId, bedId) {
+    const chain = dormChainOf(bedId);
+
+    return chain && chain.bed.schoolId === schoolId && chain.bed.enabled && chain.room.enabled &&
+        chain.building.enabled ? chain : null;
+}
+
+function activeAssignmentOf(key, value) {
+    return schoolDormitoryAssignments.find((x) => x.status === 'ACTIVE' && x[key] === value);
+}
+
+// NormalizeGender：Require 在前、值域在后（纯空白与非法值文案不同）
+function dormitoryGenderOrError(value) {
+    const text = trimmedOrEmpty(value);
+
+    if (!text) return { error: '性别限制不能为空。' };
+    const gender = text.toUpperCase();
+
+    return gender === 'MALE' || gender === 'FEMALE' || gender === 'MIXED'
+        ? { gender } : { error: '性别限制只允许 MALE / FEMALE / MIXED。' };
+}
+
+// EnsureGender：性别为空跳过，M/男 与 F/女 先归一，再要求房间与楼栋都放行
+function genderMismatchOf(student, room, building) {
+    const raw = trimmedOrEmpty(student.gender);
+
+    if (!raw) return false;
+    const gender = raw === 'M' || raw === '男' ? 'MALE' : raw === 'F' || raw === '女' ? 'FEMALE' : raw.toUpperCase();
+
+    return (room.genderLimit !== 'MIXED' && room.genderLimit !== gender) ||
+        (building.genderLimit !== 'MIXED' && building.genderLimit !== gender);
+}
+
+
+// 成绩（SchoolTeachingOperationAdminService.grades 段）。SchoolCourseGradeQuery：schoolId? + termId? +
+// teachingClassId? + studentId? + status?（基类 keyword/enabled 服务端不用）；排序 **StudentId asc**。
+// 八端点：GET grades、GET grades/scheme、POST grades/scheme、POST grades/save、
+// POST grades/{teachingClassId}/submit、POST grades/{teachingClassId}/publish、
+// GET grades/{gradeId}/changes、POST grades/correct。**没有成绩删除端点**（只有科目成绩行删不掉，
+// 变更日志和方案行都跟着不能单独维护）。
+// 状态值域写在源码里：save 只写 DRAFT、submit 只 DRAFT→SUBMITTED、publish 只 SUBMITTED→PUBLISHED、correct 不改状态。
+// grades/save 的入参**没有 SchoolId/TermId**，新增行的两列取自教学班；scheme 的三个权重都无 [Required]，
+// 缺字段绑 0，所以"全不填"先撞「成绩构成权重合计必须为 100%。」而不是"教学班不存在"。
+// submit/publish 都不校验教学班是否存在：不存在的班在读人数为 0，直接回「教学班没有在读学生。」。
+// sch-grd-1/2 让 tc-1（在读 stu-1、stu-2 两人）凑成"全部已录"，submit 与 publish 的成功链可走通；
+// sch-grd-3 是 tc-2 的已发布行（该生后来退课），correct 不查在选名单，所以这条更正照样能过；
+// sch-grd-4 在 sch-2 且已是 SUBMITTED，用来验学校隔离与 publish 只作用于 SUBMITTED。
+const schoolGradeSchemes = [
+    { id: 'sch-schm-1', schoolId: 'sch-1', teachingClassId: 'sch-tc-1', usualWeight: 30, midtermWeight: 20,
+        finalWeight: 50, createdAt: new Date(schoolNow - 30 * 864e5).toISOString(), updatedAt: null }
+];
+const schoolCourseGrades = [
+    { id: 'sch-grd-1', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', studentId: 'sch-stu-1',
+        usualScore: 80, midtermScore: 70, finalScore: 65, totalScore: 70.5, gradePoint: 3.5, status: 'DRAFT',
+        submittedAt: null, publishedAt: null,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-grd-2', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', studentId: 'sch-stu-2',
+        usualScore: 90, midtermScore: 85, finalScore: 78, totalScore: 82, gradePoint: 4, status: 'DRAFT',
+        submittedAt: null, publishedAt: null,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-grd-3', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-2', studentId: 'sch-stu-3',
+        usualScore: 75, midtermScore: 60, finalScore: 88, totalScore: 78.5, gradePoint: null, status: 'PUBLISHED',
+        submittedAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 10 * 864e5).toISOString(),
+        createdAt: new Date(schoolNow - 15 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 9 * 864e5).toISOString() },
+    { id: 'sch-grd-4', schoolId: 'sch-2', termId: 'sch-trm-4', teachingClassId: 'sch-tc-5', studentId: 'sch-stu-4',
+        usualScore: 66, midtermScore: 72, finalScore: 81, totalScore: 74.7, gradePoint: 3.7, status: 'SUBMITTED',
+        submittedAt: new Date(schoolNow - 6 * 864e5).toISOString(), publishedAt: null,
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 6 * 864e5).toISOString() }
+];
+// 更正日志：Core 每次 correct 追加一行，所以一张已发布单可以有多条历史；读取端点按 ChangedAt desc 排。
+// 数值要首尾相接：lgc-3(-11d) 的新值 = lgc-1(-10d) 的旧值，lgc-1 的新值 = lgc-2(-9d) 的旧值，
+// lgc-2 的新值 = 成绩行 sch-grd-3 的当前值（75/60/88，tc-2 没配 scheme，总分按服务端实际的默认 30/20/50 算）。
+// lgc-3 的更正教师 sch-tch-9 不在教师表里 —— Core 删教师的占用校验（SchoolPeopleAdminService.cs:87-92）
+// 没列 school_grade_change_log，所以"教师更正后被删"是可达状态，而 InnerJoin 会把这条留痕静默丢掉：
+// sch-grd-3 表里三行、接口只回两行。
+const schoolGradeChangeLogs = [
+    { id: 'sch-lgc-1', gradeId: 'sch-grd-3', oldUsualScore: 70, oldMidtermScore: 55, oldFinalScore: 80,
+        oldTotalScore: 72, newUsualScore: 73, newMidtermScore: 58, newFinalScore: 84, newTotalScore: 75.5,
+        reason: '期中卷面加分，复核后上调', changedByTeacherId: 'sch-tch-2',
+        changedAt: new Date(schoolNow - 10 * 864e5).toISOString() },
+    { id: 'sch-lgc-2', gradeId: 'sch-grd-3', oldUsualScore: 73, oldMidtermScore: 58, oldFinalScore: 84,
+        oldTotalScore: 75.5, newUsualScore: 75, newMidtermScore: 60, newFinalScore: 88, newTotalScore: 78.5,
+        reason: '平时分登错，按原始签到表更正', changedByTeacherId: 'sch-tch-3',
+        changedAt: new Date(schoolNow - 9 * 864e5).toISOString() },
+    { id: 'sch-lgc-3', gradeId: 'sch-grd-3', oldUsualScore: 65, oldMidtermScore: 50, oldFinalScore: 78,
+        oldTotalScore: 68.5, newUsualScore: 70, newMidtermScore: 55, newFinalScore: 80, newTotalScore: 72,
+        reason: '最早一次更正，操作教师后来已被删除', changedByTeacherId: 'sch-tch-9',
+        changedAt: new Date(schoolNow - 11 * 864e5).toISOString() }
+];
+const courseGradeDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, teachingClassId: x.teachingClassId,
+    studentId: x.studentId, usualScore: x.usualScore, midtermScore: x.midtermScore, finalScore: x.finalScore,
+    totalScore: x.totalScore, gradePoint: x.gradePoint, status: x.status, submittedAt: x.submittedAt,
+    publishedAt: x.publishedAt });
+// SchoolGradeSchemeDto 七列；未配置时服务端现场 new，updatedAt 恒 null、isDefault=true，
+// 配置过的行 isDefault 留 false、updatedAt 只在被改过时才有值
+const gradeSchemeDtoOf = (x) => ({ schoolId: x.schoolId, teachingClassId: x.teachingClassId,
+    usualWeight: x.usualWeight, midtermWeight: x.midtermWeight, finalWeight: x.finalWeight,
+    isDefault: false, updatedAt: x.updatedAt });
+// SchoolGradeChangeLogDto 十四列：四旧四新 + 原因 + 教师 id/名 + 时间，没有 id 之外的成绩定位键
+const gradeChangeDtoOf = (x, teacher) => ({ id: x.id, gradeId: x.gradeId,
+    oldUsualScore: x.oldUsualScore, oldMidtermScore: x.oldMidtermScore, oldFinalScore: x.oldFinalScore,
+    oldTotalScore: x.oldTotalScore, newUsualScore: x.newUsualScore, newMidtermScore: x.newMidtermScore,
+    newFinalScore: x.newFinalScore, newTotalScore: x.newTotalScore, reason: x.reason,
+    changedByTeacherId: x.changedByTeacherId, changedByTeacherName: teacher.name, changedAt: x.changedAt });
+
 // 学期开始日回退到周一（.NET DayOfWeek 0=周日，与 Core 的 (day+6)%7 同式）
 function termWeekAnchor(term) {
     const start = new Date(term.startDate + 'T00:00:00Z').getTime();
@@ -2389,6 +3022,151 @@ function termWeekAnchor(term) {
     const dayOffset = (new Date(start).getUTCDay() + 6) % 7;
 
     return {start, end, firstMonday: start - dayOffset * 864e5};
+}
+
+// 与 Core 的 GetSessionConflictMessage 同构：节次闭区间相交 + 已取消课次不占资源，
+// 教师 → 教室 → 教学班 三条文案顺序固定。save 与 generate 共用（Core 也是同一个私有方法）。
+function sessionConflictOf(sessions, teacherId, classroomId, teachingClassId, startSection, endSection) {
+    const overlap = sessions.filter((x) => x.status !== 'CANCELLED' &&
+        x.startSection <= endSection && x.endSection >= startSection);
+    if (overlap.some((x) => x.teacherId === teacherId)) return '教师在该课次时间已有安排。';
+    if (overlap.some((x) => x.classroomId === classroomId)) return '教室在该课次时间已被占用。';
+    if (overlap.some((x) => x.teachingClassId === teachingClassId)) return '教学班在该课次时间已有安排。';
+    return null;
+}
+
+// 学校首页聚合（SchoolDashboardAdminService）。term 一律"显式 termId 优先、否则当前学期"，
+// 与概览 / 学期运行 / 学生预警三处口径对齐。
+function dashTermOf(schoolId, termId) {
+    return termId
+        ? schoolTerms.find((x) => x.id === termId && x.schoolId === schoolId)
+        : schoolTerms.find((x) => x.schoolId === schoolId && x.isCurrent && x.enabled);
+}
+
+// 院系统计：教学班数走 开课计划(按学期) → 教学班(按 offeringId) → 所属院系 两跳聚合，服务里没有 status 过滤
+function dashDeptStatsOf(schoolId, termId) {
+    const departments = schoolDepartments.filter((x) => x.schoolId === schoolId && x.enabled)
+        .sort((a, b) => a.sort - b.sort);
+    const majors = schoolMajors.filter((x) => x.schoolId === schoolId && x.enabled);
+    const teachers = schoolTeachers.filter((x) => x.schoolId === schoolId && x.enabled);
+    const students = schoolStudents.filter((x) => x.schoolId === schoolId && x.enabled);
+    const courses = schoolCourses.filter((x) => x.schoolId === schoolId && x.enabled);
+    const offerings = schoolOfferings.filter((x) => x.schoolId === schoolId && (!termId || x.termId === termId));
+    const classCountByDept = {};
+    offerings.forEach((offering) => {
+        const count = schoolTeachingClasses.filter((tc) => tc.offeringId === offering.id).length;
+        classCountByDept[offering.departmentId] = (classCountByDept[offering.departmentId] || 0) + count;
+    });
+
+    return departments.map((d) => ({
+        departmentId: d.id, departmentCode: d.code, departmentName: d.name,
+        majorCount: majors.filter((y) => y.departmentId === d.id).length,
+        teacherCount: teachers.filter((y) => y.departmentId === d.id).length,
+        studentCount: students.filter((y) => y.departmentId === d.id).length,
+        courseCount: courses.filter((y) => y.departmentId === d.id).length,
+        teachingClassCount: classCountByDept[d.id] || 0
+    }));
+}
+
+// 专业统计：专业 InnerJoin 院系（只看专业 enabled，不看院系），排序 d.Sort → m.Code；
+// 平均分只算该专业学生已发布成绩，按 .NET 两位银行家舍入
+function dashMajorStatsOf(schoolId, termId) {
+    const rows = [];
+    schoolMajors.filter((m) => m.schoolId === schoolId && m.enabled).forEach((m) => {
+        const dept = schoolDepartments.find((x) => x.id === m.departmentId);
+        if (dept) rows.push({ major: m, dept });
+    });
+    rows.sort((a, b) => a.dept.sort - b.dept.sort || String(a.major.code).localeCompare(String(b.major.code), 'en'));
+    const students = schoolStudents.filter((x) => x.schoolId === schoolId && x.enabled);
+    const classes = schoolClasses.filter((x) => x.schoolId === schoolId && x.enabled);
+    const grades = [];
+    schoolCourseGrades.filter((g) => g.schoolId === schoolId && g.status === 'PUBLISHED' && (!termId || g.termId === termId))
+        .forEach((g) => {
+            const student = schoolStudents.find((x) => x.id === g.studentId);
+            if (student) grades.push({ majorId: student.majorId, totalScore: g.totalScore });
+        });
+
+    return rows.map((r) => {
+        const majorGrades = grades.filter((y) => y.majorId === r.major.id);
+        return {
+            majorId: r.major.id, departmentId: r.major.departmentId, departmentName: r.dept.name,
+            majorCode: r.major.code, majorName: r.major.name,
+            studentCount: students.filter((y) => y.majorId === r.major.id).length,
+            classCount: classes.filter((y) => y.majorId === r.major.id).length,
+            publishedGradeCount: majorGrades.length,
+            averagePublishedScore: majorGrades.length === 0 ? null
+                : roundToEven(majorGrades.reduce((sum, y) => sum + y.totalScore, 0) / majorGrades.length, 2)
+        };
+    });
+}
+
+// 学生预警：阈值 clamp[1,100]，reasons 文案与排序照服务（(缺勤+不及格) desc → 学号 asc）
+function dashWarningsOf(schoolId, termId, absenceThreshold, failedCourseThreshold) {
+    const term = dashTermOf(schoolId, termId);
+    if (!term) return { error: '学期不存在，且当前学校未设置当前学期。' };
+    const absence = Math.min(Math.max(absenceThreshold, 1), 100);
+    const failed = Math.min(Math.max(failedCourseThreshold, 1), 100);
+    const students = [];
+    schoolStudents.filter((x) => x.schoolId === schoolId && x.enabled).forEach((s) => {
+        const dept = schoolDepartments.find((x) => x.id === s.departmentId);
+        const major = schoolMajors.find((x) => x.id === s.majorId);
+        const klass = schoolClasses.find((x) => x.id === s.classId);
+        if (dept && major && klass) {
+            students.push({ id: s.id, studentNo: s.studentNo, name: s.name, departmentName: dept.name,
+                majorName: major.name, className: klass.name });
+        }
+    });
+    if (students.length === 0) return { rows: [] };
+    const studentIds = students.map((x) => x.id);
+    const sessionIds = schoolClassSessions.filter((x) => x.schoolId === schoolId && x.termId === term.id).map((x) => x.id);
+    const absenceMap = {};
+    schoolAttendanceRecords.forEach((a) => {
+        if (studentIds.indexOf(a.studentId) >= 0 && sessionIds.indexOf(a.sessionId) >= 0 && a.status === 'ABSENT') {
+            absenceMap[a.studentId] = (absenceMap[a.studentId] || 0) + 1;
+        }
+    });
+    const failedMap = {};
+    schoolCourseGrades.forEach((g) => {
+        if (g.schoolId === schoolId && g.termId === term.id && studentIds.indexOf(g.studentId) >= 0 &&
+            g.status === 'PUBLISHED' && Number(g.totalScore) < 60) {
+            failedMap[g.studentId] = (failedMap[g.studentId] || 0) + 1;
+        }
+    });
+
+    return {
+        rows: students.map((student) => {
+            const absenceCount = absenceMap[student.id] || 0;
+            const failedCount = failedMap[student.id] || 0;
+            const reasons = [];
+            if (absenceCount >= absence) reasons.push(`缺勤 ${absenceCount} 次`);
+            if (failedCount >= failed) reasons.push(`不及格课程 ${failedCount} 门`);
+            return { studentId: student.id, studentNo: student.studentNo, studentName: student.name,
+                departmentName: student.departmentName, majorName: student.majorName, className: student.className,
+                absenceCount, failedCourseCount: failedCount, reasons };
+        }).filter((x) => x.reasons.length > 0)
+            .sort((a, b) => (b.absenceCount + b.failedCourseCount) - (a.absenceCount + a.failedCourseCount) ||
+                String(a.studentNo).localeCompare(String(b.studentNo), 'en'))
+    };
+}
+
+// .NET 的 Math.Round(decimal, 2) 默认 MidpointRounding.ToEven（四舍六入五成双），JS 的 Math.round 是"五入"，
+// CalcTotal 的三项加权恰好落在半分位时两者会差一分（如 80.15*30/100 = 24.045），所以按银行家舍入实现
+function roundToEven(value, digits) {
+    const factor = Math.pow(10, digits);
+    const scaled = value * factor;
+    const floor = Math.floor(scaled);
+    const diff = scaled - floor;
+    const rounded = Math.abs(diff - 0.5) < 1e-9
+        ? (floor % 2 === 0 ? floor : floor + 1)
+        : Math.round(scaled);
+
+    return rounded / factor;
+}
+
+// Core 的 CalcTotal：三项加权求和后**只对合计**取两位小数，方案缺失时用 30/20/50 兜底（grades 与 correct 共用）
+function calcGradeTotal(usual, midterm, final, scheme) {
+    return roundToEven(usual * scheme.usualWeight / 100 + midterm * scheme.midtermWeight / 100 +
+        final * scheme.finalWeight / 100, 2);
 }
 
 // 数值范围判定照 MVC 的 [Range(decimal, ...)]：Ext 表单把数字提交成字符串，先 Number 再判
@@ -2403,7 +3181,10 @@ function erpInRange(value, min, max) {
 function dateOnlyOr400(res, value, field) {
     if (value === null || value === undefined || value === '') return '0001-01-01';
     const text = String(value).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    // DateOnly.Parse 除了形状还验真实日历：2025-13-45、2025-02-30 都是模型绑定错误而不是"合法日期"
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    const calendar = parts && new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
+    if (!parts || calendar.getMonth() !== Number(parts[2]) - 1 || calendar.getDate() !== Number(parts[3])) {
         fail(res, 400, `The field ${field} is invalid.`);
         return null;
     }
@@ -2625,6 +3406,12 @@ menus.push(
     menu('m-erp-stock-flow', 'm-erp-stock', 'erp.stock.flow', '库存流水', 'erp/stock/flow', 'erp/stock/Flows', 'iconfont icon-zu', 30)
 );
 
+// School 首页（Core 060_school_business_menu.sql:11 的 extjs 行）：顶层 school.home，sort 10，permissionCode 同 code。
+// 026 整域停用后 081 尚未补这一叶，页面落地后再请 Core 定向放开。
+menus.push(
+    menu('m-school-home', null, 'school.home', '学校首页', 'school/home', 'school/Home', 'iconfont icon-zhuye', 10, 'school')
+);
+
 // School 学校组织（business_system=school）。Core 060_school_business_menu.sql 已种 extjs：school.org 目录 + school.org.school/campus/department 叶。
 // 本页仅落地 school.org.school（component school/org/School）；campus/department 待后续刀。普通 CRUD 复用页面权限（permissionCode=code），无独立高风险动作。
 menus.push(
@@ -2644,15 +3431,18 @@ menus.push(
     menu('m-school-academic-term', 'm-school-academic', 'school.academic.term', '学期', 'school/academic/term', 'school/academic/Term', 'iconfont icon-shizhong', 40, 'school'),
     menu('m-school-academic-course', 'm-school-academic', 'school.academic.course', '课程', 'school/academic/course', 'school/academic/Course', 'iconfont icon-neirongxiezuo', 50, 'school'),
     menu('m-school-academic-classroom', 'm-school-academic', 'school.academic.classroom', '教室', 'school/academic/classroom', 'school/academic/Classroom', 'iconfont icon-weizhi-i', 60, 'school'),
-    // 师生档案（Core 060 extjs 行逐字镜像）。student / account-binding 两叶等对应页面落地再补，不预建空入口。
+    // 师生档案（Core 060 extjs 行逐字镜像）；账号绑定叶由 065 种出，本轮按原值镜像。
     menu('m-school-people', null, 'school.people', '师生档案', 'school/people', null, 'iconfont icon-yonghurenwu', 40, 'school'),
     menu('m-school-people-teacher', 'm-school-people', 'school.people.teacher', '教师', 'school/people/teacher', 'school/people/Teacher', 'iconfont icon-yonghu', 10, 'school'),
-    menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school')
+    menu('m-school-people-student', 'm-school-people', 'school.people.student', '学生', 'school/people/student', 'school/people/Student', 'iconfont icon-yonghu1', 20, 'school'),
+    // 065:19 的 extjs 行逐字：code/权限码 school.people.binding、route school/people/binding、
+    // component school/people/AccountBinding、icon iconfont icon-lianjiehebing、sort 30。与运行时映射（ApiActionSyncService.cs:241）同码。
+    menu('m-school-people-binding', 'm-school-people', 'school.people.binding', '账号绑定',
+        'school/people/binding', 'school/people/AccountBinding', 'iconfont icon-lianjiehebing', 30, 'school')
 );
 
 // 教学运行（Core 060_school_business_menu.sql 的 extjs 行：school.teaching 目录 sort 50 + 四叶，四叶已全部建页）。
-// 课次叶由 064_school_attendance_exam_grade.sql:155 种出（实际课次 → school/teaching/Session，sort 50）；
-// 考勤叶 064:156 一并镜像；exam / grade 两叶（064:157-158）等对应页落地再镜像，不预建空入口。
+// 后四叶由 064_school_attendance_exam_grade.sql:155-158 种出（实际课次 / 考勤 / 考试 / 成绩，sort 50-80），已全部镜像。
 // 注意 026 把 extjs 的 school 域整体 visible=false/enabled=false，036 只放开了 school.student 目录与学籍异动叶，
 // 所以真库里这一支仍不出菜单，需要 Core 补一次定向放开。
 menus.push(
@@ -2668,17 +3458,30 @@ menus.push(
     menu('m-school-teaching-session', 'm-school-teaching', 'school.teaching.session', '实际课次',
         'school/teaching/session', 'school/teaching/Session', 'iconfont icon-shizhong', 50, 'school'),
     menu('m-school-teaching-attendance', 'm-school-teaching', 'school.teaching.attendance', '考勤',
-        'school/teaching/attendance', 'school/teaching/Attendance', 'iconfont icon-cc-yes', 60, 'school')
+        'school/teaching/attendance', 'school/teaching/Attendance', 'iconfont icon-cc-yes', 60, 'school'),
+    menu('m-school-teaching-exam', 'm-school-teaching', 'school.teaching.exam', '考试',
+        'school/teaching/exam', 'school/teaching/Exam', 'iconfont icon-neirongxiezuo', 70, 'school'),
+    menu('m-school-teaching-grade', 'm-school-teaching', 'school.teaching.grade', '成绩',
+        'school/teaching/grade', 'school/teaching/Grade', 'iconfont icon-paixu', 80, 'school')
 );
 
 // 学生事务（063 种 extjs school.student 目录；026 曾整域停用 School，036 只把 school.student 目录重新放开）。
 // 学籍异动叶由 036 逐字种出：route school/student/academic-changes、**component school/AcademicChange（不在 student 子目录）**、
 // icon x-fa fa-arrows-rotate、sort 30、permissionCode 同 code；审核动作 school.student.academic-change.review。
-// dormitory / leave 两叶（063/064 已种）等对应页落地再镜像，不预建空入口。
+// dormitory 叶（063 已种）等对应页落地再镜像，不预建空入口；leave 叶按 064:159 镜像（sort 20、icon icon-renwu）。
 menus.push(
     menu('m-school-student', null, 'school.student', '学生事务', 'school/student', null, 'iconfont icon-yonghu1', 60, 'school'),
+    menu('m-school-student-leave', 'm-school-student', 'school.student.leave', '学生请假',
+        'school/student/leave', 'school/student/Leave', 'iconfont icon-renwu', 20, 'school'),
+    // 063 的 extjs 行：宿舍分配 / route school/student/dormitory / component school/student/Dormitory / icon icon-zhuye / sort 10
+    menu('m-school-student-dormitory', 'm-school-student', 'school.student.dormitory', '宿舍分配',
+        'school/student/dormitory', 'school/student/Dormitory', 'iconfont icon-zhuye', 10, 'school'),
     menu('m-school-student-academic-change', 'm-school-student', 'school.student.academic-change', '学籍异动',
-        'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-arrows-rotate', 30, 'school')
+        'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-arrows-rotate', 30, 'school'),
+    // 奖惩：Core 只登记了接口权限与高风险动作（seed/041，注释写着"页面未开发，不创建或启用菜单"），
+    // extjs 菜单行还没有 → 本页先自加镜像叶，清单已回 Core 落 SQL 并补进 seed/081 启用白名单。
+    menu('m-school-student-award-discipline', 'm-school-student', 'school.student.award-discipline', '学生奖惩',
+        'school/student/award-discipline', 'school/student/AwardDiscipline', 'x-fa fa-medal', 40, 'school')
 );
 
 function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
@@ -2941,14 +3744,51 @@ function isBoardDescendant(candidateParent, boardId) {
     return false;
 }
 
-function pagedUsers(query) {
-    const keyword = (query.keyword || '').trim();
-    const state = query.state;
-    return users.filter((u) => {
+function userMatch(list, cond) {
+    const keyword = (cond.keyword || '').trim();
+    const state = cond.state;
+    return list.filter((u) => {
         if (keyword && !`${u.account}${u.loginName}${u.name}`.includes(keyword)) return false;
         if (state !== undefined && state !== '' && Number(state) !== u.state) return false;
         return true;
     });
+}
+
+function pagedUsers(query) {
+    return userMatch(users, query);
+}
+
+const csvCell = (text) => {
+    const value = String(text ?? '');
+
+    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+};
+
+const csvBase64 = (rows) =>
+    Buffer.from('\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n'), 'utf8').toString('base64');
+
+// 桩没有 Excel 写库，导出与模板都给带 BOM 的 CSV；contentType 一并回给前端，
+// 让前端不必按扩展名猜 MIME。Core 换成真 xlsx 时只要改这一个字段。
+function usersCsv(rows) {
+    const header = ['账号', '登录名', '姓名', '状态', '最后登录', '备注'];
+
+    return {
+        fileName: `users-${new Date().toISOString().slice(0, 10)}.csv`,
+        contentType: 'text/csv;charset=utf-8',
+        rowCount: rows.length,
+        content: csvBase64([header, ...rows.map((u) => [u.account, u.loginName, u.name,
+            u.state === 1 ? '启用' : '停用', u.lastLoginAt || '', u.remark || ''])])
+    };
+}
+
+function usersTemplate() {
+    return {
+        fileName: 'users-import-template.csv',
+        contentType: 'text/csv;charset=utf-8',
+        rowCount: 0,
+        content: csvBase64([['账号', '登录名', '姓名', '初始密码', '状态', '备注'],
+            ['demo001', 'demo001', '演示用户', '', '启用', '模板示例行，导入前请删除']])
+    };
 }
 
 function upsertUser(body) {
@@ -3453,6 +4293,61 @@ const server = http.createServer(async (req, res) => {
             if (index < 0) return failBiz(res, '用户不存在');
             users.splice(index, 1);
             return send(res, 204, null);
+        }
+        // 批量改状态：逐行判定并回报，部分失败仍返回 200，由前端把 failures 摊开
+        if (path === '/admin/system/users/batch-state' && req.method === 'POST') {
+            const body = await readBody(req);
+            const ids = Array.isArray(body.ids) ? body.ids : [];
+            const failures = [];
+            let successCount = 0;
+
+            if (!ids.length) return fail(res, 400, '没有选中任何用户');
+            ids.forEach((id) => {
+                const user = users.find((u) => u.id === id);
+
+                if (!user) {
+                    failures.push({ id, account: '', reason: '用户不存在或已被删除' });
+                } else if (user.account === 'hui') {
+                    failures.push({ id, account: user.account, reason: '内置管理员账号不允许批量改状态' });
+                } else if (user.state === Number(body.state)) {
+                    failures.push({ id, account: user.account, reason: `${user.account} 已经是目标状态` });
+                } else {
+                    user.state = Number(body.state);
+                    successCount++;
+                }
+            });
+            return send(res, 200, { requestedCount: ids.length, successCount, failures });
+        }
+        // 导出按列表同一套过滤条件，避免"看到 8 条、导出 58 条"
+        if (path === '/admin/system/users/export' && req.method === 'POST') {
+            return send(res, 200, usersCsv(userMatch(users, await readBody(req))));
+        }
+        if (path === '/admin/system/users/import-template' && req.method === 'GET') {
+            return send(res, 200, usersTemplate());
+        }
+        // 上传是 JSON + base64（classic 的 form.submit 遇 filefield 走 iframe，带不了 Bearer），
+        // 桩不解析内容，只回固定样例用来验前端的部分失败展示
+        if (path === '/admin/system/users/validate' && req.method === 'POST') {
+            const body = await readBody(req);
+
+            if (!body.content) return fail(res, 400, '没有收到文件内容');
+            return send(res, 200, {
+                total: 3,
+                rows: [
+                    { row: 2, account: 'demo001', ok: true, message: '' },
+                    { row: 3, account: 'user002', ok: false, message: '账号已存在' },
+                    { row: 4, account: 'demo002', ok: true, message: '' }
+                ]
+            });
+        }
+        if (path === '/admin/system/users/import' && req.method === 'POST') {
+            const body = await readBody(req);
+
+            if (!body.content) return fail(res, 400, '没有收到文件内容');
+            return send(res, 200, {
+                total: 3, successCount: 2,
+                failures: [{ row: 3, account: 'user002', reason: '账号已存在' }]
+            });
         }
         if (path === '/admin/system/orgs' && req.method === 'GET') {
             return send(res, 200, orgs);
@@ -7281,7 +8176,9 @@ const server = http.createServer(async (req, res) => {
     if (/^\/admin\/school\/people\/teachers\/[^/]+$/.test(path) && req.method === 'DELETE') {
         if (!internalUser(req)) return fail(res, 401, '未登录');
         const row = schoolTeachers.find((x) => x.id === path.split('/').pop());
-        if (row && row.inUse) return failBiz(res, '教师已有班级、教学、审批或账号绑定记录，不能删除，可改为停用。');
+        if (row && (row.inUse || boundSubjectIds('TEACHER').has(row.id))) {
+            return failBiz(res, '教师已有班级、教学、审批或账号绑定记录，不能删除，可改为停用。');
+        }
         if (row) schoolTeachers.splice(schoolTeachers.indexOf(row), 1);
         return send(res, 200, null);
     }
@@ -7423,7 +8320,9 @@ const server = http.createServer(async (req, res) => {
         const row = schoolStudents.find((x) => x.id === path.split('/').pop());
         // Core 先锁行：学生不存在时直接提交并返回 200
         if (!row) return send(res, 200, null);
-        if (row.inUse) return failBiz(res, '学生已有奖惩、资助、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。');
+        if (row.inUse || boundSubjectIds('STUDENT').has(row.id)) {
+            return failBiz(res, '学生已有奖惩、资助、学籍、选课、考勤、请假、成绩、宿舍或账号绑定记录，不能删除，可改为停用。');
+        }
         schoolStudents.splice(schoolStudents.indexOf(row), 1);
         return send(res, 200, null);
     }
@@ -7858,13 +8757,13 @@ const server = http.createServer(async (req, res) => {
             return failBiz(res, '来源课表不存在或不属于当前教学班。');
         }
         const id = body.id || guid();
-        // 冲突只判 status != CANCELLED，取消掉的课次不占资源
+        // 冲突判定排在 not-found 之前（拿不存在的 id 撞时段回的是冲突文案），取消掉的课次不占资源
         const overlap = schoolClassSessions.filter((x) => x.id !== id && x.termId === body.termId &&
-            x.sessionDate === sessionDate && x.status !== 'CANCELLED' &&
+            x.sessionDate === sessionDate &&
             x.startSection <= endSection && x.endSection >= startSection);
-        if (overlap.some((x) => x.teacherId === body.teacherId)) return failBiz(res, '教师在该课次时间已有安排。');
-        if (overlap.some((x) => x.classroomId === body.classroomId)) return failBiz(res, '教室在该课次时间已被占用。');
-        if (overlap.some((x) => x.teachingClassId === body.teachingClassId)) return failBiz(res, '教学班在该课次时间已有安排。');
+        const conflict = sessionConflictOf(overlap, body.teacherId, body.classroomId, body.teachingClassId,
+            startSection, endSection);
+        if (conflict) return failBiz(res, conflict);
         if (body.id && !schoolClassSessions.find((x) => x.id === id)) return failBiz(res, '实际课次不存在。');
         const statusText = String(body.status ?? 'SCHEDULED').trim();
         const sourceText = String(body.sourceType ?? 'MANUAL').trim();
@@ -7888,14 +8787,30 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const term = schoolTerms.find((x) => x.id === body.termId && x.schoolId === body.schoolId);
         if (!term) return failBiz(res, '学期不存在或不属于当前学校。');
+        // 排序与 Core 一致：TeachingClassId → DayOfWeek → StartSection → Id，决定批次内谁先占下槽位
         const schedules = schoolSchedules.filter((x) => x.schoolId === body.schoolId && x.termId === body.termId &&
-            (!body.teachingClassId || x.teachingClassId === body.teachingClassId));
+            (!body.teachingClassId || x.teachingClassId === body.teachingClassId))
+            .sort((a, b) => String(a.teachingClassId).localeCompare(String(b.teachingClassId)) ||
+                a.dayOfWeek - b.dayOfWeek || a.startSection - b.startSection ||
+                String(a.id).localeCompare(String(b.id)));
         // 没有课表不是错误，直接回 0 行
         if (schedules.length === 0) return send(res, 200, 0);
         const existingKeys = new Set(schoolClassSessions
             .filter((x) => x.schoolId === body.schoolId && x.termId === body.termId && x.scheduleId &&
                 (!body.teachingClassId || x.teachingClassId === body.teachingClassId))
             .map((x) => `${x.scheduleId}|${x.sessionDate.replace(/-/g, '')}|${x.startSection}|${x.endSection}`));
+        // 已占用课次按教师/教室/教学班三组 id 命中，且不吃 teachingClassId 过滤（Core 的 occupied 查询如此）
+        const teacherIds = new Set(schedules.map((x) => x.teacherId));
+        const classroomIds = new Set(schedules.map((x) => x.classroomId));
+        const teachingClassIdSet = new Set(schedules.map((x) => x.teachingClassId));
+        const occupiedByDate = new Map();
+        for (const x of schoolClassSessions) {
+            if (x.schoolId !== body.schoolId || x.termId !== body.termId || x.status === 'CANCELLED') continue;
+            if (!teacherIds.has(x.teacherId) && !classroomIds.has(x.classroomId) &&
+                !teachingClassIdSet.has(x.teachingClassId)) continue;
+            if (!occupiedByDate.has(x.sessionDate)) occupiedByDate.set(x.sessionDate, []);
+            occupiedByDate.get(x.sessionDate).push(x);
+        }
         const anchor = termWeekAnchor(term);
         const created = [];
         const now = new Date().toISOString();
@@ -7903,15 +8818,22 @@ const server = http.createServer(async (req, res) => {
             for (let week = sc.startWeek; week <= sc.endWeek; week++) {
                 const ms = anchor.firstMonday + ((week - 1) * 7 + sc.dayOfWeek - 1) * 864e5;
                 if (ms < anchor.start || ms > anchor.end) continue;
-                const key = `${sc.id}|${new Date(ms).toISOString().slice(0, 10).replace(/-/g, '')}|${sc.startSection}|${sc.endSection}`;
+                const sessionDate = new Date(ms).toISOString().slice(0, 10);
+                const key = `${sc.id}|${sessionDate.replace(/-/g, '')}|${sc.startSection}|${sc.endSection}`;
                 if (existingKeys.has(key)) continue;
                 existingKeys.add(key);
-                created.push({ id: guid(), schoolId: body.schoolId, termId: body.termId,
-                    teachingClassId: sc.teachingClassId, scheduleId: sc.id,
-                    sessionDate: new Date(ms).toISOString().slice(0, 10), teacherId: sc.teacherId,
+                if (!occupiedByDate.has(sessionDate)) occupiedByDate.set(sessionDate, []);
+                const daySessions = occupiedByDate.get(sessionDate);
+                // 冲突候选直接跳过，不让整批失败；日桶里既有既存课次也有本批次同日刚生成的候选
+                if (sessionConflictOf(daySessions, sc.teacherId, sc.classroomId, sc.teachingClassId,
+                        sc.startSection, sc.endSection)) continue;
+                const row = { id: guid(), schoolId: body.schoolId, termId: body.termId,
+                    teachingClassId: sc.teachingClassId, scheduleId: sc.id, sessionDate, teacherId: sc.teacherId,
                     classroomId: sc.classroomId, startSection: sc.startSection, endSection: sc.endSection,
                     status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
-                    createdAt: now });
+                    createdAt: now };
+                created.push(row);
+                daySessions.push(row);
             }
         }
         schoolClassSessions.push(...created);
@@ -7980,6 +8902,1280 @@ const server = http.createServer(async (req, res) => {
                 recordedAt: now, updatedAt: null });
         }
         return send(res, 200, null);
+    }
+
+    // 学生请假（SchoolTeachingOperationAdminController + SchoolTeachingOperationAdminService）：逐字镜像 leaves 段。
+    if (path === '/admin/school/teaching-operation/leaves' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const leaveStatus = (query.status || '').trim().toUpperCase();
+        const rows = schoolLeaveRequests.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            if (leaveStatus && x.status !== leaveStatus) return false;
+            return true;
+        }).sort((a, b) => String(b.appliedAt).localeCompare(String(a.appliedAt)));
+        return send(res, 200, page(rows.map(leaveDtoOf), query));
+    }
+    if (path === '/admin/school/teaching-operation/leaves' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // StartDate/EndDate 是非空 DateOnly：缺字段绑 0001-01-01 而不是报缺，所以"两个都不填"是合法的（相等不触发先后校验）
+        const leaveType = body.leaveType === undefined || body.leaveType === null ? 'PERSONAL' : String(body.leaveType);
+        const reason = body.reason === undefined || body.reason === null ? '' : String(body.reason);
+        if (leaveType === '') return fail(res, 400, 'The LeaveType field is required.');
+        if (leaveType.length > 30) return fail(res, 400, 'The field LeaveType must be a string with a maximum length of 30.');
+        if (reason === '') return fail(res, 400, 'The Reason field is required.');
+        if (reason.length > 1000) return fail(res, 400, 'The field Reason must be a string with a maximum length of 1000.');
+        const startDate = dateOnlyOr400(res, body.startDate, 'StartDate');
+        if (startDate === null) return undefined;
+        const endDate = dateOnlyOr400(res, body.endDate, 'EndDate');
+        if (endDate === null) return undefined;
+        // 服务顺序：结束早于开始 → 学生（存在且同校）→ 该生同区间已有 PENDING → LeaveType Normalize / Reason Require
+        if (endDate < startDate) return failBiz(res, '请假结束日期不能早于开始日期。');
+        if (!schoolStudents.some((x) => x.id === body.studentId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '学生不存在或不属于当前学校。');
+        }
+        if (schoolLeaveRequests.some((x) => x.studentId === body.studentId && x.status === 'PENDING' &&
+            x.startDate <= endDate && x.endDate >= startDate)) {
+            return failBiz(res, '该时间段已有待审批请假申请。');
+        }
+        const leaveTypeText = leaveType.trim();
+        const reasonText = reason.trim();
+        if (!leaveTypeText) return failBiz(res, '值不能为空。');
+        if (!reasonText) return failBiz(res, '请假原因不能为空。');
+        const appliedAt = new Date().toISOString();
+        const leaveId = guid();
+        schoolLeaveRequests.push({ id: leaveId, schoolId: body.schoolId, studentId: body.studentId,
+            leaveType: leaveTypeText.toUpperCase(), startDate, endDate, reason: reasonText, status: 'PENDING',
+            appliedAt, reviewedAt: null, createdAt: appliedAt, updatedAt: null });
+        return send(res, 200, leaveId);
+    }
+    const reviewLeave = path.match(/^\/admin\/school\/teaching-operation\/leaves\/([^/]+)\/review$/);
+    if (reviewLeave && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // ReviewSchoolLeaveInput 只有 Comment 带特性：Approved 缺失绑 false，等于直接驳回
+        if (body.comment !== null && body.comment !== undefined && String(body.comment).length > 500) {
+            return fail(res, 400, 'The field Comment must be a string with a maximum length of 500.');
+        }
+        const request = schoolLeaveRequests.find((x) => x.id === reviewLeave[1]);
+        if (!request) return failBiz(res, '请假申请不存在。');
+        if (request.status !== 'PENDING') return failBiz(res, '当前请假申请已处理。');
+        if (!schoolTeachers.some((x) => x.id === body.reviewerTeacherId && x.schoolId === request.schoolId)) {
+            return failBiz(res, '审批教师不存在或不属于当前学校。');
+        }
+        const now = new Date().toISOString();
+        const decision = body.approved ? 'APPROVED' : 'REJECTED';
+        const comment = body.comment === undefined || body.comment === null || String(body.comment).trim() === ''
+            ? null : String(body.comment).trim();
+        schoolLeaveApprovals.push({ id: guid(), leaveRequestId: request.id, stepNo: 1,
+            reviewerTeacherId: body.reviewerTeacherId, decision, comment, actedAt: now });
+        request.status = decision;
+        request.reviewedAt = now;
+        request.updatedAt = now;
+        if (body.approved) {
+            const enrolledClassIds = schoolEnrollments
+                .filter((x) => x.studentId === request.studentId && x.status === 'ACTIVE')
+                .map((x) => x.teachingClassId);
+            const sessions = schoolClassSessions.filter((x) => x.schoolId === request.schoolId &&
+                x.sessionDate >= request.startDate && x.sessionDate <= request.endDate &&
+                x.status !== 'CANCELLED' && enrolledClassIds.includes(x.teachingClassId));
+            for (const session of sessions) {
+                const existing = schoolAttendanceRecords.find((x) => x.studentId === request.studentId &&
+                    x.sessionId === session.id);
+                if (existing) {
+                    // 覆盖状态与备注，但不动 recordedByTeacherId 与 recordedAt（原登记教师与时间保留）
+                    existing.status = 'LEAVE';
+                    existing.remark = '已批准请假自动同步';
+                    existing.updatedAt = now;
+                }
+                else schoolAttendanceRecords.push({ id: guid(), schoolId: request.schoolId, sessionId: session.id,
+                    studentId: request.studentId, status: 'LEAVE', remark: '已批准请假自动同步',
+                    recordedByTeacherId: null, recordedAt: now, updatedAt: null });
+            }
+        }
+        return send(res, 200, null);
+    }
+    const leaveApprovals = path.match(/^\/admin\/school\/teaching-operation\/leaves\/([^/]+)\/approvals$/);
+    if (leaveApprovals && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if (!schoolLeaveRequests.some((x) => x.id === leaveApprovals[1])) return failBiz(res, '请假申请不存在。');
+        const rows = schoolLeaveApprovals
+            .map((x) => {
+                const reviewer = schoolTeachers.find((t) => t.id === x.reviewerTeacherId);
+
+                return x.leaveRequestId === leaveApprovals[1] && reviewer ? leaveApprovalDtoOf(x, reviewer) : null;
+            })
+            .filter((x) => x !== null)
+            .sort((a, b) => String(b.actedAt).localeCompare(String(a.actedAt)));
+        return send(res, 200, page(rows, query));
+    }
+    const cancelLeave = path.match(/^\/admin\/school\/teaching-operation\/leaves\/([^/]+)\/cancel$/);
+    if (cancelLeave && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        // Core 是条件更新，命中就 200；这里不读请求体，因为 CancelLeaveAsync(Guid id) 根本没有入参
+        const request = schoolLeaveRequests.find((x) => x.id === cancelLeave[1]);
+        if (request && request.status === 'PENDING') {
+            request.status = 'CANCELLED';
+            request.updatedAt = new Date().toISOString();
+            return send(res, 200, null);
+        }
+        return failBiz(res, request ? '只有待审批请假可以作废。' : '请假申请不存在。');
+    }
+
+    // 学生奖惩（SchoolAwardDisciplineAdminController + SchoolAwardDisciplineAdminService）：八端点逐字镜像。
+    // MVC 校验（[Range] 与 [StringLength]）全在服务之前，所以 400 排在「学校ID不能为空。」前面；
+    // [Required] 只拦空串，纯空白能过，落到 ValidateDraft 才报"必须合法"那条 403。
+    if (path === '/admin/school/student/award-disciplines' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if ((query.status || '').length > 20 || (query.recordType || '').length > 20 || (query.keyword || '').length > 200) {
+            return fail(res, 400, 'The field is too long.');
+        }
+        if (!query.schoolId) return failBiz(res, '学校ID不能为空。');
+        // 两个白名单都是"给了值就必须合法"，非法值不是空结果而是 403；status 先判（源码顺序）
+        const awardStatus = (query.status || '').trim().toUpperCase();
+        if (awardStatus && !['DRAFT', 'PUBLISHED', 'REVOKED', 'CANCELLED'].includes(awardStatus)) {
+            return failBiz(res, '类型或状态筛选值不合法。');
+        }
+        const awardType = (query.recordType || '').trim().toUpperCase();
+        if (awardType && !['AWARD', 'DISCIPLINE'].includes(awardType)) {
+            return failBiz(res, '类型或状态筛选值不合法。');
+        }
+        const awardKeyword = (query.keyword || '').trim();
+        const rows = schoolAwardDisciplines
+            .map((x) => {
+                const student = schoolStudents.find((s) => s.id === x.studentId && s.schoolId === x.schoolId);
+
+                if (!student || x.schoolId !== query.schoolId) return null;
+                if (query.studentId && x.studentId !== query.studentId) return null;
+                if (awardStatus && x.status !== awardStatus) return null;
+                if (awardType && x.recordType !== awardType) return null;
+                if (awardKeyword && !(x.title.includes(awardKeyword) || x.code.includes(awardKeyword))) return null;
+                return awardDisciplineDtoOf(x, student);
+            })
+            .filter((x) => x !== null)
+            .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) ||
+                String(b.id).localeCompare(String(a.id)));
+        return send(res, 200, page(rows, query));
+    }
+    const awardRecord = path.match(/^\/admin\/school\/student\/award-disciplines\/([^/]+)$/);
+    if (awardRecord && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.schoolId) return failBiz(res, '学校ID不能为空。');
+        const row = schoolAwardDisciplines.find((x) => x.id === awardRecord[1] && x.schoolId === query.schoolId);
+        const student = row && schoolStudents.find((s) => s.id === row.studentId && s.schoolId === row.schoolId);
+        return row && student ? send(res, 200, awardDisciplineDtoOf(row, student)) : fail(res, 404, '资源不存在。');
+    }
+    if (path === '/admin/school/student/award-disciplines' && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (!textValid(body.code, 50) || !textValid(body.title, 200) || !textValid(body.reason, 1000) ||
+            !textValid(body.recordType, 20)) return fail(res, 400, 'CreateSchoolAwardDisciplineInput is invalid.');
+        const createdDate = dateOnlyOr400(res, body.effectiveDate, 'EffectiveDate');
+        if (createdDate === null) return undefined;
+        if (!body.schoolId) return failBiz(res, '学校ID不能为空。');
+        const createCode = String(body.code).trim(), createTitle = String(body.title).trim(),
+            createReason = String(body.reason).trim();
+        if (!createCode || createCode.length > 50 || !createTitle || createTitle.length > 200 || !createReason ||
+            createReason.length > 1000 || createdDate === '0001-01-01') {
+            return failBiz(res, '编号、标题、原因和生效日期必须合法。');
+        }
+        const createType = String(body.recordType).trim().toUpperCase();
+        if (!['AWARD', 'DISCIPLINE'].includes(createType)) return failBiz(res, '请选择奖励或处分类型。');
+        // Core 先 UPDATE 学生行的 updated_at 当串行锁：学生要存在、同校、启用，学校也要存在且启用
+        const createStudent = schoolStudents.find((x) => x.id === body.studentId && x.schoolId === body.schoolId &&
+            x.enabled);
+        const createSchool = schoolInfos.find((x) => x.id === body.schoolId && x.enabled);
+        if (!createStudent || !createSchool) {
+            return failBiz(res, '学校或学生不存在、已停用，或学生不属于当前学校。');
+        }
+        const createNow = new Date().toISOString();
+        const createId = guid();
+        const createRecord = { id: createId, schoolId: body.schoolId, studentId: body.studentId,
+            recordType: createType, code: createCode, title: createTitle, reason: createReason,
+            effectiveDate: createdDate, status: 'DRAFT', revision: 0, createdBy: entry.userId, createdAt: createNow,
+            updatedBy: null, updatedAt: null, publishedAt: null, revokedAt: null };
+
+        createStudent.updatedAt = createNow;
+        schoolAwardDisciplines.push(createRecord);
+        schoolAwardDisciplineActions.push({ id: guid(), schoolId: body.schoolId, recordId: createId,
+            actionType: 'CREATE', commandId: null, expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null,
+            snapshot: awardSnapshotOf(createRecord), operatorId: entry.userId, createdAt: createNow });
+        return send(res, 200, createId);
+    }
+    if (awardRecord && req.method === 'PUT') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (!textValid(body.code, 50) || !textValid(body.title, 200) || !textValid(body.reason, 1000) ||
+            (body.expectedRevision !== undefined && body.expectedRevision !== null &&
+                Number(body.expectedRevision) < 0)) return fail(res, 400, 'UpdateSchoolAwardDisciplineInput is invalid.');
+        const editedDate = dateOnlyOr400(res, body.effectiveDate, 'EffectiveDate');
+        if (editedDate === null) return undefined;
+        if (!body.schoolId) return failBiz(res, '学校ID不能为空。');
+        const editCode = body.code === undefined || body.code === null ? '' : String(body.code).trim(),
+            editTitle = body.title === undefined || body.title === null ? '' : String(body.title).trim(),
+            editReason = body.reason === undefined || body.reason === null ? '' : String(body.reason).trim(),
+            expectedRevision = Number(body.expectedRevision || 0);
+        if (!editCode || editCode.length > 50 || !editTitle || editTitle.length > 200 || !editReason ||
+            editReason.length > 1000 || editedDate === '0001-01-01') {
+            return failBiz(res, '编号、标题、原因和生效日期必须合法。');
+        }
+        // 入参里没有 StudentId 与 RecordType：定位键与类型都不给改，条件更新只认 DRAFT + 版本
+        const editRecord = schoolAwardDisciplines.find((x) => x.id === awardRecord[1] &&
+            x.schoolId === body.schoolId && x.status === 'DRAFT' && x.revision === expectedRevision);
+        if (!editRecord) return failBiz(res, '记录不存在、已发布或版本冲突，请刷新后重试。');
+        const editNow = new Date().toISOString();
+
+        Object.assign(editRecord, {code: editCode, title: editTitle, reason: editReason,
+            effectiveDate: editedDate, revision: editRecord.revision + 1, updatedBy: entry.userId, updatedAt: editNow});
+        schoolAwardDisciplineActions.push({ id: guid(), schoolId: editRecord.schoolId, recordId: editRecord.id,
+            actionType: 'EDIT', commandId: null, expectedRevision, revision: editRecord.revision,
+            status: editRecord.status, reason: null, snapshot: awardSnapshotOf(editRecord),
+            operatorId: entry.userId, createdAt: editNow });
+        return send(res, 200, null);
+    }
+    const awardCommand = path.match(/^\/admin\/school\/student\/award-disciplines\/([^/]+)\/(publish|revoke|cancel)$/);
+    if (awardCommand && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.reason !== undefined && body.reason !== null && String(body.reason).length > 1000) {
+            return fail(res, 400, 'The field Reason must be a string with a maximum length of 1000.');
+        }
+        const actionType = awardCommand[2].toUpperCase();
+        const toStatus = actionType === 'PUBLISH' ? 'PUBLISHED' : actionType === 'REVOKE' ? 'REVOKED' : 'CANCELLED';
+        return awardTransition(res, entry, awardCommand[1], body, actionType,
+            actionType === 'REVOKE' ? 'PUBLISHED' : 'DRAFT', toStatus);
+    }
+    const awardActions = path.match(/^\/admin\/school\/student\/award-disciplines\/([^/]+)\/actions$/);
+    if (awardActions && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if (!query.schoolId) return failBiz(res, '学校ID不能为空。');
+        if (!schoolAwardDisciplines.some((x) => x.id === awardActions[1] && x.schoolId === query.schoolId)) {
+            return failBiz(res, '奖惩记录不存在。');
+        }
+        const history = schoolAwardDisciplineActions
+            .filter((x) => x.schoolId === query.schoolId && x.recordId === awardActions[1])
+            .sort((a, b) => b.revision - a.revision);
+        return send(res, 200, page(history.map(awardActionDtoOf), query));
+    }
+
+    // 账号绑定（SchoolPeopleAdminController + SchoolAccountBindingAdminService）：逐字镜像 account-bindings 段。
+    if (path === '/admin/school/people/account-bindings' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const typeFilter = bindingTypeOf(query.subjectType, true);
+        if (typeFilter === undefined) return failBiz(res, '身份类型仅支持 TEACHER / STUDENT。');
+        const enabled = boolOrNull(query.enabled);
+
+        if (enabled === 'invalid') return fail(res, 400, 'The Enabled field is invalid.');
+        const rows = schoolAccountBindings.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.userId && x.userId !== query.userId) return false;
+            if (typeFilter && x.subjectType !== typeFilter) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(accountBindingDtoOf), query));
+    }
+    if (path === '/admin/school/people/account-bindings/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // SaveSchoolAccountBindingInput 只有 SubjectType 带特性：null/''/缺键都算 Required 不过 → 400，>16 → 400
+        const rawType = body.subjectType === undefined || body.subjectType === null ? '' : String(body.subjectType);
+        if (rawType === '') return fail(res, 400, 'The SubjectType field is required.');
+        if (rawType.length > 16) return fail(res, 400, 'The field SubjectType must be a string with a maximum length of 16.');
+        // 三个非空 Guid 交空串是模型绑定错误；缺字段/null 绑 Guid.Empty，由后面的主体校验兜住
+        for (const key of ['schoolId', 'userId', 'subjectId']) {
+            if (body[key] === '') return fail(res, 400, `The ${key} field is invalid.`);
+        }
+        // Id 是 Guid?：交空串同样是模型绑定错误，缺字段/null 才走新建
+        if (body.id === '') return fail(res, 400, 'The Id field is invalid.');
+        if (body.enabled === null) return fail(res, 400, 'The Enabled field is invalid.');
+        const type = bindingTypeOf(rawType, false);
+        if (type === undefined) return failBiz(res, '身份类型仅支持 TEACHER / STUDENT。');
+        if (type === 'TEACHER') {
+            if (!schoolTeachers.some((x) => x.id === body.subjectId && x.schoolId === body.schoolId)) {
+                return failBiz(res, '教师不存在或不属于当前学校。');
+            }
+        } else if (!schoolStudents.some((x) => x.id === body.subjectId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '学生不存在或不属于当前学校。');
+        }
+        // Core 先 `var id = input.Id ?? IdGenerator.New()`，只有"给了 Id 且查不到行"才报记录不存在
+        const id = body.id || guid();
+        const exists = schoolAccountBindings.some((x) => x.id === id);
+        if (body.id && !exists) return failBiz(res, '账号绑定记录不存在。');
+        if (schoolAccountBindings.some((x) => x.id !== id && x.schoolId === body.schoolId &&
+                x.userId === body.userId && x.subjectType === type)) {
+            return failBiz(res, '当前账号在该学校已绑定同类型身份。');
+        }
+        if (schoolAccountBindings.some((x) => x.id !== id && x.subjectType === type &&
+                x.subjectId === body.subjectId)) {
+            return failBiz(res, '当前教师/学生已经绑定其他平台账号。');
+        }
+        const enabled = body.enabled === undefined ? true : !!body.enabled;
+        const now = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, userId: body.userId, subjectType: type,
+            subjectId: body.subjectId, enabled };
+        const row = schoolAccountBindings.find((x) => x.id === id);
+        // 更新整行覆盖五列（含 SchoolId/UserId）：这张页能改任何一项，与考勤的键锁完全不同
+        if (row) Object.assign(row, fields, { updatedAt: now });
+        else schoolAccountBindings.push({ id, ...fields, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    const deleteBinding = path.match(/^\/admin\/school\/people\/account-bindings\/([^/]+)$/);
+    if (deleteBinding && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        // 纯 DELETE FROM：不查引用、不判存在，未命中也是 200
+        const at = schoolAccountBindings.findIndex((x) => x.id === deleteBinding[1]);
+        if (at >= 0) schoolAccountBindings.splice(at, 1);
+        return send(res, 200, null);
+    }
+
+    // ===== 宿舍（SchoolDormitoryAdminController + SchoolDormitoryAdminService）：四类资源 12 端点逐字镜像 =====
+    const dormIdOf = (urlPath, kind) => {
+        const matched = urlPath.match(new RegExp('^/admin/school/student/dormitory/' + kind + '/([^/]+)$'));
+
+        return matched ? matched[1] : null;
+    };
+
+    // ---- 宿舍楼：外键是校区；编码 NormalizeCode 排在"记录不存在"之前 ----
+    if (path === '/admin/school/student/dormitory/buildings' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const keyword = (query.keyword || '').trim(), enabled = boolOrNull(query.enabled);
+
+        if (enabled === 'invalid') return fail(res, 400, 'The Enabled field is invalid.');
+        const rows = schoolDormitoryBuildings.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.campusId && x.campusId !== query.campusId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.code).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code), 'en'));
+        return send(res, 200, page(rows.map(dormitoryBuildingDtoOf), query));
+    }
+    if (path === '/admin/school/student/dormitory/buildings/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (!textValid(body.code, 40) || !textValid(body.name, 150) || (body.genderLimit !== undefined && !textValid(body.genderLimit, 16)) ||
+            !guidsValid(body, ['schoolId', 'campusId']) || !nullableGuidValid(body, 'id') ||
+            body.enabled === null) return fail(res, 400, 'SaveSchoolDormitoryBuildingInput is invalid.');
+        if (!schoolCampuses.some((x) => x.id === body.campusId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '校区不存在或不属于当前学校。');
+        }
+        const id = body.id || guid();
+        const code = trimmedOrEmpty(body.code).toUpperCase();
+
+        if (!code) return failBiz(res, '编码不能为空。');
+        if (body.id && !schoolDormitoryBuildings.some((x) => x.id === id)) return failBiz(res, '宿舍楼不存在。');
+        if (schoolDormitoryBuildings.some((x) => x.id !== id && x.schoolId === body.schoolId && x.code === code)) {
+            return failBiz(res, '当前学校下宿舍楼编码已存在。');
+        }
+        const name = trimmedOrEmpty(body.name);
+
+        if (!name) return failBiz(res, '宿舍楼名称不能为空。');
+        const gender = dormitoryGenderOrError(body.genderLimit === undefined ? 'MIXED' : body.genderLimit);
+
+        if (gender.error) return failBiz(res, gender.error);
+        const fields = { schoolId: body.schoolId, campusId: body.campusId, code, name, genderLimit: gender.gender,
+            enabled: body.enabled === undefined ? true : !!body.enabled };
+        const row = schoolDormitoryBuildings.find((x) => x.id === id);
+        const now = new Date().toISOString();
+
+        if (row) Object.assign(row, fields, { updatedAt: now });
+        else schoolDormitoryBuildings.push(Object.assign({ id, createdAt: now, updatedAt: null }, fields));
+        return send(res, 200, id);
+    }
+    const deleteBuildingId = dormIdOf(path, 'buildings');
+    if (deleteBuildingId && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (schoolDormitoryRooms.some((x) => x.buildingId === deleteBuildingId)) {
+            return failBiz(res, '宿舍楼下已有房间，不能删除。');
+        }
+        const at = schoolDormitoryBuildings.findIndex((x) => x.id === deleteBuildingId);
+
+        if (at >= 0) schoolDormitoryBuildings.splice(at, 1);
+        return send(res, 200, null);
+    }
+
+    // ---- 房间：外键是楼栋；RoomNo 的 Require 排在"记录不存在"之前（与楼栋段同形但值不同）----
+    if (path === '/admin/school/student/dormitory/rooms' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const keyword = (query.keyword || '').trim(), enabled = boolOrNull(query.enabled);
+
+        if (enabled === 'invalid') return fail(res, 400, 'The Enabled field is invalid.');
+        const rows = schoolDormitoryRooms.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.buildingId && x.buildingId !== query.buildingId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (keyword && !(String(x.roomNo).includes(keyword) || String(x.name).includes(keyword))) return false;
+            return true;
+        }).sort((a, b) => a.floor - b.floor || String(a.roomNo).localeCompare(String(b.roomNo), 'en'));
+        return send(res, 200, page(rows.map(dormitoryRoomDtoOf), query));
+    }
+    if (path === '/admin/school/student/dormitory/rooms/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const floor = body.floor === undefined ? 1 : Number(body.floor);
+
+        if (!textValid(body.roomNo, 40) || !textValid(body.name, 150) || (body.genderLimit !== undefined && !textValid(body.genderLimit, 16)) ||
+            !guidsValid(body, ['schoolId', 'buildingId']) || !nullableGuidValid(body, 'id') ||
+            body.enabled === null || body.floor === '' || body.floor === null || !Number.isInteger(floor) || floor < -5 || floor > 200) {
+            return fail(res, 400, 'SaveSchoolDormitoryRoomInput is invalid.');
+        }
+        if (!schoolDormitoryBuildings.some((x) => x.id === body.buildingId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '宿舍楼不存在或不属于当前学校。');
+        }
+        const id = body.id || guid();
+        const roomNo = trimmedOrEmpty(body.roomNo);
+
+        if (!roomNo) return failBiz(res, '房间号不能为空。');
+        if (body.id && !schoolDormitoryRooms.some((x) => x.id === id)) return failBiz(res, '宿舍房间不存在。');
+        if (schoolDormitoryRooms.some((x) => x.id !== id && x.buildingId === body.buildingId && x.roomNo === roomNo)) {
+            return failBiz(res, '当前宿舍楼下房间号已存在。');
+        }
+        const name = trimmedOrEmpty(body.name);
+
+        if (!name) return failBiz(res, '房间名称不能为空。');
+        const gender = dormitoryGenderOrError(body.genderLimit === undefined ? 'MIXED' : body.genderLimit);
+
+        if (gender.error) return failBiz(res, gender.error);
+        const fields = { schoolId: body.schoolId, buildingId: body.buildingId, roomNo, name, floor,
+            genderLimit: gender.gender, enabled: body.enabled === undefined ? true : !!body.enabled };
+        const row = schoolDormitoryRooms.find((x) => x.id === id);
+        const now = new Date().toISOString();
+
+        if (row) Object.assign(row, fields, { updatedAt: now });
+        else schoolDormitoryRooms.push(Object.assign({ id, createdAt: now, updatedAt: null }, fields));
+        return send(res, 200, id);
+    }
+    const deleteRoomId = dormIdOf(path, 'rooms');
+    if (deleteRoomId && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (schoolDormitoryBeds.some((x) => x.roomId === deleteRoomId)) {
+            return failBiz(res, '房间下已有床位，不能删除。');
+        }
+        const at = schoolDormitoryRooms.findIndex((x) => x.id === deleteRoomId);
+
+        if (at >= 0) schoolDormitoryRooms.splice(at, 1);
+        return send(res, 200, null);
+    }
+
+    // ---- 床位：Occupied 只算 ACTIVE 的入住记录，availableOnly 据此排除 ----
+    if (path === '/admin/school/student/dormitory/beds' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const keyword = (query.keyword || '').trim(), enabled = boolOrNull(query.enabled),
+            availableOnly = boolOrNull(query.availableOnly);
+
+        if (enabled === 'invalid' || availableOnly === 'invalid') return fail(res, 400, 'The Enabled field is invalid.');
+        const occupiedIds = new Set(schoolDormitoryAssignments.filter((x) => x.status === 'ACTIVE')
+            .map((x) => x.bedId));
+        const rows = schoolDormitoryBeds.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.roomId && x.roomId !== query.roomId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (availableOnly === true && occupiedIds.has(x.id)) return false;
+            if (keyword && !String(x.bedNo).includes(keyword)) return false;
+            return true;
+        }).sort((a, b) => String(a.bedNo).localeCompare(String(b.bedNo), 'en'));
+        return send(res, 200, page(rows.map((x) => dormitoryBedDtoOf(x, occupiedIds)), query));
+    }
+    if (path === '/admin/school/student/dormitory/beds/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        if (!textValid(body.bedNo, 30) || !guidsValid(body, ['schoolId', 'roomId']) ||
+            !nullableGuidValid(body, 'id') || body.enabled === null) {
+            return fail(res, 400, 'SaveSchoolDormitoryBedInput is invalid.');
+        }
+        if (!schoolDormitoryRooms.some((x) => x.id === body.roomId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '宿舍房间不存在或不属于当前学校。');
+        }
+        const id = body.id || guid();
+        const bedNo = trimmedOrEmpty(body.bedNo);
+
+        if (!bedNo) return failBiz(res, '床位号不能为空。');
+        if (body.id && !schoolDormitoryBeds.some((x) => x.id === id)) return failBiz(res, '床位不存在。');
+        if (schoolDormitoryBeds.some((x) => x.id !== id && x.roomId === body.roomId && x.bedNo === bedNo)) {
+            return failBiz(res, '当前房间下床位号已存在。');
+        }
+        const fields = { schoolId: body.schoolId, roomId: body.roomId, bedNo,
+            enabled: body.enabled === undefined ? true : !!body.enabled };
+        const row = schoolDormitoryBeds.find((x) => x.id === id);
+        const now = new Date().toISOString();
+
+        if (row) Object.assign(row, fields, { updatedAt: now });
+        else schoolDormitoryBeds.push(Object.assign({ id, createdAt: now, updatedAt: null }, fields));
+        return send(res, 200, id);
+    }
+    const deleteBedId = dormIdOf(path, 'beds');
+    if (deleteBedId && req.method === 'DELETE') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        // 🔴 查的是所有入住记录、不限 ACTIVE：住过的床位删不掉，只能停用
+        if (schoolDormitoryAssignments.some((x) => x.bedId === deleteBedId)) {
+            return failBiz(res, '床位已有住宿历史，不能删除，可改为停用。');
+        }
+        const at = schoolDormitoryBeds.findIndex((x) => x.id === deleteBedId);
+
+        if (at >= 0) schoolDormitoryBeds.splice(at, 1);
+        return send(res, 200, null);
+    }
+
+    // ---- 入住记录：五表 InnerJoin，楼栋/房间条件走床位所在的链；基类的 enabled 服务根本不判 ----
+    if (path === '/admin/school/student/dormitory/assignments' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const keyword = (query.keyword || '').trim(), status = (query.status || '').trim().toUpperCase();
+        const rows = joinAssignmentRows(schoolDormitoryAssignments.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            return true;
+        })).filter((x) => {
+            const chain = dormChainOf(x.bedId);
+
+            if (query.buildingId && (!chain || chain.building.id !== query.buildingId)) return false;
+            if (query.roomId && (!chain || chain.room.id !== query.roomId)) return false;
+            if (status && x.status !== status) return false;
+            if (keyword && !(String(x.studentNo).includes(keyword) || String(x.studentName).includes(keyword))) {
+                return false;
+            }
+            return true;
+        }).sort((a, b) => String(b.checkInDate).localeCompare(String(a.checkInDate)));
+        return send(res, 200, page(rows.map(dormitoryAssignmentDtoOf), query));
+    }
+    if (path === '/admin/school/student/dormitory/assignments/assign' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        if (tooLong(body.remark, 500) ||
+            !guidsValid(body, ['schoolId', 'studentId', 'bedId']) ||
+            body.checkInDate === '' || body.checkInDate === null) return fail(res, 400, 'AssignSchoolDormitoryInput is invalid.');
+        const checkInDate = dateOnlyOr400(res, body.checkInDate, 'CheckInDate');
+
+        if (checkInDate === null) return undefined;
+        // 学生这一段判 enabled，文案也把三种情况并成一条
+        const student = schoolStudents.find((x) => x.id === body.studentId && x.schoolId === body.schoolId && x.enabled);
+
+        if (!student) return failBiz(res, '学生不存在、已停用或不属于当前学校。');
+        const chain = dormBedContextOf(body.schoolId, body.bedId);
+
+        if (!chain) return failBiz(res, '床位不存在、已停用或不属于当前学校。');
+        if (genderMismatchOf(student, chain.room, chain.building)) {
+            return failBiz(res, '学生性别与宿舍楼或房间限制不匹配。');
+        }
+        if (activeAssignmentOf('studentId', body.studentId)) return failBiz(res, '该学生已有在住宿舍，请使用调宿。');
+        if (activeAssignmentOf('bedId', body.bedId)) return failBiz(res, '该床位已被占用。');
+        const id = guid();
+
+        schoolDormitoryAssignments.push({ id, schoolId: body.schoolId, studentId: body.studentId,
+            bedId: body.bedId, checkInDate, checkOutDate: null, status: 'ACTIVE',
+            remark: trimmedOrEmpty(body.remark) || null, checkOutRemark: null,
+            createdAt: new Date().toISOString(), updatedAt: null });
+        return send(res, 200, id);
+    }
+    if (path === '/admin/school/student/dormitory/assignments/transfer' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        if (tooLong(body.remark, 500) ||
+            !guidsValid(body, ['assignmentId', 'newBedId']) || body.transferDate === '' || body.transferDate === null) {
+            return fail(res, 400, 'TransferSchoolDormitoryInput is invalid.');
+        }
+        const transferDate = dateOnlyOr400(res, body.transferDate, 'TransferDate');
+
+        if (transferDate === null) return undefined;
+        const current = schoolDormitoryAssignments.find((x) => x.id === body.assignmentId && x.status === 'ACTIVE');
+
+        if (!current) return failBiz(res, '当前入住记录不存在或已退宿。');
+        if (current.bedId === body.newBedId) return failBiz(res, '新床位不能与当前床位相同。');
+        if (transferDate < current.checkInDate) return failBiz(res, '调宿日期不能早于入住日期。');
+        // 🔴 transfer 只查学生存在，不判学校也不判启用（与 assign 不同一条文案）
+        const student = schoolStudents.find((x) => x.id === current.studentId);
+
+        if (!student) return failBiz(res, '学生不存在。');
+        const chain = dormBedContextOf(current.schoolId, body.newBedId);
+
+        if (!chain) return failBiz(res, '床位不存在、已停用或不属于当前学校。');
+        if (genderMismatchOf(student, chain.room, chain.building)) {
+            return failBiz(res, '学生性别与宿舍楼或房间限制不匹配。');
+        }
+        if (activeAssignmentOf('bedId', body.newBedId)) return failBiz(res, '新床位已被占用。');
+        // 事务：老行改 TRANSFERRED 并写 checkOutDate/checkOutRemark，再新插一行 ACTIVE，返回的是**新行 id**
+        const now = new Date().toISOString(), remark = trimmedOrEmpty(body.remark) || null;
+
+        Object.assign(current, { status: 'TRANSFERRED', checkOutDate: transferDate,
+            checkOutRemark: trimmedOrEmpty(body.remark) || null, updatedAt: now });
+        const id = guid();
+
+        schoolDormitoryAssignments.push({ id, schoolId: current.schoolId, studentId: current.studentId,
+            bedId: body.newBedId, checkInDate: transferDate, checkOutDate: null, status: 'ACTIVE', remark,
+            checkOutRemark: null, createdAt: now, updatedAt: null });
+        return send(res, 200, id);
+    }
+    if (path === '/admin/school/student/dormitory/assignments/checkout' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        if (tooLong(body.remark, 500) || !guidsValid(body, ['assignmentId']) ||
+            body.checkOutDate === '' || body.checkOutDate === null) return fail(res, 400, 'CheckoutSchoolDormitoryInput is invalid.');
+        const checkOutDate = dateOnlyOr400(res, body.checkOutDate, 'CheckOutDate');
+
+        if (checkOutDate === null) return undefined;
+        const current = schoolDormitoryAssignments.find((x) => x.id === body.assignmentId && x.status === 'ACTIVE');
+
+        if (!current) return failBiz(res, '当前入住记录不存在或已退宿。');
+        if (checkOutDate < current.checkInDate) return failBiz(res, '退宿日期不能早于入住日期。');
+        Object.assign(current, { status: 'CHECKED_OUT', checkOutDate,
+            checkOutRemark: trimmedOrEmpty(body.remark) || null, updatedAt: new Date().toISOString() });
+        return send(res, 200, null);
+    }
+
+    // 学校首页（SchoolDashboardAdminController + SchoolDashboardAdminService）：逐字镜像 dashboard 10 端点。
+    // 概览 / 院系统计 / 专业统计 / 学期运行 / 学生预警五块同源，外加三个详情窗与学期教学班分页。
+    if (path === '/admin/school/dashboard' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const school = schoolInfos.find((x) => x.id === query.schoolId);
+
+        if (!school) return failBiz(res, '学校不存在。');
+        const term = dashTermOf(school.id, null), termId = term ? term.id : null;
+        const today = new Date().toISOString().slice(0, 10);
+        const bedCount = schoolDormitoryBeds.filter((x) => x.schoolId === school.id && x.enabled).length;
+        const occupiedBedCount = schoolDormitoryAssignments.filter((x) => x.schoolId === school.id && x.status === 'ACTIVE').length;
+        const grades = schoolCourseGrades.filter((x) => x.schoolId === school.id && (!termId || x.termId === termId));
+        const now = Date.now();
+
+        return send(res, 200, {
+            schoolId: school.id,
+            schoolName: school.name,
+            currentTermId: termId,
+            currentTermName: term ? term.name : null,
+            departmentCount: schoolDepartments.filter((x) => x.schoolId === school.id && x.enabled).length,
+            teacherCount: schoolTeachers.filter((x) => x.schoolId === school.id && x.enabled).length,
+            studentCount: schoolStudents.filter((x) => x.schoolId === school.id && x.enabled).length,
+            courseCount: schoolCourses.filter((x) => x.schoolId === school.id && x.enabled).length,
+            activeTeachingClassCount: schoolTeachingClasses.filter((x) => x.schoolId === school.id && x.status === 'ACTIVE' &&
+                (!termId || x.termId === termId)).length,
+            todaySessionCount: schoolClassSessions.filter((x) => x.schoolId === school.id && x.sessionDate === today &&
+                x.status !== 'CANCELLED').length,
+            pendingLeaveCount: schoolLeaveRequests.filter((x) => x.schoolId === school.id && x.status === 'PENDING').length,
+            upcomingExamCount: schoolExams.filter((x) => x.schoolId === school.id &&
+                new Date(x.startTime).getTime() >= now && (!termId || x.termId === termId)).length,
+            dormitoryBedCount: bedCount,
+            occupiedDormitoryBedCount: occupiedBedCount,
+            dormitoryOccupancyRate: bedCount === 0 ? 0 : roundToEven(occupiedBedCount * 100 / bedCount, 2),
+            draftGradeCount: grades.filter((x) => x.status === 'DRAFT').length,
+            submittedGradeCount: grades.filter((x) => x.status === 'SUBMITTED').length,
+            publishedGradeCount: grades.filter((x) => x.status === 'PUBLISHED').length
+        });
+    }
+    if (path === '/admin/school/dashboard/departments' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        return send(res, 200, dashDeptStatsOf(query.schoolId, query.termId || null));
+    }
+    if (path === '/admin/school/dashboard/majors' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        return send(res, 200, dashMajorStatsOf(query.schoolId, query.termId || null));
+    }
+    if (path === '/admin/school/dashboard/term-operation' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const schoolId = query.schoolId, term = dashTermOf(schoolId, query.termId || null);
+
+        if (!term) return failBiz(res, '学期不存在，且当前学校未设置当前学期。');
+        const teachingClassIds = schoolTeachingClasses.filter((x) => x.schoolId === schoolId && x.termId === term.id).map((x) => x.id);
+        // 服务里 sessionIds 只在存在教学班时才查，没有教学班时即使有课次也算 0
+        const sessionIds = teachingClassIds.length === 0 ? []
+            : schoolClassSessions.filter((x) => x.schoolId === schoolId && x.termId === term.id).map((x) => x.id);
+        const grades = schoolCourseGrades.filter((x) => x.schoolId === schoolId && x.termId === term.id);
+
+        return send(res, 200, {
+            schoolId,
+            termId: term.id,
+            termName: term.name,
+            startDate: term.startDate,
+            endDate: term.endDate,
+            offeringCount: schoolOfferings.filter((x) => x.schoolId === schoolId && x.termId === term.id).length,
+            teachingClassCount: teachingClassIds.length,
+            enrolledStudentCount: teachingClassIds.length === 0 ? 0
+                : schoolEnrollments.filter((x) => teachingClassIds.indexOf(x.teachingClassId) >= 0 && x.status === 'ACTIVE').length,
+            scheduleCount: schoolSchedules.filter((x) => x.schoolId === schoolId && x.termId === term.id).length,
+            sessionCount: sessionIds.length,
+            completedSessionCount: schoolClassSessions.filter((x) => x.schoolId === schoolId && x.termId === term.id &&
+                x.status === 'COMPLETED').length,
+            cancelledSessionCount: schoolClassSessions.filter((x) => x.schoolId === schoolId && x.termId === term.id &&
+                x.status === 'CANCELLED').length,
+            attendanceRecordCount: sessionIds.length === 0 ? 0
+                : schoolAttendanceRecords.filter((x) => sessionIds.indexOf(x.sessionId) >= 0).length,
+            examCount: schoolExams.filter((x) => x.schoolId === schoolId && x.termId === term.id).length,
+            draftGradeCount: grades.filter((x) => x.status === 'DRAFT').length,
+            submittedGradeCount: grades.filter((x) => x.status === 'SUBMITTED').length,
+            publishedGradeCount: grades.filter((x) => x.status === 'PUBLISHED').length,
+            pendingLeaveCount: schoolLeaveRequests.filter((x) => x.schoolId === schoolId && x.status === 'PENDING').length
+        });
+    }
+    if (path === '/admin/school/dashboard/student-warnings' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const absenceThreshold = query.absenceThreshold === undefined || query.absenceThreshold === ''
+            ? 3 : Math.trunc(Number(query.absenceThreshold));
+        const failedCourseThreshold = query.failedCourseThreshold === undefined || query.failedCourseThreshold === ''
+            ? 2 : Math.trunc(Number(query.failedCourseThreshold));
+        const result = dashWarningsOf(query.schoolId, query.termId || null, absenceThreshold, failedCourseThreshold);
+
+        if (result.error) return failBiz(res, result.error);
+        return send(res, 200, result.rows);
+    }
+    const studentAcademicRecord = path.match(/^\/admin\/school\/dashboard\/students\/([^/]+)\/academic-record$/);
+    if (studentAcademicRecord && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const schoolId = query.schoolId, studentId = studentAcademicRecord[1];
+        const student = schoolStudents.find((x) => x.id === studentId && x.schoolId === schoolId);
+        const dept = student && schoolDepartments.find((x) => x.id === student.departmentId);
+        const major = student && schoolMajors.find((x) => x.id === student.majorId);
+        const grade = student && schoolGrades.find((x) => x.id === student.gradeId);
+        const klass = student && schoolClasses.find((x) => x.id === student.classId);
+
+        if (!student || !dept || !major || !grade || !klass) return failBiz(res, '学生不存在。');
+        const courses = [];
+        schoolCourseGrades.filter((g) => g.studentId === studentId && g.status === 'PUBLISHED').forEach((g) => {
+            const tc = schoolTeachingClasses.find((x) => x.id === g.teachingClassId);
+            const offering = tc && schoolOfferings.find((x) => x.id === tc.offeringId);
+            const course = offering && schoolCourses.find((x) => x.id === offering.courseId);
+            const teacher = tc && schoolTeachers.find((x) => x.id === tc.teacherId);
+            const term = g.termId && schoolTerms.find((x) => x.id === g.termId);
+            if (tc && offering && course && teacher && term) {
+                courses.push({ termId: term.id, termName: term.name, teachingClassId: tc.id, teachingClassName: tc.name,
+                    courseCode: course.code, courseName: course.name, credits: course.credits, teacherName: teacher.name,
+                    totalScore: g.totalScore, gradePoint: g.gradePoint, publishedAt: g.publishedAt, startDate: term.startDate });
+            }
+        });
+        // 课程排序：学期开始日 desc → 课程编码 asc
+        courses.sort((a, b) => String(b.startDate).localeCompare(String(a.startDate), 'en') ||
+            String(a.courseCode).localeCompare(String(b.courseCode), 'en'));
+        const attendance = [];
+        schoolAttendanceRecords.filter((a) => a.studentId === studentId && (a.status === 'ABSENT' || a.status === 'LEAVE'))
+            .forEach((a) => {
+                const session = schoolClassSessions.find((x) => x.id === a.sessionId);
+                if (session) attendance.push({ termId: session.termId, status: a.status });
+            });
+        const termNames = {};
+        courses.forEach((c) => { termNames[c.termId] = c.termName; });
+        const termIds = [];
+        courses.forEach((c) => { if (termIds.indexOf(c.termId) < 0) termIds.push(c.termId); });
+        attendance.forEach((a) => { if (termIds.indexOf(a.termId) < 0) termIds.push(a.termId); });
+        termIds.forEach((id) => {
+            if (!termNames[id]) {
+                const t = schoolTerms.find((x) => x.id === id);
+                if (t) termNames[id] = t.name;
+            }
+        });
+        const gpaCourses = courses.filter((x) => x.gradePoint !== null && x.gradePoint !== undefined && x.credits > 0);
+        const gpaCredits = gpaCourses.reduce((sum, x) => sum + x.credits, 0);
+        const terms = termIds.map((termId) => {
+            const termCourses = courses.filter((x) => x.termId === termId);
+            const termGpaCourses = termCourses.filter((x) => x.gradePoint !== null && x.gradePoint !== undefined && x.credits > 0);
+            const termGpaCredits = termGpaCourses.reduce((sum, x) => sum + x.credits, 0);
+            return {
+                termId, termName: termNames[termId] || '', courseCount: termCourses.length,
+                credits: termCourses.reduce((sum, x) => sum + x.credits, 0),
+                averageScore: termCourses.length === 0 ? null
+                    : roundToEven(termCourses.reduce((s, x) => s + x.totalScore, 0) / termCourses.length, 2),
+                weightedGpa: termGpaCredits <= 0 ? null
+                    : roundToEven(termGpaCourses.reduce((s, x) => s + x.credits * x.gradePoint, 0) / termGpaCredits, 2),
+                absenceCount: attendance.filter((x) => x.termId === termId && x.status === 'ABSENT').length
+            };
+        });
+
+        return send(res, 200, {
+            studentId: student.id, studentNo: student.studentNo, studentName: student.name,
+            departmentName: dept.name, majorName: major.name, gradeName: grade.name, className: klass.name,
+            enrollmentYear: student.enrollmentYear, enrollmentDate: student.enrollmentDate,
+            graduationDate: student.graduationDate, status: student.status,
+            publishedCourseCount: courses.length,
+            publishedCredits: courses.reduce((sum, x) => sum + x.credits, 0),
+            averageScore: courses.length === 0 ? null
+                : roundToEven(courses.reduce((s, x) => s + x.totalScore, 0) / courses.length, 2),
+            weightedGpa: gpaCredits <= 0 ? null : roundToEven(gpaCourses.reduce((s, x) => s + x.credits * x.gradePoint, 0) / gpaCredits, 2),
+            absenceCount: attendance.filter((x) => x.status === 'ABSENT').length,
+            leaveCount: attendance.filter((x) => x.status === 'LEAVE').length,
+            terms,
+            courses: courses.map((c) => ({ termId: c.termId, termName: c.termName, teachingClassId: c.teachingClassId,
+                teachingClassName: c.teachingClassName, courseCode: c.courseCode, courseName: c.courseName,
+                credits: c.credits, teacherName: c.teacherName, totalScore: c.totalScore, gradePoint: c.gradePoint,
+                publishedAt: c.publishedAt }))
+        });
+    }
+    const teacherTeachingRecord = path.match(/^\/admin\/school\/dashboard\/teachers\/([^/]+)\/teaching-record$/);
+    if (teacherTeachingRecord && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const schoolId = query.schoolId, teacherId = teacherTeachingRecord[1];
+        const teacher = schoolTeachers.find((x) => x.id === teacherId && x.schoolId === schoolId);
+        const dept = teacher && schoolDepartments.find((x) => x.id === teacher.departmentId);
+
+        if (!teacher || !dept) return failBiz(res, '教师不存在。');
+        const classes = [];
+        schoolTeachingClasses.filter((x) => x.schoolId === schoolId && x.teacherId === teacherId).forEach((tc) => {
+            const term = schoolTerms.find((x) => x.id === tc.termId);
+            if (term) classes.push({ id: tc.id, termId: term.id, termName: term.name, startDate: term.startDate });
+        });
+        const classIds = classes.map((x) => x.id);
+        const enrollments = classIds.length === 0 ? []
+            : schoolEnrollments.filter((x) => classIds.indexOf(x.teachingClassId) >= 0 && x.status === 'ACTIVE');
+        const sessions = classIds.length === 0 ? [] : schoolClassSessions.filter((x) => classIds.indexOf(x.teachingClassId) >= 0);
+        const exams = classIds.length === 0 ? [] : schoolExams.filter((x) => classIds.indexOf(x.teachingClassId) >= 0);
+        const grades = classIds.length === 0 ? []
+            : schoolCourseGrades.filter((x) => classIds.indexOf(x.teachingClassId) >= 0 && x.status === 'PUBLISHED');
+        const groups = [];
+        classes.forEach((c) => {
+            let group = groups.find((x) => x.termId === c.termId);
+            if (!group) {
+                group = { termId: c.termId, termName: c.termName, startDate: c.startDate, ids: [] };
+                groups.push(group);
+            }
+            group.ids.push(c.id);
+        });
+        const terms = groups.sort((a, b) => String(b.startDate).localeCompare(String(a.startDate), 'en')).map((group) => {
+            const termGrades = grades.filter((x) => group.ids.indexOf(x.teachingClassId) >= 0);
+            return {
+                termId: group.termId, termName: group.termName, teachingClassCount: group.ids.length,
+                enrollmentCount: enrollments.filter((x) => group.ids.indexOf(x.teachingClassId) >= 0).length,
+                sessionCount: sessions.filter((x) => group.ids.indexOf(x.teachingClassId) >= 0).length,
+                completedSessionCount: sessions.filter((x) => group.ids.indexOf(x.teachingClassId) >= 0 && x.status === 'COMPLETED').length,
+                examCount: exams.filter((x) => group.ids.indexOf(x.teachingClassId) >= 0).length,
+                publishedGradeCount: termGrades.length,
+                averagePublishedScore: termGrades.length === 0 ? null
+                    : roundToEven(termGrades.reduce((s, x) => s + x.totalScore, 0) / termGrades.length, 2)
+            };
+        });
+
+        return send(res, 200, {
+            teacherId: teacher.id, employeeNo: teacher.employeeNo, teacherName: teacher.name,
+            departmentName: dept.name, title: teacher.title, status: teacher.status,
+            teachingClassCount: classes.length, enrollmentCount: enrollments.length, sessionCount: sessions.length,
+            completedSessionCount: sessions.filter((x) => x.status === 'COMPLETED').length,
+            examCount: exams.length, publishedGradeCount: grades.length,
+            averagePublishedScore: grades.length === 0 ? null
+                : roundToEven(grades.reduce((s, x) => s + x.totalScore, 0) / grades.length, 2),
+            terms
+        });
+    }
+    const classDetail = path.match(/^\/admin\/school\/dashboard\/classes\/([^/]+)$/);
+    if (classDetail && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const schoolId = query.schoolId, classId = classDetail[1];
+        const klass = schoolClasses.find((x) => x.id === classId && x.schoolId === schoolId);
+        const dept = klass && schoolDepartments.find((x) => x.id === klass.departmentId);
+        const major = klass && schoolMajors.find((x) => x.id === klass.majorId);
+        const grade = klass && schoolGrades.find((x) => x.id === klass.gradeId);
+
+        if (!klass || !dept || !major || !grade) return failBiz(res, '行政班不存在。');
+        const advisor = klass.advisorTeacherId ? schoolTeachers.find((x) => x.id === klass.advisorTeacherId) : null;
+        const students = schoolStudents.filter((x) => x.schoolId === schoolId && x.classId === classId && x.enabled).map((x) => x.id);
+        const pendingLeaveCount = students.length === 0 ? 0
+            : schoolLeaveRequests.filter((x) => students.indexOf(x.studentId) >= 0 && x.status === 'PENDING').length;
+        let warningCount = 0;
+
+        if (students.length > 0) {
+            // 服务用固定阈值 3 / 2 复用学生预警；没有学期时异常会直接冒出来
+            const result = dashWarningsOf(schoolId, query.termId || null, 3, 2);
+
+            if (result.error) return failBiz(res, result.error);
+            warningCount = result.rows.filter((x) => students.indexOf(x.studentId) >= 0).length;
+        }
+        return send(res, 200, {
+            classId: klass.id, classCode: klass.code, className: klass.name,
+            departmentName: dept.name, majorName: major.name, gradeName: grade.name,
+            advisorTeacherId: klass.advisorTeacherId, advisorTeacherName: advisor ? advisor.name : null,
+            studentCount: students.length, pendingLeaveCount, warningStudentCount: warningCount
+        });
+    }
+    const departmentDetail = path.match(/^\/admin\/school\/dashboard\/departments\/([^/]+)$/);
+    if (departmentDetail && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const schoolId = query.schoolId, departmentId = departmentDetail[1];
+        const department = schoolDepartments.find((x) => x.id === departmentId && x.schoolId === schoolId);
+
+        if (!department) return failBiz(res, '院系不存在。');
+        // 服务对停用院系会在 stats.First(...) 里抛未处理异常；页面只从启用列表进入，桩按零值兜底
+        const stats = dashDeptStatsOf(schoolId, query.termId || null).find((x) => x.departmentId === departmentId);
+        const majors = dashMajorStatsOf(schoolId, query.termId || null).filter((x) => x.departmentId === departmentId);
+
+        return send(res, 200, {
+            departmentId: department.id, departmentCode: department.code, departmentName: department.name,
+            departmentType: department.departmentType,
+            majorCount: stats ? stats.majorCount : 0, teacherCount: stats ? stats.teacherCount : 0,
+            studentCount: stats ? stats.studentCount : 0, courseCount: stats ? stats.courseCount : 0,
+            teachingClassCount: stats ? stats.teachingClassCount : 0,
+            majors
+        });
+    }
+    if (path === '/admin/school/dashboard/term-teaching-classes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const schoolId = query.schoolId;
+        let termId = query.termId || null;
+
+        if (!termId) {
+            const current = dashTermOf(schoolId, null);
+
+            if (!current) return failBiz(res, '当前学校未设置当前学期。');
+            termId = current.id;
+        } else if (!schoolTerms.some((x) => x.id === termId && x.schoolId === schoolId)) {
+            return failBiz(res, '学期不存在。');
+        }
+        const status = (query.status || '').trim().toUpperCase();
+        const rows = [];
+        schoolTeachingClasses.filter((tc) => tc.schoolId === schoolId && tc.termId === termId).forEach((tc) => {
+            const offering = schoolOfferings.find((x) => x.id === tc.offeringId);
+            const dept = offering && schoolDepartments.find((x) => x.id === offering.departmentId);
+            const course = offering && schoolCourses.find((x) => x.id === offering.courseId);
+            const teacher = schoolTeachers.find((x) => x.id === tc.teacherId);
+            const term = schoolTerms.find((x) => x.id === tc.termId);
+
+            if (!offering || !dept || !course || !teacher || !term) return;
+            if (query.departmentId && offering.departmentId !== query.departmentId) return;
+            if (query.teacherId && tc.teacherId !== query.teacherId) return;
+            if (status && tc.status !== status) return;
+            rows.push({
+                teachingClassId: tc.id, termId: term.id, termName: term.name,
+                departmentId: dept.id, departmentName: dept.name,
+                teachingClassCode: tc.code, teachingClassName: tc.name,
+                courseCode: course.code, courseName: course.name,
+                teacherId: teacher.id, teacherName: teacher.name,
+                capacity: tc.capacity,
+                studentCount: schoolEnrollments.filter((x) => x.teachingClassId === tc.id && x.status === 'ACTIVE').length,
+                sessionCount: schoolClassSessions.filter((x) => x.teachingClassId === tc.id).length,
+                examCount: schoolExams.filter((x) => x.teachingClassId === tc.id).length,
+                gradeRecordedCount: schoolCourseGrades.filter((x) => x.teachingClassId === tc.id).length,
+                status: tc.status
+            });
+        });
+        // 排序：院系 Sort asc → 教学班编码 asc
+        rows.sort((a, b) => {
+            const deptA = schoolDepartments.find((x) => x.id === a.departmentId);
+            const deptB = schoolDepartments.find((x) => x.id === b.departmentId);
+            return (deptA ? deptA.sort : 0) - (deptB ? deptB.sort : 0) ||
+                String(a.teachingClassCode).localeCompare(String(b.teachingClassCode), 'en');
+        });
+        return send(res, 200, page(rows, query));
+    }
+
+    // 考试（SchoolTeachingOperationAdminController + SchoolTeachingOperationAdminService）：逐字镜像 exams 与 exams/score 段。
+    if (path === '/admin/school/teaching-operation/exams' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const examType = (query.examType || '').trim().toUpperCase();
+        const examStatus = (query.status || '').trim().toUpperCase();
+        const rows = schoolExams.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.teachingClassId && x.teachingClassId !== query.teachingClassId) return false;
+            if (examType && x.examType !== examType) return false;
+            if (examStatus && x.status !== examStatus) return false;
+            return true;
+        }).sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
+        return send(res, 200, page(rows.map(examDtoOf), query));
+    }
+    // 考试成绩名单：入参只有路径上的 examId（**没有任何过滤，也不判学校**），返回**非分页数组**。
+    // 名单来自该考试教学班的 ACTIVE 在选 InnerJoin 学生，按 StudentNo 升序；未录分的行 score/remark 都是 null 而不是缺键。
+    // 教学班没有在选学生时服务端直接回空数组（不是错误），分数行只在名单内回填（名单外孤儿分数行不出现）。
+    const examScores = path.match(/^\/admin\/school\/teaching-operation\/exams\/([^/]+)\/scores$/);
+    if (examScores && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const exam = schoolExams.find((x) => x.id === examScores[1]);
+        if (!exam) return failBiz(res, '考试不存在。');
+        const roster = schoolEnrollments
+            .filter((x) => x.teachingClassId === exam.teachingClassId && x.status === 'ACTIVE')
+            .map((x) => schoolStudents.find((s) => s.id === x.studentId))
+            .filter((student) => student !== undefined)
+            .sort((a, b) => String(a.studentNo).localeCompare(String(b.studentNo), 'en'));
+        return send(res, 200, roster.map((student) => {
+            const score = schoolExamScores.find((x) => x.examId === exam.id && x.studentId === student.id);
+
+            return examScoreDtoOf(student, score);
+        }));
+    }
+    if (path === '/admin/school/teaching-operation/exams/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // 缺字段按 C# 属性初始值绑（examType→FINAL、maxScore→100、status→DRAFT），name 初始是 string.Empty 所以缺字段撞 Required；
+        // StartTime/EndTime 是非空 DateTime 且无初始值，缺字段绑 0001-01-01 而不是报缺，由「结束必须晚于开始」兜住
+        const examName = body.name === undefined || body.name === null ? '' : String(body.name);
+        const examType = body.examType === undefined || body.examType === null ? 'FINAL' : String(body.examType);
+        const maxScore = body.maxScore === undefined || body.maxScore === null ? 100 : body.maxScore;
+        const examStatus = body.status === undefined || body.status === null ? 'DRAFT' : String(body.status);
+        if (examName === '') return fail(res, 400, 'The Name field is required.');
+        if (examName.length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (examType === '') return fail(res, 400, 'The ExamType field is required.');
+        if (examType.length > 30) return fail(res, 400, 'The field ExamType must be a string with a maximum length of 30.');
+        if (!erpInRange(maxScore, 1, 1000)) return fail(res, 400, 'The field MaxScore must be between 1 and 1000.');
+        if (examStatus === '') return fail(res, 400, 'The Status field is required.');
+        if (examStatus.length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        const startTime = body.startTime ? new Date(body.startTime).toISOString() : '0001-01-01T00:00:00.000Z';
+        const endTime = body.endTime ? new Date(body.endTime).toISOString() : '0001-01-01T00:00:00.000Z';
+        // 服务顺序：结束晚于开始 → 教学班（同校同学期，首行不 EnsureSchool）→ 教室（可空）→ 监考教师（可空）→
+        // not-found → 名称 Require → ExamType/Status Normalize
+        if (endTime <= startTime) return failBiz(res, '考试结束时间必须晚于开始时间。');
+        const teachingClass = schoolTeachingClasses.find((x) => x.id === body.teachingClassId);
+        if (!teachingClass || teachingClass.schoolId !== body.schoolId || teachingClass.termId !== body.termId) {
+            return failBiz(res, '教学班不存在或学校、学期不一致。');
+        }
+        const classroomId = body.classroomId || null;
+        if (classroomId && !schoolClassrooms.some((x) => x.id === classroomId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '考试教室不存在或不属于当前学校。');
+        }
+        const invigilatorId = body.invigilatorTeacherId || null;
+        if (invigilatorId && !schoolTeachers.some((x) => x.id === invigilatorId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '监考教师不存在或不属于当前学校。');
+        }
+        const id = body.id || guid();
+        const existingExam = schoolExams.find((x) => x.id === id);
+        if (body.id && !existingExam) return failBiz(res, '考试不存在。');
+        const nameText = examName.trim();
+        const examTypeText = examType.trim();
+        const statusText = examStatus.trim();
+        if (!nameText) return failBiz(res, '考试名称不能为空。');
+        if (!examTypeText) return failBiz(res, '值不能为空。');
+        if (!statusText) return failBiz(res, '值不能为空。');
+        const examNow = new Date().toISOString();
+        const fields = { schoolId: body.schoolId, termId: body.termId, teachingClassId: body.teachingClassId,
+            name: nameText, examType: examTypeText.toUpperCase(), startTime, endTime, classroomId,
+            invigilatorTeacherId: invigilatorId, maxScore: Number(maxScore), status: statusText.toUpperCase() };
+        if (existingExam) Object.assign(existingExam, fields, { updatedAt: examNow });
+        else schoolExams.push({id, ...fields, createdAt: examNow});
+        return send(res, 200, id);
+    }
+    if (path === '/admin/school/teaching-operation/exams/score' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // Score 无 [Required]，缺字段绑 0 且落在 [Range(0,1000)] 内属合法
+        const score = body.score === undefined || body.score === null ? 0 : Number(body.score);
+        if (!erpInRange(score, 0, 1000)) return fail(res, 400, 'The field Score must be between 0 and 1000.');
+        if (body.remark !== null && body.remark !== undefined && String(body.remark).length > 300) {
+            return fail(res, 400, 'The field Remark must be a string with a maximum length of 300.');
+        }
+        // 服务顺序：考试存在 → 分数超过该行 MaxScore → 学生须在该考试教学班 ACTIVE 在选 → 按（考试,学生）upsert
+        const exam = schoolExams.find((x) => x.id === body.examId);
+        if (!exam) return failBiz(res, '考试不存在。');
+        if (score > Number(exam.maxScore)) return failBiz(res, '成绩不能超过考试满分。');
+        if (!schoolEnrollments.some((x) => x.teachingClassId === exam.teachingClassId &&
+            x.studentId === body.studentId && x.status === 'ACTIVE')) {
+            return failBiz(res, '学生不在该考试对应教学班。');
+        }
+        const remark = body.remark === null || body.remark === undefined || String(body.remark).trim() === ''
+            ? null : String(body.remark).trim();
+        const scoreNow = new Date().toISOString();
+        const existingScore = schoolExamScores.find((x) => x.examId === body.examId && x.studentId === body.studentId);
+        if (existingScore) Object.assign(existingScore, {score, remark, updatedAt: scoreNow});
+        else schoolExamScores.push({ id: guid(), examId: body.examId, studentId: body.studentId, score, remark,
+            createdAt: scoreNow, updatedAt: null });
+        return send(res, 200, null);
+    }
+
+    // 成绩（SchoolTeachingOperationAdminController + SchoolTeachingOperationAdminService）：逐字镜像 grades 六端点。
+    if (path === '/admin/school/teaching-operation/grades' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const gradeStatus = (query.status || '').trim().toUpperCase();
+        const rows = schoolCourseGrades.filter((x) => {
+            if (query.schoolId && x.schoolId !== query.schoolId) return false;
+            if (query.termId && x.termId !== query.termId) return false;
+            if (query.teachingClassId && x.teachingClassId !== query.teachingClassId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            if (gradeStatus && x.status !== gradeStatus) return false;
+            return true;
+        }).sort((a, b) => String(a.studentId).localeCompare(String(b.studentId)));
+        return send(res, 200, page(rows.map(courseGradeDtoOf), query));
+    }
+    // 成绩构成读取：teachingClassId 是**查询串上的非空 Guid**，缺失或空串都是 MVC 绑定 400，
+    // 之后撞的是「教学班不存在。」403。真机还会拒畸形 GUID，但桩满库都是 sch-tc-1 这类假 id、
+    // 判形状会把所有正常查询都打成 400，所以这条分支不镜像（与各 `{id:guid}` 路径段的处理一致）。
+    // 未配置时返回计算实际用的 30/20/50 并标 isDefault=true，这一支是现场 new 的 DTO、updatedAt 恒 null；
+    // 配置过的行才带 updatedAt，isDefault 留 false。
+    if (path === '/admin/school/teaching-operation/grades/scheme' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.teachingClassId) return fail(res, 400, 'The teachingClassId field is required.');
+        const teachingClass = schoolTeachingClasses.find((x) => x.id === query.teachingClassId);
+        if (!teachingClass) return failBiz(res, '教学班不存在。');
+        const scheme = schoolGradeSchemes.find((x) => x.teachingClassId === query.teachingClassId);
+        if (!scheme) {
+            return send(res, 200, {schoolId: teachingClass.schoolId, teachingClassId: teachingClass.id,
+                usualWeight: 30, midtermWeight: 20, finalWeight: 50, isDefault: true, updatedAt: null});
+        }
+        return send(res, 200, gradeSchemeDtoOf(scheme));
+    }
+    if (path === '/admin/school/teaching-operation/grades/scheme' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // 三个权重都没有 [Required]：缺字段绑 0，所以"什么都不填"是先撞合计校验，不是撞教学班校验
+        const usualWeight = body.usualWeight ?? 0;
+        const midtermWeight = body.midtermWeight ?? 0;
+        const finalWeight = body.finalWeight ?? 0;
+        if (!erpInRange(usualWeight, 0, 100)) return fail(res, 400, 'The field UsualWeight must be between 0 and 100.');
+        if (!erpInRange(midtermWeight, 0, 100)) return fail(res, 400, 'The field MidtermWeight must be between 0 and 100.');
+        if (!erpInRange(finalWeight, 0, 100)) return fail(res, 400, 'The field FinalWeight must be between 0 and 100.');
+        // Core 是 decimal 相加与 100m 比较，这里用容差等价掉浮点误差
+        if (Math.abs(Number(usualWeight) + Number(midtermWeight) + Number(finalWeight) - 100) > 1e-9) {
+            return failBiz(res, '成绩构成权重合计必须为 100%。');
+        }
+        if (!schoolTeachingClasses.some((x) => x.id === body.teachingClassId && x.schoolId === body.schoolId)) {
+            return failBiz(res, '教学班不存在或不属于当前学校。');
+        }
+        if (schoolCourseGrades.some((x) => x.teachingClassId === body.teachingClassId && x.status !== 'DRAFT')) {
+            return failBiz(res, '成绩已提交或发布，不能再修改成绩构成。');
+        }
+        const schemeNow = new Date().toISOString();
+        const existingScheme = schoolGradeSchemes.find((x) => x.teachingClassId === body.teachingClassId);
+        if (existingScheme) {
+            Object.assign(existingScheme, {usualWeight: Number(usualWeight), midtermWeight: Number(midtermWeight),
+                finalWeight: Number(finalWeight), updatedAt: schemeNow});
+        }
+        else schoolGradeSchemes.push({ id: guid(), schoolId: body.schoolId, teachingClassId: body.teachingClassId,
+            usualWeight: Number(usualWeight), midtermWeight: Number(midtermWeight), finalWeight: Number(finalWeight),
+            createdAt: schemeNow, updatedAt: null });
+        return send(res, 200, null);
+    }
+    if (path === '/admin/school/teaching-operation/grades/save' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const usualScore = Number(body.usualScore ?? 0);
+        const midtermScore = Number(body.midtermScore ?? 0);
+        const finalScore = Number(body.finalScore ?? 0);
+        if (!erpInRange(usualScore, 0, 100)) return fail(res, 400, 'The field UsualScore must be between 0 and 100.');
+        if (!erpInRange(midtermScore, 0, 100)) return fail(res, 400, 'The field MidtermScore must be between 0 and 100.');
+        if (!erpInRange(finalScore, 0, 100)) return fail(res, 400, 'The field FinalScore must be between 0 and 100.');
+        // gradePoint 是 decimal?：留空即 null（数字输入框交出的空串与 null 同口径落 null）
+        const gradePoint = body.gradePoint === undefined || body.gradePoint === null || body.gradePoint === ''
+            ? null : Number(body.gradePoint);
+        if (gradePoint !== null && !erpInRange(gradePoint, 0, 20)) return fail(res, 400, 'The field GradePoint must be between 0 and 20.');
+        // 服务顺序：教学班（**只按 id 查，不判学校**）→ 学生须在该班 ACTIVE → 已有行且非 DRAFT → 按方案算总分后 upsert
+        const gradeClass = schoolTeachingClasses.find((x) => x.id === body.teachingClassId);
+        if (!gradeClass) return failBiz(res, '教学班不存在。');
+        if (!schoolEnrollments.some((x) => x.teachingClassId === body.teachingClassId &&
+            x.studentId === body.studentId && x.status === 'ACTIVE')) {
+            return failBiz(res, '学生不在当前教学班。');
+        }
+        const scheme = schoolGradeSchemes.find((x) => x.teachingClassId === body.teachingClassId) ||
+            {usualWeight: 30, midtermWeight: 20, finalWeight: 50};
+        const totalScore = calcGradeTotal(usualScore, midtermScore, finalScore, scheme);
+        const existingGrade = schoolCourseGrades.find((x) => x.teachingClassId === body.teachingClassId &&
+            x.studentId === body.studentId);
+        if (existingGrade && existingGrade.status !== 'DRAFT') {
+            return failBiz(res, '成绩已提交或发布，不能直接修改。');
+        }
+        const gradeNow = new Date().toISOString();
+        if (existingGrade) {
+            // 更新只放行三项分数、总分与绩点：status / submittedAt / publishedAt 都不在 SetColumns 里
+            Object.assign(existingGrade, {usualScore, midtermScore, finalScore, totalScore, gradePoint,
+                updatedAt: gradeNow});
+        }
+        else schoolCourseGrades.push({ id: guid(), schoolId: gradeClass.schoolId, termId: gradeClass.termId,
+            teachingClassId: body.teachingClassId, studentId: body.studentId, usualScore, midtermScore, finalScore,
+            totalScore, gradePoint, status: 'DRAFT', submittedAt: null, publishedAt: null,
+            createdAt: gradeNow, updatedAt: null });
+        return send(res, 200, null);
+    }
+    const submitGrades = path.match(/^\/admin\/school\/teaching-operation\/grades\/([^/]+)\/submit$/);
+    if (submitGrades && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        // 不校验教学班是否存在：不存在的班在读人数为 0，直接回「教学班没有在读学生。」
+        const studentCount = schoolEnrollments.filter((x) => x.teachingClassId === submitGrades[1] &&
+            x.status === 'ACTIVE').length;
+        const draftCount = schoolCourseGrades.filter((x) => x.teachingClassId === submitGrades[1] &&
+            x.status === 'DRAFT').length;
+        if (studentCount === 0) return failBiz(res, '教学班没有在读学生。');
+        if (draftCount !== studentCount) return failBiz(res, '仍有学生成绩未录入，不能提交。');
+        const submitNow = new Date().toISOString();
+        schoolCourseGrades.forEach((x) => {
+            if (x.teachingClassId === submitGrades[1] && x.status === 'DRAFT') {
+                x.status = 'SUBMITTED';
+                x.submittedAt = submitNow;
+                x.updatedAt = submitNow;
+            }
+        });
+        return send(res, 200, null);
+    }
+    const publishGrades = path.match(/^\/admin\/school\/teaching-operation\/grades\/([^/]+)\/publish$/);
+    if (publishGrades && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const submittedCount = schoolCourseGrades.filter((x) => x.teachingClassId === publishGrades[1] &&
+            x.status === 'SUBMITTED').length;
+        if (submittedCount === 0) return failBiz(res, '没有待发布的已提交成绩。');
+        const publishNow = new Date().toISOString();
+        schoolCourseGrades.forEach((x) => {
+            if (x.teachingClassId === publishGrades[1] && x.status === 'SUBMITTED') {
+                x.status = 'PUBLISHED';
+                x.publishedAt = publishNow;
+                x.updatedAt = publishNow;
+            }
+        });
+        return send(res, 200, null);
+    }
+    if (path === '/admin/school/teaching-operation/grades/correct' && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const usualScore = Number(body.usualScore ?? 0);
+        const midtermScore = Number(body.midtermScore ?? 0);
+        const finalScore = Number(body.finalScore ?? 0);
+        if (!erpInRange(usualScore, 0, 100)) return fail(res, 400, 'The field UsualScore must be between 0 and 100.');
+        if (!erpInRange(midtermScore, 0, 100)) return fail(res, 400, 'The field MidtermScore must be between 0 and 100.');
+        if (!erpInRange(finalScore, 0, 100)) return fail(res, 400, 'The field FinalScore must be between 0 and 100.');
+        const gradePoint = body.gradePoint === undefined || body.gradePoint === null || body.gradePoint === ''
+            ? null : Number(body.gradePoint);
+        if (gradePoint !== null && !erpInRange(gradePoint, 0, 20)) return fail(res, 400, 'The field GradePoint must be between 0 and 20.');
+        if (body.reason === undefined || body.reason === null || body.reason === '') {
+            return fail(res, 400, 'The Reason field is required.');
+        }
+        if (String(body.reason).length > 500) return fail(res, 400, 'The field Reason must be a string with a maximum length of 500.');
+        // 服务顺序：只允许改已发布 → 更正教师须存在且属于**该行**学校（不查启用）→ 方案重算总分 →
+        // 原因 Require（纯空白漏过 [Required] 才到这里）→ 写日志 + 更新行；correct **不重新核在选名单**
+        const grade = schoolCourseGrades.find((x) => x.teachingClassId === body.teachingClassId &&
+            x.studentId === body.studentId);
+        if (!grade || grade.status !== 'PUBLISHED') return failBiz(res, '只允许更正已发布成绩。');
+        if (!schoolTeachers.some((x) => x.id === body.changedByTeacherId && x.schoolId === grade.schoolId)) {
+            return failBiz(res, '更正操作教师不存在或不属于当前学校。');
+        }
+        const scheme = schoolGradeSchemes.find((x) => x.teachingClassId === body.teachingClassId) ||
+            {usualWeight: 30, midtermWeight: 20, finalWeight: 50};
+        const totalScore = calcGradeTotal(usualScore, midtermScore, finalScore, scheme);
+        const reason = String(body.reason).trim();
+        if (!reason) return failBiz(res, '成绩更正原因不能为空。');
+        const now = new Date().toISOString();
+        schoolGradeChangeLogs.push({ id: guid(), gradeId: grade.id,
+            oldUsualScore: grade.usualScore, oldMidtermScore: grade.midtermScore, oldFinalScore: grade.finalScore,
+            oldTotalScore: grade.totalScore, newUsualScore: usualScore, newMidtermScore: midtermScore,
+            newFinalScore: finalScore, newTotalScore: totalScore, reason,
+            changedByTeacherId: body.changedByTeacherId, changedAt: now });
+        Object.assign(grade, {usualScore, midtermScore, finalScore, totalScore, gradePoint, updatedAt: now});
+        return send(res, 200, null);
+    }
+
+    // 成绩变更日志：先跑 PageRequest 的 [Range]（400），再判成绩行存在（403「成绩不存在。」）；
+    // 与 SchoolTeacher 是 InnerJoin，而 Core 的教师删除占用校验**没有列 school_grade_change_log**
+    // （SchoolPeopleAdminService.cs:87-92 只有班级/教学/课次/监考/请假审批/账号绑定六项），
+    // 所以更正教师被删掉之后这条留痕就从接口里消失了 —— 种子 sch-lgc-3 就是这种孤儿行，用来钉住"静默丢行"。
+    const gradeChanges = path.match(/^\/admin\/school\/teaching-operation\/grades\/([^/]+)\/changes$/);
+    if (gradeChanges && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if (!schoolCourseGrades.some((x) => x.id === gradeChanges[1])) return failBiz(res, '成绩不存在。');
+        const rows = schoolGradeChangeLogs
+            .map((x) => {
+                const teacher = schoolTeachers.find((t) => t.id === x.changedByTeacherId);
+
+                return x.gradeId === gradeChanges[1] && teacher ? gradeChangeDtoOf(x, teacher) : null;
+            })
+            .filter((x) => x !== null)
+            .sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
+        return send(res, 200, page(rows, query));
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

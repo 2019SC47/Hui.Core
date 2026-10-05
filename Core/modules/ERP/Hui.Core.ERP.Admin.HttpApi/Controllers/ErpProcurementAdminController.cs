@@ -12,6 +12,8 @@ namespace Hui.Core.ERP.Admin.Controllers;
 public class ErpProcurementAdminController(
     ErpPurchaseRequestAdminService requests,
     ErpInquiryAdminService inquiries,
+    ErpInquiryAwardAdminService awards,
+    ErpInquiryPurchaseOrderGenerationService inquiryOrderGeneration,
     ErpQuotationAdminService quotations,
     ErpPurchaseOrderAdminService orders,
     ErpSourceCandidateService candidates) : BaseApiController
@@ -52,8 +54,33 @@ public class ErpProcurementAdminController(
     [HttpPost("inquiries/save")]
     public Task<ApiResponse<Guid>> SaveInquiryAsync(SaveErpInquiryInput input) => SuccessAsync(inquiries.SaveAsync(GetOrgId(), GetUserId(), input));
 
+    [HttpPost("inquiries/{id:guid}/suppliers")]
+    public Task<ApiResponse<object?>> SaveInquirySuppliersAsync(Guid id, SaveErpInquirySuppliersInput input) =>
+        SuccessAsync(inquiries.SaveSuppliersAsync(GetOrgId(), GetUserId(), id, input));
+
     [HttpPost("inquiries/{id:guid}/publish")]
-    public Task<ApiResponse<object?>> PublishInquiryAsync(Guid id) => SuccessAsync(inquiries.PublishAsync(GetOrgId(), id));
+    public Task<ApiResponse<object?>> PublishInquiryAsync(Guid id, [FromBody] PublishErpInquiryInput? input) =>
+        SuccessAsync(inquiries.PublishAsync(GetOrgId(), id, input));
+
+    [HttpGet("inquiries/{id:guid}/comparison")]
+    public async Task<ActionResult<ApiResponse<ErpInquiryComparisonDto>>> GetInquiryComparisonAsync(Guid id) =>
+        SuccessOrNotFound(await awards.GetComparisonAsync(GetOrgId(), id));
+
+    [HttpPost("inquiries/{id:guid}/awards")]
+    public Task<ApiResponse<int>> SaveInquiryAwardsAsync(Guid id, SaveErpInquiryAwardsInput input) =>
+        SuccessAsync(awards.SaveAwardsAsync(GetOrgId(), GetUserId(), id, input));
+
+    [HttpPost("inquiries/{id:guid}/generate-purchase-orders")]
+    public Task<ApiResponse<ErpInquiryPurchaseOrderGenerationResultDto>> GenerateInquiryPurchaseOrdersAsync(
+        Guid id,
+        GenerateErpInquiryPurchaseOrdersInput input) =>
+        SuccessAsync(inquiryOrderGeneration.GenerateAsync(GetOrgId(), GetUserId(), id, input));
+
+    [HttpPost("inquiries/{id:guid}/generated-purchase-orders/submit")]
+    public Task<ApiResponse<ErpGeneratedPurchaseOrderBatchSubmitResultDto>> SubmitGeneratedPurchaseOrdersAsync(
+        Guid id,
+        SubmitGeneratedErpPurchaseOrdersInput input) =>
+        SuccessAsync(inquiryOrderGeneration.SubmitGeneratedAsync(GetOrgId(), GetUserId(), id, input));
 
     [HttpGet("inquiries/{id:guid}/quotations")]
     public Task<ApiResponse<PageResult<ErpDocumentListDto>>> GetQuotationsAsync(Guid id, [FromQuery] ErpDocumentQuery input) =>
@@ -67,7 +94,8 @@ public class ErpProcurementAdminController(
     public Task<ApiResponse<Guid>> SaveQuotationAsync(SaveErpQuotationInput input) => SuccessAsync(quotations.SaveAsync(GetOrgId(), GetUserId(), input));
 
     [HttpPost("quotations/{id:guid}/submit")]
-    public Task<ApiResponse<object?>> SubmitQuotationAsync(Guid id) => SuccessAsync(quotations.SubmitAsync(GetOrgId(), id));
+    public Task<ApiResponse<object?>> SubmitQuotationAsync(Guid id, [FromBody] SubmitErpQuotationInput? input) =>
+        SuccessAsync(quotations.SubmitAsync(GetOrgId(), GetUserId(), id, input));
 
     [HttpGet("purchase-orders")]
     public Task<ApiResponse<PageResult<ErpDocumentListDto>>> GetOrdersAsync([FromQuery] ErpDocumentQuery input) =>

@@ -18,6 +18,7 @@ namespace ProjectEve.Gameplay.Demo
         private DemoOptions _draft;
         private int _settingsTab;
         private Text _displayCountdown;
+        private Text _displayInfo;
         public void ResetSettingsDraft() => _draft = DemoSettings.Current.Copy();
         private static readonly Color Ink = new Color(0.88f, 0.9f, 0.87f);
         private static readonly Color Gold = new Color(0.78f, 0.68f, 0.45f);
@@ -47,8 +48,10 @@ namespace ProjectEve.Gameplay.Demo
             _navigation = null;
             _health = _stamina = null; _opening = null;
             _displayCountdown = null;
+            _displayInfo = null;
             var state = _session.State;
             if (state == CaveDemoSession.DemoState.Playing) { Hud(); return; }
+            if (state == CaveDemoSession.DemoState.Dialogue) { Dialogue(); return; }
             if (state == CaveDemoSession.DemoState.Awakening)
             {
                 _opening = Panel("Awakening", 0, 0, 1280, 720, Color.black);
@@ -57,8 +60,13 @@ namespace ProjectEve.Gameplay.Demo
             }
             Panel("Veil", 0, 0, 1280, 720, new Color(0.025f, 0.055f, 0.065f, 0.58f));
             Panel("MenuShade", 0, 0, 520, 720, new Color(0.025f, 0.045f, 0.052f, 0.83f));
+            if (state != CaveDemoSession.DemoState.Settings && _session.Portrait != null)
+            {
+                var portrait=Rect("MalePortrait",690,174,490,518).gameObject.AddComponent<RawImage>();
+                portrait.texture=_session.Portrait; portrait.raycastTarget=false;
+            }
             Label("P R O J E C T   E V E", 76, 58, 500, 48, 33);
-            Label(_session.IsChapterOne ? "第 一 章  /  区 域 A 样 板" : "序 章  /  山 洞 苏 醒", 80, 111, 390, 30, 15, Gold);
+            Label(_session.IsChapterOne ? "第 一 章  /  幽 暗 林 原" : "序 章  /  寒 霜 裂 窟", 80, 111, 390, 30, 15, Gold);
             Panel("TitleRule", 80, 164, 330, 1, Gold);
             Label("01", 1140, 55, 70, 60, 34, Gold);
             Label("THE AWAKENING", 1000, 111, 210, 24, 12, Ink, TextAnchor.MiddleRight);
@@ -73,9 +81,10 @@ namespace ProjectEve.Gameplay.Demo
                 Button("新游戏", 238, _session.NewGame);
                 Button("加载游戏", 304, () => _session.LoadGame(), _session.HasSave);
                 Button("第一章样板", 370, _session.StartChapterPrototype);
-                Button("设置", 436, _session.OpenSettings);
-                Button("退出游戏", 502, _session.Quit);
-                Label(_session.HasSave ? "单槽存档 · 样板新开局会覆盖存档" : "第一章为开发入口 · 序章后半仍在制作", 80, 577, 350, 48, 14, Gold);
+                Button("角色样板", 436, _session.OpenCompanionStudy);
+                Button("设置", 502, _session.OpenSettings);
+                Button("退出游戏", 568, _session.Quit);
+                Label(_session.HasSave ? "单槽存档 · 样板新开局会覆盖存档" : "第一章为开发入口 · 序章后半仍在制作", 80, 631, 350, 48, 14, Gold);
             }
             else if (state == CaveDemoSession.DemoState.NameEntry)
             {
@@ -85,7 +94,7 @@ namespace ProjectEve.Gameplay.Demo
                 box.raycastTarget = true;
                 var field = box.gameObject.AddComponent<InputField>();
                 var value = Label("", 96, 328, 298, 44, 23);
-                var placeholder = Label("输入名字（1–16 字）", 96, 328, 298, 44, 18, new Color(0.6f, 0.65f, 0.65f));
+                var placeholder = Label("旅途称呼（建议：灰烬）", 96, 328, 298, 44, 18, new Color(0.6f, 0.65f, 0.65f));
                 value.transform.SetParent(box.transform, false); Stretch(value.rectTransform); value.rectTransform.offsetMin = new Vector2(16, 0); value.rectTransform.offsetMax = new Vector2(-16, 0);
                 placeholder.transform.SetParent(box.transform, false); Stretch(placeholder.rectTransform); placeholder.rectTransform.offsetMin = new Vector2(16, 0); placeholder.rectTransform.offsetMax = new Vector2(-16, 0);
                 field.textComponent = value; field.placeholder = placeholder; field.characterLimit = 16;
@@ -123,7 +132,7 @@ namespace ProjectEve.Gameplay.Demo
             }
             else
             {
-                Label(state == CaveDemoSession.DemoState.Complete ? (_session.IsChapterOne ? "区域 A 探索完成" : "你走出了山洞") : "旅途暂歇", 80, 237, 350, 45, 27);
+                Label(state == CaveDemoSession.DemoState.Complete ? (_session.IsChapterOne ? "林原探索完成" : "寒窟之外，仍是长夜") : "旅途暂歇", 80, 237, 350, 45, 27);
                 Label(state == CaveDemoSession.DemoState.Complete ? (_session.IsChapterOne ? "物资已保存。区域 B、精英与后续剧情仍在制作。" : "微光尽头，山路延伸向远方。\n序章后半仍在制作。") : "从最近的存档再次出发。", 80, 294, 350, 74, 17, Gold);
                 if (state == CaveDemoSession.DemoState.Complete && !_session.IsChapterOne) Button("进入第一章样板", 387, _session.StartChapterPrototype);
                 else Button("加载游戏", 387, () => _session.LoadGame(), _session.HasSave);
@@ -140,6 +149,27 @@ namespace ProjectEve.Gameplay.Demo
             }
             else if (state != CaveDemoSession.DemoState.NameEntry)
                 foreach (var button in buttons) if (button.interactable) { EventSystem.current.SetSelectedGameObject(button.gameObject); break; }
+        }
+        private void Dialogue()
+        {
+            var line = _session.CurrentLine;
+            Panel("DialogueVeil", 0, 0, 1280, 720, new Color(.018f,.025f,.045f,.36f));
+            Label(_session.IsChapterOne ? "幽暗林原" : "寒霜裂窟", 76, 44, 420, 34, 20, Gold);
+            var texture = line.Companion ? _session.CompanionPortrait : line.Speaker == _session.PlayerName ? _session.Portrait : null;
+            if (texture != null)
+            {
+                var height = Mathf.Min(475f, 380f * texture.height / texture.width);
+                var width = height * texture.width / texture.height;
+                var portrait = Rect("DialoguePortrait", 1240-width, 505-height, width, height).gameObject.AddComponent<RawImage>();
+                portrait.texture = texture; portrait.raycastTarget = false;
+            }
+            Panel("DialogueBand", 40, 500, 1200, 192, new Color(.025f,.035f,.055f,.96f));
+            Panel("DialogueRule", 76, 520, 1128, 1, Gold);
+            Label(line.Speaker, 76, 530, 380, 32, 23, Gold);
+            Label(line.Text, 76, 571, 1100, 66, 22, Ink, TextAnchor.UpperLeft);
+            Label($"{_session.DialogueNumber} / {_session.DialogueCount}    F / Enter 继续 · Esc 暂退", 76, 646, 750, 30, 14, Gold);
+            var next = ActionButton(_session.DialogueNumber == _session.DialogueCount ? "结束对话" : "继续", 990, 643, 214, _session.AdvanceDialogue);
+            EventSystem.current.SetSelectedGameObject(next.gameObject);
         }
         private void Settings()
         {
@@ -165,8 +195,10 @@ namespace ProjectEve.Gameplay.Demo
             {
                 Choice("窗口模式", 267, new[] { "无边框全屏", "窗口", "独占全屏" }[_draft.displayMode], () => { _draft.displayMode = (_draft.displayMode + 1) % 3; });
                 var sizes = DemoSettings.Resolutions();
-                Choice("分辨率", 315, _draft.width + " × " + _draft.height, () =>
+                var sizeLabel = DemoSettings.RenderResolution(_draft);
+                Choice("分辨率", 315, sizeLabel.x + " × " + sizeLabel.y + (_draft.displayMode == 0 ? "（原生）" : ""), () =>
                 {
+                    if (_draft.displayMode == 0) return;
                     var index = sizes.FindIndex(size => size.x == _draft.width && size.y == _draft.height);
                     var size = sizes[(index + 1) % sizes.Count]; _draft.width = size.x; _draft.height = size.y;
                 });
@@ -174,7 +206,7 @@ namespace ProjectEve.Gameplay.Demo
                 Choice("垂直同步", 411, _draft.vsync ? "开启" : "关闭", () => { _draft.vsync = !_draft.vsync; });
                 var limits = new[] { 30, 60, 120, 0 };
                 Choice("帧率上限", 459, _draft.frameLimit == 0 ? "不限" : _draft.frameLimit + " FPS", () => { _draft.frameLimit = limits[(System.Array.IndexOf(limits, _draft.frameLimit) + 1) % limits.Length]; });
-                Label(_draft.displayMode == 0 ? "无边框全屏使用桌面分辨率。" : _draft.vsync ? "垂直同步开启时，帧率受屏幕刷新率约束。" : "点击选项切换；显示修改需确认保留。", 566, 515, 620, 36, 14, Gold);
+                _displayInfo = Label("", 566, 515, 620, 64, 14, Gold);
             }
             else if (_settingsTab == 1)
             {
@@ -259,6 +291,9 @@ namespace ProjectEve.Gameplay.Demo
             if (_stamina != null) _stamina.sizeDelta = new Vector2(250 * _session.StaminaFraction, 3);
             if (_opening != null) _opening.color = new Color(0, 0, 0, _session.OpeningAlpha);
             if (_displayCountdown != null) _displayCountdown.text = "保留新的显示设置？\n" + _session.DisplaySeconds + " 秒后自动还原";
+            if (_displayInfo != null)
+                _displayInfo.text = $"实际渲染：{Screen.width} × {Screen.height} · 抗锯齿：{QualitySettings.antiAliasing}×\n"
+                    + (_draft.displayMode == 0 ? "无边框采用原生尺寸；窗口分辨率单独保留。" : "显示修改需确认保留；垂直同步受刷新率约束。");
         }
         private RectTransform Rect(string name, float x, float y, float width, float height)
         {

@@ -96,7 +96,7 @@ Ext.define('Hui.view.workflow.Routes', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'bizType', 'organizationId', 'organizationName', 'applicationId',
                 'applicationCode', 'applicationName', 'ruleSchema', 'priority', 'enabled',
                 'createdAt', 'updatedAt'],
@@ -523,9 +523,7 @@ Ext.define('Hui.view.workflow.Routes', {
                         data: []
                     },
                     columns: [{
-                        text: '路由 ID', dataIndex: 'routeId', flex: 1
-                    }, {
-                        text: '应用', dataIndex: 'applicationCode', width: 180
+                        text: '应用', dataIndex: 'applicationCode', flex: 1
                     }, {
                         text: '优先级', dataIndex: 'priority', width: 80, align: 'center'
                     }, {

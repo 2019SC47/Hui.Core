@@ -24,16 +24,48 @@ public sealed class SchoolAcademicChangeAdminService(ISqlSugarClient db, IUnitOf
                 NewClassId = x.NewClassId, Reason = x.Reason, Status = x.Status, Revision = x.Revision,
                 CreatedBy = x.CreatedBy, CreatedAt = x.CreatedAt, ReviewedBy = x.ReviewedBy,
                 ReviewedAt = x.ReviewedAt, ReviewComment = x.ReviewComment }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillNamesAsync(items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
-    public Task<SchoolAcademicChangeDto?> GetAsync(Guid schoolId, Guid id) => db.Queryable<SchoolAcademicChange>()
-        .Where(x => x.Id == id && x.SchoolId == schoolId)
-        .Select(x => new SchoolAcademicChangeDto { Id = x.Id, SchoolId = x.SchoolId, StudentId = x.StudentId,
-            ChangeType = x.ChangeType, OldStatus = x.OldStatus, NewStatus = x.NewStatus, OldClassId = x.OldClassId,
-            NewClassId = x.NewClassId, Reason = x.Reason, Status = x.Status, Revision = x.Revision,
-            CreatedBy = x.CreatedBy, CreatedAt = x.CreatedAt, ReviewedBy = x.ReviewedBy,
-            ReviewedAt = x.ReviewedAt, ReviewComment = x.ReviewComment }).FirstAsync();
+    public async Task<SchoolAcademicChangeDto?> GetAsync(Guid schoolId, Guid id)
+    {
+        var item = await db.Queryable<SchoolAcademicChange>()
+            .Where(x => x.Id == id && x.SchoolId == schoolId)
+            .Select(x => new SchoolAcademicChangeDto { Id = x.Id, SchoolId = x.SchoolId, StudentId = x.StudentId,
+                ChangeType = x.ChangeType, OldStatus = x.OldStatus, NewStatus = x.NewStatus, OldClassId = x.OldClassId,
+                NewClassId = x.NewClassId, Reason = x.Reason, Status = x.Status, Revision = x.Revision,
+                CreatedBy = x.CreatedBy, CreatedAt = x.CreatedAt, ReviewedBy = x.ReviewedBy,
+                ReviewedAt = x.ReviewedAt, ReviewComment = x.ReviewComment }).FirstAsync();
+        if (item != null) await FillNamesAsync([item]);
+        return item;
+    }
+
+    private async Task FillNamesAsync(List<SchoolAcademicChangeDto> items)
+    {
+        if (items.Count == 0) return;
+        var studentIds = items.Select(x => x.StudentId).Distinct().ToArray();
+        var classIds = items.Select(x => x.OldClassId)
+            .Concat(items.Where(x => x.NewClassId.HasValue).Select(x => x.NewClassId!.Value)).Distinct().ToArray();
+        var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.SchoolId, x.StudentNo, x.Name }).ToListAsync();
+        var classes = await db.Queryable<SchoolClass>().Where(x => classIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.SchoolId, x.Name }).ToListAsync();
+        var studentMap = students.ToDictionary(x => x.Id);
+        var classMap = classes.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (studentMap.TryGetValue(item.StudentId, out var student) && student.SchoolId == item.SchoolId)
+            {
+                item.StudentNo = student.StudentNo;
+                item.StudentName = student.Name;
+            }
+            if (classMap.TryGetValue(item.OldClassId, out var oldClass) && oldClass.SchoolId == item.SchoolId)
+                item.OldClassName = oldClass.Name;
+            if (item.NewClassId.HasValue && classMap.TryGetValue(item.NewClassId.Value, out var newClass) && newClass.SchoolId == item.SchoolId)
+                item.NewClassName = newClass.Name;
+        }
+    }
 
     public async Task<Guid> CreateAsync(Guid userId, CreateSchoolAcademicChangeInput input)
     {

@@ -10,21 +10,72 @@ namespace Hui.Core.School.Admin;
 
 public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
-    public Task<PageResult<SchoolClassSessionDto>> GetSessionsAsync(SchoolClassSessionQuery input) => PageAsync(
+    public async Task<PageResult<SchoolClassSessionDto>> GetSessionsAsync(SchoolClassSessionQuery input)
+    {
+        var page = await PageAsync(
+            db.Queryable<SchoolClassSession>()
+                .WhereIF(input.Id.HasValue, x => x.Id == input.Id.Value)
+                .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
+                .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId.Value)
+                .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
+                .WhereIF(input.Date.HasValue, x => x.SessionDate == input.Date.Value)
+                .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
+                .OrderBy(x => x.SessionDate, OrderByType.Desc)
+                .OrderBy(x => x.StartSection)
+                .Select(x => new SchoolClassSessionDto
+                {
+                    Id = x.Id, SchoolId = x.SchoolId, TermId = x.TermId, TeachingClassId = x.TeachingClassId,
+                    ScheduleId = x.ScheduleId, SessionDate = x.SessionDate, TeacherId = x.TeacherId,
+                    ClassroomId = x.ClassroomId, StartSection = x.StartSection, EndSection = x.EndSection,
+                    Status = x.Status, SourceType = x.SourceType, Topic = x.Topic
+                }), input);
+
+        if (page.Items.Count == 0) return page;
+        var classIds = page.Items.Select(x => x.TeachingClassId).Distinct().ToList();
+        var teacherIds = page.Items.Select(x => x.TeacherId).Distinct().ToList();
+        var classroomIds = page.Items.Select(x => x.ClassroomId).Distinct().ToList();
+        var classes = await db.Queryable<SchoolTeachingClass>().Where(x => classIds.Contains(x.Id)).ToListAsync();
+        var teachers = await db.Queryable<SchoolTeacher>().Where(x => teacherIds.Contains(x.Id)).ToListAsync();
+        var classrooms = await db.Queryable<SchoolClassroom>().Where(x => classroomIds.Contains(x.Id)).ToListAsync();
+        var classMap = classes.ToDictionary(x => x.Id);
+        var teacherMap = teachers.ToDictionary(x => x.Id);
+        var classroomMap = classrooms.ToDictionary(x => x.Id);
+        foreach (var item in page.Items)
+        {
+            if (classMap.TryGetValue(item.TeachingClassId, out var teachingClass))
+            {
+                item.TeachingClassCode = teachingClass.Code;
+                item.TeachingClassName = teachingClass.Name;
+            }
+            if (teacherMap.TryGetValue(item.TeacherId, out var teacher))
+            {
+                item.TeacherNo = teacher.EmployeeNo;
+                item.TeacherName = teacher.Name;
+            }
+            if (classroomMap.TryGetValue(item.ClassroomId, out var classroom))
+            {
+                item.ClassroomCode = classroom.RoomNo;
+                item.ClassroomName = classroom.Name;
+            }
+        }
+        return page;
+    }
+
+    public Task<PageResult<SchoolClassSessionOptionDto>> GetSessionOptionsAsync(SchoolClassSessionQuery input) => PageAsync(
         db.Queryable<SchoolClassSession>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id.Value)
             .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
             .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId.Value)
             .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
             .WhereIF(input.Date.HasValue, x => x.SessionDate == input.Date.Value)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Topic != null && x.Topic.Contains(input.Keyword!.Trim()))
             .OrderBy(x => x.SessionDate, OrderByType.Desc)
             .OrderBy(x => x.StartSection)
-            .Select(x => new SchoolClassSessionDto
+            .Select(x => new SchoolClassSessionOptionDto
             {
                 Id = x.Id, SchoolId = x.SchoolId, TermId = x.TermId, TeachingClassId = x.TeachingClassId,
-                ScheduleId = x.ScheduleId, SessionDate = x.SessionDate, TeacherId = x.TeacherId,
-                ClassroomId = x.ClassroomId, StartSection = x.StartSection, EndSection = x.EndSection,
-                Status = x.Status, SourceType = x.SourceType, Topic = x.Topic
+                SessionDate = x.SessionDate, StartSection = x.StartSection, EndSection = x.EndSection, Topic = x.Topic
             }), input);
 
     public async Task<Guid> SaveSessionAsync(SaveSchoolClassSessionInput input)
@@ -188,17 +239,63 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         }
     }
 
-    public Task<PageResult<SchoolAttendanceDto>> GetAttendanceAsync(SchoolAttendanceQuery input) => PageAsync(
-        db.Queryable<SchoolAttendanceRecord>()
-            .WhereIF(input.SessionId.HasValue, x => x.SessionId == input.SessionId.Value)
-            .WhereIF(input.StudentId.HasValue, x => x.StudentId == input.StudentId.Value)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
-            .OrderBy(x => x.RecordedAt, OrderByType.Desc)
-            .Select(x => new SchoolAttendanceDto
+    public async Task<PageResult<SchoolAttendanceDto>> GetAttendanceAsync(SchoolAttendanceQuery input)
+    {
+        var page = await PageAsync(
+            db.Queryable<SchoolAttendanceRecord>()
+                .WhereIF(input.SessionId.HasValue, x => x.SessionId == input.SessionId.Value)
+                .WhereIF(input.StudentId.HasValue, x => x.StudentId == input.StudentId.Value)
+                .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
+                .OrderBy(x => x.RecordedAt, OrderByType.Desc)
+                .Select(x => new SchoolAttendanceDto
+                {
+                    Id = x.Id, SchoolId = x.SchoolId, SessionId = x.SessionId, StudentId = x.StudentId,
+                    Status = x.Status, Remark = x.Remark, RecordedByTeacherId = x.RecordedByTeacherId, RecordedAt = x.RecordedAt
+                }), input);
+
+        if (page.Items.Count == 0) return page;
+        var sessionIds = page.Items.Select(x => x.SessionId).Distinct().ToList();
+        var studentIds = page.Items.Select(x => x.StudentId).Distinct().ToList();
+        var teacherIds = page.Items.Where(x => x.RecordedByTeacherId.HasValue)
+            .Select(x => x.RecordedByTeacherId!.Value).Distinct().ToList();
+        var sessions = await db.Queryable<SchoolClassSession>().Where(x => sessionIds.Contains(x.Id)).ToListAsync();
+        var classIds = sessions.Select(x => x.TeachingClassId).Distinct().ToList();
+        var classes = classIds.Count == 0
+            ? new List<SchoolTeachingClass>()
+            : await db.Queryable<SchoolTeachingClass>().Where(x => classIds.Contains(x.Id)).ToListAsync();
+        var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id)).ToListAsync();
+        var teachers = teacherIds.Count == 0
+            ? new List<SchoolTeacher>()
+            : await db.Queryable<SchoolTeacher>().Where(x => teacherIds.Contains(x.Id)).ToListAsync();
+        var sessionMap = sessions.ToDictionary(x => x.Id);
+        var classMap = classes.ToDictionary(x => x.Id);
+        var studentMap = students.ToDictionary(x => x.Id);
+        var teacherMap = teachers.ToDictionary(x => x.Id);
+        foreach (var item in page.Items)
+        {
+            if (sessionMap.TryGetValue(item.SessionId, out var session))
             {
-                Id = x.Id, SchoolId = x.SchoolId, SessionId = x.SessionId, StudentId = x.StudentId,
-                Status = x.Status, Remark = x.Remark, RecordedByTeacherId = x.RecordedByTeacherId, RecordedAt = x.RecordedAt
-            }), input);
+                item.TermId = session.TermId;
+                item.TeachingClassId = session.TeachingClassId;
+                item.SessionDate = session.SessionDate;
+                item.StartSection = session.StartSection;
+                item.EndSection = session.EndSection;
+                if (classMap.TryGetValue(session.TeachingClassId, out var teachingClass))
+                {
+                    item.TeachingClassCode = teachingClass.Code;
+                    item.TeachingClassName = teachingClass.Name;
+                }
+            }
+            if (studentMap.TryGetValue(item.StudentId, out var student))
+            {
+                item.StudentNo = student.StudentNo;
+                item.StudentName = student.Name;
+            }
+            if (item.RecordedByTeacherId.HasValue && teacherMap.TryGetValue(item.RecordedByTeacherId.Value, out var teacher))
+                item.RecordedByTeacherName = teacher.Name;
+        }
+        return page;
+    }
 
     public async Task SaveAttendanceAsync(SaveSchoolAttendanceInput input)
     {
@@ -234,7 +331,9 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         }
     }
 
-    public Task<PageResult<SchoolLeaveDto>> GetLeavesAsync(SchoolLeaveQuery input) => PageAsync(
+    public async Task<PageResult<SchoolLeaveDto>> GetLeavesAsync(SchoolLeaveQuery input)
+    {
+        var result = await PageAsync(
         db.Queryable<SchoolLeaveRequest>()
             .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
             .WhereIF(input.StudentId.HasValue, x => x.StudentId == input.StudentId.Value)
@@ -246,6 +345,21 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
                 StartDate = x.StartDate, EndDate = x.EndDate, Reason = x.Reason, Status = x.Status,
                 AppliedAt = x.AppliedAt, ReviewedAt = x.ReviewedAt
             }), input);
+        if (result.Items.Count == 0) return result;
+        var studentIds = result.Items.Select(x => x.StudentId).Distinct().ToArray();
+        var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.SchoolId, x.StudentNo, x.Name }).ToListAsync();
+        var studentMap = students.ToDictionary(x => x.Id);
+        foreach (var item in result.Items)
+        {
+            if (studentMap.TryGetValue(item.StudentId, out var student) && student.SchoolId == item.SchoolId)
+            {
+                item.StudentNo = student.StudentNo;
+                item.StudentName = student.Name;
+            }
+        }
+        return result;
+    }
 
     public async Task<PageResult<SchoolLeaveApprovalDto>> GetLeaveApprovalsAsync(Guid leaveId, PageRequest input)
     {
@@ -372,20 +486,58 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         }
     }
 
-    public Task<PageResult<SchoolExamDto>> GetExamsAsync(SchoolExamQuery input) => PageAsync(
-        db.Queryable<SchoolExam>()
-            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
-            .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId.Value)
-            .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.ExamType), x => x.ExamType == input.ExamType!.Trim().ToUpper())
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
-            .OrderBy(x => x.StartTime, OrderByType.Desc)
-            .Select(x => new SchoolExamDto
+    public async Task<PageResult<SchoolExamDto>> GetExamsAsync(SchoolExamQuery input)
+    {
+        var page = await PageAsync(
+            db.Queryable<SchoolExam>()
+                .WhereIF(input.Id.HasValue, x => x.Id == input.Id.Value)
+                .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
+                .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId.Value)
+                .WhereIF(input.TeachingClassId.HasValue, x => x.TeachingClassId == input.TeachingClassId.Value)
+                .WhereIF(!string.IsNullOrWhiteSpace(input.ExamType), x => x.ExamType == input.ExamType!.Trim().ToUpper())
+                .WhereIF(!string.IsNullOrWhiteSpace(input.Status), x => x.Status == input.Status!.Trim().ToUpper())
+                .OrderBy(x => x.StartTime, OrderByType.Desc)
+                .Select(x => new SchoolExamDto
+                {
+                    Id = x.Id, SchoolId = x.SchoolId, TermId = x.TermId, TeachingClassId = x.TeachingClassId,
+                    Name = x.Name, ExamType = x.ExamType, StartTime = x.StartTime, EndTime = x.EndTime,
+                    ClassroomId = x.ClassroomId, InvigilatorTeacherId = x.InvigilatorTeacherId, MaxScore = x.MaxScore, Status = x.Status
+                }), input);
+
+        if (page.Items.Count == 0) return page;
+        var classIds = page.Items.Select(x => x.TeachingClassId).Distinct().ToList();
+        var classroomIds = page.Items.Where(x => x.ClassroomId.HasValue).Select(x => x.ClassroomId!.Value).Distinct().ToList();
+        var teacherIds = page.Items.Where(x => x.InvigilatorTeacherId.HasValue).Select(x => x.InvigilatorTeacherId!.Value).Distinct().ToList();
+        var classes = await db.Queryable<SchoolTeachingClass>().Where(x => classIds.Contains(x.Id)).ToListAsync();
+        var classrooms = classroomIds.Count == 0
+            ? new List<SchoolClassroom>()
+            : await db.Queryable<SchoolClassroom>().Where(x => classroomIds.Contains(x.Id)).ToListAsync();
+        var teachers = teacherIds.Count == 0
+            ? new List<SchoolTeacher>()
+            : await db.Queryable<SchoolTeacher>().Where(x => teacherIds.Contains(x.Id)).ToListAsync();
+        var classMap = classes.ToDictionary(x => x.Id);
+        var classroomMap = classrooms.ToDictionary(x => x.Id);
+        var teacherMap = teachers.ToDictionary(x => x.Id);
+        foreach (var item in page.Items)
+        {
+            if (classMap.TryGetValue(item.TeachingClassId, out var teachingClass))
             {
-                Id = x.Id, SchoolId = x.SchoolId, TermId = x.TermId, TeachingClassId = x.TeachingClassId,
-                Name = x.Name, ExamType = x.ExamType, StartTime = x.StartTime, EndTime = x.EndTime,
-                ClassroomId = x.ClassroomId, InvigilatorTeacherId = x.InvigilatorTeacherId, MaxScore = x.MaxScore, Status = x.Status
-            }), input);
+                item.TeachingClassCode = teachingClass.Code;
+                item.TeachingClassName = teachingClass.Name;
+            }
+            if (item.ClassroomId.HasValue && classroomMap.TryGetValue(item.ClassroomId.Value, out var classroom))
+            {
+                item.ClassroomCode = classroom.RoomNo;
+                item.ClassroomName = classroom.Name;
+            }
+            if (item.InvigilatorTeacherId.HasValue && teacherMap.TryGetValue(item.InvigilatorTeacherId.Value, out var teacher))
+            {
+                item.InvigilatorTeacherNo = teacher.EmployeeNo;
+                item.InvigilatorTeacherName = teacher.Name;
+            }
+        }
+        return page;
+    }
 
     public async Task<List<SchoolExamScoreDto>> GetExamScoresAsync(Guid examId)
     {
@@ -544,7 +696,9 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
             await db.Updateable<SchoolGradeScheme>().SetColumns(x => new SchoolGradeScheme { UsualWeight = input.UsualWeight, MidtermWeight = input.MidtermWeight, FinalWeight = input.FinalWeight, UpdatedAt = now }).Where(x => x.Id == existing.Id).ExecuteCommandAsync();
     }
 
-    public Task<PageResult<SchoolCourseGradeDto>> GetGradesAsync(SchoolCourseGradeQuery input) => PageAsync(
+    public async Task<PageResult<SchoolCourseGradeDto>> GetGradesAsync(SchoolCourseGradeQuery input)
+    {
+        var result = await PageAsync(
         db.Queryable<SchoolCourseGrade>()
             .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
             .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId.Value)
@@ -558,6 +712,27 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
                 UsualScore = x.UsualScore, MidtermScore = x.MidtermScore, FinalScore = x.FinalScore, TotalScore = x.TotalScore,
                 GradePoint = x.GradePoint, Status = x.Status, SubmittedAt = x.SubmittedAt, PublishedAt = x.PublishedAt
             }), input);
+        if (result.Items.Count == 0) return result;
+        var studentIds = result.Items.Select(x => x.StudentId).Distinct().ToArray();
+        var classIds = result.Items.Select(x => x.TeachingClassId).Distinct().ToArray();
+        var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.SchoolId, x.StudentNo, x.Name }).ToListAsync();
+        var classes = await db.Queryable<SchoolTeachingClass>().Where(x => classIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.SchoolId, x.Name }).ToListAsync();
+        var studentMap = students.ToDictionary(x => x.Id);
+        var classMap = classes.ToDictionary(x => x.Id);
+        foreach (var item in result.Items)
+        {
+            if (studentMap.TryGetValue(item.StudentId, out var student) && student.SchoolId == item.SchoolId)
+            {
+                item.StudentNo = student.StudentNo;
+                item.StudentName = student.Name;
+            }
+            if (classMap.TryGetValue(item.TeachingClassId, out var teachingClass) && teachingClass.SchoolId == item.SchoolId)
+                item.TeachingClassName = teachingClass.Name;
+        }
+        return result;
+    }
 
     public async Task SaveGradeAsync(SaveSchoolCourseGradeInput input)
     {

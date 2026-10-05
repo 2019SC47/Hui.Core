@@ -1,5 +1,91 @@
 # 2026-09-25 认证退出修正
 
+## 2026-10-05 ERP 入库单列表与详情路由骨架（AdminWeb-04）
+
+- 延续 M5 复杂单据顺序，落地入库单（Stock Receipt）列表 + 独立详情路由骨架，复用 AdminWeb-03 的关联关系面板。
+- `stock-receipts/index.vue` 重构为标准骨架 + `GridTable` + `GridColumnSetting` + `exportToCsv`，仓储/状态筛选写回地址栏；单号与「详情」跳 `/erp/stock-receipts/{id}`；顶部「新建入库单」入口按已确认收货单生成。
+- 新增 `StockReceiptFormDialog.vue`：选择已确认收货单后按来源行生成入库行，默认全额入库；校验入库量不超过来源收货数量；提交携带 `commandId + expectedRevision` 幂等。
+- 新增 `StockReceiptDetail.vue`：基本信息 / 入库明细 / 来源关系三区；基本信息展示来源收货单可跳 `/erp/goods-receipts/{id}`，来源关系区复用 `ErpDocumentRelationPanel`。
+- `routes.ts` 注册静态路由 `erp/stock-receipts/:id`（`ErpStockReceiptDetail`，不进侧边栏）；`api/erp-relations.ts` 的 `ERP_DOCUMENT_DETAIL_ROUTE` 补 `STOCK_RECEIPT → erp/stock-receipts`，关系图入库单节点可跳转。
+- M0.1 候选远程化：入库单新建表单的「已确认收货单」候选改为 `pageSize=30`（`status=CONFIRMED`）本地过滤，不再整页拉取。Core `ErpStockQuery` 暂无 `keyword`，已记为向 Core 的接口诉求（收货单/入库单列表与来源候选均无法关键字检索）。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`BUILD_EXIT=0`，`built in 11.35s`）。
+- 未完成：U1 全链真数据冒烟（需 Core ERP 环境与种子）；收货单/入库单列表与来源候选缺 `keyword` 检索；入口 chunk 约 1.30MB 未分包。
+
+## 2026-10-05 ERP 收货单列表与详情路由骨架 + 单据关联关系面板（AdminWeb-03）
+
+- 延续 RFQ / PO 主从工作台模式，落地收货单（Goods Receipt）列表 + 独立详情路由骨架，并抽出可复用的 ERP 单据关联关系面板。
+- 新增 `src/api/erp-relations.ts`：对齐 Core `ErpDocumentRelationAdminController`（`GET /admin/erp/documents/{type}/{id}/relations`），落地图谱 DTO 与单据类型中文名，供各 ERP 单据「来源与下游」复用。
+- 新增公共组件 `src/views/erp/components/ErpDocumentRelationPanel.vue`：按 `upstream / downstream` 两列展示关系节点，节点有前端详情路由时给出跳转、无路由时纯文本回落；完全由 Core 图谱驱动，前端不复制单据状态机。
+- `goods-receipts/index.vue` 重构为标准骨架 + `GridTable` + `GridColumnSetting` + `exportToCsv`，仓储/状态筛选写回地址栏；单号与「详情」跳 `/erp/goods-receipts/{id}`；`DRAFT` 行保留「确认收货」（`commandId + expectedRevision`）。
+- 新增 `GoodsReceiptFormDialog.vue`：抽出新建收货单表单（采购订单远程搜索 + 收货仓储远程候选 + 收货日期 + 明细行），默认按订单数量全额到货，校验「合格量 + 拒收量 = 到货量」。
+- 新增 `GoodsReceiptDetail.vue`：基本信息（含采购订单可跳转）/ 收货明细（含到货合计）/ 来源关系三区；`DRAFT` 下可确认收货。
+- `routes.ts` 注册静态路由 `erp/goods-receipts/:id`（`ErpGoodsReceiptDetail`，不进侧边栏），与关系图 `GOODS_RECEIPT` 节点跳转同源。
+- M0.1 候选远程化：收货单列表/表单的仓储下拉、表单的采购订单下拉全部改为远程搜索（`pageSize=30` + `keyword`），不再整页拉取全量候选。
+- 详情页直接消费 Core 回填的 `warehouseName/warehouseCode` 与行级 `materialName/materialCode`，不再为回显额外拉取仓储/物料候选（`ErpStockDocumentRow`、`ErpStockLine` 等类型已补齐标签字段）。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`EXIT=0`，`built in 17.29s`）。
+- 未完成：收货单列表暂不展示来源采购订单号（`sourceId` 为订单 Id，列表级无批量反查接口），改由详情页「来源关系」与「采购订单」跳转承接；U1 全链真数据冒烟（需 Core ERP 环境与种子）；入口 chunk 约 1.30MB 未分包。
+- 说明：本批次将关联关系面板抽为通用能力，后续应付单 / 付款申请 / 合同 / 销售订单 / 仓间调拨等单据的「来源与下游」区可直接复用，避免各页各写一套。
+
+## 2026-10-04 采购订单列表与详情路由骨架（AdminWeb-02）
+
+- 按 `docs/设计/详细方案/27-管理端全域交互与首页重构方案.md` 延续 RFQ 主从工作台模式：本次落地采购订单（PO）列表 + 独立详情路由骨架。
+- `Order.vue` 重构为标准骨架 + `GridTable` + `GridColumnSetting` + `exportToCsv`，查询条件（关键字/状态）写回地址栏；单号与「详情」跳 `/erp/purchase/order/{id}`；`DRAFT` 行内保留「提审」。
+- 新增 `OrderFormDialog.vue`：抽出共享新建/编辑表单（头部供应商/币种/项目/期望到货/直采原因 + 明细行），保留报价来源选择与请购来源分配，`id/revision` 缺省即新建、传入即编辑。
+- 新增 `OrderDetail.vue`：基本信息 / 订单明细（含行金额与合计）/ 来源追踪（报价来源标记 + 请购来源分配）三区；`DRAFT` 下编辑、提交审批，提交携带 `revision` 做并发校验。
+- `routes.ts` 注册静态路由 `erp/purchase/order/:id`（`ErpPurchaseOrderDetail`，不进侧边栏）。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`built in 21.89s`）。
+- 未完成：U1 全链真数据冒烟（需 Core ERP 环境与种子）；来源追踪暂用 `requestItemId` 原值展示，缺请购行号/物料名反查；入口 chunk 约 1.30MB 未分包。
+
+## 2026-10-04 双管理端优化 M0：School 远程候选第一批
+
+- 后续基线统一到 `docs/设计/详细方案/31-AdminWeb与ExtJS剩余优化执行方案.md`，不再按页面数量机械补功能。
+- AdminWeb `pageSize=500` 真实基线为 62 处 / 25 页；当前已降到 **56 处**。ExtJS 当前同类源码已为 0，旧“107 处 / 35 页”口径作废。
+- Core School 新增第一批轻量 Options：学校、校区、院系、专业、年级、行政班、学期、课程、教室、教师、学生。支持 `keyword + pageIndex/pageSize + 业务范围`；`id` 可稳定回显当前值，普通搜索只返回启用项。
+- `school/award-disciplines` 学生候选改远程搜索，30 条/页，按学校范围查询；编辑已有记录直接用列表 DTO 的学生编号/名称回显，不再预加载 500 学生。
+- `school/account-bindings` 不再预加载 500 教师 + 500 学生。Core 列表 DTO 补 `subjectCode / subjectName`，按当前页主体 ID 批量查教师/学生后填充；编辑器再按对象类型使用教师/学生 Options，避免列表退化显示 GUID，也避免 N+1。
+- `school/teaching-classes` 不再预加载 500 学期 / 教师 / 开课计划。Core 列表读模型补学期、开课计划、教师名称；Options 只返回 30 条远程候选。
+- `school/schedules` 不再预加载学校 / 学期 / 教学班 / 教室。Core 排课 DTO 直接返回关联名称，教学班 Options 同时返回任课教师，用于锁定教师并保存真实 `teacherId`。
+- `school/graduation-checks` 学生与培养方案改远程候选。多选学生可多次搜索累积到最多 500 个 ID；培养方案列表与审查列表不再依赖全量缓存，Core 审查 DTO 补 `trainingPlanLabel`。
+- 发现并修正跨域候选权限语义：维护主数据权限不等于引用读取权限。新增 `AlternativePermissionAttribute`，共享只读 Options 可显式接受现有业务页面权限；School 账号绑定/奖惩和 ERP RFQ 材料/供应商候选已接入，不新增隐藏 reference 权限。
+- 验证：AdminWeb `npm run build` 通过；School Admin HttpApi `dotnet build --no-restore` 0 error。剩余 56 处按 M0 继续迁移，优先 Attendance / Exams / Sessions / Students。
+
+## 2026-10-04 ERP 比价 / 定标 / 生成采购订单（AdminWeb-01 续）
+
+- `src/api/procurement.ts` 新增「询价比价 / 定标」段：`InquiryComparison` 等 DTO 与 `ErpProcurementDtos.cs` 对齐；新增 `getInquiryComparisonApi`、`saveInquiryAwardsApi`、`generateInquiryPurchaseOrdersApi`、`submitGeneratedPurchaseOrdersApi`。
+- 新增 `src/views/erp/purchase/InquiryComparison.vue`：固定列（物料/需求/已中标）+ 动态列（供应商 × 版本）比价矩阵；`allowedActions` 驱动「保存定标 / 生成采购订单 / 批量送审」按钮显隐；逐行中标输入带「合计 ≤ 需求量」前置校验；`commandId + expectedRevision` 幂等提交；`awardLocked` 告警与已生成采购订单子表。
+- `InquiryDetail.vue` 在 `PUBLISHED / CLOSED` 下接入 `<InquiryComparison>`，定标/生成 PO 后回刷详情同步 revision。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`built in 15.41s`）。
+- 未完成：U1 全链真数据冒烟（需 Core ERP 环境与种子）；同供应商多版本历史对比视图；报价明细下钻与附件区。
+
+## 2026-10-04 ERP 询价列表与详情路由骨架（AdminWeb-01）
+
+- 按 `docs/设计/详细方案/27-管理端全域交互与首页重构方案.md` 落地 RFQ 主从工作台第一批：询价列表 + 独立详情路由骨架，暂不复制 Quote CRUD Dialog 到详情页。
+- `src/api/procurement.ts`：新增 `InquirySupplier`（对齐 Core `ErpInquirySupplierDto`）；`InquiryDetail` 补 `revision/suppliers`；`InquiryItem` 补 `materialCode/materialName`；`SaveInquiryInput` 补 `revision`；`publishInquiryApi` 携带 `revision`；新增 `saveInquirySuppliersApi`（`POST /admin/erp/inquiries/{id}/suppliers`）；`getInquiryQuotationsApi` 返回 `PagedResult`。
+- 列表页 `Inquiry.vue` 重构为标准骨架 + `GridTable` + 列设置 + 导出，查询条件写回地址栏，单号/详情跳 `/erp/purchase/inquiry/{id}`。
+- 新增 `InquiryFormDialog.vue`（抽出共享新建/编辑表单，保留请购来源分配）与 `InquiryDetail.vue`（基本信息/明细/邀请供应商/关联报价四区；DRAFT 下编辑、邀请、发布）。
+- 邀请响应状态 `INVITED/RESPONDED/DECLINED/CLOSED` 映射 Tag；邀请整单替换与发布均携带 `revision` 做并发校验。
+- `routes.ts` 注册静态路由 `erp/purchase/inquiry/:id`（不进侧边栏）；`Quotation.vue` 适配报价返回结构。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`built in 28.72s`）。
+- 未完成：真机视觉回归与真数据冒烟；详情页暂未嵌比价/定标/生成 PO；入口 chunk 约 1.30MB 未分包。
+
+## 2026-10-04 统一待办第一批
+
+- WorkItem 动作已从页面内 `source` 分支升级为语义 Action Registry。当前支持 Workflow 审批入口、OA 任务完成、ERP 采购导航、领取和释放。
+- Action 使用 `eligible / enabled / requiresClaim` 区分“有资格但尚未满足领取前置条件”和“没有动作权限”，后续同一 WorkItem 可承载不同权限动作。
+- 统一待办已支持 ERP `erp-purchase-request-sourcing` 角色工作项。操作按钮显示“采购处理”，直接进入采购请购页，并携带请购编号与 `APPROVED` 筛选，不再误用审批弹窗。
+- 请购页可读取路由 `keyword / status` 初始化查询，统一待办进入后直接定位对应已审批请购。
+- ERP 采购工作项已升级为 `claimable`。统一待办增加“待领取 / 我已领取”筛选；未领取时主动作只显示“领取”，领取后才显示“采购处理”，并提供“释放”。
+- WorkItem 前端类型增加 `isClaimed / claimedByMe / canClaim / canRelease / claimedAt`，并接入 `/work-items/{id}/claim|release`。领取后若来源业务权限被撤销，页面只保留“释放”，不再显示来源业务动作。
+
+- 原 `workflow/todo` 的“待我审批”升级为“我的待办”，消费统一 `GET /api/v1/work-items/pending`。
+- 第一批在同一列表展示 Workflow 审批与 OA 项目下发任务。审批仍调用 Workflow approve/reject；OA 任务继续调用原项目任务 complete，不复制业务状态机。
+- 待办支持按来源与处理类型筛选。`我发起的流程 / 已办与归档` 继续保留 Workflow 历史视角，不把业务任务历史硬混进审批历史。
+- 第二批后 `WorkItem.id` 只表示统一投影主键，来源业务动作统一使用 `sourceItemId`；避免一个业务产生多个待办后混淆业务主键。
+- WorkItem API 已扩展 `contextType/contextCode/actions/assignmentType/handleMode`，并提供 `/work-items/summary` 轻量计数接口供后续首页和全局角标使用。
+- 公共 `GridColumnItem` 补齐 `width / minWidth / align / fixed / locked / sortable / showOverflowTooltip` 类型，消除 Budget、CloudDisk 等页面已有 TypeScript 编译错误。
+- `npm run build` 已通过：`vue-tsc -b && vite build` 成功。
+
+
 ## 2026-10-01 角色页权限目录接线（AdminWeb 侧硬编码清零）
 
 - **接口**：`src/api/system.ts` 新增 `getPermissionCatalogApi()` → `GET /api/v1/admin/system/menus/permission-catalog`，DTO 与 Core `PermissionCatalogDto / PermissionCatalogItemDto` 逐字段对齐（`menuCode` 按 C# `string?` 声明为可空）。

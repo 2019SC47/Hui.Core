@@ -29,6 +29,7 @@ public sealed class ErpPurchaseOrderAdminService(
                 Status = x.Status, ProjectId = x.ProjectId, SupplierId = x.SupplierId,
                 SupplierName = x.SupplierName, CreatedAt = x.CreatedAt, Revision = x.Revision })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillListLabelsAsync(orgId, rows);
         return new PageResult<ErpDocumentListDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -77,11 +78,44 @@ public sealed class ErpPurchaseOrderAdminService(
             }
             return dto;
         }).ToList();
+        var project = header.ProjectId.HasValue
+            ? await db.Queryable<ErpProject>().Where(x => x.OrgId == orgId && x.Id == header.ProjectId.Value).FirstAsync()
+            : null;
+        var supplier = await db.Queryable<ErpSupplier>().Where(x => x.OrgId == orgId && x.Id == header.SupplierId).FirstAsync();
+        var currency = await db.Queryable<ErpCurrency>().Where(x => x.Id == header.CurrencyId).FirstAsync();
         return new ErpPurchaseOrderDetailDto { Id = id, OrderNo = header.OrderNo,
-            ProjectId = header.ProjectId, SupplierId = header.SupplierId, SupplierName = header.SupplierName,
-            CurrencyId = header.CurrencyId, OrderDate = header.OrderDate,
+            ProjectId = header.ProjectId, ProjectNo = project?.ProjectNo, ProjectName = project?.Name,
+            SupplierId = header.SupplierId, SupplierCode = supplier?.Code ?? string.Empty, SupplierName = header.SupplierName,
+            CurrencyId = header.CurrencyId, CurrencyCode = currency?.Code ?? string.Empty, CurrencyName = currency?.Name ?? string.Empty,
+            OrderDate = header.OrderDate,
             ExpectedDate = header.ExpectedDate, DirectPurchaseReason = header.DirectPurchaseReason,
             Status = header.Status, Revision = header.Revision, Items = items };
+    }
+
+    private async Task FillListLabelsAsync(Guid orgId, List<ErpDocumentListDto> rows)
+    {
+        if (rows.Count == 0) return;
+        var projectIds = rows.Where(x => x.ProjectId.HasValue).Select(x => x.ProjectId!.Value).Distinct().ToList();
+        var supplierIds = rows.Where(x => x.SupplierId.HasValue).Select(x => x.SupplierId!.Value).Distinct().ToList();
+        var projects = projectIds.Count == 0 ? [] : await db.Queryable<ErpProject>()
+            .Where(x => x.OrgId == orgId && projectIds.Contains(x.Id)).ToListAsync();
+        var suppliers = supplierIds.Count == 0 ? [] : await db.Queryable<ErpSupplier>()
+            .Where(x => x.OrgId == orgId && supplierIds.Contains(x.Id)).ToListAsync();
+        var projectMap = projects.ToDictionary(x => x.Id);
+        var supplierMap = suppliers.ToDictionary(x => x.Id);
+        foreach (var row in rows)
+        {
+            if (row.ProjectId.HasValue && projectMap.TryGetValue(row.ProjectId.Value, out var project))
+            {
+                row.ProjectNo = project.ProjectNo;
+                row.ProjectName = project.Name;
+            }
+            if (row.SupplierId.HasValue && supplierMap.TryGetValue(row.SupplierId.Value, out var supplier))
+            {
+                row.SupplierCode = supplier.Code;
+                row.SupplierName = supplier.Name;
+            }
+        }
     }
 
     public async Task<Guid> SaveAsync(Guid orgId, Guid userId, SaveErpPurchaseOrderInput input)
@@ -140,6 +174,31 @@ public sealed class ErpPurchaseOrderAdminService(
             .Where(x => inquiryItemIds.Contains(x.Id)).ToListAsync();
         if (inquiryItems.Count != inquiryItemIds.Count) throw new UserFriendlyException("报价引用的询价明细不存在。");
         var inquiryItemMap = inquiryItems.ToDictionary(x => x.Id);
+        var quotationInquiryIds = quotations.Select(x => x.InquiryId).Distinct().ToList();
+        var awardCommands = quotationInquiryIds.Count == 0 ? [] : await db.Queryable<ErpInquiryAwardCommand>()
+            .Where(x => quotationInquiryIds.Contains(x.InquiryId))
+            .ToListAsync();
+        var latestAwardRevisionMap = awardCommands.GroupBy(x => x.InquiryId)
+            .ToDictionary(x => x.Key, x => x.Max(y => y.ResultRevision));
+        var allAwards = latestAwardRevisionMap.Count == 0 ? [] : await db.Queryable<ErpInquiryAward>()
+            .Where(x => quotationInquiryIds.Contains(x.InquiryId))
+            .ToListAsync();
+        var currentAwardMap = allAwards
+            .Where(x => latestAwardRevisionMap.TryGetValue(x.InquiryId, out var revision) && x.AwardRevision == revision)
+            .ToDictionary(x => x.QuotationItemId);
+        var inputQuotationQty = input.Items.Where(x => x.QuotationItemId.HasValue)
+            .GroupBy(x => x.QuotationItemId!.Value)
+            .ToDictionary(x => x.Key, x => x.Sum(y => y.OrderedQty));
+        foreach (var allocation in inputQuotationQty)
+        {
+            var quotationItem = quotationItemMap[allocation.Key];
+            var quotation = quotationMap[quotationItem.QuotationId];
+            if (!latestAwardRevisionMap.ContainsKey(quotation.InquiryId)) continue;
+            if (!currentAwardMap.TryGetValue(allocation.Key, out var award))
+                throw new UserFriendlyException("订单引用的报价未被当前定标选中。");
+            if (quotationItem.OrderedQty + allocation.Value > award.AwardedQty)
+                throw new UserFriendlyException("订单数量超过当前定标可下单数量。");
+        }
         var inquiryLinks = inquiryItemIds.Count == 0 ? [] : await db.Queryable<ErpInquiryItemLink>()
             .Where(x => inquiryItemIds.Contains(x.TargetItemId)).ToListAsync();
         var inquiryRequestSources = inquiryLinks.GroupBy(x => x.TargetItemId)

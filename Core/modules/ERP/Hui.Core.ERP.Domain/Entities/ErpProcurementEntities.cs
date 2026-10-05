@@ -48,6 +48,8 @@ public class ErpInquiry
     [SugarColumn(ColumnName = "title")] public string Title { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "quote_deadline_at", IsNullable = true)] public DateTime? QuoteDeadlineAt { get; set; }
     [SugarColumn(ColumnName = "status")] public string Status { get; set; } = "DRAFT";
+    [SugarColumn(ColumnName = "revision")] public int Revision { get; set; }
+
     [SugarColumn(ColumnName = "published_at", IsNullable = true)] public DateTime? PublishedAt { get; set; }
     [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
@@ -78,6 +80,21 @@ public class ErpInquiryItemLink
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
 }
 
+[SugarTable("erp_inquiry_supplier")]
+public class ErpInquirySupplier
+{
+    [SugarColumn(ColumnName = "inquiry_id", IsPrimaryKey = true)] public Guid InquiryId { get; set; }
+    [SugarColumn(ColumnName = "supplier_id", IsPrimaryKey = true)] public Guid SupplierId { get; set; }
+    [SugarColumn(ColumnName = "invited_at")] public DateTime InvitedAt { get; set; }
+    [SugarColumn(ColumnName = "response_status")] public string ResponseStatus { get; set; } = "INVITED";
+    [SugarColumn(ColumnName = "responded_at", IsNullable = true)] public DateTime? RespondedAt { get; set; }
+    [SugarColumn(ColumnName = "response_reason", IsNullable = true)] public string? ResponseReason { get; set; }
+    [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+    [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
+}
+
+
 [SugarTable("erp_supplier_quotation")]
 public class ErpSupplierQuotation
 {
@@ -86,10 +103,18 @@ public class ErpSupplierQuotation
     [SugarColumn(ColumnName = "quotation_no")] public string QuotationNo { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "inquiry_id")] public Guid InquiryId { get; set; }
     [SugarColumn(ColumnName = "supplier_id")] public Guid SupplierId { get; set; }
+    [SugarColumn(ColumnName = "version_no")] public int VersionNo { get; set; } = 1;
+    [SugarColumn(ColumnName = "source")] public string Source { get; set; } = "internal";
+    [SugarColumn(ColumnName = "supersedes_id", IsNullable = true)] public Guid? SupersedesId { get; set; }
+
     [SugarColumn(ColumnName = "currency_id")] public Guid CurrencyId { get; set; }
     [SugarColumn(ColumnName = "valid_until", IsNullable = true)] public DateTime? ValidUntil { get; set; }
     [SugarColumn(ColumnName = "status")] public string Status { get; set; } = "DRAFT";
+    [SugarColumn(ColumnName = "revision")] public int Revision { get; set; }
+
     [SugarColumn(ColumnName = "submitted_at", IsNullable = true)] public DateTime? SubmittedAt { get; set; }
+    [SugarColumn(ColumnName = "submitted_by", IsNullable = true)] public Guid? SubmittedBy { get; set; }
+
     [SugarColumn(ColumnName = "entered_by")] public Guid EnteredBy { get; set; }
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
@@ -107,6 +132,55 @@ public class ErpSupplierQuotationItem
     [SugarColumn(ColumnName = "tax_rate")] public decimal TaxRate { get; set; }
     [SugarColumn(ColumnName = "delivery_date", IsNullable = true)] public DateTime? DeliveryDate { get; set; }
     [SugarColumn(ColumnName = "remark", IsNullable = true)] public string? Remark { get; set; }
+}
+
+[SugarTable("erp_inquiry_award")]
+public class ErpInquiryAward
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "inquiry_id")] public Guid InquiryId { get; set; }
+    [SugarColumn(ColumnName = "award_revision")] public int AwardRevision { get; set; }
+    [SugarColumn(ColumnName = "inquiry_item_id")] public Guid InquiryItemId { get; set; }
+    [SugarColumn(ColumnName = "quotation_id")] public Guid QuotationId { get; set; }
+    [SugarColumn(ColumnName = "quotation_item_id")] public Guid QuotationItemId { get; set; }
+    [SugarColumn(ColumnName = "supplier_id")] public Guid SupplierId { get; set; }
+    [SugarColumn(ColumnName = "currency_id")] public Guid CurrencyId { get; set; }
+    [SugarColumn(ColumnName = "awarded_qty")] public decimal AwardedQty { get; set; }
+    [SugarColumn(ColumnName = "unit_price")] public decimal UnitPrice { get; set; }
+    [SugarColumn(ColumnName = "tax_rate")] public decimal TaxRate { get; set; }
+    [SugarColumn(ColumnName = "delivery_date", IsNullable = true)] public DateTime? DeliveryDate { get; set; }
+    [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}
+
+[SugarTable("erp_inquiry_award_command")]
+public class ErpInquiryAwardCommand
+{
+    [SugarColumn(ColumnName = "command_id", IsPrimaryKey = true)] public Guid CommandId { get; set; }
+    [SugarColumn(ColumnName = "inquiry_id")] public Guid InquiryId { get; set; }
+    [SugarColumn(ColumnName = "source_revision")] public int SourceRevision { get; set; }
+    [SugarColumn(ColumnName = "result_revision")] public int ResultRevision { get; set; }
+    [SugarColumn(ColumnName = "payload_hash")] public string PayloadHash { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}
+
+[SugarTable("erp_inquiry_po_generation")]
+public class ErpInquiryPurchaseOrderGeneration
+{
+    [SugarColumn(ColumnName = "command_id", IsPrimaryKey = true)] public Guid CommandId { get; set; }
+    [SugarColumn(ColumnName = "inquiry_id")] public Guid InquiryId { get; set; }
+    [SugarColumn(ColumnName = "award_revision")] public int AwardRevision { get; set; }
+    [SugarColumn(ColumnName = "created_by")] public Guid CreatedBy { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}
+
+[SugarTable("erp_inquiry_po_generation_order")]
+public class ErpInquiryPurchaseOrderGenerationOrder
+{
+    [SugarColumn(ColumnName = "command_id", IsPrimaryKey = true)] public Guid CommandId { get; set; }
+    [SugarColumn(ColumnName = "order_id", IsPrimaryKey = true)] public Guid OrderId { get; set; }
+    [SugarColumn(ColumnName = "sort")] public int Sort { get; set; }
 }
 
 [SugarTable("erp_purchase_order")]

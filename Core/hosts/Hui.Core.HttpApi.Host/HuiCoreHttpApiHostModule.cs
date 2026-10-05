@@ -1,4 +1,5 @@
 using Hui.Core.HttpApi;
+using Hui.Core.HttpApi.Host.Diagnostics;
 using Hui.Core.HttpApi.Host.Middleware;
 using Hui.Core.HttpApi.Host.Responses;
 using Hui.Core.Infrastructure;
@@ -256,6 +257,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
 
         app.UseMiddleware<GlobalExceptionMiddleware>();
         app.UseMiddleware<TraceIdMiddleware>();
+        app.UseMiddleware<ApiRequestLoggingMiddleware>();
         app.UseStatusCodePages(async statusCodeContext =>
         {
             var httpContext = statusCodeContext.HttpContext;
@@ -297,5 +299,10 @@ public class HuiCoreHttpApiHostModule : AbpModule
                 Predicate = registration => registration.Tags.Contains("ready")
             });
         });
+    }
+
+    public override async Task OnPostApplicationInitializationAsync(ApplicationInitializationContext context)
+    {
+        await StartupDiagnostics.LogAsync(context.ServiceProvider);
     }
 }

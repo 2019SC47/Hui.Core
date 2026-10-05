@@ -6,7 +6,7 @@
         <p>草稿可编辑；撤销/取消必须填写原因，全程留痕（版本乐观并发）</p>
       </div>
       <div>
-        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="search">
+        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-button type="primary" :disabled="!schoolId" @click="openForm()">新建记录</el-button>
@@ -14,8 +14,9 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="studentId" placeholder="全部学生" clearable filterable style="width: 170px" @change="search">
-        <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="studentId" placeholder="输入姓名 / 学号搜索" clearable filterable remote reserve-keyword
+        :remote-method="searchStudents" :loading="studentSearching" style="width: 190px" @change="search">
+        <el-option v-for="item in studentOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
       </el-select>
       <el-select v-model="recordType" placeholder="全部类型" clearable style="width: 120px" @change="search">
         <el-option v-for="(text, key) in RECORD_TYPE" :key="key" :label="text" :value="key" />
@@ -76,8 +77,9 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="学生" prop="studentId">
-              <el-select v-model="form.studentId" filterable style="width: 100%" :disabled="!!form.id">
-                <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.studentId" filterable remote reserve-keyword :remote-method="searchStudents"
+                :loading="studentSearching" placeholder="输入姓名 / 学号搜索" style="width: 100%" :disabled="!!form.id">
+                <el-option v-for="item in studentOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -135,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   getAwardDisciplinesApi, createAwardDisciplineApi, updateAwardDisciplineApi,
@@ -143,7 +145,7 @@ import {
   getAwardDisciplineActionsApi,
   type SchoolAwardDisciplineDto, type SchoolAwardDisciplineActionDto
 } from '@/api/school-affairs'
-import { loadSchoolOptions, getStudentsApi, type SchoolDto, type SchoolStudentDto } from '@/api/school-base'
+import { loadSchoolOptions, getStudentOptionsApi, type SchoolDto, type SchoolOptionDto } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -155,7 +157,8 @@ const RECORD_STATUS: Record<string, string> = {
 const COMMAND_TITLE: Record<string, string> = { publish: '发布奖惩记录', revoke: '撤销奖惩记录', cancel: '取消奖惩记录' }
 
 const schools = ref<SchoolDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
+const studentOptions = ref<SchoolOptionDto[]>([])
+const studentSearching = ref(false)
 const schoolId = ref('')
 const studentId = ref<string | undefined>()
 const recordType = ref<string | undefined>()
@@ -193,7 +196,39 @@ const commandReason = ref('')
 const actionsVisible = ref(false)
 const actions = ref<SchoolAwardDisciplineActionDto[]>([])
 
-const studentOptions = computed(() => students.value.filter(item => item.schoolId === schoolId.value))
+function mergeStudentOptions(items: SchoolOptionDto[]) {
+  const selectedIds = new Set([studentId.value, form.studentId].filter(Boolean))
+  const selected = studentOptions.value.filter(item => selectedIds.has(item.id))
+  const merged = [...selected, ...items]
+  studentOptions.value = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
+}
+
+async function searchStudents(keyword = '') {
+  if (!schoolId.value) {
+    studentOptions.value = []
+    return
+  }
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    mergeStudentOptions(result.items)
+  } catch {
+    mergeStudentOptions([])
+  } finally {
+    studentSearching.value = false
+  }
+}
+
+async function onSchoolChange() {
+  studentId.value = undefined
+  form.studentId = ''
+  studentOptions.value = []
+  await searchStudents()
+  search()
+}
 
 async function loadData() {
   if (!schoolId.value) {
@@ -231,6 +266,9 @@ function openForm(row?: SchoolAwardDisciplineDto) {
   form.reason = row?.reason ?? ''
   form.effectiveDate = row?.effectiveDate ?? ''
   form.expectedRevision = row?.revision ?? 0
+  if (row && !studentOptions.value.some(item => item.id === row.studentId)) {
+    studentOptions.value.unshift({ id: row.studentId, code: row.studentNo, name: row.studentName })
+  }
   formVisible.value = true
 }
 
@@ -301,7 +339,7 @@ onMounted(async () => {
   const schoolList = await loadSchoolOptions().catch(() => [])
   schools.value = schoolList
   if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
+  await searchStudents()
   await loadData()
 })
 </script>

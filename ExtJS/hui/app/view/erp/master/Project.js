@@ -86,7 +86,7 @@ Ext.define('Hui.view.erp.master.Project', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'projectNo', 'name', 'managerUserId', 'startDate', 'endDate', 'enabled', 'description'],
             proxy: {
                 type: 'ajax',
@@ -172,7 +172,7 @@ Ext.define('Hui.view.erp.master.Project', {
                 text: '说明',
                 dataIndex: 'description',
                 flex: 1,
-                tooltip: 'description'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '操作', width: 140, menuDisabled: true,
                 renderer: function (value, meta, record) {

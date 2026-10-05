@@ -120,7 +120,10 @@ namespace ProjectEve.EditorTools
                     _combat.GetComponent<ProjectEve.Gameplay.Player.PlayerMotor>().enabled = false;
                     enemy.GetComponent<CaveEnemy>().enabled = false;
                     _attackOrigin = _combat.transform.position;
-                    Require(_combat.GetComponentInChildren<Animator>().HasState(0, Animator.StringToHash("ArmedLocomotion")), "Armed locomotion missing");
+                    var sample = _combat.GetComponentInChildren<AshenVoxelMotion>();
+                    var skin = _combat.GetComponentInChildren<SkinnedMeshRenderer>();
+                    Require(sample != null && skin.bones.Length == skin.sharedMesh.bindposes.Length, "Voxel skin/driver missing");
+                    Require(_combat.Sword.name == "EquippedSword" && _combat.Sword.gameObject.activeSelf, "Voxel sword not equipped");
                     Require(_combat.TryAttack(true), "Heavy attack failed");
                     _stage++;
                 }
@@ -128,14 +131,25 @@ namespace ProjectEve.EditorTools
                 {
                     Require(GameObject.Find("CaveEnemy_Prototype").GetComponent<Health>().Current == 20f, "Heavy attack damage mismatch");
                     Require(Vector3.Distance(_attackOrigin, _combat.transform.position) < .01f, "Attack displaces player root");
-                    var animator = _combat.GetComponentInChildren<Animator>();
-                    Require(animator.GetFloat("AttackRate") == 0f || animator.GetCurrentAnimatorStateInfo(0).normalizedTime < .85f, "Attack runs into clip rewind tail");
+                    var visual = _combat.transform.Find("Visual");
+                    var rightArm = visual.Find("Hips/Spine/Chest/RightShoulder/RightUpperArm");
+                    Require(Quaternion.Angle(rightArm.localRotation, Quaternion.Euler(0,0,82)) < 35f, "Voxel attack arm did not recover");
                     Require(_combat.TryAttack(false), "Normal attack failed");
                     _stage++;
                 }
                 else if (_stage == 4 && !_combat.IsAttacking)
                 {
                     Require(_session.EnemyDefeated, "Enemy defeat did not update objective");
+                    Require(!_session.TryComplete(), "Exit allowed before soul pact");
+                    var story = _session.GetComponent<StoryFlow>();
+                    story.Rescue();
+                    Require(_session.State == CaveDemoSession.DemoState.Dialogue && Time.timeScale == 0f
+                        && !_combat.TryAttack(false), "Dialogue does not block combat");
+                    _session.CancelDialogue();
+                    Require(_session.StoryFlags == 0, "Cancelled rescue committed story");
+                    story.Rescue();
+                    while (_session.State == CaveDemoSession.DemoState.Dialogue) _session.AdvanceDialogue();
+                    Require((_session.StoryFlags & StoryFlow.SoulPact) != 0, "Soul pact not committed");
                     Require(_session.TryComplete(), "Completed encounter cannot exit");
                     Require(!CaveDemoSession.CanPlay, "Completion must block controls");
                     Require(_session.HasSave && _session.LoadGame(), "Saved checkpoint cannot load");
@@ -145,6 +159,7 @@ namespace ProjectEve.EditorTools
                 {
                     _session = CaveDemoSession.Instance;
                     Require(_session.PlayerName == "SmokePlayer" && _session.EnemyDefeated, "Name or objective not restored");
+                    Require((_session.StoryFlags & StoryFlow.SoulPact) != 0, "Soul pact not restored");
                     Require(GameObject.Find("Player").GetComponent<PlayerCombat>().HasSword, "Weapon not restored");
                     Require(GameObject.Find("CaveEnemy_Prototype") == null, "Defeated enemy restored alive");
                     _session.Pause(); Require(Time.timeScale == 0f && !CaveDemoSession.CanPlay, "Pause failed");
@@ -171,6 +186,9 @@ namespace ProjectEve.EditorTools
                     Require(_session.IsChapterOne && _session.PlayerName == "SmokePlayer", "Chapter entry failed");
                     _combat = GameObject.Find("Player").GetComponent<PlayerCombat>();
                     var area = UnityEngine.Object.FindFirstObjectByType<ChapterOneArea>();
+                    _session.GetComponent<StoryFlow>().Camp(_combat.gameObject, area);
+                    while (_session.State == CaveDemoSession.DemoState.Dialogue) _session.AdvanceDialogue();
+                    Require((_session.StoryFlags & StoryFlow.CampLit) != 0, "Camp flag not saved");
                     Require(_combat.HasSword && !area.RestAtCamp(_combat.gameObject), "Camp completes before exploration");
                     Require(!area.OpenChest(), "Unsafe chest can open");
                     area.ExploreTrail();

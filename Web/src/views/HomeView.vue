@@ -3,9 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router';
 import {
   Document,
+  Goods,
   Headset,
   Reading,
   Sunny,
+  Trophy,
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
 
@@ -104,6 +106,10 @@ function getContentBadge(type: string) {
       return { label: '动态', icon: Sunny };
     case 'podcast':
       return { label: '播客', icon: Headset };
+    case 'mall':
+      return { label: '周边', icon: Goods };
+    case 'game':
+      return { label: '游戏', icon: Trophy };
     default:
       return { label: '内容', icon: Document };
   }
@@ -131,6 +137,10 @@ function handleItemClick(item: RecommendItemDto) {
     router.push(`/podcast/${item.contentId}`);
   } else if (type === 'space') {
     router.push('/dynamic');
+  } else if (type === 'mall') {
+    router.push(`/mall/product/${item.contentId}`);
+  } else if (type === 'game') {
+    router.push(`/game/${item.contentId}`);
   } else {
     router.push('/');
   }

@@ -27,6 +27,50 @@ export const constantRoutes: RouteRecordRaw[] = [
           keepAlive: false,
           requiresAuth: true
         }
+      },
+      {
+        // 询价详情独立路由：由列表「详情」进入，不进侧边栏（侧边栏读后端菜单）
+        path: 'erp/purchase/inquiry/:id',
+        name: 'ErpInquiryDetail',
+        component: () => import('@/views/erp/purchase/InquiryDetail.vue'),
+        meta: {
+          title: '询价详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 采购订单详情独立路由：与列表同源，不进侧边栏
+        path: 'erp/purchase/order/:id',
+        name: 'ErpPurchaseOrderDetail',
+        component: () => import('@/views/erp/purchase/OrderDetail.vue'),
+        meta: {
+          title: '采购订单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 收货单详情独立路由：与列表同源，不进侧边栏；关系图 GOODS_RECEIPT 节点也跳这里
+        path: 'erp/goods-receipts/:id',
+        name: 'ErpGoodsReceiptDetail',
+        component: () => import('@/views/erp/goods-receipts/GoodsReceiptDetail.vue'),
+        meta: {
+          title: '收货单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 入库单详情独立路由：与列表同源，不进侧边栏；关系图 STOCK_RECEIPT 节点也跳这里
+        path: 'erp/stock-receipts/:id',
+        name: 'ErpStockReceiptDetail',
+        component: () => import('@/views/erp/stock-receipts/StockReceiptDetail.vue'),
+        meta: {
+          title: '入库单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
       }
     ]
   },

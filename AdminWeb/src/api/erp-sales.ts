@@ -3,9 +3,8 @@ import type { PagedResult } from '@/types/api'
 import type { MasterOption } from '@/api/procurement'
 
 /** 客户下拉候选（/admin/erp/customers），销售订单与销售合同共用 */
-export async function loadCustomerOptions(): Promise<MasterOption[]> {
-  const result = await get<PagedResult<MasterOption>>('/admin/erp/customers', { enabled: true, pageIndex: 1, pageSize: 500 })
-  return result.items.map(item => ({ ...item }))
+export function getCustomerOptionsApi(query: { pageIndex: number; pageSize: number; id?: string; keyword?: string }): Promise<PagedResult<MasterOption>> {
+  return get('/admin/erp/customers/options', query)
 }
 
 /** 计量单位候选（/admin/erp/uoms），销售订单行回显基础计量 */
@@ -35,9 +34,8 @@ export interface SalesMaterialOption extends MasterOption {
   baseUomId?: string | null
 }
 
-export async function loadSalesMaterialOptions(): Promise<SalesMaterialOption[]> {
-  const result = await get<PagedResult<SalesMaterialOption>>('/admin/erp/materials', { enabled: true, pageIndex: 1, pageSize: 500 })
-  return result.items.map(item => ({ ...item }))
+export function getSalesMaterialOptionsApi(query: { pageIndex: number; pageSize: number; id?: string; keyword?: string }): Promise<PagedResult<SalesMaterialOption>> {
+  return get('/admin/erp/materials/options', query)
 }
 
 export interface ErpSalesOrderLineInput {
@@ -58,7 +56,11 @@ export interface ErpSalesOrderLine {
   id: string
   lineNo: number
   materialId: string
+  materialCode: string
+  materialName: string
   uomId: string
+  uomCode: string
+  uomName: string
   quantity: number
   deliveredQty: number
   unitPrice: number
@@ -68,7 +70,11 @@ export interface ErpSalesOrderRow {
   id: string
   orderNo: string
   customerId: string
+  customerCode: string
+  customerName: string
   projectId?: string | null
+  projectNo?: string | null
+  projectName?: string | null
   orderDate: string
   status: string
   revision: number
@@ -106,6 +112,8 @@ export interface ErpDeliveryLine {
   lineNo: number
   salesOrderItemId: string
   materialId: string
+  materialCode: string
+  materialName: string
   quantity: number
 }
 
@@ -114,6 +122,8 @@ export interface ErpDeliveryRow {
   deliveryNo: string
   salesOrderId: string
   warehouseId: string
+  warehouseCode: string
+  warehouseName: string
   status: string
   revision: number
   createdAt: string

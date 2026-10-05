@@ -64,18 +64,14 @@
           </el-select>
         </el-form-item>
         <el-form-item label="对象类型" prop="subjectType">
-          <el-select v-model="form.subjectType" style="width: 100%" @change="form.subjectId = ''">
+          <el-select v-model="form.subjectType" style="width: 100%" @change="onSubjectTypeChange">
             <el-option v-for="item in SUBJECT_TYPES" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="绑定对象" prop="subjectId">
-          <el-select v-model="form.subjectId" filterable style="width: 100%">
-            <template v-if="form.subjectType === 'TEACHER'">
-              <el-option v-for="item in formTeachers" :key="item.id" :label="`${item.name}（${item.employeeNo}）`" :value="item.id" />
-            </template>
-            <template v-else>
-              <el-option v-for="item in formStudents" :key="item.id" :label="`${item.name}（${item.studentNo}）`" :value="item.id" />
-            </template>
+          <el-select v-model="form.subjectId" filterable remote reserve-keyword :remote-method="searchSubjects"
+            :loading="subjectSearching" placeholder="输入姓名 / 工号 / 学号搜索" style="width: 100%">
+            <el-option v-for="item in subjectOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="系统用户" prop="userId">
@@ -95,13 +91,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getAccountBindingsApi, saveAccountBindingApi, deleteAccountBindingApi,
-  getTeachersApi, getStudentsApi, loadSchoolOptions, SUBJECT_TYPES, dictLabel,
+  getTeacherOptionsApi, getStudentOptionsApi, loadSchoolOptions, SUBJECT_TYPES, dictLabel,
   type SchoolAccountBindingDto, type SchoolAccountBindingQuery, type SchoolDto,
-  type SchoolTeacherDto, type SchoolStudentDto
+  type SchoolOptionDto
 } from '@/api/school-base'
 import { getUsersApi, getUserDetailApi, type UserListItem } from '@/api/system'
 import { fmtDateTime } from '@/views/erp/purchase/shared'
@@ -114,8 +110,6 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const teachers = ref<SchoolTeacherDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
 
 /** userId → 展示名；列表出现的用户按页懒解析，避免整表循环请求 */
 const userLabels = ref<Record<string, string>>({})
@@ -136,9 +130,8 @@ const formRules: FormRules = {
 
 const userSearching = ref(false)
 const userOptions = ref<UserListItem[]>([])
-
-const formTeachers = computed(() => teachers.value.filter(item => item.schoolId === form.schoolId && item.enabled))
-const formStudents = computed(() => students.value.filter(item => item.schoolId === form.schoolId && item.enabled))
+const subjectSearching = ref(false)
+const subjectOptions = ref<SchoolOptionDto[]>([])
 
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
@@ -146,12 +139,8 @@ function schoolLabel(id?: string | null): string {
 }
 
 function subjectLabel(subjectType: string, subjectId: string): string {
-  const list = subjectType === 'TEACHER' ? teachers.value : students.value
-  const found = list.find(item => item.id === subjectId)
-  if (!found) return subjectId
-  return subjectType === 'TEACHER'
-    ? `${(found as SchoolTeacherDto).name}（${(found as SchoolTeacherDto).employeeNo}）`
-    : `${(found as SchoolStudentDto).name}（${(found as SchoolStudentDto).studentNo}）`
+  const row = items.value.find(item => item.subjectType === subjectType && item.subjectId === subjectId)
+  return row?.subjectName ? `${row.subjectName}（${row.subjectCode}）` : subjectId
 }
 
 function userLabel(id: string): string {
@@ -189,6 +178,38 @@ async function resolveUserLabels() {
 
 function onSchoolChange() {
   form.subjectId = ''
+  subjectOptions.value = []
+}
+
+function onSubjectTypeChange() {
+  form.subjectId = ''
+  subjectOptions.value = []
+  searchSubjects()
+}
+
+function mergeSubjectOptions(items: SchoolOptionDto[]) {
+  const selected = subjectOptions.value.filter(item => item.id === form.subjectId)
+  const merged = [...selected, ...items]
+  subjectOptions.value = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
+}
+
+async function searchSubjects(keyword = '') {
+  if (!form.schoolId) {
+    subjectOptions.value = []
+    return
+  }
+  subjectSearching.value = true
+  try {
+    const query = { pageIndex: 1, pageSize: 30, schoolId: form.schoolId, keyword: keyword.trim() || undefined }
+    const result = form.subjectType === 'TEACHER'
+      ? await getTeacherOptionsApi(query)
+      : await getStudentOptionsApi(query)
+    mergeSubjectOptions(result.items)
+  } catch {
+    mergeSubjectOptions([])
+  } finally {
+    subjectSearching.value = false
+  }
 }
 
 async function loadData() {
@@ -224,7 +245,11 @@ function openForm(row?: SchoolAccountBindingDto) {
   form.userId = row?.userId ?? ''
   form.enabled = row?.enabled ?? true
   userOptions.value = []
+  subjectOptions.value = row
+    ? [{ id: row.subjectId, code: row.subjectCode, name: row.subjectName }]
+    : []
   formVisible.value = true
+  if (!row) searchSubjects()
 }
 
 async function save() {
@@ -258,8 +283,6 @@ async function remove(row: SchoolAccountBindingDto) {
 
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getTeachersApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { teachers.value = result.items }).catch(() => { teachers.value = [] })
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
   await loadData()
 })
 </script>

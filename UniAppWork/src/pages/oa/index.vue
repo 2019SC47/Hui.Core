@@ -15,6 +15,21 @@
       </view>
     </scroll-view>
 
+    <scroll-view class="status-filter" scroll-x :show-scrollbar="false">
+      <view class="status-filter__inner">
+        <text
+          v-for="option in STATUS_FILTERS"
+          :key="option.key"
+          class="hui-chip status-filter__item"
+          :class="{ 'is-accent': statusFilter === option.key }"
+          hover-class="hui-press"
+          @tap="switchStatusFilter(option.key)"
+        >
+          {{ option.label }}
+        </text>
+      </view>
+    </scroll-view>
+
     <state-block
       :state="current.state.value"
       :empty-text="activeTab.empty"
@@ -121,33 +136,58 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 
 const active = ref<TabKey>('leaves');
 
+/** 状态筛选十类共用：key 即 OaRequestStatuses 值，-1 表示不过滤。 */
+type StatusFilter = -1 | 0 | 1 | 2 | 3 | 4;
+
+const STATUS_FILTERS: Array<{ key: StatusFilter; label: string }> = [
+  { key: -1, label: '全部' },
+  { key: 0, label: '草稿' },
+  { key: 1, label: '审批中' },
+  { key: 2, label: '已通过' },
+  { key: 3, label: '已驳回' },
+  { key: 4, label: '已撤销' },
+];
+
+const statusFilter = ref<StatusFilter>(-1);
+
+const statusQuery = computed(() => (statusFilter.value === -1 ? {} : { status: statusFilter.value }));
+
+function switchStatusFilter(key: StatusFilter): void {
+  if (statusFilter.value === key) {
+    return;
+  }
+  statusFilter.value = key;
+  // 只重拉当前签；其余签在切换时本来就会按最新筛选重取
+  void LISTS[active.value].load(true);
+}
+
 const leavesList = usePagedList<OaLeave>((pageIndex, pageSize) =>
-  listOaLeaves({}, pageIndex, pageSize)
+  listOaLeaves(statusQuery.value, pageIndex, pageSize)
 );
-const tripsList = usePagedList<OaTrip>((pageIndex, pageSize) => listOaTrips({}, pageIndex, pageSize));
+const tripsList = usePagedList<OaTrip>((pageIndex, pageSize) => listOaTrips(statusQuery.value, pageIndex, pageSize));
 const overtimesList = usePagedList<OaOvertime>((pageIndex, pageSize) =>
-  listOaOvertimes({}, pageIndex, pageSize)
+  listOaOvertimes(statusQuery.value, pageIndex, pageSize)
 );
 const expensesList = usePagedList<OaExpense>((pageIndex, pageSize) =>
-  listOaExpenses({}, pageIndex, pageSize)
+  listOaExpenses(statusQuery.value, pageIndex, pageSize)
 );
 const vehiclesList = usePagedList<OaVehicleRequest>((pageIndex, pageSize) =>
-  listOaVehicleRequests({}, pageIndex, pageSize)
+  listOaVehicleRequests(statusQuery.value, pageIndex, pageSize)
 );
 const sealsList = usePagedList<OaSealRequest>((pageIndex, pageSize) =>
-  listOaSealRequests({}, pageIndex, pageSize)
+  listOaSealRequests(statusQuery.value, pageIndex, pageSize)
 );
 const suppliesList = usePagedList<OaSupplyRequest>((pageIndex, pageSize) =>
-  listOaSupplyRequests({}, pageIndex, pageSize)
+  listOaSupplyRequests(statusQuery.value, pageIndex, pageSize)
 );
 const visitorsList = usePagedList<OaVisitorRequest>((pageIndex, pageSize) =>
-  listOaVisitorRequests({}, pageIndex, pageSize)
+  listOaVisitorRequests(statusQuery.value, pageIndex, pageSize)
 );
 const certificatesList = usePagedList<OaCertificateLoan>((pageIndex, pageSize) =>
-  listOaCertificateLoans({}, pageIndex, pageSize)
+  listOaCertificateLoans(statusQuery.value, pageIndex, pageSize)
 );
 const assetsList = usePagedList<OaAssetLoan>((pageIndex, pageSize) =>
-  listOaAssetLoans({}, pageIndex, pageSize)
+  listOaAssetLoans(statusQuery.value, pageIndex, pageSize)
 );
 
 const LISTS = {
@@ -412,6 +452,22 @@ function create(): void {
       font-weight: $hui-font-weight-medium;
       color: $hui-color-primary-text;
     }
+  }
+}
+
+.status-filter {
+  white-space: nowrap;
+  background: $hui-bg-color;
+  border-bottom: $hui-hairline;
+
+  &__inner {
+    display: inline-flex;
+    gap: $hui-spacing-xs;
+    padding: $hui-spacing-sm $hui-gap-page-x;
+  }
+
+  &__item {
+    flex-shrink: 0;
   }
 }
 

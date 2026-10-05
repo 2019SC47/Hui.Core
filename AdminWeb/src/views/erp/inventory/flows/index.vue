@@ -12,11 +12,13 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.warehouseId" placeholder="全部仓储" clearable filterable style="width: 220px" @change="search">
+      <el-select v-model="query.warehouseId" placeholder="全部仓储" clearable filterable remote reserve-keyword
+        :remote-method="searchWarehouseOptions" :loading="warehouseSearching" style="width: 220px" @change="search">
         <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
       </el-select>
-      <el-select v-model="query.materialId" placeholder="全部物料" clearable filterable style="width: 240px" @change="search">
-        <el-option v-for="item in candidates.materials" :key="item.id" :label="optionLabel(candidates.materials, item.id)" :value="item.id" />
+      <el-select v-model="query.materialId" placeholder="全部物料" clearable filterable remote reserve-keyword
+        :remote-method="searchMaterialOptions" :loading="materialSearching" style="width: 240px" @change="search">
+        <el-option v-for="item in materials" :key="item.id" :label="optionLabel(materials, item.id)" :value="item.id" />
       </el-select>
       <el-button @click="search">查询</el-button>
       <el-button @click="resetQuery">重置</el-button>
@@ -32,10 +34,10 @@
         </template>
       </el-table-column>
       <el-table-column v-if="isColVisible('warehouse')" label="仓储" min-width="180">
-        <template #default="{ row }">{{ optionLabel(warehouses, row.warehouseId) }}</template>
+        <template #default="{ row }">{{ row.warehouseName ? `${row.warehouseName}（${row.warehouseCode}）` : row.warehouseId }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('material')" label="物料" min-width="220">
-        <template #default="{ row }">{{ optionLabel(candidates.materials, row.materialId) }}</template>
+        <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('quantity')" label="变动数量" width="130" align="right">
         <template #default="{ row }">
@@ -64,8 +66,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getInventoryFlowsApi, loadWarehouseOptions, type ErpInventoryFlowRow, type ErpStockQuery } from '@/api/erp-stock'
-import { loadMasterCandidates, type MasterCandidates, type MasterOption } from '@/api/procurement'
+import { getInventoryFlowsApi, getWarehouseOptionsApi, type ErpInventoryFlowRow, type ErpStockQuery } from '@/api/erp-stock'
+import { getMaterialOptionsApi, type MasterOption } from '@/api/procurement'
 import { fmtDateTime, optionLabel, cleanQuery } from '../../purchase/shared'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -87,7 +89,9 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const warehouses = ref<MasterOption[]>([])
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const materials = ref<MasterOption[]>([])
+const warehouseSearching = ref(false)
+const materialSearching = ref(false)
 
 const columns = ref<GridColumnItem[]>([
   { prop: 'postedAt', label: '过账时间', visible: true },
@@ -122,8 +126,8 @@ function handleExport() {
   exportToCsv(items.value, [
     { label: '过账时间', prop: 'postedAt', formatter: val => fmtDateTime(String(val)) },
     { label: '流水类型', prop: 'flowType', formatter: val => flowText(String(val)) },
-    { label: '仓储', prop: 'warehouseId', formatter: (_val, row) => optionLabel(warehouses.value, row.warehouseId) },
-    { label: '物料', prop: 'materialId', formatter: (_val, row) => optionLabel(candidates.materials, row.materialId) },
+    { label: '仓储', prop: 'warehouseId', formatter: (_val, row) => row.warehouseName ? `${row.warehouseName}（${row.warehouseCode}）` : row.warehouseId },
+    { label: '物料', prop: 'materialId', formatter: (_val, row) => row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId },
     { label: '变动数量', prop: 'quantity' },
     { label: '变动金额', prop: 'amount' },
     { label: '过账后数量', prop: 'qtyAfter' },
@@ -156,9 +160,24 @@ function resetQuery() {
   search()
 }
 
+async function searchWarehouseOptions(keyword = '') {
+  warehouseSearching.value = true
+  try {
+    const result = await getWarehouseOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    warehouses.value = result.items
+  } finally { warehouseSearching.value = false }
+}
+
+async function searchMaterialOptions(keyword = '') {
+  materialSearching.value = true
+  try {
+    const result = await getMaterialOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    materials.value = result.items
+  } finally { materialSearching.value = false }
+}
+
 onMounted(async () => {
-  loadWarehouseOptions().then(result => { warehouses.value = result }).catch(() => { warehouses.value = [] })
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  Promise.all([searchWarehouseOptions(), searchMaterialOptions()])
   await loadData()
 })
 </script>

@@ -18,6 +18,8 @@ export interface ErpStockDocumentRow {
   /** 收货单为采购订单 Id，入库单为收货单 Id */
   sourceId: string
   warehouseId: string
+  warehouseCode: string
+  warehouseName: string
   status: string
   revision: number
   createdAt: string
@@ -30,6 +32,8 @@ export interface ErpStockLine {
   lineNo: number
   sourceItemId: string
   materialId: string
+  materialCode: string
+  materialName: string
   arrivedQty: number
   acceptedQty: number
   rejectedQty: number
@@ -42,7 +46,11 @@ export interface ErpStockLine {
 /** 库存余额（ErpInventoryDto）；Core 无代理主键，行唯一键为仓储 + 物料 */
 export interface ErpInventoryRow {
   warehouseId: string
+  warehouseCode: string
+  warehouseName: string
   materialId: string
+  materialCode: string
+  materialName: string
   onHandQty: number
   reservedQty: number
   availableQty: number
@@ -54,7 +62,11 @@ export interface ErpInventoryRow {
 export interface ErpInventoryFlowRow {
   id: string
   warehouseId: string
+  warehouseCode: string
+  warehouseName: string
   materialId: string
+  materialCode: string
+  materialName: string
   flowType: string
   sourceId: string
   sourceItemId: string
@@ -167,6 +179,8 @@ export interface ErpStockTransferLine {
   id: string
   lineNo: number
   materialId: string
+  materialCode: string
+  materialName: string
   quantity: number
 }
 
@@ -174,7 +188,11 @@ export interface ErpStockTransferRow {
   id: string
   transferNo: string
   fromWarehouseId: string
+  fromWarehouseCode: string
+  fromWarehouseName: string
   toWarehouseId: string
+  toWarehouseCode: string
+  toWarehouseName: string
   status: string
   revision: number
   remark?: string | null
@@ -205,8 +223,7 @@ export function cancelStockTransferApi(id: string, expectedRevision: number): Pr
 
 // ---------------- 仓储候选 ----------------
 
-/** 库存类页面共用的启用仓储下拉 */
-export async function loadWarehouseOptions(): Promise<MasterOption[]> {
-  const result = await get<PagedResult<MasterOption>>('/admin/erp/warehouses', { enabled: true, pageIndex: 1, pageSize: 500 })
-  return result.items.map(item => ({ ...item }))
+/** 库存类页面共用的启用仓储远程候选。 */
+export function getWarehouseOptionsApi(query: { pageIndex: number; pageSize: number; id?: string; keyword?: string }): Promise<PagedResult<MasterOption>> {
+  return get('/admin/erp/warehouses/options', query as unknown as Record<string, unknown>)
 }

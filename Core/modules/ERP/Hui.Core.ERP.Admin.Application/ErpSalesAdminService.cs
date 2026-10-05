@@ -27,6 +27,7 @@ public sealed class ErpSalesAdminService(
                 Id = x.Id, OrderNo = x.OrderNo, CustomerId = x.CustomerId, ProjectId = x.ProjectId,
                 OrderDate = x.OrderDate, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillSalesOrderLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -39,13 +40,63 @@ public sealed class ErpSalesAdminService(
                 OrderDate = x.OrderDate, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt
             }).FirstAsync();
         if (result == null) return null;
+        await FillSalesOrderLabelsAsync(orgId, [result]);
         result.Items = await db.Queryable<ErpSalesOrderItem>().Where(x => x.OrderId == id).OrderBy(x => x.LineNo)
             .Select(x => new ErpSalesOrderLineDto
             {
                 Id = x.Id, LineNo = x.LineNo, MaterialId = x.MaterialId, UomId = x.UomId,
                 Quantity = x.Quantity, DeliveredQty = x.DeliveredQuantity, UnitPrice = x.UnitPrice
             }).ToListAsync();
+        if (result.Items.Count > 0)
+        {
+            var materialIds = result.Items.Select(x => x.MaterialId).Distinct().ToList();
+            var uomIds = result.Items.Select(x => x.UomId).Distinct().ToList();
+            var materials = await db.Queryable<ErpMaterial>().Where(x => materialIds.Contains(x.Id)).ToListAsync();
+            var uoms = await db.Queryable<ErpUom>().Where(x => uomIds.Contains(x.Id)).ToListAsync();
+            var materialMap = materials.ToDictionary(x => x.Id);
+            var uomMap = uoms.ToDictionary(x => x.Id);
+            foreach (var item in result.Items)
+            {
+                if (materialMap.TryGetValue(item.MaterialId, out var material))
+                {
+                    item.MaterialCode = material.Code;
+                    item.MaterialName = material.Name;
+                }
+                if (uomMap.TryGetValue(item.UomId, out var uom))
+                {
+                    item.UomCode = uom.Code;
+                    item.UomName = uom.Name;
+                }
+            }
+        }
         return result;
+    }
+
+    private async Task FillSalesOrderLabelsAsync(Guid orgId, List<ErpSalesOrderDto> items)
+    {
+        if (items.Count == 0) return;
+        var customerIds = items.Select(x => x.CustomerId).Distinct().ToList();
+        var projectIds = items.Where(x => x.ProjectId.HasValue).Select(x => x.ProjectId!.Value).Distinct().ToList();
+        var customers = await db.Queryable<ErpCustomer>()
+            .Where(x => x.OrgId == orgId && customerIds.Contains(x.Id)).ToListAsync();
+        var projects = projectIds.Count == 0
+            ? []
+            : await db.Queryable<ErpProject>().Where(x => x.OrgId == orgId && projectIds.Contains(x.Id)).ToListAsync();
+        var customerMap = customers.ToDictionary(x => x.Id);
+        var projectMap = projects.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (customerMap.TryGetValue(item.CustomerId, out var customer))
+            {
+                item.CustomerCode = customer.Code;
+                item.CustomerName = customer.Name;
+            }
+            if (item.ProjectId.HasValue && projectMap.TryGetValue(item.ProjectId.Value, out var project))
+            {
+                item.ProjectNo = project.ProjectNo;
+                item.ProjectName = project.Name;
+            }
+        }
     }
 
     public async Task<PageResult<ErpDeliveryDto>> GetDeliveriesAsync(Guid orgId, ErpSalesQuery input)
@@ -62,6 +113,7 @@ public sealed class ErpSalesAdminService(
                 WarehouseId = x.WarehouseId, Status = x.Status, Revision = x.Revision,
                 CreatedAt = x.CreatedAt, PostedAt = x.PostedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillDeliveryLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -81,7 +133,36 @@ public sealed class ErpSalesAdminService(
                 Id = x.Id, LineNo = x.LineNo, SalesOrderItemId = x.SalesOrderItemId,
                 MaterialId = x.MaterialId, Quantity = x.Quantity
             }).ToListAsync();
+        await FillDeliveryLabelsAsync(orgId, [result]);
         return result;
+    }
+
+    private async Task FillDeliveryLabelsAsync(Guid orgId, List<ErpDeliveryDto> items)
+    {
+        if (items.Count == 0) return;
+        var warehouseIds = items.Select(x => x.WarehouseId).Distinct().ToList();
+        var materialIds = items.SelectMany(x => x.Items).Select(x => x.MaterialId).Distinct().ToList();
+        var warehouses = await db.Queryable<ErpWarehouse>()
+            .Where(x => x.OrgId == orgId && warehouseIds.Contains(x.Id)).ToListAsync();
+        var materials = materialIds.Count == 0
+            ? []
+            : await db.Queryable<ErpMaterial>().Where(x => x.OrgId == orgId && materialIds.Contains(x.Id)).ToListAsync();
+        var warehouseMap = warehouses.ToDictionary(x => x.Id);
+        var materialMap = materials.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (warehouseMap.TryGetValue(item.WarehouseId, out var warehouse))
+            {
+                item.WarehouseCode = warehouse.Code;
+                item.WarehouseName = warehouse.Name;
+            }
+            foreach (var line in item.Items)
+            {
+                if (!materialMap.TryGetValue(line.MaterialId, out var material)) continue;
+                line.MaterialCode = material.Code;
+                line.MaterialName = material.Name;
+            }
+        }
     }
 
     public async Task<Guid> CreateSalesOrderAsync(Guid orgId, Guid userId, CreateErpSalesOrderInput input)

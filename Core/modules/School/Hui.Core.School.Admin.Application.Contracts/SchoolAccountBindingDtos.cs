@@ -18,6 +18,8 @@ public sealed class SchoolAccountBindingDto
     public Guid UserId { get; set; }
     public string SubjectType { get; set; } = string.Empty;
     public Guid SubjectId { get; set; }
+    public string SubjectCode { get; set; } = string.Empty;
+    public string SubjectName { get; set; } = string.Empty;
     public bool Enabled { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

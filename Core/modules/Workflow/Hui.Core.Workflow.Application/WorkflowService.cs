@@ -15,7 +15,8 @@ public sealed class WorkflowService(
     IUnitOfWork unitOfWork,
     WorkflowGraphEngine graphEngine,
     IEnumerable<IWorkflowBusinessHandler> businessHandlers,
-    IEnumerable<IWorkflowBusinessBinding> bindings) : IWorkflowService, ITransientDependency
+    IEnumerable<IWorkflowBusinessBinding> bindings,
+    IWorkItemProjectionWriter workItemProjectionWriter) : IWorkflowService, ITransientDependency
 {
     public Task<bool> IsV2TaskAsync(Guid taskId) =>
         db.Queryable<WorkflowTask>().Where(x => x.Id == taskId).AnyAsync();
@@ -379,6 +380,10 @@ public sealed class WorkflowService(
                         .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
                         .Where(x => pendingTaskIds.Contains(x.TaskId) && x.Status == "pending")
                         .ExecuteCommandAsync();
+                    await workItemProjectionWriter.CloseManyAsync(
+                        WorkItemSources.Workflow,
+                        pendingTaskIds.Select(x => x.ToString()).ToList(),
+                        now);
                 }
 
                 await db.Updateable<WorkflowBusinessLink>()

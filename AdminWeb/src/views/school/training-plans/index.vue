@@ -6,7 +6,7 @@
         <p>专业+年级+版本唯一；发布后冻结不可改，毕业审查只认已发布版本</p>
       </div>
       <div>
-        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="search">
+        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-button type="primary" :disabled="!schoolId" @click="openForm()">新建方案</el-button>
@@ -14,10 +14,12 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="majorId" placeholder="全部专业" clearable filterable style="width: 190px" @change="search">
+      <el-select v-model="majorId" placeholder="全部专业" clearable filterable remote reserve-keyword
+        :remote-method="searchMajorOptions" :loading="majorSearching" style="width: 190px" @change="search">
         <el-option v-for="item in majorOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="gradeId" placeholder="全部年级" clearable filterable style="width: 170px" @change="search">
+      <el-select v-model="gradeId" placeholder="全部年级" clearable filterable remote reserve-keyword
+        :remote-method="searchGradeOptions" :loading="gradeSearching" style="width: 170px" @change="search">
         <el-option v-for="item in gradeOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-select v-model="status" placeholder="全部状态" clearable style="width: 120px" @change="search">
@@ -67,14 +69,16 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="专业" prop="majorId">
-              <el-select v-model="form.majorId" filterable style="width: 100%" :disabled="!!form.id">
+              <el-select v-model="form.majorId" filterable remote reserve-keyword :remote-method="searchMajorOptions"
+                :loading="majorSearching" style="width: 100%" :disabled="!!form.id">
                 <el-option v-for="item in majorOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="年级" prop="gradeId">
-              <el-select v-model="form.gradeId" filterable style="width: 100%" :disabled="!!form.id">
+              <el-select v-model="form.gradeId" filterable remote reserve-keyword :remote-method="searchGradeOptions"
+                :loading="gradeSearching" style="width: 100%" :disabled="!!form.id">
                 <el-option v-for="item in gradeOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -104,9 +108,10 @@
         <el-table :data="form.lines" border size="small" class="line-table">
           <el-table-column label="课程" min-width="220">
             <template #default="{ $index }">
-              <el-select v-model="form.lines[$index].courseId" filterable size="small" @change="onLineCourseChange($index)">
+              <el-select v-model="form.lines[$index].courseId" filterable remote reserve-keyword size="small"
+                :remote-method="searchCourseOptions" :loading="courseSearching" @change="onLineCourseChange($index)">
                 <el-option v-for="item in courseOptions" :key="item.id"
-                  :label="`${item.name}（${item.credits}学分）`" :value="item.id" />
+                  :label="`${item.name}（${item.credits ?? '—'}学分）`" :value="item.id" />
               </el-select>
             </template>
           </el-table-column>
@@ -166,8 +171,8 @@ import {
   type SchoolTrainingPlanDto
 } from '@/api/school-affairs'
 import {
-  loadSchoolOptions, getMajorsApi, getGradesApi, getCoursesApi,
-  type SchoolDto, type SchoolMajorDto, type SchoolGradeDto, type SchoolCourseDto
+  loadSchoolOptions, getMajorOptionsApi, getGradeOptionsApi, getCourseOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -176,9 +181,6 @@ import ErrorState from '@/components/common/ErrorState.vue'
 const PLAN_STATUS: Record<string, string> = { DRAFT: '草稿', PUBLISHED: '已发布' }
 
 const schools = ref<SchoolDto[]>([])
-const majors = ref<SchoolMajorDto[]>([])
-const grades = ref<SchoolGradeDto[]>([])
-const courses = ref<SchoolCourseDto[]>([])
 const schoolId = ref('')
 const majorId = ref<string | undefined>()
 const gradeId = ref<string | undefined>()
@@ -212,13 +214,57 @@ const formRules: FormRules = {
 const detailVisible = ref(false)
 const detail = ref<SchoolTrainingPlanDto | null>(null)
 
-const majorOptions = computed(() => majors.value.filter(item => item.schoolId === schoolId.value))
-const gradeOptions = computed(() => grades.value.filter(item => item.schoolId === schoolId.value))
-const courseOptions = computed(() => courses.value.filter(item => item.schoolId === schoolId.value && item.enabled))
+const majorOptions = ref<SchoolOptionDto[]>([])
+const gradeOptions = ref<SchoolOptionDto[]>([])
+const courseOptions = ref<SchoolOptionDto[]>([])
+const majorSearching = ref(false)
+const gradeSearching = ref(false)
+const courseSearching = ref(false)
+
+function mergeById(current: SchoolOptionDto[], incoming: SchoolOptionDto[], selectedIds: string[]): SchoolOptionDto[] {
+  const selected = current.filter(item => selectedIds.includes(item.id))
+  const merged = [...selected, ...incoming]
+  return merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
+}
+
+async function searchMajorOptions(keyword = '') {
+  if (!schoolId.value) return
+  majorSearching.value = true
+  try {
+    const result = await getMajorOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    majorOptions.value = mergeById(majorOptions.value, result.items, [majorId.value || '', form.majorId].filter(Boolean))
+  } finally { majorSearching.value = false }
+}
+
+async function searchGradeOptions(keyword = '') {
+  if (!schoolId.value) return
+  gradeSearching.value = true
+  try {
+    const result = await getGradeOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    gradeOptions.value = mergeById(gradeOptions.value, result.items, [gradeId.value || '', form.gradeId].filter(Boolean))
+  } finally { gradeSearching.value = false }
+}
+
+async function searchCourseOptions(keyword = '') {
+  if (!schoolId.value) return
+  courseSearching.value = true
+  try {
+    const result = await getCourseOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    courseOptions.value = mergeById(courseOptions.value, result.items, form.lines.map(line => line.courseId).filter(Boolean))
+  } finally { courseSearching.value = false }
+}
 
 const creditHint = computed(() => {
   if (form.lines.length === 0) return null
-  const courseById = new Map(courses.value.map(item => [item.id, item]))
   let requiredSum = 0
   let totalSum = 0
   for (const line of form.lines) {
@@ -262,14 +308,25 @@ async function loadData() {
 
 function search() { pageIndex.value = 1; loadData() }
 
+function onSchoolChange() {
+  majorId.value = undefined
+  gradeId.value = undefined
+  majorOptions.value = []
+  gradeOptions.value = []
+  courseOptions.value = []
+  Promise.all([searchMajorOptions(), searchGradeOptions(), searchCourseOptions()])
+  search()
+}
+
 function addLine() {
   form.lines.push({ courseId: '', required: true, minCredits: 1 })
+  searchCourseOptions()
 }
 
 /** 选课程带入学分默认值（Core 要求 minCredits ≤ 课程学分） */
 function onLineCourseChange(index: number) {
-  const course = courses.value.find(item => item.id === form.lines[index].courseId)
-  if (course) form.lines[index].minCredits = course.credits
+  const course = courseOptions.value.find(item => item.id === form.lines[index].courseId)
+  if (course?.credits != null) form.lines[index].minCredits = course.credits
 }
 
 function openForm(row?: SchoolTrainingPlanDto) {
@@ -281,7 +338,15 @@ function openForm(row?: SchoolTrainingPlanDto) {
   form.passScore = row?.passScore ?? 60
   form.expectedRevision = row?.revision ?? 0
   form.lines = row ? row.items.map(item => ({ courseId: item.courseId, required: item.required, minCredits: item.minCredits })) : []
+  if (row) {
+    majorOptions.value = mergeById(majorOptions.value, [{ id: row.majorId, code: '', name: row.majorName }], [row.majorId])
+    gradeOptions.value = mergeById(gradeOptions.value, [{ id: row.gradeId, code: '', name: row.gradeName }], [row.gradeId])
+    courseOptions.value = mergeById(courseOptions.value, row.items.map(item => ({
+      id: item.courseId, code: item.courseCode, name: item.courseName, credits: item.courseCredits
+    })), row.items.map(item => item.courseId))
+  }
   formVisible.value = true
+  Promise.all([searchMajorOptions(), searchGradeOptions(), searchCourseOptions()])
 }
 
 async function save() {
@@ -337,9 +402,7 @@ onMounted(async () => {
   const schoolList = await loadSchoolOptions().catch(() => [])
   schools.value = schoolList
   if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getMajorsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { majors.value = result.items }).catch(() => { majors.value = [] })
-  getGradesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { grades.value = result.items }).catch(() => { grades.value = [] })
-  getCoursesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { courses.value = result.items }).catch(() => { courses.value = [] })
+  await Promise.all([searchMajorOptions(), searchGradeOptions(), searchCourseOptions()])
   await loadData()
 })
 </script>

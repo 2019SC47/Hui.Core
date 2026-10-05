@@ -247,6 +247,7 @@ import {
 } from '@/api/oa';
 import { navigateBack } from '@/utils/navigate';
 import { showToast, toastError } from '@/utils/ui';
+import { useFormGuard, formIsDirty } from '@/composables/use-form-guard';
 
 type FormType = 'vehicle' | 'seal' | 'supply' | 'visitor' | 'certificate' | 'asset';
 
@@ -301,6 +302,14 @@ interface SupplyEntry {
 const items = ref<SupplyEntry[]>([{ supplyIndex: 0, quantity: '', unit: '' }]);
 
 const saving = ref(false);
+
+const formSnapshot = () => JSON.stringify([destination.value, passengerCount.value, documentTitle.value, copies.value, visitorName.value, contact.value, hostIndex.value, vehicleIndex.value, sealIndex.value, assetIndex.value, startDate.value, startTime.value, endDate.value, endTime.value, purpose.value, returnDate.value, items.value]);
+let formInitial = '[]';
+function markFormPristine(): void {
+  formInitial = formSnapshot();
+}
+useFormGuard(() => formInitial !== '[]' && formIsDirty(formSnapshot(), [formInitial]));
+
 const savingText = computed(() => (editId.value ? '保存修改' : '保存草稿'));
 
 const vehicleLabels = computed(() => vehicleOptions.value.map((option) => `${option.plateNo} ${option.name}`));
@@ -616,6 +625,7 @@ async function loadOptions(): Promise<void> {
 }
 
 onLoad(async (options) => {
+  markFormPristine();
   const raw = options?.type;
   if (raw === 'vehicle' || raw === 'seal' || raw === 'supply' || raw === 'visitor' || raw === 'certificate' || raw === 'asset') {
     type.value = raw;
@@ -639,6 +649,7 @@ onLoad(async (options) => {
       destination.value = row.destination;
       passengerCount.value = String(row.passengerCount);
       purpose.value = row.purpose;
+      markFormPristine();
     } else if (type.value === 'seal') {
       const row = await getOaSealRequest(editId.value);
       revision.value = row.revision;
@@ -646,6 +657,7 @@ onLoad(async (options) => {
       documentTitle.value = row.documentTitle;
       copies.value = String(row.copies);
       purpose.value = row.purpose;
+      markFormPristine();
     } else if (type.value === 'certificate') {
       const row = await getOaCertificateLoan(editId.value);
       revision.value = row.revision;
@@ -657,6 +669,7 @@ onLoad(async (options) => {
       assetIndex.value = Math.max(assetOptions.value.findIndex((option) => option.id === row.assetId), 0);
       returnDate.value = row.expectedReturnAt.slice(0, 10);
       purpose.value = row.purpose;
+      markFormPristine();
     } else if (type.value === 'visitor') {
       const row = await getOaVisitorRequest(editId.value);
       revision.value = row.revision;
@@ -668,10 +681,12 @@ onLoad(async (options) => {
       endDate.value = row.endAt.slice(0, 10);
       endTime.value = row.endAt.slice(11, 16);
       purpose.value = row.purpose;
+      markFormPristine();
     } else {
       const row = await getOaSupplyRequest(editId.value);
       revision.value = row.revision;
       purpose.value = row.purpose;
+      markFormPristine();
       items.value = row.items.map((item) => ({
         supplyIndex: Math.max(supplyOptions.value.findIndex((option) => option.id === item.supplyId), 0),
         quantity: String(item.quantity),
@@ -680,6 +695,7 @@ onLoad(async (options) => {
       if (!items.value.length) {
         items.value = [{ supplyIndex: 0, quantity: '', unit: '' }];
       }
+      markFormPristine();
     }
   } catch (error) {
     toastError(error, '加载申请失败');

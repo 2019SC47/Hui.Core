@@ -1,13 +1,14 @@
+using System.Diagnostics;
 using Hui.Core.Domain;
 using Hui.Core.Caching;
 using Hui.Core.Infrastructure.Caching;
 using Hui.Core.Infrastructure.Data;
 using Hui.Core.Infrastructure.Data.UnitOfWork;
+using Hui.Core.Infrastructure.Diagnostics;
 using Hui.Core.Infrastructure.HealthChecks;
 using Hui.Core.UnitOfWork;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SqlSugar;
@@ -55,8 +56,9 @@ public class HuiCoreInfrastructureModule : AbpModule
                 IsAutoCloseConnection = true
             });
 
-            var environment = serviceProvider.GetRequiredService<IHostEnvironment>();
-            var logger = serviceProvider.GetRequiredService<ILogger<SqlSugarClient>>();
+            var logger = serviceProvider
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger(CoreLogCategories.Sql);
 
             client.Aop.OnExecutingChangeSql = (sql, parameters) =>
             {
@@ -73,25 +75,32 @@ public class HuiCoreInfrastructureModule : AbpModule
                 return JsonbWriteCaster.Rewrite(sql, parameters);
             };
 
-            if (databaseOptions.EnableSqlLog && environment.IsDevelopment())
-            {
-                client.Aop.OnLogExecuting = (sql, parameters) =>
-                {
-                    var sqlText = UtilMethods.GetSqlString(DbType.PostgreSQL, sql, parameters);
-                    logger.LogDebug("SqlSugar SQL: {Sql}", sqlText);
-                };
-            }
-
             client.Aop.OnLogExecuted = (sql, parameters) =>
             {
                 var elapsed = client.Ado.SqlExecutionTime.TotalMilliseconds;
-                if (elapsed < databaseOptions.SlowSqlMilliseconds)
+                var slow = elapsed >= databaseOptions.SlowSqlMilliseconds;
+                if (!databaseOptions.EnableSqlLog && !slow)
                 {
                     return;
                 }
 
                 var sqlText = UtilMethods.GetSqlString(DbType.PostgreSQL, sql, parameters);
-                logger.LogWarning("Slow SqlSugar SQL ({Elapsed} ms): {Sql}", elapsed, sqlText);
+                var traceId = Activity.Current?.TraceId.ToString() ?? "-";
+                if (slow)
+                {
+                    logger.LogWarning(
+                        "[SQL][SLOW] {Elapsed:0.0} ms TraceId={TraceId} {Sql}",
+                        elapsed,
+                        traceId,
+                        sqlText);
+                    return;
+                }
+
+                logger.LogInformation(
+                    "[SQL] {Elapsed:0.0} ms TraceId={TraceId} {Sql}",
+                    elapsed,
+                    traceId,
+                    sqlText);
             };
 
             return client;

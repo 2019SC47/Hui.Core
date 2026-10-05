@@ -66,7 +66,7 @@ Ext.define('Hui.view.sys.I18n', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，不支持客户端排序，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             groupField: 'systemCode',
             fields: ['id', 'systemCode', 'resourceKey', 'language', 'value', 'updatedAt'],
             proxy: {

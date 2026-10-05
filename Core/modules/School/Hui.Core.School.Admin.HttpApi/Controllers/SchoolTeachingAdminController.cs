@@ -13,6 +13,10 @@ public sealed class SchoolTeachingAdminController(SchoolTeachingAdminService ser
     [HttpGet("offerings")]
     public Task<ApiResponse<PageResult<SchoolCourseOfferingDto>>> GetOfferingsAsync([FromQuery] SchoolCourseOfferingAdminQuery input) => SuccessAsync(service.GetOfferingsAsync(input));
 
+    [HttpGet("offerings/options")]
+    [AlternativePermission("school.teaching.class", "school.teaching.enrollment")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetOfferingOptionsAsync([FromQuery] SchoolCourseOfferingAdminQuery input) => SuccessAsync(service.GetOfferingOptionsAsync(input));
+
     [HttpPost("offerings/save")]
     public Task<ApiResponse<Guid>> SaveOfferingAsync([FromBody] SaveSchoolCourseOfferingInput input) => SuccessAsync(service.SaveOfferingAsync(input));
 
@@ -21,6 +25,14 @@ public sealed class SchoolTeachingAdminController(SchoolTeachingAdminService ser
 
     [HttpGet("classes")]
     public Task<ApiResponse<PageResult<SchoolTeachingClassDto>>> GetClassesAsync([FromQuery] SchoolTeachingClassAdminQuery input) => SuccessAsync(service.GetClassesAsync(input));
+
+    [HttpGet("classes/options")]
+    [AlternativePermission("school.teaching.schedule", "school.teaching.enrollment", "school.teaching.session", "school.teaching.attendance", "school.teaching.exam", "school.teaching.grade")]
+    public Task<ApiResponse<PageResult<SchoolTeachingClassOptionDto>>> GetClassOptionsAsync([FromQuery] SchoolTeachingClassAdminQuery input) => SuccessAsync(service.GetClassOptionsAsync(input));
+
+    [HttpGet("classes/{id:guid}/students/options")]
+    [AlternativePermission("school.teaching.attendance", "school.teaching.exam", "school.teaching.grade")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetClassStudentOptionsAsync(Guid id, [FromQuery] SchoolAdminQuery input) => SuccessAsync(service.GetClassStudentOptionsAsync(id, input));
 
     [HttpPost("classes/save")]
     public Task<ApiResponse<Guid>> SaveClassAsync([FromBody] SaveSchoolTeachingClassInput input) => SuccessAsync(service.SaveClassAsync(input));

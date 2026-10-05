@@ -41,6 +41,7 @@ public sealed class ErpContractAdminService(
                 TotalAmount = x.TotalAmount, CurrencyCode = x.CurrencyCode, Status = x.Status,
                 Revision = x.Revision, SignedAt = x.SignedAt, CreatedAt = x.CreatedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -59,7 +60,51 @@ public sealed class ErpContractAdminService(
                     Amount = x.Amount, Checksum = x.Checksum, CreatedBy = x.CreatedBy, CreatedAt = x.CreatedAt
                 }).FirstAsync();
         }
-        return MapContract(contract, current);
+        var result = MapContract(contract, current);
+        await FillLabelsAsync(orgId, [result]);
+        return result;
+    }
+
+    private async Task FillLabelsAsync(Guid orgId, List<ErpContractDto> items)
+    {
+        if (items.Count == 0) return;
+
+        var supplierIds = items.Where(x => x.CounterpartyType == "SUPPLIER").Select(x => x.CounterpartyId).Distinct().ToList();
+        var customerIds = items.Where(x => x.CounterpartyType == "CUSTOMER").Select(x => x.CounterpartyId).Distinct().ToList();
+        var projectIds = items.Where(x => x.ProjectId.HasValue).Select(x => x.ProjectId!.Value).Distinct().ToList();
+
+        var suppliers = await db.Queryable<ErpSupplier>()
+            .Where(x => x.OrgId == orgId && supplierIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync();
+        var customers = await db.Queryable<ErpCustomer>()
+            .Where(x => x.OrgId == orgId && customerIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync();
+        var projects = await db.Queryable<ErpProject>()
+            .Where(x => x.OrgId == orgId && projectIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.ProjectNo, x.Name }).ToListAsync();
+
+        var supplierMap = suppliers.ToDictionary(x => x.Id);
+        var customerMap = customers.ToDictionary(x => x.Id);
+        var projectMap = projects.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (item.CounterpartyType == "SUPPLIER" && supplierMap.TryGetValue(item.CounterpartyId, out var supplier))
+            {
+                item.CounterpartyCode = supplier.Code;
+                item.CounterpartyName = supplier.Name;
+            }
+            else if (item.CounterpartyType == "CUSTOMER" && customerMap.TryGetValue(item.CounterpartyId, out var customer))
+            {
+                item.CounterpartyCode = customer.Code;
+                item.CounterpartyName = customer.Name;
+            }
+
+            if (item.ProjectId.HasValue && projectMap.TryGetValue(item.ProjectId.Value, out var project))
+            {
+                item.ProjectNo = project.ProjectNo;
+                item.ProjectName = project.Name;
+            }
+        }
     }
 
     public Task<List<ErpContractVersionDto>> GetVersionsAsync(Guid orgId, Guid id) =>

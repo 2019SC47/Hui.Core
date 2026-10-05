@@ -148,6 +148,25 @@ public sealed class ErpCatalogAdminService(
         return new PageResult<ErpMaterialDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<PageResult<ErpMaterialOptionDto>> GetMaterialOptionsAsync(Guid orgId, ErpMasterQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpMaterial>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new ErpMaterialOptionDto
+            {
+                Id = x.Id, Code = x.Code, Name = x.Name,
+                Specification = x.Specification, BaseUomId = x.BaseUomId
+            })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpMaterialOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public Task<ErpMaterialDto?> GetMaterialAsync(Guid orgId, Guid id) => db.Queryable<ErpMaterial>()
         .Where(x => x.OrgId == orgId && x.Id == id)
         .Select(x => new ErpMaterialDto { Id = x.Id, Code = x.Code, Name = x.Name,
@@ -220,6 +239,21 @@ public sealed class ErpCatalogAdminService(
         .Where(x => x.OrgId == orgId && x.Id == id)
         .Select(x => new ErpWarehouseDto { Id = x.Id, Code = x.Code, Name = x.Name,
             ManagerUserId = x.ManagerUserId, Address = x.Address, Enabled = x.Enabled }).FirstAsync();
+
+    public async Task<PageResult<ErpMasterOptionDto>> GetWarehouseOptionsAsync(Guid orgId, ErpMasterQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpWarehouse>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new ErpMasterOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpMasterOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task<Guid> SaveWarehouseAsync(Guid orgId, Guid userId, SaveErpWarehouseInput input)
     {

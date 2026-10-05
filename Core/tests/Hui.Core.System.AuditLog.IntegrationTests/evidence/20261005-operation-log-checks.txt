@@ -1,0 +1,19 @@
+PASS bounded page with continuation
+PASS stream performs no exact count
+PASS same timestamp pages contain every row once in database order
+PASS terminal page has no continuation
+PASS empty stream
+PASS cursor rejects changed organization filter
+PASS cursor rejects another viewer
+PASS cursor rejects changed method
+PASS malformed cursor is a business error
+PASS limit is bounded in service
+PASS invalid time interval rejected
+PASS filtered stream batch enriches user labels
+PASS later inserts do not shift current continuation
+PASS deleted anchor does not break continuation
+PASS legacy page API retains exact total
+PASS 100000-row stream sample
+PASS volume stream count query absent
+PASS deep seek uses scoped compound index
+18 checks passed; sample table=100024 rows; two stream calls=3.51ms (single run, not a load benchmark).

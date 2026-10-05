@@ -93,7 +93,7 @@ Ext.define('Hui.view.video.Comment', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，Core 没有排序入参，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'videoId', 'videoTitle', 'authorId', 'authorName', 'content',
                 'likeCount', 'replyCount', 'isTop', 'status', 'createdAt'],
             proxy: {
@@ -145,17 +145,17 @@ Ext.define('Hui.view.video.Comment', {
                 text: '评论内容',
                 dataIndex: 'content',
                 flex: 1,
-                tooltip: 'content'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '所属视频',
                 dataIndex: 'videoTitle',
                 width: 200,
-                tooltip: 'videoTitle'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '评论人',
                 dataIndex: 'authorName',
                 width: 110,
-                tooltip: 'authorName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 xtype: 'numbercolumn',
                 text: '点赞',

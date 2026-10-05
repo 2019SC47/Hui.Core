@@ -189,7 +189,7 @@ Ext.define('Hui.view.school.people.AccountBinding', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'userId', 'subjectType', 'subjectId', 'enabled', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -375,7 +375,7 @@ Ext.define('Hui.view.school.people.AccountBinding', {
                         displayField: 'text',
                         valueField: 'value',
                         allowBlank: false,
-                        blankText: '请选择身份类型（服务端只认 TEACHER / STUDENT）',
+                        blankText: '请选择身份类型',
                         store: {fields: ['value', 'text'], data: [
                             {value: 'TEACHER', text: '教师 TEACHER'},
                             {value: 'STUDENT', text: '学生 STUDENT'}]}
@@ -401,7 +401,7 @@ Ext.define('Hui.view.school.people.AccountBinding', {
                         xtype: 'displayfield',
                         hideLabel: true,
                         value: '保存是整行覆盖：学校、账号、类型、主体、启用五项一起写回。' +
-                            '服务端另有条唯一性校验——同一账号在同一学校只能绑一个同类型身份，' +
+                            '同一账号在同一学校只能绑一个同类型身份，' +
                             '同一个教师或学生也只能绑一个平台账号（这条不区分学校）。'
                     }]
                 }),
@@ -502,7 +502,7 @@ Ext.define('Hui.view.school.people.AccountBinding', {
 
         function removeBinding(record) {
             Ext.Msg.confirm('删除账号绑定',
-                '删除后该账号在这个学校身份立即解绑。服务端不校验引用、也不判断记录是否存在，删除不可恢复。',
+                '删除后该账号在这个学校的身份立即解绑，且不可恢复。',
                 function (choice) {
                     if (choice !== 'yes') {
                         return;

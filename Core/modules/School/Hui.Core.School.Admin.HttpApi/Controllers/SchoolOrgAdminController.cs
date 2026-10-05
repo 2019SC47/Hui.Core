@@ -13,6 +13,11 @@ public class SchoolOrgAdminController(SchoolOrgAdminService service) : BaseApiCo
     [HttpGet("schools")]
     public Task<ApiResponse<PageResult<SchoolDto>>> GetSchoolsAsync([FromQuery] SchoolAdminQuery input) => SuccessAsync(service.GetSchoolsAsync(input));
 
+    [HttpGet("schools/options")]
+    [AlternativePermission("school.people.binding", "school.student.award-discipline", "school.student.graduation", "school.teaching.class", "school.teaching.schedule", "school.student.aid", "school.student.academic-change", "school.student.leave", "school.teaching.grade")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetSchoolOptionsAsync([FromQuery] SchoolAdminQuery input) =>
+        SuccessAsync(service.GetSchoolOptionsAsync(input));
+
     [HttpPost("schools/save")]
     public Task<ApiResponse<Guid>> SaveSchoolAsync(SaveSchoolInput input) => SuccessAsync(service.SaveSchoolAsync(input));
 
@@ -22,6 +27,10 @@ public class SchoolOrgAdminController(SchoolOrgAdminService service) : BaseApiCo
     [HttpGet("campuses")]
     public Task<ApiResponse<PageResult<SchoolCampusDto>>> GetCampusesAsync([FromQuery] SchoolScopedAdminQuery input) => SuccessAsync(service.GetCampusesAsync(input));
 
+    [HttpGet("campuses/options")]
+    [AlternativePermission("school.student.dormitory")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetCampusOptionsAsync([FromQuery] SchoolScopedAdminQuery input) => SuccessAsync(service.GetCampusOptionsAsync(input));
+
     [HttpPost("campuses/save")]
     public Task<ApiResponse<Guid>> SaveCampusAsync(SaveSchoolCampusInput input) => SuccessAsync(service.SaveCampusAsync(input));
 
@@ -30,6 +39,10 @@ public class SchoolOrgAdminController(SchoolOrgAdminService service) : BaseApiCo
 
     [HttpGet("departments")]
     public Task<ApiResponse<PageResult<SchoolDepartmentDto>>> GetDepartmentsAsync([FromQuery] SchoolDepartmentAdminQuery input) => SuccessAsync(service.GetDepartmentsAsync(input));
+
+    [HttpGet("departments/options")]
+    [AlternativePermission("school.people.student")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetDepartmentOptionsAsync([FromQuery] SchoolDepartmentAdminQuery input) => SuccessAsync(service.GetDepartmentOptionsAsync(input));
 
     [HttpPost("departments/save")]
     public Task<ApiResponse<Guid>> SaveDepartmentAsync(SaveSchoolDepartmentInput input) => SuccessAsync(service.SaveDepartmentAsync(input));

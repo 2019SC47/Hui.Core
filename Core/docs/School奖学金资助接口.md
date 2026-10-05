@@ -1,6 +1,6 @@
 # School 奖学金与资助接口
 
-2026-10-02，v1 增量。11 个管理端、7 个学生端端点；评定资助资格与金额，不表示已打款。
+2026-10-02，v1 增量；2026-10-05 补轻量项目候选。12 个管理端、7 个学生端端点；评定资助资格与金额，不表示已打款。
 
 ## 业务规则
 
@@ -36,6 +36,7 @@
 | 方法/路径 | 输入 | 结果 |
 |---|---|---|
 | GET `programs` | schoolId、termId?、status?、分页 | 项目分页 |
+| GET `programs/options` | schoolId、termId?、status?、keyword?、id?、分页 | 轻量项目候选分页（id/code/name） |
 | GET `programs/{id}` | schoolId | 项目详情/404 |
 | POST `programs` | 项目草稿 | 新项目 ID；不允许指定 id |
 | PUT `programs/{id}` | 项目草稿 + expectedRevision | 项目 ID；仅 DRAFT |
@@ -54,6 +55,10 @@
 命令返回 `{id, revision, status, awardedAmount, replayed}`。审核返回该申请核定金额；项目发布/关闭返回 `awardedAmount=0`（此操作不分配资助），项目累计金额从详情读取。历史包含 actionType、commandId、expectedRevision、revision、status、reason、operatorId、createdAt；申请动作另含金额。
 
 管理端项目详情包含校/学期 ID、规则、状态、版本、已用名额/预算；申请详情包含本人申请原因、状态、版本、核定金额和提交/审核时间。业务失败使用现有 UserFriendlyException 响应，不能自动按成功重试；详情不存在为404。
+
+项目候选默认包含所有状态，供管理端筛选历史申请；可显式筛选 DRAFT/OPEN/CLOSED。keyword 去空白后匹配编号或名称，按 code/id 稳定排序。指定 id 可回显历史选项，但 schoolId、termId、status 和 keyword 筛选仍同时生效。返回只含 id/code/name，不返回申请、预算和家庭情况。
+
+资助页面引用 schools/options、terms/options 时允许 school.student.aid 权限；这不开放学校或学期维护动作，也不代表学校级数据授权已完成。
 
 ## 学生端 API
 

@@ -13,6 +13,9 @@ import type { PagedResult } from '@/types/api'
 export interface SchoolDormitoryBuildingQuery {
   pageIndex: number
   pageSize: number
+  id?: string
+  keyword?: string
+  enabled?: boolean
   schoolId?: string
   campusId?: string
 }
@@ -20,6 +23,9 @@ export interface SchoolDormitoryBuildingQuery {
 export interface SchoolDormitoryRoomQuery {
   pageIndex: number
   pageSize: number
+  id?: string
+  keyword?: string
+  enabled?: boolean
   schoolId?: string
   buildingId?: string
 }
@@ -27,6 +33,9 @@ export interface SchoolDormitoryRoomQuery {
 export interface SchoolDormitoryBedQuery {
   pageIndex: number
   pageSize: number
+  id?: string
+  keyword?: string
+  enabled?: boolean
   schoolId?: string
   roomId?: string
   availableOnly?: boolean
@@ -46,6 +55,7 @@ export interface SchoolDormitoryBuildingDto {
   id: string
   schoolId: string
   campusId: string
+  campusName: string
   code: string
   name: string
   genderLimit: string
@@ -57,6 +67,7 @@ export interface SchoolDormitoryRoomDto {
   id: string
   schoolId: string
   buildingId: string
+  buildingName: string
   roomNo: string
   name: string
   floor: number
@@ -69,10 +80,40 @@ export interface SchoolDormitoryBedDto {
   id: string
   schoolId: string
   roomId: string
+  buildingId: string
+  buildingName: string
+  roomNo: string
   bedNo: string
   occupied: boolean
   enabled: boolean
   createdAt: string
+}
+
+export interface SchoolDormitoryBuildingOptionDto {
+  id: string
+  schoolId: string
+  campusId: string
+  code: string
+  name: string
+}
+
+export interface SchoolDormitoryRoomOptionDto {
+  id: string
+  schoolId: string
+  buildingId: string
+  buildingName: string
+  roomNo: string
+  name: string
+}
+
+export interface SchoolDormitoryBedOptionDto {
+  id: string
+  schoolId: string
+  buildingId: string
+  roomId: string
+  buildingName: string
+  roomNo: string
+  bedNo: string
 }
 
 export interface SchoolDormitoryAssignmentDto {
@@ -147,6 +188,9 @@ export interface CheckoutSchoolDormitoryInput {
 export function getDormBuildingsApi(query: SchoolDormitoryBuildingQuery): Promise<PagedResult<SchoolDormitoryBuildingDto>> {
   return get('/admin/school/student/dormitory/buildings', query as unknown as Record<string, unknown>)
 }
+export function getDormBuildingOptionsApi(query: SchoolDormitoryBuildingQuery): Promise<PagedResult<SchoolDormitoryBuildingOptionDto>> {
+  return get('/admin/school/student/dormitory/buildings/options', query as unknown as Record<string, unknown>)
+}
 export function saveDormBuildingApi(input: SaveSchoolDormitoryBuildingInput): Promise<string> {
   return post('/admin/school/student/dormitory/buildings/save', input)
 }
@@ -157,6 +201,9 @@ export function deleteDormBuildingApi(id: string): Promise<void> {
 export function getDormRoomsApi(query: SchoolDormitoryRoomQuery): Promise<PagedResult<SchoolDormitoryRoomDto>> {
   return get('/admin/school/student/dormitory/rooms', query as unknown as Record<string, unknown>)
 }
+export function getDormRoomOptionsApi(query: SchoolDormitoryRoomQuery): Promise<PagedResult<SchoolDormitoryRoomOptionDto>> {
+  return get('/admin/school/student/dormitory/rooms/options', query as unknown as Record<string, unknown>)
+}
 export function saveDormRoomApi(input: SaveSchoolDormitoryRoomInput): Promise<string> {
   return post('/admin/school/student/dormitory/rooms/save', input)
 }
@@ -166,6 +213,9 @@ export function deleteDormRoomApi(id: string): Promise<void> {
 
 export function getDormBedsApi(query: SchoolDormitoryBedQuery): Promise<PagedResult<SchoolDormitoryBedDto>> {
   return get('/admin/school/student/dormitory/beds', query as unknown as Record<string, unknown>)
+}
+export function getDormBedOptionsApi(query: SchoolDormitoryBedQuery): Promise<PagedResult<SchoolDormitoryBedOptionDto>> {
+  return get('/admin/school/student/dormitory/beds/options', query as unknown as Record<string, unknown>)
 }
 export function saveDormBedApi(input: SaveSchoolDormitoryBedInput): Promise<string> {
   return post('/admin/school/student/dormitory/beds/save', input)
@@ -212,6 +262,7 @@ export interface SchoolAidProgramDto {
   id: string
   schoolId: string
   termId: string
+  termName: string
   code: string
   name: string
   description: string
@@ -476,10 +527,24 @@ export function cancelAcademicChangeApi(id: string, input: CancelSchoolAcademicC
 export interface SchoolTrainingPlanQuery {
   pageIndex: number
   pageSize: number
+  id?: string
   schoolId: string
   majorId?: string
   gradeId?: string
   status?: string
+  keyword?: string
+}
+
+export interface SchoolTrainingPlanOptionDto {
+  id: string
+  schoolId: string
+  majorId: string
+  majorCode: string
+  majorName: string
+  gradeId: string
+  gradeCode: string
+  gradeName: string
+  versionNo: number
 }
 
 export interface SchoolTrainingPlanItemDto {
@@ -556,6 +621,7 @@ export interface SchoolGraduationCheckDto {
   studentNo: string
   studentName: string
   trainingPlanId: string
+  trainingPlanLabel: string
   trainingPlanVersion: number
   ruleVersion: string
   result: string
@@ -572,6 +638,9 @@ export interface RunSchoolGraduationCheckInput {
 
 export function getTrainingPlansApi(query: SchoolTrainingPlanQuery): Promise<PagedResult<SchoolTrainingPlanDto>> {
   return get('/admin/school/training-plans', query as unknown as Record<string, unknown>)
+}
+export function getTrainingPlanOptionsApi(query: SchoolTrainingPlanQuery): Promise<PagedResult<SchoolTrainingPlanOptionDto>> {
+  return get('/admin/school/training-plans/options', query as unknown as Record<string, unknown>)
 }
 export function saveTrainingPlanApi(input: SaveSchoolTrainingPlanInput): Promise<string> {
   return post('/admin/school/training-plans/save', input)

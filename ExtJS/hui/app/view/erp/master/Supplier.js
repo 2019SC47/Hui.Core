@@ -84,7 +84,7 @@ Ext.define('Hui.view.erp.master.Supplier', {
         //#region 主表
         // Core 只按 OrgId + keyword + enabled 过滤，服务端分页不支持列排序
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'shortName', 'contactName', 'phone', 'email',
                 'address', 'taxNo', 'paymentTerms', 'enabled'],
             proxy: {
@@ -173,7 +173,7 @@ Ext.define('Hui.view.erp.master.Supplier', {
                 text: '地址',
                 dataIndex: 'address',
                 flex: 1,
-                tooltip: 'address'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '状态',
                 dataIndex: 'enabled',

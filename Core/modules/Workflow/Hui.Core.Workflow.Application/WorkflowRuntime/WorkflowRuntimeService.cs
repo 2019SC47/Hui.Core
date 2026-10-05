@@ -18,7 +18,8 @@ public sealed class WorkflowRuntimeService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
     IEnumerable<IWorkflowBusinessBinding> bindings,
-    IWorkflowApplicationRouteResolver routeResolver) : ITransientDependency, IWorkflowRuntime
+    IWorkflowApplicationRouteResolver routeResolver,
+    IWorkItemProjectionWriter workItemProjectionWriter) : ITransientDependency, IWorkflowRuntime
 {
     private const int MaxFlowHops = 64;
 
@@ -224,6 +225,10 @@ public sealed class WorkflowRuntimeService(
                     .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
                     .Where(x => taskIds.Contains(x.TaskId) && x.Status == "pending")
                     .ExecuteCommandAsync();
+                await workItemProjectionWriter.CloseManyAsync(
+                    WorkItemSources.Workflow,
+                    taskIds.Select(x => x.ToString()).ToList(),
+                    now);
             }
 
             await db.Updateable<WorkflowBusinessLink>()
@@ -566,8 +571,54 @@ public sealed class WorkflowRuntimeService(
                 ["approvalMode"] = task.ApprovalMode,
                 ["actors"] = new JsonArray(assignees.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray())
             }, null, now);
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync()
+            ?? throw new UserFriendlyException("流程实例不存在。");
+        await SyncTaskWorkItemAsync(task, instance, assignees);
         return task.Id;
     }
+
+    private Task SyncTaskWorkItemAsync(WorkflowTask task, WorkflowInstance instance, IEnumerable<Guid> assigneeUserIds) =>
+        workItemProjectionWriter.UpsertAsync(new WorkItemProjectionInput
+        {
+            Source = WorkItemSources.Workflow,
+            SourceItemId = task.Id.ToString(),
+            OrgId = instance.OrgId,
+            BusinessSystemCode = instance.BusinessSystemCode,
+            BizType = instance.BizType,
+            BizId = instance.BizId,
+            ContextType = "workflow.instance",
+            ContextId = instance.Id.ToString(),
+            ContextCode = instance.InstanceNo,
+            ContextName = instance.InstanceNo,
+            Kind = WorkItemKinds.Approval,
+            Title = instance.Title,
+            Summary = string.IsNullOrWhiteSpace(instance.CurrentSummary) ? task.TaskName : instance.CurrentSummary,
+            ActionLabel = $"待{task.TaskName}",
+            Actions =
+            [
+                new WorkItemActionDto
+                {
+                    Code = WorkItemActionCodes.WorkflowTaskOpen,
+                    Label = "办理审批",
+                    Behavior = WorkItemActionBehaviors.Navigate,
+                    IsPrimary = true
+                },
+                new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowApprove, Label = "同意" },
+                new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowReject, Label = "驳回" }
+            ],
+            Priority = instance.Priority,
+            DueAt = task.DueAt,
+            CreatedAt = task.CreatedAt,
+            Assignments = assigneeUserIds.Distinct().Select(assigneeUserId => new WorkItemAssignmentInput
+            {
+                AssigneeType = WorkItemAssigneeTypes.User,
+                AssigneeId = assigneeUserId,
+                OrgId = instance.OrgId,
+                HandleMode = task.ApprovalMode == WorkflowNodeApprovalModes.Any
+                    ? WorkItemHandleModes.SharedAny
+                    : WorkItemHandleModes.Dedicated
+            }).ToList()
+        });
 
     private List<Guid> ResolveAssignees(FlowNode node, JsonElement context)
     {
@@ -723,6 +774,7 @@ public sealed class WorkflowRuntimeService(
                 await AppendEventAsync(instance.Id, "instance_rejected", null,
                     new JsonObject { ["taskId"] = taskId, ["operatorUserId"] = userId.ToString(), ["comment"] = cleanComment },
                     userId, now);
+                await workItemProjectionWriter.CloseAsync(WorkItemSources.Workflow, taskId.ToString(), now);
 
                 if (lifecycle != null)
                 {
@@ -748,6 +800,7 @@ public sealed class WorkflowRuntimeService(
                         .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Completed, CompletedAt = now })
                         .Where(x => x.Id == taskId)
                         .ExecuteCommandAsync();
+                    await workItemProjectionWriter.CloseAsync(WorkItemSources.Workflow, taskId.ToString(), now);
 
                     await db.Updateable<WorkflowNodeInstance>()
                         .SetColumns(x => new WorkflowNodeInstance { Status = "completed", CompletedAt = now })
@@ -778,6 +831,10 @@ public sealed class WorkflowRuntimeService(
                             await lifecycle.OnCompletedAsync(lifecycleContext);
                         }
                     }
+                }
+                else
+                {
+                    await SyncTaskWorkItemAsync(task, instance, otherPending.Select(x => x.UserId));
                 }
             }
 

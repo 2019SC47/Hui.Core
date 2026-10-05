@@ -237,7 +237,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'sessionId', 'studentId', 'status', 'remark', 'recordedByTeacherId', 'recordedAt'],
             proxy: {
                 type: 'ajax',
@@ -397,7 +397,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
                     xtype: 'component',
                     cls: 'hui-state-text',
                     style: 'padding:0 0 8px 4px',
-                    html: '服务端按（课次, 学生）覆盖写入，入参没有考勤 id，也没有删除考勤的接口：' +
+                    html: '一个学生一次课只保留一条考勤，也不能单独删除：' +
                         '重复录入会顶掉上一条的状态、备注与记录教师。'
                 }, isEdit ? {
                     xtype: 'displayfield',

@@ -6,7 +6,7 @@ export interface WorkflowTaskItem {
   taskNo: string
   title: string
   category: string
-  priority: 'normal' | 'urgent' | 'critical'
+  priority: 'low' | 'normal' | 'high' | 'urgent' | 'critical'
   initiatorName: string
   initiatorAvatar?: string
   currentStep: string
@@ -133,8 +133,8 @@ function mapInstanceToItem(item: WorkflowInstanceDto): WorkflowTaskItem {
   }
 }
 
-function normalizePriority(value: string): 'normal' | 'urgent' | 'critical' {
-  return value === 'urgent' || value === 'critical' ? value : 'normal'
+function normalizePriority(value: string): 'low' | 'normal' | 'high' | 'urgent' | 'critical' {
+  return value === 'low' || value === 'high' || value === 'urgent' || value === 'critical' ? value : 'normal'
 }
 
 function getInstanceStatusLabel(status: string): string {

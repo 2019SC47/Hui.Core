@@ -22,15 +22,14 @@ create index if not exists ix_mall_order_item_order
 
 -- 用户行为反查。
 create index if not exists ix_video_like_user
+    on video_like (user_id, created_at desc, video_id);
+create index if not exists ix_video_comment_like_user
+    on video_comment_like (user_id, created_at desc, comment_id);
 
 -- 通知未读是高频小集合，用部分索引避免把已读历史一起扫入索引热点。
 create index if not exists ix_sys_notification_unread_active
     on sys_notification (user_id, created_at desc, id)
     where is_read = false;
-
-    on video_like (user_id, created_at desc, video_id);
-create index if not exists ix_video_comment_like_user
-    on video_comment_like (user_id, created_at desc, comment_id);
 
 -- School：学生个人成绩查询不能依赖 (exam_id, student_id) / (teaching_class_id, student_id) 的左前缀。
 create index if not exists ix_school_exam_score_student
@@ -53,8 +52,6 @@ create index if not exists brin_chat_message_created
     on chat_message using brin (created_at);
 create index if not exists brin_sys_job_log_started
     on sys_job_log using brin (started_at);
-create index if not exists brin_erp_document_relation_created
-    on erp_document_relation using brin (created_at);
 create index if not exists brin_erp_inventory_flow_posted
     on erp_inventory_flow using brin (posted_at);
 

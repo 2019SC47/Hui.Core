@@ -13,4 +13,12 @@ public class OperationLogController(OperationLogService service) : BaseApiContro
 {
     [HttpGet]
     public Task<ApiResponse<PageResult<OperationLogDto>>> GetListAsync([FromQuery] OperationLogQuery input) => SuccessAsync(service.GetListAsync(input));
+
+    [HttpGet("stream")]
+    public Task<ApiResponse<OperationLogCursorResultDto>> GetStreamAsync([FromQuery] OperationLogCursorQuery input)
+    {
+        var viewerId = Guid.TryParse(User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value, out var id)
+            ? id : throw new UnauthorizedAccessException();
+        return SuccessAsync(service.GetStreamAsync(viewerId, input));
+    }
 }

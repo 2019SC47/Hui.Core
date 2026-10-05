@@ -92,6 +92,9 @@ set source_type = excluded.source_type,
     updated_at = now();
 
 -- 旧全局关系回填到新模型。单一来源直接落目标明细，多来源才写专属 Link。
+do $$
+begin
+    if to_regclass('public.erp_document_relation') is not null then
 with inquiry_edge as (
     select relation.target_node_id as target_item_id,
            relation.source_node_id as source_item_id,
@@ -218,3 +221,5 @@ update erp_supplier_quotation_item item
    set ordered_qty = used.used_qty
   from used
  where item.id = used.item_id;
+    end if;
+end $$;

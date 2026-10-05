@@ -49,6 +49,8 @@ public sealed class ErpStockDocumentDto
     public Guid Id { get; set; }
     public string DocumentNo { get; set; } = string.Empty;
     public Guid SourceId { get; set; }
+    public string WarehouseCode { get; set; } = string.Empty;
+    public string WarehouseName { get; set; } = string.Empty;
     public Guid WarehouseId { get; set; }
     public string Status { get; set; } = string.Empty;
     public int Revision { get; set; }
@@ -62,6 +64,8 @@ public sealed class ErpStockLineDto
     public int LineNo { get; set; }
     public Guid SourceItemId { get; set; }
     public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
     public decimal ArrivedQty { get; set; }
     public decimal AcceptedQty { get; set; }
     public decimal RejectedQty { get; set; }
@@ -74,7 +78,11 @@ public sealed class ErpStockLineDto
 public sealed class ErpInventoryDto
 {
     public Guid WarehouseId { get; set; }
+    public string WarehouseCode { get; set; } = string.Empty;
+    public string WarehouseName { get; set; } = string.Empty;
     public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
     public decimal OnHandQty { get; set; }
     public decimal ReservedQty { get; set; }
     public decimal AvailableQty { get; set; }
@@ -86,7 +94,11 @@ public sealed class ErpInventoryFlowDto
 {
     public Guid Id { get; set; }
     public Guid WarehouseId { get; set; }
+    public string WarehouseCode { get; set; } = string.Empty;
+    public string WarehouseName { get; set; } = string.Empty;
     public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
     public string FlowType { get; set; } = string.Empty;
     public Guid SourceId { get; set; }
     public Guid SourceItemId { get; set; }

@@ -99,7 +99,7 @@ Ext.define('Hui.view.workflow.Applications', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'applicationCode', 'applicationName', 'businessSystemCode', 'category',
                 'applicationType', 'bizType', 'description', 'enabled', 'currentVersionId',
                 'currentVersionNo', 'createdAt', 'updatedAt'],

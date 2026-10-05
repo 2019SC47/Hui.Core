@@ -31,7 +31,7 @@ Ext.define('Hui.view.content.BlogTag', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             fields: ['id', 'name', 'sort', 'enabled'],
             proxy: {
                 type: 'memory',

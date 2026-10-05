@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/02_ChapterOneDemo.unity
     guid: 5cdcee098affbdc4980dc2fbeee32907
+  - enabled: 1
+    path: Assets/Scenes/03_CompanionStudy.unity
+    guid: 3a9668960b8255049811dcca87bf0ea1
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

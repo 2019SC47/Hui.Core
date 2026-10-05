@@ -35,8 +35,8 @@
         </view>
 
         <view v-if="expense?.attachments.length" class="section">
-          <text class="section__title">附件（{{ expense.attachments.length }}）</text>
-          <view v-for="file in expense.attachments" :key="file.fileId" class="item hui-row-line">
+          <text class="section__title">附件（{{ expense.attachments.length }}）· 点击预览</text>
+          <view v-for="(file, fileIndex) in expense.attachments" :key="file.fileId" class="item hui-row-line" hover-class="hui-press" @tap="previewAttachment(fileIndex)">
             <view class="item__main">
               <text class="item__type hui-ellipsis">{{ file.fileName }}</text>
               <text class="item__desc">{{ formatBytes(file.fileSize) }}</text>
@@ -53,6 +53,11 @@
             </view>
             <text class="item__amount">× {{ entry.quantity }}</text>
           </view>
+        </view>
+
+        <view v-if="flowModel.nodes.length" class="section">
+          <text class="section__title">审批流程</text>
+          <flow-diagram :model="flowModel" />
         </view>
 
         <view
@@ -113,7 +118,10 @@
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import stateBlock from '@/components/state-block/state-block.vue';
-import { formatTime, formatBytes } from '@/utils/format';
+import flowDiagram, { type FlowDiagramModel } from '@/components/flow-diagram/flow-diagram.vue';
+import { buildFlowModel } from '@/utils/flow-model';
+import { getWorkflowInstance, type WorkflowInstanceView } from '@/api/workflow';
+import { formatTime, formatBytes, toFileUrl } from '@/utils/format';
 import { navigateTo } from '@/utils/navigate';
 import { showToast, toastError, showConfirm } from '@/utils/ui';
 import { ApiError } from '@/api/types';
@@ -187,6 +195,7 @@ const leave = ref<OaLeave | null>(null);
 const trip = ref<OaTrip | null>(null);
 const overtime = ref<OaOvertime | null>(null);
 const expense = ref<OaExpense | null>(null);
+const flowModel = ref<FlowDiagramModel>({ nodes: [], edges: [] });
 const certificateLoan = ref<OaCertificateLoan | null>(null);
 const assetLoan = ref<OaAssetLoan | null>(null);
 const vehicle = ref<OaVehicleRequest | null>(null);
@@ -362,6 +371,20 @@ async function loadDetail(): Promise<void> {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
   }
+}
+
+/** 图片附件走原生大图预览；非图片文件提示改到 PC 端查看。 */
+function previewAttachment(index: number): void {
+  const files = expense.value?.attachments ?? [];
+  const imageUrls = files
+    .filter((file) => (file.contentType || '').startsWith('image/'))
+    .map((file) => toFileUrl(file.contentUrl));
+  if (!imageUrls.length) {
+    showToast('该附件不支持预览');
+    return;
+  }
+  const current = toFileUrl(files[index].contentUrl);
+  uni.previewImage({ urls: imageUrls, current: imageUrls.includes(current) ? current : imageUrls[0] });
 }
 
 function openWorkflow(): void {

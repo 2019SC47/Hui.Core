@@ -15,7 +15,8 @@ namespace Hui.Core.ERP.Admin;
 public sealed class ErpPurchaseOrderWorkflowBinding(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork,
-    IDashboardChangeNotifier dashboardNotifier) :
+    IDashboardChangeNotifier dashboardNotifier,
+    ErpPurchaseRequestSourcingWorkItemProvider sourcingWorkItems) :
     IWorkflowBusinessBinding,
     IWorkflowBusinessLifecycleHandler,
     ITransientDependency
@@ -25,7 +26,15 @@ public sealed class ErpPurchaseOrderWorkflowBinding(
 
     public bool CanHandle(string bizType) => bizType == BizType;
 
-    public Task ValidateBeforeStartAsync(WorkflowBusinessContext context) => Task.CompletedTask;
+    public async Task ValidateBeforeStartAsync(WorkflowBusinessContext context)
+    {
+        var order = await GetOrderAsync(context)
+            ?? throw new UserFriendlyException("采购订单不存在或无权访问。");
+        if (!SubmittableStatuses.Contains(order.Status))
+            throw new UserFriendlyException($"当前状态（{order.Status}）不允许提交审批。");
+        if (!await db.Queryable<ErpPurchaseOrderItem>().AnyAsync(x => x.OrderId == order.Id))
+            throw new UserFriendlyException("采购订单明细为空，不能提交审批。");
+    }
 
     public async Task<WorkflowBusinessStartContext> GetStartContextAsync(WorkflowBusinessContext context)
     {
@@ -137,6 +146,15 @@ public sealed class ErpPurchaseOrderWorkflowBinding(
         foreach (var link in links)
             requestQty[link.SourceRequestItemId] = requestQty.GetValueOrDefault(link.SourceRequestItemId) + link.RelatedQty;
 
+        var requestItemIds = requestQty.Keys.ToList();
+        var affectedRequestIds = requestItemIds.Count == 0
+            ? []
+            : await db.Queryable<ErpPurchaseRequestItem>()
+                .Where(x => requestItemIds.Contains(x.Id))
+                .Select(x => x.RequestId)
+                .Distinct()
+                .ToListAsync();
+
         foreach (var allocation in requestQty)
         {
             var affected = await db.Updateable<ErpPurchaseRequestItem>()
@@ -150,15 +168,44 @@ public sealed class ErpPurchaseOrderWorkflowBinding(
         var quotationQty = items.Where(x => x.QuotationItemId.HasValue)
             .GroupBy(x => x.QuotationItemId!.Value)
             .ToDictionary(x => x.Key, x => x.Sum(item => item.OrderedQty));
+        var quotationItemIds = quotationQty.Keys.ToList();
+        var quotationItems = quotationItemIds.Count == 0 ? [] : await db.Queryable<ErpSupplierQuotationItem>()
+            .Where(x => quotationItemIds.Contains(x.Id)).ToListAsync();
+        var quotationItemMap = quotationItems.ToDictionary(x => x.Id);
+        var quotationIds = quotationItems.Select(x => x.QuotationId).Distinct().ToList();
+        var quotationHeaders = quotationIds.Count == 0 ? [] : await db.Queryable<ErpSupplierQuotation>()
+            .Where(x => quotationIds.Contains(x.Id)).ToListAsync();
+        var quotationMap = quotationHeaders.ToDictionary(x => x.Id);
+        var inquiryIds = quotationHeaders.Select(x => x.InquiryId).Distinct().ToList();
+        var awardCommands = inquiryIds.Count == 0 ? [] : await db.Queryable<ErpInquiryAwardCommand>()
+            .Where(x => inquiryIds.Contains(x.InquiryId)).ToListAsync();
+        var latestAwardRevisionMap = awardCommands.GroupBy(x => x.InquiryId)
+            .ToDictionary(x => x.Key, x => x.Max(y => y.ResultRevision));
+        var awards = latestAwardRevisionMap.Count == 0 ? [] : await db.Queryable<ErpInquiryAward>()
+            .Where(x => inquiryIds.Contains(x.InquiryId)).ToListAsync();
+        var currentAwardMap = awards
+            .Where(x => latestAwardRevisionMap.TryGetValue(x.InquiryId, out var revision) && x.AwardRevision == revision)
+            .ToDictionary(x => x.QuotationItemId);
         foreach (var allocation in quotationQty)
         {
+            if (!quotationItemMap.TryGetValue(allocation.Key, out var quotationItem) ||
+                !quotationMap.TryGetValue(quotationItem.QuotationId, out var quotation))
+                throw new UserFriendlyException("报价来源已失效，请刷新采购订单后重新提交。");
+            var quantityLimit = quotationItem.Quantity;
+            if (latestAwardRevisionMap.ContainsKey(quotation.InquiryId))
+            {
+                if (!currentAwardMap.TryGetValue(allocation.Key, out var award))
+                    throw new UserFriendlyException("报价来源已不在当前定标结果中。");
+                quantityLimit = Math.Min(quantityLimit, award.AwardedQty);
+            }
             var affected = await db.Updateable<ErpSupplierQuotationItem>()
                 .SetColumns(x => new ErpSupplierQuotationItem { OrderedQty = x.OrderedQty + allocation.Value })
-                .Where(x => x.Id == allocation.Key && x.OrderedQty + allocation.Value <= x.Quantity)
+                .Where(x => x.Id == allocation.Key && x.OrderedQty + allocation.Value <= quantityLimit)
                 .ExecuteCommandAsync();
             if (affected == 0)
                 throw new UserFriendlyException("报价来源可下单数量已变化，请刷新采购订单后重新提交。");
         }
+        await sourcingWorkItems.SyncRequestsAsync(affectedRequestIds);
     }
     private async Task NotifyBothAfterCommitAsync(Guid orderId, string topic)
     {

@@ -50,7 +50,7 @@ Ext.define('Hui.view.content.Social', {
 
         //#region 主表：好友关系
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['userId', 'friendId', 'userName', 'friendName', 'remark', 'groupId', 'createdAt'],
             proxy: {
                 type: 'ajax',
@@ -176,7 +176,7 @@ Ext.define('Hui.view.content.Social', {
 
         //#region 子表：好友申请（只读）
         var s_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'fromUserId', 'toUserId', 'fromUserName', 'toUserName', 'message', 'status', 'createdAt', 'handledAt'],
             proxy: {
                 type: 'ajax',

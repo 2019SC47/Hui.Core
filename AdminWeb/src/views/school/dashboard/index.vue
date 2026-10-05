@@ -9,7 +9,8 @@
         <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
-        <el-select v-model="termId" placeholder="当前学期" clearable filterable style="width: 190px" @change="loadTermScoped">
+        <el-select v-model="termId" placeholder="当前学期" clearable filterable remote
+          :remote-method="searchTerms" :loading="termSearching" style="width: 190px" @change="loadTermScoped">
           <el-option v-for="item in termOptions" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
       </div>
@@ -114,11 +115,12 @@ import {
   type SchoolAdminDashboardDto, type SchoolDepartmentStatsDto, type SchoolMajorStatsDto,
   type SchoolTermOperationDto, type SchoolStudentWarningDto
 } from '@/api/school-affairs'
-import { loadSchoolOptions, getTermsApi, type SchoolDto, type SchoolTermDto } from '@/api/school-base'
+import { loadSchoolOptions, getTermOptionsApi, type SchoolDto, type SchoolOptionDto } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
 
 const schools = ref<SchoolDto[]>([])
-const terms = ref<SchoolTermDto[]>([])
+const termOptions = ref<SchoolOptionDto[]>([])
+const termSearching = ref(false)
 const schoolId = ref('')
 const termId = ref<string | undefined>()
 
@@ -133,8 +135,6 @@ const warningLoading = ref(false)
 
 const absenceThreshold = ref(3)
 const failedCourseThreshold = ref(2)
-
-const termOptions = computed(() => terms.value.filter(item => item.schoolId === schoolId.value))
 
 const overviewCards = computed(() => [
   { label: '院系', value: dashboard.value?.departmentCount ?? '—' },
@@ -156,7 +156,24 @@ const dormGradeCards = computed(() => [
 
 function onSchoolChange() {
   termId.value = undefined
+  termOptions.value = []
+  searchTerms()
   loadAll()
+}
+
+async function searchTerms(keyword = '') {
+  if (!schoolId.value) return
+  termSearching.value = true
+  try {
+    const result = await getTermOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    const selected = termId.value ? termOptions.value.filter(item => item.id === termId.value) : []
+    termOptions.value = Array.from(new Map([...selected, ...result.items].map(item => [item.id, item])).values())
+  } finally {
+    termSearching.value = false
+  }
 }
 
 /** 学期切换只影响学期口径的院系/专业/运行/预警四段 */
@@ -209,7 +226,7 @@ onMounted(async () => {
   const schoolList = await loadSchoolOptions().catch(() => [])
   schools.value = schoolList
   if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getTermsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { terms.value = result.items }).catch(() => { terms.value = [] })
+  await searchTerms()
   await loadAll()
 })
 </script>

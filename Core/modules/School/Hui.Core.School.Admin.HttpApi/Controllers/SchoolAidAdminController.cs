@@ -12,6 +12,8 @@ public class SchoolAidAdminController(SchoolAidAdminService service) : BaseApiCo
 {
     [HttpGet("programs")]
     public Task<ApiResponse<PageResult<SchoolAidProgramDto>>> GetProgramsAsync([FromQuery] SchoolAidProgramQuery input) => SuccessAsync(service.GetProgramsAsync(input));
+    [HttpGet("programs/options")]
+    public Task<ApiResponse<PageResult<SchoolOptionDto>>> GetProgramOptionsAsync([FromQuery] SchoolAidProgramOptionsQuery input) => SuccessAsync(service.GetProgramOptionsAsync(input));
     [HttpGet("programs/{id:guid}")]
     public async Task<ActionResult<ApiResponse<SchoolAidProgramDto>>> GetProgramAsync(Guid id, Guid schoolId) => SuccessOrNotFound(await service.GetProgramAsync(schoolId, id));
     [HttpPost("programs")]

@@ -276,7 +276,7 @@ Ext.define('Hui.view.school.people.Student', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'departmentId', 'majorId', 'gradeId', 'classId', 'studentNo', 'name',
                 'gender', 'enrollmentYear', 'enrollmentDate', 'graduationDate', 'status', 'enabled'],
             proxy: {
@@ -735,9 +735,11 @@ Ext.define('Hui.view.school.people.Student', {
             }
             values = basic.getValues();
             values.id = record ? record.get('id') : null;
-            // DateOnly 只收 yyyy-MM-dd，datefield 取出来是 Date，得显式格式化再发；留空发 null
-            values.enrollmentDate = values.enrollmentDate ? Ext.Date.format(values.enrollmentDate, 'Y-m-d') : null;
-            values.graduationDate = values.graduationDate ? Ext.Date.format(values.graduationDate, 'Y-m-d') : null;
+            // getValues 返回 submitValue 字符串；DateOnly 必须从 datefield 取 Date 再格式化。
+            var enrollmentDate = basic.findField('enrollmentDate').getValue(),
+                graduationDate = basic.findField('graduationDate').getValue();
+            values.enrollmentDate = enrollmentDate ? Ext.Date.format(enrollmentDate, 'Y-m-d') : null;
+            values.graduationDate = graduationDate ? Ext.Date.format(graduationDate, 'Y-m-d') : null;
             // 六个锁定字段一律回传原行值：禁用字段会不会随 getValues 出来不该由页面赌
             if (record) {
                 values.schoolId = record.get('schoolId');

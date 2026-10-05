@@ -102,7 +102,7 @@ Ext.define('Hui.view.sys.Notification', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，不支持客户端排序，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'userId', 'userName', 'isBroadcast', 'title', 'content', 'isRead', 'readAt', 'createdAt'],
             proxy: {
                 type: 'ajax',
@@ -162,13 +162,13 @@ Ext.define('Hui.view.sys.Notification', {
                 text: '标题',
                 dataIndex: 'title',
                 width: 240,
-                tooltip: 'title'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '正文',
                 dataIndex: 'content',
                 flex: 1,
-                tooltip: 'content',
-                renderer: function (value) {
+                renderer: function (value, metaData) {
+                    Hui.util.GridCrud.qtip(value, metaData);
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
                 }
             }, {

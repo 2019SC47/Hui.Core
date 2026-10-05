@@ -70,7 +70,7 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="相对方类型" prop="counterpartyType">
-              <el-select v-model="form.counterpartyType" style="width: 100%" @change="form.counterpartyId = ''">
+              <el-select v-model="form.counterpartyType" style="width: 100%" @change="onCounterpartyTypeChange">
                 <el-option label="供应商" value="SUPPLIER" :disabled="form.contractType === 'SALES'" />
                 <el-option label="客户" value="CUSTOMER" :disabled="form.contractType === 'PURCHASE'" />
               </el-select>
@@ -78,9 +78,10 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="相对方" prop="counterpartyId">
-              <el-select v-model="form.counterpartyId" filterable style="width: 100%">
+              <el-select v-model="form.counterpartyId" filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchCounterpartyOptions" :loading="counterpartySearching">
                 <template v-if="form.counterpartyType === 'SUPPLIER'">
-                  <el-option v-for="item in candidates.suppliers" :key="item.id" :label="optionLabel(candidates.suppliers, item.id)" :value="item.id" />
+                  <el-option v-for="item in suppliers" :key="item.id" :label="optionLabel(suppliers, item.id)" :value="item.id" />
                 </template>
                 <template v-else>
                   <el-option v-for="item in customers" :key="item.id" :label="optionLabel(customers, item.id)" :value="item.id" />
@@ -92,8 +93,9 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="项目">
-              <el-select v-model="form.projectId" filterable clearable style="width: 100%">
-                <el-option v-for="item in candidates.projects" :key="item.id" :label="optionLabel(candidates.projects, item.id)" :value="item.id" />
+              <el-select v-model="form.projectId" filterable remote reserve-keyword clearable style="width: 100%"
+                :remote-method="searchProjectOptions" :loading="projectSearching">
+                <el-option v-for="item in projects" :key="item.id" :label="optionLabel(projects, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -118,7 +120,7 @@
           <el-col :span="8">
             <el-form-item label="币种" prop="currencyCode">
               <el-select v-model="form.currencyCode" style="width: 100%">
-                <el-option v-for="item in candidates.currencies" :key="item.id" :label="item.code ? `${item.name}（${item.code}）` : item.name" :value="item.code ?? ''" />
+                <el-option v-for="item in currencies" :key="item.id" :label="item.code ? `${item.name}（${item.code}）` : item.name" :value="item.code ?? ''" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -139,7 +141,7 @@
         </el-descriptions-item>
         <el-descriptions-item label="类型">{{ contractTypeText(detail.contractType) }}</el-descriptions-item>
         <el-descriptions-item label="相对方">{{ counterpartyLabel(detail) }}</el-descriptions-item>
-        <el-descriptions-item label="项目">{{ optionLabel(candidates.projects, detail.projectId) }}</el-descriptions-item>
+        <el-descriptions-item label="项目">{{ detail.projectName ? `${detail.projectName}（${detail.projectNo}）` : '—' }}</el-descriptions-item>
         <el-descriptions-item label="起止日期">{{ fmtDate(detail.startDate) }} ~ {{ fmtDate(detail.endDate) }}</el-descriptions-item>
         <el-descriptions-item label="合同金额">{{ detail.currencyCode }} {{ fmtAmount(detail.totalAmount) }}</el-descriptions-item>
         <el-descriptions-item label="版本号">{{ detail.revision }}</el-descriptions-item>
@@ -200,8 +202,8 @@ import {
   createContractVersionApi, signContractApi,
   type ErpContractQuery, type ErpContractRow, type ErpContractVersion
 } from '@/api/erp-contract'
-import { loadCustomerOptions } from '@/api/erp-sales'
-import { loadMasterCandidates, type MasterCandidates, type MasterOption } from '@/api/procurement'
+import { getCustomerOptionsApi } from '@/api/erp-sales'
+import { getProjectOptionsApi, getSupplierOptionsApi, loadCurrencyOptions, type MasterOption } from '@/api/procurement'
 import { statusText, statusTag, fmtDate, fmtDateTime, optionLabel, cleanQuery } from '../purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -219,8 +221,8 @@ function contractTypeText(type?: string): string {
 }
 
 function counterpartyLabel(row: ErpContractRow): string {
-  const options = row.counterpartyType === 'SUPPLIER' ? candidates.suppliers : customers.value
-  return `${row.counterpartyType === 'SUPPLIER' ? '供应商' : '客户'}：${optionLabel(options, row.counterpartyId)}`
+  const label = row.counterpartyName ? `${row.counterpartyName}（${row.counterpartyCode}）` : row.counterpartyId
+  return `${row.counterpartyType === 'SUPPLIER' ? '供应商' : '客户'}：${label}`
 }
 
 function fmtAmount(value?: number | null): string {
@@ -233,7 +235,11 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const customers = ref<MasterOption[]>([])
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const suppliers = ref<MasterOption[]>([])
+const projects = ref<MasterOption[]>([])
+const currencies = ref<MasterOption[]>([])
+const counterpartySearching = ref(false)
+const projectSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -262,6 +268,12 @@ function onContractTypeChange() {
   if (form.contractType === 'PURCHASE') form.counterpartyType = 'SUPPLIER'
   if (form.contractType === 'SALES') form.counterpartyType = 'CUSTOMER'
   form.counterpartyId = ''
+  searchCounterpartyOptions()
+}
+
+function onCounterpartyTypeChange() {
+  form.counterpartyId = ''
+  searchCounterpartyOptions()
 }
 
 const detailVisible = ref(false)
@@ -301,6 +313,37 @@ function resetQuery() {
   search()
 }
 
+function mergeOptions(current: MasterOption[], incoming: MasterOption[], selectedId?: string | null): MasterOption[] {
+  const keep = selectedId ? current.filter(item => item.id === selectedId) : []
+  return Array.from(new Map([...keep, ...incoming].map(item => [item.id, item])).values())
+}
+
+async function searchCounterpartyOptions(keyword = '') {
+  counterpartySearching.value = true
+  try {
+    const query = { pageIndex: 1, pageSize: 30, keyword: keyword || undefined }
+    if (form.counterpartyType === 'SUPPLIER') {
+      const result = await getSupplierOptionsApi(query)
+      suppliers.value = mergeOptions(suppliers.value, result.items, form.counterpartyId)
+    } else {
+      const result = await getCustomerOptionsApi(query)
+      customers.value = mergeOptions(customers.value, result.items, form.counterpartyId)
+    }
+  } finally {
+    counterpartySearching.value = false
+  }
+}
+
+async function searchProjectOptions(keyword = '') {
+  projectSearching.value = true
+  try {
+    const result = await getProjectOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    projects.value = mergeOptions(projects.value, result.items, form.projectId)
+  } finally {
+    projectSearching.value = false
+  }
+}
+
 function openCreate() {
   form.contractType = 'PURCHASE'
   form.counterpartyType = 'SUPPLIER'
@@ -310,6 +353,7 @@ function openCreate() {
   form.dateRange = null
   form.totalAmount = 0
   form.currencyCode = 'CNY'
+  Promise.all([searchCounterpartyOptions(), searchProjectOptions()])
   formVisible.value = true
 }
 
@@ -386,8 +430,7 @@ async function sign(version: ErpContractVersion) {
 }
 
 onMounted(async () => {
-  loadCustomerOptions().then(result => { customers.value = result }).catch(() => { customers.value = [] })
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  loadCurrencyOptions().then(result => { currencies.value = result }).catch(() => { currencies.value = [] })
   await loadData()
 })
 </script>

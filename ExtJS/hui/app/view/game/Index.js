@@ -107,7 +107,7 @@ Ext.define('Hui.view.game.Index', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'name', 'nameEn', 'developer', 'publisher', 'releaseDate', 'score', 'enabled',
                 'followCount', 'lastSyncedAt', 'createdAt', 'updatedAt', 'platforms'],
             proxy: {
@@ -326,7 +326,7 @@ Ext.define('Hui.view.game.Index', {
 
             return {
                 xtype: 'gridpanel',
-                title: '平台映射（platform + 外部编号唯一，外部编号不能关联其他游戏）',
+                title: '平台映射（同一平台下外部编号不能重复，外部编号也不能关联到其他游戏）',
                 cls: 'hui-erp-grid',
                 border: false,
                 height: 170,

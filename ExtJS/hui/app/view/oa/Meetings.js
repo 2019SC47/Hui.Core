@@ -165,7 +165,7 @@ Ext.define('Hui.view.oa.Meetings', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'title', 'organizerUserId', 'roomId', 'startAt', 'endAt', 'status', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -237,11 +237,6 @@ Ext.define('Hui.view.oa.Meetings', {
                 dataIndex: 'status',
                 width: 90,
                 renderer: renderStatus
-            }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 60,
-                align: 'center'
             }, {
                 text: '操作', width: 110, menuDisabled: true,
                 renderer: function (value, meta, record) {
@@ -319,7 +314,7 @@ Ext.define('Hui.view.oa.Meetings', {
                     {name: 'organizer', fieldLabel: '组织者'},
                     {name: 'period', fieldLabel: '时间'},
                     {name: 'status', fieldLabel: '状态'},
-                    {name: 'revision', fieldLabel: '版本'},
+                    {name: 'revision', fieldLabel: '已修改次数'},
                     {name: 'members', fieldLabel: '成员', width: 520},
                     {name: 'description', fieldLabel: '说明', width: 520},
                     {name: 'minutes', fieldLabel: '纪要', width: 520}

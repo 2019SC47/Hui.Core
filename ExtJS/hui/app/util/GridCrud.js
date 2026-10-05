@@ -127,5 +127,62 @@ Ext.define('Hui.util.GridCrud', {
             });
         });
         return chain;
+    },
+
+    /**
+     * 长文本列的单元格提示。column.tooltip 在 classic 里是列头提示（grid/column/Column.js 的
+     * initRenderData 只渲染表头模板），单元格全文只能自己写 tdAttr。
+     */
+    qtip: function (value, metaData) {
+        var text = value === null || value === undefined ? '' : String(value);
+
+        if (text.length > 10) {
+            metaData.tdAttr = 'data-qtip="' + Ext.String.htmlEncode(text) + '"';
+        }
+        return value;
+    },
+
+    /**
+     * 一次 POST 打批量端点，并按后端返回的逐行结果播报。
+     * options: { grid, url, buildPayload, label, prompt, idField, reload }
+     * 出参约定 { requestedCount, successCount, failures: [{ id, reason }] }；
+     * 部分失败用弹框而不是 toast，长原因在 toast 里读不完。
+     */
+    batchAction: function (options) {
+        var label = options.label || '数据',
+            selected = options.grid.getSelectionModel().getSelection(),
+            ids = [];
+
+        Ext.each(selected, function (record) {
+            if (!record.phantom) {
+                ids.push(record.get(options.idField || 'id'));
+            }
+        });
+        if (!ids.length) {
+            Ext.toast(options.prompt || '先勾选要' + label + '的记录');
+            return;
+        }
+
+        Hui.util.Api.request({
+            url: options.url,
+            method: 'POST',
+            data: options.buildPayload(ids)
+        }).then(function (result) {
+            var failures = (result && result.failures) || [],
+                head = '已' + label + ' ' + ((result && result.successCount) || 0) + ' 项';
+
+            if (failures.length) {
+                Ext.Msg.alert(label + '结果', head + '，' + failures.length + ' 项未通过：\n' +
+                    Ext.Array.map(failures.slice(0, 8), function (item) {
+                        return '· ' + (item.reason || '未通过');
+                    }).join('\n') +
+                    (failures.length > 8 ? '\n…另有 ' + (failures.length - 8) + ' 项' : ''));
+            } else {
+                Ext.toast(head);
+            }
+            return options.reload();
+        }).catch(function (error) {
+            Ext.toast(error.title || label + '失败 (' + error.status + ')');
+        });
     }
 });

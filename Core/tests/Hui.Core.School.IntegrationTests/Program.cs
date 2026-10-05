@@ -47,7 +47,7 @@ try
     await setup.OpenAsync();
     var sqlDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../sql"));
     stage = "isolated migration";
-    foreach (var script in new[] { "057_school_phase1.sql", "065_school_account_binding.sql", "072_school_academic_change.sql", "080_school_award_discipline.sql", "084_school_aid.sql" })
+    foreach (var script in new[] { "057_school_phase1.sql", "061_school_teaching.sql", "064_school_attendance_exam_grade.sql", "065_school_account_binding.sql", "072_school_academic_change.sql", "080_school_award_discipline.sql", "084_school_aid.sql" })
     {
         var sql = await File.ReadAllTextAsync(Path.Combine(sqlDirectory, script));
         var menuIndex = sql.IndexOf("with menu_data", StringComparison.OrdinalIgnoreCase);
@@ -286,6 +286,54 @@ try
     await ExecuteSqlAsync(setup, await File.ReadAllTextAsync(Path.Combine(sqlDirectory, "seed/044_school_aid_permissions.sql")));
     await using var aidPermissionCount = new NpgsqlCommand("select count(*) from sys_function_action where code like 'school.student.aid%'", setup);
     Check(Convert.ToInt32(await aidPermissionCount.ExecuteScalarAsync()) == 4, "aid page and high-risk permission seed");
+    stage = "aid lightweight options";
+    var options = await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Keyword = " A00 ", PageSize = 2 });
+    var optionsNext = await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Keyword = "A00", PageIndex = 2, PageSize = 2 });
+    Check(options.TotalCount == 6 && options.Items.Count == 2 && optionsNext.Items.Count == 2
+        && !options.Items.Select(x => x.Id).Intersect(optionsNext.Items.Select(x => x.Id)).Any(), "aid options stable database pagination");
+    Check((await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Keyword = "Edited aid" })).Items.Single().Id == cancelProgramId, "aid options name search");
+    Check((await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Id = programId })).Items.Single().Code == "A001", "aid closed option ID hydration");
+    Check((await aid.GetProgramOptionsAsync(new() { SchoolId = otherSchoolId, Id = programId })).TotalCount == 0, "aid options ID cannot bypass school filter");
+    Check((await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Id = programId, Status = " open " })).TotalCount == 0, "aid options ID cannot bypass status filter");
+    Check((await aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, TermId = IdGenerator.New() })).TotalCount == 0, "aid options term filter");
+    Check(await BusinessFailureAsync(() => aid.GetProgramOptionsAsync(new())), "aid options require school");
+    Check(await BusinessFailureAsync(() => aid.GetProgramOptionsAsync(new() { SchoolId = schoolId, Status = "UNKNOWN" })), "aid options reject unknown status");
+    Check(JsonSerializer.Serialize(options.Items.Single(x => x.Id == programId)).Contains("Description") == false, "aid options omit program details");
+    stage = "paged school display names";
+    var oldClassId = IdGenerator.New();
+    var newClassId = IdGenerator.New();
+    var teachingClassId = IdGenerator.New();
+    var projectionChangeId = IdGenerator.New();
+    await db.Insertable(new[] {
+        new SchoolClass { Id = oldClassId, SchoolId = schoolId, Code = "C1", Name = "Old class", Enabled = false, CreatedAt = DateTime.UtcNow },
+        new SchoolClass { Id = newClassId, SchoolId = schoolId, Code = "C2", Name = "New class", CreatedAt = DateTime.UtcNow }
+    }).ExecuteCommandAsync();
+    await db.Insertable(new SchoolTeachingClass { Id = teachingClassId, SchoolId = schoolId, TermId = termId,
+        Code = "TC1", Name = "Teaching class", Status = "CLOSED", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    await db.Insertable(new SchoolAcademicChange { Id = projectionChangeId, SchoolId = schoolId, StudentId = studentId,
+        ChangeType = "TRANSFER", OldStatus = "ACTIVE", NewStatus = "ACTIVE", OldClassId = oldClassId,
+        NewClassId = newClassId, Reason = "Test", Status = "APPROVED", CreatedBy = operatorId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    stage = "leave display fixture";
+    await ExecuteSqlAsync(setup, $"insert into school_leave_request(id,school_id,student_id,leave_type,start_date,end_date,reason,status,applied_at,created_at) values('{IdGenerator.New()}','{schoolId}','{studentId}','SICK','2026-10-05','2026-10-05','Test','APPROVED',now(),now())");
+    stage = "grade display fixture";
+    await db.Insertable(new SchoolCourseGrade { Id = IdGenerator.New(), SchoolId = schoolId, TermId = termId,
+        TeachingClassId = teachingClassId, StudentId = studentId, Status = "PUBLISHED", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    stage = "display name queries";
+    var operations = new SchoolTeachingOperationAdminService(db, work);
+    var changes = new SchoolAcademicChangeAdminService(db, work);
+    var leaveRow = (await operations.GetLeavesAsync(new() { SchoolId = schoolId })).Items.Single();
+    Check(leaveRow.StudentNo == "S001" && leaveRow.StudentName != null, "leave page includes student labels");
+    var gradeRow = (await operations.GetGradesAsync(new() { SchoolId = schoolId })).Items.Single();
+    Check(gradeRow.StudentNo == "S001" && gradeRow.TeachingClassName == "Teaching class", "grade page includes student and closed class labels");
+    var changeRow = (await changes.GetListAsync(new() { SchoolId = schoolId })).Items.Single(x => x.Id == projectionChangeId);
+    Check(changeRow.StudentNo == "S001" && changeRow.OldClassName == "Old class" && changeRow.NewClassName == "New class", "academic change includes disabled and current class labels");
+    Check((await changes.GetAsync(schoolId, projectionChangeId))!.OldClassName == "Old class", "academic change detail uses same display labels");
+    await db.Deleteable<SchoolStudent>().Where(x => x.Id == studentId).ExecuteCommandAsync();
+    await db.Deleteable<SchoolTeachingClass>().Where(x => x.Id == teachingClassId).ExecuteCommandAsync();
+    Check((await operations.GetLeavesAsync(new() { SchoolId = schoolId })).TotalCount == 1
+        && (await operations.GetLeavesAsync(new() { SchoolId = schoolId })).Items.Single().StudentName == null, "missing student does not hide leave history");
+    Check((await operations.GetGradesAsync(new() { SchoolId = schoolId })).TotalCount == 1
+        && (await operations.GetGradesAsync(new() { SchoolId = schoolId })).Items.Single().TeachingClassName == null, "missing reference does not hide grade history");
     Console.WriteLine($"{checks} integration checks passed in isolated schema.");
     return 0;
 }

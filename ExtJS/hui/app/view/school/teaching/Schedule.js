@@ -248,7 +248,7 @@ Ext.define('Hui.view.school.teaching.Schedule', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'termId', 'teachingClassId', 'teacherId', 'classroomId', 'dayOfWeek',
                 'startSection', 'endSection', 'startWeek', 'endWeek', 'createdAt', 'updatedAt'],
             proxy: {
@@ -695,7 +695,7 @@ Ext.define('Hui.view.school.teaching.Schedule', {
         function DeleteGrid(record) {
             Ext.Msg.confirm('删除课表记录',
                 '确定删除周' + weekDayText(record.get('dayOfWeek')) + ' 第' + record.get('startSection') + '-' +
-                record.get('endSection') + ' 节的排课？服务端删除不校验课次、考勤等下游引用，删除后不可恢复。',
+                record.get('endSection') + ' 节的排课？删除后不会自动清理已生成的课次和考勤，且不可恢复。',
                 function (choice) {
                     if (choice !== 'yes') {
                         return;

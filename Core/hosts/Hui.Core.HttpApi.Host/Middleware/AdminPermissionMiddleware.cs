@@ -46,10 +46,16 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
         }
         if (!route.StartsWith('/')) route = "/" + route;
 
-        var allowed = await permissionService.HasApiPermissionAsync(
-            userId,
-            context.Request.Method.ToUpperInvariant(),
-            route);
+        var alternativePermission = context.GetEndpoint()?.Metadata.GetMetadata<AlternativePermissionAttribute>();
+        var allowed = alternativePermission != null &&
+                      await permissionService.HasAnyPermissionCodeAsync(userId, alternativePermission.PermissionCodes);
+        if (!allowed)
+        {
+            allowed = await permissionService.HasApiPermissionAsync(
+                userId,
+                context.Request.Method.ToUpperInvariant(),
+                route);
+        }
         if (!allowed)
         {
             await ApiResponseWriter.WriteErrorAsync(

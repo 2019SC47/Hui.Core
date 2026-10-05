@@ -51,7 +51,7 @@ Ext.define('Hui.view.sys.Config', {
         });
 
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             groupField: 'groupCode',
             fields: ['id', 'configKey', 'configValue', 'groupCode', 'description', 'isPublic', 'enabled'],
             proxy: {

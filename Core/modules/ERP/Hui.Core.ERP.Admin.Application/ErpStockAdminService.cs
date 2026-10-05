@@ -25,6 +25,7 @@ public sealed class ErpStockAdminService(
             .Select(x => new ErpStockDocumentDto { Id = x.Id, DocumentNo = x.ReceiptNo, SourceId = x.PurchaseOrderId,
                 WarehouseId = x.WarehouseId, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillDocumentLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -38,6 +39,7 @@ public sealed class ErpStockAdminService(
             .Select(x => new ErpStockLineDto { Id = x.Id, LineNo = x.LineNo, SourceItemId = x.OrderItemId,
                 MaterialId = x.MaterialId, ArrivedQty = x.ArrivedQty, AcceptedQty = x.AcceptedQty,
                 RejectedQty = x.RejectedQty, StockedQty = x.StockedQty, UnitCost = x.UnitCost }).ToListAsync();
+        await FillDocumentLabelsAsync(orgId, [result]);
         return result;
     }
 
@@ -144,6 +146,7 @@ public sealed class ErpStockAdminService(
             .Select(x => new ErpStockDocumentDto { Id = x.Id, DocumentNo = x.ReceiptNo, SourceId = x.GoodsReceiptId,
                 WarehouseId = x.WarehouseId, Status = x.Status, Revision = x.Revision, CreatedAt = x.CreatedAt })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillDocumentLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -156,6 +159,7 @@ public sealed class ErpStockAdminService(
         result.Items = await db.Queryable<ErpStockReceiptItem>().Where(x => x.ReceiptId == id).OrderBy(x => x.LineNo)
             .Select(x => new ErpStockLineDto { Id = x.Id, LineNo = x.LineNo, SourceItemId = x.SourceItemId,
                 MaterialId = x.MaterialId, Quantity = x.Quantity, UnitCost = x.UnitCost, Amount = x.Amount }).ToListAsync();
+        await FillDocumentLabelsAsync(orgId, [result]);
         return result;
     }
 
@@ -266,6 +270,7 @@ public sealed class ErpStockAdminService(
             .Select(x => new ErpInventoryDto { WarehouseId = x.WarehouseId, MaterialId = x.MaterialId,
                 OnHandQty = x.OnHandQty, ReservedQty = x.ReservedQty, AvailableQty = x.OnHandQty - x.ReservedQty,
                 InventoryAmount = x.InventoryAmount, Revision = x.Revision }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillInventoryLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -280,7 +285,80 @@ public sealed class ErpStockAdminService(
                 FlowType = x.FlowType, SourceId = x.SourceId, SourceItemId = x.SourceItemId,
                 Quantity = x.Quantity, Amount = x.Amount, QtyAfter = x.QtyAfter,
                 AmountAfter = x.AmountAfter, PostedAt = x.PostedAt }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillInventoryFlowLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task FillDocumentLabelsAsync(Guid orgId, List<ErpStockDocumentDto> items)
+    {
+        if (items.Count == 0) return;
+        var warehouseIds = items.Select(x => x.WarehouseId).Distinct().ToList();
+        var materialIds = items.SelectMany(x => x.Items).Select(x => x.MaterialId).Distinct().ToList();
+        var warehouses = await db.Queryable<ErpWarehouse>()
+            .Where(x => x.OrgId == orgId && warehouseIds.Contains(x.Id)).ToListAsync();
+        var materials = materialIds.Count == 0
+            ? []
+            : await db.Queryable<ErpMaterial>().Where(x => x.OrgId == orgId && materialIds.Contains(x.Id)).ToListAsync();
+        var warehouseMap = warehouses.ToDictionary(x => x.Id);
+        var materialMap = materials.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (warehouseMap.TryGetValue(item.WarehouseId, out var warehouse))
+            {
+                item.WarehouseCode = warehouse.Code;
+                item.WarehouseName = warehouse.Name;
+            }
+            foreach (var line in item.Items)
+            {
+                if (!materialMap.TryGetValue(line.MaterialId, out var material)) continue;
+                line.MaterialCode = material.Code;
+                line.MaterialName = material.Name;
+            }
+        }
+    }
+
+    private async Task FillInventoryLabelsAsync(Guid orgId, List<ErpInventoryDto> items)
+    {
+        if (items.Count == 0) return;
+        var warehouseIds = items.Select(x => x.WarehouseId).Distinct().ToList();
+        var materialIds = items.Select(x => x.MaterialId).Distinct().ToList();
+        var warehouses = await db.Queryable<ErpWarehouse>().Where(x => x.OrgId == orgId && warehouseIds.Contains(x.Id)).ToListAsync();
+        var materials = await db.Queryable<ErpMaterial>().Where(x => x.OrgId == orgId && materialIds.Contains(x.Id)).ToListAsync();
+        var warehouseMap = warehouses.ToDictionary(x => x.Id);
+        var materialMap = materials.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (warehouseMap.TryGetValue(item.WarehouseId, out var warehouse))
+            {
+                item.WarehouseCode = warehouse.Code;
+                item.WarehouseName = warehouse.Name;
+            }
+            if (!materialMap.TryGetValue(item.MaterialId, out var material)) continue;
+            item.MaterialCode = material.Code;
+            item.MaterialName = material.Name;
+        }
+    }
+
+    private async Task FillInventoryFlowLabelsAsync(Guid orgId, List<ErpInventoryFlowDto> items)
+    {
+        if (items.Count == 0) return;
+        var warehouseIds = items.Select(x => x.WarehouseId).Distinct().ToList();
+        var materialIds = items.Select(x => x.MaterialId).Distinct().ToList();
+        var warehouses = await db.Queryable<ErpWarehouse>().Where(x => x.OrgId == orgId && warehouseIds.Contains(x.Id)).ToListAsync();
+        var materials = await db.Queryable<ErpMaterial>().Where(x => x.OrgId == orgId && materialIds.Contains(x.Id)).ToListAsync();
+        var warehouseMap = warehouses.ToDictionary(x => x.Id);
+        var materialMap = materials.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (warehouseMap.TryGetValue(item.WarehouseId, out var warehouse))
+            {
+                item.WarehouseCode = warehouse.Code;
+                item.WarehouseName = warehouse.Name;
+            }
+            if (!materialMap.TryGetValue(item.MaterialId, out var material)) continue;
+            item.MaterialCode = material.Code;
+            item.MaterialName = material.Name;
+        }
     }
 
     private static bool ValidQuantity(decimal value) => decimal.Round(value, 4) == value;

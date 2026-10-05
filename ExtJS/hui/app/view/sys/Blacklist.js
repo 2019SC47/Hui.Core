@@ -102,7 +102,7 @@ Ext.define('Hui.view.sys.Blacklist', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，不支持客户端排序，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'type', 'userId', 'value', 'reason', 'expiresAt', 'enabled', 'createdAt'],
             proxy: {
                 type: 'ajax',

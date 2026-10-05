@@ -10,6 +10,15 @@ public sealed class SchoolAidProgramQuery : PageRequest
     [StringLength(20)] public string? Status { get; set; }
 }
 
+public sealed class SchoolAidProgramOptionsQuery : PageRequest
+{
+    public Guid SchoolId { get; set; }
+    public Guid? TermId { get; set; }
+    public Guid? Id { get; set; }
+    [StringLength(150)] public string? Keyword { get; set; }
+    [StringLength(20)] public string? Status { get; set; }
+}
+
 public sealed class SchoolAidApplicationQuery : PageRequest
 {
     public Guid SchoolId { get; set; }
@@ -56,6 +65,7 @@ public sealed class SchoolAidProgramDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
+    public string TermName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;

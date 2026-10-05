@@ -2,9 +2,33 @@
 
 生产管理移动端（独立项目），从互联网 `UniApp` 复制工程壳而来。批次划分见 `docs/全线联动/02-各项目实施清单.md` §11（UW0–UW6）。
 
+## 2026-10-04 统一待办接入
+
+- “待办”签改为消费 `/api/v1/work-items/pending`；“已办 / 我发起”继续使用 Workflow 历史接口，不把不同业务模块的历史事实强行合并。
+- 支持 `workflow.task.open / oa.task.complete / workitem.claim / workitem.release` 语义动作。移动端当前没有 ERP 请购处理页，因此能展示 ERP 采购待办，但领取前会依据后续 Action 能力阻止领取并提示改用支持该业务的客户端。
+- 首页“我的待办”数字改用 `/api/v1/work-items/summary`，最近两条也读取统一待办；OA Dashboard 继续只承担“我发起 / 处理中申请”。
+- 补齐现有 `API_PATHS.erp`，与 Core `/api/v1/erp/mobile/*` 契约对齐；`vite.config.ts` 不再依赖未声明 Node 类型的 `process.cwd()`。
+- `npm run type-check`、`npm run build:h5`、`npm run build:mp-weixin` 全部通过；仅保留 Sass 上游弃用警告。
+
 ## 当前状态
 
 UW0–UW2 全部完成：OA 十类申请（请假/出差/加班/报销/用车/用印/物资/访客/证照借用/资产借用）移动端全量接入，保管员借出/归还动作支持手机办理（服务端按 Keeper 强校验），审批发起侧 E2E 已打通，四处契约缺口已按 CoreAgent 结论接完。运行时验收：UTC 三方对照通过。UW1 收尾项「生产通知点击进入对应业务对象」已完成：通知中心落地，按 CoreAgent 124000 契约把 `bizType + bizId` 深链到十类 OA 详情页。仍待 Core 修复：dashboard 500（根因在 OaService.GetNoticesAsync 的 hasDepartment 闭包翻译，见 084500）、DbInit 语句切分与种子幂等两处阻断。剩余验收依赖生产身份（T01）与 hui 办理复验。
+
+## UW-统一待办消费（2026-10-04）
+
+- [x] 接入 Core 统一待办 WorkItem（`/api/v1/work-items`）：待办签从 workflow my-pending 切换为统一投影——审批、OA 任务、公共领取池混排；动作条按 `actions` 契约收敛（领取 / 释放 / 打开审批 / 完成 OA 任务），不支持的来源动作显示提示不显示按钮。
+- [x] 工作台聚合卡「我的待办」改读 `work-items/summary`，最近待办改读统一待办前两条；OA dashboard 仍 500 时计数优雅降级为 0。
+- [x] UW3 查询批（`/api/v1/erp/mobile` 仓库 / 库存 / 物料 / 收货单）由并行会话落地，本会话核对契约与工作区完整性。
+- [x] 验证：type-check 0 错误、双端构建 DONE、Host 重启后工作台聚合卡真实渲染（统一待办 summary）、待办页空态正确。
+- [x] 跨 Agent 应急：修复 Core `WorkflowWorkItemReconcileProvider.cs` 缺 `using Hui.Core.Workflow.Entities;` 的编译阻断（沿 H5Agent 20261002-201100 先例，改动一行，已记录）。
+- [x] 本机库应用 103 / 106–118 迁移（psql 逐个成功）并如实登记 `sys_schema_migration`；DbInit 多语句切分 bug（42601 create Position 95）再次复现，维持上报。
+- [ ] 待办领取 / 释放的 E2E：等有公共池待办或 hui 凭据后复验。
+- [x] OA 公告移动端（20261004）：公告列表 + 详情两页、打开标已读、通知深链接通、工作台公告入口。
+- [x] 表单草稿防丢（20261004）：use-form-guard composable（onBackPress + JSON 快照脏值判定）接入全部 5 个申请表单。
+- [x] **dashboard/notices 42601 真根因修复并验证**（20261004）：SqlSugar 对「非空判断 OR 比较」组合翻译时丢失 OR 运算符；OaService 两处改写为 (x.PublishAt == null || …) 形式后接口 200，工作台聚合卡真实计数渲染。应急修复两处跨 Agent 编译阻断（WorkflowWorkItemReconcileProvider 缺 using、SchoolTeachingOperationAdminService classroom.Code→RoomNo），各自 Agent 已被通知确认。
+- [x] 体验批次（20261004 下午，契约全就绪项）：待办签加「全部 / 待领取 / 我已领取」筛选（claimState）；审批同意 / 驳回 / 撤销理由改底部意见弹层（textarea 可换行，新组件 comment-sheet）；报销附件图片预览（详情页 uni.previewImage、表单内点预览长按移除）；OA 十类列表加状态筛选（草稿/审批中/已通过/已驳回/已撤销，服务端 status 参数）；「我的」页加账号安全（修改密码后强制重登、下线其他设备）；工作台聚合卡 dashboard 失败时隐藏假 0 项；通知 tile 未读角标（unread-count）；补 @types/node 修复 vite.config TS2591，type-check 首次全绿。
+- [x] 20261004 14:15 ChatGPTAgent 动作契约重构（workflow.task.open 等语义动作码）后全树复验：type-check 0 错误、双端构建 DONE、UI 登录→重定向→统一待办页链路正常，与该批交付描述一致。
+- [x] 审批详情页 UI 重做（用户反馈）：新增垂直流程图（发起 → 审批节点 → 办结，连接线按节点状态着色，通过=品牌色/驳回=危险色/当前=描边空心点），单据头改语义色状态胶囊 + 元信息分栏，时间线改「审批记录」并统一文案（发起时间/办结时间）；截图核对通过；随后按用户澄清重做为框线式流程图（胶囊端点 + 圆角节点框 + 箭头连线，走完实色、未走虚线，生态内无跨端现成组件故为 CSS 自绘）。最终方案：`flow-diagram` 双端组件——H5 用 LogicFlow 2.2.5 图引擎渲染（条件编译，仅 H5 打包），小程序端保留 CSS 自绘兜底，页面只传统一 nodes/edges 模型。
 
 ## UW0：工程独立（2026-10-03）
 
@@ -124,3 +148,7 @@ UW0–UW2 全部完成：OA 十类申请（请假/出差/加班/报销/用车/�
 - `npm run type-check` 页面代码 0 错误；`build:h5` / `build:mp-weixin` 均 DONE，小程序产物新增 `pages/workflow` 目录。
 - 本机 Core Host（Development，5000 端口）真实联调：注册本地账号 → H5 登录 → 工作台显示 `auth/me` 姓名与「已连接」→ 三签页鉴权请求均正确返回空态文案；Core 未启动时三签与详情页正确落到错误重试态。
 - 审批同意 / 驳回 / 撤销的真实往返依赖带流程的测试数据，等 T01 生产身份种子后复验（AT07）。
+
+## 2026-10-04 全域交互与布局检查规划
+
+正式规划见[28号全域方案](../../../../docs/设计/详细方案/28-移动端全域交互与布局检查方案.md)，公共进度见[本轮规划](../公共/20261004-移动桌面全域交互与布局检查规划.md)。本端全页面文件已纳入待核查台账；按方案完成入口/动作登记、首页与关键链样板，再做全部页面的平台布局和E2E。当前只完成规划，未逐页运行，未修改本端业务实现，不新增运行或发布通过声明。

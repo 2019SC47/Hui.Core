@@ -139,7 +139,7 @@ Ext.define('Hui.view.sys.Role', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'description', 'enabled', 'fixedRoleIds', 'permCodes'],
             proxy: {
                 type: 'memory',
@@ -220,8 +220,8 @@ Ext.define('Hui.view.sys.Role', {
                 text: '描述',
                 dataIndex: 'description',
                 flex: 1,
-                tooltip: 'description',
-                renderer: function (value) {
+                renderer: function (value, metaData) {
+                    Hui.util.GridCrud.qtip(value, metaData);
                     return value ? Ext.String.htmlEncode(value) : '—';
                 }
             }, {

@@ -10,10 +10,11 @@ namespace ProjectEve.Gameplay.Demo
 {
     public sealed class CaveDemoSession : MonoBehaviour
     {
-        public enum DemoState { MainMenu, NameEntry, Awakening, Playing, Paused, Settings, Defeated, Complete }
+        public enum DemoState { MainMenu, NameEntry, Awakening, Playing, Paused, Settings, Defeated, Complete, Dialogue }
         [Serializable] public sealed class SaveData
         {
-            public int version = 3;
+            public int version = 4;
+            public int storyFlags;
             public string playerName;
             public float health;
             public Vector3 position;
@@ -27,6 +28,8 @@ namespace ProjectEve.Gameplay.Demo
         }
         [SerializeField] private GameObject player;
         [SerializeField] private Font interfaceFont;
+        [SerializeField] private Texture2D interfacePortrait;
+        public Texture2D Portrait => interfacePortrait;
         private Health _health;
         private PlayerCombat _combat;
         private PlayerInteractor _interactor;
@@ -50,15 +53,26 @@ namespace ProjectEve.Gameplay.Demo
         public DemoState State { get; private set; } = DemoState.MainMenu;
         public string PlayerName { get; private set; }
         public bool EnemyDefeated { get; private set; }
+        public int StoryFlags { get; set; }
+        private DialogueLine[] _dialogue;
+        private int _dialogueIndex;
+        private Action _dialogueCompleted;
+        private int _dialogueOpenedFrame;
+        public bool DialogueInputBlocked => Time.frameCount == _dialogueOpenedFrame;
+        public DialogueLine CurrentLine => _dialogue == null ? null : _dialogue[_dialogueIndex];
+        public int DialogueNumber => _dialogueIndex + 1;
+        public int DialogueCount => _dialogue?.Length ?? 0;
+        public Texture2D CompanionPortrait => GetComponent<StoryFlow>().CompanionPortrait;
         public string SavePath => Path.Combine(Application.persistentDataPath,
-            Array.Exists(Environment.GetCommandLineArgs(), value => value == "-eveCapture" || value == "-eveChapterCapture" || value == "-eveSmoke" || value == "-eveModCheck") ? "qa-checkpoint.json" : "cave-checkpoint.json");
+            Array.Exists(Environment.GetCommandLineArgs(), value => value == "-eveCapture" || value == "-eveChapterCapture" || value == "-eveSmoke" || value == "-eveModCheck" || value == "-eveStoryCapture") ? "qa-checkpoint.json" : "cave-checkpoint.json");
         public float HealthFraction => _health.Current / _health.Maximum;
         public float StaminaFraction => _combat.Stamina / 100f;
-        public string Objective => IsChapterOne ? _chapter.Objective : !_combat.HasSword ? "找到旧铁剑" : !EnemyDefeated ? "击败洞中的敌人" : "沿光亮离开山洞";
+        public string Objective => IsChapterOne ? _chapter.Objective : !_combat.HasSword ? "拾取余烬行者" : !EnemyDefeated ? "清理寒窟中的敌人"
+            : (StoryFlags & StoryFlow.SoulPact) == 0 ? "救下塞蕾丝" : "与塞蕾丝离开寒霜裂窟";
         public string Prompt => _interactor.CurrentPrompt;
         public string Message => Time.unscaledTime < _messageUntil ? _message : "";
         public float OpeningAlpha => 1f - Mathf.Clamp01((Time.unscaledTime - _openingStarted - 1f) / 2f);
-        public void Configure(GameObject value, Font font) { player = value; interfaceFont = font; }
+        public void Configure(GameObject value, Font font, Texture2D portrait = null) { player = value; interfaceFont = font; interfacePortrait = portrait; }
         private void Awake()
         {
             Instance = this;
@@ -75,6 +89,7 @@ namespace ProjectEve.Gameplay.Demo
         {
             _ui = gameObject.AddComponent<CaveDemoUI>();
             _ui.Initialize(this, interfaceFont);
+            GetComponent<StoryFlow>().Synchronize();
             if (_pendingLoad != null) { var data = _pendingLoad; _pendingLoad = null; ApplySave(data); }
             else if (_pendingNew) { _pendingNew = false; ChangeState(DemoState.NameEntry); }
             else ChangeState(DemoState.MainMenu);
@@ -88,7 +103,7 @@ namespace ProjectEve.Gameplay.Demo
         private void ChangeState(DemoState state)
         {
             State = state;
-            Time.timeScale = state == DemoState.Paused || state == DemoState.Settings ? 0f : 1f;
+            Time.timeScale = state == DemoState.Paused || state == DemoState.Settings || state == DemoState.Dialogue ? 0f : 1f;
             _ui?.Refresh();
         }
         private void OnPlayerDied() => ChangeState(DemoState.Defeated);
@@ -103,7 +118,8 @@ namespace ProjectEve.Gameplay.Demo
         public void StartChapterPrototype()
         {
             if (string.IsNullOrEmpty(PlayerName)) { _startChapter = true; ChangeState(DemoState.NameEntry); return; }
-            _pendingLoad = new SaveData { playerName = PlayerName, health = 100f, hasSword = true, chapterOne = true, position = new Vector3(-8f, 1f, -12f) };
+            _pendingLoad = new SaveData { playerName = PlayerName, health = 100f, hasSword = true, chapterOne = true,
+                storyFlags = StoryFlags | StoryFlow.SoulPact, position = new Vector3(-8f, 1f, -12f) };
             Reload(true);
         }
         public void CompleteChapterArea() => ChangeState(DemoState.Complete);
@@ -118,6 +134,9 @@ namespace ProjectEve.Gameplay.Demo
         }
         private void Update()
         {
+            if (State == DemoState.Dialogue && Time.frameCount > _dialogueOpenedFrame
+                && Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
+                AdvanceDialogue();
             if (DisplayPending && Time.unscaledTime >= _displayDeadline) RevertDisplay();
             if (Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame
                 && (Keyboard.current.leftAltKey.isPressed || Keyboard.current.rightAltKey.isPressed) && !DisplayPending)
@@ -136,6 +155,31 @@ namespace ProjectEve.Gameplay.Demo
             else if (State == DemoState.Paused) Resume();
             else if (State == DemoState.Settings) CloseSettings();
             else if (State == DemoState.NameEntry) ChangeState(DemoState.MainMenu);
+            else if (State == DemoState.Dialogue) CancelDialogue();
+        }
+        public void ShowDialogue(DialogueLine[] lines, Action completed)
+        {
+            if (State != DemoState.Playing || lines == null || lines.Length == 0) return;
+            _dialogue = lines; _dialogueIndex = 0; _dialogueCompleted = completed;
+            _dialogueOpenedFrame = Time.frameCount;
+            ChangeState(DemoState.Dialogue);
+        }
+        public void AdvanceDialogue()
+        {
+            if (State != DemoState.Dialogue) return;
+            if (++_dialogueIndex < _dialogue.Length) { _ui.Refresh(); return; }
+            var completed = _dialogueCompleted;
+            _dialogue = null; _dialogueCompleted = null;
+            _dialogueOpenedFrame = Time.frameCount;
+            ChangeState(DemoState.Playing); completed?.Invoke();
+        }
+        public void CancelDialogue()
+        {
+            if (State != DemoState.Dialogue) return;
+            _dialogue = null; _dialogueCompleted = null;
+            _dialogueOpenedFrame = Time.frameCount;
+            GetComponent<StoryFlow>().Synchronize();
+            ChangeState(DemoState.Playing);
         }
         public void Pause() { if (State == DemoState.Playing) ChangeState(DemoState.Paused); }
         public void Resume() => ChangeState(DemoState.Playing);
@@ -157,12 +201,13 @@ namespace ProjectEve.Gameplay.Demo
             var previous = _displayBackup; _displayBackup = null; DemoSettings.Apply(previous, true); _ui.ResetSettingsDraft(); _ui.Refresh();
         }
         public void Quit() { SaveGame(); PlayerPrefs.Save(); Application.Quit(); }
-        public void NotifyEnemyDefeated() { EnemyDefeated = true; ShowMessage("洞口已经安全。沿着光亮离开山洞。"); SaveGame(); }
+        public void NotifyEnemyDefeated() { EnemyDefeated = true; ShowMessage("敌人倒下了。石壁边的银发少女仍未起身。"); SaveGame(); }
         public void ShowMessage(string value) { _message = value; _messageUntil = Time.unscaledTime + 5f; }
         public bool TryComplete()
         {
             if (State != DemoState.Playing) return false;
             if (!_combat.HasSword || !EnemyDefeated) { ShowMessage("先拾取旧铁剑，击败挡路的敌人。"); return false; }
+            if ((StoryFlags & StoryFlow.SoulPact) == 0) { ShowMessage("塞蕾丝还在寒窟里。先扶她起来。"); return false; }
             SaveGame();
             ChangeState(DemoState.Complete);
             return true;
@@ -171,6 +216,7 @@ namespace ProjectEve.Gameplay.Demo
         public SaveData CaptureSave() => new SaveData
         {
             playerName = PlayerName, health = _health.Current, position = player.transform.position,
+            storyFlags = StoryFlags,
             hasSword = _combat.HasSword, enemyDefeated = EnemyDefeated, chapterOne = IsChapterOne,
             defeatedMask = IsChapterOne ? _chapter.DefeatedMask : 0, trailExplored = IsChapterOne && _chapter.TrailExplored,
             chestOpened = IsChapterOne && _chapter.ChestOpened, chapterCompleted = IsChapterOne && _chapter.Completed,
@@ -197,12 +243,14 @@ namespace ProjectEve.Gameplay.Demo
             {
                 if (!File.Exists(SavePath)) return null;
                 var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
-                if (data == null || data.version < 1 || data.version > 3 || string.IsNullOrWhiteSpace(data.playerName) || data.playerName.Length > 16
+                if (data == null || data.version < 1 || data.version > 4 || data.storyFlags < 0 || data.storyFlags > 7
+                    || string.IsNullOrWhiteSpace(data.playerName) || data.playerName.Length > 16
                     || !float.IsFinite(data.health) || data.health <= 0f || data.health > 100f
                     || !float.IsFinite(data.position.x) || !float.IsFinite(data.position.y) || !float.IsFinite(data.position.z)
                     || data.position.y < -3f || data.position.y > 6f) return null;
                 if (data.version == 1) { data.chapterOne = false; data.defeatedMask = 0; data.trailExplored = data.chestOpened = data.chapterCompleted = false; data.supplies = 0; }
                 if (data.version < 3) { data.awardedChest = data.chestOpened ? 5 : 0; data.awardedCompletion = data.chapterCompleted ? 8 : 0; }
+                if (data.version < 4) data.storyFlags = data.chapterOne ? StoryFlow.SoulPact : 0;
                 if (data.chapterOne)
                 {
                     if (Mathf.Abs(data.position.x) > 19f || Mathf.Abs(data.position.z) > 24f || data.defeatedMask < 0 || data.defeatedMask > 15
@@ -227,6 +275,7 @@ namespace ProjectEve.Gameplay.Demo
         private void ApplySave(SaveData data)
         {
             PlayerName = data.playerName;
+            StoryFlags = data.storyFlags;
             _health.Restore(data.health);
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
@@ -236,10 +285,12 @@ namespace ProjectEve.Gameplay.Demo
             EnemyDefeated = data.enemyDefeated;
             if (EnemyDefeated) GameObject.Find("CaveEnemy_Prototype")?.SetActive(false);
             if (IsChapterOne) _chapter.Restore(data);
+            GetComponent<StoryFlow>().Synchronize();
             ChangeState(DemoState.Playing);
             ShowMessage(IsChapterOne ? "第一章区域 A · 开发样板。调查路标，探索岔路，再返回营火。" : "已返回山洞存档。");
             SaveGame();
         }
+        public void OpenCompanionStudy() { Time.timeScale = 1f; SceneManager.LoadScene("03_CompanionStudy"); }
         private static void Reload(bool chapter) { Time.timeScale = 1f; SceneManager.LoadScene(chapter ? "02_ChapterOneDemo" : "01_CaveDemo"); }
     }
 }

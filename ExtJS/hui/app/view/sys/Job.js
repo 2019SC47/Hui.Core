@@ -63,7 +63,7 @@ Ext.define('Hui.view.sys.Job', {
 
         //#region 主表：任务定义
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'jobClass', 'cron', 'args', 'enabled', 'lastRunAt', 'nextRunAt'],
             proxy: {
                 type: 'ajax',
@@ -223,7 +223,7 @@ Ext.define('Hui.view.sys.Job', {
 
         //#region 子表：执行记录
         var s_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'jobId', 'fireId', 'startedAt', 'finishedAt', 'durationMs', 'success', 'message'],
             proxy: {
                 type: 'ajax',

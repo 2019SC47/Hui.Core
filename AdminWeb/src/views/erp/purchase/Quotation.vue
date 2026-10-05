@@ -20,7 +20,7 @@
         </template>
       </el-table-column>
       <el-table-column label="项目" min-width="160">
-        <template #default="{ row }">{{ optionLabel(candidates.projects, row.projectId) }}</template>
+        <template #default="{ row }">{{ row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' }}</template>
       </el-table-column>
       <el-table-column label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
@@ -48,7 +48,7 @@
           </template>
         </el-table-column>
         <el-table-column label="供应商" min-width="180">
-          <template #default="{ row }">{{ optionLabel(candidates.suppliers, row.supplierId) }}</template>
+          <template #default="{ row }">{{ row.supplierName ? `${row.supplierName}${row.supplierCode ? `（${row.supplierCode}）` : ''}` : row.supplierId }}</template>
         </el-table-column>
         <el-table-column label="创建时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
@@ -70,15 +70,15 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="供应商" prop="supplierId">
-              <el-select v-model="form.supplierId" filterable style="width: 100%">
-                <el-option v-for="item in candidates.suppliers" :key="item.id" :label="optionLabel(candidates.suppliers, item.id)" :value="item.id" />
+              <el-select v-model="form.supplierId" filterable style="width: 100%" :disabled="!!form.id">
+                <el-option v-for="item in supplierOptions" :key="item.id" :label="optionLabel(supplierOptions, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="币种" prop="currencyId">
               <el-select v-model="form.currencyId" filterable style="width: 100%">
-                <el-option v-for="item in candidates.currencies" :key="item.id" :label="optionLabel(candidates.currencies, item.id)" :value="item.id" />
+                <el-option v-for="item in currencies" :key="item.id" :label="optionLabel(currencies, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -95,7 +95,7 @@
       </div>
       <el-table :data="form.items" border max-height="340">
         <el-table-column label="物料" min-width="200">
-          <template #default="{ row }">{{ optionLabel(candidates.materials, inquiryMaterialOf(row.inquiryItemId)) }}</template>
+          <template #default="{ row }">{{ inquiryMaterialLabel(row.inquiryItemId) }}</template>
         </el-table-column>
         <el-table-column label="数量" width="160">
           <template #default="{ row }">
@@ -137,8 +137,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getInquiriesApi, getInquiryApi, getInquiryQuotationsApi, getQuotationApi, saveQuotationApi, submitQuotationApi,
-  loadMasterCandidates, type ErpDocumentQuery, type ErpDocumentRow, type SaveQuotationInput,
-  type MasterCandidates
+  loadCurrencyOptions, type ErpDocumentQuery, type ErpDocumentRow, type SaveQuotationInput, type MasterOption
 } from '@/api/procurement'
 import { statusText, statusTag, fmtDateTime, optionLabel, cleanQuery } from './shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -157,10 +156,11 @@ const quotationsLoading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const formRef = ref<FormInstance>()
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const supplierOptions = ref<MasterOption[]>([])
+const currencies = ref<MasterOption[]>([])
 
 /** 新增时保存询价明细行（inquiryItemId → 物料），编辑时由详情回填 */
-const inquiryItems = ref<{ id: string; materialId: string; quantity: number }[]>([])
+const inquiryItems = ref<{ id: string; materialId: string; materialCode?: string; materialName?: string; quantity: number }[]>([])
 
 const form = reactive<SaveQuotationInput>(emptyForm())
 
@@ -197,7 +197,8 @@ async function selectInquiry(row: ErpDocumentRow | null) {
   if (!row) return
   quotationsLoading.value = true
   try {
-    quotations.value = await getInquiryQuotationsApi(row.id)
+    const result = await getInquiryQuotationsApi(row.id)
+    quotations.value = result.items
   } catch {
     quotations.value = []
   } finally {
@@ -205,15 +206,23 @@ async function selectInquiry(row: ErpDocumentRow | null) {
   }
 }
 
-function inquiryMaterialOf(inquiryItemId: string): string {
-  return inquiryItems.value.find(item => item.id === inquiryItemId)?.materialId || ''
+function inquiryMaterialLabel(inquiryItemId: string): string {
+  const item = inquiryItems.value.find(row => row.id === inquiryItemId)
+  if (!item) return '—'
+  return item.materialName ? `${item.materialName}${item.materialCode ? `（${item.materialCode}）` : ''}` : item.materialId
 }
 
 async function openCreate() {
   if (!currentInquiry.value) return
   try {
     const detail = await getInquiryApi(currentInquiry.value.id)
-    inquiryItems.value = detail.items.map(item => ({ id: item.id || '', materialId: item.materialId, quantity: item.quantity }))
+    inquiryItems.value = detail.items.map(item => ({
+      id: item.id || '', materialId: item.materialId, materialCode: item.materialCode,
+      materialName: item.materialName, quantity: item.quantity
+    }))
+    supplierOptions.value = detail.suppliers
+      .filter(item => item.responseStatus !== 'DECLINED' && item.responseStatus !== 'CLOSED')
+      .map(item => ({ id: item.supplierId, code: item.supplierCode, name: item.supplierName }))
     Object.assign(form, emptyForm(), {
       inquiryId: detail.id,
       items: detail.items.map(item => ({
@@ -235,7 +244,13 @@ async function openEdit(row: ErpDocumentRow) {
   try {
     const detail = await getQuotationApi(row.id)
     const inquiry = await getInquiryApi(detail.inquiryId)
-    inquiryItems.value = inquiry.items.map(item => ({ id: item.id || '', materialId: item.materialId, quantity: item.quantity }))
+    inquiryItems.value = inquiry.items.map(item => ({
+      id: item.id || '', materialId: item.materialId, materialCode: item.materialCode,
+      materialName: item.materialName, quantity: item.quantity
+    }))
+    supplierOptions.value = [{ id: detail.supplierId, code: detail.supplierCode, name: detail.supplierName || detail.supplierId }]
+    if (!currencies.value.some(item => item.id === detail.currencyId))
+      currencies.value.unshift({ id: detail.currencyId, code: detail.currencyCode, name: detail.currencyName || detail.currencyId })
     Object.assign(form, emptyForm(), {
       id: detail.id,
       inquiryId: detail.inquiryId,
@@ -302,7 +317,7 @@ async function submit(row: ErpDocumentRow) {
 }
 
 onMounted(async () => {
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  currencies.value = await loadCurrencyOptions().catch(() => [])
   await loadInquiries()
 })
 </script>

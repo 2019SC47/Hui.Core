@@ -112,7 +112,7 @@ Ext.define('Hui.view.sys.Report', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'reporterUserId', 'targetType', 'targetId', 'reason', 'status',
                 'result', 'handledBy', 'handledAt', 'createdAt'],
             proxy: {
@@ -181,7 +181,7 @@ Ext.define('Hui.view.sys.Report', {
                 text: '举报理由',
                 dataIndex: 'reason',
                 flex: 1,
-                tooltip: 'reason'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '举报人',
                 dataIndex: 'reporterUserId',

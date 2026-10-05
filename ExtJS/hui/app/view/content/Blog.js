@@ -65,7 +65,7 @@ Ext.define('Hui.view.content.Blog', {
 
         //#region 主表：文章
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'authorId', 'authorName', 'title', 'summary', 'cover', 'status', 'publishedAt',
                 'viewCount', 'commentCount', 'likeCount', 'favoriteCount', 'createdAt', 'updatedAt'],
             proxy: {
@@ -122,12 +122,12 @@ Ext.define('Hui.view.content.Blog', {
                 text: '标题',
                 dataIndex: 'title',
                 flex: 1,
-                tooltip: 'title'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '作者',
                 dataIndex: 'authorName',
                 width: 110,
-                tooltip: 'authorName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '状态',
                 dataIndex: 'status',

@@ -19,6 +19,8 @@ namespace ProjectEve.Gameplay.Combat
         private bool _bufferHeavy;
         public event System.Action AttackStarted;
         public event System.Action HitConfirmed;
+        public event System.Action<Vector3> HitAt;
+        public Transform Sword => sword;
         public bool HasSword { get; private set; }
         public bool IsAttacking { get; private set; }
         public float AttackDuration { get; private set; }
@@ -43,6 +45,7 @@ namespace ProjectEve.Gameplay.Combat
         private void Update()
         {
             if (!CaveDemoSession.CanPlay || _health.IsDead) return;
+            if (CaveDemoSession.Instance != null && CaveDemoSession.Instance.DialogueInputBlocked) return;
             if (!IsDodging) Stamina = Mathf.Min(100f, Stamina + 22f * Time.deltaTime);
             if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) TryDodge();
             var mouse = Mouse.current;
@@ -107,7 +110,11 @@ namespace ProjectEve.Gameplay.Combat
                 if (Vector3.Angle(transform.forward, direction) > 65f) continue;
                 if (Physics.Linecast(transform.position, enemy.transform.position, out var hit, ~0, QueryTriggerInteraction.Ignore)
                     && hit.collider.GetComponentInParent<CaveEnemy>() != enemy) continue;
-                if (enemy.GetComponent<Health>().TakeDamage(damage)) HitConfirmed?.Invoke();
+                if (enemy.GetComponent<Health>().TakeDamage(damage))
+                {
+                    HitConfirmed?.Invoke();
+                    HitAt?.Invoke(enemy.transform.position);
+                }
             }
         }
     }

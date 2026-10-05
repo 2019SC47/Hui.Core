@@ -28,6 +28,7 @@ public class SpacePostDto
 public sealed class SpacePostDetailDto : SpacePostDto
 {
     public List<Guid> TopicIds { get; set; } = [];
+    public List<TopicBriefDto> Topics { get; set; } = [];
     public bool Liked { get; set; }
     public bool Favorited { get; set; }
 }

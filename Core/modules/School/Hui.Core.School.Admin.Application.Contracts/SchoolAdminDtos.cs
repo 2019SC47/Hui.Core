@@ -5,6 +5,7 @@ namespace Hui.Core.School.Admin;
 
 public class SchoolAdminQuery : PageRequest
 {
+    public Guid? Id { get; set; }
     public string? Keyword { get; set; }
     public bool? Enabled { get; set; }
 }
@@ -77,6 +78,14 @@ public sealed class SchoolDto : SchoolAdminDtoBase
     public string? ShortName { get; set; }
 }
 
+public sealed class SchoolOptionDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public decimal? Credits { get; set; }
+}
+
 public sealed class SchoolCampusDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
@@ -99,6 +108,7 @@ public sealed class SchoolMajorDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid DepartmentId { get; set; }
+    public string DepartmentName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string EducationLevel { get; set; } = string.Empty;
@@ -118,9 +128,13 @@ public sealed class SchoolClassDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid DepartmentId { get; set; }
+    public string DepartmentName { get; set; } = string.Empty;
     public Guid MajorId { get; set; }
+    public string MajorName { get; set; } = string.Empty;
     public Guid GradeId { get; set; }
+    public string GradeName { get; set; } = string.Empty;
     public Guid? AdvisorTeacherId { get; set; }
+    public string? AdvisorTeacherName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
 }
@@ -140,6 +154,7 @@ public sealed class SchoolCourseDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public decimal Credits { get; set; }
@@ -152,6 +167,7 @@ public sealed class SchoolClassroomDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid CampusId { get; set; }
+    public string CampusName { get; set; } = string.Empty;
     public string BuildingName { get; set; } = string.Empty;
     public string RoomNo { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -163,6 +179,7 @@ public sealed class SchoolTeacherDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid DepartmentId { get; set; }
+    public string DepartmentName { get; set; } = string.Empty;
     public string EmployeeNo { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string? Gender { get; set; }
@@ -176,9 +193,13 @@ public sealed class SchoolStudentDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid DepartmentId { get; set; }
+    public string DepartmentName { get; set; } = string.Empty;
     public Guid MajorId { get; set; }
+    public string MajorName { get; set; } = string.Empty;
     public Guid GradeId { get; set; }
+    public string GradeName { get; set; } = string.Empty;
     public Guid ClassId { get; set; }
+    public string ClassName { get; set; } = string.Empty;
     public string StudentNo { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string? Gender { get; set; }
@@ -341,6 +362,7 @@ public sealed class SchoolTeachingClassAdminQuery : SchoolScopedAdminQuery
     public Guid? TermId { get; set; }
     public Guid? OfferingId { get; set; }
     public Guid? TeacherId { get; set; }
+    public bool? EnrollmentEnabled { get; set; }
     public string? Status { get; set; }
 }
 
@@ -365,8 +387,12 @@ public sealed class SchoolCourseOfferingDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
+    public string TermName { get; set; } = string.Empty;
     public Guid DepartmentId { get; set; }
+    public string DepartmentName { get; set; } = string.Empty;
     public Guid CourseId { get; set; }
+    public string CourseCode { get; set; } = string.Empty;
+    public string CourseName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int Capacity { get; set; }
@@ -383,8 +409,13 @@ public sealed class SchoolTeachingClassDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
+    public string TermName { get; set; } = string.Empty;
     public Guid OfferingId { get; set; }
+    public string OfferingCode { get; set; } = string.Empty;
+    public string OfferingName { get; set; } = string.Empty;
     public Guid TeacherId { get; set; }
+    public string TeacherNo { get; set; } = string.Empty;
+    public string TeacherName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int Capacity { get; set; }
@@ -393,14 +424,37 @@ public sealed class SchoolTeachingClassDto
     public DateTime? UpdatedAt { get; set; }
 }
 
+public sealed class SchoolTeachingClassOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid TermId { get; set; }
+    public Guid OfferingId { get; set; }
+    public string OfferingCode { get; set; } = string.Empty;
+    public string OfferingName { get; set; } = string.Empty;
+    public bool EnrollmentEnabled { get; set; }
+    public Guid TeacherId { get; set; }
+    public string TeacherNo { get; set; } = string.Empty;
+    public string TeacherName { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
 public sealed class SchoolScheduleDto
 {
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid TermId { get; set; }
+    public string TermName { get; set; } = string.Empty;
     public Guid TeachingClassId { get; set; }
+    public string TeachingClassCode { get; set; } = string.Empty;
+    public string TeachingClassName { get; set; } = string.Empty;
     public Guid TeacherId { get; set; }
+    public string TeacherNo { get; set; } = string.Empty;
+    public string TeacherName { get; set; } = string.Empty;
     public Guid ClassroomId { get; set; }
+    public string ClassroomCode { get; set; } = string.Empty;
+    public string ClassroomName { get; set; } = string.Empty;
     public short DayOfWeek { get; set; }
     public int StartSection { get; set; }
     public int EndSection { get; set; }
@@ -410,11 +464,19 @@ public sealed class SchoolScheduleDto
     public DateTime? UpdatedAt { get; set; }
 }
 
+
 public sealed class SchoolEnrollmentDto
 {
     public Guid Id { get; set; }
     public Guid TeachingClassId { get; set; }
+    public string TeachingClassCode { get; set; } = string.Empty;
+    public string TeachingClassName { get; set; } = string.Empty;
+    public Guid OfferingId { get; set; }
+    public string OfferingCode { get; set; } = string.Empty;
+    public string OfferingName { get; set; } = string.Empty;
     public Guid StudentId { get; set; }
+    public string StudentNo { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public DateTime EnrolledAt { get; set; }
     public DateTime? DroppedAt { get; set; }
@@ -498,6 +560,7 @@ public sealed class SchoolDormitoryBuildingDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid CampusId { get; set; }
+    public string CampusName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string GenderLimit { get; set; } = string.Empty;
@@ -507,6 +570,7 @@ public sealed class SchoolDormitoryRoomDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid BuildingId { get; set; }
+    public string BuildingName { get; set; } = string.Empty;
     public string RoomNo { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public int Floor { get; set; }
@@ -517,8 +581,41 @@ public sealed class SchoolDormitoryBedDto : SchoolAdminDtoBase
 {
     public Guid SchoolId { get; set; }
     public Guid RoomId { get; set; }
+    public Guid BuildingId { get; set; }
+    public string BuildingName { get; set; } = string.Empty;
+    public string RoomNo { get; set; } = string.Empty;
     public string BedNo { get; set; } = string.Empty;
     public bool Occupied { get; set; }
+}
+
+public sealed class SchoolDormitoryBuildingOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid CampusId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class SchoolDormitoryRoomOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid BuildingId { get; set; }
+    public string BuildingName { get; set; } = string.Empty;
+    public string RoomNo { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class SchoolDormitoryBedOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid BuildingId { get; set; }
+    public Guid RoomId { get; set; }
+    public string BuildingName { get; set; } = string.Empty;
+    public string RoomNo { get; set; } = string.Empty;
+    public string BedNo { get; set; } = string.Empty;
 }
 
 public sealed class SchoolDormitoryAssignmentDto

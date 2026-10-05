@@ -205,7 +205,7 @@ Ext.define('Hui.view.school.teaching.Enrollment', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'teachingClassId', 'studentId', 'status', 'enrolledAt', 'droppedAt'],
             proxy: {
                 type: 'ajax',
@@ -482,7 +482,7 @@ Ext.define('Hui.view.school.teaching.Enrollment', {
             Ext.Msg.confirm('重新选课',
                 '确定让学生「' + Ext.String.htmlEncode(studentMap[values.studentId] || '未知学生') +
                 '」重新选入教学班「' + Ext.String.htmlEncode(classMap[values.teachingClassId] || '未知教学班') +
-                '」？服务端复用原选课记录并刷新选课时间。',
+                '」？重新选课会沿用原记录并更新选课时间。',
                 function (choice) {
                     if (choice !== 'yes') {
                         return;

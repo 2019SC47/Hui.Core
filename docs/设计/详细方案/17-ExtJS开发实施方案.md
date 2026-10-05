@@ -1,8 +1,8 @@
 # ExtJS 开发实施方案
 
-2026-10-02，设计版。ExtJS 7 Classic企业管理端，保留Tree/Grid/Form/Window与高密度键盘效率。主框架、System、GridLayout、基础资料和四类采购单据已有源码；Workflow应用页已有，路由/监控与设计能力逐项核验，不宣称全部页面完成。
+2026-10-02，设计版。ExtJS 7 Classic企业管理端，保留Tree/Grid/Form/Window与高密度键盘效率。主框架、System、GridLayout、基础资料和四类采购单据已有源码；Workflow应用页已有，路由/监控与设计能力逐项核验，不宣称全部页面完成。2026-10-04 后续剩余优化与执行顺序统一见[AdminWeb与ExtJS剩余优化执行方案](31-AdminWeb与ExtJS剩余优化执行方案.md)。
 
-## 主框架与工程
+主布局采用north工具条、west树、center标签工作区，尺寸见[布局方案](11-AdminWeb与ExtJS布局详细规划.md)。systemCode=extjs，businessSystemCode独立。菜单component只映射注册类；组织/业务切换先处理脏表单，取消旧请求/订阅，再加载菜单与合法工作区。成熟业务域必须提供真实首页叶；首页信息架构与复杂页面形态以[管理端全域交互与首页重构方案](27-管理端全域交互与首页重构方案.md)为准，不再把“落到第一个可打开叶子”作为长期首页方案。
 
 主布局采用north工具条、west树、center标签工作区，尺寸见[布局方案](11-AdminWeb与ExtJS布局详细规划.md)。systemCode=extjs，businessSystemCode独立。菜单component只映射注册类；组织/业务切换先处理脏表单，取消旧请求/订阅，再加载菜单与合法工作区。没有首页叶子时按现有规则进入首个可打开叶子或空工作区。
 

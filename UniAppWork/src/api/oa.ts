@@ -760,3 +760,33 @@ export function submitOaLoanRequest(type: 'certificate' | 'asset', id: string, c
   const url = type === 'certificate' ? API_PATHS.oa.submitCertificateLoan(id) : API_PATHS.oa.submitAssetLoan(id);
   return post<string>(url, { commandId, expectedRevision });
 }
+
+/* ===== OA 公告（员工端，服务端按广播目标范围过滤）===== */
+
+export interface OaNotice {
+  id: string;
+  title: string;
+  noticeType: string;
+  isTop: boolean;
+  publishAt?: string;
+  expireAt?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface OaNoticeDetail extends OaNotice {
+  content: string;
+}
+
+export function listOaNotices(pageIndex: number, pageSize: number): Promise<PageResult<OaNotice>> {
+  return get<PageResult<OaNotice>>(API_PATHS.oa.notices, { pageIndex, pageSize });
+}
+
+export function getOaNotice(id: string): Promise<OaNoticeDetail> {
+  return get<OaNoticeDetail>(API_PATHS.oa.notice(id));
+}
+
+/** 打开详情即标已读；幂等。 */
+export function markOaNoticeRead(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.noticeRead(id));
+}

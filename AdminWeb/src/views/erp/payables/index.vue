@@ -12,8 +12,9 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.supplierId" placeholder="全部供应商" clearable filterable style="width: 220px" @change="search">
-        <el-option v-for="item in candidates.suppliers" :key="item.id" :label="optionLabel(candidates.suppliers, item.id)" :value="item.id" />
+      <el-select v-model="query.supplierId" placeholder="全部供应商" clearable filterable remote reserve-keyword
+        :remote-method="searchSupplierOptions" :loading="supplierSearching" style="width: 220px" @change="search">
+        <el-option v-for="item in supplierOptions" :key="item.id" :label="optionLabel(supplierOptions, item.id)" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
         <el-option v-for="(label, key) in payableStatusOptions" :key="key" :label="label" :value="key" />
@@ -66,7 +67,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPayablesApi, type ErpPayableRow, type ErpPayableQuery } from '@/api/erp-finance'
-import { loadMasterCandidates, type MasterCandidates } from '@/api/procurement'
+import { getSupplierOptionsApi, type MasterOption } from '@/api/procurement'
 import { fmtDate, optionLabel, cleanQuery } from '../purchase/shared'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -82,7 +83,8 @@ const items = ref<ErpPayableRow[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const supplierOptions = ref<MasterOption[]>([])
+const supplierSearching = ref(false)
 
 const columns = ref<GridColumnItem[]>([
   { prop: 'supplierName', label: '供应商', visible: true },
@@ -158,8 +160,17 @@ function resetQuery() {
   search()
 }
 
+async function searchSupplierOptions(keyword = '') {
+  supplierSearching.value = true
+  try {
+    const result = await getSupplierOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const keep = query.supplierId ? supplierOptions.value.filter(item => item.id === query.supplierId) : []
+    supplierOptions.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { supplierSearching.value = false }
+}
+
 onMounted(async () => {
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  searchSupplierOptions()
   await loadData()
 })
 </script>

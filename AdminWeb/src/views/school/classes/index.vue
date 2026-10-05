@@ -9,17 +9,20 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 160px" @change="search">
+      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 160px" @change="onQuerySchoolChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.departmentId" placeholder="全部院系" clearable filterable style="width: 170px" @change="search">
-        <el-option v-for="item in departmentOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.departmentId" placeholder="全部院系" clearable filterable remote
+        :remote-method="searchQueryDepartments" :loading="queryDepartmentSearching" style="width: 170px" @change="onQueryDepartmentChange">
+        <el-option v-for="item in queryDepartmentOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.majorId" placeholder="全部专业" clearable filterable style="width: 170px" @change="search">
-        <el-option v-for="item in majorOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.majorId" placeholder="全部专业" clearable filterable remote
+        :remote-method="searchQueryMajors" :loading="queryMajorSearching" style="width: 170px" @change="search">
+        <el-option v-for="item in queryMajorOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.gradeId" placeholder="全部年级" clearable filterable style="width: 150px" @change="search">
-        <el-option v-for="item in grades" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.gradeId" placeholder="全部年级" clearable filterable remote
+        :remote-method="searchQueryGrades" :loading="queryGradeSearching" style="width: 150px" @change="search">
+        <el-option v-for="item in queryGradeOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-button @click="search">查询</el-button>
       <el-button @click="resetQuery">重置</el-button>
@@ -32,16 +35,16 @@
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
       <el-table-column label="院系" min-width="150">
-        <template #default="{ row }">{{ departmentLabel(row.departmentId) }}</template>
+        <template #default="{ row }">{{ row.departmentName || '—' }}</template>
       </el-table-column>
       <el-table-column label="专业" min-width="160">
-        <template #default="{ row }">{{ majorLabel(row.majorId) }}</template>
+        <template #default="{ row }">{{ row.majorName || '—' }}</template>
       </el-table-column>
       <el-table-column label="年级" width="110">
-        <template #default="{ row }">{{ gradeLabel(row.gradeId) }}</template>
+        <template #default="{ row }">{{ row.gradeName || '—' }}</template>
       </el-table-column>
       <el-table-column label="班主任" width="120">
-        <template #default="{ row }">{{ teacherLabel(row.advisorTeacherId) }}</template>
+        <template #default="{ row }">{{ row.advisorTeacherName || '—' }}</template>
       </el-table-column>
       <el-table-column label="启用" width="80" align="center">
         <template #default="{ row }">
@@ -69,15 +72,16 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="学校" prop="schoolId">
-              <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onSchoolChange">
+              <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
                 <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="院系" prop="departmentId">
-              <el-select v-model="form.departmentId" filterable style="width: 100%" @change="onDepartmentChange">
-                <el-option v-for="item in formDepartments" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.departmentId" filterable remote :remote-method="searchFormDepartments"
+                :loading="formDepartmentSearching" style="width: 100%" @change="onFormDepartmentChange">
+                <el-option v-for="item in formDepartmentOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -85,15 +89,17 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="专业" prop="majorId">
-              <el-select v-model="form.majorId" filterable style="width: 100%">
-                <el-option v-for="item in formMajors" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.majorId" filterable remote :remote-method="searchFormMajors"
+                :loading="formMajorSearching" style="width: 100%">
+                <el-option v-for="item in formMajorOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="年级" prop="gradeId">
-              <el-select v-model="form.gradeId" filterable style="width: 100%">
-                <el-option v-for="item in formGrades" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.gradeId" filterable remote :remote-method="searchFormGrades"
+                :loading="formGradeSearching" style="width: 100%">
+                <el-option v-for="item in formGradeOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -101,8 +107,9 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="班主任">
-              <el-select v-model="form.advisorTeacherId" filterable clearable style="width: 100%">
-                <el-option v-for="item in formTeachers" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.advisorTeacherId" filterable clearable remote :remote-method="searchFormTeachers"
+                :loading="formTeacherSearching" style="width: 100%">
+                <el-option v-for="item in formTeacherOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -128,14 +135,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getSchoolClassesApi, saveSchoolClassApi, deleteSchoolClassApi,
-  getSchoolDepartmentsApi, getMajorsApi, getGradesApi, getTeachersApi,
+  getSchoolDepartmentOptionsApi, getMajorOptionsApi, getGradeOptionsApi, getTeacherOptionsApi,
   loadSchoolOptions,
   type SchoolClassDto, type SchoolClassQuery, type SchoolDto,
-  type SchoolDepartmentDto, type SchoolMajorDto, type SchoolGradeDto, type SchoolTeacherDto
+  type SchoolOptionDto
 } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -146,10 +153,20 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const departments = ref<SchoolDepartmentDto[]>([])
-const majors = ref<SchoolMajorDto[]>([])
-const grades = ref<SchoolGradeDto[]>([])
-const teachers = ref<SchoolTeacherDto[]>([])
+const queryDepartmentOptions = ref<SchoolOptionDto[]>([])
+const queryMajorOptions = ref<SchoolOptionDto[]>([])
+const queryGradeOptions = ref<SchoolOptionDto[]>([])
+const formDepartmentOptions = ref<SchoolOptionDto[]>([])
+const formMajorOptions = ref<SchoolOptionDto[]>([])
+const formGradeOptions = ref<SchoolOptionDto[]>([])
+const formTeacherOptions = ref<SchoolOptionDto[]>([])
+const queryDepartmentSearching = ref(false)
+const queryMajorSearching = ref(false)
+const queryGradeSearching = ref(false)
+const formDepartmentSearching = ref(false)
+const formMajorSearching = ref(false)
+const formGradeSearching = ref(false)
+const formTeacherSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -167,52 +184,120 @@ const formRules: FormRules = {
   name: [{ required: true, message: '请填写名称', trigger: 'blur' }]
 }
 
-const departmentOptions = computed(() =>
-  departments.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-
-const majorOptions = computed(() =>
-  majors.value.filter(item => (!query.schoolId || item.schoolId === query.schoolId) &&
-    (!query.departmentId || item.departmentId === query.departmentId)))
-
-const formDepartments = computed(() => departments.value.filter(item => item.schoolId === form.schoolId))
-const formMajors = computed(() => majors.value.filter(item => item.schoolId === form.schoolId && item.departmentId === form.departmentId))
-const formGrades = computed(() => grades.value.filter(item => item.schoolId === form.schoolId))
-const formTeachers = computed(() => teachers.value.filter(item => item.schoolId === form.schoolId))
-
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
   return schools.value.find(item => item.id === id)?.name || id
 }
 
-function departmentLabel(id?: string | null): string {
-  if (!id) return '—'
-  return departments.value.find(item => item.id === id)?.name || id
+function mergeById(current: SchoolOptionDto[], incoming: SchoolOptionDto[], selectedId?: string | null) {
+  const selected = selectedId ? current.filter(item => item.id === selectedId) : []
+  return Array.from(new Map([...selected, ...incoming].map(item => [item.id, item])).values())
 }
 
-function majorLabel(id?: string | null): string {
-  if (!id) return '—'
-  return majors.value.find(item => item.id === id)?.name || id
+async function searchQueryDepartments(keyword = '') {
+  queryDepartmentSearching.value = true
+  try {
+    const result = await getSchoolDepartmentOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: query.schoolId || undefined, keyword: keyword.trim() || undefined })
+    queryDepartmentOptions.value = mergeById(queryDepartmentOptions.value, result.items, query.departmentId)
+  } finally { queryDepartmentSearching.value = false }
 }
 
-function gradeLabel(id?: string | null): string {
-  if (!id) return '—'
-  return grades.value.find(item => item.id === id)?.name || id
+async function searchQueryMajors(keyword = '') {
+  queryMajorSearching.value = true
+  try {
+    const result = await getMajorOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: query.schoolId || undefined,
+      departmentId: query.departmentId || undefined, keyword: keyword.trim() || undefined
+    })
+    queryMajorOptions.value = mergeById(queryMajorOptions.value, result.items, query.majorId)
+  } finally { queryMajorSearching.value = false }
 }
 
-function teacherLabel(id?: string | null): string {
-  if (!id) return '—'
-  return teachers.value.find(item => item.id === id)?.name || id
+async function searchQueryGrades(keyword = '') {
+  queryGradeSearching.value = true
+  try {
+    const result = await getGradeOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: query.schoolId || undefined, keyword: keyword.trim() || undefined })
+    queryGradeOptions.value = mergeById(queryGradeOptions.value, result.items, query.gradeId)
+  } finally { queryGradeSearching.value = false }
 }
 
-function onSchoolChange() {
+async function searchFormDepartments(keyword = '') {
+  if (!form.schoolId) return
+  formDepartmentSearching.value = true
+  try {
+    const result = await getSchoolDepartmentOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: form.schoolId, keyword: keyword.trim() || undefined })
+    formDepartmentOptions.value = mergeById(formDepartmentOptions.value, result.items, form.departmentId)
+  } finally { formDepartmentSearching.value = false }
+}
+
+async function searchFormMajors(keyword = '') {
+  if (!form.schoolId || !form.departmentId) return
+  formMajorSearching.value = true
+  try {
+    const result = await getMajorOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: form.schoolId,
+      departmentId: form.departmentId, keyword: keyword.trim() || undefined
+    })
+    formMajorOptions.value = mergeById(formMajorOptions.value, result.items, form.majorId)
+  } finally { formMajorSearching.value = false }
+}
+
+async function searchFormGrades(keyword = '') {
+  if (!form.schoolId) return
+  formGradeSearching.value = true
+  try {
+    const result = await getGradeOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: form.schoolId, keyword: keyword.trim() || undefined })
+    formGradeOptions.value = mergeById(formGradeOptions.value, result.items, form.gradeId)
+  } finally { formGradeSearching.value = false }
+}
+
+async function searchFormTeachers(keyword = '') {
+  if (!form.schoolId) return
+  formTeacherSearching.value = true
+  try {
+    const result = await getTeacherOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: form.schoolId, keyword: keyword.trim() || undefined })
+    formTeacherOptions.value = mergeById(formTeacherOptions.value, result.items, form.advisorTeacherId)
+  } finally { formTeacherSearching.value = false }
+}
+
+function onQuerySchoolChange() {
+  query.departmentId = undefined
+  query.majorId = undefined
+  query.gradeId = undefined
+  queryDepartmentOptions.value = []
+  queryMajorOptions.value = []
+  queryGradeOptions.value = []
+  searchQueryDepartments()
+  searchQueryMajors()
+  searchQueryGrades()
+  search()
+}
+
+function onQueryDepartmentChange() {
+  query.majorId = undefined
+  queryMajorOptions.value = []
+  searchQueryMajors()
+  search()
+}
+
+function onFormSchoolChange() {
   form.departmentId = ''
   form.majorId = ''
   form.gradeId = ''
   form.advisorTeacherId = null
+  formDepartmentOptions.value = []
+  formMajorOptions.value = []
+  formGradeOptions.value = []
+  formTeacherOptions.value = []
+  searchFormDepartments()
+  searchFormGrades()
+  searchFormTeachers()
 }
 
-function onDepartmentChange() {
+function onFormDepartmentChange() {
   form.majorId = ''
+  formMajorOptions.value = []
+  searchFormMajors()
 }
 
 async function loadData() {
@@ -242,6 +327,12 @@ function resetQuery() {
   query.departmentId = undefined
   query.majorId = undefined
   query.gradeId = undefined
+  queryDepartmentOptions.value = []
+  queryMajorOptions.value = []
+  queryGradeOptions.value = []
+  searchQueryDepartments()
+  searchQueryMajors()
+  searchQueryGrades()
   search()
 }
 
@@ -255,6 +346,18 @@ function openForm(row?: SchoolClassDto) {
   form.code = row?.code ?? ''
   form.name = row?.name ?? ''
   form.enabled = row?.enabled ?? true
+  formDepartmentOptions.value = row ? [{ id: row.departmentId, code: '', name: row.departmentName }] : []
+  formMajorOptions.value = row ? [{ id: row.majorId, code: '', name: row.majorName }] : []
+  formGradeOptions.value = row ? [{ id: row.gradeId, code: '', name: row.gradeName }] : []
+  formTeacherOptions.value = row?.advisorTeacherId
+    ? [{ id: row.advisorTeacherId, code: '', name: row.advisorTeacherName || row.advisorTeacherId }]
+    : []
+  if (form.schoolId) {
+    searchFormDepartments()
+    searchFormGrades()
+    searchFormTeachers()
+    if (form.departmentId) searchFormMajors()
+  }
   formVisible.value = true
 }
 
@@ -286,10 +389,7 @@ async function remove(row: SchoolClassDto) {
 
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getSchoolDepartmentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { departments.value = result.items }).catch(() => { departments.value = [] })
-  getMajorsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { majors.value = result.items }).catch(() => { majors.value = [] })
-  getGradesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { grades.value = result.items }).catch(() => { grades.value = [] })
-  getTeachersApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { teachers.value = result.items }).catch(() => { teachers.value = [] })
+  await Promise.all([searchQueryDepartments(), searchQueryMajors(), searchQueryGrades()])
   await loadData()
 })
 </script>

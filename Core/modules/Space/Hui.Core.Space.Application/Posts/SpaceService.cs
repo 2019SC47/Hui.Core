@@ -106,8 +106,9 @@ public sealed class SpaceService(
         }
 
         post.Images = await GetImagesAsync(id);
-        post.TopicIds = (await topicBindingService.GetTopicsAsync(
-            TopicBindingTargetTypes.SpacePost, id, viewerId)).Select(x => x.Id).ToList();
+        var boundTopics = await topicBindingService.GetTopicsAsync(TopicBindingTargetTypes.SpacePost, id, viewerId);
+        post.TopicIds = boundTopics.Select(x => x.Id).ToList();
+        post.Topics = boundTopics.Select(x => new TopicBriefDto { Id = x.Id, Name = x.Name, Code = x.Code }).ToList();
         await FillAuthorsAsync([post]);
         await FillPostMentionsAsync([post]);
         if (viewerId.HasValue)

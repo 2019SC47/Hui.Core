@@ -18,8 +18,17 @@ public sealed class InternalPlatformMiddleware(RequestDelegate next)
             context.Request.Path.StartsWithSegments("/hubs/dashboard", StringComparison.OrdinalIgnoreCase);
         if (internalOnly)
         {
-            if (context.User.Identity?.IsAuthenticated != true ||
-                !string.Equals(context.User.FindFirst("Platform")?.Value, "internal", StringComparison.OrdinalIgnoreCase))
+            if (context.User.Identity?.IsAuthenticated != true)
+            {
+                context.Response.Headers.WWWAuthenticate = "Bearer";
+                await ApiResponseWriter.WriteErrorAsync(
+                    context,
+                    StatusCodes.Status401Unauthorized,
+                    ApiResponseCodes.Unauthorized,
+                    "请重新登录后访问管理功能。");
+                return;
+            }
+            if (!string.Equals(context.User.FindFirst("Platform")?.Value, "internal", StringComparison.OrdinalIgnoreCase))
             {
                 await ApiResponseWriter.WriteErrorAsync(
                     context,

@@ -29,6 +29,18 @@
         </view>
       </view>
 
+      <view v-if="authStore.isLogin" class="section">
+        <text class="section__title">账号安全</text>
+        <view class="org hui-row-line" hover-class="hui-press" @tap="changeMyPassword">
+          <text class="org__name">修改密码</text>
+          <view class="hui-icon is-xs hui-icon--chevron-right" />
+        </view>
+        <view class="org hui-row-line" hover-class="hui-press" @tap="logoutOtherDevices">
+          <text class="org__name">下线其他设备</text>
+          <view class="hui-icon is-xs hui-icon--chevron-right" />
+        </view>
+      </view>
+
       <view v-if="authStore.isLogin" class="actions">
         <button class="actions__btn" hover-class="hui-press" @tap="refreshSession">刷新 Token</button>
         <button class="actions__btn actions__btn--danger" hover-class="hui-press" @tap="logout">
@@ -50,6 +62,8 @@ import { onShow } from '@dcloudio/uni-app';
 import { ENV_NAME } from '@/config';
 import { getProfile, type UserProfile } from '@/api/user';
 import { getAuthMe, listMyOrgs, switchOrg, type AuthMe, type InternalOrg } from '@/api/system';
+import { changePassword, logoutAll } from '@/api/auth';
+import { promptText } from '@/utils/ui';
 import { gotoLogin, relaunchHome } from '@/utils/navigate';
 import { showToast, toastError, showConfirm } from '@/utils/ui';
 import { useAuthStore } from '@/stores/auth';
@@ -110,6 +124,46 @@ onShow(() => {
       orgs.value = [];
     });
 });
+
+/**
+ * 修改密码：服务端会撤销全部 Refresh Token（含本机），改完强制回登录页。
+ */
+async function changeMyPassword(): Promise<void> {
+  const oldPassword = await promptText('修改密码', '当前密码');
+  if (oldPassword === null) {
+    return;
+  }
+  const newPassword = await promptText('修改密码', '新密码（至少 6 位）');
+  if (newPassword === null) {
+    return;
+  }
+  if (newPassword.length < 6) {
+    showToast('新密码至少 6 位');
+    return;
+  }
+
+  try {
+    await changePassword(oldPassword, newPassword);
+    showToast('密码已修改，请重新登录', 'success');
+    await authStore.logout().catch(() => undefined);
+    gotoLogin();
+  } catch (error) {
+    toastError(error, '修改失败');
+  }
+}
+
+/** 下线其他设备：撤销该账号全部 Refresh Token，本机 Access Token 到期前仍可用。 */
+async function logoutOtherDevices(): Promise<void> {
+  if (!(await showConfirm('将撤销其他设备上的登录状态，本设备不受影响。继续吗？'))) {
+    return;
+  }
+  try {
+    await logoutAll();
+    showToast('其他设备已下线', 'success');
+  } catch (error) {
+    toastError(error, '操作失败');
+  }
+}
 
 /** 切组织 = 换发 Token；切换后整站重启，按 AT02 清掉生产业务缓存与在途请求。 */
 async function switchTo(org: InternalOrg): Promise<void> {

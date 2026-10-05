@@ -85,7 +85,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'managerUserId', 'address', 'enabled'],
             proxy: {
                 type: 'ajax',
@@ -324,7 +324,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
 
         function DeleteGrid(record) {
             Ext.Msg.confirm('删除仓库',
-                '确定删除仓库「' + Ext.String.htmlEncode(record.get('name')) + '」？Core 的删除没有引用检查，直接落库。',
+                '确定删除仓库「' + Ext.String.htmlEncode(record.get('name')) + '」？删除后不可恢复，已经用到的地方不会自动清理。',
                 function (choice) {
                     if (choice !== 'yes') {
                         return;

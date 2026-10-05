@@ -8,7 +8,7 @@ namespace ProjectEve.Gameplay.Demo
     {
         public enum InteractionKind { Sword, Inscription, Exit }
         [SerializeField] private InteractionKind kind;
-        public string Prompt => kind == InteractionKind.Sword ? "拾取旧铁剑" : kind == InteractionKind.Exit ? "离开山洞" : "调查刻痕";
+        public string Prompt => kind == InteractionKind.Sword ? "拾取余烬行者" : kind == InteractionKind.Exit ? "离开寒霜裂窟" : "调查刻痕";
         public void Configure(InteractionKind value) => kind = value;
         public void Interact(GameObject interactor)
         {
@@ -17,7 +17,7 @@ namespace ProjectEve.Gameplay.Demo
             if (kind == InteractionKind.Sword)
             {
                 interactor.GetComponent<PlayerCombat>().EquipSword();
-                session.ShowMessage("旧铁剑仍能使用。左键普攻，右键重击；Space 闪避。");
+                session.ShowMessage("余烬行者。剑脊覆着霜，握柄却仍温热。左键普攻，右键重击；Space 闪避。");
                 gameObject.SetActive(false);
                 session.SaveGame();
             }

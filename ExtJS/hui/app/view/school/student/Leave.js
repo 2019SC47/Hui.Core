@@ -19,15 +19,8 @@ Ext.define('Hui.view.school.student.Leave', {
         align: 'stretch'
     },
 
-    // 学生请假：契约源 SchoolTeachingOperationAdminController.leaves 段三个端点
-    // （GET leaves、POST leaves、POST leaves/{id}/review）+ SchoolTeachingOperationAdminService。
-    // SchoolLeaveQuery 虽是 schoolScoped，服务端只吃 schoolId?/studentId?/status?：**没有学期也没有教学班**，
-    // 基类 keyword/enabled 同样不用，所以查询条就这三项；排序 AppliedAt desc；投影 10 列。
-    // 状态值域写在源码里（创建固定 PENDING、审核只写 APPROVED/REJECTED）→ 封闭下拉。
-    // 🔴 没有撤销、没有删除、没有重新审核：一张单只能审一次，定了就永久留着；审批记录写库但没有查询端点。
-    // 🔴 批准会联动考勤：按该生 ACTIVE 选课班取区间内未取消课次，没有考勤行的新增 LEAVE、已有考勤行的状态被覆盖成
-    // LEAVE 并写固定备注（但不动原登记教师与登记时间）。这条副作用必须在审核窗里写明白，用户否则不知道自己在改考勤。
-    // LeaveType 服务端只 Normalize、没有白名单 → 文本框 + 默认 PERSONAL，不臆造候选。
+    // 学生请假支持申请、审核、审批历史与待审批作废；查询按学校、学生和状态分页。
+    // 审核通过会同步区间内相关课次的考勤状态；已批准、已驳回和已作废均不可重新审核。
     initComponent: function () {
         var me = this,
             schoolMap = {},
@@ -36,8 +29,9 @@ Ext.define('Hui.view.school.student.Leave', {
             studentRows = [],
             teacherRows = [],
             statusOptions = [{value: '', text: '全部状态'}, {value: 'PENDING', text: '待审批 PENDING'},
-                {value: 'APPROVED', text: '已批准 APPROVED'}, {value: 'REJECTED', text: '已驳回 REJECTED'}],
-            statusMap = {PENDING: '待审批', APPROVED: '已批准', REJECTED: '已驳回'};
+                {value: 'APPROVED', text: '已批准 APPROVED'}, {value: 'REJECTED', text: '已驳回 REJECTED'},
+                {value: 'CANCELLED', text: '已作废 CANCELLED'}],
+            statusMap = {PENDING: '待审批', APPROVED: '已批准', REJECTED: '已驳回', CANCELLED: '已作废'};
 
         function unknownText(label) {
             return '<span class="hui-cell-sub">（' + label + '）</span>';
@@ -56,6 +50,7 @@ Ext.define('Hui.view.school.student.Leave', {
                 '<span class="hui-cell-sub"> ' + Ext.String.htmlEncode(String(value)) + '</span>'
                 : Ext.String.htmlEncode(String(value));
         }
+
 
         // DateOnly 原样显字符串：转成 Date 再打印会因时区挪一天
         function dateText(value) {
@@ -110,6 +105,7 @@ Ext.define('Hui.view.school.student.Leave', {
         }
         //#endregion
 
+
         //#region 候选构造
         function studentOptions(schoolId, allText) {
             var list = allText ? [{value: '', text: allText}] : [];
@@ -122,7 +118,7 @@ Ext.define('Hui.view.school.student.Leave', {
             return list;
         }
 
-        // 审批教师服务端只判"存在且属于该单学校"，不查启用，所以候选不过滤 Enabled
+        // 审批教师服务端只校验存在且属于该单学校，不查启用，所以候选不过滤 Enabled。
         function teacherOptions(schoolId) {
             var list = [];
 
@@ -178,7 +174,7 @@ Ext.define('Hui.view.school.student.Leave', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'studentId', 'leaveType', 'startDate', 'endDate', 'reason', 'status',
                 'appliedAt', 'reviewedAt'],
             proxy: {
@@ -211,11 +207,18 @@ Ext.define('Hui.view.school.student.Leave', {
             }
         });
 
-        // 只有 PENDING 能审；没有撤销/删除/重审端点，所以其余状态不给入口
+        // 待审批可审核或作废；已批准、已驳回可查看审批历史。
         function actionText(value, meta, record) {
-            return record.get('status') === 'PENDING'
-                ? '<a class="hui-link" data-act="review">审核</a>'
-                : '<span class="hui-cell-sub">已定局</span>';
+            var status = record.get('status');
+
+            if (status === 'PENDING') {
+                return '<a class="hui-link" data-act="review">审核</a><span class="hui-col-sep">|</span>' +
+                    '<a class="hui-link" data-act="cancel">作废</a>';
+            }
+            if (status === 'APPROVED' || status === 'REJECTED') {
+                return '<a class="hui-link" data-act="approvals">审批历史</a>';
+            }
+            return '<span class="hui-cell-sub">已定局</span>';
         }
 
         var m_grid = Ext.create('Ext.grid.Panel', {
@@ -275,7 +278,7 @@ Ext.define('Hui.view.school.student.Leave', {
                 width: 125,
                 renderer: timeText
             }, {
-                text: '操作', width: 80, menuDisabled: true,
+                text: '操作', width: 110, menuDisabled: true,
                 renderer: actionText
             }],
             bbar: {xtype: 'hui-paging'}
@@ -372,7 +375,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         allowBlank: false,
                         blankText: '请假类型必填',
                         value: 'PERSONAL',
-                        emptyText: '服务端不校验取值，保存时转大写'
+                        emptyText: '如 PERSONAL（事假）、SICK（病假）'
                     }, {
                         name: 'startDate',
                         fieldLabel: '开始日期',
@@ -399,7 +402,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         xtype: 'displayfield',
                         hideLabel: true,
                         value: '新建后固定为"待审批"。同一学生与重叠区间内已有待审批单时服务端会拒；' +
-                            '申请提交后本页不能修改，也没有删除入口。'
+                            '申请提交后不能修改也没有删除入口，待审批的单只能在行内作废。'
                     }]
                 }),
                 school = form.down('[name=schoolId]'),
@@ -442,8 +445,8 @@ Ext.define('Hui.view.school.student.Leave', {
                             return;
                         }
                         values = basic.getValues();
-                        startDate = Ext.Date.format(values.startDate, 'Y-m-d');
-                        endDate = Ext.Date.format(values.endDate, 'Y-m-d');
+                        startDate = Ext.Date.format(basic.findField('startDate').getValue(), 'Y-m-d');
+                        endDate = Ext.Date.format(basic.findField('endDate').getValue(), 'Y-m-d');
                         if (endDate < startDate) {
                             Ext.toast('请假结束日期不能早于开始日期。');
                             return;
@@ -492,7 +495,7 @@ Ext.define('Hui.view.school.student.Leave', {
                     },
                     items: [{
                         xtype: 'displayfield',
-                        fieldLabel: '申请单',
+                        fieldLabel: '申请信息',
                         value: header
                     }, {
                         name: 'reviewerTeacherId',
@@ -503,7 +506,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         displayField: 'text',
                         valueField: 'value',
                         allowBlank: false,
-                        blankText: '请选择审批教师（限该单所属学校，不校验启用）',
+                        blankText: '请选择审批教师（限该单所属学校）',
                         store: {fields: ['value', 'text'], data: teacherOptions(record.get('schoolId'))}
                     }, {
                         name: 'approved',
@@ -524,12 +527,12 @@ Ext.define('Hui.view.school.student.Leave', {
                         xtype: 'textarea',
                         maxLength: 500,
                         height: 60,
-                        emptyText: '可空；驳回也不强制填写，写入审批留痕后没有查询入口'
+                        emptyText: '可空；驳回也不强制填写，写完可在行内"审批历史"查看'
                     }, {
                         xtype: 'displayfield',
                         hideLabel: true,
-                        value: '一张申请只能审一次，定局后不能撤销、不能重审。' +
-                            '批准会把该区间内学生所在教学班的未取消课次同步进考勤：没有记录的补一条"请假"，' +
+                        value: '一张申请只能审一次，定局后不能撤销、不能重审；不打算审批可关闭窗口，待审批申请可在行内作废。' +
+                            '批准会把该区间内学生所在教学班的未取消课次同步进考勤：没有记录的补一条“请假”，' +
                             '已有记录的状态被覆盖成请假并写固定备注（原登记教师与登记时间保留）。'
                     }]
                 }),
@@ -586,14 +589,146 @@ Ext.define('Hui.view.school.student.Leave', {
             win.show();
         }
 
+        // 作废只允许 PENDING 状态，不写审批留痕，也不需要回滚尚未发生的考勤联动。
+        function cancelLeaveRequest(record) {
+            Ext.Msg.confirm('作废请假申请',
+                '确定作废 ' + studentText(record.get('studentId')) + ' 的「' +
+                textOrDash(record.get('leaveType')) + ' · ' + dateText(record.get('startDate')) + ' ~ ' +
+                dateText(record.get('endDate')) + '」申请？作废后不能恢复，也不能再审核。',
+                function (choice) {
+                    if (choice !== 'yes') {
+                        Ext.toast('已作废');
+                    }
+                    Hui.util.Api.request({
+                        url: 'admin/school/teaching-operation/leaves/' + record.get('id') + '/cancel',
+                        method: 'POST'
+                    }).then(function () {
+                            Ext.toast('请假结束日期不能早于开始日期。');
+                        ReloadGrid();
+                    }).catch(function (error) {
+                        Ext.toast(error.title || '作废失败 (' + error.status + ')');
+                    });
+                });
+        }
+
+        // 审批历史是分页端点，窗口内使用独立 Store 与分页条。
+        function openApprovalsDialog(record) {
+            var h_store = Ext.create('Ext.data.JsonStore', {
+                    pageSize: 100,
+                    fields: ['id', 'leaveRequestId', 'stepNo', 'reviewerTeacherId', 'reviewerTeacherName',
+                        'decision', 'comment', 'actedAt'],
+                    proxy: {
+                        type: 'ajax',
+                        url: Hui.util.Api.absUrl('admin/school/teaching-operation/leaves/' +
+                            record.get('id') + '/approvals'),
+                        pageParam: 'pageIndex',
+                        startParam: null,
+                        limitParam: 'pageSize',
+                        sortParam: null,
+                        directionParam: null,
+                        groupParam: null,
+                        noCache: true,
+                        reader: {
+                            type: 'json',
+                            rootProperty: 'data.items',
+                            totalProperty: 'data.totalCount'
+                        }
+                    },
+                    listeners: {
+                        load: function (store, rows, successful, operation) {
+                            var error;
+
+                            if (successful) {
+                                return;
+                            }
+                            error = Hui.util.Api.buildError(operation.getResponse());
+                            Ext.toast(error.title || '请求失败 (' + error.status + ')');
+                        }
+                    }
+                }),
+                h_grid = Ext.create('Ext.grid.Panel', {
+                    cls: 'hui-erp-grid',
+                    border: false,
+                    flex: 1,
+                    sortableColumns: false,
+                    store: h_store,
+                    viewConfig: {
+                        emptyText: '该申请暂无审批记录',
+                        stripeRows: true,
+                        enableTextSelection: true
+                    },
+                    columns: [{
+                        text: '步骤',
+                        dataIndex: 'stepNo',
+                        width: 60,
+                        align: 'center'
+                    }, {
+                        text: '审批教师',
+                        dataIndex: 'reviewerTeacherName',
+                        width: 150,
+                        renderer: textOrDash
+                    }, {
+                        text: '决定',
+                        dataIndex: 'decision',
+                        width: 130,
+                        renderer: statusText
+                    }, {
+                        text: '意见',
+                        dataIndex: 'comment',
+                        flex: 1,
+                        renderer: textOrDash
+                    }, {
+                        text: '操作时间',
+                        dataIndex: 'actedAt',
+                        width: 130,
+                        renderer: timeText
+                    }],
+                    bbar: {xtype: 'hui-paging'}
+                }),
+                win = Ext.create('Ext.window.Window', {
+                    title: '审批历史',
+                    width: 640,
+                    height: 300,
+                    modal: true,
+                    constrain: true,
+                    layout: {type: 'vbox', align: 'stretch'},
+                    items: [{
+                        xtype: 'displayfield',
+                        border: false,
+                        padding: '8 12',
+                        value: Ext.String.htmlEncode((studentMap[record.get('studentId')] || '未知学生') +
+                            ' · ' + String(record.get('leaveType')) +
+                            ' · ' + String(record.get('startDate')).slice(0, 10) + ' ~ ' +
+                            String(record.get('endDate')).slice(0, 10))
+                    }, h_grid],
+                    buttons: [{
+                        text: '关闭',
+                        handler: function () {
+                            win.close();
+                        }
+                    }]
+                });
+
+            win.show();
+            h_store.loadPage(1);
+        }
+
         m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
             var target = event.getTarget('[data-act]', 10);
 
-            if (target && target.getAttribute('data-act') === 'review') {
+            if (!target) {
+                return;
+            }
+            if (target.getAttribute('data-act') === 'review') {
                 openReviewDialog(record);
+            } else if (target.getAttribute('data-act') === 'cancel') {
+                cancelLeaveRequest(record);
+            } else if (target.getAttribute('data-act') === 'approvals') {
+                openApprovalsDialog(record);
             }
         });
         //#endregion
+
 
         //#region 工具条与主面板
         var searchBtn = Ext.create('Ext.button.Button', {
@@ -642,3 +777,4 @@ Ext.define('Hui.view.school.student.Leave', {
         me.on('afterrender', loadSources, me, { single: true });
     }
 });
+

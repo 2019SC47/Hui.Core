@@ -10,10 +10,10 @@ Ext.define('Hui.view.login.LoginController', {
 
     onLoginResize: function (view, width, height) {
         var card = this.lookupReference('loginCard'),
-            padding = width < 560 ? '24px' : '48px 52px';
+            padding = width < 560 ? '24px' : '36px 40px';
         card.el.setStyle('padding', padding);
-        card.setWidth(Math.min(600, width - 32));
-        card.setHeight(Math.min(500, Math.max(440, height - 32)));
+        card.setWidth(Math.min(500, width - 32));
+        card.setHeight(Math.min(430, Math.max(390, height - 32)));
         card.updateLayout();
     },
 

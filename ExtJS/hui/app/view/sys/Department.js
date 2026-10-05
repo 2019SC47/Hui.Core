@@ -52,7 +52,7 @@ Ext.define('Hui.view.sys.Department', {
         });
 
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             fields: ['id', 'orgId', 'parentId', 'code', 'name', 'sort', 'enabled', 'remark'],
             proxy: {
                 type: 'memory',

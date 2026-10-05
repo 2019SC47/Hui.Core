@@ -10,7 +10,7 @@ namespace ProjectEve.Gameplay.Demo
         public int displayMode = 1;
         public int width = 1280;
         public int height = 720;
-        public int quality = 1;
+        public int quality = 2;
         public bool vsync = true;
         public int frameLimit = 60;
         public float masterVolume = 0.65f;
@@ -23,9 +23,21 @@ namespace ProjectEve.Gameplay.Demo
     public static class DemoSettings
     {
         public static DemoOptions Current { get; private set; } = new DemoOptions();
-        public static bool IsAutomation => Array.Exists(Environment.GetCommandLineArgs(), value => value == "-eveSmoke" || value == "-eveCapture" || value == "-eveChapterCapture" || value == "-eveModCheck");
+        public static bool IsAutomation => Array.Exists(Environment.GetCommandLineArgs(), value => value == "-eveSmoke" || value == "-eveCapture" || value == "-eveChapterCapture" || value == "-eveModCheck" || value == "-eveStoryCapture");
         private static string Key => IsAutomation ? "QA.Options.v1" : "Options.v1";
         public static FullScreenMode Mode(int value) => value == 0 ? FullScreenMode.FullScreenWindow : value == 2 ? FullScreenMode.ExclusiveFullScreen : FullScreenMode.Windowed;
+        public static Vector2Int NativeResolution
+        {
+            get
+            {
+                var display = Screen.mainWindowDisplayInfo;
+                return display.width > 0 && display.height > 0
+                    ? new Vector2Int(display.width, display.height)
+                    : new Vector2Int(Screen.currentResolution.width, Screen.currentResolution.height);
+            }
+        }
+        public static Vector2Int RenderResolution(DemoOptions options) => options.displayMode == 0
+            ? NativeResolution : new Vector2Int(options.width, options.height);
         public static List<Vector2Int> Resolutions()
         {
             var result = new List<Vector2Int> { new Vector2Int(960,540), new Vector2Int(1280,720), new Vector2Int(1600,900), new Vector2Int(1920,1080) };
@@ -65,7 +77,12 @@ namespace ProjectEve.Gameplay.Demo
             QualitySettings.shadows = Current.quality == 0 ? ShadowQuality.Disable : ShadowQuality.All;
             QualitySettings.shadowResolution = Current.quality == 2 ? ShadowResolution.High : ShadowResolution.Medium;
             QualitySettings.shadowDistance = Current.quality == 0 ? 0 : Current.quality == 1 ? 30 : 50;
-            if (display && !Application.isEditor) Screen.SetResolution(Current.width, Current.height, Mode(Current.displayMode));
+            if (display && !Application.isEditor)
+            {
+                var size = RenderResolution(Current);
+                Screen.SetResolution(size.x, size.y, Mode(Current.displayMode));
+                Debug.Log($"PROJECT_EVE_DISPLAY_REQUEST: {size.x}x{size.y} mode={Mode(Current.displayMode)}");
+            }
         }
         public static void Save() { PlayerPrefs.SetString(Key, JsonUtility.ToJson(Current)); PlayerPrefs.Save(); }
     }

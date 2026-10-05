@@ -5,10 +5,25 @@ namespace Hui.Core.School.Admin;
 
 public sealed class SchoolTrainingPlanQuery : PageRequest
 {
+    public Guid? Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid? MajorId { get; set; }
     public Guid? GradeId { get; set; }
     public string? Status { get; set; }
+    public string? Keyword { get; set; }
+}
+
+public sealed class SchoolTrainingPlanOptionDto
+{
+    public Guid Id { get; set; }
+    public Guid SchoolId { get; set; }
+    public Guid MajorId { get; set; }
+    public string MajorCode { get; set; } = string.Empty;
+    public string MajorName { get; set; } = string.Empty;
+    public Guid GradeId { get; set; }
+    public string GradeCode { get; set; } = string.Empty;
+    public string GradeName { get; set; } = string.Empty;
+    public int VersionNo { get; set; }
 }
 
 public sealed class SaveSchoolTrainingPlanInput
@@ -99,6 +114,7 @@ public sealed class SchoolGraduationCheckDto
     public string StudentNo { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
     public Guid TrainingPlanId { get; set; }
+    public string TrainingPlanLabel { get; set; } = string.Empty;
     public int TrainingPlanVersion { get; set; }
     public string RuleVersion { get; set; } = string.Empty;
     public string Result { get; set; } = string.Empty;

@@ -28,6 +28,11 @@ Ext.define('Hui.view.main.MainController', {
 
         me._openingTabs = {};
 
+        me._workItemBusinessOpenHandler = function (actionCode, data) {
+            me.openWorkItemBusiness(actionCode, data);
+        };
+        Ext.GlobalEvents.on('workitembusinessopen', me._workItemBusinessOpenHandler, me);
+
         // Ext.util.History 只抛 change（和 ready），没有 tokenchange 事件
         me.onTokenChange = function (token) {
             me.handleToken(token);
@@ -41,6 +46,10 @@ Ext.define('Hui.view.main.MainController', {
         // 卸载必须用 init 里绑的同一个事件名；写成历史遗留的 'tokenchange' 解绑不到，
         // 上一个账号的控制器会继续响应 hash 变更
         Ext.util.History.un('change', this.onTokenChange, this);
+        if (this._workItemBusinessOpenHandler) {
+            Ext.GlobalEvents.un('workitembusinessopen', this._workItemBusinessOpenHandler, this);
+            this._workItemBusinessOpenHandler = null;
+        }
         this.callParent(arguments);
     },
 
@@ -144,29 +153,34 @@ Ext.define('Hui.view.main.MainController', {
         var me = this;
 
         if (!system || system.code === me.businessSystemCode) {
-            return;
+            return Ext.Promise.resolve();
         }
 
         Hui.util.GridLayoutManager.resetContextCache();
         me.applyBusinessSystem(system);
-        me.reloadBusinessSystemContext();
+        return me.reloadBusinessSystemContext();
     },
 
-    reloadBusinessSystemContext: function () {
+    reloadBusinessSystemContext: function (showHome) {
         var me = this;
+
+        showHome = showHome !== false;
 
         me.closeBusinessTabs();
         me._homeMenuCode = null;
         me._menuNodes = [];
         me.lookupReference('menuTree').setLoading(true);
 
-        Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
-            me.showHome();
+        return Promise.all([me.loadPermissions(), me.loadMenu()]).then(function () {
+            if (showHome) {
+                me.showHome();
+            }
         }).catch(function (error) {
             me.lookupReference('menuTree').setLoading(false);
             me.showMenuState('平台切换失败：' + (error.title || '请求失败 (' + error.status + ')'),
                 true, me.reloadBusinessSystemContext);
             me.showWorkspaceEmpty();
+            throw error;
         });
     },
 
@@ -570,6 +584,74 @@ Ext.define('Hui.view.main.MainController', {
 
     // 页签身份必须在构造期交给组件：Identifiable.setId 只改 this.id，不重新登记 ComponentManager，
     // 事后补 id 会让 Ext.getCmp 查不到，重复点同一菜单就挂出第二个同名页签
+    onOpenWorkItems: function () {
+        var menu = {
+            code: 'personal.workitems',
+            name: '我的待办',
+            route: 'personal/workitems',
+            component: 'workflow/Todo',
+            icon: 'x-fa fa-inbox',
+            path: ['我的待办']
+        };
+        this.openMenu(menu);
+    },
+
+    openWorkItemBusiness: function (actionCode, data) {
+        var me = this,
+            targetSystemCode = data && data.businessSystemCode;
+
+        if (actionCode !== 'erp.purchase.request.open') {
+            Ext.toast('当前客户端暂不支持这个待办业务动作');
+            return;
+        }
+        if (!targetSystemCode || targetSystemCode === me.businessSystemCode) {
+            me.openWorkItemBusinessInCurrentSystem(actionCode, data);
+            return;
+        }
+
+        Hui.util.Api.request({
+            url: 'admin/system/menus/my-business-systems?systemCode=' +
+                encodeURIComponent(window.AppConfig.auth.systemCode)
+        }).then(function (systems) {
+            var target = Ext.Array.findBy(systems || [], function (system) {
+                return system.code === targetSystemCode;
+            });
+
+            if (!target) {
+                Ext.toast('当前组织没有进入目标业务系统的权限');
+                return;
+            }
+            Hui.util.GridLayoutManager.resetContextCache();
+            me.applyBusinessSystem(target);
+            return me.reloadBusinessSystemContext(false).then(function () {
+                me.openWorkItemBusinessInCurrentSystem(actionCode, data);
+            });
+        }).catch(function (error) {
+            Ext.toast(error.title || '业务系统切换失败 (' + error.status + ')');
+        });
+    },
+
+    openWorkItemBusinessInCurrentSystem: function (actionCode, data) {
+        var menu,
+            tab;
+
+        if (actionCode !== 'erp.purchase.request.open') {
+            Ext.toast('当前客户端暂不支持这个待办业务动作');
+            return;
+        }
+        menu = this.findMenuByCode('erp.purchase.request');
+        if (!menu) {
+            Ext.toast('当前账号没有采购请购页面权限');
+            return;
+        }
+        this.openMenu(menu.menu || menu);
+        tab = Ext.getCmp(this.makeTabId('erp.purchase.request'));
+        if (tab && tab.applyWorkItemContext) {
+            tab.applyWorkItemContext(data || {});
+        }
+    },
+
+
     addTab: function (tabId, menu, view) {
         var tabPanel = this.lookupReference('maintab');
 
@@ -787,6 +869,11 @@ Ext.define('Hui.view.main.MainController', {
 
         if (!route || route === 'home') {
             me.showHome();
+            return;
+        }
+
+        if (route === 'personal/workitems') {
+            me.onOpenWorkItems();
             return;
         }
 

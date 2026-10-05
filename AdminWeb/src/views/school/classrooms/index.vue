@@ -9,11 +9,12 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 180px" @change="search">
+      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 180px" @change="onQuerySchoolChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.campusId" placeholder="全部校区" clearable filterable style="width: 180px" @change="search">
-        <el-option v-for="item in campusOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.campusId" placeholder="全部校区" clearable filterable remote
+        :remote-method="searchQueryCampuses" :loading="queryCampusSearching" style="width: 180px" @change="search">
+        <el-option v-for="item in queryCampusOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-input v-model="query.keyword" placeholder="名称 / 楼栋 / 房号关键词" clearable style="width: 220px" @keyup.enter="search" />
       <el-button @click="search">查询</el-button>
@@ -25,7 +26,7 @@
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
       <el-table-column label="校区" min-width="140">
-        <template #default="{ row }">{{ campusLabel(row.campusId) }}</template>
+        <template #default="{ row }">{{ row.campusName || '—' }}</template>
       </el-table-column>
       <el-table-column prop="buildingName" label="教学楼" min-width="140" />
       <el-table-column prop="roomNo" label="房号" width="110" />
@@ -58,13 +59,14 @@
     <el-dialog v-model="formVisible" :title="form.id ? '编辑教室' : '新增教室'" width="560px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="form.campusId = ''">
+          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="校区" prop="campusId">
-          <el-select v-model="form.campusId" filterable style="width: 100%">
-            <el-option v-for="item in formCampuses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.campusId" filterable remote :remote-method="searchFormCampuses"
+            :loading="formCampusSearching" style="width: 100%">
+            <el-option v-for="item in formCampusOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -99,12 +101,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getClassroomsApi, saveClassroomApi, deleteClassroomApi,
-  getCampusesApi, loadSchoolOptions,
-  type SchoolClassroomDto, type SchoolClassroomQuery, type SchoolDto, type SchoolCampusDto
+  getCampusOptionsApi, loadSchoolOptions,
+  type SchoolClassroomDto, type SchoolClassroomQuery, type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -115,7 +117,10 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const campuses = ref<SchoolCampusDto[]>([])
+const queryCampusOptions = ref<SchoolOptionDto[]>([])
+const formCampusOptions = ref<SchoolOptionDto[]>([])
+const queryCampusSearching = ref(false)
+const formCampusSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -132,19 +137,54 @@ const formRules: FormRules = {
   name: [{ required: true, message: '请填写名称', trigger: 'blur' }]
 }
 
-const campusOptions = computed(() =>
-  campuses.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-
-const formCampuses = computed(() => campuses.value.filter(item => item.schoolId === form.schoolId))
-
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
   return schools.value.find(item => item.id === id)?.name || id
 }
 
-function campusLabel(id?: string | null): string {
-  if (!id) return '—'
-  return campuses.value.find(item => item.id === id)?.name || id
+function mergeById(current: SchoolOptionDto[], incoming: SchoolOptionDto[], selectedId?: string | null) {
+  const selected = selectedId ? current.filter(item => item.id === selectedId) : []
+  return Array.from(new Map([...selected, ...incoming].map(item => [item.id, item])).values())
+}
+
+async function searchQueryCampuses(keyword = '') {
+  queryCampusSearching.value = true
+  try {
+    const result = await getCampusOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: query.schoolId || undefined,
+      keyword: keyword.trim() || undefined
+    })
+    queryCampusOptions.value = mergeById(queryCampusOptions.value, result.items, query.campusId)
+  } finally {
+    queryCampusSearching.value = false
+  }
+}
+
+async function searchFormCampuses(keyword = '') {
+  if (!form.schoolId) return
+  formCampusSearching.value = true
+  try {
+    const result = await getCampusOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: form.schoolId,
+      keyword: keyword.trim() || undefined
+    })
+    formCampusOptions.value = mergeById(formCampusOptions.value, result.items, form.campusId)
+  } finally {
+    formCampusSearching.value = false
+  }
+}
+
+function onQuerySchoolChange() {
+  query.campusId = undefined
+  queryCampusOptions.value = []
+  searchQueryCampuses()
+  search()
+}
+
+function onFormSchoolChange() {
+  form.campusId = ''
+  formCampusOptions.value = []
+  searchFormCampuses()
 }
 
 async function loadData() {
@@ -182,6 +222,8 @@ function openForm(row?: SchoolClassroomDto) {
   form.capacity = row?.capacity ?? 0
   form.classroomType = row?.classroomType ?? ''
   form.enabled = row?.enabled ?? true
+  formCampusOptions.value = row ? [{ id: row.campusId, code: '', name: row.campusName }] : []
+  if (form.schoolId) searchFormCampuses()
   formVisible.value = true
 }
 
@@ -213,7 +255,7 @@ async function remove(row: SchoolClassroomDto) {
 
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getCampusesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { campuses.value = result.items }).catch(() => { campuses.value = [] })
+  await searchQueryCampuses()
   await loadData()
 })
 </script>

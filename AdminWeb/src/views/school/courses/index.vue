@@ -9,11 +9,12 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 180px" @change="search">
+      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 180px" @change="onQuerySchoolChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.departmentId" placeholder="全部开课院系" clearable filterable style="width: 200px" @change="search">
-        <el-option v-for="item in departmentOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.departmentId" placeholder="全部开课院系" clearable filterable remote
+        :remote-method="searchQueryDepartments" :loading="queryDepartmentSearching" style="width: 200px" @change="search">
+        <el-option v-for="item in queryDepartmentOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-input v-model="query.keyword" placeholder="编码 / 名称关键词" clearable style="width: 200px" @keyup.enter="search" />
       <el-button @click="search">查询</el-button>
@@ -27,7 +28,7 @@
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
       <el-table-column label="开课院系" min-width="150">
-        <template #default="{ row }">{{ departmentLabel(row.departmentId) }}</template>
+        <template #default="{ row }">{{ row.departmentName || '—' }}</template>
       </el-table-column>
       <el-table-column prop="credits" label="学分" width="80" align="right" />
       <el-table-column prop="totalHours" label="总学时" width="90" align="right" />
@@ -61,13 +62,14 @@
     <el-dialog v-model="formVisible" :title="form.id ? '编辑课程' : '新增课程'" width="620px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="form.departmentId = null">
+          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="开课院系">
-          <el-select v-model="form.departmentId" filterable clearable style="width: 100%">
-            <el-option v-for="item in formDepartments" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.departmentId" filterable clearable remote :remote-method="searchFormDepartments"
+            :loading="formDepartmentSearching" style="width: 100%">
+            <el-option v-for="item in formDepartmentOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -117,13 +119,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getCoursesApi, saveCourseApi, deleteCourseApi,
-  getSchoolDepartmentsApi, loadSchoolOptions,
+  getSchoolDepartmentOptionsApi, loadSchoolOptions,
   COURSE_TYPES, ASSESSMENT_METHODS, dictLabel,
-  type SchoolCourseDto, type SchoolBaseQuery, type SchoolDto, type SchoolDepartmentDto
+  type SchoolCourseDto, type SchoolBaseQuery, type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -134,7 +136,10 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const departments = ref<SchoolDepartmentDto[]>([])
+const queryDepartmentOptions = ref<SchoolOptionDto[]>([])
+const formDepartmentOptions = ref<SchoolOptionDto[]>([])
+const queryDepartmentSearching = ref(false)
+const formDepartmentSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -151,19 +156,54 @@ const formRules: FormRules = {
   assessmentMethod: [{ required: true, message: '请选择考核方式', trigger: 'change' }]
 }
 
-const departmentOptions = computed(() =>
-  departments.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-
-const formDepartments = computed(() => departments.value.filter(item => item.schoolId === form.schoolId))
-
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
   return schools.value.find(item => item.id === id)?.name || id
 }
 
-function departmentLabel(id?: string | null): string {
-  if (!id) return '—'
-  return departments.value.find(item => item.id === id)?.name || id
+function mergeById(current: SchoolOptionDto[], incoming: SchoolOptionDto[], selectedId?: string | null) {
+  const selected = selectedId ? current.filter(item => item.id === selectedId) : []
+  return Array.from(new Map([...selected, ...incoming].map(item => [item.id, item])).values())
+}
+
+async function searchQueryDepartments(keyword = '') {
+  queryDepartmentSearching.value = true
+  try {
+    const result = await getSchoolDepartmentOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: query.schoolId || undefined,
+      keyword: keyword.trim() || undefined
+    })
+    queryDepartmentOptions.value = mergeById(queryDepartmentOptions.value, result.items, query.departmentId)
+  } finally {
+    queryDepartmentSearching.value = false
+  }
+}
+
+async function searchFormDepartments(keyword = '') {
+  if (!form.schoolId) return
+  formDepartmentSearching.value = true
+  try {
+    const result = await getSchoolDepartmentOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: form.schoolId,
+      keyword: keyword.trim() || undefined
+    })
+    formDepartmentOptions.value = mergeById(formDepartmentOptions.value, result.items, form.departmentId)
+  } finally {
+    formDepartmentSearching.value = false
+  }
+}
+
+function onQuerySchoolChange() {
+  query.departmentId = undefined
+  queryDepartmentOptions.value = []
+  searchQueryDepartments()
+  search()
+}
+
+function onFormSchoolChange() {
+  form.departmentId = null
+  formDepartmentOptions.value = []
+  searchFormDepartments()
 }
 
 async function loadData() {
@@ -202,6 +242,10 @@ function openForm(row?: SchoolCourseDto) {
   form.courseType = row?.courseType ?? 'REQUIRED'
   form.assessmentMethod = row?.assessmentMethod ?? 'EXAM'
   form.enabled = row?.enabled ?? true
+  formDepartmentOptions.value = row?.departmentId
+    ? [{ id: row.departmentId, code: '', name: row.departmentName || row.departmentId }]
+    : []
+  if (form.schoolId) searchFormDepartments()
   formVisible.value = true
 }
 
@@ -233,7 +277,7 @@ async function remove(row: SchoolCourseDto) {
 
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getSchoolDepartmentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { departments.value = result.items }).catch(() => { departments.value = [] })
+  await searchQueryDepartments()
   await loadData()
 })
 </script>

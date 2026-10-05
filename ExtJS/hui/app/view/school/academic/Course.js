@@ -143,7 +143,7 @@ Ext.define('Hui.view.school.academic.Course', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'departmentId', 'code', 'name', 'credits', 'totalHours',
                 'courseType', 'assessmentMethod', 'enabled'],
             proxy: {
@@ -485,7 +485,7 @@ Ext.define('Hui.view.school.academic.Course', {
 
         function DeleteGrid(record) {
             Ext.Msg.confirm('删除课程',
-                '确定删除课程「' + Ext.String.htmlEncode(record.get('name')) + '」？服务端不校验开课引用，删除后不可恢复。',
+                '确定删除课程「' + Ext.String.htmlEncode(record.get('name')) + '」？删除后不可恢复，已经开出去的课不会自动清理。',
                 function (choice) {
                     if (choice !== 'yes') {
                         return;

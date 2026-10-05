@@ -66,6 +66,13 @@ export interface GridColumnItem {
   prop: string
   label: string
   visible: boolean
+  width?: number | string
+  minWidth?: number | string
+  align?: 'left' | 'center' | 'right'
+  fixed?: boolean | 'left' | 'right'
+  locked?: boolean
+  sortable?: boolean | 'custom'
+  showOverflowTooltip?: boolean
 }
 
 const props = withDefaults(

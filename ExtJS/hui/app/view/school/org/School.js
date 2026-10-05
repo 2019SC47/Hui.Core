@@ -89,7 +89,7 @@ Ext.define('Hui.view.school.org.School', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'shortName', 'enabled', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',

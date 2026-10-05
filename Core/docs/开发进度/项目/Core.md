@@ -1,5 +1,13 @@
 # 2026-09-25 补充
 
+## 2026-10-04 DbInit 与统一待办动作契约复测
+
+- 统一待办 Action 已定型为命名空间语义动作，并支持动作级 `requiredPermissionCode / eligible / enabled / requiresClaim`；`claim` 服务端要求领取后至少存在一个 eligible 来源动作。
+- UniAppWorkAgent 13:46 已在本机 `aster` 用 `psql` 应用并登记 103、106–118。本机迁移状态不能外推到其他环境，部署时仍以目标库 `sys_schema_migration` 为准。
+- 针对其报告的 DbInit 42601，本轮在当前 Npgsql 10.0.3 环境强制重放 `106_circle_cursor_indexes.sql`、`118_work_item_action_semantics.sql`、含 `DO $$` 的 `032_grid_layout_full.sql`，三者均成功，未复现多语句执行缺陷；因此没有引入自定义 SQL splitter。
+- `Hui.Core.DbInit` 使用现有 assets 且补齐 Windows 用户环境变量后 `dotnet build --no-restore` 通过；但 Workflow Application 的项目图 restore 仍报 `NuGet.Configuration.ConfigurationDefaults / path1`。两者属于不同问题，不把 DbInit 脚本执行和 MCP/NuGet 环境混为一个根因。
+
+
 ## 2026-09-26 Admin 权限与基础安全收口
 
 - [x] `/api/v1/admin/**` 接入 Host 统一动态权限校验；`ADMINISTRATOR` 固定角色直接放行，普通内部用户按 `sys_api_action.permission_code + sys_role_permission` 校验。
@@ -234,3 +242,9 @@ Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进
 - [x] Space 私密/好友可见动态继续由 Space 自身权限判断，不能通过 `@` 向无权查看者泄漏内容。
 - [x] System Application Release `--no-restore` 构建 0 warning / 0 error。
 - [!] Space / Blog / Forum / Video 全链构建当前被 Topic `project.assets.json` 缺失和本机 NuGet `ConfigurationDefaults path1` 环境异常阻断；不是本轮 C# 编译错误，未继续跑长任务。
+
+## 2026-10-03 Topic 四类内容详情内联摘要
+
+- [x] Blog / Forum / Space / Video 详情继续保留 `TopicIds` 写侧标识，同时新增 `Topics[{id,name,code}]` 读侧摘要，移动端可直接展示并用于编辑回填。
+- [x] 四类详情复用既有 `ITopicBindingService.GetTopicsAsync` 单次查询，同一结果同时填充 `TopicIds / Topics`，未新增 `/topics/lookup`，未增加循环查询。
+- [!] Blog Application 定向编译仍在 NuGet `project.assets.json` 解析阶段被 `NETSDK1060: path1` 环境问题阻断，未进入本批 C# 编译。

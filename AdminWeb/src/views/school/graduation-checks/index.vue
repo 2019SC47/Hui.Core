@@ -6,7 +6,8 @@
         <p>基于已发布培养方案 + 已发布成绩生成审查快照；单次最多 500 名学生，审查结果含问题清单</p>
       </div>
       <div>
-        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="search">
+        <el-select v-model="schoolId" placeholder="请选择学校" filterable remote reserve-keyword
+          :remote-method="searchSchools" :loading="schoolSearching" style="width: 200px; margin-right: 8px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-button type="primary" :disabled="!schoolId" @click="openRun">发起审查</el-button>
@@ -14,8 +15,9 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="planId" placeholder="全部培养方案" clearable filterable style="width: 240px" @change="search">
-        <el-option v-for="item in publishedPlans" :key="item.id"
+      <el-select v-model="planId" placeholder="全部培养方案" clearable filterable remote reserve-keyword
+        :remote-method="searchPlans" :loading="planSearching" style="width: 260px" @change="search">
+        <el-option v-for="item in plans" :key="item.id"
           :label="`${item.majorName} ${item.gradeName} V${item.versionNo}`" :value="item.id" />
       </el-select>
       <el-select v-model="result" placeholder="全部结果" clearable style="width: 130px" @change="search">
@@ -28,7 +30,7 @@
       <el-table-column prop="studentNo" label="学号" width="120" />
       <el-table-column prop="studentName" label="学生" width="110" />
       <el-table-column label="培养方案" min-width="200">
-        <template #default="{ row }">{{ planLabel(row.trainingPlanId) }} V{{ row.trainingPlanVersion }}（规则 {{ row.ruleVersion }}）</template>
+        <template #default="{ row }">{{ row.trainingPlanLabel }} V{{ row.trainingPlanVersion }}（规则 {{ row.ruleVersion }}）</template>
       </el-table-column>
       <el-table-column label="结果" width="110">
         <template #default="{ row }">
@@ -59,14 +61,16 @@
     <el-dialog v-model="runVisible" title="发起毕业审查" width="640px" destroy-on-close>
       <el-form ref="runFormRef" :model="runForm" :rules="runRules" label-width="100px">
         <el-form-item label="培养方案" prop="trainingPlanId">
-          <el-select v-model="runForm.trainingPlanId" filterable style="width: 100%">
-            <el-option v-for="item in publishedPlans" :key="item.id"
+          <el-select v-model="runForm.trainingPlanId" filterable remote reserve-keyword :remote-method="searchPlans"
+            :loading="planSearching" style="width: 100%">
+            <el-option v-for="item in plans" :key="item.id"
               :label="`${item.majorName} ${item.gradeName} V${item.versionNo}`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="审查学生" prop="studentIds">
-          <el-select v-model="runForm.studentIds" multiple filterable style="width: 100%" placeholder="选择学生（最多 500 人）">
-            <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="runForm.studentIds" multiple filterable remote reserve-keyword :remote-method="searchStudents"
+            :loading="studentSearching" style="width: 100%" placeholder="输入姓名 / 学号搜索，可多次搜索累积选择（最多 500 人）">
+            <el-option v-for="item in students" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -93,22 +97,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getGraduationChecksApi, runGraduationChecksApi, getTrainingPlansApi,
-  type SchoolGraduationCheckDto, type SchoolTrainingPlanDto
+  getGraduationChecksApi, runGraduationChecksApi, getTrainingPlanOptionsApi,
+  type SchoolGraduationCheckDto, type SchoolTrainingPlanOptionDto
 } from '@/api/school-affairs'
-import { loadSchoolOptions, getStudentsApi, type SchoolDto, type SchoolStudentDto } from '@/api/school-base'
+import { getSchoolOptionsApi, getStudentOptionsApi, type SchoolOptionDto } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 
 const CHECK_RESULT: Record<string, string> = { PASS: '通过', FAIL: '未通过' }
 
-const schools = ref<SchoolDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
-const plans = ref<SchoolTrainingPlanDto[]>([])
+const schools = ref<SchoolOptionDto[]>([])
+const students = ref<SchoolOptionDto[]>([])
+const plans = ref<SchoolTrainingPlanOptionDto[]>([])
+const schoolSearching = ref(false)
+const studentSearching = ref(false)
+const planSearching = ref(false)
 const schoolId = ref('')
 const planId = ref<string | undefined>()
 const result = ref<string | undefined>()
@@ -131,11 +138,52 @@ const runRules: FormRules = {
 const issuesVisible = ref(false)
 const issueTarget = ref<SchoolGraduationCheckDto | null>(null)
 
-const studentOptions = computed(() => students.value.filter(item => item.schoolId === schoolId.value))
-const publishedPlans = computed(() => plans.value.filter(item => item.schoolId === schoolId.value && item.status === 'PUBLISHED'))
+function mergeOptions<T extends { id: string }>(current: T[], incoming: T[], selectedIds: string[]): T[] {
+  const selected = current.filter(item => selectedIds.includes(item.id))
+  const merged = [...selected, ...incoming]
+  return merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
+}
 
-function planLabel(id?: string | null): string {
-  return id ? plans.value.find(item => item.id === id)?.majorName || id : '—'
+async function searchSchools(keyword = '') {
+  schoolSearching.value = true
+  try {
+    const result = await getSchoolOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword.trim() || undefined })
+    schools.value = mergeOptions(schools.value, result.items, [schoolId.value])
+  } finally { schoolSearching.value = false }
+}
+
+async function searchPlans(keyword = '') {
+  if (!schoolId.value) { plans.value = []; return }
+  planSearching.value = true
+  try {
+    const result = await getTrainingPlanOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      status: 'PUBLISHED', keyword: keyword.trim() || undefined
+    })
+    plans.value = mergeOptions(plans.value, result.items, [planId.value || '', runForm.trainingPlanId])
+  } finally { planSearching.value = false }
+}
+
+async function searchStudents(keyword = '') {
+  if (!schoolId.value) { students.value = []; return }
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    students.value = mergeOptions(students.value, result.items, runForm.studentIds)
+  } finally { studentSearching.value = false }
+}
+
+async function onSchoolChange() {
+  planId.value = undefined
+  runForm.trainingPlanId = ''
+  runForm.studentIds = []
+  plans.value = []
+  students.value = []
+  await Promise.all([searchPlans(), searchStudents()])
+  search()
 }
 
 async function loadData() {
@@ -164,9 +212,10 @@ async function loadData() {
 
 function search() { pageIndex.value = 1; loadData() }
 
-function openRun() {
+async function openRun() {
   runForm.trainingPlanId = ''
   runForm.studentIds = []
+  await Promise.all([searchPlans(), searchStudents()])
   runVisible.value = true
 }
 
@@ -193,12 +242,9 @@ function showIssues(row: SchoolGraduationCheckDto) {
 }
 
 onMounted(async () => {
-  const schoolList = await loadSchoolOptions().catch(() => [])
-  schools.value = schoolList
-  if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
-  getTrainingPlansApi({ pageIndex: 1, pageSize: 500, schoolId: schoolId.value })
-    .then(checkResult => { plans.value = checkResult.items }).catch(() => { plans.value = [] })
+  await searchSchools().catch(() => { schools.value = [] })
+  if (schools.value.length > 0) schoolId.value = schools.value[0].id
+  await Promise.all([searchPlans(), searchStudents()])
   await loadData()
 })
 </script>

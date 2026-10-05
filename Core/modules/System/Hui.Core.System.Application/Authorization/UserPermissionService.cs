@@ -56,6 +56,21 @@ public sealed class UserPermissionService(ISqlSugarClient db) : ITransientDepend
             .AnyAsync();
     }
 
+    public async Task<bool> HasAnyPermissionCodeAsync(Guid userId, IReadOnlyCollection<string> permissionCodes)
+    {
+        if (permissionCodes.Count == 0) return false;
+        if (await IsAdministratorAsync(userId)) return true;
+
+        return await db.Queryable<SUserRole, SRole, SRolePerm>((userRole, role, permission) =>
+                userRole.RoleId == role.Id && role.Id == permission.RoleId)
+            .Where((userRole, role, permission) =>
+                userRole.UserId == userId &&
+                role.Enabled &&
+                permissionCodes.Contains(permission.PermCode))
+            .AnyAsync();
+    }
+
+
     public async Task<bool> HasApiPermissionAsync(Guid userId, string httpMethod, string route)
     {
         if (await IsAdministratorAsync(userId))

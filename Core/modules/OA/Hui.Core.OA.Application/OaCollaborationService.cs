@@ -3,13 +3,17 @@ using Hui.Core.Paging;
 using Hui.Core.System.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.UnitOfWork;
+using Hui.Core.Workflow;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.OA;
 
-public sealed class OaCollaborationService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class OaCollaborationService(
+    ISqlSugarClient db,
+    IUnitOfWork unitOfWork,
+    IWorkItemProjectionWriter workItemProjectionWriter) : ITransientDependency
 {
     private const string ActiveProjectStatus = "ACTIVE";
     private const string TodoTaskStatus = "TODO";
@@ -214,7 +218,7 @@ public sealed class OaCollaborationService(ISqlSugarClient db, IUnitOfWork unitO
 
         var id = IdGenerator.New();
         var now = DateTime.UtcNow;
-        await db.Insertable(new OaTask
+        var task = new OaTask
         {
             Id = id,
             OrgId = orgId,
@@ -227,8 +231,20 @@ public sealed class OaCollaborationService(ISqlSugarClient db, IUnitOfWork unitO
             Status = TodoTaskStatus,
             CreatedBy = userId,
             CreatedAt = now
-        }).ExecuteCommandAsync();
-        return id;
+        };
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await db.Insertable(task).ExecuteCommandAsync();
+            await SyncTaskWorkItemAsync(task, project);
+            await unitOfWork.CommitAsync();
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task UpdateTaskAsync(Guid orgId, Guid userId, Guid projectId, Guid id, UpdateOaTaskInput input)
@@ -258,21 +274,41 @@ public sealed class OaCollaborationService(ISqlSugarClient db, IUnitOfWork unitO
                 throw new UserFriendlyException("父任务设置会形成循环关系。");
         }
 
-        var changed = await db.Updateable<OaTask>()
-            .SetColumns(x => new OaTask
-            {
-                ParentId = input.ParentId,
-                Title = title,
-                Description = Normalize(input.Description),
-                AssigneeUserId = input.AssigneeUserId,
-                DueAt = input.DueAt,
-                Revision = x.Revision + 1,
-                UpdatedAt = DateTime.UtcNow
-            })
-            .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId &&
-                x.Status == TodoTaskStatus && x.Revision == input.ExpectedRevision)
-            .ExecuteCommandAsync();
-        if (changed == 0) throw new UserFriendlyException("任务已被其他人修改，请刷新后重试。");
+        var now = DateTime.UtcNow;
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var changed = await db.Updateable<OaTask>()
+                .SetColumns(x => new OaTask
+                {
+                    ParentId = input.ParentId,
+                    Title = title,
+                    Description = Normalize(input.Description),
+                    AssigneeUserId = input.AssigneeUserId,
+                    DueAt = input.DueAt,
+                    Revision = x.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId &&
+                    x.Status == TodoTaskStatus && x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (changed == 0) throw new UserFriendlyException("任务已被其他人修改，请刷新后重试。");
+
+            task.ParentId = input.ParentId;
+            task.Title = title;
+            task.Description = Normalize(input.Description);
+            task.AssigneeUserId = input.AssigneeUserId;
+            task.DueAt = input.DueAt;
+            task.Revision = input.ExpectedRevision + 1;
+            task.UpdatedAt = now;
+            await SyncTaskWorkItemAsync(task, project);
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task CompleteTaskAsync(Guid orgId, Guid userId, Guid projectId, Guid id, CompleteOaTaskInput input)
@@ -285,31 +321,110 @@ public sealed class OaCollaborationService(ISqlSugarClient db, IUnitOfWork unitO
         if (task == null) throw new UserFriendlyException("任务不存在。");
         if (task.Status == DoneTaskStatus)
         {
-            if (task.CompleteCommandId == input.CommandId) return;
+            if (task.CompleteCommandId == input.CommandId)
+            {
+                await workItemProjectionWriter.CloseAsync(WorkItemSources.OaTask, id.ToString(), task.CompletedAt);
+                return;
+            }
             throw new UserFriendlyException("任务已经完成。");
         }
 
         var now = DateTime.UtcNow;
-        var changed = await db.Updateable<OaTask>()
-            .SetColumns(x => new OaTask
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var changed = await db.Updateable<OaTask>()
+                .SetColumns(x => new OaTask
+                {
+                    Status = DoneTaskStatus,
+                    Revision = x.Revision + 1,
+                    CompleteCommandId = input.CommandId,
+                    CompletedBy = userId,
+                    CompletedAt = now,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId &&
+                    x.Status == TodoTaskStatus && x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (changed > 0)
             {
-                Status = DoneTaskStatus,
-                Revision = x.Revision + 1,
-                CompleteCommandId = input.CommandId,
-                CompletedBy = userId,
-                CompletedAt = now,
-                UpdatedAt = now
-            })
-            .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId &&
-                x.Status == TodoTaskStatus && x.Revision == input.ExpectedRevision)
-            .ExecuteCommandAsync();
-        if (changed > 0) return;
+                await workItemProjectionWriter.CloseAsync(WorkItemSources.OaTask, id.ToString(), now);
+                await unitOfWork.CommitAsync();
+                return;
+            }
 
-        var current = await db.Queryable<OaTask>()
-            .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId)
-            .FirstAsync();
-        if (current?.Status == DoneTaskStatus && current.CompleteCommandId == input.CommandId) return;
-        throw new UserFriendlyException("任务已被其他人修改，请刷新后重试。");
+            var current = await db.Queryable<OaTask>()
+                .Where(x => x.Id == id && x.OrgId == orgId && x.ProjectId == projectId)
+                .FirstAsync();
+            if (current?.Status == DoneTaskStatus && current.CompleteCommandId == input.CommandId)
+            {
+                await workItemProjectionWriter.CloseAsync(WorkItemSources.OaTask, id.ToString(), current.CompletedAt);
+                await unitOfWork.CommitAsync();
+                return;
+            }
+            throw new UserFriendlyException("任务已被其他人修改，请刷新后重试。");
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    private Task SyncTaskWorkItemAsync(OaTask task, OaProject project)
+    {
+        if (!task.AssigneeUserId.HasValue || task.Status != TodoTaskStatus || project.Status != ActiveProjectStatus)
+            return workItemProjectionWriter.CloseAsync(WorkItemSources.OaTask, task.Id.ToString());
+
+        return workItemProjectionWriter.UpsertAsync(new WorkItemProjectionInput
+        {
+            Source = WorkItemSources.OaTask,
+            SourceItemId = task.Id.ToString(),
+            OrgId = task.OrgId,
+            BusinessSystemCode = "oa",
+            BizType = "oa.project.task",
+            BizId = task.Id.ToString(),
+            ContextType = "oa.project",
+            ContextId = project.Id.ToString(),
+            ContextCode = project.Code,
+            ContextName = project.Name,
+            Kind = WorkItemKinds.Task,
+            Title = task.Title,
+            Summary = task.Description,
+            ActionLabel = "待完成",
+            Actions =
+            [
+                new WorkItemActionDto
+                {
+                    Code = WorkItemActionCodes.OaTaskComplete,
+                    Label = "完成任务",
+                    Behavior = WorkItemActionBehaviors.Command,
+                    IsPrimary = true
+                }
+            ],
+            Priority = TaskPriority(task.DueAt),
+            SourceRevision = task.Revision,
+            DueAt = task.DueAt,
+            CreatedAt = task.CreatedAt,
+            Assignments =
+            [
+                new WorkItemAssignmentInput
+                {
+                    AssigneeType = WorkItemAssigneeTypes.User,
+                    AssigneeId = task.AssigneeUserId.Value,
+                    OrgId = task.OrgId,
+                    HandleMode = WorkItemHandleModes.Dedicated
+                }
+            ]
+        });
+    }
+
+    private static string TaskPriority(DateTime? dueAt)
+    {
+        var now = DateTime.UtcNow;
+        if (!dueAt.HasValue) return "normal";
+        if (dueAt.Value < now) return "urgent";
+        return dueAt.Value <= now.AddDays(3) ? "high" : "normal";
     }
 
     private async Task<OaProject> GetProjectForMemberAsync(Guid orgId, Guid userId, Guid projectId)

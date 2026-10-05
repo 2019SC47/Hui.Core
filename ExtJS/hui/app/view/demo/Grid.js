@@ -43,7 +43,7 @@ Ext.define('Hui.view.demo.Grid', {
 
         var m_store = Ext.create('Ext.data.JsonStore', {
             fields: ['code', 'name', 'category', 'qty', 'status', 'updated'],
-            pageSize: 10,
+            pageSize: 100,
             sorters: [{ property: 'code', direction: 'ASC' }],
             data: rows,
             proxy: {

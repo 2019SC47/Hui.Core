@@ -5,8 +5,16 @@ namespace Hui.Core.ERP.Admin;
 
 public class ErpMasterQuery : PageRequest
 {
+    public Guid? Id { get; set; }
     public string? Keyword { get; set; }
     public bool? Enabled { get; set; }
+}
+
+public sealed class ErpMasterOptionDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
 }
 
 public sealed class ErpMaterialQuery : ErpMasterQuery
@@ -52,6 +60,14 @@ public sealed class ErpSupplierDto
     public string? PaymentTerms { get; set; }
     public bool Enabled { get; set; }
 }
+
+public sealed class ErpSupplierOptionDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
 
 public sealed class SaveErpSupplierInput
 {
@@ -160,6 +176,15 @@ public sealed class ErpMaterialDto
     public bool StockManaged { get; set; }
     public decimal SafetyStock { get; set; }
     public bool Enabled { get; set; }
+}
+
+public sealed class ErpMaterialOptionDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Specification { get; set; }
+    public Guid BaseUomId { get; set; }
 }
 
 public sealed class SaveErpMaterialInput

@@ -16,6 +16,7 @@ namespace ProjectEve.Gameplay.Interaction
         {
             CurrentPrompt = null;
             if (!CaveDemoSession.CanPlay) return;
+            if (CaveDemoSession.Instance != null && CaveDemoSession.Instance.DialogueInputBlocked) return;
             var interactable = FindClosestInteractable();
             CurrentPrompt = interactable?.Prompt;
             var keyboard = Keyboard.current;

@@ -126,7 +126,7 @@ Ext.define('Hui.view.erp.stock.Flows', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'warehouseId', 'materialId', 'flowType', 'quantity', 'amount',
                 'qtyAfter', 'amountAfter', 'postedAt'],
             proxy: {

@@ -31,10 +31,25 @@ Ext.define('Hui.util.Api', {
         }, me);
 
         Ext.Ajax.on('requestexception', function (conn, response, options) {
-            if (response.status === 401 && !me.anonymousRe.test(options.url || '')) {
+            var url = options.url || '';
+
+            if (me.anonymousRe.test(url)) {
+                return;
+            }
+            // Core 的 InternalPlatformMiddleware 把"Token 缺失或已过期"和"已登录但不是内部平台"
+            // 合并成同一个 403 + 1200001，只认 401 的话过期用户会卡在满屏"无权访问"上不去登录。
+            // 本地仍认为未过期时才按真无权限处理，不把有权限的会话踢掉。
+            if (response.status === 401 || (response.status === 403 && me.isExpired())) {
                 me.expireSession();
             }
         }, me);
+    },
+
+    // Core 下发的过期时间是绝对值；没有值就当已过期，宁可多续一次也不带旧 Token 去撞 403
+    isExpired: function () {
+        var expiresAt = Number(sessionStorage.getItem(Hui.util.Session.keys.expiresAt));
+
+        return !expiresAt || Date.now() >= expiresAt;
     },
 
     /**
@@ -48,6 +63,15 @@ Ext.define('Hui.util.Api', {
 
         if (window.AppConfig.auth.mode === 'mock') {
             return this.mockRequest(options);
+        }
+        // 本地已知过期就不拿旧 Token 去撞一次 403，直接续期后续发
+        if (!options.noAuth && !me.anonymousRe.test(options.url) && me.isExpired()) {
+            return me.refresh().then(function () {
+                return me.send(options);
+            }).catch(function () {
+                me.expireSession();
+                throw { status: 401, title: '登录状态已失效，请重新登录。', traceId: null };
+            });
         }
 
         return this.send(options).catch(function (error) {
@@ -126,6 +150,10 @@ Ext.define('Hui.util.Api', {
     },
 
     expireSession: function () {
+        // 静默换视图会让人以为页面坏了；多个在途请求同时判过期时只有第一个还能读到 Token
+        if (Hui.util.Session.getAccessToken()) {
+            Ext.toast('登录状态已失效，请重新登录。');
+        }
         Hui.util.Session.clear();
         this.onUnauthorized();
     },

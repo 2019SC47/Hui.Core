@@ -33,6 +33,55 @@ public sealed class SchoolOrgAdminService(ISqlSugarClient db) : ITransientDepend
         return new PageResult<SchoolDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<PageResult<SchoolOptionDto>> GetSchoolOptionsAsync(SchoolAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolInfo>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x =>
+                x.Code.Contains(keyword!) || x.Name.Contains(keyword!) || x.ShortName!.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SchoolOptionDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PageResult<SchoolOptionDto>> GetCampusOptionsAsync(SchoolScopedAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolCampus>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SchoolOptionDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PageResult<SchoolOptionDto>> GetDepartmentOptionsAsync(SchoolDepartmentAdminQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        var departmentType = input.DepartmentType?.Trim().ToUpperInvariant();
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolDepartment>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId!.Value)
+            .WhereIF(input.ParentId.HasValue, x => x.ParentId == input.ParentId!.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(departmentType), x => x.DepartmentType == departmentType)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Sort)
+            .OrderBy(x => x.Code)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<SchoolOptionDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<Guid> SaveSchoolAsync(SaveSchoolInput input)
     {
         var code = NormalizeCode(input.Code);

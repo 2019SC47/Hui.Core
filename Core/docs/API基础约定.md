@@ -4,9 +4,63 @@
 - `?groupId=`、`?status=` 这类空字符串不作为合法的 `Guid?`、`bool?`、数值或枚举输入；客户端不要依赖框架把空串自动解释为 `null`。
 - 字符串搜索参数可以省略；服务端收到空白字符串时是否忽略，以具体接口实现为准。
 
+
+## 统一待办 WorkItem
+
+个人待办使用可重建的统一投影查询，不建立第二套业务状态机。`sys_work_item / sys_work_item_assignment` 只保存查询所需的派生数据；Workflow、OA、ERP、School 等来源业务表仍是唯一事实源，审批、完成、确认等动作仍调用来源业务命令。
+
+接口：
+
+```text
+GET /api/v1/work-items/pending
+GET /api/v1/work-items/summary
+POST /api/v1/work-items/{id}/claim
+POST /api/v1/work-items/{id}/release
+```
+
+`pending` 查询参数沿用 `PageRequest`，并支持 `source / kind / businessSystemCode / claimState / keyword`。`claimState=unclaimed` 只查当前用户有资格领取的公共池事项，`claimState=mine` 只查当前用户已领取事项。`summary` 使用相同筛选维度，返回总数、逾期数和按 kind 分组的数量，用于首页或角标，不为计数拉取完整列表。
+
+当前来源：
+
+- `source=workflow, kind=approval`：Workflow V2 当前用户待审批任务。
+- `source=oa-task, kind=task`：OA 项目协同中明确指派给当前用户的未完成任务。
+- `source=erp-purchase-request-sourcing, kind=task`：已审批且仍有未采购数量的 ERP 请购，进入当前组织采购员公共池，领取后由领取人处理。
+
+统一返回 `WorkItemDto`。`id` 是统一投影记录主键，`sourceItemId` 是来源任务主键，业务命令必须使用 `sourceItemId`。同一 `bizType + bizId` 可以同时产生多个 WorkItem；投影唯一定位使用 `source + sourceItemId`。
+
+核心字段包括 `source / sourceItemId / kind / businessSystemCode / requiredPermissionCode / bizType / bizId / contextType / contextId / contextCode / contextName / title / actionLabel / actions / priority / revision / assignmentType / handleMode / isClaimed / claimedByMe / canClaim / canRelease / claimedAt / dueAt / createdAt / isOverdue`。`requiredPermissionCode` 是 WorkItem 级来源入口权限；管理员继续按现有超级权限语义放行。
+
+`actions` 是跨客户端的稳定语义契约，不返回前端 URL 或业务 HTTP 地址。动作码使用命名空间，例如 `workitem.claim / workitem.release / workflow.task.open / workflow.approve / workflow.reject / oa.task.complete / erp.purchase.request.open`。每个动作包含 `behavior=command|navigate / isPrimary / requiredPermissionCode? / eligible / enabled / requiresClaim / disabledReason?`。`eligible` 表示当前用户是否具备该动作的资格；`enabled` 表示当前时刻是否满足领取等前置条件。复杂业务可以在同一个 WorkItem 上挂不同权限动作，服务端按当前用户权限计算动作可用性，客户端只维护薄 Action Registry，不按 `source` 猜业务权限。
+
+Assignment 第一批支持：
+
+- `user`：直接指派用户。
+- `role`：按当前启用系统角色动态判断可处理人，不为每个角色成员复制 WorkItem。
+- `fixed-role`：按平台固定业务角色判断，例如 ERP `PURCHASER`。固定业务角色与可编辑系统角色分开，系统角色通过 `sys_role_fixed_role` 绑定后取得该业务身份。
+
+处理模式：
+
+- `dedicated`：明确处理人。
+- `shared-any`：多人共享处理资格，任一来源业务命令成功后关闭该 WorkItem。
+- `claimable`：候选用户先共享看到公共池事项。领取使用 `POST /claim`，同一 WorkItem 只允许一个当前领取人；领取后其他候选人不再看到，领取人可用 `POST /release` 释放回公共池。
+
+领取状态保存在 `sys_work_item.claimed_by / claimed_at`，不放在 Assignment 上。Assignment 只表达“谁有资格领取”，因此同一 WorkItem 同时存在多个角色候选时也只有一个全局领取状态。领取和释放使用数据库条件更新保证并发唯一；重复领取自己和重复释放按幂等处理，不另建第二套命令流水。
+
+`claimable` 来源未领取时，`actions` 返回可执行的 `workitem.claim`，同时返回 `enabled=false / requiresClaim=true` 的后续来源动作。客户端因此能在领取前判断自己是否支持领取后的实际业务处理；不支持的客户端不能把用户先领进死胡同。领取后，符合资格的来源动作变为可执行，并追加 `workitem.release`。如果来源业务权限被撤销，或领取人已经不再满足原候选 Assignment，WorkItem 仍允许领取人看到以便释放，但来源动作变为 `eligible/enabled=false`，避免僵尸领取。
+
+`claim` 接口本身也会重新校验候选 Assignment、WorkItem 来源权限和动作级权限，并要求领取后至少存在一个 `eligible` 的来源业务动作。客户端能力门禁只是体验层；用户没有来源业务处理资格时，不能通过旧客户端或直接调用 API 抢占公共任务。
+
+角色或共享待办的最终权限、Revision、幂等和并发裁决仍由来源业务命令负责。WorkItem 只做查询前置过滤，不是权限安全边界，也不充当业务锁。
+
+来源写命令优先在同一数据库事务内同步更新投影。`work-item-reconcile` Quartz 任务每 30 分钟按来源事实校准开放投影，修复漏写、异常中断和历史数据；它不是正常写入链路。校准只处理当前开放事实，来源内部使用批量查询/批量写入，不按业务行循环访问数据库。校准带观察时间，最终关闭也再次校验 `UpdatedAt`，不能用旧快照覆盖校准开始后刚完成、刚领取或刚更新的在线投影。正常来源刷新不写 claim 列；只有已关闭 WorkItem 再次开放或来源不再是 claimable 时才清空旧领取状态。
+
+只有能明确解析当前处理用户或角色的业务才进入待办。仅有“待确认”状态、但没有负责人或角色解析规则的业务不能伪造成所有人的个人任务。
+
+“必须行动才能结束”的事项进入 WorkItem；已阅、抄送、普通提醒进入 Notification，不混入待办数量。
+
 # API 基础约定
 
-School 资助增量：奖学金/资助项目与本人申请，共18个端点。表结构、路由、DTO、状态、额度并发及权限见 [School奖学金资助接口](School奖学金资助接口.md)。084与seed044已登记，正式库尚未升级。
+School 资助增量：奖学金/资助项目与本人申请，共19个端点（2026-10-05新增管理端项目Options）。表结构、路由、DTO、状态、额度并发及权限见 [School奖学金资助接口](School奖学金资助接口.md)。084与seed044已登记，正式库尚未升级。
 
 School 最新增量：学生奖惩管理与本人奖惩/学籍异动查询，共13个端点。路由、输入、DTO、状态、权限与版本/幂等规则见[School学生事务接口](School奖惩与学生事务接口.md)。080与seed041只完成登记，正式库未升级，不能把隔离测试通过当发布完成。
 
@@ -165,6 +219,8 @@ Host 启用 `X-Forwarded-For` 和 `X-Forwarded-Proto`，用于 Nginx / Docker �
 接口 URL 权限未配置时默认拒绝访问。
 
 `/api/v1/admin/**` 由 Host 统一执行动态权限校验：内部平台身份通过后，按当前 HTTP Method + 路由匹配 `sys_api_action.permission_code`，再校验用户角色权限。`ADMINISTRATOR` 固定角色直接放行。
+
+共享只读引用接口（典型为 `*/options`）不能把“引用数据”与“维护主数据”强绑定。默认仍使用 `sys_api_action.permission_code` 作为主权限；确有跨业务消费时，端点可使用 `AlternativePermissionAttribute` 声明额外允许的**现有业务权限码**。Host 先校验这些额外权限，未命中再按主权限处理。该能力只用于轻量只读引用数据，不用于保存、删除、发布、审批等写命令，也不创建隐藏的 `*.reference.*` 角色权限。新增消费者时在来源端点显式补允许权限，客户端不得通过全量拉主数据或 403 兜底绕过。
 
 进入后台必需的自服务端点不参与动态权限校验，由 Host 固定放行：`/api/v1/admin/system/grid-layouts/**`、`/api/v1/admin/system/menus/systems|business-systems|my-business-systems|my-tree|my-permissions`、`/api/v1/admin/system/orgs/mine`、`/api/v1/admin/system/orgs/switch`。`orgs/mine` 与 `orgs/switch` 只按当前 Token 的用户处理本人组织上下文，和 `system.org`（组织维护页权限码）无关。
 
@@ -1203,3 +1259,24 @@ Circle 使用独立 `/api/v2/circles` 契约，不复用 Forum Board、Chat Grou
 - `POST /api/v2/circles/{id}/polls/{pollId}`、`GET /api/v2/circles/{id}/polls/latest`：复用 Poll Binding。Owner / Admin / Moderator 可绑定；Circle-bound Poll 当前只允许有效成员投票，private Circle 非成员不能绕过 Circle 权限读取 Poll。
 
 Circle 成员并发规则：加入 / 邀请使用 `(circle_id,user_id)` Upsert，只在成员状态真实从非 active 变成 active 时增加 `member_count`；退出 / 移除只在 active 状态真实变化时减少。成员治理、退出与 Owner 转移统一先锁 Circle 主行；数据库部分唯一索引保证每个 Circle 最多一个 active Owner。
+## 2026-10-05 School 管理端候选与展示字段
+
+资助项目新增 GET /api/v1/admin/school/aid/programs/options，详见[资助接口](School奖学金资助接口.md)。保持现有v1包络与分页，schoolId必填；轻量结果只有id/code/name，学校与显式状态筛选始终生效。
+
+请假列表增加 studentNo/studentName，课程成绩列表增加 studentNo/studentName/teachingClassName，学籍异动列表与详情增加 studentNo/studentName/oldClassName/newClassName。名称为当前主数据名称，缺引用时为null，不改变历史记录数量，不表示新增历史快照。
+
+这些管理页面引用学校、学期、师生、行政班Options时通过对应AlternativePermission读取；主数据维护动作权限不变。候选schoolId筛选不是学校级数据授权。本批仅完成代码与隔离服务测试，运行Host更新及真实角色HTTP鉴权仍待验。
+## 操作审计连续浏览（2026-10-05）
+
+新增 GET /api/v1/admin/system/operation-logs/stream，继续要求 system.operation-log 权限。查询：userId/orgId/method/success/keyword/startAt/endAt（均可选）、limit（默认50，1～200）、cursor（可选，最长2048）。method去空白转大写、keyword去空白，空白等同未筛选；时间统一UTC，无偏移时间沿现有UTC约定解释。
+
+返回包络内 data={items,hasMore,nextCursor}，items沿用OperationLogDto及批量用户名称，不返回totalCount/pageIndex。首屏不传cursor；继续浏览带服务端nextCursor与相同筛选，limit可改变。新查询或自动刷新清空cursor。按createdAt DESC/id DESC排序，读取limit+1条判断续页，既有页码接口保留并补相同唯一排序。
+
+cursor是有版本的编码查询位置，携带首屏时间上界、时间/ID锚点及查看账号/规范化筛选摘要；无效或错范围按现有业务错误处理。cursor不签名、不授予权限；当作不可信查询参数，每次仍由Host重新鉴权并按请求筛选，不能把编码摘要作为授权。已删除锚点不阻断续页。时间上界减少新写入对当前连续浏览的影响，不是MVCC快照；迟到提交、补录或历史清理可能改变后续可见行，固定报表另做快照任务。
+
+119_operation_log_seek.sql新增全局/组织/用户的created_at+id索引；千万级在线表索引创建路线见本地数据库初始化文档。关键字仍使用路径Contains，没有完成关键词千万级性能治理。本批只完成服务隔离测试与Build，运行Host部署、启动API同步和真实HTTP角色联调仍待执行。
+## 内部接口认证与权限区分（2026-10-05）
+
+InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001与WWW-Authenticate: Bearer；已认证但Platform不为internal返回403/code1200001。两者沿统一JSON包络。此规则覆盖admin v1/v2及该中间件已有内部上下文/看板入口，不把普通互联网接口纳入内部平台。JWT验证失败/过期形成未认证身份时进入401分支；客户端401按既有单次续期及失败回登录流程，403不续期。
+
+本批10项中间件fixture及Host独立输出Build通过，运行Host未更新，真实JWT HTTP续期仍待部署后验证。

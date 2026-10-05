@@ -12,15 +12,30 @@ public sealed class SchoolDormitoryAdminService(ISqlSugarClient db, IUnitOfWork 
 {
     public Task<PageResult<SchoolDormitoryBuildingDto>> GetBuildingsAsync(SchoolDormitoryBuildingAdminQuery input) =>
         PageAsync(db.Queryable<SchoolDormitoryBuilding>()
+            .InnerJoin<SchoolCampus>((building, campus) => building.CampusId == campus.Id)
+            .WhereIF(input.SchoolId.HasValue, (building, campus) => building.SchoolId == input.SchoolId.Value)
+            .WhereIF(input.CampusId.HasValue, (building, campus) => building.CampusId == input.CampusId.Value)
+            .WhereIF(input.Enabled.HasValue, (building, campus) => building.Enabled == input.Enabled.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (building, campus) => building.Code.Contains(input.Keyword!.Trim()) || building.Name.Contains(input.Keyword!.Trim()))
+            .OrderBy((building, campus) => building.Code)
+            .Select((building, campus) => new SchoolDormitoryBuildingDto
+            {
+                Id = building.Id, SchoolId = building.SchoolId, CampusId = building.CampusId, CampusName = campus.Name,
+                Code = building.Code, Name = building.Name, GenderLimit = building.GenderLimit,
+                Enabled = building.Enabled, CreatedAt = building.CreatedAt, UpdatedAt = building.UpdatedAt
+            }), input);
+
+    public Task<PageResult<SchoolDormitoryBuildingOptionDto>> GetBuildingOptionsAsync(SchoolDormitoryBuildingAdminQuery input) =>
+        PageAsync(db.Queryable<SchoolDormitoryBuilding>()
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id.Value)
             .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
             .WhereIF(input.CampusId.HasValue, x => x.CampusId == input.CampusId.Value)
-            .WhereIF(input.Enabled.HasValue, x => x.Enabled == input.Enabled.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
             .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.Code.Contains(input.Keyword!.Trim()) || x.Name.Contains(input.Keyword!.Trim()))
             .OrderBy(x => x.Code)
-            .Select(x => new SchoolDormitoryBuildingDto
+            .Select(x => new SchoolDormitoryBuildingOptionDto
             {
-                Id = x.Id, SchoolId = x.SchoolId, CampusId = x.CampusId, Code = x.Code, Name = x.Name,
-                GenderLimit = x.GenderLimit, Enabled = x.Enabled, CreatedAt = x.CreatedAt, UpdatedAt = x.UpdatedAt
+                Id = x.Id, SchoolId = x.SchoolId, CampusId = x.CampusId, Code = x.Code, Name = x.Name
             }), input);
 
     public async Task<Guid> SaveBuildingAsync(SaveSchoolDormitoryBuildingInput input)
@@ -46,15 +61,35 @@ public sealed class SchoolDormitoryAdminService(ISqlSugarClient db, IUnitOfWork 
 
     public Task<PageResult<SchoolDormitoryRoomDto>> GetRoomsAsync(SchoolDormitoryRoomAdminQuery input) =>
         PageAsync(db.Queryable<SchoolDormitoryRoom>()
-            .WhereIF(input.SchoolId.HasValue, x => x.SchoolId == input.SchoolId.Value)
-            .WhereIF(input.BuildingId.HasValue, x => x.BuildingId == input.BuildingId.Value)
-            .WhereIF(input.Enabled.HasValue, x => x.Enabled == input.Enabled.Value)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), x => x.RoomNo.Contains(input.Keyword!.Trim()) || x.Name.Contains(input.Keyword!.Trim()))
-            .OrderBy(x => x.Floor).OrderBy(x => x.RoomNo)
-            .Select(x => new SchoolDormitoryRoomDto
+            .InnerJoin<SchoolDormitoryBuilding>((room, building) => room.BuildingId == building.Id)
+            .WhereIF(input.SchoolId.HasValue, (room, building) => room.SchoolId == input.SchoolId.Value)
+            .WhereIF(input.BuildingId.HasValue, (room, building) => room.BuildingId == input.BuildingId.Value)
+            .WhereIF(input.Enabled.HasValue, (room, building) => room.Enabled == input.Enabled.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (room, building) => room.RoomNo.Contains(input.Keyword!.Trim()) || room.Name.Contains(input.Keyword!.Trim()))
+            .OrderBy((room, building) => room.Floor).OrderBy((room, building) => room.RoomNo)
+            .Select((room, building) => new SchoolDormitoryRoomDto
             {
-                Id = x.Id, SchoolId = x.SchoolId, BuildingId = x.BuildingId, RoomNo = x.RoomNo, Name = x.Name,
-                Floor = x.Floor, GenderLimit = x.GenderLimit, Enabled = x.Enabled, CreatedAt = x.CreatedAt, UpdatedAt = x.UpdatedAt
+                Id = room.Id, SchoolId = room.SchoolId, BuildingId = room.BuildingId, BuildingName = building.Name,
+                RoomNo = room.RoomNo, Name = room.Name, Floor = room.Floor, GenderLimit = room.GenderLimit,
+                Enabled = room.Enabled, CreatedAt = room.CreatedAt, UpdatedAt = room.UpdatedAt
+            }), input);
+
+    public Task<PageResult<SchoolDormitoryRoomOptionDto>> GetRoomOptionsAsync(SchoolDormitoryRoomAdminQuery input) =>
+        PageAsync(db.Queryable<SchoolDormitoryRoom>()
+            .InnerJoin<SchoolDormitoryBuilding>((room, building) => room.BuildingId == building.Id)
+            .WhereIF(input.Id.HasValue, (room, building) => room.Id == input.Id.Value)
+            .WhereIF(input.SchoolId.HasValue, (room, building) => room.SchoolId == input.SchoolId.Value)
+            .WhereIF(input.BuildingId.HasValue, (room, building) => room.BuildingId == input.BuildingId.Value)
+            .WhereIF(!input.Id.HasValue, (room, building) => room.Enabled && building.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (room, building) =>
+                room.RoomNo.Contains(input.Keyword!.Trim()) || room.Name.Contains(input.Keyword!.Trim()) || building.Name.Contains(input.Keyword!.Trim()))
+            .OrderBy((room, building) => building.Code)
+            .OrderBy((room, building) => room.Floor)
+            .OrderBy((room, building) => room.RoomNo)
+            .Select((room, building) => new SchoolDormitoryRoomOptionDto
+            {
+                Id = room.Id, SchoolId = room.SchoolId, BuildingId = room.BuildingId,
+                BuildingName = building.Name, RoomNo = room.RoomNo, Name = room.Name
             }), input);
 
     public async Task<Guid> SaveRoomAsync(SaveSchoolDormitoryRoomInput input)
@@ -97,12 +132,43 @@ public sealed class SchoolDormitoryAdminService(ISqlSugarClient db, IUnitOfWork 
         List<Guid> occupied = bedIds.Count == 0 ? [] : await db.Queryable<SchoolDormitoryAssignment>()
             .Where(x => x.Status == "ACTIVE" && bedIds.Contains(x.BedId)).Select(x => x.BedId).ToListAsync();
         var occupiedSet = occupied.ToHashSet();
+        var roomIds = beds.Select(x => x.RoomId).Distinct().ToList();
+        var rooms = roomIds.Count == 0 ? [] : await db.Queryable<SchoolDormitoryRoom>().Where(x => roomIds.Contains(x.Id)).ToListAsync();
+        var buildingIds = rooms.Select(x => x.BuildingId).Distinct().ToList();
+        var buildings = buildingIds.Count == 0 ? [] : await db.Queryable<SchoolDormitoryBuilding>().Where(x => buildingIds.Contains(x.Id)).ToListAsync();
+        var roomMap = rooms.ToDictionary(x => x.Id);
+        var buildingMap = buildings.ToDictionary(x => x.Id);
         return new PageResult<SchoolDormitoryBedDto>(beds.Select(x => new SchoolDormitoryBedDto
         {
             Id = x.Id, SchoolId = x.SchoolId, RoomId = x.RoomId, BedNo = x.BedNo, Enabled = x.Enabled,
+            BuildingId = roomMap.TryGetValue(x.RoomId, out var room) ? room.BuildingId : Guid.Empty,
+            BuildingName = roomMap.TryGetValue(x.RoomId, out room) && buildingMap.TryGetValue(room.BuildingId, out var building) ? building.Name : string.Empty,
+            RoomNo = roomMap.TryGetValue(x.RoomId, out room) ? room.RoomNo : string.Empty,
             Occupied = occupiedSet.Contains(x.Id), CreatedAt = x.CreatedAt, UpdatedAt = x.UpdatedAt
         }).ToList(), total.Value, input.PageIndex, input.PageSize);
     }
+
+    public Task<PageResult<SchoolDormitoryBedOptionDto>> GetBedOptionsAsync(SchoolDormitoryBedAdminQuery input) =>
+        PageAsync(db.Queryable<SchoolDormitoryBed>()
+            .InnerJoin<SchoolDormitoryRoom>((bed, room) => bed.RoomId == room.Id)
+            .InnerJoin<SchoolDormitoryBuilding>((bed, room, building) => room.BuildingId == building.Id)
+            .WhereIF(input.Id.HasValue, (bed, room, building) => bed.Id == input.Id.Value)
+            .WhereIF(input.SchoolId.HasValue, (bed, room, building) => bed.SchoolId == input.SchoolId.Value)
+            .WhereIF(input.RoomId.HasValue, (bed, room, building) => bed.RoomId == input.RoomId.Value)
+            .WhereIF(!input.Id.HasValue, (bed, room, building) => bed.Enabled && room.Enabled && building.Enabled)
+            .WhereIF(input.AvailableOnly == true, (bed, room, building) =>
+                !SqlFunc.Subqueryable<SchoolDormitoryAssignment>()
+                    .Where(assignment => assignment.BedId == bed.Id && assignment.Status == "ACTIVE").Any())
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (bed, room, building) =>
+                bed.BedNo.Contains(input.Keyword!.Trim()) || room.RoomNo.Contains(input.Keyword!.Trim()) || building.Name.Contains(input.Keyword!.Trim()))
+            .OrderBy((bed, room, building) => building.Code)
+            .OrderBy((bed, room, building) => room.RoomNo)
+            .OrderBy((bed, room, building) => bed.BedNo)
+            .Select((bed, room, building) => new SchoolDormitoryBedOptionDto
+            {
+                Id = bed.Id, SchoolId = bed.SchoolId, BuildingId = building.Id, RoomId = room.Id,
+                BuildingName = building.Name, RoomNo = room.RoomNo, BedNo = bed.BedNo
+            }), input);
 
     public async Task<Guid> SaveBedAsync(SaveSchoolDormitoryBedInput input)
     {

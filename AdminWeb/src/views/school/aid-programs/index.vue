@@ -6,7 +6,7 @@
         <p>草稿可编辑；发布后开放学生申请（截止后拒绝发布）；关闭前须处理完全部待审申请</p>
       </div>
       <div>
-        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="search">
+        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-button type="primary" :disabled="!schoolId" @click="openForm()">新增项目</el-button>
@@ -14,7 +14,8 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="termId" placeholder="全部学期" clearable filterable style="width: 180px" @change="search">
+      <el-select v-model="termId" placeholder="全部学期" clearable filterable remote
+        :remote-method="searchTerms" :loading="termSearching" style="width: 180px" @change="search">
         <el-option v-for="item in termOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-select v-model="status" placeholder="全部状态" clearable style="width: 130px" @change="search">
@@ -27,7 +28,7 @@
       <el-table-column prop="code" label="编号" width="120" />
       <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
       <el-table-column label="学期" min-width="130">
-        <template #default="{ row }">{{ termLabel(row.termId) }}</template>
+        <template #default="{ row }">{{ row.termName || '—' }}</template>
       </el-table-column>
       <el-table-column label="名额 / 已授" width="110" align="center">
         <template #default="{ row }">{{ row.awardedCount }} / {{ row.quota }}</template>
@@ -72,8 +73,9 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="学期" prop="termId">
-              <el-select v-model="form.termId" filterable style="width: 100%">
-                <el-option v-for="item in formTerms" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.termId" filterable remote :remote-method="searchTerms"
+                :loading="termSearching" style="width: 100%">
+                <el-option v-for="item in termOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -150,7 +152,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   getAidProgramsApi, createAidProgramApi, updateAidProgramApi,
@@ -158,8 +160,8 @@ import {
   type SchoolAidProgramDto, type SchoolAidActionDto
 } from '@/api/school-affairs'
 import {
-  loadSchoolOptions, getTermsApi,
-  type SchoolDto, type SchoolTermDto
+  loadSchoolOptions, getTermOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -170,7 +172,8 @@ const PROGRAM_STATUS: Record<string, string> = {
 }
 
 const schools = ref<SchoolDto[]>([])
-const terms = ref<SchoolTermDto[]>([])
+const termOptions = ref<SchoolOptionDto[]>([])
+const termSearching = ref(false)
 const schoolId = ref('')
 const termId = ref<string | undefined>()
 const status = ref<string | undefined>()
@@ -208,11 +211,31 @@ const commandReason = ref('')
 const actionsVisible = ref(false)
 const actions = ref<SchoolAidActionDto[]>([])
 
-const termOptions = computed(() => terms.value.filter(item => item.schoolId === schoolId.value))
-const formTerms = computed(() => terms.value.filter(item => item.schoolId === schoolId.value))
+function mergeById(current: SchoolOptionDto[], incoming: SchoolOptionDto[], selectedIds: Array<string | undefined>) {
+  const selected = current.filter(item => selectedIds.includes(item.id))
+  return Array.from(new Map([...selected, ...incoming].map(item => [item.id, item])).values())
+}
 
-function termLabel(id?: string | null): string {
-  return id ? terms.value.find(item => item.id === id)?.name || id : '—'
+async function searchTerms(keyword = '') {
+  if (!schoolId.value) return
+  termSearching.value = true
+  try {
+    const result = await getTermOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: schoolId.value,
+      keyword: keyword.trim() || undefined
+    })
+    termOptions.value = mergeById(termOptions.value, result.items, [termId.value, form.termId])
+  } finally {
+    termSearching.value = false
+  }
+}
+
+function onSchoolChange() {
+  termId.value = undefined
+  form.termId = ''
+  termOptions.value = []
+  searchTerms()
+  search()
 }
 
 async function loadData() {
@@ -252,6 +275,10 @@ function openForm(row?: SchoolAidProgramDto) {
   form.amountPerPerson = row?.amountPerPerson ?? 0
   form.range = row ? [row.startsAt, row.endsAt] : []
   form.expectedRevision = row?.revision ?? 0
+  termOptions.value = row
+    ? mergeById(termOptions.value, [{ id: row.termId, code: '', name: row.termName }], [termId.value, row.termId])
+    : termOptions.value
+  searchTerms()
   formVisible.value = true
 }
 
@@ -324,7 +351,7 @@ onMounted(async () => {
   const schoolList = await loadSchoolOptions().catch(() => [])
   schools.value = schoolList
   if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getTermsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { terms.value = result.items }).catch(() => { terms.value = [] })
+  await searchTerms()
   await loadData()
 })
 </script>

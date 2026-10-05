@@ -114,7 +114,7 @@ Ext.define('Hui.view.workflow.Instances', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'instanceNo', 'title', 'status', 'businessSystemCode', 'bizType', 'bizId',
                 'startedAt', 'completedAt'],
             proxy: {
@@ -170,7 +170,7 @@ Ext.define('Hui.view.workflow.Instances', {
                 text: '标题',
                 dataIndex: 'title',
                 flex: 1,
-                tooltip: 'title'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '业务系统',
                 dataIndex: 'businessSystemCode',

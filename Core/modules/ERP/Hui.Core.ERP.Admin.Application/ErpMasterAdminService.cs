@@ -35,6 +35,21 @@ public sealed class ErpMasterAdminService(
             ManagerUserId = x.ManagerUserId, StartDate = x.StartDate, EndDate = x.EndDate,
             Enabled = x.Enabled, Description = x.Description }).FirstAsync();
 
+    public async Task<PageResult<ErpMasterOptionDto>> GetProjectOptionsAsync(Guid orgId, ErpMasterQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpProject>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.ProjectNo.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.ProjectNo)
+            .Select(x => new ErpMasterOptionDto { Id = x.Id, Code = x.ProjectNo, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpMasterOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<Guid> SaveProjectAsync(Guid orgId, Guid userId, SaveErpProjectInput input)
     {
         var id = input.Id ?? IdGenerator.New();
@@ -103,6 +118,20 @@ public sealed class ErpMasterAdminService(
             ContactName = x.ContactName, Phone = x.Phone, Email = x.Email, Address = x.Address,
             TaxNo = x.TaxNo, PaymentTerms = x.PaymentTerms, Enabled = x.Enabled }).FirstAsync();
 
+    public async Task<PageResult<ErpSupplierOptionDto>> GetSupplierOptionsAsync(Guid orgId, ErpMasterQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpSupplier>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new ErpSupplierOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpSupplierOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
     public async Task<Guid> SaveSupplierAsync(Guid orgId, Guid userId, SaveErpSupplierInput input)
     {
         var id = input.Id ?? IdGenerator.New();
@@ -161,6 +190,21 @@ public sealed class ErpMasterAdminService(
         .Where(x => x.OrgId == orgId && x.Id == id)
         .Select(x => new ErpCustomerDto { Id = x.Id, Code = x.Code, Name = x.Name, ContactName = x.ContactName,
             Phone = x.Phone, Email = x.Email, Address = x.Address, Enabled = x.Enabled }).FirstAsync();
+
+    public async Task<PageResult<ErpMasterOptionDto>> GetCustomerOptionsAsync(Guid orgId, ErpMasterQuery input)
+    {
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<ErpCustomer>()
+            .Where(x => x.OrgId == orgId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id!.Value)
+            .WhereIF(!input.Id.HasValue, x => x.Enabled)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .Select(x => new ErpMasterOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new PageResult<ErpMasterOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
+    }
 
     public async Task<Guid> SaveCustomerAsync(Guid orgId, Guid userId, SaveErpCustomerInput input)
     {

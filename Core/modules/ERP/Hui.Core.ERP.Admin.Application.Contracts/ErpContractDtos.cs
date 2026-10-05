@@ -58,7 +58,11 @@ public sealed class ErpContractDto
     public string ContractType { get; set; } = string.Empty;
     public string CounterpartyType { get; set; } = string.Empty;
     public Guid CounterpartyId { get; set; }
+    public string CounterpartyCode { get; set; } = string.Empty;
+    public string CounterpartyName { get; set; } = string.Empty;
     public Guid? ProjectId { get; set; }
+    public string? ProjectNo { get; set; }
+    public string? ProjectName { get; set; }
     public string Title { get; set; } = string.Empty;
     public Guid? CurrentVersionId { get; set; }
     public Guid? SignedVersionId { get; set; }

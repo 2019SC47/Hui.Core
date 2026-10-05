@@ -13,6 +13,11 @@ public class ErpMasterAdminController(ErpMasterAdminService master, ErpCatalogAd
     [HttpGet("projects")]
     public Task<ApiResponse<PageResult<ErpProjectDto>>> GetProjectsAsync([FromQuery] ErpMasterQuery input) => SuccessAsync(master.GetProjectsAsync(GetOrgId(), input));
 
+    [HttpGet("projects/options")]
+    [AlternativePermission("erp.purchase.request", "erp.purchase.inquiry", "erp.purchase.order", "erp.sales.contract", "erp.budget")]
+    public Task<ApiResponse<PageResult<ErpMasterOptionDto>>> GetProjectOptionsAsync([FromQuery] ErpMasterQuery input) =>
+        SuccessAsync(master.GetProjectOptionsAsync(GetOrgId(), input));
+
     [HttpGet("projects/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ErpProjectDto>>> GetProjectAsync(Guid id) =>
         SuccessOrNotFound(await master.GetProjectAsync(GetOrgId(), id));
@@ -32,6 +37,12 @@ public class ErpMasterAdminController(ErpMasterAdminService master, ErpCatalogAd
     [HttpGet("suppliers")]
     public Task<ApiResponse<PageResult<ErpSupplierDto>>> GetSuppliersAsync([FromQuery] ErpMasterQuery input) => SuccessAsync(master.GetSuppliersAsync(GetOrgId(), input));
 
+    [HttpGet("suppliers/options")]
+    [AlternativePermission("erp.purchase.request", "erp.purchase.inquiry", "erp.purchase.quotation", "erp.purchase.order", "erp.sales.contract", "erp.finance")]
+    public Task<ApiResponse<PageResult<ErpSupplierOptionDto>>> GetSupplierOptionsAsync([FromQuery] ErpMasterQuery input) =>
+        SuccessAsync(master.GetSupplierOptionsAsync(GetOrgId(), input));
+
+
     [HttpGet("suppliers/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ErpSupplierDto>>> GetSupplierAsync(Guid id) =>
         SuccessOrNotFound(await master.GetSupplierAsync(GetOrgId(), id));
@@ -50,6 +61,11 @@ public class ErpMasterAdminController(ErpMasterAdminService master, ErpCatalogAd
 
     [HttpGet("customers")]
     public Task<ApiResponse<PageResult<ErpCustomerDto>>> GetCustomersAsync([FromQuery] ErpMasterQuery input) => SuccessAsync(master.GetCustomersAsync(GetOrgId(), input));
+
+    [HttpGet("customers/options")]
+    [AlternativePermission("erp.sales.order", "erp.sales.contract")]
+    public Task<ApiResponse<PageResult<ErpMasterOptionDto>>> GetCustomerOptionsAsync([FromQuery] ErpMasterQuery input) =>
+        SuccessAsync(master.GetCustomerOptionsAsync(GetOrgId(), input));
 
     [HttpGet("customers/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ErpCustomerDto>>> GetCustomerAsync(Guid id) =>
@@ -97,6 +113,11 @@ public class ErpMasterAdminController(ErpMasterAdminService master, ErpCatalogAd
     public Task<ApiResponse<PageResult<ErpMaterialDto>>> GetMaterialsAsync([FromQuery] ErpMaterialQuery input) =>
         SuccessAsync(catalog.GetMaterialsAsync(GetOrgId(), input));
 
+    [HttpGet("materials/options")]
+    [AlternativePermission("erp.purchase.request", "erp.purchase.inquiry", "erp.purchase.quotation", "erp.purchase.order", "erp.sales.order", "erp.stock.inventory", "erp.stock.flow", "erp.stock.receipt", "erp.stock.transfer")]
+    public Task<ApiResponse<PageResult<ErpMaterialOptionDto>>> GetMaterialOptionsAsync([FromQuery] ErpMasterQuery input) =>
+        SuccessAsync(catalog.GetMaterialOptionsAsync(GetOrgId(), input));
+
     [HttpGet("materials/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ErpMaterialDto>>> GetMaterialAsync(Guid id) =>
         SuccessOrNotFound(await catalog.GetMaterialAsync(GetOrgId(), id));
@@ -113,6 +134,11 @@ public class ErpMasterAdminController(ErpMasterAdminService master, ErpCatalogAd
     [HttpGet("warehouses")]
     public Task<ApiResponse<PageResult<ErpWarehouseDto>>> GetWarehousesAsync([FromQuery] ErpMasterQuery input) =>
         SuccessAsync(catalog.GetWarehousesAsync(GetOrgId(), input));
+
+    [HttpGet("warehouses/options")]
+    [AlternativePermission("erp.sales.delivery", "erp.stock.goods-receipt", "erp.stock.inventory", "erp.stock.flow", "erp.stock.receipt", "erp.stock.transfer")]
+    public Task<ApiResponse<PageResult<ErpMasterOptionDto>>> GetWarehouseOptionsAsync([FromQuery] ErpMasterQuery input) =>
+        SuccessAsync(catalog.GetWarehouseOptionsAsync(GetOrgId(), input));
 
     [HttpGet("warehouses/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ErpWarehouseDto>>> GetWarehouseAsync(Guid id) =>

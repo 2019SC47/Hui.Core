@@ -9,6 +9,7 @@ import type { PagedResult } from '@/types/api'
 export interface SchoolBaseQuery {
   pageIndex: number
   pageSize: number
+  id?: string
   keyword?: string
   enabled?: boolean
   schoolId?: string
@@ -75,6 +76,13 @@ export interface SchoolDto extends SchoolBaseRow {
   shortName?: string | null
 }
 
+export interface SchoolOptionDto {
+  id: string
+  code: string
+  name: string
+  credits?: number | null
+}
+
 export interface SchoolCampusDto extends SchoolBaseRow {
   schoolId: string
   code: string
@@ -94,6 +102,7 @@ export interface SchoolDepartmentDto extends SchoolBaseRow {
 export interface SchoolMajorDto extends SchoolBaseRow {
   schoolId: string
   departmentId: string
+  departmentName: string
   code: string
   name: string
   educationLevel: string
@@ -111,9 +120,13 @@ export interface SchoolGradeDto extends SchoolBaseRow {
 export interface SchoolClassDto extends SchoolBaseRow {
   schoolId: string
   departmentId: string
+  departmentName: string
   majorId: string
+  majorName: string
   gradeId: string
+  gradeName: string
   advisorTeacherId?: string | null
+  advisorTeacherName?: string | null
   code: string
   name: string
 }
@@ -131,6 +144,7 @@ export interface SchoolTermDto extends SchoolBaseRow {
 export interface SchoolCourseDto extends SchoolBaseRow {
   schoolId: string
   departmentId?: string | null
+  departmentName?: string | null
   code: string
   name: string
   credits: number
@@ -142,6 +156,7 @@ export interface SchoolCourseDto extends SchoolBaseRow {
 export interface SchoolClassroomDto extends SchoolBaseRow {
   schoolId: string
   campusId: string
+  campusName: string
   buildingName: string
   roomNo: string
   name: string
@@ -152,6 +167,7 @@ export interface SchoolClassroomDto extends SchoolBaseRow {
 export interface SchoolTeacherDto extends SchoolBaseRow {
   schoolId: string
   departmentId: string
+  departmentName: string
   employeeNo: string
   name: string
   gender?: string | null
@@ -164,9 +180,13 @@ export interface SchoolTeacherDto extends SchoolBaseRow {
 export interface SchoolStudentDto extends SchoolBaseRow {
   schoolId: string
   departmentId: string
+  departmentName: string
   majorId: string
+  majorName: string
   gradeId: string
+  gradeName: string
   classId: string
+  className: string
   studentNo: string
   name: string
   gender?: string | null
@@ -182,6 +202,8 @@ export interface SchoolAccountBindingDto {
   userId: string
   subjectType: string
   subjectId: string
+  subjectCode: string
+  subjectName: string
   enabled: boolean
   createdAt: string
   updatedAt?: string | null
@@ -205,61 +227,73 @@ export interface SaveSchoolAccountBindingInput { id?: string | null; schoolId: s
 // ---------------- 学校组织 ----------------
 
 function paged<T>(promise: Promise<PagedResult<T>>): Promise<PagedResult<T>> { return promise }
-const pageParams = { pageIndex: 1, pageSize: 500 }
+const optionPage = { pageIndex: 1, pageSize: 30 }
+const schoolListPage = { pageIndex: 1, pageSize: 100 }
 
 export function getSchoolsApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolDto>>('/admin/school/org/schools', query as unknown as Record<string, unknown>)) }
+export function getSchoolOptionsApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/org/schools/options', query as unknown as Record<string, unknown>)) }
 export function saveSchoolApi(input: SaveSchoolInput) { return post<string>('/admin/school/org/schools/save', input) }
 export function deleteSchoolApi(id: string) { return del(`/admin/school/org/schools/${id}`) }
 
 export function getCampusesApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolCampusDto>>('/admin/school/org/campuses', query as unknown as Record<string, unknown>)) }
+export function getCampusOptionsApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/org/campuses/options', query as unknown as Record<string, unknown>)) }
 export function saveCampusApi(input: SaveSchoolCampusInput) { return post<string>('/admin/school/org/campuses/save', input) }
 export function deleteCampusApi(id: string) { return del(`/admin/school/org/campuses/${id}`) }
 
 export function getSchoolDepartmentsApi(query: SchoolDepartmentQuery) { return paged(get<PagedResult<SchoolDepartmentDto>>('/admin/school/org/departments', query as unknown as Record<string, unknown>)) }
+export function getSchoolDepartmentOptionsApi(query: SchoolDepartmentQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/org/departments/options', query as unknown as Record<string, unknown>)) }
 export function saveSchoolDepartmentApi(input: SaveSchoolDepartmentInput) { return post<string>('/admin/school/org/departments/save', input) }
 export function deleteSchoolDepartmentApi(id: string) { return del(`/admin/school/org/departments/${id}`) }
 
 /** 学校下拉候选（表单与筛选共用，仅启用项） */
 export async function loadSchoolOptions(): Promise<SchoolDto[]> {
-  const result = await getSchoolsApi({ ...pageParams, enabled: true })
+  const result = await getSchoolsApi({ ...schoolListPage, enabled: true })
   return result.items
 }
 
 // ---------------- 教务资料 ----------------
 
 export function getMajorsApi(query: SchoolMajorQuery) { return paged(get<PagedResult<SchoolMajorDto>>('/admin/school/academic/majors', query as unknown as Record<string, unknown>)) }
+export function getMajorOptionsApi(query: SchoolMajorQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/majors/options', query as unknown as Record<string, unknown>)) }
 export function saveMajorApi(input: SaveSchoolMajorInput) { return post<string>('/admin/school/academic/majors/save', input) }
 export function deleteMajorApi(id: string) { return del(`/admin/school/academic/majors/${id}`) }
 
 export function getGradesApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolGradeDto>>('/admin/school/academic/grades', query as unknown as Record<string, unknown>)) }
+export function getGradeOptionsApi(query: SchoolBaseQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/grades/options', query as unknown as Record<string, unknown>)) }
 export function saveGradeApi(input: SaveSchoolGradeInput) { return post<string>('/admin/school/academic/grades/save', input) }
 export function deleteGradeApi(id: string) { return del(`/admin/school/academic/grades/${id}`) }
 
 export function getSchoolClassesApi(query: SchoolClassQuery) { return paged(get<PagedResult<SchoolClassDto>>('/admin/school/academic/classes', query as unknown as Record<string, unknown>)) }
+export function getSchoolClassOptionsApi(query: SchoolClassQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/classes/options', query as unknown as Record<string, unknown>)) }
 export function saveSchoolClassApi(input: SaveSchoolClassInput) { return post<string>('/admin/school/academic/classes/save', input) }
 export function deleteSchoolClassApi(id: string) { return del(`/admin/school/academic/classes/${id}`) }
 
 export function getTermsApi(query: SchoolTermQuery) { return paged(get<PagedResult<SchoolTermDto>>('/admin/school/academic/terms', query as unknown as Record<string, unknown>)) }
+export function getTermOptionsApi(query: SchoolTermQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/terms/options', query as unknown as Record<string, unknown>)) }
 export function saveTermApi(input: SaveSchoolTermInput) { return post<string>('/admin/school/academic/terms/save', input) }
 /** 设为当前学期：跨学期状态更新走专用端点，同校互斥清标由 Core 处理 */
 export function setCurrentTermApi(id: string) { return post(`/admin/school/academic/terms/${id}/current`, {}) }
 export function deleteTermApi(id: string) { return del(`/admin/school/academic/terms/${id}`) }
 
 export function getCoursesApi(query: SchoolBaseQuery & { departmentId?: string }) { return paged(get<PagedResult<SchoolCourseDto>>('/admin/school/academic/courses', query as unknown as Record<string, unknown>)) }
+export function getCourseOptionsApi(query: SchoolBaseQuery & { departmentId?: string }) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/courses/options', query as unknown as Record<string, unknown>)) }
 export function saveCourseApi(input: SaveSchoolCourseInput) { return post<string>('/admin/school/academic/courses/save', input) }
 export function deleteCourseApi(id: string) { return del(`/admin/school/academic/courses/${id}`) }
 
 export function getClassroomsApi(query: SchoolClassroomQuery) { return paged(get<PagedResult<SchoolClassroomDto>>('/admin/school/academic/classrooms', query as unknown as Record<string, unknown>)) }
+export function getClassroomOptionsApi(query: SchoolClassroomQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/academic/classrooms/options', query as unknown as Record<string, unknown>)) }
 export function saveClassroomApi(input: SaveSchoolClassroomInput) { return post<string>('/admin/school/academic/classrooms/save', input) }
 export function deleteClassroomApi(id: string) { return del(`/admin/school/academic/classrooms/${id}`) }
 
 // ---------------- 师生 ----------------
 
 export function getTeachersApi(query: SchoolTeacherQuery) { return paged(get<PagedResult<SchoolTeacherDto>>('/admin/school/people/teachers', query as unknown as Record<string, unknown>)) }
+export function getTeacherOptionsApi(query: SchoolTeacherQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/people/teachers/options', query as unknown as Record<string, unknown>)) }
 export function saveTeacherApi(input: SaveSchoolTeacherInput) { return post<string>('/admin/school/people/teachers/save', input) }
 export function deleteTeacherApi(id: string) { return del(`/admin/school/people/teachers/${id}`) }
 
 export function getStudentsApi(query: SchoolStudentQuery) { return paged(get<PagedResult<SchoolStudentDto>>('/admin/school/people/students', query as unknown as Record<string, unknown>)) }
+export function getStudentOptionsApi(query: SchoolStudentQuery) { return paged(get<PagedResult<SchoolOptionDto>>('/admin/school/people/students/options', query as unknown as Record<string, unknown>)) }
 export function saveStudentApi(input: SaveSchoolStudentInput) { return post<string>('/admin/school/people/students/save', input) }
 export function deleteStudentApi(id: string) { return del(`/admin/school/people/students/${id}`) }
 

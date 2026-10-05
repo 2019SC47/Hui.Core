@@ -63,7 +63,7 @@ Ext.define('Hui.view.content.Space', {
 
         //#region 主表：动态
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'userId', 'userName', 'content', 'visibility', 'commentCount', 'likeCount', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -124,12 +124,12 @@ Ext.define('Hui.view.content.Space', {
                 text: '发布人',
                 dataIndex: 'userName',
                 width: 110,
-                tooltip: 'userName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '正文',
                 dataIndex: 'content',
                 flex: 1,
-                tooltip: 'content'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '可见性',
                 dataIndex: 'visibility',

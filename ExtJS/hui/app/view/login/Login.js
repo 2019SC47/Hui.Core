@@ -34,10 +34,10 @@ Ext.define('Hui.view.login.Login', {
         reference: 'loginCard',
         cls: 'hui-login-card',
         border: false,
-        width: 600,
-        height: 500,
+        width: 500,
+        height: 430,
         bodyStyle: 'background:transparent;',
-        padding: '48 52',
+        padding: '36 40',
         layout: {
             type: 'vbox',
             align: 'stretch'
@@ -47,8 +47,8 @@ Ext.define('Hui.view.login.Login', {
         },
         items: [{
             xtype: 'container',
-            height: 86,
-            margin: '0 0 30',
+            height: 72,
+            margin: '0 0 22',
             layout: {
                 type: 'hbox',
                 align: 'middle'
@@ -59,7 +59,7 @@ Ext.define('Hui.view.login.Login', {
                 html: '<i class="x-fa fa-anchor"></i>'
             }, {
                 xtype: 'container',
-                style: 'margin-left:28px;',
+                style: 'margin-left:22px;',
                 layout: {
                     type: 'vbox',
                     align: 'start'
@@ -103,7 +103,7 @@ Ext.define('Hui.view.login.Login', {
                 },
                 items: [{
                     xtype: 'container',
-                    height: 64,
+                    height: 54,
                     cls: 'hui-login-input-row',
                     layout: {
                         type: 'hbox',
@@ -113,7 +113,7 @@ Ext.define('Hui.view.login.Login', {
                     items: [{
                         cls: 'hui-field-icon',
                         html: '<i class="x-fa fa-user"></i>',
-                        width: 60
+                        width: 52
                     }, {
                         xtype: 'textfield',
                         name: 'account',
@@ -126,9 +126,9 @@ Ext.define('Hui.view.login.Login', {
                     }]
                 }, {
                     xtype: 'container',
-                    height: 64,
+                    height: 54,
                     cls: 'hui-login-input-row',
-                    margin: '18 0 0',
+                    margin: '14 0 0',
                     layout: {
                         type: 'hbox',
                         align: 'middle'
@@ -137,7 +137,7 @@ Ext.define('Hui.view.login.Login', {
                     items: [{
                         cls: 'hui-field-icon',
                         html: '<i class="x-fa fa-lock"></i>',
-                        width: 60
+                        width: 52
                     }, {
                         xtype: 'textfield',
                         name: 'password',
@@ -155,8 +155,8 @@ Ext.define('Hui.view.login.Login', {
                         iconCls: 'x-fa fa-eye-slash',
                         tooltip: '显示密码',
                         ariaLabel: '显示密码',
-                        width: 48,
-                        height: 48,
+                        width: 42,
+                        height: 42,
                         handler: 'onTogglePassword'
                     }]
                 }, {
@@ -166,8 +166,8 @@ Ext.define('Hui.view.login.Login', {
                     cls: 'hui-login-btn',
                     iconCls: 'x-fa fa-arrow-right',
                     iconAlign: 'right',
-                    height: 64,
-                    margin: '34 0 0',
+                    height: 54,
+                    margin: '26 0 0',
                     handler: 'onPrepare'
                 }]
             }, {
@@ -246,7 +246,7 @@ Ext.define('Hui.view.login.Login', {
             hidden: true,
             margin: '14 0 0',
             bind: { hidden: '{!showMockHint}' },
-            html: '演示模式：hui / 123456（两个组织）、only / 123456（单组织）、nomap / 123456（无员工身份）；密码 401 模拟会话过期'
+            html: '演示模式：hui / 123456（两个组织）、only / 123456（单组织）、nomap / 123456（无员工身份）'
         }]
     }]
 });

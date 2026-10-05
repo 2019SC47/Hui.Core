@@ -108,7 +108,7 @@ Ext.define('Hui.view.oa.Notices', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'title', 'noticeType', 'status', 'isTop', 'publishAt', 'expireAt', 'readCount', 'createdAt'],
             proxy: {
                 type: 'ajax',
@@ -242,7 +242,7 @@ Ext.define('Hui.view.oa.Notices', {
                         }
                     }
                 }, {
-                    text: '目标ID（ALL 留空）', dataIndex: 'targetId', flex: 1,
+                    text: '目标（类型为"全部"时留空）', dataIndex: 'targetId', flex: 1,
                     renderer: function (value) {
                         return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
                     },

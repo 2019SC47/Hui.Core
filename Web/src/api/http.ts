@@ -89,7 +89,7 @@ http.interceptors.response.use(
   (response) => unwrapResponse(response.data),
   async (error) => {
     if (!error.response) {
-      ElMessage.error('网络异常，请稍后重试');
+      ElMessage.error('网络连接中断，请检查网络后重试');
       return Promise.reject(error);
     }
 
@@ -109,16 +109,20 @@ http.interceptors.response.use(
 
     switch (status) {
       case 403:
-        ElMessage.error((message || '无权限执行该操作') + suffix);
+        ElMessage.error((message || '你没有执行该操作的权限') + suffix);
         break;
       case 404:
-        ElMessage.error((message || '资源不存在') + suffix);
+        ElMessage.error((message || '所请求的内容不存在或已下架') + suffix);
         break;
       case 429:
         ElMessage.error((message || '请求过于频繁，请稍后重试') + suffix);
         break;
       default:
-        ElMessage.error((message || `请求失败（${status}）`) + suffix);
+        if (status >= 500) {
+          ElMessage.error((message || '服务暂时不可用，请稍后重试') + suffix);
+        } else {
+          ElMessage.error((message || '暂时无法处理该请求，请稍后重试') + suffix);
+        }
         break;
     }
     return Promise.reject(error);

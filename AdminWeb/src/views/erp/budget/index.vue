@@ -13,8 +13,9 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.projectId" placeholder="全部项目" clearable filterable style="width: 220px" @change="search">
-        <el-option v-for="item in candidates.projects" :key="item.id" :label="optionLabel(candidates.projects, item.id)" :value="item.id" />
+      <el-select v-model="query.projectId" placeholder="全部项目" clearable filterable remote reserve-keyword
+        :remote-method="searchProjectOptions" :loading="projectSearching" style="width: 220px" @change="search">
+        <el-option v-for="item in projectOptions" :key="item.id" :label="optionLabel(projectOptions, item.id)" :value="item.id" />
       </el-select>
       <el-select v-model="query.year" placeholder="全部年度" clearable style="width: 130px" @change="search">
         <el-option v-for="year in yearOptions" :key="year" :label="String(year)" :value="year" />
@@ -67,8 +68,9 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="项目">
-              <el-select v-model="form.projectId" placeholder="可选" clearable filterable :disabled="!!form.id" style="width: 100%">
-                <el-option v-for="item in candidates.projects" :key="item.id" :label="optionLabel(candidates.projects, item.id)" :value="item.id" />
+              <el-select v-model="form.projectId" placeholder="可选" clearable filterable remote reserve-keyword
+                :remote-method="searchProjectOptions" :loading="projectSearching" :disabled="!!form.id" style="width: 100%">
+                <el-option v-for="item in projectOptions" :key="item.id" :label="optionLabel(projectOptions, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -82,7 +84,7 @@
           <el-col :span="8">
             <el-form-item label="币种" required>
               <el-select v-model="form.currencyCode" filterable style="width: 100%">
-                <el-option v-for="item in candidates.currencies" :key="item.id" :label="optionLabel(candidates.currencies, item.id)" :value="item.code || item.name" />
+                <el-option v-for="item in currencies" :key="item.id" :label="optionLabel(currencies, item.id)" :value="item.code || item.name" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -310,7 +312,7 @@ import {
   type ErpBudgetFlowQuery,
   type ErpBudgetFlowRow
 } from '@/api/erp-budget'
-import { loadMasterCandidates, type MasterCandidates } from '@/api/procurement'
+import { getProjectOptionsApi, loadCurrencyOptions, type MasterOption } from '@/api/procurement'
 import { fmtDate, fmtDateTime, optionLabel, cleanQuery, statusText, statusTag } from '../purchase/shared'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import GridTable from '@/components/common/GridTable.vue'
@@ -352,7 +354,9 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const saving = ref(false)
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const projectOptions = ref<MasterOption[]>([])
+const currencies = ref<MasterOption[]>([])
+const projectSearching = ref(false)
 
 const columns = ref<GridColumnItem[]>([
   { prop: 'documentNo', label: '预算单号', visible: true, minWidth: 150 },
@@ -452,6 +456,16 @@ function resetQuery() {
   search()
 }
 
+async function searchProjectOptions(keyword = '') {
+  projectSearching.value = true
+  try {
+    const result = await getProjectOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selectedIds = [query.projectId, form.projectId].filter((id): id is string => !!id)
+    const keep = projectOptions.value.filter(item => selectedIds.includes(item.id))
+    projectOptions.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { projectSearching.value = false }
+}
+
 function handleExport() {
   exportToCsv(items.value, [
     { label: '预算单号', prop: 'documentNo' },
@@ -477,7 +491,7 @@ function handleCreate() {
   form.id = null
   form.projectId = null
   form.year = currentYear
-  form.currencyCode = candidates.currencies[0]?.code || 'CNY'
+  form.currencyCode = currencies.value[0]?.code || 'CNY'
   form.documentDate = new Date().toISOString().slice(0, 10)
   form.expectedRevision = 0
   form.lines = [{ subjectCode: '', period: 'ANNUAL', approvedAmount: 0 }]
@@ -494,6 +508,8 @@ async function handleEdit(row: ErpBudgetRow) {
     form.documentDate = loaded.documentDate
     form.expectedRevision = loaded.revision
     form.lines = loaded.lines.map(line => ({ subjectCode: line.subjectCode, period: line.period, approvedAmount: line.approvedAmount }))
+    if (loaded.projectId && !projectOptions.value.some(item => item.id === loaded.projectId))
+      projectOptions.value.unshift({ id: loaded.projectId, code: loaded.projectNo, name: loaded.projectName || loaded.projectId })
     if (!form.lines.length) addLine()
     formVisible.value = true
   } catch {
@@ -679,7 +695,8 @@ async function loadFlows() {
 }
 
 onMounted(async () => {
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  currencies.value = await loadCurrencyOptions().catch(() => [])
+  searchProjectOptions()
   await loadData()
 })
 </script>

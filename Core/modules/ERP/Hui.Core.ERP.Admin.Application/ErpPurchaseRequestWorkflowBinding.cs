@@ -10,7 +10,9 @@ namespace Hui.Core.ERP.Admin;
 
 // ERP 请购的 Workflow V2 Business Binding + Lifecycle。见 docs/设计/ERP方案交接与待完善项.md §17/§8。
 [ExposeServices(typeof(IWorkflowBusinessBinding), typeof(IWorkflowBusinessLifecycleHandler))]
-public sealed class ErpPurchaseRequestWorkflowBinding(ISqlSugarClient db) :
+public sealed class ErpPurchaseRequestWorkflowBinding(
+    ISqlSugarClient db,
+    ErpPurchaseRequestSourcingWorkItemProvider sourcingWorkItems) :
     IWorkflowBusinessBinding,
     IWorkflowBusinessLifecycleHandler,
     ITransientDependency
@@ -93,7 +95,11 @@ public sealed class ErpPurchaseRequestWorkflowBinding(ISqlSugarClient db) :
         if (context.Action == WorkflowActions.Reject)
             await TransitAsync(context.BizId, "PENDING_APPROVAL", "REJECTED");
         else
+        {
             await TransitAsync(context.BizId, "PENDING_APPROVAL", "APPROVED");
+            if (Guid.TryParse(context.BizId, out var requestId))
+                await sourcingWorkItems.SyncRequestsAsync([requestId]);
+        }
     }
 
     public async Task OnCancelledAsync(WorkflowBusinessLifecycleContext context) =>

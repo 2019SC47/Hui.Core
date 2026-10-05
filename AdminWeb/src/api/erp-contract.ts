@@ -30,7 +30,11 @@ export interface ErpContractRow {
   contractType: string
   counterpartyType: string
   counterpartyId: string
+  counterpartyCode: string
+  counterpartyName: string
   projectId?: string | null
+  projectNo?: string | null
+  projectName?: string | null
   title: string
   currentVersionId?: string | null
   signedVersionId?: string | null

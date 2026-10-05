@@ -51,6 +51,7 @@ export function deleteNotification(id: string): Promise<void> {
  * oa.notice / oa.meeting 没有详情页，按契约只标已读不跨项目兜底。
  */
 const OA_DETAIL_TYPES: Record<string, string> = {
+  'oa.notice': 'notice',
   'oa.leave': 'leave',
   'oa.trip': 'trip',
   'oa.overtime': 'overtime',

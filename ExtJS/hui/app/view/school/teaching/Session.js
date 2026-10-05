@@ -261,7 +261,7 @@ Ext.define('Hui.view.school.teaching.Session', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'termId', 'teachingClassId', 'scheduleId', 'sessionDate', 'teacherId',
                 'classroomId', 'startSection', 'endSection', 'status', 'sourceType', 'topic'],
             proxy: {
@@ -680,7 +680,7 @@ Ext.define('Hui.view.school.teaching.Session', {
             }
             values = basic.getValues();
             values.id = record ? record.get('id') : null;
-            values.sessionDate = Ext.Date.format(values.sessionDate, 'Y-m-d');
+            values.sessionDate = Ext.Date.format(basic.findField('sessionDate').getValue(), 'Y-m-d');
             // 可空 Guid 不能交空串（ASP.NET 绑 Guid? 时空串是模型错误），留空一律转 null
             if (!values.scheduleId) {
                 values.scheduleId = null;

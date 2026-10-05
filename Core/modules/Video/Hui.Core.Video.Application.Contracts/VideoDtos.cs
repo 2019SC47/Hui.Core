@@ -54,6 +54,7 @@ public sealed class VideoDetailDto : VideoDto
     public string VideoUrl { get; set; } = string.Empty;
     public List<string> Tags { get; set; } = [];
     public List<Guid> TopicIds { get; set; } = [];
+    public List<TopicBriefDto> Topics { get; set; } = [];
     public bool DanmakuEnabled { get; set; }
     public bool Liked { get; set; }
     public bool Favorited { get; set; }

@@ -23,8 +23,10 @@ Ext.define('Hui.view.school.teaching.Exam', {
     // schoolScoped；无单条 GET，编辑用行回填；排序 StartTime desc；投影没有 createdAt/updatedAt。
     // SchoolExamQuery 虽继承 SchoolScopedAdminQuery，但 GetExamsAsync 只取五个条件，基类 keyword/enabled 服务端完全不用，
     // 所以这张页没有关键字框、也没有启用条件（同排课页）。
-    // 控制器只有 exams 与 exams/save、exams/score 三个端点：**没有删除考试的端点**，也没有成绩查询端点，
-    // 因此行操作只有"编辑"和"录入成绩"，成绩窗无法回显已录分数（保存按考试+学生覆盖）。
+    // 控制器有 exams、exams/save、exams/score 三个写/列表端点 + GET exams/{examId}/scores（Core 22:30 恢复）：
+    // **没有删除考试的端点**，也没有成绩删除端点，所以行操作只有"编辑"和"录入成绩"，录错只能按（考试+学生）覆盖。
+    // scores 返回**非分页数组**：该考试教学班的 ACTIVE 在选名单按学号升序，未录分的行 score/remark 都是 null，
+    // 所以录入窗一进就能回显已录分数；名单为空（该班没有在选学生）时服务端回空数组而不是报错。
     // StartTime/EndTime 是 DateTime（本校首个成对的时间入参）：Ext 直接把 Date 交出去序列化，不做时区加减。
     // ExamType/Status 源码里没有值域白名单（064 只有 DDL 默认 'DRAFT'），按文本框处理，不臆造候选。
     initComponent: function () {
@@ -38,9 +40,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
             teacherMap = {},
             teacherRows = [],
             roomMap = {},
-            roomRows = [],
-            studentMap = {},
-            enrollmentRows = [];
+            roomRows = [];
 
         function unknownText(label) {
             return '<span class="hui-cell-sub">（' + label + '）</span>';
@@ -177,19 +177,6 @@ Ext.define('Hui.view.school.teaching.Exam', {
             return list;
         }
 
-        // 成绩窗的学生候选 = 该考试教学班的 ACTIVE 在选名单，服务端只认这一条（学生不在该考试对应教学班 → 403）
-        function rosterOptions(teachingClassId) {
-            var list = [];
-
-            Ext.each(enrollmentRows, function (item) {
-                if (item.teachingClassId === teachingClassId && item.status === 'ACTIVE') {
-                    list.push({value: item.studentId,
-                        text: studentMap[item.studentId] || '未知学生（' + item.studentId + '）'});
-                }
-            });
-            return list;
-        }
-
         // 行上已引用的教室/教师可能已停用甚至已删除，候选被过滤时不能把旧引用抹掉，否则保存时才撞到外键 403
         function optionsWithKept(list, keepId, label) {
             if (keepId && !Ext.Array.findBy(list, function (item) {
@@ -250,7 +237,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'termId', 'teachingClassId', 'name', 'examType', 'startTime', 'endTime',
                 'classroomId', 'invigilatorTeacherId', 'maxScore', 'status'],
             proxy: {
@@ -383,25 +370,21 @@ Ext.define('Hui.view.school.teaching.Exam', {
             Search();
         }
 
-        // 候选：学校 + 学期 + 教学班 + 教师 + 教室 + 选课名单（名单只给成绩窗取在选学生）
+        // 候选：学校 + 学期 + 教学班 + 教师 + 教室。成绩窗的名单不再本地拼，改由 exams/{id}/scores 给
         function loadSources() {
             return Promise.all([
                 Hui.util.Api.request({url: 'admin/school/org/schools?pageSize=500&pageIndex=1'}),
                 Hui.util.Api.request({url: 'admin/school/academic/terms?pageSize=500&pageIndex=1'}),
                 Hui.util.Api.request({url: 'admin/school/teaching/classes?pageSize=500&pageIndex=1'}),
                 Hui.util.Api.request({url: 'admin/school/people/teachers?pageSize=500&pageIndex=1'}),
-                Hui.util.Api.request({url: 'admin/school/academic/classrooms?pageSize=500&pageIndex=1'}),
-                Hui.util.Api.request({url: 'admin/school/people/students?pageSize=500&pageIndex=1'}),
-                Hui.util.Api.request({url: 'admin/school/teaching/enrollments?pageSize=500&pageIndex=1'})
+                Hui.util.Api.request({url: 'admin/school/academic/classrooms?pageSize=500&pageIndex=1'})
             ]).then(function (results) {
-                var schools = (results[0] && results[0].items) || [],
-                    students = (results[5] && results[5].items) || [];
+                var schools = (results[0] && results[0].items) || [];
 
                 termRows = (results[1] && results[1].items) || [];
                 classRows = (results[2] && results[2].items) || [];
                 teacherRows = (results[3] && results[3].items) || [];
                 roomRows = (results[4] && results[4].items) || [];
-                enrollmentRows = (results[6] && results[6].items) || [];
 
                 schoolMap = {};
                 schoolCandidates = [{value: '', text: '全部学校'}];
@@ -428,10 +411,6 @@ Ext.define('Hui.view.school.teaching.Exam', {
                 roomMap = {};
                 Ext.each(roomRows, function (item) {
                     roomMap[item.id] = item.name + '（' + item.buildingName + ' ' + item.roomNo + '）';
-                });
-                studentMap = {};
-                Ext.each(students, function (item) {
-                    studentMap[item.id] = item.name + '（' + item.studentNo + '）';
                 });
                 m_grid.getView().refresh();
             }, function () {
@@ -494,7 +473,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
                     maxLength: 30,
                     allowBlank: false,
                     blankText: '考试类型必填',
-                    emptyText: '服务端不校验取值，保存时转大写'
+                    emptyText: '如 MIDTERM（期中）、FINAL（期末）'
                 }, {
                     // timefield 的下拉 store 由 increment 生成，值不在 store 里时 ComboBox 只填 hidden、
                     // 显示区留空（Ext 7 ComboBox.js:2329），所以按分钟建 store，不让回显静默丢掉
@@ -585,7 +564,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
                     maxLength: 20,
                     allowBlank: false,
                     blankText: '考试状态必填',
-                    emptyText: '服务端不校验取值，保存时转大写',
+                    emptyText: '如 DRAFT（草稿）、PUBLISHED（已发布）',
                     value: 'DRAFT'
                 }]
             };
@@ -730,9 +709,10 @@ Ext.define('Hui.view.school.teaching.Exam', {
             });
         }
 
-        // 成绩录入：只有 POST exams/score，没有查询端点，所以每次打开都是空分数，保存即按（考试,学生）覆盖
+        // 成绩录入：进窗就用 GET exams/{examId}/scores 取服务端名单（该教学班 ACTIVE 在选、学号升序）与已录分数，
+        // 未录过的学生分数与备注留空；换学生必须清掉上一个的回填值，否则会拿着甲的分数存给乙。
         function openScoreDialog(record) {
-            var roster = rosterOptions(record.get('teachingClassId')),
+            var scoreRows = {},
                 display = Ext.String.htmlEncode(record.get('name')) + ' · 满分 ' +
                     Ext.util.Format.number(record.get('maxScore'), '0,0.##') + ' · ' +
                     Ext.String.htmlEncode(classMap[record.get('teachingClassId')] || '未知教学班'),
@@ -758,7 +738,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
                         valueField: 'value',
                         allowBlank: false,
                         blankText: '请选择在选学生',
-                        store: {fields: ['value', 'text'], data: roster}
+                        store: {fields: ['value', 'text'], data: []}
                     }, {
                         name: 'score',
                         fieldLabel: '分数',
@@ -776,12 +756,22 @@ Ext.define('Hui.view.school.teaching.Exam', {
                         emptyText: '可空，仅去首尾空格'
                     }, {
                         xtype: 'displayfield',
+                        itemId: 'rosterNote',
                         hideLabel: true,
-                        value: '服务端没有成绩查询端点，无法回显已录分数；' +
-                            '保存会按「考试 + 学生」整条覆盖，' + roster.length + ' 名在选学生可录。'
+                        value: '正在读取该考试的在选名单...'
                     }]
                 }),
+                student = form.down('[name=studentId]'),
+                score = form.down('[name=score]'),
+                remark = form.down('[name=remark]'),
                 win;
+
+            student.on('select', function (combo, selected) {
+                var row = scoreRows[selected[0].get('value')];
+
+                score.setValue(row && row.score !== null && row.score !== undefined ? row.score : null);
+                remark.setValue(row && row.remark ? row.remark : '');
+            });
 
             win = Ext.create('Ext.window.Window', {
                 title: '录入考试成绩',
@@ -797,8 +787,9 @@ Ext.define('Hui.view.school.teaching.Exam', {
                         win.close();
                     }
                 }, {
+                    itemId: 'saveScore',
                     text: '保存成绩',
-                    disabled: roster.length === 0,
+                    disabled: true,
                     handler: function (button) {
                         var basic = form.getForm(),
                             values;
@@ -826,6 +817,32 @@ Ext.define('Hui.view.school.teaching.Exam', {
             });
 
             win.show();
+            win.setLoading(true);
+
+            Hui.util.Api.request({url: 'admin/school/teaching-operation/exams/' + record.get('id') + '/scores'})
+                .then(function (rows) {
+                    var list = rows || [],
+                        recorded = 0;
+
+                    Ext.each(list, function (item) {
+                        scoreRows[item.studentId] = item;
+                        if (item.score !== null && item.score !== undefined) {
+                            recorded++;
+                        }
+                    });
+                    student.getStore().loadData(Ext.Array.map(list, function (item) {
+                        return {value: item.studentId, text: item.studentName + '（' + item.studentNo + '）'};
+                    }));
+                    form.down('#rosterNote').setValue(list.length === 0
+                        ? '该考试的教学班没有在读学生，没有可录入的对象。'
+                        : '名单 ' + list.length + ' 人（该班在读学生，按学号排序），已录 ' + recorded +
+                            ' 人；未录的分数留空，保存按「考试 + 学生」整条覆盖。');
+                    win.down('#saveScore').setDisabled(list.length === 0);
+                    win.setLoading(false);
+                }, function (error) {
+                    win.setLoading(false);
+                    Ext.toast(error.title || '在选名单加载失败 (' + error.status + ')');
+                });
         }
 
         m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {

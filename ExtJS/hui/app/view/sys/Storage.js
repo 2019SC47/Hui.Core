@@ -95,7 +95,7 @@ Ext.define('Hui.view.sys.Storage', {
         //#region 主表：物理文件记录
         // 服务端分页只认 pageIndex/pageSize，Core 没有排序入参，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'originalName', 'storedName', 'extension', 'contentType', 'fileSize',
                 'fileHash', 'ftpServerCode', 'ftpPath', 'isPublic', 'contentUrl', 'createdAt'],
             proxy: {
@@ -159,7 +159,7 @@ Ext.define('Hui.view.sys.Storage', {
                 text: '原始名',
                 dataIndex: 'originalName',
                 flex: 1,
-                tooltip: 'originalName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '存储名',
                 dataIndex: 'storedName',
@@ -278,7 +278,7 @@ Ext.define('Hui.view.sys.Storage', {
                         Ext.String.htmlEncode(record.get('bizId')) + '</span>';
                 }
             }, {
-                text: '子 ID',
+                text: '子对象',
                 dataIndex: 'bizSubId',
                 width: 150,
                 renderer: subText

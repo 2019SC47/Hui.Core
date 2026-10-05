@@ -1,68 +1,52 @@
 <template>
   <view class="detail">
     <state-block :state="state" :error-text="errorText" @retry="loadAll">
-      <view class="body">
+      <view class="body" v-if="detail">
+        <!-- 单据头：状态 + 标题 + 单号 + 关键时间 -->
         <view class="head">
-          <view class="head__title-row">
-            <text class="head__title">{{ detail?.title }}</text>
-            <text class="hui-chip" :class="statusChip">{{ statusText }}</text>
+          <view class="head__status-row">
+            <text class="status-chip" :class="statusChip">{{ statusText }}</text>
+            <text class="head__no">{{ detail.instanceNo }}</text>
           </view>
-          <text class="head__no">{{ detail?.instanceNo }}</text>
+          <text class="head__title">{{ detail.title }}</text>
           <view class="head__meta">
-            <text class="head__meta-item">发起人：{{ detail?.starterName || '—' }}</text>
-            <text class="head__meta-item">发起于：{{ formatTime(detail?.startedAt) }}</text>
-            <text v-if="detail?.completedAt" class="head__meta-item">
-              办结于：{{ formatTime(detail.completedAt) }}
-            </text>
-          </view>
-        </view>
-
-        <view class="section">
-          <text class="section__title">审批节点</text>
-          <view
-            v-for="task in detail?.tasks ?? []"
-            :key="task.id"
-            class="node hui-row-line"
-          >
-            <view class="node__head">
-              <text class="node__name">{{ task.taskName }}</text>
-              <text class="hui-chip" :class="taskChipClass(task.status)">
-                {{ taskStatusText(task.status) }}
-              </text>
+            <view class="head__meta-item">
+              <text class="head__meta-label">发起人</text>
+              <text class="head__meta-value">{{ detail.starterName || '—' }}</text>
             </view>
-            <view v-for="actor in task.actors" :key="actor.userId" class="actor">
-              <user-avatar
-                :user-id="actor.userId"
-                :name="actor.userName || ''"
-                :size="36"
-              />
-              <text class="actor__name">{{ actor.userName || '办理人' }}</text>
-              <text
-                v-if="actor.action"
-                class="hui-chip"
-                :class="actor.action === 'reject' ? 'is-top' : 'is-on'"
-              >
-                {{ actor.action === 'reject' ? '驳回' : '同意' }}
-              </text>
-              <text v-if="actor.comment" class="actor__comment hui-ellipsis">
-                {{ actor.comment }}
-              </text>
+            <view class="head__meta-item">
+              <text class="head__meta-label">发起时间</text>
+              <text class="head__meta-value">{{ formatTime(detail.startedAt) }}</text>
+            </view>
+            <view v-if="detail.completedAt" class="head__meta-item">
+              <text class="head__meta-label">办结时间</text>
+              <text class="head__meta-value">{{ formatTime(detail.completedAt) }}</text>
             </view>
           </view>
         </view>
 
+        <!-- 流程图：节点框 + 箭头连线 -->
         <view class="section">
-          <text class="section__title">流程轨迹</text>
-          <view v-for="item in timeline" :key="item.sequence" class="trace">
-            <view class="trace__dot" :class="{ 'is-active': !!item.operatorUserId }" />
-            <view class="trace__body">
-              <view class="trace__row">
-                <text class="trace__desc">{{ item.description }}</text>
-                <text class="trace__time">{{ timeAgo(item.occurredAt) }}</text>
+          <text class="section__title">审批流程</text>
+          <flow-diagram :model="flowModel" />
+        </view>
+
+        <!-- 审批记录 -->
+        <view class="section">
+          <text class="section__title">审批记录</text>
+          <view v-if="timeline.length" class="trace">
+            <view v-for="item in timeline" :key="item.sequence" class="trace__item">
+              <view class="trace__dot" :class="{ 'is-active': !!item.operatorUserId }" />
+              <view class="trace__body">
+                <view class="trace__row">
+                  <text class="trace__desc">{{ item.description }}</text>
+                  <text class="trace__time">{{ timeAgo(item.occurredAt) }}</text>
+                </view>
+                <text v-if="item.comment" class="trace__comment">「{{ item.comment }}」</text>
               </view>
-              <text v-if="item.comment" class="trace__comment">{{ item.comment }}</text>
             </view>
           </view>
+          <text v-else class="trace__empty">暂无处理记录</text>
         </view>
       </view>
     </state-block>
@@ -96,6 +80,16 @@
         撤销申请
       </button>
     </view>
+
+    <CommentSheet
+      :visible="commentSheet.visible"
+      :title="commentSheet.title"
+      :placeholder="commentSheet.placeholder"
+      :confirm-text="commentSheet.confirmText"
+      :submitting="acting"
+      @confirm="onCommentConfirm"
+      @cancel="commentSheet.visible = false"
+    />
   </view>
 </template>
 
@@ -103,11 +97,14 @@
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import stateBlock from '@/components/state-block/state-block.vue';
+import flowDiagram, { type FlowDiagramModel } from '@/components/flow-diagram/flow-diagram.vue';
 import userAvatar from '@/components/user-avatar/user-avatar.vue';
+import CommentSheet from '@/components/comment-sheet/comment-sheet.vue';
 import { formatTime, timeAgo } from '@/utils/format';
 import { showToast, toastError, showConfirm, promptText } from '@/utils/ui';
 import { currentUserId } from '@/utils/auth-guard';
 import { ApiError } from '@/api/types';
+import { buildFlowModel } from '@/utils/flow-model';
 import {
   approveWorkflowTask,
   cancelWorkflowInstance,
@@ -117,7 +114,6 @@ import {
   WORKFLOW_INSTANCE_STATUS,
   WORKFLOW_INSTANCE_STATUS_TEXT,
   WORKFLOW_TASK_STATUS,
-  WORKFLOW_TASK_STATUS_TEXT,
   type WorkflowInstanceView,
   type WorkflowTimelineItem,
 } from '@/api/workflow';
@@ -138,47 +134,24 @@ const statusText = computed(() =>
 const statusChip = computed(() => {
   switch (detail.value?.status) {
     case WORKFLOW_INSTANCE_STATUS.running:
-      return 'is-accent';
+      return 'is-running';
     case WORKFLOW_INSTANCE_STATUS.approved:
-      return 'is-on';
+      return 'is-approved';
     case WORKFLOW_INSTANCE_STATUS.rejected:
-      return 'is-top';
+      return 'is-rejected';
     default:
-      return 'is-outline';
+      return 'is-muted';
   }
 });
 
-function taskStatusText(status: string): string {
-  return WORKFLOW_TASK_STATUS_TEXT[status] ?? status;
-}
-
-function taskChipClass(status: string): string {
-  if (status === WORKFLOW_TASK_STATUS.rejected) {
-    return 'is-top';
-  }
-  if (status === WORKFLOW_TASK_STATUS.completed) {
-    return 'is-on';
-  }
-  if (status === WORKFLOW_TASK_STATUS.pending) {
-    return 'is-accent';
-  }
-  return 'is-outline';
-}
+const flowModel = computed<FlowDiagramModel>(() =>
+  detail.value ? buildFlowModel(detail.value) : { nodes: [], edges: [] }
+);
 
 /**
  * 详情接口不下发「我在哪一关」：按节点任务的办理人列表里找到本人待处理的那一关，
  * 审批动作直接提交它的任务 Id。
  */
-/**
- * 撤销入口按服务端口径判定：详情视图带 starterId，发起人且流程仍在跑才显示。
- * 审批动作仍按节点任务办理人列表定位本人待处理任务。
- */
-const canCancel = computed(
-  () =>
-    detail.value?.status === WORKFLOW_INSTANCE_STATUS.running &&
-    detail.value.starterId === currentUserId()
-);
-
 const myPendingTaskId = computed(() => {
   const userId = currentUserId();
   if (!userId || detail.value?.status !== WORKFLOW_INSTANCE_STATUS.running) {
@@ -192,6 +165,13 @@ const myPendingTaskId = computed(() => {
   );
   return task?.id ?? '';
 });
+
+/** 撤销入口按服务端口径判定：发起人且流程仍在跑。 */
+const canCancel = computed(
+  () =>
+    detail.value?.status === WORKFLOW_INSTANCE_STATUS.running &&
+    detail.value.starterId === currentUserId()
+);
 
 async function loadAll(): Promise<void> {
   state.value = 'loading';
@@ -214,20 +194,68 @@ async function loadAll(): Promise<void> {
   }
 }
 
-async function handleAction(action: 'approve' | 'reject'): Promise<void> {
+/**
+ * 同意 / 驳回 / 撤销理由共用底部弹层：textarea 支持换行与长意见，
+ * 提交按钮统一走 acting 防重。
+ */
+const commentSheet = ref({
+  visible: false,
+  title: '',
+  placeholder: '填写意见（可选）',
+  confirmText: '确定',
+  action: 'approve' as 'approve' | 'reject' | 'cancel',
+});
+
+function openCommentSheet(action: 'approve' | 'reject' | 'cancel'): void {
+  if (action !== 'cancel' && !myPendingTaskId.value) {
+    return;
+  }
+  if (action === 'cancel' && !canCancel.value) {
+    return;
+  }
+  commentSheet.value = {
+    visible: true,
+    title:
+      action === 'approve'
+        ? '同意审批'
+        : action === 'reject'
+          ? '驳回审批'
+          : '撤销申请',
+    placeholder: action === 'cancel' ? '撤销原因（可选）' : '填写意见（可选）',
+    confirmText: action === 'approve' ? '同意' : action === 'reject' ? '驳回' : '撤销',
+    action,
+  };
+}
+
+const approve = () => openCommentSheet('approve');
+const reject = () => openCommentSheet('reject');
+
+async function onCommentConfirm(comment: string): Promise<void> {
+  const action = commentSheet.value.action;
+  if (acting.value) {
+    return;
+  }
+  if (action === 'cancel') {
+    commentSheet.value.visible = false;
+    // 撤销的前置确认在打开弹层前已完成，这里不再重复询问
+    acting.value = true;
+    try {
+      await cancelWorkflowInstance(instanceId.value, comment || undefined);
+      showToast('已撤销', 'success');
+      await loadAll();
+    } catch (error) {
+      toastError(error, '撤销失败');
+    } finally {
+      acting.value = false;
+    }
+    return;
+  }
+
   const taskId = myPendingTaskId.value;
-  if (!taskId || acting.value) {
+  if (!taskId) {
     return;
   }
-
-  const comment = await promptText(
-    action === 'approve' ? '同意审批' : '驳回审批',
-    '审批意见（可选）'
-  );
-  if (comment === null) {
-    return;
-  }
-
+  commentSheet.value.visible = false;
   acting.value = true;
   try {
     if (action === 'approve') {
@@ -245,9 +273,6 @@ async function handleAction(action: 'approve' | 'reject'): Promise<void> {
   }
 }
 
-const approve = () => handleAction('approve');
-const reject = () => handleAction('reject');
-
 async function cancel(): Promise<void> {
   if (!canCancel.value || acting.value) {
     return;
@@ -255,21 +280,7 @@ async function cancel(): Promise<void> {
   if (!(await showConfirm('撤销后流程立即终止，且不可恢复。确定撤销这条申请吗？'))) {
     return;
   }
-  const comment = await promptText('撤销申请', '撤销原因（可选）');
-  if (comment === null) {
-    return;
-  }
-
-  acting.value = true;
-  try {
-    await cancelWorkflowInstance(instanceId.value, comment || undefined);
-    showToast('已撤销', 'success');
-    await loadAll();
-  } catch (error) {
-    toastError(error, '撤销失败');
-  } finally {
-    acting.value = false;
-  }
+  openCommentSheet('cancel');
 }
 
 onLoad((options) => {
@@ -298,40 +309,76 @@ onLoad((options) => {
   background: $hui-bg-color;
   border-radius: $hui-radius-lg;
 
-  &__title-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: $hui-spacing-sm;
-  }
+  /* 单据状态：语义色浅底深字，同页面只出现这一个强调块 */
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 44rpx;
+    padding: 0 $hui-spacing-sm;
+    font-size: $hui-font-size-xs;
+    line-height: 1;
+    border-radius: $hui-radius-sm;
 
-  &__title {
-    flex: 1;
-    min-width: 0;
-    font-size: $hui-font-size-lg;
-    font-weight: $hui-font-weight-semibold;
-    line-height: 48rpx;
-    color: $hui-text-color;
+    &.is-running {
+      color: $hui-color-primary-text;
+      background: $hui-color-primary-light;
+    }
+
+    &.is-approved {
+      color: $hui-color-success;
+      background: $hui-color-success-light;
+    }
+
+    &.is-rejected {
+      color: $hui-color-danger;
+      background: $hui-color-danger-light;
+    }
+
+    &.is-muted {
+      color: $hui-text-color-secondary;
+      background: $hui-bg-color-subtle;
+    }
   }
 
   &__no {
-    display: block;
-    margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-xs;
     color: $hui-text-color-secondary;
+  }
+
+  &__title {
+    display: block;
+    margin-top: $hui-spacing-sm;
+    font-size: 36rpx;
+    font-weight: $hui-font-weight-semibold;
+    line-height: 52rpx;
+    color: $hui-text-color;
   }
 
   &__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: $hui-spacing-xs $hui-spacing-base;
-    margin-top: $hui-spacing-sm;
+    gap: $hui-spacing-sm $hui-spacing-lg;
+    margin-top: $hui-spacing-base;
+    padding-top: $hui-spacing-sm;
+    border-top: $hui-hairline;
   }
 
   &__meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+  }
+
+  &__meta-label {
     font-size: $hui-font-size-xs;
     line-height: 32rpx;
     color: $hui-text-color-secondary;
+  }
+
+  &__meta-value {
+    font-size: $hui-font-size-sm;
+    line-height: 36rpx;
+    color: $hui-text-color;
   }
 }
 
@@ -342,63 +389,39 @@ onLoad((options) => {
   border-radius: $hui-radius-lg;
 
   &__title {
-    display: block;
-    margin-bottom: $hui-spacing-sm;
+    display: flex;
+    align-items: center;
+    gap: $hui-spacing-xs;
+    margin-bottom: $hui-spacing-base;
     font-size: $hui-font-size-base;
     font-weight: $hui-font-weight-medium;
     color: $hui-text-color;
+
+    &::before {
+      width: 8rpx;
+      height: 28rpx;
+      background: $hui-color-primary;
+      border-radius: $hui-radius-pill;
+      content: '';
+    }
   }
 }
 
-.node {
-  padding: $hui-spacing-sm 0;
 
-  &__head {
+/* ===== 审批记录 ===== */
+.trace {
+  &__item {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: $hui-spacing-sm;
   }
 
-  &__name {
-    flex: 1;
-    min-width: 0;
-    font-size: $hui-font-size-sm;
-    color: $hui-text-color;
-  }
-}
-
-.actor {
-  display: flex;
-  align-items: center;
-  gap: $hui-spacing-xs;
-  margin-top: $hui-spacing-xs;
-
-  &__name {
-    font-size: $hui-font-size-xs;
-    color: $hui-text-color-secondary;
-  }
-
-  &__comment {
-    flex: 1;
-    min-width: 0;
-    font-size: $hui-font-size-xs;
-    color: $hui-text-color-secondary;
-  }
-}
-
-.trace {
-  display: flex;
-  gap: $hui-spacing-sm;
-  padding: $hui-spacing-xs 0;
-
   &__dot {
-    flex-shrink: 0;
-    width: 14rpx;
-    height: 14rpx;
-    margin-top: 14rpx;
+    width: 12rpx;
+    height: 12rpx;
+    margin-top: 15rpx;
     background: $hui-border-color;
     border-radius: 50%;
+    flex-shrink: 0;
 
     &.is-active {
       background: $hui-color-primary;
@@ -408,10 +431,11 @@ onLoad((options) => {
   &__body {
     flex: 1;
     min-width: 0;
-    padding-bottom: $hui-spacing-xs;
+    padding-bottom: $hui-spacing-sm;
     border-bottom: $hui-hairline;
 
     &:last-child {
+      padding-bottom: 0;
       border-bottom: none;
     }
   }
@@ -442,6 +466,13 @@ onLoad((options) => {
     margin-top: 4rpx;
     font-size: $hui-font-size-xs;
     line-height: 36rpx;
+    color: $hui-text-color-secondary;
+  }
+
+  &__empty {
+    display: block;
+    padding: $hui-spacing-sm 0;
+    font-size: $hui-font-size-sm;
     color: $hui-text-color-secondary;
   }
 }

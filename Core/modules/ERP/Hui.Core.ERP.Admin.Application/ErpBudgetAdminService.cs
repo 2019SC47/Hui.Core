@@ -92,7 +92,8 @@ public sealed class ErpBudgetAdminService(ISqlSugarClient db, IUnitOfWork unitOf
                     throw new UserFriendlyException("预算所属项目和年度创建后不能修改，请新建预算版本。");
                 if (await db.Queryable<ErpBudgetCommitment, ErpBudgetLine>((commitment, line) =>
                         new object[] { JoinType.Inner, commitment.BudgetLineId == line.Id })
-                    .AnyAsync((commitment, line) => line.BudgetId == id))
+                    .Where((commitment, line) => line.BudgetId == id)
+                    .AnyAsync())
                     throw new UserFriendlyException("预算已存在业务占用，不能重写额度行。");
 
                 var changed = await db.Updateable<ErpBudget>()
@@ -437,7 +438,8 @@ public sealed class ErpBudgetAdminService(ISqlSugarClient db, IUnitOfWork unitOf
     private async Task EnsureLineOrgAsync(Guid orgId, Guid lineId)
     {
         if (!await db.Queryable<ErpBudgetLine, ErpBudget>((line, budget) => new object[] { JoinType.Inner, line.BudgetId == budget.Id })
-                .AnyAsync((line, budget) => line.Id == lineId && budget.OrgId == orgId))
+                .Where((line, budget) => line.Id == lineId && budget.OrgId == orgId)
+                .AnyAsync())
             throw new UserFriendlyException("预算额度行不存在。");
     }
 

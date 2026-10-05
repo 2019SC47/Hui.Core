@@ -33,7 +33,7 @@ Ext.define('Hui.view.sys.Dict', {
 
         //#region 主表：字典类型
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'description', 'sort', 'enabled'],
             proxy: {
                 type: 'memory',

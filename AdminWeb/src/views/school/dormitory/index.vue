@@ -13,7 +13,7 @@
           <el-select v-model="bQuery.schoolId" placeholder="全部学校" clearable filterable style="width: 190px" @change="onBSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="bQuery.campusId" placeholder="全部校区" clearable filterable style="width: 180px" @change="() => loadBuildings()">
+          <el-select v-model="bQuery.campusId" placeholder="全部校区" clearable filterable remote reserve-keyword :remote-method="searchCampusOptions" style="width: 180px" @change="() => loadBuildings()">
             <el-option v-for="item in campusOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
           <el-button type="primary" @click="openBuildingForm()">新增宿舍楼</el-button>
@@ -22,7 +22,7 @@
           <el-table-column prop="code" label="编码" width="130" />
           <el-table-column prop="name" label="名称" min-width="150" />
           <el-table-column label="校区" min-width="140">
-            <template #default="{ row }">{{ campusLabel(row.campusId) }}</template>
+            <template #default="{ row }">{{ row.campusName || row.campusId }}</template>
           </el-table-column>
           <el-table-column label="性别限制" width="110">
             <template #default="{ row }">{{ GENDER_LIMIT[row.genderLimit] || row.genderLimit }}</template>
@@ -50,8 +50,8 @@
           <el-select v-model="rQuery.schoolId" placeholder="全部学校" clearable filterable style="width: 190px" @change="onRSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="rQuery.buildingId" placeholder="全部宿舍楼" clearable filterable style="width: 190px" @change="() => loadRooms()">
-            <el-option v-for="item in roomBuildings" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="rQuery.buildingId" placeholder="全部宿舍楼" clearable filterable remote reserve-keyword :remote-method="searchRoomBuildings" style="width: 190px" @change="() => loadRooms()">
+            <el-option v-for="item in roomBuildingOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
           <el-button type="primary" @click="openRoomForm()">新增房间</el-button>
         </div>
@@ -59,7 +59,7 @@
           <el-table-column prop="roomNo" label="房号" width="110" />
           <el-table-column prop="name" label="名称" min-width="140" />
           <el-table-column label="宿舍楼" min-width="140">
-            <template #default="{ row }">{{ buildingLabel(row.buildingId) }}</template>
+            <template #default="{ row }">{{ row.buildingName || row.buildingId }}</template>
           </el-table-column>
           <el-table-column prop="floor" label="楼层" width="80" align="center" />
           <el-table-column label="性别限制" width="110">
@@ -88,15 +88,15 @@
           <el-select v-model="bedQuery.schoolId" placeholder="全部学校" clearable filterable style="width: 190px" @change="onBedSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="bedQuery.roomId" placeholder="全部房间" clearable filterable style="width: 190px" @change="() => loadBeds()">
-            <el-option v-for="item in bedRooms" :key="item.id" :label="`${item.roomNo}（${item.name}）`" :value="item.id" />
+          <el-select v-model="bedQuery.roomId" placeholder="全部房间" clearable filterable remote reserve-keyword :remote-method="searchBedRooms" style="width: 210px" @change="() => loadBeds()">
+            <el-option v-for="item in bedRoomOptions" :key="item.id" :label="`${item.buildingName} · ${item.roomNo}`" :value="item.id" />
           </el-select>
           <el-button type="primary" @click="openBedForm()">新增床位</el-button>
         </div>
         <el-table v-loading="bedLoading" :data="beds" border>
           <el-table-column prop="bedNo" label="床位号" width="120" />
           <el-table-column label="房间" min-width="160">
-            <template #default="{ row }">{{ roomLabel(row.roomId) }}</template>
+            <template #default="{ row }">{{ row.roomNo || row.roomId }}</template>
           </el-table-column>
           <el-table-column label="占用" width="90" align="center">
             <template #default="{ row }">
@@ -126,11 +126,11 @@
           <el-select v-model="aQuery.schoolId" placeholder="全部学校" clearable filterable style="width: 190px" @change="onASchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="aQuery.buildingId" placeholder="全部宿舍楼" clearable filterable style="width: 170px" @change="onAAssignmentBuildingChange">
-            <el-option v-for="item in roomBuildings" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="aQuery.buildingId" placeholder="全部宿舍楼" clearable filterable remote reserve-keyword :remote-method="searchAssignmentBuildings" style="width: 170px" @change="onAAssignmentBuildingChange">
+            <el-option v-for="item in assignmentBuildingOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
-          <el-select v-model="aQuery.roomId" placeholder="全部房间" clearable filterable style="width: 170px" @change="() => loadAssignments()">
-            <el-option v-for="item in assignmentRooms" :key="item.id" :label="`${item.roomNo}（${item.name}）`" :value="item.id" />
+          <el-select v-model="aQuery.roomId" placeholder="全部房间" clearable filterable remote reserve-keyword :remote-method="searchAssignmentRooms" style="width: 190px" @change="() => loadAssignments()">
+            <el-option v-for="item in assignmentRoomOptions" :key="item.id" :label="`${item.buildingName} · ${item.roomNo}`" :value="item.id" />
           </el-select>
           <el-select v-model="aQuery.status" placeholder="全部状态" clearable style="width: 120px" @change="() => loadAssignments()">
             <el-option v-for="(text, key) in ASSIGN_STATUS" :key="key" :label="text" :value="key" />
@@ -176,12 +176,12 @@
     <el-dialog v-model="buildingVisible" :title="buildingForm.id ? '编辑宿舍楼' : '新增宿舍楼'" width="540px" destroy-on-close>
       <el-form ref="buildingFormRef" :model="buildingForm" :rules="buildingRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="buildingForm.schoolId" filterable style="width: 100%" @change="buildingForm.campusId = ''">
+          <el-select v-model="buildingForm.schoolId" filterable style="width: 100%" @change="onBuildingSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="校区" prop="campusId">
-          <el-select v-model="buildingForm.campusId" filterable style="width: 100%">
+          <el-select v-model="buildingForm.campusId" filterable remote reserve-keyword :remote-method="searchFormCampuses" style="width: 100%">
             <el-option v-for="item in formCampuses" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -203,13 +203,13 @@
     <el-dialog v-model="roomVisible" :title="roomForm.id ? '编辑房间' : '新增房间'" width="540px" destroy-on-close>
       <el-form ref="roomFormRef" :model="roomForm" :rules="roomRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="roomForm.schoolId" filterable style="width: 100%" @change="roomForm.buildingId = ''">
+          <el-select v-model="roomForm.schoolId" filterable style="width: 100%" @change="onRoomFormSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="宿舍楼" prop="buildingId">
-          <el-select v-model="roomForm.buildingId" filterable style="width: 100%">
-            <el-option v-for="item in formBuildings" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="roomForm.buildingId" filterable remote reserve-keyword :remote-method="searchFormBuildings" style="width: 100%">
+            <el-option v-for="item in formBuildingOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -239,13 +239,13 @@
     <el-dialog v-model="bedVisible" :title="bedForm.id ? '编辑床位' : '新增床位'" width="540px" destroy-on-close>
       <el-form ref="bedFormRef" :model="bedForm" :rules="bedRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="bedForm.schoolId" filterable style="width: 100%" @change="bedForm.roomId = ''">
+          <el-select v-model="bedForm.schoolId" filterable style="width: 100%" @change="onBedFormSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="房间" prop="roomId">
-          <el-select v-model="bedForm.roomId" filterable style="width: 100%">
-            <el-option v-for="item in formBedRooms" :key="item.id" :label="`${item.roomNo}（${item.name}）`" :value="item.id" />
+          <el-select v-model="bedForm.roomId" filterable remote reserve-keyword :remote-method="searchFormBedRooms" style="width: 100%">
+            <el-option v-for="item in formBedRoomOptions" :key="item.id" :label="`${item.buildingName} · ${item.roomNo}`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="床位号" prop="bedNo"><el-input v-model="bedForm.bedNo" maxlength="30" /></el-form-item>
@@ -260,18 +260,18 @@
     <el-dialog v-model="assignVisible" title="分配床位" width="560px" destroy-on-close>
       <el-form ref="assignFormRef" :model="assignForm" :rules="assignRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="assignForm.schoolId" filterable style="width: 100%" @change="assignForm.bedId = ''">
+          <el-select v-model="assignForm.schoolId" filterable style="width: 100%" @change="onAssignSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="学生" prop="studentId">
-          <el-select v-model="assignForm.studentId" filterable style="width: 100%">
-            <el-option v-for="item in assignStudents" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="assignForm.studentId" filterable remote reserve-keyword :remote-method="searchAssignStudents" style="width: 100%">
+            <el-option v-for="item in assignStudentOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="空闲床位" prop="bedId">
-          <el-select v-model="assignForm.bedId" filterable style="width: 100%">
-            <el-option v-for="item in freeBeds" :key="item.id" :label="bedLabel(item)" :value="item.id" :disabled="item.occupied || !item.enabled" />
+          <el-select v-model="assignForm.bedId" filterable remote reserve-keyword :remote-method="searchAssignBeds" style="width: 100%">
+            <el-option v-for="item in freeBedOptions" :key="item.id" :label="bedOptionLabel(item)" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="入住日期" prop="checkInDate">
@@ -291,8 +291,8 @@
           <el-input :model-value="transferTarget ? `${transferTarget.buildingName} ${transferTarget.roomNo} 房 · ${transferTarget.bedNo} 床` : ''" disabled />
         </el-form-item>
         <el-form-item label="新床位" prop="newBedId">
-          <el-select v-model="transferForm.newBedId" filterable style="width: 100%">
-            <el-option v-for="item in freeBeds" :key="item.id" :label="bedLabel(item)" :value="item.id" :disabled="item.occupied || !item.enabled" />
+          <el-select v-model="transferForm.newBedId" filterable remote reserve-keyword :remote-method="searchTransferBeds" style="width: 100%">
+            <el-option v-for="item in freeBedOptions" :key="item.id" :label="bedOptionLabel(item)" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="调宿日期" prop="transferDate">
@@ -325,21 +325,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getDormBuildingsApi, saveDormBuildingApi, deleteDormBuildingApi,
-  getDormRoomsApi, saveDormRoomApi, deleteDormRoomApi,
-  getDormBedsApi, saveDormBedApi, deleteDormBedApi,
+  getDormBuildingsApi, getDormBuildingOptionsApi, saveDormBuildingApi, deleteDormBuildingApi,
+  getDormRoomsApi, getDormRoomOptionsApi, saveDormRoomApi, deleteDormRoomApi,
+  getDormBedsApi, getDormBedOptionsApi, saveDormBedApi, deleteDormBedApi,
   getDormAssignmentsApi, assignDormApi, transferDormApi, checkoutDormApi,
   type SchoolDormitoryBuildingDto, type SchoolDormitoryBuildingQuery,
   type SchoolDormitoryRoomDto, type SchoolDormitoryRoomQuery,
   type SchoolDormitoryBedDto, type SchoolDormitoryBedQuery,
+  type SchoolDormitoryBuildingOptionDto, type SchoolDormitoryRoomOptionDto, type SchoolDormitoryBedOptionDto,
   type SchoolDormitoryAssignmentDto, type SchoolDormitoryAssignmentQuery
 } from '@/api/school-affairs'
 import {
-  loadSchoolOptions, getStudentsApi, getCampusesApi,
-  type SchoolDto, type SchoolStudentDto, type SchoolCampusDto
+  loadSchoolOptions, getStudentOptionsApi, getCampusOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -349,8 +350,6 @@ const ASSIGN_STATUS: Record<string, string> = { ACTIVE: '在住', TRANSFERRED: '
 
 const tab = ref('buildings')
 const schools = ref<SchoolDto[]>([])
-const campuses = ref<SchoolCampusDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
 const saving = ref(false)
 
 // ---- 宿舍楼 ----
@@ -435,34 +434,132 @@ const checkoutRules: FormRules = {
   checkOutDate: [{ required: true, message: '请选择退宿日期', trigger: 'change' }]
 }
 
-const campusOptions = computed(() => campuses.value.filter(item => !bQuery.schoolId || item.schoolId === bQuery.schoolId))
-const formCampuses = computed(() => campuses.value.filter(item => item.schoolId === buildingForm.schoolId))
-const formBuildings = computed(() => buildings.value.filter(item => item.schoolId === roomForm.schoolId))
-const roomBuildings = computed(() => buildings.value.filter(item => !rQuery.schoolId || item.schoolId === rQuery.schoolId))
-const bedRooms = computed(() => rooms.value.filter(item => !bedQuery.schoolId || item.schoolId === bedQuery.schoolId))
-const assignmentRooms = computed(() => rooms.value.filter(item => !aQuery.buildingId || item.buildingId === aQuery.buildingId))
-const formBedRooms = computed(() => rooms.value.filter(item => item.schoolId === bedForm.schoolId))
-const assignStudents = computed(() => students.value.filter(item => item.schoolId === assignForm.schoolId))
-const freeBeds = computed(() => beds.value.filter(item => item.schoolId === (assignForm.schoolId || transferTarget.value?.schoolId || checkoutTarget.value?.schoolId)))
+const campusOptions = ref<SchoolOptionDto[]>([])
+const formCampuses = ref<SchoolOptionDto[]>([])
+const roomBuildingOptions = ref<SchoolDormitoryBuildingOptionDto[]>([])
+const formBuildingOptions = ref<SchoolDormitoryBuildingOptionDto[]>([])
+const bedRoomOptions = ref<SchoolDormitoryRoomOptionDto[]>([])
+const formBedRoomOptions = ref<SchoolDormitoryRoomOptionDto[]>([])
+const assignmentBuildingOptions = ref<SchoolDormitoryBuildingOptionDto[]>([])
+const assignmentRoomOptions = ref<SchoolDormitoryRoomOptionDto[]>([])
+const assignStudentOptions = ref<SchoolOptionDto[]>([])
+const freeBedOptions = ref<SchoolDormitoryBedOptionDto[]>([])
 
-function campusLabel(id?: string | null): string {
-  return id ? campuses.value.find(item => item.id === id)?.name || id : '—'
-}
-function buildingLabel(id?: string | null): string {
-  return id ? buildings.value.find(item => item.id === id)?.name || id : '—'
-}
-function roomLabel(id?: string | null): string {
-  return id ? rooms.value.find(item => item.id === id)?.roomNo || id : '—'
-}
-function bedLabel(bed: SchoolDormitoryBedDto): string {
-  return `${roomLabel(bed.roomId)} · ${bed.bedNo} 床${bed.occupied ? '（已占用）' : ''}`
+function mergeById<T extends { id: string }>(current: T[], incoming: T[], selectedId?: string | null): T[] {
+  const selected = selectedId ? current.filter(item => item.id === selectedId) : []
+  const merged = [...selected, ...incoming]
+  return merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
 }
 
-function onBSchoolChange() { bQuery.campusId = undefined; loadBuildings() }
-function onRSchoolChange() { rQuery.buildingId = undefined; loadRooms() }
-function onBedSchoolChange() { bedQuery.roomId = undefined; loadBeds() }
-function onASchoolChange() { aQuery.buildingId = undefined; aQuery.roomId = undefined; loadAssignments() }
-function onAAssignmentBuildingChange() { aQuery.roomId = undefined; loadAssignments() }
+function bedOptionLabel(item: SchoolDormitoryBedOptionDto): string {
+  return `${item.buildingName} · ${item.roomNo} 房 · ${item.bedNo} 床`
+}
+
+async function searchCampusOptions(keyword = '') {
+  const result = await getCampusOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: bQuery.schoolId, keyword: keyword.trim() || undefined })
+  campusOptions.value = mergeById(campusOptions.value, result.items, bQuery.campusId)
+}
+async function searchFormCampuses(keyword = '') {
+  if (!buildingForm.schoolId) return
+  const result = await getCampusOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: buildingForm.schoolId, keyword: keyword.trim() || undefined })
+  formCampuses.value = mergeById(formCampuses.value, result.items, buildingForm.campusId)
+}
+async function searchRoomBuildings(keyword = '') {
+  const result = await getDormBuildingOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: rQuery.schoolId, keyword: keyword.trim() || undefined })
+  roomBuildingOptions.value = mergeById(roomBuildingOptions.value, result.items, rQuery.buildingId)
+}
+async function searchFormBuildings(keyword = '') {
+  if (!roomForm.schoolId) return
+  const result = await getDormBuildingOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: roomForm.schoolId, keyword: keyword.trim() || undefined })
+  formBuildingOptions.value = mergeById(formBuildingOptions.value, result.items, roomForm.buildingId)
+}
+async function searchBedRooms(keyword = '') {
+  const result = await getDormRoomOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: bedQuery.schoolId, keyword: keyword.trim() || undefined })
+  bedRoomOptions.value = mergeById(bedRoomOptions.value, result.items, bedQuery.roomId)
+}
+async function searchFormBedRooms(keyword = '') {
+  if (!bedForm.schoolId) return
+  const result = await getDormRoomOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: bedForm.schoolId, keyword: keyword.trim() || undefined })
+  formBedRoomOptions.value = mergeById(formBedRoomOptions.value, result.items, bedForm.roomId)
+}
+async function searchAssignmentBuildings(keyword = '') {
+  const result = await getDormBuildingOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: aQuery.schoolId, keyword: keyword.trim() || undefined })
+  assignmentBuildingOptions.value = mergeById(assignmentBuildingOptions.value, result.items, aQuery.buildingId)
+}
+async function searchAssignmentRooms(keyword = '') {
+  const result = await getDormRoomOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: aQuery.schoolId, buildingId: aQuery.buildingId, keyword: keyword.trim() || undefined })
+  assignmentRoomOptions.value = mergeById(assignmentRoomOptions.value, result.items, aQuery.roomId)
+}
+async function searchAssignStudents(keyword = '') {
+  if (!assignForm.schoolId) return
+  const result = await getStudentOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: assignForm.schoolId, keyword: keyword.trim() || undefined })
+  assignStudentOptions.value = mergeById(assignStudentOptions.value, result.items, assignForm.studentId)
+}
+async function searchAssignBeds(keyword = '') {
+  if (!assignForm.schoolId) return
+  const result = await getDormBedOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: assignForm.schoolId, availableOnly: true, keyword: keyword.trim() || undefined })
+  freeBedOptions.value = mergeById(freeBedOptions.value, result.items, assignForm.bedId)
+}
+async function searchTransferBeds(keyword = '') {
+  if (!transferTarget.value) return
+  const result = await getDormBedOptionsApi({ pageIndex: 1, pageSize: 30, schoolId: transferTarget.value.schoolId, availableOnly: true, keyword: keyword.trim() || undefined })
+  freeBedOptions.value = mergeById(freeBedOptions.value, result.items, transferForm.newBedId)
+}
+
+function onBSchoolChange() {
+  bQuery.campusId = undefined
+  campusOptions.value = []
+  searchCampusOptions()
+  loadBuildings()
+}
+function onRSchoolChange() {
+  rQuery.buildingId = undefined
+  roomBuildingOptions.value = []
+  searchRoomBuildings()
+  loadRooms()
+}
+function onBedSchoolChange() {
+  bedQuery.roomId = undefined
+  bedRoomOptions.value = []
+  searchBedRooms()
+  loadBeds()
+}
+function onASchoolChange() {
+  aQuery.buildingId = undefined
+  aQuery.roomId = undefined
+  assignmentBuildingOptions.value = []
+  assignmentRoomOptions.value = []
+  Promise.all([searchAssignmentBuildings(), searchAssignmentRooms()])
+  loadAssignments()
+}
+function onAAssignmentBuildingChange() {
+  aQuery.roomId = undefined
+  assignmentRoomOptions.value = []
+  searchAssignmentRooms()
+  loadAssignments()
+}
+function onBuildingSchoolChange() {
+  buildingForm.campusId = ''
+  formCampuses.value = []
+  searchFormCampuses()
+}
+function onRoomFormSchoolChange() {
+  roomForm.buildingId = ''
+  formBuildingOptions.value = []
+  searchFormBuildings()
+}
+function onBedFormSchoolChange() {
+  bedForm.roomId = ''
+  formBedRoomOptions.value = []
+  searchFormBedRooms()
+}
+function onAssignSchoolChange() {
+  assignForm.studentId = ''
+  assignForm.bedId = ''
+  assignStudentOptions.value = []
+  freeBedOptions.value = []
+  Promise.all([searchAssignStudents(), searchAssignBeds()])
+}
 
 async function loadBuildings() {
   bLoading.value = true
@@ -511,7 +608,9 @@ function openBuildingForm(row?: SchoolDormitoryBuildingDto) {
   buildingForm.name = row?.name ?? ''
   buildingForm.genderLimit = row?.genderLimit ?? 'MIXED'
   buildingForm.enabled = row?.enabled ?? true
+  formCampuses.value = row ? [{ id: row.campusId, code: '', name: row.campusName || row.campusId }] : []
   buildingVisible.value = true
+  if (buildingForm.schoolId) searchFormCampuses()
 }
 
 async function saveBuilding() {
@@ -543,7 +642,11 @@ function openRoomForm(row?: SchoolDormitoryRoomDto) {
   roomForm.floor = row?.floor ?? 1
   roomForm.genderLimit = row?.genderLimit ?? 'MIXED'
   roomForm.enabled = row?.enabled ?? true
+  formBuildingOptions.value = row ? [{
+    id: row.buildingId, schoolId: row.schoolId, campusId: '', code: '', name: row.buildingName || row.buildingId
+  }] : []
   roomVisible.value = true
+  if (roomForm.schoolId) searchFormBuildings()
 }
 
 async function saveRoom() {
@@ -572,7 +675,12 @@ function openBedForm(row?: SchoolDormitoryBedDto) {
   bedForm.roomId = row?.roomId ?? ''
   bedForm.bedNo = row?.bedNo ?? ''
   bedForm.enabled = row?.enabled ?? true
+  formBedRoomOptions.value = row ? [{
+    id: row.roomId, schoolId: row.schoolId, buildingId: row.buildingId,
+    buildingName: row.buildingName, roomNo: row.roomNo, name: row.roomNo
+  }] : []
   bedVisible.value = true
+  if (bedForm.schoolId) searchFormBedRooms()
 }
 
 async function saveBed() {
@@ -601,7 +709,10 @@ function openAssignForm() {
   assignForm.bedId = ''
   assignForm.checkInDate = new Date().toISOString().slice(0, 10)
   assignForm.remark = ''
+  assignStudentOptions.value = []
+  freeBedOptions.value = []
   assignVisible.value = true
+  if (assignForm.schoolId) Promise.all([searchAssignStudents(), searchAssignBeds()])
 }
 
 async function saveAssign() {
@@ -624,7 +735,9 @@ function openTransferForm(row: SchoolDormitoryAssignmentDto) {
   transferForm.newBedId = ''
   transferForm.transferDate = new Date().toISOString().slice(0, 10)
   transferForm.remark = ''
+  freeBedOptions.value = []
   transferVisible.value = true
+  searchTransferBeds()
 }
 
 async function saveTransfer() {
@@ -666,22 +779,12 @@ async function saveCheckout() {
   } finally { saving.value = false }
 }
 
-// 空闲床位候选：分配/调宿时按学校拉全量床位（occupied/enabled 在 Core 复核）
-watch(assignVisible, visible => {
-  if (visible && assignForm.schoolId) {
-    getDormBedsApi({ pageIndex: 1, pageSize: 500, schoolId: assignForm.schoolId }).then(r => { beds.value = r.items }).catch(() => { beds.value = [] })
-  }
-})
-watch(transferVisible, visible => {
-  if (visible && transferTarget.value) {
-    getDormBedsApi({ pageIndex: 1, pageSize: 500, schoolId: transferTarget.value.schoolId }).then(r => { beds.value = r.items }).catch(() => { beds.value = [] })
-  }
-})
-
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getCampusesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { campuses.value = result.items }).catch(() => { campuses.value = [] })
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
+  await Promise.all([
+    searchCampusOptions(), searchRoomBuildings(), searchBedRooms(),
+    searchAssignmentBuildings(), searchAssignmentRooms()
+  ])
   await loadBuildings()
   await loadRooms()
   await loadBeds()

@@ -106,7 +106,7 @@ Ext.define('Hui.view.video.Video', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，Core 没有排序入参，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'title', 'cover', 'authorId', 'authorName', 'categoryId', 'durationSeconds',
                 'playCount', 'likeCount', 'commentCount', 'danmakuCount', 'status', 'publishedAt', 'createdAt'],
             proxy: {
@@ -173,12 +173,12 @@ Ext.define('Hui.view.video.Video', {
                 text: '标题',
                 dataIndex: 'title',
                 flex: 1,
-                tooltip: 'title'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '作者',
                 dataIndex: 'authorName',
                 width: 110,
-                tooltip: 'authorName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '分类',
                 dataIndex: 'categoryId',
@@ -274,7 +274,7 @@ Ext.define('Hui.view.video.Video', {
 
         //#region 子表：弹幕
         var s_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'videoId', 'videoTitle', 'authorId', 'authorName', 'content',
                 'time', 'color', 'mode', 'enabled', 'createdAt'],
             proxy: {
@@ -332,7 +332,7 @@ Ext.define('Hui.view.video.Video', {
                 text: '发送人',
                 dataIndex: 'authorName',
                 width: 110,
-                tooltip: 'authorName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '模式',
                 dataIndex: 'mode',

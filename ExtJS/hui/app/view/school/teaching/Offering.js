@@ -204,7 +204,7 @@ Ext.define('Hui.view.school.teaching.Offering', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'termId', 'departmentId', 'courseId', 'code', 'name', 'capacity',
                 'startWeek', 'endWeek', 'enrollmentEnabled', 'status', 'createdAt', 'updatedAt'],
             proxy: {
@@ -429,7 +429,7 @@ Ext.define('Hui.view.school.teaching.Offering', {
                     fieldLabel: '开课编码',
                     allowBlank: false,
                     maxLength: 50,
-                    emptyText: '同学期唯一，服务端转大写'
+                    emptyText: '同一学期内不能重复'
                 }, {
                     name: 'name',
                     fieldLabel: '开课名称',
@@ -467,7 +467,7 @@ Ext.define('Hui.view.school.teaching.Offering', {
                     fieldLabel: '开课状态',
                     allowBlank: false,
                     maxLength: 20,
-                    emptyText: '如 DRAFT / PUBLISHED，服务端转大写'
+                    emptyText: '填 DRAFT（草稿）或 PUBLISHED（已发布）'
                 }, {
                     name: 'enrollmentEnabled',
                     fieldLabel: '开放选课',

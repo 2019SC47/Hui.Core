@@ -48,6 +48,41 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
         return new(rows, total.Value, input.PageIndex, input.PageSize);
     }
 
+    public async Task<PageResult<SchoolTrainingPlanOptionDto>> GetPlanOptionsAsync(SchoolTrainingPlanQuery input)
+    {
+        var status = input.Status?.Trim().ToUpperInvariant();
+        var keyword = input.Keyword?.Trim();
+        RefAsync<int> total = 0;
+        var rows = await db.Queryable<SchoolTrainingPlan, SchoolMajor, SchoolGrade>((plan, major, grade) => new object[]
+            {
+                JoinType.Inner, plan.MajorId == major.Id,
+                JoinType.Inner, plan.GradeId == grade.Id
+            })
+            .Where((plan, major, grade) => plan.SchoolId == input.SchoolId)
+            .WhereIF(input.Id.HasValue, (plan, major, grade) => plan.Id == input.Id!.Value)
+            .WhereIF(input.MajorId.HasValue, (plan, major, grade) => plan.MajorId == input.MajorId!.Value)
+            .WhereIF(input.GradeId.HasValue, (plan, major, grade) => plan.GradeId == input.GradeId!.Value)
+            .WhereIF(!string.IsNullOrWhiteSpace(status), (plan, major, grade) => plan.Status == status)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), (plan, major, grade) =>
+                major.Code.Contains(keyword!) || major.Name.Contains(keyword!) ||
+                grade.Code.Contains(keyword!) || grade.Name.Contains(keyword!))
+            .OrderBy((plan, major, grade) => plan.CreatedAt, OrderByType.Desc)
+            .Select((plan, major, grade) => new SchoolTrainingPlanOptionDto
+            {
+                Id = plan.Id,
+                SchoolId = plan.SchoolId,
+                MajorId = plan.MajorId,
+                MajorCode = major.Code,
+                MajorName = major.Name,
+                GradeId = plan.GradeId,
+                GradeCode = grade.Code,
+                GradeName = grade.Name,
+                VersionNo = plan.VersionNo
+            })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new(rows, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<SchoolTrainingPlanDto?> GetPlanAsync(Guid schoolId, Guid id)
     {
         var dto = await db.Queryable<SchoolTrainingPlan, SchoolMajor, SchoolGrade>((plan, major, grade) => new object[]
@@ -246,6 +281,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                 Issues = check.Issues,
                 CheckedAt = check.CheckedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillPlanLabelsAsync(rows);
         return new(rows.Select(ToDto).ToList(), total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -271,7 +307,9 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                 Issues = check.Issues,
                 CheckedAt = check.CheckedAt
             }).FirstAsync();
-        return row == null ? null : ToDto(row);
+        if (row == null) return null;
+        await FillPlanLabelsAsync([row]);
+        return ToDto(row);
     }
 
     public async Task<List<SchoolGraduationCheckDto>> RunChecksAsync(Guid userId, RunSchoolGraduationCheckInput input)
@@ -432,6 +470,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                 StudentName = student.Name,
                 TrainingPlanId = plan.Id,
                 TrainingPlanVersion = plan.VersionNo,
+                TrainingPlanLabel = string.Empty,
                 RuleVersion = RuleVersion,
                 Result = result,
                 Issues = issues,
@@ -472,8 +511,9 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
         }
     }
 
-    private async Task<List<GraduationCheckRow>> LoadCheckRowsAsync(Guid schoolId, Guid commandId) =>
-        await db.Queryable<SchoolGraduationCheck, SchoolStudent, SchoolTrainingPlan>((check, student, plan) => new object[]
+    private async Task<List<GraduationCheckRow>> LoadCheckRowsAsync(Guid schoolId, Guid commandId)
+    {
+        var rows = await db.Queryable<SchoolGraduationCheck, SchoolStudent, SchoolTrainingPlan>((check, student, plan) => new object[]
             {
                 JoinType.Inner, check.StudentId == student.Id,
                 JoinType.Inner, check.TrainingPlanId == plan.Id
@@ -493,7 +533,26 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                 Issues = check.Issues,
                 CheckedAt = check.CheckedAt
             }).ToListAsync();
+        await FillPlanLabelsAsync(rows);
+        return rows;
+    }
 
+    private async Task FillPlanLabelsAsync(List<GraduationCheckRow> rows)
+    {
+        var planIds = rows.Select(x => x.TrainingPlanId).Distinct().ToList();
+        if (planIds.Count == 0) return;
+        var labels = await db.Queryable<SchoolTrainingPlan, SchoolMajor, SchoolGrade>((plan, major, grade) => new object[]
+            {
+                JoinType.Inner, plan.MajorId == major.Id,
+                JoinType.Inner, plan.GradeId == grade.Id
+            })
+            .Where((plan, major, grade) => planIds.Contains(plan.Id))
+            .Select((plan, major, grade) => new { plan.Id, MajorName = major.Name, GradeName = grade.Name })
+            .ToListAsync();
+        var map = labels.ToDictionary(x => x.Id, x => $"{x.MajorName} / {x.GradeName}");
+        foreach (var row in rows)
+            if (map.TryGetValue(row.TrainingPlanId, out var label)) row.TrainingPlanLabel = label;
+    }
     private static SchoolGraduationCheckDto ToDto(GraduationCheckRow row) => new()
     {
         Id = row.Id,
@@ -506,6 +565,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
         RuleVersion = row.RuleVersion,
         Result = row.Result,
         Issues = JsonSerializer.Deserialize<List<SchoolGraduationIssueDto>>(row.Issues) ?? [],
+        TrainingPlanLabel = row.TrainingPlanLabel,
         CheckedAt = row.CheckedAt
     };
 
@@ -521,6 +581,7 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
         public string RuleVersion { get; set; } = string.Empty;
         public string Result { get; set; } = string.Empty;
         public string Issues { get; set; } = "[]";
+        public string TrainingPlanLabel { get; set; } = string.Empty;
         public DateTime CheckedAt { get; set; }
     }
 

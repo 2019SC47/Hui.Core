@@ -1,5 +1,6 @@
 import { get, post, del } from '@/utils/request'
 import type { PagedResult } from '@/types/api'
+import type { SchoolOptionDto } from '@/api/school-base'
 
 // ============================================================
 // School Admin 教学运行契约（SchoolTeachingAdminController + SchoolTeachingAdminService）
@@ -20,10 +21,12 @@ export interface SchoolCourseOfferingQuery {
 export interface SchoolTeachingClassQuery {
   pageIndex: number
   pageSize: number
+  id?: string
   schoolId?: string
   termId?: string
   offeringId?: string
   teacherId?: string
+  enrollmentEnabled?: boolean
   status?: string
   keyword?: string
 }
@@ -51,8 +54,12 @@ export interface SchoolCourseOfferingDto {
   id: string
   schoolId: string
   termId: string
+  termName: string
   departmentId: string
+  departmentName: string
   courseId: string
+  courseCode: string
+  courseName: string
   code: string
   name: string
   capacity: number
@@ -68,8 +75,13 @@ export interface SchoolTeachingClassDto {
   id: string
   schoolId: string
   termId: string
+  termName: string
   offeringId: string
+  offeringCode: string
+  offeringName: string
   teacherId: string
+  teacherNo: string
+  teacherName: string
   code: string
   name: string
   capacity: number
@@ -82,9 +94,16 @@ export interface SchoolScheduleDto {
   id: string
   schoolId: string
   termId: string
+  termName: string
   teachingClassId: string
+  teachingClassCode: string
+  teachingClassName: string
   teacherId: string
+  teacherNo: string
+  teacherName: string
   classroomId: string
+  classroomCode: string
+  classroomName: string
   dayOfWeek: number
   startSection: number
   endSection: number
@@ -94,10 +113,32 @@ export interface SchoolScheduleDto {
   updatedAt?: string | null
 }
 
+export interface SchoolTeachingClassOptionDto {
+  id: string
+  schoolId: string
+  termId: string
+  offeringId: string
+  offeringCode: string
+  offeringName: string
+  enrollmentEnabled: boolean
+  teacherId: string
+  teacherNo: string
+  teacherName: string
+  code: string
+  name: string
+}
+
 export interface SchoolEnrollmentDto {
   id: string
   teachingClassId: string
+  teachingClassCode: string
+  teachingClassName: string
+  offeringId: string
+  offeringCode: string
+  offeringName: string
   studentId: string
+  studentNo: string
+  studentName: string
   status: string
   enrolledAt: string
   droppedAt?: string | null
@@ -124,6 +165,10 @@ export function getOfferingsApi(query: SchoolCourseOfferingQuery): Promise<Paged
   return get('/admin/school/teaching/offerings', query as unknown as Record<string, unknown>)
 }
 
+export function getOfferingOptionsApi(query: SchoolCourseOfferingQuery): Promise<PagedResult<SchoolOptionDto>> {
+  return get('/admin/school/teaching/offerings/options', query as unknown as Record<string, unknown>)
+}
+
 export function saveOfferingApi(input: SaveSchoolCourseOfferingInput): Promise<string> {
   return post('/admin/school/teaching/offerings/save', input)
 }
@@ -148,6 +193,17 @@ export interface SaveSchoolTeachingClassInput {
 
 export function getTeachingClassesApi(query: SchoolTeachingClassQuery): Promise<PagedResult<SchoolTeachingClassDto>> {
   return get('/admin/school/teaching/classes', query as unknown as Record<string, unknown>)
+}
+
+export function getTeachingClassOptionsApi(query: SchoolTeachingClassQuery): Promise<PagedResult<SchoolTeachingClassOptionDto>> {
+  return get('/admin/school/teaching/classes/options', query as unknown as Record<string, unknown>)
+}
+
+export function getTeachingClassStudentOptionsApi(
+  teachingClassId: string,
+  query: { pageIndex: number; pageSize: number; id?: string; keyword?: string }
+): Promise<PagedResult<SchoolOptionDto>> {
+  return get(`/admin/school/teaching/classes/${teachingClassId}/students/options`, query as unknown as Record<string, unknown>)
 }
 
 export function saveTeachingClassApi(input: SaveSchoolTeachingClassInput): Promise<string> {

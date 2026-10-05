@@ -19,15 +19,9 @@ Ext.define('Hui.view.school.teaching.Grade', {
         align: 'stretch'
     },
 
-    // 成绩：契约源 SchoolTeachingOperationAdminController.grades 段（六端点）+ SchoolTeachingOperationAdminService。
-    // SchoolCourseGradeQuery 五条件全用（schoolId/termId/teachingClassId/studentId/status），基类 keyword/enabled 不用；
-    // 排序 **StudentId asc**（不是时间倒序）。状态值域写在源码里（save 只写 DRAFT、submit 只 DRAFT→SUBMITTED、
-    // publish 只 SUBMITTED→PUBLISHED、correct 不改状态），所以出封闭下拉。
-    // 🔴 三个"读不到"：没有成绩删除端点、**没有查询当前成绩构成（scheme）的端点**、**没有查询更正日志的端点**，
-    // 所以方案窗每次打开都是空权重、更正写进 school_grade_change_log 后前端看不到。页面按"交什么写什么"如实说明，不猜。
-    // 🔴 grades/save 与 grades/correct 的入参都没有 Id：定位键是（教学班, 学生），改这两项不是移动记录而是新增一行、
-    // 旧行永久留着，所以编辑与更正窗都锁死这两项（displayfield 回显 + hidden 承载原值，同考勤页）。
-    // grades/save 的入参也没有 SchoolId/TermId，新增行的两列由教学班带出；提交与发布只吃路径上的 teachingClassId。
+    // 成绩接口包含查询、保存、提交、发布、更正、构成读取与变更历史等能力。
+    // 成绩定位键是教学班 + 学生；已有成绩编辑时锁定这两项，避免误产生新记录。
+    // 构成未配置时服务端返回实际使用的默认 30/20/50；变更历史按成绩记录分页读取。
     initComponent: function () {
         var me = this,
             schoolMap = {},
@@ -85,6 +79,11 @@ Ext.define('Hui.view.school.teaching.Grade', {
             return date && !isNaN(date.getTime()) ? Ext.Date.format(date, 'Y-m-d H:i') : '—';
         }
 
+        // 变更日志里的教师名与原因都是服务端下发的自由文本，空白一律显破折号。
+        function textOrDash(value) {
+            return value ? Ext.String.htmlEncode(String(value)) : '—';
+        }
+
         //#region 查询控件
         var S_School = Ext.create('Ext.form.field.ComboBox', {
                 width: 180,
@@ -110,7 +109,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                 queryMode: 'local',
                 displayField: 'text',
                 valueField: 'value',
-                store: {fields: ['value', 'text'], data: [{value: '', text: '全部教学班'}]},
+                store: {fields: ['value', 'text'], data: [{value: '', text: '全部学校'}]},
                 value: ''
             }),
             S_Student = Ext.create('Ext.form.field.ComboBox', {
@@ -142,6 +141,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             };
         }
         //#endregion
+
 
         //#region 候选构造
         function termOptions(schoolId, allText) {
@@ -175,6 +175,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             return list;
         }
 
+
         // 成绩行的"在选名单"来自选课表：grades/save 只认该班 ACTIVE，服务端不看学生启用，也不看班启用
         function rosterOptions(teachingClassId) {
             var list = [];
@@ -188,7 +189,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             return list;
         }
 
-        // 更正教师服务端只判"存在且属于该行学校"，不查启用，所以候选不过滤 Enabled
+        // 更正教师服务端只校验存在且属于该行学校，不查启用，所以候选不过滤 Enabled。
         function teacherOptions(schoolId) {
             var list = [];
 
@@ -250,7 +251,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'termId', 'teachingClassId', 'studentId', 'usualScore', 'midtermScore',
                 'finalScore', 'totalScore', 'gradePoint', 'status', 'submittedAt', 'publishedAt'],
             proxy: {
@@ -283,6 +284,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             }
         });
 
+
         // DRAFT 才允许直接改；SUBMITTED 与 PUBLISHED 都被 grades/save 拒，后者另走 correct。
         // 状态是源码里写死的三值，映射外的存量脏值不给动作，也不硬套"已提交不可改"的文案
         function actionText(value, meta, record) {
@@ -292,7 +294,8 @@ Ext.define('Hui.view.school.teaching.Grade', {
                 return '<a class="hui-link" data-act="edit">编辑</a>';
             }
             if (status === 'PUBLISHED') {
-                return '<a class="hui-link" data-act="correct">更正</a>';
+                return '<a class="hui-link" data-act="correct">更正</a><span class="hui-col-sep">|</span>' +
+                    '<a class="hui-link" data-act="changes">变更历史</a>';
             }
             if (status === 'SUBMITTED') {
                 return '<span class="hui-cell-sub">已提交不可改</span>';
@@ -377,7 +380,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                 width: 125,
                 renderer: timeText
             }, {
-                text: '操作', width: 80, menuDisabled: true,
+                text: '操作', width: 130, menuDisabled: true,
                 renderer: actionText
             }],
             bbar: {xtype: 'hui-paging'}
@@ -404,6 +407,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             S_Student.setValue('');
             Search();
         }
+
 
         // 候选：学校 + 学期 + 教学班 + 学生 + 教师（更正窗用）+ 选课名单（学生候选用）
         function loadSources() {
@@ -471,7 +475,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                 maxValue: 100,
                 decimalPrecision: 2,
                 allowBlank: false,
-                blankText: '期中成绩为 0-100'
+                blankText: '平时成绩为 0-100'
             }, {
                 name: 'finalScore',
                 fieldLabel: '期末成绩',
@@ -480,7 +484,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                 maxValue: 100,
                 decimalPrecision: 2,
                 allowBlank: false,
-                blankText: '期末成绩为 0-100'
+                blankText: '平时成绩为 0-100'
             }, {
                 name: 'gradePoint',
                 fieldLabel: '绩点',
@@ -496,6 +500,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             return value === '' || value === null || value === undefined ? null : Number(value);
         }
 
+
         // record 为空是新增（教学班与学生可选）；带 record 是改已有行，定位键锁死
         function openEditor(record) {
             var isEdit = !!record,
@@ -505,10 +510,10 @@ Ext.define('Hui.view.school.teaching.Grade', {
             if (isEdit) {
                 items = [{
                     xtype: 'displayfield',
-                    fieldLabel: '成绩行',
+                fieldLabel: '平时成绩',
                     value: Ext.String.htmlEncode((classMap[record.get('teachingClassId')] || '未知教学班') +
                         ' · ' + (studentMap[record.get('studentId')] || '未知学生')) +
-                        '<span class="hui-cell-sub">教学班与学生不可改：入参没有 Id，改了等于新增一行、旧行仍留着</span>'
+                        '<span class="hui-cell-sub">教学班与学生不可改：改了就等于另起一行，原来那行仍然留着</span>'
                 }, {
                     xtype: 'hidden',
                     name: 'teachingClassId'
@@ -519,7 +524,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             } else {
                 items = [{
                     itemId: 'schoolPick',
-                    fieldLabel: '所属学校',
+                fieldLabel: '平时成绩',
                     xtype: 'combo',
                     editable: false,
                     queryMode: 'local',
@@ -530,7 +535,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     store: {fields: ['value', 'text'], data: []}
                 }, {
                     name: 'teachingClassId',
-                    fieldLabel: '教学班',
+                fieldLabel: '平时成绩',
                     xtype: 'combo',
                     editable: false,
                     queryMode: 'local',
@@ -548,13 +553,13 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     displayField: 'text',
                     valueField: 'value',
                     allowBlank: false,
-                    blankText: '请选择该班在选学生',
+                    blankText: '请选择学校',
                     store: {fields: ['value', 'text'], data: []}
                 }, {
                     xtype: 'displayfield',
                     hideLabel: true,
                     value: '学校只用来筛教学班，不提交；成绩行的学校与学期由服务端按教学班带出。' +
-                        '学生候选是该班 ACTIVE 在选名单，服务端只认这一条。'
+                        '学生名单取该班的在读学生。'
                 }].concat(scoreFields());
             }
 
@@ -661,8 +666,8 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     },
                     items: [{
                         xtype: 'displayfield',
-                        fieldLabel: '成绩行',
-                        value: Ext.String.htmlEncode((classMap[record.get('teachingClassId')] || '未知教学班') +
+                fieldLabel: '平时成绩',
+                    value: Ext.String.htmlEncode((classMap[record.get('teachingClassId')] || '未知教学班') +
                             ' · ' + (studentMap[record.get('studentId')] || '未知学生') +
                             ' · 当前总分 ' + Ext.util.Format.number(record.get('totalScore'), '0,0.00'))
                     }, {
@@ -680,7 +685,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         displayField: 'text',
                         valueField: 'value',
                         allowBlank: false,
-                        blankText: '请选择教师（限该行所属学校，不校验启用）',
+                        blankText: '请选择教师（限该行所属学校）',
                         store: {fields: ['value', 'text'], data: []}
                     }, {
                         name: 'reason',
@@ -726,7 +731,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                             return;
                         }
                         values = basic.getValues();
-                        button.setDisabled(true).setText('提交中...');
+                        button.setDisabled(true).setText('保存中...');
 
                         Hui.util.Api.request({
                             url: 'admin/school/teaching-operation/grades/correct',
@@ -755,6 +760,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
 
             win.show();
         }
+
 
         // 成绩构成：入参带 SchoolId 且要求教学班属于该校；**没有查询端点**，所以每次打开都是空权重
         function openSchemeDialog() {
@@ -789,6 +795,11 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         blankText: '请选择教学班（限本校）',
                         store: {fields: ['value', 'text'], data: []}
                     }, {
+                        xtype: 'displayfield',
+                        itemId: 'schemeNote',
+                        hideLabel: true,
+                        value: '选定教学班后自动带出该班当前成绩构成。'
+                    }, {
                         name: 'usualWeight',
                         fieldLabel: '平时权重(%)',
                         xtype: 'numberfield',
@@ -818,25 +829,58 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     }, {
                         xtype: 'displayfield',
                         hideLabel: true,
-                        value: '三项合计必须等于 100，否则整条不保存；该班已有"已提交/已发布"成绩时不能再改构成。' +
-                            '服务端没有查询构成的端点，这里不回显当前权重（未设置时按 30/20/50 计算总分）。'
+                        value: '三项合计必须等于 100，否则整条不保存；该班已有已提交或已发布成绩时不能再改构成。'
                     }]
                 }),
                 school = form.down('[name=schoolId]'),
                 teachingClass = form.down('[name=teachingClassId]'),
+                usual = form.down('[name=usualWeight]'),
+                midterm = form.down('[name=midtermWeight]'),
+                final = form.down('[name=finalWeight]'),
                 presetSchoolId = S_School.getValue() || '',
                 win;
 
             school.getStore().loadData(Ext.Array.filter(schoolCandidates, function (item) {
                 return item.value !== '';
             }));
+            // 构成回显只需要 teachingClassId；未配置时服务端返回实际使用的默认权重。
+            function loadScheme(teachingClassId) {
+                if (!teachingClassId) {
+                    return;
+                }
+                form.down('#schemeNote').setValue('正在读取当前构成...');
+                Hui.util.Api.request({
+                    url: 'admin/school/teaching-operation/grades/scheme?teachingClassId=' + teachingClassId
+                }).then(function (scheme) {
+                    usual.setValue(scheme.usualWeight);
+                    midterm.setValue(scheme.midtermWeight);
+                    final.setValue(scheme.finalWeight);
+                    form.down('#schemeNote').setValue(scheme.isDefault
+                        ? '该班未设置成绩构成，上面三项是计算总分实际使用的默认权重（30 / 20 / 50）。'
+                        : '该班已设置成绩构成' + (scheme.updatedAt ? '，最近变更 ' + timeText(scheme.updatedAt)
+                            : '，保存后未再改过') + '。');
+                }, function (error) {
+                    form.down('#schemeNote').setValue('当前构成读取失败：' +
+                        Ext.String.htmlEncode(error.title || '请求失败 (' + error.status + ')'));
+                });
+            }
+
             school.on('select', function (combo, selected) {
                 reseed(teachingClass, classOptions(selected[0].get('value'), '', ''), '');
+                // 换学校后原来的教学班已不在候选里，权重直接清掉。
+                usual.setValue(null);
+                midterm.setValue(null);
+                final.setValue(null);
+                form.down('#schemeNote').setValue('选定教学班后自动带出该班当前成绩构成。');
+            });
+            teachingClass.on('select', function (combo, selected) {
+                loadScheme(selected[0].get('value'));
             });
             if (presetSchoolId) {
                 school.setValue(presetSchoolId);
                 reseed(teachingClass, classOptions(presetSchoolId, S_Term.getValue(), ''), '');
                 teachingClass.setValue(S_Class.getValue() || null);
+                loadScheme(teachingClass.getValue());
             }
 
             win = Ext.create('Ext.window.Window', {
@@ -893,6 +937,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             win.show();
         }
 
+
         // 提交与发布都只吃路径上的 teachingClassId，是对整个班的一次性状态推进
         function openClassActionDialog(isPublish) {
             var form = Ext.create({
@@ -905,7 +950,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     },
                     items: [{
                         itemId: 'schoolPick',
-                        fieldLabel: '所属学校',
+                fieldLabel: '平时成绩',
                         xtype: 'combo',
                         editable: false,
                         queryMode: 'local',
@@ -916,21 +961,21 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         store: {fields: ['value', 'text'], data: []}
                     }, {
                         name: 'teachingClassId',
-                        fieldLabel: '教学班',
+                fieldLabel: '平时成绩',
                         xtype: 'combo',
                         editable: false,
                         queryMode: 'local',
                         displayField: 'text',
                         valueField: 'value',
                         allowBlank: false,
-                        blankText: '请选择教学班',
+                    blankText: '请选择学校',
                         store: {fields: ['value', 'text'], data: []}
                     }, {
                         xtype: 'displayfield',
                         hideLabel: true,
                         value: isPublish
-                            ? '发布只作用于该班"已提交"的成绩行，把它们改成"已发布"并写发布时间；没有已提交行时服务端拒「没有待发布的已提交成绩。」'
-                            : '提交要求该班"草稿"行数与 ACTIVE 在选人数一致，否则拒「仍有学生成绩未录入，不能提交。」；没有在读学生时拒「教学班没有在读学生。」'
+                            ? '发布只把该班“已提交”的成绩行改成“已发布”并写上发布时间；没有已提交的成绩时不能发布。'
+                            : '提交要求该班“草稿”行数与在读人数一致；有学生成绩没录入时不能提交，教学班没有在读学生时也不能提交。'
                     }]
                 }),
                 school = form.down('#schoolPick'),
@@ -1000,6 +1045,139 @@ Ext.define('Hui.view.school.teaching.Grade', {
             win.show();
         }
 
+        // 变更历史是分页端点，窗口内使用独立 Store 与分页条。
+        function openChangesDialog(record) {
+            var h_store = Ext.create('Ext.data.JsonStore', {
+                    pageSize: 100,
+                    fields: ['id', 'gradeId', 'oldUsualScore', 'oldMidtermScore', 'oldFinalScore', 'oldTotalScore',
+                        'newUsualScore', 'newMidtermScore', 'newFinalScore', 'newTotalScore', 'reason',
+                        'changedByTeacherId', 'changedByTeacherName', 'changedAt'],
+                    proxy: {
+                        type: 'ajax',
+                        url: Hui.util.Api.absUrl('admin/school/teaching-operation/grades/' +
+                            record.get('id') + '/changes'),
+                        pageParam: 'pageIndex',
+                        startParam: null,
+                        limitParam: 'pageSize',
+                        sortParam: null,
+                        directionParam: null,
+                        groupParam: null,
+                        noCache: true,
+                        reader: {
+                            type: 'json',
+                            rootProperty: 'data.items',
+                            totalProperty: 'data.totalCount'
+                        }
+                    },
+                    listeners: {
+                        load: function (store, rows, successful, operation) {
+                            var error;
+
+                            if (successful) {
+                                return;
+                            }
+                            error = Hui.util.Api.buildError(operation.getResponse());
+                            Ext.toast(error.title || '请求失败 (' + error.status + ')');
+                        }
+                    }
+                }),
+                h_grid = Ext.create('Ext.grid.Panel', {
+                    cls: 'hui-erp-grid',
+                    border: false,
+                    flex: 1,
+                    sortableColumns: false,
+                    store: h_store,
+                    viewConfig: {
+                        emptyText: '暂无更正历史',
+                        stripeRows: true,
+                        enableTextSelection: true
+                    },
+                    columns: [{
+                        text: '更正时间',
+                        dataIndex: 'changedAt',
+                        width: 130,
+                        renderer: timeText
+                    }, {
+                        text: '更正教师',
+                        dataIndex: 'changedByTeacherName',
+                        width: 110,
+                        renderer: textOrDash
+                    }, {
+                        text: '旧平时',
+                        dataIndex: 'oldUsualScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '旧期中',
+                        dataIndex: 'oldMidtermScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '旧期末',
+                        dataIndex: 'oldFinalScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '旧总分',
+                        dataIndex: 'oldTotalScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '新平时',
+                        dataIndex: 'newUsualScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '新期中',
+                        dataIndex: 'newMidtermScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '新期末',
+                        dataIndex: 'newFinalScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '新总分',
+                        dataIndex: 'newTotalScore',
+                        width: 76,
+                        align: 'right',
+                        renderer: scoreText
+                    }, {
+                        text: '原因',
+                        dataIndex: 'reason',
+                        flex: 1,
+                        renderer: textOrDash
+                    }],
+                    bbar: {xtype: 'hui-paging'}
+                }),
+                win = Ext.create('Ext.window.Window', {
+                    title: '成绩变更历史',
+                    width: 900,
+                    height: 320,
+                    modal: true,
+                    constrain: true,
+                    layout: {type: 'vbox', align: 'stretch'},
+                    items: [h_grid],
+                    buttons: [{
+                        text: '关闭',
+                        handler: function () {
+                            win.close();
+                        }
+                    }]
+                });
+
+            win.show();
+            h_store.loadPage(1);
+        }
+
         m_grid.on('cellclick', function (grid, cell, colIdx, record, tr, rowIndex, event) {
             var target = event.getTarget('[data-act]', 10);
 
@@ -1008,11 +1186,14 @@ Ext.define('Hui.view.school.teaching.Grade', {
             }
             if (target.getAttribute('data-act') === 'edit') {
                 openEditor(record);
+            } else if (target.getAttribute('data-act') === 'changes') {
+                openChangesDialog(record);
             } else {
                 openCorrectDialog(record);
             }
         });
         //#endregion
+
 
         //#region 工具条与主面板
         var searchBtn = Ext.create('Ext.button.Button', {
@@ -1085,3 +1266,4 @@ Ext.define('Hui.view.school.teaching.Grade', {
         me.on('afterrender', loadSources, me, { single: true });
     }
 });
+

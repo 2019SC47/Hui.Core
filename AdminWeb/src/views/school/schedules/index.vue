@@ -9,14 +9,17 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 170px" @change="onSchoolFilterChange">
+      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable remote reserve-keyword
+        :remote-method="searchSchools" :loading="schoolSearching" style="width: 170px" @change="onSchoolFilterChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.termId" placeholder="全部学期" clearable filterable style="width: 180px" @change="search">
-        <el-option v-for="item in termOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.termId" placeholder="全部学期" clearable filterable remote reserve-keyword
+        :remote-method="searchTerms" :loading="termSearching" style="width: 180px" @change="onTermFilterChange">
+        <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable style="width: 200px" @change="search">
-        <el-option v-for="item in teachingClassOptions" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable remote reserve-keyword
+        :remote-method="searchTeachingClasses" :loading="classSearching" style="width: 220px" @change="search">
+        <el-option v-for="item in teachingClasses" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
       </el-select>
       <el-select v-model="query.dayOfWeek" placeholder="全部星期" clearable style="width: 120px" @change="search">
         <el-option v-for="item in DAY_OF_WEEK" :key="item.value" :label="item.label" :value="item.value" />
@@ -27,16 +30,16 @@
 
     <el-table v-loading="loading" :data="items" border>
       <el-table-column label="学期" min-width="140">
-        <template #default="{ row }">{{ termLabel(row.termId) }}</template>
+        <template #default="{ row }">{{ row.termName }}</template>
       </el-table-column>
       <el-table-column label="教学班" min-width="170">
-        <template #default="{ row }">{{ teachingClassLabel(row.teachingClassId) }}</template>
+        <template #default="{ row }">{{ row.teachingClassName }}（{{ row.teachingClassCode }}）</template>
       </el-table-column>
       <el-table-column label="教师" width="110">
-        <template #default="{ row }">{{ teacherLabel(row.teacherId) }}</template>
+        <template #default="{ row }">{{ row.teacherName }}</template>
       </el-table-column>
       <el-table-column label="教室" min-width="150">
-        <template #default="{ row }">{{ classroomLabel(row.classroomId) }}</template>
+        <template #default="{ row }">{{ row.classroomName }}（{{ row.classroomCode }}）</template>
       </el-table-column>
       <el-table-column label="星期" width="90" align="center">
         <template #default="{ row }">{{ dayLabel(row.dayOfWeek) }}</template>
@@ -68,36 +71,40 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="学校" prop="schoolId">
-              <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
+              <el-select v-model="form.schoolId" filterable remote reserve-keyword :remote-method="searchSchools"
+                :loading="schoolSearching" style="width: 100%" @change="onFormSchoolChange">
                 <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="学期" prop="termId">
-              <el-select v-model="form.termId" filterable style="width: 100%" @change="form.teachingClassId = ''">
-                <el-option v-for="item in formTerms" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.termId" filterable remote reserve-keyword :remote-method="searchTerms"
+                :loading="termSearching" style="width: 100%" @change="onFormTermChange">
+                <el-option v-for="item in terms" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="form.teachingClassId" filterable style="width: 100%" @change="onTeachingClassChange">
-            <el-option v-for="item in formTeachingClasses" :key="item.id"
-              :label="`${item.name}（${teacherLabel(item.teacherId)}）`" :value="item.id" />
+          <el-select v-model="form.teachingClassId" filterable remote reserve-keyword :remote-method="searchTeachingClasses"
+            :loading="classSearching" style="width: 100%" @change="onTeachingClassChange">
+            <el-option v-for="item in teachingClasses" :key="item.id"
+              :label="`${item.name}（${item.code} / ${item.teacherName}）`" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="任课教师">
               <!-- Core 强制排课教师 = 教学班任课教师，此处只读展示 -->
-              <el-input :model-value="teacherLabel(form.teacherId)" disabled />
+              <el-input :model-value="formTeacherName || '—'" disabled />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="教室" prop="classroomId">
-              <el-select v-model="form.classroomId" filterable style="width: 100%">
-                <el-option v-for="item in formClassrooms" :key="item.id" :label="item.name" :value="item.id" />
+              <el-select v-model="form.classroomId" filterable remote reserve-keyword :remote-method="searchClassrooms"
+                :loading="classroomSearching" style="width: 100%">
+                <el-option v-for="item in classrooms" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -146,14 +153,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getSchedulesApi, saveScheduleApi, deleteScheduleApi,
-  type SchoolScheduleDto, type SchoolScheduleQuery
+  getSchedulesApi, saveScheduleApi, deleteScheduleApi, getTeachingClassOptionsApi,
+  type SchoolScheduleDto, type SchoolScheduleQuery, type SchoolTeachingClassOptionDto
 } from '@/api/school-teaching'
 import {
-  loadSchoolOptions, getTermsApi, getTeachersApi, getClassroomsApi,
-  type SchoolDto, type SchoolTermDto, type SchoolTeacherDto, type SchoolClassroomDto
+  getSchoolOptionsApi, getTermOptionsApi, getClassroomOptionsApi,
+  type SchoolOptionDto
 } from '@/api/school-base'
-import { getTeachingClassesApi, type SchoolTeachingClassDto } from '@/api/school-teaching'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 
@@ -174,11 +180,14 @@ const items = ref<SchoolScheduleDto[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
-const schools = ref<SchoolDto[]>([])
-const terms = ref<SchoolTermDto[]>([])
-const teachers = ref<SchoolTeacherDto[]>([])
-const classrooms = ref<SchoolClassroomDto[]>([])
-const teachingClasses = ref<SchoolTeachingClassDto[]>([])
+const schools = ref<SchoolOptionDto[]>([])
+const terms = ref<SchoolOptionDto[]>([])
+const classrooms = ref<SchoolOptionDto[]>([])
+const teachingClasses = ref<SchoolTeachingClassOptionDto[]>([])
+const schoolSearching = ref(false)
+const termSearching = ref(false)
+const classSearching = ref(false)
+const classroomSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -199,44 +208,93 @@ const formRules: FormRules = {
   dayOfWeek: [{ required: true, message: '请选择星期', trigger: 'change' }]
 }
 
-const termOptions = computed(() => terms.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-const teachingClassOptions = computed(() => teachingClasses.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
+const formTeacherName = computed(() =>
+  teachingClasses.value.find(item => item.id === form.teachingClassId)?.teacherName || '')
 
-const formTerms = computed(() => terms.value.filter(item => item.schoolId === form.schoolId))
-const formTeachingClasses = computed(() => teachingClasses.value.filter(item => item.schoolId === form.schoolId && item.termId === form.termId))
-const formClassrooms = computed(() => classrooms.value.filter(item => item.schoolId === form.schoolId && item.enabled))
-
-function termLabel(id?: string | null): string {
-  if (!id) return '—'
-  return terms.value.find(item => item.id === id)?.name || id
+function mergeOptions(target: { value: SchoolOptionDto[] }, items: SchoolOptionDto[], selectedIds: string[]) {
+  const selected = target.value.filter(item => selectedIds.includes(item.id))
+  const merged = [...selected, ...items]
+  target.value = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
 }
 
-function teachingClassLabel(id?: string | null): string {
-  if (!id) return '—'
-  return teachingClasses.value.find(item => item.id === id)?.name || id
+async function searchSchools(keyword = '') {
+  schoolSearching.value = true
+  try {
+    const result = await getSchoolOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword.trim() || undefined })
+    mergeOptions(schools, result.items, [query.schoolId || '', form.schoolId])
+  } finally { schoolSearching.value = false }
 }
 
-function teacherLabel(id?: string | null): string {
-  if (!id) return '—'
-  return teachers.value.find(item => item.id === id)?.name || id
+async function searchTerms(keyword = '') {
+  const schoolId = formVisible.value ? form.schoolId : query.schoolId
+  if (!schoolId) { terms.value = []; return }
+  termSearching.value = true
+  try {
+    const result = await getTermOptionsApi({ pageIndex: 1, pageSize: 30, schoolId, keyword: keyword.trim() || undefined })
+    mergeOptions(terms, result.items, [query.termId || '', form.termId])
+  } finally { termSearching.value = false }
 }
 
-function classroomLabel(id?: string | null): string {
-  if (!id) return '—'
-  return classrooms.value.find(item => item.id === id)?.name || id
+async function searchTeachingClasses(keyword = '') {
+  const schoolId = formVisible.value ? form.schoolId : query.schoolId
+  const termId = formVisible.value ? form.termId : query.termId
+  if (!schoolId) { teachingClasses.value = []; return }
+  classSearching.value = true
+  try {
+    const result = await getTeachingClassOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId, termId: termId || undefined,
+      keyword: keyword.trim() || undefined
+    })
+    const selectedIds = [query.teachingClassId || '', form.teachingClassId]
+    const selected = teachingClasses.value.filter(item => selectedIds.includes(item.id))
+    const merged = [...selected, ...result.items]
+    teachingClasses.value = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
+  } finally { classSearching.value = false }
 }
 
-function onSchoolFilterChange() {
+async function searchClassrooms(keyword = '') {
+  if (!form.schoolId) { classrooms.value = []; return }
+  classroomSearching.value = true
+  try {
+    const result = await getClassroomOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: form.schoolId, keyword: keyword.trim() || undefined
+    })
+    mergeOptions(classrooms, result.items, [form.classroomId])
+  } finally { classroomSearching.value = false }
+}
+
+async function onSchoolFilterChange() {
   query.termId = undefined
   query.teachingClassId = undefined
+  terms.value = []
+  teachingClasses.value = []
+  if (query.schoolId) await Promise.all([searchTerms(), searchTeachingClasses()])
   search()
 }
 
-function onFormSchoolChange() {
+async function onTermFilterChange() {
+  query.teachingClassId = undefined
+  teachingClasses.value = []
+  if (query.schoolId) await searchTeachingClasses()
+  search()
+}
+
+async function onFormSchoolChange() {
   form.termId = ''
   form.teachingClassId = ''
   form.teacherId = ''
   form.classroomId = ''
+  terms.value = []
+  teachingClasses.value = []
+  classrooms.value = []
+  if (form.schoolId) await Promise.all([searchTerms(), searchClassrooms()])
+}
+
+async function onFormTermChange() {
+  form.teachingClassId = ''
+  form.teacherId = ''
+  teachingClasses.value = []
+  if (form.schoolId) await searchTeachingClasses()
 }
 
 /** 选中教学班即锁定任课教师（Core 要求排课教师与任课教师一致） */
@@ -275,7 +333,7 @@ function resetQuery() {
   search()
 }
 
-function openForm(row?: SchoolScheduleDto) {
+async function openForm(row?: SchoolScheduleDto) {
   form.id = row?.id ?? null
   form.schoolId = row?.schoolId ?? ''
   form.termId = row?.termId ?? ''
@@ -287,7 +345,21 @@ function openForm(row?: SchoolScheduleDto) {
   form.endSection = row?.endSection ?? 2
   form.startWeek = row?.startWeek ?? 1
   form.endWeek = row?.endWeek ?? 18
+  if (row) {
+    if (!terms.value.some(item => item.id === row.termId))
+      terms.value.unshift({ id: row.termId, code: '', name: row.termName })
+    if (!teachingClasses.value.some(item => item.id === row.teachingClassId))
+      teachingClasses.value.unshift({
+        id: row.teachingClassId, schoolId: row.schoolId, termId: row.termId,
+        offeringId: '', offeringCode: '', offeringName: '', enrollmentEnabled: false, teacherId: row.teacherId,
+        teacherNo: row.teacherNo, teacherName: row.teacherName,
+        code: row.teachingClassCode, name: row.teachingClassName
+      })
+    if (!classrooms.value.some(item => item.id === row.classroomId))
+      classrooms.value.unshift({ id: row.classroomId, code: row.classroomCode, name: row.classroomName })
+  }
   formVisible.value = true
+  if (form.schoolId) await Promise.all([searchSchools(), searchTerms(), searchTeachingClasses(), searchClassrooms()])
 }
 
 async function save() {
@@ -318,7 +390,7 @@ async function save() {
 
 async function remove(row: SchoolScheduleDto) {
   try {
-    await ElMessageBox.confirm(`删除「${teachingClassLabel(row.teachingClassId)}」${dayLabel(row.dayOfWeek)} ${row.startSection}-${row.endSection} 节的排课？`, '删除排课', { type: 'warning' })
+    await ElMessageBox.confirm(`删除「${row.teachingClassName}」${dayLabel(row.dayOfWeek)} ${row.startSection}-${row.endSection} 节的排课？`, '删除排课', { type: 'warning' })
   } catch { return }
   await deleteScheduleApi(row.id)
   ElMessage.success('排课已删除')
@@ -326,11 +398,7 @@ async function remove(row: SchoolScheduleDto) {
 }
 
 onMounted(async () => {
-  loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getTermsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { terms.value = result.items }).catch(() => { terms.value = [] })
-  getTeachersApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { teachers.value = result.items }).catch(() => { teachers.value = [] })
-  getClassroomsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { classrooms.value = result.items }).catch(() => { classrooms.value = [] })
-  getTeachingClassesApi({ pageIndex: 1, pageSize: 500 }).then(result => { teachingClasses.value = result.items }).catch(() => { teachingClasses.value = [] })
+  await searchSchools().catch(() => { schools.value = [] })
   await loadData()
 })
 </script>

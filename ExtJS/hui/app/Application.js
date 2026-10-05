@@ -10,10 +10,15 @@ Ext.define('Hui.Application', {
 
     requires: [
         'Ext.window.MessageBox',
+        // Ext.toast 由这个类挂上 Ext 命名空间：production 构建不做动态加载，
+        // 不进 requires 就是全站 Ext.toast(...) 抛 "Ext.toast is not a function"（与 Ext.Msg 同一条理由）
+        'Ext.window.Toast',
         'Hui.util.Api',
         'Hui.util.Session',
         // 动态页是普通脚本、没有 requires 机制，公共插件统一在这里进 manifest
-        'Hui.plugin.GridLayout'
+        'Hui.plugin.GridLayout',
+        // 列 renderer 在类求值时就要拿到工具类，逐页 requires 漏一个就是白屏
+        'Hui.util.GridCrud'
     ],
 
     quickTips: false,

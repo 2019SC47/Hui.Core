@@ -9,8 +9,9 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.supplierId" placeholder="全部供应商" clearable filterable style="width: 220px" @change="search">
-        <el-option v-for="item in candidates.suppliers" :key="item.id" :label="optionLabel(candidates.suppliers, item.id)" :value="item.id" />
+      <el-select v-model="query.supplierId" placeholder="全部供应商" clearable filterable remote reserve-keyword
+        :remote-method="searchSupplierOptions" :loading="supplierSearching" style="width: 220px" @change="search">
+        <el-option v-for="item in supplierOptions" :key="item.id" :label="optionLabel(supplierOptions, item.id)" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 140px" @change="search">
         <el-option v-for="(label, key) in requestStatusOptions" :key="key" :label="label" :value="key" />
@@ -67,15 +68,16 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="供应商" prop="supplierId">
-              <el-select v-model="form.supplierId" filterable style="width: 100%" @change="onSupplierChange">
-                <el-option v-for="item in candidates.suppliers" :key="item.id" :label="optionLabel(candidates.suppliers, item.id)" :value="item.id" />
+              <el-select v-model="form.supplierId" filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchSupplierOptions" :loading="supplierSearching" @change="onSupplierChange">
+                <el-option v-for="item in supplierOptions" :key="item.id" :label="optionLabel(supplierOptions, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="币种" prop="currencyCode">
               <el-select v-model="form.currencyCode" filterable style="width: 100%" @change="onCurrencyChange">
-                <el-option v-for="item in candidates.currencies" :key="item.id" :label="optionLabel(candidates.currencies, item.id)" :value="item.code ?? ''" />
+                <el-option v-for="item in currencies" :key="item.id" :label="optionLabel(currencies, item.id)" :value="item.code ?? ''" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -165,7 +167,7 @@ import {
   getPaymentRequestsApi, getPaymentRequestApi, savePaymentRequestApi, submitPaymentRequestApi, cancelPaymentRequestApi,
   getPayablesApi, type ErpPaymentRequestRow, type ErpPaymentRequestQuery, type SaveErpPaymentRequestInput, type ErpPayableRow
 } from '@/api/erp-finance'
-import { loadMasterCandidates, type MasterCandidates } from '@/api/procurement'
+import { getSupplierOptionsApi, loadCurrencyOptions, type MasterOption } from '@/api/procurement'
 import { statusText, statusTag, fmtDate, fmtDateTime, optionLabel, cleanQuery } from '../purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -194,7 +196,9 @@ const items = ref<ErpPaymentRequestRow[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const supplierOptions = ref<MasterOption[]>([])
+const currencies = ref<MasterOption[]>([])
+const supplierSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -286,9 +290,20 @@ function resetQuery() {
   search()
 }
 
+async function searchSupplierOptions(keyword = '') {
+  supplierSearching.value = true
+  try {
+    const result = await getSupplierOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selectedIds = [query.supplierId, form.supplierId].filter((id): id is string => !!id)
+    const keep = supplierOptions.value.filter(item => selectedIds.includes(item.id))
+    supplierOptions.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { supplierSearching.value = false }
+}
+
 function openCreate() {
   Object.assign(form, emptyForm(), { items: [] })
   payables.value = []
+  searchSupplierOptions()
   formVisible.value = true
 }
 
@@ -312,6 +327,8 @@ async function openEdit(row: ErpPaymentRequestRow) {
         }
       })
     })
+    if (!supplierOptions.value.some(item => item.id === record.supplierId))
+      supplierOptions.value.unshift({ id: record.supplierId, name: record.supplierName || record.supplierId })
     formVisible.value = true
   } catch {
     // 详情失败提示已由请求层统一弹出
@@ -394,7 +411,8 @@ async function cancel(row: ErpPaymentRequestRow) {
 }
 
 onMounted(async () => {
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  currencies.value = await loadCurrencyOptions().catch(() => [])
+  searchSupplierOptions()
   await loadData()
 })
 </script>

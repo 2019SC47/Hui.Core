@@ -12,6 +12,10 @@ public sealed class SchoolTeachingOperationAdminController(SchoolTeachingOperati
     [HttpGet("sessions")]
     public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolClassSessionDto>>> GetSessionsAsync([FromQuery] SchoolClassSessionQuery input) => SuccessAsync(service.GetSessionsAsync(input));
 
+    [HttpGet("sessions/options")]
+    [AlternativePermission("school.teaching.attendance")]
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolClassSessionOptionDto>>> GetSessionOptionsAsync([FromQuery] SchoolClassSessionQuery input) => SuccessAsync(service.GetSessionOptionsAsync(input));
+
     [HttpPost("sessions/save")]
     public Task<ApiResponse<Guid>> SaveSessionAsync([FromBody] SaveSchoolClassSessionInput input) => SuccessAsync(service.SaveSessionAsync(input));
 

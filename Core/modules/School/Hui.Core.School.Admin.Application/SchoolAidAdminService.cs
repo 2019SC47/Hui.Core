@@ -10,6 +10,25 @@ namespace Hui.Core.School.Admin;
 
 public sealed class SchoolAidAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
 {
+    public async Task<PageResult<SchoolOptionDto>> GetProgramOptionsAsync(SchoolAidProgramOptionsQuery input)
+    {
+        RequireSchool(input.SchoolId);
+        var keyword = input.Keyword?.Trim();
+        var status = Filter(input.Status, ["DRAFT", "OPEN", "CLOSED"]);
+        RefAsync<int> total = 0;
+        var items = await db.Queryable<SchoolAidProgram>()
+            .Where(x => x.SchoolId == input.SchoolId)
+            .WhereIF(input.TermId.HasValue, x => x.TermId == input.TermId)
+            .WhereIF(input.Id.HasValue, x => x.Id == input.Id)
+            .WhereIF(status != null, x => x.Status == status)
+            .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
+            .OrderBy(x => x.Code)
+            .OrderBy(x => x.Id)
+            .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
     public async Task<PageResult<SchoolAidProgramDto>> GetProgramsAsync(SchoolAidProgramQuery input)
     {
         RequireSchool(input.SchoolId);
@@ -223,12 +242,16 @@ public sealed class SchoolAidAdminService(ISqlSugarClient db, IUnitOfWork unitOf
             .Where(x => x.Id == id && x.SchoolId == schoolId).ExecuteCommandAsync() != 1) throw new UserFriendlyException("项目不存在。");
     }
 
-    private ISugarQueryable<SchoolAidProgramDto> ProgramQuery(Guid schoolId) => db.Queryable<SchoolAidProgram>().Where(x => x.SchoolId == schoolId)
-        .Select(x => new SchoolAidProgramDto
+    private ISugarQueryable<SchoolAidProgramDto> ProgramQuery(Guid schoolId) => db.Queryable<SchoolAidProgram, SchoolTerm>(
+        (program, term) => new JoinQueryInfos(JoinType.Inner, program.TermId == term.Id && program.SchoolId == term.SchoolId))
+        .Where((program, term) => program.SchoolId == schoolId)
+        .Select((program, term) => new SchoolAidProgramDto
         {
-            Id = x.Id, SchoolId = x.SchoolId, TermId = x.TermId, Code = x.Code, Name = x.Name, Description = x.Description,
-            Quota = x.Quota, AwardedCount = x.AwardedCount, TotalBudget = x.TotalBudget, AwardedAmount = x.AwardedAmount,
-            AmountPerPerson = x.AmountPerPerson, StartsAt = x.StartsAt, EndsAt = x.EndsAt, Status = x.Status, Revision = x.Revision
+            Id = program.Id, SchoolId = program.SchoolId, TermId = program.TermId, TermName = term.Name,
+            Code = program.Code, Name = program.Name, Description = program.Description,
+            Quota = program.Quota, AwardedCount = program.AwardedCount, TotalBudget = program.TotalBudget, AwardedAmount = program.AwardedAmount,
+            AmountPerPerson = program.AmountPerPerson, StartsAt = program.StartsAt, EndsAt = program.EndsAt,
+            Status = program.Status, Revision = program.Revision
         }).MergeTable();
 
     private ISugarQueryable<SchoolAidApplicationDto> ApplicationQuery(Guid schoolId) => db.Queryable<SchoolAidApplication, SchoolStudent, SchoolAidProgram>(

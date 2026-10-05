@@ -14,6 +14,10 @@ public class SchoolGraduationAdminController(SchoolGraduationAdminService servic
     public Task<ApiResponse<PageResult<SchoolTrainingPlanDto>>> GetPlansAsync([FromQuery] SchoolTrainingPlanQuery input) =>
         SuccessAsync(service.GetPlansAsync(input));
 
+    [HttpGet("training-plans/options")]
+    public Task<ApiResponse<PageResult<SchoolTrainingPlanOptionDto>>> GetPlanOptionsAsync([FromQuery] SchoolTrainingPlanQuery input) =>
+        SuccessAsync(service.GetPlanOptionsAsync(input));
+
     [HttpGet("training-plans/{id:guid}")]
     public async Task<ActionResult<ApiResponse<SchoolTrainingPlanDto>>> GetPlanAsync(Guid id, [FromQuery] Guid schoolId) =>
         SuccessOrNotFound(await service.GetPlanAsync(schoolId, id));

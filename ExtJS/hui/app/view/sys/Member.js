@@ -88,7 +88,7 @@ Ext.define('Hui.view.sys.Member', {
         //#region 主表
         // 服务端分页只认 pageIndex/pageSize，不支持客户端排序，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['userId', 'account', 'nickname', 'level', 'isSuper', 'superExpiresAt',
                 'totalCheckinCount', 'continuousCheckinDays', 'lastCheckinDate',
                 'experience', 'growthLevel', 'balance', 'points'],

@@ -1,5 +1,125 @@
 # ExtJS 项目进度
 
+## 2026-10-05 用户管理页批量与导入导出、分页条全套重封装
+
+- 用户七条反馈：登录过期不跳登录页、查询条多了边距、用户管理页反人类、查询与重置有何区别、长文本要悬浮提示、表格公共动作要统一封装、分页条照 ERP_A 重做。拍定四条口径：查询条去掉 8px 紧贴页签条；分页条照 ERP_A 全套；封装只扩 `GridCrud` 加 qtip，不做列表页骨架工厂；批量与导入导出只做用户管理一页。
+- **登录过期不跳页的真因在 Core**：`InternalPlatformMiddleware.cs:21-30` 把"Token 缺失或已过期"与"已登录但 Platform 不是 internal"合并成同一个 `403 + code 1200001`，前端只认 401，过期时既不续期也不跳页。已发文档请 Core 把未认证拆成 401。前端同时加本地 `expiresAt` 预检，并在"403 且本地已判过期"时才按会话失效处理，避免误踢真无权限的会话。
+- **`column.tooltip` 在 classic 里是列头提示不是单元格提示**（`grid/column/Column.js:1297-1305`）：24 处 `tooltip: 'remark'` 之类实际效果是悬停表头弹英文字段名。22 处换成 `Hui.util.GridCrud.qtip`，2 处该列已有 renderer 的改为先调 qtip 再返回原内容。
+- **导入不能走 `form.submit`**：classic 表单提交一遇 `filefield` 就改走隐藏 iframe，带不上 `Authorization`（真机实测 `POST .../validate` 返回 401），`Ext.Ajax` 又不接受 `FormData`。改成 `FileReader` 读 base64 走统一请求出口，与导出的 base64 回程对称；已据此改掉发给 Core 的需求（原写 multipart）。
+- 分页条改用父类默认全套按钮 + `displayInfo`：统计不必自算，`Ext.toolbar.Paging.getPageData()` 取的就是 `store.getTotalCount()`，与既有口径同源。每页条数选项仍是 `10/20/50/100`。
+- 用户管理页：行多选、动作按钮右对齐（新增/删除/批量启用/导入/导出）、批量启用走新 `GridCrud.batchAction`、批量删除复用 `deleteRows`、导入窗含模板下载与逐行校验结果表。桩镜像 5 个端点，导出与列表共用同一套过滤条件。
+- 查询条上方 8px 留白按要求删除；两个构建实测页签条与查询条之间原本就是 `gap=0`，用户截图约 50px 空白判断为旧构建或 CSS 缓存。
+- 验证：`node --check` 覆盖 `app` 全部 100 个 JS 0 失败；production 构建 0 ERROR，`app.js` 2800644；产物 CSS 无 `border-top:8px` 残留；浏览器实测分页条文案、批量启用部分失败弹框、导出 toast、导入校验与部分失败弹框、批量删除 58→56 且分页同步、长文本单元格 `data-qtip` 挂上全文且正确转义。视口中途不可见未取到截图，视觉复核待用户。
+- 未完成：批量停用（用户只点名批量启用）、每页条数选项是否对齐 ERP_A 的 `50/100/200/500/1000`、`hui-required`、`forceFit`/列宽、单据型推广、School Aid/Graduation 两页、真机验收等 `--seed`。
+
+
+## 2026-10-05 分页默认 100 与 PagingBar 事件修复
+
+- `Hui.component.PagingBar` 的每页条数 `change` 事件改为直接调用组件自身 `onPageSizeChange`，避免字符串 handler 被 ExtJS 解析到 `MainController` 后出现 `No method named "onPageSizeChange"`。
+- `app/view` 中所有实际使用 `hui-paging` 的分页 Store 默认统一为 `pageSize: 100`。当前共 91 个分页 Store，与 91 处 `hui-paging` 对齐。
+- 分页下拉仍保留 `10 / 20 / 50 / 100`，只调整默认值；候选、字典、远程下拉等一次性数据加载的 `pageSize=500/1000` 不改。询价页物料/供应商远程 Option Store 的 `pageSize: 20` 同样保留，不属于页面分页。
+- 批量修改过程中发现一次 Windows PowerShell UTF-8/GBK 重写风险，受影响文件已恢复并复查；`app/` 已无替换字符 `�`。
+- 验证：`sencha app build development` 通过；全量扫描仅剩询价页两个 Option Store 为 `pageSize: 20`，其余页面分页默认均为 100。
+
+
+## 2026-10-04 查询条留白、ID/版本列与用户可见文案收口
+
+- 用户三条批评经取证成立：81 页使用 `hui-query-bar` 其中 **73 页 `margin: 0`** 导致查询条紧贴页签条；列头带 ID 5 处、**13 处把 `revision` 当业务列显示成"版本"**；**43 处、14 页把服务端实现细节当用户说明写进界面**（`expectedRevision = 3 · commandId 每次提交新生成`、`服务端只 trim，不转大写`、`服务端同一句 403 覆盖三种非法入参`、`服务端不校验排课引用`）。另有 `Ext.toast('学校ID不能为空。')` 两处是照抄服务端 403 原文。
+- 用户拍定口径：间距一条页面级规则 / 版本列列表删、单据留 / 裸 ID 列只删业务页的。落地只改 `Application.scss` + 18 个页面文件，桩与 Core 未动。
+- 🔴 留白用 `border-top: 8px solid #fff !important`：vbox + align:stretch 的子项靠绝对定位 top 排布，实测查询条外高 32→40 时 grid 的 top 自动 31→39 不叠；Ext 给工具条写了内联 `border-width: 0; margin: 0`，**不加 `!important` 规则会命中但宽度被压回 0**。
+- 版本列删 11 页，8 处表单 `fieldLabel: '版本'` 改"已修改次数"，命令对话框"并发凭证"改"当前版本"。`Quotation.js` 的"版本"是 `versionNo` 非 revision 故保留；奖惩页历史表 `expectedRevision` 属单据内留痕保留。`Notices.js` 目标ID 与 `Storage.js` 子 ID **删不得**（可编辑明细列 / 治理排查业务键）改业务说法，`Routes.js` 路由 ID 删，`OperationLog.js` TraceId 与 `Report.js` 对象 ID 保留。
+- 文案 43 处 + 复查补出 7 处（落库状态、草稿（未落库）、自动回显、入参没有 Id、保存时转大写同校唯一、同房间下唯一、platform+外部编号唯一）全部改成只讲后果与约束。
+- 🔴 本轮事故：第一版删列脚本按"行首 `}` 或 `},`"判列对象收尾，而 `}, {` 排版里收尾行同时是下一列开行 → 11 个文件连带删掉操作列甚至整段 store，`node --check` 全挂。恢复用 `git diff -U0` 纯删除 hunk 反插（**不用 `git checkout`**，同目录另有并发轮未提交改动），奖惩页未进版本库改从会话记录最后一次全文 Write 取回。**此后批量改动一律带断言 + 写盘后立即语法校验 + 失败回滚**。
+- 验证：`node --check` 覆盖 `app/view` 全部 89 个 JS 0 失败；production `app.js` 2785518；产物层复扫 19 个术语词只剩 `replayed`（全为代码属性名与注释）；浏览器实测查询条 8px、奖惩主列表 12 列无"版本"且被误删列全部健在、历史表无"命令ID"、发布对话框五段文案逐条读出为业务语言。本轮后半段内置视口不可见，改用 DOM 计算样式与组件树取证。
+- 未完成：列表侧基准（两行查询条 + 分页条）、`hui-required`、`forceFit`/列宽、单据型推广、批量动作、School Aid/Graduation、真机验收等 `--seed`。
+
+## 2026-10-04 奖惩页单据卡布局塌成 1px 修复
+
+- 用户反馈"随便点两下页面就炸了"，指认崩在奖惩页单据卡。刷新前取证：`maintab` 的 `items` 与 `getTabBar().items` 都是 5 个，但页签栏 DOM 只画前 2 个，后开的教师/学生/账号绑定三个页签 `el` 全为 `1×1` 且 `lastSize` 为空 ⇒ 页签容器不再执行布局，不是单页渲染失败。
+- 单据卡原结构 `layout:{type:'vbox',align:'stretch'}` + `scrollable:true`，其中「奖惩记录」分区无 height 无 flex 却是 `layout:'fit'`：可滚动 Box 把可用高度当无限，无 flex 子块算不出确定高度，子块内 fit 拿到 NaN，内容塌成 1px。`disabled:true` 的 splitter 实测 `prevCmp/nextCmp` 均为 null，Ext 未让它接管兄弟组件，纯占位还留着拖拽手柄的误导语义。
+- 改法：`detailCard` 用默认 auto 布局（保留 `scrollable:true`），两个分区给固定 `height`（412 / 330），区间距由 splitter 改 `margin:'20 12 0'`。只改 `school/student/AwardDiscipline.js`，桩 / Core / 全局框架样式未动。
+- 排除的触发路径（真实页面逐条跑，双钩子 0 异常）：查询、双击进单据、新增空白单据卡、分区头折叠展开、单据卡状态切页签、splitter mousedown 与整段拖拽、顶栏齿轮展开「切换平台」、返回列表→重进→发布→撤销。命令对话框每次新建局部 form 且 `modal:true`，不存在关窗连带销毁共享组件。
+- 验证：`node --check` + `sencha app build production`（`app.js` 2787099，源码已无 `xtype:'splitter'`）；浏览器复核分区 412/330、splitter 计数 0、历史 grid 288，折叠展开两轮 + 连开三个新页签后页签数与 DOM 一致且全部 688。**改前崩溃未在自动化里复现**，用户那一"点"位置未定位，需刷新按原操作复核。
+- Core `20261004-162500` 三条已收：081 无需补 `school.home` / `school.student.dormitory`，奖惩菜单走新增量 `seed/083_extjs_school_award_menu_enable.sql`，教师有成绩更正历史只能停用不能物理删除。ExtJS 侧不为此改代码；桩保留但不再作为验收依据，真机验收等 `--seed` 落库后按 School→ERP→OA 补做。
+
+## 2026-10-04 真机验收 Core 依赖补齐
+
+- `seed/081_extjs_school_menu_enable.sql` 已经包含 `school.home` 与 `school.student.dormitory`，无需重复补；奖惩菜单使用新增量 `seed/083_extjs_school_award_menu_enable.sql` 启用，避免修改已登记 seed 后现有库不重放。
+- `SchoolPeopleAdminService.DeleteTeacherAsync` 已增加 `SchoolGradeChangeLog.ChangedByTeacherId` 占用校验。教师产生过成绩更正历史后只能停用，不能物理删除，保证 `grades/{gradeId}/changes` 的教师 InnerJoin 历史完整。
+- 大批量演示业务数据种子不混入双管理端 M0 性能批次，纳入真机 E2E 数据准备阶段单独推进。
+
+## 2026-10-04 奖惩页改列表↔单据同屏（31 §3 首次落地）与顶部色带统一
+
+- 对照老 ERP `INV007B`（台账+主从同屏）与 `MwContractDeclara`（列表↔单据同屏）审计 ExtJS 89 个页面：`rowdblclick` 0 页、列表↔单据同屏 0 页、勾选批量仅 10 页且单据类 0 页、`.view-readonly-form` 样式备好但 0 页使用。
+- `school/student/AwardDiscipline.js` 按 31 号方案 §3 的复杂业务链路改成 card 容器 + 面包屑的「列表 ↔ 单据」同屏：新增/编辑/操作历史三扇窗收进单据卡（表头 column 表单 + 同屏历史 grid + 底部动作条），弹窗只剩要落原因的短确认；状态能做什么收成一张 `lifecycle` 表，列表操作列与单据动作条同源，操作列压到 ≤3（超出走「更多」）；写完一律回读 `GET {id}`，保存后留在单据卡。
+- 判据边界：31 §3 同时要求「简单维护页继续保持简单」⇒ 该形态只推给有状态机与留痕的单据页（学籍异动、请假、公告、采购与收货入库），普通 CRUD 不改。
+- `Application.scss` 收口顶部色带：顶栏 `#1784c7`、导航面板头 `#157fcc`、页签条 `#add2ed` 三个蓝并排，顶栏两个 `default-toolbar` 按钮 `#f5f5f5` 白底，nav 与页签之间 8px splitter 透 body 白。改为按钮按容器透明、面板头与 tools 同色、页签条同色且激活页签白底连内容区；`plain: true` 的页签条被 Ext 写成 `background:transparent !important`，必须同样 `!important` 才压得住。未碰并发轮未提交的外壳 JS。
+- 自查修掉本轮自己写进去的两处缺陷：`actionText` 漏 `revoke` 分支（已发布行撤销入口消失）、`rowdblclick` 第一参数是 view 不是 record（真实双击会抛错）。
+- 验证：`node --check` 通过；`sencha app build production` 通过（`app.js` 2785972，新 JS 符号与六条 CSS 规则均在产物）；内置浏览器实测走通查询→双击进单据→保存(R1→R2 留在单据)→发布(R2→R3 门控自动收窄)→撤销空原因被拦/填后 R3→R4 终态→新增空白单原地转 DRAFT→「更多」菜单，顶部六处计算样式统一到 `rgb(23,132,199)`。真实鼠标点击行内链接一条在无头视口下取不到证据，待手测。
+- 样式基准（用户指定 `ERP_A` 的 `MwContractDeclara/ApplyView/ContractApply.js`，全局框架样式不改）：单据卡改为**可折叠分区纵向堆叠** —— 灰底 `#F5F5F5` 标题栏 + 底边 `2px solid #E1E1E1` + 标题 `#3E3E3E` 加粗 + 面板 `2px #DFDFDF` 描边圆角 10px + 区间 20px disabled splitter 空档 + 表头 `bodyPadding:'15 60'` / `labelWidth:100` / 一行四列 / 格间 40px。🔴 标题栏底边必须内联 `!important`，Ext 对 docked-top 强制 `border-bottom-width:0`。DOM 计算样式已逐项取证到位，点标题折叠可逆。
+- 🔴 排查坑：production 的 `_dc` 时间戳不随本地重编变化，静态服务又不发 `Cache-Control`，会加载上一版 `app.js` 而 `node --check`/产物 grep 全绿；先用 `fetch('app.js')` 搜新代码字符串判产物新旧，再给本地服务加 `no-store`。
+- 未完成：批量动作、`forceFit`/`hui-required`/两行查询条三项共性小改、列表侧尚未套基准样式、单据型推广（下一候选 `school/AcademicChange.js`、`student/Leave.js`）、School Aid / Graduation 两页。
+
+## 2026-10-04 双管理端优化 M0：School 日期提交缺陷收口
+
+- 后续基线统一到 `docs/设计/详细方案/31-AdminWeb与ExtJS剩余优化执行方案.md`。
+- 重新审计确认 `ExtJS/hui/app/view` 当前 `pageSize=500` 已为 **0 处**，旧 U0 文档“107 处 / 35 页”仅保留历史基线，不再作为当前待办。
+- 修复四处既有 datefield 提交缺陷：`school/academic/Term.js`、`school/people/Student.js`、`school/student/Leave.js`、`school/teaching/Session.js`。`BasicForm.getValues()` 返回的是 submitValue 字符串，DateOnly 统一从 datefield `getValue()` 取 `Date` 后再格式化 `Y-m-d`。
+- 验证：四个文件 `node --check` 全过；`sencha app build production` 通过。
+- M0 仍欠 School Aid / Graduation 两个 ExtJS A 类页；后续不再扩散普通 CRUD，完成后转五域首页和统一待办办理工作台。
+
+## 2026-10-04 统一待办个人入口与跨业务导航
+
+- 顶栏新增独立“我的待办”入口，不挂在 Workflow 管理菜单下，也不要求 `workflow.manage`。统一待办只要求登录；具体业务仍由 Assignment、来源权限和来源接口最终校验。
+- 新增 `workflow/Todo.js`，使用 Classic Grid 服务端分页消费 `/api/v1/work-items/pending`，支持审批、OA 任务、领取/释放和 ERP 采购处理语义动作。
+- 客户端只维护语义 Action Registry，不再按 WorkItem `source` 硬编码执行逻辑。Claimable 在领取前检查后续动作是否被当前客户端支持，避免领取后无法办理。
+- 统一待办是跨业务系统的。ERP 待办从 OA 等其他平台打开时，会按 `businessSystemCode` 校验当前组织可进入的平台、切换业务系统、重新加载权限与菜单，再打开采购请购并按单号定位。
+- `erp/purchase/Request.js` 增加 `applyWorkItemContext`，只接收统一待办定位上下文，不复制 ERP 权限和状态机。
+- 相关 4 个 JS `node --check` 通过；`sencha app build production` 通过。
+
+## 2026-10-04 RFQ 生成 PO 工作台联动与批量送审
+
+- 比价定标页在生成 PO 后不再只显示一次性结果弹窗。Comparison 会持续返回该定标版本生成的 PO 清单，工具栏显示“查看采购订单”。
+- 状态摘要显示本批 PO 总数、草稿、审批中、已生效数量，采购员回到 RFQ 页面仍能看到下游进展。
+- 新增“批量提交审批”。只在存在生成后未修改的草稿 PO 时可用；已修改或已提交订单由 Core 跳过，不在前端猜测状态机。
+- 批量提交结果窗口逐张展示采购订单号、提交结果、Workflow 实例号和失败/跳过原因，允许部分成功，不用采购员逐张打开提交。
+- 生成 PO 成功结果弹窗复用统一订单清单展示，并增加订单状态。
+- 验证：`node --check hui/app/view/erp/purchase/Quotation.js` 通过；`sencha app build production` 通过。
+
+## 2026-10-04 RFQ 一键生成采购订单
+
+- `erp/purchase/Quotation.js` 比价定标工具栏新增“生成采购订单”。只有当前询价 `awardStatus=COMPLETE` 且尚未存在下游 PO 时可用。
+- 点击后明确提示会按中标供应商和币种拆单，生成后定标结果锁定；请求使用 `commandId + expectedRevision`。
+- 生成成功后弹出本次 PO 草稿清单，展示采购订单号、供应商、币种、行数和未税金额；幂等重放时提示“已生成，无需重复创建”。
+- 生成后立即刷新 comparison，按钮自动进入禁用状态并显示已有下游采购订单。
+- 验证：`node --check hui/app/view/erp/purchase/Quotation.js` 通过；`sencha app build production` 通过。
+
+
+
+## 2026-10-04 ERP RFQ 比价定标工作台
+
+- `erp/purchase/Quotation.js` 下半区改为“报价版本 / 比价定标”双 Tab，保留原报价主从操作，同时新增高密度比价矩阵。
+- 比价矩阵按询价行固定物料/数量列，按供应商动态生成“报价 / 报价数量 / 交期”列；中标数量直接在对应报价格显示。
+- 新增定标窗口，允许同一询价行拆分给多个供应商；前端校验单个供应商中标数量不超过报价数量、同一询价行合计不超过询价数量。
+- 定标命令使用 `commandId + expectedRevision`，保存后自动刷新比价矩阵；已开始定标后前端禁用新增报价版本，已有下游 PO 时定标按钮禁用并明确提示。
+- 新增报价、报价提交后同步刷新 comparison，避免页面仍显示旧定标/冻结状态。
+- 验证：`node --check hui/app/view/erp/purchase/Quotation.js` 通过；`sencha app build production` 通过。
+- 未完成：本批没有自动从定标结果一键生成多张 PO；PO 页面仍沿用已有报价来源选择，但 Core 已强制其只能消费当前定标中的报价行与中标数量。
+
+
+## 2026-10-04 ERP RFQ 工作台第一批落地
+
+- `erp/purchase/Inquiry.js` 接入 RFQ 邀请供应商：草稿行新增“供应商”入口，使用 `/api/v1/admin/erp/suppliers/options` 远程分页搜索，维护本地邀请清单后一次提交 `/inquiries/{id}/suppliers`。
+- 询价单保存、供应商名单保存、发布均携带 `revision`；发布继续由 Core 校验至少一个有效邀请供应商和截止时间，不在前端复制状态机。
+- 询价明细物料下拉改用 `/api/v1/admin/erp/materials/options` 远程搜索，不再为询价编辑器一次拉 500 条物料；已有明细由 Inquiry Detail 返回物料编码/名称回显。
+- `erp/purchase/Quotation.js` 不再一次拉 500 个供应商。新增/续版报价只从当前询价 `suppliers` 中可响应的供应商选择，和 Core 邀请事实保持一致。
+- 报价列表新增 `V1/V2/...` 版本列，支持 `SUPERSEDED` 历史版本状态；历史/已提交报价可打开只读详情，草稿仍可编辑并提交。
+- 报价保存、提交携带 `revision`；修复“新增报价”按钮调用不存在的 `addQuotation()` 导致点击 `ReferenceError` 的存量缺陷，并限制只有 `PUBLISHED` 询价可进入新增报价。
+- 为报价明细真实显示物料，Core `ErpInquiryItemDto` 最小补充 `materialCode/materialName`，Application 按询价全部物料 ID 一次批量查询，不循环查库。
+- 验证：两张 ExtJS 页面 `node --check` 通过；`sencha app build production` 通过，production `app.js` 已包含邀请供应商、报价版本和 `Ext.toast=function`。ERP Admin HttpApi 编译进入 Application 后仍被既有 `ErpBudgetAdminService.cs:95/440 CS1593` 阻断，本次修改文件无新增编译错误。
+- 未完成：RFQ Comparison / 行级定标与拆分定标等待 Core-02；项目候选及其他 `pageSize=500` 页面继续按 U0 清单迁移；本批未做真实 Host 双供应商 E2E。
+
+
 ## 2026-09-27 ExtJS 正式资源种子补齐
 
 - 新增 `Core/sql/seed/026_extjs_resources.sql`，按 ExtJS 当前真实页面补齐正式菜单、页面权限和默认角色权限。
@@ -1095,6 +1215,151 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 - 桩：`schoolAttendanceRecords` 四行种子(都能由 API 造出)+ attendance 两端点 + attendance 菜单叶。
 - 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2605783，含类名/alias/`teaching-operation/attendance` 与 `.../attendance/save` 两条路由及「录入考勤」)；**考勤冒烟 45/45 全绿**——list(三种过滤各自命中+组合过滤+大小写与带空格 status+空页+keyword/enabled/schoolId 都不过滤+分页第二页+投影 8 列字段名逐一核对)、save(4 个 400 与 remark 300 字边界放行；5 条 403 含三条顺序证明；五项白名单逐个放行；缺 status 走默认；小写入库；空白 remark 转 null；覆盖写不新增行且不改 schoolId；留空清掉记录教师；不存在的教师 id 照写)、课次删除联动(种子行被拦/新写行随即被拦/无考勤可删/未命中 200)、my-tree 出考勤叶且 route/name/sort/code 与 064 逐字一致。**课次链路回归 9/9 全绿**(改共享种子与删除判定后重跑：整学期生成幂等、限定 tc-1 得 0 行、手动课次保存与教师冲突、取消后不占资源、种子课次因真考勤被拦)。真实浏览器回归仍待(视口不可见)。A 类剩 **6 页**，下一刀 = `teaching/Exam`(exam 查询是 schoolScoped 含 termId?/teachingClassId?/examType?/status?，StartTime desc；`SaveSchoolExamInput` **带可空 Id**(与考勤相反，按 id 存在与否 insert/update)，`MaxScore` [Range(1,1000)]，EndTime 必须晚于 StartTime 且两者是 DateTime；控制器只有 exams/exams-save/exams-score 三条，**没有删除考试的端点**)。
 
+## 2026-10-03 School 教学运行·考试页（P4.61，A 类第 11 刀，teaching-operation 第三叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/064_school_attendance_exam_grade.sql:157` 已种 extjs `school.teaching.exam`(考试/route `school/teaching/exam`/component `school/teaching/Exam`/icon `iconfont icon-neirongxiezuo`/sort 70/permissionCode 同 code)，`ApiActionSyncService.cs:265` 已映射同码，桩逐字镜像。前置：Core `20261003-171500` §1 判定 teaching-operation 不新增第二套码、统一复用 `school.teaching.*`，ExtJS 侧无需返工；§2 修复 `GenerateSessionsAsync` 不跑冲突裁决，桩本轮同步。
+
+- 新页 `Hui.view.school.teaching.Exam`(`widget.school-teaching-exam`)，契约源 SchoolTeachingOperationAdminController.exams 段 + GetExams/SaveExam/SaveExamScore。
+- `SchoolExamQuery` 虽继承 `SchoolScopedAdminQuery`，但 GetExams 只用 schoolId?/termId?/teachingClassId?/examType?/status? 五个条件，**基类 keyword/enabled 服务端不用**→ 无关键字框(排课页之后第二张)。排序 **StartTime desc**；投影 12 列，无 createdAt/updatedAt。
+- 🔴 **`save` 带可空 Id(与考勤相反、可编辑)，但控制器没有删除考试的端点**，也没有单条 GET：行操作只有 编辑|成绩，编辑按行回填。**服务端没有重复校验**(同名同类连建两单都 200)，页面不自造唯一性判断。
+- save 服务顺序卡位：结束晚于开始 → 教学班(同校同学期) → 教室(可空，有值才判同校) → 监考教师(可空，有值才判同校) → not-found → 名称 Require → ExamType/Status Normalize。首行不 EnsureSchool→学校 ID 错也回教学班那条(与专业·教师·教学班页同形)。
+- 教室与监考教师只判同校、**不查 Enabled**(停用 crm-4/tch-4 照收)→候选不过滤启用；两者可空且整列覆盖，留空即 null；编辑时行上值掉出候选就补一条并标注(P4.56 判据第三次命中)。
+- 🔴 **DateTime 成对入参是头一回**(之前 32 张页的时间列只展示)：这套 SDK 无 ux DateTime 组件，改用 datefield+timefield 拼。timefield 的 store 由 `increment` 生成，**值不在 store 里时 ComboBox 只写 hidden、显示区留空**(`ComboBox.js:2329` 只在 displayIsValue 时才填显示值)→按分钟建 store(`increment:1`)不用默认 15 分钟步进，否则非整步长时刻回显静默丢失。发送侧照 P4.53：直接交 Date，不加 +8h、不截时区。
+- `MaxScore` [Range(1,1000)] decimal；`Score` [Range(0,1000)] 且**无 [Required]**(缺字段绑 0 合法)。「成绩不能超过考试满分。」比的是**该行** MaxScore(桩种 sch-exm-3 满分 150，让 151 落 403 而非 400)。
+- `exams/score` 与考勤同族：入参无 Id、按(考试,学生)upsert，且**没有成绩查询端点也没有删除端点**→成绩窗每次打开都是空分数，页面如实写"保存即整条覆盖"，不猜已录/未录。学生候选=该考试教学班 ACTIVE 在选名单(判班不判校、DROPPED 拒)。
+- 桩：`schoolExams` 四行(两列可空外键为 null、一行满分 150、一行他校)+`schoolExamScores` 两行+三端点+exam 菜单叶。`generate` 按 Core §2 改：新增与 `GetSessionConflictMessage` 同构的 `sessionConflictOf`(save 与 generate 共用)、遍历顺序 TeachingClassId→DayOfWeek→StartSection→Id、冲突候选跳过不报错。计数：pristine 整学期 62 候选−3 已占键=59；先手建 2025-09-15 第 1-2 节手工课后降到 58 且该槽位只剩手工那条。🔴 顺带确认口径：**(课表,日期,节次)的去重不看状态**(已取消的 sch-ses-3 仍占键，tc-2 第 1 周不会再生成)，"已取消不占资源"只作用于冲突裁决不作用于去重，Core 的 existing 查询同样不带状态条件。
+- 验证：`node --check` 桩+新页；production 构建完成(`app.js` 2628709，含类名/alias 与 exams·exams/save·exams/score 三路由)；**考试冒烟 62/62 全绿**——list 15 条(五条件各自命中+组合过滤+类型状态大小写与 Trim+keyword/enabled 都不过滤+不分校时四行倒序与分页第二页+投影 12 列字段名逐一核对+可空外键 null)、save(10 个 400 含 maxScore 字符串与 NaN；13 条 403 逐条对位，含三条同文案归并与三条顺序卡位、时间都缺失绑 0001-01-01 后撞先后校验；小写归一+名称 trim+满分字符串入库+UTC 瞬间存回+编辑不新增行+外键留空清空+无重复校验)、score(4 个 400+4 条 403+0 分与满分两边界+upsert 重复提交)、my-tree 出考试叶且四字段与 064 逐字一致、catalog 出 `school.teaching.exam`、`DELETE exams/{id}` 回未实现以坐实无删除端点。**课次生成回归 14/14 全绿**。真实浏览器回归仍待(视口不可见)。A 类剩 **5 页**，下一刀 = `teaching/Grade`(scheme 三权重合计须 100、grades/save 按(教学班,学生)upsert 并按方案算总分、submit/publish 两个整班批量动作、correct 带变更日志且要求已发布；高风险 `school.grade.publish`/`school.grade.correct` 已由 `seed/031:47-48` 绑到 grade 叶)。
+
+## 2026-10-03 School 教学运行·成绩页（P4.62，A 类第 12 刀，teaching-operation 第四叶，六端点最重的一张）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/064_school_attendance_exam_grade.sql:158` 已种 extjs `school.teaching.grade`(成绩/route `school/teaching/grade`/component `school/teaching/Grade`/icon `iconfont icon-paixu`/sort 80/permissionCode 同 code)，`ApiActionSyncService.cs:274-278` 已把 grades 前缀映射同码、并对 `POST .../publish`、`POST .../correct` 单独返回 `school.grade.publish`/`school.grade.correct`；两条高风险动作名逐字取 `seed/024:3-4`(发布课程成绩/更正已发布成绩)。
+
+- 新页 `Hui.view.school.teaching.Grade`(`widget.school-teaching-grade`)，接全六端点：GET grades、grades/scheme、grades/save、grades/{teachingClassId}/submit、grades/{teachingClassId}/publish、grades/correct。
+- `SchoolCourseGradeQuery` 五条件全用，基类 keyword/enabled 不用；排序 **StudentId asc**(School 域唯一按学生排序的列表)。投影 13 列含 submittedAt/publishedAt。状态值域写在源码里(save 只写 DRAFT、submit 只 DRAFT→SUBMITTED、publish 只 SUBMITTED→PUBLISHED、correct 不动状态)→封闭下拉；行操作 DRAFT→编辑、SUBMITTED→不给入口、PUBLISHED→更正，映射外脏值也不给动作。
+- 🔴 **grades/save 入参既没有 Id 也没有 SchoolId/TermId**：定位键是(教学班,学生)，新增行的学校与学期由服务端按教学班带出。编辑与更正窗都锁死这两个键(hidden 承载原值，P4.60 判据第二次命中)；新增窗的"所属学校"不给 name、不提交，窗内写明只用来筛教学班。
+- 🔴 **grades/save 只按 id 查教学班、不判学校**(「教学班不存在。」)，scheme 判"存在且属于该校"(「教学班不存在或不属于当前学校。」)——两条文案不可互推。
+- 🔴 顺序卡位：scheme 三权重无 [Required]、缺字段绑 0 → **全不填先撞「成绩构成权重合计必须为 100%。」而不是教学班校验**；save 是 教学班→在选名单→已有行非 DRAFT，**靠"退课学生 + 该班已有已发布行"的夹具才证得出名单校验排在状态校验前**；submit/publish **都不校验教学班存在**(不存在的班在读 0 → 「教学班没有在读学生。」)。
+- 🔴 **总分只在 save/correct 时按当前构成算**：SaveGradeScheme 不回写已有行(冒烟锁住，页面提示同这句)；无方案的班用 30/20/50 兜底。**取两位是 .NET Math.Round(decimal,2) 的四舍六入五成双**：0.005→0.00，JS 的 Math.round 会给 0.01；桩加 `roundToEven` 并留断言(把某班构成设成 1/0/99 再录 0.5 分正好落半分位)。
+- correct 只判"该行已发布"+"教师存在且属于**该行**学校(不查启用)"+原因 Require(纯空白排在教师校验之后)，**不复核在选名单**(桩里 sch-grd-3 学生已退课照样能更正)。🔴 三个"读不到"决定页面形态：**无成绩删除端点**、**无查询成绩构成端点**(方案窗每次打开都是空权重)、**无查询更正日志端点**；且 submit 后 save 与 scheme 双双锁死、Core 没有撤销提交端点，录错只能走"发布+更正"——已回 Core。
+- 桩：`schoolGradeSchemes` 一行 + `schoolCourseGrades` 四行 + `schoolGradeChangeLogs` 空表 + 六端点 + grade 菜单叶 + 两条动作镜像。🔴 **共享种子动两处并回头对齐**：新增 `sch-enr-5`(tc-3/stu-1 ACTIVE)才够得到 save 的新增分支(其余班的在选学生都已有成绩行)，因此把 `sch-tc-3.hasEnrollment` 改 true；连带选课页多列一行、考勤页 tc-3 可登记 stu-1、教学班删除仍被拦、整学期生成计数不受影响。
+- 验证：`node --check` 桩+新页；production 构建(`app.js` 2649018，含类名/alias 与六条路由和三个工具条入口)；**成绩冒烟 72/72 全绿**(list 13 条含投影字段名逐一核对、scheme 3 个 400+4 条 403、save 4 个 400+4 条 403 顺序卡位+新增行学校学期由班带出+半分位取偶+覆盖写不新增行、submit/publish 三条前置+tc-3 与 tc-1 两条完整生命周期+重复提交/发布各自被拒+发布不动提交时间、correct 4 个 400+5 条 403+按新构成重算+不改状态与发布时间+退课学生照样更正、my-tree/catalog 含两条高风险动作归在成绩页组、选课联动 3 条)；**兄弟面回归 12/12**(整学期生成 59 不变、考试与成绩在选名单不受新行影响、考勤联动、退课重选复用原 id、教学班行数不变)。真实浏览器回归仍待(视口不可见)。A 类剩 **4 页**，下一刀建议 `school/student/Leave`(064:159 已种 extjs 叶、`ApiActionSyncService.cs:272` 已映射，请假批准会把区间内未取消课次的考勤覆盖成 LEAVE，正好接上 P4.60 记下的行为)，或先做最轻的 `people/AccountBinding`。
+
+## 2026-10-03 School 学生事务·学生请假页（P4.63，A 类第 13 刀，school.student 首叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/064_school_attendance_exam_grade.sql:159` 已种 extjs `school.student.leave`(学生请假/route `school/student/leave`/component `school/student/Leave`/icon `iconfont icon-renwu`/sort 20/permissionCode 同 code)，`ApiActionSyncService.cs:272` 亦已把 `teaching-operation/leaves` 前缀映射到同码，桩逐字镜像。另发现 `Core/sql/seed/081_extjs_school_menu_enable.sql`（工作区新增未提交）已按已有页面末态恢复 extjs School 菜单启用，含本页叶，此前每轮都提的"026 整域停用 extjs school"阻断消解。
+
+- 新页 `Hui.view.school.student.Leave`(`widget.school-student-leave`)，契约源 SchoolTeachingOperationAdminController.leaves 段 + SchoolTeachingOperationAdminService(GetLeaves/SaveSchoolLeave/ReviewSchoolLeave)。
+- 🔴 **查询条只有学校+学生+状态**：`SchoolLeaveQuery` 虽继承 `SchoolScopedAdminQuery`，`GetLeavesAsync` 只吃 `schoolId?/studentId?/status?`，学期与教学班都不判，基类 `keyword/enabled` 也不判，所以不给关键词框与学期下拉。排序 **AppliedAt desc**；投影 10 列，`created_at/updated_at` 都不下发。冒烟锁了 termId/keyword/enabled 传了也不过滤。
+- 🔴 **只有三个端点**：没有编辑、删除、撤销、重审，`status` 离开 PENDING 就永久定局（「当前请假申请已处理。」）。行内入口只在 PENDING 给"审核"，其余显示"已定局"；新建走集合根 POST，页面不提供改单。
+- 🔴 **填错的 PENDING 单永久占住区间**：重叠校验只拦 PENDING 而错单删不掉，同学生同区间的正确单补不进去（「该时间段已有待审批请假申请。」）。缺口已回 Core，本端不写绕过。
+- create 顺序逐字镜像：模型校验（LeaveType [Required][StringLength(30)]、Reason [Required][StringLength(1000)]、两个非空 DateOnly）→ 结束早于开始 → 学生存在且同校（跨校与不存在同一条文案）→ 同区间已有 PENDING（闭区间，端点同日算重叠、紧邻一天不算）→ Normalize → Require。类型与原因同时纯空白报「值不能为空。」（属性声明顺序）。
+- `ReviewSchoolLeaveInput` **只有 Comment 带特性**：`Approved` 布尔无特性，**不交值即绑 false 等于默默驳回**，审核窗因此做成封闭下拉强制选、提交一定交布尔；驳回不要求意见但照写审核时间。review 顺序：申请存在 → 已处理先拒（教师 id 完全不查，冒烟用 nope+已批准单证明）→ 审批教师存在且属该校（不看启用）。
+- 状态封闭下拉的依据是源码写死三值；`LeaveType` 只 Normalize 无白名单 → 文本框 + DDL 默认 PERSONAL。申报与审核都不看学籍状态，学生候选取全量、前端按所选学校收窄、不过滤启用。
+- 🔴 **批准改考勤，这条写进审核窗**：取该生 ACTIVE 选课班 + 区间内未取消课次；无考勤行补 LEAVE（备注固定「已批准请假自动同步」、`recordedByTeacherId` null），有行**覆盖 status/remark 但不动 recordedByTeacherId 与 recordedAt**。冒烟新加真证据：先把区间内 `sch-ses-2` 考勤手动登记 ABSENT 再把该课次改 CANCELLED，批准后原样留着——原先"已取消课次不生成考勤"是空断言（种子课次属学生不在读的班，撞不到）。另外钉住考勤投影不下发 `updatedAt`（覆盖时间在 API 上不可观察）与审批留痕无查询端点。
+- 🔧 桩侧修掉一处契约失真：`dateOnlyOr400` 原来只验 `yyyy-MM-dd` 形状，现补真实日历校验。Core 的 DateOnly 走 System.Text.Json 精确格式，`2025-13-45`、`2025-02-30`、`2025/09/01` 都该是 400 而不是放行或 403；影响 terms/students/sessions/leaves 四处入站日期。
+- 桩：`schoolLeaveRequests` 三行种子（PENDING/APPROVED/REJECTED 各一，跨两校；sch-lv-1 专用于够到考勤联动三条）+ `schoolLeaveApprovals` 两行 + leaves 三端点 + leave 菜单叶。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2660673，含类名/alias/两条 leaves 路由拼接)；**请假冒烟 59/59 全绿**——list(三种过滤各自命中+大小写带空格 status+空页+termId/keyword/enabled 都不过滤+AppliedAt desc+投影 10 列字段名逐一核对)、create(6 个 400（斜杠日期与 13 月 45 日都在内）；10 条 403 含顺序证明；五种重叠全拒、紧邻一天放行；类型转大写与原因只 trim；日期全缺落 0001-01-01)、review(1 个 400（comment 500 字边界）；不交 approved 落驳回；not-found/已处理/跨校教师三条 403；一单只审一次)、批准联动(考勤 +1 行、已有行覆盖且不动原登记教师与时间、已取消课次不被覆盖、同班他生不受影响、投影不下发 updatedAt)、my-tree 请假叶与 064:159 逐字段一致、catalog 出 `school.student.leave` 且无 review 子码。**日期回归 14/14 全绿**（terms/students/sessions 合法日期照放含闰日 2024-02-29；斜杠、2023-02-29、2030-13-01、2030-03-00、2025-02-30 全 400；可空日期留空仍 null；非空日期缺省仍绑 0001-01-01 且能按该日期查回）。兄弟页联动在同一轮内验：被自动同步考勤引用的课次删除仍被拦、考试分数与成绩列表未受影响。真实浏览器回归仍待(视口不可见)。A 类剩 **3 页**（`school/people/AccountBinding`、`school/student/Dormitory`、`school/Home`），下一刀 = `people/AccountBinding`。
+## 2026-10-03 School 师生档案·账号绑定页（P4.64，A 类第 14 刀，people 第三叶）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单无需 Core 补种：`Core/sql/065_school_account_binding.sql:19` 已种 extjs `school.people.binding`(账号绑定/route `school/people/binding`/component `school/people/AccountBinding`/icon `iconfont icon-lianjiehebing`/sort 30/permissionCode 同 code)，`ApiActionSyncService.cs:241` 亦已把 `people/account-bindings` 前缀映射到同码，桩逐字镜像。
+
+- 新页 `Hui.view.school.people.AccountBinding`(`widget.school-people-account-binding`)，契约源 SchoolPeopleAdminController.account-bindings 段 + SchoolAccountBindingAdminService(GetList/Save/Delete)。
+- 🔴 **查询类继承的是 `PageRequest`**（不是 SchoolAdminQuery / SchoolScopedAdminQuery）：只有 schoolId?/userId?/subjectType?/enabled? 四个条件，**基类连 keyword 都没有**，也没有主体条件 → 查询条就四项。排序 **CreatedAt desc**；投影 8 列且 `createdAt`/`updatedAt` **都下发**（与 teaching-operation 各页相反）。冒烟锁了 keyword/subjectId 传了不过滤。
+- 🔴 **列表端点也跑值域判定**：`NormalizeOptionalType` 只在整串空白时返回 null → `subjectType=ADMIN` 的查询回 **403「身份类型仅支持 TEACHER / STUDENT。」而不是空页**，School 域第一张"查询条件本身能抛业务异常"的列表页；空串与纯空白才是不过滤。
+- 🔴 **School 里少数写侧能力齐全的页**：`save` 带可空 Id（真编辑）、有 DELETE、更新**整行覆盖五列**（含 SchoolId/UserId），不需要考勤那种锁定位键；页面全字段放开，只在用户换学校或换类型时清空身份主体。save 顺序 NormalizeType → EnsureSubject(两条文案、判同校、**不查启用**) → 给了 Id 而记录不存在 → 同(学校,账号,类型) 占用 → 同(类型,主体) 占用 → 落库，三条顺序都卡了位。
+- 两条唯一约束（`065:10-11`）：第二条不判学校，**但主体必须先满足"属于该学校"，跨校命中不了**（冒烟钉住），实际等同同校唯一；两条都 `Id != id` 排除自身，原样交回自己是 200。`delete` 纯 `DELETE FROM`（不查引用、无 not-found、未命中 200），确认框照实写。`Enabled` 非空 bool 带 `= true` 初始化 → **缺键等于交 true**，交 null 是 400。`PageRequest` 的 `[Range]` 也补齐了（`pageSize=1001`、`pageIndex=0`/`abc` 都 400，桩此前对所有分页列表都不判，本轮在绑定这段按真机收紧）。
+- 平台账号只有 GUID，列回显与可搜索下拉复用公共薄件 `Hui.util.UserNames`（Blog/Chat/Forum 之后第四个使用者）。
+- 🔴 **要 Core 处理的缺口**：`seed/081_extjs_school_menu_enable.sql` 的 extjs School 启用清单**漏 `school.people.binding`**（有 school.people 目录与 teacher/student 叶）。时序 Core/sql(065 插入即 enabled=true) → --seed(026 整域停用 → 081 白名单恢复) ⇒ **全新库里这张页有行但被停用、前端无入口**，老库因 026 已记账不重跑反而能看到；上一轮消解的整域停用问题对这张页仍成立，补一行即可。`school.student.dormitory` 与 school 首页行同样不在清单里。另登记：`065` 的 admin 行是 `school.people.binding` 而 `seed/066:52` 给 AdminWeb 种的是 `school.people.account-binding` 且角色授权挂后者 → AdminWeb 勾了该码的角色调本组接口会撞「无权限执行该操作。」，属"菜单码与 API 码不同族"，由 Core/AdminWeb 裁定。
+- 🔧 桩侧升级：教师/学生删除的"账号绑定"引用从 `inUse` 假标志改成真查 `schoolAccountBindings`（P4.60 判据第二次应用），回归确认没扩大拦截（`inUse=false` 未绑定的 stu-3 仍可删、解绑后立即可删；顺带记一次夹具错——stu-5 种子本就 `inUse=true`）。
+- 桩：`schoolAccountBindings` 四行种子 + 三端点逐字镜像 + binding 叶 + `bindingTypeOf`/`boundSubjectIds` 助手。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2671139，含类名/alias/三条路由)；**绑定冒烟 64/64 全绿**（list 17 条含投影字段名逐一核对、9 个 400、11 条 403 含三条顺序证明、编辑不新增行且 createdAt 不变、delete 三分支、my-tree 与 065:19 逐字段一致、catalog 无子动作码）；**兄弟页回归 25/25 全绿**（九张列表行数回落种子、考勤登记→课次删除被拦→请假批准同步→考试分数→成绩整班提交整链照旧、菜单树未被新叶打乱）。真实浏览器回归仍待(视口不可见)。A 类剩 **2 页**（`school/student/Dormitory`、`school/Home`），下一刀 = `school/student/Dormitory`。
+
+## 2026-10-03 School 学生事务·宿舍页（P4.65，A 类第 15 刀，一个菜单叶装四类资源）
+
+只改 `ExtJS/hui`、`ExtJS/mock` 与文档。菜单与权限码不用 Core 新增（`063:72` 的 extjs 行 + `ApiActionSyncService.cs:246` 已把 `/api/v1/admin/school/student/dormitory` 映射到同码 `school.student.dormitory`）。
+
+- 新页 `Hui.view.school.student.Dormitory`(`widget.school-student-dormitory`)，契约源 SchoolDormitoryAdminController 四类资源 12 端点 + SchoolDormitoryAdminService。一个菜单叶要装宿舍楼/房间/床位/入住四张表 → TabPanel 四签，每签自己的查询条、分页、弹窗与 `pLayout` 键；加载失败提示共用一条，重试只重刷当前激活那张表。
+- 🔴 四张列表筛选能力不同，控件只按服务真判的出：楼 = campusId、房 = buildingId、床 = roomId + `availableOnly`、入住 = studentId/buildingId/roomId/status。入住的查询类虽继承 `SchoolScopedAdminQuery`，**服务不判 enabled**（表里没这列），那一签就不给启用筛选。
+- 🔴 排序没有一张按创建时间：楼 `Code asc`、房 `Floor asc → RoomNo asc`（不传 schoolId 时两校按楼层混排）、床 `BedNo asc`、入住 `CheckInDate desc`。床位 `Occupied` 由服务端第二趟查询算、只统计 `ACTIVE`，`availableOnly` 用同一集合排除 ⇒ "住过但已退宿"的床位显示空闲、能进候选、但删不掉；入住的 buildingId/roomId 过滤沿床位→房间→楼栋链，候选也按链给；入住列表五表 InnerJoin 直接带出学号姓名与楼房东床号共 16 列。新增入住窗的床位候选走服务端 `availableOnly=true`，不在客户端自判占用。
+- 🔴 性别是两层与关系：房间与楼栋都得是 `MIXED` 或等于学生性别（楼男生 + 房"不限"仍拦女生），学生性别空白直接跳过。`assign` 判学生存在、启用且同校，`transfer` 只查学生存在（文案「学生不存在。」），两条口径不同已写进页注释与确认文案。
+- 🔴 入住三条写端点都没有删除；`transfer` = 老行转 `TRANSFERRED` + 新插一行 `ACTIVE` 并返回**新行** id（列表留两行、ACTIVE 总数不变），`checkout` 只改状态与结束备注、不可撤销 ⇒ 行内入口按 status 分，历史行只显"已结束"。三条 delete 只拦下级引用、都没有 not-found；床位查**全部**入住记录（含历史），文案"可改为停用"。楼层 `[Range(-5,200)]`；床位无名称与性别列。
+- 🔧 桩侧四处契约修正（对 Core 语义的收口，不是前端问题）：`GenderLimit`/`Floor` **缺键应落属性默认而不是 400**；非空 `DateOnly` 交 `null` 是 400、缺键才 `0001-01-01`；`floor` 空串/`null` 都 400；可空 `Id` 的校验此前读 `body['Id']` 而 JSON 键是小写 `id`，**空串根本没被拦**（账号绑定段一并受益）。三个 save 的更新分支 Core 用新建实体整行 `Updateable` 且不回填 `CreatedAt`，桩按"保留 created_at"没镜像，已回问是否会把 `created_at` 覆盖成最小时间。
+- 桩：楼 5 / 房 6 / 床 9 / 入住 5 种子（整栋停用、停用床位、停用楼里的启用房间、只有退宿历史的床位、跨校与停用学生齐）+ 12 端点逐字镜像 + dormitory 叶；共享校验助手凑够 4 个使用者才抽出，绑定段回用。
+- 验证：`node --check` 桩+新页；production 构建 EXIT=0(`app.js` 2700148，含类名/alias/四条路由)；**宿舍冒烟 112/112 全绿**（四张列表投影与排序、bool 绑定域与 `[Range]`、三个 save 的 400/403 顺序、两条唯一键允许跨楼/跨房同名、`Floor` 边界、性别两层与 null 跳过、三层启用、调宿两行与返回新 id、退宿后床位回候选、三条删除拦截与未命中 200、my-tree 与 063:72 一致）；**兄弟回归 17/17 全绿**（14 个 School 列表 + 绑定页 pageSize/enabled/id 空串）。真实浏览器回归仍待(视口不可见)。
+- ⚠️ 本轮期间 `ExtJS/mock/contract-stub.mjs`、`ExtJS/docs/开发路线.md` 与本文档被一次 `git stash`（`stash@{1}`）整体扫走，账号绑定页的桩端点一并丢失；用 `git show stash@{1}:<path> > <path>` 只读取回并复跑两套冒烟确认一致。多 Agent 共享工作树里有未提交改动时请勿整树 stash。
+- 未完成：A 类剩 **1 页**（`school/Home`）；请 Core 把 `school.student.dormitory` 补进 `seed/081_extjs_school_menu_enable.sql`（Core 已在 204600 回复里承诺"页面落地后再开"）；Core 22:30 新增的五个端点（请假审批历史与作废、考试成绩查询、成绩构成与变更）尚无页面入口，下一刀从中挑。
+## 2026-10-04 School 学生事务·请假页补审批历史与作废（P4.66，A 类第 16 刀）
+
+只改 `ExtJS/hui/app/view/school/student/Leave.js`、`ExtJS/mock/contract-stub.mjs` 与文档。菜单与权限码不用 Core 新增：`seed/081` 已含 `school.student.leave`，`ApiActionSyncService.cs:272` 前缀映射覆盖两个新子路径，Core 20:45 也明确不新增只读动作权限。
+
+- 页面：状态值域补 `CANCELLED`（封闭下拉与 `statusMap` 各一条）；操作列按状态分三路 —— `PENDING` 审核|作废、`APPROVED`/`REJECTED` 审批历史、`CANCELLED` 已定局，双链接写法与 `hui-col-sep` 分隔符照抄 `erp/sales/Delivery.js`，列宽 80→110。
+- 审批历史窗：`GET leaves/{id}/approvals` 是分页端点 ⇒ 窗内自己的 `JsonStore` + `hui-paging`，打开即取第一页；五列（步骤/审批教师/决定/意见/操作时间），审批人名用服务端 join 的 `ReviewerTeacherName` 而不是本地映射，决定列复用 `statusText`。
+- 作废：`Ext.Msg.confirm` + `POST leaves/{id}/cancel` 不带请求体（Core 无 `[FromBody]`）；成功后 toast + 重刷当前页。新建窗、审核窗三处"没有查询入口/不能撤销"的旧文案一并改掉，不再对用户讲错。
+- 桩：两端点逐字镜像 + `leaveApprovalDtoOf` + `sch-lv-4`（CANCELLED、无留痕）种子；🔧 补上 `GET leaves` 缺的 `pagingOk`（P4.63 漏的 `[Range]` 分支）。
+- 🔴 `approvals` 入参只有 `PageRequest`，400 排在「请假申请不存在。」前；与 `SchoolTeacher` InnerJoin，但 Core 删教师已把 `school_leave_approval` 列入占用校验（`SchoolPeopleAdminService.cs:91`），现实中丢不了 ⇒ 不造孤儿留痕种子；离职停用的 `sch-tch-4` 照样 join 得上。
+- 🔴 `cancel` 条件更新命中即 200，未命中按行在不在分两条文案（已批准/已驳回/已作废三种状态同一句），不写留痕、不回滚考勤；`StepNo` 恒 1、每单最多一条留痕，故 `ActedAt desc` 只能照源码镜像、无法用桩数据证伪。
+- 验证：`node --check` 桩+页；冒烟 **35/35 全绿**（401、400/403 先后、8 列投影精确比对、join、空页不是错、分页第二页 `totalCount`、列表排序与 `status=cancelled` 小写、批准联动考勤、作废五条分支与作废后不能审核、`updatedAt` 不在投影里）；兄弟探活 8 个 School 列表端点全 200；production 构建 EXIT=0(`app.js` 2703224，含新方法名与新文案)。真实浏览器回归仍待(视口不可见)。
+- 未完成：A 类剩 1 页 `school/Home`；Core 22:30 余下三个读取端点（考试成绩、成绩构成、成绩变更）尚无入口；`seed/081` 仍缺 `school.student.dormitory`。
+
+## 2026-10-04 School 考试页与成绩页接上三个只读端点（P4.67，A 类第 17 刀）
+
+只改 `ExtJS/hui/app/view/school/teaching/Exam.js`、`Grade.js`、`ExtJS/mock/contract-stub.mjs` 与文档，不新增页面类，菜单与权限码都不用 Core 补（`ApiActionSyncService.cs:273-277` 两条前缀映射覆盖三个新子路径，两个 GET 都落页面自己的码）。
+
+- 考试页录入窗进窗即 `GET exams/{examId}/scores`：名单与已录分数一次取回，选中学生回填分数与备注、未录留空，换学生必须清掉上一个的回填值。**失去调用点的本地拼名单全删**——`rosterOptions()`、`enrollmentRows`、`studentMap` 与 `loadSources()` 里 `people/students`、`teaching/enrollments` 两路 500 行全表请求一并去掉。
+- 成绩页构成窗选定教学班即 `GET grades/scheme?teachingClassId=` 回显三项权重，按 `isDefault` 分行说明（未配置=服务端实际在用的默认值；已配置=显示最近变更时间）；换学校清空三项。`PUBLISHED` 行操作列改成「更正 | 变更历史」，历史窗与请假审批历史同形（分页 store + `hui-paging`，11 列）。
+- 桩：三端点逐字镜像 + 三个 dto 助手 + `schoolGradeChangeLogs` 三条种子（原来是空数组，日志只写不读等于不存在）；顺带把 `sch-grd-3` 的 `totalScore` 修成与默认权重算得通的 78.5，让日志链首尾相接。
+- 🔴 `exams/{examId}/scores` 返回**非分页数组**且**不判学校**；名单 = 该考试教学班 ACTIVE 在选 InnerJoin 学生、`StudentNo` 升序，未录分交 `score/remark = null`，该班没有在选学生时回空数组而不是报错。DTO 只有 5 列、没有行 id，所以覆盖写只能按（考试,学生）。
+- 🔴 `grades/scheme` 的 `teachingClassId` 是查询串上的非空 `Guid`（缺失/空串 → MVC 400）；未配置时现场 new DTO 回 30/20/50 + `isDefault=true` + `updatedAt=null`，而 `SaveGradeSchemeAsync` 插入分支不写 `UpdatedAt` ⇒ "配置过但没改过"是 `isDefault=false` + `updatedAt` 空，不能当未配置。桩满库都是 `sch-tc-1` 假 id，加 GUID 形状校验会把正常查询全打成 400，故"畸形 id 真机 400"不镜像（与各 `{id:guid}` 路径段同处理，冒烟第 16 条显式钉住该简化）。
+- 🔴 **新报 Core 一条缺口**：`grades/{gradeId}/changes` 与 `SchoolTeacher` 是 InnerJoin，而教师删除的占用校验（`SchoolPeopleAdminService.cs:87-92`）只列班级/教学班/课次/监考/请假审批/账号绑定六项，**没列 `school_grade_change_log`** ⇒ "教师更正后被删"可达，那条历史从接口里静默消失、页面行数少于表内行数。桩按此实现，种子 `sch-lgc-3` 即此状态（`sch-grd-3` 表里 3 条、接口回 2 条）。
+- 🔴 `correct` 可对同一行反复执行且不改状态 ⇒ 一行成绩**可以有多条历史**，`ChangedAt desc` 能用数据验证（与请假审批"每单一条、排序证伪不了"成对照）；`changes` 是 `PageRequest`，`[Range]` 的 400 排在「成绩不存在。」前。
+- 验证：`node --check` 桩 + 两页；冒烟 **43/43 全绿**（401、400/403 先后、非分页数组与 5 列投影、学号升序、null 回显、跨校 examId、空名单数组、scheme 两分支 + 7 列 + 写后 `updatedAt`、日志 14 列 + desc + 孤儿丢行 + 分页 + 现造更正立刻可见、成绩行与日志数值一致、录分与请假/宿舍兄弟端点不受影响）；production 构建 EXIT=0(`app.js` 2729969)。真实浏览器回归仍待(视口不可见)。
+- ⚠️ 本轮与并发轮 P4.68（School 首页）同时改 `contract-stub.mjs` 与两份文档：临时冒烟脚本被工作树里的外部清理删过一次，重建后在**合并后的桩**上复跑 43/43，确认两轮改动并存、互相没覆盖。共享工作树里请勿 `git clean` 他人的未跟踪文件。
+- 未完成：`seed/081` 仍缺 `school.student.dormitory` 与 `school.home`；`school_grade_change_log` 是否补进教师删除占用校验待 Core 裁定。
+
+## 2026-10-04 School 首页（P4.68，A 类最后一页，五签只读仪表盘）
+
+新增 `ExtJS/hui/app/view/school/Home.js`（`widget.school-home`，component `school/Home`，菜单码 `school.home`），契约源 `SchoolDashboardAdminController` 的 10 端点 + `SchoolDashboardAdminService`。只改 `ExtJS/hui`、`ExtJS/mock` 与文档。A 类待建清单最后一页。
+
+- 全只读，五签：概览 / 院系统计 / 专业统计 / 学期运行 / 学生预警。学校与学期是页级主控（dashboard 是全校聚合），切换即重载当前签；学校默认落第一所在校。
+- 概览 11 张卡（含宿舍入住率、成绩单草稿/已提交/已发布三段计数）；学期运行 9 张卡 + 教学班分页表 + 院系/教师/状态/行政班四筛选；院系统计、专业统计、学生预警各一表。
+- 🔴 四个详情窗各挂一条真实入口：院系统计行 → `departments/{id}`、学期教学班行 → `teachers/{id}/teaching-record`、学生预警行 → `students/{id}/academic-record`、学期运行签的"行政班"组合框 → `classes/{id}`。**行政班与教学班是两张表**，`classes/{id}` 挂不到教学班行上，只能给个选择入口。加载失败共用一条错误条（含 traceId 与重试）。
+- 🔴 修复标签页加载 bug：`reloadActive()` 原先拿**配置对象** `tab === overviewTab` 去比 `getActiveTab()` 返回的**组件实例**，恒不等 ⇒ 五个签一个都不加载、概览永远停在"加载中…"。改为 items 带 `itemId`、按 `getItemId()` 分派。
+- 桩：dashboard 10 端点 + 种子 + `m-school-home` 菜单叶，`businessSystems` 的 school 域 `homeMenuCode` 指 `school.home`。
+- 验证：production 构建 EXIT=0（`app.js` 2725855，含 `school-home` 与 10 条 dashboard 路由，须在 `ExtJS/hui` 目录执行）；内置浏览器实测五签全部渲染正确、无错误条，三个行内入口逐条触发成功（院系详情 / 教师教学档案 / 行政班情况，均有真实请求），学生预警 0 行（种子无 ABSENT，正确）无法点。
+- 未完成：`seed/081_extjs_school_menu_enable.sql` 仍缺 `school.home`（本轮再请 Core 补）与 `school.student.dormitory`（P4.65 已请）；成绩构成回显与更正日志入口；登录页阶段两条无 source URL 的控制台语法错误疑为预存噪声、未溯源。
+
+## 2026-10-04 U0 基线收口（27 号管理端全域方案第一批，ExtJS 侧）
+
+承 `docs/设计/详细方案/27-管理端全域交互与首页重构方案.md` §27-U0。只出清单与固定口径，不改代码、不动 Core、不新增 `pageSize=500`。落点在 `ExtJS/docs/开发路线.md` 新增「U0 基线收口」段。
+
+- 首页状态表：`058:19-25` 给七域都写了 `home_menu_code`，extjs 侧只有两行——`erp.home`（`066:136`，component 空、纯目录）与 `school.home`（`060:31`，component `school/Home`）。只有 school 有真实首页组件（P4.68）；platform/community/mall/oa/mes 五行没有、erp 也没有 `erp/Home` 组件，全部走 `MainController.resolveHomeMenu`（`MainController.js:669-689`）的「退到本域第一个叶子」。`026:9-25` 的 admin 五行 component 是 `dashboard`、属 admin 域，extjs 不接。
+- 大候选：`app/view` 下 `pageSize=500` 共 **107 处 / 35 页**——ERP 8 资源 11 页（物料最多 10 页、仓库 6）、School 17 资源 23 页（学校 23 页、教师 9、学生 8、院系 7）、OA `system/users` 1 页。迁移方向按 27 §8.4 领域远程 Options。
+- 时间口径：Core `20261003-014700` 裁定 Host UTC、客户端 `new Date(value)` 不动，ExtJS 不改代码；32 页时间列回归待 Core Host 重启。
+- 交 Core（U0 阻断）：六域 extjs 首页菜单行 + 域 Home DTO；`081` 启用 `school.home` 与 `school.student.dormitory`；School 三管理域 + Mall 整域菜单种子；大候选 Options 端点。
+
+## 2026-10-04 School 首页信息结构重做（P4.69，27 号方案 §6.6 工作台 IA）
+
+承 `docs/设计/详细方案/27-管理端全域交互与首页重构方案.md` §6.6。只改 `ExtJS/hui/app/view/school/Home.js` 与文档，不动 Core、不新增 `pageSize=500`、不碰 `school/teaching/Grade.js` 与 `Exam.js`。把 P4.68 的「5 签 + 概览 11 卡 + 学期运行 9 卡」改成工作台信息结构。
+
+- 页级主控 toolbar（学校 / 学期 / 行政班选择 / 刷新）+ 四个滚动分区：**工作台卡 / 学生风险 / 教学运行 / 院系概况**。移除 tabPanel 与「概览 / 专业统计」两签。
+- 工作台 5 卡只用真实字段：请假待审 `pendingLeaveCount` / 成绩待提交 `draftGradeCount` / 成绩待发布 `submittedGradeCount` / 临近考试 `upcomingExamCount` / 今日课次 `todaySessionCount`。§6.6 的「教学资源冲突 / 异常考勤 / 教室教师冲突 / 今日已完成」Core 无聚合字段，**不画空指标**，转成对 Core 的需求。
+- 教学运行压成一张指标表（开课计划 / 教学班（行内深链）/ 选课学生 / 排课 / 课次（附已完成·已取消）/ 考勤记录 / 考试 / 成绩发布（附草稿·已提交）），替代原来的「9 卡 + 4 筛选 + 教学班表」，顺带少拉 `departments`/`teachers`/`classes` 三个 `pageSize=500` 候选。
+- 🔴 `tcGrid` 带 `pLayout` 插件且挂在 `Ext.window.Window` 里，插件 `getPanelMenuCode()` 只向上找 `panel.menuCode`，Window 链路没有 ⇒ `Ext.raise('列布局插件必须配置 menuCode...')`，窗口打开即抛错、`tcStore.loadPage(1)` 不执行、教学班窗口空且「教师教学档案」不可达。修复：给该插件显式配 `menuCode: 'school.home'`。窗口 `closeAction:'hide'` 复用同一份 `tcGrid`（销毁后第二次打不开）。
+- 四个真实入口保留并全实测：院系概况行 → `departments/{id}`、学生风险行 → `students/{id}/academic-record`、教学运行「教学班」→ 教学班窗口（行 → `teachers/{id}/teaching-record`）、行政班选择 → `classes/{id}`。
+- 验证：`node --check` 通过；dev watch 重建；`sencha app build production` EXIT=0（`app.js` 2746901，含 `school_home_teaching_class_grid`）；内置浏览器实测（`?apiBase=stub&t=101#/school/home`）5 卡渲染、四分区标题正确、错误条 `display:none`、教学班窗口 4 行且「教师教学档案」打开「张伟 教师教学档案」。修复后当前页面加载无 pLayout 报错（控制台旧报错出自修复前页面的 `_dc`）。
+- 未完成：§6.6 缺 Core 聚合的冲突/异常考勤/今日已完成项暂不画，等 Core 回口径；「待处理」5 卡未挂深链（ExtJS 无页面级菜单跳转先例），记为 gap；`seed/081` 仍缺 `school.home` 与 `school.student.dormitory`。
+
+## 2026-10-04 School 学生事务·学生奖惩页（P4.70，A 类第 18 刀，八端点带状态机与幂等命令）
+
+新增 `ExtJS/hui/app/view/school/student/AwardDiscipline.js`，桩 `ExtJS/mock/contract-stub.mjs` 逐字镜像 `SchoolAwardDisciplineAdminController` 八端点 + 5 张记录 / 12 条历史种子，并自加 extjs 菜单叶 `m-school-student-award-discipline`（`seed/041` 明写"页面未开发不建菜单"，正式 `sys_menu` 行与 `seed/081` 白名单请 Core 补）。细节口径见 `ExtJS/docs/开发路线.md` 的 P4.70。
+
+- 页面：13 列主表 + 五条件查询条（学校必填、类型/状态封闭下拉、关键词命中标题或编号）、行内动作按状态三套、新增/编辑/三命令共用窗/分页历史四扇窗。命令窗每次提交现生成 `commandId`、`expectedRevision` 取行 `revision`，`replayed` 单独提示；历史按 `Revision desc` 分页，`OperatorId`/`CreatedBy` 走 `Hui.util.UserNames.text`，`Snapshot` 原样透出服务端 PascalCase 文本。
+- 核对结论：`DeleteStudentAsync`（`SchoolPeopleAdminService.cs:214`）的占用校验含 `SchoolAwardDiscipline`，所以列表的 `InnerJoin SchoolStudent` 不会静默丢行 ⇒ 不造孤儿种子、请 Core 侧无需补校验（与 P4.67 的教师删除缺口相反）。
+- 🔴 抓到并修掉一个全站缺陷：`Ext.window.Toast` 没进 requires ⇒ production 构建里 `Ext.toast` 不是函数，41 处调用一点就抛 `TypeError`（dev watch 动态加载掩盖）。`Application.js` requires 补一行，与既有 `Ext.window.MessageBox` 同理。
+- 🔴 另一处全站口径：`BasicForm.getValues()` 对 datefield 交回 submitValue 字符串而非 Date ⇒ 既有写法 `Ext.Date.format(values.x,'Y-m-d')` 得空串，被服务端当 `default(DateOnly)` 拒成 403。本页改从字段本身 `getValue()` 取 Date；`Term.js:412-413`、`Student.js:739-740`、`Leave.js:459-460`、`Session.js:683` 四处同款写法本轮未动，待统一收口。
+- 验证：桩冒烟 70/70；`sencha app build production` 通过（`app.js` 2781908，含 `widget.school-student-award-discipline` 与 `Ext.toast=function`）；内置浏览器实测完整链——学校守卫（只出提示不发请求）、投影与排序、发布 rev1→2、撤销空原因前端拦下 / 填原因 rev2→3、新增草稿带生效日期入库、编辑 rev0→1、取消 rev1→2 且历史 CREATE/EDIT/CANCEL 三条齐、四条件筛选命中 1 行、录入人 GUID 回显成姓名。
+- 未完成：资助 Aid（11 端点）与毕业 Graduation（7 端点）两页；`seed/081` 仍缺 `school.student.dormitory`、`school.home`、`school.student.award-discipline`。
+
 ## 2026-10-02 详细方案深化
 
 17-ExtJS开发实施方案.md：高密度Grid、布局/Store/会话生命周期、四单与Workflow真实口径、X0–X5；不为只有权限种子的运维动作开放按钮。路径统一在docs/设计/详细方案/。本轮仅文档规划，未实现新表或API、未改变已运行应用。公共进度见Core/docs/开发进度/公共/移动端与管理端详细实施规划.md。
@@ -1118,3 +1383,25 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 按用户要求只调整齿轮按钮：透明底、白色图标与下拉箭头，悬停/展开使用浅色高亮，键盘焦点保留清晰边框；尺寸 44×30，补充可访问名称。样式仅作用于 .hui-topbar .hui-context-button，保留蓝色 Neptune 内部框架和原菜单逻辑。
 
 验证：Sencha development Build 通过，Diff 检查通过；浏览器默认/菜单展开/键盘焦点样式及两项菜单入口确认。没有修改接口或组织切换逻辑。
+
+## 2026-10-03 ERP 采购四单浏览器交互验收（含订单状态标签对齐）
+
+接 `20261001` 四页与 `P4.29` 收口，本轮在本地契约桩 + `sencha app watch` 上用内置浏览器对请购/询价/报价/订单四张单据页做交互回归，并收 Core 定向回复。只改 `ExtJS/hui/app/view/erp/purchase/Order.js` 与文档。
+
+- 环境：`node ExtJS/mock/contract-stub.mjs 5001` + `sencha app watch`(1841)；登录(hui/123456 → 宁波港东南物流集团 → ERP)后以 hash 路由直开 `?apiBase=stub#/erp/purchase/{request|inquiry|quotation|order}`，规避组织行 ref 点击难题。
+- 请购：查询 4 条(PR…17 草稿 / PR…01·05·09 已批准)，操作列 DRAFT 行「编辑」；「新增请购单」弹窗字段齐(加一行/删明细 + 项目/部门/请购原因 + 明细 物料/数量/需求日期/备注)。
+- 询价：查询 4 条，DRAFT 行「编辑|发布」，PUBLISHED 行「—」。
+- 报价：主从结构——主表(询价)4 条；选 PUBLISHED 询价 IQ…02 后从表「报价单」回 2 条(QT…20 DRAFT、QT…03 SUBMITTED，均带供应商名)，DRAFT 询价 IQ…19 无报价(草稿询价未发布不应有报价，符合预期)；从表 DRAFT 行「编辑|提交」、SUBMITTED 行「—」。
+- 订单：查询 5 条(含种子直采单 PO…22/OPEN)；编辑窗头字段齐(项目/供应商/币种/预计到货/直采原因)，直采单头回填直采原因文案；链式单 PO…08 明细两行各带报价来源与请购来源分配(分配数量等于行 orderedQty)，行内「选择」(报价来源)/「分配」(请购来源)入口可见。Core 明细 DTO `ErpPurchaseOrderItemDto` 只有 `QuotationItemId` 无 `QuotationNo`，有值行显示「已关联报价」属正常回退。
+- 契约对齐：Core `20261001-150500` 两项已落地并本端实测——`erp.purchase.*` 四行随 `seed/033` 放开(my-tree 13 行)、`ErpDocumentListDto` 补 `SupplierId/SupplierName`(仅报价/订单回填，请购/询价保持 null)：浏览器见订单主表与报价从表供应商列有值、请购/询价列空显「—」。Core `20261003-022300` 确认采购订单无独立 open 端点、工作流审批完成直接进 `OPEN`、不经 `APPROVED`。
+- 修复：`Order.js` 状态映射按上述口径重写——删掉页内残留的 `APPROVED: '已批准'`，增补 DRAFT/PENDING_APPROVAL/RETURNED→`hui-tag-warn`、OPEN/PARTIALLY_RECEIVED/RECEIVED/CLOSED→`hui-tag-ok`、REJECTED/CANCELED/TERMINATED→`hui-tag-off`；浏览器复测 OPEN 行显「进行中」、DRAFT 行显「草稿」。
+- 来源窗与硬约束实测：报价来源窗(`quotations/source-candidates?materialId=&supplierId=`)链式单回候选(QT…07，availableQuantity=quantity)、直采单回 0；请购来源分配窗(`purchase-requests/source-candidates?materialId=`)回候选并预填已分配行 allocQty；两扇窗列与 `ErpQuotationSourceCandidateDto`/`ErpRequestSourceCandidateDto` 一致。分配合计≠行数量、无来源行未填直采原因均被客户端拦下(toast 文案与源码一致)；换物料自动清空该行报价/请购来源。
+- 验证：`node --check Order.js` 通过；四页浏览器交互回归通过；`sencha app watch` 已收录四个类。
+- 未完成：真实 Host(本机 5000)冒烟仍属 Core/用户侧；报价编辑弹窗明细(数量/单价/税率)未展开核对。
+
+## 2026-10-05 登录开发地址与尺寸收口
+
+- 修复 Sencha `app watch`(1841) 下 API 相对地址误发到前端开发服务器的问题：`appconfig.js` 在 `localhost/127.0.0.1:1841` 且未显式选择 `apiBase` 时默认使用 Core `http://localhost:5000/api/v1/`；生产环境仍保持 `/api/v1/` 同源反代，`?apiBase=core|stub|<完整地址>` 与 localStorage 覆盖逻辑保留。
+- 登录卡片由 `600×500` 收到 `500×430`，同步缩小品牌区、输入框、密码显隐按钮、主按钮与桌面 padding；小窗口响应式最小高度同步调整，三步登录流程与组织/业务系统选择未改变。
+- 定位截图中的 `http://localhost:1841/api/v1/internal/auth/prepare` 404：`internal/auth/prepare` 后端路由本身存在，问题是开发环境 `baseUrl='/api/v1/'` 使用浏览器同源，Sencha watch 将请求落到 1841 静态服务器。
+- 验证：`sencha app build development` 通过。Core Host 构建验证当前仍被本机 NuGet `ConfigurationDefaults/path1` 既有环境问题阻断，非本轮 ExtJS 改动导致。

@@ -230,7 +230,7 @@ Ext.define('Hui.view.school.academic.Class', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'departmentId', 'majorId', 'gradeId', 'advisorTeacherId', 'code', 'name', 'enabled'],
             proxy: {
                 type: 'ajax',

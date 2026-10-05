@@ -1,6 +1,7 @@
 /**
- * 中文分页条：左侧记录数，右侧每页条数与翻页。
- * 沿用 Ext.toolbar.Paging 的翻页能力，只重排条目并精简为 上一页 / 当前页 / 下一页。
+ * 中文分页条：翻页按钮组 + 每页条数 + 记录统计。
+ * 形态对齐 ERP_A `extend/PagingBar.js`（首页/上一页/第X共Y页/下一页/尾页/刷新 + 每页条数），
+ * 统计直接用父类 displayItem：它取 store.getTotalCount()，远程分页是 reader 总数、内存 store 是全量。
  */
 Ext.define('Hui.component.PagingBar', {
     extend: 'Ext.toolbar.Paging',
@@ -11,22 +12,30 @@ Ext.define('Hui.component.PagingBar', {
 
     defaultPageSizes: [10, 20, 50, 100],
 
-    // 统计走自定义 totalItem，不用父类固定在末尾的 displayItem
-    displayInfo: false,
-    prependButtons: true,
+    displayInfo: true,
+
+    beforePageText: '第',
+
+    afterPageText: '共 {0} 页',
+
+    displayMsg: '第 {0} - {1} 条，共 {2} 条',
+
+    emptyMsg: '没有数据',
+
+    firstText: '首页',
 
     prevText: '上一页',
+
     nextText: '下一页',
+
+    lastText: '尾页',
+
+    refreshText: '刷新',
 
     initComponent: function () {
         var me = this;
 
-        me.items = [{
-            xtype: 'tbtext',
-            itemId: 'totalItem',
-            cls: 'hui-paging-total',
-            text: '共 - 条记录'
-        }, '->', '每页', {
+        me.items = ['-', '每页', {
             xtype: 'combobox',
             width: 66,
             editable: false,
@@ -40,7 +49,9 @@ Ext.define('Hui.component.PagingBar', {
                 })
             },
             listeners: {
-                change: 'onPageSizeChange',
+                change: function (box, newValue, oldValue) {
+                    me.onPageSizeChange(box, newValue, oldValue);
+                },
                 afterrender: function (box) {
                     box.suspendEvent('change');
                     box.setValue(me.store.getPageSize());
@@ -55,30 +66,7 @@ Ext.define('Hui.component.PagingBar', {
     afterRender: function () {
         this.callParent(arguments);
         // 内存 store 在分页条绑到 store 之前就已加载完毕，不会再有 load 事件，首屏统计要补刷一次
-        this.updateBarInfo();
-    },
-
-    // 作为 grid 的 dockedItems 时，initComponent 阶段还没拿到 store，统计只能在 Paging 自己的 onLoad 里刷
-    onLoad: function () {
-        var totalItem = this.child('#totalItem'),
-            store = this.store;
-
-        this.callParent(arguments);
-        // getTotalCount 统一口径：远程分页是 reader 返回的总数，内存 store 是数据集全量；getCount 只有当页数
-        if (totalItem && store && !store.isEmptyStore) {
-            totalItem.setText('共 ' + store.getTotalCount() + ' 条记录');
-        }
-    },
-
-    getPagingItems: function () {
-        var byId = {};
-
-        Ext.each(this.callParent(), function (item) {
-            if (item && item.itemId) {
-                byId[item.itemId] = item;
-            }
-        });
-        return [byId.prev, byId.inputItem, byId.next];
+        this.updateInfo();
     },
 
     onPageSizeChange: function (box, newValue, oldValue) {

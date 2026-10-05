@@ -1,7 +1,7 @@
 /**
- * 询价单：查询条 + 主表（服务端分页）+ 弹窗编辑（单据头 + 明细行内编辑 + 请购来源分配）。
- * 字段与 Core 的 ErpInquiryDetailDto / SaveErpInquiryInput / ErpRequestSourceCandidateDto 对齐。
- * 来源分配只取已批准请购（Core 在 source-candidates 里已按 APPROVED 过滤并扣掉已被占用的数量）。
+ * 询价单：主表服务端分页，弹窗维护单据头、明细和请购来源分配。
+ * 草稿阶段可维护邀请供应商；保存、供应商变更和发布均携带 Revision。
+ * 来源分配只使用服务端返回的可分配请购候选。
  */
 Ext.define('Hui.view.erp.purchase.Inquiry', {
     extend: 'Ext.panel.Panel',
@@ -28,8 +28,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
     initComponent: function () {
         var me = this,
             projectCandidates = [],
-            materialMap = {},
-            materialCandidates = [];
+            materialMap = {};
 
         var STATUS_TEXT = {
             DRAFT: '草稿',
@@ -106,7 +105,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'documentNo', 'status', 'projectId', 'createdAt', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -179,12 +178,13 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                     return date && !isNaN(date.getTime()) ? Ext.Date.format(date, 'Y-m-d H:i') : '—';
                 }
             }, {
-                text: '操作', width: 140, menuDisabled: true,
+                text: '操作', width: 210, menuDisabled: true,
                 renderer: function (value, meta, record) {
                     if (record.get('status') !== 'DRAFT') {
                         return '—';
                     }
                     return '<a class="hui-link" data-act="edit">编辑</a><span class="hui-col-sep">|</span>' +
+                        '<a class="hui-link" data-act="suppliers">供应商</a><span class="hui-col-sep">|</span>' +
                         '<a class="hui-link" data-act="publish">发布</a>';
                 }
             }],
@@ -209,28 +209,234 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
         }
 
         function loadSources() {
-            return Promise.all([
-                Hui.util.Api.request({url: 'admin/erp/projects?enabled=true&pageIndex=1&pageSize=500'}),
-                Hui.util.Api.request({url: 'admin/erp/materials?enabled=true&pageIndex=1&pageSize=500'})
-            ]).then(function (results) {
-                var projects = (results[0] && results[0].items) || [],
-                    materials = (results[1] && results[1].items) || [];
+            return Hui.util.Api.request({
+                url: 'admin/erp/projects?enabled=true&pageIndex=1&pageSize=500'
+            }).then(function (page) {
+                var projects = (page && page.items) || [];
 
                 projectCandidates = [];
                 Ext.each(projects, function (item) {
                     projectCandidates.push({value: item.id, text: item.name + '（' + item.projectNo + '）'});
                 });
-
-                materialMap = {};
-                materialCandidates = [];
-                Ext.each(materials, function (item) {
-                    materialMap[item.id] = item.name + '（' + item.code + '）';
-                    materialCandidates.push({value: item.id, text: materialMap[item.id]});
-                });
                 m_grid.getView().refresh();
             }, function () {
-                // 候选拉不到只影响明细行的选择，主表照常浏览
+                // 项目候选拉不到不影响主表浏览。
             });
+        }
+
+        function createMaterialOptionStore() {
+            return Ext.create('Ext.data.JsonStore', {
+                pageSize: 20,
+                fields: ['id', 'code', 'name'],
+                proxy: {
+                    type: 'ajax',
+                    url: Hui.util.Api.absUrl('admin/erp/materials/options'),
+                    pageParam: 'pageIndex',
+                    startParam: null,
+                    limitParam: 'pageSize',
+                    sortParam: null,
+                    directionParam: null,
+                    groupParam: null,
+                    noCache: true,
+                    reader: {
+                        type: 'json',
+                        rootProperty: 'data.items',
+                        totalProperty: 'data.totalCount'
+                    }
+                }
+            });
+        }
+
+        function createSupplierOptionStore() {
+            return Ext.create('Ext.data.JsonStore', {
+                pageSize: 20,
+                fields: ['id', 'code', 'name'],
+                proxy: {
+                    type: 'ajax',
+                    url: Hui.util.Api.absUrl('admin/erp/suppliers/options'),
+                    pageParam: 'pageIndex',
+                    startParam: null,
+                    limitParam: 'pageSize',
+                    sortParam: null,
+                    directionParam: null,
+                    groupParam: null,
+                    noCache: true,
+                    reader: {
+                        type: 'json',
+                        rootProperty: 'data.items',
+                        totalProperty: 'data.totalCount'
+                    }
+                }
+            });
+        }
+
+        function manageSuppliers(record) {
+            var revision = record.get('revision'),
+                optionStore = createSupplierOptionStore(),
+                selectedStore = Ext.create('Ext.data.JsonStore', {
+                    fields: ['supplierId', 'supplierCode', 'supplierName', 'responseStatus']
+                });
+
+            var supplierCombo = Ext.create('Ext.form.field.ComboBox', {
+                width: 360,
+                emptyText: '输入供应商名称或编码搜索',
+                store: optionStore,
+                displayField: 'name',
+                valueField: 'id',
+                queryMode: 'remote',
+                queryParam: 'keyword',
+                minChars: 0,
+                queryDelay: 250,
+                forceSelection: true,
+                typeAhead: false,
+                listConfig: {
+                    getInnerTpl: function () {
+                        return '<div>{name}<span class="hui-cell-sub">　{code}</span></div>';
+                    }
+                }
+            });
+
+            var supplierGrid = Ext.create('Ext.grid.Panel', {
+                cls: 'hui-erp-grid',
+                border: false,
+                store: selectedStore,
+                viewConfig: {
+                    emptyText: '尚未选择邀请供应商',
+                    stripeRows: true,
+                    enableTextSelection: true
+                },
+                columns: [{
+                    text: '供应商编码',
+                    dataIndex: 'supplierCode',
+                    width: 150
+                }, {
+                    text: '供应商名称',
+                    dataIndex: 'supplierName',
+                    flex: 1
+                }, {
+                    text: '响应状态',
+                    dataIndex: 'responseStatus',
+                    width: 100,
+                    renderer: function (value) {
+                        var text = {
+                            INVITED: '待响应',
+                            RESPONDED: '已报价',
+                            DECLINED: '已拒绝',
+                            CLOSED: '已关闭'
+                        }[value];
+
+                        return Ext.String.htmlEncode(text || value || '草稿');
+                    }
+                }]
+            });
+
+            var win = Ext.create('Ext.window.Window', {
+                title: '邀请供应商 · ' + record.get('documentNo'),
+                width: 760,
+                height: 460,
+                modal: true,
+                constrain: true,
+                layout: 'fit',
+                items: [{
+                    xtype: 'panel',
+                    border: false,
+                    layout: 'fit',
+                    items: [supplierGrid],
+                    dockedItems: [{
+                        xtype: 'toolbar',
+                        dock: 'top',
+                        ui: 'transparent',
+                        cls: 'hui-action-toolbar',
+                        padding: '6',
+                        items: [supplierCombo, {
+                            xtype: 'button',
+                            text: '添加',
+                            iconCls: 'x-fa fa-plus',
+                            ui: 'default-toolbar',
+                            handler: function () {
+                                var selected = supplierCombo.findRecordByValue(supplierCombo.getValue());
+
+                                if (!selected) {
+                                    Ext.toast('请先搜索并选择供应商');
+                                    return;
+                                }
+                                if (selectedStore.findExact('supplierId', selected.get('id')) >= 0) {
+                                    Ext.toast('该供应商已经在邀请名单中');
+                                    return;
+                                }
+                                selectedStore.add({
+                                    supplierId: selected.get('id'),
+                                    supplierCode: selected.get('code'),
+                                    supplierName: selected.get('name'),
+                                    responseStatus: null
+                                });
+                                supplierCombo.clearValue();
+                            }
+                        }, {
+                            xtype: 'button',
+                            text: '移除',
+                            iconCls: 'x-fa fa-trash',
+                            ui: 'default-toolbar',
+                            handler: function () {
+                                var selected = supplierGrid.getSelectionModel().getSelection();
+
+                                if (!selected.length) {
+                                    Ext.toast('先选择要移除的供应商');
+                                    return;
+                                }
+                                selectedStore.remove(selected);
+                            }
+                        }]
+                    }]
+                }],
+                buttons: [{
+                    text: '取消',
+                    handler: function () {
+                        win.close();
+                    }
+                }, {
+                    text: '保存邀请名单',
+                    handler: function (button) {
+                        var supplierIds = [];
+
+                        Ext.each(selectedStore.getRange(), function (item) {
+                            supplierIds.push(item.get('supplierId'));
+                        });
+                        button.setDisabled(true).setText('保存中...');
+                        Hui.util.Api.request({
+                            url: 'admin/erp/inquiries/' + record.get('id') + '/suppliers',
+                            method: 'POST',
+                            data: {
+                                revision: revision,
+                                supplierIds: supplierIds
+                            }
+                        }).then(function () {
+                            Ext.toast('邀请供应商已保存');
+                            win.close();
+                            ReloadGrid();
+                        }).catch(function (error) {
+                            button.setDisabled(false).setText('保存邀请名单');
+                            Ext.toast(error.title || '供应商保存失败 (' + error.status + ')');
+                        });
+                    }
+                }]
+            });
+
+            win.setLoading(true);
+            Hui.util.Api.request({
+                url: 'admin/erp/inquiries/' + record.get('id'),
+                method: 'GET'
+            }).then(function (detail) {
+                revision = detail.revision;
+                Ext.each(detail.suppliers || [], function (supplier) {
+                    selectedStore.add(supplier);
+                });
+                win.setLoading(false);
+            }).catch(function (error) {
+                win.setLoading(false);
+                Ext.toast(error.title || '询价供应商加载失败 (' + error.status + ')');
+            });
+            win.show();
         }
 
         // 来源分配：按明细行物料向 Core 要"已批准请购的可用行"，把本次分配数量写回 record
@@ -375,7 +581,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
 
         function openEditor(record) {
             var isEdit = !!record,
-                loaded = {id: null},
+                loaded = {id: null, revision: null},
                 basic;
 
             var projectCombo = Ext.create('Ext.form.field.ComboBox', {
@@ -387,11 +593,30 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                         data: Ext.Array.merge([{value: '', text: '（不选）'}], projectCandidates)}
                 }),
                 materialCombo = Ext.create('Ext.form.field.ComboBox', {
-                    editable: false,
-                    queryMode: 'local',
-                    displayField: 'text',
-                    valueField: 'value',
-                    store: {fields: ['value', 'text'], data: materialCandidates}
+                    editable: true,
+                    queryMode: 'remote',
+                    queryParam: 'keyword',
+                    minChars: 0,
+                    queryDelay: 250,
+                    forceSelection: true,
+                    typeAhead: false,
+                    displayField: 'name',
+                    valueField: 'id',
+                    store: createMaterialOptionStore(),
+                    listConfig: {
+                        getInnerTpl: function () {
+                            return '<div>{name}<span class="hui-cell-sub">　{code}</span></div>';
+                        }
+                    },
+                    listeners: {
+                        select: function (combo, selected) {
+                            var item = Ext.isArray(selected) ? selected[0] : selected;
+
+                            if (item) {
+                                materialMap[item.get('id')] = item.get('name') + '（' + item.get('code') + '）';
+                            }
+                        }
+                    }
                 });
 
             var formPanel = Ext.create('Ext.form.Panel', {
@@ -442,7 +667,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
-                    emptyText: '点"加一行"添加询价明细',
+                    emptyText: '点“加一行”添加询价明细',
                     stripeRows: true,
                     enableTextSelection: true
                 },
@@ -532,16 +757,16 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                         total = 0;
 
                     if (!line.get('materialId')) {
-                        return '第 ' + (index + 1) + ' 行未选择物料';
+                        return '第' + (index + 1) + ' 行未选择物料';
                     }
                     if (!(line.get('quantity') > 0)) {
-                        return '第 ' + (index + 1) + ' 行数量必须大于 0';
+                        return '第' + (index + 1) + ' 行数量必须大于 0';
                     }
                     Ext.each(allocations, function (item) {
                         total += item.quantity;
                     });
                     if (allocations.length && Math.abs(total - line.get('quantity')) > 0.0001) {
-                        return '第 ' + (index + 1) + ' 行来源分配合计与数量不一致';
+                        return '第' + (index + 1) + ' 行来源分配合计与数量不一致';
                     }
                 }
                 return null;
@@ -611,6 +836,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
 
                 return {
                     id: loaded.id,
+                    revision: loaded.revision,
                     projectId: values.projectId || null,
                     title: (values.title || '').trim(),
                     quoteDeadlineAt: values.quoteDeadlineAt || null,
@@ -652,12 +878,17 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                     url: 'admin/erp/inquiries/' + record.get('id'),
                     method: 'GET'
                 }).then(function (detail) {
+                    loaded.revision = detail.revision;
                     basic.setValues({
                         projectId: detail.projectId || '',
                         title: detail.title,
                         quoteDeadlineAt: detail.quoteDeadlineAt ? new Date(detail.quoteDeadlineAt) : null
                     });
                     Ext.each(detail.items || [], function (item) {
+                        if (item.materialName) {
+                            materialMap[item.materialId] = item.materialName +
+                                (item.materialCode ? '（' + item.materialCode + '）' : '');
+                        }
                         lineStore.add(Ext.create('Ext.data.Model', {
                             id: item.id,
                             materialId: item.materialId,
@@ -687,7 +918,8 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                     }
                     Hui.util.Api.request({
                         url: 'admin/erp/inquiries/' + record.get('id') + '/publish',
-                        method: 'POST'
+                        method: 'POST',
+                        data: {revision: record.get('revision')}
                     }).then(function () {
                         Ext.toast('已发布');
                         ReloadGrid();
@@ -705,6 +937,8 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
             }
             if (target.getAttribute('data-act') === 'edit') {
                 openEditor(record);
+            } else if (target.getAttribute('data-act') === 'suppliers') {
+                manageSuppliers(record);
             } else if (target.getAttribute('data-act') === 'publish') {
                 Publish(record);
             }

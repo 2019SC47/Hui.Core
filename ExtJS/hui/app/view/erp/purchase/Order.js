@@ -34,13 +34,30 @@ Ext.define('Hui.view.erp.purchase.Order', {
             materialMap = {},
             materialCandidates = [];
 
+        // 采购订单不经 APPROVED：草稿经 Workflow V2 审批后直接进 OPEN，收货链再推进到已收货/已关闭
         var STATUS_TEXT = {
             DRAFT: '草稿',
-            APPROVED: '已批准'
+            PENDING_APPROVAL: '审批中',
+            OPEN: '进行中',
+            PARTIALLY_RECEIVED: '部分收货',
+            RECEIVED: '已收货',
+            CLOSED: '已关闭',
+            RETURNED: '已退回',
+            REJECTED: '已驳回',
+            CANCELED: '已取消',
+            TERMINATED: '已终止'
+        };
+        var STATUS_TAG = {
+            DRAFT: 'hui-tag-warn',
+            PENDING_APPROVAL: 'hui-tag-warn',
+            RETURNED: 'hui-tag-warn',
+            REJECTED: 'hui-tag-off',
+            CANCELED: 'hui-tag-off',
+            TERMINATED: 'hui-tag-off'
         };
 
         function renderStatus(value) {
-            return '<span class="hui-tag ' + (value === 'DRAFT' ? 'hui-tag-warn' : 'hui-tag-ok') + '">' +
+            return '<span class="hui-tag ' + (STATUS_TAG[value] || 'hui-tag-ok') + '">' +
                 Ext.String.htmlEncode(STATUS_TEXT[value] || value || '—') + '</span>';
         }
 
@@ -116,7 +133,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'documentNo', 'status', 'projectId', 'supplierName', 'createdAt', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -189,11 +206,6 @@ Ext.define('Hui.view.erp.purchase.Order', {
 
                     return date && !isNaN(date.getTime()) ? Ext.Date.format(date, 'Y-m-d H:i') : '—';
                 }
-            }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 70,
-                align: 'center'
             }, {
                 text: '操作', width: 80, menuDisabled: true,
                 renderer: function (value, meta, record) {

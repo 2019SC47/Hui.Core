@@ -57,15 +57,19 @@ function normalizeTypeForApi(type: string): string | undefined {
   return type;
 }
 
+let searchSeq = 0;
+
 async function doSearch() {
   const kw = keyword.value.trim();
   if (!kw) {
     searchResults.value = [];
     total.value = 0;
     failedCovers.value.clear();
+    loading.value = false;
     return;
   }
 
+  const currentSeq = ++searchSeq;
   loading.value = true;
   errorMsg.value = '';
 
@@ -77,17 +81,21 @@ async function doSearch() {
       pageIndex: pageIndex.value,
       pageSize: pageSize.value,
     });
+    if (currentSeq !== searchSeq) return;
     if (res) {
       searchResults.value = res.items || [];
       total.value = res.totalCount || 0;
       failedCovers.value.clear();
     }
   } catch (err: any) {
-    errorMsg.value = err?.message || '搜索服务繁忙，请稍后重试';
+    if (currentSeq !== searchSeq) return;
+    errorMsg.value = err?.message || '搜索服务暂时不可用，请稍后重试';
     searchResults.value = [];
     failedCovers.value.clear();
   } finally {
-    loading.value = false;
+    if (currentSeq === searchSeq) {
+      loading.value = false;
+    }
   }
 }
 
@@ -233,10 +241,26 @@ watch(
       <StateLoading v-if="loading" text="正在全站检索中..." />
       <StateError v-else-if="errorMsg" :description="errorMsg" @retry="doSearch" />
       <StateEmpty
-        v-else-if="!searchResults.length"
-        title="未找到相关结果"
-        description="建议尝试更换关键词或在其他分类下查找"
+        v-else-if="!keyword.trim()"
+        title="探索全站精彩内容"
+        description="输入感兴趣的关键词，搜索视频、专栏博客、社区论坛、动态、播客声音、周边商城或小游戏"
       />
+      <StateEmpty
+        v-else-if="!searchResults.length"
+        :title="`未找到与 “${keyword}” 相关的${activeType !== 'all' ? (typeTabs.find(t => t.id === activeType)?.name || '') : ''}内容`"
+        description="建议尝试更换关键词、缩减搜索字词或在其他分类下查找"
+      >
+        <template #extra>
+          <div class="empty-actions" style="margin-top: 12px; display: flex; gap: 8px; justify-content: center;">
+            <el-button v-if="activeType !== 'all'" type="primary" plain @click="selectType('all')">
+              查看全部分类结果
+            </el-button>
+            <el-button @click="keyword = ''; handleSearchSubmit()">
+              清空搜索词
+            </el-button>
+          </div>
+        </template>
+      </StateEmpty>
 
       <!-- 搜索结果列表 -->
       <template v-else>

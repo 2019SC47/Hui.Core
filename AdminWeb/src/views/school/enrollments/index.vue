@@ -3,14 +3,15 @@
     <header class="page-header">
       <div>
         <h2>选课管理</h2>
-        <p>教学班选课与退课；仅「开放选课」的开课计划可选，容量与重复选课由 Core 校验</p>
+        <p>教学班选课与退课；仅开放选课的开课计划可新增选课，容量与重复选课由 Core 校验</p>
       </div>
-      <el-button type="primary" @click="openForm()">新增选课</el-button>
+      <el-button type="primary" @click="openForm">新增选课</el-button>
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable style="width: 240px" @change="search">
-        <el-option v-for="item in teachingClasses" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable remote reserve-keyword
+        :remote-method="searchQueryClasses" :loading="queryClassSearching" style="width: 260px" @change="search">
+        <el-option v-for="item in queryClassOptions" :key="item.id" :label="classOptionLabel(item)" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
         <el-option label="在选" value="ACTIVE" />
@@ -22,25 +23,21 @@
 
     <el-table v-loading="loading" :data="items" border>
       <el-table-column label="教学班" min-width="180">
-        <template #default="{ row }">{{ teachingClassLabel(row.teachingClassId) }}</template>
+        <template #default="{ row }">{{ row.teachingClassName ? `${row.teachingClassName}（${row.teachingClassCode}）` : row.teachingClassId }}</template>
       </el-table-column>
-      <el-table-column label="开课计划" min-width="170">
-        <template #default="{ row }">{{ offeringLabel(row.teachingClassId) }}</template>
+      <el-table-column label="开课计划" min-width="180">
+        <template #default="{ row }">{{ row.offeringName ? `${row.offeringName}（${row.offeringCode}）` : row.offeringId }}</template>
       </el-table-column>
-      <el-table-column label="学生" width="130">
-        <template #default="{ row }">{{ studentLabel(row.studentId) }}</template>
+      <el-table-column label="学生" min-width="150">
+        <template #default="{ row }">{{ row.studentName ? `${row.studentName}（${row.studentNo}）` : row.studentId }}</template>
       </el-table-column>
       <el-table-column label="状态" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? '在选' : '已退课' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="选课时间" width="170">
-        <template #default="{ row }">{{ fmtDateTime(row.enrolledAt) }}</template>
-      </el-table-column>
-      <el-table-column label="退课时间" width="170">
-        <template #default="{ row }">{{ fmtDateTime(row.droppedAt) }}</template>
-      </el-table-column>
+      <el-table-column label="选课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.enrolledAt) }}</template></el-table-column>
+      <el-table-column label="退课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.droppedAt) }}</template></el-table-column>
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status === 'ACTIVE'" link type="danger" @click="drop(row as SchoolEnrollmentDto)">退课</el-button>
@@ -59,14 +56,15 @@
     <el-dialog v-model="formVisible" title="新增选课" width="600px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="form.teachingClassId" filterable style="width: 100%">
-            <el-option v-for="item in enrollableClasses" :key="item.id"
-              :label="`${item.name}（${offeringNameOf(item.offeringId)}）`" :value="item.id" />
+          <el-select v-model="form.teachingClassId" filterable remote reserve-keyword :remote-method="searchFormClasses"
+            :loading="formClassSearching" style="width: 100%" @change="onFormClassChange">
+            <el-option v-for="item in formClassOptions" :key="item.id" :label="classOptionLabel(item)" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="学生" prop="studentId">
-          <el-select v-model="form.studentId" filterable style="width: 100%">
-            <el-option v-for="item in formStudents" :key="item.id" :label="`${item.name}（${item.studentNo}）`" :value="item.id" />
+          <el-select v-model="form.studentId" filterable remote reserve-keyword :remote-method="searchFormStudents"
+            :loading="formStudentSearching" :disabled="!form.teachingClassId" style="width: 100%">
+            <el-option v-for="item in formStudentOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -79,13 +77,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getEnrollmentsApi, enrollStudentApi, dropEnrollmentApi, getTeachingClassesApi, getOfferingsApi,
-  type SchoolEnrollmentDto, type SchoolEnrollmentQuery, type SchoolTeachingClassDto, type SchoolCourseOfferingDto
+  getEnrollmentsApi, enrollStudentApi, dropEnrollmentApi, getTeachingClassOptionsApi,
+  type SchoolEnrollmentDto, type SchoolEnrollmentQuery, type SchoolTeachingClassOptionDto
 } from '@/api/school-teaching'
-import { getStudentsApi, type SchoolStudentDto } from '@/api/school-base'
+import { getStudentOptionsApi, type SchoolOptionDto } from '@/api/school-base'
 import { fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -95,48 +93,69 @@ const items = ref<SchoolEnrollmentDto[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
-const teachingClasses = ref<SchoolTeachingClassDto[]>([])
-const offerings = ref<SchoolCourseOfferingDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
+const queryClassOptions = ref<SchoolTeachingClassOptionDto[]>([])
+const queryClassSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
 const formRef = ref<FormInstance>()
 const form = reactive<{ teachingClassId: string; studentId: string }>({ teachingClassId: '', studentId: '' })
+const formClassOptions = ref<SchoolTeachingClassOptionDto[]>([])
+const formStudentOptions = ref<SchoolOptionDto[]>([])
+const formClassSearching = ref(false)
+const formStudentSearching = ref(false)
 
 const formRules: FormRules = {
   teachingClassId: [{ required: true, message: '请选择教学班', trigger: 'change' }],
   studentId: [{ required: true, message: '请选择学生', trigger: 'change' }]
 }
 
-/** 只允许给「开放选课」开课计划下的教学班选人，与服务端校验一致 */
-const enrollableClasses = computed(() =>
-  teachingClasses.value.filter(item => offerings.value.find(o => o.id === item.offeringId)?.enrollmentEnabled))
-
-const formStudents = computed(() => students.value.filter(item => item.enabled))
-
-function teachingClassLabel(id?: string | null): string {
-  if (!id) return '—'
-  return teachingClasses.value.find(item => item.id === id)?.name || id
+function mergeById<T extends { id: string }>(current: T[], incoming: T[], selectedId?: string | null): T[] {
+  const selected = selectedId ? current.filter(item => item.id === selectedId) : []
+  const merged = [...selected, ...incoming]
+  return merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index)
 }
 
-function offeringIdOf(teachingClassId: string): string {
-  return teachingClasses.value.find(item => item.id === teachingClassId)?.offeringId ?? ''
+function classOptionLabel(item: SchoolTeachingClassOptionDto): string {
+  return `${item.name}（${item.code}） · ${item.offeringName}`
 }
 
-function offeringLabel(teachingClassId?: string | null): string {
-  if (!teachingClassId) return '—'
-  return offeringNameOf(offeringIdOf(teachingClassId))
+async function searchQueryClasses(keyword = '') {
+  queryClassSearching.value = true
+  try {
+    const result = await getTeachingClassOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword.trim() || undefined })
+    queryClassOptions.value = mergeById(queryClassOptions.value, result.items, query.teachingClassId)
+  } finally { queryClassSearching.value = false }
 }
 
-function offeringNameOf(offeringId: string): string {
-  return offerings.value.find(item => item.id === offeringId)?.name || '—'
+async function searchFormClasses(keyword = '') {
+  formClassSearching.value = true
+  try {
+    const result = await getTeachingClassOptionsApi({
+      pageIndex: 1, pageSize: 30, enrollmentEnabled: true,
+      keyword: keyword.trim() || undefined
+    })
+    formClassOptions.value = mergeById(formClassOptions.value, result.items, form.teachingClassId)
+  } finally { formClassSearching.value = false }
 }
 
-function studentLabel(id?: string | null): string {
-  if (!id) return '—'
-  const found = students.value.find(item => item.id === id)
-  return found ? `${found.name}（${found.studentNo}）` : id
+async function searchFormStudents(keyword = '') {
+  const teachingClass = formClassOptions.value.find(item => item.id === form.teachingClassId)
+  if (!teachingClass) return
+  formStudentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 30, schoolId: teachingClass.schoolId,
+      keyword: keyword.trim() || undefined
+    })
+    formStudentOptions.value = mergeById(formStudentOptions.value, result.items, form.studentId)
+  } finally { formStudentSearching.value = false }
+}
+
+function onFormClassChange() {
+  form.studentId = ''
+  formStudentOptions.value = []
+  searchFormStudents()
 }
 
 async function loadData() {
@@ -150,9 +169,7 @@ async function loadData() {
     loadError.value = true
     items.value = []
     total.value = 0
-  } finally {
-    loading.value = false
-  }
+  } finally { loading.value = false }
 }
 
 function search() { query.pageIndex = 1; loadData() }
@@ -160,13 +177,18 @@ function search() { query.pageIndex = 1; loadData() }
 function resetQuery() {
   query.teachingClassId = undefined
   query.status = ''
+  queryClassOptions.value = []
+  searchQueryClasses()
   search()
 }
 
 function openForm() {
   form.teachingClassId = ''
   form.studentId = ''
+  formClassOptions.value = []
+  formStudentOptions.value = []
   formVisible.value = true
+  searchFormClasses()
 }
 
 async function save() {
@@ -177,14 +199,15 @@ async function save() {
     formVisible.value = false
     ElMessage.success('选课成功')
     await loadData()
-  } finally {
-    saving.value = false
-  }
+  } finally { saving.value = false }
 }
 
 async function drop(row: SchoolEnrollmentDto) {
   try {
-    await ElMessageBox.confirm(`将「${studentLabel(row.studentId)}」移出「${teachingClassLabel(row.teachingClassId)}」？`, '退课', { type: 'warning' })
+    await ElMessageBox.confirm(
+      `将「${row.studentName || row.studentNo}」移出「${row.teachingClassName || row.teachingClassCode}」？`,
+      '退课', { type: 'warning' }
+    )
   } catch { return }
   await dropEnrollmentApi(row.id)
   ElMessage.success('已退课')
@@ -192,9 +215,7 @@ async function drop(row: SchoolEnrollmentDto) {
 }
 
 onMounted(async () => {
-  getTeachingClassesApi({ pageIndex: 1, pageSize: 500 }).then(result => { teachingClasses.value = result.items }).catch(() => { teachingClasses.value = [] })
-  getOfferingsApi({ pageIndex: 1, pageSize: 500 }).then(result => { offerings.value = result.items }).catch(() => { offerings.value = [] })
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
+  await searchQueryClasses()
   await loadData()
 })
 </script>

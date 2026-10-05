@@ -111,7 +111,7 @@ Ext.define('Hui.view.content.Forum', {
 
         //#region 主表：主题
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'boardId', 'authorId', 'authorName', 'title', 'status', 'isTop', 'isEssence',
                 'viewCount', 'replyCount', 'likeCount', 'favoriteCount', 'lastReplyAt', 'createdAt'],
             proxy: {
@@ -188,7 +188,7 @@ Ext.define('Hui.view.content.Forum', {
                 text: '作者',
                 dataIndex: 'authorName',
                 width: 106,
-                tooltip: 'authorName'
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '状态',
                 dataIndex: 'status',

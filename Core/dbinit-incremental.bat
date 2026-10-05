@@ -31,15 +31,14 @@ if not exist "%DBINIT_CONFIG%" (
     echo Connection config not found. Pass a local config JSON path or set ASTER_DBINIT_CONFIG.
     exit /b 1
 )
-where dotnet >nul 2>nul
-if errorlevel 1 (
-    echo .NET 10 SDK is required. The dotnet command was not found.
+if not exist "%DBINIT_ROOT%dotnet-safe.cmd" (
+    echo dotnet-safe.cmd was not found.
     exit /b 1
 )
 pushd "%DBINIT_ROOT%"
 if errorlevel 1 exit /b 1
 echo Applying pending migrations to aster. Previously applied scripts will be skipped.
-call dotnet run --project "%DBINIT_ROOT%tools\Hui.Core.DbInit\Hui.Core.DbInit.csproj" -- "%DBINIT_CONFIG%" aster "%DBINIT_ROOT%sql" %DBINIT_SEED%
+call "%DBINIT_ROOT%dotnet-safe.cmd" run --project "%DBINIT_ROOT%tools\Hui.Core.DbInit\Hui.Core.DbInit.csproj" -- "%DBINIT_CONFIG%" aster "%DBINIT_ROOT%sql" %DBINIT_SEED%
 set "DBINIT_EXIT_CODE=%ERRORLEVEL%"
 popd
 if not "%DBINIT_EXIT_CODE%"=="0" echo DbInit failed. Exit code: %DBINIT_EXIT_CODE%

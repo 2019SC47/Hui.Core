@@ -75,7 +75,7 @@ Ext.define('Hui.view.oa.Requests', {
             }
 
             var store = Ext.create('Ext.data.JsonStore', {
-                pageSize: 20,
+                pageSize: 100,
                 fields: cfg.fields,
                 proxy: {
                     type: 'ajax',

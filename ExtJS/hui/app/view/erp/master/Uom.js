@@ -83,7 +83,7 @@ Ext.define('Hui.view.erp.master.Uom', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'code', 'name', 'precisionDigits', 'enabled'],
             proxy: {
                 type: 'memory',

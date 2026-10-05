@@ -78,7 +78,7 @@ Ext.define('Hui.view.content.ForumBoard', {
         });
 
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 50,
+            pageSize: 100,
             fields: ['id', 'parentId', 'code', 'name', 'description', 'icon', 'sort', 'enabled'],
             proxy: {
                 type: 'memory',
@@ -136,7 +136,7 @@ Ext.define('Hui.view.content.ForumBoard', {
                 text: '说明',
                 dataIndex: 'description',
                 flex: 1,
-                tooltip: 'description',
+                renderer: Hui.util.GridCrud.qtip,
                 editor: { xtype: 'textfield', selectOnFocus: true }
             }, {
                 xtype: 'numbercolumn',

@@ -28,6 +28,7 @@ public sealed class ErpPurchaseRequestAdminService(
             .Select(x => new ErpDocumentListDto { Id = x.Id, DocumentNo = x.RequestNo,
                 Status = x.Status, ProjectId = x.ProjectId, CreatedAt = x.CreatedAt, Revision = x.Revision })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillProjectLabelsAsync(orgId, rows);
         return new PageResult<ErpDocumentListDto>(rows, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -41,10 +42,31 @@ public sealed class ErpPurchaseRequestAdminService(
                 MaterialId = x.MaterialId, MaterialName = x.MaterialName, Specification = x.Specification,
                 UomId = x.UomId, Quantity = x.Quantity, RequiredDate = x.RequiredDate, Remark = x.Remark })
             .ToListAsync();
+        var project = header.ProjectId.HasValue
+            ? await db.Queryable<ErpProject>().Where(x => x.OrgId == orgId && x.Id == header.ProjectId.Value).FirstAsync()
+            : null;
+        var department = header.DepartmentId.HasValue
+            ? await db.Queryable<SDepartment>().Where(x => x.OrgId == orgId && x.Id == header.DepartmentId.Value).FirstAsync()
+            : null;
         return new ErpPurchaseRequestDetailDto { Id = id, RequestNo = header.RequestNo,
             ProjectId = header.ProjectId, ApplicantUserId = header.ApplicantUserId,
-            DepartmentId = header.DepartmentId, RequestDate = header.RequestDate,
+            ProjectNo = project?.ProjectNo, ProjectName = project?.Name,
+            DepartmentId = header.DepartmentId, DepartmentName = department?.Name, RequestDate = header.RequestDate,
             Reason = header.Reason, Status = header.Status, Revision = header.Revision, Items = items };
+    }
+
+    private async Task FillProjectLabelsAsync(Guid orgId, List<ErpDocumentListDto> rows)
+    {
+        var ids = rows.Where(x => x.ProjectId.HasValue).Select(x => x.ProjectId!.Value).Distinct().ToList();
+        if (ids.Count == 0) return;
+        var projects = await db.Queryable<ErpProject>().Where(x => x.OrgId == orgId && ids.Contains(x.Id)).ToListAsync();
+        var map = projects.ToDictionary(x => x.Id);
+        foreach (var row in rows)
+        {
+            if (!row.ProjectId.HasValue || !map.TryGetValue(row.ProjectId.Value, out var project)) continue;
+            row.ProjectNo = project.ProjectNo;
+            row.ProjectName = project.Name;
+        }
     }
 
     public async Task<Guid> SaveAsync(Guid orgId, Guid userId, SaveErpPurchaseRequestInput input)

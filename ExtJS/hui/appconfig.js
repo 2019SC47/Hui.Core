@@ -1,7 +1,6 @@
 (function () {
-    // 默认走同源相对路径：部署时前端与 Core 反代在同一站点下，不需要改这份文件，
-    // 也不会出现"正式产物默认连本机契约桩"。本机开发用 ?apiBase=core|stub|<完整地址> 选一次，
-    // 选择记进 localStorage，刷新后不用每次带参数。
+    // 生产默认走同源相对路径。本机 Sencha watch 默认直连 Core 5000，避免 /api 跟着 1841 开发服务器走。
+    // ?apiBase=core|stub|<完整地址> 可覆盖默认值，选择会记进 localStorage。
     var presets = {
         core: 'http://localhost:5000/api/v1/',
         stub: 'http://localhost:5001/api/v1/'
@@ -13,12 +12,18 @@
         return matched ? decodeURIComponent(matched[1]) : '';
     }
 
-    var choice = fromQuery('apiBase');
+    var choice = fromQuery('apiBase'),
+        isSenchaWatch = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
+            location.port === '1841';
 
     if (choice) {
         localStorage.setItem('pems.apiBase', choice);
     } else {
         choice = localStorage.getItem('pems.apiBase') || '';
+    }
+
+    if (!choice && isSenchaWatch) {
+        choice = 'core';
     }
 
     window.AppConfig = {

@@ -108,7 +108,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
         //#region 主表
         // Core 只按 OrgId + keyword + status 过滤，服务端分页不支持列排序
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'documentNo', 'status', 'projectId', 'createdAt', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -181,11 +181,6 @@ Ext.define('Hui.view.erp.purchase.Request', {
                     return date && !isNaN(date.getTime()) ? Ext.Date.format(date, 'Y-m-d H:i') : '—';
                 }
             }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 70,
-                align: 'center'
-            }, {
                 text: '操作', width: 80, menuDisabled: true,
                 renderer: function (value, meta, record) {
                     return record.get('status') === 'DRAFT'
@@ -211,6 +206,14 @@ Ext.define('Hui.view.erp.purchase.Request', {
             S_Status.setValue('');
             Search();
         }
+
+        // 统一待办只负责给业务页传定位上下文；真正的查询权限与后续采购动作仍由 ERP 接口校验。
+        me.applyWorkItemContext = function (data) {
+            data = data || {};
+            S_Keyword.setValue(data.contextCode || '');
+            S_Status.setValue('APPROVED');
+            Search();
+        };
 
         // 下拉候选只在进页面时拉一次：项目 / 物料按当前组织过滤，部门是原样平铺
         function loadSources() {

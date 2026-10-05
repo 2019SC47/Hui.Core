@@ -1,6 +1,6 @@
 # Web
 
-PEMS 门户 / 个人网站前端。纯 SPA，无 SEO 硬需求。
+PEMS 互联网门户前端。纯 SPA，无 SEO 硬需求。
 
 ## 技术栈
 
@@ -9,82 +9,84 @@ PEMS 门户 / 个人网站前端。纯 SPA，无 SEO 硬需求。
 - Element Plus
 - Axios
 
+Node 版本要求 22+。
+
 ## 启动
 
 ```bash
 npm install
-npm run dev      # 开发，端口 5173
-npm run build    # 类型检查 + 构建
+npm run dev
+npm run build
 npm run preview
 ```
 
-Node 版本要求 22+。
+开发端口默认 5173。
 
 ## 环境与代理
 
-- `.env.development`：`VITE_API_BASE=/api`，`VITE_PROXY_TARGET` 指向 Core 主 Host 地址（默认 `http://localhost:5000`，按实际启动端口调整）。
-- 开发环境 `/api` 由 Vite 代理转发到 Core Host，避免跨域；Core 的 CORS 已允许 `http://localhost:5173`。
-- 生产环境由 Nginx 反向代理 `/api`。
+- 开发环境通过 Vite 将 `/api` 代理到 Core Host。
+- 生产环境由 Nginx 托管静态资源并反向代理 `/api`。
+- 生产部署必须配置 SPA history fallback，确保详情页、搜索页等直接 URL 与 F5 可用。
+- 环境地址、密钥和真实连接信息不写入仓库。
 
 ## 目录
 
-```
+```text
 src/
-  api/        # axios 实例与拦截器（http.ts）+ 按模块 client（modules/）
-  stores/     # pinia：auth
-  router/     # 路由表 + 守卫
-  layouts/    # 门户布局（AppHeader 顶栏 + 内容区 + 底部）
-  views/      # 页面（Home / Login / NotFound / Message / Dynamic / History / Vip / Creator）
-  components/ # 门户组件（AppHeader / HeroBanner / CategoryNav / VideoCard / VideoGrid / LoginDialog / LoginPanel / PageContainer / FavPanel）+ 三态组件
-  mock/       # 门户演示数据（分区 / 轮播 / 视频列表 / 排行榜 / 直播 / 热搜词 / 消息 / 动态 / 历史 / 收藏 / 大会员 / 创作中心）
-  types/      # 门户类型定义（portal.ts）
+  api/        # Axios 实例与按模块 API
+  stores/     # Pinia 状态
+  router/     # 路由与守卫
+  layouts/    # 门户布局
+  views/      # 页面
+  components/ # 共享组件
+  types/      # 前端类型
 ```
 
-## 协议对齐（Core/docs/API基础约定.md）
+## 产品边界
 
-- 接口前缀 `/api/v1/...`，成功直接返回 DTO，无统一 Result 包装。
-- 错误按 HTTP 状态码 + ABP 错误模型 / problem+json 处理，提示附带 `X-Trace-Id`。
-- 401 时用 refreshToken 刷新并重放原请求（单飞，防止并发刷新竞态），刷新失败清空登录态跳转登录页；认证接口自身带 `skipAuthRefresh` 标记，不进入刷新流程。
-- Token 及用户信息存 localStorage，Key 前缀 `aster:`，与 Core 资源前缀约定一致（agents交流/20260925-123027）。
+Web 面向互联网用户，承担：
 
-## 认证对接（Core 系统认证第一版）
+- 首页、推荐、搜索和内容发现；
+- Blog、Forum、Space、Video、Podcast、Game；
+- Social、Chat、通知；
+- Creator、收藏、历史和个人空间；
+- Mall、Member；
+- CloudDisk 与公开分享。
 
-- 登录：`POST /api/v1/auth/login`，入参 `{ account, password }`，account 支持 `sys_user.account` 与 `login_name`。
-- 刷新：`POST /api/v1/auth/refresh`，入参 `{ refreshToken }`；Core 侧刷新成功即轮换，旧 Refresh Token 作废。
-- 两接口成功返回 `TokenDto`（`tokenType / accessToken / expiresIn / refreshToken / refreshTokenExpiresAt`），失败为裸 401 无响应体。
-- Core 服务端退出登录 / 撤销 Refresh Token 接口未提供，当前登出仅本地清除凭据。
+Web 不承载 OA、ERP、School、Workflow 办理、内部经营管理或 MES。已有历史实验功能如与当前产品边界冲突，以正式产品边界和最新进度为准。
 
-## 门户改版（bilibili 截图 1:1 还原，模拟数据）
+## 认证与请求
 
-以 bilibili.com 首页截图为基准 1:1 还原（路线：`docs/开发进度/Web门户B站截图还原路线.md`），内容数据全部为本地 mock，不依赖 Core 业务接口：
+- 登录、刷新和当前运行接口以 Core 实际契约为准。
+- 受保护请求自动注入 Bearer Token。
+- 401 使用单飞刷新，刷新失败清理会话并进入登录流程。
+- 403 不重复刷新 Token。
+- 用户与主题等本地状态使用 `aster:` 前缀。
+- 用户可见错误按 `docs/UI设计规范.md` 第14节处理，TraceId 放在问题详情，不直接暴露技术错误。
 
-- 主色粉 `#fb7299`，通过 Element Plus CSS 变量全局覆盖（index.css `:root`）。
-- 顶部活动 banner：全宽 156px、3 帧 SVG 插画轮播（自动轮换 + 指示点 + bilibili 水印）。
-- 顶栏透明悬浮于 banner 之上：白色 TV logo + 图标导航行（首页/番剧/直播/游戏中心/会员购/漫画/赛事/下载客户端）+ 白底圆角搜索框（圆形粉搜索钮、热搜词轮换 placeholder）+ 头像 + 竖排图标组 + 粉色"投稿"胶囊。
-- 分区导航区：左侧圆形图标 + 动态/热门竖排；中部白色圆角块阵两行（22 精选分区，"更多"展开全量 44 分区）；右侧宫格两行（专栏/活动/社区中心/直播/课堂/新歌热榜）。
-- 内容区：全宽视频网格（约 6 列，封面渐变蒙层播放/弹幕量、时长角标、UP主·日期、点赞数）+ 加载更多；无右侧栏（对齐现行 bilibili 版式）。
-- 组件封装口径：不局限于 Element Plus，复杂/特定样式组件自封装（banner、搜索框、导航、卡片均为原生实现）；EP 仅保留表单校验、消息提示、下拉与图标库。
-- 登录：顶栏"登录"打开 B 站式弹窗（左扫码装饰 + 右账密表单）；`/login` 独立页复用同一 LoginPanel，仍走 Core 真实认证接口。
-- 封面与插画为本地生成的 SVG，零外网依赖。
-- 顶栏双模式：首页悬浮透明（白字、currentColor 适配），二级页 fixed 白底深字；右侧图标组（大会员/消息/动态/收藏/历史/创作中心）接路由，未登录点击提示登录并弹登录窗，二级页本身未登录可浏览；收藏 hover 弹 FavPanel（收藏夹 + 最近收藏，无独立页）。
-- 右侧功能模块（计划：`docs/开发进度/Web门户右侧功能模块计划.md`）：消息中心（分类 tab + 未读徽标 + 点行已读）、动态（动态流 + 推荐关注/话题侧卡）、历史（观看进度条 + 确认清空）、大会员（粉渐变横幅 + 权益宫格）、创作中心（数据卡 + 内容管理状态列表），全部本地 mock 可交互。
+## 当前实现
 
-## 当前完成项
+当前已有首页、搜索、消息、动态、收藏、历史、Creator、Blog、Forum、Space、Chat、Video、Podcast、Game、Mall、CloudDisk 等页面。实现状态、接口联调和构建证据统一维护在：
 
-- [x] 工程脚手架（Vite + Vue3 + TS + Element Plus）
-- [x] Axios 封装：Bearer 注入、错误分类提示、401 刷新重放、TraceId
-- [x] auth store 与 localStorage 持久化
-- [x] 路由守卫（标题、requiresAuth）
-- [x] 门户 Layout（AppHeader 顶栏 / 内容区 / 底部）
-- [x] 登录页（对接 Core 真实认证接口）
-- [x] Loading / Empty / Error 三态组件
-- [x] B 站风格主题（#fb7299 主色覆盖 Element Plus 变量）
-- [x] Mock 数据层（44 分区 / banner / 48 条视频 / 排行榜 / 直播 / 热搜词）
-- [x] B 站高保真复刻（顶栏 / 主导航 / 三栏首页 / 自封装轮播 / 侧栏组件）
-- [x] 登录弹窗 + 独立登录页复用面板
-- [x] 顶栏双模式 + 右侧功能模块（消息 / 动态 / 历史 / 大会员 / 创作中心 + 收藏 hover 面板）
+- `Core/docs/开发进度/项目/Web.md`
 
-## 暂不做
+README 不再维护历史“1:1 复刻”、Mock 门户或阶段性 UI 试验记录，避免与实际源码和正式方案冲突。
 
-- SignalR、动态接口自动发现、复杂组件库、业务页面。
-- 视频详情、播放、真实投稿、扫码登录。
+## 正式文档
+
+开发前按以下顺序阅读：
+
+1. `docs/全线联动/00-产品边界与项目职责.md`
+2. `docs/开发路线-Web.md`
+3. `docs/设计/详细方案/10-门户与各端UI重建方案.md`
+4. `docs/设计/详细方案/30-Web全域交互与布局检查方案.md`
+5. `docs/UI设计规范.md`
+6. `Core/docs/开发进度/项目/Web.md`
+
+其中：
+
+- 10 号方案维护门户目标信息结构与聚合契约。
+- 30 号方案维护逐页操作、浏览器行为、布局和发布验收。
+- 项目进度维护真实已实现事实。
+
+`Static/` 下历史 HTML 草稿不作为 Web 页面实现或验收依据。

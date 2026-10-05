@@ -25,7 +25,7 @@
         </template>
       </el-table-column>
       <el-table-column label="项目" min-width="180">
-        <template #default="{ row }">{{ optionLabel(candidates.projects, row.projectId) }}</template>
+        <template #default="{ row }">{{ row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' }}</template>
       </el-table-column>
       <el-table-column label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
@@ -52,15 +52,16 @@
         <el-row :gutter="16">
           <el-col :span="8">
             <el-form-item label="项目">
-              <el-select v-model="form.projectId" clearable filterable style="width: 100%">
-                <el-option v-for="item in candidates.projects" :key="item.id" :label="optionLabel(candidates.projects, item.id)" :value="item.id" />
+              <el-select v-model="form.projectId" clearable filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchProjectOptions" :loading="projectSearching">
+                <el-option v-for="item in projects" :key="item.id" :label="optionLabel(projects, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="申请部门">
               <el-select v-model="form.departmentId" clearable filterable style="width: 100%">
-                <el-option v-for="item in candidates.departments" :key="item.id" :label="optionLabel(candidates.departments, item.id)" :value="item.id" />
+                <el-option v-for="item in departments" :key="item.id" :label="optionLabel(departments, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -82,8 +83,9 @@
       <el-table :data="form.items" border max-height="320">
         <el-table-column label="物料" min-width="220">
           <template #default="{ row }">
-            <el-select v-model="row.materialId" filterable placeholder="选择物料" size="small">
-              <el-option v-for="item in candidates.materials" :key="item.id" :label="optionLabel(candidates.materials, item.id)" :value="item.id" />
+            <el-select v-model="row.materialId" filterable remote reserve-keyword placeholder="选择物料" size="small"
+              :remote-method="searchMaterialOptions" :loading="materialSearching">
+              <el-option v-for="item in materials" :key="item.id" :label="optionLabel(materials, item.id)" :value="item.id" />
             </el-select>
           </template>
         </el-table-column>
@@ -119,11 +121,12 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getPurchaseRequestsApi, getPurchaseRequestApi, savePurchaseRequestApi, submitPurchaseRequestApi,
-  loadMasterCandidates, type ErpDocumentQuery, type ErpDocumentRow, type SavePurchaseRequestInput,
-  type MasterCandidates
+  getProjectOptionsApi, getMaterialOptionsApi, loadDepartmentOptions,
+  type ErpDocumentQuery, type ErpDocumentRow, type SavePurchaseRequestInput, type MasterOption
 } from '@/api/procurement'
 import { statusText, statusTag, fmtDateTime, optionLabel, cleanQuery } from './shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -133,7 +136,13 @@ const requestStatusOptions: Record<string, string> = {
   DRAFT: '草稿', PENDING_APPROVAL: '待审批', RETURNED: '已退回', APPROVED: '已批准', REJECTED: '已驳回'
 }
 
-const query = reactive<ErpDocumentQuery>({ pageIndex: 1, pageSize: 20, keyword: '', status: '' })
+const route = useRoute()
+const query = reactive<ErpDocumentQuery>({
+  pageIndex: 1,
+  pageSize: 20,
+  keyword: typeof route.query.keyword === 'string' ? route.query.keyword : '',
+  status: typeof route.query.status === 'string' ? route.query.status : ''
+})
 const items = ref<ErpDocumentRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -141,7 +150,11 @@ const loadError = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const formRef = ref<FormInstance>()
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const projects = ref<MasterOption[]>([])
+const departments = ref<MasterOption[]>([])
+const materials = ref<MasterOption[]>([])
+const projectSearching = ref(false)
+const materialSearching = ref(false)
 
 interface RequestForm extends SavePurchaseRequestInput {
   headerDate?: string | null
@@ -190,8 +203,31 @@ function addLine() {
   form.items.push({ materialId: '', quantity: 1, requiredDate: form.headerDate || '', remark: null })
 }
 
+function mergeOptions(current: MasterOption[], incoming: MasterOption[], selectedIds: string[]): MasterOption[] {
+  const keep = current.filter(item => selectedIds.includes(item.id))
+  return Array.from(new Map([...keep, ...incoming].map(item => [item.id, item])).values())
+}
+
+async function searchProjectOptions(keyword = '') {
+  projectSearching.value = true
+  try {
+    const result = await getProjectOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    projects.value = mergeOptions(projects.value, result.items, form.projectId ? [form.projectId] : [])
+  } finally { projectSearching.value = false }
+}
+
+async function searchMaterialOptions(keyword = '') {
+  materialSearching.value = true
+  try {
+    const result = await getMaterialOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selected = form.items.map(item => item.materialId).filter(Boolean)
+    materials.value = mergeOptions(materials.value, result.items, selected)
+  } finally { materialSearching.value = false }
+}
+
 function openCreate() {
   Object.assign(form, emptyForm(), { items: [] })
+  Promise.all([searchProjectOptions(), searchMaterialOptions()])
   dialogVisible.value = true
 }
 
@@ -211,6 +247,14 @@ async function openEdit(row: ErpDocumentRow) {
         remark: item.remark
       }))
     })
+    if (detail.projectId && !projects.value.some(item => item.id === detail.projectId))
+      projects.value.unshift({ id: detail.projectId, code: detail.projectNo, name: detail.projectName || detail.projectId })
+    if (detail.departmentId && !departments.value.some(item => item.id === detail.departmentId))
+      departments.value.unshift({ id: detail.departmentId, name: detail.departmentName || detail.departmentId })
+    const existingMaterials = detail.items
+      .filter(item => !materials.value.some(option => option.id === item.materialId))
+      .map(item => ({ id: item.materialId, name: item.materialName || item.materialId, specification: item.specification }))
+    materials.value = [...existingMaterials, ...materials.value]
     dialogVisible.value = true
   } catch {
     // 详情失败提示已由请求层统一弹出
@@ -263,7 +307,7 @@ async function submit(row: ErpDocumentRow) {
 }
 
 onMounted(async () => {
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  loadDepartmentOptions().then(result => { departments.value = result }).catch(() => { departments.value = [] })
   await loadData()
 })
 </script>

@@ -6,6 +6,7 @@ set visible = true,
     updated_at = now()
 where system_code = 'extjs'
   and code in (
+      'school.home',
       'school.org',
       'school.org.school',
       'school.org.campus',
@@ -32,5 +33,7 @@ where system_code = 'extjs'
       'school.teaching.grade',
       'school.student',
       'school.student.leave',
-      'school.student.academic-change'
+      'school.student.academic-change',
+      'school.student.dormitory'
+  );
   );

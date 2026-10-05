@@ -14,7 +14,7 @@ namespace ProjectEve.Gameplay.Demo
         public void Interact(GameObject player)
         {
             if (!CaveDemoSession.CanPlay) return;
-            if (kind == InteractionKind.Camp) area.RestAtCamp(player);
+            if (kind == InteractionKind.Camp) CaveDemoSession.Instance.GetComponent<StoryFlow>().Camp(player, area);
             else if (kind == InteractionKind.Trail) area.ExploreTrail();
             else area.OpenChest();
         }

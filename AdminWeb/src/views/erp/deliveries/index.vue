@@ -9,7 +9,8 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.warehouseId" placeholder="全部仓储" clearable filterable style="width: 200px" @change="search">
+      <el-select v-model="query.warehouseId" placeholder="全部仓储" clearable filterable remote reserve-keyword
+        :remote-method="searchWarehouseOptions" :loading="warehouseSearching" style="width: 200px" @change="search">
         <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
@@ -30,7 +31,7 @@
         <template #default="{ row }">{{ orderLabel(row.salesOrderId) }}</template>
       </el-table-column>
       <el-table-column label="发货仓储" min-width="170">
-        <template #default="{ row }">{{ optionLabel(warehouses, row.warehouseId) }}</template>
+        <template #default="{ row }">{{ row.warehouseName ? `${row.warehouseName}（${row.warehouseCode}）` : row.warehouseId }}</template>
       </el-table-column>
       <el-table-column label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
@@ -67,7 +68,8 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="发货仓储" prop="warehouseId">
-              <el-select v-model="form.warehouseId" filterable style="width: 100%">
+              <el-select v-model="form.warehouseId" filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchWarehouseOptions" :loading="warehouseSearching">
                 <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -81,7 +83,7 @@
       </div>
       <el-table :data="form.items" border max-height="340">
         <el-table-column label="物料" min-width="220">
-          <template #default="{ row }">{{ optionLabel(candidates.materials, row.materialId) }}</template>
+          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
         </el-table-column>
         <el-table-column label="订单数量" width="110" align="right">
           <template #default="{ row }">{{ row.orderQty }}</template>
@@ -113,13 +115,13 @@
         </el-descriptions-item>
         <el-descriptions-item label="版本">{{ detail.revision }}</el-descriptions-item>
         <el-descriptions-item label="销售订单">{{ orderLabel(detail.salesOrderId) }}</el-descriptions-item>
-        <el-descriptions-item label="发货仓储">{{ optionLabel(warehouses, detail.warehouseId) }}</el-descriptions-item>
+        <el-descriptions-item label="发货仓储">{{ detail.warehouseName ? `${detail.warehouseName}（${detail.warehouseCode}）` : detail.warehouseId }}</el-descriptions-item>
         <el-descriptions-item label="过账时间">{{ fmtDateTime(detail.postedAt) }}</el-descriptions-item>
       </el-descriptions>
       <el-table :data="detail?.items || []" border max-height="360" class="detail-table">
         <el-table-column prop="lineNo" label="行号" width="70" align="center" />
         <el-table-column label="物料" min-width="220">
-          <template #default="{ row }">{{ optionLabel(candidates.materials, row.materialId) }}</template>
+          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
         </el-table-column>
         <el-table-column prop="quantity" label="发货数量" width="130" align="right" />
       </el-table>
@@ -135,17 +137,18 @@ import {
   getSalesOrdersApi, getSalesOrderApi,
   type ErpSalesQuery, type ErpDeliveryRow, type ErpSalesOrderRow, type CreateErpDeliveryInput
 } from '@/api/erp-sales'
-import { loadWarehouseOptions } from '@/api/erp-stock'
-import { loadMasterCandidates } from '@/api/procurement'
+import { getWarehouseOptionsApi } from '@/api/erp-stock'
 import { statusText, statusTag, fmtDateTime, optionLabel, cleanQuery } from '../purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
-import type { MasterCandidates, MasterOption } from '@/api/procurement'
+import type { MasterOption } from '@/api/procurement'
 
 const deliveryStatusOptions: Record<string, string> = { DRAFT: '草稿', POSTED: '已过账' }
 
 type DeliveryLine = CreateErpDeliveryInput['items'][number] & {
   materialId: string
+  materialCode: string
+  materialName: string
   orderQty: number
   deliveredQty: number
 }
@@ -156,7 +159,7 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const warehouses = ref<MasterOption[]>([])
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const warehouseSearching = ref(false)
 
 /** 销售订单号只在列表/详情露出 salesOrderId，用单据字典回显可读编号 */
 const orderLabels = ref<Record<string, string>>({})
@@ -210,6 +213,16 @@ function resetQuery() {
   search()
 }
 
+async function searchWarehouseOptions(keyword = '') {
+  warehouseSearching.value = true
+  try {
+    const result = await getWarehouseOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selected = [query.warehouseId, form.warehouseId].filter((id): id is string => !!id)
+    const keep = warehouses.value.filter(item => selected.includes(item.id))
+    warehouses.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { warehouseSearching.value = false }
+}
+
 async function openCreate() {
   Object.assign(form, emptyForm())
   formVisible.value = true
@@ -236,6 +249,8 @@ async function loadOrderItems() {
       .map(item => ({
         salesOrderItemId: item.id,
         materialId: item.materialId,
+        materialCode: item.materialCode,
+        materialName: item.materialName,
         orderQty: item.quantity,
         deliveredQty: item.deliveredQty,
         quantity: Number((item.quantity - item.deliveredQty).toFixed(4))
@@ -306,8 +321,7 @@ async function post(row: ErpDeliveryRow) {
 }
 
 onMounted(async () => {
-  loadWarehouseOptions().then(result => { warehouses.value = result }).catch(() => { warehouses.value = [] })
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  searchWarehouseOptions()
   await loadData()
 })
 </script>

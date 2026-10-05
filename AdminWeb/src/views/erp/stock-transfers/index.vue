@@ -9,10 +9,12 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.fromWarehouseId" placeholder="调出仓储" clearable filterable style="width: 190px" @change="search">
+      <el-select v-model="query.fromWarehouseId" placeholder="调出仓储" clearable filterable remote reserve-keyword
+        :remote-method="searchWarehouseOptions" :loading="warehouseSearching" style="width: 190px" @change="search">
         <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
       </el-select>
-      <el-select v-model="query.toWarehouseId" placeholder="调入仓储" clearable filterable style="width: 190px" @change="search">
+      <el-select v-model="query.toWarehouseId" placeholder="调入仓储" clearable filterable remote reserve-keyword
+        :remote-method="searchWarehouseOptions" :loading="warehouseSearching" style="width: 190px" @change="search">
         <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
@@ -30,10 +32,10 @@
         </template>
       </el-table-column>
       <el-table-column label="调出仓储" min-width="170">
-        <template #default="{ row }">{{ optionLabel(warehouses, row.fromWarehouseId) }}</template>
+        <template #default="{ row }">{{ row.fromWarehouseName ? `${row.fromWarehouseName}（${row.fromWarehouseCode}）` : row.fromWarehouseId }}</template>
       </el-table-column>
       <el-table-column label="调入仓储" min-width="170">
-        <template #default="{ row }">{{ optionLabel(warehouses, row.toWarehouseId) }}</template>
+        <template #default="{ row }">{{ row.toWarehouseName ? `${row.toWarehouseName}（${row.toWarehouseCode}）` : row.toWarehouseId }}</template>
       </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
       <el-table-column label="创建时间" width="170">
@@ -65,14 +67,16 @@
         <el-row :gutter="16">
           <el-col :span="10">
             <el-form-item label="调出仓储" prop="fromWarehouseId">
-              <el-select v-model="form.fromWarehouseId" filterable style="width: 100%">
+              <el-select v-model="form.fromWarehouseId" filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchWarehouseOptions" :loading="warehouseSearching">
                 <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="10">
             <el-form-item label="调入仓储" prop="toWarehouseId">
-              <el-select v-model="form.toWarehouseId" filterable style="width: 100%">
+              <el-select v-model="form.toWarehouseId" filterable remote reserve-keyword style="width: 100%"
+                :remote-method="searchWarehouseOptions" :loading="warehouseSearching">
                 <el-option v-for="item in warehouses" :key="item.id" :label="optionLabel(warehouses, item.id)" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -90,8 +94,9 @@
       <el-table :data="form.items" border max-height="320">
         <el-table-column label="物料" min-width="240">
           <template #default="{ row }">
-            <el-select v-model="row.materialId" filterable placeholder="选择物料" size="small">
-              <el-option v-for="item in candidates.materials" :key="item.id" :label="optionLabel(candidates.materials, item.id)" :value="item.id" />
+            <el-select v-model="row.materialId" filterable remote reserve-keyword placeholder="选择物料" size="small"
+              :remote-method="searchMaterialOptions" :loading="materialSearching">
+              <el-option v-for="item in materials" :key="item.id" :label="optionLabel(materials, item.id)" :value="item.id" />
             </el-select>
           </template>
         </el-table-column>
@@ -120,15 +125,15 @@
           <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="版本">{{ detail.revision }}</el-descriptions-item>
-        <el-descriptions-item label="调出仓储">{{ optionLabel(warehouses, detail.fromWarehouseId) }}</el-descriptions-item>
-        <el-descriptions-item label="调入仓储">{{ optionLabel(warehouses, detail.toWarehouseId) }}</el-descriptions-item>
+        <el-descriptions-item label="调出仓储">{{ detail.fromWarehouseName ? `${detail.fromWarehouseName}（${detail.fromWarehouseCode}）` : detail.fromWarehouseId }}</el-descriptions-item>
+        <el-descriptions-item label="调入仓储">{{ detail.toWarehouseName ? `${detail.toWarehouseName}（${detail.toWarehouseCode}）` : detail.toWarehouseId }}</el-descriptions-item>
         <el-descriptions-item label="过账时间">{{ fmtDateTime(detail.postedAt) }}</el-descriptions-item>
         <el-descriptions-item label="备注" :span="3">{{ detail.remark || '—' }}</el-descriptions-item>
       </el-descriptions>
       <el-table :data="detail?.items || []" border max-height="340" class="detail-table">
         <el-table-column prop="lineNo" label="行号" width="70" align="center" />
         <el-table-column label="物料" min-width="240">
-          <template #default="{ row }">{{ optionLabel(candidates.materials, row.materialId) }}</template>
+          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
         </el-table-column>
         <el-table-column prop="quantity" label="调拨数量" width="140" align="right" />
       </el-table>
@@ -141,9 +146,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getStockTransfersApi, getStockTransferApi, createStockTransferApi, postStockTransferApi, cancelStockTransferApi,
-  loadWarehouseOptions, type ErpStockTransferQuery, type ErpStockTransferRow, type CreateErpStockTransferInput
+  getWarehouseOptionsApi, type ErpStockTransferQuery, type ErpStockTransferRow, type CreateErpStockTransferInput
 } from '@/api/erp-stock'
-import { loadMasterCandidates, type MasterCandidates, type MasterOption } from '@/api/procurement'
+import { getMaterialOptionsApi, type MasterOption } from '@/api/procurement'
 import { statusText, statusTag, fmtDateTime, optionLabel, cleanQuery } from '../purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
@@ -156,7 +161,9 @@ const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const warehouses = ref<MasterOption[]>([])
-const candidates = reactive<MasterCandidates>({ projects: [], departments: [], materials: [], suppliers: [], currencies: [] })
+const materials = ref<MasterOption[]>([])
+const warehouseSearching = ref(false)
+const materialSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -210,8 +217,30 @@ function resetQuery() {
   search()
 }
 
+async function searchWarehouseOptions(keyword = '') {
+  warehouseSearching.value = true
+  try {
+    const result = await getWarehouseOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selected = [query.fromWarehouseId, query.toWarehouseId, form.fromWarehouseId, form.toWarehouseId]
+      .filter((id): id is string => !!id)
+    const keep = warehouses.value.filter(item => selected.includes(item.id))
+    warehouses.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { warehouseSearching.value = false }
+}
+
+async function searchMaterialOptions(keyword = '') {
+  materialSearching.value = true
+  try {
+    const result = await getMaterialOptionsApi({ pageIndex: 1, pageSize: 30, keyword: keyword || undefined })
+    const selected = form.items.map(item => item.materialId).filter(Boolean)
+    const keep = materials.value.filter(item => selected.includes(item.id))
+    materials.value = Array.from(new Map([...keep, ...result.items].map(item => [item.id, item])).values())
+  } finally { materialSearching.value = false }
+}
+
 function openCreate() {
   Object.assign(form, emptyForm(), { items: [] })
+  Promise.all([searchWarehouseOptions(), searchMaterialOptions()])
   formVisible.value = true
 }
 
@@ -276,8 +305,7 @@ async function cancel(row: ErpStockTransferRow) {
 }
 
 onMounted(async () => {
-  loadWarehouseOptions().then(result => { warehouses.value = result }).catch(() => { warehouses.value = [] })
-  loadMasterCandidates().then(result => Object.assign(candidates, result))
+  searchWarehouseOptions()
   await loadData()
 })
 </script>

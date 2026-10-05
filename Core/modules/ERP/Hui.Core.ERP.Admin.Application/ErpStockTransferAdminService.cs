@@ -25,6 +25,7 @@ public sealed class ErpStockTransferAdminService(ISqlSugarClient db, IUnitOfWork
                 ToWarehouseId = x.ToWarehouseId, Status = x.Status, Revision = x.Revision,
                 Remark = x.Remark, CreatedAt = x.CreatedAt, PostedAt = x.PostedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillLabelsAsync(orgId, items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -44,8 +45,42 @@ public sealed class ErpStockTransferAdminService(ISqlSugarClient db, IUnitOfWork
                 Id = x.Id, LineNo = x.LineNo, MaterialId = x.MaterialId, Quantity = x.Quantity
             }).ToListAsync();
         return result;
+        await FillLabelsAsync(orgId, [result]);
     }
 
+
+    private async Task FillLabelsAsync(Guid orgId, List<ErpStockTransferDto> items)
+    {
+        if (items.Count == 0) return;
+        var warehouseIds = items.SelectMany(x => new[] { x.FromWarehouseId, x.ToWarehouseId }).Distinct().ToList();
+        var materialIds = items.SelectMany(x => x.Items).Select(x => x.MaterialId).Distinct().ToList();
+        var warehouses = await db.Queryable<ErpWarehouse>()
+            .Where(x => x.OrgId == orgId && warehouseIds.Contains(x.Id)).ToListAsync();
+        var materials = materialIds.Count == 0
+            ? []
+            : await db.Queryable<ErpMaterial>().Where(x => x.OrgId == orgId && materialIds.Contains(x.Id)).ToListAsync();
+        var warehouseMap = warehouses.ToDictionary(x => x.Id);
+        var materialMap = materials.ToDictionary(x => x.Id);
+        foreach (var item in items)
+        {
+            if (warehouseMap.TryGetValue(item.FromWarehouseId, out var from))
+            {
+                item.FromWarehouseCode = from.Code;
+                item.FromWarehouseName = from.Name;
+            }
+            if (warehouseMap.TryGetValue(item.ToWarehouseId, out var to))
+            {
+                item.ToWarehouseCode = to.Code;
+                item.ToWarehouseName = to.Name;
+            }
+            foreach (var line in item.Items)
+            {
+                if (!materialMap.TryGetValue(line.MaterialId, out var material)) continue;
+                line.MaterialCode = material.Code;
+                line.MaterialName = material.Name;
+            }
+        }
+    }
     public async Task<Guid> CreateAsync(Guid orgId, Guid userId, CreateErpStockTransferInput input)
     {
         if (input.FromWarehouseId == input.ToWarehouseId)

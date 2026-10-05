@@ -99,7 +99,7 @@ Ext.define('Hui.view.erp.stock.Inventory', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['warehouseId', 'materialId', 'onHandQty', 'reservedQty', 'availableQty', 'inventoryAmount', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -176,11 +176,6 @@ Ext.define('Hui.view.erp.stock.Inventory', {
                 width: 130,
                 align: 'right',
                 renderer: money
-            }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 70,
-                align: 'center'
             }],
             bbar: {xtype: 'hui-paging'}
         });

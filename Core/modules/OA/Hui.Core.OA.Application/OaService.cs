@@ -27,13 +27,13 @@ public sealed class OaService(
 
         var query = db.Queryable<OaNotice>()
             .Where(x => x.Status == OaNoticeStatuses.Published)
-            .Where(x => (!x.PublishAt.HasValue || x.PublishAt <= now) && (!x.ExpireAt.HasValue || x.ExpireAt > now))
+            .Where(x => (x.PublishAt == null || x.PublishAt <= now) && (x.ExpireAt == null || x.ExpireAt > now))
             .WhereIF(!string.IsNullOrWhiteSpace(noticeType), x => x.NoticeType == noticeType)
             .Where(x => SqlFunc.Subqueryable<OaNoticeTarget>().Where(t =>
                 t.NoticeId == x.Id &&
                 (t.TargetType == OaNoticeTargetTypes.All ||
                  (t.TargetType == OaNoticeTargetTypes.User && t.TargetId == userId) ||
-                 (hasDepartment && t.TargetType == OaNoticeTargetTypes.Department && t.TargetId == departmentId)))
+                 (t.TargetType == OaNoticeTargetTypes.Department && t.TargetId == departmentId)))
                 .Any())
             .OrderBy(x => x.IsTop, OrderByType.Desc)
             .OrderBy(x => x.PublishAt, OrderByType.Desc)
@@ -66,12 +66,12 @@ public sealed class OaService(
 
         return await db.Queryable<OaNotice>()
             .Where(x => x.Id == id && x.Status == OaNoticeStatuses.Published)
-            .Where(x => (!x.PublishAt.HasValue || x.PublishAt <= now) && (!x.ExpireAt.HasValue || x.ExpireAt > now))
+            .Where(x => (x.PublishAt == null || x.PublishAt <= now) && (x.ExpireAt == null || x.ExpireAt > now))
             .Where(x => SqlFunc.Subqueryable<OaNoticeTarget>().Where(t =>
                 t.NoticeId == x.Id &&
                 (t.TargetType == OaNoticeTargetTypes.All ||
                  (t.TargetType == OaNoticeTargetTypes.User && t.TargetId == userId) ||
-                 (hasDepartment && t.TargetType == OaNoticeTargetTypes.Department && t.TargetId == departmentId)))
+                 (t.TargetType == OaNoticeTargetTypes.Department && t.TargetId == departmentId)))
                 .Any())
             .Select(x => new OaNoticeDetailDto
             {

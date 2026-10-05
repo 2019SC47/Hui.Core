@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../framework/Hui.Core.HttpApi/Hui.Core.HttpApi.csproj" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Middleware/InternalPlatformMiddleware.cs" Link="InternalPlatformMiddleware.cs" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Responses/ApiResponseWriter.cs" Link="ApiResponseWriter.cs" />
+  </ItemGroup>
+</Project>

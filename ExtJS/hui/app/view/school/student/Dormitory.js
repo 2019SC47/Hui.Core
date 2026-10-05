@@ -236,7 +236,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
         }
 
         var b_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'campusId', 'code', 'name', 'genderLimit', 'enabled', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -310,7 +310,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
         }
 
         var r_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'buildingId', 'roomNo', 'name', 'floor', 'genderLimit', 'enabled',
                 'createdAt', 'updatedAt'],
             proxy: {
@@ -384,7 +384,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
         }
 
         var d_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'roomId', 'bedNo', 'enabled', 'occupied', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -464,7 +464,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
         }
 
         var a_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'studentId', 'studentNo', 'studentName', 'bedId', 'buildingName', 'roomNo',
                 'bedNo', 'checkInDate', 'checkOutDate', 'status', 'remark', 'checkOutRemark', 'createdAt', 'updatedAt'],
             proxy: {

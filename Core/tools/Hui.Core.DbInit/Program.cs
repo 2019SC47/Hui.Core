@@ -158,6 +158,7 @@ var upgradeScripts = new[]
     "066_erp_master_data.sql",
     "067_workflow_v2_form_record.sql",
     "068_erp_purchase_draft.sql",
+    "069_cloud_disk_admin_governance.sql",
     "069_workflow_v2_runtime.sql",
     "070_erp_goods_stock_receipt.sql",
     "071_oa_meeting_governance.sql",
@@ -200,7 +201,15 @@ var upgradeScripts = new[]
     "108_topic_content_cursor.sql",
     "109_feed_following_cursor.sql",
     "110_content_mention.sql",
-    "111_erp_budget.sql"
+    "111_erp_budget.sql",
+    "112_erp_rfq_supplier_quote_version.sql",
+    "113_erp_rfq_award.sql",
+    "114_erp_rfq_generate_po.sql",
+    "115_work_item_projection.sql",
+    "116_work_item_reconcile_and_purchaser.sql",
+    "117_work_item_claim.sql",
+    "118_work_item_action_semantics.sql",
+    "119_operation_log_seek.sql"
 };
 
 var historyTableExists = false;
@@ -283,6 +292,7 @@ try
             throw new FileNotFoundException($"Required SQL script not found: {script}", path);
         }
 
+        Console.WriteLine($"Applying: {script}");
         var sql = await File.ReadAllTextAsync(path);
         await using var command = new NpgsqlCommand(sql, targetConnection, transaction);
         command.CommandTimeout = 120;

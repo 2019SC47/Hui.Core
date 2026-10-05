@@ -150,7 +150,7 @@ Ext.define('Hui.view.school.people.Teacher', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'departmentId', 'employeeNo', 'name', 'gender', 'title',
                 'phone', 'email', 'status', 'enabled'],
             proxy: {

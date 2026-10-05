@@ -12,6 +12,8 @@ import type { PagedResult } from '@/types/api'
 export interface SchoolClassSessionQuery {
   pageIndex: number
   pageSize: number
+  id?: string
+  keyword?: string
   schoolId?: string
   termId?: string
   teachingClassId?: string
@@ -24,14 +26,31 @@ export interface SchoolClassSessionDto {
   schoolId: string
   termId: string
   teachingClassId: string
+  teachingClassCode: string
+  teachingClassName: string
   scheduleId?: string | null
   sessionDate: string
   teacherId: string
+  teacherNo: string
+  teacherName: string
   classroomId: string
+  classroomCode: string
+  classroomName: string
   startSection: number
   endSection: number
   status: string
   sourceType: string
+  topic?: string | null
+}
+
+export interface SchoolClassSessionOptionDto {
+  id: string
+  schoolId: string
+  termId: string
+  teachingClassId: string
+  sessionDate: string
+  startSection: number
+  endSection: number
   topic?: string | null
 }
 
@@ -50,7 +69,6 @@ export interface SaveSchoolClassSessionInput {
   sourceType: string
   topic?: string | null
 }
-
 export interface GenerateSchoolClassSessionsInput {
   schoolId: string
   termId: string
@@ -59,6 +77,9 @@ export interface GenerateSchoolClassSessionsInput {
 
 export function getSessionsApi(query: SchoolClassSessionQuery): Promise<PagedResult<SchoolClassSessionDto>> {
   return get('/admin/school/teaching-operation/sessions', query as unknown as Record<string, unknown>)
+}
+export function getSessionOptionsApi(query: SchoolClassSessionQuery): Promise<PagedResult<SchoolClassSessionOptionDto>> {
+  return get('/admin/school/teaching-operation/sessions/options', query as unknown as Record<string, unknown>)
 }
 
 export function saveSessionApi(input: SaveSchoolClassSessionInput): Promise<string> {
@@ -89,10 +110,20 @@ export interface SchoolAttendanceDto {
   id: string
   schoolId: string
   sessionId: string
+  termId: string
+  teachingClassId: string
+  teachingClassCode: string
+  teachingClassName: string
+  sessionDate: string
+  startSection: number
+  endSection: number
   studentId: string
+  studentNo: string
+  studentName: string
   status: string
   remark?: string | null
   recordedByTeacherId?: string | null
+  recordedByTeacherName?: string | null
   recordedAt: string
 }
 
@@ -185,7 +216,6 @@ export function getLeaveApprovalsApi(id: string, pageIndex: number, pageSize: nu
 }
 
 // ---------------- 考试 ----------------
-
 export interface SchoolExamQuery {
   pageIndex: number
   pageSize: number
@@ -201,12 +231,18 @@ export interface SchoolExamDto {
   schoolId: string
   termId: string
   teachingClassId: string
+  teachingClassCode: string
+  teachingClassName: string
   name: string
   examType: string
   startTime: string
   endTime: string
   classroomId?: string | null
+  classroomCode?: string | null
+  classroomName?: string | null
   invigilatorTeacherId?: string | null
+  invigilatorTeacherNo?: string | null
+  invigilatorTeacherName?: string | null
   maxScore: number
   status: string
 }

@@ -124,7 +124,7 @@ Ext.define('Hui.view.school.academic.Term', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'academicYear', 'semester', 'name', 'startDate', 'endDate', 'isCurrent', 'enabled'],
             proxy: {
                 type: 'ajax',
@@ -408,9 +408,9 @@ Ext.define('Hui.view.school.academic.Term', {
             // isCurrent 在表单里只作展示（禁用项不进 getValues），而 Core 的 save 无条件写 IsCurrent：
             // 不补回原值会把当前学期悄悄摘掉，所以编辑一律回传行上的值，新增固定 false。
             values.isCurrent = record ? !!record.get('isCurrent') : false;
-            // DateOnly 只收 yyyy-MM-dd，datefield 取出来是 Date，得显式格式化再发
-            values.startDate = Ext.Date.format(values.startDate, 'Y-m-d');
-            values.endDate = Ext.Date.format(values.endDate, 'Y-m-d');
+            // getValues 返回 submitValue 字符串；DateOnly 必须从 datefield 取 Date 再格式化。
+            values.startDate = Ext.Date.format(basic.findField('startDate').getValue(), 'Y-m-d');
+            values.endDate = Ext.Date.format(basic.findField('endDate').getValue(), 'Y-m-d');
             button.setDisabled(true).setText('保存中...');
 
             Hui.util.Api.request({

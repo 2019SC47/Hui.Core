@@ -10,6 +10,7 @@ Ext.define('Hui.view.main.Main', {
     requires: [
         'Hui.util.Session',
         'Hui.view.main.MainController',
+        'Hui.view.workflow.Todo',
         'Ext.tree.Panel',
         'Ext.ux.TabCloseMenu'
     ],
@@ -124,6 +125,8 @@ Ext.define('Hui.view.main.Main', {
             }
         }, {
             xtype: 'button',
+        }, {
+            xtype: 'button',
             iconCls: 'x-fa fa-cog',
             cls: 'hui-context-button',
             ui: 'default-toolbar',
@@ -145,6 +148,15 @@ Ext.define('Hui.view.main.Main', {
                     expand: 'onOrgMenuExpand'
                 }
             }]
+        }, {
+            xtype: 'button',
+            reference: 'workItemButton',
+            iconCls: 'x-fa fa-inbox',
+            text: '我的待办',
+            ui: 'default-toolbar',
+            height: 30,
+            margin: '0 8 0 0',
+            handler: 'onOpenWorkItems'
         }, {
             xtype: 'component',
             cls: 'hui-topbar-user',

@@ -2,6 +2,16 @@
 
 定位：企业内部办公协同实验场景。OA 复用平台账号、员工、组织、权限、Workflow、Notification、Storage 等基础能力，业务表独立使用 `oa_*`。
 
+## 2026-10-04 OA 协同任务接入统一待办
+
+- `oa_task` 不迁表、不复制业务状态；统一待办升级为持久查询投影后，新增、修改/改派、完成任务会在同一工作单元内同步 `sys_work_item / sys_work_item_assignment`。
+- 任务在统一待办中标记为 `source=oa-task / kind=task / bizType=oa.project.task`，携带项目上下文、截止时间和 Revision。
+- 完成操作仍调用原 `POST /api/v1/oa/projects/{projectId}/tasks/{id}/complete`，继续使用 `commandId + expectedRevision`。
+- 逾期任务标 urgent，3 天内到期标 high；统一中心负责排序，不修改 OA 任务原始状态模型。
+- 没有 `assignee_user_id` 的任务不进入个人待办；改派后统一投影随来源 Revision 更新，已完成任务关闭投影。
+- 新增 OA WorkItem Reconcile Provider，定时从 `TODO + 明确负责人 + ACTIVE 项目` 事实批量校准投影；正常新增、改派、完成仍走实时同步。
+
+
 ## 2026-09-26 第一轮
 
 - [x] 创建 OA 用户端 / 管理端完整模块分层。

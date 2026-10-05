@@ -65,6 +65,20 @@
       }
     },
     {
+      "path": "pages/oa/notices",
+      "style": {
+        "navigationBarTitleText": "行政公告",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/oa/notice",
+      "style": {
+        "navigationBarTitleText": "公告详情"
+      }
+    },
+    {
       "path": "pages/oa/request-form",
       "style": {
         "navigationBarTitleText": "行政申请"

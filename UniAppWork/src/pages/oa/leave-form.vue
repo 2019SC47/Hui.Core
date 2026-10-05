@@ -78,6 +78,7 @@ import { onLoad } from '@dcloudio/uni-app';
 import { getOaLeave, saveOaLeave, OA_LEAVE_TYPES, OA_LEAVE_TYPE_TEXT } from '@/api/oa';
 import { navigateBack } from '@/utils/navigate';
 import { showToast, toastError } from '@/utils/ui';
+import { useFormGuard, formIsDirty } from '@/composables/use-form-guard';
 import { ApiError } from '@/api/types';
 
 const editId = ref('');
@@ -93,6 +94,15 @@ const endTime = ref('18:00');
 const durationHours = ref('');
 const reason = ref('');
 const saving = ref(false);
+
+const formSnapshot = () => JSON.stringify([typeIndex.value, startDate.value, startTime.value, endDate.value, endTime.value, durationHours.value, reason.value]);
+let formInitial = '[]';
+/** 编辑态装载完成（或新建默认值就位）后调用，之后用户改动才算脏。 */
+function markFormPristine(): void {
+  formInitial = formSnapshot();
+}
+useFormGuard(() => formInitial !== '[]' && formIsDirty(formSnapshot(), [formInitial]));
+
 
 const savingText = computed(() => (editId.value ? '保存修改' : '保存草稿'));
 
@@ -182,6 +192,7 @@ onLoad(async (options) => {
     endTime.value = row.endAt.slice(11, 16);
     durationHours.value = String(row.durationHours);
     reason.value = row.reason;
+    markFormPristine();
   } catch (error) {
     toastError(error, '加载申请失败');
     navigateBack();

@@ -98,7 +98,7 @@ Ext.define('Hui.view.content.Chat', {
         //#region 主表：会话
         // 服务端分页只认 pageIndex/pageSize，Core 没有排序入参，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'type', 'name', 'description', 'isPublic', 'bizType', 'bizId', 'ownerId',
                 'memberCount', 'messageCount', 'createdAt', 'updatedAt'],
             proxy: {
@@ -250,7 +250,7 @@ Ext.define('Hui.view.content.Chat', {
 
         //#region 子表：消息
         var s_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'sessionId', 'senderId', 'messageType', 'content', 'fileUrl', 'createdAt'],
             proxy: {
                 type: 'ajax',

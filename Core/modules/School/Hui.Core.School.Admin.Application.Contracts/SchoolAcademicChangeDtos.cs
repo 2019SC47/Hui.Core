@@ -39,6 +39,10 @@ public sealed class SchoolAcademicChangeDto
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
     public Guid StudentId { get; set; }
+    public string? StudentNo { get; set; }
+    public string? StudentName { get; set; }
+    public string? OldClassName { get; set; }
+    public string? NewClassName { get; set; }
     public string ChangeType { get; set; } = string.Empty;
     public string OldStatus { get; set; } = string.Empty;
     public string NewStatus { get; set; } = string.Empty;

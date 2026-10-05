@@ -40,7 +40,11 @@ public sealed class ErpStockTransferDto
     public Guid Id { get; set; }
     public string TransferNo { get; set; } = string.Empty;
     public Guid FromWarehouseId { get; set; }
+    public string FromWarehouseCode { get; set; } = string.Empty;
+    public string FromWarehouseName { get; set; } = string.Empty;
     public Guid ToWarehouseId { get; set; }
+    public string ToWarehouseCode { get; set; } = string.Empty;
+    public string ToWarehouseName { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public int Revision { get; set; }
     public string? Remark { get; set; }
@@ -54,5 +58,7 @@ public sealed class ErpStockTransferLineDto
     public Guid Id { get; set; }
     public int LineNo { get; set; }
     public Guid MaterialId { get; set; }
+    public string MaterialCode { get; set; } = string.Empty;
+    public string MaterialName { get; set; } = string.Empty;
     public decimal Quantity { get; set; }
 }

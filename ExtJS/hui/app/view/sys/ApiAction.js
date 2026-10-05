@@ -37,7 +37,7 @@ Ext.define('Hui.view.sys.ApiAction', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 200,
+            pageSize: 100,
             groupField: 'controller',
             fields: ['id', 'name', 'controller', 'action', 'httpMethod', 'url', 'authType',
                 'roleCode', 'permissionCode', 'enabled'],

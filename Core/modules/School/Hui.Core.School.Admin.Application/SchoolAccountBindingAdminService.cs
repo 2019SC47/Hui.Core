@@ -32,6 +32,37 @@ public sealed class SchoolAccountBindingAdminService(ISqlSugarClient db) : ITran
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+
+        var teacherIds = items.Where(x => x.SubjectType == "TEACHER").Select(x => x.SubjectId).Distinct().ToList();
+        var studentIds = items.Where(x => x.SubjectType == "STUDENT").Select(x => x.SubjectId).Distinct().ToList();
+        List<SchoolOptionDto> teachers = teacherIds.Count == 0
+            ? []
+            : await db.Queryable<SchoolTeacher>()
+                .Where(x => teacherIds.Contains(x.Id))
+                .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.EmployeeNo, Name = x.Name })
+                .ToListAsync();
+        List<SchoolOptionDto> students = studentIds.Count == 0
+            ? []
+            : await db.Queryable<SchoolStudent>()
+                .Where(x => studentIds.Contains(x.Id))
+                .Select(x => new SchoolOptionDto { Id = x.Id, Code = x.StudentNo, Name = x.Name })
+                .ToListAsync();
+        var teacherMap = teachers.ToDictionary(x => x.Id);
+        var studentMap = students.ToDictionary(x => x.Id);
+
+        foreach (var item in items)
+        {
+            if (item.SubjectType == "TEACHER" && teacherMap.TryGetValue(item.SubjectId, out var teacher))
+            {
+                item.SubjectCode = teacher.Code;
+                item.SubjectName = teacher.Name;
+            }
+            else if (item.SubjectType == "STUDENT" && studentMap.TryGetValue(item.SubjectId, out var student))
+            {
+                item.SubjectCode = student.Code;
+                item.SubjectName = student.Name;
+            }
+        }
         return new PageResult<SchoolAccountBindingDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 

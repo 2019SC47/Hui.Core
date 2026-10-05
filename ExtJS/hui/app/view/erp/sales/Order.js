@@ -139,7 +139,7 @@ Ext.define('Hui.view.erp.sales.Order', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'orderNo', 'customerId', 'projectId', 'orderDate', 'status', 'createdAt', 'revision'],
             proxy: {
                 type: 'ajax',
@@ -206,11 +206,6 @@ Ext.define('Hui.view.erp.sales.Order', {
                 dataIndex: 'createdAt',
                 width: 150,
                 renderer: fmtDateTime
-            }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 70,
-                align: 'center'
             }, {
                 text: '操作', width: 70, menuDisabled: true,
                 renderer: function () {
@@ -298,7 +293,7 @@ Ext.define('Hui.view.erp.sales.Order', {
                     {name: 'project', fieldLabel: '项目'},
                     {name: 'orderDate', fieldLabel: '订单日期'},
                     {name: 'status', fieldLabel: '状态'},
-                    {name: 'revision', fieldLabel: '版本'}
+                    {name: 'revision', fieldLabel: '已修改次数'}
                 ]
             });
 

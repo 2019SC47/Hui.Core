@@ -246,7 +246,7 @@ Ext.define('Hui.view.school.AcademicChange', {
 
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
-            pageSize: 20,
+            pageSize: 100,
             fields: ['id', 'schoolId', 'studentId', 'changeType', 'oldStatus', 'newStatus', 'oldClassId',
                 'newClassId', 'reason', 'status', 'revision', 'createdBy', 'createdAt', 'reviewedBy',
                 'reviewedAt', 'reviewComment'],
@@ -334,11 +334,6 @@ Ext.define('Hui.view.school.AcademicChange', {
                     return '<span class="hui-tag ' + item.cls + '">' + Ext.String.htmlEncode(item.text) + '</span>';
                 }
             }, {
-                text: '版本',
-                dataIndex: 'revision',
-                width: 60,
-                align: 'center'
-            }, {
                 text: '申请人',
                 dataIndex: 'createdBy',
                 width: 90,
@@ -376,7 +371,7 @@ Ext.define('Hui.view.school.AcademicChange', {
         //#region 各种方法
         function Search() {
             if (!S_School.getValue()) {
-                Ext.toast('学校ID不能为空。');
+                Ext.toast('请先选择学校。');
                 return;
             }
             m_store.loadPage(1);
@@ -449,7 +444,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                 xtype: 'displayfield'
             }, {
                 name: 'revision',
-                fieldLabel: '版本',
+                fieldLabel: '已修改次数',
                 xtype: 'displayfield'
             }, {
                 name: 'createdBy',
@@ -609,7 +604,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                     height: 90,
                     allowBlank: false,
                     maxLength: 1000,
-                    emptyText: '写明事由与依据，审核人据此判断（服务端只 trim，不转大写）'
+                    emptyText: '写明事由与依据，审核人据此判断'
                 }]
             });
 
@@ -712,8 +707,8 @@ Ext.define('Hui.view.school.AcademicChange', {
                 defaults: {labelWidth: 100, msgTarget: 'under'},
                 items: snapshotItems().concat([{
                     xtype: 'displayfield',
-                    fieldLabel: '并发凭证',
-                    value: 'expectedRevision = ' + row.revision + '（服务端按版本条件更新，冲突即失败）'
+                    fieldLabel: '当前版本',
+                    value: '第 ' + row.revision + ' 版；若在你打开之后别人已改动，本次审核会被拒绝，需要重新打开。'
                 }, {
                     fieldLabel: '审核决定',
                     name: 'decision',
@@ -735,7 +730,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                     anchor: '100%',
                     height: 80,
                     maxLength: 1000,
-                    emptyText: '通过可留空；驳回必须写明理由（服务端同一句 403 覆盖三种非法入参）'
+                    emptyText: '通过可留空；驳回必须写明理由'
                 }])
             });
 
@@ -887,7 +882,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                 }, {
                     xtype: 'label',
                     cls: 'hui-cell-sub',
-                    text: '申请只生成待审核单，通过审核才改学籍；休学·复学·退学·转班四类之外的组合与当前学籍冲突都会被服务端拒。'
+                    text: '申请只生成待审核单，通过审核才改学籍；只支持休学、复学、退学、转班四类，与学生当前学籍冲突的会被拒绝。'
                 }]
             }]
         }];

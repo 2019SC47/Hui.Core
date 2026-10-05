@@ -15,6 +15,10 @@ namespace ProjectEve.EditorTools
         {
             var player = GameObject.Find("Player");
             player.transform.position = new Vector3(-8, 1, -12);
+            Object.DestroyImmediate(GameObject.Find("Celes_Cave"));
+            Object.DestroyImmediate(GameObject.Find("BrokenSarcophagusBase"));
+            Object.DestroyImmediate(GameObject.Find("SarcophagusLid"));
+            var companion = StorySceneBuilder.Companion(player.transform, new Vector3(-9,.05f,-10), "Celes_Forest");
             var area = new GameObject("ChapterOneArea").AddComponent<ChapterOneArea>();
             var original = GameObject.Find("CaveEnemy_Prototype");
             var positions = new[] { new Vector3(-3, 1, 0), new Vector3(-1, 1, 4), new Vector3(10, 1, 9), new Vector3(12, 1, 13) };
@@ -29,7 +33,7 @@ namespace ProjectEve.EditorTools
             foreach (var name in new[] { "Ground", "WestWall", "EastWall", "RearWall", "BendWest", "BendEast", "CaveExitMarker", "CaveArt_Kenney", "CarvedStone", "OldIronSword", "CaveExit", "OutsideGround", "ExitLight", "CaveAmbience" })
                 Object.DestroyImmediate(GameObject.Find(name));
             var root = new GameObject("ChapterOneEnvironment").transform;
-            Block("Meadow", new Vector3(0, -.5f, 0), new Vector3(40, 1, 50), Surface("Meadow", new Color(.24f, .32f, .22f)), root);
+            Block("Meadow", new Vector3(0, -.5f, 0), new Vector3(40, 1, 50), Surface("Meadow", new Color(.13f, .17f, .20f)), root);
             Path(root);
             var stone = Surface("TrailStone", new Color(.46f, .47f, .4f));
             for (var index = 0; index < 9; index++)
@@ -62,9 +66,10 @@ namespace ProjectEve.EditorTools
             Nature(root);
             foreach (var side in new[] { -1, 1 }) Block("Boundary", new Vector3(side * 19.5f, 1, 0), new Vector3(1, 3, 50), stone, root).GetComponent<Renderer>().enabled = false;
             foreach (var side in new[] { -1, 1 }) Block("Boundary", new Vector3(0, 1, side * 24.5f), new Vector3(40, 3, 1), stone, root).GetComponent<Renderer>().enabled = false;
-            RenderSettings.ambientLight = new Color(.57f, .61f, .56f); RenderSettings.fogColor = new Color(.58f, .64f, .61f); RenderSettings.fogStartDistance = 35; RenderSettings.fogEndDistance = 85;
-            var sun = GameObject.Find("Moonlight").GetComponent<Light>(); sun.color = new Color(1, .88f, .7f); sun.intensity = 1.2f;
+            RenderSettings.ambientLight = new Color(.24f, .28f, .39f); RenderSettings.fogColor = new Color(.065f, .075f, .13f); RenderSettings.fogStartDistance = 22; RenderSettings.fogEndDistance = 65;
+            var sun = GameObject.Find("Moonlight").GetComponent<Light>(); sun.color = new Color(.64f,.72f,1f); sun.intensity = .8f;
             sun.transform.rotation = Quaternion.Euler(48, -35, 0); Camera.main.backgroundColor = RenderSettings.fogColor;
+            StorySceneBuilder.Forest(player, companion);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         }
         private static void Nature(Transform root)
@@ -125,7 +130,7 @@ namespace ProjectEve.EditorTools
         }
         private static void Path(Transform root)
         {
-            var material = Surface("DirtPath", new Color(.47f, .41f, .29f));
+            var material = Surface("DirtPath", new Color(.27f, .25f, .27f));
             var points = new[] { new Vector3(-8, .02f, -18), new Vector3(-8, .02f, -12), new Vector3(-5, .02f, -6), new Vector3(-2, .02f, 0), new Vector3(0, .02f, 5), new Vector3(6, .02f, 6), new Vector3(12, .02f, 9), new Vector3(13, .02f, 17) };
             for (var index = 1; index < points.Length; index++)
             {

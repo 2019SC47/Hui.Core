@@ -15,6 +15,8 @@ namespace ProjectEve.EditorTools
         [MenuItem("Project Eve/Build M2 Cave Demo")]
         public static void Build()
         {
+            AshenVoxelBuilder.Build();
+            CompanionSampleBuilder.Build();
             M1PrototypeBuilder.Build();
             Object.DestroyImmediate(GameObject.Find("Companion_FixedAppearance_Placeholder"));
             var player = GameObject.Find("Player");
@@ -36,6 +38,7 @@ namespace ProjectEve.EditorTools
             controller.radius = 0.45f;
             enemy.AddComponent<Health>().Configure(65f);
             enemy.AddComponent<CaveEnemy>().Configure(player.transform, enemy.GetComponent<Renderer>());
+            enemy.AddComponent<EnemyAttackWarning>();
             foreach (var wallName in new[] { "WestWall", "EastWall", "RearWall", "BendWest", "BendEast" })
             {
                 var wall = GameObject.Find(wallName);
@@ -56,9 +59,13 @@ namespace ProjectEve.EditorTools
             light.intensity = 3f;
             light.color = new Color(0.9f, 0.83f, 0.6f);
             var session = new GameObject("CaveDemoSession").AddComponent<CaveDemoSession>();
-            session.Configure(player, AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/Fonts/NotoSansCJKsc-Regular.otf"));
+            session.Configure(player, AssetDatabase.LoadAssetAtPath<Font>("Assets/Resources/Fonts/NotoSansCJKsc-Regular.otf"),
+                AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Portraits/MalePortrait.png"));
             new GameObject("CaveAmbience").AddComponent<CaveAmbience>();
             CaveVisualBuilder.Build();
+            ProtagonistVisualBuilder.Replace(player, combat);
+            player.AddComponent<CombatPresentation>();
+            StorySceneBuilder.Cave(player, session);
             session.gameObject.AddComponent<DemoVisualCheck>();
             session.gameObject.AddComponent<ModRuntimeCheck>();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -73,7 +80,7 @@ namespace ProjectEve.EditorTools
             ChapterOneBuilder.Build();
             Selection.activeObject = null;
             EditorSceneManager.OpenScene(ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(ChapterOneBuilder.ScenePath, true) };
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(ChapterOneBuilder.ScenePath, true), new EditorBuildSettingsScene(CompanionSampleBuilder.ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("PROJECT_EVE_M2_SCENE_READY");
         }
@@ -82,7 +89,7 @@ namespace ProjectEve.EditorTools
         {
             Build();
             Directory.CreateDirectory("Builds/Windows");
-            var report = BuildPipeline.BuildPlayer(new[] { ScenePath, ChapterOneBuilder.ScenePath }, "Builds/Windows/ProjectEve.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
+            var report = BuildPipeline.BuildPlayer(new[] { ScenePath, ChapterOneBuilder.ScenePath, CompanionSampleBuilder.ScenePath }, "Builds/Windows/ProjectEve.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
             if (report.summary.result != BuildResult.Succeeded) throw new System.InvalidOperationException("Demo build failed: " + report.summary.result);
             foreach (var source in Directory.GetFiles("ModExamples", "*", SearchOption.AllDirectories))
             {

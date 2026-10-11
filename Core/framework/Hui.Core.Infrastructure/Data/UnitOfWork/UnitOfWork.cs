@@ -13,23 +13,22 @@ public sealed class UnitOfWork(
 
     public bool IsActive { get; private set; }
 
-    public Task BeginAsync(CancellationToken cancellationToken = default)
+    public async Task BeginAsync(CancellationToken cancellationToken = default)
     {
         if (IsActive)
         {
             throw new InvalidOperationException("The unit of work has already started.");
         }
 
-        db.Ado.BeginTran();
+        await db.Ado.BeginTranAsync();
         IsActive = true;
-        return Task.CompletedTask;
     }
 
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         EnsureActive();
 
-        db.Ado.CommitTran();
+        await db.Ado.CommitTranAsync();
         IsActive = false;
 
         await ExecuteActionsAsync(_committedActions, "committed", cancellationToken);
@@ -43,7 +42,7 @@ public sealed class UnitOfWork(
             return;
         }
 
-        db.Ado.RollbackTran();
+        await db.Ado.RollbackTranAsync();
         IsActive = false;
 
         await ExecuteActionsAsync(_rollbackActions, "rollback", cancellationToken);

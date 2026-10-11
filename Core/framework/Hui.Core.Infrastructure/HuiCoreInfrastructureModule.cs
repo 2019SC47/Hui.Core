@@ -75,16 +75,16 @@ public class HuiCoreInfrastructureModule : AbpModule
                 return JsonbWriteCaster.Rewrite(sql, parameters);
             };
 
-            client.Aop.OnLogExecuted = (sql, parameters) =>
+            client.Aop.OnLogExecuted = (sql, _) =>
             {
                 var elapsed = client.Ado.SqlExecutionTime.TotalMilliseconds;
                 var slow = elapsed >= databaseOptions.SlowSqlMilliseconds;
-                if (!databaseOptions.EnableSqlLog && !slow)
+                if ((!databaseOptions.EnableSqlLog && !slow) ||
+                    !logger.IsEnabled(slow ? LogLevel.Warning : LogLevel.Information))
                 {
                     return;
                 }
 
-                var sqlText = UtilMethods.GetSqlString(DbType.PostgreSQL, sql, parameters);
                 var traceId = Activity.Current?.TraceId.ToString() ?? "-";
                 if (slow)
                 {
@@ -92,7 +92,7 @@ public class HuiCoreInfrastructureModule : AbpModule
                         "[SQL][SLOW] {Elapsed:0.0} ms TraceId={TraceId} {Sql}",
                         elapsed,
                         traceId,
-                        sqlText);
+                        sql);
                     return;
                 }
 
@@ -100,7 +100,7 @@ public class HuiCoreInfrastructureModule : AbpModule
                     "[SQL] {Elapsed:0.0} ms TraceId={TraceId} {Sql}",
                     elapsed,
                     traceId,
-                    sqlText);
+                    sql);
             };
 
             return client;

@@ -30,7 +30,7 @@ POST /api/v1/work-items/{id}/release
 
 核心字段包括 `source / sourceItemId / kind / businessSystemCode / requiredPermissionCode / bizType / bizId / contextType / contextId / contextCode / contextName / title / actionLabel / actions / priority / revision / assignmentType / handleMode / isClaimed / claimedByMe / canClaim / canRelease / claimedAt / dueAt / createdAt / isOverdue`。`requiredPermissionCode` 是 WorkItem 级来源入口权限；管理员继续按现有超级权限语义放行。
 
-`actions` 是跨客户端的稳定语义契约，不返回前端 URL 或业务 HTTP 地址。动作码使用命名空间，例如 `workitem.claim / workitem.release / workflow.task.open / workflow.approve / workflow.reject / oa.task.complete / erp.purchase.request.open`。每个动作包含 `behavior=command|navigate / isPrimary / requiredPermissionCode? / eligible / enabled / requiresClaim / disabledReason?`。`eligible` 表示当前用户是否具备该动作的资格；`enabled` 表示当前时刻是否满足领取等前置条件。复杂业务可以在同一个 WorkItem 上挂不同权限动作，服务端按当前用户权限计算动作可用性，客户端只维护薄 Action Registry，不按 `source` 猜业务权限。
+`actions` 是跨客户端的稳定语义契约，不返回前端 URL 或业务 HTTP 地址。动作码使用命名空间，例如 `workitem.claim / workitem.release / workflow.task.open / workflow.approve / workflow.reject / oa.task.complete / erp.purchase.request.open`。每个动作包含 `behavior=command|navigate / isPrimary / requiredPermissionCode? / eligible / enabled / requiresClaim / disabledReason?`。`eligible` 表示当前用户是否具备该动作的资格；`enabled` 表示当前时刻是否满足领取等前置条件。 `canClaim` 与 `workitem.claim` 的资格和可用状态同时考虑当前用户的可领取 Assignment、来源入口权限及至少一个有资格的来源动作；无来源动作或无动作资格时不可领取，并返回 `disabledReason`。来源动作暂时 `enabled=false` 不等于失去 `eligible`，仍沿用领取接口的既有资格规则。复杂业务可以在同一个 WorkItem 上挂不同权限动作，服务端按当前用户权限计算动作可用性，客户端只维护薄 Action Registry，不按 `source` 猜业务权限。
 
 Assignment 第一批支持：
 

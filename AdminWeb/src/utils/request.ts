@@ -56,7 +56,7 @@ async function doRefresh(): Promise<string> {
     const res = await axios.post<ApiResponse<TokenResult>>(
       `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/auth/refresh`,
       { refreshToken },
-      { headers: { 'Content-Type': 'application/json' } }
+      { timeout: 15000, headers: { 'Content-Type': 'application/json' } }
     )
     if (!res.data?.success || !res.data.data?.accessToken) {
       throw new Error(res.data?.msg || '刷新失败')
@@ -126,8 +126,8 @@ request.interceptors.response.use(
     const data = response.data as ApiErrorEnvelope | undefined
 
     // 401 统一处理：优先尝试无感刷新；登录/刷新接口自身的 401 直接失败
-    if (status === 401 && !config._isRetry) {
-      if (!isAuthUrl(config.url) && getRefreshToken()) {
+    if (status === 401) {
+      if (!config._isRetry && !isAuthUrl(config.url) && getRefreshToken()) {
         config._isRetry = true
         try {
           const newToken = await beginRefresh()

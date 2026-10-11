@@ -1,4 +1,5 @@
 using Hui.Core.Job.Entities;
+using Microsoft.Extensions.Logging;
 using Quartz;
 using SqlSugar;
 using Volo.Abp.DependencyInjection;
@@ -7,13 +8,26 @@ namespace Hui.Core.Job;
 
 public sealed class JobSchedulerService(
     ISchedulerFactory schedulerFactory,
-    ISqlSugarClient db) : ITransientDependency
+    ISqlSugarClient db,
+    ILogger<JobSchedulerService> logger) : ITransientDependency
 {
     public async Task SyncAllAsync(CancellationToken cancellationToken = default)
     {
         var jobs = await db.Queryable<SJob>().Where(x => x.Enabled).ToListAsync(cancellationToken);
         foreach (var job in jobs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!CronExpression.IsValidExpression(job.Cron))
+            {
+                logger.LogError("跳过配置无效的任务 {JobId}：Cron 表达式无效。", job.Id);
+                continue;
+            }
+            if (!JobTypeResolver.IsValid(job.JobClass))
+            {
+                logger.LogError("跳过配置无效的任务 {JobId}：运行类无效。", job.Id);
+                continue;
+            }
+
             await SyncAsync(job, cancellationToken);
         }
     }

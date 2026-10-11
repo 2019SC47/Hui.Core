@@ -20,7 +20,7 @@ public sealed class AdminPermissionMiddleware(RequestDelegate next)
             return;
         }
 
-        if (!await permissionService.HasAdministratorUserAsync() && IsAdministratorSetupEndpoint(path))
+        if (IsAdministratorSetupEndpoint(path) && !await permissionService.HasAdministratorUserAsync())
         {
             await next(context);
             return;

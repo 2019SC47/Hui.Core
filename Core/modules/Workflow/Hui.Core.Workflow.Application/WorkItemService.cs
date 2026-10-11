@@ -39,10 +39,11 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
                 .Where(x => workItemIds.Contains(x.WorkItemId))
                 .ToListAsync();
 
+        var assignmentLookup = assignments.ToLookup(x => x.WorkItemId);
         var items = rows.Select(row =>
         {
-            var assignment = assignments
-                .Where(x => x.WorkItemId == row.Id && AssignmentOrgMatches(x, orgId))
+            var assignment = assignmentLookup[row.Id]
+                .Where(x => AssignmentOrgMatches(x, orgId))
                 .OrderBy(x => x.AssigneeType == WorkItemAssigneeTypes.User ? 0 : 1)
                 .FirstOrDefault(x =>
                     x.AssigneeType == WorkItemAssigneeTypes.User && x.AssigneeId == userId ||
@@ -51,7 +52,10 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
             var hasSourcePermission = isAdministrator || string.IsNullOrWhiteSpace(row.RequiredPermissionCode) ||
                 permissionCodes.Contains(row.RequiredPermissionCode);
             var canUseSource = hasSourcePermission && (!row.ClaimedBy.HasValue || assignment != null);
-            return ToDto(row, assignment, now, userId, canUseSource, permissionCodes, isAdministrator);
+            var hasClaimableAssignment = assignmentLookup[row.Id].Any(x =>
+                x.HandleMode == WorkItemHandleModes.Claimable && AssignmentOrgMatches(x, orgId) &&
+                AssignmentMatchesUser(x, userId, roleCodes, fixedRoleCodes));
+            return ToDto(row, assignment, now, userId, canUseSource, hasClaimableAssignment, permissionCodes, isAdministrator);
         }).ToList();
 
         return new PageResult<WorkItemDto>(items, total.Value, input.PageIndex, input.PageSize);
@@ -109,10 +113,8 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
         var sourceActions = string.IsNullOrWhiteSpace(item.Actions)
             ? []
             : JsonSerializer.Deserialize<List<WorkItemActionDto>>(item.Actions, ProjectionJsonOptions) ?? [];
-        if (sourceActions.Count == 0)
-            throw new UserFriendlyException("该待办没有可执行的来源业务动作，不能领取。");
-        if (!ApplyActionPermissions(sourceActions, permissionCodes, isAdministrator).Any(x => x.Eligible))
-            throw new UserFriendlyException("当前用户没有领取后业务动作所需的权限。");
+        var claimActionError = GetClaimActionError(ApplyActionPermissions(sourceActions, permissionCodes, isAdministrator));
+        if (claimActionError != null) throw new UserFriendlyException(claimActionError);
 
         var now = DateTime.UtcNow;
         var changed = await db.Updateable<WorkItemIndex>()
@@ -257,6 +259,7 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
         DateTime now,
         Guid userId,
         bool canUseSource,
+        bool hasClaimableAssignment,
         IReadOnlyCollection<string> permissionCodes,
         bool isAdministrator)
     {
@@ -266,7 +269,12 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
         sourceActions = ApplyActionPermissions(sourceActions, permissionCodes, isAdministrator);
         var isClaimed = row.ClaimedBy.HasValue;
         var claimedByMe = row.ClaimedBy == userId;
-        var claimable = isClaimed || assignment?.HandleMode == WorkItemHandleModes.Claimable;
+        var claimable = isClaimed || hasClaimableAssignment;
+        var claimDisabledReason = !canUseSource
+            ? "当前用户没有该待办来源业务的处理权限。"
+            : !hasClaimableAssignment
+                ? "当前用户不在该待办的可领取范围内。"
+                : GetClaimActionError(sourceActions);
         return new WorkItemDto
         {
             Id = row.Id,
@@ -284,14 +292,14 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
             Title = row.Title,
             Summary = row.Summary,
             ActionLabel = row.ActionLabel,
-            Actions = BuildActions(sourceActions, claimable, isClaimed, claimedByMe, canUseSource),
+            Actions = BuildActions(sourceActions, claimable, isClaimed, claimedByMe, canUseSource, claimDisabledReason),
             Priority = row.Priority,
             Revision = row.SourceRevision,
             AssignmentType = assignment?.AssigneeType,
             HandleMode = claimable ? WorkItemHandleModes.Claimable : assignment?.HandleMode,
             IsClaimed = isClaimed,
             ClaimedByMe = claimedByMe,
-            CanClaim = claimable && !isClaimed,
+            CanClaim = claimable && !isClaimed && claimDisabledReason == null,
             CanRelease = claimable && claimedByMe,
             ClaimedAt = row.ClaimedAt,
             DueAt = row.DueAt,
@@ -324,7 +332,8 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
         bool claimable,
         bool isClaimed,
         bool claimedByMe,
-        bool canUseSource)
+        bool canUseSource,
+        string? claimDisabledReason)
     {
         if (!claimable) return canUseSource ? sourceActions : DisableActions(sourceActions, false, "当前用户没有该待办的处理权限。");
         if (!isClaimed)
@@ -334,7 +343,10 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
                 Code = WorkItemActionCodes.Claim,
                 Label = "领取",
                 Behavior = WorkItemActionBehaviors.Command,
-                IsPrimary = true
+                IsPrimary = true,
+                Eligible = claimDisabledReason == null,
+                Enabled = claimDisabledReason == null,
+                DisabledReason = claimDisabledReason
             };
             return [claimAction, .. DisableActions(sourceActions, true, "请先领取待办。")];
         }
@@ -365,6 +377,13 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
                 }
             ])
             .ToList();
+    }
+
+    private static string? GetClaimActionError(IReadOnlyCollection<WorkItemActionDto> actions)
+    {
+        if (actions.Count == 0) return "该待办没有可执行的来源业务动作，不能领取。";
+        if (!actions.Any(x => x.Eligible)) return "当前用户没有领取后业务动作所需的权限。";
+        return null;
     }
 
     private static List<WorkItemActionDto> DisableActions(

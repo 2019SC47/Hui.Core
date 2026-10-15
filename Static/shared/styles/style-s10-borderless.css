@@ -1,0 +1,402 @@
+/* ==========================================================================
+   STYLE S10: 未来无界悬浮岛 (Borderless Floating Islands)
+   哲学: 彻底打破外围线框拘束、无外边框、纯靠空间景深留白与浮岛多层阴影
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=General+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --bl-bg: #EEF2F6; /* 冷银霜白 */
+  --bl-surface: #FFFFFF;
+  --bl-surface-alt: #F8FAFC;
+  --bl-text: #0F172A;
+  --bl-muted: #64748B;
+  --bl-blue: #2563EB;
+  --bl-indigo: #4F46E5;
+  --bl-cyan: #0EA5E9;
+  --bl-font: 'General Sans', system-ui, -apple-system, sans-serif;
+  --bl-radius: 16px;
+  --bl-radius-lg: 24px;
+  /* 多层立体景深阴影，无需任何边框线 */
+  --bl-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 12px 24px -4px rgba(0, 0, 0, 0.06);
+  --bl-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.06), 0 25px 35px -5px rgba(37, 99, 235, 0.12);
+  --bl-shadow-floating: 0 20px 30px -10px rgba(0, 0, 0, 0.08);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--bl-bg);
+  color: var(--bl-text);
+  font-family: var(--bl-font);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.theme-wrapper {
+  min-height: 100vh;
+  background: var(--bl-bg);
+  padding: 16px 20px 48px;
+}
+
+/* 顶部与导航 (悬浮天岛) */
+.page-header {
+  border: none;
+  border-radius: var(--bl-radius-lg);
+  padding: 16px 28px;
+  background: var(--bl-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--bl-shadow);
+  margin-bottom: 16px;
+}
+.brand-mark {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: var(--bl-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bl-blue);
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.5);
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--bl-muted);
+  background: var(--bl-surface-alt);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.nav-bar {
+  display: flex;
+  gap: 10px;
+  padding: 10px 18px;
+  background: var(--bl-surface);
+  border-radius: var(--bl-radius);
+  box-shadow: var(--bl-shadow);
+  margin-bottom: 24px;
+  border: none;
+}
+.nav-link {
+  padding: 8px 18px;
+  color: var(--bl-muted);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+.nav-link:hover {
+  color: var(--bl-blue);
+  background: var(--bl-surface-alt);
+}
+.nav-link.active {
+  color: #fff;
+  background: var(--bl-blue);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+/* 面板与卡片 (悬浮岛) */
+.panel {
+  background: var(--bl-surface);
+  border: none;
+  border-radius: var(--bl-radius-lg);
+  box-shadow: var(--bl-shadow);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #F1F5F9;
+}
+.panel-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--bl-text);
+}
+.panel-body {
+  padding: 24px;
+}
+
+.card {
+  border: none;
+  border-radius: var(--bl-radius);
+  background: var(--bl-surface);
+  box-shadow: var(--bl-shadow);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--bl-shadow-hover);
+}
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--bl-surface-alt);
+  overflow: hidden;
+}
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-body {
+  padding: 16px;
+}
+.card-title {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bl-text);
+  line-height: 1.4;
+}
+.card-meta {
+  font-size: 12px;
+  color: var(--bl-muted);
+}
+
+/* KPI 指标卡 (无界景深浮块) */
+.metric-card {
+  border: none;
+  border-radius: var(--bl-radius);
+  padding: 20px;
+  background: var(--bl-surface);
+  box-shadow: var(--bl-shadow);
+  transition: all 0.2s;
+}
+.metric-card:hover {
+  box-shadow: var(--bl-shadow-hover);
+}
+.metric-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bl-muted);
+  margin-bottom: 8px;
+}
+.metric-num {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--bl-text);
+  letter-spacing: -1px;
+  margin-bottom: 4px;
+}
+.metric-trend {
+  font-size: 12px;
+  font-weight: 600;
+  color: #10B981;
+}
+
+/* 按钮控件 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  border-radius: 12px;
+  background: var(--bl-surface-alt);
+  color: var(--bl-text);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+.btn:hover {
+  background: #E2E8F0;
+  transform: translateY(-1px);
+}
+.btn-primary {
+  background: var(--bl-blue);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+.btn-primary:hover {
+  background: #1D4ED8;
+}
+.btn-accent {
+  background: var(--bl-cyan);
+  color: #fff;
+}
+.btn-sm {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+/* 表格 (无硬边框流体呈现) */
+.table-wrap {
+  overflow-x: auto;
+  border: none;
+  border-radius: var(--bl-radius);
+  background: var(--bl-surface);
+  box-shadow: var(--bl-shadow);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  background: var(--bl-surface-alt);
+  color: var(--bl-muted);
+  text-align: left;
+  padding: 14px 18px;
+  border-bottom: 1px solid #EDF2F7;
+  font-weight: 600;
+}
+td {
+  padding: 14px 18px;
+  border-bottom: 1px solid #F1F5F9;
+  color: var(--bl-text);
+}
+tr:hover td {
+  background: #F8FAFC;
+}
+
+/* 标签 */
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  background: var(--bl-surface-alt);
+  color: var(--bl-muted);
+}
+.tag.accent {
+  background: #DBEAFE;
+  color: var(--bl-blue);
+}
+.tag.success {
+  background: #D1FAE5;
+  color: #059669;
+}
+
+.device-phone {
+  width: 390px;
+  margin: 0 auto;
+  border: none;
+  border-radius: 40px;
+  background: var(--bl-surface);
+  box-shadow: var(--bl-shadow-floating);
+  overflow: hidden;
+}
+.device-desktop {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  border: none;
+  border-radius: var(--bl-radius-lg);
+  box-shadow: var(--bl-shadow-floating);
+  background: var(--bl-surface);
+}
+
+
+/* 专属无界立体悬浮浮岛气泡 */
+.chat-container { display: flex; flex-direction: column; gap: 14px; }
+.chat-bubble { padding: 14px 20px; border-radius: 18px; max-width: 75%; font-size: 14px; box-shadow: var(--bl-shadow); border: none; }
+.chat-mine { align-self: flex-end; background: var(--bl-blue); color: #fff; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25); border-bottom-right-radius: 4px; }
+.chat-other { align-self: flex-start; background: #fff; color: var(--bl-text); border-bottom-left-radius: 4px; }
+.blockquote { margin: 18px 0; padding: 16px 22px; border-radius: 16px; background: #fff; box-shadow: var(--bl-shadow); border-left: 4px solid var(--bl-blue); }
+
+
+/* 未来无界：多维景深悬浮上浮动效 */
+.card, .panel, .metric-card {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.card:hover {
+  transform: translateY(-5px) scale(1.01);
+}
+/* 移动端无界纯白悬浮岛外壳 */
+.device-phone::before {
+  content: "14:30 · PEMS Borderless OS · Spatial Depth";
+  display: block;
+  padding: 10px 20px;
+  background: #fff;
+  color: var(--bl-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+.device-phone::after {
+  content: "";
+  display: block;
+  width: 130px;
+  height: 4px;
+  background: #CBD5E1;
+  border-radius: 999px;
+  margin: 12px auto 8px;
+}
+
+
+/* 📱 移动端自适应响应式优化：小屏自适应满屏，大屏保持仿真外壳 */
+@media (max-width: 640px) {
+  .theme-wrapper {
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .device-phone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .device-phone::before, .device-phone::after {
+    display: none !important;
+  }
+  .page-header {
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+  }
+  .nav-bar {
+    border-radius: 0 !important;
+    padding: 8px 12px !important;
+  }
+  main {
+    padding: 0 12px !important;
+  }
+  .panel {
+    border-radius: 0 !important;
+  }
+}
+
+
+/* S10 微观细节：纯景深悬浮层级 */
+.spatial-layer-0 { background: #EEF2F6; }
+.spatial-layer-1 { background: #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.04); border-radius: 14px; }
+.spatial-layer-2 { background: #FFFFFF; box-shadow: 0 16px 32px rgba(0,0,0,0.08); border-radius: 20px; }
+
+/* === 未来无界增强：弥散柔和环境漫反射与超椭圆 === */
+html { scroll-behavior: smooth; }
+.card, .panel {
+  transition: box-shadow 0.3s ease, transform 0.3s ease;
+}
+.card:hover, .panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px rgba(37, 99, 235, 0.12) !important;
+}
+button:hover, .btn:hover {
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3) !important;
+}
+table tbody tr:hover {
+  background: rgba(37, 99, 235, 0.05) !important;
+}

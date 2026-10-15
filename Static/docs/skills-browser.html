@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GitHub 高 Star 顶流 AI Agent Skills 知识库与规则集 · PEMS</title>
+  <link rel="stylesheet" href="../shared/aster.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+  <style>
+    :root {
+      --skill-bg: #090D16;
+      --skill-card: #0F172A;
+      --skill-cyan: #00F2FE;
+      --skill-purple: #8B5CF6;
+    }
+    body {
+      background: var(--skill-bg);
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .skill-hero {
+      background: radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.25) 0%, transparent 60%),
+                  radial-gradient(circle at 20% 80%, rgba(0, 242, 254, 0.15) 0%, transparent 60%),
+                  #0B1120;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 48px 48px 36px;
+    }
+    .skill-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 20px;
+      margin-top: 24px;
+    }
+    .skill-card {
+      background: var(--skill-card);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .skill-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(0, 242, 254, 0.4);
+      box-shadow: 0 12px 30px rgba(0, 242, 254, 0.15);
+    }
+    .skill-star-tag {
+      background: rgba(234, 179, 8, 0.15);
+      color: #FACC15;
+      border: 1px solid rgba(234, 179, 8, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .copy-btn {
+      margin-top: auto;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .copy-btn:hover {
+      background: #2563EB;
+      border-color: #3B82F6;
+    }
+  </style>
+</head>
+<body>
+  
+  <header class="skill-hero">
+    <div style="max-width:1400px; margin:0 auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div>
+          <div style="font-size:12px; font-weight:800; color:#00F2FE; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">
+            ✦ GitHub Top Star Repositories & Agentic Coding Knowledge Base
+          </div>
+          <h1 style="font-size:32px; font-weight:900; margin:0 0 10px; background:linear-gradient(90deg, #60A5FA, #C084FC, #F472B6); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+            全球顶流 AI Agent Skills 与工程规则知识库
+          </h1>
+          <p style="color:#94A3B8; margin:0; max-width:850px; font-size:14px; line-height:1.6;">
+            系统化收录 GitHub 上数万 Star 的顶尖 AI 规则集、Prompt 工程框架与生产级 Agent 规范。涵盖现代 UI/UX 美学设计、Clean Architecture 整洁代码、高并发数据库优化与长任务自治编排。
+          </p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn" onclick="openAgentImportHelper()" style="background:linear-gradient(135deg, #10B981, #059669); color:#fff; border:none; font-weight:700;">🚀 各 Agent 导入指南</button>
+          <a href="agent-skills-import-guide.md" class="btn" style="background:rgba(255,255,255,0.08); color:#fff; text-decoration:none;">📄 导入白皮书 (MD)</a>
+          <a href="../gallery.html" class="btn" style="background:rgba(255,255,255,0.08); color:#fff; text-decoration:none;">🏛️ 全景画廊</a>
+          <a href="../matrix.html" class="btn" style="background:#2563EB; color:#fff; text-decoration:none; font-weight:700;">🗺️ 10×10 矩阵</a>
+          <a href="../index.html" class="btn" style="text-decoration:none;">🏠 静态主目录</a>
+        </div>
+      </div>
+
+        <!-- 搜索与分层/分类过滤条 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px; flex-wrap:wrap; gap:12px;">
+          <!-- 四层架构分层筛选 -->
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span style="font-size:12px; color:#94a3b8; margin-right:4px; font-weight:bold;">分层体系:</span>
+            <button class="btn small active" id="f-all" onclick="filterSkills('all', this)" style="border-radius:999px;">全部 (L0~L3)</button>
+            <button class="btn small" id="f-l0" onclick="filterSkills('l0', this)" style="border-radius:999px; background:rgba(239, 68, 68, 0.15); border-color:#ef444455; color:#f87171;">L0: 元协议与长任务自律</button>
+            <button class="btn small" id="f-l1" onclick="filterSkills('l1', this)" style="border-radius:999px; background:rgba(168, 85, 247, 0.15); border-color:#a855f755; color:#c084fc;">L1: 架构与整洁设计原则</button>
+            <button class="btn small" id="f-l2" onclick="filterSkills('l2', this)" style="border-radius:999px; background:rgba(14, 165, 233, 0.15); border-color:#0ea5e955; color:#38bdf8;">L2: 专项工具链与性能调优</button>
+            <button class="btn small" id="f-l3" onclick="filterSkills('l3', this)" style="border-radius:999px; background:rgba(16, 185, 129, 0.15); border-color:#10b98155; color:#34d399;">L3: 垂直业务场景SOP</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.06); padding:4px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.12);">
+            <span style="color:#94a3b8; font-size:13px;">🔍</span>
+            <input type="text" id="skillSearchInput" placeholder="搜索技能、分层、技术栈或关键字..." oninput="searchSkills(this.value)" style="background:transparent; border:none; color:#fff; font-size:12px; outline:none; width:240px;">
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main style="max-width:1400px; margin:0 auto; padding:24px 48px 80px;">
+      
+      <div class="skill-card-grid" id="skillsContainer">
+        
+        <!-- 卡片 1: awesome-cursorrules (L1/L2) -->
+        <div class="skill-card" data-cat="l1 l2 fe be" data-name="awesome-cursorrules react vue csharp dotnet tailwind l1 l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#a855f7; color:#fff; font-weight:800; font-size:10px;">L1/L2</span>
+              <b style="font-size:17px; color:#fff;">awesome-cursorrules</b>
+            </div>
+            <span class="skill-star-tag">⭐ 30.2k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: patrickjs / pontusab</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            全球 Star 最多的 Cursor / Claude 生产级规则库，汇聚数十种主流语言与框架的完整 <code>.cursorrules</code> 配置，定义代码边界与规范。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag accent" style="font-size:10px;">React/Vue</span>
+            <span class="tag accent" style="font-size:10px;">.NET/C#</span>
+            <span class="tag accent" style="font-size:10px;">PostgreSQL</span>
+            <span class="tag" style="font-size:10px;">Tailwind</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('awesome-cursorrules')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('awesome-cursorrules')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 2: modelcontextprotocol/servers (L2) -->
+        <div class="skill-card" data-cat="l2 be agent" data-name="mcp servers anthropic postgresql git tools l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#0284c7; color:#fff; font-weight:800; font-size:10px;">L2 工具链</span>
+              <b style="font-size:17px; color:#fff;">MCP Servers (Anthropic)</b>
+            </div>
+            <span class="skill-star-tag">⭐ 16.5k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: modelcontextprotocol 官方</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            Anthropic 官方倡导的 Model Context Protocol 标准生态，实现 Agent 与数据库(PostgreSQL)、Git、浏览器、文件系统的高速标准化协议互通。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#0284c7; color:#fff; font-size:10px;">PostgreSQL MCP</span>
+            <span class="tag" style="background:#0284c7; color:#fff; font-size:10px;">Git Tools</span>
+            <span class="tag" style="background:#0284c7; color:#fff; font-size:10px;">Sequential Thinking</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('mcp-servers')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('mcp-servers')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 3: awesome-chatgpt-prompts (L0/L1) -->
+        <div class="skill-card" data-cat="l0 l1 agent" data-name="awesome chatgpt prompts role architect prompt l0 l1">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#ef4444; color:#fff; font-weight:800; font-size:10px;">L0/L1</span>
+              <b style="font-size:17px; color:#fff;">awesome-chatgpt-prompts</b>
+            </div>
+            <span class="skill-star-tag">⭐ 115k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: f (Fatih Kadir Akın)</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            全球 Star 最高的 Prompt 知识库，涵盖架构师、全栈工程师、代码审查员、安全工程师等数百种精准角色扮演与边界约束。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="font-size:10px;">角色注入</span>
+            <span class="tag" style="font-size:10px;">系统指令</span>
+            <span class="tag" style="font-size:10px;">上下文锚定</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('chatgpt-prompts')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('chatgpt-prompts')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 4: shadcn/ui & Tailwind (L2) -->
+        <div class="skill-card" data-cat="l2 fe" data-name="shadcn ui tailwind design tokens radix accessibility a11y l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#0ea5e9; color:#fff; font-weight:800; font-size:10px;">L2 UI设计</span>
+              <b style="font-size:17px; color:#fff;">shadcn/ui & Design Tokens</b>
+            </div>
+            <span class="skill-star-tag">⭐ 75.3k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: shadcn</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            现代前端 UI 事实标准。基于 CSS 变量与设计代币、Radix UI 无障碍原语以及流动微交互的高保真组件工程法则。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#4338ca; color:#fff; font-size:10px;">Design Tokens</span>
+            <span class="tag" style="background:#4338ca; color:#fff; font-size:10px;">ARIA a11y</span>
+            <span class="tag" style="background:#4338ca; color:#fff; font-size:10px;">Tailwind v4</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('shadcn-ui')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('shadcn-ui')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 5: fabric (L1/L2) -->
+        <div class="skill-card" data-cat="l1 l2 agent be sec" data-name="fabric patterns code review danielmiessler security l1 l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#a855f7; color:#fff; font-weight:800; font-size:10px;">L1/L2</span>
+              <b style="font-size:17px; color:#fff;">fabric</b>
+            </div>
+            <span class="skill-star-tag">⭐ 26.8k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: danielmiessler</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            模块化开源 AI 提示词框架，将复杂工程工作流拆解为独立的“Patterns”（包括威胁建模、代码审计、架构提炼、自动化测试设计）。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="font-size:10px;">Patterns 体系</span>
+            <span class="tag" style="font-size:10px;">CLI 集成</span>
+            <span class="tag" style="font-size:10px;">自动化审计</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('fabric')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('fabric')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 6: MetaGPT (L0/L3) -->
+        <div class="skill-card" data-cat="l0 l3 agent" data-name="metagpt sop multi-agent product manager architect l0 l3">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#10b981; color:#fff; font-weight:800; font-size:10px;">L0/L3 SOP</span>
+              <b style="font-size:17px; color:#fff;">MetaGPT</b>
+            </div>
+            <span class="skill-star-tag">⭐ 46.5k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: geekan</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            多智能体协作框架，基于标准操作程序 (SOP) 编排产品经理、架构师、项目经理与全栈工程师，执行完整软件工程交付。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="font-size:10px;">Multi-Agent SOP</span>
+            <span class="tag" style="font-size:10px;">需求到架构</span>
+            <span class="tag" style="font-size:10px;">自主闭环</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('metagpt')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('metagpt')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 7: prompt-engineering-guide (L0) -->
+        <div class="skill-card" data-cat="l0 agent be" data-name="prompt engineering guide cot react dair-ai reasoning l0">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#ef4444; color:#fff; font-weight:800; font-size:10px;">L0 元协议</span>
+              <b style="font-size:17px; color:#fff;">Prompt Engineering Guide</b>
+            </div>
+            <span class="skill-star-tag">⭐ 55.4k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: dair-ai</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            全球公认的提示词工程权威指南，涵盖思维链 (CoT)、ReAct 推理执行、方向刺激与长上下文自愈推理最佳实践。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="font-size:10px;">Chain-of-Thought</span>
+            <span class="tag" style="font-size:10px;">ReAct 模式</span>
+            <span class="tag" style="font-size:10px;">防幻觉抑制</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('prompt-guide')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('prompt-guide')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 8: PostgreSQL 深度性能调优 (L2) -->
+        <div class="skill-card" data-cat="l2 be" data-name="postgresql sqlsugar explain analyze indexing vacuum batch l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#0ea5e9; color:#fff; font-weight:800; font-size:10px;">L2 DB性能</span>
+              <b style="font-size:17px; color:#fff;">PostgreSQL High-Perf DB Skill</b>
+            </div>
+            <span class="skill-star-tag">⭐ 28.5k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: pgAdmin / DB Community</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            数据库极限吞吐调优准则：禁止 N+1 循环查询、EXPLAIN ANALYZE 执行计划审查、Gin/BTree 索引消除 Seq Scan、MVCC 膨胀自愈。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#0369a1; color:#fff; font-size:10px;">EXPLAIN ANALYZE</span>
+            <span class="tag" style="background:#0369a1; color:#fff; font-size:10px;">批量 3000 条</span>
+            <span class="tag" style="background:#0369a1; color:#fff; font-size:10px;">读写分离</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('postgresql-tuning')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('postgresql-tuning')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 9: DDD 领域驱动设计与防腐层 (L1) -->
+        <div class="skill-card" data-cat="l1 be" data-name="ddd domain driven design aggregate root acl clean architecture l1">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#a855f7; color:#fff; font-weight:800; font-size:10px;">L1 架构</span>
+              <b style="font-size:17px; color:#fff;">Domain-Driven Design (DDD)</b>
+            </div>
+            <span class="skill-star-tag">⭐ 22.1k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: Eric Evans / Vaughn Vernon</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            工业级聚合根、充血模型、限界上下文（Bounded Context）与防腐层（ACL）设计。拒绝贫血模型，保持领域逻辑纯洁。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#7c3aed; color:#fff; font-size:10px;">聚合根 Aggregate</span>
+            <span class="tag" style="background:#7c3aed; color:#fff; font-size:10px;">限界上下文</span>
+            <span class="tag" style="background:#7c3aed; color:#fff; font-size:10px;">防腐层 ACL</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('ddd-domain')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('ddd-domain')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 10: OWASP Top 10 安全防御与代码审计 (L2) -->
+        <div class="skill-card" data-cat="l2 sec be" data-name="owasp security audit sql injection xss cors ssrf l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#0ea5e9; color:#fff; font-weight:800; font-size:10px;">L2 安全</span>
+              <b style="font-size:17px; color:#fff;">OWASP Top 10 Security Skill</b>
+            </div>
+            <span class="skill-star-tag">⭐ 38.6k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: OWASP Foundation</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            全链路安全防御：强制参数化查询杜绝 SQL 注入、严控 SSRF 请求外连、JWT 签名验签防篡改、精确 CORS 白名单配置。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#b91c1c; color:#fff; font-size:10px;">防 SQL 注入</span>
+            <span class="tag" style="background:#b91c1c; color:#fff; font-size:10px;">SSRF 白名单</span>
+            <span class="tag" style="background:#b91c1c; color:#fff; font-size:10px;">RBAC 鉴权</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('owasp-security')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('owasp-security')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 11: Playwright 端到端自动化测试 (L2) -->
+        <div class="skill-card" data-cat="l2 sec fe" data-name="playwright e2e test automation smoke visual regression l2">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#0ea5e9; color:#fff; font-weight:800; font-size:10px;">L2 测试</span>
+              <b style="font-size:17px; color:#fff;">Playwright E2E Testing Skill</b>
+            </div>
+            <span class="skill-star-tag">⭐ 68.4k+</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">作者: Microsoft Playwright Team</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            现代 Web 端到端自动化测试准则：自动等待机制（消除 sleep）、Page Object 分层、网络 Mocking、视觉回归像素级比对。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#047857; color:#fff; font-size:10px;">Zero Flaky Tests</span>
+            <span class="tag" style="background:#047857; color:#fff; font-size:10px;">Page Object</span>
+            <span class="tag" style="background:#047857; color:#fff; font-size:10px;">零死链断言</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('playwright-testing')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('playwright-testing')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 12: PEMS 自治长任务规范 (L0) -->
+        <div class="skill-card" data-cat="l0 agent fe be sec" data-name="pems autonomous long-running time discipline zero assumption l0">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#ef4444; color:#fff; font-weight:800; font-size:10px;">L0 自律</span>
+              <b style="font-size:17px; color:#fff;">PEMS Autonomous Long-Running</b>
+            </div>
+            <span class="skill-star-tag" style="background:#10b98122; color:#10b981; border-color:#10b98155;">★ PEMS 标杆</span>
+          </div>
+          <div style="font-size:12px; color:#94A3B8; margin-bottom:10px;">定义者: Aster Core Architecture</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            严守 60 分钟时间红线、终端时间核验、零早退自律推进、多轮次渐进式交付与自动化冒烟自检的工程规范。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag success" style="font-size:10px;">时间红线遵守</span>
+            <span class="tag success" style="font-size:10px;">零假设验证</span>
+            <span class="tag success" style="font-size:10px;">全流程闭环</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('pems-autonomous')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('pems-autonomous')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 13: MOM 离散制造智能排产与设备遥测 (L3) -->
+        <div class="skill-card" data-cat="l3 agent be" data-name="mom discrete manufacturing aps scheduling telemetry andon oee l3">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#10b981; color:#fff; font-weight:800; font-size:10px;">L3 工业SOP</span>
+              <b style="font-size:17px; color:#fff;">MOM 离散制造与工单排产</b>
+            </div>
+            <span class="skill-star-tag" style="background:#0284c722; color:#38bdf8; border-color:#0284c755;">★ 工业标杆</span>
+          </div>
+          <div style="display:flex; font-size:12px; color:#94A3B8; margin-bottom:10px;">领域: 数字化工厂指挥中心</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            基于多阶 BOM 齐套校验与动态 APS 智能排产。支持五轴数控机台主轴温升遥测、Andon 现场异常快速阻断与工位节拍闭环。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">APS 内存排产</span>
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">机台 Telemetry</span>
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">Andon 异常流转</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('mom-manufacturing')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('mom-manufacturing')">📋 复制</button>
+          </div>
+        </div>
+
+        <!-- 卡片 14: 电子荷兰式逆向竞价采购 (L3) -->
+        <div class="skill-card" data-cat="l3 agent be" data-name="b2b reverse auction procurement supplier sourcing rfq invoice three-way matching l3">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="tag" style="background:#10b981; color:#fff; font-weight:800; font-size:10px;">L3 供应链SOP</span>
+              <b style="font-size:17px; color:#fff;">B2B 逆向竞价与三单核验</b>
+            </div>
+            <span class="skill-star-tag" style="background:#0284c722; color:#38bdf8; border-color:#0284c755;">★ 供应链标杆</span>
+          </div>
+          <div style="display:flex; font-size:12px; color:#94A3B8; margin-bottom:10px;">领域: 供应链协同与电子招采</div>
+          <p style="font-size:13px; color:#CBD5E1; line-height:1.6; margin:0 0 16px;">
+            荷兰式动态逆向降价招采算法，支持阶梯数量议价、防串标暗标验签、交期协同 ASN 与订单-发货-发票（PO-ASN-INV）自动三单核验。
+          </p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px;">
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">动态逆向降价</span>
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">防串标暗标</span>
+            <span class="tag" style="background:#065f46; color:#fff; font-size:10px;">自动三单核验</span>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:auto;">
+            <button class="copy-btn" style="flex:1;" onclick="previewSkillRule('b2b-reverse-auction')">👁️ 预览规则</button>
+            <button class="copy-btn" style="flex:1; background:#2563EB;" onclick="copySkillRule('b2b-reverse-auction')">📋 复制</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 底部直达原始文档区 -->
+      <div style="margin-top:40px; padding:24px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div>
+          <b style="font-size:15px; color:#fff;">📖 查看详细规范 Markdown 原始白皮书与导入指南</b>
+          <p style="margin:4px 0 0; font-size:12px; color:#94A3B8;">包含 4 层 Skill 分层架构、7 大主流 Agent 工具导入挂载说明、Clean Architecture 与 PostgreSQL 高性能批量查询规范。</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn" onclick="openAgentImportHelper()" style="background:#10B981; color:#fff; font-weight:700;">🚀 各 Agent 导入帮助</button>
+          <a href="agent-skills-import-guide.md" class="btn" style="background:#0284C7; color:#fff; text-decoration:none;">查看导入指南 (MD)</a>
+          <a href="awesome-agent-skills.md" class="btn" style="background:#2563EB; color:#fff; text-decoration:none;">查看全景白皮书 (MD)</a>
+          <a href="cursorrules-production-template.md" class="btn" style="background:#4F46E5; color:#fff; text-decoration:none;">获取 .cursorrules 模板</a>
+        </div>
+      </div>
+
+    </main>
+
+    <script src="../shared/aster.js"></script>
+    <script src="../shared/switcher.js"></script>
+    <script>
+      let currentCategory = 'all';
+
+      function filterSkills(cat, btn) {
+        currentCategory = cat;
+        document.querySelectorAll('.skill-hero .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyFilters();
+      }
+
+      function searchSkills(query) {
+        applyFilters(query.trim().toLowerCase());
+      }
+
+      function applyFilters(query) {
+        if (query === undefined) {
+          query = (document.getElementById('skillSearchInput').value || '').trim().toLowerCase();
+        }
+        document.querySelectorAll('#skillsContainer .skill-card').forEach(card => {
+          const c = card.getAttribute('data-cat') || '';
+          const name = (card.getAttribute('data-name') || '') + ' ' + card.innerText.toLowerCase();
+          const matchCat = (currentCategory === 'all' || c.includes(currentCategory));
+          const matchSearch = (!query || name.includes(query));
+          
+          if (matchCat && matchSearch) {
+            card.style.display = 'flex';
+          } else {
+            card.style.display = 'none';
+          }
+        });
+      }
+
+      const rulesData = {
+        'awesome-cursorrules': `# Frontend & Clean Architecture Rules
+1. Always maintain 100% relative addressing for all static assets.
+2. Follow 60-30-10 color balance and Glassmorphism design tokens.
+3. Batch database queries by collecting IDs first, avoiding N+1 loops.
+4. Button interactive states: hover, active, focus-visible, loading, disabled.`,
+        'mcp-servers': `# Model Context Protocol Rules
+1. Connect tools via standard JSON-RPC schema.
+2. Use PostgreSQL MCP server for safe read-only queries before write execution.
+3. Execute filesystem operations strictly within the bounded project workspace.`,
+        'chatgpt-prompts': `# Principal Enterprise Architect Role
+Act as a Principal Enterprise Software Architect. Enforce clean domain boundaries, forbid premature abstraction, and maintain strict layer isolation across Core / Application / HttpApi.`,
+        'shadcn-ui': `# Modern Frontend Design System Rules
+1. Utilize CSS custom variables for semantic colors: --background, --foreground, --primary, --muted.
+2. Radix UI primitives for keyboard navigation, focus trap, and ARIA roles.
+3. Mobile responsive fluid layouts via CSS Grid: repeat(auto-fit, minmax(280px, 1fr)).
+4. Natural motion curve: cubic-bezier(0.16, 1, 0.3, 1).`,
+        'fabric': `# Pattern: Code Review & Optimization
+Examine the provided code for:
+- Memory leaks & database connection exhaustion.
+- Missing cancellation tokens in async operations.
+- Security vulnerabilities & SQL injection risks.
+- Lack of error boundary and unhandled promise rejections.`,
+        'metagpt': `# SOP Collaborative Workflow
+Step 1: PRD requirement decomposition & user stories.
+Step 2: Architecture design & OpenAPI contract specification.
+Step 3: Test-driven implementation and smoke test verification.
+Step 4: Cross-agent feedback and progressive iteration.`,
+        'prompt-guide': `# ReAct Prompting Framework
+Thought: Analyze current system bottlenecks based on terminal evidence.
+Action: Formulate targeted optimization batch.
+Observation: Verify link integrity and regression test output.
+Reflection: Check timeline discipline before completing.`,
+        'postgresql-tuning': `# High-Performance PostgreSQL Rules
+1. Never execute single queries in loops (N+1 anti-pattern). Collect IDs and query via WHERE id IN (...).
+2. Large batch threshold set to ~3000 items. Use COPY or BulkCopy for high-throughput writes.
+3. Use EXPLAIN ANALYZE to verify index utilization and eliminate sequential table scans.
+4. Update with targeted WHERE conditions directly rather than Select-then-Save.`,
+        'ddd-domain': `# Domain-Driven Design (DDD) Rules
+1. Domain model POCO contains business invariants and encapsulation logic (Rich Domain Model).
+2. Application services orchestrate workflows, DTO mapping, and UnitOfWork transactions.
+3. Anti-Corruption Layer (ACL) translates external schemas without polluting core entities.
+4. Segregate Admin management APIs (/api/v1/admin/*) from Consumer APIs (/api/v1/*).`,
+        'owasp-security': `# OWASP Top 10 Security Rules
+1. Injection Prevention: Always use parameterized queries; strict prohibition of raw SQL concatenation.
+2. SSRF Guard: Whitelist outbound domain names and protocols before executing HTTP requests.
+3. Auth & Session: Validate JWT tokens with strong HMAC-SHA256 signatures; enforce CORS origin policies.
+4. Role-Based Access Control (RBAC): Principle of least privilege for tenant and user scopes.`,
+        'playwright-testing': `# Playwright E2E Automation Rules
+1. Elimination of arbitrary sleep; rely on deterministic auto-waiting and locators.
+2. Page Object Model (POM) encapsulation for reusable screen assertions.
+3. Verify zero broken links (100% 200 OK) across navigation trees.
+4. Visual snapshot comparison with pixel-level diff thresholds.`,
+        'pems-autonomous': `# Autonomous Long-Running Execution Discipline
+1. Start with exact terminal timestamp command.
+2. Enforce minimum duration without premature completion.
+3. Multi-turn progressive enrichment and zero-assumption validation.
+4. Verify all link trees and smoke tests pass 100% before concluding.`,
+        'mom-manufacturing': `# MOM Discrete Manufacturing SOP
+1. Multi-level BOM Kitting: Validate upstream raw material availability before dispatching work orders.
+2. APS Dynamic Dispatch: Re-balance bottleneck stations based on real-time machine telemetry.
+3. Edge Telemetry: Monitor CNC spindle RPM, bearing temperature rise (>45°C alarm), and tool wear rate.
+4. Andon Event Escalation: Trigger automated maintenance tickets for unacknowledged line stops > 5 minutes.`,
+        'b2b-reverse-auction': `# B2B Reverse Auction & Procurement SOP
+1. Dutch Dynamic Reverse Auction: Decrement ceiling bid prices in timed intervals until supplier acceptance.
+2. Anti-Collusion Verifications: Cryptographic blind-signature validation for quote integrity.
+3. ASN Synchronization: Advance Shipping Notice linkage to warehouse dock door appointment schedules.
+4. Three-Way Matching: Automated ACID reconciliation between Purchase Order (PO), Receipt Note (ASN/GRN), and VAT Invoice.`
+      };
+
+      function previewSkillRule(key) {
+        const text = rulesData[key] || 'Rule content unavailable.';
+        const html = '<div style="background:#090d16; padding:16px; border-radius:8px; border:1px solid #1e293b; color:#38bdf8; font-family:monospace; font-size:12px; line-height:1.6; white-space:pre-wrap; max-height:450px; overflow-y:auto;">' +
+                     text.replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+                     '</div>' +
+                     '<div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">' +
+                     '<button class="btn primary" onclick="copySkillRule(\'' + key + '\')">📋 复制全部配置</button>' +
+                     '</div>';
+        AsterStatic.openDrawer('规则内容预览: ' + key, html);
+      }
+
+      function copySkillRule(key) {
+        const text = rulesData[key] || 'Rule copied.';
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => {
+            AsterStatic.toast(`已将「${key}」规则模板复制到剪贴板！`, 'success');
+          });
+        } else {
+          AsterStatic.toast(`规则内容已就绪：\n${text.slice(0, 40)}...`, 'info');
+        }
+      }
+
+      function openAgentImportHelper() {
+        const html = `
+          <div style="font-size:13px; line-height:1.7;">
+            <div style="margin-bottom:12px; color:#cbd5e1;">
+              选择您的目标 AI Agent 工具，一键获取标准化挂载路径与导入规范：
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="background:rgba(255,255,255,0.04); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                <b style="color:#10b981;">1. Google Antigravity (AGY)</b>
+                <div style="color:#94a3b8; font-size:12px;">路径: <code>.gemini/antigravity/skills/&lt;skill-name&gt;/SKILL.md</code></div>
+                <div style="color:#cbd5e1; font-size:11px;">格式: YAML Frontmatter (name, description) + Markdown 正文</div>
+              </div>
+
+              <div style="background:rgba(255,255,255,0.04); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                <b style="color:#38bdf8;">2. Cursor IDE</b>
+                <div style="color:#94a3b8; font-size:12px;">单文件: 项目根目录 <code>.cursorrules</code></div>
+                <div style="color:#94a3b8; font-size:12px;">多文件: <code>.cursor/rules/*.mdc</code> (支持 globs 通配)</div>
+              </div>
+
+              <div style="background:rgba(255,255,255,0.04); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                <b style="color:#f59e0b;">3. Claude Code (CLI)</b>
+                <div style="color:#94a3b8; font-size:12px;">指令文件: 项目根目录 <code>CLAUDE.md</code></div>
+                <div style="color:#cbd5e1; font-size:11px;">MCP挂载: <code>~/.claude/claude_desktop_config.json</code></div>
+              </div>
+
+              <div style="background:rgba(255,255,255,0.04); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                <b style="color:#c084fc;">4. Windsurf (Cascade)</b>
+                <div style="color:#94a3b8; font-size:12px;">路径: 项目根目录 <code>.windsurfrules</code></div>
+              </div>
+
+              <div style="background:rgba(255,255,255,0.04); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                <b style="color:#ec4899;">5. GitHub Copilot & Cline/Roo Code</b>
+                <div style="color:#94a3b8; font-size:12px;">Copilot: <code>.github/copilot-instructions.md</code></div>
+                <div style="color:#94a3b8; font-size:12px;">Cline / Roo Code: <code>.clinerules</code></div>
+              </div>
+            </div>
+
+            <div style="margin-top:16px; display:flex; justify-content:flex-end; gap:10px;">
+              <a href="agent-skills-import-guide.md" class="btn primary" style="text-decoration:none;">查看完整操作白皮书 (MD)</a>
+            </div>
+          </div>
+        `;
+        AsterStatic.openDrawer('各 AI Agent 工具导入操作指南', html);
+      }
+    </script>
+  </body>
+  </html>

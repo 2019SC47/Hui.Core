@@ -198,20 +198,23 @@
                   新增按钮
                 </el-button>
               </div>
-              <el-table
+              <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-menu-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table
                 v-loading="buttonsLoading"
                 :data="buttonsList"
                 border
                 size="small"
                 class="sub-table"
               >
-                <el-table-column prop="name" label="按钮名称" width="120" />
-                <el-table-column prop="code" label="权限编码 (code)" min-width="150">
+                <el-table-column v-if="isColVisible('name')" prop="name" label="按钮名称" width="120" />
+                <el-table-column v-if="isColVisible('code')" prop="code" label="权限编码 (code)" min-width="150">
                   <template #default="{ row }">
                     <span class="font-mono text-xs">{{ row.code }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="80" align="center">
+                <el-table-column v-if="isColVisible('操作')" label="操作" width="80" align="center">
                   <template #default="{ row }">
                     <el-button
                       v-permission="'system.menu.delete'"
@@ -314,6 +317,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -566,7 +570,7 @@ function handleDeleteButton(row: MenuButtonItem) {
     type: 'warning'
   }).then(async () => {
     await deleteMenuButtonApi(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(`按钮 "${row.name}" 已删除`)
     if (selectedMenu.value) {
       buttonsList.value = await getMenuButtonsApi(selectedMenu.value.id)
     }
@@ -599,11 +603,22 @@ function handleDeleteAction(row: MenuActionItem) {
     type: 'warning'
   }).then(async () => {
     await deleteMenuActionApi(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(`功能动作 "${row.name}" 已删除`)
     if (selectedMenu.value) {
       actionsList.value = await getMenuActionsApi(selectedMenu.value.id)
     }
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '按钮名称', visible: true },
+  { prop: 'code', label: '权限编码 (code)', visible: true },
+  { prop: '操作', label: '操作', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

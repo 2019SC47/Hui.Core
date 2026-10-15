@@ -9,7 +9,10 @@ public sealed class WorkflowApprovalWorkItemProvider(ISqlSugarClient db) : IWork
 {
     public async Task<WorkItemProviderResult> GetPendingAsync(Guid userId, Guid? orgId, WorkItemProviderQuery input)
     {
-        if (!Matches(input.Source, WorkItemSources.Workflow) || !Matches(input.Kind, WorkItemKinds.Approval))
+        if (!Matches(input.Source, WorkItemSources.Workflow) ||
+            !string.IsNullOrWhiteSpace(input.Kind) &&
+            !string.Equals(input.Kind, WorkItemKinds.Approval, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(input.Kind, WorkItemKinds.Task, StringComparison.OrdinalIgnoreCase))
             return new WorkItemProviderResult();
 
         var keyword = input.Keyword?.Trim();
@@ -20,6 +23,10 @@ public sealed class WorkflowApprovalWorkItemProvider(ISqlSugarClient db) : IWork
                 actor.Status == "pending" &&
                 task.Status == WorkflowTaskStatuses.Pending &&
                 instance.Status == WorkflowInstanceStatuses.Running)
+            .WhereIF(string.Equals(input.Kind, WorkItemKinds.Approval, StringComparison.OrdinalIgnoreCase),
+                (task, actor, instance) => actor.ActorType != WorkflowTaskActorTypes.Starter)
+            .WhereIF(string.Equals(input.Kind, WorkItemKinds.Task, StringComparison.OrdinalIgnoreCase),
+                (task, actor, instance) => actor.ActorType == WorkflowTaskActorTypes.Starter)
             .WhereIF(orgId.HasValue, (task, actor, instance) => instance.OrgId == orgId)
             .WhereIF(!string.IsNullOrWhiteSpace(input.BusinessSystemCode),
                 (task, actor, instance) => instance.BusinessSystemCode == input.BusinessSystemCode)
@@ -35,6 +42,7 @@ public sealed class WorkflowApprovalWorkItemProvider(ISqlSugarClient db) : IWork
                 task.TaskName,
                 task.DueAt,
                 task.CreatedAt,
+                actor.ActorType,
                 InstanceId = instance.Id,
                 instance.BusinessSystemCode,
                 instance.BizType,
@@ -54,15 +62,36 @@ public sealed class WorkflowApprovalWorkItemProvider(ISqlSugarClient db) : IWork
             {
                 Id = x.Id,
                 Source = WorkItemSources.Workflow,
-                Kind = WorkItemKinds.Approval,
+                Kind = x.ActorType == WorkflowTaskActorTypes.Starter ? WorkItemKinds.Task : WorkItemKinds.Approval,
                 BusinessSystemCode = x.BusinessSystemCode,
                 BizType = x.BizType,
                 BizId = x.BizId,
                 ContextId = x.InstanceId.ToString(),
                 ContextName = x.InstanceNo,
                 Title = x.Title,
-                Summary = string.IsNullOrWhiteSpace(x.CurrentSummary) ? x.TaskName : x.CurrentSummary,
-                ActionLabel = $"待{x.TaskName}",
+                Summary = x.ActorType == WorkflowTaskActorTypes.Starter
+                    ? "申请已退回，请修改后重新提交"
+                    : string.IsNullOrWhiteSpace(x.CurrentSummary) ? x.TaskName : x.CurrentSummary,
+                ActionLabel = x.ActorType == WorkflowTaskActorTypes.Starter ? "修改并重新提交" : $"待{x.TaskName}",
+                Actions = x.ActorType == WorkflowTaskActorTypes.Starter
+                    ? [new WorkItemActionDto
+                    {
+                        Code = WorkItemActionCodes.WorkflowReturnedFormOpen,
+                        Label = "继续修改",
+                        Behavior = WorkItemActionBehaviors.Navigate,
+                        IsPrimary = true
+                    }]
+                    : [
+                        new WorkItemActionDto
+                        {
+                            Code = WorkItemActionCodes.WorkflowTaskOpen,
+                            Label = "办理审批",
+                            Behavior = WorkItemActionBehaviors.Navigate,
+                            IsPrimary = true
+                        },
+                        new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowApprove, Label = "同意" },
+                        new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowReject, Label = "驳回" }
+                    ],
                 Priority = x.Priority,
                 DueAt = x.DueAt,
                 CreatedAt = x.CreatedAt,

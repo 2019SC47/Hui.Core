@@ -67,6 +67,7 @@ Ext.define('Hui.view.sys.ApiAction', {
                 groupHeaderTpl: '{name} · {rows.length} 个接口'
             }],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '接口结构由 Core 同步进来，这里只标注名称、权限码与是否启用',
                 enableTextSelection: true
             },
@@ -81,9 +82,9 @@ Ext.define('Hui.view.sys.ApiAction', {
                 text: '路由',
                 dataIndex: 'url',
                 width: 300,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return Ext.String.htmlEncode(value || '');
-                }
+                })
             }, {
                 text: '动作',
                 dataIndex: 'action',
@@ -94,6 +95,7 @@ Ext.define('Hui.view.sys.ApiAction', {
             }, {
                 text: '接口名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 170,
                 editor: { xtype: 'textfield', allowBlank: false, blankText: '接口名称必填', selectOnFocus: true }
             }, {
@@ -147,6 +149,12 @@ Ext.define('Hui.view.sys.ApiAction', {
             m_store.loadPage(1);
         }
 
+        function applyReset() {
+            S_Keyword.reset();
+            S_OnlyEnabled.reset();
+            applySearch();
+        }
+
         function LoadAll() {
             return Hui.util.Api.request({
                 url: 'admin/system/api-actions',
@@ -191,6 +199,12 @@ Ext.define('Hui.view.sys.ApiAction', {
                 ui: 'default-toolbar',
                 handler: applySearch
             }),
+            resetBtn = Ext.create('Ext.button.Button', {
+                text: '重置',
+                iconCls: 'x-fa fa-undo',
+                ui: 'default-toolbar',
+                handler: applyReset
+            }),
             saveBtn = Ext.create('Ext.button.Button', {
                 text: '保存',
                 iconCls: 'x-fa fa-floppy-disk',
@@ -214,7 +228,7 @@ Ext.define('Hui.view.sys.ApiAction', {
                 cls: 'hui-query-bar',
                 margin: 0,
                 padding: '4 6',
-                items: [S_Keyword, S_OnlyEnabled, ' ', searchBtn, '->', saveBtn, reloadBtn]
+                items: [S_Keyword, S_OnlyEnabled, ' ', searchBtn, resetBtn, '->', saveBtn, reloadBtn]
             }]
         });
 

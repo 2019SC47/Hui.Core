@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -265,7 +266,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -277,6 +278,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -300,7 +302,7 @@ Ext.define('Hui.view.school.teaching.Exam', {
                 text: '考试名称',
                 dataIndex: 'name',
                 width: 170,
-                renderer: textOrDash
+                renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {
                 text: '类型',
                 dataIndex: 'examType',

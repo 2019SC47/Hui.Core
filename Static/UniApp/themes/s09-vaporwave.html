@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniApp · 梦幻蒸汽波流 (09) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s09-vaporwave.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">UniApp</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="双色调渐变天际线，乳白微透层板，90年代复古数字浪潮">风格: 梦幻蒸汽波流</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-space" 
+                        style="white-space:nowrap;">
+                  👤 创作者个人空间
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-chat" 
+                        style="white-space:nowrap;">
+                  💬 即时私信对话
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-space" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>个人资料、粉丝数与合集</b></div>
+                  
+        <div class="device-phone">
+          <div style="padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <b>📱 UniApp 移动客户端</b>
+              <span class="tag accent">在线</span>
+            </div>
+            <div class="panel" style="margin-bottom:14px;">
+              <div class="panel-header"><span class="panel-title">业务焦点: space</span></div>
+              <div class="panel-body" style="font-size:13px;">
+                实时响应移动端交互手势与触控流体质感。
+              </div>
+            </div>
+            <div class="chat-container">
+              <div class="chat-bubble chat-other">系统已准备就绪，支持当前风格的所有触控组件。</div>
+              <div class="chat-bubble chat-mine">好的，正在进行多端多场景全维度比对！</div>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+                <div class="scenario-panel" id="sc-chat" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>双向聊天气泡与多媒体消息</b></div>
+                  
+        <div class="device-phone">
+          <div style="padding:18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <b>📱 UniApp 移动客户端</b>
+              <span class="tag accent">在线</span>
+            </div>
+            <div class="panel" style="margin-bottom:14px;">
+              <div class="panel-header"><span class="panel-title">业务焦点: chat</span></div>
+              <div class="panel-body" style="font-size:13px;">
+                实时响应移动端交互手势与触控流体质感。
+              </div>
+            </div>
+            <div class="chat-container">
+              <div class="chat-bubble chat-other">系统已准备就绪，支持当前风格的所有触控组件。</div>
+              <div class="chat-bubble chat-mine">好的，正在进行多端多场景全维度比对！</div>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>UniApp</b> × <b>梦幻蒸汽波流</b> (Vaporwave Sunset)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

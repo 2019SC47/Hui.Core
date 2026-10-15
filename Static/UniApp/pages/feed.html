@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>技术动态圈 · UniApp</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    body {
+      background: var(--bg);
+      max-width: 480px;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .feed-header {
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .feed-tab {
+      display: flex;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .feed-tab-item {
+      color: var(--muted);
+      cursor: pointer;
+      padding-bottom: 4px;
+      font-weight: 500;
+    }
+    .feed-tab-item.active {
+      color: var(--accent);
+      border-bottom: 2px solid var(--accent);
+      font-weight: 700;
+    }
+    .feed-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .post-bar {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header class="feed-header">
+    <a href="../index.html" style="text-decoration:none; color:var(--text); font-weight:700; font-size:14px;">← 首页</a>
+    <b style="font-size:15px;">工控与架构技术社群</b>
+    <button class="btn small primary" onclick="openPublishDrawer()" style="border-radius:999px;">✏️ 发布动态</button>
+  </header>
+
+  <!-- 分类分类条 -->
+  <div class="feed-tab">
+    <div class="feed-tab-item active" onclick="switchFeedTab(this)">🔥 热门推荐</div>
+    <div class="feed-tab-item" onclick="switchFeedTab(this)">🏭 智能制造</div>
+    <div class="feed-tab-item" onclick="switchFeedTab(this)">⚡ 架构演进</div>
+    <div class="feed-tab-item" onclick="switchFeedTab(this)">🔧 算法与工控</div>
+  </div>
+
+  <!-- 快速发帖交互条 -->
+  <div class="post-bar">
+    <div class="avatar" style="width:36px; height:36px; font-size:14px;">林</div>
+    <div onclick="openPublishDrawer()" style="flex:1; background:rgba(255,255,255,0.06); border:1px solid var(--border); border-radius:999px; padding:8px 14px; font-size:12px; color:var(--muted); cursor:pointer;">
+      分享你的工程思考、产线经验或压测数据...
+    </div>
+  </div>
+
+  <main style="padding:14px;" id="feedList">
+    <!-- 动态 1: PostgreSQL 压测 -->
+    <div class="feed-card">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+        <div class="avatar" style="background:#2563eb;">林</div>
+        <div style="flex:1;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <b>林辰 (架构师)</b>
+            <span class="tag accent" style="font-size:10px;">P8 核心</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted);">20分钟前 · 福州研发总部</div>
+        </div>
+        <span class="tag success" style="font-size:10px;">已认证</span>
+      </div>
+      <p style="margin:0 0 10px; font-size:13px; line-height:1.6;">
+        刚刚完成了 PostgreSQL 读写分离压力测试！在 8,000 TPS 峰值写入压力下，API 平均响应依然稳在 24ms。SqlSugar 的批量查询与自愈连接池优化收益极其明显。
+      </p>
+      <div style="padding:12px; background:#0f172a; border-radius:6px; font-family:monospace; font-size:11px; color:#38bdf8; margin-bottom:12px;">
+        [Bench] 10,000 BulkInsert -> Duration: 142ms (COPY mode)<br>
+        [Bench] N+1 Query Loop -> Eliminated 100% (Collect IDs first)
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); align-items:center; border-top:1px solid var(--border); padding-top:10px;">
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="toggleLike(this, 42)">👍 42 点赞</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="openComments('PostgreSQL 压测讨论')">💬 18 条讨论</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="AsterStatic.toast('动态链接已复制！', 'success')">↗ 分享</button>
+      </div>
+    </div>
+
+    <!-- 动态 2: CNC 机床现场 -->
+    <div class="feed-card">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+        <div class="avatar" style="background:#059669;">陈</div>
+        <div style="flex:1;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <b>陈明辉 (MES工控专家)</b>
+            <span class="tag" style="background:#05966922; color:#059669; font-size:10px;">现场专家</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted);">1小时前 · 二号智能车间</div>
+        </div>
+      </div>
+      <p style="margin:0 0 10px; font-size:13px; line-height:1.6;">
+        五轴立式加工中心动力头振动检测通过！与 APS 排产工单全自动联动，首件激光测量跳动误差控制在 0.002mm 极差内，今晚可以如期全量交付！🏭
+      </p>
+      <div style="height:120px; background:linear-gradient(135deg, #064e3b, #047857); border-radius:6px; display:grid; place-items:center; font-size:13px; color:#fff; font-weight:bold;">
+        📸 [数控加工五轴机床工作台精密铣削实录]
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); align-items:center; border-top:1px solid var(--border); padding-top:10px; margin-top:10px;">
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="toggleLike(this, 28)">👍 28 点赞</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="openComments('五轴铣削讨论')">💬 8 条交流</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="AsterStatic.toast('已收藏到个人知识库', 'success')">⭐ 收藏</button>
+      </div>
+    </div>
+
+    <!-- 动态 3: 零碳能耗微电网 -->
+    <div class="feed-card">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+        <div class="avatar" style="background:#f59e0b;">王</div>
+        <div style="flex:1;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <b>王工 (动力能源主管)</b>
+            <span class="tag warning" style="font-size:10px;">动力安全</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted);">3小时前 · 零碳微电网控制室</div>
+        </div>
+      </div>
+      <p style="margin:0 0 10px; font-size:13px; line-height:1.6;">
+        今天园区屋顶光伏全功率运转，日发电突破 1.8 万度！储能系统在尖峰时段成功释放 1,200 kWh，单日电费节省超 1.2 万元，削峰填谷算法真香！⚡
+      </p>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); align-items:center; border-top:1px solid var(--border); padding-top:10px;">
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="toggleLike(this, 19)">👍 19 点赞</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="openComments('绿电储能讨论')">💬 5 条交流</button>
+        <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="AsterStatic.toast('动态链接已复制！', 'success')">↗ 分享</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function toggleLike(btn, baseCount) {
+      if (btn.classList.contains('liked')) {
+        btn.classList.remove('liked');
+        btn.innerHTML = `👍 ${baseCount} 点赞`;
+      } else {
+        btn.classList.add('liked');
+        btn.innerHTML = `❤️ ${baseCount + 1} 已赞`;
+        AsterStatic.toast('点赞成功 +1', 'success');
+      }
+    }
+
+    function switchFeedTab(el) {
+      document.querySelectorAll('.feed-tab-item').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+      AsterStatic.toast(`已切换至「${el.innerText.replace(/^[^\s]+\s*/, '')}」`, 'info');
+    }
+
+    function openComments(title) {
+      AsterStatic.openDrawer(title + ' (互动讨论)', `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+            <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:6px;">
+              <b>张工 (后端核心):</b> 读写分离后的主从延迟在峰值时有抖动吗？
+            </div>
+            <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:6px; margin-left:12px; border-left:2px solid #3b82f6;">
+              <b>林辰 回复:</b> 延迟稳在 8ms 以内，关键订单写事务强制路由主库，零脏读！
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <input class="input" id="commentInput" placeholder="写下你的专业见解..." style="flex:1;">
+            <button class="btn primary" onclick="submitComment()">发送</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function submitComment() {
+      const input = document.getElementById('commentInput');
+      if (input && input.value.trim()) {
+        AsterStatic.toast('评论已成功提交！', 'success');
+        input.value = '';
+      } else {
+        AsterStatic.toast('请输入评论内容', 'warning');
+      }
+    }
+
+    function openPublishDrawer() {
+      AsterStatic.openDrawer('发布新动态', `
+        <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+          <textarea class="input" id="newPostContent" placeholder="在此分享工程见解、机台日志或技术突破..." style="height:100px; resize:vertical;"></textarea>
+          <div style="display:flex; gap:8px;">
+            <button class="btn small" onclick="AsterStatic.toast('已选择上传现场拓扑图', 'info')">📷 附图</button>
+            <button class="btn small" onclick="AsterStatic.toast('已插入基准代码块', 'info')">💻 代码块</button>
+          </div>
+          <button class="btn primary" onclick="submitNewPost()" style="margin-top:10px;">🚀 确认发布到技术圈</button>
+        </div>
+      `);
+    }
+
+    function submitNewPost() {
+      const txt = document.getElementById('newPostContent');
+      if (txt && txt.value.trim()) {
+        const val = txt.value.trim();
+        const newCard = document.createElement('div');
+        newCard.className = 'feed-card';
+        newCard.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <div class="avatar" style="background:#4f46e5;">我</div>
+            <div style="flex:1;">
+              <b>工程师 (本人)</b>
+              <div style="font-size:11px; color:var(--muted);">刚刚 · 移动端发布</div>
+            </div>
+            <span class="tag accent" style="font-size:10px;">最新</span>
+          </div>
+          <p style="margin:0 0 10px; font-size:13px; line-height:1.6;">${val}</p>
+          <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); align-items:center; border-top:1px solid var(--border); padding-top:10px;">
+            <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="toggleLike(this, 0)">👍 0 点赞</button>
+            <button class="btn small" style="border:none; background:transparent; padding:0; color:inherit; cursor:pointer;" onclick="openComments('我的动态')">💬 0 条讨论</button>
+          </div>
+        `;
+        const list = document.getElementById('feedList');
+        if (list) list.prepend(newCard);
+        AsterStatic.toast('动态发布成功！已展现于时间轴顶部', 'success');
+      } else {
+        AsterStatic.toast('动态内容不能为空', 'warning');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -167,7 +167,7 @@ Ext.define('Hui.view.erp.stock.StockReceipt', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -179,6 +179,7 @@ Ext.define('Hui.view.erp.stock.StockReceipt', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -301,6 +302,7 @@ Ext.define('Hui.view.erp.stock.StockReceipt', {
                 flex: 1,
                 store: lineStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该入库单没有明细行',
                     stripeRows: true,
                     enableTextSelection: true
@@ -435,6 +437,7 @@ Ext.define('Hui.view.erp.stock.StockReceipt', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '先选择收货单，其合格行将载入此处（不填入库量的行不生成入库）',
                     stripeRows: true,
                     enableTextSelection: true

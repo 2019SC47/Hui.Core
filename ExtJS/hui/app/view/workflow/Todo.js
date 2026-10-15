@@ -3,6 +3,7 @@ Ext.define('Hui.view.workflow.Todo', {
     alias: 'widget.workflow-todo',
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -217,7 +218,7 @@ Ext.define('Hui.view.workflow.Todo', {
                     if (successful) {
                         loadErrorCmp.hide();
                     } else {
-                        showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                        showLoadError(Hui.util.Api.buildError(operation));
                     }
                 }
             }
@@ -388,6 +389,7 @@ Ext.define('Hui.view.workflow.Todo', {
             flex: 1,
             store: store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '当前没有需要处理的待办',
                 stripeRows: true,
                 enableTextSelection: true
@@ -402,15 +404,15 @@ Ext.define('Hui.view.workflow.Todo', {
                 text: '单号 / 上下文',
                 dataIndex: 'contextCode',
                 width: 170,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return encode(value || record.get('contextName') || record.get('bizId'));
-                }
+                })
             }, {
                 text: '待办标题',
                 dataIndex: 'title',
                 minWidth: 240,
                 flex: 1,
-                renderer: function (value) { return encode(value); }
+                renderer: Hui.util.GridCrud.qtipOf(function (value) { return encode(value); })
             }, {
                 text: '系统',
                 dataIndex: 'businessSystemCode',

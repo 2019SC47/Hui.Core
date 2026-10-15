@@ -47,8 +47,19 @@ const router = createRouter({
           meta: { title: '我的收藏', requiresAuth: true },
         },
         {
+          path: 'feedback',
+          name: 'feedback',
+          component: () => import('@/views/FeedbackView.vue'),
+          meta: { title: '意见反馈', requiresAuth: true },
+        },
+        {
+          path: 'feedback/:id',
+          name: 'feedback-detail',
+          component: () => import('@/views/FeedbackDetailView.vue'),
+          meta: { title: '反馈详情', requiresAuth: true },
+        },
+        {
           path: 'vip',
-          name: 'vip',
           component: () => import('@/views/VipView.vue'),
           meta: { title: '大会员' },
         },
@@ -113,6 +124,36 @@ const router = createRouter({
           meta: { title: '博客' },
         },
         {
+          path: 'literature',
+          name: 'literature',
+          component: () => import('@/views/literature/LiteratureListView.vue'),
+          meta: { title: '小说书库' },
+        },
+        {
+          path: 'literature/bookshelf',
+          name: 'literature-bookshelf',
+          component: () => import('@/views/literature/LiteratureBookshelfView.vue'),
+          meta: { title: '我的书架', requiresAuth: true },
+        },
+        {
+          path: 'literature/studio/:workId?',
+          name: 'literature-studio',
+          component: () => import('@/views/literature/LiteratureStudioView.vue'),
+          meta: { title: '小说创作台', requiresAuth: true },
+        },
+        {
+          path: 'literature/read/:id',
+          name: 'literature-reader',
+          component: () => import('@/views/literature/LiteratureReaderView.vue'),
+          meta: { title: '小说阅读' },
+        },
+        {
+          path: 'literature/works/:id',
+          name: 'literature-detail',
+          component: () => import('@/views/literature/LiteratureDetailView.vue'),
+          meta: { title: '小说详情' },
+        },
+        {
           path: 'blog/edit/:id?',
           name: 'blog-edit',
           component: () => import('@/views/blog/BlogEditView.vue'),
@@ -133,6 +174,12 @@ const router = createRouter({
           name: 'chat',
           component: () => import('@/views/chat/ChatView.vue'),
           meta: { title: '聊天', requiresAuth: true },
+        },
+        {
+          path: 'ai',
+          name: 'ai-workbench',
+          component: () => import('@/views/AiWorkbenchView.vue'),
+          meta: { title: 'AI 工作台', requiresAuth: true },
         },
         {
           path: 'friends',

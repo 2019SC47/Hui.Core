@@ -4,6 +4,20 @@
 - `?groupId=`、`?status=` 这类空字符串不作为合法的 `Guid?`、`bool?`、数值或枚举输入；客户端不要依赖框架把空串自动解释为 `null`。
 - 字符串搜索参数可以省略；服务端收到空白字符串时是否忽略，以具体接口实现为准。
 
+## 用户姓名与显示名解析约定
+
+为保证跨客户端（AdminWeb / ExtJS / Web / H5 / UniApp）人名回显的一致性并彻底杜绝空串空白项，统一以下解析口径：
+
+1. **管理端（`/api/v1/admin/**` 及 ExtJS / AdminWeb 后台）**：
+   - 面向责任归属、风控审计与业务协同，统一采用**真实姓名优先**口径。
+   - 解析退化链：`真实姓名(Name) -> 昵称(Nickname) -> 登录名(LoginName) -> 账号(Account)`。
+   - 判空语义：逐级进行非空白字符校验（`!string.IsNullOrWhiteSpace(...)` / `String(v || '').trim()`），杜绝空字符串导致的列表整列空白。
+2. **用户端（前台社区、博客、论坛、文学、素材等）**：
+   - 面向社区交流与用户隐私保护，统一采用**昵称优先**口径。
+   - 解析退化链：`昵称(Nickname) -> 真实姓名(Name) -> 登录名(LoginName) -> 账号(Account)`。
+   - 判空语义：同样逐级进行非空白字符校验。
+
+已按管理端链条改写作者/用户展示名的接口：Blog 文章、Forum 主题、Space 动态、Social 好友与申请、Literature 作品、Feedback 列表与详情、CreativeAsset 拥有者、Video 作品/评论/弹幕、Podcast 专辑、Chat 消息发送人与会话拥有者、OA 会议的组织者/成员/处置操作人、OA 请假/出差/加班/报销申请人、Workflow 设计器用户回显、School 学籍异动的创建人与审核人、School 资助操作人、School 奖惩的创建人与操作人。分页列表先按 SQL 投影，再按本页用户 Id 批量回填。学生主数据姓名（含毕业资格里的学生姓名），以及 OA 用车、物资、印章上的员工主数据姓名，不是这套用户显示链，仍用原字段。用户端投影本轮没有改。
 
 ## 统一待办 WorkItem
 
@@ -59,6 +73,20 @@ Assignment 第一批支持：
 “必须行动才能结束”的事项进入 WorkItem；已阅、抄送、普通提醒进入 Notification，不混入待办数量。
 
 # API 基础约定
+
+AI采购业务增量：`POST /api/v1/admin/erp/purchase-orders/{id}/assistant`，当前采购权限和组织员工身份实时复验，仅本地模型；返回参考解释与裁剪事实/来源Revision。固定只读工具，不接受客户端业务上下文，不保存会话。输入、错误、日志和验收范围见[采购助手接口](AI采购助手接口.md)。运行Host尚未部署。
+
+AI角色聊天增量：Chat.Admin以`system.user.ai.configure`配置指定账号人设；用户端`/api/v1/chat/sessions/{sessionId}/ai`提供状态、本地模型切换与失败重试。普通消息增加AI标识和实际模型，持久任务复用聊天事务/通知。私聊仅本地，见[AI角色聊天接口](AI角色聊天接口.md)。运行Host尚未部署。
+
+AI Platform：要求登录的 `GET /api/v2/ai/models`、`GET /api/v2/ai/models/state`、`POST /api/v2/ai/chat` 与 `/chat:stream` 使用数据库中的 Provider / Model / Route 治理目录；管理员在 `/api/v2/admin/ai` 在线维护 Provider、模型、逻辑路由、Prompt、Assistant，并查询 Usage/Audit。正式 Host 下一次模型解析即读取新配置，无需重启。Cloud Provider 只允许 PUBLIC 自由文本并要求逐次外发同意；ERP采购助手和Chat AI私聊强制本地。独立 Conversation、通用 Tool Runtime、RAG 尚未完成。完整输入边界、Secret 和部署口径见 [AI 模块说明](../modules/AI/README.md)。
+
+用户管理批量：新增POST /api/v1/admin/system/users/batch-enable与batch-delete，独立system.user.batch-enable/system.user.batch-delete，ids原始数组最多500。去重后返回实际变化/已启用/缺失计数；注销用户不能批量复活，删除含本人或有效固定ADMINISTRATOR身份整批拒绝，单条保存/删除共享保护和必要行锁。详见[用户批量操作](用户批量操作接口.md)。58项真实隔离数据库检查通过，运行Host与seed104尚未发布。
+
+用户所见即所得导出：新增POST /api/v1/admin/system/users/export，独立system.user.export，原始xlsx文件流；同权限GET /api/v1/admin/system/users/export-schema提供可导出列描述。布局、查询排序、日期格式、5000行上限及部署状态见[接口文档](用户所见即所得导出接口.md)，复用已有DTO/Service的方法见[通用接入](通用导出接入.md)。此版源码已验证，运行Host与seed084尚未更新。
+
+OA会议管理读取：现有`/api/v1/admin/oa/meetings`列表/详情增加`organizerName / roomName`，详情`memberNames`与`memberIds`逐项对应，处置记录增加`operatorName`。未知关联为null，禁用对象保留名称；姓名空白时用登录名。列表成员数组仍为空，成员明细只在详情读取。服务端批量补名，客户端不依赖用户候选全集解释历史记录；路由、权限和取消契约不变。
+
+登录日志连续读取：新增`GET /api/v1/admin/system/login-logs/stream`，沿用`system.login-log`权限和现有用户/账号/平台/成功状态/时间过滤，limit默认50、1～200，cursor最多2048字符；data返回items/hasMore/nextCursor，不返回totalCount。旧分页保留，两入口统一trim、UTC时间与长度校验，按createdAt/id倒序。游标绑定viewer和规范化过滤，切换查询必须丢弃；它是无签名续读位置，不是授权凭据或数据库固定快照。日志无OrgId，维持全局安全日志权限边界，不推断历史组织。120迁移提供全局/用户复合索引，DbInit已登记，正式库未执行。
 
 School 资助增量：奖学金/资助项目与本人申请，共19个端点（2026-10-05新增管理端项目Options）。表结构、路由、DTO、状态、额度并发及权限见 [School奖学金资助接口](School奖学金资助接口.md)。084与seed044已登记，正式库尚未升级。
 
@@ -382,7 +410,7 @@ JWT SigningKey 不允许提交真实生产密钥。生产环境通过 Secret / �
 - `language`：最多 20 字符。
 - `birthday`：不能晚于当天。
 
-空白字符串保存时统一转为 `null`。
+空白字符串保存时统一转为 `null`。管理端 `SaveUser` 对 `name / nickname / nameEn / avatar / bio / language` 使用同一规则。显示名顺序见本文开头「用户姓名与显示名解析约定」。
 
 ## Blog 我的文章
 
@@ -469,7 +497,7 @@ Recommend 的标题、摘要、封面保存在 `recommend_item` 读模型中；�
 当前仍使用 PostgreSQL，不引入 Elasticsearch、向量检索或独立搜索服务。搜索数据统一进入 `search_document` 投影，Search 不再跨 Recommend / User / Podcast / Game / Mall 业务表分别执行模糊查询和内存归并。
 
 - `GET /api/v1/search?keyword=&contentType=&pageIndex=&pageSize=`：全站搜索。
-- `contentType` 支持 `user / blog / forum / space / video / podcast / game / mall`；不传时综合搜索。
+- `contentType` 支持 `user / blog / forum / space / video / podcast / game / mall / literature`；不传时综合搜索。`literature` 只进入统一搜索，不进入首页推荐流。
 - Blog / Forum / Space / Video / User / Podcast / Game / Mall 均由业务写侧同步 `search_document`；`098_search_document.sql` 负责既有数据初始回填。
 - 结果统一返回 `id / type / title / summary / cover / authorId / author / time`。
 - 综合搜索按内容时间倒序，第一版不增加复杂相关性算法。
@@ -1056,6 +1084,7 @@ School 使用 `businessSystemCode=school`。AdminWeb / ExtJS 共用逻辑菜单�
 - `POST /api/v1/admin/school/student/academic-changes/{id}/cancel`：撤销本人待审核申请，权限同页面。
 - `POST /api/v1/admin/school/student/academic-changes/{id}/review`：审核通过 / 驳回，独立高风险权限 `school.student.academic-change.review`；请求携带 `commandId + expectedRevision`。
 - `GET /api/v1/admin/school/training-plans`、`GET /api/v1/admin/school/training-plans/{id}?schoolId=`：培养方案分页与详情，权限 `school.student.graduation`。
+- `GET /api/v1/admin/school/training-plans/options`：培养方案候选项，查询参数与列表相同，可用 `status=PUBLISHED` 过滤。返回项包含 `status`，审查签不必为了区分草稿再查一次列表。
 - `POST /api/v1/admin/school/training-plans/save`：新增或修改培养方案草稿；按学校、专业、年级和版本维护课程清单、毕业总学分及显式 `passScore`。已发布版本不能覆盖修改。
 - `POST /api/v1/admin/school/training-plans/{id}/publish`：高风险权限 `school.student.graduation.plan-publish`；输入 `schoolId + commandId + expectedRevision`，发布后冻结版本。
 - `GET /api/v1/admin/school/graduation-checks`、`GET /api/v1/admin/school/graduation-checks/{id}?schoolId=`：毕业资格审查历史，权限 `school.student.graduation`。
@@ -1275,8 +1304,154 @@ Circle 成员并发规则：加入 / 邀请使用 `(circle_id,user_id)` Upsert�
 cursor是有版本的编码查询位置，携带首屏时间上界、时间/ID锚点及查看账号/规范化筛选摘要；无效或错范围按现有业务错误处理。cursor不签名、不授予权限；当作不可信查询参数，每次仍由Host重新鉴权并按请求筛选，不能把编码摘要作为授权。已删除锚点不阻断续页。时间上界减少新写入对当前连续浏览的影响，不是MVCC快照；迟到提交、补录或历史清理可能改变后续可见行，固定报表另做快照任务。
 
 119_operation_log_seek.sql新增全局/组织/用户的created_at+id索引；千万级在线表索引创建路线见本地数据库初始化文档。关键字仍使用路径Contains，没有完成关键词千万级性能治理。本批只完成服务隔离测试与Build，运行Host部署、启动API同步和真实HTTP角色联调仍待执行。
+## 设计器用户回显与考勤登记（2026-10-05）
+
+POST /api/v1/admin/workflow/metadata/users/lookup沿用workflow.application.view与统一包络，请求为直接GUID数组，原始数量最多200，空GUID拒绝；结果按首次出现顺序去重，返回id/name/state，缺失引用保留id并返回null名称及状态。回显包含停用历史用户，不表示可以将其作为新审批人。显式users与role按指定类型解析，不使用另一类型残留字段；新审批人必须有效且启用。
+
+School考勤的recordedByTeacherId可空；非空时必须存在且属于课次学校，否则业务错误且不写记录。未新增教师启用状态约束或考勤纠正审计接口。用户批量启用/删除详见[用户批量操作接口](用户批量操作接口.md)。这些改动尚需运行Host更新及真实角色HTTP联调。
+
 ## 内部接口认证与权限区分（2026-10-05）
 
 InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001与WWW-Authenticate: Bearer；已认证但Platform不为internal返回403/code1200001。两者沿统一JSON包络。此规则覆盖admin v1/v2及该中间件已有内部上下文/看板入口，不把普通互联网接口纳入内部平台。JWT验证失败/过期形成未认证身份时进入401分支；客户端401按既有单次续期及失败回登录流程，403不续期。
 
 本批10项中间件fixture及Host独立输出Build通过，运行Host未更新，真实JWT HTTP续期仍待部署后验证。
+
+## 2026-10-14 Feedback 用户反馈平台接口约定
+
+### 1. 用户端（/api/v1/feedback）
+- `POST /api/v1/feedback`：用户提交反馈（ProductCode/Type/Title/Description/AttachmentFileIds），登录认证必填，状态初始为 `pending`。
+- `GET /api/v1/feedback/mine`：我的反馈列表，标准 PageResult 分页，按创建时间倒序。
+- `GET /api/v1/feedback/{id}`：反馈详情，**仅本人或有权管理员可见**；出参 Attachments 列表包含 `fileName`、`fileSize`、`contentType` 与预计算的 `downloadUrl`；轨迹 Events 严格剔除 `internalNote`，只返回 `publicMessage`。
+- `POST /api/v1/feedback/{id}/supplement`：用户追加补充说明与附件（已关闭状态禁止追加）。
+- `GET /api/v1/feedback/{id}/attachments/{fileId}/download`：用户端安全附件下载与预览流（强校验归属本人）。
+- `GET /api/v1/feedback/products`、`GET /api/v1/feedback/types`：公开读取可选产品目录与反馈类型。
+- `GET /api/v1/feedback/board`、`GET /api/v1/feedback/board/{id}`：公开建议榜。只含提交人主动公开、类型为 `feature`、且状态不是 `rejected` / `closed` 的建议。列表按票数、公开时间倒序。不返回附件、处理轨迹和内部备注。登录时 `votedByMe` 表示当前用户是否已投。
+- `POST /api/v1/feedback/{id}/publish`、`POST /api/v1/feedback/{id}/unpublish`：提交人公开或撤回自己的建议。Bug 与体验反馈不能公开。已驳回或已关闭不能公开。不改变 `revision`。
+- `POST /api/v1/feedback/{id}/vote`、`DELETE /api/v1/feedback/{id}/vote`：登录用户对公开建议投票或撤票。同一用户对同一建议只有一票。
+- `POST /api/v1/admin/feedback/{id}/unpublish`：管理端把建议撤下公开榜，权限 `feedback.manage`。驳回或关闭时服务端也会把 `is_public` 清掉。
+
+### 2. 管理端（/api/v1/admin/feedback，权限码 feedback.manage）
+- `GET /api/v1/admin/feedback`：管理端多维筛选与分页列表。
+- `GET /api/v1/admin/feedback/{id}`：管理端详情，Attachments 列表包含 `fileName`、`fileSize`、`contentType` 与管理端专有 `downloadUrl`；完整轨迹包含内部备注 `internalNote` 与处理人账号信息。
+- `POST /api/v1/admin/feedback/{id}/assign`：指派处理人。
+- `POST /api/v1/admin/feedback/{id}/process`：状态机流转与回复（ToStatus/PublicMessage/InternalNote/ExpectedRevision）。流转到 `rejected` 必须提供公开驳回原因；状态变更或有公开回复时触发站内系统通知。
+- `GET /api/v1/admin/feedback/{id}/attachments/{fileId}/download`：管理端安全附件下载与预览流（支持图片/日志等流式预览与 Range 断点处理）。
+
+## 2026-10-14 Literature 小说连载平台接口约定
+
+### 1. 作品与卷章管理（/api/v1/literature）
+- `POST /api/v1/literature/works`：作者创建作品，初始为 Draft，自动初始化“正文卷”。
+- `PUT /api/v1/literature/works/{id}`：作者更新作品信息（仅本人）。
+- `GET /api/v1/literature/works`：公开作品列表（只包含已发布作品，支持热度/总字数/最新排序）。
+- `GET /api/v1/literature/works/mine`：作者本人的作品列表（包含草稿）。
+- `GET /api/v1/literature/works/{id}`：作品详情与目录树（读者只看已发布章节，作者可看草稿章节；带书架状态与阅读进度）。
+- `POST /api/v1/literature/works/{workId}/volumes`、`PUT /api/v1/literature/volumes/{id}`：分卷增改。
+- `POST /api/v1/literature/works/{workId}/chapters`：创建章节草稿。
+- `PUT /api/v1/literature/chapters/{id}/draft`：保存章节草稿（带 ExpectedRevision 乐观并发控制）。
+- `GET /api/v1/literature/chapters/{id}/draft`：作者读取章节草稿。登录且必须是作品作者。不论章节是草稿、已发布还是下架，都返回 `title`、`sortOrder`、`draftContent`、`revision`。不返回已发布正文，不增加阅读量。
+- `POST /api/v1/literature/chapters/{id}/publish`：发布章节，将草稿快照推至发布版，重算全书字数与章节数，并在同一事务写入 Search 投影。投影失败则发布、字数和更新通知一起回滚。
+- `GET /api/v1/literature/chapters/{id}`：章节正文阅读（未发布章节仅作者可看；已发布公开可看；带 PrevChapterId 与 NextChapterId）。已发布章节对作者也返回已发布正文，不返回未发布草稿。
+
+### 2. 书架与阅读进度
+- `POST /api/v1/literature/bookshelf/{workId}`：加入书架（幂等）。
+- `DELETE /api/v1/literature/bookshelf/{workId}`：移出书架。
+- `GET /api/v1/literature/bookshelf`：我的书架列表（含最新章节与用户续读进度）。
+- `POST /api/v1/literature/progress`：保存阅读章节与位置。
+- `GET /api/v1/literature/progress/{workId}`：读取指定作品的阅读进度。
+
+### 3. 作品与章节评论互动（/api/v1/literature/comments）
+- `GET /api/v1/literature/comments`：查询评论列表（支持 WorkId/ChapterId/RootId 筛选与 latest/hot 排序，自动回显评论者昵称与头像、当前登录人 IsLiked 状态）。
+- `POST /api/v1/literature/comments`：发表作品或章节评论（支持一级根评论与多级回复，自动维护父子评论回复数）。
+- `POST /api/v1/literature/comments/{id}/like`：点赞评论（幂等，自动累加 LikeCount）。
+- `DELETE /api/v1/literature/comments/{id}/like`：取消点赞（自动递减 LikeCount）。
+- `DELETE /api/v1/literature/comments/{id}`：删除本人的评论。
+
+### 4. 管理端治理（/api/v1/admin/literature，权限码 literature.manage 与 literature.audit）
+- `GET /api/v1/admin/literature/works`：作品治理列表。
+- `GET /api/v1/admin/literature/works/{id}/chapters`：该作品全部分卷章节目录，只返回标题、排序、字数和状态，不返回草稿或已发布正文。权限 `literature.manage`。
+- `POST /api/v1/admin/literature/works/{id}/status`：下架或恢复作品（需填写下架原因，下架自动从搜索索引移除）。权限 `literature.audit`。
+- `POST /api/v1/admin/literature/chapters/{id}/status`：下架或恢复违规章节。权限 `literature.audit`。
+- `GET /api/v1/admin/literature/comments`：多维检索全量评论（支持 WorkId/ChapterId/UserId/Status/Keyword 筛选）。权限 `literature.manage`。
+- `POST /api/v1/admin/literature/comments/{id}/status`：评论状态只允许 `1` 正常、`2` 隐藏。权限 `literature.audit`。这组数字不沿用作品状态机：作品草稿是 `0`，评论没有 `0`。非法取值返回业务错误，不落库。
+- 角色授权目录不收录没有菜单归属的功能动作。`literature.audit` 绑定 ExtJS 作品治理叶子，并在作品治理、评论治理、AdminWeb 小说治理上各有一颗同码按钮。目录里它挂在 `literature.manage` 那一项下面，不单独变成页面权限。
+
+## 2026-10-14 CreativeAssets 创作素材平台接口约定
+
+### 1. 素材与版本管理（/api/v1/creative-assets）
+- `POST /api/v1/creative-assets`：创建素材（Category/Title/Description/Tags/Visibility/LicenseType），登录认证必填，初始状态为 `Draft (0)`。
+- `PUT /api/v1/creative-assets/{id}`：作者更新素材基础信息（仅本人）。
+- `POST /api/v1/creative-assets/{id}/versions`：发布新素材不可变版本（StorageFileId/ChangeLog），自动自增 VersionNumber，更新当前版本指向。
+- `POST /api/v1/creative-assets/{id}/publish`：发布素材（至少包含一个版本后可发布，状态变更为 `Published (1)`）。
+- `GET /api/v1/creative-assets`：公开素材列表（仅已发布且公开的素材，支持 Category/LicenseType/Keyword 筛选与分页）。
+- `GET /api/v1/creative-assets/mine`：我的素材列表（包含草稿与全部状态）。
+- `GET /api/v1/creative-assets/{id}`：素材详情（私有仅本人可见，包含全部版本历史清单与下载地址 `downloadUrl`）。
+- `GET /api/v1/creative-assets/{id}/versions/{versionId}/download`：素材版本安全文件流下载与预览（强校验私有权限与下架拦截，自动累加下载量，支持 Range 断点续传）。
+- `GET /api/v1/creative-assets/categories`、`GET /api/v1/creative-assets/licenses`：公开读取可选分类与开源/原创授权许可字典。
+
+### 2. 创作项目与版本引用（/api/v1/creative-asset-projects）
+- `POST /api/v1/creative-asset-projects`：创建创作项目。
+- `GET /api/v1/creative-asset-projects/mine`：我的创作项目列表。
+- `GET /api/v1/creative-asset-projects/{id}`：项目详情（包含项目所引用的素材版本清单）。
+- `POST /api/v1/creative-asset-projects/{id}/items`：关联素材指定版本（AssetId/AssetVersionId/Purpose，不可变锁定版本）。
+- `DELETE /api/v1/creative-asset-projects/{id}/items/{itemId}`：从项目中移除素材版本引用。
+
+### 3. 管理端治理（/api/v1/admin/creative-assets，权限码 creative_asset.manage）
+- `GET /api/v1/admin/creative-assets`：全量素材审核治理列表（支持分类、状态、许可、关键词多维检索）。
+- `GET /api/v1/admin/creative-assets/{id}`：素材治理详情（含所有版本历史与违规处理审计流，版本内直接下发管理端安全取证下载地址）。
+- `GET /api/v1/admin/creative-assets/{id}/versions/{versionId}/download`：管理端素材版本安全取证下载与预览（支持下架与私有素材取证，不污染公开下载量计数，支持 Range 分段处理）。
+- `POST /api/v1/admin/creative-assets/{id}/status`：违规下架与恢复上架（强校验必填处理原因，记录审计流并触发站内系统通知）。
+
+## 2026-10-14 Workshop 游戏模组社区（MOD-01）接口约定
+
+### 1. 模组与版本管理（/api/v1/mods）
+- `GET /api/v1/mods`：公开模组市场列表（仅已发布模组，支持 GameId/Category/Keyword 筛选，支持 downloads/subscriptions/latest 排序与分页）。
+- `GET /api/v1/mods/{id}`：模组详情（包含全量已发布不可变版本列表 `versions` 与下载地址 `downloadUrl`；违规下架模组仅作者与管理员可查看）。
+- `GET /api/v1/mods/mine`：当前作者创建的全部模组列表（包含草稿、发布与下架全态）。
+- `POST /api/v1/mods`：创建模组（GameId/ModIdentifier/Title/Summary/Description/Cover/Category/Tags/License），登录认证必填，初始状态为 `Draft (0)`；强制校验 ModIdentifier 命名白名单（`^[a-z][a-z0-9._-]{0,63}$`）。
+- `PUT /api/v1/mods/{id}`：修改模组基础资料（仅作者本人）。
+- `POST /api/v1/mods/{id}/publish`：发布上架（仅作者本人，要求至少含有一个有效版本，状态变更为 `Published (1)`）。
+- `POST /api/v1/mods/{id}/versions`：发布新版本（VersionStr/GameVersionRange/StorageFileId/Changelog），版本号自增锁定；强校验文件扩展名安全白名单（仅允许 `.zip`, `.json`, `.png`, `.jpg`, `.jpeg`，严禁上传可执行代码与脚本）；发布后自动向所有订阅者推送系统通知。
+- `GET /api/v1/mods/{id}/versions/{versionId}/download`：安全流式下载/预览端点（违规下架拦截、自动累加下载量、支持 Range 断点续传）。
+- `POST /api/v1/mods/{id}/subscribe`：订阅模组（条件唯一，自动递增订阅数）。
+- `DELETE /api/v1/mods/{id}/subscribe`：取消订阅（自动递减订阅数）。
+
+### 2. 管理端治理（/api/v1/admin/mods，权限码 game.mod.manage）
+- `GET /api/v1/admin/mods`：全量模组审核治理列表（支持 GameId/AuthorId/Status/Category/Keyword 多维检索与分页，责任人姓名按管理端真实姓名优先口径严格回显）。
+- `GET /api/v1/admin/mods/{id}`：模组治理详情（含所有版本历史与违规处置审计流水 `audits`，版本内直接下发管理端安全取证下载地址）。
+- `GET /api/v1/admin/mods/{id}/versions/{versionId}/download`：管理端模组版本安全取证下载（支持全态模组取证，不污染公开下载量计数，支持 Range 分段处理）。
+- `POST /api/v1/admin/mods/{id}/status`：违规处置下架与恢复上架（强校验状态机守卫：仅允许已发布与已下架之间流转，拦截直接发布草稿；强制必填处理原因，事务留存审计流并自动向作者推送系统通知）。
+
+## 2026-10-14 Literature 小说连载平台差额补充
+- `GET /api/v1/literature/chapters/{id}/draft`：作者专用章节最新草稿读取端点。需要登录认证，服务端强制核验当前用户为作品真实作者；无论章节处于草稿、已发布还是隐藏状态，均直接返回未发布工作区草稿内容（`title / sortOrder / draftContent / revision`），避免作者重新编辑已发布章节时草稿内容被公开阅读快照覆盖，且不累加公开阅读量计数。
+
+## 2026-10-15 PartnerPortal 外部企业协作门户（SIDE-PP01 / SIDE-PP04）接口约定
+
+外部企业协作用户端采用统一请求头 `X-Partner-Company-Id: {companyId}` 声明当前所处企业上下文，服务端严格核验调用方是否为该企业的有效 active 成员并做租户强隔离。
+
+### 1. 外部协作用户端基础与成员（/api/v1/partner）
+- `GET /api/v1/partner/me/companies`：查询当前登录用户加入的所有有效外部企业列表（包含企业名称、统一社会信用代码、企业状态、是否负责人 `isOwner`、拥有角色列表 `roles`）。
+- `GET /api/v1/partner/context`（请求头 `X-Partner-Company-Id`）：获取当前企业工作台上下文。服务端严格校验当前用户是否为该企业有效 active 成员；返回企业基础信息、绑定的 ERP 业务主体（供应商/客户）、以及根据绑定类型计算的可用业务功能模块列表（`workbench / company / rfq / quotation / purchase_order / delivery_notice / receipt / invoice` 等）。
+- `GET /api/v1/partner/company`（请求头 `X-Partner-Company-Id`）：获取当前外部企业主体资料（仅企业有效成员可读）。
+- `PUT /api/v1/partner/company`（请求头 `X-Partner-Company-Id`）：修改企业联系信息（联系人、电话、邮箱、地址；仅 Owner 或 Admin 角色允许）。
+- `GET /api/v1/partner/members`（请求头 `X-Partner-Company-Id`）：查询企业成员列表（回显账户、姓名、职务、是否 Owner、成员状态与拥有的角色列表；仅 Owner 或 Admin 允许）。
+- `POST /api/v1/partner/invitations`（请求头 `X-Partner-Company-Id`）：发起新成员加入企业邀请（指定角色列表，可填邀请邮箱/手机）。生成单次高熵明文 Token（数据库严格仅留存 SHA-256 哈希），有效期 7 天。仅 Owner 或 Admin 允许。
+- `POST /api/v1/partner/invitations/{id}/revoke`（请求头 `X-Partner-Company-Id`）：撤销未处理的成员邀请单。
+- `POST /api/v1/partner/invitations/{token}/accept`：外部用户输入/携带 Token 接受邀请加入企业。若邀请包含 Owner 角色且企业处于 pending 状态，接受后自动将企业状态激活为 `active`；重复接受同一 Token 自动拦截。
+- `PUT /api/v1/partner/members/{memberId}/roles`（请求头 `X-Partner-Company-Id`）：调整成员业务角色。**核心安全守卫：最后一位 Owner 保护**，严禁通过修改角色或降权移除企业的最后一位 Owner。
+- `POST /api/v1/partner/members/{memberId}/disable`（请求头 `X-Partner-Company-Id`）：停用成员账号在当前企业的权限。**核心安全守卫：严禁停用企业的最后一位 Owner**。
+
+### 2. 外部供应商询报价业务用例（SIDE-PP04，/api/v1/partner/supplier/rfqs）
+外部供应商端对 ERP 询价与报价的受控透视和交互用例。服务端强制校验当前企业已绑定有效 ERP 供应商身份，且脱敏内部请购来源、内部预算和竞争对手供应商列表。
+- `GET /api/v1/partner/supplier/rfqs`（请求头 `X-Partner-Company-Id`）：获取当前供应商被邀请的已发布询价单列表。返回询价编号、标题、报价截止时间、状态、发布时间、受邀响应状态（`INVITED / RESPONDED / DECLINED`）、以及当前供应商的最新报价状态与版本号。
+- `GET /api/v1/partner/supplier/rfqs/{inquiryId}`（请求头 `X-Partner-Company-Id`）：获取询价单受控详情与物料明细。仅对受邀的绑定供应商可见；自动投影物料编码、品名、规格、计量单位与询价数量；若已存在报价则带出最新版本报价信息；严禁泄漏内部请购来源与预算单价。
+- `POST /api/v1/partner/supplier/rfqs/{inquiryId}/decline`（请求头 `X-Partner-Company-Id`）：供应商拒绝参加本次询价。必须填写拒绝原因；校验截止时间；已提交报价后不可拒绝；更新受邀状态为 `DECLINED` 并记录时间与原因。需 commercial / admin / owner 角色。
+- `POST /api/v1/partner/supplier/rfqs/{inquiryId}/quotation/draft`（请求头 `X-Partner-Company-Id`）：保存供应商报价草稿。校验未截止且未定标；校验币种合法性；支持分次保存草稿；自动按行计算含税金额；支持乐观锁 `ExpectedRevision` 防并发覆盖。需 commercial / admin / owner 角色。
+- `POST /api/v1/partner/supplier/rfqs/{inquiryId}/quotation/submit`（请求头 `X-Partner-Company-Id`）：正式提交供应商报价。强制要求覆盖全部询价物料明细；校验报价有效期与截止时间；**非破坏性版本演化机制**：首次提交生成 Version 1，若供应商在截止前再次修改提交，自动生成 Version 2 并通过 `supersedes_id` 显式关联 Version 1，前序版本流转为 `SUPERSEDED` 状态全量归档，杜绝物理覆盖历史报价数据；同步联动更新询价受邀状态为 `RESPONDED`。
+
+### 3. 内部管理端治理（/api/v1/admin/partner，权限码 partner.manage）
+- `GET /api/v1/admin/partner/companies`：全量协作企业分页列表（支持关键词搜索企业名称/税号、支持企业状态过滤，回显绑定的 ERP 业务数与企业成员数）。
+- `GET /api/v1/admin/partner/companies/{id}`：企业详情与治理透视（包含绑定的 ERP 供应商/客户主数据明细、所有协作成员清单与角色清单）。
+- `POST /api/v1/admin/partner/suppliers/open`：内部为指定 ERP 供应商一键开通协作企业。校验 ERP 供应商存在性与业务组织匹配；幂等防重复开通；创建初始状态为 pending 的外部企业；建立 ERP 供应商双向绑定；并生成首位 Owner 邀请凭据，供内部采购员线下分发给供应商法人/业务负责人。
+- `POST /api/v1/admin/partner/companies/{id}/status`：管理端处置企业合作状态（流转为 active / suspended / closed，强制记录处置原因）。
+
+

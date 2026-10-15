@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hui.Core.Literature.Admin.Application.Contracts\Hui.Core.Literature.Admin.Application.Contracts.csproj" />
+    <ProjectReference Include="..\Hui.Core.Literature.Domain\Hui.Core.Literature.Domain.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Domain\Hui.Core.System.Domain.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Application\Hui.Core.System.Application.csproj" />
+    <ProjectReference Include="..\..\Search\Hui.Core.Search.Application.Contracts\Hui.Core.Search.Application.Contracts.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
+  </ItemGroup>
+</Project>

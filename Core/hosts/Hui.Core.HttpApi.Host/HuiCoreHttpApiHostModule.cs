@@ -1,4 +1,7 @@
 using Hui.Core.HttpApi;
+using Hui.Core.AI;
+using Hui.Core.AI.Admin;
+
 using Hui.Core.HttpApi.Host.Diagnostics;
 using Hui.Core.HttpApi.Host.Middleware;
 using Hui.Core.HttpApi.Host.Responses;
@@ -39,6 +42,14 @@ using Hui.Core.Recommend;
 using Hui.Core.Search;
 using Hui.Core.Workflow;
 using Hui.Core.Workflow.Admin;
+using Hui.Core.Feedback;
+using Hui.Core.Feedback.Admin;
+using Hui.Core.Literature;
+using Hui.Core.Literature.Admin;
+using Hui.Core.CreativeAsset;
+using Hui.Core.CreativeAsset.Admin;
+using Hui.Core.Partner;
+using Hui.Core.Partner.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -59,6 +70,8 @@ using Volo.Abp.Timing;
 namespace Hui.Core.HttpApi.Host;
 
 [DependsOn(
+    typeof(AiAdminHttpApiModule),
+    typeof(AiHttpApiModule),
     typeof(AbpAspNetCoreMvcModule),
     typeof(AbpAutofacModule),
     typeof(AbpSwashbuckleModule),
@@ -99,7 +112,19 @@ namespace Hui.Core.HttpApi.Host;
     typeof(RecommendHttpApiModule),
     typeof(SearchHttpApiModule),
     typeof(WorkflowHttpApiModule),
-    typeof(WorkflowAdminHttpApiModule)
+    typeof(WorkflowAdminHttpApiModule),
+    typeof(FeedbackHttpApiModule),
+    typeof(FeedbackAdminHttpApiModule),
+    typeof(LiteratureHttpApiModule),
+    typeof(LiteratureAdminHttpApiModule),
+    typeof(CreativeAssetHttpApiModule),
+    typeof(CreativeAssetAdminHttpApiModule),
+    typeof(CreativeAssetApplicationModule),
+    typeof(CreativeAssetAdminApplicationModule),
+    typeof(PartnerHttpApiModule),
+    typeof(PartnerAdminHttpApiModule),
+    typeof(PartnerApplicationModule),
+    typeof(PartnerAdminApplicationModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {
@@ -215,8 +240,7 @@ public class HuiCoreHttpApiHostModule : AbpModule
                         .AllowAnyHeader()
                         .AllowAnyMethod()
                         .AllowCredentials()
-                        // 跨域客户端要在脚本里读 TraceId 关联服务端日志，只暴露这一个头，不用 ExposeAll。
-                        .WithExposedHeaders("X-Trace-Id");
+                        .WithExposedHeaders("X-Trace-Id", "Content-Disposition", "Retry-After");
                 }
             });
         });

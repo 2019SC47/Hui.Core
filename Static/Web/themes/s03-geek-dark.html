@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web · 极客曜石暗黑 (03) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s03-geek-dark.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">Web</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="Linear/Vercel 级沉浸暗场，等宽代码排印，微光脉冲">风格: 极客曜石暗黑</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-portal" 
+                        style="white-space:nowrap;">
+                  🔥 综合门户流
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-video" 
+                        style="white-space:nowrap;">
+                  🎬 视频播放专区
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-article" 
+                        style="white-space:nowrap;">
+                  📝 专栏深度长文
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-mall" 
+                        style="white-space:nowrap;">
+                  🛍 创客周边商城
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-forum" 
+                        style="white-space:nowrap;">
+                  💬 社区技术讨论
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-portal" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>内容发现、热门推荐与频道横滑</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🔥 今日精选 · 焦点专栏</h2>
+                <span class="tag accent">置顶头条</span>
+              </div>
+              <div class="panel-body">
+                <h1 style="font-size:24px; margin:0 0 10px 0; font-weight:800;">为什么长期项目更需要克制：从一次界面重构说起</h1>
+                <p style="opacity:0.8; margin:0 0 16px 0;">设计感来自扎实的信息层级与留白节奏，而不是盲目堆叠十几个特效卡片。分享 PEMS 视觉演进中的取舍与真实经验。</p>
+                <div style="display:flex; gap:10px; align-items:center;">
+                  <span class="tag">架构思考</span>
+                  <span class="tag">UI/UX</span>
+                  <span style="font-size:12px; opacity:0.8; margin-left:auto;">伊芙 · 8 分钟阅读 · 1.8k 赞</span>
+                  <button class="btn btn-primary btn-sm">阅读全文</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px;">
+              <div class="card">
+                <div class="card-cover">🎬 18:42 · 视频</div>
+                <div class="card-body">
+                  <h3 class="card-title">从零搭一个可维护的个人项目：我会先做哪五件事</h3>
+                  <div class="card-meta">辉 · 2 小时前 · 8.6k 播放</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-cover">💬 46 回复 · 论坛</div>
+                <div class="card-body">
+                  <h3 class="card-title">.NET 10 + PostgreSQL 项目中，你会怎么安排缓存边界？</h3>
+                  <div class="card-meta">后端开发区 · 12 分钟前</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-cover">📻 42:16 · 播客</div>
+                <div class="card-body">
+                  <h3 class="card-title">夜航电台 014：我们为什么总想把工具做得更复杂</h3>
+                  <div class="card-meta">夜航计划 · 1.2k 收听</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-cover">📝 6 分钟 · 专栏</div>
+                <div class="card-body">
+                  <h3 class="card-title">把错误处理做简单：业务消息、TraceId 与未知异常</h3>
+                  <div class="card-meta">小北 · 昨天 · 328 收藏</div>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-video" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>视频播放器、剧集列表与弹幕互动</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🎬 正在播放: 一次真实的页面重构 (1080P 60FPS)</h2>
+                <span class="tag accent">连载第 04 期</span>
+              </div>
+              <div class="panel-body">
+                <div style="width:100%; aspect-ratio:16/9; background:#0F172A; border-radius:8px; display:flex; flex-direction:column; justify-content:center; align-items:center; color:#fff; position:relative; overflow:hidden;">
+                  <div style="font-size:52px; cursor:pointer;">▶</div>
+                  <div style="font-size:14px; opacity:0.8; margin-top:10px;">点击开始播放 · 弹幕已开启 (2,410 条弹幕)</div>
+                  <div style="position:absolute; bottom:0; left:0; right:0; padding:12px 18px; background:linear-gradient(transparent, rgba(0,0,0,0.8)); display:flex; align-items:center; gap:14px;">
+                    <span>06:14 / 16:24</span>
+                    <div style="flex:1; height:4px; background:rgba(255,255,255,0.3); border-radius:2px; overflow:hidden;">
+                      <div style="width:38%; height:100%; background:#E11D48;"></div>
+                    </div>
+                    <span>1080P 高清</span>
+                    <span>倍速 1.0x</span>
+                  </div>
+                </div>
+                <div style="margin-top:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                  <div>
+                    <h2 style="margin:0 0 6px 0; font-size:18px;">一次真实的页面重构：从能用到好用</h2>
+                    <span style="font-size:12px; opacity:0.8;">12.4k 播放 · 641 点赞 · 328 投币 · 128 收藏</span>
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <button class="btn btn-primary btn-sm">👍 点赞 (641)</button>
+                    <button class="btn btn-sm">🪙 投币 (328)</button>
+                    <button class="btn btn-sm">⭐ 收藏</button>
+                    <button class="btn btn-sm">↗ 分享</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-article" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>舒适排版长文、架构图与代码块</b></div>
+                  
+            <div class="panel" style="max-width:860px; margin:0 auto;">
+              <div class="panel-header">
+                <span class="tag accent">专栏文章</span>
+                <span style="font-size:12px; opacity:0.8;">最后编辑于 2026-10-03 18:12</span>
+              </div>
+              <div class="panel-body" style="font-size:15px; line-height:1.8;">
+                <h1 style="font-size:28px; line-height:1.35; margin:0 0 16px 0;">长期项目里，我更愿意保留哪些“笨办法”</h1>
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:24px; padding-bottom:16px; border-bottom:1px solid rgba(0,0,0,0.1);">
+                  <div style="width:36px; height:36px; border-radius:50%; background:#2563EB; color:#fff; display:grid; place-items:center; font-weight:700;">辉</div>
+                  <div>
+                    <b>辉 · 架构工程师</b>
+                    <small style="display:block; opacity:0.7;">PEMS 单仓库统一架构实践笔记</small>
+                  </div>
+                </div>
+                <p>很多界面在第一眼看上去“不够现代”，并不是因为圆角不够大、阴影不够柔，而是信息没有分层。用户看到的是一整面同权重的元素，自然会觉得乱。</p>
+                <div class="blockquote">
+                  “主题参考的价值，是先把视觉语言试清楚，再把确认过的部分迁回真实项目。而不是在真实代码里反复推倒重来。”
+                </div>
+                <h2 style="font-size:20px; margin:28px 0 12px 0;">1. 先保留已经成立的业务结构</h2>
+                <p>如果导航、路由和主要业务流程本来就成立，视觉改造不应该强行把它们重做。先问三个问题：主操作在哪里、用户第一眼需要看什么、次要信息是否抢了注意力。</p>
+                <h2 style="font-size:20px; margin:28px 0 12px 0;">2. 场景密度的真实权衡</h2>
+                <p>内容首页需要封面和浏览节奏；专栏长文需要适读行宽；而 ERP 工作台则需要密集的数据网格与单行表格。强行用大卡片套所有页面是反效率的。</p>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-mall" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>极客文创、机械键盘与限量周边</b></div>
+                  
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <h2 style="margin:0; font-size:18px;">🛍 极客创客周边 · PEMS Studio 联名衍生</h2>
+              <span class="tag accent">全场支持开发者积分抵扣</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:20px;">
+              <div class="card">
+                <div class="card-cover" style="font-size:36px;">⌨</div>
+                <div class="card-body">
+                  <span class="tag accent">限量现货</span>
+                  <h3 class="card-title" style="margin-top:6px;">PEMS Aster 联名 75% 机械键盘</h3>
+                  <div style="font-size:18px; font-weight:800; color:var(--sw-accent, #E11D48); margin:8px 0;">¥ 499.00</div>
+                  <div class="card-meta">热插拔三模 · 厂润线性轴 · PBT热升华键帽</div>
+                  <button class="btn btn-primary btn-sm" style="width:100%; margin-top:12px;">立即购买</button>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-cover" style="font-size:36px;">👜</div>
+                <div class="card-body">
+                  <span class="tag">日常好物</span>
+                  <h3 class="card-title" style="margin-top:6px;">“Keep It Simple” 重磅开发者帆布袋</h3>
+                  <div style="font-size:18px; font-weight:800; color:var(--sw-accent, #E11D48); margin:8px 0;">¥ 59.00</div>
+                  <div class="card-meta">16安加厚洗水帆布 · 双层内袋带拉链</div>
+                  <button class="btn btn-primary btn-sm" style="width:100%; margin-top:12px;">立即购买</button>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-cover" style="font-size:36px;">☕</div>
+                <div class="card-body">
+                  <span class="tag">复古联名</span>
+                  <h3 class="card-title" style="margin-top:6px;">Aster 粗陶复古马克杯 (380ml)</h3>
+                  <div style="font-size:18px; font-weight:800; color:var(--sw-accent, #E11D48); margin:8px 0;">¥ 48.00</div>
+                  <div class="card-meta">手工拉胚上釉 · 耐高温微波炉可用</div>
+                  <button class="btn btn-primary btn-sm" style="width:100%; margin-top:12px;">立即购买</button>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-forum" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>后端架构与前端工程化多版块交流</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">💬 社区论坛 · 活跃讨论区</h2>
+                <button class="btn btn-primary btn-sm">+ 发布新主题</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>版块分类</th>
+                      <th>主题标题</th>
+                      <th>发帖人</th>
+                      <th>回复/查看</th>
+                      <th>最后活动时间</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="tag accent">后端技术</span></td>
+                      <td><b>.NET 10 + PostgreSQL 的项目里，你会怎么安排缓存边界？</b></td>
+                      <td>辉</td>
+                      <td>52 / 1,420</td>
+                      <td>8 分钟前</td>
+                    </tr>
+                    <tr>
+                      <td><span class="tag">前端设计</span></td>
+                      <td><b>你觉得“现代化 UI”最容易踩的坑是什么？</b></td>
+                      <td>伊芙</td>
+                      <td>34 / 890</td>
+                      <td>1 小时前</td>
+                    </tr>
+                    <tr>
+                      <td><span class="tag">游戏交流</span></td>
+                      <td><b>有没有适合周末一个人玩的剧情向单机作品推荐？</b></td>
+                      <td>洛洛</td>
+                      <td>91 / 2,160</td>
+                      <td>22 分钟前</td>
+                    </tr>
+                    <tr>
+                      <td><span class="tag">生活旅行</span></td>
+                      <td><b>国庆一个人从福州出发，珠海两天一夜怎么安排？</b></td>
+                      <td>阿岚</td>
+                      <td>18 / 640</td>
+                      <td>2 小时前</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>Web</b> × <b>极客曜石暗黑</b> (Geek Obsidian Dark)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+<script src="../assets/js/theme.js"></script>
+</body>
+</html>

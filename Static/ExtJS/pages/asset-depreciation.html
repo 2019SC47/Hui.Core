@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>固定资产与折旧测算 · ExtJS Enterprise</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="admin-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与财务</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item active" href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏工作台</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">企业固定资产账卡物一致性管理</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#475569;">资</div>
+  </header>
+  <nav class="admin-tabs" style="background:#1e293b; border-bottom:1px solid #334155;">
+    <a class="work-tab" href="../index.html">ExtJS工作台</a>
+    <a class="work-tab active">固定资产卡片与平均年限折旧测算</a>
+  </nav>
+  <main class="admin-main" style="padding:16px;">
+    <div class="filter-strip" style="padding:8px; margin-bottom:12px;">
+      <input class="input" placeholder="输入资产编号 (AST-...) / 资产名称" style="width:240px; font-size:12px;">
+      <select class="select" style="font-size:12px;">
+        <option>资产大类: 全部</option>
+        <option>生产专用大型机械设备</option>
+        <option>高精度检测与计量仪器</option>
+        <option>运输装卸车辆与叉车</option>
+        <option>电子信息与服务器集群</option>
+      </select>
+      <button class="btn small">检索资产</button>
+      <div class="grow"></div>
+      <button class="btn small primary" data-mock-action="计提本月折旧">计提本月折旧 (2026-10)</button>
+      <button class="btn small" data-mock-action="资产盘点标签">打印 RFID 资产标签</button>
+    </div>
+
+    <div class="table-wrap" style="border:1px solid var(--border);">
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr>
+            <th>资产卡片编号</th>
+            <th>固定资产名称</th>
+            <th>资产类别</th>
+            <th>购置原值 (元)</th>
+            <th>预计使用年限</th>
+            <th>残值率</th>
+            <th>已计提折旧</th>
+            <th>当前净值 (元)</th>
+            <th>责任人/部门</th>
+            <th>存放物理地点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>AST-2023-0012</strong></td>
+            <td>瑞士 Bystronic 12000W 光纤激光切割机</td>
+            <td>专用机械</td>
+            <td>¥ 3,600,000.00</td>
+            <td>10 年</td>
+            <td>5.0%</td>
+            <td>¥ 1,140,000.00</td>
+            <td><strong>¥ 2,460,000.00</strong></td>
+            <td>陈明辉 (一分厂)</td>
+            <td>福州总部 · 一分厂A区01号工位</td>
+          </tr>
+          <tr>
+            <td><strong>AST-2024-0048</strong></td>
+            <td>德国 Zeiss 蔡司三坐标精密测量机</td>
+            <td>检测仪器</td>
+            <td>¥ 1,850,000.00</td>
+            <td>8 年</td>
+            <td>5.0%</td>
+            <td>¥ 439,375.00</td>
+            <td><strong>¥ 1,410,625.00</strong></td>
+            <td>王琳 (质检部)</td>
+            <td>中央检测中心 · 恒温测量室</td>
+          </tr>
+          <tr>
+            <td><strong>AST-2022-0005</strong></td>
+            <td>林德 3.5吨 电动平衡重叉车 (锂电版)</td>
+            <td>运输车辆</td>
+            <td>¥ 180,000.00</td>
+            <td>5 年</td>
+            <td>5.0%</td>
+            <td>¥ 136,800.00</td>
+            <td><strong>¥ 43,200.00</strong></td>
+            <td>赵海 (物流仓)</td>
+            <td>原料立体仓 · 充电专用车位 02</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

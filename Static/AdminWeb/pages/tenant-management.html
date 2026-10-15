@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SaaS 多租户管理 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item active" href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">福州总部核心集群</span>
+    <span class="tag accent">PostgreSQL · aster</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">SaaS 多租户管理</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Multi-Tenancy Isolation</div>
+        <h1>SaaS 多租户隔离与资源管控</h1>
+        <p>按企业租户分库分表或行级隔离，保障严格数据边界与动态流量限额。</p>
+      </div>
+    </div>
+    
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; gap:10px;">
+          <input type="text" class="input" placeholder="按租户名称/编码/域名模糊搜索..." style="width:260px;">
+          <select class="input" style="width:140px;">
+            <option>全部隔离级别</option>
+            <option>独立物理库 (DB)</option>
+            <option>独立 Schema</option>
+            <option>共享字段隔离 (RLS)</option>
+          </select>
+          <button class="btn primary" onclick="AsterUI.toast('已过滤匹配租户 128 家', 'info')">查询</button>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn secondary" onclick="AsterUI.openDrawer('新建租户', '<div style=\'display:flex; flex-direction:column; gap:12px;\'><label>租户全称: <input class=\'input\' style=\'width:100%;\' value=\'无锡工业微电机试验基地\'></label><label>租户Schema: <input class=\'input\' style=\'width:100%;\' value=\'tenant_wx_motor\'></label><label>配额 QPS: <input class=\'input\' style=\'width:100%;\' value=\'3000\'></label></div>')">+ 新增租户</button>
+          <button class="btn primary" onclick="AsterUI.toast('已下发最新租户路由至全网网关与负载均衡', 'success')">⚡ 同步路由表</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>租户编码</th>
+            <th>企业全称</th>
+            <th>隔离模式</th>
+            <th>数据源节点与连接池</th>
+            <th>用户数 / 配额</th>
+            <th>峰值 TPS</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>tenant_aster_core</code></td>
+            <td><strong>Aster 核心智能制造基地</strong></td>
+            <td><span class="tag accent">独立物理库 (DB)</span></td>
+            <td><code>pg-master-01.internal:5432/aster_core (42/500)</code></td>
+            <td>2,840 / 5,000</td>
+            <td>10,000 QPS</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常运行</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('已拉取物理集群健康度', 'info')">监控</button>
+              <button class="btn small" onclick="AsterUI.toast('配额策略已调优', 'success')">配额</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>tenant_sz_sensor</code></td>
+            <td><strong>苏州传感器精密电子有限责任公司</strong></td>
+            <td><span class="tag">独立 Schema</span></td>
+            <td><code>pg-shared-cluster.internal:5432/sz_sensor (12/100)</code></td>
+            <td>450 / 1,000</td>
+            <td>3,000 QPS</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常运行</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('已拉取监控', 'info')">监控</button>
+              <button class="btn small" onclick="AsterUI.toast('配额调整面板已就绪', 'info')">配额</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>tenant_nb_pneumatic</code></td>
+            <td><strong>宁波气动工控产业联合体</strong></td>
+            <td><span class="tag">独立 Schema</span></td>
+            <td><code>pg-shared-cluster.internal:5432/nb_pneumatic (8/100)</code></td>
+            <td>320 / 500</td>
+            <td>2,000 QPS</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常运行</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('监控就绪', 'info')">监控</button>
+              <button class="btn small" onclick="AsterUI.toast('配额调整面板已就绪', 'info')">配额</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>tenant_wh_laser</code></td>
+            <td><strong>武汉光谷大族激光系统集成</strong></td>
+            <td><span class="tag" style="background:#fef3c7; color:#b45309;">共享字段隔离 (RLS)</span></td>
+            <td><code>pg-public-pool.internal:5432/aster_public (15/200)</code></td>
+            <td>85 / 100</td>
+            <td>800 QPS</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常运行</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('监控就绪', 'info')">监控</button>
+              <button class="btn small" onclick="AsterUI.toast('升级为独立Schema已提交', 'success')">升配</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

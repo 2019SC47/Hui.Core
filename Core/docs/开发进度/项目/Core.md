@@ -248,3 +248,80 @@ Core 是全平台公共后端。公共能力详细进度见 `../公共/公共进
 - [x] Blog / Forum / Space / Video 详情继续保留 `TopicIds` 写侧标识，同时新增 `Topics[{id,name,code}]` 读侧摘要，移动端可直接展示并用于编辑回填。
 - [x] 四类详情复用既有 `ITopicBindingService.GetTopicsAsync` 单次查询，同一结果同时填充 `TopicIds / Topics`，未新增 `/topics/lookup`，未增加循环查询。
 - [!] Blog Application 定向编译仍在 NuGet `project.assets.json` 解析阶段被 `NETSDK1060: path1` 环境问题阻断，未进入本批 C# 编译。
+
+## 2026-10-14 School 毕业资格菜单放开与新方向前置核对
+
+- [x] 新增 `Core/sql/seed/108_extjs_school_graduation_menu_enable.sql`，放开 ExtJS 菜单 `school.student.graduation` 的 `visible` 与 `enabled`；闭环 ExtJSAgent 的页面落地阻断。
+- [x] 核对并确认 `POST training-plans/{id}/publish`、`POST graduation-checks` 与 `049_school_graduation_permissions.sql` 及 `ApiActionSyncService.cs:262-269` 动作码绑定一致。
+- [x] `SchoolTrainingPlanOptionDto` 增加 `Status` 字段，并在 `SchoolGraduationAdminService.GetPlanOptionsAsync` 中补齐状态投影，方便前端单次查询与下拉过滤。
+- [x] 完成 LIT-00、FB-00、ASSET-00 前置代码与方案只读核对，明确复用 Storage/System、不污染 Blog/Report、私有反馈鉴权与状态机流转边界，已向规划 Agent 提交核对报告。
+
+## 2026-10-14 Feedback（用户反馈）与 Literature（小说连载）首批后端闭环
+
+- [x] **FB-01 完成**：
+  - 新增独立 8 层模块：`Core/modules/Feedback/`（Domain.Shared, Domain, Application.Contracts, Application, HttpApi, Admin.Application.Contracts, Admin.Application, Admin.HttpApi）。
+  - 新增迁移脚本 `Core/sql/126_feedback.sql`：包含 `fb_feedback`、`fb_feedback_attachment`、`fb_feedback_event` 及多维索引。
+  - 新增权限种子 `Core/sql/seed/109_feedback_permissions.sql`：登记 `feedback.manage`。
+  - 用户端接口落地：提交反馈、我的反馈分页、反馈详情（仅本人/管理员可见）、追加补充说明、产品目录与类型查询；**严格物理隔离内部备注 `internalNote`，防越权防护生效**。
+  - 管理端接口落地：多维查询分页、反馈详情（含内部备注与处理人账号回显）、指派处理人、状态流转（状态机流转强校验，驳回必须填公开原因，带乐观锁 `ExpectedRevision` 并发控制，流转触发站内系统通知）。
+  - 新增 `Core/tests/Hui.Core.Feedback.UnitTests/`：30 项状态机与安全边界断言测试全部通过。
+  - 接入主 Host `Hui.Core.HttpApi.Host` 与 `ApiActionSyncService.cs` 权限同步链。
+- [x] **LIT-01 完成**：
+  - 新增独立 8 层模块：`Core/modules/Literature/`（Domain.Shared, Domain, Application.Contracts, Application, HttpApi, Admin.Application.Contracts, Admin.Application, Admin.HttpApi）。
+  - 新增迁移脚本 `Core/sql/127_literature.sql`：包含作品、分卷、章节、书架、阅读进度、内容治理审计表。
+  - 新增权限种子 `Core/sql/seed/110_literature_permissions.sql`：登记 `literature.manage`、`literature.audit`。
+  - 作者与读者端接口落地：作品创建/编辑/列表/详情、分卷增改、章节草稿/保存/发布（版本快照推至发布版，全书字数/章节数自动重算，已发布公开作品同步 Search 统一投影）、章节阅读鉴权（未发布仅作者可见，已发布公开且带上一章下一章导航）、加入/移出书架、阅读进度断点续存与恢复。
+  - 管理端接口落地：作品治理列表、作品下架/恢复（需填写下架原因，下架自动从搜索索引剔除）、章节违规治理。
+  - 新增 `Core/tests/Hui.Core.Literature.UnitTests/`：9 项状态有效性与章节契约安全测试全部通过。
+  - 接入主 Host `Hui.Core.HttpApi.Host` 与 `ApiActionSyncService.cs` 权限同步链。
+- [x] 全局工程构建：`Hui.Core.HttpApi.Host`、`Hui.Core.DbInit` 全依赖图编译 0 错误；已加入 `Core/Hui.Core.sln`。
+
+## 2026-10-14 Feedback 附件下载闭环、Literature 治理菜单与 CreativeAssets 首批后端（ASSET-01）
+
+- [x] **Feedback 附件安全下载与元数据回显闭环**：
+  - 响应 AdminWebAgent 诉求（“管理端附件只有 fileId，没有下载地址”），在 `FeedbackAttachmentDto` 与 `FeedbackAdminAttachmentDto` 中补充 `FileName`、`FileSize`、`ContentType` 与预计算的 `DownloadUrl`。
+  - 批量单次查库获取物理文件信息，杜绝循环单条查询。
+  - 用户端新增 `GET /api/v1/feedback/{id}/attachments/{fileId}/download` 安全下载流，严格校验本人归属。
+  - 管理端新增 `GET /api/v1/admin/feedback/{id}/attachments/{fileId}/download` 安全下载流，支持图片预览与日志分段 Range 处理。
+  - 修正 `Core/docs/API基础约定.md` 中的 Feedback 路由说明与源码完全对齐（单数 `feedback`、`mine`、`process`）。
+  - `Hui.Core.Feedback.UnitTests` 断言扩充至 36 项，全部通过。
+- [x] **AdminWeb 小说治理菜单就绪**：
+  - 交付 `Core/sql/seed/112_adminweb_literature_menu.sql`（`content.literature` / `literature.manage`），挂在 `community.content` 下，排序 130，为 AdminWebAgent 的 LIT-03 小说治理页提供前置解脱。
+- [x] **ASSET-01（CreativeAssets 创作素材平台业务后端闭环）**：
+  - 新增 8 个分层工程：`Core/modules/CreativeAsset/`（Domain.Shared, Domain, Application.Contracts, Application, HttpApi, Admin.Application.Contracts, Admin.Application, Admin.HttpApi）。
+  - 新增迁移脚本 `Core/sql/128_creative_asset.sql`：包含 `asset_item`、`asset_version`、`asset_project`、`asset_project_item`、`asset_audit`。
+  - 新增权限种子 `Core/sql/seed/113_creative_asset_permissions.sql`：登记 `creative_asset.manage` 动作权限。
+  - 新增 AdminWeb 菜单种子 `Core/sql/seed/114_adminweb_creative_asset_menu.sql`（`content.creative-asset` / `creative_asset.manage`）。
+  - 用户端接口落地：素材 CRUD、不可变版本自增发布（绑定 `storageFileId`，更新不可篡改快照）、公开素材列表（分类/许可类型/关键词检索）、作者全部素材、素材详情、安全文件流下载/预览（私有校验作者，违规下架拦截，自动累加下载量）。
+  - 创作项目引用管理：创建项目、项目列表、项目详情、关联指定素材不可变版本（`assetVersionId` 强锁定，即使素材升级新版本项目引用亦不被意外破坏）、移除引用。
+  - 管理端治理落地：多维检索全量素材、详情（包含全部版本历史与违规处理审计流）、下架/恢复状态治理（强校验必填下架原因，记录审计留痕，自动向作者发送系统通知）。
+  - 新增单元测试 `Core/tests/Hui.Core.CreativeAsset.UnitTests/`：30 项全通。
+  - `Core/tools/Hui.Core.DbInit/Program.cs` 升级链收纳 `128_creative_asset.sql`。
+  - `Hui.Core.HttpApi.Host` 成功挂接 CreativeAsset 模块；`Hui.Core.sln` 收纳全量工程。
+  - 全局编译验证：`Hui.Core.HttpApi.Host` 0 错误通过；`Hui.Core.DbInit` 0 错误通过。
+- [x] **小说治理状态流转守卫加固与单元测试扩充**：
+  - 采纳 AdminWebAgent 在 LIT-03 治理页验收中的专业观察，在 `LiteratureStatuses.CanAdminTransition` 中加入状态机硬守卫，严格禁止管理端绕过作者将草稿(0)直接上线，仅允许 `Published(1) <-> Hidden(2)` 处置与恢复。
+  - 在 `LiteratureAdminService` 中实施拦截；`Core/tests/Hui.Core.Literature.UnitTests` 扩充断言至 16 项全通过。
+- [x] **MOD-01（Workshop 游戏模组社区业务后端闭环）**：
+  - 响应 43 号方案与 XiaoHongAgent MOD-00 前置核对结论，在 `Core/modules/Game/`（8 个分层工程）内内聚扩展；
+  - 新增迁移脚本 `Core/sql/129_game_mod.sql`：包含 `game_mod`、`game_mod_version`、`game_mod_subscription`、`game_mod_audit` 4 张核心业务表；
+  - 结构迁移脚本已收纳进 `Hui.Core.DbInit` 自动升级链；
+  - 新增权限种子 `Core/sql/seed/115_game_mod_permissions.sql`（`game.mod.manage`）并在 `ApiActionSyncService` 映射端点；
+  - 新增 AdminWeb 菜单种子 `Core/sql/seed/116_adminweb_game_mod_menu.sql`（`content.game-mod` / `game.mod.manage`）；
+  - 安全与领域约束：严格限定面向 ProjectEve `apiVersion=1` 数据与贴图；扩展名白名单（仅允许 `.zip`, `.json`, `.png`, `.jpg`, `.jpeg`，硬性拦截可执行代码与脚本）；标识符符合规范正则；
+  - 用户端服务与控制器：模组 CRUD、版本发布与不可变锁定（绑定 `FileStorage`，版本单调自增）、公开市场多维筛选检索、安全流式下载/预览端点（下架拦截、自动累加下载量）、订阅与取消订阅（幂等写入）、新版本发布自动向订阅者推送系统通知；
+  - 管理端治理与控制器：多维检索、详情全版本与留痕追溯、下架/恢复处置流（强校验状态机守卫：拦截直接发布草稿；强制必填处理原因，留存审计流水并通知作者）；
+  - 新增轻量独立测试工程 `Core/tests/Hui.Core.Game.Mod.UnitTests/`：45 项测试全通过；
+  - 全局编译验证：`Hui.Core.HttpApi.Host` 0 错误编译通过；`Hui.Core.DbInit` 0 错误编译通过。
+- [x] **LIT-04（小说评论互动、书架更新通知与统计聚合）**：
+  - 新增迁移脚本 `Core/sql/130_literature_comments.sql`：包含 `lit_comment`、`lit_comment_like` 2 张业务表及覆盖索引，并收纳进 `Hui.Core.DbInit` 自动升级链；
+  - 领域实体与聚合：创建 `LiteratureComment` 与 `LiteratureCommentLike`；
+  - 用户端业务：支持作品级评论与章节级评论（平铺树形结构存储 `ParentId / RootId`）、评论发布、点赞/取消点赞（复合键幂等去重防刷）、登录用户点赞态回显、读者阅读章节正文原子累加作品 `view_count`、详情聚合 `FavoriteCount` 与 `CommentCount`；
+  - 新章节发布联动：作者发布新章节时，从 `lit_bookshelf` 自动批量检索订阅读者，在同一数据库事务内批量推送站内更新通知（`SNotification`）；
+  - 管理端治理：提供 `GET /api/v1/admin/literature/comments` 多维检索与 `POST /comments/{id}/status` 违规隐藏与恢复流转；
+  - 测试扩充：`Core/tests/Hui.Core.Literature.UnitTests` 扩充断言至 24 项全通过；
+  - 全局编译验证：`Hui.Core.HttpApi.Host` 0 错误通过。
+
+
+
+

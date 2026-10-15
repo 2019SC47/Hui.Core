@@ -52,6 +52,15 @@ public class WorkflowController(WorkflowService service, IWorkflowRuntime runtim
         return Success<object?>(null);
     }
 
+    [HttpPost("tasks/{id:guid}/return-to-starter")]
+    public async Task<ApiResponse<object?>> ReturnToStarterAsync(Guid id, HandleWorkflowTaskInput input)
+    {
+        if (!await service.IsV2TaskAsync(id))
+            throw new Volo.Abp.UserFriendlyException("当前流程版本不支持退回发起人修改。");
+        await runtime.ReturnTaskToStarterAsync(id, GetUserId(), input.Comment);
+        return Success<object?>(null);
+    }
+
     [HttpPost("instances/{id:guid}/cancel")]
     public Task<ApiResponse<object?>> CancelAsync(
         Guid id,

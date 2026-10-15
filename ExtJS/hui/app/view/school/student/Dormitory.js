@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -259,7 +260,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -275,7 +276,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
             sortableColumns: false,
             plugins: [{ptype: 'pLayout', layoutKey: 'dormitory_building_grid'}],
             store: b_store,
-            viewConfig: {emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
+            viewConfig: {deferEmptyText: false, emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
             columns: [{
                 text: '学校', dataIndex: 'schoolId', width: 140,
                 renderer: function (v) { return mapText(schoolMap, v, '未知学校'); }
@@ -283,7 +284,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                 text: '校区', dataIndex: 'campusId', width: 130,
                 renderer: function (v) { return mapText(campusMap, v, '未知校区'); }
             }, {text: '编码', dataIndex: 'code', width: 90, renderer: textOrDash}, {
-                text: '名称', dataIndex: 'name', width: 150, renderer: textOrDash
+                text: '名称', dataIndex: 'name', width: 150, renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {text: '性别限制', dataIndex: 'genderLimit', width: 130, renderer: genderText}, {
                 text: '启用', dataIndex: 'enabled', width: 80, renderer: enabledText
             }, {text: '创建时间', dataIndex: 'createdAt', width: 125, renderer: timeText}, {
@@ -334,7 +335,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -345,7 +346,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
             sortableColumns: false,
             plugins: [{ptype: 'pLayout', layoutKey: 'dormitory_room_grid'}],
             store: r_store,
-            viewConfig: {emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
+            viewConfig: {deferEmptyText: false, emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
             columns: [{
                 text: '学校', dataIndex: 'schoolId', width: 130,
                 renderer: function (v) { return mapText(schoolMap, v, '未知学校'); }
@@ -353,7 +354,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                 text: '宿舍楼', dataIndex: 'buildingId', width: 140,
                 renderer: function (v) { return mapText(buildingMap, v, '未知宿舍楼'); }
             }, {text: '房间号', dataIndex: 'roomNo', width: 90, renderer: textOrDash}, {
-                text: '名称', dataIndex: 'name', width: 140, renderer: textOrDash
+                text: '名称', dataIndex: 'name', width: 140, renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {text: '楼层', dataIndex: 'floor', width: 70}, {
                 text: '性别限制', dataIndex: 'genderLimit', width: 130, renderer: genderText
             }, {text: '启用', dataIndex: 'enabled', width: 80, renderer: enabledText}, {
@@ -407,7 +408,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -418,7 +419,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
             sortableColumns: false,
             plugins: [{ptype: 'pLayout', layoutKey: 'dormitory_bed_grid'}],
             store: d_store,
-            viewConfig: {emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
+            viewConfig: {deferEmptyText: false, emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
             columns: [{
                 text: '学校', dataIndex: 'schoolId', width: 130,
                 renderer: function (v) { return mapText(schoolMap, v, '未知学校'); }
@@ -488,7 +489,7 @@ Ext.define('Hui.view.school.student.Dormitory', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -512,20 +513,20 @@ Ext.define('Hui.view.school.student.Dormitory', {
             sortableColumns: false,
             plugins: [{ptype: 'pLayout', layoutKey: 'dormitory_assignment_grid'}],
             store: a_store,
-            viewConfig: {emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
+            viewConfig: {deferEmptyText: false, emptyText: '填写条件后点"查询"加载数据', stripeRows: true, enableTextSelection: true},
             columns: [{
                 text: '学校', dataIndex: 'schoolId', width: 130,
                 renderer: function (v) { return mapText(schoolMap, v, '未知学校'); }
             }, {text: '学号', dataIndex: 'studentNo', width: 110, renderer: textOrDash}, {
-                text: '学生', dataIndex: 'studentName', width: 90, renderer: textOrDash
-            }, {text: '宿舍楼', dataIndex: 'buildingName', width: 120, renderer: textOrDash}, {
+                text: '学生', dataIndex: 'studentName', width: 90, renderer: Hui.util.GridCrud.qtipOf(textOrDash)
+            }, {text: '宿舍楼', dataIndex: 'buildingName', width: 120, renderer: Hui.util.GridCrud.qtipOf(textOrDash)}, {
                 text: '房间', dataIndex: 'roomNo', width: 80, renderer: textOrDash
             }, {text: '床位', dataIndex: 'bedNo', width: 80, renderer: textOrDash}, {
                 text: '状态', dataIndex: 'status', width: 140, renderer: assignmentStatusText
             }, {text: '入住日期', dataIndex: 'checkInDate', width: 100, renderer: dateText}, {
                 text: '退宿/调宿日期', dataIndex: 'checkOutDate', width: 110, renderer: dateText
-            }, {text: '入住备注', dataIndex: 'remark', width: 150, renderer: textOrDash}, {
-                text: '结束备注', dataIndex: 'checkOutRemark', width: 150, renderer: textOrDash
+            }, {text: '入住备注', dataIndex: 'remark', width: 150, renderer: Hui.util.GridCrud.qtipOf(textOrDash)}, {
+                text: '结束备注', dataIndex: 'checkOutRemark', width: 150, renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {text: '操作', width: 110, menuDisabled: true, renderer: aActions}],
             bbar: {xtype: 'hui-paging'}
         });

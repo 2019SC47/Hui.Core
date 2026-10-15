@@ -19,30 +19,33 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="paymentNo" label="付款单号" width="210" />
-      <el-table-column prop="supplierName" label="供应商" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="currencyCode" label="币种" width="80" align="center" />
-      <el-table-column prop="amount" label="付款金额" width="140" align="right" />
-      <el-table-column label="付款时间" width="170">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-payments-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('paymentNo')" prop="paymentNo" label="付款单号" width="210" />
+      <el-table-column v-if="isColVisible('supplierName')" prop="supplierName" label="供应商" min-width="180" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('currencyCode')" prop="currencyCode" label="币种" width="80" align="center" />
+      <el-table-column v-if="isColVisible('amount')" prop="amount" label="付款金额" width="140" align="right" />
+      <el-table-column v-if="isColVisible('付款时间')" label="付款时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.paidAt) }}</template>
       </el-table-column>
-      <el-table-column prop="channel" label="付款渠道" width="130" />
-      <el-table-column prop="referenceNo" label="参考号" min-width="160" show-overflow-tooltip />
-      <el-table-column label="关联申请" width="120" align="center">
+      <el-table-column v-if="isColVisible('channel')" prop="channel" label="付款渠道" width="130" />
+      <el-table-column v-if="isColVisible('referenceNo')" prop="referenceNo" label="参考号" min-width="160" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('关联申请')" label="关联申请" width="120" align="center">
         <template #default="{ row }">
           <span v-if="row.requestId">{{ requestLabels[row.requestId] || '已关联' }}</span>
           <span v-else>线下付款</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="100" align="center">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="90" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as ErpPaymentRow)">明细</el-button>
+          <el-button link type="primary" @click="router.push('/erp/payments/' + (row as ErpPaymentRow).id)">详情</el-button>
         </template>
       </el-table-column>
       <template #empty>
@@ -51,9 +54,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="登记付款" width="1000px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -153,35 +160,18 @@
         <el-button type="primary" :loading="saving" @click="save">确认付款</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="detailVisible" title="付款明细" width="860px" destroy-on-close>
-      <el-descriptions v-if="detail" :column="3" border>
-        <el-descriptions-item label="付款单号">{{ detail.paymentNo }}</el-descriptions-item>
-        <el-descriptions-item label="供应商">{{ detail.supplierName }}</el-descriptions-item>
-        <el-descriptions-item label="币种">{{ detail.currencyCode }}</el-descriptions-item>
-        <el-descriptions-item label="付款金额">{{ detail.amount }}</el-descriptions-item>
-        <el-descriptions-item label="付款时间">{{ fmtDateTime(detail.paidAt) }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="付款渠道">{{ detail.channel }}</el-descriptions-item>
-        <el-descriptions-item label="参考号" :span="2">{{ detail.referenceNo }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="detail?.allocations || []" border max-height="320" class="detail-table">
-        <el-table-column prop="sourceType" label="来源类型" width="160" />
-        <el-table-column label="分摊金额" min-width="140" align="right">
-          <template #default="{ row }">{{ row.amount }}</template>
-        </el-table-column>
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { formatAmount } from '@/utils/format'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getPaymentsApi, getPaymentApi, postPaymentApi, getPaymentRequestsApi, getPaymentRequestApi, getPayablesApi,
+  getPaymentsApi, postPaymentApi, getPaymentRequestsApi, getPaymentRequestApi, getPayablesApi,
   type ErpPaymentRow, type ErpPaymentQuery, type ErpPaymentAllocation, type PostErpPaymentInput, type ErpPayableRow, type ErpPaymentRequestRow
 } from '@/api/erp-finance'
 import { getSupplierOptionsApi, loadCurrencyOptions, type MasterOption } from '@/api/procurement'
@@ -198,6 +188,8 @@ type AllocationLine = PostErpPaymentInput['allocations'][number] & {
 type PaymentMode = 'request' | 'offline'
 
 const query = reactive<ErpPaymentQuery>({ pageIndex: 1, pageSize: 20, supplierId: undefined, requestId: undefined, paidFrom: undefined, paidTo: undefined })
+const router = useRouter()
+
 const paidRange = ref<[string, string] | null>(null)
 const items = ref<ErpPaymentRow[]>([])
 const total = ref(0)
@@ -216,8 +208,6 @@ const approvedRequests = ref<ErpPaymentRequestRow[]>([])
 const payables = ref<ErpPayableRow[]>([])
 const form = reactive<{ requestId: string; supplierId: string; currencyCode: string; amount: number; paidAt: string; channel: string; referenceNo: string; allocations: AllocationLine[] }>(emptyForm())
 
-const detailVisible = ref(false)
-const detail = ref<ErpPaymentRow | null>(null)
 
 const paymentAmount = computed(() => {
   if (mode.value === 'request') return Number(form.amount) || 0
@@ -244,6 +234,12 @@ const formRules: FormRules = {
 function selectablePayables(line: AllocationLine, index: number): ErpPayableRow[] {
   const chosen = new Set(form.allocations.filter((_item, i) => i !== index).map(item => item.payableId))
   return payables.value.filter(item => !chosen.has(item.id))
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -408,13 +404,22 @@ async function save() {
   }
 }
 
-async function openDetail(row: ErpPaymentRow) {
-  try {
-    detail.value = await getPaymentApi(row.id)
-    detailVisible.value = true
-  } catch {
-    // 详情失败提示已由请求层统一弹出
-  }
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'paymentNo', label: '付款单号', visible: true },
+  { prop: 'supplierName', label: '供应商', visible: true },
+  { prop: 'currencyCode', label: '币种', visible: true },
+  { prop: 'amount', label: '付款金额', visible: true },
+  { prop: '付款时间', label: '付款时间', visible: true },
+  { prop: 'channel', label: '付款渠道', visible: true },
+  { prop: 'referenceNo', label: '参考号', visible: true },
+  { prop: '关联申请', label: '关联申请', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

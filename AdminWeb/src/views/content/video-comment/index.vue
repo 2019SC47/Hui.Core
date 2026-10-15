@@ -45,8 +45,11 @@
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
 
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-video-comment-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
-        <el-table-column label="评论内容" min-width="300">
+        <el-table-column v-if="isColVisible('评论内容')" label="评论内容" min-width="300">
           <template #default="{ row }">
             <div class="comment-cell">
               <div class="comment-head">
@@ -56,12 +59,12 @@
                 <span class="comment-author">{{ row.authorName }}</span>
                 <el-tag v-if="row.isTop" size="small" type="danger" effect="plain">置顶</el-tag>
               </div>
-              <span class="comment-text">{{ row.content }}</span>
+              <LongTextTooltip :text="row.content" />
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="videoTitle" label="所属视频" min-width="220" show-overflow-tooltip />
-        <el-table-column label="互动" width="120" align="center">
+        <el-table-column v-if="isColVisible('videoTitle')" prop="videoTitle" label="所属视频" min-width="220" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('互动')" label="互动" width="120" align="center">
           <template #default="{ row }">
             <div class="stat-row">
               <span><i class="iconfont icon-dianzan" /> {{ row.likeCount }}</span>
@@ -69,14 +72,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="显示状态" width="110" align="center">
+        <el-table-column v-if="isColVisible('status')" prop="status" label="显示状态" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="row.status === 'normal' ? 'success' : 'info'">
               {{ row.status === 'normal' ? '正常' : '已隐藏' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="发布时间" width="170" align="center" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="发布时间" width="170" align="center" />
         <el-table-column label="操作" width="240" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
@@ -114,22 +117,22 @@
         </template>
       </el-table>
 
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { useRoute } from 'vue-router'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -147,12 +150,15 @@ const loadError = ref(false)
 const tableData = ref<VideoCommentItem[]>([])
 const total = ref(0)
 
+const route = useRoute()
 const queryParam = reactive<VideoCommentQueryRequest>({
   pageIndex: 1,
   pageSize: 20,
   keyword: '',
   videoId: '',
-  status: undefined,
+  status: route.query.status === 'normal' || route.query.status === 'hidden'
+    ? route.query.status
+    : undefined,
   onlyTop: false
 })
 
@@ -184,13 +190,9 @@ function handleReset() {
   loadData()
 }
 
-function handleSizeChange(val: number) {
-  queryParam.pageSize = val
-  loadData()
-}
-
-function handlePageChange(val: number) {
-  queryParam.pageIndex = val
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
   loadData()
 }
 
@@ -221,6 +223,19 @@ async function handleDelete(row: VideoCommentItem) {
       console.error(err)
     }
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '评论内容', label: '评论内容', visible: true },
+  { prop: 'videoTitle', label: '所属视频', visible: true },
+  { prop: '互动', label: '互动', visible: true },
+  { prop: 'status', label: '显示状态', visible: true },
+  { prop: 'createdAt', label: '发布时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

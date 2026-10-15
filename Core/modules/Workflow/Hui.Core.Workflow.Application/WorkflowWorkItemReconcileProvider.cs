@@ -42,51 +42,71 @@ public sealed class WorkflowWorkItemReconcileProvider(
             : await db.Queryable<WorkflowTaskActor>()
                 .Where(x => taskIds.Contains(x.TaskId) && x.Status == "pending")
                 .ToListAsync(cancellationToken);
-        var actorMap = actors.GroupBy(x => x.TaskId).ToDictionary(x => x.Key, x => x.Select(actor => actor.UserId).Distinct().ToList());
+        var actorMap = actors.GroupBy(x => x.TaskId).ToDictionary(x => x.Key, x => x.ToList());
 
-        var inputs = rows.Select(row => new WorkItemProjectionInput
+        var inputs = rows.Select(row =>
         {
-            Source = Source,
-            SourceItemId = row.Id.ToString(),
-            OrgId = row.OrgId,
-            BusinessSystemCode = row.BusinessSystemCode,
-            BizType = row.BizType,
-            BizId = row.BizId,
-            ContextType = "workflow.instance",
-            ContextId = row.InstanceId.ToString(),
-            ContextCode = row.InstanceNo,
-            ContextName = row.InstanceNo,
-            Kind = WorkItemKinds.Approval,
-            Title = row.Title,
-            Summary = string.IsNullOrWhiteSpace(row.CurrentSummary) ? row.TaskName : row.CurrentSummary,
-            ActionLabel = $"待{row.TaskName}",
-            Actions =
-            [
-                new WorkItemActionDto
-                {
-                    Code = WorkItemActionCodes.WorkflowTaskOpen,
-                    Label = "办理审批",
-                    Behavior = WorkItemActionBehaviors.Navigate,
-                    IsPrimary = true
-                },
-                new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowApprove, Label = "同意" },
-                new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowReject, Label = "驳回" }
-            ],
-            Priority = row.Priority,
-            DueAt = row.DueAt,
-            CreatedAt = row.CreatedAt,
-            ObservedAt = context.OccurredAt,
-            Assignments = actorMap.GetValueOrDefault(row.Id, [])
-                .Select(userId => new WorkItemAssignmentInput
-                {
-                    AssigneeType = WorkItemAssigneeTypes.User,
-                    AssigneeId = userId,
-                    OrgId = row.OrgId,
-                    HandleMode = row.ApprovalMode == WorkflowNodeApprovalModes.Any
-                        ? WorkItemHandleModes.SharedAny
-                        : WorkItemHandleModes.Dedicated
-                })
-                .ToList()
+            var taskActors = actorMap.GetValueOrDefault(row.Id, []);
+            var starterRevision = taskActors.Any(actor => actor.ActorType == WorkflowTaskActorTypes.Starter);
+            return new WorkItemProjectionInput
+            {
+                Source = Source,
+                SourceItemId = row.Id.ToString(),
+                OrgId = row.OrgId,
+                BusinessSystemCode = row.BusinessSystemCode,
+                BizType = row.BizType,
+                BizId = row.BizId,
+                ContextType = "workflow.instance",
+                ContextId = row.InstanceId.ToString(),
+                ContextCode = row.InstanceNo,
+                ContextName = row.InstanceNo,
+                Kind = starterRevision ? WorkItemKinds.Task : WorkItemKinds.Approval,
+                Title = row.Title,
+                Summary = starterRevision
+                    ? "申请已退回，请修改后重新提交"
+                    : string.IsNullOrWhiteSpace(row.CurrentSummary) ? row.TaskName : row.CurrentSummary,
+                ActionLabel = starterRevision ? "修改并重新提交" : $"待{row.TaskName}",
+                Actions = starterRevision
+                    ?
+                    [
+                        new WorkItemActionDto
+                        {
+                            Code = WorkItemActionCodes.WorkflowReturnedFormOpen,
+                            Label = "继续修改",
+                            Behavior = WorkItemActionBehaviors.Navigate,
+                            IsPrimary = true
+                        }
+                    ]
+                    :
+                    [
+                        new WorkItemActionDto
+                        {
+                            Code = WorkItemActionCodes.WorkflowTaskOpen,
+                            Label = "办理审批",
+                            Behavior = WorkItemActionBehaviors.Navigate,
+                            IsPrimary = true
+                        },
+                        new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowApprove, Label = "同意" },
+                        new WorkItemActionDto { Code = WorkItemActionCodes.WorkflowReject, Label = "驳回" }
+                    ],
+                Priority = row.Priority,
+                DueAt = row.DueAt,
+                CreatedAt = row.CreatedAt,
+                ObservedAt = context.OccurredAt,
+                Assignments = taskActors
+                    .Select(actor => actor.UserId)
+                    .Distinct()
+                    .Select(userId => new WorkItemAssignmentInput
+                    {
+                        AssigneeType = WorkItemAssigneeTypes.User,
+                        AssigneeId = userId,
+                        OrgId = row.OrgId,
+                        HandleMode = starterRevision || row.ApprovalMode != WorkflowNodeApprovalModes.Any
+                            ? WorkItemHandleModes.Dedicated
+                            : WorkItemHandleModes.SharedAny
+                    })
+                    .ToList()
+            };
         }).ToList();
         await writer.UpsertManyAsync(inputs);
 

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/Literature/Hui.Core.Literature.Application/Hui.Core.Literature.Application.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+    <ProjectReference Include="../../modules/Literature/Hui.Core.Literature.Domain.Shared/Hui.Core.Literature.Domain.Shared.csproj" />
+    <ProjectReference Include="../../modules/Literature/Hui.Core.Literature.Domain/Hui.Core.Literature.Domain.csproj" />
+    <ProjectReference Include="../../modules/Literature/Hui.Core.Literature.Application.Contracts/Hui.Core.Literature.Application.Contracts.csproj" />
+    <ProjectReference Include="../../modules/Literature/Hui.Core.Literature.Admin.Application.Contracts/Hui.Core.Literature.Admin.Application.Contracts.csproj" />
+    <ProjectReference Include="../../modules/Search/Hui.Core.Search.Application/Hui.Core.Search.Application.csproj" />
+    <ProjectReference Include="../../modules/Search/Hui.Core.Search.Domain/Hui.Core.Search.Domain.csproj" />
+  </ItemGroup>
+</Project>

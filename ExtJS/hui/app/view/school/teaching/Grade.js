@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -279,7 +280,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -310,6 +311,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -1076,7 +1078,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                             if (successful) {
                                 return;
                             }
-                            error = Hui.util.Api.buildError(operation.getResponse());
+                            error = Hui.util.Api.buildError(operation);
                             Ext.toast(error.title || '请求失败 (' + error.status + ')');
                         }
                     }
@@ -1088,6 +1090,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                     sortableColumns: false,
                     store: h_store,
                     viewConfig: {
+                        deferEmptyText: false,
                         emptyText: '暂无更正历史',
                         stripeRows: true,
                         enableTextSelection: true
@@ -1101,7 +1104,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         text: '更正教师',
                         dataIndex: 'changedByTeacherName',
                         width: 110,
-                        renderer: textOrDash
+                        renderer: Hui.util.GridCrud.qtipOf(textOrDash)
                     }, {
                         text: '旧平时',
                         dataIndex: 'oldUsualScore',
@@ -1154,7 +1157,7 @@ Ext.define('Hui.view.school.teaching.Grade', {
                         text: '原因',
                         dataIndex: 'reason',
                         flex: 1,
-                        renderer: textOrDash
+                        renderer: Hui.util.GridCrud.qtipOf(textOrDash)
                     }],
                     bbar: {xtype: 'hui-paging'}
                 }),

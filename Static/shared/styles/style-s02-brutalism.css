@@ -1,0 +1,465 @@
+/* ==========================================================================
+   STYLE S02: 新野兽派粗野波普 (Neo-Brutalism Pop) - 旗舰升级版
+   哲学: 3px 纯黑粗实线边框、5px 硬阴影无模糊、大撞色波普贴纸、复古高能
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+:root {
+  --nb-bg: #FEF9C3; /* 醒目亮黄底 */
+  --nb-surface: #FFFFFF;
+  --nb-primary: #FACC15; /* 柠檬黄 */
+  --nb-accent: #F43F5E; /* 荧光红 */
+  --nb-secondary: #4ADE80; /* 鲜活绿 */
+  --nb-info: #60A5FA; /* 天青蓝 */
+  --nb-purple: #C084FC; /* 梦幻紫 */
+  --nb-text: #000000;
+  --nb-border: #000000;
+  --nb-border-w: 2.8px;
+  --nb-radius: 6px;
+  --nb-shadow: 4px 4px 0px #000000;
+  --nb-shadow-lg: 6px 6px 0px #000000;
+  --nb-font-head: 'Space Grotesk', Impact, sans-serif;
+  --nb-font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--nb-bg);
+  color: #000000;
+  font-family: var(--nb-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.theme-wrapper {
+  min-height: 100vh;
+  background: var(--nb-bg);
+  padding: 16px 20px 60px;
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+/* 顶部与导航 */
+.page-header {
+  border: var(--nb-border-w) solid #000;
+  border-radius: var(--nb-radius);
+  padding: 16px 24px;
+  background: var(--nb-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: var(--nb-shadow);
+  margin-bottom: 16px;
+}
+.brand-mark {
+  font-family: var(--nb-font-head);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -1px;
+  color: #000;
+  background: #fff;
+  border: var(--nb-border-w) solid #000;
+  padding: 4px 14px;
+  box-shadow: 3px 3px 0 #000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transform: rotate(-1.5deg);
+}
+.brand-sub {
+  font-size: 12px;
+  background: var(--nb-accent);
+  color: #fff;
+  padding: 4px 10px;
+  border: var(--nb-border-w) solid #000;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 #000;
+}
+
+.nav-bar {
+  display: flex;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #fff;
+  border: var(--nb-border-w) solid #000;
+  border-radius: var(--nb-radius);
+  box-shadow: var(--nb-shadow);
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.nav-link {
+  padding: 8px 16px;
+  background: #fff;
+  color: #000;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 13px;
+  border: 2px solid #000;
+  box-shadow: 2px 2px 0 #000;
+  border-radius: 4px;
+  transition: all 0.1s;
+}
+.nav-link:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #000;
+  background: var(--nb-secondary);
+}
+.nav-link.active {
+  background: var(--nb-accent);
+  color: #fff;
+  box-shadow: 1px 1px 0 #000;
+  transform: translate(1px, 1px);
+}
+
+/* 面板与卡片 */
+.panel {
+  background: #fff;
+  border: var(--nb-border-w) solid #000;
+  box-shadow: var(--nb-shadow);
+  border-radius: var(--nb-radius);
+  margin-bottom: 24px;
+}
+.panel-header {
+  padding: 14px 20px;
+  border-bottom: var(--nb-border-w) solid #000;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--nb-info);
+}
+.panel-title {
+  margin: 0;
+  font-family: var(--nb-font-head);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.panel-body {
+  padding: 22px;
+}
+
+.card {
+  border: var(--nb-border-w) solid #000;
+  border-radius: var(--nb-radius);
+  background: #fff;
+  box-shadow: var(--nb-shadow);
+  transition: all 0.12s ease;
+  overflow: hidden;
+}
+.card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--nb-shadow-lg);
+}
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--nb-secondary);
+  border-bottom: var(--nb-border-w) solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-family: var(--nb-font-head);
+}
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-body {
+  padding: 16px;
+}
+.card-title {
+  margin: 0 0 8px 0;
+  font-family: var(--nb-font-head);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.card-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+}
+
+/* KPI 指标卡 (四彩碰撞) */
+.metric-card {
+  border: var(--nb-border-w) solid #000;
+  border-radius: var(--nb-radius);
+  padding: 18px 20px;
+  background: #fff;
+  box-shadow: var(--nb-shadow);
+}
+.metric-card:nth-child(1) { background: #FEF08A; }
+.metric-card:nth-child(2) { background: #BBF7D0; }
+.metric-card:nth-child(3) { background: #FBCFE8; }
+.metric-card:nth-child(4) { background: #BAE6FD; }
+
+.metric-label {
+  font-family: var(--nb-font-head);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.metric-num {
+  font-family: var(--nb-font-head);
+  font-size: 42px;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.metric-trend {
+  font-size: 12px;
+  font-weight: 800;
+  background: #000;
+  color: #fff;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  font-family: var(--nb-font-head);
+  font-weight: 800;
+  font-size: 13px;
+  border: var(--nb-border-w) solid #000;
+  border-radius: var(--nb-radius);
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 #000;
+  transition: all 0.1s;
+}
+.btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #000;
+}
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000;
+}
+.btn-primary {
+  background: var(--nb-primary);
+}
+.btn-accent {
+  background: var(--nb-accent);
+  color: #fff;
+}
+.btn-sm {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+/* 表格 (高能对比) */
+.table-wrap {
+  overflow-x: auto;
+  border: var(--nb-border-w) solid #000;
+  box-shadow: var(--nb-shadow);
+  border-radius: var(--nb-radius);
+  background: #fff;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  background: var(--nb-primary);
+  color: #000;
+  text-align: left;
+  padding: 12px 16px;
+  font-family: var(--nb-font-head);
+  font-weight: 900;
+  border-bottom: var(--nb-border-w) solid #000;
+  border-right: 2px solid #000;
+}
+td {
+  padding: 12px 16px;
+  border-bottom: 2px solid #000;
+  border-right: 2px solid #000;
+  font-weight: 700;
+}
+tr:hover td {
+  background: #FEF9C3;
+}
+
+/* 贴纸 Tag */
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  font-family: var(--nb-font-head);
+  font-size: 11px;
+  font-weight: 900;
+  border: 2px solid #000;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 2px 2px 0 #000;
+}
+.tag.accent { background: var(--nb-accent); color: #fff; }
+.tag.success { background: var(--nb-secondary); }
+
+/* 聊天气泡 */
+.chat-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-bubble {
+  padding: 12px 16px;
+  border: var(--nb-border-w) solid #000;
+  box-shadow: 3px 3px 0 #000;
+  max-width: 75%;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.chat-mine {
+  align-self: flex-end;
+  background: var(--nb-primary);
+}
+.chat-other {
+  align-self: flex-start;
+  background: #fff;
+}
+
+.device-phone {
+  width: 390px;
+  margin: 0 auto;
+  border: 3.5px solid #000;
+  box-shadow: 8px 8px 0 #000;
+  background: #fff;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.device-desktop {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  border: var(--nb-border-w) solid #000;
+  box-shadow: var(--nb-shadow-lg);
+  background: #fff;
+  border-radius: var(--nb-radius);
+}
+
+
+/* 新野兽派：高能物理按压与贴纸摇摆 */
+@keyframes brutal-tilt {
+  0% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(1.5deg); }
+  100% { transform: rotate(-1.5deg); }
+}
+.brand-mark:hover { animation: brutal-tilt 0.3s ease infinite; }
+.btn:active { transform: translate(3px, 3px) !important; box-shadow: 1px 1px 0 #000 !important; }
+.tag.accent { transform: rotate(-2deg); }
+.tag.success { transform: rotate(2deg); }
+/* 移动端野兽派黑黄外壳 */
+.device-phone::before {
+  content: "⚡ 14:30  FULL BATTERY 100%  WIFI ON";
+  display: block;
+  padding: 10px 18px;
+  background: #000;
+  color: #FACC15;
+  font-family: var(--nb-font-head);
+  font-weight: 900;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+.device-phone::after {
+  content: "";
+  display: block;
+  width: 140px;
+  height: 6px;
+  background: #000;
+  border-radius: 999px;
+  margin: 12px auto 10px;
+}
+
+
+/* 📱 移动端自适应响应式优化：小屏自适应满屏，大屏保持仿真外壳 */
+@media (max-width: 640px) {
+  .theme-wrapper {
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .device-phone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .device-phone::before, .device-phone::after {
+    display: none !important;
+  }
+  .page-header {
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+  }
+  .nav-bar {
+    border-radius: 0 !important;
+    padding: 8px 12px !important;
+  }
+  main {
+    padding: 0 12px !important;
+  }
+  .panel {
+    border-radius: 0 !important;
+  }
+}
+
+
+/* S02 微观细节：胶带贴纸效果与波普折角 */
+.tape-mask {
+  background: rgba(254, 240, 138, 0.9);
+  border: 1.5px dashed #000;
+  display: inline-block;
+  padding: 4px 12px;
+  font-weight: 900;
+  transform: rotate(-1deg);
+  box-shadow: 2px 2px 0 #000;
+}
+.discount-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--nb-accent);
+  color: #fff;
+  border: 2px solid #000;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 3px 3px 0 #000;
+  transform: rotate(8deg);
+}
+
+/* === 新野兽派增强：物理弹跳硬阴影与复古按压 === */
+html { scroll-behavior: smooth; }
+button, .btn, .card, .panel, input, select {
+  transition: transform 0.1s cubic-bezier(0, 0, 0.2, 1), box-shadow 0.1s cubic-bezier(0, 0, 0.2, 1);
+}
+button:hover, .btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px #000000 !important;
+}
+button:active, .btn:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0px #000000 !important;
+}
+table tbody tr:hover {
+  background: #FEF08A !important;
+  color: #000 !important;
+}
+.brutal-stripe {
+  background: repeating-linear-gradient(45deg, #000, #000 10px, #FACC15 10px, #FACC15 20px);
+}

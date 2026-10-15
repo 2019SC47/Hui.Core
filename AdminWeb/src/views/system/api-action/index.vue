@@ -43,42 +43,45 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-api-action-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="filteredData"
         border
         style="width: 100%"
       >
-        <el-table-column prop="httpMethod" label="方法" width="90" align="center">
+        <el-table-column v-if="isColVisible('httpMethod')" prop="httpMethod" label="方法" width="90" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="getMethodTag(row.httpMethod)" effect="dark" class="method-tag">
               {{ row.httpMethod }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="url" label="请求路由 (URL)" min-width="240" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('url')" prop="url" label="请求路由 (URL)" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <code class="url-code">{{ row.url }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="接口中文名称" min-width="170" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('name')" prop="name" label="接口中文名称" min-width="170" show-overflow-tooltip>
           <template #default="{ row }">
             <strong>{{ row.name || '未命名端点' }}</strong>
           </template>
         </el-table-column>
-        <el-table-column label="后端定位" min-width="190" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('后端定位')" label="后端定位" min-width="190" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="controller-target">{{ row.controller }}.{{ row.action }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="authType" label="鉴权策略" width="130" align="center">
+        <el-table-column v-if="isColVisible('authType')" prop="authType" label="鉴权策略" width="130" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="row.authType === 'AllowAnonymous' ? 'info' : 'warning'">
               {{ row.authType }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="permissionCode" label="受控权限标识" min-width="180" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('permissionCode')" prop="permissionCode" label="受控权限标识" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag v-if="row.permissionCode" size="small" type="success" class="perm-tag">
               {{ row.permissionCode }}
@@ -86,7 +89,7 @@
             <span v-else class="text-muted">（全授权通行）</span>
           </template>
         </el-table-column>
-        <el-table-column prop="enabled" label="可用状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="可用状态" width="100" align="center">
           <template #default="{ row }">
             <el-switch
               v-model="row.enabled"
@@ -169,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -296,6 +300,21 @@ async function handleSubmit() {
   } finally {
     submitting.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'httpMethod', label: '方法', visible: true },
+  { prop: 'url', label: '请求路由 (URL)', visible: true },
+  { prop: 'name', label: '接口中文名称', visible: true },
+  { prop: '后端定位', label: '后端定位', visible: true },
+  { prop: 'authType', label: '鉴权策略', visible: true },
+  { prop: 'permissionCode', label: '受控权限标识', visible: true },
+  { prop: 'enabled', label: '可用状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

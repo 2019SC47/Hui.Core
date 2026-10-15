@@ -1,5 +1,12 @@
 <template>
   <div class="page-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">车辆管理</h2>
+        <p class="page-desc">车辆台账与派车、出车、归车执行</p>
+      </div>
+    </div>
+
     <el-tabs v-model="tab">
       <el-tab-pane label="车辆台账" name="vehicles">
         <el-card shadow="never">
@@ -18,16 +25,19 @@
               <el-button type="success" @click="openForm()">新增车辆</el-button>
             </el-form-item>
           </el-form>
-          <el-table :data="vehicles" v-loading="loading" border>
-            <el-table-column prop="plateNo" label="车牌号" width="130" />
-            <el-table-column prop="name" label="车辆名称" min-width="150" />
-            <el-table-column prop="capacity" label="核载人数" width="100" align="right" />
-            <el-table-column label="状态" width="90">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-vehicles-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table :data="vehicles" v-loading="loading" border>
+            <el-table-column v-if="isColVisible('plateNo')" prop="plateNo" label="车牌号" width="130" />
+            <el-table-column v-if="isColVisible('name')" prop="name" label="车辆名称" min-width="150" />
+            <el-table-column v-if="isColVisible('capacity')" prop="capacity" label="核载人数" width="100" align="right" />
+            <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
               <template #default="{ row }">
                 <el-tag :type="(row as OaVehicleRow).enabled ? 'success' : 'info'" effect="light">{{ (row as OaVehicleRow).enabled ? '启用' : '停用' }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="170">
+            <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="170">
               <template #default="{ row }">{{ fmtDateTime((row as OaVehicleRow).createdAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right">
@@ -36,7 +46,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="vehicleTotal" layout="total, prev, pager, next" @current-change="loadVehicles" />
+          <PaginationBar
+            :page-index="query.pageIndex ?? 1"
+            :page-size="query.pageSize ?? 20"
+            :total="vehicleTotal"
+            @change="handleVehiclePageChange"
+            @refresh="loadVehicles"
+          />
         </el-card>
       </el-tab-pane>
 
@@ -88,7 +104,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="reqQuery.pageIndex" v-model:page-size="reqQuery.pageSize" :total="reqTotal" layout="total, prev, pager, next" @current-change="loadRequests" />
+          <PaginationBar
+              :page-index="reqQuery.pageIndex ?? 1"
+              :page-size="reqQuery.pageSize ?? 20"
+              :total="reqTotal"
+              @change="handlePageChange"
+              @refresh="loadRequests"
+            />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -154,6 +176,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -202,6 +226,12 @@ const returnForm = reactive({ endKm: 0 })
 
 const employeeOptions = ref<EmployeeItem[]>([])
 
+function handleVehiclePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadVehicles()
+}
+
 async function loadVehicles() {
   loading.value = true
   try {
@@ -211,6 +241,12 @@ async function loadVehicles() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  reqQuery.pageIndex = page.pageIndex
+  reqQuery.pageSize = page.pageSize
+  loadRequests()
 }
 
 async function loadRequests() {
@@ -329,6 +365,19 @@ async function submitReturn() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'plateNo', label: '车牌号', visible: true },
+  { prop: 'name', label: '车辆名称', visible: true },
+  { prop: 'capacity', label: '核载人数', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

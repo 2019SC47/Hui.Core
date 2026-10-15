@@ -8,13 +8,16 @@ Ext.define('Hui.view.sys.User', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
+        'Hui.util.GridExport',
         'Ext.window.Window'
     ],
 
     cls: 'hui-page',
+    userExportAvailable: true,
     layout: {
         type: 'vbox',
         align: 'stretch'
@@ -22,7 +25,27 @@ Ext.define('Hui.view.sys.User', {
 
     // 样板页：查询卡 + 表格卡，写法对齐 ERP_A MW 系列 query.js（单文件、闭包 handler、普通函数做 CRUD）
     initComponent: function () {
-        var me = this;
+        var me = this, appliedSearch = null, pendingLoads = 0, exportBusy = false,
+            exportController = null, appliedScope = null;
+
+        function currentScope() {
+            return Ext.encode([Hui.util.Session.getAccount(), Hui.util.Session.getOrgId(),
+                Hui.util.Session.getBusinessSystem()]);
+        }
+
+        function checkScope() {
+            if (appliedScope !== currentScope()) {
+                appliedSearch = null;
+            }
+        }
+
+        function updateExportButton() {
+            if (exportBtn && !exportBtn.destroyed) {
+                var permitted = window.AppPermissions && window.AppPermissions.can('system.user.export');
+                exportBtn.setDisabled(!me.userExportAvailable || !permitted ||
+                    !appliedSearch || pendingLoads > 0 || exportBusy);
+            }
+        }
 
         //#region 查询控件
         var S_Keyword = Ext.create('Hui.component.ClearText', {
@@ -38,7 +61,9 @@ Ext.define('Hui.view.sys.User', {
                 valueField: 'value',
                 store: {
                     fields: ['value', 'text'],
-                    data: [{value: '', text: '全部状态'}, {value: 1, text: '启用'}, {value: 0, text: '停用'}]
+                    // 三态照 Core UserStates（0 停用 / 1 启用 / 2 已注销）。Core 明确要求不能把非 1 都显示成停用，
+                    // 也不能把停用与注销合并成一个查询项：批量启用遇到注销账号是整批拒绝，混着筛等于自己给自己造 400。
+                    data: [{value: '', text: '全部状态'}, {value: 1, text: '启用'}, {value: 0, text: '停用'}, {value: 2, text: '已注销'}]
                 },
                 value: ''
             });
@@ -102,15 +127,30 @@ Ext.define('Hui.view.sys.User', {
                 }
             },
             listeners: {
-                beforeload: function (store) {
-                    Ext.apply(store.proxy.extraParams, GetSearch());
+                beforeload: function (store, operation) {
+                    checkScope();
+                    var search = GetSearch();
+                    operation.huiExportFilters = Ext.apply({}, search);
+                    operation.huiExportScope = currentScope();
+                    Ext.apply(store.proxy.extraParams, search);
+                    pendingLoads++;
+                    updateExportButton();
                 },
                 load: function (store, records, successful, operation) {
+                    pendingLoads = Math.max(0, pendingLoads - 1);
                     if (successful) {
+                        appliedScope = operation.huiExportScope;
+                        appliedSearch = operation.huiExportScope === currentScope() ?
+                            Ext.apply({}, operation.huiExportFilters) : null;
+                        if (appliedSearch && (appliedSearch.state === '' || appliedSearch.state === null)) {
+                            delete appliedSearch.state;
+                        }
+                        updateExportButton();
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    updateExportButton();
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -126,6 +166,7 @@ Ext.define('Hui.view.sys.User', {
             },
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -137,17 +178,23 @@ Ext.define('Hui.view.sys.User', {
             }, {
                 text: '姓名',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 130
             }, {
                 text: '登录名',
                 dataIndex: 'loginName',
-                width: 130
+                width: 130,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '状态',
                 dataIndex: 'state',
                 width: 100,
                 renderer: function (value) {
-                    return '<span class="hui-tag ' + (value === 1 ? 'hui-tag-ok">启用' : 'hui-tag-off">停用') + '</span>';
+                    // 三态文案照 Core UserService 的显示映射（0 停用 / 1 启用 / 2 已注销），
+                    // 非 1 一律显示"停用"会把已注销账号说成还能启用，而批量遇到已注销是整批拒绝
+                    var text = value === 1 ? '启用' : value === 2 ? '已注销' : '停用';
+
+                    return '<span class="hui-tag ' + (value === 1 ? 'hui-tag-ok' : 'hui-tag-off') + '">' + text + '</span>';
                 }
             }, {
                 text: '最后登录',
@@ -275,6 +322,13 @@ Ext.define('Hui.view.sys.User', {
                     state: record.get('state'),
                     remark: record.get('remark')
                 });
+                // Core 的 SaveAsync 遇到已注销账号一律拒绝（"账号已注销，不能通过编辑用户恢复"），
+                // 这里把状态锁成只读，别让人在表单里改完才吃一次 403；资料与备注照常可编辑。
+                if (record.get('state') === 2) {
+                    var stateField = form.down('[name=state]');
+                    stateField.setReadOnly(true);
+                    stateField.setFieldLabel('状态（已注销账号不可恢复）');
+                }
             }
             win.show();
         }
@@ -326,242 +380,81 @@ Ext.define('Hui.view.sys.User', {
                 });
         }
         //#region 批量与导入导出
-        // 导出走 JSON + base64 而不是文件流：下载请求要带 Authorization，
-        // window.open 和隐藏表单跳转都塞不进请求头。MIME 由服务端给，前端不按扩展名猜。
-        function saveBase64(fileName, base64, contentType) {
-            var bytes = window.atob(base64),
-                buf = new Uint8Array(bytes.length),
-                url, link;
-
-            for (var i = 0; i < bytes.length; i++) {
-                buf[i] = bytes.charCodeAt(i);
-            }
-            url = window.URL.createObjectURL(new Blob([buf], {
-                type: contentType || 'application/octet-stream'
-            }));
-            link = document.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(url);
-        }
-
         function batchEnable() {
+            // Core 没有 batch-state：启用与删除是两个入口、两个独立权限，入参都只有 ids
             Hui.util.GridCrud.batchAction({
                 grid: m_grid,
-                url: 'admin/system/users/batch-state',
+                url: 'admin/system/users/batch-enable',
                 label: '启用',
                 prompt: '先勾选要启用的用户',
-                buildPayload: function (ids) {
-                    return { ids: ids, state: 1 };
-                },
                 reload: ReloadGrid
             });
         }
 
         function batchDelete() {
-            Hui.util.GridCrud.deleteRows({
+            Hui.util.GridCrud.batchAction({
                 grid: m_grid,
-                url: 'admin/system/users',
-                label: '用户',
+                url: 'admin/system/users/batch-delete',
+                label: '删除',
                 prompt: '先勾选要删除的用户',
-                title: '删除用户',
-                confirmText: function (saved) {
-                    return '确定删除选中的 ' + saved.length + ' 个账号？删除后不可恢复。';
+                confirmText: function (count) {
+                    return '确定删除选中的 ' + count + ' 个账号？删除后不可恢复。';
                 },
                 reload: ReloadGrid
             });
         }
 
         function ExportUsers(button) {
+            checkScope();
+            updateExportButton();
+            if (exportBusy || !appliedSearch || pendingLoads || !me.userExportAvailable ||
+                    !window.AppPermissions || !window.AppPermissions.can('system.user.export')) {
+                return;
+            }
+            var exportFilters = Ext.apply({}, appliedSearch), exportScope = currentScope();
+            exportBusy = true;
+            exportController = new window.AbortController();
+            var signal = exportController.signal;
+            function isCurrent() {
+                return !me.destroyed && !signal.aborted && currentScope() === exportScope;
+            }
             button.setDisabled(true).setText('导出中...');
-            Hui.util.Api.request({
-                url: 'admin/system/users/export',
-                method: 'POST',
-                data: GetSearch()
-            }).then(function (data) {
-                if (!data || !data.content) {
-                    Ext.toast('服务端没有返回可下载的文件');
-                    return;
+            Hui.util.Api.request({url: 'admin/system/users/export-schema'}).then(function (schema) {
+                if (!isCurrent()) {throw {name: 'AbortError'};}
+                if (!Array.isArray(schema) || !schema.length || schema.some(function (column) {
+                    return !column || typeof column.columnId !== 'string' || !column.columnId ||
+                        ['text', 'number', 'dateTime'].indexOf(column.kind) === -1 ||
+                        !Array.isArray(column.formatIds);
+                })) {
+                    throw {title: '无法读取可导出列，请刷新页面后重试。'};
                 }
-                if (!data.fileName || !data.contentType) {
-                    Ext.toast('服务端返回的下载信息缺少文件名或类型');
-                    return;
-                }
-                saveBase64(data.fileName, data.content, data.contentType);
-                Ext.toast('已导出 ' + (data.rowCount || 0) + ' 个用户');
-            }).catch(function (error) {
-                Ext.toast(error.title || '导出失败 (' + error.status + ')');
+                return Hui.util.Api.download({
+                    url: 'admin/system/users/export',
+                    method: 'POST',
+                    data: {
+                        filters: exportFilters,
+                        layout: Hui.util.GridExport.getLayout(m_grid,
+                            schema.map(function (column) {return column.columnId;}))
+                    },
+                    safeToReplay: true,
+                    signal: signal,
+                    isCurrent: isCurrent,
+                    fileName: '用户.xlsx'
+                });
             }).then(function () {
-                button.setDisabled(false).setText('导出');
+                if (!me.destroyed) {Ext.toast('Excel 文件已生成，请查看浏览器下载。');}
+            }).catch(function (error) {
+                if (error.name !== 'AbortError' && !me.destroyed) {
+                    Ext.toast(error.title || '暂时无法导出，请稍后重试。');
+                }
+            }).then(function () {
+                exportBusy = false;
+                exportController = null;
+                if (!button.destroyed) {button.setText('导出');}
+                updateExportButton();
             });
         }
 
-        function openImportWin() {
-            var resultStore = Ext.create('Ext.data.JsonStore', {
-                    fields: ['row', 'account', 'ok', 'message']
-                }),
-                fileField = Ext.create('Ext.form.field.File', {
-                    name: 'file',
-                    fieldLabel: 'Excel 文件',
-                    buttonText: '选择文件',
-                    allowBlank: false,
-                    blankText: '请选择要导入的文件',
-                    msgTarget: 'under'
-                }),
-                resultGrid = Ext.create('Ext.grid.Panel', {
-                    title: '校验结果',
-                    margin: '12 0 0',
-                    height: 220,
-                    hidden: true,
-                    store: resultStore,
-                    columns: [{
-                        text: '行号', dataIndex: 'row', width: 66, align: 'right'
-                    }, {
-                        text: '账号', dataIndex: 'account', width: 150
-                    }, {
-                        text: '结果', dataIndex: 'ok', width: 80, menuDisabled: true,
-                        renderer: function (value) {
-                            return '<span class="hui-tag ' + (value ? 'hui-tag-ok">通过' : 'hui-tag-off">不通过') + '</span>';
-                        }
-                    }, {
-                        text: '说明', dataIndex: 'message', flex: 1,
-                        renderer: Hui.util.GridCrud.qtip
-                    }]
-                }),
-                btnImport = Ext.create('Ext.button.Button', {
-                    text: '确认导入',
-                    disabled: true,
-                    handler: function () {
-                        postFile('admin/system/users/import', btnImport, function (data) {
-                            var failures = (data && data.failures) || [];
-
-                            btnImport.setDisabled(true);
-                            if (failures.length) {
-                                Ext.Msg.alert('导入结果', '已导入 ' + ((data.successCount || 0)) + ' 行，' +
-                                    failures.length + ' 行未通过：\n' + Ext.Array.map(failures.slice(0, 8), function (item) {
-                                        return '· 第 ' + item.row + ' 行：' + (item.reason || '未通过');
-                                    }).join('\n'));
-                                return;
-                            }
-                            Ext.toast('已导入 ' + ((data && data.successCount) || 0) + ' 个用户');
-                            win.close();
-                            ReloadGrid();
-                        });
-                    }
-                }),
-                win;
-
-            // 表单提交带不上 Authorization：classic 的 form.submit 一遇到 filefield 就改走隐藏 iframe。
-            // 所以文件读成 base64 后走统一请求出口，与导出的 base64 回程对称。
-            function postFile(url, button, onResult) {
-                var input = fileField.fileInputEl.dom,
-                    file = input.files && input.files[0],
-                    label = button.getText(),
-                    reader;
-
-                if (!file) {
-                    Ext.toast('请先选择文件');
-                    return;
-                }
-                btnImport.setDisabled(true);
-                button.setDisabled(true).setText('上传中...');
-                reader = new window.FileReader();
-
-                reader.onload = function () {
-                    Hui.util.Api.request({
-                        url: url,
-                        method: 'POST',
-                        data: { fileName: file.name, content: reader.result.split(',')[1] }
-                    }).then(function (data) {
-                        onResult(data);
-                    }).catch(function (error) {
-                        Ext.toast(error.title || '上传失败，请确认文件后重试');
-                    }).then(function () {
-                        button.setDisabled(false).setText(label);
-                    });
-                };
-                reader.onerror = function () {
-                    button.setDisabled(false).setText(label);
-                    Ext.toast('文件读取失败，请重新选择');
-                };
-                reader.readAsDataURL(file);
-            }
-
-            function onValidated(data) {
-                var rows = (data && data.rows) || [],
-                    failed = Ext.Array.filter(rows, function (item) {
-                        return !item.ok;
-                    });
-
-                resultStore.loadData(rows);
-                resultGrid.show();
-                if (!rows.length) {
-                    Ext.toast('文件里没有读到数据行');
-                    return;
-                }
-                if (failed.length) {
-                    Ext.toast(failed.length + ' 行没通过校验，改好后重新上传');
-                    return;
-                }
-                btnImport.setDisabled(false);
-                Ext.toast(rows.length + ' 行全部校验通过，可以导入');
-            }
-
-            var form = Ext.create('Ext.form.Panel', {
-                bodyPadding: 14,
-                scrollable: true,
-                items: [{
-                    xtype: 'component',
-                    margin: '0 0 12',
-                    html: '按模板列填写后上传。校验全部通过才能导入，导入结果以服务端逐行判定为准。'
-                }, fileField, resultGrid]
-            });
-
-            win = Ext.create('Ext.window.Window', {
-                title: '导入用户',
-                width: 720,
-                modal: true,
-                constrain: true,
-                layout: 'fit',
-                items: [form],
-                buttons: [{
-                    text: '下载模板',
-                    handler: function (button) {
-                        button.setDisabled(true);
-                        Hui.util.Api.request({ url: 'admin/system/users/import-template' }).then(function (data) {
-                            if (!data || !data.content) {
-                                Ext.toast('服务端没有返回模板');
-                                return;
-                            }
-                            if (!data.fileName || !data.contentType) {
-                                Ext.toast('服务端返回的下载信息缺少文件名或类型');
-                                return;
-                            }
-                            saveBase64(data.fileName, data.content, data.contentType);
-                        }).catch(function (error) {
-                            Ext.toast(error.title || '模板下载失败 (' + error.status + ')');
-                        }).then(function () {
-                            button.setDisabled(false);
-                        });
-                    }
-                }, '->', {
-                    text: '校验',
-                    iconCls: 'x-fa fa-check',
-                    handler: function (button) {
-                        postFile('admin/system/users/validate', button, onValidated);
-                    }
-                }, btnImport, {
-                    text: '关闭',
-                    handler: function () {
-                        win.close();
-                    }
-                }]
-            });
-            win.show();
-        }
         //#endregion
 
         // 操作列是文字链接，按 data-act 分派（actioncolumn 在本版本不渲染纯文字项）
@@ -601,27 +494,36 @@ Ext.define('Hui.view.sys.User', {
                 }
             }),
             deleteBtn = Ext.create('Ext.button.Button', {
-                text: '删除',
+                text: '批量删除',
                 iconCls: 'x-fa fa-trash',
                 ui: 'default-toolbar',
+                // Core 已发布 batch-delete：一次 POST、独立权限码，system.user 或启用权限都不能代替它。
+                // 命中当前登录账号或有效管理员是整批拒绝，前端不预判、不剔除，也不退回逐条单删。
+                disabled: !(window.AppPermissions && window.AppPermissions.can('system.user.batch-delete')),
+                tooltip: '一次请求删除勾选的账号；含本人或有效管理员时整批不执行',
                 handler: batchDelete
             }),
             enableBtn = Ext.create('Ext.button.Button', {
                 text: '批量启用',
                 iconCls: 'x-fa fa-check',
                 ui: 'default-toolbar',
+                disabled: !(window.AppPermissions && window.AppPermissions.can('system.user.batch-enable')),
+                tooltip: '一次请求启用勾选的账号；已注销账号不能启用，混入时整批不执行',
                 handler: batchEnable
             }),
             importBtn = Ext.create('Ext.button.Button', {
                 text: '导入',
                 iconCls: 'x-fa fa-upload',
                 ui: 'default-toolbar',
-                handler: openImportWin
+                disabled: true,
+                tooltip: '导入尚未开放，请先使用新增用户'
             }),
             exportBtn = Ext.create('Ext.button.Button', {
                 text: '导出',
                 iconCls: 'x-fa fa-download',
                 ui: 'default-toolbar',
+                disabled: true,
+                tooltip: '查询成功后，按已查询条件导出全部匹配用户的当前可见列（最多5000行）',
                 handler: function (button) {
                     ExportUsers(button);
                 }
@@ -651,5 +553,10 @@ Ext.define('Hui.view.sys.User', {
         }];
 
         me.callParent(arguments);
+        me.on('beforedestroy', function () {
+            appliedSearch = null;
+            appliedScope = null;
+            if (exportController) {exportController.abort();}
+        });
     }
 });

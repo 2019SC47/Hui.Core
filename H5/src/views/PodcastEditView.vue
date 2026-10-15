@@ -186,7 +186,7 @@ async function submit() {
   <div class="write-page">
     <van-nav-bar :title="podcastId ? '编辑专辑' : '新建专辑'" left-arrow fixed placeholder @click-left="goBack" />
 
-    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadDetail">
+    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadDetail" empty-text="该专辑不存在或已被删除">
       <div class="write-body">
         <van-field
           v-model="form.title"

@@ -46,7 +46,34 @@ export interface ChatMessage {
   replyMessageType?: string | null;
   replyContent?: string | null;
   replyIsRecalled?: boolean;
+  /** 由私聊内 AI 自动回复生成；aiModelCode 是这条回复实际用的本地模型路由（general.fast / general.smart）。 */
+  isAiGenerated: boolean;
+  aiModelCode?: string | null;
   createdAt: string;
+}
+
+/** 会话内 AI 自动回复可选的本地模型；available 为 null 表示运行态未给出判定，只有 true 可切换。 */
+export interface ChatAiModel {
+  code: string;
+  remoteModel: string;
+  available: boolean | null;
+  reason?: string | null;
+}
+
+/**
+ * GET sessions/{id}/ai 的返回（ChatAiQueue.GetStateAsync）。
+ * runtimeEnabled=false 表示服务端总开关关闭；isAi=true 才说明本私聊对面是已启用的 AI 账号。
+ * sourceMessageId / replyState / failureCode 只描述最近一条回复任务，失败重试据此定位用户消息。
+ */
+export interface ChatAiState {
+  runtimeEnabled: boolean;
+  isAi: boolean;
+  botUserId?: string | null;
+  modelCode?: string | null;
+  models: ChatAiModel[];
+  sourceMessageId?: string | null;
+  replyState?: string | null;
+  failureCode?: string | null;
 }
 
 /** GET sessions/{id}/messages/sync 的返回；游标语义见 syncMessages 注释。 */
@@ -288,4 +315,22 @@ export function hideSession(sessionId: string): Promise<void> {
 
 export function createRoom(input: CreateChatRoomInput): Promise<string> {
   return post<string>(API_PATHS.chat.rooms, { ...input });
+}
+
+/**
+ * 私聊内 AI 自动回复状态（ChatAiQueue.GetStateAsync）。群聊与未启用 AI 的私聊同样正常返回 isAi=false，
+ * 不需要先判会话类型；非会话成员由服务端拒绝，按普通错误处理即可。
+ */
+export function getAiState(sessionId: string): Promise<ChatAiState> {
+  return get<ChatAiState>(API_PATHS.chat.ai(sessionId));
+}
+
+/** 切换自动回复所用本地模型：服务端只接受 general.fast / general.smart，成功返回 data 为 null。 */
+export function setAiModel(sessionId: string, modelCode: string): Promise<void> {
+  return put<void>(API_PATHS.chat.aiModel(sessionId), { modelCode });
+}
+
+/** 重试最近一次失败的自动回复：sourceId 必须是 state.sourceMessageId 那条用户消息，其它 id 服务端拒绝。 */
+export function retryAiReply(sessionId: string, sourceId: string): Promise<void> {
+  return post<void>(API_PATHS.chat.aiRetry(sessionId, sourceId));
 }

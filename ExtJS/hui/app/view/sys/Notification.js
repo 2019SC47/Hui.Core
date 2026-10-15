@@ -12,6 +12,7 @@ Ext.define('Hui.view.sys.Notification', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -129,7 +130,7 @@ Ext.define('Hui.view.sys.Notification', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -145,6 +146,7 @@ Ext.define('Hui.view.sys.Notification', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -157,7 +159,8 @@ Ext.define('Hui.view.sys.Notification', {
             }, {
                 text: '接收人',
                 dataIndex: 'userName',
-                width: 120
+                width: 120,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '标题',
                 dataIndex: 'title',

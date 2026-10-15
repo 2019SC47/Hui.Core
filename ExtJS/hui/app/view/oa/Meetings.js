@@ -2,7 +2,9 @@
  * 会议管理：查询条 + 主表（服务端分页）+ 只读详情弹窗（含处置记录）+ 取消动作。
  * 字段与 Core 的 OaMeetingAdminDto / OaMeetingActionDto / CancelOaMeetingAdminInput 对齐。
  * 管理端只有 list/detail/cancel/actions——会议创建与编辑属用户端 OaService，不在本页。
- * 组织者/成员/操作人 DTO 只给 GUID，靠候选拉 sys/users 与 oa/meeting-rooms 回显（同 ERP 靠 map 回显口径）。
+ * 名称一律由服务端回显（Core 20261005-154426）：列表/详情 organizerName、roomName，
+ * 详情 memberNames 与 memberIds 同序一一对应，处置记录 operatorName；关联已删除时列为 null，
+ * 页面显示空态而不伪造值。停用账号与停用会议室仍回显真名，姓名空白由服务端退到登录名。
  * 取消走 CommandId + ExpectedRevision 乐观并发，且原因必填；只有 Scheduled(0) 可取消。
  */
 Ext.define('Hui.view.oa.Meetings', {
@@ -15,6 +17,7 @@ Ext.define('Hui.view.oa.Meetings', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -27,10 +30,7 @@ Ext.define('Hui.view.oa.Meetings', {
     },
 
     initComponent: function () {
-        var me = this,
-            roomMap = {},
-            roomCandidates = [],
-            userMap = {};
+        var me = this;
 
         var STATUS_TEXT = {
             0: '待安排',
@@ -53,12 +53,9 @@ Ext.define('Hui.view.oa.Meetings', {
             return date && !isNaN(date.getTime()) ? Ext.Date.format(date, 'Y-m-d H:i') : '—';
         }
 
-        function roomText(value) {
-            return roomMap[value] ? Ext.String.htmlEncode(roomMap[value]) : '—';
-        }
-
-        function userText(value) {
-            return userMap[value] ? Ext.String.htmlEncode(userMap[value]) : '<span class="hui-cell-sub">（未知）</span>';
+        // 服务端名称列：null 就是"关联已删除"，按本页空态口径给 '—'，不拿 GUID 凑一个名字。
+        function nameText(value, metaData) {
+            return value ? Hui.util.GridCrud.qtip(value, metaData) : '—';
         }
 
         function newGuid() {
@@ -166,7 +163,7 @@ Ext.define('Hui.view.oa.Meetings', {
         //#region 主表
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 100,
-            fields: ['id', 'title', 'organizerUserId', 'roomId', 'startAt', 'endAt', 'status', 'revision'],
+            fields: ['id', 'title', 'organizerName', 'roomName', 'startAt', 'endAt', 'status', 'revision'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/oa/meetings'),
@@ -192,7 +189,7 @@ Ext.define('Hui.view.oa.Meetings', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -204,6 +201,7 @@ Ext.define('Hui.view.oa.Meetings', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -211,17 +209,18 @@ Ext.define('Hui.view.oa.Meetings', {
             columns: [{
                 text: '会议标题',
                 dataIndex: 'title',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 200
             }, {
                 text: '会议室',
-                dataIndex: 'roomId',
+                dataIndex: 'roomName',
                 width: 150,
-                renderer: roomText
+                renderer: nameText
             }, {
                 text: '组织者',
-                dataIndex: 'organizerUserId',
+                dataIndex: 'organizerName',
                 width: 120,
-                renderer: userText
+                renderer: nameText
             }, {
                 text: '开始',
                 dataIndex: 'startAt',
@@ -269,45 +268,33 @@ Ext.define('Hui.view.oa.Meetings', {
             Search();
         }
 
-        // 候选一次拉齐：会议室回显 + 会议筛选，成员/组织者/操作人靠 sys/users 回显
+        // 只剩会议室筛选候选。名称回显已由服务端给出，不再拉 pageSize=500 的用户全集拼 map
+        // （Core 20261005-154426：不要拿候选结果解释历史记录）。
         function loadSources() {
-            return Promise.all([
-                Hui.util.Api.request({url: 'admin/oa/meeting-rooms'}),
-                Hui.util.Api.request({url: 'admin/system/users?pageSize=500&pageIndex=1'})
-            ]).then(function (results) {
-                var rooms = results[0] || [],
-                    userRows = (results[1] && results[1].items) || [];
+            return Hui.util.Api.request({url: 'admin/oa/meeting-rooms'}).then(function (rooms) {
+                var candidates = [{value: '', text: '全部会议室'}];
 
-                roomMap = {};
-                roomCandidates = [{value: '', text: '全部会议室'}];
-                Ext.each(rooms, function (item) {
-                    var text = item.name + '（' + item.location + '）';
-
-                    roomMap[item.id] = text;
-                    roomCandidates.push({value: item.id, text: text});
+                Ext.each(rooms || [], function (item) {
+                    candidates.push({value: item.id, text: item.name + '（' + item.location + '）'});
                 });
-                S_Room.getStore().loadData(roomCandidates);
-
-                userMap = {};
-                Ext.each(userRows, function (item) {
-                    userMap[item.id] = item.name || item.account;
-                });
-                m_grid.getView().refresh();
+                S_Room.getStore().loadData(candidates);
             }, function () {
-                // 候选拉不到只影响回显与筛选下拉，主表照常浏览
+                // 候选拉不到只影响筛选下拉，主表照常浏览
             });
         }
 
         // 详情：只读单头 + 成员 + 处置记录；处置记录取 actions 端点，缺失会议服务端 403「会议不存在。」
         function openDetail(record) {
             var actionStore = Ext.create('Ext.data.JsonStore', {
-                fields: ['operatorUserId', 'reason', 'occurredAt']
+                fields: ['operatorName', 'reason', 'occurredAt']
             });
 
+            // 标题/说明/纪要是用户端自由文本，displayfield 默认把值当 HTML 写进 innerHTML
+            // （Display.js:194 setRawValue），管理端弹窗里不能给它执行标签的机会。
             var head = Ext.create('Ext.form.Panel', {
                 bodyPadding: 12,
                 border: false,
-                defaults: {xtype: 'displayfield', width: 360},
+                defaults: {xtype: 'displayfield', width: 360, htmlEncode: true},
                 items: [
                     {name: 'title', fieldLabel: '会议标题'},
                     {name: 'room', fieldLabel: '会议室'},
@@ -328,18 +315,20 @@ Ext.define('Hui.view.oa.Meetings', {
                 flex: 1,
                 store: actionStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该会议暂无处置记录',
                     stripeRows: true,
                     enableTextSelection: true
                 },
                 columns: [{
                     text: '操作人',
-                    dataIndex: 'operatorUserId',
+                    dataIndex: 'operatorName',
                     width: 130,
-                    renderer: userText
+                    renderer: nameText
                 }, {
                     text: '原因',
                     dataIndex: 'reason',
+                    renderer: Hui.util.GridCrud.qtip,
                     flex: 1
                 }, {
                     text: '时间',
@@ -350,7 +339,7 @@ Ext.define('Hui.view.oa.Meetings', {
             });
 
             var win = Ext.create('Ext.window.Window', {
-                title: '会议详情 · ' + record.get('title'),
+                title: '会议详情 · ' + Ext.String.htmlEncode(record.get('title')),
                 width: 720,
                 height: 520,
                 modal: true,
@@ -375,20 +364,20 @@ Ext.define('Hui.view.oa.Meetings', {
 
                 head.getForm().setValues({
                     title: detail.title,
-                    room: roomMap[detail.roomId] || '—',
-                    organizer: userMap[detail.organizerUserId] || '（未知）',
+                    room: detail.roomName || '—',
+                    organizer: detail.organizerName || '—',
                     period: fmtDateTime(detail.startAt) + ' ~ ' + fmtDateTime(detail.endAt),
                     status: STATUS_TEXT[detail.status] || '—',
                     revision: String(detail.revision),
-                    members: (detail.memberIds || []).map(function (id) {
-                        return userMap[id] || '（未知）';
+                    members: (detail.memberNames || []).map(function (name) {
+                        return name || '—';
                     }).join('、') || '—',
                     description: detail.description || '—',
                     minutes: detail.minutes || '—'
                 });
                 Ext.each(actions, function (item) {
                     actionStore.add(Ext.create('Ext.data.Model', {
-                        operatorUserId: item.operatorUserId, reason: item.reason, occurredAt: item.occurredAt
+                        operatorName: item.operatorName, reason: item.reason, occurredAt: item.occurredAt
                     }));
                 });
                 win.setLoading(false);
@@ -421,7 +410,7 @@ Ext.define('Hui.view.oa.Meetings', {
             });
 
             var win = Ext.create('Ext.window.Window', {
-                title: '取消会议 · ' + record.get('title'),
+                title: '取消会议 · ' + Ext.String.htmlEncode(record.get('title')),
                 modal: true,
                 constrain: true,
                 resizable: false,

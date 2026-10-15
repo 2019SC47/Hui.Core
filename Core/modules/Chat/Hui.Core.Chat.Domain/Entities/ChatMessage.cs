@@ -37,4 +37,7 @@ public class ChatMessage
 
     [SugarColumn(ColumnName = "created_at")]
     public DateTime CreatedAt { get; set; }
+
+    [SugarColumn(ColumnName = "is_ai_generated")] public bool IsAiGenerated { get; set; }
+    [SugarColumn(ColumnName = "ai_model_code", IsNullable = true)] public string? AiModelCode { get; set; }
 }

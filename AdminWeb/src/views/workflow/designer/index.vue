@@ -58,19 +58,84 @@
             <template v-if="selectedNodeId">
               <h3>节点属性</h3>
               <el-form label-position="top" size="small">
-                <el-form-item label="节点名称"><el-input v-model="nodeName" @change="updateNode" /></el-form-item>
+                <el-form-item label="节点名称"><el-input v-model="nodeName" @change="applyNodeConfig" /></el-form-item>
                 <el-form-item label="节点类型"><el-input :model-value="selectedNodeKind" disabled /></el-form-item>
+
                 <template v-if="selectedNodeKind === 'approval'">
-                  <el-form-item label="审批角色">
-                    <el-select v-model="approvalRoleId" clearable placeholder="选择角色" @change="updateNode">
+                  <el-form-item label="审批人类型">
+                    <el-select v-model="approvalConfig.assigneeType" @change="applyNodeConfig">
+                      <el-option label="按角色" value="role" />
+                      <el-option label="指定成员" value="users" />
+                    </el-select>
+                  </el-form-item>
+                  <el-form-item v-if="approvalConfig.assigneeType === 'role'" label="审批角色">
+                    <el-select v-model="approvalConfig.roleId" clearable filterable placeholder="选择角色" @change="applyNodeConfig">
                       <el-option v-for="role in roles" :key="role.id" :label="role.name" :value="role.id" />
                     </el-select>
                   </el-form-item>
-                  <p class="inspector-hint">审批人的执行语义以 Core 发布校验为准。</p>
+                  <el-form-item v-if="approvalConfig.assigneeType === 'users'" label="指定成员">
+                    <el-select v-model="approvalConfig.userIds" multiple filterable remote
+                      :remote-method="searchAssigneeUsers" :loading="assigneeSearching"
+                      placeholder="输入账号或姓名搜索" @change="applyNodeConfig">
+                      <el-option v-for="user in assigneeCandidates" :key="user.id" :label="assigneeLabel(user)" :value="user.id" />
+                    </el-select>
+                  </el-form-item>
+                  <el-form-item label="多人审批方式">
+                    <el-radio-group v-model="approvalConfig.approvalMode" @change="applyNodeConfig">
+                      <el-radio-button value="any">或签</el-radio-button>
+                      <el-radio-button value="all">会签</el-radio-button>
+                    </el-radio-group>
+                  </el-form-item>
+                  <p class="inspector-hint">一期运行时支持按角色/指定成员，以及或签/会签。主管、表单联系人、依次审批、为空策略和超时处理在运行时接入后再开放。</p>
                 </template>
+
+                <template v-if="selectedNodeKind === 'cc'">
+                  <el-alert title="抄送节点运行时尚未开放，新流程暂不提供新增入口。已有草稿节点会继续保留，不会在保存时丢失。" type="warning" :closable="false" show-icon />
+                </template>
+
+                <p class="inspector-hint">当前只开放与 Core 运行时一致的配置项。</p>
               </el-form>
             </template>
-            <div v-else class="inspector-empty">点击流程节点查看属性</div>
+
+            <template v-else-if="selectedEdgeId">
+              <h3>连线属性</h3>
+              <el-form label-position="top" size="small">
+                <template v-if="selectedEdgeFromGateway">
+                  <el-alert v-if="!edgeRuleEditable" title="当前连线使用了高级规则表达式，本面板只读保留；一期简单模式仅编辑 AND 条件组。" type="warning" :closable="false" show-icon />
+                  <div class="condition-list">
+                    <div v-for="(rule, index) in edgeConditions" :key="index" class="condition-row">
+                      <el-select v-model="rule.fieldKey" :disabled="edgeIsDefault || !edgeRuleEditable" placeholder="表单字段" filterable @change="normalizeConditionOperator(rule); applyEdgeConfig()">
+                        <el-option v-for="field in conditionFields" :key="field.key" :label="`${field.label}（${field.key}）`" :value="field.key" />
+                      </el-select>
+                      <el-select v-model="rule.op" :disabled="edgeIsDefault || !edgeRuleEditable" style="width: 100px" @change="applyEdgeConfig">
+                        <el-option v-for="op in operatorsFor(rule.fieldKey)" :key="op.value" :label="op.label" :value="op.value" />
+                      </el-select>
+                      <el-select v-if="optionsFor(rule.fieldKey).length" v-model="rule.value" :disabled="edgeIsDefault || !edgeRuleEditable" placeholder="值" filterable allow-create @change="applyEdgeConfig">
+                        <el-option v-for="opt in optionsFor(rule.fieldKey)" :key="opt" :label="opt" :value="opt" />
+                      </el-select>
+                      <el-input-number v-else-if="isNumericField(rule.fieldKey)" :disabled="edgeIsDefault || !edgeRuleEditable" :model-value="typeof rule.value === 'number' ? rule.value : undefined" controls-position="right" style="width: 100%" @update:model-value="rule.value = $event ?? ''" @change="applyEdgeConfig" />
+                      <el-date-picker v-else-if="isDateField(rule.fieldKey)" v-model="rule.value" :disabled="edgeIsDefault || !edgeRuleEditable" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" placeholder="选择日期时间" style="width: 100%" @change="applyEdgeConfig" />
+                      <el-input v-else v-model="rule.value" :disabled="edgeIsDefault || !edgeRuleEditable" placeholder="值" @change="applyEdgeConfig" />
+                      <el-button type="danger" link :disabled="edgeIsDefault || !edgeRuleEditable" @click="removeCondition(index)">删除</el-button>
+                    </div>
+                  </div>
+                  <div class="condition-actions">
+                    <span>多个条件按 AND 同时满足</span>
+                    <el-button size="small" :disabled="edgeIsDefault || !edgeRuleEditable || !conditionFields.length" @click="addCondition">添加条件</el-button>
+                  </div>
+                  <el-form-item label="优先级（数字越小越先匹配）" style="margin-top: 12px">
+                    <el-input-number v-model="edgePriority" :disabled="edgeIsDefault" :min="1" :max="99" controls-position="right" @change="applyEdgeConfig" />
+                  </el-form-item>
+                  <el-form-item label="兜底分支（其余情况走此线）">
+                    <el-switch v-model="edgeIsDefault" @change="toggleEdgeDefault" />
+                  </el-form-item>
+                </template>
+                <p v-else class="inspector-hint">仅条件网关的出线支持条件规则。</p>
+                <el-button size="small" type="primary" plain @click="insertApprovalOnEdge">在此连线插入审批节点</el-button>
+              </el-form>
+            </template>
+
+            <div v-else class="inspector-empty">点击流程节点或连线查看属性</div>
           </aside>
         </div>
 
@@ -125,11 +190,11 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import LogicFlow from '@logicflow/core'
 import '@logicflow/core/dist/index.css'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getRolesApi, type RoleItem } from '@/api/system'
+import { getRolesApi, getUsersApi, type RoleItem } from '@/api/system'
 import { useWorkspaceStore } from '@/stores/workspace'
 import FormDesigner, { type DesignerField } from './FormDesigner.vue'
 import {
-  createWorkflowApplicationApi, getWorkflowApplicationsApi, getWorkflowDesignerMetadataApi,
+  createWorkflowApplicationApi, getWorkflowApplicationsApi, getWorkflowDesignerMetadataApi, lookupWorkflowUsersApi,
   getWorkflowDraftApi, saveWorkflowDraftApi, validateWorkflowDraftApi, previewWorkflowDraftApi,
   type WorkflowApplication, type WorkflowDraft, type WorkflowValidationResult, type WorkflowPreviewResult
 } from '@/api/workflowDesigner'
@@ -140,6 +205,7 @@ type GraphEdge = { id: string; type: string; sourceNodeId: string; targetNodeId:
 type GraphData = { nodes: GraphNode[]; edges: GraphEdge[] }
 type SchemaNode = { key: string; type: NodeKind; name?: string; properties?: Record<string, any> }
 type SchemaEdge = { key: string; source: string; target: string; rule?: Record<string, any>; isDefault?: boolean; priority?: number }
+type AssigneeCandidate = { id: string; account: string; name: string; state: number | null }
 
 const route = useRoute()
 const workspaceStore = useWorkspaceStore()
@@ -168,7 +234,14 @@ const rawDraft = ref<WorkflowDraft | null>(null)
 const selectedNodeId = ref('')
 const selectedNodeKind = ref<NodeKind | ''>('')
 const nodeName = ref('')
-const approvalRoleId = ref('')
+const selectedEdgeId = ref('')
+const selectedEdgeFromGateway = ref(false)
+const edgeConditions = ref<Array<{ fieldKey: string; op: string; value: string | number }>>([])
+const edgeIsDefault = ref(false)
+const edgePriority = ref(1)
+const assigneeCandidates = ref<AssigneeCandidate[]>([])
+const assigneeSearching = ref(false)
+const approvalConfig = reactive({ assigneeType: 'role', roleId: '', userIds: [] as string[], approvalMode: 'any' })
 const newApplication = reactive({ applicationName: '', applicationCode: '', category: '' })
 const currentApplication = computed(() => applications.value.find(item => item.id === applicationId.value))
 
@@ -176,10 +249,6 @@ const nodePalette: Array<{ kind: NodeKind; type: string; label: string }> = [
   { kind: 'start', type: 'circle', label: '开始' },
   { kind: 'approval', type: 'rect', label: '人工审批' },
   { kind: 'exclusiveGateway', type: 'diamond', label: '条件网关' },
-  { kind: 'parallelGateway', type: 'diamond', label: '并行网关' },
-  { kind: 'cc', type: 'rect', label: '抄送' },
-  { kind: 'serviceTask', type: 'rect', label: '服务任务' },
-  { kind: 'timer', type: 'circle', label: '定时器' },
   { kind: 'end', type: 'circle', label: '结束' }
 ]
 
@@ -201,13 +270,23 @@ function initFlow() {
     polyline: { stroke: '#8795aa', strokeWidth: 2 }
   })
   logicFlow.on('node:click', ({ data }: { data: any }) => {
+    selectedEdgeId.value = ''
     selectedNodeId.value = data.id
     selectedNodeKind.value = data.properties?.kind || ''
     nodeName.value = typeof data.text === 'object' ? data.text?.value || '' : data.text || ''
-    approvalRoleId.value = data.properties?.roleId || ''
+    loadNodeConfig(data.properties || {})
   })
-  logicFlow.on('blank:click', () => { selectedNodeId.value = '' })
-  for (const event of ['node:add', 'node:delete', 'node:drop', 'edge:add', 'edge:delete', 'node:mousemove']) {
+  logicFlow.on('edge:click', ({ data }: { data: any }) => {
+    selectedNodeId.value = ''
+    selectedEdgeId.value = data.id
+    loadEdgeConfig(data)
+  })
+  logicFlow.on('blank:click', () => {
+    selectedNodeId.value = ''
+    selectedEdgeId.value = ''
+    assigneeLookupToken++
+  })
+  for (const event of ['node:add', 'node:delete', 'node:drop', 'edge:add', 'edge:delete']) {
     logicFlow.on(event, () => { if (!loading.value) dirty.value = true })
   }
   logicFlow.render(emptyGraph())
@@ -218,10 +297,235 @@ function startNodeDrag(item: { kind: NodeKind; type: string; label: string }) {
   logicFlow?.dnd.startDrag({ type: item.type, text: item.label, properties: { kind: item.kind } })
 }
 
-function updateNode() {
+// —— 节点属性：审批人 / 抄送配置（写入 node.properties，随草稿进入 flowSchema） ——
+function loadNodeConfig(properties: Record<string, any>) {
+  const lookupToken = ++assigneeLookupToken
+  approvalConfig.assigneeType = properties.assigneeType === 'users' ? 'users' : 'role'
+  approvalConfig.roleId = properties.roleId || ''
+  approvalConfig.userIds = Array.isArray(properties.userIds) ? properties.userIds : []
+  approvalConfig.approvalMode = properties.approvalMode === 'all' || properties.multiInstance === 'all' ? 'all' : 'any'
+  assigneeCandidates.value = []
+  if (approvalConfig.userIds.length) void hydrateAssigneeUsers(approvalConfig.userIds, lookupToken)
+}
+
+function applyNodeConfig() {
   if (!logicFlow || !selectedNodeId.value) return
-  logicFlow.updateText(selectedNodeId.value, nodeName.value.trim() || selectedNodeKind.value)
-  logicFlow.setProperties(selectedNodeId.value, { roleId: approvalRoleId.value || null })
+  const nodeKind = selectedNodeKind.value
+  if (nodeName.value.trim()) logicFlow.updateText(selectedNodeId.value, nodeName.value.trim())
+  if (nodeKind === 'approval') {
+    logicFlow.setProperties(selectedNodeId.value, {
+      roleId: approvalConfig.assigneeType === 'role' ? approvalConfig.roleId || null : null,
+      assigneeType: approvalConfig.assigneeType,
+      userIds: approvalConfig.assigneeType === 'users' ? approvalConfig.userIds : [],
+      approvalMode: approvalConfig.approvalMode
+    })
+  }
+  dirty.value = true
+}
+
+let assigneeSearchToken = 0
+let assigneeLookupToken = 0
+async function searchAssigneeUsers(keyword?: string) {
+  const tokenValue = ++assigneeSearchToken
+  assigneeSearching.value = true
+  try {
+    const result = await getUsersApi({ pageIndex: 1, pageSize: 20, keyword: keyword?.trim() || undefined })
+    if (tokenValue === assigneeSearchToken) {
+      mergeAssigneeCandidates(result.items.map(user => ({
+        id: user.id,
+        account: user.account,
+        name: user.name,
+        state: user.state
+      })))
+    }
+  } catch {
+    // 搜索失败保留已有候选
+  } finally {
+    if (tokenValue === assigneeSearchToken) assigneeSearching.value = false
+  }
+}
+
+/** 远程搜索与批量回显共享候选，切换搜索词后仍保留已选成员。 */
+function mergeAssigneeCandidates(items: AssigneeCandidate[]) {
+  const known = new Set(assigneeCandidates.value.map(user => user.id))
+  assigneeCandidates.value = [...assigneeCandidates.value, ...items.filter(user => !known.has(user.id))]
+}
+
+async function hydrateAssigneeUsers(userIds: string[], lookupToken: number) {
+  try {
+    const users = await lookupWorkflowUsersApi(userIds)
+    if (lookupToken !== assigneeLookupToken) return
+    mergeAssigneeCandidates(users.map(user => ({
+      id: user.id,
+      account: '',
+      name: user.name ?? '用户已删除或不存在',
+      state: user.state ?? null
+    })))
+  } catch {
+    // 批量回显失败不清空草稿中的 userIds，仍可继续编辑。
+  }
+}
+
+function assigneeLabel(user: AssigneeCandidate) {
+  if (user.state === null) return user.name
+  const stateText = user.state === 0 ? '（已停用）' : ''
+  return user.account ? `${user.name}（${user.account}）${stateText}` : `${user.name}${stateText}`
+}
+const NUMERIC_FIELDS = new Set(['number', 'currency'])
+const DATE_FIELDS = new Set(['date', 'datetime'])
+// —— 连线属性：条件规则 / 优先级 / 兜底 + 插入节点 ——
+const CONDITION_OPS: Array<{ value: string; label: string; ordered?: boolean; text?: boolean }> = [
+  { value: 'eq', label: '等于' },
+  { value: 'ne', label: '不等于' },
+  { value: 'gt', label: '大于', ordered: true },
+  { value: 'gte', label: '大于等于', ordered: true },
+  { value: 'lt', label: '小于', ordered: true },
+  { value: 'lte', label: '小于等于', ordered: true },
+  { value: 'contains', label: '包含', text: true }
+]
+
+const conditionFields = computed(() => formFields.value.filter(field => field.key))
+const selectedEdgeModel = ref<any>(null)
+const edgeRuleEditable = ref(true)
+
+function fieldByKey(fieldKey: string) {
+  return formFields.value.find(field => field.key === fieldKey)
+}
+
+function operatorsFor(fieldKey: string) {
+  const field = fieldByKey(fieldKey)
+  const numeric = !!field && NUMERIC_FIELDS.has(field.dataType)
+  const ordered = numeric || !!field && DATE_FIELDS.has(field.dataType)
+  const text = !!field && !numeric && !DATE_FIELDS.has(field.dataType) && field.dataType !== 'boolean'
+  return CONDITION_OPS.filter(op => (!op.ordered || ordered) && (!op.text || text))
+}
+
+function isNumericField(fieldKey: string) {
+  const field = fieldByKey(fieldKey)
+  return !!field && NUMERIC_FIELDS.has(field.dataType)
+}
+
+function isDateField(fieldKey: string) {
+  const field = fieldByKey(fieldKey)
+  return !!field && DATE_FIELDS.has(field.dataType)
+}
+
+function optionsFor(fieldKey: string): string[] {
+  const field = fieldByKey(fieldKey)
+  return field && field.controlType === 'select' && Array.isArray(field.options) ? field.options.map(String) : []
+}
+
+function normalizeConditionOperator(condition: { fieldKey: string; op: string; value: string | number }) {
+  const operators = operatorsFor(condition.fieldKey)
+  if (!operators.some(item => item.value === condition.op)) condition.op = operators[0]?.value || 'eq'
+}
+
+function loadEdgeConfig(data: any) {
+  selectedEdgeModel.value = data
+  const sourceKind = logicFlow?.getNodeModelById(data.sourceNodeId)?.properties?.kind
+  selectedEdgeFromGateway.value = sourceKind === 'exclusiveGateway'
+  const rule = data.properties?.rule || {}
+  const parsed = parseSimpleRule(rule)
+  edgeRuleEditable.value = parsed !== null
+  edgeConditions.value = parsed || []
+  edgeIsDefault.value = !!data.properties?.isDefault
+  edgePriority.value = Number(data.properties?.priority) || 1
+}
+
+function applyEdgeConfig() {
+  if (!logicFlow || !selectedEdgeId.value) return
+  const rule = edgeIsDefault.value
+    ? {}
+    : edgeRuleEditable.value ? buildSimpleRule(edgeConditions.value) : selectedEdgeModel.value?.properties?.rule || {}
+  logicFlow.setProperties(selectedEdgeId.value, { rule, isDefault: edgeIsDefault.value, priority: edgePriority.value })
+  if (selectedEdgeModel.value) {
+    selectedEdgeModel.value.properties = { ...(selectedEdgeModel.value.properties || {}), rule, isDefault: edgeIsDefault.value, priority: edgePriority.value }
+  }
+  dirty.value = true
+}
+
+function buildSimpleRule(conditions: Array<{ fieldKey: string; op: string; value: string | number }>) {
+  const children = conditions.filter(item => item.fieldKey).map(item => ({
+    type: 'condition', left: `form.${item.fieldKey}`, operator: item.op,
+    right: { type: 'literal', value: item.value }
+  }))
+  if (children.length === 0) return {}
+  if (children.length === 1) return children[0]
+  return { type: 'group', logic: 'and', children }
+}
+
+function parseSimpleRule(rule: any): Array<{ fieldKey: string; op: string; value: string | number }> | null {
+  if (!rule || Object.keys(rule).length === 0) return []
+  if (Array.isArray(rule.conditions)) {
+    return rule.conditions.map((item: any) => ({
+      fieldKey: String(item.fieldKey || ''), op: normalizeRuleOperator(String(item.op || 'eq')), value: item.value ?? ''
+    }))
+  }
+  const nodes = rule.type === 'group' && rule.logic === 'and' && Array.isArray(rule.children)
+    ? rule.children
+    : rule.type === 'condition' ? [rule] : null
+  if (!nodes || nodes.some((item: any) => item?.type !== 'condition' || typeof item.left !== 'string' || !item.left.startsWith('form.') || item.right?.type !== 'literal')) return null
+  return nodes.map((item: any) => ({
+    fieldKey: item.left.slice(5), op: normalizeRuleOperator(String(item.operator || 'eq')), value: item.right?.value ?? ''
+  }))
+}
+
+function normalizeRuleOperator(op: string) {
+  if (op === 'ge') return 'gte'
+  if (op === 'le') return 'lte'
+  return op
+}
+
+function normalizeRuleForDraft(rule: any) {
+  const parsed = parseSimpleRule(rule)
+  return parsed === null ? rule || {} : buildSimpleRule(parsed)
+}
+
+function toggleEdgeDefault() {
+  if (edgeIsDefault.value) {
+    edgeConditions.value = []
+    edgeRuleEditable.value = true
+  }
+  applyEdgeConfig()
+}
+
+function addCondition() {
+  edgeConditions.value.push({ fieldKey: conditionFields.value[0]?.key || '', op: 'eq', value: '' })
+  applyEdgeConfig()
+}
+
+function removeCondition(index: number) {
+  edgeConditions.value.splice(index, 1)
+  applyEdgeConfig()
+}
+
+/** 在选中连线中点插入审批节点并重连两端（钉钉风格的"+"插入） */
+function insertApprovalOnEdge() {
+  if (!logicFlow || !selectedEdgeModel.value) return
+  const currentModel = logicFlow.getEdgeModelById(selectedEdgeId.value)
+  const edge = currentModel?.getData?.() || selectedEdgeModel.value
+  const points = Array.isArray(edge.pointsList) && edge.pointsList.length
+    ? edge.pointsList
+    : [{ x: edge.startPoint?.x ?? 0, y: edge.startPoint?.y ?? 0 }, { x: edge.endPoint?.x ?? 0, y: edge.endPoint?.y ?? 0 }]
+  const mid = points[Math.floor((points.length - 1) / 2)]
+  const next = points[Math.ceil((points.length - 1) / 2)] || mid
+  const newNodeId = `approval_${crypto.randomUUID().slice(0, 8)}`
+  logicFlow.addNode({ id: newNodeId, type: 'rect', x: (mid.x + next.x) / 2, y: (mid.y + next.y) / 2,
+    text: '人工审批', properties: { kind: 'approval', assigneeType: 'role', approvalMode: 'any' } })
+  logicFlow.deleteEdge(edge.id)
+  logicFlow.addEdge({
+    id: `edge_${crypto.randomUUID().slice(0, 8)}`, type: 'polyline',
+    sourceNodeId: edge.sourceNodeId, targetNodeId: newNodeId,
+    properties: { rule: edge.properties?.rule || {}, isDefault: edge.properties?.isDefault, priority: edge.properties?.priority }
+  })
+  logicFlow.addEdge({ id: `edge_${crypto.randomUUID().slice(0, 8)}`, type: 'polyline', sourceNodeId: newNodeId, targetNodeId: edge.targetNodeId })
+  selectedNodeId.value = newNodeId
+  selectedNodeKind.value = 'approval'
+  selectedEdgeId.value = ''
+  selectedEdgeModel.value = null
+  nodeName.value = '人工审批'
+
+  loadNodeConfig({})
   dirty.value = true
 }
 
@@ -330,8 +634,8 @@ function buildDraft() {
   }))
   const edges = (graph.edges || []).map(edge => ({
     key: edge.id, source: edge.sourceNodeId, target: edge.targetNodeId,
-    rule: edge.properties?.rule || {}, isDefault: !!edge.properties?.isDefault,
-    priority: edge.properties?.priority || 0
+    rule: normalizeRuleForDraft(edge.properties?.rule), isDefault: !!edge.properties?.isDefault,
+    priority: edge.properties?.priority ?? 1
   }))
   const fields = formFields.value
   const originalFields = Array.isArray(rawDraft.value?.dataSchema.fields) ? rawDraft.value.dataSchema.fields as Record<string, any>[] : []
@@ -389,12 +693,61 @@ async function saveDraft(): Promise<boolean> {
 
 async function validateDraft() {
   if (!applicationId.value) return
+  if (!validateRuntimeReadyGraph()) return
   validating.value = true
   try {
     if (dirty.value && !(await saveDraft())) return
     validation.value = await validateWorkflowDraftApi(applicationId.value, revision.value)
     validationVisible.value = true
   } finally { validating.value = false }
+}
+
+function validateRuntimeReadyGraph() {
+  const graph = logicFlow?.getGraphData() as GraphData | undefined
+  if (!graph) return false
+
+  const unsupported = graph.nodes.filter(node => ['parallelGateway', 'cc', 'serviceTask', 'timer'].includes(String(node.properties?.kind || '')))
+  if (unsupported.length) {
+    ElMessage.warning('当前草稿包含一期运行时尚未开放的节点，请先移除并行、抄送、服务任务或定时器节点')
+    activeTab.value = 'flow'
+    return false
+  }
+
+  for (const node of graph.nodes.filter(item => item.properties?.kind === 'approval')) {
+    const properties = node.properties || {}
+    if (properties.assigneeType === 'users' && (!Array.isArray(properties.userIds) || properties.userIds.length === 0)) {
+      ElMessage.warning('人工审批节点必须至少选择一名审批人')
+      activeTab.value = 'flow'
+      return false
+    }
+    if (properties.assigneeType !== 'users' && !properties.roleId) {
+      ElMessage.warning('人工审批节点必须选择审批角色')
+      activeTab.value = 'flow'
+      return false
+    }
+  }
+
+  for (const gateway of graph.nodes.filter(item => item.properties?.kind === 'exclusiveGateway')) {
+    const outgoing = graph.edges.filter(edge => edge.sourceNodeId === gateway.id)
+    const defaults = outgoing.filter(edge => !!edge.properties?.isDefault)
+    if (defaults.length !== 1) {
+      ElMessage.warning('每个条件网关必须且只能配置一条兜底分支')
+      activeTab.value = 'flow'
+      return false
+    }
+    const priorities = outgoing.filter(edge => !edge.properties?.isDefault).map(edge => Number(edge.properties?.priority) || 1)
+    if (new Set(priorities).size !== priorities.length) {
+      ElMessage.warning('同一条件网关的普通分支优先级不能重复')
+      activeTab.value = 'flow'
+      return false
+    }
+    if (outgoing.some(edge => !edge.properties?.isDefault && Object.keys(edge.properties?.rule || {}).length === 0)) {
+      ElMessage.warning('条件网关的普通分支必须配置至少一个条件')
+      activeTab.value = 'flow'
+      return false
+    }
+  }
+  return true
 }
 
 async function previewDraft() {
@@ -472,6 +825,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  assigneeLookupToken++
   window.removeEventListener('beforeunload', warnBeforeUnload)
   logicFlow?.destroy()
   logicFlow = null
@@ -487,7 +841,11 @@ onBeforeUnmount(() => {
 .application-line code { color: var(--el-text-color-secondary); }
 .application-line span { margin-left: auto; color: var(--el-text-color-secondary); }
 .designer-tabs { padding: 0 18px; }
-.flow-workspace { display: grid; grid-template-columns: 190px minmax(300px, 1fr) 240px; min-height: 560px; border-top: 1px solid var(--el-border-color-light); }
+.flow-workspace { display: grid; grid-template-columns: 190px minmax(300px, 1fr) 280px; min-height: 560px; border-top: 1px solid var(--el-border-color-light); }
+.condition-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.condition-row { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--el-border-color-lighter); border-radius: var(--pems-radius-sm, 4px); }
+.condition-row .el-button { align-self: flex-end; }
+.condition-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--el-text-color-secondary); font-size: 12px; }
 .node-palette, .node-inspector { padding: 16px; }
 .node-palette { border-right: 1px solid var(--el-border-color-light); }
 .node-inspector { border-left: 1px solid var(--el-border-color-light); }

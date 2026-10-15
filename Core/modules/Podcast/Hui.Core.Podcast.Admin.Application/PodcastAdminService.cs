@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Paging;
 using Hui.Core.Identifiers;
 using Hui.Core.Podcast.Entities;
@@ -83,7 +84,29 @@ public sealed class PodcastAdminService(ISqlSugarClient db, IUnitOfWork unitOfWo
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyAdminAuthorNamesAsync(items);
         return new PageResult<PodcastAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task ApplyAdminAuthorNamesAsync(List<PodcastAdminDto> items)
+    {
+        var authorIds = items.Select(x => x.AuthorId).Distinct().ToList();
+        if (authorIds.Count == 0)
+            return;
+
+        var users = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => authorIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, user.LoginName, user.Account, info.Name, info.Nickname })
+            .ToListAsync();
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+        {
+            if (names.TryGetValue(item.AuthorId, out var name))
+                item.AuthorName = name;
+        }
     }
 
     public async Task SetStatusAsync(Guid id, string status)

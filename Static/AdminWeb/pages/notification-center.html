@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>消息与告警 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item active" href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">福州总部核心集群</span>
+    <span class="tag accent">PostgreSQL · aster</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">消息与告警</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Message & Alert Routing</div>
+        <h1>消息触达通道与系统告警中心</h1>
+        <p>钉钉、企业微信、邮件多通道冗余触达，自动告警收敛抑制与故障回溯。</p>
+      </div>
+    </div>
+    
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; gap:10px;">
+          <input type="text" class="input" placeholder="按告警摘要或 TraceId 查询..." style="width:280px;">
+          <button class="btn primary" onclick="AsterUI.toast('过滤完成', 'info')">查询</button>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn secondary" onclick="AsterUI.openDrawer('配置触达规则', '<div style=\'display:flex; flex-direction:column; gap:12px;\'><label>规则名称: <input class=\'input\' style=\'width:100%;\' value=\'PostgreSQL 连接池高水位\'></label><label>阈值条件: <input class=\'input\' style=\'width:100%;\' value=\'pool_active_percent > 85%\'></label><label>通知渠道: 企业微信、钉钉机器人</label></div>')">+ 新增告警规则</button>
+          <button class="btn primary" onclick="AsterUI.toast('已下发测试消息卡片至钉钉运维群', 'success')">🔔 测试触达通道</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>级别</th>
+            <th>事件来源</th>
+            <th>告警摘要与 TraceId</th>
+            <th>触达渠道</th>
+            <th>发生时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag" style="background:#fef3c7; color:#b45309;">P3 警告</span></td>
+            <td><code>PostgreSQL-Master-01</code></td>
+            <td>连接池占用突破 82% (活动连接 410/500) <br><small style="color:#888;">TraceId: 8903a2c4-d5d5-4cf4-b867-574f308157fd</small></td>
+            <td>钉钉工单群, 运维邮件</td>
+            <td>16:42:10</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">已自动恢复</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('查看 TraceId 调用链全景', 'info')">链路详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="tag">P4 提示</span></td>
+            <td><code>ERP-MRP-Worker</code></td>
+            <td>周度物料需求批量计算任务结束，耗时 48.2s，产出建议 1,840 条</td>
+            <td>企业微信群</td>
+            <td>16:17:22</td>
+            <td><span class="tag">已归档</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('查看 MRP 运算报表', 'info')">报告</button>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="tag">P4 提示</span></td>
+            <td><code>Audit-Security</code></td>
+            <td>用户 [chen.lei] 成功轮换了 SAP 直连集成 API 凭证</td>
+            <td>日志审计中心</td>
+            <td>15:50:00</td>
+            <td><span class="tag">已审计</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('合规审计通过', 'success')">凭单</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

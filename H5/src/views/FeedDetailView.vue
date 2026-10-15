@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PollCard from '@/components/PollCard.vue';
+import { getSpacePostPollId } from '@/api/modules/poll';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
@@ -94,7 +96,16 @@ async function load() {
 
 useDwellTrack(RECOMMEND_CONTENT_TYPE.space, () => (post.value ? postId : null));
 
-onMounted(load);
+const pollId = ref<string | null>(null);
+
+async function loadPollBinding() {
+  pollId.value = await getSpacePostPollId(postId).catch(() => null);
+}
+
+onMounted(() => {
+  void load();
+  void loadPollBinding();
+});
 
 function replyName(comment: SpaceCommentDto): string {
   const target = comment.replyUserId ? authors.pick(comment.replyUserId) : undefined;
@@ -204,8 +215,9 @@ async function removeComment(comment: SpaceCommentDto) {
         <span v-if="isMine" class="nav-action nav-action--muted" @click="removePost">删除</span>
       </template>
     </van-nav-bar>
+    <PollCard v-if="pollId" :poll-id="pollId" class="feed-poll" />
 
-    <StateBlock :loading="loading" :error="error" :empty="!post" @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="!post" @retry="load" empty-text="这条动态已无法查看">
       <article v-if="post" class="detail-body">
         <header class="detail-card card">
           <div class="detail-head">

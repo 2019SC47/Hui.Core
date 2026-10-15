@@ -36,12 +36,27 @@ public sealed record MessageRow
     /// <summary>连续同一发送人的首条显示昵称、末条显示时间，分组由构建方计算。</summary>
     public bool ShowHeader { get; init; }
     public bool ShowTime { get; init; }
+    public bool IsAiGenerated { get; init; }
+    public string? AiModelCode { get; init; }
+    public bool CanRetryAi { get; init; }
 
     public HorizontalAlignment BodyAlignment => IsMine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     public Visibility IsCenteredVisibility => IsCentered ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IsBubbleVisibility => IsCentered ? Visibility.Collapsed : Visibility.Visible;
     public Visibility HeaderVisibility => ShowHeader ? Visibility.Visible : Visibility.Collapsed;
     public Visibility TimeVisibility => ShowTime ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility AiTagVisibility => IsAiGenerated ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility RetryVisibility => CanRetryAi ? Visibility.Visible : Visibility.Collapsed;
+    public string AiTagText => string.IsNullOrWhiteSpace(AiModelCode) ? "AI 生成" : $"AI 生成 · {AiModelCode}";
+}
+
+public sealed class AiModelOption
+{
+    public string Code { get; init; } = string.Empty;
+    public string RemoteModel { get; init; } = string.Empty;
+    public bool IsAvailable { get; init; }
+    public string? Reason { get; init; }
+    public string DisplayText => IsAvailable ? Code : $"{Code}（不可用: {Reason ?? "未就绪"}）";
 }
 
 public partial class ChatView : UserControl
@@ -56,6 +71,8 @@ public partial class ChatView : UserControl
     private Guid _currentSessionId;
     private int _pageIndex;
     private bool _hasMore;
+    private ChatAiStateDto? _currentAiState;
+    private bool _isUpdatingAiModels;
 
     public ChatView(ChatApiClient chat, ChatRealtimeService realtime, SessionService session)
     {
@@ -120,6 +137,7 @@ public partial class ChatView : UserControl
     private MessageRow BuildRow(ChatMessageDto message)
     {
         var recalled = message.MessageType == "recalled";
+        var failedSourceId = _currentAiState?.ReplyState == "failed" ? _currentAiState.SourceMessageId : null;
         return new MessageRow
         {
             Id = message.Id,
@@ -130,11 +148,14 @@ public partial class ChatView : UserControl
             CreatedAtText = message.CreatedAt.ToString("HH:mm"),
             IsMine = message.SenderId == _session.UserId,
             IsRecalled = recalled,
-            IsCentered = recalled
+            IsCentered = recalled,
+            IsAiGenerated = message.IsAiGenerated,
+            AiModelCode = message.AiModelCode,
+            CanRetryAi = failedSourceId.HasValue && message.Id == failedSourceId.Value
         };
     }
 
-    /// <summary>连续同一发送人的首条显示昵称、末条显示时间；间隔超过 5 分钟按新分组。</summary>
+    /// <summary>连续同一发送人的首条显示昵称、末条显示时间；间隔超过 5 分钟或 AI 属性改变按新分组。</summary>
     private void ApplyGrouping()
     {
         for (var i = 0; i < _messages.Count; i++)
@@ -144,8 +165,10 @@ public partial class ChatView : UserControl
             var prev = i > 0 ? _messages[i - 1] : null;
             var next = i < _messages.Count - 1 ? _messages[i + 1] : null;
             var newGroupFromPrev = prev == null || prev.IsCentered || prev.SenderId != row.SenderId
+                || prev.IsAiGenerated != row.IsAiGenerated
                 || (row.CreatedAt - prev.CreatedAt).TotalMinutes > 5;
             var newGroupToNext = next == null || next.IsCentered || next.SenderId != row.SenderId
+                || next.IsAiGenerated != row.IsAiGenerated
                 || (next.CreatedAt - row.CreatedAt).TotalMinutes > 5;
             var updated = row with { ShowHeader = newGroupFromPrev, ShowTime = newGroupToNext };
             if (!updated.Equals(row)) _messages[i] = updated;
@@ -178,6 +201,7 @@ public partial class ChatView : UserControl
         _currentSessionId = sessionId;
         SessionTitle.Text = title;
         ChatHint.Text = _realtime.IsConnected ? "已连接实时通道" : "实时通道未连接，可点刷新手动更新";
+        await RefreshAiStateAsync();
         await LoadMessagesAsync(reset: true);
         if (_realtime.IsConnected)
         {
@@ -252,6 +276,7 @@ public partial class ChatView : UserControl
     private void AppendMessage(MessageRow row)
     {
         _messages.Add(row);
+        ApplyGrouping();
         if (MessageList.Items.Count > 0) MessageList.ScrollIntoView(MessageList.Items[^1]);
     }
 
@@ -268,6 +293,10 @@ public partial class ChatView : UserControl
             if (message.SenderId != _session.UserId)
             {
                 try { await _chat.MarkReadAsync(_currentSessionId, message.Id); } catch { /* 已读失败不影响展示 */ }
+            }
+            if (message.IsAiGenerated || _currentAiState?.IsAi == true)
+            {
+                await RefreshAiStateAsync();
             }
         });
     }
@@ -304,6 +333,131 @@ public partial class ChatView : UserControl
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             MessageBox.Show(error.Message, "撤回失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task RefreshAiStateAsync()
+    {
+        if (_currentSessionId == Guid.Empty)
+        {
+            _currentAiState = null;
+            UpdateAiViews();
+            return;
+        }
+
+        try
+        {
+            _currentAiState = await _chat.GetAiStateAsync(_currentSessionId);
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            _currentAiState = null;
+        }
+        UpdateAiViews();
+        UpdateRetryStates();
+    }
+
+    private void UpdateAiViews()
+    {
+        var isAi = _currentAiState?.IsAi == true;
+        AiSessionBadge.Visibility = isAi ? Visibility.Visible : Visibility.Collapsed;
+        var hasModels = isAi && _currentAiState?.Models is { Count: > 0 };
+        AiModelPanel.Visibility = hasModels ? Visibility.Visible : Visibility.Collapsed;
+
+        _isUpdatingAiModels = true;
+        try
+        {
+            if (hasModels && _currentAiState != null)
+            {
+                AiModelComboBox.ItemsSource = _currentAiState.Models.Select(m => new AiModelOption
+                {
+                    Code = m.Code,
+                    RemoteModel = m.RemoteModel,
+                    IsAvailable = m.Available == true,
+                    Reason = m.Reason
+                }).ToList();
+                AiModelComboBox.SelectedValue = _currentAiState.ModelCode;
+            }
+            else
+            {
+                AiModelComboBox.ItemsSource = null;
+            }
+        }
+        finally
+        {
+            _isUpdatingAiModels = false;
+        }
+    }
+
+    private void UpdateRetryStates()
+    {
+        var failedSourceId = _currentAiState?.ReplyState == "failed" ? _currentAiState.SourceMessageId : null;
+        for (var i = 0; i < _messages.Count; i++)
+        {
+            var row = _messages[i];
+            var canRetry = failedSourceId.HasValue && row.Id == failedSourceId.Value;
+            if (row.CanRetryAi != canRetry)
+            {
+                _messages[i] = row with { CanRetryAi = canRetry };
+            }
+        }
+    }
+
+    private async void AiModelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingAiModels) return;
+        if (AiModelComboBox.SelectedItem is not AiModelOption selected) return;
+        if (_currentSessionId == Guid.Empty || _currentAiState == null) return;
+
+        if (!selected.IsAvailable)
+        {
+            MessageBox.Show($"模型 {selected.Code} 当前不可用：{selected.Reason ?? "未就绪"}", "模型不可用", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _isUpdatingAiModels = true;
+            try
+            {
+                AiModelComboBox.SelectedValue = _currentAiState.ModelCode;
+            }
+            finally
+            {
+                _isUpdatingAiModels = false;
+            }
+            return;
+        }
+
+        if (selected.Code == _currentAiState.ModelCode) return;
+
+        try
+        {
+            await _chat.SetAiModelAsync(_currentSessionId, selected.Code);
+            await RefreshAiStateAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "模型切换失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _isUpdatingAiModels = true;
+            try
+            {
+                AiModelComboBox.SelectedValue = _currentAiState.ModelCode;
+            }
+            finally
+            {
+                _isUpdatingAiModels = false;
+            }
+        }
+    }
+
+    private async void RetryAiReply_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not MessageRow row) return;
+        if (_currentSessionId == Guid.Empty) return;
+        try
+        {
+            await _chat.RetryAiReplyAsync(_currentSessionId, row.Id);
+            await RefreshAiStateAsync();
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            MessageBox.Show(error.Message, "重新生成失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

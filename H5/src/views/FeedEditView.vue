@@ -5,14 +5,17 @@ import type { UploaderFileListItem } from 'vant';
 
 import * as spaceApi from '@/api/modules/space';
 import * as storageApi from '@/api/modules/storage';
+import { bindSpacePostPoll, createAndBindPoll } from '@/api/modules/poll';
 import { useNavBack } from '@/composables/useNavBack';
 import MentionField from '@/components/MentionField.vue';
+import PollComposer from '@/components/PollComposer.vue';
 import {
   MENTION_LIMIT_MESSAGE,
   MENTION_MAX_POSITIONS,
   rebuildMentions,
   type KnownMention,
 } from '@/utils/mention';
+import { toCreatePollInput, validatePollDraft, type PollDraft } from '@/utils/poll';
 
 const goBack = useNavBack();
 
@@ -24,6 +27,8 @@ const content = ref('');
 const knownMentions = ref<KnownMention[]>([]);
 const visibility = ref(VISIBILITY_PUBLIC);
 const submitting = ref(false);
+/** null 表示本次发动态不带投票 */
+const pollDraft = ref<PollDraft | null>(null);
 
 type PostImage = UploaderFileListItem & { uploadedUrl?: string };
 
@@ -81,15 +86,38 @@ async function submit() {
     return;
   }
 
+  // 投票参数先在本地校验完再发帖，避免动态已创建却发现投票不合法
+  if (pollDraft.value) {
+    const pollError = validatePollDraft(pollDraft.value);
+    if (pollError) {
+      showToast(pollError);
+      return;
+    }
+  }
+
   submitting.value = true;
   try {
-    await spaceApi.savePost({
+    const postId = await spaceApi.savePost({
       content: body,
       visibility: visibility.value,
       images: images.value.map((item) => item.uploadedUrl!),
       mentions,
     });
-    showToast('发布成功');
+
+    if (pollDraft.value) {
+      try {
+        await createAndBindPoll(toCreatePollInput(pollDraft.value), (pollId) =>
+          bindSpacePostPoll(postId, pollId),
+        );
+        showToast('发布成功');
+      } catch {
+        // 动态已经建好，投票失败不能连动态一起回滚，只提示投票没带上
+        showToast('动态已发布，投票创建失败');
+      }
+    } else {
+      showToast('发布成功');
+    }
+
     goBack();
   } finally {
     submitting.value = false;
@@ -134,6 +162,8 @@ async function submit() {
         />
       </div>
     </main>
+
+    <PollComposer v-model="pollDraft" />
 
     <section class="publish-visibility card">
       <div class="publish-visibility-head">

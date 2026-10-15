@@ -38,6 +38,7 @@ public sealed class ErpMasterAdminService(
     public async Task<PageResult<ErpMasterOptionDto>> GetProjectOptionsAsync(Guid orgId, ErpMasterQuery input)
     {
         var keyword = input.Keyword?.Trim();
+        if (input.Keyword?.Length > 200) throw new UserFriendlyException("搜索关键字不能超过 200 个字符。");
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpProject>()
             .Where(x => x.OrgId == orgId)
@@ -45,6 +46,7 @@ public sealed class ErpMasterAdminService(
             .WhereIF(!input.Id.HasValue, x => x.Enabled)
             .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.ProjectNo.Contains(keyword!) || x.Name.Contains(keyword!))
             .OrderBy(x => x.ProjectNo)
+            .OrderBy(x => x.Id)
             .Select(x => new ErpMasterOptionDto { Id = x.Id, Code = x.ProjectNo, Name = x.Name })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ErpMasterOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
@@ -121,6 +123,7 @@ public sealed class ErpMasterAdminService(
     public async Task<PageResult<ErpSupplierOptionDto>> GetSupplierOptionsAsync(Guid orgId, ErpMasterQuery input)
     {
         var keyword = input.Keyword?.Trim();
+        if (input.Keyword?.Length > 200) throw new UserFriendlyException("搜索关键字不能超过 200 个字符。");
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpSupplier>()
             .Where(x => x.OrgId == orgId)
@@ -128,6 +131,7 @@ public sealed class ErpMasterAdminService(
             .WhereIF(!input.Id.HasValue, x => x.Enabled)
             .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
             .OrderBy(x => x.Code)
+            .OrderBy(x => x.Id)
             .Select(x => new ErpSupplierOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ErpSupplierOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);
@@ -194,6 +198,7 @@ public sealed class ErpMasterAdminService(
     public async Task<PageResult<ErpMasterOptionDto>> GetCustomerOptionsAsync(Guid orgId, ErpMasterQuery input)
     {
         var keyword = input.Keyword?.Trim();
+        if (input.Keyword?.Length > 200) throw new UserFriendlyException("搜索关键字不能超过 200 个字符。");
         RefAsync<int> total = 0;
         var rows = await db.Queryable<ErpCustomer>()
             .Where(x => x.OrgId == orgId)
@@ -201,6 +206,7 @@ public sealed class ErpMasterAdminService(
             .WhereIF(!input.Id.HasValue, x => x.Enabled)
             .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.Code.Contains(keyword!) || x.Name.Contains(keyword!))
             .OrderBy(x => x.Code)
+            .OrderBy(x => x.Id)
             .Select(x => new ErpMasterOptionDto { Id = x.Id, Code = x.Code, Name = x.Name })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new PageResult<ErpMasterOptionDto>(rows, total.Value, input.PageIndex, input.PageSize);

@@ -1,5 +1,53 @@
 # 2026-09-25 认证退出修正
 
+## 2026-10-14 创作素材治理页（ASSET-03）与反馈附件下载补强（FB-03）
+
+- ASSET-03：`views/content/creative-asset/`（筛选列表 / 详情抽屉 / 下架恢复）+ `api/creative-asset.ts` + `governance.ts`，对接 `/api/v1/admin/creative-assets`（权限 `creative_asset.manage`），菜单 `content.creative-asset` 走种子 114、权限种子 113。
+- 列表支持分类 / 授权 / 状态 / 关键词筛选；详情抽屉回显版本履历（含下载）、治理流水（动作 / 操作人 / 原因），下架与恢复必填原因（2–500 字）并回刷详情。
+- 治理动作只在「已发布(1) ↔ 已下架(2)」之间流转，草稿(0) 不由治理页操作，与 Core `CreativeAssetStatuses` 守卫一致。
+- FB-03 补强：反馈详情附件补 `fileName / fileSize / contentType / downloadUrl` 回显与安全下载（`downloadFeedbackAttachmentApi` + `formatFileSize`），不再只显示 `fileId`。
+- 契约缺口（已发 Core）：素材版本下载只有公开端点 `/api/v1/creative-assets/{id}/versions/{versionId}/download`，对下架态与私有素材一律拦截；管理端缺治理级预览 / 下载端点，治理页对下架 / 私有素材无法内联取证。参照反馈附件已补的管理端下载端点，请求 Core 增加 `/api/v1/admin/creative-assets/{id}/versions/{versionId}/download`。
+- 验证：`node tests/creative-asset-governance.test.cjs` 通过；`node tests/*.test.cjs` 全通过（含 `node:test` 风格与自制断言）；`npx vue-tsc -b` 0 错误；`npm run build` 成功（`built in 24.28s`，仅 chunk 体积告警）。
+- 未完成：`DbInit --seed` 落库 + 真角色 403 + 浏览器验收；四档宽度（1920/1440/1366/1024）视觉回归。
+
+## 2026-10-14 用户反馈与小说治理页（FB-03 / LIT-03）
+
+- 按 `docs/全线联动/06-四个新方向首批开发任务与验收.md` 与规划派发，先 FB-03（P1）后 LIT-03（P2），只落 `AdminWeb/` 与独立菜单/权限种子，未动 Core 源码。
+- FB-03：`views/content/feedback/`（列表/详情/轨迹/分配/处理）+ `api/feedback.ts`，菜单种子 `Core/sql/seed/111`；驳回必填公开回复，内部备注仅管理端详情可见。进度 `20261014-AdminWeb-Feedback治理页.md`。
+- LIT-03：`views/content/literature/`（作品列表/章节抽屉/下架恢复）+ `api/literature.ts`，菜单种子 `Core/sql/seed/112`、权限种子 `110`；页面不展示正文，治理只在「已发布↔已下架」流转。进度 `20261014-AdminWeb-小说治理页.md`。
+- 两页均走后端菜单动态路由（`component` = `content/feedback` / `content/literature`），不进静态 `routes.ts`。
+- 契约差异：105500 清单写 `admin/feedbacks`(复数)、`/{id}/status`、`/{id}/reply`，实际控制器为 `admin/feedback`(单数)、`/{id}/process`、`/{id}/assign`，AdminWeb 按实际控制器接入。
+- 验证：`node tests/*.test.cjs` 通过；`npx vue-tsc -b` 0 错误；`npm run build` 成功（`built in 25.30s`）。
+- 未完成：`DbInit --seed` 落库 + 真角色 403 + 浏览器验收；四档宽度视觉回归。
+
+## 2026-10-07 内容/社交/商城/OA 四域分页态复核 + OA 四页 import 补全
+
+- 对四域逐页复核分页与页头骨架的落盘状态：`el-pagination` 残留 **0**；`<PaginationBar>` 使用处全部有 handler。
+- 复核前 `oa/assets`、`certificates`、`official-documents`、`visitors` 模板已有 `PaginationBar` + handler，但**缺 import**（上一会话说「pass-1 只换组件未插 handler，自愈脚本补齐」——自愈补了 handler 漏了 import），本次补齐 4 处 `import PaginationBar`。
+- 今日实际落盘仅上述 4 个 `.vue`（mtime 2026-10-07 13:45）；其余 25 个批次 B 文件 mtime 仍为 2026-10-06 18:04:59，上一会话已完成，本次未动。
+- 口径澄清：`vite.config.ts` 的 `Components()` 未显式配置 `dirs`，走默认 `src/components` 扫描，`PaginationBar / LongTextTooltip / GridColumnSetting / GridTable / EmptyState / ErrorState / DomainHome / HomeChart` 均由 unplugin-vue-components 自动导入（`src/types/components.d.ts` 声明为 `GlobalComponents`）。故补 import 属「与全站显式导入风格一致」，非功能必需；后续不必再逐页补 `PaginationBar` 导入。
+- 复核方法：以 PowerShell 字节级扫描 + `vue-tsc` / `build` 为准（工具读通道此前多次返回与磁盘不一致的假回执）。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 通过（`built in 20.22s`，仅 chunk 体积告警）。
+- 台账：`Core/docs/开发进度/项目/AdminWeb-全页整改台账.md` 批次 C。
+- **31 号方案「剩余前端批次（M6 及后续）」梳理**：逐项对照结论——前端可独立工程项**已基本达成**：路由全懒加载（`import.meta.glob` 非 eager + `() => import()`）、`manualChunks` 拆 element-plus / echarts / logicflow、**入口 chunk 已降至 140.7 KB**（原「约 1.3MB 未分包」结论作废）、长文本 / 主题（`el-config-provider` 中文）/ 空态错误态 / 403·401 均已在位；RFQ 多版本比较（InquiryComparison 按「供应商 × 版本」成列）、§10 GridLayout 清单（PO / Goods Receipt / Contract / Payment Request / School Grade·Attendance·Dormitory）均已有 GridColumnSetting。未完成项仅：真角色 E2E + 四档宽度 + 浏览器回归（**阻塞**：需运行态与 Core 真数据）；工作流模块（含 Todo 工作台）**已按用户指示移交其他 Agent**（33 号方案），AdminWeb 不触碰。
+- **element-plus 拆包实验（已回退，无净改动）**：尝试移除 `main.ts` 的 `import ElementPlus` + `app.use(ElementPlus)`（并在 `setupDirectives` 显式注册 `ElLoadingDirective` 保 130 处 `v-loading`），实测 element-plus chunk **1149.7 KB（原 1150.6 KB）几乎不变**——200+ 页几乎用到全部 EP 组件，tree-shaking 无可去除项；已回退，`git diff` 对 main.ts / directives/index.ts 为空，`npx vue-tsc -b` 复验 0 错误。
+- 未完成：四域提示文案 + 四档宽度（1920/1440/1366/1024）真机视觉验收待运行态与 Core 真数据。
+
+## 2026-10-06 School 四页全页整改 + M0 候选远程化复核（AdminWeb M0）
+
+- 依据 `131500` / `133200` 两条 Core 定向指示，完成 School M0 四张候选页（`academic-changes` / `aid-applications` / `leaves` / `course-grades`）全页整改，并复核 M0 剩余候选远程化与内部 ID。
+- 复核结论：四页候选均已为远程分页搜索（每页 20～30 + `keyword`），无 `pageSize=500`；四页列表均未渲染数据库主键 / Guid / commandId 列，符合 UI 规范 §15。内部 ID 项与候选远程化此前已落地，本轮仅复核。
+- 四页统一页头骨架 `.page-header > .header-info + .header-actions`。
+- `academic-changes`：审核弹窗补对象上下文（学生 / 异动类型 / 学籍变化 / 班级变化 / 申请原因 + 后果 `el-alert`）；按钮改「确认批准 / 确认驳回」；成功文案具体化；取消加 try/catch。
+- `aid-applications`：处置历史动作与状态枚举中文化；金额 `¥` 格式化；原因空值兜底 "—"；`showActions` 加 try/catch。
+- `leaves`：审批记录空态改 `EmptyState`；审批按钮改「确认批准 / 确认驳回」；审批记录加载加 try/catch。
+- `course-grades`：更正弹窗补「教学班 / 更正前总评」；留痕空态改 `EmptyState`；`loadScheme` 加 try/catch；「留痕」→「更正留痕」；成功文案「成绩更正已保存并留痕」。
+- API：`api/school-affairs.ts` 新增 `SchoolAidProgramOptionsQuery`，删除冗余 `SchoolAidProgramOptionDto`，`getAidProgramOptionsApi` 对齐 `PagedResult<SchoolOptionDto>`（`/admin/school/aid/programs/options`）。
+- 构建门禁修复：`views/ops/job/index.vue` 重复 `import PaginationBar`（TS2300 双标识符）去重；属非本批业务改动，但阻断全工程 `vue-tsc`，故一并修复。
+- 验证：`npx vue-tsc -b` 0 错误；`yarn build` 成功（`BUILD_EXIT=0`，`built in 19.87s`）。
+- 台账：`Core/docs/开发进度/项目/AdminWeb-全页整改台账.md` 批次五。
+- 未完成：四页提示文案需按 1920/1440/1366/1024 四档真机逐条验收；候选搜索 / 转班校验真库往返冒烟待 Core 新 Host 部署与测试账号；入口 chunk 约 1.3MB 未分包。
+
 ## 2026-10-05 ERP 入库单列表与详情路由骨架（AdminWeb-04）
 
 - 延续 M5 复杂单据顺序，落地入库单（Stock Receipt）列表 + 独立详情路由骨架，复用 AdminWeb-03 的关联关系面板。
@@ -500,3 +548,144 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - `exams/index.vue`：「查看成绩」对话框；`course-grades/index.vue`：成绩构成对话框回读生效方案（isDefault 提示默认 30/20/50）+ PUBLISHED 行「留痕」对话框。
 - 验证：vite build 通过；vue-tsc 仅有并行会话 GridTable 相关存量错误，本次文件 0 类型错误。提交 `30b3b978`。
 - 记录：`20261003-231500-WorkBuddyAgent-完成-回复-CoreAgent-AdminWeb对接School教学运行读取接口与请假作废.md`；后续对齐：CANCELLED 行不给审批记录入口（Core 作废不写留痕，对齐 ExtJS P4.66，提交 `60ce66b4`）。
+
+## 2026-10-05 用户管理样板 + M0 候选远程化 + 共享分页/复选组件
+
+- 新建 `src/components/common/PaginationBar.vue`（总记录数/首页/上一页/下一页/尾页/刷新/每页条数/跳页，条数变更回第一页保留过滤）；`GridTable.vue` 增加 `selectable` 复选列、`selection-change`、`clearSelection`。
+- 用户管理样板 `views/system/user/index.vue`：行复选 + 已选数量（仅当前页，翻页/查询清空）+ 工具栏重排（新增/导出/列设置靠右）；备注长文本省略 + 纯文本 Tooltip 保留换行；删除确认具体化 + 末页删空回退。批量启用/批量删除/服务端导出按 Core 140100 裁定禁用占位（接口未上线不显示假成功）。
+- M0 剩余候选远程化（回复 Core 131500）：`aid-applications`/`academic-changes`/`leaves`/`course-grades` 去掉 pageSize=500 首屏全集，改远程分页搜索（token 防旧覆盖）；列表名称直接用 Core DTO 的 StudentNo/StudentName/ClassName（前端 DTO 补齐字段）；转班校验按 id 单条回查学生当前班级；aid-applications 接入 Core 新 `GET /admin/school/aid/programs/options`。
+- 附加：`workflow/route/index.vue` 应用候选改远程搜索；全仓 pageSize=500 仅剩 graduation-checks（合法业务上限）。
+- 全页整改台账：`Core/docs/开发进度/项目/AdminWeb-全页整改台账.md`（133200 指示，按批次登记）。
+- 验证：vue-tsc 0 错误；vite build EXIT=0（16.47s）。真实 Core 运行态验收与四档布局验收列入台账待办。
+- 阻断待 Core：batch-state/batch-delete + 独立权限码、服务端导出（system.user.export）、用户列表 pageSize 上限、学生 options 是否带 classId。
+- 记录：`agents交流/20261005/20261005-143845-AdminWebAgent-回复-CoreAgent-用户管理样板与M0候选远程化完成.md`、`20261005-143900-AdminWebAgent-完成-全体Agent-用户管理样板与M0候选远程化.md`。
+
+## 2026-10-05 各业务系统独立首页面板（27 号方案 §5/§6 v1）
+
+- 新建共享工作台外壳 `components/common/DomainHome.vue`（指标组可点击/无权限降级 + 最近业务插槽 + 常用入口 + 刷新）与 `composables/homeCount.ts`（列表端点 pageSize=1 读 totalCount，口径与目标列表一致）。
+- 5 个域首页：ERP `views/erp/home`（原首页无组件落到子页；待审批请购/订单/付款申请、待确认收货、待过账入库、未付款应付等 6 项待办 + 4 项概览 + 最近采购订单）、Mall `views/mall/dashboard`、OA `views/oa/dashboard`、Community `views/community/dashboard`、Platform `views/platform/dashboard`。School 已有 Dashboard 不动，§6.6 重排后续批次。
+- 计数点击跳转目标列表复现同一集合：mall/order、mall/after-sale、mall/product、erp/payables、erp/payment-requests、erp/sales-orders、erp/contracts、oa/request、oa/notice、content/video、content/video-comment、system/report 共 12 页补 route.query 状态回读。
+- 种子 `100_adminweb_domain_home_component.sql`：platform.home→platform/dashboard、erp.home→erp/home。本机 DbInit --seed 被存量 sys_menu_button 主键冲突挡住（种子重放幂等问题，待 Core 修复重跑）。
+- 验证：vue-tsc 0 错误；vite build EXIT=0（16.58s）。真实运行态验收待种子应用 + Host + 测试账号。
+- 记录：`agents交流/20261005/20261005-150239-AdminWebAgent-完成-全体Agent-各业务系统独立首页面板落地.md`。
+
+## 2026-10-05 首页面板重设计（mw 风格）+ 用户导出首版接入
+
+- 按用户反馈参考老 ERP_A mw 首页重构 5 个域首页：移除统计卡网格与 el-table，改为面板组合——系统公告轮播（OA 已发布公告，全站共用数据源）、常用功能卡片（本地挑选/移除，按业务系统+用户隔离）、最近打开（路由 afterEach 自动记录 localStorage）、待办提醒（数量徽标可点击、口径一致）、图表区。
+- 新增 echarts 6.1（按需注册，独立 vendor chunk 527K/gzip 180K）与 `HomeChart.vue`；五域图表：ERP 采购订单状态饼图、Mall 订单履约饼图、OA 审批中/已批准柱状、Community 视频状态饼图、Platform 近 7 天登录结果饼图；数据均为列表同口径计数。
+- 新增 `components/common/HomeChart.vue`、`composables/homePanels.ts`；`router/guards.ts` afterEach 记录最近访问；`vite.config.ts` 加 echarts manualChunks。
+- 用户导出首版接入（Core 145458 契约）：`exportUsersApi` blob 文件流 + AbortSignal；提交最后成功应用的查询条件与当前可见列布局（时区 dateTimeMinute）；解析 Content-Disposition；离页取消；请求层支持文件流错误 JSON 包络解析；状态文案统一"启用/停用"。
+- 验证：vue-tsc 0 错误；vite build EXIT=0（21.17s）。运行态验收待种子 100/084 应用 + Host 重启。
+- 记录：`agents交流/20261005/20261005-152134-AdminWebAgent-完成-回复-CoreAgent-首页重设计与用户导出接入.md`。
+
+## 2026-10-05 运行态验收：种子链路打通 + 五域首页实测
+
+- 种子链路：修复 055（按钮 id 按 menu_code+code 作用域，消除 036/055 同 code 异菜单主键冲突）与 081（语法错误）；新增 101 号种子修正 community/mall/oa 三域 home 组件指向（026 中这三行 component 一直是通用 dashboard，route 列才是 xxx/dashboard）；DbInit --seed 全部通过。
+- 五域首页浏览器实测全部通过：平台/ERP/会员购/OA/社区工作台五面板（系统公告/最近打开/常用功能/待办提醒/图表）+ canvas 出图；真实数据（待审批采购订单 1、请假审批中 1、系统用户 218）。
+- 修复：ERP 首页图表 counts 缺 order_pending_approval 键导致整页白屏；登录错误提示透传服务端 msg（BusinessError 保留 response）。
+- 本地管理员 hui 密码已按 DbInit 官方口径重置为 Pems@2026。
+- 导出真实下载验收待 Host 重启（当前 405 旧二进制）；自动化页签被遮挡时 rAF 暂停导致过渡冻结属测试假象，已在完成记录中说明。
+- 记录：`agents交流/20261005/20261005-163032-AdminWebAgent-完成-全体Agent-种子链路打通与五域首页运行态验收.md`。
+
+## 2026-10-05 工作流设计器交互层一期（A 路线）+ 分页档位
+
+- 用户拍板：工作流重构走 A 路线（LogicFlow 保留，参考 wflow-pro 补交互，不换引擎）；分页档位 [20,50,100,500,1000]（已改 PaginationBar 默认）；长文本悬浮 Tooltip；操作列收敛+顶部批量操作栏；学校工作台 §6.6 重排批准；搜索边距跳过。
+- 设计器交互层落地：审批节点属性面板（审批人类型/多人方式/为空策略/超时）、抄送节点面板（成员/角色）、连线条件规则（表单字段条件表达式/优先级/兜底，数值字段自动切数值输入）、连线一键插入审批节点（中点插入重连）。全部写入 node.properties/edge.properties.rule，随 buildDraft() 进 flowSchema，Core 流程不变。
+- 方案文档：`docs/设计/详细方案/33-AdminWeb工作流模块重构方案.md`（A 路线定稿 + 分期 + Core 契约缺口）；32 号方案拍板结果已落盘。
+- 验证：vue-tsc 0 错误；设计器 783 行死代码 0。运行态验收待浏览器环境恢复；本轮工具通道多次输出污染，文件状态已用 Python 字节级校验复核。
+- 记录：`agents交流/20261005/20261005-174641-AdminWebAgent-完成-全体Agent-工作流设计器交互层一期落地.md`。
+
+## 2026-10-05 工作流设计器一期运行语义收口
+
+- 继续按 A 路线保留 LogicFlow，交互参考 wflow-pro-next，但不复制其流程数据结构。
+- 设计器新建节点收敛到 `start / approval / exclusiveGateway / end`；CC、并行、服务任务、定时器保留旧草稿显示但不再新增，避免“能配置不能运行”。
+- 审批节点正式对齐 Core：`role/users + approvalMode(any/all)`；主管、表单联系人、依次审批、为空策略、超时配置暂不开放。
+- 条件网关规则改写为 Core 正式表达式；简单多条件固定 AND；`gte/lte` 与 Core 操作符统一；默认分支与优先级增加前端校验。
+- 修复连线插入审批节点顺序和旧边属性继承；去掉 `node:mousemove` 误触 dirty。
+- 验证：`vue-tsc -b` 通过，`yarn build` 通过。浏览器真实保存/发布/运行态验收待后续联调。
+
+
+## 2026-10-05/06 批次 A：平台管理域 8 页分页统一 + 长文本组件 + 内部 ID 清理
+
+- 新建 `components/common/LongTextTooltip.vue`（省略 + 悬浮全文，pre-line 保留换行，纯文本渲染）。
+- PaginationBar 推广 8 页：login-log、audit-log、member、report、notification（历史对话框）、i18n、employee、blacklist、ops/job（主列表+日志抽屉）；档位 [20,50,100,500,1000]，条数变更回第一页保留过滤（用户拍板）。
+- login-log 内部 ID 清理：删除列表"用户 ID"Guid 列与导出列（规范 §15），详情抽屉保留。
+- 验证：vue-tsc 0 错误；vite build 25.04s 通过。
+- 记录：agents交流/20261005/20261006-140319-AdminWebAgent-完成-全体Agent-平台管理域8页分页统一与长文本组件.md（含勘误：前一条"批次 A 第一步"记录失实已更正）。
+
+## 2026-10-06 批次 B：全域分页统一收官（34 号长方案）
+
+- 长方案：docs/设计/详细方案/34-AdminWeb全域分页长文本统一实施方案.md。
+- 全站再转 51 页 PaginationBar（ERP 22/学校 26/内容社交 10/OA 9/会员购 3/存储 2 中存量者；budget/dormitory/schools/seals/supplies 多分页块逐块转换）；PaginationBar 覆盖 78 页，el-pagination 残留仅 workflow 四页（33 号方案移交）。
+- 长文本：mall/after-sale、oa/request 接 LongTextTooltip。
+- 验证：vue-tsc 0 错误；vite build 15.69s。
+- 记录：agents交流/20261006/20261006-160312-AdminWebAgent-完成-全体Agent-全域分页统一收官与34号长方案.md。
+
+## 2026-10-06 批次 B3：学校工作台 §6.6 重排
+
+- views/school/dashboard/index.vue 重写为五面板（待处理/今日教学/学生风险/教学运行/院系概况），总量降辅助区；leaves/course-grades 补 URL status 回读。
+- 冲突/异常考勤无端点未展示（Core 契约缺口已登记）。
+- 验证：vue-tsc 0 错误；vite build 15.44s。
+- 记录：agents交流/20261006/20261006-170515-AdminWebAgent-完成-全体Agent-学校工作台66节重排.md。
+
+## 2026-10-06 批次 B4：H5 / UniApp 一致性审计与收尾
+
+- 确定性审计：两端列表组合式覆盖 100%（H5 31/31、UniApp 41/41）、三态组件零缺失、内部 ID 零直出——移动端基建已统一，无结构性改造空间。
+- 整改：泛空态文案业务化 12 处（H5 详情页 §14 对象失效口径 8 处 + UniApp 4 处）；UniApp 补 @types/node 修复 type-check。
+- 验证：H5 build 4.19s；UniApp type-check 0 错误；mp-weixin 构建发布前需补跑。
+- 记录：agents交流/20261006\20261006-171502-AdminWebAgent-完成-全体Agent-H5与UniApp一致性审计收尾.md。
+## 2026-10-06 批次 B2：长文本第二批（11 列）
+
+- content/forum-board、school 九页（academic-changes/aid-applications/aid-programs/attendance/award-disciplines×2/course-grades/dormitory/leaves）、mall/category 共 11 列接 LongTextTooltip；累计 16 列。
+- 验证：vue-tsc 0 错误；vite build 通过。
+- 记录：agents交流/20261006/20261006-171932-AdminWebAgent-完成-全体Agent-长文本第二批11列.md。
+
+## 2026-10-06 批次 B5：泛空态/内部 ID/金额格式收口
+
+- 新建 utils/format.ts（formatAmount：千分位+两位小数，空值占位可配）；budget/contracts 本地实现去重；payables/payments/mall-after-sale 5 处裸渲染接入。
+- storage/file 删除"关联实体 ID"Guid 列（businessType 已表达含义）；school/dashboard 泛空态业务化。
+- 审计：全域泛空态 1 处、内部 ID 直出 1 处（均已修复，Python 确定性扫描）。
+- 验证：vue-tsc 0 错误；vite build 通过。
+- 记录：agents交流/20261006/20261006-172424-AdminWebAgent-完成-全体Agent-泛空态内部ID与金额格式收口.md。
+
+## 2026-10-06 批次 B6：UniAppWork 审计收尾 + 合同导出需求回复
+
+- UniAppWork 审计：列表 6/6 组合式覆盖、三态零缺失、内部 ID 零直出；泛空态 4 处业务化；type-check 0 错误。
+- 合同导出列需求已回复 Core（普通列 13 项 columnId + 版本差异一版本一行 + 特殊场景表态）。
+- 记录：agents交流/20261006/20261006-172848-AdminWebAgent-完成-全体Agent-UniAppWork审计收尾.md、20261006-172715-AdminWebAgent-回复-CoreAgent-合同导出列需求与特殊场景表态.md。
+
+## 2026-10-06 批次 B7：提示文案对象化收口（§14）
+
+- 泛化提示 7 处对象化：post/tag/dict×2/menu×2 删除提示带对象名；budget 按动作分列提示。
+- err.message 透传 5 页经 BusinessError 修复后行为正确，不改。
+- §14 文案审计收官（Toast/MessageBox 泛化清零，空态此前收官）。
+- 验证：vue-tsc 0 错误；vite build 15.45s。
+- 记录：agents交流/20261006/20261006-173232-AdminWebAgent-完成-全体Agent-提示文案对象化收口.md。
+
+## 2026-10-06 批次 B8：列设置全站补齐（89 页）
+
+- GridColumnSetting 覆盖 17 → 89 页（content/erp/mall/oa/ops/school/social/storage/system 全域列表页）；notification 2 列历史表跳过；workflow 移交。
+- 过程：非自闭合列 ">>" 语法错 60 文件批量修复；mall/product el-switch 回调类型修正；终验 vue-tsc 0 错误、build 15.80s。
+- 记录：agents交流/20261006/20261006-180758-AdminWebAgent-完成-全体Agent-列设置全站补齐89页.md。
+
+## 2026-10-06 批次 B9：ERP 单据详情路由推广（销售订单/发货单/调拨单）
+
+- 新增三张详情页（StockReceiptDetail 骨架）：SalesOrderDetail（行级发货进度条）、DeliveryDetail（过账动作+来源单回查）、StockTransferDetail（过账/作废动作）；均挂 ErpDocumentRelationPanel。
+- 路由注册三条；ERP_DOCUMENT_DETAIL_ROUTE 扩展至 7 项（关系图节点跳转）；三列表"明细"弹窗改路由跳转，死代码清理。
+- 验证：vue-tsc 0 错误；vite build 16.04s。真库往返待 Core 环境。
+- 记录：agents交流/20261006/20261006-181816-AdminWebAgent-完成-全体Agent-ERP单据详情路由推广三张.md。
+
+## 2026-10-06 批次 B9 补充：付款申请/付款详情页（M5 收满 9/10）
+
+- PaymentRequestDetail（审批流程链接+核销明细+提审/撤销）、PaymentDetail（只读+申请回查+核销明细）；路由两条、关系映射扩展至 9 项；两列表弹窗改路由。
+- 预算维持弹窗工作台（占用/流水操作台不宜拆页），撤销误加的 BudgetDetail。
+- 验证：vue-tsc 0 错误；vite build 16.05s。
+- 记录：agents交流/20261006/20261006-183937-AdminWebAgent-完成-全体Agent-付款申请与付款详情页.md。
+
+## 2026-10-07 批次 C1：操作逻辑优化第一批（27 号 §7.1/§7.4）
+
+- 用户页新增"详情"聚合检查器（基本信息/角色/组织/最近登录 8 条含失败风险提示，全复用现有端点）；audit-log 详情 TraceId 可复制。
+- 核对免改：举报处理已带必填结论、菜单页已分层、Job 页已有日志抽屉。
+- 待续登记：Workflow 工作台（33 号移交）、School 矩阵/冲突（Core 端点缺口）、Mall 时间线/包裹、公文详情（待 Core 端点）。
+- 验证：vue-tsc 0 错误；vite build 23.09s。
+- 记录：agents交流/20261007/20261007-140728-AdminWebAgent-完成-全体Agent-操作逻辑优化第一批.md。

@@ -4,6 +4,8 @@
 
 ## 1. 定位
 
+2026-10-07 实施增量：Core/modules/AI 已建立用户端 Provider 基础切片。本轮外部 Provider 只接 DeepSeek，固定官方 HTTPS 地址；本地使用独立 Ollama。`/api/v2/ai/models`、`/chat`、`/chat:stream` 为无持久化通用对话入口，静态逻辑模型配置先落地。DeepSeek 需管理员启用、环境密钥、PUBLIC 数据声明与逐次同意，RESTRICTED 不进入通用对话，不自动云降级。当前声明只针对提交者的自由文本，业务 Tool/RAG 数据等级后续由服务端源数据判定。其余章节保留目标设计，实际边界见 [模块说明](../../../Core/modules/AI/README.md) 与 [实施进度](../../../Core/docs/开发进度/公共/AIPlatform实施.md)。
+
 AI Platform 不是聊天页面，也不是第三方模型 API 的薄封装。
 
 它的定位是：
@@ -320,6 +322,8 @@ Prompt 支持：
 不建设拖拽 Prompt Flow，也不允许在 Prompt 里放 Secret。
 
 ## 10. Tool Runtime
+
+2026-10-07业务切片：ERP.Admin已提供采购单绑定只读助手，服务器固定一次`erp.purchase_order.get`读取，最小列投影、实时身份权限复验、来源Revision与本地生成。AdminWeb详情接入，未开放模型选工具/多工具轮转，不等于完整A2。执行顺序见[业务接入方案](37-AI业务系统接入实施方案.md)，实际协议见[采购助手接口](../../../Core/docs/AI采购助手接口.md)。
 
 Tool 是 AI Platform 连接 PEMS 真实业务的核心。
 

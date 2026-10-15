@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../modules/CreativeAsset/Hui.Core.CreativeAsset.Domain.Shared/Hui.Core.CreativeAsset.Domain.Shared.csproj" />
+    <ProjectReference Include="../../modules/CreativeAsset/Hui.Core.CreativeAsset.Domain/Hui.Core.CreativeAsset.Domain.csproj" />
+    <ProjectReference Include="../../modules/CreativeAsset/Hui.Core.CreativeAsset.Application.Contracts/Hui.Core.CreativeAsset.Application.Contracts.csproj" />
+    <ProjectReference Include="../../modules/CreativeAsset/Hui.Core.CreativeAsset.Admin.Application.Contracts/Hui.Core.CreativeAsset.Admin.Application.Contracts.csproj" />
+  </ItemGroup>
+</Project>

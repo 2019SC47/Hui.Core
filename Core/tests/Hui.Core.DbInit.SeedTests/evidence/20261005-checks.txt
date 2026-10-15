@@ -1,0 +1,10 @@
+2026-10-05 local aster, isolated transactional schema clones, rolled back; public unchanged.
+Actual 036/055 SQL, four scenarios: old-only, new-only, both, neither.
+44 checks passed; exit 0.
+Each scenario: canonical ID preserved; API binding preserved when present; old entry disabled;
+role permission codes unchanged; repeated055 and 036-after-migration preserve canonical ID;
+103 icon patch repeated safely, other clients unchanged, custom icons preserved.
+Original 036->055 sys_menu_button_pkey conflict reproduced with 23505.
+Related actual seeds: 037,047,062,064,073,074,077,079.
+Test warning NU1900: NuGet vulnerability source unavailable.
+DbInit build: 0 warnings, 0 errors. No full public seed or browser verification.

@@ -1,7 +1,292 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>会员中心 - PEMS</title><link rel="stylesheet" href="../../assets/css/iconfont.css" /><link rel="stylesheet" href="../../assets/css/theme.css" /></head>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>会员中心与特权体系 · PEMS Web</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css" />
+  <link rel="stylesheet" href="../../assets/css/theme.css" />
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+  <style>
+    .vip-card-hero {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(67, 56, 202, 0.3);
+    }
+    .vip-card-hero::before {
+      content: '';
+      position: absolute;
+      top: -50px; right: -50px;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .vip-ladder-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .vip-ladder-item {
+      background: var(--surface, #fff);
+      border: 1px solid var(--line, rgba(0,0,0,0.08));
+      border-radius: 10px;
+      padding: 14px 12px;
+      text-align: center;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .vip-ladder-item.active {
+      border-color: #6366f1;
+      background: rgba(99, 102, 241, 0.08);
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.18);
+    }
+    .privilege-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .privilege-card {
+      background: var(--surface, #fff);
+      border: 1px solid var(--line, rgba(0,0,0,0.08));
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .privilege-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      border-color: #6366f1;
+    }
+    .privilege-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.1);
+      color: #6366f1;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
 <body>
-<header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a><nav class="topnav"><a href="../discover/home.html">首页</a><a href="profile.html">我的空间</a><a class="active" href="vip.html">会员</a><a href="../commerce/mall.html">商城</a></nav><form class="searchbar" action="../discover/search.html"><i class="iconfont icon-sousuo"></i><input placeholder="搜索" /><button>搜索</button></form><div class="top-actions"><button class="icon-btn" data-theme-toggle>◐</button><img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" /></div></header>
-<main class="main portal"><div class="page-heading"><div><div class="eyebrow">MEMBERSHIP</div><h1>会员中心</h1><p>成长等级、积分、余额与实际可用权益集中管理。</p></div></div><section class="panel"><div class="row between wrap"><div class="post-head"><img class="avatar large" src="../../assets/images/profile-01.jpg" alt="辉" /><div><h2 style="margin:0">辉 · Lv.4</h2><p class="muted">成长值 3,280 / 5,000 · 连续签到 12 天</p></div></div><button class="btn primary" data-toast="今日 Mock 签到成功">今日签到 +10</button></div><div class="quota"><span style="width:66%"></span></div></section><section class="work-grid" style="margin:18px 0"><div class="work-metric"><small>积分</small><strong>2,460</strong><span class="badge">可兑换权益</span></div><div class="work-metric"><small>账户余额</small><strong>¥86.50</strong><span class="badge green">正常</span></div><div class="work-metric"><small>优惠券</small><strong>4</strong><span class="badge pink">1 张将到期</span></div><div class="work-metric"><small>本月成长</small><strong>+320</strong><span class="badge">签到 / 消费 / 创作</span></div></section><div class="section-title"><h2>当前权益</h2><a href="../commerce/mall.html">去商城使用</a></div><section class="three-grid"><div class="panel"><i class="iconfont icon-shangcheng" style="font-size:24px;color:var(--accent)"></i><h3 style="margin-top:16px">会员价格</h3><p class="muted">部分商城商品享受会员专属价格。</p></div><div class="panel"><i class="iconfont icon-shoucangjia" style="font-size:24px;color:var(--accent)"></i><h3 style="margin-top:16px">网盘扩容</h3><p class="muted">当前总容量 100 GB。</p></div><div class="panel"><i class="iconfont icon-yonghu" style="font-size:24px;color:var(--accent)"></i><h3 style="margin-top:16px">身份装扮</h3><p class="muted">可使用会员头像框与空间装扮。</p></div></section>
-    <footer class="footer"><span>PEMS Static / Web</span><span>Mock 数据仅用于布局与主题参考</span></footer>
-</main><div class="toast"></div><script src="../../assets/js/theme.js"></script></body></html>
+
+<header class="topbar">
+  <a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a>
+  <nav class="topnav">
+    <a href="../discover/home.html">首页</a>
+    <a href="../personal/profile.html">我的空间</a>
+    <a class="active" href="vip.html">会员中心</a>
+    <a href="../commerce/mall.html">周边商城</a>
+    <a href="../tools/disk.html">加密网盘</a>
+  </nav>
+  <form class="searchbar" onsubmit="event.preventDefault(); window.AsterStatic.toast('会员特权库检索完毕');">
+    <i class="iconfont icon-sousuo"></i>
+    <input placeholder="搜索会员权益、兑换奖品、积分规则" />
+    <button type="submit">搜索</button>
+  </form>
+  <div class="top-actions">
+    <button class="icon-btn" data-theme-toggle title="切换明暗模式">◐</button>
+    <a href="../commerce/cart.html" class="icon-btn" title="购物车"><i class="iconfont icon-shangcheng"></i></a>
+    <a href="../personal/profile.html" title="个人主页">
+      <img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" />
+    </a>
+  </div>
+</header>
+
+<main class="main portal">
+
+  <!-- 会员英雄尊享卡片 -->
+  <div class="vip-card-hero">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
+      <div style="display:flex; gap:18px; align-items:center;">
+        <div style="width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg, #e11d48, #f59e0b); display:grid; place-items:center; font-size:26px; font-weight:900; border:3px solid rgba(255,255,255,0.4); box-shadow:0 8px 24px rgba(0,0,0,0.3);">
+          辉
+        </div>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h2 style="margin:0; font-size:22px; font-weight:900;">林辰 (Alex Lin)</h2>
+            <span style="background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:99px; font-size:11px; font-weight:700;">💎 Lv.4 钻石架构师</span>
+          </div>
+          <p style="margin:6px 0 0; font-size:13px; opacity:0.85;">工号: AST-00982 · 连续活跃签到 14 天 · 尊享 6 项特权已全部激活</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.3);" id="signInBtn" onclick="handleDailySignIn()">
+          📅 今日签到 (+15积分)
+        </button>
+        <button class="btn primary" style="background:#f59e0b; color:#000; font-weight:700; border:none;" onclick="window.AsterStatic.openMockDrawer('升级为荣誉院士 Lv.5 (永久尊享)')">
+          ✨ 升级特权
+        </button>
+      </div>
+    </div>
+
+    <div style="margin-top:24px;">
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; opacity:0.9;">
+        <span>升级进度: 4,280 / 5,000 成长值</span>
+        <span>距离晋升 Lv.5 荣誉院士还需 720 点</span>
+      </div>
+      <div style="height:8px; background:rgba(255,255,255,0.2); border-radius:4px; overflow:hidden;">
+        <div style="width:85.6%; height:100%; background:linear-gradient(90deg, #38bdf8, #f59e0b); border-radius:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 会员账户资产栏 -->
+  <section class="work-grid" style="margin-bottom:24px;">
+    <div class="work-metric" style="cursor:pointer;" onclick="window.AsterStatic.toast('当前技术积分 4,280，可用于商城兑换或抵扣')">
+      <small>可用技术积分</small>
+      <strong id="vipPointsNum" style="color:#6366f1;">4,280</strong>
+      <span class="badge" style="background:rgba(99,102,241,0.1); color:#6366f1;">可抵扣消费</span>
+    </div>
+    <div class="work-metric" style="cursor:pointer;" onclick="window.AsterStatic.toast('账户可用余额 ¥186.50，支持原路提现或商城结算')">
+      <small>账户余额</small>
+      <strong style="color:#10b981;">¥186.50</strong>
+      <span class="badge green">正常可用</span>
+    </div>
+    <div class="work-metric" style="cursor:pointer;" onclick="window.AsterStatic.openMockDrawer('查看可用优惠券与采购抵扣券')">
+      <small>可用优惠券</small>
+      <strong style="color:#e11d48;">5 张</strong>
+      <span class="badge pink">包含 1 张 8.8 折券</span>
+    </div>
+    <div class="work-metric" style="cursor:pointer;" onclick="window.AsterStatic.toast('本月通过代码提交与审核获得 +420 成长值')">
+      <small>本月成长值</small>
+      <strong style="color:#f59e0b;">+420</strong>
+      <span class="badge">签到 / 评审 / 采购</span>
+    </div>
+  </section>
+
+  <!-- 会员成长阶梯 -->
+  <div class="section-title">
+    <h2>会员成长体系与阶梯</h2>
+    <small style="color:var(--muted);">等级越高，享有的开发资源与周边折扣越丰厚</small>
+  </div>
+  <div class="vip-ladder-grid">
+    <div class="vip-ladder-item" onclick="showLadderInfo('Lv.1 普通学者', '基础 10GB 云盘，单集高清视频')">
+      <div style="font-size:11px; color:var(--muted);">Lv.1</div>
+      <b style="font-size:13px; display:block; margin:4px 0;">普通学者</b>
+      <small style="color:var(--muted); font-size:10px;">0 - 500 点</small>
+    </div>
+    <div class="vip-ladder-item" onclick="showLadderInfo('Lv.2 研发骨干', '20GB 云盘，商城 9.5 折，专属徽章')">
+      <div style="font-size:11px; color:var(--muted);">Lv.2</div>
+      <b style="font-size:13px; display:block; margin:4px 0;">研发骨干</b>
+      <small style="color:var(--muted); font-size:10px;">500 - 1,500 点</small>
+    </div>
+    <div class="vip-ladder-item" onclick="showLadderInfo('Lv.3 资深工程师', '50GB 云盘，商城 9.0 折，代码仓库无限私有')">
+      <div style="font-size:11px; color:var(--muted);">Lv.3</div>
+      <b style="font-size:13px; display:block; margin:4px 0;">资深工程师</b>
+      <small style="color:var(--muted); font-size:10px;">1,500 - 3,000 点</small>
+    </div>
+    <div class="vip-ladder-item active" onclick="showLadderInfo('Lv.4 钻石架构师', '100GB 云盘，商城 8.8 折，全景流光头像框，专家优先响应')">
+      <div style="font-size:11px; color:#6366f1; font-weight:700;">Lv.4 (当前)</div>
+      <b style="font-size:13px; display:block; margin:4px 0; color:#6366f1;">钻石架构师</b>
+      <small style="color:#6366f1; font-size:10px;">3,000 - 5,000 点</small>
+    </div>
+    <div class="vip-ladder-item" onclick="showLadderInfo('Lv.5 荣誉院士', '200GB 永久云盘，全场 8.0 折，定制实体纪念金牌，架构委员会席位')">
+      <div style="font-size:11px; color:#f59e0b; font-weight:700;">Lv.5 顶峰</div>
+      <b style="font-size:13px; display:block; margin:4px 0; color:#f59e0b;">荣誉院士</b>
+      <small style="color:var(--muted); font-size:10px;">5,000+ 点</small>
+    </div>
+  </div>
+
+  <!-- 6 大尊享特权网格 -->
+  <div class="section-title">
+    <h2>Lv.4 钻石架构师 · 专属 6 大核心特权</h2>
+    <a href="../commerce/mall.html">前往商城消费兑换 →</a>
+  </div>
+  <div class="privilege-grid">
+    <div class="privilege-card" onclick="window.AsterStatic.toast('【商城 8.8 折】结账时系统自动为您抵扣 12% 订单金额', 'info')">
+      <div class="privilege-icon">🛍️</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">全场周边 8.8 折特惠</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">官方周边商城全品类通用，可与企业批量采购返点叠加。</p>
+      </div>
+    </div>
+    <div class="privilege-card" onclick="location.href='../tools/disk.html'">
+      <div class="privilege-icon" style="color:#0284c7; background:rgba(2,132,199,0.1);">📁</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">企业加密网盘 100GB 配额</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">支持超大 20GB 单文件秒传与受控外链分享水印防御。</p>
+      </div>
+    </div>
+    <div class="privilege-card" onclick="window.AsterStatic.toast('【全息装扮】您的个人空间和评论区已默认启用钻石流光边框', 'success')">
+      <div class="privilege-icon" style="color:#e11d48; background:rgba(225,29,72,0.1);">👑</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">专属动态全息头像框</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">全端论坛、视频弹幕、群聊会话尊贵动效标识。</p>
+      </div>
+    </div>
+    <div class="privilege-card" onclick="window.AsterStatic.openMockDrawer('申请架构专家 1对1 疑难诊断预约')">
+      <div class="privilege-icon" style="color:#10b981; background:rgba(16,185,129,0.1);">⚡</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">专家通道与极速工单响应</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">技术工单与工序阻断 15 分钟内极速 SLA 闭环响应。</p>
+      </div>
+    </div>
+    <div class="privilege-card" onclick="window.AsterStatic.toast('【4K 极清加速】流媒体视频默认开启原生 4K 60FPS 极速缓冲', 'info')">
+      <div class="privilege-icon" style="color:#a855f7; background:rgba(168,85,247,0.1);">🎬</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">4K 极清无损播放节点</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">独享 CDN 专线加速节点，支持 Netflix 风格沉浸式影院视界。</p>
+      </div>
+    </div>
+    <div class="privilege-card" onclick="window.AsterStatic.openMockDrawer('兑换秋季极客定制周边盲盒')">
+      <div class="privilege-icon" style="color:#f59e0b; background:rgba(245,158,11,0.1);">🎁</div>
+      <div>
+        <h3 style="margin:0 0 4px; font-size:14px; color:var(--text);">季度限定极客礼遇盲盒</h3>
+        <p style="margin:0; font-size:12px; color:var(--muted);">每季度免费领取官方限定周边一份 (钛合金钥匙扣或试轴器)。</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>Aster Web 会员中心 · 权益与积分体系对齐企业架构</span>
+    <span>所有特权与数据均已实现端侧 Mock 完整闭环</span>
+  </footer>
+
+</main>
+
+<div class="toast"></div>
+
+<script>
+  let signedIn = false;
+  function handleDailySignIn() {
+    if (signedIn) {
+      window.AsterStatic.toast('今日已完成签到，请明日再来领取成长值！', 'warning');
+      return;
+    }
+    signedIn = true;
+    const btn = document.getElementById('signInBtn');
+    btn.textContent = '✓ 今日已签到 (+15已到账)';
+    btn.style.background = 'rgba(16,185,129,0.2)';
+    btn.style.borderColor = '#10b981';
+    btn.style.color = '#10b981';
+    
+    const pEl = document.getElementById('vipPointsNum');
+    pEl.textContent = '4,295';
+    window.AsterStatic.toast('🎉 签到成功！成长值 +15，积分 +15，当前积分 4,295！', 'success');
+  }
+
+  function showLadderInfo(title, desc) {
+    window.AsterStatic.toast(`【${title} 特权】${desc}`, 'info');
+  }
+</script>
+<script src="../../assets/js/theme.js"></script>
+<script src="../../../shared/aster.js"></script>
+<script src="../../../shared/switcher.js"></script>
+</body>
+</html>

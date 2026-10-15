@@ -1,5 +1,12 @@
 <template>
   <div class="page-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">资产管理</h2>
+        <p class="page-desc">行政资产台账与保管人维护</p>
+      </div>
+    </div>
+
     <el-card shadow="never">
       <el-form inline @submit.prevent>
         <el-form-item label="关键字">
@@ -16,17 +23,20 @@
           <el-button type="success" @click="openForm()">新增资产</el-button>
         </el-form-item>
       </el-form>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-assets-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table :data="rows" v-loading="loading" border>
-        <el-table-column prop="assetNo" label="资产编号" width="150" />
-        <el-table-column prop="name" label="资产名称" min-width="150" />
-        <el-table-column prop="specification" label="规格型号" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="custodianName" label="保管人" width="110" />
-        <el-table-column label="状态" width="90">
+        <el-table-column v-if="isColVisible('assetNo')" prop="assetNo" label="资产编号" width="150" />
+        <el-table-column v-if="isColVisible('name')" prop="name" label="资产名称" min-width="150" />
+        <el-table-column v-if="isColVisible('specification')" prop="specification" label="规格型号" min-width="140" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('custodianName')" prop="custodianName" label="保管人" width="110" />
+        <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="(row as OaAssetRow).enabled ? 'success' : 'info'" effect="light">{{ (row as OaAssetRow).enabled ? '启用' : '停用' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170">
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="170">
           <template #default="{ row }">{{ fmtDateTime((row as OaAssetRow).createdAt) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="90" fixed="right">
@@ -35,7 +45,13 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="total" layout="total, prev, pager, next" @current-change="loadData" />
+      <PaginationBar
+        :page-index="query.pageIndex ?? 1"
+        :page-size="query.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑资产' : '新增资产'" width="500px">
@@ -60,6 +76,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -81,6 +99,12 @@ const formVisible = ref(false)
 const form = reactive<SaveOaAssetInput>({ id: null, assetNo: '', name: '', specification: null, custodianEmployeeId: '', enabled: true, expectedRevision: 0 })
 
 const employeeOptions = ref<EmployeeItem[]>([])
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 
 async function loadData() {
   loading.value = true
@@ -131,6 +155,20 @@ async function save() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'assetNo', label: '资产编号', visible: true },
+  { prop: 'name', label: '资产名称', visible: true },
+  { prop: 'specification', label: '规格型号', visible: true },
+  { prop: 'custodianName', label: '保管人', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(loadData)

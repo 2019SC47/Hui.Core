@@ -19,25 +19,28 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="学校" min-width="160">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-account-bindings-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('学校')" label="学校" min-width="160">
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
-      <el-table-column label="对象类型" width="100">
+      <el-table-column v-if="isColVisible('对象类型')" label="对象类型" width="100">
         <template #default="{ row }">{{ dictLabel(SUBJECT_TYPES, row.subjectType) }}</template>
       </el-table-column>
-      <el-table-column label="对象" min-width="160">
+      <el-table-column v-if="isColVisible('对象')" label="对象" min-width="160">
         <template #default="{ row }">{{ subjectLabel(row.subjectType, row.subjectId) }}</template>
       </el-table-column>
-      <el-table-column label="绑定用户" min-width="160">
+      <el-table-column v-if="isColVisible('绑定用户')" label="绑定用户" min-width="160">
         <template #default="{ row }">{{ userLabel(row.userId) }}</template>
       </el-table-column>
-      <el-table-column label="启用" width="80" align="center">
+      <el-table-column v-if="isColVisible('启用')" label="启用" width="80" align="center">
         <template #default="{ row }">
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="140" fixed="right">
@@ -52,9 +55,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑绑定' : '新增绑定'" width="560px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -91,6 +98,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -212,6 +221,12 @@ async function searchSubjects(keyword = '') {
   }
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -279,6 +294,20 @@ async function remove(row: SchoolAccountBindingDto) {
   await deleteAccountBindingApi(row.id)
   ElMessage.success('绑定已删除')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '学校', label: '学校', visible: true },
+  { prop: '对象类型', label: '对象类型', visible: true },
+  { prop: '对象', label: '对象', visible: true },
+  { prop: '绑定用户', label: '绑定用户', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

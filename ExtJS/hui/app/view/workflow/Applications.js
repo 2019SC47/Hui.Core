@@ -11,6 +11,7 @@ Ext.define('Hui.view.workflow.Applications', {
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
+        'Hui.util.GridCrud',
         'Ext.window.Window'
     ],
 
@@ -26,7 +27,8 @@ Ext.define('Hui.view.workflow.Applications', {
     initComponent: function () {
         var me = this,
             TYPE_TEXT = {dynamic: '动态表单', business: '业务绑定'},
-            BIZ_SYSTEMS = ['platform', 'community', 'mall', 'oa', 'erp', 'mes', 'school'];
+            BIZ_SYSTEMS = ['platform', 'community', 'mall', 'oa', 'erp', 'mes', 'school'],
+            requiredMark = ' <span class="hui-required">*</span>';
 
         //#region 查询控件
         var S_Keyword = Ext.create('Hui.component.ClearText', {
@@ -102,7 +104,7 @@ Ext.define('Hui.view.workflow.Applications', {
             pageSize: 100,
             fields: ['id', 'applicationCode', 'applicationName', 'businessSystemCode', 'category',
                 'applicationType', 'bizType', 'description', 'enabled', 'currentVersionId',
-                'currentVersionNo', 'createdAt', 'updatedAt'],
+                'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/workflow/applications'),
@@ -121,6 +123,11 @@ Ext.define('Hui.view.workflow.Applications', {
             },
             listeners: {
                 beforeload: function (store) {
+                    // 空态分两种：没查过 → 提示下一步；查了没命中 → 说明没找到并给清除条件的出口（UI设计规范 §14）。
+                    // 文案必须在请求前就位：load 里再改会撞进 Ext 自己的 refresh 链。
+                    // 必须走 grid.setEmptyText()，它负责套 <div class="x-grid-empty">；
+                    // 直接赋 view.emptyText 会得到一个没有样式的裸文本节点（实测）。
+                    m_grid.setEmptyText('没有找到符合条件的流程应用，可点"重置"清除条件再看');
                     Ext.apply(store.proxy.extraParams, GetSearch());
                 },
                 load: function (store, records, successful, operation) {
@@ -128,7 +135,7 @@ Ext.define('Hui.view.workflow.Applications', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -141,17 +148,22 @@ Ext.define('Hui.view.workflow.Applications', {
             store: m_store,
             viewConfig: {
                 emptyText: '填写条件后点"查询"加载数据',
+                // Ext 默认 deferEmptyText: true，首屏一次刷新就把空态吞掉，页签里只剩一块白壳；
+                // 本页不自动加载数据，空态正是"下一步做什么"的唯一提示，必须首屏就出现。
+                deferEmptyText: false,
                 stripeRows: true,
                 enableTextSelection: true
             },
             columns: [{
                 text: '编码',
                 dataIndex: 'applicationCode',
-                width: 160
+                width: 160,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '名称',
                 dataIndex: 'applicationName',
-                width: 170
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '业务系统',
                 dataIndex: 'businessSystemCode',
@@ -166,22 +178,13 @@ Ext.define('Hui.view.workflow.Applications', {
             }, {
                 text: '分类',
                 dataIndex: 'category',
-                width: 120
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
-                text: 'bizType',
+                text: '业务对象',
                 dataIndex: 'bizType',
-                width: 180,
-                renderer: function (value) {
-                    return value ? Ext.String.htmlEncode(value) : '—';
-                }
-            }, {
-                text: '当前版本',
-                dataIndex: 'currentVersionNo',
-                width: 90,
-                align: 'center',
-                renderer: function (value, meta, record) {
-                    return record.get('currentVersionId') ? 'v' + value : '<span class="hui-tag hui-tag-off">草稿</span>';
-                }
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '状态',
                 dataIndex: 'enabled',
@@ -190,7 +193,7 @@ Ext.define('Hui.view.workflow.Applications', {
                     return '<span class="hui-tag ' + (value ? 'hui-tag-ok">启用' : 'hui-tag-off">停用') + '</span>';
                 }
             }, {
-                text: '操作', width: 140, menuDisabled: true,
+                text: '操作', width: 108, menuDisabled: true,
                 renderer: function (value, meta, record) {
                     return '<a class="hui-link" data-act="edit">编辑</a><span class="hui-col-sep">|</span>' +
                         '<a class="hui-link" data-act="toggle">' + (record.get('enabled') ? '停用' : '启用') + '</a>';
@@ -216,7 +219,7 @@ Ext.define('Hui.view.workflow.Applications', {
             Search();
         }
 
-        // bizType 仅在 business 类型下必填；发布后 code/type/bizType 锁死
+        // 业务对象只在"业务绑定"类型下必填；发布后 编码/类型/业务对象 锁死
         function applyFormState(form, isEdit, published) {
             var typeField = form.down('[name=applicationType]'),
                 bizField = form.down('[name=bizType]'),
@@ -225,8 +228,13 @@ Ext.define('Hui.view.workflow.Applications', {
             function syncBiz() {
                 var business = typeField.getValue() === 'business';
 
-                bizField.setAllowBlank(!business);
-                bizField.setFieldLabel(business ? 'bizType <span class="x-form-required-leader">*</span>' : 'bizType');
+                // allowBlank 是 Ext.form.field.Text 的类体属性、不在 config 块里，所以没有 setAllowBlank；
+                // 同一行的 setFieldLabel/setReadOnly 能用是因为它们在 Labelable/Base 的 config 里
+                bizField.allowBlank = !business;
+                if (!business) {
+                    bizField.clearInvalid();
+                }
+                bizField.setFieldLabel(business ? '业务对象' + requiredMark : '业务对象');
             }
 
             typeField.on('select', syncBiz);
@@ -296,9 +304,10 @@ Ext.define('Hui.view.workflow.Applications', {
                     value: 'dynamic'
                 }, {
                     name: 'bizType',
-                    fieldLabel: 'bizType',
+                    fieldLabel: '业务对象',
                     maxLength: 100,
-                    emptyText: 'business 类型必填，如 erp.purchase.request'
+                    blankText: '业务绑定必须填写业务对象',
+                    emptyText: '业务绑定时必填，如 erp.purchase.request'
                 }, {
                     xtype: 'textareafield',
                     name: 'description',

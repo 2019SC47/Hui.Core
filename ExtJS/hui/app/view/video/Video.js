@@ -15,6 +15,7 @@ Ext.define('Hui.view.video.Video', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -134,7 +135,7 @@ Ext.define('Hui.view.video.Video', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -165,6 +166,7 @@ Ext.define('Hui.view.video.Video', {
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载视频，选中一行看它的弹幕',
                 stripeRows: true,
                 enableTextSelection: true
@@ -308,6 +310,7 @@ Ext.define('Hui.view.video.Video', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一个视频',
                 stripeRows: true,
                 enableTextSelection: true
@@ -324,10 +327,10 @@ Ext.define('Hui.view.video.Video', {
                 text: '内容',
                 dataIndex: 'content',
                 flex: 1,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return '<span style="color:' + Ext.String.htmlEncode(record.get('color') || '#333') + '">' +
                         Ext.String.htmlEncode(value) + '</span>';
-                }
+                })
             }, {
                 text: '发送人',
                 dataIndex: 'authorName',

@@ -13,6 +13,16 @@ Ext.define('Hui.util.Api', {
         return window.AppConfig.auth.baseUrl + path;
     },
 
+    // Core 的 ERP 大屏挂在 api/v2，而 baseUrl 固定带 /api/v1/；
+    // 给完整地址时不再拼前缀，避免拼出 /api/v1/v2/... 这种没人发布的路径。
+    v2Url: function (path) {
+        return window.AppConfig.auth.baseUrl.replace(/v1\/$/, 'v2/') + path;
+    },
+
+    resolveUrl: function (url) {
+        return /^https?:\/\//.test(url) ? url : window.AppConfig.auth.baseUrl + url;
+    },
+
     /**
      * 给 Ext.Ajax 挂全局钩子，让官方 store proxy 与 Hui.util.Api 共用同一套鉴权语义：
      * 请求带 Bearer，401 直接判定会话失效。刷新续期只对 Hui.util.Api 的调用链生效，
@@ -31,21 +41,14 @@ Ext.define('Hui.util.Api', {
         }, me);
 
         Ext.Ajax.on('requestexception', function (conn, response, options) {
-            var url = options.url || '';
-
-            if (me.anonymousRe.test(url)) {
-                return;
-            }
-            // Core 的 InternalPlatformMiddleware 把"Token 缺失或已过期"和"已登录但不是内部平台"
-            // 合并成同一个 403 + 1200001，只认 401 的话过期用户会卡在满屏"无权访问"上不去登录。
-            // 本地仍认为未过期时才按真无权限处理，不把有权限的会话踢掉。
-            if (response.status === 401 || (response.status === 403 && me.isExpired())) {
+            if (response.status === 401 && !me.anonymousRe.test(options.url || '')) {
                 me.expireSession();
             }
         }, me);
     },
 
-    // Core 下发的过期时间是绝对值；没有值就当已过期，宁可多续一次也不带旧 Token 去撞 403
+    // Core 下发的过期时间是绝对值；没有值就当已过期，宁可多续一次也不带旧 Token 去撞 401。
+    // Core 已把未认证拆成 401（InternalPlatformMiddleware），403 是"已登录但无内部权限"，保留页面不跳登录。
     isExpired: function () {
         var expiresAt = Number(sessionStorage.getItem(Hui.util.Session.keys.expiresAt));
 
@@ -87,6 +90,105 @@ Ext.define('Hui.util.Api', {
         });
     },
 
+    // 文件流共用续期锁；仅允许业务明确声明可安全重放的导出读操作重试一次。
+    download: function (options) {
+        var me = this;
+        if (window.AppConfig.auth.mode === 'mock') {
+            return Promise.reject({status: 400, title: '演示模式不支持文件导出，请连接真实服务。'});
+        }
+        function renew() {
+            return me.refresh().catch(function (error) {
+                me.expireSession();
+                throw {status: 401, title: '登录状态已失效，请重新登录。', traceId: error.traceId};
+            });
+        }
+        function sendFile() {
+            return me.sendFile(options);
+        }
+        var start = me.isExpired() ? renew() : Promise.resolve();
+        return start.then(function () {
+            return sendFile().catch(function (error) {
+                if (error.status !== 401) {
+                    throw error;
+                }
+                if (!options.safeToReplay) {
+                    me.expireSession();
+                    throw error;
+                }
+                return renew().then(sendFile).catch(function (retryError) {
+                    if (retryError.status === 401) {
+                        me.expireSession();
+                    }
+                    throw retryError;
+                });
+            });
+        });
+    },
+
+    sendFile: function (options) {
+        var me = this, token = Hui.util.Session.getAccessToken(),
+            headers = {'Content-Type': 'application/json', Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+        if (options.isCurrent && !options.isCurrent()) {
+            return Promise.reject({name: 'AbortError'});
+        }
+        if (token) {
+            headers.Authorization = 'Bearer ' + token;
+        }
+        return window.fetch(me.absUrl(options.url), {
+            method: options.method || 'GET', headers: headers,
+            body: options.data ? JSON.stringify(options.data) : undefined,
+            signal: options.signal
+        }).then(function (response) {
+            var contentType = response.headers.get('content-type') || '';
+            if (!response.ok || /json/i.test(contentType)) {
+                return response.text().then(function (text) {
+                    throw me.buildError({
+                        status: response.status, responseText: text,
+                        getResponseHeader: function (key) {return response.headers.get(key);}
+                    });
+                });
+            }
+            if (contentType.split(';')[0].trim().toLowerCase() !==
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+                throw {status: response.status, title: '服务端没有返回 Excel 文件，请稍后重试。'};
+            }
+            return response.blob().then(function (blob) {
+                if ((options.signal && options.signal.aborted) ||
+                        (options.isCurrent && !options.isCurrent())) {
+                    throw {name: 'AbortError'};
+                }
+                var disposition = response.headers.get('content-disposition') || '',
+                    encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition),
+                    ordinary = /filename="([^"]+)"|filename=([^;]+)/i.exec(disposition),
+                    fileName = options.fileName || 'export.xlsx';
+                if (encoded) {
+                    try {fileName = decodeURIComponent(encoded[1]);} catch (error) { /* 使用默认文件名 */ }
+                } else if (ordinary) {
+                    fileName = ordinary[1] || ordinary[2];
+                }
+                fileName = fileName.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'export.xlsx';
+                var objectUrl, link;
+                try {
+                    objectUrl = window.URL.createObjectURL(blob);
+                    link = document.createElement('a');
+                    link.href = objectUrl;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                } finally {
+                    if (link && link.parentNode) {
+                        link.parentNode.removeChild(link);
+                    }
+                    if (objectUrl) {
+                        // 下载导航消费 Blob 需要一个事件循环，避免立即释放令浏览器拿到失效链接。
+                        window.setTimeout(function () {window.URL.revokeObjectURL(objectUrl);}, 1000);
+                    }
+                }
+                return {fileName: fileName};
+            });
+        });
+    },
+
     send: function (options) {
         var me = this;
 
@@ -98,7 +200,7 @@ Ext.define('Hui.util.Api', {
             }
 
             Ext.Ajax.request({
-                url: window.AppConfig.auth.baseUrl + options.url,
+                url: me.resolveUrl(options.url),
                 method: options.method || 'GET',
                 headers: headers,
                 jsonData: options.data,
@@ -159,15 +261,25 @@ Ext.define('Hui.util.Api', {
     },
 
     // Core 的 API 约定：业务 JSON 统一 success/msg/code/data，响应头带 X-Trace-Id
-    buildError: function (response) {
-        var error = {
-            status: response.status,
-            title: null,
-            traceId: response.getResponseHeader ? response.getResponseHeader('x-trace-id') : null
-        };
+    // 入参可以是 Ajax 响应，也可以是 proxy 回调里的 operation：Ext 只在成功分支写 operation 的
+    // response，4xx/5xx 时那份响应挂在 getError().response 上，所以取响应要过这一道归一。
+    buildError: function (source) {
+        var failure = source && source.getResponse ? source.getError() : null,
+            response = source && source.getResponse ? (source.getResponse() || (failure && failure.response)) : source,
+            error = {
+                status: response ? response.status : 0,
+                title: null,
+                traceId: response && response.getResponseHeader ? response.getResponseHeader('x-trace-id') : null
+            },
+            body;
+
+        if (!response) {
+            return error;
+        }
 
         try {
-            var body = Ext.decode(response.responseText);
+            // proxy 交回的失败响应只有已解析的 responseJson（实测无 responseText），自己发的请求才有 responseText
+            body = response.responseText ? Ext.decode(response.responseText) : response.responseJson;
             error.title = body.msg || body.title || body.detail || null;
         } catch (e) {
             // 登录失败等场景 Core 返回空 body，保留默认描述由调用方兜底

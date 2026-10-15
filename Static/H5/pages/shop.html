@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工业备件微商城与物料领用 · H5 Mobile</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .cat-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      margin: 0 auto 6px;
+      transition: all 0.2s;
+    }
+    .cat-item:hover .cat-circle {
+      background: var(--accent);
+      transform: scale(1.05);
+    }
+    .shop-cart-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body style="background:var(--bg); max-width:480px; margin:0 auto; border:1px solid var(--border); min-height:100vh; padding-bottom:70px;">
+  
+  <!-- 顶栏 -->
+  <div style="padding:14px 16px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100;">
+    <a href="../index.html" style="text-decoration:none; color:var(--text); font-weight:700; font-size:15px;">‹ 返回</a>
+    <b style="font-size:15px;">PEMS 工业备件商城</b>
+    <span class="tag accent" id="cartTopBadge">购物车 3</span>
+  </div>
+
+  <div style="padding:14px 16px;">
+    
+    <!-- 搜索框 -->
+    <div style="position:relative; margin-bottom:14px;">
+      <input class="input" id="searchShopInput" placeholder="搜索工业品 / 传感器 / 紧固件 / 备品..." style="width:100%; box-sizing:border-box; padding-left:36px; height:38px;">
+      <span style="position:absolute; left:12px; top:10px; color:var(--muted);">🔍</span>
+    </div>
+
+    <!-- 促销活动 Banner -->
+    <div style="background:linear-gradient(135deg, #1e3a8a, #3b82f6); border-radius:12px; padding:16px; color:#fff; margin-bottom:16px; position:relative; overflow:hidden;">
+      <div style="position:absolute; right:-10px; bottom:-10px; font-size:72px; opacity:0.15;">⚙️</div>
+      <span class="tag" style="background:rgba(255,255,255,0.2); color:#fff; font-size:10px; margin-bottom:6px;">Q4 企业领用专享季</span>
+      <h3 style="margin:4px 0 6px; font-size:16px;">数控刀具与易损备件阶梯特惠</h3>
+      <p style="margin:0; font-size:12px; opacity:0.9;">集团内直采领用审批，享受框架协议最惠单价并免运费直发车间。</p>
+    </div>
+
+    <!-- 金刚区分类 -->
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; text-align:center; margin-bottom:20px; font-size:11px;">
+      <div class="cat-item" style="cursor:pointer;" onclick="filterCat('fasteners')">
+        <div class="cat-circle">🔩</div>
+        <span>标准紧固件</span>
+      </div>
+      <div class="cat-item" style="cursor:pointer;" onclick="filterCat('cutter')">
+        <div class="cat-circle">🗡️</div>
+        <span>数控刀具</span>
+      </div>
+      <div class="cat-item" style="cursor:pointer;" onclick="filterCat('bearing')">
+        <div class="cat-circle">⭕</div>
+        <span>轴承密封</span>
+      </div>
+      <div class="cat-item" style="cursor:pointer;" onclick="filterCat('safety')">
+        <div class="cat-circle">🦺</div>
+        <span>工装劳保</span>
+      </div>
+    </div>
+
+    <!-- 商品列表 -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <b style="font-size:14px;">热选工业备品</b>
+      <span style="font-size:11px; color:var(--muted);">共 6 种直选商品</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;" id="shopGrid">
+      
+      <!-- 商品 1 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#1e293b; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          🔩
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#10b981; color:#fff; padding:1px 6px; border-radius:4px;">现货充沛</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">304不锈钢六角螺栓 (M12×40)</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">库存: 14,800 件 · 国标</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 1.85 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 件</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('304不锈钢六角螺栓', 1.85)">＋ 加入采购</button>
+      </div>
+
+      <!-- 商品 2 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#0f172a; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          ⭕
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#3b82f6; color:#fff; padding:1px 6px; border-radius:4px;">耐高温200℃</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">耐磨耐高温氟橡胶密封圈 (DN80)</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">库存: 2,400 件 · 进口原料</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 8.50 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 件</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('耐磨氟橡胶密封圈', 8.50)">＋ 加入采购</button>
+      </div>
+
+      <!-- 商品 3 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#1e1b4b; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          🗡️
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#f59e0b; color:#fff; padding:1px 6px; border-radius:4px;">高硬度HRC65</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">四刃钨钢涂层铣刀 (D10×75)</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">库存: 580 支 · 极速出货</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 64.00 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 支</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('四刃钨钢涂层铣刀', 64.00)">＋ 加入采购</button>
+      </div>
+
+      <!-- 商品 4 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#14532d; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          🦺
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#10b981; color:#fff; padding:1px 6px; border-radius:4px;">防砸防刺穿</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">轻量化透气钢包头安全劳保鞋</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">尺码: 39-44码 · 尺码齐全</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 128.00 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 双</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('轻量化钢包头安全鞋', 128.00)">＋ 加入采购</button>
+      </div>
+
+      <!-- 商品 5 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#374151; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          🧤
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#64748b; color:#fff; padding:1px 6px; border-radius:4px;">防油防滑</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">丁腈浸胶防割作业手套 (12双装)</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">库存: 850 包 · 车间常备</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 36.50 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 包</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('丁腈浸胶防割手套', 36.50)">＋ 加入采购</button>
+      </div>
+
+      <!-- 商品 6 -->
+      <div class="panel panel-pad" style="background:var(--surface); padding:10px; border-radius:10px; border:1px solid var(--border);">
+        <div style="height:110px; background:#581c87; border-radius:6px; display:grid; place-items:center; font-size:36px; position:relative;">
+          📏
+          <span style="position:absolute; top:6px; left:6px; font-size:10px; background:#8b5cf6; color:#fff; padding:1px 6px; border-radius:4px;">0.01mm高精</span>
+        </div>
+        <b style="font-size:13px; display:block; margin:8px 0 2px;">数显高精度电子游标卡尺 (0-150mm)</b>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">库存: 120 把 · 带校准证书</div>
+        <div style="color:var(--accent); font-weight:800; font-size:15px;">¥ 89.00 <small style="font-size:11px; color:var(--muted); font-weight:normal;">/ 把</small></div>
+        <button class="btn small primary" style="width:100%; margin-top:8px;" onclick="addToCart('数显电子游标卡尺', 89.00)">＋ 加入采购</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 底部固定购物车结算条 -->
+  <div class="shop-cart-bar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <div style="position:relative; cursor:pointer;" onclick="viewCartDetail()">
+        <span style="font-size:24px;">🛒</span>
+        <span id="cartCountBadge" style="position:absolute; -top:6px; right:-8px; background:#ef4444; color:#fff; font-size:10px; font-weight:800; width:16px; height:16px; border-radius:50%; display:grid; place-items:center;">3</span>
+      </div>
+      <div>
+        <div style="font-size:11px; color:var(--muted);">合计预估金额:</div>
+        <div style="font-size:16px; font-weight:800; color:#38bdf8;" id="cartTotalAmt">¥ 384.20</div>
+      </div>
+    </div>
+    <button class="btn primary" style="padding:8px 18px; font-weight:700;" onclick="submitCheckout()">
+      领用审批提单 ›
+    </button>
+  </div>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    let cartCount = 3;
+    let cartTotal = 384.20;
+
+    function addToCart(name, price) {
+      cartCount++;
+      cartTotal += price;
+      document.getElementById('cartCountBadge').textContent = cartCount;
+      document.getElementById('cartTopBadge').textContent = `购物车 ${cartCount}`;
+      document.getElementById('cartTotalAmt').textContent = `¥ ${cartTotal.toFixed(2)}`;
+      AsterStatic.toast(`已将「${name}」加入待采购清单 (共 ${cartCount} 件)`, 'success');
+    }
+
+    function filterCat(cat) {
+      AsterStatic.toast(`已过滤分类品类：${cat}`, 'info');
+    }
+
+    function viewCartDetail() {
+      AsterStatic.toast(`当前清单共有 ${cartCount} 项物料，总金额 ¥ ${cartTotal.toFixed(2)}`, 'info');
+    }
+
+    function submitCheckout() {
+      AsterStatic.toast('采购领用申请单已生成！单号 PO-REQ-20261007-092 已推送到主管审批流', 'success');
+    }
+  </script>
+</body>
+</html>

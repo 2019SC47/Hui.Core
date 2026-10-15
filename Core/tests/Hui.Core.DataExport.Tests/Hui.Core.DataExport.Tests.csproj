@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../framework/Hui.Core.DataExport/Hui.Core.DataExport.csproj" />
+  </ItemGroup>
+</Project>

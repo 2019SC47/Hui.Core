@@ -8,9 +8,9 @@ Ext.define('Hui.view.school.AcademicChange', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
-        'Hui.util.UserNames',
         'Ext.window.Window'
     ],
 
@@ -51,8 +51,9 @@ Ext.define('Hui.view.school.AcademicChange', {
             return value ? Ext.String.htmlEncode(value) : unknownText('未填写');
         }
 
-        function userText(value) {
-            return value ? Ext.String.htmlEncode(Hui.util.UserNames.text(value)) : unknownText('未处理');
+        // 申请人与审核人的姓名由服务端下发（Core `20261013-221000`）：账号已删除或整串空白都由后端定口径，页面只做空值占位
+        function textOrDash(value) {
+            return value ? Ext.String.htmlEncode(String(value)) : '—';
         }
 
         function timeText(value) {
@@ -248,8 +249,8 @@ Ext.define('Hui.view.school.AcademicChange', {
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 100,
             fields: ['id', 'schoolId', 'studentId', 'changeType', 'oldStatus', 'newStatus', 'oldClassId',
-                'newClassId', 'reason', 'status', 'revision', 'createdBy', 'createdAt', 'reviewedBy',
-                'reviewedAt', 'reviewComment'],
+                'newClassId', 'reason', 'status', 'revision', 'createdName', 'createdAt',
+                'reviewedName', 'reviewedAt', 'reviewComment'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/school/student/academic-changes'),
@@ -274,7 +275,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                     var schoolId = GetSearch().schoolId;
 
                     if (!successful) {
-                        showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                        showLoadError(Hui.util.Api.buildError(operation));
                         return;
                     }
                     hideLoadError();
@@ -293,6 +294,7 @@ Ext.define('Hui.view.school.AcademicChange', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '请先选择学校后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -321,9 +323,9 @@ Ext.define('Hui.view.school.AcademicChange', {
                 text: '异动原因',
                 dataIndex: 'reason',
                 width: 240,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return Ext.String.htmlEncode(value || '');
-                }
+                })
             }, {
                 text: '单据状态',
                 dataIndex: 'status',
@@ -335,9 +337,9 @@ Ext.define('Hui.view.school.AcademicChange', {
                 }
             }, {
                 text: '申请人',
-                dataIndex: 'createdBy',
+                dataIndex: 'createdName',
                 width: 90,
-                renderer: userText
+                renderer: textOrDash
             }, {
                 text: '申请时间',
                 dataIndex: 'createdAt',
@@ -345,14 +347,14 @@ Ext.define('Hui.view.school.AcademicChange', {
                 renderer: timeText
             }, {
                 text: '审核人',
-                dataIndex: 'reviewedBy',
+                dataIndex: 'reviewedName',
                 width: 90,
-                renderer: userText
+                renderer: textOrDash
             }, {
                 text: '审核意见',
                 dataIndex: 'reviewComment',
                 width: 160,
-                renderer: dashText
+                renderer: Hui.util.GridCrud.qtipOf(dashText)
             }, {
                 text: '操作', width: 160, menuDisabled: true,
                 renderer: function (value, meta, record) {
@@ -408,9 +410,6 @@ Ext.define('Hui.view.school.AcademicChange', {
                 Ext.each(classRows, function (item) {
                     classMap[item.id] = item.name;
                 });
-                Hui.util.UserNames.load(function () {
-                    m_grid.getView().refresh();
-                });
             }, function () {
                 // 候选拉不到只影响回显与下拉，异动单本身照常浏览
             });
@@ -447,7 +446,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                 fieldLabel: '已修改次数',
                 xtype: 'displayfield'
             }, {
-                name: 'createdBy',
+                name: 'createdName',
                 fieldLabel: '申请人',
                 xtype: 'displayfield'
             }, {
@@ -455,7 +454,7 @@ Ext.define('Hui.view.school.AcademicChange', {
                 fieldLabel: '申请时间',
                 xtype: 'displayfield'
             }, {
-                name: 'reviewedBy',
+                name: 'reviewedName',
                 fieldLabel: '审核人',
                 xtype: 'displayfield'
             }, {
@@ -483,9 +482,9 @@ Ext.define('Hui.view.school.AcademicChange', {
                 reason: Ext.String.htmlEncode(row.reason || ''),
                 status: Ext.String.htmlEncode((CHANGE_STATUS[row.status] || {text: row.status}).text + '（' + row.status + '）'),
                 revision: String(row.revision),
-                createdBy: Ext.String.htmlEncode(Hui.util.UserNames.text(row.createdBy)),
+                createdName: textOrDash(row.createdName),
                 createdAt: timeText(row.createdAt),
-                reviewedBy: row.reviewedBy ? Ext.String.htmlEncode(Hui.util.UserNames.text(row.reviewedBy)) : '—',
+                reviewedName: textOrDash(row.reviewedName),
                 reviewedAt: timeText(row.reviewedAt),
                 reviewComment: Ext.String.htmlEncode(row.reviewComment || '') || '—'
             });

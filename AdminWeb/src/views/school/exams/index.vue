@@ -27,24 +27,27 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="name" label="考试名称" min-width="170" show-overflow-tooltip />
-      <el-table-column label="类型" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-exams-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('name')" prop="name" label="考试名称" min-width="170" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="100">
         <template #default="{ row }">{{ EXAM_TYPE[row.examType] || row.examType }}</template>
       </el-table-column>
-      <el-table-column label="教学班" min-width="160">
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="160">
         <template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template>
       </el-table-column>
-      <el-table-column label="考试时间" width="320">
+      <el-table-column v-if="isColVisible('考试时间')" label="考试时间" width="320">
         <template #default="{ row }">{{ fmtDateTime(row.startTime) }} ~ {{ fmtDateTime(row.endTime) }}</template>
       </el-table-column>
-      <el-table-column label="考场" width="140">
+      <el-table-column v-if="isColVisible('考场')" label="考场" width="140">
         <template #default="{ row }">{{ row.classroomName || row.classroomCode || '—' }}</template>
       </el-table-column>
-      <el-table-column label="监考" width="110">
+      <el-table-column v-if="isColVisible('监考')" label="监考" width="110">
         <template #default="{ row }">{{ row.invigilatorTeacherName || row.invigilatorTeacherNo || '—' }}</template>
       </el-table-column>
-      <el-table-column prop="maxScore" label="满分" width="75" align="right" />
+      <el-table-column v-if="isColVisible('maxScore')" prop="maxScore" label="满分" width="75" align="right" />
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openScore(row as SchoolExamDto)">录成绩</el-button>
@@ -58,9 +61,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑考试' : '新增考试'" width="680px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -177,6 +184,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -344,6 +353,12 @@ function onFormTermChange() {
   searchFormClasses()
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -443,6 +458,21 @@ async function openScores(row: SchoolExamDto) {
   scoresLoading.value = true
   scores.value = []
   try { scores.value = await getExamScoresApi(row.id) } finally { scoresLoading.value = false }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '考试名称', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '考试时间', label: '考试时间', visible: true },
+  { prop: '考场', label: '考场', visible: true },
+  { prop: '监考', label: '监考', visible: true },
+  { prop: 'maxScore', label: '满分', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

@@ -41,6 +41,9 @@
 
     <!-- 树形表格 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-department-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="deptTree"
@@ -49,21 +52,21 @@
         default-expand-all
         class="compact-table"
       >
-        <el-table-column prop="name" label="部门名称" min-width="220" />
-        <el-table-column prop="code" label="部门编码" width="160">
+        <el-table-column v-if="isColVisible('name')" prop="name" label="部门名称" min-width="220" />
+        <el-table-column v-if="isColVisible('code')" prop="code" label="部门编码" width="160">
           <template #default="{ row }">
             <span class="font-mono font-medium text-gray-700">{{ row.code }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="sort" label="排序权重" width="100" align="center" />
-        <el-table-column prop="enabled" label="启用状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('sort')" prop="sort" label="排序权重" width="100" align="center" />
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="启用状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
               {{ row.enabled ? '已启用' : '已停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="160" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="160" />
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -144,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -265,6 +269,19 @@ function handleDelete(row: DepartmentItem) {
     ElMessage.success('部门已删除')
     await loadDepartments()
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '部门名称', visible: true },
+  { prop: 'code', label: '部门编码', visible: true },
+  { prop: 'sort', label: '排序权重', visible: true },
+  { prop: 'enabled', label: '启用状态', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

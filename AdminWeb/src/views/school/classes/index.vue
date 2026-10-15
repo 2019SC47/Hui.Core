@@ -28,25 +28,28 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="code" label="编码" width="140" />
-      <el-table-column prop="name" label="名称" min-width="180" />
-      <el-table-column label="学校" min-width="140">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-classes-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="140" />
+      <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="180" />
+      <el-table-column v-if="isColVisible('学校')" label="学校" min-width="140">
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
-      <el-table-column label="院系" min-width="150">
+      <el-table-column v-if="isColVisible('院系')" label="院系" min-width="150">
         <template #default="{ row }">{{ row.departmentName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="专业" min-width="160">
+      <el-table-column v-if="isColVisible('专业')" label="专业" min-width="160">
         <template #default="{ row }">{{ row.majorName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="年级" width="110">
+      <el-table-column v-if="isColVisible('年级')" label="年级" width="110">
         <template #default="{ row }">{{ row.gradeName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="班主任" width="120">
+      <el-table-column v-if="isColVisible('班主任')" label="班主任" width="120">
         <template #default="{ row }">{{ row.advisorTeacherName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="启用" width="80" align="center">
+      <el-table-column v-if="isColVisible('启用')" label="启用" width="80" align="center">
         <template #default="{ row }">
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
@@ -63,9 +66,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑行政班' : '新增行政班'" width="620px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -135,6 +142,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -300,6 +309,12 @@ function onFormDepartmentChange() {
   searchFormMajors()
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -385,6 +400,22 @@ async function remove(row: SchoolClassDto) {
   await deleteSchoolClassApi(row.id)
   ElMessage.success('行政班已删除')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: '学校', label: '学校', visible: true },
+  { prop: '院系', label: '院系', visible: true },
+  { prop: '专业', label: '专业', visible: true },
+  { prop: '年级', label: '年级', visible: true },
+  { prop: '班主任', label: '班主任', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

@@ -22,8 +22,11 @@
             </div>
           </div>
 
-          <el-table v-loading="categoryLoading" :data="categoryList" border stripe row-key="id" style="width: 100%;">
-            <el-table-column prop="name" label="类目名称" min-width="180">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="mall-category-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="categoryLoading" :data="categoryList" border stripe row-key="id" style="width: 100%;">
+            <el-table-column v-if="isColVisible('name')" prop="name" label="类目名称" min-width="180">
               <template #default="{ row }">
                 <div class="category-name-cell">
                   <el-icon v-if="row.icon" class="category-icon"><component :is="row.icon" /></el-icon>
@@ -31,14 +34,14 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column prop="icon" label="图标标识" width="130" align="center">
+            <el-table-column v-if="isColVisible('icon')" prop="icon" label="图标标识" width="130" align="center">
               <template #default="{ row }">
                 <el-tag v-if="row.icon" size="small" effect="plain">{{ row.icon }}</el-tag>
                 <span v-else class="text-muted">-</span>
               </template>
             </el-table-column>
-            <el-table-column prop="sort" label="排序权重" width="110" align="center" sortable />
-            <el-table-column label="启用状态" width="110" align="center">
+            <el-table-column v-if="isColVisible('sort')" prop="sort" label="排序权重" width="110" align="center" sortable />
+            <el-table-column v-if="isColVisible('启用状态')" label="启用状态" width="110" align="center">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.enabled !== false ? 'success' : 'danger'">
                   {{ row.enabled !== false ? '已启用' : '已停用' }}
@@ -86,7 +89,11 @@
               </template>
             </el-table-column>
             <el-table-column prop="name" label="IP 专区名称" min-width="160" />
-            <el-table-column prop="description" label="企划描述" min-width="260" show-overflow-tooltip />
+            <el-table-column prop="description" label="企划描述" min-width="260">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).description" />
+        </template>
+      </el-table-column>
             <el-table-column prop="sort" label="排序权重" width="110" align="center" sortable />
             <el-table-column label="启用状态" width="110" align="center">
               <template #default="{ row }">
@@ -160,6 +167,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -344,6 +353,18 @@ async function handleDeleteIp(row: MallIpItem) {
   } catch {
     // canceled
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '类目名称', visible: true },
+  { prop: 'icon', label: '图标标识', visible: true },
+  { prop: 'sort', label: '排序权重', visible: true },
+  { prop: '启用状态', label: '启用状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

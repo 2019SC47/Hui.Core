@@ -26,21 +26,24 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="studentNo" label="学号" width="120" />
-      <el-table-column prop="studentName" label="学生" width="110" />
-      <el-table-column label="培养方案" min-width="200">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-graduation-checks-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('studentNo')" prop="studentNo" label="学号" width="120" />
+      <el-table-column v-if="isColVisible('studentName')" prop="studentName" label="学生" width="110" />
+      <el-table-column v-if="isColVisible('培养方案')" label="培养方案" min-width="200">
         <template #default="{ row }">{{ row.trainingPlanLabel }} V{{ row.trainingPlanVersion }}（规则 {{ row.ruleVersion }}）</template>
       </el-table-column>
-      <el-table-column label="结果" width="110">
+      <el-table-column v-if="isColVisible('结果')" label="结果" width="110">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.result, CHECK_RESULT)" effect="light">{{ statusTextIn(row.result, CHECK_RESULT) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="问题数" width="90" align="center">
+      <el-table-column v-if="isColVisible('问题数')" label="问题数" width="90" align="center">
         <template #default="{ row }">{{ row.issues.length }}</template>
       </el-table-column>
-      <el-table-column label="审查时间" width="170">
+      <el-table-column v-if="isColVisible('审查时间')" label="审查时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.checkedAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="90" fixed="right">
@@ -54,9 +57,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="pageIndex" v-model:page-size="pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="pageIndex ?? 1"
+          :page-size="pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="runVisible" title="发起毕业审查" width="640px" destroy-on-close>
       <el-form ref="runFormRef" :model="runForm" :rules="runRules" label-width="100px">
@@ -97,6 +104,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -186,6 +195,12 @@ async function onSchoolChange() {
   search()
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pageIndex.value = page.pageIndex
+  pageSize.value = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   if (!schoolId.value) {
     items.value = []
@@ -239,6 +254,20 @@ async function saveRun() {
 function showIssues(row: SchoolGraduationCheckDto) {
   issueTarget.value = row
   issuesVisible.value = true
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'studentNo', label: '学号', visible: true },
+  { prop: 'studentName', label: '学生', visible: true },
+  { prop: '培养方案', label: '培养方案', visible: true },
+  { prop: '结果', label: '结果', visible: true },
+  { prop: '问题数', label: '问题数', visible: true },
+  { prop: '审查时间', label: '审查时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

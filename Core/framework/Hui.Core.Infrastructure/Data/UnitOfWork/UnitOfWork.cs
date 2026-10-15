@@ -31,8 +31,9 @@ public sealed class UnitOfWork(
         await db.Ado.CommitTranAsync();
         IsActive = false;
 
-        await ExecuteActionsAsync(_committedActions, "committed", cancellationToken);
+        var actions = _committedActions.ToArray();
         ClearActions();
+        await ExecuteActionsAsync(actions, "committed", cancellationToken);
     }
 
     public async Task RollbackAsync(CancellationToken cancellationToken = default)
@@ -45,8 +46,9 @@ public sealed class UnitOfWork(
         await db.Ado.RollbackTranAsync();
         IsActive = false;
 
-        await ExecuteActionsAsync(_rollbackActions, "rollback", cancellationToken);
+        var actions = _rollbackActions.ToArray();
         ClearActions();
+        await ExecuteActionsAsync(actions, "rollback", cancellationToken);
     }
 
     public void OnCommitted(Func<CancellationToken, Task> action)

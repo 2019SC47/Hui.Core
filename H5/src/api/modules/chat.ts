@@ -4,6 +4,7 @@ import type { CreateRoomPayload } from '@/utils/chatRoom';
 
 import type { PageResult } from '@/types/api';
 import type {
+  ChatAiState,
   ChatMemberDto,
   ChatMessageDto,
   ChatMessageSyncResult,
@@ -210,4 +211,31 @@ export async function downloadAttachment(sessionId: string, messageId: string): 
 
 export async function markRead(sessionId: string, messageId: string): Promise<void> {
   await http.put<void, void>(`/v1/chat/sessions/${sessionId}/read/${messageId}`);
+}
+
+/**
+ * 私聊内 AI 自动回复状态（ChatAiController.GetAsync → ChatAiQueue.GetStateAsync）。
+ * 群聊与未启用 AI 的私聊都会正常返回、只是 isAi=false，不需要前端先判会话类型再请求；
+ * 非会话成员会被服务端拒绝，调用方按普通错误处理即可。
+ */
+export async function getAiState(sessionId: string): Promise<ChatAiState> {
+  return await http.get<ChatAiState, ChatAiState>(`/v1/chat/sessions/${sessionId}/ai`);
+}
+
+/**
+ * 切换自动回复所用本地模型，只接受 `general.fast` / `general.smart`（SetChatAiModelInput 的 RegularExpression），
+ * 其它值会被模型校验拦下。控制器是 SuccessAsync，返回 data 为 null，不要按业务数据解析。
+ * 这是「用户本人」对该私聊的偏好，不影响同会话其他人。
+ */
+export async function setAiModel(sessionId: string, modelCode: string): Promise<void> {
+  await http.put<void, void>(`/v1/chat/sessions/${sessionId}/ai/model`, { modelCode });
+}
+
+/**
+ * 对最近一次失败的自动回复重新生成：sourceId 必须是 state.sourceMessageId 那条用户消息，
+ * 传别的 id 服务端会以 UserFriendlyException 拒绝。重试后新回复是否成功要看 state.replyState 变化，
+ * 不要假定调用成功就等于生成成功。
+ */
+export async function retryAiReply(sessionId: string, sourceId: string): Promise<void> {
+  await http.post<void, void>(`/v1/chat/sessions/${sessionId}/ai/replies/${sourceId}/retry`);
 }

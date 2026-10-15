@@ -6,6 +6,7 @@
         <p class="page-desc">集中处理审批、任务下发和后续确认类工作项；业务事实仍由各领域模块维护</p>
       </div>
       <div class="header-actions">
+        <el-button type="primary" @click="router.push('/workflow/start')">发起流程</el-button>
         <el-tag type="warning">待处理：{{ activeTab === 'todo' ? total : pendingCount }}</el-tag>
         <el-button :icon="Refresh" circle @click="loadData" />
       </div>
@@ -146,48 +147,15 @@
       </div>
     </el-card>
 
-    <el-dialog
-      v-model="dialogVisible"
-      :title="`审批办理 - [${activeTask?.taskNo || ''}]`"
-      width="560px"
-      append-to-body
-      destroy-on-close
-    >
-      <div v-if="activeTask" class="approve-content">
-        <el-descriptions :column="1" border size="small">
-          <el-descriptions-item label="标题"><strong>{{ activeTask.title }}</strong></el-descriptions-item>
-          <el-descriptions-item label="业务类型">{{ getCategoryLabel(activeTask.category) }}</el-descriptions-item>
-          <el-descriptions-item label="来源">{{ getOriginLabel(activeTask) }} · {{ activeTask.createdAt }}</el-descriptions-item>
-          <el-descriptions-item label="摘要">{{ activeTask.remark || '无附注' }}</el-descriptions-item>
-        </el-descriptions>
-
-        <div v-if="activeTask.status === 'pending'" class="mt-4">
-          <el-form label-position="top">
-            <el-form-item label="审批意见">
-              <el-input v-model="approveComment" type="textarea" :rows="3" placeholder="请输入审批意见" />
-            </el-form-item>
-          </el-form>
-        </div>
-      </div>
-
-      <template #footer>
-        <el-button @click="dialogVisible = false">关闭</el-button>
-        <template v-if="activeTask && activeTask.status === 'pending'">
-          <el-button type="danger" plain :loading="submitting" @click="handleExecuteApprove('reject')">驳回</el-button>
-          <el-button type="success" :loading="submitting" @click="handleExecuteApprove('approve')">同意</el-button>
-        </template>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  approveWorkflowTaskApi,
   getWorkflowTasksApi,
   type WorkflowQueryRequest,
   type WorkflowTaskItem
@@ -201,6 +169,7 @@ import {
   type WorkItemAction,
   type WorkItemItem
 } from '@/api/work-items'
+
 interface UnifiedTaskItem extends WorkflowTaskItem {
   source?: string
   kind?: string
@@ -213,19 +182,16 @@ interface UnifiedTaskItem extends WorkflowTaskItem {
 }
 
 const loading = ref(false)
+const route = useRoute()
 const router = useRouter()
-const submitting = ref(false)
 const tableData = ref<UnifiedTaskItem[]>([])
 const total = ref(0)
-const activeTab = ref<'todo' | 'applied' | 'done'>('todo')
-const dialogVisible = ref(false)
-const activeTask = ref<UnifiedTaskItem | null>(null)
-const approveComment = ref('')
+const activeTab = ref<'todo' | 'applied' | 'done'>(route.query.tab === 'applied' || route.query.tab === 'done' ? route.query.tab : 'todo')
 
 const queryParam = reactive<WorkflowQueryRequest>({
   pageIndex: 1,
   pageSize: 20,
-  tab: 'todo',
+  tab: activeTab.value,
   category: undefined,
   priority: undefined,
   keyword: ''
@@ -422,34 +388,33 @@ async function handleCompleteTask(item: WorkItemItem) {
   }
 }
 
-function handleOpenApprove(row: UnifiedTaskItem) {
-  activeTask.value = row
-  approveComment.value = ''
-  dialogVisible.value = true
-}
-
 function handleOpenDetail(row: UnifiedTaskItem) {
-  activeTask.value = row
-  dialogVisible.value = true
+  const instanceId = row.instanceId || row.contextId
+  if (instanceId) {
+    void router.push({ path: `/workflow/instance/${instanceId}`, query: { tab: activeTab.value } })
+    return
+  }
+  ElMessage.warning('当前事项没有可打开的流程详情')
 }
 
-async function handleExecuteApprove(action: 'approve' | 'reject') {
-  if (!activeTask.value) return
-  submitting.value = true
-  try {
-    await approveWorkflowTaskApi({
-      taskId: activeTask.value.workItem?.sourceItemId || activeTask.value.id,
-      action,
-      comment: approveComment.value || (action === 'approve' ? '同意' : '退回修改')
-    })
-    ElMessage.success(action === 'approve' ? '审批已通过' : '审批已驳回')
-    dialogVisible.value = false
-    loadData()
-  } catch (error) {
-    console.error(error)
-  } finally {
-    submitting.value = false
+function handleOpenWorkflowTask(row: UnifiedTaskItem) {
+  const instanceId = row.instanceId || row.contextId
+  if (!instanceId) {
+    ElMessage.warning('当前审批没有可打开的流程详情')
+    return
   }
+  void router.push({
+    path: `/workflow/instance/${instanceId}`,
+    query: { taskId: row.workItem?.sourceItemId || row.id, tab: activeTab.value }
+  })
+}
+
+function handleOpenReturnedForm(row: UnifiedTaskItem) {
+  if (!row.workItem?.bizId) {
+    ElMessage.warning('当前退回任务没有可继续修改的申请')
+    return
+  }
+  void router.push({ path: '/workflow/start', query: { recordId: row.workItem.bizId } })
 }
 
 type WorkItemActionHandler = (row: UnifiedTaskItem, action: WorkItemAction) => void | Promise<void>
@@ -457,9 +422,8 @@ type WorkItemActionHandler = (row: UnifiedTaskItem, action: WorkItemAction) => v
 const workItemActionHandlers: Record<string, WorkItemActionHandler> = {
   [WORK_ITEM_ACTION_CODES.claim]: row => row.workItem && handleClaim(row.workItem),
   [WORK_ITEM_ACTION_CODES.release]: row => row.workItem && handleRelease(row.workItem),
-  [WORK_ITEM_ACTION_CODES.workflowTaskOpen]: row => handleOpenApprove(row),
-  [WORK_ITEM_ACTION_CODES.workflowApprove]: () => handleExecuteApprove('approve'),
-  [WORK_ITEM_ACTION_CODES.workflowReject]: () => handleExecuteApprove('reject'),
+  [WORK_ITEM_ACTION_CODES.workflowTaskOpen]: row => handleOpenWorkflowTask(row),
+  [WORK_ITEM_ACTION_CODES.workflowReturnedFormOpen]: row => handleOpenReturnedForm(row),
   [WORK_ITEM_ACTION_CODES.oaTaskComplete]: row => row.workItem && handleCompleteTask(row.workItem),
   [WORK_ITEM_ACTION_CODES.erpPurchaseRequestOpen]: async row => {
     await router.push({

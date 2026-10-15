@@ -6,6 +6,7 @@ using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow.Entities;
 using Hui.Core.System.Entities;
 using Hui.Core.System.Security;
+using Hui.Core.System.Users;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
@@ -19,7 +20,8 @@ public sealed class WorkflowRuntimeService(
     IUnitOfWork unitOfWork,
     IEnumerable<IWorkflowBusinessBinding> bindings,
     IWorkflowApplicationRouteResolver routeResolver,
-    IWorkItemProjectionWriter workItemProjectionWriter) : ITransientDependency, IWorkflowRuntime
+    IWorkItemProjectionWriter workItemProjectionWriter,
+    WorkflowDynamicFormRuntimeValidator dynamicFormValidator) : ITransientDependency, IWorkflowRuntime
 {
     private const int MaxFlowHops = 64;
 
@@ -27,6 +29,10 @@ public sealed class WorkflowRuntimeService(
     {
         var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync();
         if (instance == null) return null;
+        var applicationType = await db.Queryable<WorkflowApplication>()
+            .Where(x => x.Id == instance.ApplicationId)
+            .Select(x => x.ApplicationType)
+            .FirstAsync() ?? string.Empty;
         var involved = await db.Queryable<WorkflowTaskActor, WorkflowTask>((actor, task) => actor.TaskId == task.Id)
             .Where((actor, task) => task.InstanceId == instanceId && actor.UserId == userId)
             .AnyAsync();
@@ -52,6 +58,9 @@ public sealed class WorkflowRuntimeService(
         return new WorkflowInstanceView
         {
             Id = instance.Id,
+            ApplicationId = instance.ApplicationId,
+            ApplicationType = applicationType,
+            BusinessSystemCode = instance.BusinessSystemCode,
             InstanceNo = instance.InstanceNo,
             Title = instance.Title,
             Status = instance.Status,
@@ -64,6 +73,9 @@ public sealed class WorkflowRuntimeService(
             Tasks = tasks.Select(task => new WorkflowInstanceTaskView
             {
                 Id = task.Id,
+                TaskType = actors.Any(x => x.TaskId == task.Id && x.ActorType == WorkflowTaskActorTypes.Starter)
+                    ? "starterRevision"
+                    : "approval",
                 TaskName = task.TaskName,
                 ApprovalMode = task.ApprovalMode,
                 Status = task.Status,
@@ -140,8 +152,16 @@ public sealed class WorkflowRuntimeService(
             "instance_started" => ("发起流程", comment),
             "node_entered" => ($"进入节点: {payload?["nodeName"]?.GetValue<string>() ?? ev.NodeKey}", comment),
             "task_created" => ("生成待办任务", comment),
-            "task_handled" => (payload?["action"]?.GetValue<string>() == WorkflowActions.Reject ? "审批驳回" : "审批通过", comment),
+            "task_handled" => (payload?["action"]?.GetValue<string>() switch
+            {
+                WorkflowActions.Reject => "审批驳回",
+                WorkflowActions.ReturnToStarter => "退回发起人修改",
+                WorkflowActions.Resubmit => "发起人重新提交",
+                _ => "审批通过"
+            }, comment),
             "task_completed" => ("任务完成", comment),
+            "instance_returned" => ("退回发起人修改", comment),
+            "instance_resubmitted" => ("发起人重新提交", comment),
             "instance_completed" => ("流程完成", comment),
             "instance_rejected" => ("流程已驳回", comment),
             "instance_cancelled" => ("流程已撤销", comment),
@@ -272,6 +292,161 @@ public sealed class WorkflowRuntimeService(
             .Where((userRole, role, roleFixed, fixedRole) =>
                 userRole.UserId == userId && role.Enabled && fixedRole.Code == FixedRoleCodes.Administrator)
             .AnyAsync();
+
+    public async Task<WorkflowStartResult> StartDynamicFormAsync(StartWorkflowDynamicFormInput input)
+    {
+        if (input.CommandId == Guid.Empty) throw new UserFriendlyException("commandId 不能为空。");
+
+        var replayed = await db.Queryable<WorkflowInstance>()
+            .Where(x => x.CommandId == input.CommandId)
+            .Select(x => new { x.Id, x.InstanceNo, x.ApplicationId, x.ApplicationVersionId })
+            .FirstAsync();
+        if (replayed != null)
+        {
+            return new WorkflowStartResult
+            {
+                InstanceId = replayed.Id,
+                InstanceNo = replayed.InstanceNo,
+                ApplicationId = replayed.ApplicationId,
+                ApplicationVersionId = replayed.ApplicationVersionId,
+                Replayed = true
+            };
+        }
+
+        var source = await db.Queryable<WorkflowFormRecord, WorkflowApplication, WorkflowApplicationVersion>(
+                (record, application, version) => record.ApplicationId == application.Id &&
+                                                  record.ApplicationVersionId == version.Id)
+            .Where((record, application, version) => record.Id == input.RecordId && record.OwnerUserId == input.StarterId)
+            .Select((record, application, version) => new
+            {
+                RecordId = record.Id,
+                record.OrganizationId,
+                record.DepartmentId,
+                RecordStatus = record.Status,
+                RecordData = record.Data,
+                RecordRevision = record.Revision,
+                record.WorkflowInstanceId,
+                ApplicationId = application.Id,
+                application.ApplicationCode,
+                application.ApplicationName,
+                application.BusinessSystemCode,
+                application.ApplicationType,
+                application.Enabled,
+                VersionId = version.Id,
+                version.DataSchema,
+                version.FormSchema,
+                version.RuleSchema,
+                version.RuntimeDefinition
+            })
+            .FirstAsync();
+        if (source == null) throw new UserFriendlyException("动态表单记录不存在。");
+        if (!source.Enabled || source.ApplicationType != WorkflowApplicationTypes.Dynamic)
+            throw new UserFriendlyException("动态表单应用不存在或已停用。");
+        if (source.RecordStatus != WorkflowFormRecordStatuses.Draft)
+            throw new UserFriendlyException("只有草稿记录可以发起流程。");
+        if (source.WorkflowInstanceId.HasValue)
+            throw new UserFriendlyException("该申请已属于运行中的流程，请使用重新提交。");
+        if (source.RecordRevision != input.ExpectedRevision)
+            throw new UserFriendlyException("动态表单草稿已被其他位置修改，请重新加载后提交。");
+
+        using var sourceData = JsonDocument.Parse(source.RecordData);
+        var validated = dynamicFormValidator.Validate(
+            source.DataSchema,
+            source.FormSchema,
+            source.RuleSchema,
+            sourceData.RootElement,
+            input.StarterId,
+            source.OrganizationId,
+            source.DepartmentId);
+        var runtime = JsonNode.Parse(source.RuntimeDefinition) as JsonObject
+            ?? throw new UserFriendlyException("Workflow Runtime Definition 不是 JSON 对象。");
+        using var formDocument = JsonDocument.Parse(validated.DataJson);
+        var startContext = new WorkflowBusinessStartContext
+        {
+            Title = source.ApplicationName,
+            OrganizationId = source.OrganizationId,
+            DepartmentId = source.DepartmentId,
+            Variables = new Dictionary<string, JsonElement>
+            {
+                ["form"] = formDocument.RootElement.Clone()
+            }
+        };
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var instanceId = IdGenerator.New();
+            var instance = new WorkflowInstance
+            {
+                Id = instanceId,
+                InstanceNo = $"WF{now:yyyyMMdd}{instanceId.ToString("N")[16..]}",
+                ApplicationId = source.ApplicationId,
+                ApplicationVersionId = source.VersionId,
+                BusinessSystemCode = source.BusinessSystemCode,
+                OrgId = source.OrganizationId,
+                BizType = source.ApplicationCode,
+                BizId = source.RecordId.ToString(),
+                Title = source.ApplicationName,
+                StarterId = input.StarterId,
+                Status = WorkflowInstanceStatuses.Running,
+                Variables = JsonSerializer.Serialize(startContext.Variables, ContractJsonOptions.Value),
+                CommandId = input.CommandId,
+                StartedAt = now
+            };
+            await db.Insertable(instance).ExecuteCommandAsync();
+
+            var executionId = IdGenerator.New();
+            await db.Insertable(new WorkflowExecution
+            {
+                Id = executionId,
+                InstanceId = instanceId,
+                State = "running",
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+
+            await AppendEventAsync(instanceId, "instance_started", null,
+                new JsonObject
+                {
+                    ["bizType"] = source.ApplicationCode,
+                    ["bizId"] = source.RecordId.ToString(),
+                    ["title"] = source.ApplicationName
+                }, input.StarterId, now);
+
+            var walk = await WalkAsync(instanceId, executionId, runtime, startContext, input.StarterId, now);
+            var affected = await db.Updateable<WorkflowFormRecord>()
+                .SetColumns(x => new WorkflowFormRecord
+                {
+                    Status = WorkflowFormRecordStatuses.Submitted,
+                    Data = validated.DataJson,
+                    WorkflowInstanceId = instanceId,
+                    Revision = input.ExpectedRevision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == source.RecordId &&
+                            x.OwnerUserId == input.StarterId &&
+                            x.Status == WorkflowFormRecordStatuses.Draft &&
+                            x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (affected != 1)
+                throw new UserFriendlyException("动态表单草稿已被其他位置修改，请重新加载后提交。");
+
+            await unitOfWork.CommitAsync();
+            return new WorkflowStartResult
+            {
+                InstanceId = instanceId,
+                InstanceNo = instance.InstanceNo,
+                ApplicationId = source.ApplicationId,
+                ApplicationVersionId = source.VersionId,
+                PendingTaskId = walk.PendingTaskId
+            };
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
 
     public async Task<WorkflowStartResult> StartBusinessAsync(StartWorkflowBusinessInput input)
     {
@@ -449,7 +624,8 @@ public sealed class WorkflowRuntimeService(
                 Source = x["source"]?.GetValue<string>() ?? string.Empty,
                 Target = x["target"]?.GetValue<string>() ?? string.Empty,
                 Rule = x["rule"] as JsonObject,
-                IsDefault = x["isDefault"]?.GetValue<bool>() ?? false
+                IsDefault = x["isDefault"]?.GetValue<bool>() ?? false,
+                Priority = x["priority"]?.GetValue<int>() ?? 1
             }).ToList();
         if (nodes.Count == 0) throw new UserFriendlyException("Workflow Runtime Definition 缺少节点。");
 
@@ -468,8 +644,10 @@ public sealed class WorkflowRuntimeService(
             FlowNode next;
             if (current.Type == "exclusiveGateway")
             {
-                var edge = outgoing.FirstOrDefault(x =>
-                        x.Rule is { Count: > 0 } && WorkflowRuleRuntimeEvaluator.Evaluate(x.Rule, context))
+                var edge = outgoing
+                    .Where(x => !x.IsDefault)
+                    .OrderBy(x => x.Priority)
+                    .FirstOrDefault(x => x.Rule is { Count: > 0 } && WorkflowRuleRuntimeEvaluator.Evaluate(x.Rule, context))
                     ?? outgoing.FirstOrDefault(x => x.IsDefault)
                     ?? throw new UserFriendlyException($"条件网关 {current.Name} 没有命中的分支，请检查流程配置。");
                 next = nodes.GetValueOrDefault(edge.Target)
@@ -534,7 +712,7 @@ public sealed class WorkflowRuntimeService(
     private async Task<Guid> CreateTaskAsync(
         Guid instanceId, FlowNode node, Guid nodeInstanceId, JsonElement context, DateTime now)
     {
-        var assignees = ResolveAssignees(node, context);
+        var assignees = await ResolveAssigneesAsync(node);
         var approvalMode = node.Properties["approvalMode"]?.GetValue<string>()?.Trim().ToLowerInvariant();
         var task = new WorkflowTask
         {
@@ -620,29 +798,83 @@ public sealed class WorkflowRuntimeService(
             }).ToList()
         });
 
-    private List<Guid> ResolveAssignees(FlowNode node, JsonElement context)
+    private Task SyncReturnedFormWorkItemAsync(WorkflowTask task, WorkflowInstance instance) =>
+        workItemProjectionWriter.UpsertAsync(new WorkItemProjectionInput
+        {
+            Source = WorkItemSources.Workflow,
+            SourceItemId = task.Id.ToString(),
+            OrgId = instance.OrgId,
+            BusinessSystemCode = instance.BusinessSystemCode,
+            BizType = instance.BizType,
+            BizId = instance.BizId,
+            ContextType = "workflow.instance",
+            ContextId = instance.Id.ToString(),
+            ContextCode = instance.InstanceNo,
+            ContextName = instance.InstanceNo,
+            Kind = WorkItemKinds.Task,
+            Title = instance.Title,
+            Summary = "申请已退回，请修改后重新提交",
+            ActionLabel = "修改并重新提交",
+            Actions =
+            [
+                new WorkItemActionDto
+                {
+                    Code = WorkItemActionCodes.WorkflowReturnedFormOpen,
+                    Label = "继续修改",
+                    Behavior = WorkItemActionBehaviors.Navigate,
+                    IsPrimary = true
+                }
+            ],
+            Priority = instance.Priority,
+            CreatedAt = task.CreatedAt,
+            Assignments =
+            [
+                new WorkItemAssignmentInput
+                {
+                    AssigneeType = WorkItemAssigneeTypes.User,
+                    AssigneeId = instance.StarterId,
+                    OrgId = instance.OrgId,
+                    HandleMode = WorkItemHandleModes.Dedicated
+                }
+            ]
+        });
+
+    private async Task<List<Guid>> ResolveAssigneesAsync(FlowNode node)
     {
-        var userIds = new List<Guid>();
+        var assigneeType = node.Properties["assigneeType"]?.GetValue<string>()?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(assigneeType) && assigneeType is not ("role" or "users"))
+            throw new UserFriendlyException($"审批节点 {node.Name} 的审批人类型不受支持。");
         var roleId = node.Properties["roleId"]?.GetValue<string>();
-        if (Guid.TryParse(roleId, out var roleGuid))
+        var hasRole = Guid.TryParse(roleId, out var roleGuid) && roleGuid != Guid.Empty;
+        if (assigneeType == "role" || string.IsNullOrEmpty(assigneeType) && hasRole)
         {
-            userIds = db.Queryable<SUserRole, SRole>((userRole, role) =>
-                    userRole.RoleId == role.Id)
-                .Where((userRole, role) => userRole.RoleId == roleGuid && role.Enabled)
-                .Select((userRole, role) => userRole.UserId)
-                .Distinct().ToList();
+            if (!hasRole) throw new UserFriendlyException($"审批节点 {node.Name} 必须选择有效审批角色。");
+            var roleUsers = await db.Queryable<SUserRole, SRole, SUser>((userRole, role, user) =>
+                    userRole.RoleId == role.Id && userRole.UserId == user.Id)
+                .Where((userRole, role, user) => userRole.RoleId == roleGuid && role.Enabled && user.State == UserStates.Active)
+                .Select((userRole, role, user) => userRole.UserId)
+                .Distinct().ToListAsync();
+            if (roleUsers.Count > 0) return roleUsers;
+            if (assigneeType == "role")
+                throw new UserFriendlyException($"审批节点 {node.Name} 的角色没有可处理的启用用户。");
         }
 
-        if (userIds.Count == 0 && node.Properties["userIds"] is JsonArray fixedUsers)
-        {
-            userIds = fixedUsers.OfType<JsonValue>()
-                .Select(x => Guid.TryParse(x.GetValue<string>(), out var userId) ? userId : Guid.Empty)
-                .Where(x => x != Guid.Empty).ToList();
-        }
-
-        if (userIds.Count == 0)
+        if (node.Properties["userIds"] is not JsonArray { Count: > 0 } fixedUsers)
             throw new UserFriendlyException($"审批节点 {node.Name} 无法解析审批人，请检查流程配置。");
-        return userIds.Distinct().ToList();
+        var userIds = new List<Guid>();
+        foreach (var value in fixedUsers)
+        {
+            if (value is not JsonValue jsonValue || !jsonValue.TryGetValue<string>(out var text)
+                || !Guid.TryParse(text, out var userId) || userId == Guid.Empty)
+                throw new UserFriendlyException($"审批节点 {node.Name} 包含无效用户ID。");
+            userIds.Add(userId);
+        }
+        var selectedUserIds = userIds.Distinct().ToList();
+        var activeUserIds = await db.Queryable<SUser>()
+            .Where(x => selectedUserIds.Contains(x.Id) && x.State == UserStates.Active).Select(x => x.Id).ToListAsync();
+        if (activeUserIds.Count != selectedUserIds.Count)
+            throw new UserFriendlyException($"审批节点 {node.Name} 包含已删除或停用的审批人，请先调整流程配置。");
+        return selectedUserIds;
     }
 
     private async Task CompleteInstanceAsync(Guid instanceId, Guid executionId, DateTime now)
@@ -668,6 +900,297 @@ public sealed class WorkflowRuntimeService(
 
     public Task RejectTaskAsync(Guid taskId, Guid userId, string? comment = null) =>
         HandleTaskActionAsync(taskId, userId, WorkflowActions.Reject, comment);
+
+    public async Task ReturnTaskToStarterAsync(Guid taskId, Guid userId, string? comment = null)
+    {
+        var task = await db.Queryable<WorkflowTask>().Where(x => x.Id == taskId).FirstAsync()
+            ?? throw new UserFriendlyException("待办任务不存在。");
+        if (task.Status != WorkflowTaskStatuses.Pending)
+            throw new UserFriendlyException("待办任务已被处理或已结束。");
+
+        var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == task.InstanceId).FirstAsync()
+            ?? throw new UserFriendlyException("流程实例不存在。");
+        if (instance.Status != WorkflowInstanceStatuses.Running)
+            throw new UserFriendlyException("流程实例已结束。");
+        var applicationType = await db.Queryable<WorkflowApplication>()
+            .Where(x => x.Id == instance.ApplicationId)
+            .Select(x => x.ApplicationType)
+            .FirstAsync();
+        if (applicationType != WorkflowApplicationTypes.Dynamic)
+            throw new UserFriendlyException("当前只支持动态表单流程退回发起人修改。");
+
+        var actors = await db.Queryable<WorkflowTaskActor>().Where(x => x.TaskId == taskId).ToListAsync();
+        var currentActor = actors.FirstOrDefault(x =>
+            x.UserId == userId && x.ActorType == WorkflowTaskActorTypes.Approver && x.Status == "pending")
+            ?? throw new UserFriendlyException("当前用户无权处理该待办或已处理。");
+        if (!Guid.TryParse(instance.BizId, out var recordId))
+            throw new UserFriendlyException("动态表单记录标识无效。");
+        var record = await db.Queryable<WorkflowFormRecord>()
+            .Where(x => x.Id == recordId && x.WorkflowInstanceId == instance.Id && x.OwnerUserId == instance.StarterId)
+            .FirstAsync() ?? throw new UserFriendlyException("动态表单记录不存在。");
+        if (record.Status != WorkflowFormRecordStatuses.Submitted)
+            throw new UserFriendlyException("当前申请不在可退回状态。");
+        var currentNode = await db.Queryable<WorkflowNodeInstance>()
+            .Where(x => x.Id == task.NodeInstanceId)
+            .FirstAsync() ?? throw new UserFriendlyException("节点实例不存在。");
+
+        var now = DateTime.UtcNow;
+        var cleanComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var handled = await db.Updateable<WorkflowTaskActor>()
+                .SetColumns(x => new WorkflowTaskActor
+                {
+                    Status = "handled",
+                    Action = WorkflowActions.ReturnToStarter,
+                    Comment = cleanComment,
+                    HandledAt = now
+                })
+                .Where(x => x.Id == currentActor.Id && x.Status == "pending")
+                .ExecuteCommandAsync();
+            if (handled != 1) throw new UserFriendlyException("待办状态已变化，请刷新后再操作。");
+
+            await db.Updateable<WorkflowTaskActor>()
+                .SetColumns(x => new WorkflowTaskActor { Status = "cancelled" })
+                .Where(x => x.TaskId == taskId && x.Status == "pending")
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowTask>()
+                .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Returned, CompletedAt = now })
+                .Where(x => x.Id == taskId && x.Status == WorkflowTaskStatuses.Pending)
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowNodeInstance>()
+                .SetColumns(x => new WorkflowNodeInstance { Status = "returned", CompletedAt = now })
+                .Where(x => x.Id == task.NodeInstanceId)
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowExecution>()
+                .SetColumns(x => new WorkflowExecution { State = "returned", CurrentNodeId = null, CompletedAt = now })
+                .Where(x => x.Id == currentNode.ExecutionId && x.State == "running")
+                .ExecuteCommandAsync();
+
+            var changedRecord = await db.Updateable<WorkflowFormRecord>()
+                .SetColumns(x => new WorkflowFormRecord
+                {
+                    Status = WorkflowFormRecordStatuses.Draft,
+                    Revision = record.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == record.Id &&
+                            x.Status == WorkflowFormRecordStatuses.Submitted &&
+                            x.Revision == record.Revision)
+                .ExecuteCommandAsync();
+            if (changedRecord != 1) throw new UserFriendlyException("申请状态已变化，请刷新后再操作。");
+
+            var starterNodeId = IdGenerator.New();
+            await db.Insertable(new WorkflowNodeInstance
+            {
+                Id = starterNodeId,
+                InstanceId = instance.Id,
+                ExecutionId = currentNode.ExecutionId,
+                NodeId = "$starterRevision",
+                NodeType = "starterRevision",
+                NodeName = "修改并重新提交",
+                Sequence = currentNode.Sequence + 1,
+                Status = "running",
+                EnteredAt = now
+            }).ExecuteCommandAsync();
+            var starterTask = new WorkflowTask
+            {
+                Id = IdGenerator.New(),
+                InstanceId = instance.Id,
+                NodeInstanceId = starterNodeId,
+                TaskName = "修改并重新提交",
+                ApprovalMode = WorkflowNodeApprovalModes.Any,
+                Status = WorkflowTaskStatuses.Pending,
+                CreatedAt = now
+            };
+            await db.Insertable(starterTask).ExecuteCommandAsync();
+            await db.Insertable(new WorkflowTaskActor
+            {
+                Id = IdGenerator.New(),
+                TaskId = starterTask.Id,
+                UserId = instance.StarterId,
+                ActorType = WorkflowTaskActorTypes.Starter,
+                Sequence = 1,
+                Status = "pending"
+            }).ExecuteCommandAsync();
+
+            await db.Updateable<WorkflowInstance>()
+                .SetColumns(x => new WorkflowInstance { CurrentSummary = "已退回，请修改后重新提交" })
+                .Where(x => x.Id == instance.Id && x.Status == WorkflowInstanceStatuses.Running)
+                .ExecuteCommandAsync();
+
+            await AppendEventAsync(instance.Id, "task_handled", currentNode.NodeId,
+                new JsonObject
+                {
+                    ["taskId"] = taskId,
+                    ["action"] = WorkflowActions.ReturnToStarter,
+                    ["comment"] = cleanComment,
+                    ["userId"] = userId.ToString()
+                }, userId, now);
+            await AppendEventAsync(instance.Id, "instance_returned", currentNode.NodeId,
+                new JsonObject { ["taskId"] = taskId, ["comment"] = cleanComment }, userId, now);
+            await AppendEventAsync(instance.Id, "task_created", "$starterRevision",
+                new JsonObject
+                {
+                    ["taskId"] = starterTask.Id,
+                    ["taskType"] = "starterRevision",
+                    ["actors"] = new JsonArray(JsonValue.Create(instance.StarterId))
+                }, null, now);
+
+            await workItemProjectionWriter.CloseAsync(WorkItemSources.Workflow, taskId.ToString(), now);
+            await SyncReturnedFormWorkItemAsync(starterTask, instance);
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<WorkflowStartResult> ResumeDynamicFormAsync(ResumeWorkflowDynamicFormInput input)
+    {
+        var record = await db.Queryable<WorkflowFormRecord>()
+            .Where(x => x.Id == input.RecordId && x.OwnerUserId == input.StarterId)
+            .FirstAsync();
+        if (record == null || !record.WorkflowInstanceId.HasValue)
+            throw new UserFriendlyException("退回申请不存在。");
+        if (record.Status != WorkflowFormRecordStatuses.Draft)
+            throw new UserFriendlyException("当前申请不在待修改状态。");
+        if (record.Revision != input.ExpectedRevision)
+            throw new UserFriendlyException("申请已被其他位置修改，请重新加载后提交。");
+
+        var version = await db.Queryable<WorkflowApplicationVersion>()
+            .Where(x => x.Id == record.ApplicationVersionId && x.ApplicationId == record.ApplicationId)
+            .FirstAsync() ?? throw new UserFriendlyException("流程定义版本不存在。");
+
+        var instance = await db.Queryable<WorkflowInstance>()
+            .Where(x => x.Id == record.WorkflowInstanceId.Value && x.StarterId == input.StarterId)
+            .FirstAsync() ?? throw new UserFriendlyException("原流程实例不存在。");
+        if (instance.Status != WorkflowInstanceStatuses.Running)
+            throw new UserFriendlyException("原流程实例已结束，不能重新提交。");
+        if (instance.ApplicationId != record.ApplicationId || instance.ApplicationVersionId != record.ApplicationVersionId)
+            throw new UserFriendlyException("申请与原流程版本不一致，不能重新提交。");
+
+        var starterTask = await db.Queryable<WorkflowTaskActor, WorkflowTask>((actor, task) => actor.TaskId == task.Id)
+            .Where((actor, task) => task.InstanceId == instance.Id &&
+                                    task.Status == WorkflowTaskStatuses.Pending &&
+                                    actor.UserId == input.StarterId &&
+                                    actor.ActorType == WorkflowTaskActorTypes.Starter &&
+                                    actor.Status == "pending")
+            .Select((actor, task) => new { Actor = actor, Task = task })
+            .FirstAsync() ?? throw new UserFriendlyException("没有待重新提交的流程任务。");
+
+        using var sourceData = JsonDocument.Parse(record.Data);
+        var validated = dynamicFormValidator.Validate(
+            version.DataSchema,
+            version.FormSchema,
+            version.RuleSchema,
+            sourceData.RootElement,
+            input.StarterId,
+            record.OrganizationId,
+            record.DepartmentId);
+        var runtime = JsonNode.Parse(version.RuntimeDefinition) as JsonObject
+            ?? throw new UserFriendlyException("Workflow Runtime Definition 不是 JSON 对象。");
+        using var formDocument = JsonDocument.Parse(validated.DataJson);
+        var startContext = new WorkflowBusinessStartContext
+        {
+            Title = instance.Title,
+            OrganizationId = record.OrganizationId,
+            DepartmentId = record.DepartmentId,
+            Variables = new Dictionary<string, JsonElement>
+            {
+                ["form"] = formDocument.RootElement.Clone()
+            }
+        };
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            var handled = await db.Updateable<WorkflowTaskActor>()
+                .SetColumns(x => new WorkflowTaskActor
+                {
+                    Status = "handled",
+                    Action = WorkflowActions.Resubmit,
+                    HandledAt = now
+                })
+                .Where(x => x.Id == starterTask.Actor.Id && x.Status == "pending")
+                .ExecuteCommandAsync();
+            if (handled != 1) throw new UserFriendlyException("重新提交任务状态已变化，请刷新后再操作。");
+            await db.Updateable<WorkflowTask>()
+                .SetColumns(x => new WorkflowTask { Status = WorkflowTaskStatuses.Completed, CompletedAt = now })
+                .Where(x => x.Id == starterTask.Task.Id && x.Status == WorkflowTaskStatuses.Pending)
+                .ExecuteCommandAsync();
+            await db.Updateable<WorkflowNodeInstance>()
+                .SetColumns(x => new WorkflowNodeInstance { Status = "completed", CompletedAt = now })
+                .Where(x => x.Id == starterTask.Task.NodeInstanceId)
+                .ExecuteCommandAsync();
+            await workItemProjectionWriter.CloseAsync(WorkItemSources.Workflow, starterTask.Task.Id.ToString(), now);
+
+            var executionId = IdGenerator.New();
+            await db.Insertable(new WorkflowExecution
+            {
+                Id = executionId,
+                InstanceId = instance.Id,
+                State = "running",
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Updateable<WorkflowInstance>()
+                .SetColumns(x => new WorkflowInstance
+                {
+                    Variables = JsonSerializer.Serialize(startContext.Variables, ContractJsonOptions.Value),
+                    CurrentSummary = "申请已重新提交"
+                })
+                .Where(x => x.Id == instance.Id && x.Status == WorkflowInstanceStatuses.Running)
+                .ExecuteCommandAsync();
+
+            await AppendEventAsync(instance.Id, "task_handled", "$starterRevision",
+                new JsonObject
+                {
+                    ["taskId"] = starterTask.Task.Id,
+                    ["action"] = WorkflowActions.Resubmit,
+                    ["userId"] = input.StarterId.ToString()
+                }, input.StarterId, now);
+            await AppendEventAsync(instance.Id, "task_completed", "$starterRevision",
+                new JsonObject { ["taskId"] = starterTask.Task.Id }, input.StarterId, now);
+            await AppendEventAsync(instance.Id, "instance_resubmitted", "$starterRevision", null, input.StarterId, now);
+
+            var walk = await WalkAsync(instance.Id, executionId, runtime, startContext, input.StarterId, now);
+            var changedRecord = await db.Updateable<WorkflowFormRecord>()
+                .SetColumns(x => new WorkflowFormRecord
+                {
+                    Status = WorkflowFormRecordStatuses.Submitted,
+                    Data = validated.DataJson,
+                    Revision = input.ExpectedRevision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == record.Id &&
+                            x.OwnerUserId == input.StarterId &&
+                            x.Status == WorkflowFormRecordStatuses.Draft &&
+                            x.WorkflowInstanceId == instance.Id &&
+                            x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+            if (changedRecord != 1)
+                throw new UserFriendlyException("申请已被其他位置修改，请重新加载后提交。");
+
+            await unitOfWork.CommitAsync();
+            return new WorkflowStartResult
+            {
+                InstanceId = instance.Id,
+                InstanceNo = instance.InstanceNo,
+                ApplicationId = instance.ApplicationId,
+                ApplicationVersionId = instance.ApplicationVersionId,
+                PendingTaskId = walk.PendingTaskId
+            };
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
 
     private async Task HandleTaskActionAsync(Guid taskId, Guid userId, string action, string? comment)
     {
@@ -868,7 +1391,8 @@ public sealed class WorkflowRuntimeService(
                 Source = x["source"]?.GetValue<string>() ?? string.Empty,
                 Target = x["target"]?.GetValue<string>() ?? string.Empty,
                 Rule = x["rule"] as JsonObject,
-                IsDefault = x["isDefault"]?.GetValue<bool>() ?? false
+                IsDefault = x["isDefault"]?.GetValue<bool>() ?? false,
+                Priority = x["priority"]?.GetValue<int>() ?? 1
             }).ToList();
 
         var instance = await db.Queryable<WorkflowInstance>().Where(x => x.Id == instanceId).FirstAsync();
@@ -890,8 +1414,10 @@ public sealed class WorkflowRuntimeService(
             FlowNode next;
             if (current.Type == "exclusiveGateway")
             {
-                var edge = outgoing.FirstOrDefault(x =>
-                        x.Rule is { Count: > 0 } && WorkflowRuleRuntimeEvaluator.Evaluate(x.Rule, context))
+                var edge = outgoing
+                    .Where(x => !x.IsDefault)
+                    .OrderBy(x => x.Priority)
+                    .FirstOrDefault(x => x.Rule is { Count: > 0 } && WorkflowRuleRuntimeEvaluator.Evaluate(x.Rule, context))
                     ?? outgoing.FirstOrDefault(x => x.IsDefault)
                     ?? throw new UserFriendlyException($"条件网关 {current.Name} 没有命中的分支，请检查流程配置。");
                 next = nodes.GetValueOrDefault(edge.Target)

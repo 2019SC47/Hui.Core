@@ -52,8 +52,10 @@ public sealed class SchoolAcademicChangeDto
     public string Status { get; set; } = string.Empty;
     public int Revision { get; set; }
     public Guid CreatedBy { get; set; }
+    public string? CreatedName { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid? ReviewedBy { get; set; }
+    public string? ReviewedName { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public string? ReviewComment { get; set; }
 }

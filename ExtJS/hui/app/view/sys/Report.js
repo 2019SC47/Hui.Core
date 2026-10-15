@@ -13,6 +13,7 @@ Ext.define('Hui.view.sys.Report', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Hui.util.UserNames',
@@ -140,7 +141,7 @@ Ext.define('Hui.view.sys.Report', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -163,6 +164,7 @@ Ext.define('Hui.view.sys.Report', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选条件后点"查询"加载举报单',
                 stripeRows: true,
                 enableTextSelection: true

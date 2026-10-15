@@ -15,7 +15,8 @@ public sealed class WorkflowDynamicFormRuntimeValidator : ITransientDependency
         JsonElement input,
         Guid? userId = null,
         Guid? organizationId = null,
-        Guid? departmentId = null)
+        Guid? departmentId = null,
+        bool validateRequired = true)
     {
         if (input.ValueKind != JsonValueKind.Object)
             throw new UserFriendlyException("动态表单数据必须是 JSON 对象。");
@@ -32,7 +33,7 @@ public sealed class WorkflowDynamicFormRuntimeValidator : ITransientDependency
 
         ApplyRules(root, ruleSchema, states, userId, organizationId, departmentId);
         ApplyComputedFields(root, fields, userId, organizationId, departmentId);
-        ValidateRequired(fields, root, states);
+        if (validateRequired) ValidateRequired(fields, root, states);
 
         var attachmentGroups = ExtractAttachmentGroups(root, formSchema, fieldMap);
         return new WorkflowDynamicFormRuntimeResult(

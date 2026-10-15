@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Netflix · PEMS 原创技术流媒体特辑</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+</head>
+<body>
+  
+  <nav class="nf-navbar">
+    <div class="nf-nav-left">
+      <a class="nf-brand-logo" href="index.html">NETFLIX</a>
+      <ul class="nf-nav-links">
+        <li><a class="nf-nav-link active" href="index.html">首页</a></li>
+        <li><a class="nf-nav-link " href="series.html">剧集</a></li>
+        <li><a class="nf-nav-link " href="movies.html">电影特辑</a></li>
+        <li><a class="nf-nav-link " href="latest.html">最新上线</a></li>
+        <li><a class="nf-nav-link " href="my-list.html">我的片单</a></li>
+      </ul>
+    </div>
+    <div class="nf-nav-right">
+      <button class="nf-icon-btn" title="搜索">🔍</button>
+      <button class="nf-icon-btn" title="通知">🔔</button>
+      <div class="nf-avatar" title="当前用户: 辉">辉</div>
+      <a href="../index.html" style="color:var(--nf-muted); text-decoration:none; font-size:12px; margin-left:10px; border:1px solid #444; padding:4px 10px; border-radius:4px;">
+        返回 PEMS
+      </a>
+    </div>
+  </nav>
+
+
+  <!-- 巨幅海报 Hero Billboard -->
+  <header class="nf-billboard" style="background-image: radial-gradient(circle at 70% 30%, #4C1D95 0%, #1E1B4B 40%, #141414 90%);">
+    <div class="nf-billboard-overlay"></div>
+    <div class="nf-billboard-content">
+      <div class="nf-original-badge">PEMS 独家自制剧集</div>
+      <h1 class="nf-billboard-title">单仓库架构演进史</h1>
+      <p class="nf-billboard-desc">
+        当团队厌倦了分散在十几个仓库里的重复造轮子，一次统一 Monorepo 的豪赌悄然展开。从 .NET 10 底座到跨端 API 契约，这是架构师最硬核的技术实战。
+      </p>
+      <div class="nf-billboard-btns">
+        <a class="nf-btn nf-btn-play" href="watch.html">▶ 播放</a>
+        <button class="nf-btn nf-btn-info" onclick="openModal('单仓库架构演进史', '2026 | 99% Match | 16+ | 8 集 | 4K Ultra HD', '深入剖析企业级单体与多端复用的终极重构。')">
+          ⓘ 详细信息
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 视频行 1: 热门推荐 -->
+  <section class="nf-row-container">
+    <div class="nf-row-header">
+      <h2 class="nf-row-title">🔥 正在热播 · 热门推荐 (Trending Now)</h2>
+      <a class="nf-row-explore" href="series.html">探索全部 ↗</a>
+    </div>
+    <div class="nf-slider">
+      <div class="nf-card" onclick="openModal('PostgreSQL 8000 TPS 攻坚之夜', '2026 | 99% Match | 4K HDR', '面对高频并发读写与复杂的连接池耗尽危机，团队如何优化 SQLSugar 批量查询。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #1E3A8A, #0F172A); display:grid; place-items:center;">
+          <div style="font-size:32px;">🐘</div>
+          <span class="nf-card-tag">热门</span>
+        </div>
+        <div class="nf-card-hover-box">
+          <div class="nf-card-hover-body">
+            <div class="nf-hover-actions">
+              <a class="nf-action-circle play" href="watch.html">▶</a>
+              <button class="nf-action-circle" onclick="event.stopPropagation(); toggleMyList(this);">+</button>
+              <button class="nf-action-circle">👍</button>
+            </div>
+            <div class="nf-hover-meta">
+              <span class="nf-match-rate">99% Match</span>
+              <span class="nf-age-pill">16+</span>
+              <span>6 集</span>
+              <span class="nf-hd-badge">4K</span>
+            </div>
+            <div class="nf-hover-tags">
+              <span>高并发</span><span>PostgreSQL</span><span>性能调优</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nf-card" onclick="openModal('无物理外键的优雅设计', '2026 | 97% Match | 电影特辑', '数据库关系默认由领域聚合维护，为何在大型工程中强行物理外键反而会成为灾难。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #701A75, #18181B); display:grid; place-items:center;">
+          <div style="font-size:32px;">⛓</div>
+          <span class="nf-card-tag">独家</span>
+        </div>
+        <div class="nf-card-hover-box">
+          <div class="nf-card-hover-body">
+            <div class="nf-hover-actions">
+              <a class="nf-action-circle play" href="watch.html">▶</a>
+              <button class="nf-action-circle" onclick="event.stopPropagation(); toggleMyList(this);">+</button>
+              <button class="nf-action-circle">👍</button>
+            </div>
+            <div class="nf-hover-meta">
+              <span class="nf-match-rate">97% Match</span>
+              <span class="nf-age-pill">13+</span>
+              <span>1小时42分</span>
+              <span class="nf-hd-badge">HD</span>
+            </div>
+            <div class="nf-hover-tags">
+              <span>架构哲学</span><span>数据库设计</span><span>领域驱动</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nf-card" onclick="openModal('微服务反思录：重返单体巨石', '2026 | 95% Match | 8 集', '从疯狂拆分微服务到运维成本雪崩，一家技术团队如何理性回归优雅单体。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #14532D, #052E16); display:grid; place-items:center;">
+          <div style="font-size:32px;">🏛</div>
+        </div>
+        <div class="nf-card-hover-box">
+          <div class="nf-card-hover-body">
+            <div class="nf-hover-actions">
+              <a class="nf-action-circle play" href="watch.html">▶</a>
+              <button class="nf-action-circle" onclick="event.stopPropagation(); toggleMyList(this);">+</button>
+              <button class="nf-action-circle">👍</button>
+            </div>
+            <div class="nf-hover-meta">
+              <span class="nf-match-rate">95% Match</span>
+              <span class="nf-age-pill">16+</span>
+              <span>8 集</span>
+              <span class="nf-hd-badge">4K</span>
+            </div>
+            <div class="nf-hover-tags">
+              <span>微服务</span><span>单体架构</span><span>运维治理</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nf-card" onclick="openModal('错误处理的极简之法', '2026 | 94% Match | 4 集', '全局统一异常处理、明确业务消息与 TraceId 贯穿前后端的最佳实战。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #7C2D12, #1C1917); display:grid; place-items:center;">
+          <div style="font-size:32px;">🔍</div>
+        </div>
+        <div class="nf-card-hover-box">
+          <div class="nf-card-hover-body">
+            <div class="nf-hover-actions">
+              <a class="nf-action-circle play" href="watch.html">▶</a>
+              <button class="nf-action-circle" onclick="event.stopPropagation(); toggleMyList(this);">+</button>
+              <button class="nf-action-circle">👍</button>
+            </div>
+            <div class="nf-hover-meta">
+              <span class="nf-match-rate">94% Match</span>
+              <span class="nf-age-pill">全年龄</span>
+              <span>4 集</span>
+              <span class="nf-hd-badge">HD</span>
+            </div>
+            <div class="nf-hover-tags">
+              <span>TraceId</span><span>异常规范</span><span>全链路追踪</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视频行 2: 今日 TOP 10 大数字排行榜 -->
+  <section class="nf-row-container">
+    <div class="nf-row-header">
+      <h2 class="nf-row-title">🏆 今日技术热播榜 TOP 10 (Top 10 in Tech Today)</h2>
+    </div>
+    <div class="nf-slider">
+      <div class="nf-top10-card" onclick="openModal('单仓库架构演进史', 'TOP 1 · 99% Match', '稳居榜首的架构年度巨献。')">
+        <div class="nf-top10-num">1</div>
+        <div class="nf-top10-poster" style="background:linear-gradient(135deg, #4C1D95, #1E1B4B); display:grid; place-items:center; font-size:42px;">⚡</div>
+      </div>
+      <div class="nf-top10-card" onclick="openModal('PostgreSQL 8000 TPS 攻坚之夜', 'TOP 2 · 98% Match', '数据库高并发实战纪录片。')">
+        <div class="nf-top10-num">2</div>
+        <div class="nf-top10-poster" style="background:linear-gradient(135deg, #1E3A8A, #0F172A); display:grid; place-items:center; font-size:42px;">🐘</div>
+      </div>
+      <div class="nf-top10-card" onclick="openModal('无物理外键的优雅设计', 'TOP 3 · 97% Match', '反思企业级外键灾难。')">
+        <div class="nf-top10-num">3</div>
+        <div class="nf-top10-poster" style="background:linear-gradient(135deg, #701A75, #18181B); display:grid; place-items:center; font-size:42px;">⛓</div>
+      </div>
+      <div class="nf-top10-card" onclick="openModal('ExtJS 的高密艺术', 'TOP 4 · 96% Match', '经典企业 ERP 界面效率为什么不可替代。')">
+        <div class="nf-top10-num">4</div>
+        <div class="nf-top10-poster" style="background:linear-gradient(135deg, #0F766E, #134E4A); display:grid; place-items:center; font-size:42px;">📊</div>
+      </div>
+      <div class="nf-top10-card" onclick="openModal('数字孪生车间纪实', 'TOP 5 · 95% Match', '福州1号精密加工厂真实三维态势。')">
+        <div class="nf-top10-num">5</div>
+        <div class="nf-top10-poster" style="background:linear-gradient(135deg, #0284C7, #082F49); display:grid; place-items:center; font-size:42px;">🏭</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视频行 3: PEMS 原创技术特辑 -->
+  <section class="nf-row-container">
+    <div class="nf-row-header">
+      <h2 class="nf-row-title">✨ PEMS 原创深度特辑 (PEMS Originals)</h2>
+    </div>
+    <div class="nf-slider">
+      <div class="nf-card" onclick="openModal('夜航电台：代码背后的执念', '2026 | 98% Match | 12 集', '关于工程师的孤独、克制与审美。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #831843, #500724); display:grid; place-items:center;">
+          <div style="font-size:32px;">📻</div>
+          <span class="nf-card-tag">原创</span>
+        </div>
+      </div>
+      <div class="nf-card" onclick="openModal('工业网关与边缘协议实录', '2026 | 96% Match | 8 集', 'Modbus 与 OPC-UA 在严苛车间环境下的生存之道。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #1E293B, #0F172A); display:grid; place-items:center;">
+          <div style="font-size:32px;">📡</div>
+          <span class="nf-card-tag">原创</span>
+        </div>
+      </div>
+      <div class="nf-card" onclick="openModal('UI 风格大爆炸：从瑞士理性到新野兽派', '2026 | 97% Match | 10 集', '如何为同一业务场景设计 10 款截然不同的视觉美学。')">
+        <div class="nf-card-thumb" style="background:linear-gradient(135deg, #D97706, #78350F); display:grid; place-items:center;">
+          <div style="font-size:32px;">🎨</div>
+          <span class="nf-card-tag">原创</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  
+  <div class="nf-modal-backdrop" id="nfModalBackdrop">
+    <div class="nf-modal-container">
+      <button class="nf-modal-close" onclick="closeModal()">✕</button>
+      <div class="nf-modal-hero" style="background-image:linear-gradient(rgba(0,0,0,0.3), rgba(20,20,20,0.9)), radial-gradient(circle, #2E1065, #141414);">
+        <div class="nf-modal-hero-overlay"></div>
+        <div style="position:relative; z-index:2;">
+          <h2 id="modalTitle" style="font-size:36px; font-weight:900; margin:0 0 10px;">剧集详情</h2>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <a class="nf-btn nf-btn-play" href="watch.html">▶ 继续播放 S1:E1</a>
+            <button class="nf-action-circle" onclick="toggleMyList(this)">+</button>
+            <button class="nf-action-circle">👍</button>
+          </div>
+        </div>
+      </div>
+      <div class="nf-modal-body">
+        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:28px; margin-bottom:28px;">
+          <div>
+            <div id="modalMeta" style="color:#46D369; font-weight:700; margin-bottom:10px;">
+              2026 | 98% Match | 16+ | 8 集 | 4K Ultra HD
+            </div>
+            <p id="modalDesc" style="color:#E5E5E5; line-height:1.6; font-size:15px; margin:0 0 16px;">
+              深入剖析单仓库统一架构实践。从 .NET 10 底座到 PostgreSQL 无外键并发设计，展现大型软件工程中最真实的克制与决断。
+            </p>
+          </div>
+          <div style="font-size:13px; color:var(--nf-muted); line-height:1.8;">
+            <div><span style="color:#777;">主讲 / 主演:</span> 辉, 伊芙, 沈念</div>
+            <div><span style="color:#777;">技术类型:</span> 系统架构, 后端工程, 工业互联</div>
+            <div><span style="color:#777;">本片特点:</span> 硬核, 真实场景, 零废话</div>
+          </div>
+        </div>
+
+        <h3 style="font-size:20px; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px; margin:0 0 16px;">
+          分集列表 (Episodes) · 第 1 季
+        </h3>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">1</div>
+          <div class="nf-ep-thumb" style="background:#2A1B4E; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 1 集: 为什么开始 Monorepo 重构</span><small style="color:var(--nf-muted);">48 分钟</small></div>
+            <p class="nf-ep-desc">从分散的 14 个独立微服务代码库，到统一单仓库管理。我们经历的技术阻断与最终决断。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">2</div>
+          <div class="nf-ep-thumb" style="background:#1E293B; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 2 集: PostgreSQL 8000 TPS 攻坚之夜</span><small style="color:var(--nf-muted);">52 分钟</small></div>
+            <p class="nf-ep-desc">面对高频并发读写与复杂的连接池耗尽危机，团队如何优化 SQLSugar 批量查询与二阶缓存。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">3</div>
+          <div class="nf-ep-thumb" style="background:#312E81; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 3 集: 无物理外键的优雅设计哲学</span><small style="color:var(--nf-muted);">44 分钟</small></div>
+            <p class="nf-ep-desc">数据库关系默认由领域聚合维护，为何在大型工程中强行物理外键反而会成为灾难。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <footer class="nf-footer">
+    <div>问答与反馈服务中心 · 常见问题解答 · 开发者账户</div>
+    <div class="nf-footer-links">
+      <a class="nf-footer-link" href="#">音效与字幕设置</a>
+      <a class="nf-footer-link" href="#">帮助中心与工单</a>
+      <a class="nf-footer-link" href="#">礼品卡兑换</a>
+      <a class="nf-footer-link" href="#">媒体中心</a>
+      <a class="nf-footer-link" href="#">技术投资者关系</a>
+      <a class="nf-footer-link" href="#">工作机会</a>
+      <a class="nf-footer-link" href="#">使用条款</a>
+      <a class="nf-footer-link" href="#">隐私权声明</a>
+    </div>
+    <div>© 2026 PEMS Netflix Edition · Aster Design System · 仅供 UI 体验与 Mock 数据参考</div>
+  </footer>
+
+
+  <script src="./assets/js/netflix.js"></script>
+  <script src="../shared/switcher.js"></script>
+</body>
+</html>

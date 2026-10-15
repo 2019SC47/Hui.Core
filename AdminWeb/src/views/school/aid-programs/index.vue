@@ -24,23 +24,26 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="code" label="编号" width="120" />
-      <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
-      <el-table-column label="学期" min-width="130">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-aid-programs-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('code')" prop="code" label="编号" width="120" />
+      <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="160" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('学期')" label="学期" min-width="130">
         <template #default="{ row }">{{ row.termName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="名额 / 已授" width="110" align="center">
+      <el-table-column v-if="isColVisible('名额已授')" label="名额 / 已授" width="110" align="center">
         <template #default="{ row }">{{ row.awardedCount }} / {{ row.quota }}</template>
       </el-table-column>
-      <el-table-column label="预算 / 已发" width="170" align="right">
+      <el-table-column v-if="isColVisible('预算已发')" label="预算 / 已发" width="170" align="right">
         <template #default="{ row }">¥{{ row.awardedAmount }} / ¥{{ row.totalBudget }}</template>
       </el-table-column>
-      <el-table-column prop="amountPerPerson" label="人均金额" width="110" align="right" />
-      <el-table-column label="申请窗口" width="320">
+      <el-table-column v-if="isColVisible('amountPerPerson')" prop="amountPerPerson" label="人均金额" width="110" align="right" />
+      <el-table-column v-if="isColVisible('申请窗口')" label="申请窗口" width="320">
         <template #default="{ row }">{{ fmtDateTime(row.startsAt) }} ~ {{ fmtDateTime(row.endsAt) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, PROGRAM_STATUS)" effect="light">{{ statusTextIn(row.status, PROGRAM_STATUS) }}</el-tag>
         </template>
@@ -59,9 +62,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="pageIndex" v-model:page-size="pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="pageIndex ?? 1"
+          :page-size="pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑资助项目' : '新增资助项目'" width="680px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -141,7 +148,11 @@
         </el-table-column>
         <el-table-column prop="status" label="结果状态" width="100" />
         <el-table-column prop="awardedAmount" label="已发金额" width="100" align="right" />
-        <el-table-column prop="reason" label="原因" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="reason" label="原因" min-width="140">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
         </el-table-column>
@@ -152,6 +163,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -236,6 +250,12 @@ function onSchoolChange() {
   termOptions.value = []
   searchTerms()
   search()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pageIndex.value = page.pageIndex
+  pageSize.value = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -345,6 +365,22 @@ async function saveCommand() {
 async function showActions(row: SchoolAidProgramDto) {
   actions.value = await getAidProgramActionsApi(row.id, row.schoolId)
   actionsVisible.value = true
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编号', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: '学期', label: '学期', visible: true },
+  { prop: '名额已授', label: '名额 / 已授', visible: true },
+  { prop: '预算已发', label: '预算 / 已发', visible: true },
+  { prop: 'amountPerPerson', label: '人均金额', visible: true },
+  { prop: '申请窗口', label: '申请窗口', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

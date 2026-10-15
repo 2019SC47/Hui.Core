@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>剧集频道 (Series) · Netflix PEMS</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+</head>
+<body>
+  
+  <nav class="nf-navbar">
+    <div class="nf-nav-left">
+      <a class="nf-brand-logo" href="index.html">NETFLIX</a>
+      <ul class="nf-nav-links">
+        <li><a class="nf-nav-link " href="index.html">首页</a></li>
+        <li><a class="nf-nav-link active" href="series.html">剧集</a></li>
+        <li><a class="nf-nav-link " href="movies.html">电影特辑</a></li>
+        <li><a class="nf-nav-link " href="latest.html">最新上线</a></li>
+        <li><a class="nf-nav-link " href="my-list.html">我的片单</a></li>
+      </ul>
+    </div>
+    <div class="nf-nav-right">
+      <button class="nf-icon-btn" title="搜索">🔍</button>
+      <button class="nf-icon-btn" title="通知">🔔</button>
+      <div class="nf-avatar" title="当前用户: 辉">辉</div>
+      <a href="../index.html" style="color:var(--nf-muted); text-decoration:none; font-size:12px; margin-left:10px; border:1px solid #444; padding:4px 10px; border-radius:4px;">
+        返回 PEMS
+      </a>
+    </div>
+  </nav>
+
+
+  <div style="padding:100px 4% 40px;">
+    <h1 style="font-size:38px; font-weight:900; margin:0 0 8px;">架构连载剧集 (Series)</h1>
+    <p style="color:var(--nf-muted); margin:0 0 32px;">按季连载的工程重构纪录与长线系统设计剖析。</p>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:24px;">
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('单仓库架构演进史', '第 1 季全 8 集 · 4K Ultra HD', '详尽记录统一 Monorepo 的完整历程与跨端协同决断。')">
+        <div class="nf-card-thumb" style="background:#4C1D95; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚡</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">单仓库架构演进史</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 8 集 · 4K Ultra HD</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('PostgreSQL 8000 TPS 攻坚之夜', '第 1 季全 6 集 · 4K HDR', '高频并发读写与连接池优化实战，无物理外键哲学。')">
+        <div class="nf-card-thumb" style="background:#1E3A8A; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🐘</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">PostgreSQL 8000 TPS 攻坚之夜</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 6 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('微服务反思录：重归模块化单体', '第 1 季全 8 集 · 1080P 杜比', '告别分布式事务泥潭，用统一进程内总线重塑可靠性。')">
+        <div class="nf-card-thumb" style="background:#14532D; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🏛</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">微服务反思录：重归模块化单体</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 8 集 · 1080P 杜比</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('10×10 UI 美学流派大碰撞', '第 1 季全 10 集 · 4K HDR', '瑞士理性、新野兽派到赛博机能，跨端一致性视觉实验。')">
+        <div class="nf-card-thumb" style="background:#D97706; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🎨</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">10×10 UI 美学流派大碰撞</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 10 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('深入 ABP 10.6：多租户安全防线', '第 1 季全 7 集 · 4K Ultra HD', '细粒度权限矩阵、行级数据隔离与混合云部署实录。')">
+        <div class="nf-card-thumb" style="background:#BE185D; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🔒</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">深入 ABP 10.6：多租户安全防线</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 7 集 · 4K Ultra HD</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('SqlSugar 极限性能调优法则', '第 1 季全 5 集 · 4K HDR', '批量写入 3000 条调优与 UnitOfWork 纯净架构解析。')">
+        <div class="nf-card-thumb" style="background:#0F766E; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚡</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">SqlSugar 极限性能调优法则</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 5 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('容量演进规划：千万级数据极限', '第 1 季全 6 集 · 4K HDR', '冷热数据分离、Redis 二级缓存与读写分离实战演练。')">
+        <div class="nf-card-thumb" style="background:#B45309; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">📈</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">容量演进规划：千万级数据极限</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 6 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('全链路追踪：TraceId 奇幻漂流', '第 1 季全 4 集 · 4K Ultra HD', 'Serilog 结构化日志从前端点击一路穿透到慢 SQL 诊断。')">
+        <div class="nf-card-thumb" style="background:#4338CA; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🔍</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">全链路追踪：TraceId 奇幻漂流</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 4 集 · 4K Ultra HD</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('ExtJS 工业级 MES 重生纪实', '第 1 季全 6 集 · 1080P', '高密度复杂交互、排产甘特图与主从报表的现代化改造。')">
+        <div class="nf-card-thumb" style="background:#0369A1; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚙️</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">ExtJS 工业级 MES 重生纪实</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 6 集 · 1080P</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('零停机蓝绿发布实战推演', '第 1 季全 5 集 · 4K HDR', '生产环境数据库版本滚动迁移与 API 优雅平滑下线。')">
+        <div class="nf-card-thumb" style="background:#15803D; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🚀</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">零停机蓝绿发布实战推演</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 5 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('工业 IoT 与数字孪生大屏全景', '第 1 季全 8 集 · 4K HDR', 'MQTT 网关、数控机床振动感知与零碳园区绿色实录。')">
+        <div class="nf-card-thumb" style="background:#6D28D9; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🌐</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">工业 IoT 与数字孪生大屏全景</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 8 集 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('未来架构：面向十年的工程哲学', '第 1 季全 6 集 · 4K Ultra HD', '软件工程的克制与边界，单仓库架构终极蓝图回顾。')">
+        <div class="nf-card-thumb" style="background:#831843; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🔮</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">未来架构：面向十年的工程哲学</b>
+          <div style="font-size:12px; color:var(--nf-muted);">第 1 季全 6 集 · 4K Ultra HD</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="nf-modal-backdrop" id="nfModalBackdrop">
+    <div class="nf-modal-container">
+      <button class="nf-modal-close" onclick="closeModal()">✕</button>
+      <div class="nf-modal-hero" style="background-image:linear-gradient(rgba(0,0,0,0.3), rgba(20,20,20,0.9)), radial-gradient(circle, #2E1065, #141414);">
+        <div class="nf-modal-hero-overlay"></div>
+        <div style="position:relative; z-index:2;">
+          <h2 id="modalTitle" style="font-size:36px; font-weight:900; margin:0 0 10px;">剧集详情</h2>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <a class="nf-btn nf-btn-play" href="watch.html">▶ 继续播放 S1:E1</a>
+            <button class="nf-action-circle" onclick="toggleMyList(this)">+</button>
+            <button class="nf-action-circle">👍</button>
+          </div>
+        </div>
+      </div>
+      <div class="nf-modal-body">
+        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:28px; margin-bottom:28px;">
+          <div>
+            <div id="modalMeta" style="color:#46D369; font-weight:700; margin-bottom:10px;">
+              2026 | 98% Match | 16+ | 8 集 | 4K Ultra HD
+            </div>
+            <p id="modalDesc" style="color:#E5E5E5; line-height:1.6; font-size:15px; margin:0 0 16px;">
+              深入剖析单仓库统一架构实践。从 .NET 10 底座到 PostgreSQL 无外键并发设计，展现大型软件工程中最真实的克制与决断。
+            </p>
+          </div>
+          <div style="font-size:13px; color:var(--nf-muted); line-height:1.8;">
+            <div><span style="color:#777;">主讲 / 主演:</span> 辉, 伊芙, 沈念</div>
+            <div><span style="color:#777;">技术类型:</span> 系统架构, 后端工程, 工业互联</div>
+            <div><span style="color:#777;">本片特点:</span> 硬核, 真实场景, 零废话</div>
+          </div>
+        </div>
+
+        <h3 style="font-size:20px; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px; margin:0 0 16px;">
+          分集列表 (Episodes) · 第 1 季
+        </h3>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">1</div>
+          <div class="nf-ep-thumb" style="background:#2A1B4E; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 1 集: 为什么开始 Monorepo 重构</span><small style="color:var(--nf-muted);">48 分钟</small></div>
+            <p class="nf-ep-desc">从分散的 14 个独立微服务代码库，到统一单仓库管理。我们经历的技术阻断与最终决断。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">2</div>
+          <div class="nf-ep-thumb" style="background:#1E293B; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 2 集: PostgreSQL 8000 TPS 攻坚之夜</span><small style="color:var(--nf-muted);">52 分钟</small></div>
+            <p class="nf-ep-desc">面对高频并发读写与复杂的连接池耗尽危机，团队如何优化 SQLSugar 批量查询与二阶缓存。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">3</div>
+          <div class="nf-ep-thumb" style="background:#312E81; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 3 集: 无物理外键的优雅设计哲学</span><small style="color:var(--nf-muted);">44 分钟</small></div>
+            <p class="nf-ep-desc">数据库关系默认由领域聚合维护，为何在大型工程中强行物理外键反而会成为灾难。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/switcher.js"></script>
+  <script src="./assets/js/netflix.js"></script>
+</body>
+</html>
+    

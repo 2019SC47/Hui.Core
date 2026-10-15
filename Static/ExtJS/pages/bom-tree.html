@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>多层物料清单 (BOM) · ExtJS Enterprise ERP</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="ext-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item active" href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与仓储</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="inventory.html"><i class="nav-dot"></i><span>仓储物料库存</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端与矩阵</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">ExtJS 7.8 Classic ERP</span>
+    <span class="tag">多层物料清单 (BOM)</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅主题</button>
+    <a href="../index.html" class="btn small" style="background:#334155; color:#fff;">返回工作台</a>
+  </header>
+  
+  <main class="admin-main" style="padding:16px;">
+    
+    <div class="card" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; gap:10px; align-items:center;">
+        <strong>BOM 结构树 [产品模型: PEMS-X80 五轴联动加工中心]</strong>
+        <span class="tag accent">版本: Rev-3.2 (生效中)</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn small" onclick="AsterUI.toast('已执行标准成本滚加计算，单台综合成本 ￥42,850.00', 'success')">🧮 成本滚加运算</button>
+        <button class="btn small primary" onclick="AsterUI.openDrawer('新增子件', '<div style=\'display:flex; flex-direction:column; gap:10px;\'><label>父级: ASM-SPDL-800</label><label>子件物料: MAT-BRG-7208</label><label>单台用量: 2.00</label></div>')">+ 添加子件物料</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>层级 (Level)</th>
+            <th>物料编码 (Part No)</th>
+            <th>物料名称与技术规范</th>
+            <th>制造属性</th>
+            <th>基准单台用量</th>
+            <th>单位</th>
+            <th>标准单价 (元)</th>
+            <th>替代料方案</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#f8fafc; font-weight:bold;">
+            <td>0 (顶级成品)</td>
+            <td><code>PRD-CNC-X80</code></td>
+            <td>五轴联动立式加工中心总成</td>
+            <td>自制总装</td>
+            <td>1.00</td>
+            <td>台</td>
+            <td>￥ 380,000.00</td>
+            <td>-</td>
+            <td><button class="btn small" onclick="AsterUI.toast('查看全景模型', 'info')">总览</button></td>
+          </tr>
+          <tr>
+            <td>├── 1.0 (关键总成)</td>
+            <td><code>ASM-SPDL-800</code></td>
+            <td>高速电主轴总成 (24000 RPM, HSK-A63)</td>
+            <td>关键自制件</td>
+            <td>1.00</td>
+            <td>套</td>
+            <td>￥ 45,000.00</td>
+            <td>-</td>
+            <td><button class="btn small" onclick="AsterUI.toast('展开主轴装配结构', 'info')">展开</button></td>
+          </tr>
+          <tr>
+            <td>│   ├── 1.1 (零件)</td>
+            <td><code>MAT-MOT-75KW</code></td>
+            <td>永磁同步内置主轴电机定子/转子</td>
+            <td>外采关键件</td>
+            <td>1.00</td>
+            <td>套</td>
+            <td>￥ 18,500.00</td>
+            <td><code>SIEMENS-1FE1</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('替代料SIEMENS可用，库存充沛', 'info')">替代料</button></td>
+          </tr>
+          <tr>
+            <td>│   ├── 1.2 (标准件)</td>
+            <td><code>MAT-BRG-7014C</code></td>
+            <td>角接触陶瓷超精密轴承 P4 级别</td>
+            <td>外采标准件 (SKF)</td>
+            <td>4.00</td>
+            <td>个</td>
+            <td>￥ 3,200.00</td>
+            <td><code>NSK-7014CTY</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('已匹配NSK高精备件', 'info')">替代料</button></td>
+          </tr>
+          <tr>
+            <td>│   └── 1.3 (流体润滑)</td>
+            <td><code>MAT-LUB-MQL02</code></td>
+            <td>油气微量微雾润滑与轴承冷却单元</td>
+            <td>外采配套</td>
+            <td>1.00</td>
+            <td>套</td>
+            <td>￥ 5,600.00</td>
+            <td><code>BIJUR-DELIMON</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('配置润滑参数', 'info')">配置</button></td>
+          </tr>
+          <tr>
+            <td>├── 2.0 (结构大件)</td>
+            <td><code>ASM-BED-CAST</code></td>
+            <td>矿物铸件高阻尼吸震机床床身</td>
+            <td>大型自制件</td>
+            <td>1.00</td>
+            <td>件</td>
+            <td>￥ 68,000.00</td>
+            <td>-</td>
+            <td><button class="btn small" onclick="AsterUI.toast('查看有限元分析拓扑图', 'info')">CAE图纸</button></td>
+          </tr>
+          <tr>
+            <td>│   ├── 2.1 (传动副)</td>
+            <td><code>MAT-GUD-THK35</code></td>
+            <td>THK 滚柱重载高精密超静音直线导轨副</td>
+            <td>外采关键件</td>
+            <td>6.00</td>
+            <td>根</td>
+            <td>￥ 4,100.00</td>
+            <td><code>HIWIN-RG35</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('替代料HIWIN可用', 'info')">替代料</button></td>
+          </tr>
+          <tr>
+            <td>│   └── 2.2 (传动副)</td>
+            <td><code>MAT-SCR-4010</code></td>
+            <td>C3 级双螺母内循环高精密滚珠丝杠</td>
+            <td>外采关键件</td>
+            <td>3.00</td>
+            <td>套</td>
+            <td>￥ 8,900.00</td>
+            <td><code>PMI-FSWC40</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('替代料PMI可用', 'info')">替代料</button></td>
+          </tr>
+          <tr>
+            <td>└── 3.0 (控制总成)</td>
+            <td><code>ASM-CNC-840DSL</code></td>
+            <td>西门子 SINUMERIK ONE 高阶五轴控制总成柜</td>
+            <td>成套外采</td>
+            <td>1.00</td>
+            <td>套</td>
+            <td>￥ 135,000.00</td>
+            <td><code>HEIDENHAIN-TNC640</code></td>
+            <td><button class="btn small" onclick="AsterUI.toast('海德汉系统可选配', 'info')">选配</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

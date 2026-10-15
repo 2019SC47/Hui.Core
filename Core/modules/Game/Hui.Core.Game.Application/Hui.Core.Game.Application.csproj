@@ -5,6 +5,7 @@
     <ProjectReference Include="..\Hui.Core.Game.Domain\Hui.Core.Game.Domain.csproj" />
     <ProjectReference Include="..\..\Job\Hui.Core.Job.Domain.Shared\Hui.Core.Job.Domain.Shared.csproj" />
     <ProjectReference Include="..\..\System\Hui.Core.System.Application\Hui.Core.System.Application.csproj" />
+    <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
   </ItemGroup>

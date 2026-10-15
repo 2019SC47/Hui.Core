@@ -3,3 +3,8 @@ dist
 *.local
 .DS_Store
 components.d.ts
+
+# Local verification output
+/_build-check.txt
+/_check.txt
+/_tsc-check.txt

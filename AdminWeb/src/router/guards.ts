@@ -6,6 +6,7 @@ import { useUserStore } from '@/stores/user'
 import { usePermissionStore } from '@/stores/permission'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useTabsStore } from '@/stores/tabs'
+import { recordRecentVisit } from '@/composables/homePanels'
 
 NProgress.configure({ showSpinner: false })
 
@@ -101,7 +102,11 @@ export function setupRouterGuards(router: Router) {
     }
   })
 
-  router.afterEach(() => {
+  router.afterEach((to) => {
+    // 最近打开：记录可见菜单页访问，供各业务系统首页"最近打开"面板使用
+    if (to.meta?.menuCode && to.meta?.title && to.meta?.hidden !== true) {
+      recordRecentVisit({ code: String(to.meta.menuCode), name: String(to.meta.title), path: to.path })
+    }
     NProgress.done()
   })
 }

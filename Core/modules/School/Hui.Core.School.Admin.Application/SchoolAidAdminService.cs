@@ -1,6 +1,8 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.School.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -215,24 +217,42 @@ public sealed class SchoolAidAdminService(ISqlSugarClient db, IUnitOfWork unitOf
     {
         RequireSchool(schoolId);
         if (!await db.Queryable<SchoolAidApplication>().AnyAsync(x => x.Id == id && x.SchoolId == schoolId)) throw new UserFriendlyException("申请不存在。");
-        return await db.Queryable<SchoolAidApplicationAction>().Where(x => x.ApplicationId == id && x.SchoolId == schoolId)
+        var items = await db.Queryable<SchoolAidApplicationAction>().Where(x => x.ApplicationId == id && x.SchoolId == schoolId)
             .OrderBy(x => x.Revision).Select(x => new SchoolAidActionDto
             {
                 ActionType = x.ActionType, CommandId = x.CommandId, ExpectedRevision = x.ExpectedRevision, Revision = x.Revision,
                 Status = x.Status, AwardedAmount = x.AwardedAmount, Reason = x.Reason, OperatorId = x.OperatorId, CreatedAt = x.CreatedAt
             }).ToListAsync();
+        await PopulateOperatorNamesAsync(items);
+        return items;
     }
 
     public async Task<List<SchoolAidActionDto>> GetProgramActionsAsync(Guid schoolId, Guid id)
     {
         RequireSchool(schoolId);
         if (!await db.Queryable<SchoolAidProgram>().AnyAsync(x => x.Id == id && x.SchoolId == schoolId)) throw new UserFriendlyException("项目不存在。");
-        return await db.Queryable<SchoolAidProgramAction>().Where(x => x.ProgramId == id && x.SchoolId == schoolId)
+        var items = await db.Queryable<SchoolAidProgramAction>().Where(x => x.ProgramId == id && x.SchoolId == schoolId)
             .OrderBy(x => x.Revision).Select(x => new SchoolAidActionDto
             {
                 ActionType = x.ActionType, CommandId = x.CommandId, ExpectedRevision = x.ExpectedRevision, Revision = x.Revision,
                 Status = x.Status, Reason = x.Reason, OperatorId = x.OperatorId, CreatedAt = x.CreatedAt
             }).ToListAsync();
+        await PopulateOperatorNamesAsync(items);
+        return items;
+    }
+
+    private async Task PopulateOperatorNamesAsync(List<SchoolAidActionDto> actions)
+    {
+        var operatorIds = actions.Select(x => x.OperatorId).Where(x => x != Guid.Empty).Distinct().ToArray();
+        if (operatorIds.Length == 0) return;
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((u, info) => u.Id == info.UserId)
+            .Where((u, info) => operatorIds.Contains(u.Id))
+            .Select((u, info) => new { u.Id, info.Name, info.Nickname, u.LoginName, u.Account }).ToListAsync();
+        var map = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var action in actions)
+        {
+            action.OperatorName = map.GetValueOrDefault(action.OperatorId);
+        }
     }
 
     private async Task LockProgramAsync(Guid schoolId, Guid id)

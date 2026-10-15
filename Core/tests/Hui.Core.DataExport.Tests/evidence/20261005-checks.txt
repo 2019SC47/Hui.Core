@@ -1,0 +1,3 @@
+76 checks passed.
+Generated synthetic users workbook, no real database access.
+OpenXmlValidator: zero errors.

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>集团网络安全与反爬风控态势中心 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(20, 15, 38, 0.8);
+      --border-glow: rgba(139, 92, 246, 0.3);
+      --purple-neon: #a855f7;
+      --cyan-neon: #00f2fe;
+      --emerald-neon: #10b981;
+      --rose-danger: #f43f5e;
+      --amber-warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 12%, #190e38 0%, #0a061c 65%, #03020a 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(28, 12, 58, 0.95) 0%, rgba(3, 7, 18, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(168, 85, 247, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--purple-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--purple-neon) 60%, var(--cyan-neon) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--purple-neon);
+      background: rgba(168, 85, 247, 0.15);
+      box-shadow: 0 0 10px rgba(168, 85, 247, 0.25);
+    }
+
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(168, 85, 247, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--purple-neon);
+      border-left: 2px solid var(--purple-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--purple-neon);
+      border-right: 2px solid var(--purple-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--purple-neon);
+      padding-left: 8px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(24, 15, 48, 0.8) 0%, rgba(45, 20, 80, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr 350px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    .dual-bar-item { margin-bottom: 12px; }
+    .dual-bar-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill-plan { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .bar-fill-actual { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #7c3aed, var(--purple-neon)); border-radius: 4px; box-shadow: 0 0 8px rgba(168, 85, 247, 0.5); }
+  </style>
+</head>
+<body>
+  
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--purple-neon);">🛡️</span> 集团网络空间安全与反爬攻防风控大屏
+      <span class="tag accent" style="font-size:11px; margin-left:8px;">零信任 7×24H 联防</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="school.html">实训运营屏</a>
+      <a href="executive.html">高管驾驶舱</a>
+      <a href="logistics.html">全国物流大屏</a>
+      <a href="energy.html">零碳能耗大屏</a>
+      <a href="iot-sensors.html">IoT 遥测</a>
+      <a href="security-ops.html" class="active">网络安全风控</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--purple-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(168,85,247,0.15); border:1px solid var(--purple-neon); color:var(--purple-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>高危核心资产攻破</span><span style="color:var(--emerald-neon);">● 零失陷</span></div>
+        <div class="val" style="color:var(--emerald-neon);">0 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">起</span></div>
+        <div class="sub"><span>全网主机容器 100% 安全</span><span>连续无事故 840 天</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>今日 WAF 恶意阻断总次数</span><span style="color:var(--purple-neon);">● 智能拦截</span></div>
+        <div class="val" style="color:var(--purple-neon);">1,840,290 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">次</span></div>
+        <div class="sub"><span>包含 SQLi, XSS, 路径穿越</span><span>自动阻断率 100%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>黑产撞库与高频爬虫 IP</span><span style="color:var(--amber-warn);">● 动态黑名单</span></div>
+        <div class="val" style="color:var(--amber-warn);">4,280 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">个</span></div>
+        <div class="sub"><span>滑动验证与速率封禁</span><span>解封需二次人机核验</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>微服务间 mTLS 双向鉴权</span><span style="color:var(--cyan-neon);">● 零信任基线</span></div>
+        <div class="val" style="color:var(--cyan-neon);">100 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>国密 SM2/SM4 硬件加速</span><span>明文流动 0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-grid">
+    <!-- 左侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>反向代理与安全网关拦截双轨对比</span>
+          <span class="tag" style="font-size:10px;">峰值 QPS</span>
+        </div>
+        <div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>应用层 WAF (OpenResty + ModSecurity)</span>
+              <span style="color:var(--purple-neon); font-weight:bold;">24,500 / 25,000 (98%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 85%;"></div>
+              <div class="bar-fill-actual" style="width: 82%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>四层 DDoS 清洗中心 (BGP高防)</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">120 Gbps (承受力 400G)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 60%;"></div>
+              <div class="bar-fill-actual" style="width: 30%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>API 网关令牌桶防暴力破解</span>
+              <span style="color:var(--cyan-neon); font-weight:bold;">5,400 令牌/秒 (健康)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 70%;"></div>
+              <div class="bar-fill-actual" style="width: 62%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>OWASP Top 10 攻击分类占比</span>
+          <span class="tag accent" style="font-size:10px;">自动分类</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.7;">
+          <div style="display:flex; justify-content:space-between; padding:3px 0;">
+            <span>1. 恶意自动化爬虫 (Bots)</span>
+            <b style="color:var(--amber-warn);">54.2%</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:3px 0;">
+            <span>2. SQL 注入与参数篡改 (SQLi)</span>
+            <b style="color:var(--rose-danger);">24.8% (已全滤)</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:3px 0;">
+            <span>3. 跨站脚本与反射攻击 (XSS)</span>
+            <b style="color:var(--cyan-neon);">12.1%</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:3px 0;">
+            <span>4. 越权探测 (BOLA/IDOR)</span>
+            <b style="color:var(--purple-neon);">8.9% (RBAC拦截)</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card" style="height:420px; display:flex; flex-direction:column;">
+        <div class="card-title">
+          <span>全局反向代理 WAF 实时拦截流量波形 (7×24H)</span>
+          <button class="btn small" onclick="AsterStatic.toast('WAF 探针时序数据已同步', 'info')">探针刷新</button>
+        </div>
+        <div style="flex:1; position:relative; background:#070313; border-radius:6px; overflow:hidden; border:1px solid rgba(168,85,247,0.2);">
+          <svg viewBox="0 0 800 240" style="width:100%; height:100%;">
+            <defs>
+              <linearGradient id="secGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#a855f7" stop-opacity="0.6"/>
+                <stop offset="100%" stop-color="#a855f7" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
+            <path d="M 0,180 Q 100,120 200,150 T 400,90 T 600,130 T 800,70 L 800,240 L 0,240 Z" fill="url(#secGrad)"/>
+            <path d="M 0,180 Q 100,120 200,150 T 400,90 T 600,130 T 800,70" fill="none" stroke="#a855f7" stroke-width="3"/>
+            <circle cx="400" cy="90" r="6" fill="#ef4444"/>
+            <text x="415" y="85" fill="#ef4444" font-size="12" font-weight="bold">CC 瞬时熔断 25,000 QPS (自动清洗)</text>
+          </svg>
+          <div style="position:absolute; bottom:12px; left:16px; font-size:11px; color:#94a3b8;">
+            实时防护带宽: <b>400 Gbps 弹性高防</b> · 阻断成功率: <b style="color:var(--emerald-neon);">99.999%</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>合规准入与数据跨境安全脱敏</span>
+          <span class="tag success" style="font-size:10px;">等保三级+</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">敏感信息字段掩码率</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon);">100 % (合规)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">数据库全密态计算</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--purple-neon);">PostgreSQL TDE</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">异常出境流量拦截</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--cyan-neon);">0 违规</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>威胁事件实时情报流 (Threat Feed)</span>
+          <span class="tag danger" style="font-size:10px;">秒级封禁</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="padding:10px; background:rgba(255,255,255,0.03); border-left:3px solid #ef4444; border-radius:2px; cursor:pointer;" onclick="openThreatDetail('45.154.255.12')">
+            <div style="color:#ef4444; font-weight:bold;">[SQL注入拦截] 45.154.255.12</div>
+            <div style="color:#94a3b8; font-size:11px;">/api/v1/auth/login?u=' OR 1=1--</div>
+            <div style="color:#64748b; font-size:11px;">规则: #942100 自动拉黑 7 天</div>
+          </div>
+          <div style="padding:10px; background:rgba(255,255,255,0.03); border-left:3px solid #f59e0b; border-radius:2px; cursor:pointer;" onclick="openThreatDetail('194.26.29.110')">
+            <div style="color:#f59e0b; font-weight:bold;">[高频爬虫限流] 194.26.29.110</div>
+            <div style="color:#94a3b8; font-size:11px;">/api/v1/mall/products/sku-batch</div>
+            <div style="color:#64748b; font-size:11px;">频率: 180 req/s 突破阈值，熔断 24H</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>应急阻断操作台</span>
+          <span class="tag" style="font-size:10px;">一键响应</span>
+        </div>
+        <button class="btn danger" style="width:100%; margin-bottom:8px;" onclick="AsterStatic.confirm('确定一键封禁全部海外恶意扫描高频网段？', () => AsterStatic.toast('已下发全球 BGP 边缘黑名单！', 'success'))">⚡ 一键封禁高危扫描 IP 段</button>
+        <button class="btn secondary" style="width:100%;" onclick="AsterStatic.openDrawer('安全风控白皮书', '<div style=\'font-size:12px; line-height:1.6;\'><b>Aster 工业互联网安全审计认证：</b><br>通过公安部等保三级、ISO27001 与工信部工业互联网标识解析安全合规审查。</div>')">查看等保合规报告</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    function openThreatDetail(ip) {
+      AsterStatic.openDrawer('威胁源情报详情: ' + ip, `
+        <div style="font-size:13px; line-height:1.6;">
+          <div style="background:#090d16; padding:12px; border-radius:6px; border:1px solid #1e293b; color:#cbd5e1;">
+            <b>IP 归属与行为指纹：</b><br>
+            • IP 地址: <code>${ip}</code><br>
+            • 地理位置: 荷兰阿姆斯特丹 (商业数据中心机房代理)<br>
+            • 威胁类型: 自动化漏洞扫描工具 (Nuclei / SQLMap)<br>
+            • 处置动作: Edge WAF 自动丢弃连接 (TCP RST)
+          </div>
+          <button class="btn danger" style="width:100%; margin-top:12px;" onclick="AsterStatic.toast('已加入永久黑名单库！', 'success')">加入永久黑名单</button>
+        </div>
+      `);
+    }
+
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

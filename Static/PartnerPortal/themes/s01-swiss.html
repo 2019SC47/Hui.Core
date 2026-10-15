@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PartnerPortal · 瑞士理性主义 (01) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s01-swiss.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">PartnerPortal</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="极简理性，黑白线框，不对称网格，0px直角，零多余阴影">风格: 瑞士理性主义</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-overview" 
+                        style="white-space:nowrap;">
+                  🏢 协作门户总览
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-rfq" 
+                        style="white-space:nowrap;">
+                  📋 RFQ 询报价中心
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-po" 
+                        style="white-space:nowrap;">
+                  🚚 PO 订单与 ASN
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-finance" 
+                        style="white-space:nowrap;">
+                  🧾 财务对账发票
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-overview" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>外部供应商企业信息与数字认证</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🏢 福建海辰设备有限公司 · 合作伙伴信息卡</h2>
+                <span class="tag success">已核验供应商</span>
+              </div>
+              <div class="panel-body" style="font-size:13px; line-height:2;">
+                <div>企业统一信用代码: <b>91350100MA3XXXXX98</b></div>
+                <div>年度授信评级: <b>AAA 级优质合作伙伴</b> | 合作年限: <b>6 年</b></div>
+                <div>主供品类: 工业级精密传感器、步进伺服电机、行星减速机构件</div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-rfq" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>传感器组件报价与方案比选</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">📋 待报价 RFQ 询价单: RFQ-20261003-012</h2>
+                <span class="tag accent">截止时间: 10月4日 17:00</span>
+              </div>
+              <div class="panel-body">
+                <p>采购项目: <b>高精度数字温度传感器组件 (工业级防爆封装) 2,000 件</b></p>
+                <div style="display:flex; gap:12px; margin-top:16px;">
+                  <button class="btn btn-primary">提交在线报价单</button>
+                  <button class="btn">下载图纸与技术要求附件 (.DWG)</button>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-po" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>交期协同响应与在途到货通知单</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🚚 采购订单确认与 ASN 在途送货管理</h2>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>PO 单号</th><th>期望到货</th><th>送货批次</th><th>物流单号</th><th>状态</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>PO-20261003-018</td><td>2026-10-18</td><td>ASN-1004-A</td><td>顺丰特快 SF14288190</td><td><span class="tag accent">已发运</span></td></tr>
+                    <tr><td>PO-20260928-091</td><td>2026-10-02</td><td>ASN-0930-B</td><td>德邦物流 DB8819201</td><td><span class="tag success">已签收</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-finance" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>发票附件上传与结算进度</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🧾 财务对账与增值税发票凭证</h2>
+              </div>
+              <div class="panel-body">
+                <p>九月份对账结算汇总: <b>已确认应付金额 ¥ 418,400.00</b> (已付 ¥286,400.00 / 待付 ¥132,000.00)</p>
+                <div style="margin-top:14px;">
+                  <button class="btn btn-primary btn-sm">+ 上传发票凭证</button>
+                  <button class="btn btn-sm">导出月度对账单</button>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>PartnerPortal</b> × <b>瑞士理性主义</b> (Swiss Typographic)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

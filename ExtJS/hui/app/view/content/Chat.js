@@ -16,6 +16,7 @@ Ext.define('Hui.view.content.Chat', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -58,7 +59,7 @@ Ext.define('Hui.view.content.Chat', {
             };
         }
 
-        // 从表的发送人过滤：Core 的 ChatAdminMessageDto 只有 senderId，名字靠 UserNames 映射
+        // 从表的发送人筛选：过滤参数是 senderId，候选池仍要一页用户；列里的名字吃服务端 senderName
         var S_Sender = Hui.util.UserNames.combo({
             emptyText: '按发送人过滤',
             width: 170
@@ -99,7 +100,7 @@ Ext.define('Hui.view.content.Chat', {
         // 服务端分页只认 pageIndex/pageSize，Core 没有排序入参，列排序已关闭
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 100,
-            fields: ['id', 'type', 'name', 'description', 'isPublic', 'bizType', 'bizId', 'ownerId',
+            fields: ['id', 'type', 'name', 'description', 'isPublic', 'bizType', 'bizId', 'ownerId', 'ownerName',
                 'memberCount', 'messageCount', 'createdAt', 'updatedAt'],
             proxy: {
                 type: 'ajax',
@@ -126,7 +127,7 @@ Ext.define('Hui.view.content.Chat', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -144,6 +145,7 @@ Ext.define('Hui.view.content.Chat', {
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载会话，选中一行看它的消息',
                 stripeRows: true,
                 enableTextSelection: true
@@ -152,12 +154,13 @@ Ext.define('Hui.view.content.Chat', {
                 text: '会话',
                 dataIndex: 'name',
                 flex: 1,
-                renderer: function (value, meta, record) {
-                    // 私聊会话 Core 不存名称，用群主名顶上，比空单元格好认
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
+                    // 私聊会话 Core 不存名称，用群主名顶上，比空单元格好认；群主名由服务端下发，
+                    // 账号已删除时 ownerName 为 null，只能给 —，不拿 GUID 凑名字。
                     return value ? Ext.String.htmlEncode(value)
                         : '<span class="hui-cell-sub">私聊 · ' +
-                            Ext.String.htmlEncode(Hui.util.UserNames.text(record.get('ownerId'))) + '</span>';
-                }
+                            Ext.String.htmlEncode(record.get('ownerName') || '—') + '</span>';
+                })
             }, {
                 text: '类型',
                 dataIndex: 'type',
@@ -175,10 +178,10 @@ Ext.define('Hui.view.content.Chat', {
                 }
             }, {
                 text: '群主',
-                dataIndex: 'ownerId',
+                dataIndex: 'ownerName',
                 width: 100,
                 renderer: function (value) {
-                    return Ext.String.htmlEncode(Hui.util.UserNames.text(value));
+                    return value ? Ext.String.htmlEncode(value) : '—';
                 }
             }, {
                 xtype: 'numbercolumn',
@@ -206,9 +209,9 @@ Ext.define('Hui.view.content.Chat', {
                 text: '说明',
                 dataIndex: 'description',
                 width: 180,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: '最近更新',
                 dataIndex: 'updatedAt',
@@ -251,7 +254,7 @@ Ext.define('Hui.view.content.Chat', {
         //#region 子表：消息
         var s_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 100,
-            fields: ['id', 'sessionId', 'senderId', 'messageType', 'content', 'fileUrl', 'createdAt'],
+            fields: ['id', 'sessionId', 'senderId', 'senderName', 'messageType', 'content', 'fileUrl', 'createdAt'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/chat/messages'),
@@ -283,6 +286,7 @@ Ext.define('Hui.view.content.Chat', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一个会话',
                 stripeRows: true,
                 enableTextSelection: true
@@ -291,7 +295,7 @@ Ext.define('Hui.view.content.Chat', {
                 text: '内容',
                 dataIndex: 'content',
                 flex: 1,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var url = record.get('fileUrl');
 
                     // 图片/文件/语音消息正文为空，内容列回显存储路径
@@ -300,7 +304,7 @@ Ext.define('Hui.view.content.Chat', {
                             Ext.String.htmlEncode(messageTypeText[record.get('messageType')] || '附件') + '：</span>' +
                             Ext.String.htmlEncode(url)
                         : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: '类型',
                 dataIndex: 'messageType',
@@ -310,10 +314,10 @@ Ext.define('Hui.view.content.Chat', {
                 }
             }, {
                 text: '发送人',
-                dataIndex: 'senderId',
+                dataIndex: 'senderName',
                 width: 110,
                 renderer: function (value) {
-                    return Ext.String.htmlEncode(Hui.util.UserNames.text(value));
+                    return value ? Ext.String.htmlEncode(value) : '—';
                 }
             }, {
                 text: '发送时间',
@@ -382,7 +386,7 @@ Ext.define('Hui.view.content.Chat', {
         }
 
         function removeSession(record) {
-            var label = record.get('name') || Hui.util.UserNames.text(record.get('ownerId'));
+            var label = record.get('name') || record.get('ownerName') || '—';
 
             Ext.Msg.confirm('删除会话',
                 '确定删除「' + Ext.String.htmlEncode(label) + '」？它的消息与成员关系会一并删除。',
@@ -429,13 +433,9 @@ Ext.define('Hui.view.content.Chat', {
 
         me.callParent(arguments);
 
-        // 主表按惯例不自动查询，但人名映射要提前备好，否则首屏列里全是 GUID
+        // 主表按惯例不自动查询；这里只备发送人筛选的候选池，名字回显吃服务端下发的 senderName/ownerName
         me.on('afterRender', function () {
             Hui.util.UserNames.fillCombo(S_Sender);
-            Hui.util.UserNames.load(function () {
-                m_grid.getView().refresh();
-                s_grid.getView().refresh();
-            });
         });
     }
 });

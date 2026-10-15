@@ -1,1 +1,196 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>流程办理 · AdminWeb</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="admin-shell"><aside class="admin-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster Admin</strong><small>Workflow</small></span></a><div class="nav-section"><div class="nav-label">流程</div><a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>工作台</span></a><a class="nav-item active"><i class="nav-dot"></i><span>我的待办</span></a><div class="nav-item"><i class="nav-dot"></i><span>已办事项</span></div><div class="nav-item"><i class="nav-dot"></i><span>流程监控</span></div></div></aside><header class="admin-top"><span class="tag">福州总部</span><span class="tag accent">Workflow</span><div class="grow"></div><button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button><div class="avatar">辉</div></header><nav class="admin-tabs"><a class="work-tab">工作台</a><a class="work-tab active">我的待办</a></nav><main class="admin-main"><div class="page-title"><div><div class="eyebrow">Task Center</div><h1>我的待办</h1><p>业务快照、流程轨迹与办理操作分区展示。</p></div><span class="tag accent">12 项</span></div><div class="detail-grid"><section class="panel panel-pad"><div class="tabs"><span class="tab active">全部 12</span><span class="tab">采购 5</span><span class="tab">OA 4</span><span class="tab">School 3</span></div><div class="list-row"><div class="avatar">PO</div><div class="grow"><b>采购订单 PO-20261003-018</b><div class="muted">林辰 · ¥286,400 · 部门审批</div></div><span class="tag warning">今天到期</span></div><div class="list-row"><div class="avatar">OA</div><div class="grow"><b>费用报销 OA-RE-1021</b><div class="muted">沈念 · ¥3,860 · 财务复核</div></div><span class="tag accent">待办理</span></div><div class="list-row"><div class="avatar">SC</div><div class="grow"><b>学生事务申请 ST-8892</b><div class="muted">张屿 · 学籍异动 · 教务审批</div></div><span class="tag">新到达</span></div></section><aside class="panel"><div class="detail-head"><div><span class="tag warning">待办理</span><h2>采购订单审批</h2><span class="muted">PO-20261003-018</span></div></div><div class="panel-pad"><dl class="kv"><dt>申请人</dt><dd>林辰</dd><dt>供应商</dt><dd>福建海辰设备有限公司</dd><dt>金额</dt><dd>¥286,400.00</dd><dt>当前节点</dt><dd>部门审批</dd></dl><hr class="divider"><div class="field"><label>审批意见</label><textarea class="textarea" placeholder="填写审批意见"></textarea></div><div class="row"><button class="btn" data-mock-action="退回上一步">退回</button><button class="btn primary" data-mock-action="审批通过">通过</button></div></div></aside></div></main></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>统一流程办理中心 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item active" href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">矩阵与视界</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">福州总部</span>
+    <span class="tag accent">Workflow Engine 10.6</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar">辉</div>
+  </header>
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">流程办理 (待办 12 项)</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Universal Approval Center</div>
+        <h1>统一协同审批流工作台</h1>
+        <p>集成 ERP 采购单据、OA 差旅报销与 MES 生产特采工作流，支持一键审批、批量加签与流程回溯。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="查看已办历史">已办结归档 (184件)</button>
+        <button class="btn primary" data-mock-action="批量审批通过">批量一键通过</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:20px;">
+      <!-- 左侧待办队列 -->
+      <div class="panel panel-pad" style="background:var(--surface);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div style="display:flex; gap:8px;">
+            <button class="btn small primary">全部待办 (12)</button>
+            <button class="btn small">采购单据 (5)</button>
+            <button class="btn small">财务报销 (4)</button>
+            <button class="btn small">MES 变更 (3)</button>
+          </div>
+          <span class="muted" style="font-size:12px;">按紧急程度倒序</span>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;" id="wfListGroup">
+          <div class="panel panel-pad wf-item active" id="wf-item-1" style="border:2px solid var(--accent); background:var(--bg); cursor:pointer;" onclick="selectWorkflowItem('1', '采购订单 PO-20261003-018 审批', 'PO-20261003-018', '部门总监核决', '林辰 (数字中心研发)', '固定资产与生产设备采购', '¥ 286,400.00')">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="tag accent">采购审批</span>
+              <span class="tag warning">今日到期</span>
+            </div>
+            <b>采购订单 PO-20261003-018 审批</b>
+            <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+              申请人: 林辰 | 供应商: 福建海辰设备有限公司 | 金额: ¥ 286,400.00
+            </div>
+          </div>
+
+          <div class="panel panel-pad wf-item" id="wf-item-2" style="background:var(--bg); cursor:pointer;" onclick="selectWorkflowItem('2', '差旅与现场调试费用报销 OA-RE-1021', 'OA-RE-1021', '财务主管复核', '沈念 (研发架构中心)', '出差差旅与调试报销', '¥ 3,860.00')">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="tag">费用报销</span>
+              <span style="font-size:12px; color:var(--muted);">今天 08:16</span>
+            </div>
+            <b>差旅与现场调试费用报销 OA-RE-1021</b>
+            <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+              申请人: 沈念 | 部门: 研发架构中心 | 金额: ¥ 3,860.00
+            </div>
+          </div>
+
+          <div class="panel panel-pad wf-item" id="wf-item-3" style="background:var(--bg); cursor:pointer;" onclick="selectWorkflowItem('3', '导电铜排镀银微划伤特采申请单', 'MES-SP-202610-002', '质量总监签批', '陈明辉 (精装二车间)', '物料特采让步接收', '质检8D改善中')">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="tag warning">MES 特采让步</span>
+              <span style="font-size:12px; color:var(--muted);">昨天 17:30</span>
+            </div>
+            <b>导电铜排镀银微划伤特采申请单</b>
+            <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+              申请人: 陈明辉 | 关联工单: WO-202610-002 | 质检判定: 8D改善中
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧当前办理快照面板 -->
+      <div class="panel panel-pad" id="wfDetailCard" style="background:var(--surface);">
+        <div class="panel-title">
+          <h3 id="wfTitle">快速审批办理</h3>
+          <span class="tag accent" id="wfBadge">PO-20261003-018</span>
+        </div>
+        <dl class="kv" style="margin-bottom:16px;">
+          <dt>当前处理节点</dt><dd id="wfNode">部门总监核决</dd>
+          <dt>制单人</dt><dd id="wfUser">林辰 (数字中心研发)</dd>
+          <dt>单据类型</dt><dd id="wfType">固定资产与生产设备采购</dd>
+          <dt>审核金额/结论</dt><dd><strong id="wfAmt">¥ 286,400.00</strong></dd>
+        </dl>
+        
+        <div style="margin-bottom:16px;">
+          <label style="font-weight:700; font-size:12px; display:block; margin-bottom:6px;">审批办理意见</label>
+          <textarea class="input" id="wfComment" style="width:100%; height:80px; resize:none;" placeholder="输入同意审批意见或打回修改原因...">符合部门 Q4 扩容规划，同意采购并送交财务会签入账。</textarea>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <button class="btn" style="flex:1;" onclick="handleWfAction('reject')">退回修改</button>
+          <button class="btn" style="flex:1;" onclick="handleWfAction('forward')">加签他人</button>
+          <button class="btn primary" style="flex:1;" onclick="handleWfAction('agree')">一键同意</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+<script>
+  let currentWfId = '1';
+
+  function selectWorkflowItem(id, title, bill, node, user, type, amt) {
+    currentWfId = id;
+    document.querySelectorAll('#wfListGroup .wf-item').forEach(item => {
+      item.style.border = 'none';
+    });
+    const cur = document.getElementById(`wf-item-${id}`);
+    if (cur) cur.style.border = '2px solid var(--accent)';
+
+    document.getElementById('wfBadge').textContent = bill;
+    document.getElementById('wfNode').textContent = node;
+    document.getElementById('wfUser').textContent = user;
+    document.getElementById('wfType').textContent = type;
+    document.getElementById('wfAmt').textContent = amt;
+  }
+
+  function handleWfAction(action) {
+    const cur = document.getElementById(`wf-item-${currentWfId}`);
+    if (action === 'agree') {
+      AsterStatic.toast('审批已通过！单据流转至下一处理节点', 'success');
+    } else if (action === 'reject') {
+      AsterStatic.toast('已退回发起人！要求补充凭证并重新提审', 'warning');
+    } else {
+      AsterStatic.toast('加签成功！已抄送分管副总裁会签', 'info');
+    }
+
+    if (cur) {
+      cur.style.opacity = '0';
+      cur.style.transform = 'translateX(-30px)';
+      cur.style.transition = 'all 0.3s ease';
+      setTimeout(() => {
+        cur.remove();
+        const next = document.querySelector('#wfListGroup .wf-item');
+        if (next) {
+          next.click();
+        } else {
+          document.getElementById('wfDetailCard').innerHTML = `
+            <div style="text-align:center; padding:48px 16px; color:var(--muted);">
+              <div style="font-size:36px; margin-bottom:10px;">✨</div>
+              <h3 style="color:#fff; margin:0 0 6px;">待办流程已全部处理完毕</h3>
+              <p style="font-size:12px; margin:0;">无积压待办单据，企业流程健康运转中。</p>
+            </div>
+          `;
+        }
+      }, 300);
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+Execution summary, not raw console capture.
+dotnet run --project Core/tests/Hui.Core.DataImport.Tests --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 26 reader checks passed.
+Text/leading zeros, shared strings, original row numbers, whitespace, caller stream lifetime, formula/numeric/header/extra and duplicate columns/row mismatch/duplicate rows/text length/empty data/merged/hidden/multiple sheets/external relationships/invalid string references/5000 and 5001 rows/corrupt file/compressed and expanded byte limits/macros/cancellation.
+System integration regression: 89 checks passed; random localhost aster schema cleaned; no public writes.
+Build 0 errors; NU1900 network audit and one test nullable warning recorded. No HTTP upload, persistence batch, or commit capability released.

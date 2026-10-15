@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>资质证照与准入合规 · 供应商协同门户</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark" style="background:#2563eb;">S</span>
+        <span><strong>Partner Portal</strong><small>供应商协同服务网</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label">业务协同</div>
+        <a class="nav-item " href="rfq.html"><i class="nav-dot"></i><span>寻价与报价 (RFQ)</span></a>
+        <a class="nav-item " href="po.html"><i class="nav-dot"></i><span>采购订单确认</span></a>
+        <a class="nav-item " href="asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+        <a class="nav-item " href="bidding.html"><i class="nav-dot"></i><span>招投标与电子竞价</span></a>
+        <a class="nav-item " href="finance.html"><i class="nav-dot"></i><span>财务对账单</span></a>
+        <a class="nav-item " href="finance-settlement.html"><i class="nav-dot"></i><span>数电发票直连结算</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">质量与合规准入</div>
+        <a class="nav-item " href="quality-reports.html"><i class="nav-dot"></i><span>来料质检与8D整改</span></a>
+        <a class="nav-item active" href="certificates.html"><i class="nav-dot"></i><span>企业资质证照</span></a>
+        <a class="nav-item " href="contracts.html"><i class="nav-dot"></i><span>采购框架合同</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">多端导航</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏总控</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">合格供应商准入状态：已认证生效</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar">德</div>
+  </header>
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">协同中心</a>
+    <a class="work-tab active">企业法定资质、质量体系认证与环保报告</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Enterprise Certificates & Compliance</div>
+        <h1>供应商资质与准入文件档案库</h1>
+        <p>证书到期前 60 天自动红黄灯预警，确保供应链合规与审计资质连续有效。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" data-mock-action="上传新证书">＋ 上传新资质文件</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>资质文件名称</th>
+            <th>颁发机构 / 认证标准</th>
+            <th>证书编号</th>
+            <th>生效日期</th>
+            <th>失效日期</th>
+            <th>预警状态</th>
+            <th>文件操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>企业统一社会信用代码营业执照</strong></td>
+            <td>苏州市市场监督管理局</td>
+            <td>91320500789120489C</td>
+            <td>2018-06-15</td>
+            <td>长期有效</td>
+            <td><span class="tag success">正常有效</span></td>
+            <td><button class="btn small" data-mock-action="预览PDF">预览 PDF</button></td>
+          </tr>
+          <tr>
+            <td><strong>IATF 16949:2016 汽车质量管理体系认证</strong></td>
+            <td>TÜV 莱茵南德认证集团</td>
+            <td>IATF-0491820</td>
+            <td>2024-03-01</td>
+            <td>2027-02-28</td>
+            <td><span class="tag success">正常有效</span></td>
+            <td><button class="btn small" data-mock-action="预览PDF">预览 PDF</button></td>
+          </tr>
+          <tr>
+            <td><strong>RoHS 2.0 / REACH 环保合规检测报告</strong></td>
+            <td>SGS 通标标准技术服务</td>
+            <td>CANEC26089120</td>
+            <td>2025-11-10</td>
+            <td><strong>2026-11-09 (剩余33天)</strong></td>
+            <td><span class="tag warning">临期需更新</span></td>
+            <td><button class="btn small primary" data-mock-action="重新上传更新">上传新年检报告</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ Ext.define('Hui.view.sys.Member', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -117,7 +118,7 @@ Ext.define('Hui.view.sys.Member', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -133,6 +134,7 @@ Ext.define('Hui.view.sys.Member', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -145,9 +147,9 @@ Ext.define('Hui.view.sys.Member', {
                 text: '昵称',
                 dataIndex: 'nickname',
                 width: 120,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: '等级',
                 dataIndex: 'isSuper',

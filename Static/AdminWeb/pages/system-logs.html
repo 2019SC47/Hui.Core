@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>系统审计与日志 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item active" href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  
+    <header class="admin-top">
+      <span class="tag">福州总部</span>
+      <span class="tag accent">PostgreSQL · aster</span>
+      <div class="grow"></div>
+      <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+    </header>
+    
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">系统审计与链路日志</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Serilog & Distributed Trace Observability</div>
+        <h1>统一审计日志与分布式链路追踪</h1>
+        <p>基于 TraceId 全链路透传监控，实时抓取 ASP.NET Core API、SqlSugar ORM 与 Redis 缓存性能指标。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="清理历史临时日志">日志归档策略</button>
+        <button class="btn primary" data-mock-action="刷新实时流">⟳ 刷新实时流</button>
+      </div>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>API 平均响应耗时 (P95)</small><strong>28 ms</strong><span class="tag success">极速运行</span></div>
+      <div class="metric"><small>PostgreSQL 慢查询 (>200ms)</small><strong>0 次</strong><span class="muted">索引覆盖率 99.4%</span></div>
+      <div class="metric"><small>Redis 缓存命中率</small><strong>97.8%</strong><span class="trend">内存占用 412 MB</span></div>
+      <div class="metric"><small>未处理 Unhandled Exception</small><strong>0</strong><span class="tag success">稳定运行 42 天</span></div>
+    </section>
+
+    <div class="filter-strip">
+      <input class="input" placeholder="按 TraceId 过滤 (如: 00-4bf92f35...)" style="width:280px;">
+      <select class="select">
+        <option>日志级别: Information 及以上</option>
+        <option>Warning (告警)</option>
+        <option>Error (严重错误)</option>
+        <option>Debug / Trace</option>
+      </select>
+      <select class="select">
+        <option>来源模块: 全部</option>
+        <option>Core.Auth.Jwt</option>
+        <option>Core.Erp.WorkOrder</option>
+        <option>Core.Scm.Purchase</option>
+        <option>Core.Host.Middleware</option>
+      </select>
+      <button class="btn">查询日志</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>时间戳 (UTC+8)</th>
+            <th>级别</th>
+            <th>TraceId</th>
+            <th>耗时</th>
+            <th>操作人员</th>
+            <th>请求路由 / 事件描述</th>
+            <th>状态码</th>
+          </tr>
+        </thead>
+        <tbody style="font-family:monospace; font-size:12px;">
+          <tr>
+            <td>16:24:12.802</td>
+            <td><span class="tag success">INFO</span></td>
+            <td><span title="TraceId">00-9a8f21e8-7821</span></td>
+            <td>14ms</td>
+            <td>林辰 (SysAdmin)</td>
+            <td>GET /api/v1/erp/work-orders?page=1&size=20</td>
+            <td><span class="tag success">200 OK</span></td>
+          </tr>
+          <tr>
+            <td>16:23:55.120</td>
+            <td><span class="tag success">INFO</span></td>
+            <td><span title="TraceId">00-8b1034f2-9901</span></td>
+            <td>38ms</td>
+            <td>沈念 (Finance)</td>
+            <td>POST /api/v1/finance/invoice/verify</td>
+            <td><span class="tag success">200 OK</span></td>
+          </tr>
+          <tr>
+            <td>16:21:40.054</td>
+            <td><span class="tag warning">WARN</span></td>
+            <td><span title="TraceId">00-3cc7121b-6410</span></td>
+            <td>182ms</td>
+            <td>系统定时器 (Cron)</td>
+            <td>aster:cache:sync 出现短暂网络重试抖动，第 2 次重试成功</td>
+            <td><span class="tag warning">RETRY</span></td>
+          </tr>
+          <tr>
+            <td>16:19:02.941</td>
+            <td><span class="tag success">INFO</span></td>
+            <td><span title="TraceId">00-fa098231-1029</span></td>
+            <td>22ms</td>
+            <td>陈明辉 (MES)</td>
+            <td>PUT /api/v1/mes/work-order/status (WO-202610-001 -> 生产中)</td>
+            <td><span class="tag success">200 OK</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

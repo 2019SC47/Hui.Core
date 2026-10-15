@@ -8,6 +8,7 @@ Ext.define('Hui.view.sys.Org', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.util.Api',
         'Ext.tree.Panel',
         'Ext.window.MessageBox'
@@ -190,7 +191,8 @@ Ext.define('Hui.view.sys.Org', {
                 xtype: 'treecolumn',
                 text: '名称',
                 dataIndex: 'text',
-                flex: 1
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '编码',
                 dataIndex: 'code',

@@ -1,1 +1,238 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>发票与付款 · PartnerPortal</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="partner-shell"><aside class="partner-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster Partner</strong><small>供应商协作</small></span></a><div class="partner-company"><b>福建海辰设备有限公司</b><small>Supplier · Finance</small></div><a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协作总览</span></a><a class="nav-item" href="./rfq.html"><i class="nav-dot"></i><span>询价与报价</span></a><a class="nav-item" href="./po.html"><i class="nav-dot"></i><span>采购订单</span></a><a class="nav-item active"><i class="nav-dot"></i><span>发票与付款</span></a></aside><header class="partner-top"><span class="tag accent">Finance</span><div class="grow"></div><button class="btn small" data-theme-toggle>主题</button><div class="avatar">财</div></header><main class="partner-main"><div class="page-title"><div><div class="eyebrow">Invoice & Payment</div><h1>发票与付款进度</h1><p>发票“已接受”不等于已付款；付款只展示 ERP 对当前供应商可公开的进度。</p></div><button class="btn primary" data-mock-action="打开发票提交">提交发票</button></div><section class="grid-3"><div class="metric"><small>待补充发票</small><strong>1</strong><span class="tag warning">需要附件</span></div><div class="metric"><small>审核中金额</small><strong>¥ 186k</strong><span class="muted">2 张发票</span></div><div class="metric"><small>待付款金额</small><strong>¥ 232k</strong><span class="muted">预计 2 笔</span></div></section><div style="height:18px"></div><div class="table-wrap"><table><thead><tr><th>发票号</th><th>关联 PO</th><th class="number">金额</th><th>提交时间</th><th>发票状态</th><th>付款进度</th></tr></thead><tbody><tr><td>INV-88921</td><td>PO-20260920-031</td><td class="number">¥ 86,400</td><td>10-02 14:20</td><td><span class="tag warning">待补充</span></td><td>未进入付款</td></tr><tr><td>INV-88864</td><td>PO-20260918-008</td><td class="number">¥ 99,600</td><td>09-30 11:02</td><td><span class="tag success">已接受</span></td><td><span class="tag accent">计划付款 10-12</span></td></tr><tr><td>INV-88102</td><td>PO-20260902-077</td><td class="number">¥ 132,400</td><td>09-14 16:48</td><td><span class="tag success">已接受</span></td><td><span class="tag success">已付款 09-28</span></td></tr></tbody></table></div></main></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>发票对账与结算付款进度 · PartnerPortal</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .finance-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .finance-kpi-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .finance-kpi-box:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+    }
+    .finance-kpi-box strong {
+      display: block;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--text);
+      font-family: monospace;
+      margin-top: 6px;
+    }
+    .inv-table-row {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .inv-table-row:hover {
+      background: rgba(2, 132, 199, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+<div class="partner-shell">
+  <aside class="partner-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark">P</span>
+      <span><strong>Aster Partner</strong><small>供应商协同网络</small></span>
+    </a>
+    <div class="partner-company">
+      <b>福建海辰自动化设备股份有限公司</b>
+      <small>供应商财务 · 结算账户对齐</small>
+    </div>
+    <a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协同工作台</span></a>
+    <a class="nav-item" href="./rfq.html"><i class="nav-dot"></i><span>询价与竞价 (RFQ)</span></a>
+    <a class="nav-item" href="./po.html"><i class="nav-dot"></i><span>采购订单协同 (PO)</span></a>
+    <a class="nav-item" href="./asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+    <a class="nav-item active" href="./finance.html"><i class="nav-dot"></i><span>发票与对账付款</span></a>
+    <a class="nav-item" href="./quality-reports.html"><i class="nav-dot"></i><span>质量检验与8D整改</span></a>
+  </aside>
+
+  <header class="partner-top">
+    <span class="tag accent">Financial Settlement & Billing</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle title="切换明暗外观">◐ 外观</button>
+    <a href="../../matrix.html" class="btn small" style="margin-right:8px;">🧭 矩阵总览</a>
+    <div class="avatar" style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px; cursor:pointer;">
+      <span>财</span>
+    </div>
+  </header>
+
+  <main class="partner-main">
+    
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">INVOICE & PAYMENT SETTLEMENT</div>
+        <h1>发票开具、三单匹配与银企结算</h1>
+        <p>基于真实 ERP 采购入库单 (GRN) 进行三单匹配（PO+GRN+INV），支持数电发票直传与银行电子回单调阅。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" onclick="uploadDigitalInvoice()">📄 上传数电发票 (XML / PDF)</button>
+        <button class="btn" onclick="window.AsterStatic.openMockDrawer('申请 10 月度账期结算提款')">💳 申请结款对账单</button>
+      </div>
+    </div>
+
+    <!-- 财务资金指标 -->
+    <div class="finance-kpi-row">
+      <div class="finance-kpi-box" onclick="filterInv('all')">
+        <span style="font-size:12px; color:var(--muted);">本年度累计结算款</span>
+        <strong>¥ 1,842,600</strong>
+        <span class="tag" style="background:#064e3b; color:#34d399; margin-top:6px;">全部开票结清</span>
+      </div>
+      <div class="finance-kpi-box" onclick="filterInv('pending_audit')">
+        <span style="font-size:12px; color:#f59e0b;">发票合规审核中</span>
+        <strong style="color:#f59e0b;">¥ 186,000</strong>
+        <span class="tag warning" style="margin-top:6px;">2 张数电发票</span>
+      </div>
+      <div class="finance-kpi-box" onclick="filterInv('scheduled')">
+        <span style="font-size:12px; color:#0284c7;">已排期打款 (银企直联)</span>
+        <strong style="color:#0284c7;">¥ 232,000</strong>
+        <span class="tag accent" style="margin-top:6px;">计划 10-12 划款</span>
+      </div>
+      <div class="finance-kpi-box" onclick="filterInv('missing')">
+        <span style="font-size:12px; color:#ef4444;">待补票入库单 (可开票)</span>
+        <strong style="color:#ef4444;">¥ 86,400</strong>
+        <span class="tag" style="background:#7f1d1d; color:#fca5a5; margin-top:6px;">GRN-882 已完成验收</span>
+      </div>
+    </div>
+
+    <!-- 发票结算流水大表 -->
+    <section class="panel panel-pad" style="margin-bottom:24px;">
+      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>发票与结算进度清单</h2>
+        <div style="display:flex; gap:8px;">
+          <input class="input" placeholder="输入发票号码、关联合同号..." id="invSearchInput" style="font-size:12px; width:220px;">
+          <button class="btn small" onclick="searchInvoices()">筛选</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>发票号码</th>
+              <th>发票类型</th>
+              <th>关联采购单 (PO)</th>
+              <th>对应入库单 (GRN)</th>
+              <th class="number">含税金额 (CNY)</th>
+              <th>税额 (13%)</th>
+              <th>开具日期</th>
+              <th>财务匹配状态</th>
+              <th>付款进度</th>
+              <th>凭证回单</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="inv-table-row" onclick="viewInvoiceDetail('INV-202610-88921', '数电专票', 'PO-20260920-031', 'GRN-0922-04', '¥ 86,400.00', '¥ 9,939.82', '2026-10-02', '待补充附送发货回执', '未进入付款队列')">
+              <td><code>INV-202610-88921</code></td>
+              <td>数电专票</td>
+              <td><b>PO-20260920-031</b></td>
+              <td><code>GRN-0922-04</code></td>
+              <td class="number"><b>¥ 86,400.00</b></td>
+              <td class="number">¥ 9,939.82</td>
+              <td>2026-10-02</td>
+              <td><span class="tag warning">待补充单证</span></td>
+              <td>未进入付款</td>
+              <td><button class="btn small" onclick="event.stopPropagation(); uploadAttachment('INV-202610-88921')">补传</button></td>
+            </tr>
+            <tr class="inv-table-row" onclick="viewInvoiceDetail('INV-202609-88864', '数电专票', 'PO-20260918-008', 'GRN-0920-01', '¥ 99,600.00', '¥ 11,458.41', '2026-09-30', '三单匹配校验通过', '已进入建行网银支付排期')">
+              <td><code>INV-202609-88864</code></td>
+              <td>数电专票</td>
+              <td><b>PO-20260918-008</b></td>
+              <td><code>GRN-0920-01</code></td>
+              <td class="number"><b>¥ 99,600.00</b></td>
+              <td class="number">¥ 11,458.41</td>
+              <td>2026-09-30</td>
+              <td><span class="tag success">三单匹配通过</span></td>
+              <td><span class="tag accent">计划付款 10-12</span></td>
+              <td><button class="btn small" onclick="event.stopPropagation(); window.AsterStatic.toast('发票已校验：增值税发票查验平台防伪代码通过')">查验</button></td>
+            </tr>
+            <tr class="inv-table-row" onclick="viewInvoiceDetail('INV-202609-88102', '增值税专用发票', 'PO-20260902-077', 'GRN-0905-18', '¥ 132,400.00', '¥ 15,231.86', '2026-09-14', '已入账已纳税申报', '已通过工行网银转账汇出')">
+              <td><code>INV-202609-88102</code></td>
+              <td>数电专票</td>
+              <td><b>PO-20260902-077</b></td>
+              <td><code>GRN-0905-18</code></td>
+              <td class="number"><b>¥ 132,400.00</b></td>
+              <td class="number">¥ 15,231.86</td>
+              <td>2026-09-14</td>
+              <td><span class="tag success">已入账核销</span></td>
+              <td><span class="tag success">已付款 09-28</span></td>
+              <td><button class="btn small" onclick="event.stopPropagation(); downloadBankReceipt('INV-202609-88102')">电子回单</button></td>
+            </tr>
+            <tr class="inv-table-row" onclick="viewInvoiceDetail('INV-202608-76501', '数电专票', 'PO-20260815-012', 'GRN-0818-09', '¥ 245,000.00', '¥ 28,185.84', '2026-08-22', '已入账已核销', '已通过银行承兑汇票结算')">
+              <td><code>INV-202608-76501</code></td>
+              <td>数电专票</td>
+              <td><b>PO-20260815-012</b></td>
+              <td><code>GRN-0818-09</code></td>
+              <td class="number"><b>¥ 245,000.00</b></td>
+              <td class="number">¥ 28,185.84</td>
+              <td>2026-08-22</td>
+              <td><span class="tag success">已入账核销</span></td>
+              <td><span class="tag success">承兑汇票结清</span></td>
+              <td><button class="btn small" onclick="event.stopPropagation(); downloadBankReceipt('INV-202608-76501')">电子回单</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 银企直联与三单匹配说明卡片 -->
+    <section class="panel panel-pad">
+      <div class="panel-title">
+        <h2>💡 供应商结算须知与三单自动对齐规则</h2>
+      </div>
+      <div style="font-size:13px; line-height:1.7; color:var(--muted);">
+        1. <b>三单匹配原则：</b>发票金额与明细物料必须与采购订单 (PO) 及收货验收单 (GRN) 严格一致，税率标准为 13% 增值税专用发票；<br>
+        2. <b>结算周期说明：</b>已匹配发票将在每周二、四上午 10:00 集中通过招商银行 / 工商银行银企直联批量划付，节假日顺延；<br>
+        3. <b>数电发票直传：</b>建议直接上传国家税务总局全国统一规范电子发票平台下载的 OFD / XML 原件，系统将在 3 秒内完成自动验真与报销核销。
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  function uploadDigitalInvoice() {
+    window.AsterStatic.openMockDrawer('上传数电发票 (XML / PDF 智能验真)');
+  }
+
+  function viewInvoiceDetail(no, type, po, grn, amount, tax, date, matchStatus, payStatus) {
+    window.AsterStatic.toast(`已查看发票 ${no}：金额 ${amount} (税额 ${tax})，${payStatus}`, 'info');
+  }
+
+  function uploadAttachment(no) {
+    window.AsterStatic.openMockDrawer(`为发票 ${no} 补充上传送货签收单凭证`);
+  }
+
+  function downloadBankReceipt(no) {
+    window.AsterStatic.toast(`已调取发票 ${no} 对应的银行电子转账回单 (含工行防伪电子印章)`, 'success');
+  }
+
+  function filterInv(type) {
+    window.AsterStatic.toast(`已切换发票分类筛选：${type}`);
+  }
+
+  function searchInvoices() {
+    const kw = document.getElementById('invSearchInput').value.trim();
+    window.AsterStatic.toast(`已根据「${kw || '全部'}」完成财务发票检索`);
+  }
+</script>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

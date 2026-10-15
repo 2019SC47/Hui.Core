@@ -213,9 +213,11 @@ public sealed class WorkItemService(ISqlSugarClient db) : ITransientDependency
     {
         if (orgId.HasValue)
         {
+            var currentOrgId = orgId.Value;
             return query.Where(item => SqlFunc.Subqueryable<WorkItemAssignment>()
-                .Where(assignment => !item.ClaimedBy.HasValue && assignment.WorkItemId == item.Id &&
-                    (!assignment.OrgId.HasValue || assignment.OrgId == orgId.Value) &&
+                .Where(assignment => !item.ClaimedBy.HasValue && assignment.WorkItemId == item.Id)
+                .Where(assignment => assignment.OrgId == null || assignment.OrgId == currentOrgId)
+                .Where(assignment =>
                     (assignment.AssigneeType == WorkItemAssigneeTypes.User && assignment.AssigneeId == userId ||
                      includeRoles && assignment.AssigneeType == WorkItemAssigneeTypes.Role && roleCodes.Contains(assignment.AssigneeCode!) ||
                      includeFixedRoles && assignment.AssigneeType == WorkItemAssigneeTypes.FixedRole && fixedRoleCodes.Contains(assignment.AssigneeCode!)))

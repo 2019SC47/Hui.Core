@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.people.Teacher', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -178,7 +179,7 @@ Ext.define('Hui.view.school.people.Teacher', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -190,6 +191,7 @@ Ext.define('Hui.view.school.people.Teacher', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -211,6 +213,7 @@ Ext.define('Hui.view.school.people.Teacher', {
             }, {
                 text: '姓名',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 90
             }, {
                 text: '性别',
@@ -221,7 +224,7 @@ Ext.define('Hui.view.school.people.Teacher', {
                 text: '职称',
                 dataIndex: 'title',
                 width: 130,
-                renderer: dashText
+                renderer: Hui.util.GridCrud.qtipOf(dashText)
             }, {
                 text: '手机号',
                 dataIndex: 'phone',
@@ -231,7 +234,7 @@ Ext.define('Hui.view.school.people.Teacher', {
                 text: '邮箱',
                 dataIndex: 'email',
                 width: 160,
-                renderer: dashText
+                renderer: Hui.util.GridCrud.qtipOf(dashText)
             }, {
                 text: '在职状态',
                 dataIndex: 'status',

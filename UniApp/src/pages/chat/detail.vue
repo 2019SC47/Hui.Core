@@ -54,6 +54,8 @@
               :class="{ 'message__bubble--bare': isRenderedImage(message) }"
               @longpress="onMessageLongPress(message)"
             >
+              <!-- AI 标识用文字而非仅配色，明暗与色盲场景都能读出；模型码只做辅助 -->
+              <text v-if="message.isAiGenerated" class="message__ai">{{ aiTagText(message) }}</text>
               <text v-if="message.senderId !== userId" class="message__sender">{{ message.senderName || '用户' }}</text>
               <view v-if="message.replyMessageId" class="message__quote">
                 <text class="message__quote-text">{{ inlineQuoteLineOf(message) || quoteLineOf(findLoadedMessage(message.replyMessageId)) }}</text>
@@ -89,6 +91,14 @@
               </view>
               <text v-else class="message__text">{{ message.messageType === 'image' ? '[图片]' : message.content }}</text>
             </view>
+          </view>
+          <view
+            v-if="message.id === aiRetrySourceId"
+            class="ai-retry"
+            hover-class="hui-press"
+            @tap="retryAi(message)"
+          >
+            <text class="ai-retry__text">{{ aiRetrying ? '正在重新生成…' : 'AI 回复失败，点此重试' }}</text>
           </view>
         </template>
         <view v-if="uploading" class="message message--mine">
@@ -185,13 +195,16 @@ import { computed, getCurrentInstance, nextTick, ref } from 'vue';
 import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app';
 import {
   downloadAttachment,
+  getAiState,
   listMessages,
   markRead,
   recallMessage,
+  retryAiReply,
   sendMedia,
   sendText,
   sendVoice,
   syncMessages,
+  type ChatAiState,
   type ChatMessage,
   type ChatMessageListFilters,
 } from '@/api/chat';
@@ -272,6 +285,12 @@ const playingId = ref('');
 /** 补拉游标：本页已见过的最大 changeSequence，撤回改写旧消息也会推进它。 */
 const cursor = ref(0);
 const syncing = ref(false);
+
+/** 私聊内 AI 自动回复状态；只是增强信息，取不到按「无 AI」处理，不阻断会话。 */
+const aiState = ref<ChatAiState | null>(null);
+const aiRetrying = ref(false);
+/** AI 状态归属的账号：换号 / 切组织后旧状态必须失效，不能把上个账号的模型与失败态显示出来。 */
+let aiOwnerId = '';
 
 const recording = ref(false);
 const elapsedSeconds = ref(0);
@@ -773,6 +792,51 @@ function applyRecall(recalled: ChatMessage): void {
   cursor.value = Math.max(cursor.value, recalled.changeSequence || 0);
 }
 
+/** AI 标识文案：带上生成时用的模型码，模型码缺失时只标「AI 生成」。 */
+function aiTagText(message: ChatMessage): string {
+  return message.aiModelCode ? `AI 生成 · ${message.aiModelCode}` : 'AI 生成';
+}
+
+/**
+ * 取私聊 AI 自动回复状态。群聊与未启用 AI 的私聊同样正常返回 isAi=false，所以不按会话类型预判；
+ * 记录本次归属账号，返回时若账号已变则丢弃结果，避免换号后把旧账号的 AI 状态留在页面上。
+ */
+async function loadAiState(): Promise<void> {
+  const owner = userId.value;
+  aiOwnerId = owner;
+  try {
+    aiState.value = await getAiState(sessionId.value);
+  } catch {
+    // AI 状态只是增强信息，服务端拒绝或网络异常都按「无 AI」处理
+    aiState.value = null;
+  }
+  if (aiOwnerId !== owner) {
+    aiState.value = null;
+  }
+}
+
+/** 只有最近一次回复失败、且那条用户消息 id 还在时才给重试入口。 */
+const aiRetrySourceId = computed(() =>
+  aiState.value?.replyState === 'failed' ? aiState.value.sourceMessageId || '' : ''
+);
+
+/**
+ * 重试只对 state.sourceMessageId 那条用户消息合法，服务端对其它 id 直接拒绝，因此入口只挂在那一条上。
+ * 调用成功不等于生成成功：重新拉状态后由 replyState 决定入口是否消失。
+ */
+async function retryAi(message: ChatMessage): Promise<void> {
+  if (aiRetrying.value || message.id !== aiRetrySourceId.value) return;
+  aiRetrying.value = true;
+  try {
+    await retryAiReply(sessionId.value, message.id);
+    await loadAiState();
+  } catch (error) {
+    toastError(error, '重试失败');
+  } finally {
+    aiRetrying.value = false;
+  }
+}
+
 function stopRecordTimer(): void {
   if (recordTimer) {
     clearInterval(recordTimer);
@@ -942,9 +1006,12 @@ function onRecalledPushed(message: ChatMessage): void {
   applyRecall(message);
 }
 
-/** 重连后是一条新连接，断开期间的消息与撤回都只能在入组后按游标补一次。 */
+/** 重连后是一条新连接，断开期间的消息与撤回都只能在入组后按游标补一次，AI 状态同理只在服务端。 */
 function onHubReconnected(): void {
-  if (sessionId.value) void backfill();
+  if (sessionId.value) {
+    void backfill();
+    void loadAiState();
+  }
 }
 
 const hub = useChatHub({
@@ -963,11 +1030,19 @@ onLoad((options) => {
     return;
   }
   void loadFirst();
+  void loadAiState();
 });
 
 // onLoad 与首次 onShow 都会走，入组统一放这里，从成员页返回时也会重新入组
 onShow(() => {
-  if (sessionId.value) void hub.join(sessionId.value);
+  if (!sessionId.value) return;
+  // 换号 / 切组织后先把上一个账号的 AI 状态清掉，避免用旧模型与旧失败态渲染
+  if (aiOwnerId && aiOwnerId !== userId.value) {
+    aiState.value = null;
+  }
+  void hub.join(sessionId.value);
+  // 从设置页切完模型返回时，这里的重拉保证状态与实际选择一致
+  void loadAiState();
 });
 
 onReady(() => {
@@ -1140,6 +1215,18 @@ onUnload(() => {
     color: $hui-text-color-inverse;
   }
 
+  &__ai {
+    display: block;
+    margin-bottom: 4rpx;
+    font-size: $hui-font-size-xs;
+    font-weight: $hui-font-weight-medium;
+    color: $hui-color-primary-text;
+  }
+
+  &--mine &__ai {
+    color: $hui-text-color-inverse;
+  }
+
   &__sender {
     display: block;
     margin-bottom: $hui-spacing-xs;
@@ -1298,6 +1385,23 @@ onUnload(() => {
 
 .message--mine .message__voice-duration {
   color: $hui-text-color-inverse;
+}
+
+/* AI 失败重试入口：来源消息总在「我」这一侧，右对齐贴着它下方；文字按钮，热区靠内边距补足 */
+.ai-retry {
+  display: flex;
+  justify-content: flex-end;
+  margin: $hui-spacing-xs $hui-gap-page-x 0;
+
+  &__text {
+    padding: $hui-spacing-xs $hui-spacing-base;
+    font-size: $hui-font-size-xs;
+    line-height: $hui-line-height-base;
+    color: $hui-color-primary-text;
+    background: $hui-bg-color;
+    border: $hui-hairline;
+    border-radius: $hui-radius-pill;
+  }
 }
 
 .recalled {

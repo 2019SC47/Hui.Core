@@ -1,0 +1,617 @@
+/* ==========================================================================
+   PEMS NETFLIX DESIGN SYSTEM (旗舰网飞流媒体视觉规范)
+   纯黑底色 #141414 · 网飞红 #E50914 · 巨幕渐变 · 悬浮缩放 · 极致沉浸
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  --nf-bg: #141414;
+  --nf-surface: #181818;
+  --nf-surface-card: #202020;
+  --nf-red: #E50914;
+  --nf-red-hover: #F40612;
+  --nf-text: #FFFFFF;
+  --nf-muted: #B3B3B3;
+  --nf-subtle: #757575;
+  --nf-border: rgba(255, 255, 255, 0.15);
+  --nf-gold: #E5A00D;
+  --nf-font: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --nf-font-logo: 'Bebas Neue', Impact, sans-serif;
+  --nf-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+  --nf-shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.9);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--nf-bg);
+  color: var(--nf-text);
+  font-family: var(--nf-font);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* 自定义隐藏滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--nf-bg); }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #555; }
+
+/* 1. 顶部全局导航栏 (Navbar) */
+.nf-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 68px;
+  padding: 0 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 1000;
+  background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.4) 60%, transparent 100%);
+  transition: background-color 0.4s ease;
+}
+.nf-navbar.scrolled {
+  background-color: var(--nf-bg);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+
+.nf-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+}
+.nf-brand-logo {
+  font-family: var(--nf-font-logo);
+  font-size: 34px;
+  letter-spacing: 2px;
+  color: var(--nf-red);
+  text-decoration: none;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-shadow: 0 0 12px rgba(229, 9, 20, 0.4);
+}
+.nf-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nf-nav-link {
+  color: var(--nf-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+.nf-nav-link:hover, .nf-nav-link.active {
+  color: #FFFFFF;
+}
+
+.nf-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.nf-icon-btn {
+  background: transparent;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s;
+}
+.nf-icon-btn:hover { opacity: 0.8; }
+.nf-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #E50914, #B81D24);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* 2. 巨幕海报区 (Hero Billboard) */
+.nf-billboard {
+  position: relative;
+  width: 100%;
+  height: 82vh;
+  min-height: 540px;
+  background-size: cover;
+  background-position: center 20%;
+  display: flex;
+  align-items: center;
+  padding: 0 4%;
+  margin-bottom: -6vw;
+}
+.nf-billboard-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(77deg, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 50%, transparent 85%),
+              linear-gradient(180deg, transparent 50%, rgba(20,20,20,0.5) 80%, #141414 100%);
+  pointer-events: none;
+}
+.nf-billboard-content {
+  position: relative;
+  z-index: 2;
+  max-width: 650px;
+}
+.nf-original-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.nf-original-badge::before {
+  content: "N";
+  color: var(--nf-red);
+  font-family: var(--nf-font-logo);
+  font-size: 26px;
+  line-height: 1;
+}
+.nf-billboard-title {
+  font-size: 56px;
+  font-weight: 900;
+  letter-spacing: -1.5px;
+  margin: 0 0 16px 0;
+  line-height: 1.05;
+  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.7);
+}
+.nf-billboard-desc {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #FFFFFF;
+  text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.8);
+  margin-bottom: 24px;
+}
+.nf-billboard-btns {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 26px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 16px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+.nf-btn-play {
+  background: #FFFFFF;
+  color: #000000;
+}
+.nf-btn-play:hover {
+  background: rgba(255, 255, 255, 0.8);
+  transform: scale(1.02);
+}
+.nf-btn-info {
+  background: rgba(109, 109, 110, 0.7);
+  color: #FFFFFF;
+  backdrop-filter: blur(8px);
+}
+.nf-btn-info:hover {
+  background: rgba(109, 109, 110, 0.45);
+  transform: scale(1.02);
+}
+
+/* 3. 视频分类排条 (Rows & Sliders) */
+.nf-row-container {
+  position: relative;
+  z-index: 5;
+  margin-bottom: 40px;
+  padding: 0 4%;
+}
+.nf-row-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.nf-row-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.3px;
+  color: #E5E5E5;
+}
+.nf-row-explore {
+  font-size: 12px;
+  color: var(--nf-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.nf-row-explore:hover { color: #fff; }
+
+.nf-slider {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 20px 0 35px 0;
+  scroll-behavior: smooth;
+}
+.nf-slider::-webkit-scrollbar { display: none; }
+
+/* 4. 网飞经典悬浮缩放卡片 (Zoom Card) */
+.nf-card {
+  position: relative;
+  flex: 0 0 250px;
+  aspect-ratio: 16/9;
+  border-radius: 4px;
+  background: var(--nf-surface);
+  cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.3s ease;
+  overflow: visible;
+}
+.nf-card-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #262626;
+  position: relative;
+}
+.nf-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nf-card-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--nf-red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+
+/* 悬浮弹出的详细信息预览层 */
+.nf-card-hover-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background: var(--nf-surface);
+  border-radius: 6px;
+  box-shadow: var(--nf-shadow-hover);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.95);
+  transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
+  z-index: 10;
+  overflow: hidden;
+}
+.nf-card:hover .nf-card-hover-box {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1.15) translateY(-20px);
+}
+.nf-card-hover-body {
+  padding: 14px;
+}
+.nf-hover-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.nf-action-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(42, 42, 42, 0.6);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.nf-action-circle:hover {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+.nf-action-circle.play {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+.nf-hover-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.nf-match-rate { color: #46D369; }
+.nf-age-pill { border: 1px solid rgba(255,255,255,0.4); padding: 1px 4px; font-size: 10px; }
+.nf-hd-badge { border: 1px solid rgba(255,255,255,0.4); padding: 1px 4px; font-size: 9px; font-weight: 800; border-radius: 2px; }
+.nf-hover-tags {
+  font-size: 11px;
+  color: var(--nf-muted);
+  display: flex;
+  gap: 6px;
+}
+.nf-hover-tags span:not(:last-child)::after {
+  content: "•";
+  margin-left: 6px;
+}
+
+/* 5. TOP 10 巨幅空心排行榜卡片 */
+.nf-top10-card {
+  position: relative;
+  flex: 0 0 260px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.nf-top10-num {
+  font-family: var(--nf-font-logo);
+  font-size: 160px;
+  line-height: 1;
+  color: #000000;
+  -webkit-text-stroke: 4px #595959;
+  letter-spacing: -14px;
+  margin-right: -24px;
+  z-index: 1;
+  user-select: none;
+}
+.nf-top10-poster {
+  width: 140px;
+  height: 200px;
+  border-radius: 4px;
+  background: #2A2A2A;
+  z-index: 2;
+  overflow: hidden;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
+  transition: transform 0.2s ease;
+}
+.nf-top10-poster:hover {
+  transform: scale(1.05);
+}
+
+/* 6. 剧集详情模态框 (Modal) */
+.nf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(10px);
+  z-index: 9999;
+  display: none;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 30px 16px;
+  overflow-y: auto;
+}
+.nf-modal-backdrop.active {
+  display: flex;
+}
+.nf-modal-container {
+  background: var(--nf-surface);
+  width: 100%;
+  max-width: 860px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+  position: relative;
+  margin: auto;
+}
+.nf-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(24, 24, 24, 0.8);
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+}
+.nf-modal-hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  padding: 32px;
+}
+.nf-modal-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 50%, var(--nf-surface) 100%);
+}
+.nf-modal-body {
+  padding: 24px 36px 40px;
+}
+
+/* 分集列表 */
+.nf-episode-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.nf-episode-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.nf-ep-num {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--nf-muted);
+  width: 24px;
+}
+.nf-ep-thumb {
+  width: 120px;
+  aspect-ratio: 16/9;
+  border-radius: 4px;
+  background: #2A2A2A;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.nf-ep-info {
+  flex: 1;
+}
+.nf-ep-title {
+  font-weight: 700;
+  font-size: 15px;
+  margin: 0 0 4px 0;
+  display: flex;
+  justify-content: space-between;
+}
+.nf-ep-desc {
+  font-size: 13px;
+  color: var(--nf-muted);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* 7. 页脚 Footer */
+.nf-footer {
+  padding: 60px 4% 40px;
+  color: var(--nf-subtle);
+  font-size: 13px;
+  line-height: 2;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.nf-footer-links {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 20px 0;
+}
+.nf-footer-link {
+  color: var(--nf-subtle);
+  text-decoration: none;
+}
+.nf-footer-link:hover { text-decoration: underline; }
+
+/* 8. 顶栏下拉层 (用户资料与通知浮窗) */
+.nf-nav-item-wrap {
+  position: relative;
+}
+
+.nf-dropdown-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  width: 220px;
+  background: rgba(20, 20, 20, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(12px);
+  padding: 8px 0;
+  display: none;
+  flex-direction: column;
+  z-index: 1002;
+  animation: nfDropIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.nf-dropdown-menu.active {
+  display: flex;
+}
+
+.nf-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+.nf-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--nf-red);
+}
+
+.nf-notif-menu {
+  width: 320px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.nf-notif-item {
+  display: flex;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.15s;
+  cursor: pointer;
+}
+.nf-notif-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.nf-notif-thumb {
+  width: 60px;
+  height: 38px;
+  background: #333;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  color: #aaa;
+}
+.nf-notif-body {
+  flex: 1;
+  font-size: 12px;
+}
+.nf-notif-title {
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 2px;
+}
+.nf-notif-time {
+  font-size: 10px;
+  color: var(--nf-subtle);
+}
+
+@keyframes nfDropIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+

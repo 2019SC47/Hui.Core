@@ -17,6 +17,7 @@ Ext.define('Hui.view.sys.Storage', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -123,7 +124,7 @@ Ext.define('Hui.view.sys.Storage', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -151,6 +152,7 @@ Ext.define('Hui.view.sys.Storage', {
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载文件，选中一行可关联到下方业务',
                 stripeRows: true,
                 enableTextSelection: true
@@ -164,7 +166,7 @@ Ext.define('Hui.view.sys.Storage', {
                 text: '存储名',
                 dataIndex: 'storedName',
                 width: 150,
-                renderer: subText
+                renderer: Hui.util.GridCrud.qtipOf(subText)
             }, {
                 text: '大小',
                 dataIndex: 'fileSize',
@@ -175,12 +177,12 @@ Ext.define('Hui.view.sys.Storage', {
                 text: 'Content-Type',
                 dataIndex: 'contentType',
                 width: 130,
-                renderer: subText
+                renderer: Hui.util.GridCrud.qtipOf(subText)
             }, {
                 text: '校验和',
                 dataIndex: 'fileHash',
                 width: 130,
-                renderer: subText
+                renderer: Hui.util.GridCrud.qtipOf(subText)
             }, {
                 text: 'FTP 服务器',
                 dataIndex: 'ftpServerCode',
@@ -189,7 +191,7 @@ Ext.define('Hui.view.sys.Storage', {
                 text: '存储目录',
                 dataIndex: 'ftpPath',
                 width: 150,
-                renderer: subText
+                renderer: Hui.util.GridCrud.qtipOf(subText)
             }, {
                 text: '公开',
                 dataIndex: 'isPublic',
@@ -255,6 +257,7 @@ Ext.define('Hui.view.sys.Storage', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填业务类型与业务 ID 后点"查询关联"',
                 stripeRows: true,
                 enableTextSelection: true
@@ -268,7 +271,7 @@ Ext.define('Hui.view.sys.Storage', {
                 text: '展示名',
                 dataIndex: 'displayName',
                 width: 140,
-                renderer: subText
+                renderer: Hui.util.GridCrud.qtipOf(subText)
             }, {
                 text: '业务',
                 dataIndex: 'bizType',
@@ -286,13 +289,13 @@ Ext.define('Hui.view.sys.Storage', {
                 text: '文件',
                 dataIndex: 'file',
                 flex: 1,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     // file 是 Core join 出来的 FileStorageDto，理论上不会为空
                     return value ? Ext.String.htmlEncode(value.originalName) +
                         '<span class="hui-cell-sub"> · ' + Ext.String.htmlEncode(value.ftpServerCode) + ' · ' +
                         Ext.String.htmlEncode(value.storedName) + '</span>'
                         : '<span class="hui-cell-sub">文件记录缺失</span>';
-                }
+                })
             }, {
                 text: '操作',
                 width: 56,

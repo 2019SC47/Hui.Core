@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>全国智能物流与在途监控全息大屏 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(11, 19, 43, 0.78);
+      --border-glow: rgba(0, 242, 254, 0.28);
+      --cyan-neon: #00f2fe;
+      --blue-accent: #3b82f6;
+      --emerald-neon: #10b981;
+      --amber-warn: #f59e0b;
+      --rose-danger: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 10%, #0d1e3a 0%, #040915 65%, #02040a 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 顶部流光指挥头 */
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(8, 20, 44, 0.95) 0%, rgba(3, 7, 18, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 242, 254, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--cyan-neon) 60%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--cyan-neon);
+      background: rgba(0, 242, 254, 0.15);
+      box-shadow: 0 0 10px rgba(0, 242, 254, 0.25);
+    }
+
+    /* 流光科技面板 (吸收 ERP_A 驾驶舱精髓) */
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0, 242, 254, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--cyan-neon);
+      border-left: 2px solid var(--cyan-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--cyan-neon);
+      border-right: 2px solid var(--cyan-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--cyan-neon);
+      padding-left: 8px;
+    }
+
+    /* 核心 KPI 盒子 (ERP_A 风格高光指标) */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+    .kpi-box::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 40px;
+      height: 40px;
+      background: radial-gradient(circle, rgba(0,242,254,0.15), transparent 70%);
+    }
+
+    /* 主网格排版 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 360px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    /* SVG 地图拓扑流动动效 */
+    .map-container {
+      height: 420px;
+      background: radial-gradient(circle at center, rgba(14, 165, 233, 0.08) 0%, transparent 70%), #050b18;
+      border: 1px solid rgba(0, 242, 254, 0.2);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .map-svg {
+      width: 100%;
+      height: 100%;
+    }
+    @keyframes pulseRing {
+      0% { r: 4px; opacity: 1; }
+      100% { r: 16px; opacity: 0; }
+    }
+    .node-pulse {
+      animation: pulseRing 2s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+    }
+    @keyframes dashLine {
+      to { stroke-dashoffset: -40; }
+    }
+    .flow-route {
+      stroke-dasharray: 4, 4;
+      animation: dashLine 1.5s linear infinite;
+    }
+
+    /* 双轨对比进度条 (计划 vs 实际) */
+    .dual-bar-item {
+      margin-bottom: 12px;
+    }
+    .dual-bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .bar-fill-plan {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    .bar-fill-actual {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #0284c7, var(--cyan-neon));
+      border-radius: 4px;
+      box-shadow: 0 0 8px rgba(0, 242, 254, 0.5);
+    }
+
+    /* 车辆在途遥测卡片 */
+    .truck-card {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .truck-card:hover {
+      border-color: var(--cyan-neon);
+      background: rgba(30, 41, 59, 0.7);
+      transform: translateX(3px);
+    }
+  </style>
+</head>
+<body>
+  
+  <!-- 顶栏指挥条 -->
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--cyan-neon);">❖</span> 全国智能物流与供应链在途指挥大屏
+      <span class="tag accent" style="font-size:11px; margin-left:8px;">V2.5 全息遥测</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="executive.html">高管驾驶舱</a>
+      <a href="logistics.html" class="active">全国物流大屏</a>
+      <a href="energy.html">零碳能耗大屏</a>
+      <a href="iot-sensors.html">IoT 遥测</a>
+      <a href="security-ops.html">安全风控</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--cyan-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(0,242,254,0.15); border:1px solid var(--cyan-neon); color:var(--cyan-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <!-- 核心 KPI 盒子 (高光发光指标条) -->
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>在途干线运输车辆</span><span style="color:var(--emerald-neon);">● 实时在线</span></div>
+        <div class="val" style="color:var(--cyan-neon);">1,428 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">辆</span></div>
+        <div class="sub"><span>准点在途率 98.6%</span><span style="color:var(--emerald-neon);">↑ +1.2%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>今日吞吐总吨位</span><span style="color:#60a5fa;">● 计划完成率 94%</span></div>
+        <div class="val" style="color:#60a5fa;">8,920.5 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">吨</span></div>
+        <div class="sub"><span>昨日同期: 8,240 吨</span><span style="color:#60a5fa;">↑ +8.2%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>全国八大仓平均库容率</span><span style="color:var(--amber-warn);">● 临界预警仓 1</span></div>
+        <div class="val" style="color:var(--amber-warn);">76.4 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>天津港口仓 89% (高负荷)</span><span>峰值平稳</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>AGV 穿梭车调度任务</span><span style="color:var(--emerald-neon);">● 24h全自动</span></div>
+        <div class="val" style="color:var(--emerald-neon);">12,840 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">单</span></div>
+        <div class="sub"><span>货到人拣选准确率 99.99%</span><span>故障停机 0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主指挥布局 -->
+  <main class="main-grid">
+    
+    <!-- 左侧：区域仓储吞吐与高负荷分析 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>全国 8 大区域枢纽仓吞吐双轨对比</span>
+          <span class="tag" style="font-size:10px;">吨位/日</span>
+        </div>
+        <div id="warehouseBars">
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>华东 · 苏州总仓 (MOM协同)</span>
+              <span style="color:var(--cyan-neon); font-weight:700;">3,200 / 3,000t (106%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 85%;"></div>
+              <div class="bar-fill-actual" style="width: 90%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>华北 · 天津港口仓 (海运出海)</span>
+              <span style="color:var(--amber-warn); font-weight:700;">2,450 / 2,500t (98%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 75%;"></div>
+              <div class="bar-fill-actual" style="width: 74%; background:linear-gradient(90deg, #d97706, var(--amber-warn));"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>华南 · 广州前置仓 (3C模具)</span>
+              <span style="color:var(--cyan-neon); font-weight:700;">1,980 / 2,000t (99%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 60%;"></div>
+              <div class="bar-fill-actual" style="width: 59%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>西南 · 成都智造前置仓</span>
+              <span style="color:var(--cyan-neon); font-weight:700;">1,290 / 1,400t (92%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 45%;"></div>
+              <div class="bar-fill-actual" style="width: 41%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>冷链与精密仪器温湿度监控</span>
+          <span class="tag success" style="font-size:10px;">恒温 21±1.5℃</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; text-align:center; padding:10px 0; border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div>
+            <div style="font-size:11px; color:#94a3b8;">冷链货柜平均温</div>
+            <div style="font-size:20px; font-weight:bold; color:#38bdf8;">-18.4 ℃</div>
+          </div>
+          <div>
+            <div style="font-size:11px; color:#94a3b8;">主轴精密仓湿度</div>
+            <div style="font-size:20px; font-weight:bold; color:var(--emerald-neon);">42.8 %RH</div>
+          </div>
+          <div>
+            <div style="font-size:11px; color:#94a3b8;">越限告警点</div>
+            <div style="font-size:20px; font-weight:bold; color:var(--cyan-neon);">0 处</div>
+          </div>
+        </div>
+        <p style="font-size:12px; color:#94a3b8; margin:10px 0 0; line-height:1.5;">
+          全干线部署 3,200 枚 Zigbee / 5G 遥测传感器，主轴防潮防震等级 IP68 校验合格。
+        </p>
+      </div>
+    </div>
+
+    <!-- 中间：全国干线在途拓扑地图与下钻 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="map-container">
+        <div style="padding:12px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(3,7,18,0.5);">
+          <div>
+            <span style="font-weight:700; color:var(--cyan-neon); font-size:14px;">全国供应链干线物流实时航线态势图</span>
+            <span style="font-size:11px; color:#94a3b8; margin-left:8px;">(含 8 条主干道、12 条支线直达)</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn small" onclick="AsterStatic.toast('已重载全国 GPS 遥测坐标', 'info')">🛰️ GPS刷新</button>
+          </div>
+        </div>
+        
+        <!-- SVG 全息拓扑网 -->
+        <svg class="map-svg" viewBox="0 0 700 360">
+          <defs>
+            <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.8"/>
+              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.2"/>
+            </linearGradient>
+            <radialGradient id="glowDot" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#00f2fe" stop-opacity="1"/>
+              <stop offset="100%" stop-color="#00f2fe" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <!-- 航线连线 -->
+          <line x1="510" y1="210" x2="380" y2="120" stroke="url(#routeGrad)" stroke-width="2" class="flow-route"/>
+          <line x1="510" y1="210" x2="520" y2="290" stroke="url(#routeGrad)" stroke-width="2" class="flow-route"/>
+          <line x1="510" y1="210" x2="280" y2="230" stroke="url(#routeGrad)" stroke-width="2" class="flow-route"/>
+          <line x1="510" y1="210" x2="530" y2="100" stroke="url(#routeGrad)" stroke-width="2" class="flow-route"/>
+          <line x1="380" y1="120" x2="530" y2="100" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+          <line x1="280" y1="230" x2="520" y2="290" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+
+          <!-- 节点 1: 苏州总仓 (510, 210) -->
+          <circle cx="510" cy="210" r="14" fill="none" stroke="#00f2fe" class="node-pulse"/>
+          <circle cx="510" cy="210" r="6" fill="#00f2fe"/>
+          <text x="525" y="215" fill="#fff" font-size="12" font-weight="bold">苏州总仓 (核心HUB)</text>
+
+          <!-- 节点 2: 北京/天津 (530, 100) -->
+          <circle cx="530" cy="100" r="10" fill="none" stroke="#f59e0b" class="node-pulse"/>
+          <circle cx="530" cy="100" r="5" fill="#f59e0b"/>
+          <text x="545" y="105" fill="#e2e8f0" font-size="11">天津港口仓 (海运港)</text>
+
+          <!-- 节点 3: 广州/深圳 (520, 290) -->
+          <circle cx="520" cy="290" r="10" fill="none" stroke="#10b981" class="node-pulse"/>
+          <circle cx="520" cy="290" r="5" fill="#10b981"/>
+          <text x="535" y="295" fill="#e2e8f0" font-size="11">华南·广州前置仓</text>
+
+          <!-- 节点 4: 武汉中转 (380, 120) -->
+          <circle cx="380" cy="120" r="8" fill="#38bdf8"/>
+          <text x="310" y="125" fill="#94a3b8" font-size="11">华中·武汉分拨</text>
+
+          <!-- 节点 5: 成都 (280, 230) -->
+          <circle cx="280" cy="230" r="8" fill="#38bdf8"/>
+          <text x="200" y="235" fill="#94a3b8" font-size="11">西南·成都前置仓</text>
+        </svg>
+
+        <div style="padding:10px 16px; background:rgba(3,7,18,0.7); display:flex; justify-content:space-between; font-size:12px; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.06);">
+          <span>当前航线繁忙度: <b style="color:var(--emerald-neon);">良好流通 (无严重拥堵)</b></span>
+          <span>在途平均时速: <b style="color:var(--cyan-neon);">84.6 km/h</b></span>
+        </div>
+      </div>
+
+      <!-- 下方：实时装卸站台与运力吞吐流水 -->
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>全国各泊位装卸车作业吞吐实时流水</span>
+          <button class="btn small" onclick="AsterStatic.toast('泊位调度排队已重新均衡', 'success')">均衡调度</button>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:12px; color:#cbd5e1;">
+          <thead>
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.1); text-align:left; color:#94a3b8;">
+              <th style="padding:6px 0;">泊位号</th>
+              <th>装卸车牌</th>
+              <th>货物品类</th>
+              <th>作业进度</th>
+              <th>预计完成</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+              <td style="padding:8px 0;"><b>#A-01</b> 苏州</td>
+              <td>苏E·98821 (18t重卡)</td>
+              <td>五轴机床精密主轴</td>
+              <td><div class="bar-track" style="width:80px;"><div class="bar-fill-actual" style="width:92%;"></div></div></td>
+              <td>16:40 (还需15分)</td>
+              <td><span class="tag success">装车完毕</span></td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+              <td style="padding:8px 0;"><b>#B-04</b> 天津</td>
+              <td>津C·31190 (集装箱)</td>
+              <td>出口数控刀具模具</td>
+              <td><div class="bar-track" style="width:80px;"><div class="bar-fill-actual" style="width:58%;"></div></div></td>
+              <td>17:15</td>
+              <td><span class="tag accent">快速吊装</span></td>
+            </tr>
+            <tr>
+              <td style="padding:8px 0;"><b>#C-02</b> 广州</td>
+              <td>粤A·88301 (冷链车)</td>
+              <td>温控特种润滑油</td>
+              <td><div class="bar-track" style="width:80px;"><div class="bar-fill-actual" style="width:34%;"></div></div></td>
+              <td>17:45</td>
+              <td><span class="tag">排队进港</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 右侧：重点车辆遥测诊断与在途事件 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>重点车次实时遥测诊断 (HUD)</span>
+          <span class="tag accent" style="font-size:10px;">5G 毫秒回传</span>
+        </div>
+        
+        <div class="truck-card" onclick="openTruckTelemetry('闽A·89921')">
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <b style="color:var(--cyan-neon);">闽A·89921 (顺丰特快)</b>
+            <span class="tag success" style="font-size:10px;">准点 86km/h</span>
+          </div>
+          <div style="font-size:11px; color:#94a3b8;">路线: 福州研发总部 → 苏州精机总厂</div>
+          <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">货物: 304精密紧固件 (18吨) · 胎压 2.4bar 正常</div>
+        </div>
+
+        <div class="truck-card" onclick="openTruckTelemetry('浙B·50192')">
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <b style="color:var(--amber-warn);">浙B·50192 (德邦卡航)</b>
+            <span class="tag" style="background:#d9770633; color:var(--amber-warn); font-size:10px;">降速 52km/h</span>
+          </div>
+          <div style="font-size:11px; color:#94a3b8;">路线: 宁波港口仓 → 厦门总装中心</div>
+          <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">⚠️ 预警: 浙南山区暴雨 · 预计微延误 15 分钟</div>
+        </div>
+
+        <div class="truck-card" onclick="openTruckTelemetry('沪A·91203')">
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <b style="color:#60a5fa;">沪A·91203 (中铁联运)</b>
+            <span class="tag success" style="font-size:10px;">准点 92km/h</span>
+          </div>
+          <div style="font-size:11px; color:#94a3b8;">路线: 上海港 → 武汉技术分拨中心</div>
+          <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">货物: 5轴光栅尺测量仪 (高保密加封)</div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>电子围栏偏航与防盗预警</span>
+          <span class="tag success" style="font-size:10px;">AI 智能防御</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>16:21:40 车辆进入苏州高新示范区围栏</b>
+            <div style="color:#94a3b8; font-size:11px;">苏E·98821 触发自动抬杆预约通行凭证。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>15:58:12 关锁验签完毕 (全自动化CA验签)</b>
+            <div style="color:#94a3b8; font-size:11px;">冷链货柜电子施封锁双向哈希匹配无误。</div>
+          </div>
+        </div>
+        <button class="btn secondary" style="width:100%; margin-top:12px; font-size:12px;" onclick="AsterStatic.openDrawer('安全风控日志', '<div style=\'font-size:12px; line-height:1.6;\'><b>全链路 GPS + 北斗双模定位自检报告：</b><br>当前 1428 辆干线运输车辆定位漂移率小于 0.002%，符合国家物流枢纽网络标准。</div>')">查看全量安全风控记录</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    // 动态秒级时钟
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    // 遥测卡片下钻
+    function openTruckTelemetry(plate) {
+      AsterStatic.openDrawer('车台遥测诊断: ' + plate, 
+        `<div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+          <div style="background:#090d16; padding:12px; border-radius:6px; border:1px solid #1e293b;">
+            <div style="color:var(--cyan-neon); font-weight:bold; margin-bottom:6px;">车机 5G HUD 核心总线：</div>
+            <div>• 车载 ECU 状态: 正常 (发动机水温 88℃)</div>
+            <div>• 北斗双频高精度定位: 经度 120.582, 纬度 31.298</div>
+            <div>• 货物仓重力传感器: 17.98 吨 (与入库称重一致)</div>
+            <div>• 司机生物疲劳监测: 绿灯 (注意力集中度 98%)</div>
+          </div>
+          <button class="btn primary" onclick="AsterStatic.toast('已下发最优绕行避堵路线至车机！', 'success')">🛰️ 下发智能规避避堵路线</button>
+        </div>`
+      );
+    }
+
+    // 全屏展示切换
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

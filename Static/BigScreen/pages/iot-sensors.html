@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工业 IoT 设备态势感知与边缘遥测大屏 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(13, 27, 42, 0.8);
+      --border-glow: rgba(0, 242, 254, 0.28);
+      --cyan-neon: #00f2fe;
+      --blue-accent: #3b82f6;
+      --emerald-neon: #10b981;
+      --amber-warn: #f59e0b;
+      --rose-danger: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 12%, #0c213d 0%, #050d1a 65%, #02050c 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(8, 25, 48, 0.95) 0%, rgba(3, 7, 18, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 242, 254, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--cyan-neon) 60%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--cyan-neon);
+      background: rgba(0, 242, 254, 0.15);
+      box-shadow: 0 0 10px rgba(0, 242, 254, 0.25);
+    }
+
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0, 242, 254, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--cyan-neon);
+      border-left: 2px solid var(--cyan-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--cyan-neon);
+      border-right: 2px solid var(--cyan-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--cyan-neon);
+      padding-left: 8px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr 350px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    .dual-bar-item { margin-bottom: 12px; }
+    .dual-bar-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill-plan { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .bar-fill-actual { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #0284c7, var(--cyan-neon)); border-radius: 4px; box-shadow: 0 0 8px rgba(0, 242, 254, 0.5); }
+
+    .device-grid-cell {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .device-grid-cell:hover {
+      border-color: var(--cyan-neon);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+  
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--cyan-neon);">📶</span> 工业 IoT 设备态势感知与 5G 边缘遥测全息大屏
+      <span class="tag accent" style="font-size:11px; margin-left:8px;">5G TSN 确定性工业网</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="school.html">实训运营屏</a>
+      <a href="executive.html">高管驾驶舱</a>
+      <a href="logistics.html">全国物流大屏</a>
+      <a href="energy.html">零碳能耗大屏</a>
+      <a href="iot-sensors.html" class="active">IoT 遥测</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--cyan-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(0,242,254,0.15); border:1px solid var(--cyan-neon); color:var(--cyan-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>车间联网边缘智能终端</span><span style="color:var(--emerald-neon);">● 在线率 99.8%</span></div>
+        <div class="val" style="color:var(--cyan-neon);">482 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">台</span></div>
+        <div class="sub"><span>离线排查 1 台 (已派工)</span><span>无主故障 0</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>5G TSN 确定性网络延迟</span><span style="color:var(--emerald-neon);">● 超低抖动</span></div>
+        <div class="val" style="color:var(--emerald-neon);">0.82 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">ms</span></div>
+        <div class="sub"><span>端到端丢包率: 0.0001%</span><span>极速响应</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>实时传感器时序点吞吐</span><span style="color:#60a5fa;">● MQTT/OPC UA</span></div>
+        <div class="val" style="color:#60a5fa;">48,200 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">点/秒</span></div>
+        <div class="sub"><span>时序库写入延迟 4ms</span><span>峰值通畅</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>机台 AI 预测性维护健康度</span><span style="color:var(--cyan-neon);">● 工业大模型</span></div>
+        <div class="val" style="color:var(--cyan-neon);">99.4 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>早期微裂纹提前发现 2 例</span><span>避免非计划停机</span></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-grid">
+    <!-- 左侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>工业边缘网关协议吞吐对比</span>
+          <span class="tag" style="font-size:10px;">QPS</span>
+        </div>
+        <div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>GW-01 · OPC UA 伺服主轴总线</span>
+              <span style="color:var(--cyan-neon); font-weight:bold;">18,400 msg/s (98%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 90%;"></div>
+              <div class="bar-fill-actual" style="width: 88%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>GW-02 · Modbus-TCP 电力与能耗</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">12,100 msg/s (92%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 70%;"></div>
+              <div class="bar-fill-actual" style="width: 64%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>GW-03 · MQTT 5G 无线传感器网</span>
+              <span style="color:var(--cyan-neon); font-weight:bold;">9,800 msg/s (95%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 55%;"></div>
+              <div class="bar-fill-actual" style="width: 52%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>主轴振动 FFT 频谱与轴承磨损</span>
+          <span class="tag success" style="font-size:10px;">振幅正常</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.6;">
+          <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>主轴特征频率:</span>
+            <b style="color:var(--cyan-neon);">2,400 Hz (转速 24,000 RPM)</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>RMS 振动加速度:</span>
+            <b style="color:var(--emerald-neon);">0.28 g (优于 ISO-10816 标杆)</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:4px 0;">
+            <span>前轴承润滑膜厚度:</span>
+            <b style="color:#60a5fa;">0.85 μm (健康流动)</b>
+          </div>
+        </div>
+        <button class="btn small primary" style="width:100%; margin-top:12px;" onclick="AsterStatic.toast('主轴频谱特征分析报告已生成！', 'success')">导出全频段声学诊断图谱</button>
+      </div>
+    </div>
+
+    <!-- 中间 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card" style="height:420px; display:flex; flex-direction:column;">
+        <div class="card-title">
+          <span>车间核心机台实时阵列态势与下钻诊断</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn small" onclick="AsterStatic.toast('全机群遥测已重新同步', 'info')">全机群轮询</button>
+          </div>
+        </div>
+        <div style="flex:1; display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; align-content:start; padding:8px 0; overflow-y:auto;">
+          <div class="device-grid-cell" onclick="openDeviceDetail('CNC-01')">
+            <div style="font-size:11px; color:#94a3b8;">#01 五轴机床</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">CNC-01</div>
+            <span class="tag success" style="font-size:10px;">转速 24,000</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('CNC-02')">
+            <div style="font-size:11px; color:#94a3b8;">#02 五轴机床</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">CNC-02</div>
+            <span class="tag success" style="font-size:10px;">负载 78%</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('CNC-03')">
+            <div style="font-size:11px; color:#94a3b8;">#03 卧式镗铣</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--amber-warn); margin:4px 0;">CNC-03</div>
+            <span class="tag warning" style="font-size:10px;">保养中</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('ROBOT-01')">
+            <div style="font-size:11px; color:#94a3b8;">#01 工业机械臂</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--cyan-neon); margin:4px 0;">ROB-01</div>
+            <span class="tag accent" style="font-size:10px;">精密抓取</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('LASER-01')">
+            <div style="font-size:11px; color:#94a3b8;">#01 激光切割机</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">LSR-01</div>
+            <span class="tag success" style="font-size:10px;">功率 12kW</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('AGV-08')">
+            <div style="font-size:11px; color:#94a3b8;">#08 穿梭AGV</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--cyan-neon); margin:4px 0;">AGV-08</div>
+            <span class="tag success" style="font-size:10px;">电量 88%</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('COORD-01')">
+            <div style="font-size:11px; color:#94a3b8;">三坐标测量仪</div>
+            <div style="font-size:16px; font-weight:bold; color:#60a5fa; margin:4px 0;">CMM-01</div>
+            <span class="tag" style="font-size:10px;">首件检验</span>
+          </div>
+          <div class="device-grid-cell" onclick="openDeviceDetail('COMP-01')">
+            <div style="font-size:11px; color:#94a3b8;">螺杆空压机</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">AIR-01</div>
+            <span class="tag success" style="font-size:10px;">0.68 MPa</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>5G 专网基站无线信号信噪比 (SINR) 监测</span>
+          <span class="tag success" style="font-size:10px;">微功率专网</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">基站 #A (一号机加工)</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon);">SINR 32 dB (极优)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">基站 #B (二号总装线)</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon);">SINR 29 dB (优良)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">基站 #C (立体智慧库)</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--cyan-neon);">SINR 28 dB (优良)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>实时遥测报警事件流</span>
+          <span class="tag" style="font-size:10px;">边缘自动处置</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--amber-warn);">
+            <b>16:15:20 CNC-03 冷却液位微低预警</b>
+            <div style="color:#94a3b8; font-size:11px;">自动加液阀已开启，预计 3 分钟后液位复归。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>15:48:02 ROBOT-01 末端夹爪校准完成</b>
+            <div style="color:#94a3b8; font-size:11px;">力矩传感器零点自校准无漂移。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>边缘计算边缘节点 CPU 与容器负载</span>
+          <span class="tag accent" style="font-size:10px;">K3s 轻量集群</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.7;">
+          <div>• 边缘计算节点 (Edge-Node-01): <b style="color:var(--cyan-neon);">CPU 22% · 内存 3.4GB</b></div>
+          <div>• 推理模型延迟 (ONNX Runtime): <b style="color:var(--emerald-neon);">2.4 ms/帧</b></div>
+          <div>• 时序缓存队列 (Redis Stream): <b style="color:#60a5fa;">0 积压</b></div>
+        </div>
+        <button class="btn primary" style="width:100%; margin-top:12px;" onclick="AsterStatic.openDrawer('边缘容器状态', '<div style=\'font-size:12px; line-height:1.6;\'><b>K3s Edge Pods 运行清单：</b><br>• modbus-collector: Running (Up 28天)<br>• opcua-adapter: Running (Up 28天)<br>• edge-infer-ai: Running (Up 14天)</div>')">查看边缘微服务拓扑</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    function openDeviceDetail(devId) {
+      AsterStatic.openDrawer('机台 5G 遥测详情: ' + devId, `
+        <div style="font-size:13px; line-height:1.6;">
+          <div style="background:#090d16; padding:12px; border-radius:6px; border:1px solid #1e293b; color:#38bdf8;">
+            <b>机台实时总线参数：</b><br>
+            • 主轴电机温度: 42.4 ℃ (极限 85℃)<br>
+            • X/Y/Z轴光栅尺读数: X: +120.482mm, Y: -45.102mm, Z: +300.000mm<br>
+            • 刀具磨损估算: 累计工作 4.2小时 (寿命剩余 72%)<br>
+            • 润滑油压: 0.42 MPa (正常)
+          </div>
+          <button class="btn primary" style="margin-top:12px; width:100%;" onclick="AsterStatic.toast('遥测自检指令已下发！机台通信正常。', 'success')">下发边缘自检探针</button>
+        </div>
+      `);
+    }
+
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

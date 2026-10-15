@@ -164,7 +164,7 @@ async function submit() {
   <div class="te-page">
     <van-nav-bar :title="isEdit ? '编辑话题' : '创建话题'" left-arrow fixed placeholder @click-left="goBack" />
 
-    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadDetail">
+    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="loadDetail" empty-text="该话题不存在或已被删除">
       <div v-if="!isEdit || loaded" class="te-body card">
         <van-field
           v-if="!isEdit"

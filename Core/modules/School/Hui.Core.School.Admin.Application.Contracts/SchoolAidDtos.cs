@@ -107,6 +107,7 @@ public sealed class SchoolAidActionDto
     public decimal AwardedAmount { get; set; }
     public string? Reason { get; set; }
     public Guid OperatorId { get; set; }
+    public string? OperatorName { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 

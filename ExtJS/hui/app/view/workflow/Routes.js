@@ -8,6 +8,7 @@ Ext.define('Hui.view.workflow.Routes', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -125,7 +126,7 @@ Ext.define('Hui.view.workflow.Routes', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -137,6 +138,7 @@ Ext.define('Hui.view.workflow.Routes', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -149,20 +151,20 @@ Ext.define('Hui.view.workflow.Routes', {
                 text: '适用组织',
                 dataIndex: 'organizationName',
                 width: 170,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return record.get('organizationId')
                         ? Ext.String.htmlEncode(value || record.get('organizationId'))
                         : '<span class="hui-tag">全局默认</span>';
-                }
+                })
             }, {
                 text: '目标应用',
                 dataIndex: 'applicationName',
                 width: 170,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var code = record.get('applicationCode');
 
                     return Ext.String.htmlEncode(value || '—') + (code ? ' <span class="hui-cell-sub">' + Ext.String.htmlEncode(code) + '</span>' : '');
-                }
+                })
             }, {
                 text: '规则',
                 dataIndex: 'ruleSchema',

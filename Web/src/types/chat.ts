@@ -54,6 +54,8 @@ export interface ChatRoomQueryInput {
 }
 
 export interface ChatMessageDto {
+  isAiGenerated?: boolean;
+  aiModelCode?: string | null;
   id: string;
   sessionId: string;
   senderId: string;

@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Paging;
 using Hui.Core.Social.Entities;
 using Hui.Core.System.Entities;
@@ -23,9 +24,11 @@ public sealed class SocialAdminService(ISqlSugarClient db, IUnitOfWork unitOfWor
             : await db.Queryable<SUser>()
                 .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
                 .Where((user, info) => userIds.Contains(user.Id))
-                .Select((user, info) => new { user.Id, Name = info.Nickname ?? info.Name ?? user.Account })
+                .Select((user, info) => new { user.Id, user.LoginName, user.Account, info.Name, info.Nickname })
                 .ToListAsync();
-        var names = users.ToDictionary(x => x.Id, x => x.Name);
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
 
         var items = rows.Select(x => new SocialAdminFriendDto
         {
@@ -55,9 +58,11 @@ public sealed class SocialAdminService(ISqlSugarClient db, IUnitOfWork unitOfWor
             : await db.Queryable<SUser>()
                 .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
                 .Where((user, info) => userIds.Contains(user.Id))
-                .Select((user, info) => new { user.Id, Name = info.Nickname ?? info.Name ?? user.Account })
+                .Select((user, info) => new { user.Id, user.LoginName, user.Account, info.Name, info.Nickname })
                 .ToListAsync();
-        var names = users.ToDictionary(x => x.Id, x => x.Name);
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
 
         var items = rows.Select(x => new SocialAdminRequestDto
         {

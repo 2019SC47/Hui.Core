@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>高速大文件传输管理器 · Wpf 客户端</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .progress-bar-bg {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #00f2fe);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+<div class="admin-shell">
+  
+  <aside class="admin-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark" style="background:#0284c7;">W</span>
+      <span><strong>Aster Desktop</strong><small>WPF 客户端</small></span>
+    </a>
+    <div class="nav-section">
+      <div class="nav-label">桌面协同</div>
+      <a class="nav-item" href="chat.html"><i class="nav-dot"></i><span>即时沟通</span></a>
+      <a class="nav-item" href="disk.html"><i class="nav-dot"></i><span>企业云盘</span></a>
+      <a class="nav-item active" href="transfer.html"><i class="nav-dot"></i><span>高速传输</span></a>
+      <a class="nav-item" href="workbench.html"><i class="nav-dot"></i><span>快捷工作台</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">个人与系统</div>
+      <a class="nav-item" href="me.html"><i class="nav-dot"></i><span>个人中心</span></a>
+      <a class="nav-item" href="settings.html"><i class="nav-dot"></i><span>客户端设置</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">跨端直达</div>
+      <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+      <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+    </div>
+  </aside>
+  
+  <header class="admin-top">
+    <span class="tag accent">多线程高速断点分片续传中</span>
+    <span class="tag">全局带宽: <b id="globalSpeed" style="color:var(--accent);">78.4 MB/s</b></span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#0284c7; color:#fff;">端</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">桌面主界面</a>
+    <a class="work-tab active">传输管理器 (下载/上传)</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Transfer Acceleration Engine</div>
+        <h1>高速大文件传输与校验队列</h1>
+        <p>支持 TB 级工程 3D 渲染模型、图纸包及系统备份镜像多线程分片并发下载与 SHA-256 完整性即时校验。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" onclick="toggleAllTasks(this)" id="toggleAllBtn">全部暂停</button>
+        <button class="btn" onclick="clearCompleted()">清理已完成</button>
+        <button class="btn primary" onclick="showNewTaskDialog()">＋ 添加传输任务</button>
+      </div>
+    </div>
+
+    <!-- 传输指标卡 -->
+    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; margin-bottom:16px;">
+      <div class="card" style="padding:14px;">
+        <div style="font-size:11px; color:var(--muted);">正在下载任务</div>
+        <div style="font-size:20px; font-weight:800; color:#38bdf8; margin:4px 0;" id="dlCount">3 项</div>
+        <div style="font-size:11px; color:#10b981;">● 线程池 16 线程满载</div>
+      </div>
+      <div class="card" style="padding:14px;">
+        <div style="font-size:11px; color:var(--muted);">已完成任务</div>
+        <div style="font-size:20px; font-weight:800; color:#10b981; margin:4px 0;" id="compCount">3 项</div>
+        <div style="font-size:11px; color:var(--muted);">今日累计 24.8 GB</div>
+      </div>
+      <div class="card" style="padding:14px;">
+        <div style="font-size:11px; color:var(--muted);">磁盘写入速率</div>
+        <div style="font-size:20px; font-weight:800; color:#f59e0b; margin:4px 0;">142.6 MB/s</div>
+        <div style="font-size:11px; color:var(--muted);">NVMe SSD 缓存命中</div>
+      </div>
+      <div class="card" style="padding:14px;">
+        <div style="font-size:11px; color:var(--muted);">数据校验通过率</div>
+        <div style="font-size:20px; font-weight:800; color:#8b5cf6; margin:4px 0;">100%</div>
+        <div style="font-size:11px; color:#10b981;">0 坏块重传</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>文件名 / 资源标识</th>
+            <th>文件大小</th>
+            <th style="width:220px;">传输进度</th>
+            <th>瞬时速度</th>
+            <th>剩余预估</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="transferTableBody">
+          <!-- 任务 1: 3D 装配图 -->
+          <tr id="row-task-1">
+            <td>
+              <strong>PEMS-CAD-3D-Assembly-V2.dwg</strong>
+              <div style="font-size:11px; color:var(--muted);">源: aster.blob/cad/202610/</div>
+            </td>
+            <td>4.82 GB</td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span id="pct-1">82.4%</span>
+                <span style="color:var(--muted);" id="bytes-1">3.97 GB</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="bar-1" style="width:82.4%;"></div>
+              </div>
+            </td>
+            <td><strong style="color:var(--accent);" id="spd-1">42.5 MB/s</strong></td>
+            <td id="eta-1">约 20 秒</td>
+            <td><span class="tag accent" id="status-1">下载中</span></td>
+            <td>
+              <button class="btn small" onclick="toggleTask('1', this)">暂停</button>
+            </td>
+          </tr>
+
+          <!-- 任务 2: 数据库备份 -->
+          <tr id="row-task-2">
+            <td>
+              <strong>PostgreSQL_aster_full_backup_20261007.tar.gz</strong>
+              <div style="font-size:11px; color:var(--muted);">源: aster.backup/db/nightly/</div>
+            </td>
+            <td>12.40 GB</td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span id="pct-2">46.8%</span>
+                <span style="color:var(--muted);" id="bytes-2">5.80 GB</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="bar-2" style="width:46.8%;"></div>
+              </div>
+            </td>
+            <td><strong style="color:var(--accent);" id="spd-2">35.9 MB/s</strong></td>
+            <td id="eta-2">约 3 分钟</td>
+            <td><span class="tag accent" id="status-2">下载中</span></td>
+            <td>
+              <button class="btn small" onclick="toggleTask('2', this)">暂停</button>
+            </td>
+          </tr>
+
+          <!-- 任务 3: 固件 -->
+          <tr id="row-task-3">
+            <td>
+              <strong>MES_Edge_Collector_Firmware_v4.2.bin</strong>
+              <div style="font-size:11px; color:var(--muted);">源: aster.release/firmware/</div>
+            </td>
+            <td>240 MB</td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span id="pct-3">94.5%</span>
+                <span style="color:var(--muted);" id="bytes-3">226 MB</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="bar-3" style="width:94.5%;"></div>
+              </div>
+            </td>
+            <td><strong style="color:var(--accent);" id="spd-3">12.1 MB/s</strong></td>
+            <td id="eta-3">约 1 秒</td>
+            <td><span class="tag accent" id="status-3">校验中</span></td>
+            <td>
+              <button class="btn small" onclick="toggleTask('3', this)">暂停</button>
+            </td>
+          </tr>
+
+          <!-- 已完成任务 -->
+          <tr class="task-completed-row">
+            <td>
+              <strong>CentOS-Stream-10-x86_64-dvd.iso</strong>
+              <div style="font-size:11px; color:var(--muted);">校验: SHA-256 e8f4a19b...</div>
+            </td>
+            <td>9.18 GB</td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span>100%</span>
+                <span style="color:var(--muted);">9.18 GB</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width:100%; background:#10b981;"></div>
+              </div>
+            </td>
+            <td>—</td>
+            <td>已完成</td>
+            <td><span class="tag success">校验通过</span></td>
+            <td>
+              <button class="btn small" onclick="openFileDir('CentOS-Stream-10-x86_64-dvd.iso')">打开目录</button>
+            </td>
+          </tr>
+
+          <tr class="task-completed-row">
+            <td>
+              <strong>ECharts_LargeScreen_3D_Models.glb</strong>
+              <div style="font-size:11px; color:var(--muted);">校验: SHA-256 4ac019f2...</div>
+            </td>
+            <td>680 MB</td>
+            <td>
+              <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span>100%</span>
+                <span style="color:var(--muted);">680 MB</span>
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width:100%; background:#10b981;"></div>
+              </div>
+            </td>
+            <td>—</td>
+            <td>已完成</td>
+            <td><span class="tag success">校验通过</span></td>
+            <td>
+              <button class="btn small" onclick="openFileDir('ECharts_LargeScreen_3D_Models.glb')">打开目录</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+<script>
+  let isAllPaused = false;
+  const activeTasks = {
+    '1': { pct: 82.4, size: 4.82, speed: 42.5, paused: false },
+    '2': { pct: 46.8, size: 12.40, speed: 35.9, paused: false },
+    '3': { pct: 94.5, size: 0.24, speed: 12.1, paused: false }
+  };
+
+  // 模拟下载速度与进度动态微跳动
+  setInterval(() => {
+    let totalSpeed = 0;
+    for (let id in activeTasks) {
+      const task = activeTasks[id];
+      if (!task.paused && task.pct < 100) {
+        // 微幅推进进度
+        task.pct = Math.min(100, task.pct + (Math.random() * 0.4 + 0.1));
+        task.speed = Math.max(15, task.speed + (Math.random() * 4 - 2));
+        totalSpeed += task.speed;
+
+        const pctEl = document.getElementById(`pct-${id}`);
+        const barEl = document.getElementById(`bar-${id}`);
+        const spdEl = document.getElementById(`spd-${id}`);
+        if (pctEl) pctEl.textContent = task.pct.toFixed(1) + '%';
+        if (barEl) barEl.style.width = task.pct.toFixed(1) + '%';
+        if (spdEl) spdEl.textContent = task.speed.toFixed(1) + ' MB/s';
+
+        if (task.pct >= 100) {
+          const statusEl = document.getElementById(`status-${id}`);
+          if (statusEl) {
+            statusEl.className = 'tag success';
+            statusEl.textContent = '已完成';
+          }
+        }
+      }
+    }
+    const globalEl = document.getElementById('globalSpeed');
+    if (globalEl) globalEl.textContent = totalSpeed > 0 ? (totalSpeed.toFixed(1) + ' MB/s') : '0 MB/s';
+  }, 1200);
+
+  function toggleTask(id, btn) {
+    const task = activeTasks[id];
+    if (!task) return;
+    task.paused = !task.paused;
+    btn.textContent = task.paused ? '继续' : '暂停';
+    const statusEl = document.getElementById(`status-${id}`);
+    if (statusEl) {
+      statusEl.className = task.paused ? 'tag' : 'tag accent';
+      statusEl.textContent = task.paused ? '已暂停' : '下载中';
+    }
+    AsterStatic.toast(`任务 [ID: ${id}] 已${task.paused ? '暂停' : '恢复高速传输'}`);
+  }
+
+  function toggleAllTasks(btn) {
+    isAllPaused = !isAllPaused;
+    btn.textContent = isAllPaused ? '全部继续' : '全部暂停';
+    for (let id in activeTasks) {
+      activeTasks[id].paused = isAllPaused;
+      const statusEl = document.getElementById(`status-${id}`);
+      if (statusEl && activeTasks[id].pct < 100) {
+        statusEl.className = isAllPaused ? 'tag' : 'tag accent';
+        statusEl.textContent = isAllPaused ? '已暂停' : '下载中';
+      }
+    }
+    AsterStatic.toast(isAllPaused ? '已暂停全部下载任务' : '已恢复全部下载队列');
+  }
+
+  function clearCompleted() {
+    document.querySelectorAll('.task-completed-row').forEach(row => row.remove());
+    document.getElementById('compCount').textContent = '0 项';
+    AsterStatic.toast('已清理已完成任务记录');
+  }
+
+  function showNewTaskDialog() {
+    AsterStatic.openMockDrawer('新建下载/上传任务');
+  }
+
+  function openFileDir(fileName) {
+    AsterStatic.toast(`已在文件资源管理器中定位：D:\\Aster\\Downloads\\${fileName}`, 'success');
+  }
+</script>
+</body>
+</html>

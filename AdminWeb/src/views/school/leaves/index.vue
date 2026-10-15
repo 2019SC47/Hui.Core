@@ -1,19 +1,22 @@
 <template>
   <div class="page">
     <header class="page-header">
-      <div>
+      <div class="header-info">
         <h2>请假管理</h2>
         <p>学生请假申请与审批；批准后 Core 自动把请假区间内的课次考勤同步为请假</p>
       </div>
-      <el-button type="primary" @click="openForm()">新建申请</el-button>
+      <div class="header-actions">
+        <el-button type="primary" @click="openForm()">新建申请</el-button>
+      </div>
     </header>
 
     <div class="toolbar">
-      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 170px" @change="search">
+      <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 170px" @change="onFilterSchoolChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.studentId" placeholder="全部学生" clearable filterable style="width: 170px" @change="search">
-        <el-option v-for="item in students" :key="item.id" :label="item.name" :value="item.id" />
+      <el-select v-model="query.studentId" placeholder="全部学生" clearable filterable remote
+        :remote-method="searchStudentOptions" :loading="studentSearching" style="width: 170px" @change="search">
+        <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
         <el-option v-for="(text, key) in LEAVE_STATUS" :key="key" :label="text" :value="key" />
@@ -22,26 +25,36 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="学生" min-width="120">
-        <template #default="{ row }">{{ studentLabel(row.studentId) }}</template>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-leaves-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('学生')" label="学生" min-width="140">
+        <template #default="{ row }">
+          <span>{{ row.studentName || '—' }}</span>
+          <span v-if="row.studentNo" class="muted-no">{{ row.studentNo }}</span>
+        </template>
       </el-table-column>
-      <el-table-column label="类型" width="90">
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="90">
         <template #default="{ row }">{{ LEAVE_TYPE[row.leaveType] || row.leaveType }}</template>
       </el-table-column>
-      <el-table-column label="起止日期" width="200">
+      <el-table-column v-if="isColVisible('起止日期')" label="起止日期" width="200">
         <template #default="{ row }">{{ row.startDate }} 至 {{ row.endDate }}</template>
       </el-table-column>
-      <el-table-column prop="reason" label="事由" min-width="180" show-overflow-tooltip />
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('reason')" prop="reason" label="事由" min-width="180">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, LEAVE_STATUS)" effect="light">{{ statusTextIn(row.status, LEAVE_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="申请时间" width="170">
+      <el-table-column v-if="isColVisible('申请时间')" label="申请时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.appliedAt) }}</template>
       </el-table-column>
-      <el-table-column label="审批时间" width="170">
+      <el-table-column v-if="isColVisible('审批时间')" label="审批时间" width="170">
         <template #default="{ row }">{{ row.reviewedAt ? fmtDateTime(row.reviewedAt) : '—' }}</template>
       </el-table-column>
       <el-table-column label="操作" width="150" fixed="right">
@@ -61,20 +74,25 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新建请假申请" width="600px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="form.studentId = ''">
+          <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="学生" prop="studentId">
-          <el-select v-model="form.studentId" filterable style="width: 100%">
-            <el-option v-for="item in formStudents" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.studentId" filterable remote :remote-method="searchFormStudentOptions"
+            :loading="studentSearching" placeholder="输入姓名或学号搜索" style="width: 100%">
+            <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -104,15 +122,16 @@
 
     <el-dialog v-model="reviewVisible" title="请假审批" width="560px" destroy-on-close>
       <el-descriptions :column="2" border class="review-info">
-        <el-descriptions-item label="学生">{{ review.target ? studentLabel(review.target.studentId) : '—' }}</el-descriptions-item>
+        <el-descriptions-item label="学生">{{ review.target ? (review.target.studentName || review.target.studentNo || '—') : '—' }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ review.target ? (LEAVE_TYPE[review.target.leaveType] || review.target.leaveType) : '—' }}</el-descriptions-item>
         <el-descriptions-item label="起止日期" :span="2">{{ review.target ? `${review.target.startDate} 至 ${review.target.endDate}` : '—' }}</el-descriptions-item>
         <el-descriptions-item label="事由" :span="2">{{ review.target?.reason || '—' }}</el-descriptions-item>
       </el-descriptions>
       <el-form ref="reviewFormRef" :model="reviewForm" :rules="reviewRules" label-width="100px">
         <el-form-item label="审批教师" prop="reviewerTeacherId">
-          <el-select v-model="reviewForm.reviewerTeacherId" filterable style="width: 100%">
-            <el-option v-for="item in reviewTeachers" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="reviewForm.reviewerTeacherId" filterable remote :remote-method="searchTeacherOptions"
+            :loading="teacherSearching" placeholder="输入教师姓名搜索" style="width: 100%">
+            <el-option v-for="item in teacherOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="结论" prop="approved">
@@ -129,7 +148,9 @@
         title="批准后将自动把请假区间内该生课次考勤同步为请假（已有考勤记录也会覆盖）。" />
       <template #footer>
         <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewing" @click="submitReview">提交审批</el-button>
+        <el-button :type="reviewForm.approved ? 'success' : 'danger'" :loading="reviewing" @click="submitReview">
+          {{ reviewForm.approved ? '确认批准' : '确认驳回' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -152,22 +173,26 @@
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.actedAt) }}</template>
         </el-table-column>
-        <template #empty>暂无审批记录</template>
+        <template #empty><EmptyState description="暂无审批记录" /></template>
       </el-table>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import { useRoute } from 'vue-router'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getLeavesApi, createLeaveApi, reviewLeaveApi, cancelLeaveApi, getLeaveApprovalsApi,
   type SchoolLeaveDto, type SchoolLeaveQuery, type SchoolLeaveApprovalDto
 } from '@/api/school-teaching-operation'
 import {
-  loadSchoolOptions, getStudentsApi, getTeachersApi,
-  type SchoolDto, type SchoolStudentDto, type SchoolTeacherDto
+  loadSchoolOptions, getStudentOptionsApi, getTeacherOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -184,16 +209,19 @@ const LEAVE_TYPE: Record<string, string> = {
   PERSONAL: '事假', SICK: '病假', OTHER: '其他'
 }
 
+const route = useRoute()
 const query = reactive<SchoolLeaveQuery>({
-  pageIndex: 1, pageSize: 20, schoolId: undefined, studentId: undefined, status: undefined
+  pageIndex: 1, pageSize: 20, schoolId: undefined, studentId: undefined, status: (route.query.status as string) || undefined
 })
 const items = ref<SchoolLeaveDto[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
-const teachers = ref<SchoolTeacherDto[]>([])
+const studentOptions = ref<SchoolOptionDto[]>([])
+const teacherOptions = ref<SchoolOptionDto[]>([])
+const studentSearching = ref(false)
+const teacherSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -220,12 +248,72 @@ const reviewRules: FormRules = {
   reviewerTeacherId: [{ required: true, message: '请选择审批教师', trigger: 'change' }]
 }
 
-const formStudents = computed(() => students.value.filter(item => item.schoolId === form.schoolId))
-const reviewTeachers = computed(() => teachers.value.filter(item => review.target && item.schoolId === review.target.schoolId && item.enabled))
+// 远程分页搜索候选；token 防止旧请求覆盖新结果
+let studentQueryToken = 0
+let teacherQueryToken = 0
 
-function studentLabel(id?: string | null): string {
-  if (!id) return '—'
-  return students.value.find(item => item.id === id)?.name || id
+async function searchStudentOptions(keyword?: string) {
+  const token = ++studentQueryToken
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: query.schoolId || undefined, keyword: keyword || undefined, enabled: true
+    })
+    if (token === studentQueryToken) studentOptions.value = result.items
+  } catch {
+    if (token === studentQueryToken) studentOptions.value = []
+  } finally {
+    if (token === studentQueryToken) studentSearching.value = false
+  }
+}
+
+async function searchFormStudentOptions(keyword?: string) {
+  if (!form.schoolId) { studentOptions.value = []; return }
+  const token = ++studentQueryToken
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: form.schoolId, keyword: keyword || undefined, enabled: true
+    })
+    if (token === studentQueryToken) studentOptions.value = result.items
+  } catch {
+    if (token === studentQueryToken) studentOptions.value = []
+  } finally {
+    if (token === studentQueryToken) studentSearching.value = false
+  }
+}
+
+async function searchTeacherOptions(keyword?: string) {
+  if (!review.target) { teacherOptions.value = []; return }
+  const token = ++teacherQueryToken
+  teacherSearching.value = true
+  try {
+    const result = await getTeacherOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: review.target.schoolId, keyword: keyword || undefined, enabled: true
+    })
+    if (token === teacherQueryToken) teacherOptions.value = result.items
+  } catch {
+    if (token === teacherQueryToken) teacherOptions.value = []
+  } finally {
+    if (token === teacherQueryToken) teacherSearching.value = false
+  }
+}
+
+function onFilterSchoolChange() {
+  query.studentId = undefined
+  studentOptions.value = []
+  search()
+}
+
+function onFormSchoolChange() {
+  form.studentId = ''
+  studentOptions.value = []
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -298,6 +386,7 @@ function openReview(row: SchoolLeaveDto) {
   reviewForm.reviewerTeacherId = ''
   reviewForm.approved = true
   reviewForm.comment = ''
+  teacherOptions.value = []
   reviewVisible.value = true
 }
 
@@ -321,7 +410,7 @@ async function submitReview() {
 
 async function cancel(row: SchoolLeaveDto) {
   const confirmed = await ElMessageBox.confirm(
-    `确定作废 ${studentLabel(row.studentId)} 的这条请假申请吗？作废后不可再审批。`,
+    `确定作废 ${row.studentName || row.studentNo || '该学生'} 的这条请假申请吗？作废后不可再审批。`,
     '作废确认', { type: 'warning' }
   ).catch(() => false)
   if (!confirmed) return
@@ -341,15 +430,30 @@ async function openApprovals(row: SchoolLeaveDto) {
   try {
     const result = await getLeaveApprovalsApi(row.id, 1, 50)
     approvals.value = result.items
+  } catch {
+    approvals.value = []
   } finally {
     approvalsLoading.value = false
   }
 }
 
+const columns = ref<GridColumnItem[]>([
+  { prop: '学生', label: '学生', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: '起止日期', label: '起止日期', visible: true },
+  { prop: 'reason', label: '事由', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '申请时间', label: '申请时间', visible: true },
+  { prop: '审批时间', label: '审批时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
-  getTeachersApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { teachers.value = result.items }).catch(() => { teachers.value = [] })
   await loadData()
 })
 </script>
@@ -358,4 +462,5 @@ onMounted(async () => {
 .toolbar { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
 .review-info { margin-bottom: 16px; }
+.muted-no { margin-left: 6px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <view class="notice">
-    <state-block :state="state" :error-text="errorText" @retry="loadDetail">
+    <state-block :state="state" :error-text="errorText" @retry="loadDetail" empty-text="该公告已下线或不存在">
       <view class="body" v-if="item">
         <view class="head">
           <view class="head__row">

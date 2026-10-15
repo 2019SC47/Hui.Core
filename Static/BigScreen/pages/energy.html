@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>零碳园区综合能耗与微电网全息大屏 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(6, 26, 35, 0.75);
+      --border-glow: rgba(16, 185, 129, 0.3);
+      --emerald-neon: #10b981;
+      --cyan-neon: #00f2fe;
+      --amber-warn: #f59e0b;
+      --blue-accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 15%, #062325 0%, #031118 65%, #02070b 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 顶部流光指挥头 */
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(6, 36, 40, 0.95) 0%, rgba(2, 10, 15, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--emerald-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--emerald-neon) 60%, var(--cyan-neon) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--emerald-neon);
+      background: rgba(16, 185, 129, 0.15);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
+    }
+
+    /* 流光卡片 (吸收 ERP_A 驾驶舱精髓) */
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(16, 185, 129, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--emerald-neon);
+      border-left: 2px solid var(--emerald-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--emerald-neon);
+      border-right: 2px solid var(--emerald-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--emerald-neon);
+      padding-left: 8px;
+    }
+
+    /* 核心 KPI 盒子 */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(4, 28, 32, 0.8) 0%, rgba(6, 44, 48, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 主网格 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr 350px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    /* 拓扑图容器 */
+    .topo-container {
+      height: 420px;
+      background: radial-gradient(circle at center, rgba(16, 185, 129, 0.08) 0%, transparent 70%), #031118;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 双轨对比 */
+    .dual-bar-item { margin-bottom: 12px; }
+    .dual-bar-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill-plan { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .bar-fill-actual { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #059669, var(--emerald-neon)); border-radius: 4px; box-shadow: 0 0 8px rgba(16, 185, 129, 0.5); }
+
+    @keyframes dashGreen {
+      to { stroke-dashoffset: -40; }
+    }
+    .energy-flow {
+      stroke-dasharray: 4, 4;
+      animation: dashGreen 1.5s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  
+  <!-- 顶栏指挥条 -->
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--emerald-neon);">⚡</span> 零碳智慧园区综合能耗与绿色微电网全息大屏
+      <span class="tag success" style="font-size:11px; margin-left:8px;">国家绿电示范</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="executive.html">高管驾驶舱</a>
+      <a href="logistics.html">全国物流大屏</a>
+      <a href="energy.html" class="active">零碳能耗大屏</a>
+      <a href="iot-sensors.html">IoT 遥测</a>
+      <a href="security-ops.html">安全风控</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--emerald-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(16,185,129,0.15); border:1px solid var(--emerald-neon); color:var(--emerald-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <!-- 核心 KPI 盒子 -->
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>今日屋顶光伏累计发电</span><span style="color:var(--emerald-neon);">● 实时功率 2.8MW</span></div>
+        <div class="val" style="color:var(--emerald-neon);">18,450 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">kWh</span></div>
+        <div class="sub"><span>清洁能源渗透率 42.8%</span><span style="color:var(--emerald-neon);">↑ +3.5%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>储能电站削峰填谷深度</span><span style="color:var(--cyan-neon);">● SOC当前荷电率 84%</span></div>
+        <div class="val" style="color:var(--cyan-neon);">84.5 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>今日错峰节省电费: ￥ 12,850</span><span style="color:var(--cyan-neon);">自愈调峰中</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>今日综合减碳抵消</span><span style="color:#60a5fa;">● 碳资产核算</span></div>
+        <div class="val" style="color:#60a5fa;">14.82 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">吨 CO₂</span></div>
+        <div class="sub"><span>累计植树当量: 812 棵</span><span>合规绿证认证</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>单位产值综合能耗</span><span style="color:var(--emerald-neon);">● 优于行业标杆 18%</span></div>
+        <div class="val" style="color:var(--emerald-neon);">0.142 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">kWh/元</span></div>
+        <div class="sub"><span>目标红线: 0.170 kWh/元</span><span>健康安全绿线</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主指挥布局 -->
+  <main class="main-grid">
+    
+    <!-- 左侧：车间与分项能耗双轨分析 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>各生产车间负荷与定额对比</span>
+          <span class="tag" style="font-size:10px;">kWh</span>
+        </div>
+        <div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>一号车间 · 五轴CNC数控母机</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">4,200 / 4,500 (93%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 80%;"></div>
+              <div class="bar-fill-actual" style="width: 74%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>二号车间 · 自动化总装生产线</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">2,800 / 3,000 (93%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 60%;"></div>
+              <div class="bar-fill-actual" style="width: 56%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>动力中心 · 离心式空压站</span>
+              <span style="color:var(--amber-warn); font-weight:bold;">3,150 / 3,000 (105%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 65%;"></div>
+              <div class="bar-fill-actual" style="width: 68%; background:linear-gradient(90deg, #d97706, var(--amber-warn));"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>物流智能立体库 (AGV+四向穿梭)</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">1,120 / 1,400 (80%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 40%;"></div>
+              <div class="bar-fill-actual" style="width: 32%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>峰谷电价时钟与套利收益推演</span>
+          <span class="tag accent" style="font-size:10px;">智能套利</span>
+        </div>
+        <div style="font-size:12px; line-height:1.6; color:#cbd5e1;">
+          <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>当前时段状态:</span>
+            <b style="color:var(--cyan-neon);">平段 (1.02 元/kWh)</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>下一尖峰时段:</span>
+            <b style="color:var(--amber-warn);">19:00 - 21:00 (1.68 元/kWh)</b>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:4px 0;">
+            <span>储能放电预充就绪:</span>
+            <b style="color:var(--emerald-neon);">具备 1,200kWh 释放潜力</b>
+          </div>
+        </div>
+        <button class="btn small primary" style="width:100%; margin-top:12px;" onclick="AsterStatic.toast('尖峰时段自动负荷转移排产计划已锁定！', 'success')">⚡ 锁定尖峰自动负荷转移</button>
+      </div>
+    </div>
+
+    <!-- 中间：园区微电网 3D 拓扑流向 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="topo-container">
+        <div style="padding:12px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(3,7,18,0.5);">
+          <div>
+            <span style="font-weight:700; color:var(--emerald-neon); font-size:14px;">园区微电网电能双向流动拓扑态势</span>
+            <span style="font-size:11px; color:#94a3b8; margin-left:8px;">(源-网-荷-储 实时平衡)</span>
+          </div>
+          <button class="btn small" onclick="AsterStatic.toast('微电网各母线功率潮流重新平衡计算完成', 'info')">母线潮流平衡</button>
+        </div>
+
+        <svg viewBox="0 0 700 360" style="width:100%; height:100%;">
+          <defs>
+            <linearGradient id="pveGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.9"/>
+              <stop offset="100%" stop-color="#00f2fe" stop-opacity="0.3"/>
+            </linearGradient>
+          </defs>
+
+          <!-- 潮流连线 -->
+          <line x1="160" y1="100" x2="350" y2="180" stroke="url(#pveGreen)" stroke-width="2.5" class="energy-flow"/>
+          <line x1="160" y1="260" x2="350" y2="180" stroke="url(#pveGreen)" stroke-width="2.5" class="energy-flow"/>
+          <line x1="350" y1="180" x2="540" y2="100" stroke="url(#pveGreen)" stroke-width="2.5" class="energy-flow"/>
+          <line x1="350" y1="180" x2="540" y2="260" stroke="url(#pveGreen)" stroke-width="2.5" class="energy-flow"/>
+
+          <!-- 节点 1: 光伏阵列 (160, 100) -->
+          <circle cx="160" cy="100" r="28" fill="#042c26" stroke="#10b981" stroke-width="2"/>
+          <text x="160" y="98" fill="#10b981" font-size="16" text-anchor="middle">☀️</text>
+          <text x="160" y="118" fill="#fff" font-size="11" text-anchor="middle" font-weight="bold">屋顶光伏 (2.8MW)</text>
+
+          <!-- 节点 2: 储能电站 (160, 260) -->
+          <circle cx="160" cy="260" r="28" fill="#042c26" stroke="#00f2fe" stroke-width="2"/>
+          <text x="160" y="258" fill="#00f2fe" font-size="16" text-anchor="middle">🔋</text>
+          <text x="160" y="278" fill="#fff" font-size="11" text-anchor="middle" font-weight="bold">磷酸铁锂储能柜</text>
+
+          <!-- 节点 3: 核心配电与变电枢纽 (350, 180) -->
+          <circle cx="350" cy="180" r="34" fill="#064e3b" stroke="#34d399" stroke-width="2.5"/>
+          <text x="350" y="176" fill="#34d399" font-size="18" text-anchor="middle">⚡</text>
+          <text x="350" y="196" fill="#fff" font-size="11" text-anchor="middle" font-weight="bold">10kV 智能变电站</text>
+
+          <!-- 节点 4: 数控生产机群 (540, 100) -->
+          <circle cx="540" cy="100" r="28" fill="#0c2e42" stroke="#38bdf8" stroke-width="2"/>
+          <text x="540" y="98" fill="#38bdf8" font-size="16" text-anchor="middle">🏭</text>
+          <text x="540" y="118" fill="#fff" font-size="11" text-anchor="middle" font-weight="bold">精密数控机群</text>
+
+          <!-- 节点 5: 智慧超充桩 (540, 260) -->
+          <circle cx="540" cy="260" r="28" fill="#0c2e42" stroke="#60a5fa" stroke-width="2"/>
+          <text x="540" y="258" fill="#60a5fa" font-size="16" text-anchor="middle">🚗</text>
+          <text x="540" y="278" fill="#fff" font-size="11" text-anchor="middle" font-weight="bold">重卡V2G超充站</text>
+        </svg>
+
+        <div style="padding:10px 16px; background:rgba(3,7,18,0.7); display:flex; justify-content:space-between; font-size:12px; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.06);">
+          <span>微电网自给率: <b style="color:var(--emerald-neon);">42.8% (绿电优先就地消纳)</b></span>
+          <span>电能质量 THD: <b style="color:var(--cyan-neon);">1.4% (远优于国标 5%)</b></span>
+        </div>
+      </div>
+
+      <!-- 下方：空压机群与循环水泵节能策略 -->
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>高耗能辅助机组变频节能控制策略</span>
+          <span class="tag success" style="font-size:10px;">AI 恒压节能</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px;">
+            <div style="font-size:11px; color:#94a3b8;">#1 永磁变频空压机</div>
+            <div style="font-size:18px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">0.68 MPa</div>
+            <div style="font-size:11px; color:#94a3b8;">排气量 42m³/min (恒压自适)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px;">
+            <div style="font-size:11px; color:#94a3b8;">#2 磁悬浮冷水机组</div>
+            <div style="font-size:18px; font-weight:bold; color:var(--cyan-neon); margin:4px 0;">COP 6.42</div>
+            <div style="font-size:11px; color:#94a3b8;">出水温度 7.2℃ (能效一级)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px;">
+            <div style="font-size:11px; color:#94a3b8;">#3 无功补偿装置 (SVG)</div>
+            <div style="font-size:18px; font-weight:bold; color:var(--emerald-neon); margin:4px 0;">PF 0.992</div>
+            <div style="font-size:11px; color:#94a3b8;">功率因数无罚款奖励</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：碳核算与报警闭环 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>ESG 碳足迹认证与绿电交易追踪</span>
+          <span class="tag accent" style="font-size:10px;">区块链存证</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.7;">
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px; margin-bottom:10px;">
+            <div style="font-weight:bold; color:#fff;">国际绿电证书 (I-REC):</div>
+            <div style="color:var(--emerald-neon); font-size:11px;">哈希: 0x88f2...992a (可溯源)</div>
+            <div style="color:#94a3b8; font-size:11px;">核发机构: APX Verified Carbon</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px;">
+            <div style="font-weight:bold; color:#fff;">欧盟 CBAM 碳边境调节税评估:</div>
+            <div style="color:var(--cyan-neon); font-size:11px;">单件机床碳足迹: 242 kg CO₂e</div>
+            <div style="color:#94a3b8; font-size:11px;">满足 2026 欧盟最新绿色准入标准</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>用能异常诊断与自愈处置流水</span>
+          <span class="tag" style="font-size:10px;">实时拦截</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--amber-warn);">
+            <b>15:42 空压管网 2 号分支微漏气预警</b>
+            <div style="color:#94a3b8; font-size:11px;">超声波探伤定位: 漏气量 0.4m³/h，已派工单。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>14:10 储能柜三相电流平衡度校准</b>
+            <div style="color:#94a3b8; font-size:11px;">BMS 均衡系统自愈完成，不平衡度 < 0.8%。</div>
+          </div>
+        </div>
+        <button class="btn secondary" style="width:100%; margin-top:12px; font-size:12px;" onclick="AsterStatic.openDrawer('能效审计报告', '<div style=\'font-size:12px; line-height:1.6;\'><b>本月节能综合审计评定等级：A+ (优秀)</b><br>通过光储直柔系统与峰谷智能排产，预计全年可为工厂节约用电成本 146 万元。</div>')">下载本月能效审计报告</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

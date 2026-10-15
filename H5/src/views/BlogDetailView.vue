@@ -439,7 +439,7 @@ function openList(scope: 'mine' | 'favorites') {
       </template>
     </van-nav-bar>
 
-    <StateBlock :loading="loading" :error="error" :empty="!post" @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="!post" @retry="load" empty-text="文章不存在或已被删除">
       <article v-if="post" class="post-body">
         <header class="post-card card">
           <div class="post-head">

@@ -8,6 +8,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -112,7 +113,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -124,6 +125,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -135,6 +137,7 @@ Ext.define('Hui.view.erp.master.Warehouse', {
             }, {
                 text: '仓库名称',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 180
             }, {
                 text: '负责人',
@@ -150,9 +153,9 @@ Ext.define('Hui.view.erp.master.Warehouse', {
                 text: '库区地址',
                 dataIndex: 'address',
                 width: 200,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '状态',
                 dataIndex: 'enabled',

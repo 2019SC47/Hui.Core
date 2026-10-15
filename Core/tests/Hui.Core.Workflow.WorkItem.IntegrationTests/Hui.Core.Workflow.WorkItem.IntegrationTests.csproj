@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../framework/Hui.Core.HttpApi/Hui.Core.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/Workflow/Hui.Core.Workflow.Application/Hui.Core.Workflow.Application.csproj" />
+    <ProjectReference Include="../../modules/System/Hui.Core.System.Application/Hui.Core.System.Application.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Middleware/AdminPermissionMiddleware.cs" Link="AdminPermissionMiddleware.cs" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Responses/ApiResponseWriter.cs" Link="ApiResponseWriter.cs" />
+  </ItemGroup>
+</Project>

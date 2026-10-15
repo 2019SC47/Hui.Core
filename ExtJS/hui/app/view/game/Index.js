@@ -8,6 +8,7 @@ Ext.define('Hui.view.game.Index', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -135,7 +136,7 @@ Ext.define('Hui.view.game.Index', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -151,6 +152,7 @@ Ext.define('Hui.view.game.Index', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -159,11 +161,11 @@ Ext.define('Hui.view.game.Index', {
                 text: '名称',
                 dataIndex: 'name',
                 width: 200,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var en = record.get('nameEn');
                     return Ext.String.htmlEncode(value) + (en ? '<span class="hui-cell-sub">' +
                         Ext.String.htmlEncode(en) + '</span>' : '');
-                }
+                })
             }, {
                 text: '开发商',
                 dataIndex: 'developer',
@@ -332,7 +334,7 @@ Ext.define('Hui.view.game.Index', {
                 height: 170,
                 store: store,
                 plugins: {ptype: 'cellediting', clicksToEdit: 1},
-                viewConfig: {emptyText: '无平台映射，点"添加平台"'},
+                viewConfig: {deferEmptyText: false, emptyText: '无平台映射，点"添加平台"'},
                 columns: [{
                     text: '平台', dataIndex: 'platform', width: 140,
                     editor: {
@@ -348,7 +350,7 @@ Ext.define('Hui.view.game.Index', {
                     text: '外部编号', dataIndex: 'externalId', width: 200,
                     editor: {xtype: 'textfield', allowBlank: false}
                 }, {
-                    text: '链接', dataIndex: 'url', flex: 1,
+                    text: '链接', dataIndex: 'url', renderer: Hui.util.GridCrud.qtip, flex: 1,
                     editor: {xtype: 'textfield'}
                 }],
                 tbar: [{

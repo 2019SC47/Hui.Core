@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>技术文章编辑器 · Aster Creator</title>
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+</head>
+<body>
+  <div class="web-shell">
+    <header class="web-top">
+      <a class="aster-brand" href="../creator/studio.html"><span class="aster-mark">✎</span><strong>Aster Studio Editor</strong></a>
+      <div style="display:flex; align-items:center; gap:10px; margin-left:24px;">
+        <span class="tag success">已自动保存于 16:32</span>
+      </div>
+      <div class="grow"></div>
+      <button class="btn small" data-mock-action="存草稿">保存草稿</button>
+      <button class="btn small primary" data-mock-action="立即发布">发布到技术社区</button>
+      <button class="btn small" data-theme-toggle>深浅切换</button>
+    </header>
+    <main style="display:grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 60px); background:var(--bg);">
+      <!-- 左侧编写区 -->
+      <div style="padding:20px 28px; border-right:1px solid var(--border); display:flex; flex-direction:column; gap:16px;">
+        <input class="input" value="深入理解 ABP 10.6 与 SqlSugar 单仓库多租户隔离架构设计" style="font-size:20px; font-weight:800; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:8px 0; background:transparent;">
+        <div style="display:flex; gap:8px; border-bottom:1px solid var(--border); padding-bottom:10px;">
+          <button class="btn small"><b>B</b></button>
+          <button class="btn small"><i>I</i></button>
+          <button class="btn small">代码块</button>
+          <button class="btn small">表格</button>
+          <button class="btn small">插入图片</button>
+          <button class="btn small">Mermaid 拓扑</button>
+        </div>
+        <textarea class="input" style="flex:1; resize:none; font-family:monospace; line-height:1.6; font-size:14px; border:none; background:transparent;" placeholder="在这里编写 Markdown 内容...">
+# 1. 项目定位与背景
+
+PEMS (Platform Enterprise Management System) 是 Aster 系列的统一单仓库。
+跨系统资源根名统一为 `aster`。PostgreSQL 数据库名固定使用 `aster`；Cache / MQ / Metrics / Storage / 环境变量分别使用 `aster:`、`aster.`、`aster_`、`aster/`、`ASTER_`。
+
+## 2. 核心架构约束
+
+- 主 ORM 使用 **SqlSugar**；EF Core / Dapper 仅作为补充。
+- 事务统一走 `IUnitOfWork`，业务代码不直接 `BeginTran`。
+- PostgreSQL 表关系默认由领域业务模型维护，不强制建立物理外键。
+
+```csharp
+public async Task<InvoiceDto> CreateInvoiceAsync(CreateInvoiceInput input)
+{
+    using var uow = _unitOfWorkManager.Begin();
+    var entity = await _invoiceRepository.InsertAsync(input.ToEntity());
+    await uow.CompleteAsync();
+    return entity.ToDto();
+}
+```
+        </textarea>
+      </div>
+
+      <!-- 右侧实时渲染区 -->
+      <div style="padding:20px 28px; overflow-y:auto; background:var(--surface);">
+        <div class="eyebrow">Realtime Markdown Preview</div>
+        <h1 style="font-size:24px; margin:8px 0 16px 0;">深入理解 ABP 10.6 与 SqlSugar 单仓库多租户隔离架构设计</h1>
+        <p>PEMS (Platform Enterprise Management System) 是 Aster 系列的统一单仓库。跨系统资源根名统一为 <code>aster</code>。PostgreSQL 数据库名固定使用 <code>aster</code>；Cache / MQ 分别使用 <code>aster:</code> 与 <code>aster.</code>。</p>
+        <h2 style="font-size:18px; margin:20px 0 10px 0; border-bottom:1px solid var(--border); padding-bottom:6px;">核心架构约束</h2>
+        <ul>
+          <li>主 ORM 使用 <strong>SqlSugar</strong>；EF Core / Dapper 仅作为补充。</li>
+          <li>事务统一走 <code>IUnitOfWork</code>，业务代码不直接 <code>BeginTran</code>。</li>
+          <li>PostgreSQL 表关系默认由领域业务模型维护，不强制建立物理外键。</li>
+        </ul>
+        <div style="background:#1e293b; color:#cbd5e1; padding:14px; border-radius:6px; font-family:monospace; font-size:13px; line-height:1.5;">
+          <span style="color:#38bdf8;">public async</span> Task&lt;InvoiceDto&gt; CreateInvoiceAsync(...)<br>
+          {<br>
+          &nbsp;&nbsp;<span style="color:#a855f7;">using var</span> uow = _unitOfWorkManager.Begin();<br>
+          &nbsp;&nbsp;<span style="color:#a855f7;">var</span> entity = <span style="color:#38bdf8;">await</span> _invoiceRepository.InsertAsync(...);<br>
+          &nbsp;&nbsp;<span style="color:#38bdf8;">await</span> uow.CompleteAsync();<br>
+          &nbsp;&nbsp;<span style="color:#a855f7;">return</span> entity.ToDto();<br>
+          }
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../../../shared/aster.js"></script>
+  <script src="../../../shared/switcher.js"></script>
+  <script>
+    const titleInput = document.querySelector('input.input');
+    const previewH1 = document.querySelector('.web-shell main div:nth-child(2) h1');
+    const mdArea = document.querySelector('textarea.input');
+
+    if (titleInput && previewH1) {
+      titleInput.addEventListener('input', (e) => {
+        previewH1.textContent = e.target.value || '无标题草稿';
+      });
+    }
+
+    document.querySelectorAll('.web-top button').forEach(btn => {
+      if (btn.innerText.includes('保存草稿')) {
+        btn.onclick = () => AsterStatic.toast('草稿已自动加密保存到浏览器本地与云端暂存区！', 'success');
+      } else if (btn.innerText.includes('发布到技术社区')) {
+        btn.onclick = () => {
+          AsterStatic.openDrawer('确认发布文章', `
+            <div style="font-size:13px; line-height:1.6;">
+              <b>准备发布到全站技术圈：</b>
+              <div style="color:#38bdf8; margin:8px 0;">《${titleInput ? titleInput.value : ''}》</div>
+              <label style="display:block; margin-bottom:8px;">分类选择:
+                <select class="input" style="width:100%; margin-top:4px;">
+                  <option>架构设计与单仓库</option>
+                  <option>SqlSugar & PostgreSQL 优化</option>
+                  <option>智能制造与工控</option>
+                </select>
+              </label>
+              <button class="btn primary" style="width:100%; margin-top:10px;" onclick="AsterStatic.toast('文章发布成功！已推送到全站技术动态圈！', 'success')">🚀 确认公开发布</button>
+            </div>
+          `);
+        };
+      }
+    });
+  </script>
+<script src="../../assets/js/theme.js"></script>
+</body>
+</html>

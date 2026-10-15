@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../modules/Partner/Hui.Core.Partner.Application/Hui.Core.Partner.Application.csproj" />
+    <ProjectReference Include="../../modules/Partner/Hui.Core.Partner.Admin.Application/Hui.Core.Partner.Admin.Application.csproj" />
+    <ProjectReference Include="../../modules/ERP/Hui.Core.ERP.Domain/Hui.Core.ERP.Domain.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

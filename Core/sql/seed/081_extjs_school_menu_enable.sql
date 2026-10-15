@@ -36,4 +36,3 @@ where system_code = 'extjs'
       'school.student.academic-change',
       'school.student.dormitory'
   );
-  );

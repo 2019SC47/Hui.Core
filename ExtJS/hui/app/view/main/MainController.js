@@ -504,6 +504,25 @@ Ext.define('Hui.view.main.MainController', {
         }
     },
 
+    // 首页「常用功能」与菜单选择窗用：只摊平能打开的叶子，目录节点也有 menu 但不是页面
+    listLeafMenus: function () {
+        var out = [];
+
+        (function walk(nodes) {
+            Ext.each(nodes || [], function (node) {
+                if (node.children && node.children.length) {
+                    walk(node.children);
+                    return;
+                }
+                if (node.menu) {
+                    out.push(node.menu);
+                }
+            });
+        })(this._menuNodes || []);
+
+        return out;
+    },
+
     // 折叠/展开挂在 west panel 的 header tool 上，callback 的宿主已不是树本身，要显式取 reference
     onCollapseMenuAll: function () {
         this.lookupReference('menuTree').collapseAll();
@@ -659,6 +678,16 @@ Ext.define('Hui.view.main.MainController', {
         tabPanel.add(view);
         tabPanel.setActiveTab(view);
         this.syncHistory(menu.route);
+
+        // 首页不进「最近打开」：它每次切系统都在，记进去只会挤掉真正用过的入口。
+        // 不能拿 _homeMenuCode 比：reloadBusinessSystemContext 会先把它清成 null，
+        // 那条路径上打开的首页就被当成普通页签记了一次，所以现场按配置解析。
+        var homeMenu = this.resolveHomeMenu();
+
+        if (!homeMenu || menu.code !== homeMenu.code) {
+            Hui.util.HomePreferences.pushRecentMenu(this.businessSystemCode, menu);
+            Ext.globalEvents.fireEvent('huirecentmenu', this.businessSystemCode, menu);
+        }
     },
 
     // 同一脚本只拉一次：Ext.Loader.loadScript 内部不去重，二次打开要直接命中 window 上的工厂。

@@ -66,6 +66,10 @@
       <text class="block__tip">发布后所有人都可以看到，不支持存为草稿。</text>
     </view>
 
+    <view v-if="!topicId" class="post__poll">
+      <poll-composer v-model="pollDraft" />
+    </view>
+
     <view class="post__bar">
       <view
         class="post__ghost"
@@ -91,9 +95,11 @@
 import { reactive, ref, watch } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { flattenBoards, getBoardTree, getTopic, saveTopic, type FlatForumBoard } from '@/api/forum';
+import { bindForumTopicPoll, createAndBindPoll } from '@/api/poll';
 import { toastError, showToast, showConfirm } from '@/utils/ui';
 import { navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
+import { toCreatePollInput, validatePollDraft, type PollDraft } from '@/utils/poll';
 
 const topicId = ref('');
 const boards = ref<FlatForumBoard[]>([]);
@@ -103,6 +109,8 @@ const submitting = ref(false);
 const boardError = ref('');
 const titleError = ref('');
 const contentError = ref('');
+/** null 表示本次发帖不带投票 */
+const pollDraft = ref<PollDraft | null>(null);
 /** 只做视觉焦点态：小程序 input/textarea 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
@@ -150,6 +158,16 @@ async function submit(): Promise<void> {
     return;
   }
 
+  // 投票参数先在本地校验完再发帖，避免主题已创建却发现投票不合法
+  const isNewTopic = !topicId.value;
+  if (isNewTopic && pollDraft.value) {
+    const pollError = validatePollDraft(pollDraft.value);
+    if (pollError) {
+      showToast(pollError);
+      return;
+    }
+  }
+
   submitting.value = true;
 
   try {
@@ -161,7 +179,21 @@ async function submit(): Promise<void> {
     });
 
     topicId.value = id;
-    showToast('已保存', 'success');
+
+    if (isNewTopic && pollDraft.value) {
+      try {
+        await createAndBindPoll(toCreatePollInput(pollDraft.value), (pollId) =>
+          bindForumTopicPoll(id, pollId),
+        );
+        showToast('已发布', 'success');
+      } catch {
+        // 主题已经建好，投票失败不能连主题一起回滚，只提示投票没带上
+        showToast('主题已发布，投票创建失败');
+      }
+    } else {
+      showToast('已保存', 'success');
+    }
+
     setTimeout(() => navigateBack(), 600);
   } catch (error) {
     toastError(error, '保存失败');
@@ -261,6 +293,12 @@ onLoad(async (query) => {
 
   &__primary--busy {
     background: $hui-color-primary-dark;
+  }
+
+  /* 投票块自带下边距，这里只补页面左右安全间距，与 .block 对齐 */
+  &__poll {
+    margin-left: $hui-gap-page-x;
+    margin-right: $hui-gap-page-x;
   }
 }
 

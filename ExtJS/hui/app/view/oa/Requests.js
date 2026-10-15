@@ -8,6 +8,7 @@ Ext.define('Hui.view.oa.Requests', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -138,6 +139,7 @@ Ext.define('Hui.view.oa.Requests', {
                         sortableColumns: false,
                         store: store,
                         viewConfig: {
+                            deferEmptyText: false,
                             emptyText: '填写条件后点"查询"加载数据',
                             stripeRows: true,
                             enableTextSelection: true
@@ -167,7 +169,7 @@ Ext.define('Hui.view.oa.Requests', {
                     fields: ['id', 'requestNo', 'applicantName', 'leaveType', 'startAt', 'endAt', 'durationHours', 'reason', 'status', 'createdAt'],
                     columns: [{text: '单号', dataIndex: 'requestNo', width: 130}, {
                         text: '申请人', dataIndex: 'applicantName', width: 120,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }, {
                         text: '假别', dataIndex: 'leaveType', width: 80,
                         renderer: function (v) { return LEAVE_TYPE_TEXT[v] || Ext.String.htmlEncode(v || '—'); }
@@ -175,7 +177,7 @@ Ext.define('Hui.view.oa.Requests', {
                         text: '止', dataIndex: 'endAt', width: 110, renderer: dateOnly
                     }, {text: '时长(h)', dataIndex: 'durationHours', width: 80, align: 'center'}, {
                         text: '事由', dataIndex: 'reason', flex: 1,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }].concat(commonTail)
                 }),
                 buildTab({
@@ -183,7 +185,7 @@ Ext.define('Hui.view.oa.Requests', {
                     fields: ['id', 'requestNo', 'applicantName', 'destination', 'startAt', 'endAt', 'estimatedAmount', 'reason', 'status', 'createdAt'],
                     columns: [{text: '单号', dataIndex: 'requestNo', width: 130}, {
                         text: '申请人', dataIndex: 'applicantName', width: 120,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }, {
                         text: '目的地', dataIndex: 'destination', width: 120,
                         renderer: function (v) { return Ext.String.htmlEncode(v || '—'); }
@@ -194,7 +196,7 @@ Ext.define('Hui.view.oa.Requests', {
                         renderer: function (v) { return (v === null || v === undefined || v === '') ? '—' : Number(v).toFixed(2); }
                     }, {
                         text: '事由', dataIndex: 'reason', flex: 1,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }].concat(commonTail)
                 }),
                 buildTab({
@@ -202,7 +204,7 @@ Ext.define('Hui.view.oa.Requests', {
                     fields: ['id', 'requestNo', 'applicantName', 'expenseType', 'totalAmount', 'reason', 'status', 'createdAt'],
                     columns: [{text: '单号', dataIndex: 'requestNo', width: 130}, {
                         text: '申请人', dataIndex: 'applicantName', width: 120,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }, {
                         text: '类型', dataIndex: 'expenseType', width: 100,
                         renderer: function (v) { return Ext.String.htmlEncode(v || '—'); }
@@ -211,7 +213,7 @@ Ext.define('Hui.view.oa.Requests', {
                         renderer: function (v) { return (v === null || v === undefined || v === '') ? '—' : Number(v).toFixed(2); }
                     }, {
                         text: '事由', dataIndex: 'reason', flex: 1,
-                        renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                        renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                     }].concat(commonTail)
                 })
             ]

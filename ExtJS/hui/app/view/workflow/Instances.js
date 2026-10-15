@@ -8,6 +8,7 @@ Ext.define('Hui.view.workflow.Instances', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api'
@@ -142,7 +143,7 @@ Ext.define('Hui.view.workflow.Instances', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -158,6 +159,7 @@ Ext.define('Hui.view.workflow.Instances', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -323,13 +325,13 @@ Ext.define('Hui.view.workflow.Instances', {
                                     text: '时间', dataIndex: 'occurredAt', width: 140, renderer: formatTime
                                 }, {
                                     text: '事件', dataIndex: 'description', flex: 1,
-                                    renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                                    renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                                 }, {
                                     text: '操作人', dataIndex: 'operatorName', width: 90,
-                                    renderer: function (v) { return v ? Ext.String.htmlEncode(v) : '—'; }
+                                    renderer: Hui.util.GridCrud.qtipOf(function (v) { return v ? Ext.String.htmlEncode(v) : '—'; })
                                 }, {
                                     text: '意见', dataIndex: 'comment', width: 180,
-                                    renderer: function (v) { return v ? Ext.String.htmlEncode(v) : ''; }
+                                    renderer: Hui.util.GridCrud.qtipOf(function (v) { return v ? Ext.String.htmlEncode(v) : ''; })
                                 }]
                             }]
                         }, {
@@ -342,7 +344,7 @@ Ext.define('Hui.view.workflow.Instances', {
                                 store: tasksStore,
                                 columns: [{
                                     text: '节点', dataIndex: 'taskName', flex: 1,
-                                    renderer: function (v) { return Ext.String.htmlEncode(v || ''); }
+                                    renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v || ''); })
                                 }, {
                                     text: '模式', dataIndex: 'approvalMode', width: 70, align: 'center',
                                     renderer: function (v) { return APPROVAL_MODE_TEXT[v] || v || '—'; }

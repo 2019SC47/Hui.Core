@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -264,7 +265,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -276,6 +277,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选择课次后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -314,7 +316,7 @@ Ext.define('Hui.view.school.teaching.Attendance', {
                 text: '备注',
                 dataIndex: 'remark',
                 width: 200,
-                renderer: remarkText
+                renderer: Hui.util.GridCrud.qtipOf(remarkText)
             }, {
                 text: '操作', width: 70, menuDisabled: true,
                 renderer: function () {

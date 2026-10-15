@@ -44,6 +44,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-space-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -51,7 +54,7 @@
         stripe
         class="compact-table"
       >
-        <el-table-column label="发布用户" width="160">
+        <el-table-column v-if="isColVisible('发布用户')" label="发布用户" width="160">
           <template #default="{ row }">
             <div class="user-meta-cell">
               <el-avatar :size="28" :src="row.userAvatar || defaultAvatar" />
@@ -63,10 +66,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="content" label="动态内容与配图" min-width="320">
+        <el-table-column v-if="isColVisible('content')" prop="content" label="动态内容与配图" min-width="320">
           <template #default="{ row }">
             <div class="post-content-cell">
-              <p class="post-text">{{ row.content }}</p>
+              <p class="post-text"><LongTextTooltip :text="row.content" /></p>
               <div v-if="row.images && row.images.length" class="post-images-grid">
                 <el-image
                   v-for="(img, idx) in row.images"
@@ -83,7 +86,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="visibility" label="可见性" width="115" align="center">
+        <el-table-column v-if="isColVisible('visibility')" prop="visibility" label="可见性" width="115" align="center">
           <template #default="{ row }">
             <el-tag
               :type="row.visibility === 0 ? 'success' : row.visibility === 2 ? 'warning' : 'info'"
@@ -94,7 +97,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="互动数据" width="140" align="center">
+        <el-table-column v-if="isColVisible('互动数据')" label="互动数据" width="140" align="center">
           <template #default="{ row }">
             <div class="stats-cell text-xs text-gray-600">
               <span>赞 <b>{{ row.likeCount }}</b></span> ·
@@ -103,7 +106,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="createdAt" label="发布时间" width="160" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="发布时间" width="160" />
 
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
@@ -132,17 +135,13 @@
       </el-table>
 
       <!-- 分页栏 -->
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <!-- 抽屉：动态评论管理 -->
@@ -189,6 +188,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -230,6 +232,12 @@ async function loadData() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
 }
 
 function handleSearch() {
@@ -284,6 +292,19 @@ function handleDeleteComment(row: SpaceCommentItem) {
       activePost.value.commentCount = Math.max(0, activePost.value.commentCount - 1)
     }
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '发布用户', label: '发布用户', visible: true },
+  { prop: 'content', label: '动态内容与配图', visible: true },
+  { prop: 'visibility', label: '可见性', visible: true },
+  { prop: '互动数据', label: '互动数据', visible: true },
+  { prop: 'createdAt', label: '发布时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

@@ -35,43 +35,46 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-blacklist-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
         border
         style="width: 100%"
       >
-        <el-table-column prop="type" label="管控类型" width="130" align="center">
+        <el-table-column v-if="isColVisible('type')" prop="type" label="管控类型" width="130" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="getTypeTag(row.type)">
               {{ getTypeLabel(row.type) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="封禁目标/特征值" min-width="220" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('封禁目标特征值')" label="封禁目标/特征值" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <code class="target-code">{{ row.value || row.userId || '-' }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="reason" label="封禁原因与风控判定" min-width="240" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('reason')" prop="reason" label="封禁原因与风控判定" min-width="240" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="reason-text">{{ row.reason || '无明确原因记录' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="expiresAt" label="有效期至" width="180" align="center">
+        <el-table-column v-if="isColVisible('expiresAt')" prop="expiresAt" label="有效期至" width="180" align="center">
           <template #default="{ row }">
             <el-tag v-if="!row.expiresAt" size="small" type="danger">永久生效</el-tag>
             <span v-else class="text-sm font-mono">{{ row.expiresAt }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="enabled" label="当前生效" width="100" align="center">
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="当前生效" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'danger' : 'info'" size="small">
               {{ row.enabled ? '封禁中' : '已失效' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" align="center" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="170" align="center" />
         <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
@@ -90,14 +93,12 @@
 
       <!-- 分页栏 -->
       <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
+        <PaginationBar
+          :page-index="queryParam.pageIndex ?? 1"
+          :page-size="queryParam.pageSize ?? 20"
           :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
+          @change="handlePageChange"
+          @refresh="loadData"
         />
       </div>
     </el-card>
@@ -174,6 +175,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -252,6 +255,12 @@ function setExpirePreset(hours: number) {
   formData.expiresAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -279,15 +288,6 @@ function handleReset() {
   loadData()
 }
 
-function handleSizeChange(val: number) {
-  queryParam.pageSize = val
-  loadData()
-}
-
-function handlePageChange(val: number) {
-  queryParam.pageIndex = val
-  loadData()
-}
 
 function handleCreate() {
   formData.id = null
@@ -344,6 +344,20 @@ async function handleSubmit() {
   } finally {
     submitting.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'type', label: '管控类型', visible: true },
+  { prop: '封禁目标特征值', label: '封禁目标/特征值', visible: true },
+  { prop: 'reason', label: '封禁原因与风控判定', visible: true },
+  { prop: 'expiresAt', label: '有效期至', visible: true },
+  { prop: 'enabled', label: '当前生效', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

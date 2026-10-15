@@ -264,7 +264,9 @@ Ext.define('Hui.view.main.Main', {
         reference: 'maintab',
         deferredRender: false,
         resizeTabs: true,
-        minTabWidth: 100,
+        // 页签按标题宽度排，不再钉死：Ext.tab.Tab 会把这里的值再加 25（有图标时），
+        // 100 实际变成 100+25，两个字的"询价"和一个字的长标题都一样宽，卡里全是空白。
+        minTabWidth: 40,
         enableTabScroll: true,
         layoutOnTabChange: true,
         border: false,

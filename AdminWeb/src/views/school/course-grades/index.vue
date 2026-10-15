@@ -1,11 +1,11 @@
 <template>
   <div class="page">
     <header class="page-header">
-      <div>
+      <div class="header-info">
         <h2>成绩管理</h2>
         <p>构成权重合计须为 100；录入仅限草稿，提交要求全班成绩齐，更正仅针对已发布成绩并留痕</p>
       </div>
-      <div>
+      <div class="header-actions">
         <el-button type="warning" @click="openScheme">成绩构成</el-button>
         <el-button @click="submitVisible = true">提交成绩</el-button>
         <el-button @click="publishVisible = true">发布成绩</el-button>
@@ -17,10 +17,12 @@
       <el-select v-model="query.schoolId" placeholder="全部学校" clearable filterable style="width: 170px" @change="onSchoolFilterChange">
         <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.termId" placeholder="全部学期" clearable filterable style="width: 180px" @change="search">
+      <el-select v-model="query.termId" placeholder="全部学期" clearable filterable remote
+        :remote-method="searchTermOptions" :loading="termSearching" style="width: 180px" @change="search">
         <el-option v-for="item in termOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
-      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable style="width: 190px" @change="search">
+      <el-select v-model="query.teachingClassId" placeholder="全部教学班" clearable filterable remote
+        :remote-method="searchClassOptions" :loading="classSearching" style="width: 190px" @change="search">
         <el-option v-for="item in classOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
@@ -30,35 +32,41 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="教学班" min-width="160">
-        <template #default="{ row }">{{ classLabel(row.teachingClassId) }}</template>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-course-grades-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="160">
+        <template #default="{ row }">{{ row.teachingClassName || '—' }}</template>
       </el-table-column>
-      <el-table-column label="学生" min-width="110">
-        <template #default="{ row }">{{ studentLabel(row.studentId) }}</template>
+      <el-table-column v-if="isColVisible('学生')" label="学生" min-width="140">
+        <template #default="{ row }">
+          <span>{{ row.studentName || '—' }}</span>
+          <span v-if="row.studentNo" class="muted-no">{{ row.studentNo }}</span>
+        </template>
       </el-table-column>
-      <el-table-column prop="usualScore" label="平时" width="80" align="right" />
-      <el-table-column prop="midtermScore" label="期中" width="80" align="right" />
-      <el-table-column prop="finalScore" label="期末" width="80" align="right" />
-      <el-table-column label="总评" width="90" align="right">
+      <el-table-column v-if="isColVisible('usualScore')" prop="usualScore" label="平时" width="80" align="right" />
+      <el-table-column v-if="isColVisible('midtermScore')" prop="midtermScore" label="期中" width="80" align="right" />
+      <el-table-column v-if="isColVisible('finalScore')" prop="finalScore" label="期末" width="80" align="right" />
+      <el-table-column v-if="isColVisible('总评')" label="总评" width="90" align="right">
         <template #default="{ row }"><b>{{ row.totalScore }}</b></template>
       </el-table-column>
-      <el-table-column label="绩点" width="80" align="right">
+      <el-table-column v-if="isColVisible('绩点')" label="绩点" width="80" align="right">
         <template #default="{ row }">{{ row.gradePoint ?? '—' }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, GRADE_STATUS)" effect="light">{{ statusTextIn(row.status, GRADE_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="提交时间" width="170">
+      <el-table-column v-if="isColVisible('提交时间')" label="提交时间" width="170">
         <template #default="{ row }">{{ row.submittedAt ? fmtDateTime(row.submittedAt) : '—' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="170" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status === 'DRAFT'" link type="primary" @click="openForm(row as SchoolCourseGradeDto)">修改</el-button>
           <el-button v-if="row.status === 'PUBLISHED'" link type="warning" @click="openCorrect(row as SchoolCourseGradeDto)">更正</el-button>
-          <el-button v-if="row.status === 'PUBLISHED'" link type="primary" @click="openChanges(row as SchoolCourseGradeDto)">留痕</el-button>
+          <el-button v-if="row.status === 'PUBLISHED'" link type="info" @click="openChanges(row as SchoolCourseGradeDto)">更正留痕</el-button>
           <span v-if="row.status === 'SUBMITTED'">—</span>
         </template>
       </el-table-column>
@@ -68,20 +76,26 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.editing ? '修改成绩' : '录入成绩'" width="560px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="form.teachingClassId" filterable style="width: 100%" :disabled="form.editing">
-            <el-option v-for="item in formClasses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.teachingClassId" filterable remote :remote-method="searchClassOptions"
+            :loading="classSearching" placeholder="输入教学班名称搜索" style="width: 100%" :disabled="form.editing">
+            <el-option v-for="item in classOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="学生" prop="studentId">
-          <el-select v-model="form.studentId" filterable style="width: 100%" :disabled="form.editing">
-            <el-option v-for="item in formStudents" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.studentId" filterable remote :remote-method="searchStudentOptions"
+            :loading="studentSearching" placeholder="输入姓名或学号搜索" style="width: 100%" :disabled="form.editing">
+            <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -116,13 +130,14 @@
     <el-dialog v-model="schemeVisible" title="成绩构成设置" width="560px" destroy-on-close>
       <el-form ref="schemeFormRef" :model="schemeForm" :rules="schemeRules" label-width="100px">
         <el-form-item label="学校" prop="schoolId">
-          <el-select v-model="schemeForm.schoolId" filterable style="width: 100%" @change="schemeForm.teachingClassId = ''">
+          <el-select v-model="schemeForm.schoolId" filterable style="width: 100%" @change="onSchemeSchoolChange">
             <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="schemeForm.teachingClassId" filterable style="width: 100%" @change="loadScheme">
-            <el-option v-for="item in schemeClasses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="schemeForm.teachingClassId" filterable remote :remote-method="searchSchemeClassOptions"
+            :loading="schemeClassSearching" placeholder="输入教学班名称搜索" style="width: 100%" @change="loadScheme">
+            <el-option v-for="item in schemeClassOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -157,8 +172,9 @@
     <el-dialog v-model="submitVisible" title="提交成绩" width="520px" destroy-on-close>
       <el-form ref="submitFormRef" :model="submitForm" :rules="flowRules" label-width="100px">
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="submitForm.teachingClassId" filterable style="width: 100%">
-            <el-option v-for="item in formClasses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="submitForm.teachingClassId" filterable remote :remote-method="searchClassOptions"
+            :loading="classSearching" placeholder="输入教学班名称搜索" style="width: 100%">
+            <el-option v-for="item in classOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -172,8 +188,9 @@
     <el-dialog v-model="publishVisible" title="发布成绩" width="520px" destroy-on-close>
       <el-form ref="publishFormRef" :model="publishForm" :rules="flowRules" label-width="100px">
         <el-form-item label="教学班" prop="teachingClassId">
-          <el-select v-model="publishForm.teachingClassId" filterable style="width: 100%">
-            <el-option v-for="item in formClasses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="publishForm.teachingClassId" filterable remote :remote-method="searchClassOptions"
+            :loading="classSearching" placeholder="输入教学班名称搜索" style="width: 100%">
+            <el-option v-for="item in classOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -186,8 +203,14 @@
 
     <el-dialog v-model="correctVisible" title="成绩更正" width="560px" destroy-on-close>
       <el-form ref="correctFormRef" :model="correctForm" :rules="correctRules" label-width="100px">
+        <el-form-item label="教学班">
+          <el-input :model-value="correctTarget?.teachingClassName || '—'" disabled />
+        </el-form-item>
         <el-form-item label="学生">
-          <el-input :model-value="correctTarget ? studentLabel(correctTarget.studentId) : ''" disabled />
+          <el-input :model-value="correctTarget ? (correctTarget.studentName || '—') + '（' + (correctTarget.studentNo || '无学号') + '）' : ''" disabled />
+        </el-form-item>
+        <el-form-item label="更正前总评">
+          <el-input :model-value="correctTarget?.totalScore ?? '—'" disabled />
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="8">
@@ -207,8 +230,9 @@
           </el-col>
         </el-row>
         <el-form-item label="操作教师" prop="changedByTeacherId">
-          <el-select v-model="correctForm.changedByTeacherId" filterable style="width: 100%">
-            <el-option v-for="item in correctTeachers" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="correctForm.changedByTeacherId" filterable remote :remote-method="searchTeacherOptions"
+            :loading="teacherSearching" placeholder="输入教师姓名搜索" style="width: 100%">
+            <el-option v-for="item in teacherOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="更正原因" prop="reason">
@@ -230,18 +254,26 @@
         <el-table-column label="更正后（平时/期中/期末/总评）" min-width="200" align="center">
           <template #default="{ row }">{{ row.newUsualScore }} / {{ row.newMidtermScore }} / {{ row.newFinalScore }} / {{ row.newTotalScore }}</template>
         </el-table-column>
-        <el-table-column prop="reason" label="原因" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="reason" label="原因" min-width="130">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
         <el-table-column prop="changedByTeacherName" label="操作教师" width="100" />
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.changedAt) }}</template>
         </el-table-column>
-        <template #empty>该成绩暂无更正记录</template>
+        <template #empty><EmptyState description="该成绩暂无更正记录" /></template>
       </el-table>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import { useRoute } from 'vue-router'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -249,10 +281,10 @@ import {
   getGradeSchemeApi, getGradeChangesApi,
   type SchoolCourseGradeDto, type SchoolCourseGradeQuery, type SchoolGradeChangeLogDto
 } from '@/api/school-teaching-operation'
-import { getTeachingClassesApi } from '@/api/school-teaching'
+import { getTeachingClassOptionsApi } from '@/api/school-teaching'
 import {
-  loadSchoolOptions, getTermsApi, getTeachersApi, getStudentsApi,
-  type SchoolDto, type SchoolTermDto, type SchoolTeacherDto, type SchoolStudentDto
+  loadSchoolOptions, getTermOptionsApi, getStudentOptionsApi, getTeacherOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -262,19 +294,110 @@ const GRADE_STATUS: Record<string, string> = {
   DRAFT: '草稿', SUBMITTED: '已提交', PUBLISHED: '已发布'
 }
 
+const route = useRoute()
 const query = reactive<SchoolCourseGradeQuery>({
   pageIndex: 1, pageSize: 20, schoolId: undefined, termId: undefined,
-  teachingClassId: undefined, studentId: undefined, status: undefined
+  teachingClassId: undefined, studentId: undefined, status: (route.query.status as string) || undefined
 })
 const items = ref<SchoolCourseGradeDto[]>([])
 const total = ref(0)
 const loading = ref(false)
 const loadError = ref(false)
 const schools = ref<SchoolDto[]>([])
-const terms = ref<SchoolTermDto[]>([])
-const teachers = ref<SchoolTeacherDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
-const classes = ref<{ id: string; schoolId: string; termId: string; name: string }[]>([])
+const termOptions = ref<SchoolOptionDto[]>([])
+const classOptions = ref<SchoolOptionDto[]>([])
+const schemeClassOptions = ref<SchoolOptionDto[]>([])
+const studentOptions = ref<SchoolOptionDto[]>([])
+const teacherOptions = ref<SchoolOptionDto[]>([])
+const termSearching = ref(false)
+const classSearching = ref(false)
+const schemeClassSearching = ref(false)
+const studentSearching = ref(false)
+const teacherSearching = ref(false)
+
+// 远程分页搜索候选；token 防止旧请求覆盖新结果
+let termQueryToken = 0
+let classQueryToken = 0
+let schemeClassQueryToken = 0
+let studentQueryToken = 0
+let teacherQueryToken = 0
+
+async function searchTermOptions(keyword?: string) {
+  const token = ++termQueryToken
+  termSearching.value = true
+  try {
+    const result = await getTermOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: query.schoolId || undefined, keyword: keyword || undefined, enabled: true
+    })
+    if (token === termQueryToken) termOptions.value = result.items
+  } catch {
+    if (token === termQueryToken) termOptions.value = []
+  } finally {
+    if (token === termQueryToken) termSearching.value = false
+  }
+}
+
+async function searchClassOptions(keyword?: string) {
+  const token = ++classQueryToken
+  classSearching.value = true
+  try {
+    const result = await getTeachingClassOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: query.schoolId || undefined, keyword: keyword || undefined
+    })
+    if (token === classQueryToken) classOptions.value = result.items
+  } catch {
+    if (token === classQueryToken) classOptions.value = []
+  } finally {
+    if (token === classQueryToken) classSearching.value = false
+  }
+}
+
+async function searchSchemeClassOptions(keyword?: string) {
+  if (!schemeForm.schoolId) { schemeClassOptions.value = []; return }
+  const token = ++schemeClassQueryToken
+  schemeClassSearching.value = true
+  try {
+    const result = await getTeachingClassOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: schemeForm.schoolId, keyword: keyword || undefined
+    })
+    if (token === schemeClassQueryToken) schemeClassOptions.value = result.items
+  } catch {
+    if (token === schemeClassQueryToken) schemeClassOptions.value = []
+  } finally {
+    if (token === schemeClassQueryToken) schemeClassSearching.value = false
+  }
+}
+
+async function searchStudentOptions(keyword?: string) {
+  const token = ++studentQueryToken
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: query.schoolId || undefined, keyword: keyword || undefined, enabled: true
+    })
+    if (token === studentQueryToken) studentOptions.value = result.items
+  } catch {
+    if (token === studentQueryToken) studentOptions.value = []
+  } finally {
+    if (token === studentQueryToken) studentSearching.value = false
+  }
+}
+
+async function searchTeacherOptions(keyword?: string) {
+  if (!correctTarget.value) { teacherOptions.value = []; return }
+  const token = ++teacherQueryToken
+  teacherSearching.value = true
+  try {
+    const result = await getTeacherOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: correctTarget.value.schoolId, keyword: keyword || undefined, enabled: true
+    })
+    if (token === teacherQueryToken) teacherOptions.value = result.items
+  } catch {
+    if (token === teacherQueryToken) teacherOptions.value = []
+  } finally {
+    if (token === teacherQueryToken) teacherSearching.value = false
+  }
+}
 
 const formVisible = ref(false)
 const saving = ref(false)
@@ -300,21 +423,29 @@ const schemeRules: FormRules = {
   teachingClassId: [{ required: true, message: '请选择教学班', trigger: 'change' }]
 }
 const weightSum = computed(() => schemeForm.usualWeight + schemeForm.midtermWeight + schemeForm.finalWeight)
-const schemeClasses = computed(() => classes.value.filter(item => item.schoolId === schemeForm.schoolId))
 const schemeLoaded = ref(false)
 const schemeIsDefault = ref(false)
+
+function onSchemeSchoolChange() {
+  schemeForm.teachingClassId = ''
+  schemeClassOptions.value = []
+}
 
 /** 选中教学班后回读生效方案（未配置时 Core 返回默认 30/20/50 且 isDefault=true）并回填表单 */
 async function loadScheme() {
   schemeLoaded.value = false
   schemeIsDefault.value = false
   if (!schemeForm.teachingClassId) return
-  const scheme = await getGradeSchemeApi(schemeForm.teachingClassId)
-  schemeForm.usualWeight = scheme.usualWeight
-  schemeForm.midtermWeight = scheme.midtermWeight
-  schemeForm.finalWeight = scheme.finalWeight
-  schemeIsDefault.value = scheme.isDefault
-  schemeLoaded.value = true
+  try {
+    const scheme = await getGradeSchemeApi(schemeForm.teachingClassId)
+    schemeForm.usualWeight = scheme.usualWeight
+    schemeForm.midtermWeight = scheme.midtermWeight
+    schemeForm.finalWeight = scheme.finalWeight
+    schemeIsDefault.value = scheme.isDefault
+    schemeLoaded.value = true
+  } catch {
+    schemeLoaded.value = false
+  }
 }
 
 const submitVisible = ref(false)
@@ -340,26 +471,19 @@ const correctRules: FormRules = {
   changedByTeacherId: [{ required: true, message: '请选择操作教师', trigger: 'change' }],
   reason: [{ required: true, message: '请填写更正原因', trigger: 'blur' }]
 }
-const correctTeachers = computed(() => teachers.value.filter(item => correctTarget.value && item.schoolId === correctTarget.value.schoolId && item.enabled))
-
-const termOptions = computed(() => terms.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-const classOptions = computed(() => classes.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-const formClasses = computed(() => classes.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-const formStudents = computed(() => students.value.filter(item => !query.schoolId || item.schoolId === query.schoolId))
-
-function classLabel(id?: string | null): string {
-  if (!id) return '—'
-  return classes.value.find(item => item.id === id)?.name || id
-}
-function studentLabel(id?: string | null): string {
-  if (!id) return '—'
-  return students.value.find(item => item.id === id)?.name || id
-}
 
 function onSchoolFilterChange() {
   query.termId = undefined
   query.teachingClassId = undefined
+  termOptions.value = []
+  classOptions.value = []
   search()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -477,6 +601,7 @@ function openCorrect(row: SchoolCourseGradeDto) {
   correctForm.gradePoint = row.gradePoint ?? null
   correctForm.changedByTeacherId = ''
   correctForm.reason = ''
+  teacherOptions.value = []
   correctVisible.value = true
 }
 
@@ -492,7 +617,7 @@ async function saveCorrect() {
       changedByTeacherId: correctForm.changedByTeacherId, reason: correctForm.reason.trim()
     })
     correctVisible.value = false
-    ElMessage.success('更正已提交')
+    ElMessage.success('成绩更正已保存并留痕')
     await loadData()
   } finally {
     correctSaving.value = false
@@ -510,17 +635,32 @@ async function openChanges(row: SchoolCourseGradeDto) {
   try {
     const result = await getGradeChangesApi(row.id, 1, 50)
     changes.value = result.items
+  } catch {
+    changes.value = []
   } finally {
     changesLoading.value = false
   }
 }
 
+const columns = ref<GridColumnItem[]>([
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '学生', label: '学生', visible: true },
+  { prop: 'usualScore', label: '平时', visible: true },
+  { prop: 'midtermScore', label: '期中', visible: true },
+  { prop: 'finalScore', label: '期末', visible: true },
+  { prop: '总评', label: '总评', visible: true },
+  { prop: '绩点', label: '绩点', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '提交时间', label: '提交时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
+
 onMounted(async () => {
   loadSchoolOptions().then(result => { schools.value = result }).catch(() => { schools.value = [] })
-  getTermsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { terms.value = result.items }).catch(() => { terms.value = [] })
-  getTeachersApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { teachers.value = result.items }).catch(() => { teachers.value = [] })
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
-  getTeachingClassesApi({ pageIndex: 1, pageSize: 500 }).then(result => { classes.value = result.items }).catch(() => { classes.value = [] })
   await loadData()
 })
 </script>
@@ -528,4 +668,5 @@ onMounted(async () => {
 <style scoped lang="scss">
 .toolbar { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
+.muted-no { margin-left: 6px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

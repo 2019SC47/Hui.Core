@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Hui.Core.Identifiers;
+using Hui.Core.UnitOfWork;
 using Hui.Core.Workflow.Entities;
 using SqlSugar;
 using Volo.Abp.DependencyInjection;
@@ -7,134 +8,119 @@ using Volo.Abp.DependencyInjection;
 namespace Hui.Core.Workflow;
 
 [ExposeServices(typeof(IWorkItemProjectionWriter))]
-public sealed class WorkItemProjectionWriter(ISqlSugarClient db) : IWorkItemProjectionWriter, ITransientDependency
+public sealed class WorkItemProjectionWriter(ISqlSugarClient db, IUnitOfWork unitOfWork) : IWorkItemProjectionWriter, ITransientDependency
 {
+    private static readonly JsonSerializerOptions PayloadOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    private const string RecordColumns = "id uuid, source text, source_item_id text, org_id uuid, business_system_code text, required_permission_code text, biz_type text, biz_id text, context_type text, context_id text, context_code text, context_name text, kind text, title text, summary text, action_label text, actions text, priority text, priority_weight integer, status text, source_revision integer, metadata text, due_at timestamptz, created_at timestamptz, updated_at timestamptz, closed_at timestamptz, observed_at timestamptz, claimable boolean";
+    private const string StoredColumns = "id, source, source_item_id, org_id, business_system_code, required_permission_code, biz_type, biz_id, context_type, context_id, context_code, context_name, kind, title, summary, action_label, actions, priority, priority_weight, status, source_revision, metadata, due_at, created_at, updated_at, closed_at";
+    private static readonly string UpsertSql = $"""
+        with incoming as (select * from jsonb_to_recordset(cast(@payload as jsonb)) as input({RecordColumns}))
+        insert into sys_work_item as stored ({StoredColumns})
+        select id, source, source_item_id, org_id, business_system_code, required_permission_code, biz_type, biz_id,
+               context_type, context_id, context_code, context_name, kind, title, summary, action_label, cast(actions as jsonb),
+               priority, priority_weight, status, source_revision, cast(metadata as jsonb), due_at, created_at, updated_at, closed_at
+        from incoming order by source_item_id
+        on conflict (source, source_item_id) do update set
+            org_id = excluded.org_id, business_system_code = excluded.business_system_code,
+            required_permission_code = excluded.required_permission_code, biz_type = excluded.biz_type, biz_id = excluded.biz_id,
+            context_type = excluded.context_type, context_id = excluded.context_id, context_code = excluded.context_code,
+            context_name = excluded.context_name, kind = excluded.kind, title = excluded.title, summary = excluded.summary,
+            action_label = excluded.action_label, actions = excluded.actions, priority = excluded.priority,
+            priority_weight = excluded.priority_weight, status = excluded.status, source_revision = excluded.source_revision,
+            metadata = excluded.metadata, due_at = excluded.due_at, created_at = excluded.created_at,
+            updated_at = excluded.updated_at, closed_at = null,
+            claimed_by = case when stored.status = 'open' and
+                (select input.claimable from incoming input where input.source_item_id = excluded.source_item_id)
+                then stored.claimed_by else null end,
+            claimed_at = case when stored.status = 'open' and
+                (select input.claimable from incoming input where input.source_item_id = excluded.source_item_id)
+                then stored.claimed_at else null end
+        where (stored.source_revision is null or excluded.source_revision is null or excluded.source_revision >= stored.source_revision)
+          and (select input.observed_at is null or stored.updated_at <= input.observed_at
+               from incoming input where input.source_item_id = excluded.source_item_id)
+        returning id as "Id", source_item_id as "SourceItemId";
+        """;
+    private const string CloseObservedSql = """
+        with incoming as (select * from jsonb_to_recordset(cast(@payload as jsonb))
+            as input(source text, source_item_id text, source_revision integer, observed_at timestamptz, updated_at timestamptz))
+        update sys_work_item as stored set status = 'closed', updated_at = input.updated_at, closed_at = input.updated_at,
+            source_revision = coalesce(input.source_revision, stored.source_revision)
+        from incoming input
+        where stored.source = input.source and stored.source_item_id = input.source_item_id and stored.status = 'open'
+          and (input.observed_at is null or stored.updated_at <= input.observed_at)
+          and (stored.source_revision is null or input.source_revision is null or input.source_revision >= stored.source_revision);
+        """;
+
     public Task UpsertAsync(WorkItemProjectionInput input) => UpsertManyAsync([input]);
 
     public async Task UpsertManyAsync(IReadOnlyCollection<WorkItemProjectionInput> inputs)
     {
         if (inputs.Count == 0) return;
-        var sources = inputs.Select(x => x.Source).Distinct(StringComparer.Ordinal).ToList();
-        if (sources.Count != 1) throw new InvalidOperationException("批量 WorkItem 投影必须来自同一个 source。");
-
-        var source = sources[0];
-        var sourceItemIds = inputs.Select(x => x.SourceItemId).Distinct().ToList();
-        var existingRows = await db.Queryable<WorkItemIndex>()
-            .Where(x => x.Source == source && sourceItemIds.Contains(x.SourceItemId))
-            .ToListAsync();
-        var existingMap = existingRows.ToDictionary(x => x.SourceItemId, StringComparer.Ordinal);
-        var now = DateTime.UtcNow;
-        var accepted = inputs
-            .Where(input => !existingMap.TryGetValue(input.SourceItemId, out var existing) ||
-                ((!input.ObservedAt.HasValue || existing.UpdatedAt <= input.ObservedAt.Value) &&
-                 (existing.SourceRevision is not int currentRevision ||
-                  input.SourceRevision is not int sourceRevision ||
-                  sourceRevision >= currentRevision)))
-            .ToList();
-        var closable = accepted.Where(x => x.Assignments.Count == 0).Select(x => x.SourceItemId).ToList();
-        await CloseManyAsync(source, closable, now);
-
-        var activeInputs = accepted.Where(x => x.Assignments.Count != 0).ToList();
-        if (activeInputs.Count == 0) return;
-
-        var newRows = new List<WorkItemIndex>();
-        var preserveClaimRows = new List<WorkItemIndex>();
-        var resetClaimRows = new List<WorkItemIndex>();
-        var workItemIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
-        foreach (var input in activeInputs)
+        if (inputs.Select(x => x.Source).Distinct(StringComparer.Ordinal).Count() != 1)
+            throw new InvalidOperationException("批量 WorkItem 投影必须来自同一个 source。");
+        if (inputs.Select(x => x.SourceItemId).Distinct(StringComparer.Ordinal).Count() != inputs.Count)
+            throw new InvalidOperationException("批量 WorkItem 投影不能包含重复 sourceItemId。");
+        var ownsTransaction = !unitOfWork.IsActive;
+        if (ownsTransaction) await unitOfWork.BeginAsync();
+        try
         {
-            existingMap.TryGetValue(input.SourceItemId, out var existing);
-            var row = ToEntity(input, now, existing?.Id ?? IdGenerator.New());
-            var remainsClaimable = input.Assignments.Any(x => x.HandleMode == WorkItemHandleModes.Claimable);
-            workItemIds[input.SourceItemId] = row.Id;
-            if (existing == null) newRows.Add(row);
-            else if (existing.Status == WorkItemStatuses.Open && remainsClaimable) preserveClaimRows.Add(row);
-            else resetClaimRows.Add(row);
-        }
-
-        if (newRows.Count > 0) await db.Insertable(newRows).ExecuteCommandAsync();
-        if (preserveClaimRows.Count > 0)
-            await db.Updateable(preserveClaimRows)
-                .UpdateColumns(x => new
-                {
-                    x.OrgId,
-                    x.BusinessSystemCode,
-                    x.RequiredPermissionCode,
-                    x.BizType,
-                    x.BizId,
-                    x.ContextType,
-                    x.ContextId,
-                    x.ContextCode,
-                    x.ContextName,
-                    x.Kind,
-                    x.Title,
-                    x.Summary,
-                    x.ActionLabel,
-                    x.Actions,
-                    x.Priority,
-                    x.PriorityWeight,
-                    x.Status,
-                    x.SourceRevision,
-                    x.Metadata,
-                    x.DueAt,
-                    x.CreatedAt,
-                    x.UpdatedAt,
-                    x.ClosedAt
-                })
-                .ExecuteCommandAsync();
-        if (resetClaimRows.Count > 0)
-            await db.Updateable(resetClaimRows)
-                .UpdateColumns(x => new
-                {
-                    x.OrgId,
-                    x.BusinessSystemCode,
-                    x.RequiredPermissionCode,
-                    x.BizType,
-                    x.BizId,
-                    x.ContextType,
-                    x.ContextId,
-                    x.ContextCode,
-                    x.ContextName,
-                    x.Kind,
-                    x.Title,
-                    x.Summary,
-                    x.ActionLabel,
-                    x.Actions,
-                    x.Priority,
-                    x.PriorityWeight,
-                    x.Status,
-                    x.ClaimedBy,
-                    x.ClaimedAt,
-                    x.SourceRevision,
-                    x.Metadata,
-                    x.DueAt,
-                    x.CreatedAt,
-                    x.UpdatedAt,
-                    x.ClosedAt
-                })
-                .ExecuteCommandAsync();
-
-        var affectedWorkItemIds = workItemIds.Values.ToList();
-        await db.Deleteable<WorkItemAssignment>()
-            .Where(x => affectedWorkItemIds.Contains(x.WorkItemId))
-            .ExecuteCommandAsync();
-        var assignments = activeInputs.SelectMany(input => input.Assignments
-            .GroupBy(x => new { x.AssigneeType, x.AssigneeId, x.AssigneeCode, x.OrgId, x.HandleMode })
-            .Select(group => group.First())
-            .Select(assignment => new WorkItemAssignment
+            var now = DateTime.UtcNow;
+            foreach (var batch in inputs.OrderBy(x => x.SourceItemId, StringComparer.Ordinal).Chunk(3000))
             {
-                Id = IdGenerator.New(),
-                WorkItemId = workItemIds[input.SourceItemId],
-                AssigneeType = assignment.AssigneeType,
-                AssigneeId = assignment.AssigneeId,
-                AssigneeCode = assignment.AssigneeCode,
-                OrgId = assignment.OrgId ?? input.OrgId,
-                HandleMode = assignment.HandleMode,
-                Metadata = assignment.Metadata.Count == 0 ? null : JsonSerializer.Serialize(assignment.Metadata),
-                CreatedAt = now
-            })).ToList();
-        if (assignments.Count > 0) await db.Insertable(assignments).ExecuteCommandAsync();
+                // PostgreSQL rechecks the predicate after waiting for a conflicting row; assignment replacement uses only RETURNING rows.
+                var active = batch.Where(x => x.Assignments.Count != 0).ToList();
+                if (active.Count > 0)
+                {
+                    var payload = JsonSerializer.Serialize(active.Select(input => Flatten(
+                        ToEntity(input, now, IdGenerator.New()), input.ObservedAt,
+                        input.Assignments.Any(x => x.HandleMode == WorkItemHandleModes.Claimable))), PayloadOptions);
+                    var accepted = await db.Ado.SqlQueryAsync<WorkItemIndex>(UpsertSql, new SugarParameter("@payload", payload));
+                    var acceptedIds = accepted.ToDictionary(x => x.SourceItemId, x => x.Id, StringComparer.Ordinal);
+                    if (accepted.Count > 0)
+                    {
+                        var itemIds = accepted.Select(x => x.Id).ToArray();
+                        await db.Deleteable<WorkItemAssignment>().Where(x => itemIds.Contains(x.WorkItemId)).ExecuteCommandAsync();
+                        var assignments = active.Where(input => acceptedIds.ContainsKey(input.SourceItemId))
+                            .SelectMany(input => input.Assignments
+                                .DistinctBy(x => new { x.AssigneeType, x.AssigneeId, x.AssigneeCode, x.OrgId, x.HandleMode })
+                                .Select(assignment => new WorkItemAssignment
+                                {
+                                    Id = IdGenerator.New(), WorkItemId = acceptedIds[input.SourceItemId],
+                                    AssigneeType = assignment.AssigneeType, AssigneeId = assignment.AssigneeId,
+                                    AssigneeCode = assignment.AssigneeCode, OrgId = assignment.OrgId ?? input.OrgId,
+                                    HandleMode = assignment.HandleMode,
+                                    Metadata = assignment.Metadata.Count == 0 ? null : JsonSerializer.Serialize(assignment.Metadata), CreatedAt = now
+                                })).ToList();
+                        await db.Insertable(assignments).ExecuteCommandAsync();
+                    }
+                }
+                var closable = batch.Where(x => x.Assignments.Count == 0).ToList();
+                if (closable.Count > 0)
+                {
+                    var payload = JsonSerializer.Serialize(closable.Select(input => new
+                    {
+                        input.Source, input.SourceItemId, input.SourceRevision, input.ObservedAt, UpdatedAt = now
+                    }), PayloadOptions);
+                    await db.Ado.ExecuteCommandAsync(CloseObservedSql, new SugarParameter("@payload", payload));
+                }
+            }
+            if (ownsTransaction) await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            if (ownsTransaction) await unitOfWork.RollbackAsync();
+            throw;
+        }
     }
+
+    private static object Flatten(WorkItemIndex row, DateTime? observedAt, bool claimable) => new
+    {
+        row.Id, row.Source, row.SourceItemId, row.OrgId, row.BusinessSystemCode, row.RequiredPermissionCode,
+        row.BizType, row.BizId, row.ContextType, row.ContextId, row.ContextCode, row.ContextName, row.Kind,
+        row.Title, row.Summary, row.ActionLabel, row.Actions, row.Priority, row.PriorityWeight, row.Status,
+        row.SourceRevision, row.Metadata, row.DueAt, row.CreatedAt, row.UpdatedAt, row.ClosedAt,
+        ObservedAt = observedAt, Claimable = claimable
+    };
 
     private static WorkItemIndex ToEntity(WorkItemProjectionInput input, DateTime now, Guid id)
     {

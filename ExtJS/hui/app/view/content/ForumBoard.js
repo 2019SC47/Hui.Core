@@ -104,6 +104,7 @@ Ext.define('Hui.view.content.ForumBoard', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"',
                 stripeRows: true,
                 enableTextSelection: true
@@ -116,6 +117,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             }, {
                 text: '版块名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 150,
                 editor: { xtype: 'textfield', allowBlank: false, blankText: '版块名称必填', selectOnFocus: true }
             }, {
@@ -169,6 +171,7 @@ Ext.define('Hui.view.content.ForumBoard', {
             sortableColumns: false,
             store: b_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '上方选中一个版块',
                 stripeRows: true,
                 enableTextSelection: true
@@ -181,9 +184,9 @@ Ext.define('Hui.view.content.ForumBoard', {
                 text: '昵称',
                 dataIndex: 'nickname',
                 flex: 1,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '任命时间',
                 dataIndex: 'createdAt',

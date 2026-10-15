@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>电影与纪录片特辑 (Films) · Netflix PEMS</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+</head>
+<body>
+  
+  <nav class="nf-navbar">
+    <div class="nf-nav-left">
+      <a class="nf-brand-logo" href="index.html">NETFLIX</a>
+      <ul class="nf-nav-links">
+        <li><a class="nf-nav-link " href="index.html">首页</a></li>
+        <li><a class="nf-nav-link " href="series.html">剧集</a></li>
+        <li><a class="nf-nav-link active" href="movies.html">电影特辑</a></li>
+        <li><a class="nf-nav-link " href="latest.html">最新上线</a></li>
+        <li><a class="nf-nav-link " href="my-list.html">我的片单</a></li>
+      </ul>
+    </div>
+    <div class="nf-nav-right">
+      <button class="nf-icon-btn" title="搜索">🔍</button>
+      <button class="nf-icon-btn" title="通知">🔔</button>
+      <div class="nf-avatar" title="当前用户: 辉">辉</div>
+      <a href="../index.html" style="color:var(--nf-muted); text-decoration:none; font-size:12px; margin-left:10px; border:1px solid #444; padding:4px 10px; border-radius:4px;">
+        返回 PEMS
+      </a>
+    </div>
+  </nav>
+
+
+  <div style="padding:100px 4% 40px;">
+    <h1 style="font-size:38px; font-weight:900; margin:0 0 8px;">技术电影与长篇特辑 (Films)</h1>
+    <p style="color:var(--nf-muted); margin:0 0 32px;">沉浸式单部 90 分钟以上技术纪录片与工程深度特辑。</p>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:24px;">
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('aster 跨系统命名白皮书：大电影', '电影特辑 · 112分钟 · 4K HDR', '系统资源根名与多中间件命名规整的一击必杀工程。')">
+        <div class="nf-card-thumb" style="background:#831843; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🎬</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">aster 跨系统命名白皮书：大电影</b>
+          <div style="font-size:12px; color:var(--nf-muted);">电影特辑 · 112分钟 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('没有 MQ 的日子：异步任务的返璞归真', '电影特辑 · 95分钟 · 4K', '不过度引入高危中间件，用轻量定时与信箱保证一致性。')">
+        <div class="nf-card-thumb" style="background:#1E293B; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⏱</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">没有 MQ 的日子：异步任务的返璞归真</b>
+          <div style="font-size:12px; color:var(--nf-muted);">电影特辑 · 95分钟 · 4K</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('重构之夜：告别 14 个独立微服务代码库', '纪录片 · 128分钟 · 杜比视界', '架构师们的闭门决战，统一仓库建立的全程纪实影像。')">
+        <div class="nf-card-thumb" style="background:#312E81; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚔️</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">重构之夜：告别 14 个独立微服务代码库</b>
+          <div style="font-size:12px; color:var(--nf-muted);">纪录片 · 128分钟 · 杜比视界</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('前端对齐之战：当 ExtJS 遇见 Web', '纪录片 · 88分钟 · 4K HDR', '管理端与用户端 API 分离规范的诞生始末与跨 Agent 协作。')">
+        <div class="nf-card-thumb" style="background:#701A75; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚖️</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">前端对齐之战：当 ExtJS 遇见 Web</b>
+          <div style="font-size:12px; color:var(--nf-muted);">纪录片 · 88分钟 · 4K HDR</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('PostgreSQL MVCC 与超大表分区实战', '电影特辑 · 104分钟 · 4K', '十亿级业务审计日志的高性能物理分区与快速归档。')">
+        <div class="nf-card-thumb" style="background:#065F46; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🗄️</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">PostgreSQL MVCC 与超大表分区实战</b>
+          <div style="font-size:12px; color:var(--nf-muted);">电影特辑 · 104分钟 · 4K</div>
+        </div>
+      </div>
+    
+      <div class="nf-card" style="aspect-ratio:16/9; flex:auto; cursor:pointer;" onclick="openModal('零废话代码：工程干净度的终极追求', '短片特辑 · 64分钟 · 1080P', '删除 12,000 行无用防御代码与废话注释后的代码新生。')">
+        <div class="nf-card-thumb" style="background:#9A3412; display:grid; place-items:center; font-size:38px; position:relative; overflow:hidden;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🧹</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="font-size:14px; color:#fff; display:block; margin-bottom:4px;">零废话代码：工程干净度的终极追求</b>
+          <div style="font-size:12px; color:var(--nf-muted);">短片特辑 · 64分钟 · 1080P</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="nf-modal-backdrop" id="nfModalBackdrop">
+    <div class="nf-modal-container">
+      <button class="nf-modal-close" onclick="closeModal()">✕</button>
+      <div class="nf-modal-hero" style="background-image:linear-gradient(rgba(0,0,0,0.3), rgba(20,20,20,0.9)), radial-gradient(circle, #2E1065, #141414);">
+        <div class="nf-modal-hero-overlay"></div>
+        <div style="position:relative; z-index:2;">
+          <h2 id="modalTitle" style="font-size:36px; font-weight:900; margin:0 0 10px;">剧集详情</h2>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <a class="nf-btn nf-btn-play" href="watch.html">▶ 继续播放 S1:E1</a>
+            <button class="nf-action-circle" onclick="toggleMyList(this)">+</button>
+            <button class="nf-action-circle">👍</button>
+          </div>
+        </div>
+      </div>
+      <div class="nf-modal-body">
+        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:28px; margin-bottom:28px;">
+          <div>
+            <div id="modalMeta" style="color:#46D369; font-weight:700; margin-bottom:10px;">
+              2026 | 98% Match | 16+ | 8 集 | 4K Ultra HD
+            </div>
+            <p id="modalDesc" style="color:#E5E5E5; line-height:1.6; font-size:15px; margin:0 0 16px;">
+              深入剖析单仓库统一架构实践。从 .NET 10 底座到 PostgreSQL 无外键并发设计，展现大型软件工程中最真实的克制与决断。
+            </p>
+          </div>
+          <div style="font-size:13px; color:var(--nf-muted); line-height:1.8;">
+            <div><span style="color:#777;">主讲 / 主演:</span> 辉, 伊芙, 沈念</div>
+            <div><span style="color:#777;">技术类型:</span> 系统架构, 后端工程, 工业互联</div>
+            <div><span style="color:#777;">本片特点:</span> 硬核, 真实场景, 零废话</div>
+          </div>
+        </div>
+
+        <h3 style="font-size:20px; font-weight:700; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px; margin:0 0 16px;">
+          分集列表 (Episodes) · 第 1 季
+        </h3>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">1</div>
+          <div class="nf-ep-thumb" style="background:#2A1B4E; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 1 集: 为什么开始 Monorepo 重构</span><small style="color:var(--nf-muted);">48 分钟</small></div>
+            <p class="nf-ep-desc">从分散的 14 个独立微服务代码库，到统一单仓库管理。我们经历的技术阻断与最终决断。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">2</div>
+          <div class="nf-ep-thumb" style="background:#1E293B; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 2 集: PostgreSQL 8000 TPS 攻坚之夜</span><small style="color:var(--nf-muted);">52 分钟</small></div>
+            <p class="nf-ep-desc">面对高频并发读写与复杂的连接池耗尽危机，团队如何优化 SQLSugar 批量查询与二阶缓存。</p>
+          </div>
+        </div>
+        <div class="nf-episode-row" onclick="location.href='watch.html'">
+          <div class="nf-ep-num">3</div>
+          <div class="nf-ep-thumb" style="background:#312E81; display:grid; place-items:center;">▶</div>
+          <div class="nf-ep-info">
+            <div class="nf-ep-title"><span>第 3 集: 无物理外键的优雅设计哲学</span><small style="color:var(--nf-muted);">44 分钟</small></div>
+            <p class="nf-ep-desc">数据库关系默认由领域聚合维护，为何在大型工程中强行物理外键反而会成为灾难。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/switcher.js"></script>
+  <script src="./assets/js/netflix.js"></script>
+</body>
+</html>
+    

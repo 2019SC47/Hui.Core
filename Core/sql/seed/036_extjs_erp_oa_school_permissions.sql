@@ -8,7 +8,7 @@ with menu_data(parent_code, business_system_code, code, permission_code, name, r
         ('erp.stock', 'erp', 'erp.stock.flow', 'erp.stock.flow', '库存流水', 'erp/inventory/flows', 'erp/stock/InventoryFlows', 'x-fa fa-arrow-right-arrow-left', 40),
         (null, 'oa', 'oa.meetings', 'oa.manage', '会议管理', 'oa/meetings', null, 'x-fa fa-users-rectangle', 40),
         ('oa.meetings', 'oa', 'oa.meeting.view', 'oa.manage', '会议查询', 'oa/meetings', 'oa/Meetings', 'x-fa fa-calendar-check', 10),
-        ('school.student', 'school', 'school.student.academic-change', 'school.student.academic-change', '学籍异动', 'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-arrows-rotate', 30)
+        ('school.student', 'school', 'school.student.academic-change', 'school.student.academic-change', '学籍异动', 'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-sync-alt', 30)
 ), resolved as (
     select d.*,
            md5('aster.menu.extjs.' || d.code)::uuid as id,
@@ -50,7 +50,10 @@ with action_data(code, name, description, menu_code) as (
 insert into sys_function_action(id, menu_id, code, name, description, enabled, created_at)
 select md5('aster.action.' || action.code)::uuid, menu.id, action.code, action.name, action.description, true, now()
   from action_data action
-  join sys_menu menu on menu.system_code = 'extjs' and menu.code = action.menu_code
+  join sys_menu menu on menu.system_code = 'extjs' and menu.code =
+       case when action.code = 'oa.meeting.cancel' and exists (
+           select 1 from sys_menu canonical where canonical.system_code = 'extjs' and canonical.code = 'oa.meeting')
+       then 'oa.meeting' else action.menu_code end
 on conflict (code) do update
 set menu_id = excluded.menu_id,
     name = excluded.name,
@@ -66,14 +69,23 @@ with button_data(code, name, menu_code, sort) as (
         ('school.student.academic-change.review', '审核', 'school.student.academic-change', 10)
 )
 insert into sys_menu_button(id, menu_id, code, name, sort, enabled, created_at)
-select md5('aster.button.extjs.' || button.code)::uuid, menu.id, button.code, button.name, button.sort, true, now()
+select coalesce(current_button.id, md5('aster.button.extjs.' || button.code)::uuid),
+       menu.id, button.code, button.name, button.sort, true, now()
   from button_data button
   join sys_menu menu on menu.system_code = 'extjs' and menu.code = button.menu_code
+  left join sys_menu_button current_button on current_button.menu_id = menu.id and current_button.code = button.code
+ where not (button.code = 'oa.meeting.cancel' and exists (
+     select 1 from sys_menu canonical where canonical.system_code = 'extjs' and canonical.code = 'oa.meeting'))
 on conflict (menu_id, code) do update
 set name = excluded.name,
     sort = excluded.sort,
     enabled = true,
     updated_at = now();
+
+-- 正式菜单已存在时，重放旧种子不得重新启用过渡入口；按钮迁移由055处理。
+update sys_menu set visible = false, enabled = false, updated_at = now()
+ where system_code = 'extjs' and code in ('oa.meetings', 'oa.meeting.view')
+   and exists (select 1 from sys_menu canonical where canonical.system_code = 'extjs' and canonical.code = 'oa.meeting');
 
 with role_perm(role_code, permission_code) as (
     values

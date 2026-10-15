@@ -38,6 +38,9 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="social-chat-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -45,7 +48,7 @@
         stripe
         style="width: 100%;"
       >
-        <el-table-column label="会话实体" min-width="200">
+        <el-table-column v-if="isColVisible('会话实体')" label="会话实体" min-width="200">
           <template #default="{ row }">
             <div class="session-meta-cell">
               <el-avatar :size="32" :src="(row as any).avatar || defaultAvatar" />
@@ -57,7 +60,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="type" label="类型" width="110" align="center">
+        <el-table-column v-if="isColVisible('type')" prop="type" label="类型" width="110" align="center">
           <template #default="{ row }">
             <el-tag :type="(row as any).type === 'room' ? 'danger' : (row as any).type === 'group' ? 'warning' : 'primary'" size="small">
               {{ (row as any).type === 'room' ? '公共聊天室' : (row as any).type === 'group' ? '多人群聊' : '点对点私聊' }}
@@ -65,7 +68,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="公开 / 关联" width="130" align="center">
+        <el-table-column v-if="isColVisible('公开关联')" label="公开 / 关联" width="130" align="center">
           <template #default="{ row }">
             <div v-if="(row as any).type === 'room'">
               <el-tag size="small" :type="(row as any).isPublic ? 'success' : 'info'">
@@ -79,7 +82,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="规模统计" width="140" align="center">
+        <el-table-column v-if="isColVisible('规模统计')" label="规模统计" width="140" align="center">
           <template #default="{ row }">
             <span class="stat-text">
               成员 <b>{{ (row as any).memberCount }}</b> · 消息 <b>{{ (row as any).messageCount }}</b>
@@ -87,7 +90,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="最后发言" min-width="220">
+        <el-table-column v-if="isColVisible('最后发言')" label="最后发言" min-width="220">
           <template #default="{ row }">
             <div class="last-msg-box">
               <span class="msg-content">{{ (row as any).lastMessageContent || '-' }}</span>
@@ -96,7 +99,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="createdAt" label="创建时间" width="160" align="center" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="160" align="center" />
 
         <el-table-column label="操作" width="160" align="center" fixed="right">
           <template #default="{ row }">
@@ -126,17 +129,13 @@
       </el-table>
 
       <!-- 分页栏 -->
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <!-- 抽屉：会话消息流水审计 -->
@@ -220,20 +219,20 @@
       </el-table>
 
       <!-- 消息分页 -->
-      <div class="pagination-container" style="margin-top: 16px; display: flex; justify-content: flex-end;">
-        <el-pagination
-          v-model:current-page="msgQueryParam.pageIndex"
-          v-model:page-size="msgQueryParam.pageSize"
-          layout="total, prev, pager, next"
-          :total="msgTotal"
-          @current-change="loadMessages"
-        />
-      </div>
+      <PaginationBar
+        :page-index="msgQueryParam.pageIndex ?? 1"
+        :page-size="msgQueryParam.pageSize ?? 20"
+        :total="msgTotal"
+        @change="handleMsgPageChange"
+        @refresh="loadMessages"
+      />
     </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -288,6 +287,18 @@ async function loadData() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
+}
+
+function handleMsgPageChange(page: { pageIndex: number; pageSize: number }) {
+  msgQueryParam.pageIndex = page.pageIndex
+  msgQueryParam.pageSize = page.pageSize
+  loadMessages()
 }
 
 function handleSearch() {
@@ -350,6 +361,20 @@ function handleDeleteMessage(row: AdminChatMessageItem) {
       activeSession.value.messageCount = Math.max(0, activeSession.value.messageCount - 1)
     }
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '会话实体', label: '会话实体', visible: true },
+  { prop: 'type', label: '类型', visible: true },
+  { prop: '公开关联', label: '公开 / 关联', visible: true },
+  { prop: '规模统计', label: '规模统计', visible: true },
+  { prop: '最后发言', label: '最后发言', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

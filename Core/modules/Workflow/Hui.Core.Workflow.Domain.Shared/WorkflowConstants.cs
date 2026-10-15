@@ -20,6 +20,7 @@ public static class WorkflowTaskStatuses
     public const string Pending = "pending";
     public const string Completed = "completed";
     public const string Rejected = "rejected";
+    public const string Returned = "returned";
     public const string Cancelled = "cancelled";
 }
 
@@ -27,6 +28,14 @@ public static class WorkflowActions
 {
     public const string Approve = "approve";
     public const string Reject = "reject";
+    public const string ReturnToStarter = "returnToStarter";
+    public const string Resubmit = "resubmit";
+}
+
+public static class WorkflowTaskActorTypes
+{
+    public const string Approver = "approver";
+    public const string Starter = "starter";
 }
 
 public static class WorkflowAssigneeTypes

@@ -71,6 +71,29 @@ const router = createRouter({
     },
     // Core 的 Topic 是跨四类内容的话题聚合，与论坛「主题帖」无关，路由用 hashtag 前缀区分
     {
+      // 圈子：列表匿名可读；「我的圈子」与加入/退出挂在登录闸后
+      path: '/circles',
+      name: 'circles',
+      component: () => import('@/views/CircleListView.vue'),
+      meta: { anonymous: true },
+    },
+    {
+      path: '/circles/new',
+      name: 'circle-new',
+      component: () => import('@/views/CircleEditView.vue'),
+    },
+    {
+      path: '/circles/:id/edit',
+      name: 'circle-edit',
+      component: () => import('@/views/CircleEditView.vue'),
+    },
+    {
+      path: '/circles/:id',
+      name: 'circle-detail',
+      component: () => import('@/views/CircleDetailView.vue'),
+      meta: { anonymous: true },
+    },
+    {
       path: '/hashtags',
       name: 'hashtags',
       component: () => import('@/views/HashtagListView.vue'),

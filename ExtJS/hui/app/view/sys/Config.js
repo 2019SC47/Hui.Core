@@ -80,6 +80,7 @@ Ext.define('Hui.view.sys.Config', {
                 groupHeaderTpl: '{name} · {rows.length} 项'
             }],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"',
                 enableTextSelection: true
             },
@@ -87,12 +88,14 @@ Ext.define('Hui.view.sys.Config', {
                 text: '配置 Key' + requiredMark,
                 dataIndex: 'configKey',
                 width: 200,
-                editor: { xtype: 'textfield', allowBlank: false, blankText: '配置 Key 必填', selectOnFocus: true }
+                editor: { xtype: 'textfield', allowBlank: false, blankText: '配置 Key 必填', selectOnFocus: true },
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '配置值',
                 dataIndex: 'configValue',
                 width: 200,
-                editor: { xtype: 'textfield', selectOnFocus: true }
+                editor: { xtype: 'textfield', selectOnFocus: true },
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '分组',
                 dataIndex: 'groupCode',
@@ -104,6 +107,7 @@ Ext.define('Hui.view.sys.Config', {
             }, {
                 text: '说明',
                 dataIndex: 'description',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 240,
                 editor: { xtype: 'textfield', selectOnFocus: true }
             }, {
@@ -146,6 +150,12 @@ Ext.define('Hui.view.sys.Config', {
             // 内存 store 的数据必须经 proxy.setData 进入，loadData 后 loadPage 会读到空 proxy
             m_store.getProxy().setData(rows);
             m_store.loadPage(1);
+        }
+
+        function applyReset() {
+            S_Group.reset();
+            S_Keyword.reset();
+            applySearch();
         }
 
         function LoadAll() {
@@ -243,6 +253,12 @@ Ext.define('Hui.view.sys.Config', {
                 ui: 'default-toolbar',
                 handler: applySearch
             }),
+            resetBtn = Ext.create('Ext.button.Button', {
+                text: '重置',
+                iconCls: 'x-fa fa-undo',
+                ui: 'default-toolbar',
+                handler: applyReset
+            }),
             addBtn = Ext.create('Ext.button.Button', {
                 text: '新增',
                 iconCls: 'x-fa fa-plus',
@@ -278,7 +294,7 @@ Ext.define('Hui.view.sys.Config', {
                 cls: 'hui-query-bar',
                 margin: 0,
                 padding: '4 6',
-                items: [S_Group, S_Keyword, ' ', searchBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
+                items: [S_Group, S_Keyword, ' ', searchBtn, resetBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
             }]
         });
 

@@ -1,0 +1,38 @@
+PASS competition occurs after stale read and before conditional update
+PASS workflow count contains actual closed rows only
+PASS source counts remain separate
+PASS 3000-id bound produces two workflow batches and one OA batch
+PASS cleanup never sends an unbounded ID update
+PASS concurrent refresh survives reconciliation
+PASS database closures include concurrent close while reported count excludes it
+PASS active item and claim are preserved
+PASS assignments remain unchanged
+PASS unregistered source is not closed
+PASS updates newer than observation are retained
+PASS repeated reconciliation reports no new closures
+PASS empty provider set does not clean other sources
+PASS standalone writer commits its own transaction
+PASS typed JSON and initial projection are saved
+PASS writer does not commit the caller transaction
+PASS old contender actually waits on database row conflict
+PASS older contender cannot overwrite committed newer revision
+PASS still-claimable open update preserves claim
+PASS rejected contender cannot replace accepted assignment
+PASS old observation is rejected even with higher source revision
+PASS same revision replay creates no duplicate item or assignment
+PASS stale closure cannot close newer projection
+PASS stale closure observation cannot close fresh projection
+PASS accepted empty-assignment projection closes item
+PASS reopen clears stale claim and close timestamp
+PASS switch away from claimable clears claim
+PASS caller rollback restores both projection and assignments
+PASS assignment failure rolls back standalone index insert
+PASS closing missing projection does not create tombstone
+PASS duplicate source key is rejected before transaction
+PASS mixed batch inserts accepted rows and skips stale row
+PASS competing initial insert converges on unique source key and newer revision
+PASS competing initial insert does not replace winning assignment
+PASS accepted close advances source revision so older open projection cannot resurrect it
+PASS newer valid revision can reopen closed item
+PASS parameterized batch preserves quotes and Unicode as data
+PASS 37 checks; isolated schema removed in finally; no throughput claim.

@@ -15,6 +15,7 @@ export const WORK_ITEM_ACTION_CODES = {
   workflowTaskOpen: 'workflow.task.open',
   workflowApprove: 'workflow.approve',
   workflowReject: 'workflow.reject',
+  workflowReturnedFormOpen: 'workflow.returned-form.open',
   oaTaskComplete: 'oa.task.complete',
   erpPurchaseRequestOpen: 'erp.purchase.request.open'
 } as const

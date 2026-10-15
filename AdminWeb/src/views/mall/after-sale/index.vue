@@ -20,22 +20,29 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="afterSaleNo" label="售后单号" width="180" />
-      <el-table-column prop="orderNo" label="订单号" width="180" />
-      <el-table-column label="类型" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="mall-after-sale-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('afterSaleNo')" prop="afterSaleNo" label="售后单号" width="180" />
+      <el-table-column v-if="isColVisible('orderNo')" prop="orderNo" label="订单号" width="180" />
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="100">
         <template #default="{ row }">{{ row.type === 1 ? '退货退款' : '仅退款' }}</template>
       </el-table-column>
-      <el-table-column prop="reason" label="售后原因" min-width="200" show-overflow-tooltip />
-      <el-table-column label="退款金额" width="110" align="right">
-        <template #default="{ row }">{{ row.refundAmount }}</template>
+      <el-table-column v-if="isColVisible('reason')" prop="reason" label="售后原因" min-width="200">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('退款金额')" label="退款金额" width="110" align="right">
+        <template #default="{ row }">{{ formatAmount(row.refundAmount) }}</template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusMeta(row.status).tag" size="small">{{ statusMeta(row.status).text }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="申请时间" width="160">
+      <el-table-column v-if="isColVisible('申请时间')" label="申请时间" width="160">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">
@@ -52,9 +59,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+      :page-index="query.pageIndex ?? 1"
+      :page-size="query.pageSize ?? 20"
+      :total="total"
+      @change="handlePageChange"
+      @refresh="loadData"
+    />
 
     <el-drawer v-model="detailVisible" title="售后工单详情" size="480px">
       <template v-if="detail">
@@ -88,6 +99,10 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { formatAmount } from '@/utils/format'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import { useRoute } from 'vue-router'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -98,6 +113,7 @@ import {
 import { fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 
 const afterSaleStatuses: Record<number, string> = {
   0: '待审核', 1: '已同意', 2: '已驳回', 3: '已退款', 4: '已取消'
@@ -111,7 +127,8 @@ function statusMeta(status: number): { text: string; tag: 'success' | 'info' | '
   return { text: '待审核', tag: 'warning' }
 }
 
-const query = reactive<MallAfterSaleQuery>({ pageIndex: 1, pageSize: 20, orderNo: '', type: null, status: null })
+const route = useRoute()
+const query = reactive<MallAfterSaleQuery>({ pageIndex: 1, pageSize: 20, orderNo: '', type: null, status: route.query.status ? Number(route.query.status) : null })
 const items = ref<MallAfterSaleItem[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -136,6 +153,12 @@ async function loadData() {
 }
 
 function search() { query.pageIndex = 1; loadData() }
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 function resetQuery() {
   query.orderNo = ''
   query.type = null
@@ -167,6 +190,21 @@ async function handle(row: MallAfterSaleItem, action: 'approve' | 'reject' | 're
   else await refundMallAfterSaleApi(row.id, payload)
   ElMessage.success(`售后单${labels.verb}`)
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'afterSaleNo', label: '售后单号', visible: true },
+  { prop: 'orderNo', label: '订单号', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: 'reason', label: '售后原因', visible: true },
+  { prop: '退款金额', label: '退款金额', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '申请时间', label: '申请时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(loadData)

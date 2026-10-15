@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>经营报表 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item active" href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  
+    <header class="admin-top">
+      <span class="tag">福州总部</span>
+      <span class="tag accent">PostgreSQL · aster</span>
+      <div class="grow"></div>
+      <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+    </header>
+    
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">多维经营报表与财务对账</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Financial Analytics & BI Reports</div>
+        <h1>集团多维经营指标与财务损益分析</h1>
+        <p>集成 ERP 生产成本、采购支出、应收应付结算及各事业部利润贡献综合分析大表。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="导出PDF简报">导出董事会简报 (PDF)</button>
+        <button class="btn primary" data-mock-action="导出Excel明细">导出原始数据 (Excel)</button>
+      </div>
+    </div>
+
+    <div class="filter-strip">
+      <select class="select">
+        <option>核算期间: 2026年 第三季度 (Q3)</option>
+        <option>2026年 9月份</option>
+        <option>2026年 8月份</option>
+        <option>2026年 全年累计</option>
+      </select>
+      <select class="select">
+        <option>业务单元: 全部事业部</option>
+        <option>智能制造事业部</option>
+        <option>海外出口业务部</option>
+        <option>供应链服务中心</option>
+      </select>
+      <button class="btn">更新报表</button>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>季度营业总收入</small><strong>¥ 124,580,000</strong><span class="trend">同比增长 14.6%</span></div>
+      <div class="metric"><small>综合毛利率</small><strong>28.4%</strong><span class="trend">+1.2% 优化</span></div>
+      <div class="metric"><small>生产制造成本</small><strong>¥ 89,200,000</strong><span class="muted">单位能耗下降 4.3%</span></div>
+      <div class="metric"><small>应收账款周转天数</small><strong>41 天</strong><span class="tag success">优于行业均值 55 天</span></div>
+    </section>
+
+    <div class="panel panel-pad" style="background:var(--surface); margin-bottom:24px;">
+      <div class="panel-title">
+        <h3>各事业部核心指标分解明细 (单位：万元)</h3>
+        <span class="tag">未经审计参考值</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>事业部 / 分支</th>
+              <th>营业收入</th>
+              <th>主营业务成本</th>
+              <th>毛利</th>
+              <th>毛利率</th>
+              <th>研发投入</th>
+              <th>净利润</th>
+              <th>预算达成率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>智能制造一分厂 (冲压)</strong></td>
+              <td>¥ 4,820.0</td>
+              <td>¥ 3,420.0</td>
+              <td>¥ 1,400.0</td>
+              <td>29.0%</td>
+              <td>¥ 240.0</td>
+              <td><strong>¥ 980.0</strong></td>
+              <td><span class="tag success">108.4%</span></td>
+            </tr>
+            <tr>
+              <td><strong>智能制造二分厂 (电镀)</strong></td>
+              <td>¥ 3,650.0</td>
+              <td>¥ 2,710.0</td>
+              <td>¥ 940.0</td>
+              <td>25.8%</td>
+              <td>¥ 180.0</td>
+              <td><strong>¥ 620.0</strong></td>
+              <td><span class="tag success">102.1%</span></td>
+            </tr>
+            <tr>
+              <td><strong>智能制造三分厂 (组装)</strong></td>
+              <td>¥ 2,980.0</td>
+              <td>¥ 2,050.0</td>
+              <td>¥ 930.0</td>
+              <td>31.2%</td>
+              <td>¥ 310.0</td>
+              <td><strong>¥ 580.0</strong></td>
+              <td><span class="tag">98.5%</span></td>
+            </tr>
+            <tr>
+              <td><strong>供应链与电商中心</strong></td>
+              <td>¥ 1,008.0</td>
+              <td>¥ 740.0</td>
+              <td>¥ 268.0</td>
+              <td>26.6%</td>
+              <td>¥ 90.0</td>
+              <td><strong>¥ 150.0</strong></td>
+              <td><span class="tag success">112.0%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

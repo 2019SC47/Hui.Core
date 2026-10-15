@@ -56,12 +56,14 @@ Ext.define('Hui.view.podcast.Category', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"',
                 enableTextSelection: true
             },
             columns: [{
                 text: '分类名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 220,
                 editor: {
                     xtype: 'textfield',
@@ -106,6 +108,11 @@ Ext.define('Hui.view.podcast.Category', {
             // 内存 store 的数据必须经 proxy.setData 进入，loadData 后 loadPage 会读到空 proxy
             m_store.getProxy().setData(rows);
             m_store.loadPage(1);
+        }
+
+        function applyReset() {
+            S_Keyword.reset();
+            applySearch();
         }
 
         function LoadAll() {
@@ -174,6 +181,12 @@ Ext.define('Hui.view.podcast.Category', {
                 ui: 'default-toolbar',
                 handler: applySearch
             }),
+            resetBtn = Ext.create('Ext.button.Button', {
+                text: '重置',
+                iconCls: 'x-fa fa-undo',
+                ui: 'default-toolbar',
+                handler: applyReset
+            }),
             addBtn = Ext.create('Ext.button.Button', {
                 text: '新增',
                 iconCls: 'x-fa fa-plus',
@@ -209,7 +222,7 @@ Ext.define('Hui.view.podcast.Category', {
                 cls: 'hui-query-bar',
                 margin: 0,
                 padding: '4 6',
-                items: [S_Keyword, ' ', searchBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
+                items: [S_Keyword, ' ', searchBtn, resetBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
             }]
         });
 

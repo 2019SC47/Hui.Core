@@ -1,5 +1,7 @@
 namespace Hui.Core.Workflow.Admin;
 
+public sealed record WorkflowUserReferenceDto(Guid Id, string? Name, short? State);
+
 public sealed class WorkflowDesignerMetadataDto
 {
     public IReadOnlyList<string> DataTypes { get; set; } = [];

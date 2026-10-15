@@ -16,18 +16,27 @@
       <el-button @click="search">查询</el-button><el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="studentNo" label="学号" width="130" /><el-table-column prop="name" label="姓名" width="100" />
-      <el-table-column prop="gender" label="性别" width="65" align="center"><template #default="{ row }">{{ row.gender || '—' }}</template></el-table-column>
-      <el-table-column prop="departmentName" label="院系" min-width="140" /><el-table-column prop="majorName" label="专业" min-width="150" />
-      <el-table-column prop="gradeName" label="年级" width="100" /><el-table-column prop="className" label="班级" min-width="140" />
-      <el-table-column prop="enrollmentYear" label="入学年" width="85" align="center" />
-      <el-table-column label="状态" width="90"><template #default="{ row }">{{ dictLabel(STUDENT_STATUSES, row.status) }}</template></el-table-column>
-      <el-table-column label="启用" width="75" align="center"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-students-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('studentNo')" prop="studentNo" label="学号" width="130" /><el-table-column v-if="isColVisible('name')" prop="name" label="姓名" width="100" />
+      <el-table-column v-if="isColVisible('gender')" prop="gender" label="性别" width="65" align="center"><template #default="{ row }">{{ row.gender || '—' }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('departmentName')" prop="departmentName" label="院系" min-width="140" /><el-table-column v-if="isColVisible('majorName')" prop="majorName" label="专业" min-width="150" />
+      <el-table-column v-if="isColVisible('gradeName')" prop="gradeName" label="年级" width="100" /><el-table-column v-if="isColVisible('className')" prop="className" label="班级" min-width="140" />
+      <el-table-column v-if="isColVisible('enrollmentYear')" prop="enrollmentYear" label="入学年" width="85" align="center" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="90"><template #default="{ row }">{{ dictLabel(STUDENT_STATUSES, row.status) }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('启用')" label="启用" width="75" align="center"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" width="140" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openForm(row as SchoolStudentDto)">编辑</el-button><el-button link type="danger" @click="remove(row as SchoolStudentDto)">删除</el-button></template></el-table-column>
       <template #empty><ErrorState v-if="loadError" @retry="loadData" /><EmptyState v-else description="暂无学生" /></template>
     </el-table>
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next" class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑学生' : '新增学生'" width="680px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -49,6 +58,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -97,6 +108,12 @@ function onDepartmentChange() { form.majorId = ''; form.classId = ''; formMajorO
 function onMajorChange() { form.classId = ''; formClassOptions.value = []; searchFormClasses() }
 function onGradeChange() { form.classId = ''; formClassOptions.value = []; searchFormClasses() }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() { loading.value = true; loadError.value = false; try { const r = await getStudentsApi({ ...query, keyword: query.keyword || undefined, schoolId: query.schoolId || undefined, departmentId: query.departmentId || undefined, majorId: query.majorId || undefined, gradeId: query.gradeId || undefined, classId: query.classId || undefined, status: query.status || undefined }); items.value = r.items; total.value = r.totalCount } catch { loadError.value = true; items.value = []; total.value = 0 } finally { loading.value = false } }
 function search() { query.pageIndex = 1; loadData() }
 function resetQuery() { query.schoolId = undefined; query.departmentId = undefined; query.majorId = undefined; query.gradeId = undefined; query.classId = undefined; query.status = ''; query.keyword = ''; queryDepartmentOptions.value = []; queryMajorOptions.value = []; queryGradeOptions.value = []; queryClassOptions.value = []; Promise.all([searchQueryDepartments(), searchQueryMajors(), searchQueryGrades(), searchQueryClasses()]); search() }
@@ -115,6 +132,24 @@ async function save() {
   try { await saveStudentApi({ id: form.id, schoolId: form.schoolId, departmentId: form.departmentId, majorId: form.majorId, gradeId: form.gradeId, classId: form.classId, studentNo: form.studentNo.trim(), name: form.name.trim(), gender: form.gender || null, enrollmentYear: form.enrollmentYear, enrollmentDate: form.enrollmentDate || null, graduationDate: form.graduationDate || null, status: form.status, enabled: form.enabled }); formVisible.value = false; ElMessage.success('学生已保存'); await loadData() } finally { saving.value = false }
 }
 async function remove(row: SchoolStudentDto) { try { await ElMessageBox.confirm(`删除学生「${row.name}」？已有成绩、宿舍、资助等记录将被拒绝，可改为停用。`, '删除学生', { type: 'warning' }) } catch { return }; await deleteStudentApi(row.id); ElMessage.success('学生已删除'); await loadData() }
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'studentNo', label: '学号', visible: true },
+  { prop: 'name', label: '姓名', visible: true },
+  { prop: 'gender', label: '性别', visible: true },
+  { prop: 'departmentName', label: '院系', visible: true },
+  { prop: 'majorName', label: '专业', visible: true },
+  { prop: 'gradeName', label: '年级', visible: true },
+  { prop: 'className', label: '班级', visible: true },
+  { prop: 'enrollmentYear', label: '入学年', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
+}
 
 onMounted(async () => { loadSchoolOptions().then(r => { schools.value = r }).catch(() => { schools.value = [] }); await Promise.all([searchQueryDepartments(), searchQueryMajors(), searchQueryGrades(), searchQueryClasses()]); await loadData() })
 </script>

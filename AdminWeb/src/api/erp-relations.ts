@@ -49,7 +49,12 @@ export const ERP_DOCUMENT_DETAIL_ROUTE: Partial<Record<ErpDocumentType, string>>
   [ERP_DOCUMENT_TYPES.INQUIRY]: 'erp/purchase/inquiry',
   [ERP_DOCUMENT_TYPES.PURCHASE_ORDER]: 'erp/purchase/order',
   [ERP_DOCUMENT_TYPES.GOODS_RECEIPT]: 'erp/goods-receipts',
-  [ERP_DOCUMENT_TYPES.STOCK_RECEIPT]: 'erp/stock-receipts'
+  [ERP_DOCUMENT_TYPES.STOCK_RECEIPT]: 'erp/stock-receipts',
+  [ERP_DOCUMENT_TYPES.SALES_ORDER]: 'erp/sales-orders',
+  [ERP_DOCUMENT_TYPES.DELIVERY]: 'erp/deliveries',
+  [ERP_DOCUMENT_TYPES.STOCK_TRANSFER]: 'erp/stock-transfers',
+  [ERP_DOCUMENT_TYPES.PAYMENT_REQUEST]: 'erp/payment-requests',
+  [ERP_DOCUMENT_TYPES.PAYMENT]: 'erp/payments'
 }
 
 export interface ErpDocumentRelationQuery {

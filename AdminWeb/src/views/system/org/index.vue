@@ -19,6 +19,9 @@
     <el-card shadow="never" class="table-card">
       <!-- 顶部操作栏 -->
       <!-- 组织架构树形表格 -->
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-org-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         ref="tableRef"
         v-loading="loading"
@@ -29,7 +32,7 @@
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
         style="width: 100%"
       >
-        <el-table-column prop="name" label="组织名称" min-width="220" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('name')" prop="name" label="组织名称" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="org-name-cell">
               <el-icon class="org-icon"><OfficeBuilding /></el-icon>
@@ -37,26 +40,26 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="code" label="组织编码" width="160" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('code')" prop="code" label="组织编码" width="160" show-overflow-tooltip>
           <template #default="{ row }">
             <el-tag size="small" type="info" class="code-tag">{{ row.code }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="type" label="组织类型" width="130" align="center">
+        <el-table-column v-if="isColVisible('type')" prop="type" label="组织类型" width="130" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.type" size="small" :type="getTypeTag(row.type)">{{ row.type }}</el-tag>
             <span v-else class="text-muted">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="sort" label="排序" width="90" align="center" />
-        <el-table-column prop="enabled" label="状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('sort')" prop="sort" label="排序" width="90" align="center" />
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'danger'" size="small">
               {{ row.enabled ? '启用' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('remark')" prop="remark" label="备注" min-width="180" show-overflow-tooltip />
         <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <div class="row-actions">
@@ -149,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Plus, Refresh, Sort, OfficeBuilding } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type TableInstance } from 'element-plus'
@@ -317,6 +321,20 @@ async function handleSubmit() {
   } finally {
     submitting.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '组织名称', visible: true },
+  { prop: 'code', label: '组织编码', visible: true },
+  { prop: 'type', label: '组织类型', visible: true },
+  { prop: 'sort', label: '排序', visible: true },
+  { prop: 'enabled', label: '状态', visible: true },
+  { prop: 'remark', label: '备注', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

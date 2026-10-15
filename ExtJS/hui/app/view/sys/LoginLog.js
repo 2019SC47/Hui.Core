@@ -12,6 +12,7 @@ Ext.define('Hui.view.sys.LoginLog', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -155,7 +156,7 @@ Ext.define('Hui.view.sys.LoginLog', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -167,6 +168,7 @@ Ext.define('Hui.view.sys.LoginLog', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -200,9 +202,9 @@ Ext.define('Hui.view.sys.LoginLog', {
                 text: '失败原因',
                 dataIndex: 'failureReason',
                 width: 130,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: 'IP',
                 dataIndex: 'ip',

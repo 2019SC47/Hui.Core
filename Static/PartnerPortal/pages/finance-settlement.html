@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>数电发票直连结算 · 供应商协同门户</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark" style="background:#2563eb;">S</span>
+        <span><strong>Partner Portal</strong><small>供应商协同服务网</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label">业务协同</div>
+        <a class="nav-item " href="rfq.html"><i class="nav-dot"></i><span>寻价与报价 (RFQ)</span></a>
+        <a class="nav-item " href="po.html"><i class="nav-dot"></i><span>采购订单确认</span></a>
+        <a class="nav-item " href="asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+        <a class="nav-item " href="bidding.html"><i class="nav-dot"></i><span>招投标与电子竞价</span></a>
+        <a class="nav-item " href="finance.html"><i class="nav-dot"></i><span>财务对账单</span></a>
+        <a class="nav-item active" href="finance-settlement.html"><i class="nav-dot"></i><span>数电发票直连结算</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">质量与合规准入</div>
+        <a class="nav-item " href="quality-reports.html"><i class="nav-dot"></i><span>来料质检与8D整改</span></a>
+        <a class="nav-item " href="certificates.html"><i class="nav-dot"></i><span>企业资质证照</span></a>
+        <a class="nav-item " href="contracts.html"><i class="nav-dot"></i><span>采购框架合同</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">多端导航</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏总控</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">苏州德尔精密模具有限公司 (VND-8820)</span>
+    <span class="tag accent">星级：AAAA 战略伙伴</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar" title="供方代表：李经理">李</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">协同首页</a>
+    <a class="work-tab active">数电发票直连结算</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Supplier Collaboration & Sourcing</div>
+        <h1>应收账款对账单与数电发票直连结算</h1>
+        <p>入库验收合格单自动三单匹配（PO+GR+INV），直连金税四期生成数电发票并认领打款流水。</p>
+      </div>
+    </div>
+    
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; gap:10px;">
+          <input type="text" class="input" placeholder="输入入库单号 GR 或采购单 PO..." style="width:260px;">
+          <button class="btn primary" onclick="AsterUI.toast('单据检索完毕', 'info')">查询</button>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn secondary" onclick="AsterUI.toast('已导出对账单 Excel', 'success')">📥 导出对账单</button>
+          <button class="btn primary" onclick="AsterUI.openDrawer('申请合并开票', '<div style=\'display:flex; flex-direction:column; gap:12px;\'><label>勾选结算总额: <input class=\'input\' style=\'width:100%;\' value=\'￥ 1,284,500.00\' readonly></label><label>数电发票类型: <select class=\'input\' style=\'width:100%;\'><option>增值税专用发票 (电子)</option><option>增值税普通发票 (电子)</option></select></label></div>')">🧾 申请合并开票</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th style="width:40px;"><input type="checkbox" checked></th>
+            <th>入库验收单号</th>
+            <th>关联采购单 (PO)</th>
+            <th>物料名称与技术规范</th>
+            <th>验收数量</th>
+            <th>含税单价</th>
+            <th>应结金额</th>
+            <th>质检状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="checkbox" checked></td>
+            <td><code>GR-20261005-0012</code></td>
+            <td><code>PO-20260920-881</code></td>
+            <td><strong>工业伺服驱动板卡 Rev-C</strong></td>
+            <td>500 套</td>
+            <td>￥ 1,200.00</td>
+            <td><strong>￥ 600,000.00</strong></td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">IQC合格</span></td>
+            <td><button class="btn small" onclick="AsterUI.toast('已打开入库质检详情单', 'info')">详情</button></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" checked></td>
+            <td><code>GR-20261006-0034</code></td>
+            <td><code>PO-20260928-912</code></td>
+            <td><strong>高精度光电旋转编码器</strong></td>
+            <td>1,000 件</td>
+            <td>￥ 380.00</td>
+            <td><strong>￥ 380,000.00</strong></td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">IQC合格</span></td>
+            <td><button class="btn small" onclick="AsterUI.toast('已打开入库质检详情单', 'info')">详情</button></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" checked></td>
+            <td><code>GR-20261007-0003</code></td>
+            <td><code>PO-20261001-945</code></td>
+            <td><strong>高强度屏蔽信号线缆 (50m)</strong></td>
+            <td>2,500 卷</td>
+            <td>￥ 121.80</td>
+            <td><strong>￥ 304,500.00</strong></td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">入良品库</span></td>
+            <td><button class="btn small" onclick="AsterUI.toast('已打开入库质检详情单', 'info')">详情</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

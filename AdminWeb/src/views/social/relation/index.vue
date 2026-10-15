@@ -36,14 +36,17 @@
 
         <!-- 好友关系表格 -->
         <el-card shadow="never" class="table-card">
-          <el-table
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="social-relation-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table
             v-loading="friendLoading"
             :data="friendList"
             border
             stripe
             class="compact-table"
           >
-            <el-table-column label="所属用户 (主体)" min-width="180">
+            <el-table-column v-if="isColVisible('所属用户主体')" label="所属用户 (主体)" min-width="180">
               <template #default="{ row }">
                 <div class="user-meta-cell">
                   <el-avatar :size="28" :src="row.userAvatar || defaultAvatar" />
@@ -55,13 +58,13 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="关联方向" width="90" align="center">
+            <el-table-column v-if="isColVisible('关联方向')" label="关联方向" width="90" align="center">
               <template #default>
                 <el-tag size="small" type="info">→</el-tag>
               </template>
             </el-table-column>
 
-            <el-table-column label="目标好友 (客体)" min-width="180">
+            <el-table-column v-if="isColVisible('目标好友客体')" label="目标好友 (客体)" min-width="180">
               <template #default="{ row }">
                 <div class="user-meta-cell">
                   <el-avatar :size="28" :src="row.friendAvatar || defaultAvatar" />
@@ -73,21 +76,21 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="remark" label="专属备注" width="130">
+            <el-table-column v-if="isColVisible('remark')" prop="remark" label="专属备注" width="130">
               <template #default="{ row }">
                 <span v-if="row.remark" class="text-gray-800 font-medium">{{ row.remark }}</span>
                 <span v-else class="text-xs text-gray-400">无备注</span>
               </template>
             </el-table-column>
 
-            <el-table-column prop="groupName" label="联系人分组" width="120" align="center">
+            <el-table-column v-if="isColVisible('groupName')" prop="groupName" label="联系人分组" width="120" align="center">
               <template #default="{ row }">
                 <el-tag v-if="row.groupName" size="small" type="primary">{{ row.groupName }}</el-tag>
                 <span v-else class="text-xs text-gray-400">默认分组</span>
               </template>
             </el-table-column>
 
-            <el-table-column prop="createdAt" label="建立时间" width="160" />
+            <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="建立时间" width="160" />
 
             <el-table-column label="管理操作" width="130" fixed="right" align="center">
               <template #default="{ row }">
@@ -108,17 +111,13 @@
           </el-table>
 
           <!-- 分页 -->
-          <div class="pagination-container">
-            <el-pagination
-              v-model:current-page="friendQuery.pageIndex"
-              v-model:page-size="friendQuery.pageSize"
-              :page-sizes="[10, 20, 50]"
-              layout="total, sizes, prev, pager, next, jumper"
-              :total="friendTotal"
-              @size-change="loadFriends"
-              @current-change="loadFriends"
-            />
-          </div>
+          <PaginationBar
+            :page-index="friendQuery.pageIndex ?? 1"
+            :page-size="friendQuery.pageSize ?? 20"
+            :total="friendTotal"
+            @change="handleFriendPageChange"
+            @refresh="loadFriends"
+          />
         </el-card>
       </el-tab-pane>
 
@@ -210,17 +209,13 @@
           </el-table>
 
           <!-- 分页 -->
-          <div class="pagination-container">
-            <el-pagination
-              v-model:current-page="requestQuery.pageIndex"
-              v-model:page-size="requestQuery.pageSize"
-              :page-sizes="[10, 20, 50]"
-              layout="total, sizes, prev, pager, next, jumper"
-              :total="requestTotal"
-              @size-change="loadRequests"
-              @current-change="loadRequests"
-            />
-          </div>
+          <PaginationBar
+            :page-index="requestQuery.pageIndex ?? 1"
+            :page-size="requestQuery.pageSize ?? 20"
+            :total="requestTotal"
+            @change="handleRequestPageChange"
+            @refresh="loadRequests"
+          />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -228,6 +223,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -274,6 +271,18 @@ async function loadFriends() {
   } finally {
     friendLoading.value = false
   }
+}
+
+function handleFriendPageChange(page: { pageIndex: number; pageSize: number }) {
+  friendQuery.pageIndex = page.pageIndex
+  friendQuery.pageSize = page.pageSize
+  loadFriends()
+}
+
+function handleRequestPageChange(page: { pageIndex: number; pageSize: number }) {
+  requestQuery.pageIndex = page.pageIndex
+  requestQuery.pageSize = page.pageSize
+  loadRequests()
 }
 
 function resetFriendQuery() {
@@ -329,6 +338,20 @@ function handleRefreshCurrent() {
   } else {
     loadRequests()
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '所属用户主体', label: '所属用户 (主体)', visible: true },
+  { prop: '关联方向', label: '关联方向', visible: true },
+  { prop: '目标好友客体', label: '目标好友 (客体)', visible: true },
+  { prop: 'remark', label: '专属备注', visible: true },
+  { prop: 'groupName', label: '联系人分组', visible: true },
+  { prop: 'createdAt', label: '建立时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

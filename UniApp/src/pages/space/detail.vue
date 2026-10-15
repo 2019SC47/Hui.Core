@@ -15,6 +15,8 @@
           />
         </view>
 
+        <poll-card v-if="pollId" class="detail__poll" :poll-id="pollId" />
+
         <view v-if="isMine(post.userId)" class="detail__ops">
           <view class="detail__op" hover-class="hui-press" @tap="editPost">
             <view class="hui-icon is-xs detail__op-icon hui-icon--edit" />
@@ -161,6 +163,7 @@ import {
   type SpacePostDetail,
 } from '@/api/space';
 import { ApiError } from '@/api/types';
+import { getSpacePostPollId } from '@/api/poll';
 import { REPORT_TARGET_TYPE } from '@/api/report';
 import { RECOMMEND_CONTENT_TYPE, RECOMMEND_EVENT_TYPE } from '@/api/recommend';
 import { flushRecommendEvents, trackRecommendEvent } from '@/composables/use-recommend-events';
@@ -195,6 +198,8 @@ const postId = ref('');
 const post = ref<SpacePostDetail | null>(null);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
+/** 动态绑定的投票 id，未绑定为 null，仅用于决定是否渲染 poll-card。 */
+const pollId = ref('');
 
 /** 评论按页累积：接口按创建时间升序，一级评论一定早于它的回复，已加载部分能自成完整的树。 */
 const {
@@ -291,6 +296,7 @@ function ensureUsers(): void {
 async function loadAll(): Promise<void> {
   state.value = 'loading';
   favoriteCount.value = undefined;
+  pollId.value = '';
   try {
     post.value = await getPost(postId.value);
     await loadComments(true);
@@ -301,6 +307,12 @@ async function loadAll(): Promise<void> {
       contentId: postId.value,
       eventType: RECOMMEND_EVENT_TYPE.view,
     });
+    // 投票是动态的附属信息，取不到只影响投票卡片，正文与评论照常展示。
+    try {
+      pollId.value = (await getSpacePostPollId(postId.value)) ?? '';
+    } catch {
+      pollId.value = '';
+    }
   } catch (error) {
     // 内容不存在统一跳兜底页，页面内错误态留给网络、权限等其它异常。
     if (error instanceof ApiError && error.status === 404 && !post.value) {
@@ -573,6 +585,12 @@ onUnload(() => {
     font-size: $hui-font-size-xs;
     text-align: center;
     color: $hui-text-color-secondary;
+  }
+
+  &__poll {
+    padding: $hui-spacing-base;
+    background: $hui-bg-color;
+    border-radius: $hui-radius-base;
   }
 
   &__ops {

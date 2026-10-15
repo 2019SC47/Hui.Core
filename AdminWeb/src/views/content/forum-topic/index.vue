@@ -190,17 +190,13 @@
       </el-table>
 
       <!-- 分页栏 -->
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <!-- 楼层回帖抽屉 -->
@@ -236,6 +232,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -313,6 +310,12 @@ async function loadData() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadBoards() {

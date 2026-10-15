@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdminWeb 工作流与审批专场 · 10 风格实时热切</title>
+  <link id="activeStyleLink" rel="stylesheet" href="../../shared/styles/style-s01-swiss.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    
+    <header class="page-header" style="flex-wrap:wrap; gap:12px;">
+      <div>
+        <div class="brand-mark">Aster Enterprise Admin</div>
+        <div class="brand-sub">工作流流转 · 时间轴追溯 · 主从表单明细</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="tag accent" id="activeStyleTag">当前风格: 瑞士理性 (01)</span>
+        <a class="btn btn-sm" href="../../matrix.html">返回 10×10 矩阵总览</a>
+      </div>
+    </header>
+    <div style="background:rgba(0,0,0,0.03); padding:10px 24px; border-bottom:1px solid rgba(0,0,0,0.08); display:flex; gap:6px; overflow-x:auto;">
+      <span style="font-size:12px; font-weight:700; align-self:center; margin-right:8px; white-space:nowrap;">即时变身:</span>
+      
+    <button class="btn btn-sm style-switch-btn btn-primary" 
+            data-css="../../shared/styles/style-s01-swiss.css" 
+            data-name="瑞士理性"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#E11D48; margin-right:4px;"></span>
+      01. 瑞士理性
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s02-brutalism.css" 
+            data-name="新野兽派"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#FACC15; margin-right:4px;"></span>
+      02. 新野兽派
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s03-geek-dark.css" 
+            data-name="极客暗黑"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#00F2FE; margin-right:4px;"></span>
+      03. 极客暗黑
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s04-glass.css" 
+            data-name="柔光磨砂"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#6366F1; margin-right:4px;"></span>
+      04. 柔光磨砂
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s05-cyber.css" 
+            data-name="赛博工业"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#00F2FE; margin-right:4px;"></span>
+      05. 赛博工业
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s06-editorial.css" 
+            data-name="复古报刊"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#991B1B; margin-right:4px;"></span>
+      06. 复古报刊
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s07-fintech.css" 
+            data-name="金融高密"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10B981; margin-right:4px;"></span>
+      07. 金融高密
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s08-organic.css" 
+            data-name="北欧有机"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#C2643E; margin-right:4px;"></span>
+      08. 北欧有机
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s09-vaporwave.css" 
+            data-name="蒸汽波流"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#EC4899; margin-right:4px;"></span>
+      09. 蒸汽波流
+    </button>
+    
+    <button class="btn btn-sm style-switch-btn " 
+            data-css="../../shared/styles/style-s10-borderless.css" 
+            data-name="未来无界"
+            style="white-space:nowrap;">
+      <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#2563EB; margin-right:4px;"></span>
+      10. 未来无界
+    </button>
+    
+    </div>
+    
+
+    <main style="max-width:1440px; margin:24px auto; padding:0 24px;">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">🔄 采购订单综合审批流单据 (单号: PO-20261003-018)</h2>
+          <span class="tag accent">办理状态: 部门终审进行中</span>
+        </div>
+        <div class="panel-body">
+          <!-- 审批步骤流向 -->
+          <div style="display:flex; justify-content:space-between; gap:12px; margin-bottom:24px; flex-wrap:wrap;">
+            <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:14px; background:rgba(0,0,0,0.02);">
+              <small style="opacity:0.7;">步骤一</small>
+              <div style="font-weight:700; margin:4px 0;">采购员发起申请</div>
+              <div style="font-size:12px;">林辰 (2026-10-03 09:12)</div>
+              <span class="tag success" style="margin-top:6px;">已通过</span>
+            </div>
+            <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:14px; background:rgba(0,0,0,0.02);">
+              <small style="opacity:0.7;">步骤二</small>
+              <div style="font-weight:700; margin:4px 0;">工程部技术评审</div>
+              <div style="font-size:12px;">辉 (2026-10-03 10:45)</div>
+              <span class="tag success" style="margin-top:6px;">图纸核验合格</span>
+            </div>
+            <div style="flex:1; border:2px solid var(--sw-accent, #E11D48); padding:14px; background:rgba(225,29,72,0.05);">
+              <small style="color:var(--sw-accent, #E11D48); font-weight:700;">步骤三 (当前节点)</small>
+              <div style="font-weight:800; margin:4px 0;">财务总监终审</div>
+              <div style="font-size:12px;">张建国 (已受理 18分钟)</div>
+              <span class="tag accent" style="margin-top:6px;">待审批处理</span>
+            </div>
+            <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:14px; opacity:0.6;">
+              <small style="opacity:0.7;">步骤四</small>
+              <div style="font-weight:700; margin:4px 0;">生成正式采购合同</div>
+              <div style="font-size:12px;">系统自动化归档签署</div>
+              <span class="tag" style="margin-top:6px;">前置节点完成触发</span>
+            </div>
+          </div>
+
+          <!-- 单据核心要素 -->
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:20px; font-size:13px;">
+            <div><span style="opacity:0.7;">合作供应商:</span> <b>福建海辰设备有限公司</b></div>
+            <div><span style="opacity:0.7;">采购总金额 (含税):</span> <b>¥ 286,400.00</b></div>
+            <div><span style="opacity:0.7;">约定交货日期:</span> <b>2026-10-18</b></div>
+            <div><span style="opacity:0.7;">款项结算方式:</span> <b>月结 30 天银行电汇</b></div>
+          </div>
+
+          <!-- 物料明细从表 -->
+          <div class="table-wrap" style="margin-bottom:20px;">
+            <table>
+              <thead>
+                <tr><th>项次</th><th>物料编码</th><th>品名</th><th>规格型号</th><th>采购量</th><th>单价(元)</th><th>税率</th><th>含税总价</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>01</td><td>M-1002</td><td>高精度数字温度传感器</td><td>DS18B20-P 工业防爆</td><td>2,000 件</td><td>¥42.50</td><td>13%</td><td>¥85,000.00</td></tr>
+                <tr><td>02</td><td>M-1088</td><td>微型步进伺服电机</td><td>NEMA-17-HS 42x48mm</td><td>500 件</td><td>¥188.00</td><td>13%</td><td>¥94,000.00</td></tr>
+                <tr><td>03</td><td>M-2041</td><td>精密行星减速机</td><td>PX-60-L1 速比 1:5</td><td>350 件</td><td>¥306.85</td><td>13%</td><td>¥107,400.00</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 操作按钮栏 -->
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(0,0,0,0.08); padding-top:18px;">
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-primary">✔ 签署同意并发送下级</button>
+              <button class="btn" style="color:#EF4444; border-color:#EF4444;">✖ 退回申请人修改</button>
+              <button class="btn">💬 转交协办人员</button>
+            </div>
+            <div style="font-size:12px; opacity:0.8;">办理日志已通过不可篡改审计追踪</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.querySelectorAll('.style-switch-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.style-switch-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const cssUrl = btn.getAttribute('data-css');
+        const styleName = btn.getAttribute('data-name');
+        document.getElementById('activeStyleLink').href = cssUrl;
+        document.getElementById('activeStyleTag').innerText = '当前风格: ' + styleName;
+      });
+    });
+  </script>
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

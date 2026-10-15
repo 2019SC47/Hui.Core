@@ -24,6 +24,7 @@ public sealed class SchoolTrainingPlanOptionDto
     public string GradeCode { get; set; } = string.Empty;
     public string GradeName { get; set; } = string.Empty;
     public int VersionNo { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
 
 public sealed class SaveSchoolTrainingPlanInput

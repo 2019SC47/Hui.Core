@@ -4,11 +4,11 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { stripTypeScriptTypes } = require('node:module');
 const source = fs.readFileSync(path.join(__dirname, '../src/utils/request.ts'), 'utf8')
-  .replace(/^import .*\n/gm, '')
+  .replace(/^import[^\r\n]*\r?\n/gm, '')
   .replaceAll('import.meta.env.VITE_API_BASE_URL', 'undefined')
   .replace('export default request', '')
   .replace(/^export /gm, '');
-const code = stripTypeScriptTypes(source, { mode: 'transform' });
+const code = stripTypeScriptTypes(source, { mode: 'strip' });
 function setup(options = {}) {
   const state = { posts: 0, retries: 0, removed: 0, messages: [], refreshToken: 'refresh', token: 'old' };
   let onError;
@@ -22,6 +22,7 @@ function setup(options = {}) {
   };
   const context = {
     axios: {
+      isCancel: () => false,
       create(config) { state.config = config; return request; },
       post(url, data, config) {
         state.posts++; state.refreshConfig = config;

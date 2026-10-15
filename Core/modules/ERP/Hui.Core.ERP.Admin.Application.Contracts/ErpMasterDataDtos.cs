@@ -6,7 +6,7 @@ namespace Hui.Core.ERP.Admin;
 public class ErpMasterQuery : PageRequest
 {
     public Guid? Id { get; set; }
-    public string? Keyword { get; set; }
+    [MaxLength(200)] public string? Keyword { get; set; }
     public bool? Enabled { get; set; }
 }
 

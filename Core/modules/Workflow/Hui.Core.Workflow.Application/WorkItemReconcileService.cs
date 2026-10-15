@@ -37,21 +37,23 @@ public sealed class WorkItemReconcileService(
         var staleRows = openRows
             .Where(row => !activeMap.TryGetValue(row.Source, out var activeIds) || !activeIds.Contains(row.SourceItemId))
             .ToList();
-        var staleIds = staleRows.Select(x => x.Id).ToList();
-        if (staleIds.Count > 0)
+        var closedCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var sourceRows in staleRows.GroupBy(x => x.Source))
         {
-            await db.Updateable<WorkItemIndex>()
-                .SetColumns(x => new WorkItemIndex
-                {
-                    Status = WorkItemStatuses.Closed,
-                    UpdatedAt = context.OccurredAt,
-                    ClosedAt = context.OccurredAt
-                })
-                .Where(x => staleIds.Contains(x.Id) && x.Status == WorkItemStatuses.Open && x.UpdatedAt <= context.OccurredAt)
-                .ExecuteCommandAsync(cancellationToken);
+            var closedCount = 0;
+            foreach (var staleIds in sourceRows.Select(x => x.Id).Chunk(3000))
+                closedCount += await db.Updateable<WorkItemIndex>()
+                    .SetColumns(x => new WorkItemIndex
+                    {
+                        Status = WorkItemStatuses.Closed,
+                        UpdatedAt = context.OccurredAt,
+                        ClosedAt = context.OccurredAt
+                    })
+                    .Where(x => staleIds.Contains(x.Id) && x.Status == WorkItemStatuses.Open && x.UpdatedAt <= context.OccurredAt)
+                    .ExecuteCommandAsync(cancellationToken);
+            closedCounts[sourceRows.Key] = closedCount;
         }
 
-        var closedCounts = staleRows.GroupBy(x => x.Source).ToDictionary(x => x.Key, x => x.Count(), StringComparer.Ordinal);
         foreach (var result in results)
             result.ClosedCount = closedCounts.GetValueOrDefault(result.Source);
         return results.ToArray();

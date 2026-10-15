@@ -13,6 +13,7 @@ Ext.define('Hui.view.content.Social', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Hui.util.UserNames'
@@ -78,7 +79,7 @@ Ext.define('Hui.view.content.Social', {
                     if (successful) {
                         return;
                     }
-                    error = Hui.util.Api.buildError(operation.getResponse());
+                    error = Hui.util.Api.buildError(operation);
                     Ext.toast(error.title || '好友列表加载失败 (' + error.status + ')');
                 }
             }
@@ -96,6 +97,7 @@ Ext.define('Hui.view.content.Social', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选条件后点"搜索"加载好友关系',
                 stripeRows: true,
                 enableTextSelection: true
@@ -104,23 +106,23 @@ Ext.define('Hui.view.content.Social', {
                 text: '用户',
                 dataIndex: 'userName',
                 width: 140,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return Ext.String.htmlEncode(value || Hui.util.UserNames.text(record.get('userId')));
-                }
+                })
             }, {
                 text: '好友',
                 dataIndex: 'friendName',
                 width: 140,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return Ext.String.htmlEncode(value || Hui.util.UserNames.text(record.get('friendId')));
-                }
+                })
             }, {
                 text: '备注',
                 dataIndex: 'remark',
                 width: 160,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '分组',
                 dataIndex: 'groupId',
@@ -207,7 +209,7 @@ Ext.define('Hui.view.content.Social', {
                     if (successful) {
                         return;
                     }
-                    error = Hui.util.Api.buildError(operation.getResponse());
+                    error = Hui.util.Api.buildError(operation);
                     Ext.toast(error.title || '好友申请加载失败 (' + error.status + ')');
                 }
             }
@@ -223,6 +225,7 @@ Ext.define('Hui.view.content.Social', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选条件后点"搜索"加载好友申请',
                 stripeRows: true,
                 enableTextSelection: true
@@ -236,23 +239,23 @@ Ext.define('Hui.view.content.Social', {
                 text: '发起方',
                 dataIndex: 'fromUserName',
                 width: 140,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return Ext.String.htmlEncode(value || Hui.util.UserNames.text(record.get('fromUserId')));
-                }
+                })
             }, {
                 text: '接收方',
                 dataIndex: 'toUserName',
                 width: 140,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     return Ext.String.htmlEncode(value || Hui.util.UserNames.text(record.get('toUserId')));
-                }
+                })
             }, {
                 text: '申请留言',
                 dataIndex: 'message',
                 flex: 1,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '状态',
                 dataIndex: 'status',

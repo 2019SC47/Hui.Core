@@ -126,6 +126,7 @@ Ext.define('Hui.view.sys.I18n', {
                 groupHeaderTpl: '{name} · {rows.length} 项'
             }],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"',
                 enableTextSelection: true
             },
@@ -162,6 +163,13 @@ Ext.define('Hui.view.sys.I18n', {
         //#endregion
 
         //#region 各种方法
+        function Reset() {
+            S_System.reset();
+            S_Language.reset();
+            S_Keyword.reset();
+            Search();
+        }
+
         function Search() {
             m_store.loadPage(1);
         }
@@ -230,6 +238,12 @@ Ext.define('Hui.view.sys.I18n', {
                 ui: 'default-toolbar',
                 handler: Search
             }),
+            resetBtn = Ext.create('Ext.button.Button', {
+                text: '重置',
+                iconCls: 'x-fa fa-undo',
+                ui: 'default-toolbar',
+                handler: Reset
+            }),
             addBtn = Ext.create('Ext.button.Button', {
                 text: '新增',
                 iconCls: 'x-fa fa-plus',
@@ -262,7 +276,7 @@ Ext.define('Hui.view.sys.I18n', {
             cls: 'hui-query-bar',
             margin: 0,
             padding: '4 6',
-            items: [S_System, S_Language, S_Keyword, ' ', searchBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
+            items: [S_System, S_Language, S_Keyword, ' ', searchBtn, resetBtn, '->', addBtn, saveBtn, deleteBtn, reloadBtn]
         }, {
             xtype: 'panel',
             cls: 'hui-grid-card',

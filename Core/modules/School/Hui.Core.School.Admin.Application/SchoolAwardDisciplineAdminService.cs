@@ -1,7 +1,9 @@
 using System.Text.Json;
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.School.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -25,13 +27,16 @@ public sealed class SchoolAwardDisciplineAdminService(ISqlSugarClient db, IUnitO
             .WhereIF(!string.IsNullOrEmpty(keyword), x => x.Title.Contains(keyword!) || x.Code.Contains(keyword!))
             .OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await PopulateCreatedNamesAsync(items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
-    public Task<SchoolAwardDisciplineDto?> GetAsync(Guid schoolId, Guid id)
+    public async Task<SchoolAwardDisciplineDto?> GetAsync(Guid schoolId, Guid id)
     {
         RequireSchool(schoolId);
-        return Query(schoolId).Where(x => x.Id == id).FirstAsync()!;
+        var item = await Query(schoolId).Where(x => x.Id == id).FirstAsync();
+        if (item != null) await PopulateCreatedNamesAsync([item]);
+        return item;
     }
 
     public async Task<Guid> CreateAsync(Guid userId, CreateSchoolAwardDisciplineInput input)
@@ -108,6 +113,18 @@ public sealed class SchoolAwardDisciplineAdminService(ISqlSugarClient db, IUnitO
                 Revision = x.Revision, Status = x.Status, Reason = x.Reason, Snapshot = x.Snapshot,
                 OperatorId = x.OperatorId, CreatedAt = x.CreatedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var operatorIds = items.Select(x => x.OperatorId).Where(x => x != Guid.Empty).Distinct().ToArray();
+        if (operatorIds.Length > 0)
+        {
+            var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((u, info) => u.Id == info.UserId)
+                .Where((u, info) => operatorIds.Contains(u.Id))
+                .Select((u, info) => new { u.Id, info.Name, info.Nickname, u.LoginName, u.Account }).ToListAsync();
+            var map = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+            foreach (var item in items)
+            {
+                item.OperatorName = map.GetValueOrDefault(item.OperatorId);
+            }
+        }
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -204,5 +221,20 @@ public sealed class SchoolAwardDisciplineAdminService(ISqlSugarClient db, IUnitO
         var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
         if (normalized != null && !allowed.Contains(normalized)) throw new UserFriendlyException("类型或状态筛选值不合法。");
         return normalized;
+    }
+
+    private async Task PopulateCreatedNamesAsync(IReadOnlyList<SchoolAwardDisciplineDto> items)
+    {
+        if (items.Count == 0) return;
+        var userIds = items.Select(x => x.CreatedBy).Where(x => x != Guid.Empty).Distinct().ToArray();
+        if (userIds.Length == 0) return;
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((u, info) => u.Id == info.UserId)
+            .Where((u, info) => userIds.Contains(u.Id))
+            .Select((u, info) => new { u.Id, info.Name, info.Nickname, u.LoginName, u.Account }).ToListAsync();
+        var map = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+        {
+            item.CreatedName = map.GetValueOrDefault(item.CreatedBy);
+        }
     }
 }

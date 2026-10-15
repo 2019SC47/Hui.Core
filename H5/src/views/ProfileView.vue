@@ -172,7 +172,7 @@ function goHome(tab?: 'topics') {
   <div class="profile-page">
     <header class="profile-cover cover-grad--sunset" />
 
-    <StateBlock :loading="loading" :error="error" :empty="!profile" @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="!profile" @retry="load" empty-text="个人资料不存在或已被注销">
       <template v-if="profile">
         <section class="profile-head">
           <div class="profile-avatar">
@@ -410,6 +410,14 @@ function goHome(tab?: 'topics') {
               <div class="row__main">
                 <p class="row__title">话题广场</p>
                 <p class="row__desc">博客、论坛、动态与视频按话题聚合</p>
+              </div>
+              <van-icon name="arrow" class="row-arrow" />
+            </router-link>
+            <router-link class="row" :to="{ name: 'circles' }">
+              <van-icon class="row-icon" name="friends-o" />
+              <div class="row__main">
+                <p class="row__title">圈子</p>
+                <p class="row__desc">按兴趣加入圈子，与成员交流</p>
               </div>
               <van-icon name="arrow" class="row-arrow" />
             </router-link>

@@ -132,21 +132,58 @@ Ext.define('Hui.util.GridCrud', {
     /**
      * 长文本列的单元格提示。column.tooltip 在 classic 里是列头提示（grid/column/Column.js 的
      * initRenderData 只渲染表头模板），单元格全文只能自己写 tdAttr。
+     * 返回值也一律编码：备注这类是用户自由文本，原样进 DOM 等于开 HTML 注入。
+     * 树列同样走这里 —— classic 的 XTemplate 对 {value} 不自动转义（实测 `{value}` 原样输出 `<b>`），
+     * 编码责任本来就在 renderer 上，不存在"框架再转一次"。
+     * 🔴 属性值要编码两次：浏览器解析 tdAttr 时把 data-qtip 解码一层，QuickTip 拿解码后的字符串
+     * 直接 `tip.update()`（QuickTip.js:397 取属性、:456 落正文，实测 `imgCreated:1 / onerror` 执行）。
+     * 只编一层的提示正文等于 HTML 注入面；编两层后正文才是用户原样的文本。
      */
     qtip: function (value, metaData) {
         var text = value === null || value === undefined ? '' : String(value);
 
+        if (!text) {
+            return value;
+        }
+        value = Ext.String.htmlEncode(text).replace(/\r?\n/g, ' ');
         if (text.length > 10) {
-            metaData.tdAttr = 'data-qtip="' + Ext.String.htmlEncode(text) + '"';
+            // 追加而不是覆盖：列布局等插件可能已在 tdAttr 上写过 style
+            metaData.tdAttr = (metaData.tdAttr ? metaData.tdAttr + ' ' : '') +
+                              'data-qtip="' + Ext.String.htmlEncode(value) + '"';
         }
         return value;
     },
 
     /**
-     * 一次 POST 打批量端点，并按后端返回的逐行结果播报。
-     * options: { grid, url, buildPayload, label, prompt, idField, reload }
-     * 出参约定 { requestedCount, successCount, failures: [{ id, reason }] }；
-     * 部分失败用弹框而不是 toast，长原因在 toast 里读不完。
+     * 给"已经自带 renderer"的长文本列补悬浮提示：只包一层，单元格显示内容一点不变，额外挂 data-qtip。
+     * 这类列不能直接换成 qtip —— 它们的返回值是 htmlEncode 过的文本再拼 <span> 前后缀
+     * （置顶标、副行文字、'—' 占位），套 qtip 会把标签再编码一次，提示里就是一串 &lt;span&gt;。
+     * 先剥标签是安全的：用户文本里的尖括号在进 renderer 之前已被编码成 &lt;，拼不出真标签。
+     */
+    qtipOf: function (renderer) {
+        return function (value, metaData) {
+            var html = renderer ? renderer.apply(this, arguments) : value,
+                text = String(html === null || html === undefined ? '' : html)
+                    .replace(/<[^>]*>/g, '')
+                    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+                    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+                    .replace(/&amp;/g, '&');
+
+            if (text.length > 10) {
+                // 与 qtip 同一口径：属性值编两层，解码一层之后正文仍是纯文本
+                text = Ext.String.htmlEncode(Ext.String.htmlEncode(text).replace(/\r?\n/g, ' '));
+                metaData.tdAttr = (metaData.tdAttr ? metaData.tdAttr + ' ' : '') +
+                                  'data-qtip="' + text + '"';
+            }
+            return html;
+        };
+    },
+
+    /**
+     * 一次 POST 打批量端点。入参只有 ids，不要在前端拆状态字段造第二个端点。
+     * options: { grid, url, label, prompt, idField, reload, confirmText }
+     * 出参照 Core 的批量计数（requestedCount/successCount/unchangedCount/missingCount/missingIds）：
+     * 三类合计等于 requestedCount，缺失对象不阻断正常对象，所以计数要原样报给用户，别只说"成功"。
      */
     batchAction: function (options) {
         var label = options.label || '数据',
@@ -163,26 +200,41 @@ Ext.define('Hui.util.GridCrud', {
             return;
         }
 
-        Hui.util.Api.request({
-            url: options.url,
-            method: 'POST',
-            data: options.buildPayload(ids)
-        }).then(function (result) {
-            var failures = (result && result.failures) || [],
-                head = '已' + label + ' ' + ((result && result.successCount) || 0) + ' 项';
+        function post() {
+            Hui.util.Api.request({
+                url: options.url,
+                method: 'POST',
+                data: { ids: ids }
+            }).then(function (result) {
+                var text = '已' + label + ' ' + ((result && result.successCount) || 0) + ' 项';
 
-            if (failures.length) {
-                Ext.Msg.alert(label + '结果', head + '，' + failures.length + ' 项未通过：\n' +
-                    Ext.Array.map(failures.slice(0, 8), function (item) {
-                        return '· ' + (item.reason || '未通过');
-                    }).join('\n') +
-                    (failures.length > 8 ? '\n…另有 ' + (failures.length - 8) + ' 项' : ''));
-            } else {
-                Ext.toast(head);
-            }
-            return options.reload();
-        }).catch(function (error) {
-            Ext.toast(error.title || label + '失败 (' + error.status + ')');
-        });
+                if (result && result.unchangedCount) {
+                    text += '，' + result.unchangedCount + ' 项本来就是该状态';
+                }
+                if (result && result.missingCount) {
+                    text += '，' + result.missingCount + ' 项已不存在';
+                }
+                Ext.toast(text);
+                return options.reload();
+            }).catch(function (error) {
+                // 400 是整批拒绝（越界、注销账号混入、本人或有效管理员混入），403 是缺独立权限：
+                // 两种都必须保留已选行并把后端原文读给用户，不能静默清选择或改成逐条重试。
+                if (error.status === 400 || error.status === 403) {
+                    Ext.Msg.alert(label + '未执行', error.title || ('服务端拒绝了本次操作 (' + error.status + ')'));
+                    return;
+                }
+                Ext.toast(error.title || label + '失败 (' + error.status + ')');
+            });
+        }
+
+        if (options.confirmText) {
+            Ext.Msg.confirm(options.label + '确认', options.confirmText(ids.length), function (choice) {
+                if (choice === 'yes') {
+                    post();
+                }
+            });
+            return;
+        }
+        post();
     }
 });

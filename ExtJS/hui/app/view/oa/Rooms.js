@@ -8,6 +8,7 @@ Ext.define('Hui.view.oa.Rooms', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.util.Api',
         'Ext.window.Window'
     ],
@@ -67,7 +68,7 @@ Ext.define('Hui.view.oa.Rooms', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -79,13 +80,14 @@ Ext.define('Hui.view.oa.Rooms', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"刷新列表"加载会议室',
                 stripeRows: true,
                 enableTextSelection: true
             },
             columns: [{
                 text: '名称', dataIndex: 'name', width: 160,
-                renderer: function (v) { return Ext.String.htmlEncode(v); }
+                renderer: Hui.util.GridCrud.qtipOf(function (v) { return Ext.String.htmlEncode(v); })
             }, {
                 text: '位置', dataIndex: 'location', width: 160,
                 renderer: function (v) { return Ext.String.htmlEncode(v); }

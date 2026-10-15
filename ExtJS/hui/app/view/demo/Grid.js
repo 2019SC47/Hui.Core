@@ -8,6 +8,7 @@ Ext.define('Hui.view.demo.Grid', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Ext.grid.column.RowNumberer',
         'Ext.selection.CheckboxModel',
@@ -167,7 +168,7 @@ Ext.define('Hui.view.demo.Grid', {
         var m_columns = [
             { xtype: 'rownumberer', width: 46 },
             { text: '设备编号', dataIndex: 'code', width: 120 },
-            { text: '设备名称', dataIndex: 'name', flex: 1, minWidth: 160 },
+            { text: '设备名称', dataIndex: 'name', renderer: Hui.util.GridCrud.qtip, flex: 1, minWidth: 160 },
             { text: '类别', dataIndex: 'category', width: 100 },
             { text: '点检项', dataIndex: 'qty', width: 90, align: 'right' },
             {

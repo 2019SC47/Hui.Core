@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/Workflow/Hui.Core.Workflow.Admin.HttpApi/Hui.Core.Workflow.Admin.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/Workflow/Hui.Core.Workflow.Application/Hui.Core.Workflow.Application.csproj" />
+  </ItemGroup>
+</Project>

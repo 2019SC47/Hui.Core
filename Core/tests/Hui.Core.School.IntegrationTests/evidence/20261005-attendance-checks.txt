@@ -1,0 +1,5 @@
+2026-10-05 execution summary (not raw console capture)
+dotnet run --project Core/tests/Hui.Core.School.IntegrationTests --no-restore --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 77 checks passed against localhost PostgreSQL aster isolated schema, cleaned afterwards.
+Previous 70 checks plus 7 attendance teacher checks: unknown, cross-school and empty GUID reject; failed insert leaves no row; same-school teacher accepted; failed update preserves row; optional null teacher update succeeds.
+Nullable warnings remain. No real HTTP role authorization validation.

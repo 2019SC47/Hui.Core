@@ -51,9 +51,23 @@
             </Grid.RowDefinitions>
 
             <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="加载更早" Width="72" Height="26" FontSize="12" Click="LoadEarlier_Click" />
-                <TextBlock x:Name="SessionTitle" Text="选择左侧会话" FontWeight="SemiBold" FontSize="15"
-                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <StackPanel x:Name="AiModelPanel" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
+                        <TextBlock Text="AI 模型：" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <ComboBox x:Name="AiModelComboBox" Width="180" Height="26" FontSize="12"
+                                  DisplayMemberPath="DisplayText" SelectedValuePath="Code"
+                                  SelectionChanged="AiModelComboBox_SelectionChanged" />
+                    </StackPanel>
+                    <Button Content="加载更早" Width="72" Height="26" FontSize="12" Click="LoadEarlier_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="SessionTitle" Text="选择左侧会话" FontWeight="SemiBold" FontSize="15"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                    <Border x:Name="AiSessionBadge" CornerRadius="4" Background="{DynamicResource AccentSubtleBrush}"
+                            Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock Text="AI 助手" FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                    </Border>
+                </StackPanel>
             </DockPanel>
 
             <ListBox Grid.Row="1" x:Name="MessageList" Background="Transparent" BorderThickness="0"
@@ -103,9 +117,23 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding ContentText}" TextWrapping="Wrap" FontSize="13"
-                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding ContentText}" TextWrapping="Wrap" FontSize="13"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                            <Border CornerRadius="3" Background="{DynamicResource AccentSubtleBrush}"
+                                                    Padding="4,1" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                                    Visibility="{Binding AiTagVisibility}">
+                                                <TextBlock Text="{Binding AiTagText}" FontSize="10"
+                                                           Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+                                        </StackPanel>
                                     </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0"
+                                                HorizontalAlignment="{Binding BodyAlignment}"
+                                                Visibility="{Binding RetryVisibility}">
+                                        <TextBlock Text="AI 回复失败" FontSize="11" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <Button Content="重新生成" FontSize="11" Padding="6,2" Height="22" Click="RetryAiReply_Click" />
+                                    </StackPanel>
                                     <TextBlock Text="{Binding CreatedAtText}" FontSize="11"
                                                Foreground="{DynamicResource MutedTextBrush}" Opacity="0.8"
                                                Margin="0,2,2,0" HorizontalAlignment="{Binding BodyAlignment}"

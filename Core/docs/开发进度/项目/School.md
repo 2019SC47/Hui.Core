@@ -107,6 +107,14 @@ School 是 PEMS 平台内验证**高内聚完全独立业务模型**的实验域
 - [x] 本批不自动把学生主档改为“已毕业”，资格审查是可解释事实，正式毕业确认以后续独立业务命令处理。
 - [x] 本轮未执行 Build / DbInit / seed。
 
+## 2026-10-13 ExtJS 毕业资格菜单放行
+
+- [x] 新增 `Core/sql/seed/108_extjs_school_graduation_menu_enable.sql`：extjs 域 `school.student.graduation` 置 `visible=true, enabled=true`。
+- [x] 发布与审查动作码保持 `049` 与 `ApiActionSyncService` 的既有映射：`POST .../training-plans/{id}/publish` → `school.student.graduation.plan-publish`，`POST .../graduation-checks` → `school.student.graduation.check`，其余读写 → `school.student.graduation`。108 按同一顺序再写一次 `sys_api_action`，避免 049 执行时接口行尚未同步。
+- [x] `SchoolTrainingPlanOptionDto.Status` 随候选项返回。查询参数 `status=PUBLISHED` 仍然有效。发布成功与同命令重放都返回空 data，不增加 `replayed`。
+- [x] 隔离事务执行 108 两遍：菜单 `visible/enabled` 为 true，发布模板 URL 与审查 POST 的权限码对齐，`public` 模式回滚后不变。
+- [ ] 未对正式库执行 DbInit / `--seed`。脚本进入种子链后，下次显式 `--seed` 才会落库。
+
 ## 2026-10-03 教学运行读取接口与请假作废收口
 
 - [x] 管理端新增待审批请假作废：`POST /api/v1/admin/school/teaching-operation/leaves/{id}/cancel`，仅允许 `PENDING -> CANCELLED`，使用条件更新避免与审批并发互相覆盖。

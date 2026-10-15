@@ -46,35 +46,38 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-i18n-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
         border
         style="width: 100%"
       >
-        <el-table-column prop="systemCode" label="所属系统" width="130" align="center">
+        <el-table-column v-if="isColVisible('systemCode')" prop="systemCode" label="所属系统" width="130" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="getSystemTag(row.systemCode)">
               {{ row.systemCode }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="resourceKey" label="资源键名 (ResourceKey)" min-width="200" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('resourceKey')" prop="resourceKey" label="资源键名 (ResourceKey)" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <code class="key-code">{{ row.resourceKey }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="language" label="语言代码" width="120" align="center">
+        <el-table-column v-if="isColVisible('language')" prop="language" label="语言代码" width="120" align="center">
           <template #default="{ row }">
             <el-tag size="small" type="info">{{ row.language }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="value" label="本地化翻译文本" min-width="260" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('value')" prop="value" label="本地化翻译文本" min-width="260" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="value-text">{{ row.value }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" width="160" align="center" />
+        <el-table-column v-if="isColVisible('updatedAt')" prop="updatedAt" label="更新时间" width="160" align="center" />
         <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
@@ -93,14 +96,12 @@
 
       <!-- 分页栏 -->
       <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryForm.pageIndex"
-          v-model:page-size="queryForm.pageSize"
+        <PaginationBar
+          :page-index="queryForm.pageIndex ?? 1"
+          :page-size="queryForm.pageSize ?? 20"
           :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
+          @change="handlePageChange"
+          @refresh="fetchData"
         />
       </div>
     </el-card>
@@ -159,6 +160,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -219,6 +222,12 @@ function getSystemTag(code: string): 'primary' | 'success' | 'warning' | 'info' 
   }
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryForm.pageIndex = page.pageIndex
+  queryForm.pageSize = page.pageSize
+  fetchData()
+}
+
 async function fetchData() {
   loading.value = true
   loadError.value = false
@@ -247,15 +256,6 @@ function handleReset() {
   fetchData()
 }
 
-function handleSizeChange(val: number) {
-  queryForm.pageSize = val
-  fetchData()
-}
-
-function handlePageChange(val: number) {
-  queryForm.pageIndex = val
-  fetchData()
-}
 
 function handleCreate() {
   formData.id = null
@@ -308,6 +308,19 @@ async function handleSubmit() {
   } finally {
     submitting.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'systemCode', label: '所属系统', visible: true },
+  { prop: 'resourceKey', label: '资源键名 (ResourceKey)', visible: true },
+  { prop: 'language', label: '语言代码', visible: true },
+  { prop: 'value', label: '本地化翻译文本', visible: true },
+  { prop: 'updatedAt', label: '更新时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

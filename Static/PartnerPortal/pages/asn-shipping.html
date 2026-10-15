@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>发货通知单 (ASN) · 供应商协同门户</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark" style="background:#2563eb;">S</span>
+        <span><strong>Partner Portal</strong><small>供应商协同服务网</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label">业务协同</div>
+        <a class="nav-item " href="rfq.html"><i class="nav-dot"></i><span>寻价与报价 (RFQ)</span></a>
+        <a class="nav-item " href="po.html"><i class="nav-dot"></i><span>采购订单确认</span></a>
+        <a class="nav-item active" href="asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+        <a class="nav-item " href="bidding.html"><i class="nav-dot"></i><span>招投标与电子竞价</span></a>
+        <a class="nav-item " href="finance.html"><i class="nav-dot"></i><span>财务对账单</span></a>
+        <a class="nav-item " href="finance-settlement.html"><i class="nav-dot"></i><span>数电发票直连结算</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">质量与合规准入</div>
+        <a class="nav-item " href="quality-reports.html"><i class="nav-dot"></i><span>来料质检与8D整改</span></a>
+        <a class="nav-item " href="certificates.html"><i class="nav-dot"></i><span>企业资质证照</span></a>
+        <a class="nav-item " href="contracts.html"><i class="nav-dot"></i><span>采购框架合同</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">多端导航</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏总控</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">苏州德尔精密模具有限公司 (VND-8820)</span>
+    <span class="tag accent">星级：AAAA 战略伙伴</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar">德</div>
+  </header>
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">协同中心</a>
+    <a class="work-tab active">发货预先通知单 (Advanced Shipping Notice)</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Advanced Shipping Notice</div>
+        <h1>发货通知单 (ASN) 协同编制与条码打印</h1>
+        <p>发货前预先录入批次箱单明细，生成符合集团仓储入库标准的 GS1-128 / QR 码，支持到货极速扫码入库。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="打印送货随附清单">打印发货随行单</button>
+        <button class="btn primary" data-mock-action="创建新ASN">＋ 新建发货通知单</button>
+      </div>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>本月累计发货</small><strong>28 批次</strong><span class="trend">准时送达率 100%</span></div>
+      <div class="metric"><small>在途运输中</small><strong>2 批次</strong><span class="tag warning">预计今天 18:00 送达</span></div>
+      <div class="metric"><small>买方已扫码入库</small><strong>26 批次</strong><span class="tag success">全部合格入库</span></div>
+      <div class="metric"><small>异常差异批次</small><strong>0</strong><span class="muted">零数量短缺</span></div>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ASN 单号</th>
+            <th>关联采购 PO 单</th>
+            <th>物料名称/规格</th>
+            <th>发货数量</th>
+            <th>承运物流及单号</th>
+            <th>发货时间</th>
+            <th>预计到达</th>
+            <th>入库检验状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ASN-202610-042</strong></td>
+            <td>PO-20261003-018</td>
+            <td>不锈钢板 304 (6×1500×6000)</td>
+            <td><strong>50 张 (共12吨)</strong></td>
+            <td>顺丰冷运重货 / SF148921084</td>
+            <td>10-07 09:30</td>
+            <td><strong style="color:var(--accent);">今天 17:30</strong></td>
+            <td><span class="tag warning">在途运输</span></td>
+            <td><button class="btn small" data-mock-action="查看物流轨迹">查轨迹</button> <button class="btn small" data-mock-action="打印条码标签">条码</button></td>
+          </tr>
+          <tr>
+            <td><strong>ASN-202610-038</strong></td>
+            <td>PO-20260928-005</td>
+            <td>耐高温氟橡胶密封圈 (DN80)</td>
+            <td><strong>2,000 件 (10箱)</strong></td>
+            <td>德邦精准汽运 / DP88201948</td>
+            <td>10-05 14:00</td>
+            <td>10-06 10:00</td>
+            <td><span class="tag success">已验收入库</span></td>
+            <td><button class="btn small" data-mock-action="入库回执">入库单</button></td>
+          </tr>
+          <tr>
+            <td><strong>ASN-202610-031</strong></td>
+            <td>PO-20260920-091</td>
+            <td>精密冲压级模具专用弹簧</td>
+            <td><strong>500 套 (5箱)</strong></td>
+            <td>跨越速运 / KY90128472</td>
+            <td>09-29 11:20</td>
+            <td>09-30 09:00</td>
+            <td><span class="tag success">已验收入库</span></td>
+            <td><button class="btn small" data-mock-action="入库回执">入库单</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

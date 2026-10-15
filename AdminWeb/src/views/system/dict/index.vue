@@ -97,28 +97,31 @@
         </div>
 
         <div class="table-wrapper">
-          <el-table
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-dict-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table
             v-loading="itemsLoading"
             :data="itemsList"
             border
             stripe
             class="compact-table"
           >
-            <el-table-column prop="key" label="键名 (Key / 存储值)" width="180">
+            <el-table-column v-if="isColVisible('key')" prop="key" label="键名 (Key / 存储值)" width="180">
               <template #default="{ row }">
                 <span class="font-mono text-blue-600">{{ row.key }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="value" label="显示标签 (Value)" min-width="160" />
-            <el-table-column prop="sort" label="排序" width="80" align="center" />
-            <el-table-column prop="enabled" label="状态" width="90" align="center">
+            <el-table-column v-if="isColVisible('value')" prop="value" label="显示标签 (Value)" min-width="160" />
+            <el-table-column v-if="isColVisible('sort')" prop="sort" label="排序" width="80" align="center" />
+            <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="状态" width="90" align="center">
               <template #default="{ row }">
                 <el-tag :type="row.enabled ? 'success' : 'danger'" size="small">
                   {{ row.enabled ? '启用' : '禁用' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="description" label="描述" min-width="160" show-overflow-tooltip />
+            <el-table-column v-if="isColVisible('description')" prop="description" label="描述" min-width="160" show-overflow-tooltip />
             <el-table-column label="操作" width="140" fixed="right">
               <template #default="{ row }">
                 <el-button
@@ -232,6 +235,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -369,7 +373,7 @@ function handleDeleteType(item: DictTypeItem) {
   }).then(async () => {
     try {
       await deleteDictTypeApi(item.id)
-      ElMessage.success('删除成功')
+      ElMessage.success(`字典类型 "${item.name}" 已删除`)
       if (activeTypeId.value === item.id) {
         activeTypeId.value = ''
         itemsList.value = []
@@ -431,11 +435,24 @@ function handleDeleteItem(item: DictItem) {
     type: 'warning'
   }).then(async () => {
     await deleteDictItemApi(item.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(`字典项 "${item.value}" 已删除`)
     if (activeTypeId.value) {
       itemsList.value = await getDictItemsApi(activeTypeId.value)
     }
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'key', label: '键名 (Key / 存储值)', visible: true },
+  { prop: 'value', label: '显示标签 (Value)', visible: true },
+  { prop: 'sort', label: '排序', visible: true },
+  { prop: 'enabled', label: '状态', visible: true },
+  { prop: 'description', label: '描述', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

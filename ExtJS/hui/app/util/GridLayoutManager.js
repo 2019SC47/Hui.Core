@@ -9,6 +9,8 @@ Ext.define('Hui.util.GridLayoutManager', {
     alternateClassName: 'GridLayoutManager',
     singleton: true,
 
+    requires: ['Hui.util.UserNames'],
+
     columnKeys: ['columns', 'items', 'children', 'data'],
 
     cloneColumns: function (columns) {
@@ -1477,7 +1479,7 @@ Ext.define('Hui.util.GridLayoutManager', {
                     dataIndex: 'ownerUserId',
                     width: 110,
                     renderer: function (value) {
-                        return me.ownerNames[value] || value;
+                        return Hui.util.UserNames.text(value);
                     }
                 },
                 { text: '', flex: 1 }
@@ -1590,8 +1592,8 @@ Ext.define('Hui.util.GridLayoutManager', {
             ]
         });
 
-        me.loadOwnerNames(function (names) {
-            me.ownerNames = names;
+        //名单加载完成后只刷新一次视图，姓名由 UserNames 统一供给
+        Hui.util.UserNames.load(function () {
             manageGrid.view.refresh();
         });
         reloadList();
@@ -1617,29 +1619,6 @@ Ext.define('Hui.util.GridLayoutManager', {
         }
 
         next(null);
-    },
-
-    //创建人姓名只在管理员窗口用得到，拉一次就缓存
-    ownerNames: null,
-
-    loadOwnerNames: function (callback) {
-        var me = this;
-
-        if (me.ownerNames) {
-            callback(me.ownerNames);
-            return;
-        }
-        Hui.util.Api.request({ url: 'admin/system/users?pageIndex=1&pageSize=1000' }).then(function (page) {
-            var map = {};
-            Ext.Array.each(page.items || [], function (user) {
-                // Core 的 UserDto.Name 来自 SUserInfo 左连接，可以整列为空，退化到登录名而不是亮 GUID
-                map[user.id] = user.name || user.nickname || user.loginName || user.account;
-            });
-            me.ownerNames = map;
-            callback(map);
-        }).catch(function () {
-            callback({});
-        });
     },
 
     deleteCheckedLayouts: function (grid, manageGrid, store, context, callback) {

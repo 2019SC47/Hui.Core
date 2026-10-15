@@ -12,17 +12,20 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="inquiries" border highlight-current-row @current-change="selectInquiry">
-      <el-table-column prop="documentNo" label="询价单号" width="180" />
-      <el-table-column label="状态" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-purchase-Quotation" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="inquiries" border highlight-current-row @current-change="selectInquiry">
+      <el-table-column v-if="isColVisible('documentNo')" prop="documentNo" label="询价单号" width="180" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="项目" min-width="160">
+      <el-table-column v-if="isColVisible('项目')" label="项目" min-width="160">
         <template #default="{ row }">{{ row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' }}</template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <template #empty>
@@ -31,9 +34,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadInquiries" @size-change="loadInquiries" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadInquiries"
+        />
 
     <div class="quotations-block">
       <div class="lines-toolbar">
@@ -133,6 +140,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -171,6 +180,12 @@ function emptyForm(): SaveQuotationInput {
 const rules: FormRules = {
   supplierId: [{ required: true, message: '请选择供应商', trigger: 'change' }],
   currencyId: [{ required: true, message: '请选择币种', trigger: 'change' }]
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadInquiries()
 }
 
 async function loadInquiries() {
@@ -314,6 +329,18 @@ async function submit(row: ErpDocumentRow) {
   await submitQuotationApi(row.id)
   ElMessage.success('报价单已提交')
   await selectInquiry(currentInquiry.value)
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'documentNo', label: '询价单号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '项目', label: '项目', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

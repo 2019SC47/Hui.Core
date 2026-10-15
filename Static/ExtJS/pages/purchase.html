@@ -1,1 +1,182 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>采购订单 · ExtJS</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="ext-shell"><aside class="ext-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster ERP</strong><small>采购</small></span></a><div class="tree-row"><span>▸</span><span>采购管理</span></div><div class="tree-row tree-child"><span>•</span><span>采购申请</span></div><div class="tree-row tree-child active"><span>•</span><span>采购订单</span></div><div class="tree-row tree-child"><span>•</span><span>收货入库</span></div></aside><header class="ext-top"><span class="tag">福州总部</span><span class="tag accent">ERP</span><button class="btn small">新增</button><button class="btn small">提交</button><button class="btn small">导出</button><div class="grow"></div><button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button></header><nav class="ext-tabs"><span class="ext-tab">工作台</span><span class="ext-tab active">采购订单</span></nav><main class="ext-main"><div class="filter-strip"><input class="input" placeholder="订单号"><input class="input" placeholder="供应商"><select class="select"><option>全部状态</option><option>草稿</option><option>审批中</option><option>已生效</option></select><button class="btn primary">查询</button></div><div class="master-detail"><section class="grid-box"><div class="toolbar"><button class="btn small">新增</button><button class="btn small">复制</button><button class="btn small">删除</button><span class="muted">共 418 条 · 选中 1 条</span></div><div class="table-wrap"><table><thead><tr><th>订单号</th><th>供应商</th><th>采购员</th><th>币种</th><th class="number">含税金额</th><th>预计到货</th><th>状态</th><th>版本</th></tr></thead><tbody><tr class="selected"><td>PO-20261003-018</td><td>福建海辰设备有限公司</td><td>林辰</td><td>CNY</td><td class="number">286,400.00</td><td>10-18</td><td><span class="tag accent">审批中</span></td><td>7</td></tr><tr><td>PO-20261003-017</td><td>东南工业材料</td><td>林辰</td><td>CNY</td><td class="number">94,200.00</td><td>10-12</td><td><span class="tag success">已生效</span></td><td>4</td></tr><tr><td>PO-20261002-062</td><td>泽远机电</td><td>许川</td><td>CNY</td><td class="number">51,800.00</td><td>10-11</td><td><span class="tag warning">待确认</span></td><td>2</td></tr></tbody></table></div></section><section class="grid-box"><div class="tabs"><span class="tab active">订单明细</span><span class="tab">来源关系</span><span class="tab">审批轨迹</span><span class="tab">附件</span></div><div class="table-wrap"><table><thead><tr><th>行号</th><th>物料编码</th><th>名称</th><th>规格</th><th class="number">数量</th><th class="number">单价</th><th class="number">金额</th><th>来源申请</th></tr></thead><tbody><tr><td>1</td><td>EQP-000021</td><td>便携式测振仪</td><td>VM-900</td><td class="number">8 台</td><td class="number">18,800</td><td class="number">150,400</td><td>PR-042/1</td></tr><tr><td>2</td><td>MAT-000432</td><td>高精度温度传感器</td><td>PT100-A</td><td class="number">40 支</td><td class="number">3,400</td><td class="number">136,000</td><td>PR-042/2</td></tr></tbody></table></div></section></div></main><footer class="ext-status"><span>采购订单 · 当前方案：采购默认布局</span><span>第 1 / 42 页</span></footer></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>采购计划与订单主从台账 · ExtJS Enterprise</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="ext-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与仓储</div>
+        <a class="nav-item active" href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="inventory.html"><i class="nav-dot"></i><span>仓储物料库存</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端与矩阵</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">ExtJS 7.7 Classic Master-Detail Grid</span>
+    <span class="tag">共 418 笔采购订单</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#0284c7;">采</div>
+  </header>
+  <nav class="admin-tabs" style="background:#1e293b; border-bottom:1px solid #334155;">
+    <a class="work-tab" href="../index.html">ExtJS 工作台</a>
+    <a class="work-tab active">采购计划与订单主从视图</a>
+  </nav>
+  <main class="admin-main" style="padding:16px;">
+    <div class="filter-strip" style="padding:8px; margin-bottom:12px;">
+      <input class="input" placeholder="输入订单号 (PO-...)" style="width:160px; font-size:12px;">
+      <input class="input" placeholder="输入供应商名称..." style="width:200px; font-size:12px;">
+      <select class="select" style="font-size:12px;">
+        <option>全部状态</option>
+        <option>审批中 (Pending)</option>
+        <option>已生效执行 (Active)</option>
+        <option>已完成入库 (Closed)</option>
+      </select>
+      <button class="btn small primary">检索单据</button>
+      <div class="grow"></div>
+      <button class="btn small" data-mock-action="新增采购单">＋ 新增采购单</button>
+      <button class="btn small" data-mock-action="复制选定单据">复制行</button>
+      <button class="btn small" data-mock-action="批量导出CSV">导出 Store (CSV)</button>
+    </div>
+
+    <!-- 主表：主从结构上部 -->
+    <div style="background:var(--surface); border:1px solid var(--border); margin-bottom:12px; border-radius:4px;">
+      <div style="padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--border); font-weight:700;">
+        [Master Grid] 采购订单主列表 (选中 1 条)
+      </div>
+      <div class="table-wrap" style="max-height:220px; overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>订单单号</th>
+              <th>供应商全称</th>
+              <th>经办采购员</th>
+              <th>币种</th>
+              <th style="text-align:right;">价税合计 (元)</th>
+              <th>预计交期</th>
+              <th>审批状态</th>
+              <th>版本号</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:rgba(14,165,233,0.15); border-left:3px solid #0ea5e9;">
+              <td><strong>PO-20261003-018</strong></td>
+              <td>福建海辰设备有限公司</td>
+              <td>林辰</td>
+              <td>CNY</td>
+              <td style="text-align:right;"><strong>¥ 286,400.00</strong></td>
+              <td>2026-10-18</td>
+              <td><span class="tag accent">部门审批中</span></td>
+              <td>V7</td>
+              <td><button class="btn small" data-mock-action="查看合同">合同</button></td>
+            </tr>
+            <tr>
+              <td><strong>PO-20261003-017</strong></td>
+              <td>东南工业材料科技有限公司</td>
+              <td>林辰</td>
+              <td>CNY</td>
+              <td style="text-align:right;">¥ 94,200.00</td>
+              <td>2026-10-12</td>
+              <td><span class="tag success">已生效</span></td>
+              <td>V4</td>
+              <td><button class="btn small" data-mock-action="查看合同">合同</button></td>
+            </tr>
+            <tr>
+              <td><strong>PO-20261002-062</strong></td>
+              <td>苏州泽远机电制造有限公司</td>
+              <td>许川</td>
+              <td>CNY</td>
+              <td style="text-align:right;">¥ 51,800.00</td>
+              <td>2026-10-11</td>
+              <td><span class="tag warning">供应商待确认</span></td>
+              <td>V2</td>
+              <td><button class="btn small" data-mock-action="查看合同">合同</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 从表：主从结构下部 -->
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:4px;">
+      <div style="padding:8px 12px; background:var(--bg); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+        <b>[Detail Grid] PO-20261003-018 物料明细行 (共 2 行)</b>
+        <div style="display:flex; gap:6px;">
+          <button class="btn small" data-mock-action="插入明细行">＋ 增行</button>
+          <button class="btn small" data-mock-action="删行">删行</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>行号</th>
+              <th>物料编码</th>
+              <th>物料名称</th>
+              <th>规格型号</th>
+              <th style="text-align:right;">采购数量</th>
+              <th style="text-align:right;">含税单价</th>
+              <th style="text-align:right;">金额小计</th>
+              <th>来源申请单</th>
+              <th>入库仓库</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td><strong>EQP-000021</strong></td>
+              <td>便携式振动分析仪</td>
+              <td>VM-900 (双通道数字)</td>
+              <td style="text-align:right;">8 台</td>
+              <td style="text-align:right;">¥ 18,800.00</td>
+              <td style="text-align:right;"><strong>¥ 150,400.00</strong></td>
+              <td>PR-20261001-042 / 1</td>
+              <td>工具仪器仓</td>
+            </tr>
+            <tr>
+              <td>2</td>
+              <td><strong>MAT-000432</strong></td>
+              <td>高精度温度传感器探头</td>
+              <td>PT100-A (-50℃ ~ +450℃)</td>
+              <td style="text-align:right;">40 支</td>
+              <td style="text-align:right;">¥ 3,400.00</td>
+              <td style="text-align:right;"><strong>¥ 136,000.00</strong></td>
+              <td>PR-20261001-042 / 2</td>
+              <td>备件恒温仓</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

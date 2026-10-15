@@ -58,9 +58,13 @@
       </template>
     </GridTable>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <!-- 新建 / 编辑预算 -->
     <el-dialog v-model="formVisible" :title="form.id ? '编辑预算' : '新建预算'" width="820px" :close-on-click-modal="false">
@@ -241,9 +245,13 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-model:current-page="commitmentQuery.pageIndex" v-model:page-size="commitmentQuery.pageSize"
-        :total="commitmentTotal" :page-sizes="[10, 20, 50]" layout="total, prev, pager, next"
-        class="pagination" @current-change="loadCommitments" @size-change="loadCommitments" />
+      <PaginationBar
+              :page-index="commitmentQuery.pageIndex ?? 1"
+              :page-size="commitmentQuery.pageSize ?? 20"
+              :total="commitmentTotal"
+              @change="handlePageChange"
+              @refresh="loadCommitments"
+            />
     </el-dialog>
 
     <!-- 执行 / 释放 / 调整 -->
@@ -282,14 +290,20 @@
         <el-table-column prop="commitmentId" label="占用" min-width="180" show-overflow-tooltip />
         <el-table-column prop="commandId" label="命令 ID" min-width="180" show-overflow-tooltip />
       </el-table>
-      <el-pagination v-model:current-page="flowQuery.pageIndex" v-model:page-size="flowQuery.pageSize"
-        :total="flowTotal" :page-sizes="[10, 20, 50]" layout="total, prev, pager, next"
-        class="pagination" @current-change="loadFlows" @size-change="loadFlows" />
+      <PaginationBar
+              :page-index="flowQuery.pageIndex ?? 1"
+              :page-size="flowQuery.pageSize ?? 20"
+              :total="flowTotal"
+              @change="handleFlowsPageChange"
+              @refresh="loadFlows"
+            />
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { formatAmount as money } from '@/utils/format'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -415,17 +429,18 @@ const flowTotal = ref(0)
 const flowsLoading = ref(false)
 const flowQuery = reactive<ErpBudgetFlowQuery>({ pageIndex: 1, pageSize: 10, eventType: '' })
 
-function money(value?: number | null): string {
-  if (value == null) return '—'
-  return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
 function commitmentStatusText(status: string): string {
   return COMMITMENT_STATUS[status]?.text || status
 }
 
 function commitmentStatusTag(status: string): TagType {
   return COMMITMENT_STATUS[status]?.tag || 'info'
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -663,7 +678,8 @@ async function handleCommitmentAction() {
     } else {
       await releaseBudgetCommitmentApi(actionRow.value.id, { commandId, amount: actionAmount.value })
     }
-    ElMessage.success('操作成功')
+    ElMessage.success(actionMode.value === 'adjust' ? '预算占用已调整'
+      : actionMode.value === 'execute' ? '预算占用已执行' : '预算占用已释放')
     actionVisible.value = false
     await Promise.all([loadCommitments(), reloadDetail(), loadData()])
   } finally {
@@ -676,6 +692,12 @@ function openFlows(line: ErpBudgetLine) {
   flowQuery.pageIndex = 1
   flowQuery.eventType = ''
   flowsVisible.value = true
+  loadFlows()
+}
+
+function handleFlowsPageChange(page: { pageIndex: number; pageSize: number }) {
+  flowQuery.pageIndex = page.pageIndex
+  flowQuery.pageSize = page.pageSize
   loadFlows()
 }
 

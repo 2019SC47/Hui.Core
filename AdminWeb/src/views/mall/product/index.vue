@@ -110,7 +110,7 @@
           <template #default="{ row }">
             <el-switch
               :model-value="(row as any).status === 1"
-              @change="(val) => handleToggleStatus(row as any, val as boolean)"
+              @change="(val: string | number | boolean) => handleToggleStatus(row as any, val === 1 || val === true)"
             />
           </template>
         </el-table-column>
@@ -128,17 +128,13 @@
         </template>
       </el-table>
 
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageIndex"
-          v-model:page-size="pagination.pageSize"
-          :total="totalCount"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchData"
-          @current-change="fetchData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="pagination.pageIndex"
+        :page-size="pagination.pageSize"
+        :total="totalCount"
+        @change="handlePageChange"
+        @refresh="fetchData"
+      />
     </el-card>
 
     <!-- 商品基础信息编辑对话框 -->
@@ -292,11 +288,13 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Search, Refresh, Plus, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { exportToCsv } from '@/utils/export'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {
   getMallProductsApi,
   getMallProductDetailApi,
@@ -370,11 +368,12 @@ function handleExport() {
   ElMessage.success('商品数据导出成功')
 }
 
+const route = useRoute()
 const queryForm = reactive<MallProductQueryParams>({
   keyword: '',
   categoryId: undefined,
   ipId: undefined,
-  status: undefined
+  status: route.query.status ? Number(route.query.status) : undefined
 })
 
 const pagination = reactive({
@@ -457,6 +456,12 @@ async function fetchData() {
 
 function handleSearch() {
   pagination.pageIndex = 1
+  fetchData()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pagination.pageIndex = page.pageIndex
+  pagination.pageSize = page.pageSize
   fetchData()
 }
 

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>生产排产工单 · ExtJS Enterprise</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="admin-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item active" href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与财务</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏工作台</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">ExtJS 7.7 Classic Mode</span>
+    <span class="tag">MES 引擎就绪</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#0284c7;">工</div>
+  </header>
+  <nav class="admin-tabs" style="background:#1e293b; border-bottom:1px solid #334155;">
+    <a class="work-tab" href="../index.html">ExtJS工作台</a>
+    <a class="work-tab active">MES 生产工单流转台账</a>
+  </nav>
+  <main class="admin-main" style="padding:16px;">
+    <div style="background:var(--surface); border:1px solid var(--border); padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; gap:12px; border-radius:4px;">
+      <b style="font-size:14px;">[Ext.grid.Panel] 生产执行工单主视图</b>
+      <div class="grow"></div>
+      <button class="btn small primary" data-mock-action="下发工单">＋ 下发新排产单</button>
+      <button class="btn small" data-mock-action="锁机维护">报工数据锁定</button>
+      <button class="btn small" data-mock-action="导出CSV">导出 Ext.data.Store (CSV)</button>
+    </div>
+
+    <div class="filter-strip" style="padding:8px; margin-bottom:12px;">
+      <input class="input" placeholder="输入工单号 (WO-...)" style="width:160px; font-size:12px;">
+      <select class="select" style="font-size:12px;">
+        <option>全部车间 (冲压/电镀/装配)</option>
+        <option>一车间 (精密冲压)</option>
+        <option>二车间 (表面电镀)</option>
+        <option>三车间 (总成装配)</option>
+      </select>
+      <select class="select" style="font-size:12px;">
+        <option>工单状态: 全部</option>
+        <option>已排产 (Scheduled)</option>
+        <option>生产中 (In Progress)</option>
+        <option>质检中 (IQC/FQC)</option>
+        <option>已完工 (Completed)</option>
+      </select>
+      <button class="btn small">执行过滤</button>
+    </div>
+
+    <div class="table-wrap" style="border:1px solid var(--border); max-height:600px; overflow:auto;">
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead style="background:var(--surface); position:sticky; top:0;">
+          <tr>
+            <th>工单编号</th>
+            <th>产品物料号</th>
+            <th>产品规格描述</th>
+            <th>计划数量</th>
+            <th>实际投产</th>
+            <th>已完成量</th>
+            <th>合格率</th>
+            <th>主操工号</th>
+            <th>计划交期</th>
+            <th>工序状态</th>
+            <th>动作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>WO-202610-001</strong></td>
+            <td>PRD-304-BOX</td>
+            <td>不锈钢精密配电箱外壳 (防水IP67)</td>
+            <td>2,000 套</td>
+            <td>2,050 套</td>
+            <td>1,840 套</td>
+            <td><strong style="color:#10b981;">99.4%</strong></td>
+            <td>EMP-00508 (陈明辉)</td>
+            <td>2026-10-12</td>
+            <td><span class="tag accent">冲压成型中</span></td>
+            <td><button class="btn small" data-mock-action="报工详情">报工</button></td>
+          </tr>
+          <tr>
+            <td><strong>WO-202610-002</strong></td>
+            <td>PRD-CU-BRACKET</td>
+            <td>高导电无氧铜折弯支架 (镀银表面)</td>
+            <td>5,000 件</td>
+            <td>5,100 件</td>
+            <td>5,000 件</td>
+            <td><strong style="color:#10b981;">99.8%</strong></td>
+            <td>EMP-00512 (张勇)</td>
+            <td>2026-10-08</td>
+            <td><span class="tag warning">FQC终检中</span></td>
+            <td><button class="btn small" data-mock-action="报工详情">检验</button></td>
+          </tr>
+          <tr>
+            <td><strong>WO-202610-003</strong></td>
+            <td>PRD-M12-SCREW</td>
+            <td>定制高强度双头螺柱 (M12×120)</td>
+            <td>10,000 根</td>
+            <td>10,000 根</td>
+            <td>10,000 根</td>
+            <td><strong>100.0%</strong></td>
+            <td>EMP-00533 (周强)</td>
+            <td>2026-10-05</td>
+            <td><span class="tag success">已入库完工</span></td>
+            <td><button class="btn small" data-mock-action="报工详情">归档</button></td>
+          </tr>
+          <tr>
+            <td><strong>WO-202610-004</strong></td>
+            <td>PRD-ROBOT-ARM</td>
+            <td>六轴协作机械臂底座铸铝加工</td>
+            <td>300 件</td>
+            <td>300 件</td>
+            <td>45 件</td>
+            <td><strong>97.8%</strong></td>
+            <td>EMP-00599 (王亮)</td>
+            <td>2026-10-20</td>
+            <td><span class="tag">CNC初切削</span></td>
+            <td><button class="btn small" data-mock-action="报工详情">报工</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

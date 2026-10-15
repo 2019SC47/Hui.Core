@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>物料需求计划 (MRP) · ExtJS Enterprise ERP</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="ext-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item active" href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与仓储</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="inventory.html"><i class="nav-dot"></i><span>仓储物料库存</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端与矩阵</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">ExtJS 7.8 Classic ERP</span>
+    <span class="tag">物料需求计划 (MRP)</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅主题</button>
+    <a href="../index.html" class="btn small" style="background:#334155; color:#fff;">返回工作台</a>
+  </header>
+  
+  <main class="admin-main" style="padding:16px;">
+    
+    <div class="card" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; gap:10px; align-items:center;">
+        <strong>MRP 运算引擎与缺料分析 (Material Requirements Planning)</strong>
+        <span class="tag">上次运算耗时: 14.2s</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn small" onclick="AsterUI.toast('正在后台执行多阶需求计划展算...', 'info')">⚡ 重新执行运算</button>
+        <button class="btn small primary" onclick="AsterUI.toast('已一键将缺料项转化为正式采购申请单 (PR)', 'success')">📋 一键转采购申请</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>物料编码</th>
+            <th>物料名称规范</th>
+            <th>现有可用库存</th>
+            <th>在途订单量</th>
+            <th>毛需求 (Gross)</th>
+            <th>净需求 (Net)</th>
+            <th>建议补货量</th>
+            <th>预警级别</th>
+            <th>处置动作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:#fee2e2;">
+            <td><code>MAT-BRG-7014C</code></td>
+            <td>角接触陶瓷超精密轴承 P4</td>
+            <td>12 个</td>
+            <td>20 个</td>
+            <td>80 个</td>
+            <td><strong style="color:#b91c1c;">-48 个</strong></td>
+            <td><strong>60 个 (整箱装)</strong></td>
+            <td><span style="color:#b91c1c; font-weight:bold;">🚨 严重缺料阻断</span></td>
+            <td><button class="btn small primary" onclick="AsterUI.toast('已下达加急采购申请 PR-202610-098', 'success')">加急采购</button></td>
+          </tr>
+          <tr style="background:#fef3c7;">
+            <td><code>MAT-MOT-75KW</code></td>
+            <td>永磁同步内置主轴电机</td>
+            <td>4 套</td>
+            <td>10 套</td>
+            <td>18 套</td>
+            <td><strong style="color:#b45309;">-4 套</strong></td>
+            <td><strong>5 套</strong></td>
+            <td><span style="color:#b45309; font-weight:bold;">⚠️ 紧平衡临界</span></td>
+            <td><button class="btn small" onclick="AsterUI.toast('已催办在途采购单 PO-881', 'info')">催促交期</button></td>
+          </tr>
+          <tr>
+            <td><code>MAT-SCR-M12X45</code></td>
+            <td>12.9 级高强度镀镍内六角螺栓</td>
+            <td>1,400 件</td>
+            <td>0 件</td>
+            <td>800 件</td>
+            <td>+600 件 (裕量充足)</td>
+            <td>无需采购</td>
+            <td><span style="color:#10b981;">安全</span></td>
+            <td>-</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

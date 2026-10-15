@@ -175,14 +175,12 @@
 
           <!-- 分页栏 -->
           <div class="pagination-wrapper">
-            <el-pagination
-              v-model:current-page="queryParam.pageIndex"
-              v-model:page-size="queryParam.pageSize"
+            <PaginationBar
+              :page-index="queryParam.pageIndex ?? 1"
+              :page-size="queryParam.pageSize ?? 20"
               :total="totalHistory"
-              :page-sizes="[10, 20, 50]"
-              layout="total, sizes, prev, pager, next, jumper"
-              @size-change="loadHistory"
-              @current-change="loadHistory"
+              @change="handleHistoryPageChange"
+              @refresh="loadHistory"
             />
           </div>
         </div>
@@ -220,6 +218,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, watch } from 'vue'
 import { Promotion, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -314,6 +313,12 @@ function handleReset() {
   form.content = ''
   lastResult.value = ''
   formRef.value?.clearValidate()
+}
+
+function handleHistoryPageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadHistory()
 }
 
 async function loadHistory() {

@@ -1,0 +1,3 @@
+25 checks passed; sample table=100024 rows; two stream calls=3.79ms.
+Local warm single run, not a throughput or latency percentile benchmark.
+Plan index=ix_sys_login_log_user_seek. No public table changes.

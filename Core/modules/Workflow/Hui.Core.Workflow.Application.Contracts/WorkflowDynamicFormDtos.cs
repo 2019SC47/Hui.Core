@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hui.Core.Paging;
 
 namespace Hui.Core.Workflow;
 
@@ -16,9 +17,28 @@ public sealed class WorkflowDynamicFormContextDto
     public JsonElement Settings { get; set; }
 }
 
+public sealed class WorkflowDynamicFormApplicationQuery : PageRequest
+{
+    public string? BusinessSystemCode { get; set; }
+    public string? Category { get; set; }
+    public string? Keyword { get; set; }
+}
+
+public sealed class WorkflowDynamicFormApplicationDto
+{
+    public Guid Id { get; set; }
+    public string ApplicationCode { get; set; } = string.Empty;
+    public string ApplicationName { get; set; } = string.Empty;
+    public string BusinessSystemCode { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public int VersionNo { get; set; }
+}
+
 public sealed class ValidateWorkflowDynamicFormInput
 {
     public JsonElement Data { get; set; }
+    public bool ValidateRequired { get; set; } = true;
 }
 
 public sealed class ValidateWorkflowDynamicFormResult
@@ -40,6 +60,43 @@ public sealed class SaveWorkflowFormRecordInput
     public Guid? Id { get; set; }
     public int ExpectedRevision { get; set; }
     public JsonElement Data { get; set; }
+}
+
+public sealed class SubmitWorkflowFormRecordInput
+{
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class ResubmitWorkflowFormRecordInput
+{
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class WorkflowFormRecordQuery : PageRequest
+{
+    public string? BusinessSystemCode { get; set; }
+    public string? Keyword { get; set; }
+}
+
+public sealed class WorkflowFormRecordListItemDto
+{
+    public Guid Id { get; set; }
+    public Guid ApplicationId { get; set; }
+    public string ApplicationCode { get; set; } = string.Empty;
+    public string ApplicationName { get; set; } = string.Empty;
+    public string BusinessSystemCode { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public int VersionNo { get; set; }
+    public int Revision { get; set; }
+    public bool IsReturned { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public sealed class CancelWorkflowFormRecordInput
+{
+    public int ExpectedRevision { get; set; }
 }
 
 public sealed class WorkflowFormRecordDto

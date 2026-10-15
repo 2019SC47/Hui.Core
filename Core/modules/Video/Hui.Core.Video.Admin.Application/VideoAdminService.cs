@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
@@ -90,6 +91,7 @@ public sealed class VideoAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyAdminAuthorNamesAsync(items, x => x.AuthorId, (x, name) => x.AuthorName = name);
         return new PageResult<VideoAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -227,6 +229,7 @@ public sealed class VideoAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyAdminAuthorNamesAsync(items, x => x.AuthorId, (x, name) => x.AuthorName = name);
         return new PageResult<VideoCommentAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -293,7 +296,29 @@ public sealed class VideoAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyAdminAuthorNamesAsync(items, x => x.AuthorId, (x, name) => x.AuthorName = name);
         return new PageResult<VideoDanmakuAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task ApplyAdminAuthorNamesAsync<T>(List<T> items, Func<T, Guid> userId, Action<T, string> setName)
+    {
+        var ids = items.Select(userId).Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+
+        var users = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => ids.Contains(user.Id))
+            .Select((user, info) => new { user.Id, user.LoginName, user.Account, info.Name, info.Nickname })
+            .ToListAsync();
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+        {
+            if (names.TryGetValue(userId(item), out var name))
+                setName(item, name);
+        }
     }
 
     public async Task SetDanmakuEnabledAsync(Guid id, bool enabled)

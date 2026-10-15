@@ -35,6 +35,8 @@
         </el-descriptions>
       </el-card>
 
+      <PurchaseOrderAssistant v-if="detail.id === orderId" :key="detail.id" :order-id="detail.id" :revision="detail.revision" />
+
       <el-card shadow="never" class="section-card">
         <div class="section-title">
           订单明细
@@ -103,6 +105,7 @@ import { getPurchaseOrderApi, submitPurchaseOrderApi, type PurchaseOrderDetail, 
 import { statusText, statusTag, fmtDate } from './shared'
 import ErrorState from '@/components/common/ErrorState.vue'
 import OrderFormDialog from './OrderFormDialog.vue'
+import PurchaseOrderAssistant from './PurchaseOrderAssistant.vue'
 
 const route = useRoute()
 const router = useRouter()

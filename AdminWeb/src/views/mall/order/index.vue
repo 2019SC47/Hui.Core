@@ -132,17 +132,13 @@
         </template>
       </el-table>
 
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageIndex"
-          v-model:page-size="pagination.pageSize"
-          :total="totalCount"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchData"
-          @current-change="fetchData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="pagination.pageIndex"
+        :page-size="pagination.pageSize"
+        :total="totalCount"
+        @change="handlePageChange"
+        @refresh="fetchData"
+      />
     </el-card>
 
     <!-- 订单详情抽屉 -->
@@ -259,11 +255,13 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { exportToCsv } from '@/utils/export'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {
   getMallOrdersApi,
   getMallOrderDetailApi,
@@ -328,9 +326,10 @@ function handleExport() {
   ElMessage.success('订单列表导出成功')
 }
 
+const route = useRoute()
 const queryForm = reactive<MallOrderQueryParams>({
   orderNo: '',
-  orderStatus: undefined,
+  orderStatus: route.query.orderStatus ? Number(route.query.orderStatus) : undefined,
   paymentStatus: undefined
 })
 
@@ -423,6 +422,12 @@ async function fetchData() {
 
 function handleSearch() {
   pagination.pageIndex = 1
+  fetchData()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pagination.pageIndex = page.pageIndex
+  pagination.pageSize = page.pageSize
   fetchData()
 }
 

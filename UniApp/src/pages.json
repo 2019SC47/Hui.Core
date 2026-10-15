@@ -183,6 +183,28 @@
       }
     },
     {
+      "path": "pages/circle/list",
+      "style": {
+        "navigationBarTitleText": "圈子",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/circle/detail",
+      "style": {
+        "navigationBarTitleText": "圈子详情",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/circle/editor",
+      "style": {
+        "navigationBarTitleText": "圈子资料",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
       "path": "pages/hashtag/index",
       "style": {
         "navigationBarTitleText": "话题广场",

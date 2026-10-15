@@ -21,23 +21,26 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="教学班" min-width="180">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-enrollments-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="180">
         <template #default="{ row }">{{ row.teachingClassName ? `${row.teachingClassName}（${row.teachingClassCode}）` : row.teachingClassId }}</template>
       </el-table-column>
-      <el-table-column label="开课计划" min-width="180">
+      <el-table-column v-if="isColVisible('开课计划')" label="开课计划" min-width="180">
         <template #default="{ row }">{{ row.offeringName ? `${row.offeringName}（${row.offeringCode}）` : row.offeringId }}</template>
       </el-table-column>
-      <el-table-column label="学生" min-width="150">
+      <el-table-column v-if="isColVisible('学生')" label="学生" min-width="150">
         <template #default="{ row }">{{ row.studentName ? `${row.studentName}（${row.studentNo}）` : row.studentId }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100" align="center">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100" align="center">
         <template #default="{ row }">
           <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? '在选' : '已退课' }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="选课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.enrolledAt) }}</template></el-table-column>
-      <el-table-column label="退课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.droppedAt) }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('选课时间')" label="选课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.enrolledAt) }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('退课时间')" label="退课时间" width="170"><template #default="{ row }">{{ fmtDateTime(row.droppedAt) }}</template></el-table-column>
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status === 'ACTIVE'" link type="danger" @click="drop(row as SchoolEnrollmentDto)">退课</el-button>
@@ -49,9 +52,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新增选课" width="600px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -77,6 +84,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -158,6 +167,12 @@ function onFormClassChange() {
   searchFormStudents()
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -212,6 +227,20 @@ async function drop(row: SchoolEnrollmentDto) {
   await dropEnrollmentApi(row.id)
   ElMessage.success('已退课')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '开课计划', label: '开课计划', visible: true },
+  { prop: '学生', label: '学生', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '选课时间', label: '选课时间', visible: true },
+  { prop: '退课时间', label: '退课时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

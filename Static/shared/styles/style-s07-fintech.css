@@ -1,0 +1,404 @@
+/* ==========================================================================
+   STYLE S07: 金融级极密工作台 (High-Density FinTech Terminal)
+   哲学: Bloomberg 终端级信息吞吐、28px 极限行高、等宽数字、红绿涨跌硬对比
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&family=Inter:wght@400;600;700&display=swap');
+
+:root {
+  --ft-bg: #0C1017;
+  --ft-surface: #131A24;
+  --ft-surface-light: #1A2332;
+  --ft-border: #232E40;
+  --ft-text: #DCE3ED;
+  --ft-muted: #7E8C9F;
+  --ft-green: #10B981; /* 涨 */
+  --ft-red: #EF4444;   /* 跌 */
+  --ft-gold: #F59E0B;  /* 指数金 */
+  --ft-cyan: #06B6D4;
+  --ft-font-mono: 'Roboto Mono', monospace;
+  --ft-font-sans: 'Inter', sans-serif;
+  --ft-radius: 2px;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--ft-bg);
+  color: var(--ft-text);
+  font-family: var(--ft-font-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+.theme-wrapper {
+  min-height: 100vh;
+  background: var(--ft-bg);
+  padding-bottom: 24px;
+}
+
+/* 顶部与导航 (交易终端栏) */
+.page-header {
+  border-bottom: 1px solid var(--ft-border);
+  padding: 8px 16px;
+  background: var(--ft-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand-mark {
+  font-family: var(--ft-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand-mark::before {
+  content: "▲";
+  color: var(--ft-green);
+  font-size: 11px;
+}
+.brand-sub {
+  font-size: 10px;
+  font-family: var(--ft-font-mono);
+  color: var(--ft-gold);
+  background: rgba(245, 158, 11, 0.1);
+  padding: 1px 6px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.nav-bar {
+  display: flex;
+  gap: 2px;
+  padding: 4px 16px;
+  background: #090D14;
+  border-bottom: 1px solid var(--ft-border);
+}
+.nav-link {
+  padding: 6px 12px;
+  color: var(--ft-muted);
+  text-decoration: none;
+  font-family: var(--ft-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: all 0.1s;
+}
+.nav-link:hover {
+  color: #fff;
+  background: var(--ft-surface);
+}
+.nav-link.active {
+  color: var(--ft-gold);
+  background: var(--ft-surface);
+  border: 1px solid var(--ft-border);
+  border-bottom-color: var(--ft-gold);
+}
+
+/* 面板与卡片 (致密无缝分栏) */
+.panel {
+  background: var(--ft-surface);
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius);
+  margin-bottom: 14px;
+}
+.panel-header {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ft-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--ft-surface-light);
+}
+.panel-title {
+  margin: 0;
+  font-family: var(--ft-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+}
+.panel-body {
+  padding: 12px;
+}
+
+.card {
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius);
+  background: var(--ft-surface-light);
+  overflow: hidden;
+}
+.card:hover {
+  border-color: var(--ft-cyan);
+}
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #080B10;
+  border-bottom: 1px solid var(--ft-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ft-muted);
+  font-family: var(--ft-font-mono);
+  font-size: 10px;
+}
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-body {
+  padding: 10px;
+}
+.card-title {
+  margin: 0 0 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+.card-meta {
+  font-family: var(--ft-font-mono);
+  font-size: 11px;
+  color: var(--ft-muted);
+}
+
+/* KPI 指标卡 (数字行情看盘) */
+.metric-card {
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius);
+  padding: 12px 14px;
+  background: var(--ft-surface);
+}
+.metric-label {
+  font-family: var(--ft-font-mono);
+  font-size: 10px;
+  color: var(--ft-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.metric-num {
+  font-family: var(--ft-font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.5px;
+  margin-bottom: 4px;
+}
+.metric-trend {
+  font-family: var(--ft-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ft-green);
+}
+.metric-trend.down {
+  color: var(--ft-red);
+}
+
+/* 按钮控件 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  font-family: var(--ft-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius);
+  background: var(--ft-surface-light);
+  color: var(--ft-text);
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:hover {
+  background: #232E40;
+  color: #fff;
+}
+.btn-primary {
+  background: #1E3A8A;
+  border-color: #3B82F6;
+  color: #fff;
+}
+.btn-primary:hover {
+  background: #2563EB;
+}
+.btn-accent {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: var(--ft-green);
+  color: var(--ft-green);
+}
+.btn-sm {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+/* 表格 (28px 行高极限密度) */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ft-border);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-family: var(--ft-font-mono);
+}
+th {
+  background: #090D14;
+  color: var(--ft-muted);
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ft-border);
+  border-right: 1px solid #1A2332;
+  font-weight: 600;
+}
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #161F2C;
+  border-right: 1px solid #161F2C;
+  color: var(--ft-text);
+}
+tr:hover td {
+  background: #1A2332;
+}
+
+/* 标签 */
+.tag {
+  display: inline-block;
+  padding: 1px 4px;
+  font-family: var(--ft-font-mono);
+  font-size: 9px;
+  border: 1px solid var(--ft-border);
+  border-radius: 2px;
+  background: #090D14;
+  color: var(--ft-muted);
+}
+.tag.accent {
+  border-color: var(--ft-gold);
+  color: var(--ft-gold);
+}
+.tag.success {
+  border-color: var(--ft-green);
+  color: var(--ft-green);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.device-phone {
+  width: 390px;
+  margin: 0 auto;
+  border: 2px solid var(--ft-border);
+  background: var(--ft-bg);
+  border-radius: 12px;
+}
+.device-desktop {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  border: 1px solid var(--ft-border);
+  background: var(--ft-bg);
+}
+
+
+/* 专属高密行情聊天与极速代码 */
+.chat-container { display: flex; flex-direction: column; gap: 8px; }
+.chat-bubble { padding: 8px 12px; border: 1px solid var(--ft-border); border-radius: 2px; max-width: 80%; font-family: var(--ft-font-mono); font-size: 11px; }
+.chat-mine { align-self: flex-end; background: #162438; border-color: #3B82F6; color: #fff; }
+.chat-other { align-self: flex-start; background: var(--ft-surface-light); color: var(--ft-text); }
+.blockquote { margin: 10px 0; padding: 8px 12px; border-left: 2px solid var(--ft-gold); background: #0E1520; font-family: var(--ft-font-mono); font-size: 11px; }
+
+
+/* 金融极密：行情数字跳动感与零延迟 */
+@keyframes ticker-flash {
+  0% { background-color: rgba(16, 185, 129, 0.25); }
+  100% { background-color: transparent; }
+}
+.metric-num { animation: ticker-flash 4s ease infinite; }
+/* 移动端彭博行情报盘 */
+.device-phone::before {
+  content: "NASDAQ 18,240 ▲+0.4% | CNY/USD 7.12 | 14:30";
+  display: block;
+  padding: 6px 14px;
+  background: #06090E;
+  color: var(--ft-green);
+  font-family: var(--ft-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--ft-border);
+}
+.device-phone::after {
+  content: "";
+  display: block;
+  width: 100px;
+  height: 2px;
+  background: var(--ft-border);
+  margin: 10px auto 6px;
+}
+
+
+/* 📱 移动端自适应响应式优化：小屏自适应满屏，大屏保持仿真外壳 */
+@media (max-width: 640px) {
+  .theme-wrapper {
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .device-phone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .device-phone::before, .device-phone::after {
+    display: none !important;
+  }
+  .page-header {
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+  }
+  .nav-bar {
+    border-radius: 0 !important;
+    padding: 8px 12px !important;
+  }
+  main {
+    padding: 0 12px !important;
+  }
+  .panel {
+    border-radius: 0 !important;
+  }
+}
+
+
+/* S07 微观细节：买卖盘深度微条与密集指示 */
+.order-depth-bar {
+  position: relative;
+  overflow: hidden;
+}
+.depth-fill-buy {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: rgba(16, 185, 129, 0.12);
+  z-index: 0;
+}
+.depth-fill-sell {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  background: rgba(239, 68, 68, 0.12);
+  z-index: 0;
+}
+
+/* === 金融高密增强：微型行情呼吸灯与等宽极速刷新 === */
+html { scroll-behavior: smooth; }
+@keyframes tickerFlash {
+  0% { background-color: rgba(16, 185, 129, 0.3); }
+  100% { background-color: transparent; }
+}
+.fin-up { color: #10B981; font-weight: 700; font-family: monospace; }
+.fin-down { color: #EF4444; font-weight: 700; font-family: monospace; }
+.fin-flash { animation: tickerFlash 1s ease-out; }
+table tbody tr:hover {
+  background: rgba(16, 185, 129, 0.06) !important;
+}

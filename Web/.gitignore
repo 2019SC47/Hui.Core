@@ -19,3 +19,7 @@ dist-ssr
 
 # OS
 .DS_Store
+
+# Local build output captures
+/.build-log*.txt
+/.build-tail.txt

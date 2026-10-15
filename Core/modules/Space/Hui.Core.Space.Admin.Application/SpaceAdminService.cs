@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Paging;
 using Hui.Core.Recommend;
 using Hui.Core.Recommend.Entities;
@@ -43,7 +44,29 @@ public sealed class SpaceAdminService(
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyAdminUserNamesAsync(items);
         return new PageResult<SpaceAdminPostDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task ApplyAdminUserNamesAsync(List<SpaceAdminPostDto> items)
+    {
+        var userIds = items.Select(x => x.UserId).Distinct().ToList();
+        if (userIds.Count == 0)
+            return;
+
+        var users = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, user.LoginName, user.Account, info.Name, info.Nickname })
+            .ToListAsync();
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+        {
+            if (names.TryGetValue(item.UserId, out var name))
+                item.UserName = name;
+        }
     }
 
     public Task<List<SpaceAdminCommentDto>> GetCommentsAsync(Guid? postId) => db.Queryable<SpaceComment>()

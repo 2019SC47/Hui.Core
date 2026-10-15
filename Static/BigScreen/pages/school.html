@@ -1,1 +1,381 @@
-<!doctype html><html lang="zh-CN" data-theme="dark" data-mode-fixed="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>校园看板 · Aster</title><link rel="stylesheet" href="../../shared/aster.css"></head><body class="screen-preview"><main class="screen-frame"><header class="screen-top"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster BigScreen</strong><small>校园运行</small></span></a><span class="tag accent">School</span><div class="screen-time">2026 秋季学期</div></header><section class="screen-kpis"><div class="screen-kpi"><span>今日课程</span><strong>186</strong></div><div class="screen-kpi"><span>出勤率</span><strong>96.7%</strong></div><div class="screen-kpi"><span>教室使用率</span><strong>78.4%</strong></div><div class="screen-kpi"><span>待处理预警</span><strong style="color:#f07891">9</strong></div></section><section class="screen-grid"><div class="screen-stack"><div class="screen-panel"><h2>院系课程完成</h2><div class="bar-list"><div class="bar-row"><span>计算机</span><div class="bar-track"><i style="width:92%"></i></div><b>92%</b></div><div class="bar-row"><span>机械</span><div class="bar-track"><i style="width:86%"></i></div><b>86%</b></div><div class="bar-row"><span>经管</span><div class="bar-track"><i style="width:89%"></i></div><b>89%</b></div></div></div></div><div class="screen-panel screen-center"><h2>校园运行态势</h2><div class="screen-visual"><b>课程 · 教室 · 出勤 · 成绩 · 学生事务</b></div></div><div class="screen-stack"><div class="screen-panel"><h2>今日预警</h2><div class="event-line"><span class="tag warning">教室</span><div>B204 下一时段容量冲突</div></div><div class="event-line"><span class="tag warning">出勤</span><div>计科 2401 出勤低于班级均值</div></div><div class="event-line"><span class="tag">成绩</span><div>3 门课程待发布</div></div></div></div></section></main><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>产教融合与智能实训运营全息大屏 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --border-glow: rgba(59, 130, 246, 0.3);
+      --blue-neon: #38bdf8;
+      --cyan-neon: #00f2fe;
+      --emerald-neon: #10b981;
+      --amber-warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 12%, #0f2744 0%, #061021 65%, #020612 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(8, 25, 48, 0.95) 0%, rgba(3, 7, 18, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(56, 189, 248, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--blue-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--blue-neon) 60%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--blue-neon);
+      background: rgba(56, 189, 248, 0.15);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(56, 189, 248, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--blue-neon);
+      border-left: 2px solid var(--blue-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--blue-neon);
+      border-right: 2px solid var(--blue-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--blue-neon);
+      padding-left: 8px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr 350px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    .dual-bar-item { margin-bottom: 12px; }
+    .dual-bar-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill-plan { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .bar-fill-actual { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #2563eb, var(--blue-neon)); border-radius: 4px; box-shadow: 0 0 8px rgba(56, 189, 248, 0.5); }
+  </style>
+</head>
+<body>
+  
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--blue-neon);">🎓</span> 智能制造实训与产教融合运营全息大屏
+      <span class="tag accent" style="font-size:11px; margin-left:8px;">国家产教融合试点</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="school.html" class="active">实训运营屏</a>
+      <a href="executive.html">高管驾驶舱</a>
+      <a href="logistics.html">全国物流大屏</a>
+      <a href="energy.html">零碳能耗大屏</a>
+      <a href="iot-sensors.html">IoT 遥测</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--blue-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(56,189,248,0.15); border:1px solid var(--blue-neon); color:var(--blue-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>在册实训学生总数</span><span style="color:var(--emerald-neon);">● 今日到课率 98.4%</span></div>
+        <div class="val" style="color:var(--blue-neon);">2,840 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">人</span></div>
+        <div class="sub"><span>订单班学员 640 人</span><span style="color:var(--emerald-neon);">高位稳定</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>工业级五轴数控母机开动率</span><span style="color:var(--emerald-neon);">● 工业真实排产</span></div>
+        <div class="val" style="color:var(--emerald-neon);">89.6 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>实操机位 64 台套全部负荷</span><span>首件良率 99.1%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>教育部 1+X 技能证书通过率</span><span style="color:#60a5fa;">● 工业软件CAM</span></div>
+        <div class="val" style="color:#60a5fa;">98.2 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>考级合格 428 人次</span><span style="color:#60a5fa;">↑ 优于全国均值</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>现代学徒制共建企业数</span><span style="color:var(--cyan-neon);">● 500强龙头</span></div>
+        <div class="val" style="color:var(--cyan-neon);">18 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">家</span></div>
+        <div class="sub"><span>企业年投入设备值 3,200 万元</span><span>双导师配备率 100%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-grid">
+    <!-- 左侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>各实训院系工时达成率对比</span>
+          <span class="tag" style="font-size:10px;">学时</span>
+        </div>
+        <div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>智能制造产科学院 (五轴切削)</span>
+              <span style="color:var(--blue-neon); font-weight:bold;">1,420 / 1,500 (94%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 85%;"></div>
+              <div class="bar-fill-actual" style="width: 80%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>工业互联网学院 (数字孪生)</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">1,280 / 1,300 (98%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 75%;"></div>
+              <div class="bar-fill-actual" style="width: 74%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>新能源工程系 (微电网实训)</span>
+              <span style="color:var(--blue-neon); font-weight:bold;">980 / 1,100 (89%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 60%;"></div>
+              <div class="bar-fill-actual" style="width: 53%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>校企共建大师工作室研发成果</span>
+          <span class="tag accent" style="font-size:10px;">产学研转化</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.6;">
+          <div style="padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <b>林工技能大师工作室:</b> 完成五轴机床高速主轴温升补偿算法，专利已转让工厂。
+          </div>
+          <div style="padding:6px 0;">
+            <b>机器视觉联合攻关组:</b> 工业表面微缺陷识别模型准确率达 99.4%，已上线产线。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card" style="height:420px; display:flex; flex-direction:column;">
+        <div class="card-title">
+          <span>国家级智能制造实训基地 3D 拓扑布局态势</span>
+          <button class="btn small" onclick="AsterStatic.toast('全基地监控画面与遥测已刷新', 'info')">3D 视点复位</button>
+        </div>
+        <div style="flex:1; background:radial-gradient(circle at center, rgba(56,189,248,0.08) 0%, transparent 70%), #050f1e; border:1px solid rgba(56,189,248,0.2); border-radius:6px; display:grid; place-items:center; position:relative;">
+          <svg viewBox="0 0 600 300" style="width:100%; height:100%;">
+            <!-- 楼宇拓扑 -->
+            <rect x="60" y="60" width="140" height="180" rx="8" fill="#0c233c" stroke="#38bdf8" stroke-width="2"/>
+            <text x="130" y="140" fill="#fff" font-size="14" text-anchor="middle" font-weight="bold">实训 A 栋</text>
+            <text x="130" y="165" fill="#38bdf8" font-size="11" text-anchor="middle">五轴数控加工中心</text>
+
+            <rect x="230" y="60" width="140" height="180" rx="8" fill="#0c233c" stroke="#10b981" stroke-width="2"/>
+            <text x="300" y="140" fill="#fff" font-size="14" text-anchor="middle" font-weight="bold">实训 B 栋</text>
+            <text x="300" y="165" fill="#10b981" font-size="11" text-anchor="middle">机器视觉与自动化</text>
+
+            <rect x="400" y="60" width="140" height="180" rx="8" fill="#0c233c" stroke="#60a5fa" stroke-width="2"/>
+            <text x="470" y="140" fill="#fff" font-size="14" text-anchor="middle" font-weight="bold">实训 C 栋</text>
+            <text x="470" y="165" fill="#60a5fa" font-size="11" text-anchor="middle">工业软件与工业云</text>
+
+            <!-- 连线 -->
+            <line x1="200" y1="150" x2="230" y2="150" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4,4"/>
+            <line x1="370" y1="150" x2="400" y2="150" stroke="#10b981" stroke-width="2" stroke-dasharray="4,4"/>
+          </svg>
+          <div style="position:absolute; bottom:10px; left:16px; font-size:11px; color:#94a3b8;">
+            当前机台在线负荷: <b>64 / 64 台运转正常 (绿灯)</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>安全生产规范与防护装备佩戴 AI 视觉检测</span>
+          <span class="tag success" style="font-size:10px;">毫秒级预警</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">防护眼镜佩戴率</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon);">100 % (合规)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">劳保工作服规范</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--emerald-neon);">100 % (合规)</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px; border-radius:4px;">
+            <div style="color:#94a3b8;">安全区域越界告警</div>
+            <div style="font-size:16px; font-weight:bold; color:var(--blue-neon);">0 起 (安全无虞)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>今日现代学徒制带教流水</span>
+          <span class="tag" style="font-size:10px;">现场流水</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--blue-neon);">
+            <b>15:20 机制2301订单班 首件检验完成</b>
+            <div style="color:#94a3b8; font-size:11px;">五轴加工导轨滑块尺寸公差 0.002mm，评定 A 等。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>14:00 工业互联网实训 边缘网关部署</b>
+            <div style="color:#94a3b8; font-size:11px;">OPC UA 协议解析通讯成功，遥测数据入库。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>现代学徒就业签约与对口安置率</span>
+          <span class="tag accent" style="font-size:10px;">100% 对口</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.7;">
+          <div>• 毕业生直接转正率: <b style="color:var(--emerald-neon);">96.5%</b></div>
+          <div>• 初始平均月起薪: <b style="color:var(--blue-neon);">￥ 8,850 元/月</b></div>
+          <div>• 企业满意度综合评分: <b style="color:#f59e0b;">99.2 分</b></div>
+        </div>
+        <button class="btn primary" style="width:100%; margin-top:12px;" onclick="AsterStatic.openDrawer('产教融合年度报告', '<div style=\'font-size:12px; line-height:1.6;\'><b>Aster智能制造学院产教融合年度报告：</b><br>入选国家发展改革委、教育部产教融合型企业实训基地标杆案例，学员累计完成真实工业工单 1,420 批次。</div>')">查看产教融合评估白皮书</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

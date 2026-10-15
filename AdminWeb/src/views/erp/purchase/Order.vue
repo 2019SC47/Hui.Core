@@ -46,9 +46,13 @@
         </template>
       </GridTable>
 
-      <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-        :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-        class="pagination" @current-change="loadData" @size-change="loadData" />
+      <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
     </el-card>
 
     <OrderFormDialog v-model:visible="formVisible" @saved="onSaved" />
@@ -56,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -106,6 +111,12 @@ const exportColumns: ExportColumn<ErpDocumentRow>[] = [
   { prop: 'createdAt', label: '创建时间', formatter: value => fmtDateTime(String(value)) },
   { prop: 'revision', label: '版本' }
 ]
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 
 async function loadData() {
   loading.value = true

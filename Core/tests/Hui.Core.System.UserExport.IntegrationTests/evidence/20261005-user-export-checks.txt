@@ -1,0 +1,64 @@
+PASS default export order equals paged list order
+PASS default order is created time then identifier descending
+PASS keyword business field 2
+PASS keyword business field 3
+PASS keyword business field 4
+PASS keyword business field 5
+PASS state filter agrees with list
+PASS keyword and state combine rather than override
+PASS sort agrees with list: account asc
+PASS sort agrees with list: account desc
+PASS sort agrees with list: loginName asc
+PASS sort agrees with list: loginName desc
+PASS sort agrees with list: name asc
+PASS sort agrees with list: name desc
+PASS sort agrees with list: state asc
+PASS sort agrees with list: state desc
+PASS sort agrees with list: lastLoginAt asc
+PASS sort agrees with list: lastLoginAt desc
+PASS xlsx conforms to OpenXML schema
+PASS all matched rows exported independent of page size
+PASS grouped titles and visible column order
+PASS multi-level header merges
+PASS state uses business labels
+PASS leading zero account preserved as text
+PASS Hong Kong date is numeric Excel date
+PASS full multiline remark remains text without a formula
+PASS null dates remain empty
+PASS workbook contains neither password hashes nor identifiers
+PASS unselected columns are absent
+PASS allowlisted date display format dateTimeMinute
+PASS allowlisted date display format dateTimeSecond
+PASS allowlisted date display format date
+PASS date format on text column rejected before database
+PASS multiple role and organization names sorted and joined
+PASS missing references leave empty cells without dropping users
+PASS reference display uses two batch queries without N plus one
+PASS unselected organization column needs no organization query
+PASS export uses one projected query without COUNT
+PASS export query limits to 5001 rather than a page
+PASS database projection excludes credentials
+PASS unknown export column rejected before database: id
+PASS unknown export column rejected before database: passwordHash
+PASS unknown export column rejected before database: token
+PASS unknown export column rejected before database: roleNames
+PASS invalid state rejected before database
+PASS unknown sort rejected before database
+PASS oversized keyword rejected before database
+PASS controller anonymous fixture returns 401 envelope before database (not HTTP)
+PASS controller missing Uid returns 401 envelope (not HTTP)
+PASS controller parent user permission cannot grant export (not HTTP)
+PASS controller denied permission never queries export rows (not HTTP)
+PASS permission fixture has no administrator without bootstrap export bypass
+PASS controller explicit export permission yields xlsx file result (not HTTP)
+PASS controller file stream contains matched users (not HTTP)
+PASS controller file response prevents caching (not HTTP)
+PASS controller invalid layout returns 400 envelope (not HTTP)
+PASS disabled role cannot export despite permission mapping (not HTTP)
+PASS 5001 matching rows rejected without silent truncation
+PASS overflow detected by bounded read without count
+PASS filtered small export succeeds in a larger table
+PASS controller over 5000 matches returns 400 envelope (not HTTP)
+PASS exact 5000 rows succeed without duplicates
+PASS maximum successful export remains bounded without count
+63 checks passed; isolated schema removed after this run; fixture peaks at 5007 users, no public tables changed.

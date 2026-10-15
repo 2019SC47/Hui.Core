@@ -47,8 +47,11 @@
     </el-card>
 
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-game-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table v-loading="loading" :data="gameList" border stripe style="width: 100%;">
-        <el-table-column label="游戏封面与标题" min-width="260">
+        <el-table-column v-if="isColVisible('游戏封面与标题')" label="游戏封面与标题" min-width="260">
           <template #default="{ row }">
             <div class="game-title-cell">
               <el-image
@@ -68,7 +71,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="steamAppId" label="Steam AppID" width="130" align="center">
+        <el-table-column v-if="isColVisible('steamAppId')" prop="steamAppId" label="Steam AppID" width="130" align="center">
           <template #default="{ row }">
             <el-tag v-if="(row as any).steamAppId" size="small" effect="plain" type="info">
               #{{ (row as any).steamAppId }}
@@ -77,7 +80,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="支持平台" width="160" align="center">
+        <el-table-column v-if="isColVisible('支持平台')" label="支持平台" width="160" align="center">
           <template #default="{ row }">
             <div class="platform-tags">
               <el-tag
@@ -93,7 +96,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="定价与折扣" width="140" align="center">
+        <el-table-column v-if="isColVisible('定价与折扣')" label="定价与折扣" width="140" align="center">
           <template #default="{ row }">
             <div class="price-cell">
               <span class="current-price">￥{{ (row as any).currentPrice }}</span>
@@ -103,13 +106,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="followersCount" label="关注热度" width="110" align="center">
+        <el-table-column v-if="isColVisible('followersCount')" prop="followersCount" label="关注热度" width="110" align="center">
           <template #default="{ row }">
             <span class="followers-count">🔥 {{ (row as any).followersCount }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="status" label="上架状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('status')" prop="status" label="上架状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="(row as any).status === 'online' ? 'success' : 'info'">
               {{ (row as any).status === 'online' ? '在线' : '已下架' }}
@@ -117,7 +120,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="lastSyncAt" label="最后同步时间" width="160" align="center" />
+        <el-table-column v-if="isColVisible('lastSyncAt')" prop="lastSyncAt" label="最后同步时间" width="160" align="center" />
 
         <el-table-column label="操作" width="100" align="center" fixed="right">
           <template #default="{ row }">
@@ -132,22 +135,20 @@
         </template>
       </el-table>
 
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageIndex"
-          v-model:page-size="pagination.pageSize"
-          :total="totalCount"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchData"
-          @current-change="fetchData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="pagination.pageIndex ?? 1"
+        :page-size="pagination.pageSize ?? 20"
+        :total="totalCount"
+        @change="handlePageChange"
+        @refresh="fetchData"
+      />
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh, RefreshRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -193,6 +194,12 @@ async function fetchData() {
   }
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pagination.pageIndex = page.pageIndex
+  pagination.pageSize = page.pageSize
+  fetchData()
+}
+
 function handleSearch() {
   pagination.pageIndex = 1
   fetchData()
@@ -219,6 +226,21 @@ async function handleSyncSteam() {
 
 function handleEdit(row: GameListItem) {
   ElMessage.info(`编辑游戏资料: ${row.title}`)
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '游戏封面与标题', label: '游戏封面与标题', visible: true },
+  { prop: 'steamAppId', label: 'Steam AppID', visible: true },
+  { prop: '支持平台', label: '支持平台', visible: true },
+  { prop: '定价与折扣', label: '定价与折扣', visible: true },
+  { prop: 'followersCount', label: '关注热度', visible: true },
+  { prop: 'status', label: '上架状态', visible: true },
+  { prop: 'lastSyncAt', label: '最后同步时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

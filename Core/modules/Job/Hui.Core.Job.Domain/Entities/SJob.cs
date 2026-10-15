@@ -32,6 +32,15 @@ public class SJob
     [SugarColumn(ColumnName = "next_run_at", IsNullable = true)]
     public DateTime? NextRunAt { get; set; }
 
+    [SugarColumn(ColumnName = "sync_status")]
+    public string SyncStatus { get; set; } = "PENDING";
+
+    [SugarColumn(ColumnName = "sync_error", IsNullable = true)]
+    public string? SyncError { get; set; }
+
+    [SugarColumn(ColumnName = "synced_at", IsNullable = true)]
+    public DateTime? SyncedAt { get; set; }
+
     [SugarColumn(ColumnName = "created_by", IsNullable = true)]
     public Guid? CreatedBy { get; set; }
 

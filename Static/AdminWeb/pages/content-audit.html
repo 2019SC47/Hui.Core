@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>内容风控 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item active" href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  
+    <header class="admin-top">
+      <span class="tag">福州总部</span>
+      <span class="tag accent">PostgreSQL · aster</span>
+      <div class="grow"></div>
+      <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+    </header>
+    
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">内容风控与合规治理</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Content Security & Compliance</div>
+        <h1>社区与社交内容审核工作台</h1>
+        <p>集成多模态 AI 自动机审过滤与人工二次复核机制，全面保障企业知识社区与问答合规安全。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="敏感词词库管理">敏感词黑白名单 (1,240条)</button>
+        <button class="btn primary" data-mock-action="一键批量通过待审项">批量合规放行</button>
+      </div>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>今日机审拦截</small><strong>128 件</strong><span class="trend">准确率 99.2%</span></div>
+      <div class="metric"><small>待人工复核队列</small><strong>9 件</strong><span class="tag warning">2 件超 30 分钟</span></div>
+      <div class="metric"><small>用户恶意举报数</small><strong>4 起</strong><span class="muted">已驳回 3 起</span></div>
+      <div class="metric"><small>账号处罚记录</small><strong>3 人</strong><span class="tag danger">禁言 7 天</span></div>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>工单单号</th>
+            <th>内容类型</th>
+            <th>发布作者</th>
+            <th>文本/图片摘要</th>
+            <th>AI 风控命中规则</th>
+            <th>置信度</th>
+            <th>送审时间</th>
+            <th>操作处置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>AUD-202610-091</strong></td>
+            <td><span class="tag">论坛帖子</span></td>
+            <td>张工 (模具设计部)</td>
+            <td>《关于新批次冲压件模具公差参数的内部疑虑与调整建议...》</td>
+            <td><span class="tag warning">涉密敏感词 (图纸公差密级)</span></td>
+            <td><strong>88.4%</strong></td>
+            <td>10-07 15:30</td>
+            <td><button class="btn small success" data-mock-action="通过">通过发布</button> <button class="btn small" data-mock-action="打回修改">打回要求脱敏</button></td>
+          </tr>
+          <tr>
+            <td><strong>AUD-202610-088</strong></td>
+            <td><span class="tag accent">知识库评论</span></td>
+            <td>供应商代表-德尔精密</td>
+            <td>“此供应商结算周期存在不实情况，请采购部林经理尽快私下联系我微信...”</td>
+            <td><span class="tag danger">诱导私下交易 / 手机微信引流</span></td>
+            <td><strong>96.8%</strong></td>
+            <td>10-07 14:10</td>
+            <td><button class="btn small danger" data-mock-action="直接删除并警告">删帖并警告</button> <button class="btn small" data-mock-action="禁言">禁言3天</button></td>
+          </tr>
+          <tr>
+            <td><strong>AUD-202610-072</strong></td>
+            <td><span class="tag">用户头像</span></td>
+            <td>新入职学员-王浩</td>
+            <td>[用户上传 JPG 图片: 带有外站非官方第三方二维码]</td>
+            <td><span class="tag warning">OCR 识别外链二维码</span></td>
+            <td><strong>99.1%</strong></td>
+            <td>10-07 11:22</td>
+            <td><button class="btn small" data-mock-action="重置为默认头像">重置头像</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

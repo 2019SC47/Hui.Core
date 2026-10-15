@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>快捷业务工作台 · Wpf 客户端</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .wpf-window-bar {
+      height: 32px;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 11px;
+      color: #94a3b8;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      user-select: none;
+    }
+    .wpf-win-btn {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+<div class="admin-shell">
+  
+  <aside class="admin-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark" style="background:#2563eb;">W</span>
+      <span><strong>Aster Wpf Desk</strong><small>工业现场桌面工作站</small></span>
+    </a>
+    <div class="nav-section">
+      <div class="nav-label">桌面生产协同</div>
+      <a class="nav-item" href="chat.html"><i class="nav-dot"></i><span>即时通讯</span></a>
+      <a class="nav-item" href="disk.html"><i class="nav-dot"></i><span>企业云盘</span></a>
+      <a class="nav-item" href="transfer.html"><i class="nav-dot"></i><span>高速传输队列</span></a>
+      <a class="nav-item active" href="workbench.html"><i class="nav-dot"></i><span>快捷工作台</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">个人与系统</div>
+      <a class="nav-item" href="me.html"><i class="nav-dot"></i><span>个人中心</span></a>
+      <a class="nav-item" href="settings.html"><i class="nav-dot"></i><span>客户端偏好</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">多端导航</div>
+      <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+      <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+    </div>
+  </aside>
+  
+  <header class="admin-top">
+    <span class="tag">工作站: AST-WS-088</span>
+    <span class="tag success">5G 直连已挂载</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" title="桌面操作员">端</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">桌面主界面</a>
+    <a class="work-tab active">快捷业务工作台</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Quick Productivity Dock</div>
+        <h1>工业桌面端极速业务工作台</h1>
+        <p>为车间现场和工程师提供一键式物料标签打印、即时库存查验、扫码过账与流程办理快捷键集。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" onclick="openPrintLabelModal()">🖨️ 打印物料条码标签</button>
+        <button class="btn secondary" onclick="openQuickInventoryModal()">🔍 查实时库存</button>
+      </div>
+    </div>
+
+    <!-- 指标 -->
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>待我审批工单</small><strong>5</strong><span class="tag warning">2 项紧急</span></div>
+      <div class="metric"><small>今日完成报工</small><strong>18</strong><span class="tag success">达成 100%</span></div>
+      <div class="metric"><small>大文件传输在途</small><strong>2</strong><span class="trend">18.5 MB/s</span></div>
+      <div class="metric"><small>现场终端延迟</small><strong>2ms</strong><span class="tag success">直连局域网</span></div>
+    </section>
+
+    <!-- 快捷功能九宫格 -->
+    <div class="panel panel-pad" style="background:var(--surface); margin-bottom:20px;">
+      <div class="panel-title"><h3>高频快捷生产动作</h3></div>
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-top:12px;">
+        <button class="btn" style="padding:14px; text-align:left; display:flex; flex-direction:column; gap:6px;" onclick="openQuickRequisition()">
+          <b style="font-size:14px;">📦 领料开单申请</b>
+          <span style="font-size:11px; color:var(--muted);">车间工单配套领料单快捷下达</span>
+        </button>
+        <button class="btn" style="padding:14px; text-align:left; display:flex; flex-direction:column; gap:6px;" onclick="openPrintLabelModal()">
+          <b style="font-size:14px;">🖨️ 工业标签条码打印</b>
+          <span style="font-size:11px; color:var(--muted);">支持 Code128 / QR Code 自动排版</span>
+        </button>
+        <button class="btn" style="padding:14px; text-align:left; display:flex; flex-direction:column; gap:6px;" onclick="openQuickInventoryModal()">
+          <b style="font-size:14px;">🔍 跨仓现存量查询</b>
+          <span style="font-size:11px; color:var(--muted);">全国8大仓与线边仓实时库存</span>
+        </button>
+        <button class="btn" style="padding:14px; text-align:left; display:flex; flex-direction:column; gap:6px;" onclick="openEmergencyAlarm()">
+          <b style="font-size:14px; color:#ef4444;">🚨 生产安灯 (Andon) 报警</b>
+          <span style="font-size:11px; color:var(--muted);">机台突发停机或缺料声光上报</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 最近处理的单据流水 -->
+    <div class="panel panel-pad" style="background:var(--surface);">
+      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <h3>本终端今日处理单据流水</h3>
+        <span class="tag" style="font-size:10px;">操作员：林明辉 (工号 AST-00982)</span>
+      </div>
+      <table class="data-table" style="width:100%; margin-top:10px;">
+        <thead>
+          <tr>
+            <th>单据流水号</th>
+            <th>业务类型</th>
+            <th>物料 / 设备</th>
+            <th>数量</th>
+            <th>处理时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>WO-20261007-092</code></td>
+            <td>数控铣削报工</td>
+            <td>五轴机床主轴套筒</td>
+            <td>50 件</td>
+            <td>16:10</td>
+            <td><span class="tag success">已过账入库</span></td>
+            <td><button class="btn small" onclick="AsterStatic.toast('电子回单已发送打印机', 'info')">补打单</button></td>
+          </tr>
+          <tr>
+            <td><code>REQ-20261007-041</code></td>
+            <td>领料出库单</td>
+            <td>硬质合金涂层刀片</td>
+            <td>200 盒</td>
+            <td>14:35</td>
+            <td><span class="tag success">已出库核销</span></td>
+            <td><button class="btn small" onclick="AsterStatic.toast('查看出库明细', 'info')">查看</button></td>
+          </tr>
+          <tr>
+            <td><code>ANDON-20261007-003</code></td>
+            <td>工位安灯预警</td>
+            <td>CNC-02号机床气压偏低</td>
+            <td>1 处</td>
+            <td>11:20</td>
+            <td><span class="tag">维保已复位</span></td>
+            <td><button class="btn small" onclick="AsterStatic.toast('安灯事件已归档', 'info')">日志</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+</div>
+
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+<script>
+  function openPrintLabelModal() {
+    AsterStatic.openDrawer('工业标签条码打印预览', `
+      <div style="font-size:13px; line-height:1.6;">
+        <div style="background:#fff; color:#000; padding:16px; border-radius:6px; margin-bottom:12px; border:2px dashed #999;">
+          <div style="font-weight:900; font-size:15px; border-bottom:1px solid #000; padding-bottom:4px;">ASTER 精密工业物料标识卡</div>
+          <div style="margin-top:8px;">品名: <b>CNC主轴高精轴承 7014C</b></div>
+          <div>物料编码: <code>MAT-BEAR-7014C-P4</code></div>
+          <div>批次号: <code>LOT-20261007-A01</code> · 数量: <b>100 PCS</b></div>
+          <div style="margin-top:10px; font-family:monospace; font-size:22px; letter-spacing:4px; text-align:center; background:#eee; padding:6px;">
+            ||||| | |||| ||| |||||||
+          </div>
+        </div>
+        <button class="btn primary" style="width:100%;" onclick="AsterStatic.toast('物料标签已发送至斑马工业条码打印机！', 'success')">🖨️ 立即打印 10 份标签</button>
+      </div>
+    `);
+  }
+
+  function openQuickInventoryModal() {
+    AsterStatic.openDrawer('实时库存即时查询', `
+      <div style="font-size:13px; line-height:1.6;">
+        <input class="input" placeholder="输入物料编码或品名搜索..." style="width:100%; margin-bottom:12px;" value="MAT-BEAR-7014C-P4">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="background:var(--surface); border:1px solid var(--border); padding:8px 10px; border-radius:6px;">
+            <b>华东·苏州总仓 (一号库):</b> <span style="color:#10b981; font-weight:bold;">1,420 套 (充足)</span>
+          </div>
+          <div style="background:var(--surface); border:1px solid var(--border); padding:8px 10px; border-radius:6px;">
+            <b>二号智能车间线边仓:</b> <span style="color:#3b82f6; font-weight:bold;">80 套 (在产暂存)</span>
+          </div>
+          <div style="background:var(--surface); border:1px solid var(--border); padding:8px 10px; border-radius:6px;">
+            <b>华南·广州分仓:</b> <span style="color:#f59e0b; font-weight:bold;">30 套 (需调拨)</span>
+          </div>
+        </div>
+        <button class="btn primary" style="width:100%; margin-top:14px;" onclick="AsterStatic.toast('跨仓紧急调拨单已自动生成', 'success')">生成跨仓调拨申请</button>
+      </div>
+    `);
+  }
+
+  function openQuickRequisition() {
+    AsterStatic.openDrawer('快速领料出库单', `
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+        <label>关联排产工单: <input class="input" style="width:100%;" value="WO-20261007-092 (五轴加工)"></label>
+        <label>领料部门班组: <input class="input" style="width:100%;" value="数控加工一部 / 二班" readonly></label>
+        <label>领用物资说明: <input class="input" style="width:100%;" value="7014C轴承 50套 + 专用航空润滑脂 2桶"></label>
+        <button class="btn primary" onclick="AsterStatic.toast('领料单审批已直通下发仓库出库！', 'success')">确认并一键出库</button>
+      </div>
+    `);
+  }
+
+  function openEmergencyAlarm() {
+    AsterStatic.confirm('确定向车间总控台与维保工程师发送紧急安灯报警？', () => {
+      AsterStatic.toast('🚨 安灯报警信号已广播！车间声光报警器已就绪，维保工程师将于3分钟内抵达！', 'danger');
+    });
+  }
+</script>
+</body>
+</html>

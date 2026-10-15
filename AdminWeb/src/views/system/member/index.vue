@@ -185,14 +185,12 @@
       </el-table>
 
       <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageIndex"
-          v-model:page-size="pagination.pageSize"
+        <PaginationBar
+          :page-index="pagination.pageIndex ?? 1"
+          :page-size="pagination.pageSize ?? 20"
           :total="totalCount"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchData"
-          @current-change="fetchData"
+          @change="handlePageChange"
+          @refresh="fetchData"
         />
       </div>
     </el-card>
@@ -284,6 +282,7 @@ import {
   type MemberListItem,
   type MemberQueryRequest
 } from '@/api/member'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { exportToCsv } from '@/utils/export'
 
@@ -358,6 +357,12 @@ const superDialogVisible = ref(false)
 const superForm = reactive({
   expiresAt: ''
 })
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pagination.pageIndex = page.pageIndex
+  pagination.pageSize = page.pageSize
+  fetchData()
+}
 
 async function fetchData() {
   loading.value = true

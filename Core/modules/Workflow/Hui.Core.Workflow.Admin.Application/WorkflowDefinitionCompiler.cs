@@ -204,6 +204,7 @@ public sealed class WorkflowDefinitionCompiler(
                 GetOptionalInt(edgeElement, "priority")));
         }
 
+        ValidateExclusiveGateways(nodes, edges);
         ValidateTopology(nodes, edges, startNodes[0].Key);
         ValidateNodeContracts(nodes.Values, schemaContext);
 
@@ -688,6 +689,30 @@ public sealed class WorkflowDefinitionCompiler(
     {
         foreach (var node in nodes)
         {
+            if (node.Type.Equals("approval", StringComparison.OrdinalIgnoreCase))
+            {
+                var assigneeType = node.Properties["assigneeType"]?.GetValue<string>()?.Trim().ToLowerInvariant();
+                var roleId = node.Properties["roleId"]?.GetValue<string>()?.Trim();
+                var userIds = node.Properties["userIds"] as JsonArray;
+                var hasRole = Guid.TryParse(roleId, out var roleGuid) && roleGuid != Guid.Empty;
+                var hasUsers = userIds is { Count: > 0 } && userIds.All(item =>
+                    item is JsonValue value && value.TryGetValue<string>(out var text)
+                    && Guid.TryParse(text, out var userGuid) && userGuid != Guid.Empty);
+
+                if (assigneeType == "role" && !hasRole)
+                    throw new UserFriendlyException($"审批节点 {node.Name} 必须选择审批角色。");
+                if (assigneeType == "users" && !hasUsers)
+                    throw new UserFriendlyException($"审批节点 {node.Name} 必须至少选择一名审批人。");
+                if (string.IsNullOrWhiteSpace(assigneeType) && !hasRole && !hasUsers)
+                    throw new UserFriendlyException($"审批节点 {node.Name} 未配置审批人。");
+                if (!string.IsNullOrWhiteSpace(assigneeType) && assigneeType is not ("role" or "users"))
+                    throw new UserFriendlyException($"审批节点 {node.Name} 的审批人类型暂只支持 role / users。");
+
+                var approvalMode = node.Properties["approvalMode"]?.GetValue<string>()?.Trim().ToLowerInvariant();
+                if (!string.IsNullOrWhiteSpace(approvalMode) && approvalMode is not ("any" or "all"))
+                    throw new UserFriendlyException($"审批节点 {node.Name} 的多人审批方式暂只支持 any / all。");
+            }
+
             if (node.Properties["fieldPermissions"] is JsonObject permissions)
             {
                 foreach (var item in permissions)
@@ -711,6 +736,39 @@ public sealed class WorkflowDefinitionCompiler(
                         throw new UserFriendlyException($"节点 {node.Name} 配置了未注册的业务动作 {code ?? "<empty>"}。");
                 }
             }
+        }
+    }
+
+    private static void ValidateExclusiveGateways(
+        IReadOnlyDictionary<string, WorkflowCompileNode> nodes,
+        IReadOnlyCollection<WorkflowCompileEdge> edges)
+    {
+        foreach (var gateway in nodes.Values.Where(x => x.Type.Equals("exclusiveGateway", StringComparison.OrdinalIgnoreCase)))
+        {
+            var outgoing = edges.Where(x => x.Source.Equals(gateway.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (outgoing.Count == 0) continue;
+
+            var defaultEdges = outgoing.Where(x => x.IsDefault).ToList();
+            if (defaultEdges.Count != 1)
+                throw new UserFriendlyException($"条件网关 {gateway.Name} 必须且只能配置一条兜底分支。");
+
+            if (defaultEdges[0].Rule is JsonObject defaultRule && defaultRule.Count > 0)
+                throw new UserFriendlyException($"条件网关 {gateway.Name} 的兜底分支不能再配置条件。");
+
+            var normalEdges = outgoing.Where(x => !x.IsDefault).ToList();
+            foreach (var edge in normalEdges)
+            {
+                if (edge.Rule is not JsonObject rule || rule.Count == 0)
+                    throw new UserFriendlyException($"条件网关 {gateway.Name} 的普通分支必须配置条件。");
+                if (edge.Priority < 1)
+                    throw new UserFriendlyException($"条件网关 {gateway.Name} 的分支优先级必须大于 0。");
+            }
+
+            var duplicatePriority = normalEdges
+                .GroupBy(x => x.Priority)
+                .FirstOrDefault(x => x.Count() > 1);
+            if (duplicatePriority != null)
+                throw new UserFriendlyException($"条件网关 {gateway.Name} 的普通分支优先级不能重复：{duplicatePriority.Key}。");
         }
     }
 

@@ -46,3 +46,24 @@ export function savePartnerApi(kind: PartnerKind, input: PartnerSaveInput): Prom
 export function deletePartnerApi(kind: PartnerKind, id: string): Promise<void> {
   return del(`${paths[kind]}/${id}`)
 }
+
+export interface AdminOpenSupplierCollaborationInput {
+  orgId?: string | null
+  supplierId: string
+  companyName: string
+  unifiedCreditCode?: string | null
+  inviteeEmail?: string | null
+  inviteeMobile?: string | null
+}
+
+export interface AdminOpenCollaborationResult {
+  companyId: string
+  invitationId: string
+  invitationToken: string
+  expiresAt: string
+}
+
+export function openSupplierCollaborationApi(input: AdminOpenSupplierCollaborationInput): Promise<AdminOpenCollaborationResult> {
+  return post('/admin/partner/suppliers/open', input)
+}
+

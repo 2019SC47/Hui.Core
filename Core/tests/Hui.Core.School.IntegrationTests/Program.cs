@@ -5,6 +5,7 @@ using Hui.Core.Paging;
 using Hui.Core.School;
 using Hui.Core.School.Admin;
 using Hui.Core.School.Entities;
+using Hui.Core.System.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SqlSugar;
@@ -54,6 +55,7 @@ try
         if (menuIndex >= 0) sql = sql[..menuIndex];
         await ExecuteSqlAsync(setup, sql);
     }
+    db.CodeFirst.InitTables(typeof(SUser), typeof(SUserInfo));
     var schoolId = IdGenerator.New();
     var otherSchoolId = IdGenerator.New();
     var studentId = IdGenerator.New();
@@ -61,6 +63,8 @@ try
     var userId = IdGenerator.New();
     var otherUserId = IdGenerator.New();
     var operatorId = IdGenerator.New();
+    await db.Insertable(new SUser { Id = operatorId, Account = "operator-fixture", LoginName = "fixture_op", State = 1, PasswordHash = "FIXTURE", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    await db.Insertable(new SUserInfo { UserId = operatorId, Name = "资助专员", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
     await db.Insertable(new[]
     {
         new SchoolInfo { Id = schoolId, Code = "TEST1", Name = "School One", CreatedAt = DateTime.UtcNow },
@@ -92,7 +96,9 @@ try
         Title = "Test discipline", Reason = "Test reason", EffectiveDate = new DateOnly(2026, 10, 2)
     };
     var id = await service.CreateAsync(operatorId, Draft(schoolId, studentId));
-    Check((await service.GetListAsync(new() { SchoolId = schoolId })).TotalCount == 1, "admin list and projection");
+    var pagedAwards = await service.GetListAsync(new() { SchoolId = schoolId });
+    Check(pagedAwards.TotalCount == 1 && pagedAwards.Items.Single().CreatedName == "资助专员", "admin list and projection with created name");
+    Check((await service.GetAsync(schoolId, id))?.CreatedName == "资助专员", "admin detail with created name");
     Check(await portal.GetStudentAwardDisciplineAsync(userId, id, schoolId) == null, "draft hidden from student");
     Check(await BusinessFailureAsync(() => service.CreateAsync(operatorId, Draft(schoolId, otherStudentId))), "cross-school student rejected");
     Check(await service.GetAsync(otherSchoolId, id) == null, "admin school filter");
@@ -137,6 +143,7 @@ try
     Check((await portal.GetStudentAwardActionsAsync(userId, id, schoolId)).Count == 2, "student history exposes only publish and revoke");
     var history = await service.GetActionsAsync(schoolId, id, new PageRequest());
     Check(history.TotalCount == 4 && history.Items.Any(x => x.ActionType == "CREATE" && x.Snapshot.Contains("Test discipline")), "original snapshot retained after edit");
+    Check(history.Items.All(x => x.OperatorName == "资助专员"), "operator name resolved in award action history");
     Check(await BusinessFailureAsync(() => new SchoolPeopleAdminService(db, work).DeleteStudentAsync(studentId)), "student deletion cannot remove award history");
     var cancelledId = await service.CreateAsync(operatorId, Draft(schoolId, studentId));
     Check(await BusinessFailureAsync(() => service.CancelAsync(cancelledId, operatorId, new()
@@ -228,7 +235,10 @@ try
     Check((await aid.ReviewAsync(applicationId, operatorId, reviewAid)).Replayed, "approval replay after close");
     Check((await aid.TransitionProgramAsync(programId, operatorId, closeAid, true)).Replayed, "close replay");
     Check((await portal.GetStudentAidActionsAsync(userId, applicationId, schoolId)).Single().AwardedAmount == 100, "student own aid audit");
-    Check((await aid.GetProgramActionsAsync(schoolId, programId)).Count == 2, "aid program audit");
+    var programActions = await aid.GetProgramActionsAsync(schoolId, programId);
+    Check(programActions.Count == 2 && programActions.All(x => x.OperatorName == "资助专员"), "aid program audit with operator name");
+    var appActions = await aid.GetApplicationActionsAsync(schoolId, applicationId);
+    Check(appActions.Count == 1 && appActions[0].OperatorName == "资助专员", "aid application audit with operator name");
     var cancelProgramId = await aid.SaveProgramAsync(operatorId, AidDraft("A002"));
     var editableAid = AidDraft("A002"); editableAid.Id = cancelProgramId; editableAid.Name = "Edited aid";
     await aid.SaveProgramAsync(operatorId, editableAid);
@@ -312,7 +322,8 @@ try
         Code = "TC1", Name = "Teaching class", Status = "CLOSED", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
     await db.Insertable(new SchoolAcademicChange { Id = projectionChangeId, SchoolId = schoolId, StudentId = studentId,
         ChangeType = "TRANSFER", OldStatus = "ACTIVE", NewStatus = "ACTIVE", OldClassId = oldClassId,
-        NewClassId = newClassId, Reason = "Test", Status = "APPROVED", CreatedBy = operatorId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+        NewClassId = newClassId, Reason = "Test", Status = "APPROVED", CreatedBy = operatorId, CreatedAt = DateTime.UtcNow,
+        ReviewedBy = operatorId, ReviewedAt = DateTime.UtcNow }).ExecuteCommandAsync();
     stage = "leave display fixture";
     await ExecuteSqlAsync(setup, $"insert into school_leave_request(id,school_id,student_id,leave_type,start_date,end_date,reason,status,applied_at,created_at) values('{IdGenerator.New()}','{schoolId}','{studentId}','SICK','2026-10-05','2026-10-05','Test','APPROVED',now(),now())");
     stage = "grade display fixture";
@@ -326,14 +337,42 @@ try
     var gradeRow = (await operations.GetGradesAsync(new() { SchoolId = schoolId })).Items.Single();
     Check(gradeRow.StudentNo == "S001" && gradeRow.TeachingClassName == "Teaching class", "grade page includes student and closed class labels");
     var changeRow = (await changes.GetListAsync(new() { SchoolId = schoolId })).Items.Single(x => x.Id == projectionChangeId);
-    Check(changeRow.StudentNo == "S001" && changeRow.OldClassName == "Old class" && changeRow.NewClassName == "New class", "academic change includes disabled and current class labels");
-    Check((await changes.GetAsync(schoolId, projectionChangeId))!.OldClassName == "Old class", "academic change detail uses same display labels");
+    Check(changeRow.StudentNo == "S001" && changeRow.OldClassName == "Old class" && changeRow.NewClassName == "New class"
+        && changeRow.CreatedName == "资助专员" && changeRow.ReviewedName == "资助专员", "academic change includes disabled and current class labels and creator/reviewer names");
+    var changeDetail = await changes.GetAsync(schoolId, projectionChangeId);
+    Check(changeDetail!.OldClassName == "Old class" && changeDetail.CreatedName == "资助专员" && changeDetail.ReviewedName == "资助专员", "academic change detail uses same display labels and resolved names");
     await db.Deleteable<SchoolStudent>().Where(x => x.Id == studentId).ExecuteCommandAsync();
     await db.Deleteable<SchoolTeachingClass>().Where(x => x.Id == teachingClassId).ExecuteCommandAsync();
     Check((await operations.GetLeavesAsync(new() { SchoolId = schoolId })).TotalCount == 1
         && (await operations.GetLeavesAsync(new() { SchoolId = schoolId })).Items.Single().StudentName == null, "missing student does not hide leave history");
     Check((await operations.GetGradesAsync(new() { SchoolId = schoolId })).TotalCount == 1
         && (await operations.GetGradesAsync(new() { SchoolId = schoolId })).Items.Single().TeachingClassName == null, "missing reference does not hide grade history");
+    stage = "attendance recording teacher scope";
+    var recordingTeacherId = IdGenerator.New();
+    var otherRecordingTeacherId = IdGenerator.New();
+    var attendanceSessionId = IdGenerator.New();
+    await db.Insertable(new[] {
+        new SchoolTeacher { Id = recordingTeacherId, SchoolId = schoolId, EmployeeNo = "T001", Name = "登记教师", CreatedAt = DateTime.UtcNow },
+        new SchoolTeacher { Id = otherRecordingTeacherId, SchoolId = otherSchoolId, EmployeeNo = "T001", Name = "其他学校教师", CreatedAt = DateTime.UtcNow }
+    }).ExecuteCommandAsync();
+    await ExecuteSqlAsync(setup, $"insert into school_class_session(id,school_id,term_id,teaching_class_id,session_date,teacher_id,classroom_id,start_section,end_section,status,created_at) values('{attendanceSessionId}','{schoolId}','{termId}','{teachingClassId}','2026-10-05','{recordingTeacherId}','{IdGenerator.New()}',1,2,'SCHEDULED',now())");
+    await db.Insertable(new SchoolTeachingClassStudent { Id = IdGenerator.New(), TeachingClassId = teachingClassId,
+        StudentId = studentId, Status = "ACTIVE", EnrolledAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    Task SaveAttendanceAsync(Guid? teacherId) => operations.SaveAttendanceAsync(new() {
+        SessionId = attendanceSessionId, StudentId = studentId, Status = "NORMAL", RecordedByTeacherId = teacherId });
+    Check(await BusinessFailureAsync(() => SaveAttendanceAsync(IdGenerator.New())), "attendance rejects unknown recording teacher");
+    Check(await BusinessFailureAsync(() => SaveAttendanceAsync(otherRecordingTeacherId)), "attendance rejects cross-school recording teacher");
+    Check(await BusinessFailureAsync(() => SaveAttendanceAsync(Guid.Empty)), "attendance rejects empty recording teacher id");
+    Check(!await db.Queryable<SchoolAttendanceRecord>().AnyAsync(x => x.SessionId == attendanceSessionId), "invalid teacher cannot write attendance");
+    await SaveAttendanceAsync(recordingTeacherId);
+    Check((await db.Queryable<SchoolAttendanceRecord>().SingleAsync(x => x.SessionId == attendanceSessionId)).RecordedByTeacherId == recordingTeacherId,
+        "attendance accepts same-school recording teacher");
+    Check(await BusinessFailureAsync(() => SaveAttendanceAsync(otherRecordingTeacherId)) &&
+        (await db.Queryable<SchoolAttendanceRecord>().SingleAsync(x => x.SessionId == attendanceSessionId)).RecordedByTeacherId == recordingTeacherId,
+        "invalid update preserves existing attendance");
+    await SaveAttendanceAsync(null);
+    Check((await db.Queryable<SchoolAttendanceRecord>().SingleAsync(x => x.SessionId == attendanceSessionId)).RecordedByTeacherId == null,
+        "optional recording teacher remains supported");
     Console.WriteLine($"{checks} integration checks passed in isolated schema.");
     return 0;
 }

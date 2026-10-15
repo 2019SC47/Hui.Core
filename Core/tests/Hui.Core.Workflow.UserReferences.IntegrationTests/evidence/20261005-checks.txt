@@ -1,0 +1,6 @@
+2026-10-05 execution summary (not raw console capture)
+dotnet run --project Core/tests/Hui.Core.Workflow.UserReferences.IntegrationTests --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 27 checks passed against localhost PostgreSQL aster isolated schema, cleaned afterwards.
+14 user reference/response checks and 13 assignee resolution checks.
+Includes max raw count, invalid GUID, deduplication/order, disabled and missing names; explicit strategy, invalid/disabled/deleted assignees, no stale fallback, legacy fallback.
+No real HTTP JWT validation or complete workflow start/advance transaction validation.

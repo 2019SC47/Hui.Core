@@ -1,0 +1,22 @@
+2026-10-05 local aster, random isolated schema, cleaned in finally.
+Actual OaMeetingAdminService methods; 18 meeting fixtures.
+dotnet run --project Core/tests/Hui.Core.OA.Meeting.IntegrationTests --verbosity minimal -p:BuildInParallel=false -nr:false
+Exit 0. Build produced no warnings/errors in this run.
+PASS list pagination unchanged
+PASS disabled organizer remains visible
+PASS disabled room remains visible
+PASS orphan references remain null
+PASS blank name fallback and optional room
+PASS list does not load member history
+PASS 18 rows use one user and one room batch
+PASS name projection excludes password hash
+PASS member names align with member ids
+PASS detail names match list
+PASS missing detail remains null
+PASS action names cover fallback orphan disabled
+PASS actions use one user batch
+PASS empty list skips reference queries
+PASS organizer filter unchanged
+PASS missing action owner rejected
+PASS 16 checks; isolated schema cleanup follows.
+No HTTP/JWT/browser or concurrency benchmark performed.

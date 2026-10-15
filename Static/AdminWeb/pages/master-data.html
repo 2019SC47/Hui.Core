@@ -1,1 +1,161 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>基础资料 · AdminWeb</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="admin-shell"><aside class="admin-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster Admin</strong><small>基础资料</small></span></a><div class="nav-section"><div class="nav-label">ERP</div><a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>总览</span></a><a class="nav-item active"><i class="nav-dot"></i><span>物料档案</span></a><div class="nav-item"><i class="nav-dot"></i><span>供应商</span></div><div class="nav-item"><i class="nav-dot"></i><span>客户</span></div></div></aside><header class="admin-top"><span class="tag">福州总部</span><span class="tag accent">ERP</span><div class="grow"></div><button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button><div class="avatar">辉</div></header><nav class="admin-tabs"><a class="work-tab">工作台</a><a class="work-tab active">物料档案</a></nav><main class="admin-main"><div class="page-title"><div><div class="eyebrow">Master Data</div><h1>物料档案</h1><p>维护采购、库存和制造共享的基础物料信息。</p></div><button class="btn primary" data-mock-action="打开新增物料抽屉">新增物料</button></div><div class="filter-strip"><input class="input" placeholder="物料编码 / 名称"><select class="select"><option>全部分类</option><option>原材料</option><option>设备</option></select><select class="select"><option>全部状态</option><option>启用</option><option>停用</option></select><button class="btn">查询</button></div><div class="toolbar"><button class="btn small">批量导入</button><button class="btn small">导出当前结果</button><span class="muted">共 1,284 条</span></div><div class="table-wrap"><table><thead><tr><th>物料编码</th><th>名称</th><th>分类</th><th>规格</th><th>单位</th><th>默认仓库</th><th>状态</th><th>更新时间</th></tr></thead><tbody><tr class="selected"><td>MAT-000184</td><td>不锈钢板 304</td><td>原材料</td><td>6×1500×6000</td><td>张</td><td>原料仓 A</td><td><span class="tag success">启用</span></td><td>10:12</td></tr><tr><td>MAT-000192</td><td>耐高温密封圈</td><td>备件</td><td>DN80</td><td>件</td><td>备件仓</td><td><span class="tag success">启用</span></td><td>昨天</td></tr><tr><td>EQP-000021</td><td>便携式测振仪</td><td>设备</td><td>VM-900</td><td>台</td><td>工具仓</td><td><span class="tag warning">待校准</span></td><td>10-01</td></tr><tr><td>MAT-000033</td><td>旧版包装材料</td><td>辅材</td><td>—</td><td>包</td><td>辅材仓</td><td><span class="tag">停用</span></td><td>09-22</td></tr></tbody></table></div></main></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>基础物料档案 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item active" href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">矩阵与视界</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">福州总部</span>
+    <span class="tag accent">PostgreSQL · aster</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar">辉</div>
+  </header>
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">基础物料档案</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Master Data Management</div>
+        <h1>统一物料主数据档案库</h1>
+        <p>跨 ERP、MES、SCM 采购和外部协作共享的基础物料信息，基于全局统一编码规范。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="批量导入物料">批量导入 (Excel)</button>
+        <button class="btn primary" data-mock-action="新增物料档案">＋ 新增物料</button>
+      </div>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>物料档案总数</small><strong>1,284</strong><span class="trend">本月新增 12 款</span></div>
+      <div class="metric"><small>可用原料批次</small><strong>48 批</strong><span class="tag success">充足</span></div>
+      <div class="metric"><small>安全库存警戒</small><strong>3 项</strong><span class="tag warning">需补货</span></div>
+      <div class="metric"><small>停用淘汰物料</small><strong>18 款</strong><span class="muted">已冻结采购</span></div>
+    </section>
+
+    <div class="filter-strip">
+      <input class="input" placeholder="输入物料编码 / 名称 / 规格..." style="width:260px;">
+      <select class="select">
+        <option>全部分类</option>
+        <option>黑色金属原材料 (不锈钢/铜)</option>
+        <option>高分子密封与辅材</option>
+        <option>智能传感与仪表设备</option>
+      </select>
+      <select class="select">
+        <option>全部状态</option>
+        <option>启用中 (Active)</option>
+        <option>已停用 (Inactive)</option>
+        <option>待校准 (Calibrating)</option>
+      </select>
+      <button class="btn">查询</button>
+      <div class="grow"></div>
+      <button class="btn small" data-mock-action="导出当前物料清单">导出当前结果</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>物料编码</th>
+            <th>物料名称</th>
+            <th>物料大类</th>
+            <th>技术规格</th>
+            <th>计量单位</th>
+            <th>默认主仓库</th>
+            <th>当前库存</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>MAT-000184</strong></td>
+            <td>不锈钢中厚板 304</td>
+            <td>金属原材料</td>
+            <td>6×1500×6000 mm</td>
+            <td>张 (424kg/张)</td>
+            <td>福州原料立体仓 A</td>
+            <td><strong>50 张</strong></td>
+            <td><span class="tag success">启用</span></td>
+            <td><button class="btn small" data-mock-action="编辑物料">编辑</button> <button class="btn small" data-mock-action="查看BOM">BOM</button></td>
+          </tr>
+          <tr>
+            <td><strong>MAT-000192</strong></td>
+            <td>工业级耐高温氟橡胶密封圈</td>
+            <td>密封备件</td>
+            <td>DN80 / 邵氏A 75</td>
+            <td>件</td>
+            <td>备件恒温仓</td>
+            <td><strong>2,000 件</strong></td>
+            <td><span class="tag success">启用</span></td>
+            <td><button class="btn small" data-mock-action="编辑物料">编辑</button> <button class="btn small" data-mock-action="查看BOM">BOM</button></td>
+          </tr>
+          <tr>
+            <td><strong>EQP-000021</strong></td>
+            <td>便携式振动测量分析仪</td>
+            <td>专用检测设备</td>
+            <td>VM-900 / 0-200mm/s</td>
+            <td>台</td>
+            <td>工具仪器仓</td>
+            <td><strong>8 台</strong></td>
+            <td><span class="tag warning">待周期校准</span></td>
+            <td><button class="btn small" data-mock-action="登记校准">校准</button></td>
+          </tr>
+          <tr>
+            <td><strong>MAT-000033</strong></td>
+            <td>旧版纸质复合包装材料</td>
+            <td>包材辅料</td>
+            <td>厚度 3mm</td>
+            <td>包</td>
+            <td>辅材仓</td>
+            <td><strong>0 包</strong></td>
+            <td><span class="tag">已停用</span></td>
+            <td><button class="btn small" data-mock-action="查看历史单据">历史</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

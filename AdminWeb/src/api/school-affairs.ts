@@ -1,5 +1,6 @@
 import { get, post, put, del } from '@/utils/request'
 import type { PagedResult } from '@/types/api'
+import type { SchoolOptionDto } from './school-base'
 
 // ============================================================
 // School Admin 学生事务契约（SchoolDormitory / SchoolAid / SchoolAwardDiscipline /
@@ -258,6 +259,17 @@ export interface SchoolAidApplicationQuery {
   status?: string
 }
 
+/** 资助项目候选：Core 默认含全部状态，传 id 也不会绕过学校/学期/状态筛选 */
+export interface SchoolAidProgramOptionsQuery {
+  pageIndex: number
+  pageSize: number
+  schoolId: string
+  termId?: string
+  id?: string
+  keyword?: string
+  status?: string
+}
+
 export interface SchoolAidProgramDto {
   id: string
   schoolId: string
@@ -338,6 +350,13 @@ export interface ReviewSchoolAidInput {
 
 export function getAidProgramsApi(query: SchoolAidProgramQuery): Promise<PagedResult<SchoolAidProgramDto>> {
   return get('/admin/school/aid/programs', query as unknown as Record<string, unknown>)
+}
+
+/** Core 20261005 新增候选端点：schoolId 必填，默认含全部项目状态便于筛历史申请 */
+export function getAidProgramOptionsApi(
+  query: SchoolAidProgramOptionsQuery,
+): Promise<PagedResult<SchoolOptionDto>> {
+  return get('/admin/school/aid/programs/options', query as unknown as Record<string, unknown>)
 }
 export function createAidProgramApi(input: SaveSchoolAidProgramInput): Promise<string> {
   return post('/admin/school/aid/programs', input)
@@ -471,11 +490,15 @@ export interface SchoolAcademicChangeDto {
   id: string
   schoolId: string
   studentId: string
+  studentNo?: string | null
+  studentName?: string | null
   changeType: string
   oldStatus: string
   newStatus: string
   oldClassId: string
+  oldClassName?: string | null
   newClassId?: string | null
+  newClassName?: string | null
   reason: string
   status: string
   revision: number

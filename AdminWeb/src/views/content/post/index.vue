@@ -53,6 +53,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-post-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -60,7 +63,7 @@
         stripe
         class="compact-table"
       >
-        <el-table-column label="封面" width="80" align="center">
+        <el-table-column v-if="isColVisible('封面')" label="封面" width="80" align="center">
           <template #default="{ row }">
             <el-image
               v-if="row.cover"
@@ -73,22 +76,22 @@
             <span v-else class="text-xs text-gray-400">无封面</span>
           </template>
         </el-table-column>
-        <el-table-column prop="title" label="标题与摘要" min-width="260">
+        <el-table-column v-if="isColVisible('title')" prop="title" label="标题与摘要" min-width="260">
           <template #default="{ row }">
             <div class="post-title-box">
               <span class="font-medium text-gray-900 title-text">{{ row.title }}</span>
-              <p v-if="row.summary" class="post-summary-text">{{ row.summary }}</p>
+              <LongTextTooltip v-if="row.summary" class="post-summary-text" :text="row.summary" />
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="type" label="类型" width="100" align="center">
+        <el-table-column v-if="isColVisible('type')" prop="type" label="类型" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.type === 'blog' ? 'primary' : 'warning'" size="small">
               {{ row.type === 'blog' ? '博客文章' : '论坛帖子' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="标签" min-width="160">
+        <el-table-column v-if="isColVisible('标签')" label="标签" min-width="160">
           <template #default="{ row }">
             <el-tag
               v-for="t in row.tags"
@@ -101,8 +104,8 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="authorName" label="作者" width="120" />
-        <el-table-column label="交互数据" width="160">
+        <el-table-column v-if="isColVisible('authorName')" prop="authorName" label="作者" width="120" />
+        <el-table-column v-if="isColVisible('交互数据')" label="交互数据" width="160">
           <template #default="{ row }">
             <div class="stats-text text-xs text-gray-500 font-mono">
               <span>阅读: {{ row.viewCount }}</span> ·
@@ -111,14 +114,14 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="90" align="center">
+        <el-table-column v-if="isColVisible('status')" prop="status" label="状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="getStatusTag(row.status)" size="small">
               {{ formatStatus(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="publishedAt" label="发布时间" width="160" />
+        <el-table-column v-if="isColVisible('publishedAt')" prop="publishedAt" label="发布时间" width="160" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -147,17 +150,13 @@
       </el-table>
 
       <!-- 分页栏 -->
-      <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="total"
-          @size-change="loadData"
-          @current-change="loadData"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <!-- 内容编辑抽屉 -->
@@ -248,6 +247,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -305,6 +307,12 @@ async function loadData() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadTags() {
@@ -376,7 +384,7 @@ function handleDelete(row: PostItem) {
     type: 'warning'
   }).then(async () => {
     await deletePostApi(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(`文章 "${row.title}" 已删除`)
     await loadData()
   })
 }
@@ -405,6 +413,22 @@ function formatStatus(status: string): string {
     default:
       return status
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '封面', label: '封面', visible: true },
+  { prop: 'title', label: '标题与摘要', visible: true },
+  { prop: 'type', label: '类型', visible: true },
+  { prop: '标签', label: '标签', visible: true },
+  { prop: 'authorName', label: '作者', visible: true },
+  { prop: '交互数据', label: '交互数据', visible: true },
+  { prop: 'status', label: '状态', visible: true },
+  { prop: 'publishedAt', label: '发布时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
@@ -28,6 +29,7 @@ public sealed class OaMeetingAdminService(ISqlSugarClient db, IUnitOfWork unitOf
             .Select(x => new OaMeetingAdminDto { Id = x.Id, Title = x.Title, OrganizerUserId = x.OrganizerUserId,
                 RoomId = x.RoomId, StartAt = x.StartAt, EndAt = x.EndAt, Status = x.Status, Revision = x.Revision })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillNamesAsync(items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -38,7 +40,8 @@ public sealed class OaMeetingAdminService(ISqlSugarClient db, IUnitOfWork unitOf
                 RoomId = x.RoomId, StartAt = x.StartAt, EndAt = x.EndAt, Status = x.Status, Revision = x.Revision,
                 Description = x.Description, Minutes = x.Minutes }).FirstAsync();
         if (item == null) return null;
-        item.MemberIds = await db.Queryable<OaMeetingMember>().Where(x => x.MeetingId == id).Select(x => x.UserId).ToListAsync();
+        item.MemberIds = await db.Queryable<OaMeetingMember>().Where(x => x.MeetingId == id).OrderBy(x => x.Id).Select(x => x.UserId).ToListAsync();
+        await FillNamesAsync([item]);
         return item;
     }
 
@@ -78,7 +81,36 @@ public sealed class OaMeetingAdminService(ISqlSugarClient db, IUnitOfWork unitOf
     public async Task<List<OaMeetingActionDto>> GetActionsAsync(Guid id)
     {
         if (!await db.Queryable<OaMeeting>().AnyAsync(x => x.Id == id)) throw new UserFriendlyException("会议不存在。");
-        return await db.Queryable<OaMeetingAction>().Where(x => x.MeetingId == id).OrderBy(x => x.OccurredAt)
+        var actions = await db.Queryable<OaMeetingAction>().Where(x => x.MeetingId == id).OrderBy(x => x.OccurredAt).OrderBy(x => x.Id)
             .Select(x => new OaMeetingActionDto { OperatorUserId = x.OperatorUserId, Reason = x.Reason, OccurredAt = x.OccurredAt }).ToListAsync();
+        var names = await GetUserNamesAsync(actions.Select(x => x.OperatorUserId).Distinct().ToArray());
+        foreach (var action in actions) action.OperatorName = names.GetValueOrDefault(action.OperatorUserId);
+        return actions;
+    }
+
+    private async Task FillNamesAsync(IReadOnlyList<OaMeetingAdminDto> meetings)
+    {
+        if (meetings.Count == 0) return;
+        var userIds = meetings.Select(x => x.OrganizerUserId).Concat(meetings.SelectMany(x => x.MemberIds)).Distinct().ToArray();
+        var names = await GetUserNamesAsync(userIds);
+        var roomIds = meetings.Where(x => x.RoomId.HasValue).Select(x => x.RoomId.GetValueOrDefault()).Distinct().ToArray();
+        var rooms = roomIds.Length == 0 ? new Dictionary<Guid, string>() :
+            (await db.Queryable<OaMeetingRoom>().Where(x => roomIds.Contains(x.Id))
+                .Select(x => new { x.Id, x.Name }).ToListAsync()).ToDictionary(x => x.Id, x => x.Name);
+        foreach (var meeting in meetings)
+        {
+            meeting.OrganizerName = names.GetValueOrDefault(meeting.OrganizerUserId);
+            meeting.RoomName = meeting.RoomId.HasValue ? rooms.GetValueOrDefault(meeting.RoomId.Value) : null;
+            meeting.MemberNames = meeting.MemberIds.Select(id => names.GetValueOrDefault(id)).ToList();
+        }
+    }
+
+    private async Task<Dictionary<Guid, string>> GetUserNamesAsync(Guid[] userIds)
+    {
+        if (userIds.Length == 0) return [];
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account }).ToListAsync();
+        return users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
     }
 }

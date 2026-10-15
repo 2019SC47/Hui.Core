@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>采购清单与购物车 · Aster Web</title>
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+</head>
+<body>
+  <div class="web-shell">
+    <header class="web-top">
+      <a class="aster-brand" href="../../index.html"><span class="aster-mark">a</span><strong>Aster Commerce</strong></a>
+      <div class="grow"></div>
+      <a class="nav-item" href="mall.html">返回商城</a>
+      <button class="btn small" data-theme-toggle>换色</button>
+      <div class="avatar">采购</div>
+    </header>
+    <main class="web-main" style="max-width:1100px; margin:24px auto; padding:0 20px;">
+      <div class="page-title">
+        <div>
+          <div class="eyebrow">Enterprise Procurement Cart</div>
+          <h1>企业集中采购清单 (3 项物料)</h1>
+          <p>享受大客户批量阶梯议价，支持账期付款或预付款账户冲抵。</p>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px;">
+        <div class="panel panel-pad" style="background:var(--surface);">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th><input type="checkbox" checked> 全选</th>
+                  <th>物料名称 / 规格</th>
+                  <th>协议单价</th>
+                  <th>采购数量</th>
+                  <th>小计金额</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><input type="checkbox" checked></td>
+                  <td>
+                    <b>304 不锈钢中厚板 (6×1500×6000)</b>
+                    <div style="font-size:12px; color:var(--muted);">产地：太钢天管 | 质保：原厂质保书</div>
+                  </td>
+                  <td>¥ 2,840.00 / 张</td>
+                  <td><input class="input" type="number" value="50" style="width:70px;"></td>
+                  <td><strong>¥ 142,000.00</strong></td>
+                  <td><button class="btn small danger">移除</button></td>
+                </tr>
+                <tr>
+                  <td><input type="checkbox" checked></td>
+                  <td>
+                    <b>工业级耐高温氟橡胶密封圈 (DN80)</b>
+                    <div style="font-size:12px; color:var(--muted);">规格：邵氏A 75度 | 耐温：250℃</div>
+                  </td>
+                  <td>¥ 8.50 / 件</td>
+                  <td><input class="input" type="number" value="2000" style="width:70px;"></td>
+                  <td><strong>¥ 17,000.00</strong></td>
+                  <td><button class="btn small danger">移除</button></td>
+                </tr>
+                <tr>
+                  <td><input type="checkbox" checked></td>
+                  <td>
+                    <b>精密高强度双头螺栓 (M12×120)</b>
+                    <div style="font-size:12px; color:var(--muted);">材质：35CrMo 调质高强度</div>
+                  </td>
+                  <td>¥ 3.20 / 根</td>
+                  <td><input class="input" type="number" value="5000" style="width:70px;"></td>
+                  <td><strong>¥ 16,000.00</strong></td>
+                  <td><button class="btn small danger">移除</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 结算概览卡片 -->
+        <div class="panel panel-pad" style="background:var(--surface); height:fit-content;">
+          <h3 style="margin:0 0 16px 0;">结算明细</h3>
+          <dl class="kv" style="margin-bottom:16px;">
+            <dt>物料原价合计</dt><dd>¥ 175,000.00</dd>
+            <dt>大客户批量返点</dt><dd style="color:var(--accent);">- ¥ 5,250.00 (3%)</dd>
+            <dt>工业物流专用运费</dt><dd>包邮 (买方专车提货)</dd>
+            <dt>增值税专用税额 (13%)</dt><dd>¥ 22,067.50</dd>
+          </dl>
+          <div style="border-top:1px solid var(--border); padding-top:14px; margin-bottom:18px; display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:16px;">应付总计</b>
+            <strong style="font-size:24px; color:var(--accent);">¥ 169,750.00</strong>
+          </div>
+          <a href="order-pay.html" class="btn primary" style="width:100%; text-align:center; display:block; padding:12px 0; font-size:15px; text-decoration:none;">
+            去企业收银台结算 →
+          </a>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../../../shared/aster.js"></script>
+  <script src="../../../shared/switcher.js"></script>
+<script src="../../assets/js/theme.js"></script>
+</body>
+</html>

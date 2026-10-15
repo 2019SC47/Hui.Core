@@ -43,6 +43,12 @@ export interface WorkflowDesignerMetadata {
   dataSources: Array<{ code: string; name: string }>
 }
 
+export interface WorkflowUserReference {
+  id: string
+  name?: string | null
+  state?: number | null
+}
+
 export interface WorkflowValidationResult {
   revision: number
   checksum: string
@@ -92,6 +98,10 @@ export function saveWorkflowDraftApi(id: string, input: SaveWorkflowDraft): Prom
 
 export function getWorkflowDesignerMetadataApi(): Promise<WorkflowDesignerMetadata> {
   return get<WorkflowDesignerMetadata>('/admin/workflow/metadata')
+}
+
+export function lookupWorkflowUsersApi(ids: string[]): Promise<WorkflowUserReference[]> {
+  return post<WorkflowUserReference[]>('/admin/workflow/metadata/users/lookup', ids)
 }
 
 export function validateWorkflowDraftApi(id: string, expectedRevision: number): Promise<WorkflowValidationResult> {

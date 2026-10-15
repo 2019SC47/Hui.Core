@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../modules/AI/Hui.Core.AI.Admin.HttpApi/Hui.Core.AI.Admin.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/AI/Hui.Core.AI.HttpApi/Hui.Core.AI.HttpApi.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

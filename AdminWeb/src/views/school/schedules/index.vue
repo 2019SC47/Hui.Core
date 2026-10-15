@@ -28,26 +28,29 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="学期" min-width="140">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-schedules-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('学期')" label="学期" min-width="140">
         <template #default="{ row }">{{ row.termName }}</template>
       </el-table-column>
-      <el-table-column label="教学班" min-width="170">
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="170">
         <template #default="{ row }">{{ row.teachingClassName }}（{{ row.teachingClassCode }}）</template>
       </el-table-column>
-      <el-table-column label="教师" width="110">
+      <el-table-column v-if="isColVisible('教师')" label="教师" width="110">
         <template #default="{ row }">{{ row.teacherName }}</template>
       </el-table-column>
-      <el-table-column label="教室" min-width="150">
+      <el-table-column v-if="isColVisible('教室')" label="教室" min-width="150">
         <template #default="{ row }">{{ row.classroomName }}（{{ row.classroomCode }}）</template>
       </el-table-column>
-      <el-table-column label="星期" width="90" align="center">
+      <el-table-column v-if="isColVisible('星期')" label="星期" width="90" align="center">
         <template #default="{ row }">{{ dayLabel(row.dayOfWeek) }}</template>
       </el-table-column>
-      <el-table-column label="节次" width="90" align="center">
+      <el-table-column v-if="isColVisible('节次')" label="节次" width="90" align="center">
         <template #default="{ row }">{{ row.startSection }}-{{ row.endSection }}</template>
       </el-table-column>
-      <el-table-column label="周次" width="100" align="center">
+      <el-table-column v-if="isColVisible('周次')" label="周次" width="100" align="center">
         <template #default="{ row }">{{ row.startWeek }}-{{ row.endWeek }}</template>
       </el-table-column>
       <el-table-column label="操作" width="140" fixed="right">
@@ -62,9 +65,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑排课' : '新增排课'" width="680px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -150,6 +157,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -303,6 +312,12 @@ function onTeachingClassChange() {
   form.teacherId = teachingClass?.teacherId ?? ''
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -395,6 +410,21 @@ async function remove(row: SchoolScheduleDto) {
   await deleteScheduleApi(row.id)
   ElMessage.success('排课已删除')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '学期', label: '学期', visible: true },
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '教师', label: '教师', visible: true },
+  { prop: '教室', label: '教室', visible: true },
+  { prop: '星期', label: '星期', visible: true },
+  { prop: '节次', label: '节次', visible: true },
+  { prop: '周次', label: '周次', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

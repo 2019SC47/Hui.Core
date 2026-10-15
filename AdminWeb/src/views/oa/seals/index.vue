@@ -1,5 +1,12 @@
 <template>
   <div class="page-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">印章管理</h2>
+        <p class="page-desc">印章台账与用印申请执行</p>
+      </div>
+    </div>
+
     <el-tabs v-model="tab">
       <el-tab-pane label="印章台账" name="seals">
         <el-card shadow="never">
@@ -18,16 +25,19 @@
               <el-button type="success" @click="openForm()">新增印章</el-button>
             </el-form-item>
           </el-form>
-          <el-table :data="seals" v-loading="loading" border>
-            <el-table-column prop="code" label="编码" width="140" />
-            <el-table-column prop="name" label="名称" min-width="160" />
-            <el-table-column prop="keeperName" label="保管人" width="120" />
-            <el-table-column label="状态" width="90">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-seals-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table :data="seals" v-loading="loading" border>
+            <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="140" />
+            <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="160" />
+            <el-table-column v-if="isColVisible('keeperName')" prop="keeperName" label="保管人" width="120" />
+            <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
               <template #default="{ row }">
                 <el-tag :type="(row as OaSealRow).enabled ? 'success' : 'info'" effect="light">{{ (row as OaSealRow).enabled ? '启用' : '停用' }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="createdAt" label="创建时间" width="170">
+            <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="创建时间" width="170">
               <template #default="{ row }">{{ fmtDateTime((row as OaSealRow).createdAt) }}</template>
             </el-table-column>
             <el-table-column label="操作" width="90" fixed="right">
@@ -36,7 +46,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="sealTotal" layout="total, prev, pager, next" @current-change="loadSeals" />
+          <PaginationBar
+            :page-index="query.pageIndex ?? 1"
+            :page-size="query.pageSize ?? 20"
+            :total="sealTotal"
+            @change="handleSealPageChange"
+            @refresh="loadSeals"
+          />
         </el-card>
       </el-tab-pane>
 
@@ -87,7 +103,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="reqQuery.pageIndex" v-model:page-size="reqQuery.pageSize" :total="reqTotal" layout="total, prev, pager, next" @current-change="loadRequests" />
+          <PaginationBar
+              :page-index="reqQuery.pageIndex ?? 1"
+              :page-size="reqQuery.pageSize ?? 20"
+              :total="reqTotal"
+              @change="handlePageChange"
+              @refresh="loadRequests"
+            />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -138,6 +160,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -175,6 +199,12 @@ const executeForm = reactive({ copies: 1 })
 
 const employeeOptions = ref<EmployeeItem[]>([])
 
+function handleSealPageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadSeals()
+}
+
 async function loadSeals() {
   loading.value = true
   try {
@@ -184,6 +214,12 @@ async function loadSeals() {
   } finally {
     loading.value = false
   }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  reqQuery.pageIndex = page.pageIndex
+  reqQuery.pageSize = page.pageSize
+  loadRequests()
 }
 
 async function loadRequests() {
@@ -263,6 +299,19 @@ async function submitExecute() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: 'keeperName', label: '保管人', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: 'createdAt', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

@@ -44,8 +44,11 @@
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
 
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-video-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table v-loading="loading" :data="tableData" border style="width: 100%">
-        <el-table-column label="视频" min-width="280">
+        <el-table-column v-if="isColVisible('视频')" label="视频" min-width="280">
           <template #default="{ row }">
             <div class="video-cell">
               <el-image :src="row.cover" fit="cover" class="video-cover">
@@ -60,12 +63,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="时长" width="90" align="center">
+        <el-table-column v-if="isColVisible('时长')" label="时长" width="90" align="center">
           <template #default="{ row }">
             <span class="font-mono">{{ formatDuration(row.duration) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="数据" width="220" align="center">
+        <el-table-column v-if="isColVisible('数据')" label="数据" width="220" align="center">
           <template #default="{ row }">
             <div class="stat-row">
               <span><i class="iconfont icon-chakan" /> {{ row.playCount }}</span>
@@ -75,12 +78,12 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="审核状态" width="110" align="center">
+        <el-table-column v-if="isColVisible('status')" prop="status" label="审核状态" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="getStatusTag(row.status)">{{ getStatusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="提交时间" width="170" align="center" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="提交时间" width="170" align="center" />
         <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
@@ -130,22 +133,21 @@
         </template>
       </el-table>
 
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
+      <PaginationBar
+        :page-index="queryParam.pageIndex ?? 1"
+        :page-size="queryParam.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { useRoute } from 'vue-router'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -163,11 +165,14 @@ const loadError = ref(false)
 const tableData = ref<VideoItem[]>([])
 const total = ref(0)
 
+const route = useRoute()
 const queryParam = reactive<VideoQueryRequest>({
   pageIndex: 1,
   pageSize: 20,
   keyword: '',
-  status: undefined,
+  status: ['published', 'auditing', 'rejected', 'offline'].includes(String(route.query.status))
+    ? (String(route.query.status) as VideoStatus)
+    : undefined,
   category: ''
 })
 
@@ -235,13 +240,9 @@ function handleReset() {
   loadData()
 }
 
-function handleSizeChange(val: number) {
-  queryParam.pageSize = val
-  loadData()
-}
-
-function handlePageChange(val: number) {
-  queryParam.pageIndex = val
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
   loadData()
 }
 
@@ -277,6 +278,19 @@ async function handleDelete(row: VideoItem) {
       console.error(err)
     }
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '视频', label: '视频', visible: true },
+  { prop: '时长', label: '时长', visible: true },
+  { prop: '数据', label: '数据', visible: true },
+  { prop: 'status', label: '审核状态', visible: true },
+  { prop: 'createdAt', label: '提交时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

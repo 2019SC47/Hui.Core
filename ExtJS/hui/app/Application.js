@@ -18,7 +18,9 @@ Ext.define('Hui.Application', {
         // 动态页是普通脚本、没有 requires 机制，公共插件统一在这里进 manifest
         'Hui.plugin.GridLayout',
         // 列 renderer 在类求值时就要拿到工具类，逐页 requires 漏一个就是白屏
-        'Hui.util.GridCrud'
+        'Hui.util.GridCrud',
+        // 外壳开页签时要写最近打开，首页只读
+        'Hui.util.HomePreferences'
     ],
 
     quickTips: false,

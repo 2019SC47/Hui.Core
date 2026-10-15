@@ -43,7 +43,7 @@ public sealed class RoleService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
         try
         {
             var now = DateTime.UtcNow;
-            var role = await db.Queryable<SRole>().Where(x => x.Id == id).FirstAsync();
+            var role = await db.Queryable<SRole>().Where(x => x.Id == id).TranLock(DbLockType.Wait).FirstAsync();
             if (role == null) role = new SRole { Id = id, CreatedAt = now };
             role.Code = input.Code.Trim();
             role.Name = input.Name.Trim();
@@ -74,11 +74,12 @@ public sealed class RoleService(ISqlSugarClient db, IUnitOfWork unitOfWork) : IT
 
     public async Task DeleteAsync(Guid id)
     {
-        if (await db.Queryable<SUserRole>().Where(x => x.RoleId == id).AnyAsync())
-            throw new UserFriendlyException("角色仍有关联用户，不能删除。");
         await unitOfWork.BeginAsync();
         try
         {
+            await db.Queryable<SRole>().Where(x => x.Id == id).TranLock(DbLockType.Wait).FirstAsync();
+            if (await db.Queryable<SUserRole>().Where(x => x.RoleId == id).AnyAsync())
+                throw new UserFriendlyException("角色仍有关联用户，不能删除。");
             await db.Deleteable<SRoleFixed>().Where(x => x.RoleId == id).ExecuteCommandAsync();
             await db.Deleteable<SRolePerm>().Where(x => x.RoleId == id).ExecuteCommandAsync();
             await db.Deleteable<SRole>().Where(x => x.Id == id).ExecuteCommandAsync();

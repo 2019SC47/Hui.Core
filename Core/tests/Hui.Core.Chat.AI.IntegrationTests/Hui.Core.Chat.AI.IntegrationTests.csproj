@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.Autofac" Version="10.6.1" />
+    <ProjectReference Include="../../modules/Chat/Hui.Core.Chat.HttpApi/Hui.Core.Chat.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/Chat/Hui.Core.Chat.Admin.HttpApi/Hui.Core.Chat.Admin.HttpApi.csproj" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

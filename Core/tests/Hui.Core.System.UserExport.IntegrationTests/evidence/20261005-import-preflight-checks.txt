@@ -1,0 +1,5 @@
+Execution summary, not raw console capture.
+dotnet run --project Core/tests/Hui.Core.System.UserExport.IntegrationTests --no-restore --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 86 checks passed; random localhost aster schema removed; no public tables changed.
+12 new import preflight checks: row counts, trimming and preserved remarks, existing deactivated account, existing login, duplicate occurrences, required/schema lengths, one projected lookup, no mutation, empty identifiers no lookup, zero/5001 rejected, 5000-row single lookup.
+System.Application build: 0 warnings, 0 errors. No Excel upload or HTTP import endpoint implemented.

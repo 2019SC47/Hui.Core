@@ -105,6 +105,7 @@ const navItems = [
   { name: '周边商城', icon: Goods, to: '/mall' },
   { name: '论坛', icon: Reading, to: '/forum' },
   { name: '博客', icon: EditPen, to: '/blog' },
+  { name: '小说', icon: Reading, to: '/literature' },
   { name: '播客', icon: Headset, to: '/podcast' },
 ];
 
@@ -117,6 +118,7 @@ interface QuickEntry {
 const quickEntries: QuickEntry[] = [
   { name: '通知', icon: BellFilled, to: '/message' },
   { name: '聊天', icon: ChatDotRound, to: '/chat' },
+  { name: 'AI 助手', icon: Aim, to: '/ai' },
   { name: '动态', icon: Sunny, to: '/dynamic' },
   { name: '收藏', icon: Star, to: '/favorites' },
   { name: '历史', icon: Clock, to: '/history' },

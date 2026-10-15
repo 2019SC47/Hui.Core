@@ -28,23 +28,26 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="majorName" label="专业" min-width="160" />
-      <el-table-column prop="gradeName" label="年级" width="130" />
-      <el-table-column label="版本" width="80" align="center">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-training-plans-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('majorName')" prop="majorName" label="专业" min-width="160" />
+      <el-table-column v-if="isColVisible('gradeName')" prop="gradeName" label="年级" width="130" />
+      <el-table-column v-if="isColVisible('版本')" label="版本" width="80" align="center">
         <template #default="{ row }">V{{ row.versionNo }}</template>
       </el-table-column>
-      <el-table-column prop="requiredCredits" label="毕业总学分" width="110" align="right" />
-      <el-table-column prop="passScore" label="及格线" width="90" align="right" />
-      <el-table-column label="课程数" width="90" align="center">
+      <el-table-column v-if="isColVisible('requiredCredits')" prop="requiredCredits" label="毕业总学分" width="110" align="right" />
+      <el-table-column v-if="isColVisible('passScore')" prop="passScore" label="及格线" width="90" align="right" />
+      <el-table-column v-if="isColVisible('课程数')" label="课程数" width="90" align="center">
         <template #default="{ row }">{{ row.items.length }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, PLAN_STATUS)" effect="light">{{ statusTextIn(row.status, PLAN_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="发布时间" width="170">
+      <el-table-column v-if="isColVisible('发布时间')" label="发布时间" width="170">
         <template #default="{ row }">{{ row.publishedAt ? fmtDateTime(row.publishedAt) : '—' }}</template>
       </el-table-column>
       <el-table-column label="操作" width="150" fixed="right">
@@ -60,9 +63,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="pageIndex" v-model:page-size="pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="pageIndex ?? 1"
+          :page-size="pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑培养方案' : '新建培养方案'" width="860px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="110px">
@@ -164,6 +171,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -282,6 +291,12 @@ const creditHint = computed(() => {
   return { ok: okRequired && okTotal, text: parts.join('；') }
 })
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pageIndex.value = page.pageIndex
+  pageSize.value = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   if (!schoolId.value) {
     items.value = []
@@ -396,6 +411,22 @@ async function publish(row: SchoolTrainingPlanDto) {
 function openDetail(row: SchoolTrainingPlanDto) {
   detail.value = row
   detailVisible.value = true
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'majorName', label: '专业', visible: true },
+  { prop: 'gradeName', label: '年级', visible: true },
+  { prop: '版本', label: '版本', visible: true },
+  { prop: 'requiredCredits', label: '毕业总学分', visible: true },
+  { prop: 'passScore', label: '及格线', visible: true },
+  { prop: '课程数', label: '课程数', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '发布时间', label: '发布时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

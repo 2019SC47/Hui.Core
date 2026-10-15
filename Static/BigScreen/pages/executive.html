@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>集团高管全景指挥驾驶舱 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --screen-bg: #030712;
+      --card-bg: rgba(15, 23, 42, 0.8);
+      --border-glow: rgba(0, 242, 254, 0.28);
+      --cyan-neon: #00f2fe;
+      --blue-accent: #3b82f6;
+      --emerald-neon: #10b981;
+      --amber-warn: #f59e0b;
+      --rose-danger: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 12%, #0e2038 0%, #050c18 65%, #02050b 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .screen-header {
+      height: 64px;
+      background: linear-gradient(180deg, rgba(8, 25, 48, 0.95) 0%, rgba(3, 7, 18, 0.8) 100%);
+      border-bottom: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 242, 254, 0.12);
+    }
+    .screen-header::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 10%;
+      right: 10%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan-neon), transparent);
+    }
+    .header-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #ffffff 0%, var(--cyan-neon) 60%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .nav-tags a {
+      color: #94a3b8;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.2s;
+    }
+    .nav-tags a:hover, .nav-tags a.active {
+      color: #fff;
+      border-color: var(--cyan-neon);
+      background: rgba(0, 242, 254, 0.15);
+      box-shadow: 0 0 10px rgba(0, 242, 254, 0.25);
+    }
+
+    .cockpit-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0, 242, 254, 0.04);
+    }
+    .cockpit-card::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--cyan-neon);
+      border-left: 2px solid var(--cyan-neon);
+    }
+    .cockpit-card::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--cyan-neon);
+      border-right: 2px solid var(--cyan-neon);
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-left: 3px solid var(--cyan-neon);
+      padding-left: 8px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .kpi-box {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 14px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-box .val {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin: 4px 0;
+      color: #fff;
+    }
+    .kpi-box .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr 350px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+
+    .dual-bar-item { margin-bottom: 12px; }
+    .dual-bar-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-track { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; position: relative; }
+    .bar-fill-plan { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    .bar-fill-actual { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #0284c7, var(--cyan-neon)); border-radius: 4px; box-shadow: 0 0 8px rgba(0, 242, 254, 0.5); }
+  </style>
+</head>
+<body>
+  
+  <header class="screen-header">
+    <div class="header-title">
+      <span style="color:var(--cyan-neon);">★</span> 集团高管战略经营与全景指挥驾驶舱
+      <span class="tag accent" style="font-size:11px; margin-left:8px;">Executive Cockpit</span>
+    </div>
+
+    <div class="nav-tags" style="display:flex; gap:6px;">
+      <a href="manufacturing.html">制造指挥屏</a>
+      <a href="erp-cockpit.html">MOM驾驶舱</a>
+      <a href="school.html">实训运营屏</a>
+      <a href="executive.html" class="active">高管驾驶舱</a>
+      <a href="logistics.html">全国物流大屏</a>
+      <a href="energy.html">零碳能耗大屏</a>
+      <a href="iot-sensors.html">IoT 遥测</a>
+      <a href="security-ops.html">网络安全风控</a>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="screenClock" style="font-family:monospace; font-size:13px; color:var(--cyan-neon);">2026-10-07 16:24:00</span>
+      <button class="btn small" onclick="toggleScreenFull()" style="background:rgba(0,242,254,0.15); border:1px solid var(--cyan-neon); color:var(--cyan-neon);">⛶ 全屏展示</button>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; text-decoration:none;">返回总览</a>
+    </div>
+  </header>
+
+  <div style="padding:16px 24px 0;">
+    <div class="kpi-row">
+      <div class="kpi-box">
+        <div class="sub"><span>集团年度累计营收 (GMV)</span><span style="color:var(--emerald-neon);">● 达成率 82.4%</span></div>
+        <div class="val" style="color:var(--cyan-neon);">￥ 4.829 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">亿元</span></div>
+        <div class="sub"><span>序时进度超前 3.2%</span><span style="color:var(--emerald-neon);">↑ 同比 +14.8%</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>海外高端装备出口交付</span><span style="color:#60a5fa;">● 覆盖 18 国</span></div>
+        <div class="val" style="color:#60a5fa;">$ 28.45 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">M (百万)</span></div>
+        <div class="sub"><span>欧洲/北美/东南亚直通</span><span style="color:#60a5fa;">德国分仓顺畅</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>净资产收益率 (ROE)</span><span style="color:var(--emerald-neon);">● 经营质量优</span></div>
+        <div class="val" style="color:var(--emerald-neon);">18.4 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">%</span></div>
+        <div class="sub"><span>资本周转率 5.4次/年</span><span>流动比率 2.18</span></div>
+      </div>
+      <div class="kpi-box">
+        <div class="sub"><span>经营性现金净流入</span><span style="color:var(--cyan-neon);">● 现金流充沛</span></div>
+        <div class="val" style="color:var(--cyan-neon);">￥ 1.28 <span style="font-size:12px; color:#94a3b8; font-weight:normal;">亿元</span></div>
+        <div class="sub"><span>研发投入占比 8.2%</span><span>授信储备 6.5 亿</span></div>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-grid">
+    <!-- 左侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>三大战略业务板块毛利双轨对比</span>
+          <span class="tag" style="font-size:10px;">亿元</span>
+        </div>
+        <div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>高端数控母机与自动化装备</span>
+              <span style="color:var(--cyan-neon); font-weight:bold;">2.45 / 2.80 亿 (88%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 80%;"></div>
+              <div class="bar-fill-actual" style="width: 76%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>工业互联网与工控工业软件</span>
+              <span style="color:var(--emerald-neon); font-weight:bold;">1.52 / 1.60 亿 (95%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 60%;"></div>
+              <div class="bar-fill-actual" style="width: 58%;"></div>
+            </div>
+          </div>
+          <div class="dual-bar-item">
+            <div class="dual-bar-header">
+              <span>产教融合基地实训与技术服务</span>
+              <span style="color:var(--cyan-neon); font-weight:bold;">0.85 / 0.90 亿 (94%)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill-plan" style="width: 40%;"></div>
+              <div class="bar-fill-actual" style="width: 38%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>研发投入与高价值知识产权</span>
+          <span class="tag success" style="font-size:10px;">国家专精特新</span>
+        </div>
+        <div style="font-size:12px; color:#cbd5e1; line-height:1.7;">
+          <div>• 本年度累计研发投入: <b style="color:var(--cyan-neon);">￥ 3,840 万元</b></div>
+          <div>• 发明专利防御池: <b style="color:var(--emerald-neon);">418 件 (含PCT国际专利 32 件)</b></div>
+          <div>• 新产品销售贡献率: <b style="color:#60a5fa;">34.6%</b></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card" style="height:420px; display:flex; flex-direction:column;">
+        <div class="card-title">
+          <span>全球战略业务基地分布与实时出货热力</span>
+          <button class="btn small" onclick="AsterStatic.toast('全球各海外节点时钟已对齐', 'info')">全球对齐</button>
+        </div>
+        <div style="flex:1; background:radial-gradient(circle at center, rgba(0,242,254,0.08) 0%, transparent 70%), #050e1c; border:1px solid rgba(0,242,254,0.2); border-radius:6px; display:flex; flex-direction:column; justify-content:center; align-items:center; position:relative;">
+          <svg viewBox="0 0 600 280" style="width:100%; height:100%;">
+            <!-- 全球简易拓扑点 -->
+            <!-- 亚洲福州核心 -->
+            <circle cx="420" cy="120" r="12" fill="none" stroke="#00f2fe" stroke-width="2"/>
+            <circle cx="420" cy="120" r="5" fill="#00f2fe"/>
+            <text x="435" y="125" fill="#fff" font-size="12" font-weight="bold">福州总部研发基地</text>
+
+            <!-- 欧洲法兰克福 -->
+            <circle cx="280" cy="90" r="8" fill="#10b981"/>
+            <text x="220" y="85" fill="#e2e8f0" font-size="11">德国·法兰克福中心</text>
+
+            <!-- 北美洛杉矶 -->
+            <circle cx="120" cy="100" r="8" fill="#38bdf8"/>
+            <text x="60" y="95" fill="#e2e8f0" font-size="11">北美·洛杉矶办事处</text>
+
+            <!-- 东南亚新加坡 -->
+            <circle cx="410" cy="180" r="8" fill="#f59e0b"/>
+            <text x="425" y="185" fill="#e2e8f0" font-size="11">东南亚·新加坡分拨</text>
+
+            <!-- 航线 -->
+            <path d="M 420,120 Q 350,70 280,90" fill="none" stroke="#00f2fe" stroke-width="1.5" stroke-dasharray="4,4"/>
+            <path d="M 420,120 Q 270,80 120,100" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4"/>
+            <path d="M 420,120 L 410,180" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4,4"/>
+          </svg>
+          <div style="position:absolute; bottom:12px; left:16px; font-size:11px; color:#94a3b8;">
+            福州总装运营节拍: <b style="color:var(--cyan-neon);">38秒/套</b> · 厦门港出海清关: <b style="color:var(--emerald-neon);">绿色通道快速验放</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>重大经营风险与战略风控雷达</span>
+          <span class="tag success" style="font-size:10px;">低风险预警</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px; border-left:3px solid var(--emerald-neon);">
+            <strong style="color:var(--emerald-neon);">大宗钢材价格对冲：</strong>
+            <div style="color:#94a3b8; font-size:11px; margin-top:2px;">304不锈钢已提前锁定期现货 1,200 吨，平抑成本波动。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:6px; border-left:3px solid var(--cyan-neon);">
+            <strong style="color:var(--cyan-neon);">海外汇率套期保值：</strong>
+            <div style="color:#94a3b8; font-size:11px; margin-top:2px;">远期外汇结售汇对冲率 85%，汇兑损益风险可控。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>高管重大批示与待决议决议案</span>
+          <span class="tag accent" style="font-size:10px;">董事会</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--cyan-neon);">
+            <b>#01 投资扩建五轴精密机床二期数字化产线</b>
+            <div style="color:#94a3b8; font-size:11px;">预算 1.2 亿元，预计增产 40%，待本周董事会签署。</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:4px; border-left:3px solid var(--emerald-neon);">
+            <b>#02 与国家电网共建零碳微电网二期合同</b>
+            <div style="color:#94a3b8; font-size:11px;">已获批准，预计下季度全面并网运行。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cockpit-card">
+        <div class="card-title">
+          <span>高管快捷决策调度</span>
+          <span class="tag" style="font-size:10px;">一键下达</span>
+        </div>
+        <button class="btn primary" style="width:100%; margin-bottom:8px;" onclick="AsterStatic.openDrawer('经营决议签发', '<div style=\'font-size:13px;\'><label>决议摘要: <textarea class=\'input\' style=\'width:100%; height:80px;\'>同意启动 2026 Q4 全球供应链保供预案，授权采购中心提前锁单。</textarea></label><button class=\'btn primary\' style=\'width:100%; margin-top:10px;\' onclick=\'AsterStatic.toast(\\\'高管决议已广播下发全集团！\\\', \\\'success\\\')\'>🚀 电子签署并下发</button></div>')">📝 签发经营决议</button>
+        <button class="btn secondary" style="width:100%;" onclick="AsterStatic.toast('集团月度经营分析简报 (PDF) 正在推送至移动端', 'info')">📊 下载经营分析报告</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function updateScreenClock() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const timeStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const el = document.getElementById('screenClock');
+      if (el) el.innerText = timeStr;
+    }
+    setInterval(updateScreenClock, 1000);
+    updateScreenClock();
+
+    function toggleScreenFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(err => {
+          AsterStatic.toast('全屏请求被浏览器拦截', 'warning');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  </script>
+</body>
+</html>

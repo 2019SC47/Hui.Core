@@ -6,7 +6,7 @@ import * as storageApi from '@/api/modules/storage';
 import { onNotificationClicked, setTrayBadge, showNotification } from '@/platform/desktop';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
-import type { ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import type { ChatAiStateDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
 
 const MESSAGE_PAGE_SIZE = 30;
 
@@ -36,6 +36,9 @@ interface ChatState {
   uploading: boolean;
   /** 系统通知点击后要定位的会话 */
   pendingFocusSessionId: string;
+  /** AI 自动回复状态与模型 */
+  aiState: ChatAiStateDto | null;
+  aiRetrying: boolean;
 }
 
 export const useChatStore = defineStore('chat', {
@@ -52,6 +55,8 @@ export const useChatStore = defineStore('chat', {
     replyTo: null,
     uploading: false,
     pendingFocusSessionId: '',
+    aiState: null,
+    aiRetrying: false,
   }),
   getters: {
     unreadTotal: (state) => state.sessions.reduce((total, session) => total + session.unreadCount, 0),
@@ -131,6 +136,8 @@ export const useChatStore = defineStore('chat', {
       this.replyTo = null;
       this.uploading = false;
       this.pendingFocusSessionId = '';
+      this.aiState = null;
+      this.aiRetrying = false;
       await setTrayBadge(0);
     },
     /** 打开会话：清未读 → 加入 SignalR 组 → 拉历史消息 → 上报已读 */
@@ -150,6 +157,7 @@ export const useChatStore = defineStore('chat', {
         // 实时通道不可用时仍可查看历史消息
       }
       await this.loadMessages(sessionId);
+      await this.loadAiState(sessionId);
       const latest = this.messages[sessionId]?.[this.messages[sessionId].length - 1];
       if (latest) {
         await this.markRead(sessionId, latest.id);
@@ -164,6 +172,7 @@ export const useChatStore = defineStore('chat', {
         } catch {
           this.connected = false;
         }
+        void this.loadAiState(this.activeSessionId);
       }
     },
     async loadMessages(sessionId: string) {
@@ -261,6 +270,9 @@ export const useChatStore = defineStore('chat', {
       if (this.activeSessionId === message.sessionId) {
         if (!isSelf) {
           await this.markRead(message.sessionId, message.id);
+        }
+        if (message.isAiGenerated || this.aiState?.isAi) {
+          void this.loadAiState(message.sessionId);
         }
         return;
       }
@@ -372,6 +384,33 @@ export const useChatStore = defineStore('chat', {
       }
       if (sessionId) {
         await this.openSession(sessionId);
+      }
+    },
+    async loadAiState(sessionId?: string) {
+      const id = sessionId ?? this.activeSessionId;
+      if (!id) {
+        this.aiState = null;
+        return;
+      }
+      try {
+        this.aiState = await chatApi.getAiState(id);
+      } catch {
+        this.aiState = null;
+      }
+    },
+    async setAiModel(modelCode: string) {
+      if (!this.activeSessionId) return;
+      await chatApi.setAiModel(this.activeSessionId, modelCode);
+      await this.loadAiState(this.activeSessionId);
+    },
+    async retryAiReply(sourceId: string) {
+      if (!this.activeSessionId) return;
+      this.aiRetrying = true;
+      try {
+        await chatApi.retryAiReply(this.activeSessionId, sourceId);
+        await this.loadAiState(this.activeSessionId);
+      } finally {
+        this.aiRetrying = false;
       }
     },
   },

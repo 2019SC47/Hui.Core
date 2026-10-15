@@ -17,17 +17,20 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="学校" min-width="160">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-grades-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('学校')" label="学校" min-width="160">
         <template #default="{ row }">{{ schoolLabel(row.schoolId) }}</template>
       </el-table-column>
-      <el-table-column prop="code" label="编码" width="130" />
-      <el-table-column prop="name" label="名称" min-width="160" />
-      <el-table-column prop="entryYear" label="入学年份" width="100" align="center" />
-      <el-table-column label="毕业年份" width="100" align="center">
+      <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="130" />
+      <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="160" />
+      <el-table-column v-if="isColVisible('entryYear')" prop="entryYear" label="入学年份" width="100" align="center" />
+      <el-table-column v-if="isColVisible('毕业年份')" label="毕业年份" width="100" align="center">
         <template #default="{ row }">{{ row.graduationYear ?? '—' }}</template>
       </el-table-column>
-      <el-table-column label="启用" width="80" align="center">
+      <el-table-column v-if="isColVisible('启用')" label="启用" width="80" align="center">
         <template #default="{ row }">
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
@@ -44,9 +47,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑年级' : '新增年级'" width="520px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -74,6 +81,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -107,6 +116,12 @@ const formRules: FormRules = {
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
   return schools.value.find(item => item.id === id)?.name || id
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -171,6 +186,20 @@ async function remove(row: SchoolGradeDto) {
   await deleteGradeApi(row.id)
   ElMessage.success('年级已删除')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '学校', label: '学校', visible: true },
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: 'entryYear', label: '入学年份', visible: true },
+  { prop: '毕业年份', label: '毕业年份', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

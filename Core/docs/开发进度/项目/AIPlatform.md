@@ -1,44 +1,56 @@
 # AI Platform 开发进度
 
-> 更新：2026-10-03。
+> 更新：2026-10-07。
 >
 > 正式设计：`docs/设计/详细方案/23-AIPlatform详细方案.md`
+> 当前治理实施：`docs/设计/详细方案/39-AI平台治理与审计实施方案.md`
 
 ## 当前状态
 
-- [x] 完成 AI Platform 产品与架构边界设计。
-- [x] 确定本地模型优先、开源模型优先、云 Provider 可选的原则。
-- [x] 确定 Core AI Module 与底层模型 Runtime 分离。
-- [x] 设计 Provider / Model / Route / Prompt / Assistant / Tool / Conversation / Usage / Audit。
-- [x] 设计 RAG、Knowledge、Embedding 版本与权限过滤。
-- [x] 设计 Tool 权限、数据等级、Action Proposal 和后续 Agent Runtime。
-- [x] 设计 Ollama 开发环境与 vLLM/OpenAI-Compatible 服务器扩展方向。
-- [x] 设计首批 ERP/OA/Partner/School Assistant 与验收场景。
-- [ ] 尚未创建 Core AI 模块。
-- [ ] 尚未引入 pgvector。
-- [ ] 尚未部署 Ollama/vLLM 或下载模型。
-- [ ] 尚未确定第一版 7B/8B、14B 实测模型。
-- [ ] 尚未建立 AdminWeb AI 管理页面。
-- [ ] 尚未接入业务 Tool 或 RAG。
+- [x] AI Platform 产品与架构边界设计。
+- [x] 本地模型优先、开源模型优先、云 Provider 可选；Core AI Module 与底层 Runtime 分离。
+- [x] 本机 Ollama 0.40.0 + Qwen3 8B/14B，完成真实生成和开发机小样本评测。
+- [x] Provider / Model / ModelRoute 持久化治理与在线维护。
+- [x] Provider 地址、启停、模型映射、逻辑 Route 修改后下一次请求即时读取，无需重启 Host。
+- [x] Provider Secret 在线维护：AES-GCM 密文落库，`ASTER_AI_SECRET_KEY` 为部署主密钥；同时支持 env 引用。
+- [x] Cloud Provider HTTPS / SSRF 地址边界与禁止自动重定向。
+- [x] Prompt / PromptVersion / Assistant 持久化治理；Prompt 发布后旧发布版冻结。
+- [x] Usage / Audit 数据库记录和 AdminWeb 查询。
+- [x] AdminWeb AI 平台治理页与 `ai.platform.manage / ai.platform.audit` 权限。
+- [x] ERP 采购助手首个受控业务接入：服务端事实源 + 本地 Grounded Chat。
+- [x] Chat AI 角色：指定账号人设、私聊模型切换、持久任务、租约/重试/取消、AdminWeb/Web 入口。
+- [x] ERP / Chat AI 已改为使用动态逻辑 Route，不再硬编码 fast/smart 两个模型。
+- [ ] 独立 Conversation 持久化。
+- [ ] 通用 Tool Runtime。
+- [ ] Knowledge / pgvector RAG。
+- [ ] 统一配额、计费与成本治理。
+- [ ] Action Proposal / Agent Runtime。
 
-## 第一批实施顺序
+## 当前运行口径
 
-1. A0：本地模型实验，实测 7B/8B 与 14B。
-2. A1：Core AI Provider/Model/Assistant/Prompt/Conversation/SSE/Usage。
-3. A2：Tool Runtime + ERP 采购助手。
-4. A3：PostgreSQL + pgvector Knowledge/RAG。
-5. A4：ExtJS/AdminWeb/UniAppWork/PartnerPortal Copilot 接入。
-6. A5：Action Proposal；Agent Runtime 后置。
+正式 Host 中，数据库 `ai_provider / ai_model / ai_model_route` 是运行时模型目录的权威来源。管理员在后台维护后，运行时下一次解析即读取新配置。
 
-## 当前结论
+旧配置项 `AI__OllamaBaseUrl / AI__FastModel / AI__SmartModel / AI__DeepSeek...` 只保留给无数据库的隔离测试与开发 fallback，不再作为生产 Provider 治理主路径。
 
-AI Platform 当前处于 **方案完成、尚未实施**。
+逻辑 Route 例如 `general.fast / general.smart` 只是业务稳定编码，不绑定某个固定厂商或模型。管理员可以让它们指向 Ollama、内网 OpenAI-Compatible/vLLM 等受控模型；业务调用方无需改代码。
 
-不得因为已完成详细方案而把模型、Tool、RAG 或 Agent 标记为已实现。
+外部 `cloud` Provider 仍只允许 PUBLIC 通用自由文本，并要求用户逐次 `allowExternalProcessing=true`。ERP 采购助手和 Chat AI 私聊强制本地，不能因为后台把 Route 指向 cloud 就突破该业务边界。
 
-## 2026-10-03 近期实施口径
+## 验证
 
-- AI Platform 已进入 `docs/设计/详细方案/25-重点扩展实施方案.md` 的近期主线。
-- 当前只推进 A0～A4；A5 Action Proposal、A6 Agent Runtime、A7 Runtime/Worker 拆分继续后置。
-- A0 必须使用固定测试集比较 7B/8B 与 14B，记录中文、结构化输出、Tool Calling、长上下文、速度和硬件占用，不凭主观聊天体验选模型。
-- A2 只先做一个标杆业务场景：ERP 采购助手。没有完成权限与 Tool 审计前，不扩第二批业务 Assistant。
+- AI 治理隔离测试：12/12，通过 123 迁移 SQL、JSONB、Secret、SSRF、Route 即时切换、Provider 即时停用、动态 temperature/topP、Usage/Audit。
+- AI Provider：63 项，通过本地 Ollama 真生成。
+- ERP 采购助手：47 项，通过本地真实 Grounded Chat。
+- Chat AI：58 项，通过 qwen3:8b 私聊真生成。
+- AdminWeb / Web production build 通过。
+- DbInit 项目 0 warning / 0 error。
+- 主 Host 全量 build 0 error；现有仓库其他模块仍有 nullable 等既有 warning。
+
+## 后续顺序
+
+1. 完善 A1：Conversation、配额/成本、治理体验。
+2. A2：通用 Tool Runtime；ERP 采购助手从专用只读适配逐步迁到通用 Tool 协议。
+3. A3：PostgreSQL + pgvector Knowledge/RAG。
+4. A4：ExtJS / AdminWeb / UniAppWork / PartnerPortal Copilot。
+5. A5：Action Proposal。
+6. Agent Runtime 继续后置。

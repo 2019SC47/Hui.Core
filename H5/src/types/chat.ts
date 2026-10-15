@@ -4,6 +4,9 @@ export interface ChatMessageDto {
   senderId: string;
   senderName?: string | null;
   senderAvatar?: string | null;
+  /** 由私聊内 AI 自动回复生成；aiModelCode 为该条回复实际使用的本地模型路由，非 AI 消息为 null */
+  isAiGenerated: boolean;
+  aiModelCode?: string | null;
   /** text / image / file / voice，撤回后服务端改写为 recalled；system 由服务端写入 */
   messageType: string;
   content?: string | null;
@@ -80,4 +83,29 @@ export interface ChatRoomDto {
   memberCount: number;
   onlineCount: number;
   createdAt: string;
+}
+
+/** 会话内 AI 自动回复可选的本地模型；available 为 null 表示运行态未给出可用性判定，只有 true 可切换。 */
+export interface ChatAiModel {
+  code: string;
+  remoteModel: string;
+  available: boolean | null;
+  reason?: string | null;
+}
+
+/**
+ * GET /v1/chat/sessions/{id}/ai 的返回（ChatAiQueue.GetStateAsync）。
+ * runtimeEnabled=false 表示服务端 AI 自动回复总开关关闭，此时 models 为空；
+ * isAi=true 才说明本私聊对面是已启用的 AI 账号。sourceMessageId/replyState/failureCode 只反映最近一条回复任务，
+ * 失败重试据此定位到那条用户消息。
+ */
+export interface ChatAiState {
+  runtimeEnabled: boolean;
+  isAi: boolean;
+  botUserId?: string | null;
+  modelCode?: string | null;
+  models: ChatAiModel[];
+  sourceMessageId?: string | null;
+  replyState?: string | null;
+  failureCode?: string | null;
 }

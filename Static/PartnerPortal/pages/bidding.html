@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>招投标与电子竞价 · 供应商协同门户</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .countdown-box {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 15px;
+      font-weight: 800;
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bid-rank-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+<div class="admin-shell">
+  
+  <aside class="admin-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark" style="background:#2563eb;">S</span>
+      <span><strong>Partner Portal</strong><small>供应商协同服务网</small></span>
+    </a>
+    <div class="nav-section">
+      <div class="nav-label">业务协同</div>
+      <a class="nav-item" href="rfq.html"><i class="nav-dot"></i><span>寻价与报价 (RFQ)</span></a>
+      <a class="nav-item" href="po.html"><i class="nav-dot"></i><span>采购订单确认</span></a>
+      <a class="nav-item" href="asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+      <a class="nav-item active" href="bidding.html"><i class="nav-dot"></i><span>招投标与电子竞价</span></a>
+      <a class="nav-item" href="finance.html"><i class="nav-dot"></i><span>财务对账单</span></a>
+      <a class="nav-item" href="finance-settlement.html"><i class="nav-dot"></i><span>数电发票直连结算</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">质量与合规准入</div>
+      <a class="nav-item" href="quality-reports.html"><i class="nav-dot"></i><span>来料质检与8D整改</span></a>
+      <a class="nav-item" href="certificates.html"><i class="nav-dot"></i><span>企业资质证照</span></a>
+      <a class="nav-item" href="contracts.html"><i class="nav-dot"></i><span>采购框架合同</span></a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">多端导航</div>
+      <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+      <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏总控</span></a>
+      <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix 影院</span></a>
+    </div>
+  </aside>
+  
+  <header class="admin-top">
+    <span class="tag">苏州德尔精密模具有限公司 (VND-8820)</span>
+    <span class="tag accent">星级：AAAA 战略伙伴</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar" title="供方代表：李经理">李</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">协同首页</a>
+    <a class="work-tab active">招投标与电子竞价</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Supplier Collaboration & Sourcing</div>
+        <h1>电子招投标与多轮逆向竞价大厅</h1>
+        <p>标段公开在线招标、双向 CA 证书加密投递与荷兰式多轮逆向降价电子竞拍。</p>
+      </div>
+    </div>
+    
+    <!-- 实时竞价焦点看板 -->
+    <div class="card" style="margin-bottom:16px; background:linear-gradient(135deg, rgba(37,99,235,0.06), rgba(16,185,129,0.04)); border:1px solid #3b82f644;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="tag accent" style="font-weight:bold;">🔥 正在进行多轮逆向电子竞价</span>
+            <span class="countdown-box">⏱️ 倒计时: <span id="reverseBidClock">00:14:28</span></span>
+          </div>
+          <h2 style="font-size:17px; margin:8px 0 4px;">标段 BID-2026-Q4-089: CNC五轴加工中心主轴轴承 (300套)</h2>
+          <div style="font-size:12px; color:var(--muted);">预算上限: ￥3,200,000.00 | 起始步长: 每轮最小降幅 ￥5,000.00 | 最小保底工期: 15天</div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn primary" onclick="openReverseBiddingModal()">💰 立即递交新出价</button>
+          <button class="btn secondary" onclick="openSpecDetailModal()">📐 查看技术规格书</button>
+        </div>
+      </div>
+      
+      <!-- 实时排名动态模拟 -->
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; font-size:12px;">
+        <div style="background:var(--surface); padding:10px; border-radius:6px; border:1px solid var(--border);">
+          <div style="color:var(--muted);">当前全场最低出价 (第一顺位)</div>
+          <div style="font-size:18px; font-weight:bold; color:#10b981; margin:4px 0;">￥ 2,820,000.00</div>
+          <div style="color:var(--muted);">匿名供方 B (领先 3.2%)</div>
+        </div>
+        <div style="background:var(--surface); padding:10px; border-radius:6px; border:1px solid #3b82f6;">
+          <div style="color:var(--muted);">本企业最新出价 (德尔精密)</div>
+          <div style="font-size:18px; font-weight:bold; color:#3b82f6; margin:4px 0;">￥ 2,850,000.00</div>
+          <div style="color:#3b82f6; font-weight:bold;">第二顺位 (距最低差 ￥30,000)</div>
+        </div>
+        <div style="background:var(--surface); padding:10px; border-radius:6px; border:1px solid var(--border);">
+          <div style="color:var(--muted);">竞价轮次与出价记录</div>
+          <div style="font-size:18px; font-weight:bold; color:var(--text); margin:4px 0;">第 4 轮 (共 6 轮)</div>
+          <div style="color:var(--muted);">累计出价 14 次</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 标段列表与过滤 -->
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; gap:10px;">
+          <input type="text" class="input" placeholder="输入标段编号或物资品名..." style="width:260px;">
+          <button class="btn primary" onclick="AsterStatic.toast('标段检索完毕', 'info')">搜索标段</button>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn secondary" onclick="openCaDrawer()">🔐 CA证书验签设置</button>
+          <button class="btn primary" onclick="AsterStatic.toast('已同步最新实时竞价大厅时钟', 'success')">⏱️ 刷新大厅</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 数据表 -->
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>标段编号</th>
+            <th>标的物资说明</th>
+            <th>采购品类</th>
+            <th>预算上限</th>
+            <th>竞标模式</th>
+            <th>剩余截止时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>BID-2026-Q4-089</code></td>
+            <td><strong>CNC 五轴立式精密加工中心 主轴轴承 300 套</strong></td>
+            <td>机械精密件</td>
+            <td>￥ 3,200,000.00</td>
+            <td><span class="tag accent">密封递交 + 现场二次竞价</span></td>
+            <td><span style="color:#ef4444; font-weight:bold;">00:14:28 (竞价中)</span></td>
+            <td><span class="tag" style="background:#fef3c7; color:#b45309;">正在竞价</span></td>
+            <td>
+              <button class="btn small primary" onclick="openReverseBiddingModal()">出价</button>
+              <button class="btn small" onclick="AsterStatic.toast('标书文件已开始下载', 'success')">标书</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>BID-2026-Q4-092</code></td>
+            <td><strong>硬质合金数控刀片 (涂层车削刀片) 5,000 件</strong></td>
+            <td>刀具辅料</td>
+            <td>￥ 850,000.00</td>
+            <td><span class="tag">公开招标 (综合评分法)</span></td>
+            <td><span>5天 08小时</span></td>
+            <td><span class="tag success">投标受理中</span></td>
+            <td>
+              <button class="btn small" onclick="openSealedBidModal('BID-2026-Q4-092')">递交标书</button>
+              <button class="btn small" onclick="openSpecDetailModal()">详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>BID-2026-Q4-075</code></td>
+            <td><strong>全自动精密五轴工作台防护伸缩软帘 120 套</strong></td>
+            <td>钣金与结构</td>
+            <td>￥ 420,000.00</td>
+            <td><span class="tag">密封递交</span></td>
+            <td><span class="muted">已截标</span></td>
+            <td><span class="tag success" style="background:#dcfce7; color:#15803d;">已中标 (德尔中标)</span></td>
+            <td>
+              <button class="btn small" onclick="AsterStatic.openDrawer('中标通知书', '<div style=\'font-size:13px; line-height:1.6;\'><b>恭喜！贵司已中标 BID-2026-Q4-075 标段</b><br>中标金额：￥ 388,500.00<br>已自动流转至 ERP 采购框架合同系统签署环节。</div>')">中标通知书</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+<script>
+  // 倒计时跳动
+  let secondsLeft = 14 * 60 + 28;
+  setInterval(() => {
+    if (secondsLeft > 0) {
+      secondsLeft--;
+      const m = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+      const s = String(secondsLeft % 60).padStart(2, '0');
+      const el = document.getElementById('reverseBidClock');
+      if (el) el.innerText = `00:${m}:${s}`;
+    }
+  }, 1000);
+
+  function openReverseBiddingModal() {
+    AsterStatic.openDrawer('多轮逆向竞价出价 (BID-2026-Q4-089)', `
+      <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+        <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:6px;">
+          <div>当前全场最低价: <b style="color:#10b981;">￥ 2,820,000.00</b></div>
+          <div>本企业上一轮出价: <b style="color:#3b82f6;">￥ 2,850,000.00</b></div>
+        </div>
+        <label>
+          本次下调新报价 (含税人民币):
+          <input class="input" id="newBidAmount" style="width:100%; margin-top:4px; font-size:15px; font-weight:bold;" value="2,800,000.00">
+        </label>
+        <label>
+          首批交付承诺保障 (日历天):
+          <input class="input" style="width:100%; margin-top:4px;" value="12 个工作日">
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:6px; font-size:12px;">
+          <input type="checkbox" checked>
+          <span>已使用 CFCA 电子印章签署，报价具备不可撤销法律效力</span>
+        </label>
+        <button class="btn primary" style="margin-top:10px;" onclick="submitBidPrice()">🚀 提交新出价</button>
+      </div>
+    `);
+  }
+
+  function submitBidPrice() {
+    AsterStatic.toast('新出价 ￥2,800,000.00 提交成功！当前跃居全场第一顺位！', 'success');
+  }
+
+  function openSealedBidModal(bidNo) {
+    AsterStatic.openDrawer('密封标书投递: ' + bidNo, `
+      <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+        <label>标段编号: <input class="input" style="width:100%;" value="${bidNo}" readonly></label>
+        <label>投标总报价 (含税): <input class="input" style="width:100%;" value="￥ 812,000.00"></label>
+        <label>商务与技术方案附件: <input type="file" class="input" style="width:100%;"></label>
+        <button class="btn primary" onclick="AsterStatic.toast('投标文件双向加密成功递交！', 'success')">🔐 CA签名并加密投递</button>
+      </div>
+    `);
+  }
+
+  function openSpecDetailModal() {
+    AsterStatic.openDrawer('技术规格与商务需求', `
+      <div style="font-size:13px; line-height:1.7;">
+        <b>CNC 五轴立式精密加工中心 主轴轴承需求明细：</b>
+        <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:6px; margin:8px 0;">
+          • 规格型号: 7014C/P4 精密角接触球轴承<br>
+          • 精度等级: ISO P4 (ABEC-7) 级<br>
+          • 极限转速: 油气润滑 ≥ 24,000 RPM<br>
+          • 数量: 300 套 (分 3 批次交付)<br>
+          • 质保期: 24 个月
+        </div>
+        <p style="color:var(--muted); font-size:12px;">投标供应商须具备 ISO9001 及 IATF16949 体系认证，且原厂出厂检验证书一应俱全。</p>
+      </div>
+    `);
+  }
+
+  function openCaDrawer() {
+    AsterStatic.openDrawer('企业数字证书 (CA) 管理', `
+      <div style="font-size:13px; line-height:1.6;">
+        <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:6px; margin-bottom:10px;">
+          <div>证书颁发者: <b>中国金融认证中心 (CFCA)</b></div>
+          <div>主体企业: <b>苏州德尔精密模具有限公司</b></div>
+          <div>公钥指纹: <code>8A:2F:B0:99:1C...4E:21</code></div>
+          <div>有效期至: <b style="color:#10b981;">2027-12-31 (有效中)</b></div>
+        </div>
+        <button class="btn secondary" style="width:100%;" onclick="AsterStatic.toast('证书连接测试通过，签名状态正常', 'success')">测试证书签名连通性</button>
+      </div>
+    `);
+  }
+</script>
+</body>
+</html>

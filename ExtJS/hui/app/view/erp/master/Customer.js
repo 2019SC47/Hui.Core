@@ -8,6 +8,7 @@ Ext.define('Hui.view.erp.master.Customer', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -110,7 +111,7 @@ Ext.define('Hui.view.erp.master.Customer', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -122,6 +123,7 @@ Ext.define('Hui.view.erp.master.Customer', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -133,25 +135,27 @@ Ext.define('Hui.view.erp.master.Customer', {
             }, {
                 text: '名称',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 200
             }, {
                 text: '联系人',
                 dataIndex: 'contactName',
                 width: 100,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '电话',
                 dataIndex: 'phone',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 130
             }, {
                 text: '邮箱',
                 dataIndex: 'email',
                 width: 170,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '地址',
                 dataIndex: 'address',

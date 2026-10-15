@@ -14,6 +14,7 @@ Ext.define('Hui.view.content.Blog', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -94,7 +95,7 @@ Ext.define('Hui.view.content.Blog', {
                     if (successful) {
                         return;
                     }
-                    error = Hui.util.Api.buildError(operation.getResponse());
+                    error = Hui.util.Api.buildError(operation);
                     Ext.toast(error.title || '文章列表加载失败 (' + error.status + ')');
                 }
             }
@@ -114,6 +115,7 @@ Ext.define('Hui.view.content.Blog', {
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选条件后点"搜索"加载文章',
                 stripeRows: true,
                 enableTextSelection: true
@@ -226,6 +228,7 @@ Ext.define('Hui.view.content.Blog', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一篇文章',
                 stripeRows: true,
                 enableTextSelection: true
@@ -239,13 +242,13 @@ Ext.define('Hui.view.content.Blog', {
                 text: '内容',
                 dataIndex: 'content',
                 flex: 1,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var prefix = record.get('parentId')
                         ? '<span class="hui-state-text">回复 ' +
                             Ext.String.htmlEncode(Hui.util.UserNames.text(record.get('replyUserId'))) + '：</span>'
                         : '';
                     return prefix + Ext.String.htmlEncode(value);
-                }
+                })
             }, {
                 text: '用户',
                 dataIndex: 'userId',

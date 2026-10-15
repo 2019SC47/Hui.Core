@@ -28,24 +28,31 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="code" label="编号" width="130" />
-      <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
-      <el-table-column label="类型" width="90">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-award-disciplines-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('code')" prop="code" label="编号" width="130" />
+      <el-table-column v-if="isColVisible('title')" prop="title" label="标题" min-width="170" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="90">
         <template #default="{ row }">
           <el-tag :type="row.recordType === 'AWARD' ? 'success' : 'danger'" effect="light">{{ RECORD_TYPE[row.recordType] || row.recordType }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="学生" width="150">
+      <el-table-column v-if="isColVisible('学生')" label="学生" width="150">
         <template #default="{ row }">{{ row.studentName }}（{{ row.studentNo }}）</template>
       </el-table-column>
-      <el-table-column prop="effectiveDate" label="生效日期" width="110" />
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('effectiveDate')" prop="effectiveDate" label="生效日期" width="110" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, RECORD_STATUS)" effect="light">{{ statusTextIn(row.status, RECORD_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="reason" label="事由" min-width="180" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('reason')" prop="reason" label="事由" min-width="180">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status === 'DRAFT'" link type="primary" @click="openForm(row as SchoolAwardDisciplineDto)">编辑</el-button>
@@ -61,9 +68,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="pageIndex" v-model:page-size="pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="pageIndex ?? 1"
+          :page-size="pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑奖惩记录' : '新建奖惩记录'" width="620px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -126,7 +137,11 @@
           <template #default="{ row }">{{ row.expectedRevision }} → {{ row.revision }}</template>
         </el-table-column>
         <el-table-column prop="status" label="结果状态" width="100" />
-        <el-table-column prop="reason" label="原因" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="reason" label="原因" min-width="140">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
         <el-table-column label="时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
         </el-table-column>
@@ -137,6 +152,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -228,6 +246,12 @@ async function onSchoolChange() {
   studentOptions.value = []
   await searchStudents()
   search()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pageIndex.value = page.pageIndex
+  pageSize.value = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -333,6 +357,21 @@ async function showActions(row: SchoolAwardDisciplineDto) {
   const result = await getAwardDisciplineActionsApi(row.id, row.schoolId)
   actions.value = result.items
   actionsVisible.value = true
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编号', visible: true },
+  { prop: 'title', label: '标题', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: '学生', label: '学生', visible: true },
+  { prop: 'effectiveDate', label: '生效日期', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: 'reason', label: '事由', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

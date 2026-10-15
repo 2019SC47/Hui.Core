@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>API 开放密钥 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item active" href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item " href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top">
+    <span class="tag">福州总部核心集群</span>
+    <span class="tag accent">PostgreSQL · aster</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+  </header>
+  
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">API 开放密钥</a>
+  </nav>
+
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">Open Platform & Credentials</div>
+        <h1>API 开放平台凭证与 Webhook 管控</h1>
+        <p>OAuth2.0 客户端密钥颁发、权限范围裁决、调用限流与双向数字证书绑定。</p>
+      </div>
+    </div>
+    
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; gap:10px;">
+          <input type="text" class="input" placeholder="输入客户端 AppName 或 ClientId..." style="width:280px;">
+          <button class="btn primary" onclick="AsterUI.toast('查询完成', 'info')">筛选</button>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn secondary" onclick="AsterUI.openDrawer('生成开发者密钥', '<div style=\'display:flex; flex-direction:column; gap:12px;\'><label>集成应用名: <input class=\'input\' style=\'width:100%;\' value=\'ERP-SAP-Sync-Daemon\'></label><label>授权范围: <input class=\'input\' style=\'width:100%;\' value=\'aster.erp.purchase:read aster.erp.inventory:write\'></label><label>IP白名单: <input class=\'input\' style=\'width:100%;\' value=\'10.200.14.0/24\'></label></div>')">+ 生成新 API Key</button>
+          <button class="btn primary" onclick="AsterUI.toast('已下发全网 CRL 证书与密钥撤销清单', 'success')">🔄 刷新 CRL 撤销表</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="data-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>客户端 Client ID</th>
+            <th>集成应用名称</th>
+            <th>权限范围 (Scopes)</th>
+            <th>IP 白名单网段</th>
+            <th>到期时间</th>
+            <th>今日请求量</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>ak_live_79a2f180be14</code></td>
+            <td><strong>SAP S/4HANA 生产制造直连总线</strong></td>
+            <td><span class="tag accent">erp:read, erp:write, mes:sync</span></td>
+            <td><code>10.200.14.0/24</code></td>
+            <td>2027-01-15</td>
+            <td>1,420,890 次</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常轮换中</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('密钥已在安全信道轮换', 'success')">轮换</button>
+              <button class="btn small" onclick="AsterUI.toast('已重置速率限制计数器', 'info')">限流</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>ak_live_38d9a04cb991</code></td>
+            <td><strong>顺丰智能供应链快递物流路由</strong></td>
+            <td><span class="tag">logistics:trace, asn:notify</span></td>
+            <td><code>116.228.89.12/32</code></td>
+            <td>2026-12-31</td>
+            <td>482,100 次</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常生效</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('密钥准备轮换', 'info')">轮换</button>
+            </td>
+          </tr>
+          <tr>
+            <td><code>ak_live_21bf90e8a7c2</code></td>
+            <td><strong>金税四期数电发票直连开票网关</strong></td>
+            <td><span class="tag accent">finance:invoice, tax:submit</span></td>
+            <td><code>120.245.10.88/32</code></td>
+            <td>2026-11-20</td>
+            <td>19,450 次</td>
+            <td><span class="tag" style="background:#dcfce7; color:#15803d;">正常生效</span></td>
+            <td>
+              <button class="btn small" onclick="AsterUI.toast('发票网关握手正常', 'success')">测试</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+  </main>
+</div>
+<script src="../../shared/switcher.js"></script>
+<script src="../../shared/aster.js"></script>
+</body>
+</html>

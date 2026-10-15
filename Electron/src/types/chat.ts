@@ -41,6 +41,8 @@ export interface ChatMessageDto {
   content: string | null;
   fileUrl: string | null;
   replyMessageId: string | null;
+  isAiGenerated?: boolean;
+  aiModelCode?: string | null;
   createdAt: string;
 }
 
@@ -98,3 +100,26 @@ export interface UpdateGroupChatInput {
 export interface UpdateChatMemberNicknameInput {
   nickname?: string | null;
 }
+
+export interface ChatAiModelDto {
+  code: string;
+  remoteModel: string;
+  available?: boolean | null;
+  reason?: string | null;
+}
+
+export interface ChatAiStateDto {
+  runtimeEnabled: boolean;
+  isAi: boolean;
+  botUserId: string | null;
+  modelCode: string | null;
+  models: ChatAiModelDto[];
+  sourceMessageId: string | null;
+  replyState: string | null;
+  failureCode: string | null;
+}
+
+export interface SetChatAiModelInput {
+  modelCode: string;
+}
+

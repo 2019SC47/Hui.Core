@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Identity;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
+using Hui.Core.DataExport;
+using Hui.Core.System.Security;
 
 namespace Hui.Core.System.Users;
 
@@ -16,57 +18,94 @@ public sealed class UserService(
     IUnitOfWork unitOfWork,
     ISearchIndexWriter searchIndexWriter) : ITransientDependency
 {
+    private static readonly IReadOnlyList<ExportColumnDefinition<UserDto>> ExportColumns = ExportSchema.Create<UserDto>(
+        new ExportColumnDefinition<UserDto> { Id = "state", Kind = ExportCellKind.Text, Value = x => x.State switch
+            { 0 => "停用", 1 => "启用", 2 => "已注销", _ => throw new UserFriendlyException("存在无法识别的用户状态，请先核对数据。") } });
+
+    public IReadOnlyList<ExportColumnInfoDto> GetExportSchema() => ExportSchema.Describe(ExportColumns);
+
+    public async Task<UserImportValidationResult> ValidateImportFileAsync(Stream input, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var parsed = await ExcelImportReader.ReadAsync(input, ["账号", "登录名", "姓名", "备注"], cancellationToken);
+            return await ValidateImportRowsAsync(parsed.Select(row => new UserImportRow(row.Values[0], row.Values[1],
+                row.Values[2], row.Values[3], row.RowNumber)).ToList(), cancellationToken);
+        }
+        catch (ImportValidationException error) { throw new UserFriendlyException(error.Message); }
+    }
+
+    public async Task<UserImportValidationResult> ValidateImportRowsAsync(IReadOnlyList<UserImportRow> input,
+        CancellationToken cancellationToken = default)
+    {
+        if (input.Count is < 1 or > 5000) throw new UserFriendlyException("导入需要1至5000行数据。");
+        var previousRow = 1;
+        for (var index = 0; index < input.Count; index++)
+        {
+            var rowNumber = input[index].RowNumber ?? index + 2;
+            if (rowNumber <= previousRow || rowNumber > 1048576) throw new UserFriendlyException("导入行号无效或顺序错误。");
+            previousRow = rowNumber;
+        }
+        var rows = input.Select(row => new UserImportRow(row.Account?.Trim(), row.LoginName?.Trim(),
+            row.Name?.Trim(), row.Remark, row.RowNumber)).ToList();
+        var errors = new List<UserImportError>();
+        var repeatedAccounts = rows.Where(row => !string.IsNullOrEmpty(row.Account)).GroupBy(row => row.Account, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1).Select(group => group.Key!).ToHashSet(StringComparer.Ordinal);
+        var repeatedLogins = rows.Where(row => !string.IsNullOrEmpty(row.LoginName)).GroupBy(row => row.LoginName, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1).Select(group => group.Key!).ToHashSet(StringComparer.Ordinal);
+        var accounts = rows.Where(row => !string.IsNullOrEmpty(row.Account) && row.Account.Length <= 64)
+            .Select(row => row.Account!).Distinct().ToList();
+        var logins = rows.Where(row => !string.IsNullOrEmpty(row.LoginName) && row.LoginName.Length <= 64)
+            .Select(row => row.LoginName!).Distinct().ToList();
+        var existing = accounts.Count == 0 && logins.Count == 0 ? [] : await db.Queryable<SUser>()
+            .Where(user => accounts.Contains(user.Account) || logins.Contains(user.LoginName))
+            .Select(user => new { user.Account, user.LoginName }).ToListAsync(cancellationToken);
+        var existingAccounts = existing.Select(user => user.Account).ToHashSet(StringComparer.Ordinal);
+        var existingLogins = existing.Select(user => user.LoginName).ToHashSet(StringComparer.Ordinal);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = rows[index];
+            var rowNumber = row.RowNumber ?? index + 2;
+            if (string.IsNullOrEmpty(row.Account)) errors.Add(new(rowNumber, "account", "required", "账号不能为空。"));
+            else if (row.Account.Length > 64) errors.Add(new(rowNumber, "account", "tooLong", "账号不能超过64个字符。"));
+            else
+            {
+                if (repeatedAccounts.Contains(row.Account)) errors.Add(new(rowNumber, "account", "duplicateInFile", "文件内账号重复。"));
+                if (existingAccounts.Contains(row.Account)) errors.Add(new(rowNumber, "account", "alreadyExists", "账号已存在，首版导入不覆盖。"));
+            }
+            if (string.IsNullOrEmpty(row.LoginName)) errors.Add(new(rowNumber, "loginName", "required", "登录名不能为空。"));
+            else if (row.LoginName.Length > 64) errors.Add(new(rowNumber, "loginName", "tooLong", "登录名不能超过64个字符。"));
+            else
+            {
+                if (repeatedLogins.Contains(row.LoginName)) errors.Add(new(rowNumber, "loginName", "duplicateInFile", "文件内登录名重复。"));
+                if (existingLogins.Contains(row.LoginName)) errors.Add(new(rowNumber, "loginName", "alreadyExists", "登录名已存在，首版导入不覆盖。"));
+            }
+            if (row.Name?.Length > 100) errors.Add(new(rowNumber, "name", "tooLong", "姓名不能超过100个字符。"));
+            if (row.Remark?.Length > 500) errors.Add(new(rowNumber, "remark", "tooLong", "备注不能超过500个字符。"));
+        }
+        return new(rows.Count, rows.Count - errors.Select(error => error.RowNumber).Distinct().Count(), rows, errors);
+    }
+
+    public Task<MemoryStream> ExportAsync(ExportRequest<UserListInput> input, CancellationToken cancellationToken = default)
+    {
+        if (input.Filters == null || input.Layout == null)
+            throw new UserFriendlyException("导出条件和表格布局不能为空。");
+        var query = UserQuery.Build(db, input.Filters.Keyword, input.Filters.State,
+            input.Filters.SortBy, input.Filters.SortDescending);
+        return ExcelExportService.ExportAsync(input.Layout, ExportColumns,
+            async (limit, token) => await query.Take(limit).ToListAsync(token), "用户",
+            (rows, selected, token) => UserQuery.FillReferencesAsync(db, rows, selected.Contains("role"),
+                selected.Contains("org"), token), cancellationToken);
+    }
+
     public async Task<PageResult<UserDto>> GetListAsync(UserListInput input)
     {
-        var query = db.Queryable<SUser>()
-            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
-            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), (user, info) =>
-                user.Account.Contains(input.Keyword!) ||
-                user.LoginName.Contains(input.Keyword!) ||
-                info.Name!.Contains(input.Keyword!) ||
-                info.Nickname!.Contains(input.Keyword!))
-            .WhereIF(input.State.HasValue, (user, info) => user.State == input.State)
-            .OrderBy((user, info) => user.CreatedAt, OrderByType.Desc)
-            .Select((user, info) => new UserDto
-            {
-                Id = user.Id,
-                Account = user.Account,
-                LoginName = user.LoginName,
-                State = user.State,
-                Name = info.Name,
-                Nickname = info.Nickname,
-                Avatar = info.Avatar,
-                LastLoginAt = user.LastLoginAt,
-                Remark = user.Remark
-            });
+        var query = UserQuery.Build(db, input.Keyword, input.State, input.SortBy, input.SortDescending);
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
-        if (items.Count > 0)
-        {
-            var userIds = items.Select(x => x.Id).ToList();
-            var roleRows = await db.Queryable<SUserRole, SRole>((userRole, role) => new object[]
-                {
-                    JoinType.Inner, userRole.RoleId == role.Id
-                })
-                .Where((userRole, role) => userIds.Contains(userRole.UserId))
-                .Select((userRole, role) => new { userRole.UserId, role.Name })
-                .ToListAsync();
-            var orgRows = await db.Queryable<SUserOrg, SOrg>((userOrg, org) => new object[]
-                {
-                    JoinType.Inner, userOrg.OrgId == org.Id
-                })
-                .Where((userOrg, org) => userIds.Contains(userOrg.UserId))
-                .Select((userOrg, org) => new { userOrg.UserId, org.Name })
-                .ToListAsync();
-            var roleMap = roleRows.GroupBy(x => x.UserId).ToDictionary(x => x.Key, x => x.Select(v => v.Name).Distinct().ToList());
-            var orgMap = orgRows.GroupBy(x => x.UserId).ToDictionary(x => x.Key, x => x.Select(v => v.Name).Distinct().ToList());
-            foreach (var item in items)
-            {
-                item.RoleNames = roleMap.GetValueOrDefault(item.Id) ?? [];
-                item.OrgNames = orgMap.GetValueOrDefault(item.Id) ?? [];
-            }
-        }
+        await UserQuery.FillReferencesAsync(db, items);
         return new PageResult<UserDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -135,14 +174,24 @@ public sealed class UserService(
         return user;
     }
 
-    public async Task<Guid> SaveAsync(SaveUserInput input)
+    public async Task<Guid> SaveAsync(SaveUserInput input, Guid operatorId)
     {
+        if (operatorId == Guid.Empty) throw new UserFriendlyException("无法识别当前操作账号，请重新登录。");
+        if (input.State is not (0 or 1)) throw new UserFriendlyException("用户状态只能为启用或停用。");
+        if (input.Id == Guid.Empty) throw new UserFriendlyException("用户标识无效。");
         var account = input.Account.Trim();
         var loginName = input.LoginName.Trim();
         if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(loginName))
         {
             throw new UserFriendlyException("账号和登录名不能为空。");
         }
+
+        input.Name = NormalizeOptional(input.Name);
+        input.Nickname = NormalizeOptional(input.Nickname);
+        input.NameEn = NormalizeOptional(input.NameEn);
+        input.Avatar = NormalizeOptional(input.Avatar);
+        input.Bio = NormalizeOptional(input.Bio);
+        input.Language = NormalizeOptional(input.Language);
 
         var id = input.Id ?? IdGenerator.New();
         var duplicate = await db.Queryable<SUser>()
@@ -162,7 +211,24 @@ public sealed class UserService(
         try
         {
             var now = DateTime.UtcNow;
-            var existing = await db.Queryable<SUser>().Where(x => x.Id == id).FirstAsync();
+            var existing = await db.Queryable<SUser>().Where(x => x.Id == id).TranLock(DbLockType.Wait).FirstAsync();
+            if (input.Id.HasValue && existing == null) throw new UserFriendlyException("用户已不存在，请刷新列表。");
+            if (existing?.State == UserStates.Deactivated)
+                throw new UserFriendlyException("账号已注销，不能通过编辑用户恢复，请取消本次保存。");
+            var currentRoleIds = await db.Queryable<SUserRole>().Where(x => x.UserId == id).Select(x => x.RoleId).ToListAsync();
+            var roleIds = currentRoleIds.Concat(input.RoleIds).Distinct().Order().ToList();
+            var lockedRoles = await db.Queryable<SRole>().Where(x => roleIds.Contains(x.Id))
+                .OrderBy(x => x.Id).TranLock(DbLockType.Wait).ToListAsync();
+            if (input.RoleIds.Any(roleId => !lockedRoles.Any(role => role.Id == roleId)))
+                throw new UserFriendlyException("所选角色已不存在，请刷新角色选项。");
+            var administratorIds = await GetAdministratorIdsAsync([id]);
+            if (input.State != UserStates.Active && (id == operatorId || administratorIds.Count > 0))
+                throw new UserFriendlyException("不能停用当前登录账号或有效管理员账号。");
+            if (administratorIds.Count > 0 && !await db.Queryable<SRole, SRoleFixed, SFixedRole>((role, binding, fixedRole) =>
+                    role.Id == binding.RoleId && binding.FixedRoleId == fixedRole.Id)
+                .Where((role, binding, fixedRole) => input.RoleIds.Contains(role.Id) && role.Enabled &&
+                    fixedRole.Code == FixedRoleCodes.Administrator).AnyAsync())
+                throw new UserFriendlyException("不能移除有效管理员账号的全部管理员身份。");
             if (existing == null)
             {
                 if (string.IsNullOrWhiteSpace(input.Password))
@@ -258,6 +324,9 @@ public sealed class UserService(
                 await searchIndexWriter.RemoveAsync(SearchContentTypes.User, id);
             }
 
+            if (input.State != UserStates.Active || !string.IsNullOrWhiteSpace(input.Password))
+                await db.Deleteable<SRefreshToken>().Where(x => x.UserId == id).ExecuteCommandAsync();
+
             await unitOfWork.CommitAsync();
             return id;
         }
@@ -268,19 +337,72 @@ public sealed class UserService(
         }
     }
 
-    public async Task DeleteAsync(Guid id)
+    public Task<BatchUserResult> BatchEnableAsync(BatchUserInput input) => ExecuteBatchAsync(input, null, false);
+
+    public Task<BatchUserResult> BatchDeleteAsync(BatchUserInput input, Guid operatorId) => ExecuteBatchAsync(input, operatorId, true);
+
+    public async Task DeleteAsync(Guid id, Guid operatorId) => await BatchDeleteAsync(new BatchUserInput { Ids = [id] }, operatorId);
+
+    private async Task<BatchUserResult> ExecuteBatchAsync(BatchUserInput input, Guid? operatorId, bool delete)
     {
+        if (input.Ids == null || input.Ids.Count is < 1 or > 500 || input.Ids.Contains(Guid.Empty))
+            throw new UserFriendlyException("请选择1至500个有效用户后操作。");
+        if (delete && (!operatorId.HasValue || operatorId == Guid.Empty))
+            throw new UserFriendlyException("无法识别当前操作账号，请重新登录。");
+        var ids = input.Ids.Distinct().Order().ToList();
         await unitOfWork.BeginAsync();
         try
         {
-            await db.Deleteable<SUserOrg>().Where(x => x.UserId == id).ExecuteCommandAsync();
-            await db.Deleteable<SUserRole>().Where(x => x.UserId == id).ExecuteCommandAsync();
-            await db.Deleteable<SUserAccount>().Where(x => x.UserId == id).ExecuteCommandAsync();
-            await db.Deleteable<SRefreshToken>().Where(x => x.UserId == id).ExecuteCommandAsync();
-            await searchIndexWriter.RemoveAsync(SearchContentTypes.User, id);
-            await db.Deleteable<SUserInfo>().Where(x => x.UserId == id).ExecuteCommandAsync();
-            await db.Deleteable<SUser>().Where(x => x.Id == id).ExecuteCommandAsync();
+            var users = await db.Queryable<SUser>().Where(x => ids.Contains(x.Id)).OrderBy(x => x.Id)
+                .TranLock(DbLockType.Wait).ToListAsync();
+            var existingIds = users.Select(x => x.Id).ToList();
+            var missingIds = ids.Except(existingIds).ToArray();
+            var unchanged = 0;
+            var changedIds = existingIds;
+            if (delete && existingIds.Count > 0)
+            {
+                if (existingIds.Contains(operatorId!.Value)) throw new UserFriendlyException("不能删除当前登录账号，请取消选择后重试。");
+                var roleIds = await db.Queryable<SUserRole>().Where(x => existingIds.Contains(x.UserId))
+                    .Select(x => x.RoleId).Distinct().ToListAsync();
+                await db.Queryable<SRole>().Where(x => roleIds.Contains(x.Id)).OrderBy(x => x.Id)
+                    .TranLock(DbLockType.Wait).ToListAsync();
+                if ((await GetAdministratorIdsAsync(existingIds)).Count > 0)
+                    throw new UserFriendlyException("所选用户包含有效管理员账号，请取消选择后重试。");
+                await db.Deleteable<SUserOrg>().Where(x => existingIds.Contains(x.UserId)).ExecuteCommandAsync();
+                await db.Deleteable<SUserRole>().Where(x => existingIds.Contains(x.UserId)).ExecuteCommandAsync();
+                await db.Deleteable<SUserAccount>().Where(x => existingIds.Contains(x.UserId)).ExecuteCommandAsync();
+                await db.Deleteable<SRefreshToken>().Where(x => existingIds.Contains(x.UserId)).ExecuteCommandAsync();
+                await searchIndexWriter.RemoveManyAsync(SearchContentTypes.User, existingIds);
+                await db.Deleteable<SUserInfo>().Where(x => existingIds.Contains(x.UserId)).ExecuteCommandAsync();
+                await db.Deleteable<SUser>().Where(x => existingIds.Contains(x.Id)).ExecuteCommandAsync();
+            }
+            else if (!delete)
+            {
+                if (users.Any(x => x.State == UserStates.Deactivated))
+                    throw new UserFriendlyException("所选用户包含已注销账号，不能重新启用，请取消选择后重试。");
+                if (users.Any(x => x.State is not (0 or 1))) throw new UserFriendlyException("所选用户存在无法识别的状态，请先核对数据。");
+                changedIds = users.Where(x => x.State != UserStates.Active).Select(x => x.Id).ToList();
+                unchanged = users.Count - changedIds.Count;
+                if (changedIds.Count > 0)
+                {
+                    await db.Updateable<SUser>().SetColumns(x => new SUser { State = UserStates.Active, UpdatedAt = DateTime.UtcNow })
+                        .Where(x => changedIds.Contains(x.Id) && x.State != UserStates.Active).ExecuteCommandAsync();
+                    var infos = await db.Queryable<SUserInfo>().Where(x => changedIds.Contains(x.UserId)).ToListAsync();
+                    var infoByUser = infos.ToDictionary(x => x.UserId);
+                    var documents = users.Where(x => changedIds.Contains(x.Id)).Select(user =>
+                    {
+                        infoByUser.TryGetValue(user.Id, out var info);
+                        var displayName = info?.Nickname ?? info?.Name ?? user.Account;
+                        return new SearchIndexDocumentInput { ContentType = SearchContentTypes.User, ContentId = user.Id,
+                            Title = displayName, Summary = info?.Bio, Keywords = string.Join(' ', new[] { user.Account, user.LoginName,
+                                info?.Name, info?.Nickname, info?.NameEn }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                            Cover = info?.Avatar, AuthorId = user.Id, AuthorText = displayName, PublishedAt = user.CreatedAt };
+                    }).ToArray();
+                    await searchIndexWriter.UpsertManyAsync(documents);
+                }
+            }
             await unitOfWork.CommitAsync();
+            return new BatchUserResult(ids.Count, changedIds.Count, unchanged, missingIds.Length, missingIds);
         }
         catch
         {
@@ -288,5 +410,15 @@ public sealed class UserService(
             throw;
         }
     }
+
+    private Task<List<Guid>> GetAdministratorIdsAsync(List<Guid> ids) =>
+        db.Queryable<SUserRole, SRole, SRoleFixed, SFixedRole>((binding, role, roleFixed, fixedRole) =>
+                binding.RoleId == role.Id && role.Id == roleFixed.RoleId && roleFixed.FixedRoleId == fixedRole.Id)
+            .Where((binding, role, roleFixed, fixedRole) => ids.Contains(binding.UserId) && role.Enabled &&
+                fixedRole.Code == FixedRoleCodes.Administrator)
+            .Select((binding, role, roleFixed, fixedRole) => binding.UserId).Distinct().ToListAsync();
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 

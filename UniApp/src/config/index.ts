@@ -105,6 +105,10 @@ export const API_PATHS = {
     reply: (id: string) => `/api/v1/forum/replies/${id}`,
     like: (topicId: string) => `/api/v1/forum/topics/${topicId}/like`,
     favorite: (topicId: string) => `/api/v1/forum/topics/${topicId}/favorite`,
+    /** 主题绑定的投票：未绑定回 null */
+    poll: (id: string) => `/api/v2/forum/topics/${id}/poll`,
+    /** 把已有投票绑到主题下，目标须存在且当前用户是作者 */
+    bindPoll: (topicId: string, pollId: string) => `/api/v2/forum/topics/${topicId}/polls/${pollId}`,
   },
   /**
    * Core 的 Topic 是横跨博客 / 论坛 / 动态 / 视频的话题聚合，和论坛的「主题」不是一回事，
@@ -117,10 +121,41 @@ export const API_PATHS = {
     contents: (id: string) => `/api/v2/topics/${id}/contents`,
     follow: (id: string) => `/api/v2/topics/${id}/follow`,
   },
+  /**
+   * Core CircleController（`api/v2/circles`）。列表与成员都是 (时间, Id) 双键游标流，
+   * 没有页码也没有 totalCount。加入 open 直接进、application 生成待审申请。
+   */
+  circle: {
+    list: '/api/v2/circles',
+    detail: (id: string) => `/api/v2/circles/${id}`,
+    members: (id: string) => `/api/v2/circles/${id}/members`,
+    join: (id: string) => `/api/v2/circles/${id}/join`,
+    leave: (id: string) => `/api/v2/circles/${id}/leave`,
+    joinRequests: (id: string) => `/api/v2/circles/${id}/join-requests`,
+    review: (id: string, requestId: string) => `/api/v2/circles/${id}/join-requests/${requestId}/review`,
+    memberRole: (id: string, userId: string) => `/api/v2/circles/${id}/members/${userId}/role`,
+    memberRemove: (id: string, userId: string) => `/api/v2/circles/${id}/members/${userId}`,
+  },
+  /**
+   * Core PollController（`api/v2/polls`）。Poll 挂在论坛主题与空间帖子下：
+   * 绑定端点 GET 回 Guid? pollId（未绑定 null），再取投票详情。
+   */
+  poll: {
+    create: '/api/v2/polls',
+    detail: (id: string) => `/api/v2/polls/${id}`,
+    ballots: (id: string) => `/api/v2/polls/${id}/ballots`,
+    myBallot: (id: string) => `/api/v2/polls/${id}/my-ballot`,
+    result: (id: string) => `/api/v2/polls/${id}/result`,
+    publish: (id: string) => `/api/v2/polls/${id}/publish`,
+    close: (id: string) => `/api/v2/polls/${id}/close`,
+  },
   space: {
     posts: '/api/v1/space/posts',
     savePost: '/api/v1/space/posts/save',
     post: (id: string) => `/api/v1/space/posts/${id}`,
+    poll: (id: string) => `/api/v2/space/posts/${id}/poll`,
+    /** 把已有投票绑到动态下，目标须存在且当前用户是作者 */
+    bindPoll: (postId: string, pollId: string) => `/api/v2/space/posts/${postId}/polls/${pollId}`,
     comments: (postId: string) => `/api/v1/space/posts/${postId}/comments`,
     comment: (id: string) => `/api/v1/space/comments/${id}`,
     like: (postId: string) => `/api/v1/space/posts/${postId}/like`,
@@ -269,6 +304,10 @@ export const API_PATHS = {
     session: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}`,
     sessionSettings: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/settings`,
     read: (sessionId: string, messageId: string) => `/api/v1/chat/sessions/${sessionId}/read/${messageId}`,
+    ai: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/ai`,
+    aiModel: (sessionId: string) => `/api/v1/chat/sessions/${sessionId}/ai/model`,
+    aiRetry: (sessionId: string, sourceId: string) =>
+      `/api/v1/chat/sessions/${sessionId}/ai/replies/${sourceId}/retry`,
     recall: (sessionId: string, messageId: string) =>
       `/api/v1/chat/sessions/${sessionId}/messages/${messageId}/recall`,
     attachment: (sessionId: string, messageId: string) =>

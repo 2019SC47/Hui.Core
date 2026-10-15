@@ -56,6 +56,8 @@ public sealed class ChatRoomDto
 
 public sealed class ChatMessageDto
 {
+    public bool IsAiGenerated { get; set; }
+    public string? AiModelCode { get; set; }
     public Guid Id { get; set; }
     public Guid SessionId { get; set; }
     public Guid SenderId { get; set; }

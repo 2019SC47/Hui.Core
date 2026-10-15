@@ -43,6 +43,25 @@ public sealed class ChatApiClient(HttpClient http)
         using var response = await http.PutAsync($"api/v1/chat/sessions/{sessionId}/read/{messageId}", null, cancellationToken);
         await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
     }
+
+    public async Task<ChatAiStateDto> GetAiStateAsync(Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/chat/sessions/{sessionId}/ai", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<ChatAiStateDto>(response, cancellationToken);
+    }
+
+    public async Task SetAiModelAsync(Guid sessionId, string modelCode, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PutAsJsonAsync($"api/v1/chat/sessions/{sessionId}/ai/model",
+            new SetChatAiModelInput { ModelCode = modelCode }, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task RetryAiReplyAsync(Guid sessionId, Guid sourceId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/v1/chat/sessions/{sessionId}/ai/replies/{sourceId}/retry", null, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
 }
 
 public sealed class ChatSessionDto
@@ -68,5 +87,29 @@ public sealed class ChatMessageDto
     public string MessageType { get; set; } = string.Empty;
     public string? Content { get; set; }
     public string? FileUrl { get; set; }
+    public bool IsAiGenerated { get; set; }
+    public string? AiModelCode { get; set; }
     public DateTime CreatedAt { get; set; }
 }
+
+public sealed record ChatAiStateDto(
+    bool RuntimeEnabled,
+    bool IsAi,
+    Guid? BotUserId,
+    string? ModelCode,
+    IReadOnlyList<ChatAiModelDto> Models,
+    Guid? SourceMessageId,
+    string? ReplyState,
+    string? FailureCode);
+
+public sealed record ChatAiModelDto(
+    string Code,
+    string RemoteModel,
+    bool? Available,
+    string? Reason);
+
+public sealed class SetChatAiModelInput
+{
+    public string ModelCode { get; set; } = "general.fast";
+}
+

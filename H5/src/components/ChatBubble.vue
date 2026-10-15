@@ -77,6 +77,11 @@ function onContextMenu(event: MouseEvent) {
     <span v-else class="msg-avatar avatar-fb">{{ initial }}</span>
     <div class="msg-main">
       <span v-if="showName && !mine" class="msg-name">{{ name }}</span>
+      <!-- AI 标识用文字标签而非仅配色，明暗与色盲场景都能读出；模型码只做辅助，不参与识别 -->
+      <span v-if="message.isAiGenerated" class="ai-tag">
+        AI 生成
+        <span v-if="message.aiModelCode" class="ai-tag-model">{{ message.aiModelCode }}</span>
+      </span>
       <div v-if="quoteText" class="quote-bar">
         <van-icon name="share-o" class="quote-bar-icon" />
         <span class="quote-bar-text">{{ quoteText }}</span>
@@ -176,6 +181,29 @@ function onContextMenu(event: MouseEvent) {
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 6px;
+  border: 1px solid var(--h5-primary);
+  border-radius: var(--h5-radius-chip);
+  color: var(--h5-primary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.msg--mine .ai-tag {
+  align-self: flex-end;
+}
+
+.ai-tag-model {
+  color: var(--h5-text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .bubble {

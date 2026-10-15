@@ -1,14 +1,33 @@
+using Hui.Core;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
+using Hui.Core.System.Entities;
+using SqlSugar;
 
 namespace Hui.Core.Workflow.Admin;
 
 public sealed class WorkflowDesignerMetadataService(
     IEnumerable<IWorkflowBusinessContractProvider> businessContractProviders,
-    IEnumerable<IWorkflowDataSourceProvider> dataSourceProviders) : ITransientDependency
+    IEnumerable<IWorkflowDataSourceProvider> dataSourceProviders,
+    ISqlSugarClient db) : ITransientDependency
 {
     private readonly IReadOnlyList<IWorkflowBusinessContractProvider> _businessContractProviders = businessContractProviders.ToList();
     private readonly IReadOnlyList<IWorkflowDataSourceProvider> _dataSourceProviders = dataSourceProviders.ToList();
+
+    public async Task<IReadOnlyList<WorkflowUserReferenceDto>> LookupUsersAsync(IReadOnlyList<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        if (ids.Count > 200 || ids.Contains(Guid.Empty))
+            throw new UserFriendlyException("每次最多回显200个用户，用户ID不能为空。");
+        if (ids.Count == 0) return [];
+        var userIds = ids.Distinct().ToArray();
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account, user.State }).ToListAsync(cancellationToken);
+        var references = users.ToDictionary(x => x.Id, x => new WorkflowUserReferenceDto(x.Id,
+            UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account), x.State));
+        return userIds.Select(id => references.GetValueOrDefault(id) ?? new WorkflowUserReferenceDto(id, null, null)).ToArray();
+    }
 
     public WorkflowDesignerMetadataDto GetMetadata()
     {

@@ -1,6 +1,6 @@
 <template>
   <view class="notices">
-    <state-block :state="list.state.value" :error-text="list.errorText.value" @retry="list.load(true)">
+    <state-block :state="list.state.value" :error-text="list.errorText.value" @retry="list.load(true)" empty-text="暂无公告">
       <view class="list">
         <view
           v-for="row in list.items.value"

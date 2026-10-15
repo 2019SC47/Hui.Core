@@ -8,7 +8,7 @@ import * as storageApi from '@/api/modules/storage';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { useAuthStore } from '@/stores/auth';
-import type { ChatSessionDto } from '@/types/chat';
+import type { ChatAiModel, ChatAiState, ChatSessionDto } from '@/types/chat';
 import {
   GROUP_NAME_MAX,
   GROUP_NICKNAME_MAX,
@@ -44,6 +44,34 @@ const nicknameError = ref('');
 const savingNickname = ref(false);
 const leaving = ref(false);
 
+/** 私聊内 AI 自动回复：只有对面是已启用的 AI 账号时才出现模型切换 */
+const aiState = ref<ChatAiState | null>(null);
+const aiModelSaving = ref(false);
+const modelSheet = ref(false);
+const MODEL_LABELS: Record<string, string> = { 'general.fast': '快速', 'general.smart': '智能' };
+
+function modelLabel(code?: string | null): string {
+  if (!code) return '未设置';
+  const label = MODEL_LABELS[code];
+  return label ? `${label}（${code}）` : code;
+}
+
+/** 只有 available 明确为 true 才算可切换，null 与 false 都当不可用并带上原因 */
+function modelSubname(model: ChatAiModel): string {
+  const head = [MODEL_LABELS[model.code] || model.code, model.remoteModel].filter(Boolean).join(' · ');
+  return model.available === true ? head : `${head} · ${model.reason || '暂不可用'}`;
+}
+
+const showAiSection = computed(() => !!aiState.value?.isAi);
+const aiModelActions = computed(() =>
+  (aiState.value?.models ?? []).map((model) => ({
+    name: model.code,
+    subname: modelSubname(model),
+    disabled: model.available !== true,
+  })),
+);
+const canPickModel = computed(() => aiModelActions.value.some((item) => !item.disabled));
+
 const isGroup = computed(() => session.value?.type !== 'private');
 /** 群内昵称与退群只对非私聊的真实会话有意义；session 未加载或缺 type 时不能误显示 */
 const isSessionGroup = computed(() => !!session.value && session.value.type !== 'private');
@@ -59,13 +87,16 @@ async function load() {
   loading.value = true;
   failed.value = false;
   try {
-    const [sessions, settings] = await Promise.all([
+    const [sessions, settings, ai] = await Promise.all([
       chatApi.getSessions(),
       chatApi.getSettings(sessionId.value),
+      // AI 状态只是增强信息，取不到按「无 AI」处理，不能因此把整个设置页判为失败
+      chatApi.getAiState(sessionId.value).catch(() => null),
     ]);
     session.value = sessions.find((item) => item.id === sessionId.value) ?? null;
     top.value = settings.isTop;
     muted.value = settings.isMuted;
+    aiState.value = ai;
     groupName.value = session.value?.name || '';
     groupAvatar.value = session.value?.avatar || '';
     if (isSessionGroup.value) {
@@ -181,6 +212,24 @@ async function saveNickname() {
   showToast(nickname ? '群昵称已保存' : '已清除群昵称');
 }
 
+/** 切换自动回复模型：只提交可选项，服务端只接受 general.fast / general.smart 两个码 */
+async function onPickModel(code: string) {
+  if (aiModelSaving.value) return;
+  modelSheet.value = false;
+  if (code === aiState.value?.modelCode) return;
+  aiModelSaving.value = true;
+  try {
+    await chatApi.setAiModel(sessionId.value, code);
+    // 端点只回 data=null，本地回填即可；入参已被服务端正则限死，不需要再拉一次状态确认
+    if (aiState.value) aiState.value = { ...aiState.value, modelCode: code };
+    showToast('已切换模型');
+  } catch {
+    // 拒绝原因由 http 拦截器 toast
+  } finally {
+    aiModelSaving.value = false;
+  }
+}
+
 async function onLeave() {
   if (leaving.value) return;
   try {
@@ -207,7 +256,7 @@ async function onLeave() {
   <div class="setting-page">
     <van-nav-bar :title="title" left-arrow fixed placeholder @click-left="goBack" />
 
-    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="load">
+    <StateBlock :loading="loading" :error="failed" :empty="false" @retry="load" empty-text="会话信息不存在">
       <header class="sheet setting-head">
         <van-image
           v-if="session?.avatar"
@@ -301,6 +350,27 @@ async function onLeave() {
           </van-button>
         </template>
 
+        <template v-if="showAiSection">
+          <h2 class="section-head">AI 自动回复</h2>
+          <div class="row-list">
+            <button
+              type="button"
+              class="row"
+              :disabled="aiModelSaving || !canPickModel"
+              @click="modelSheet = true"
+            >
+              <div class="row__main">
+                <p class="row__title">回复模型</p>
+                <p class="row__desc">
+                  {{ canPickModel ? '对方（AI）回复你时优先使用的模型' : '当前没有可用模型，无法切换' }}
+                </p>
+              </div>
+              <span class="row-value">{{ modelLabel(aiState?.modelCode) }}</span>
+              <van-icon name="arrow" class="row-arrow" />
+            </button>
+          </div>
+        </template>
+
         <h2 class="section-head">聊天会话</h2>
         <div class="row-list">
           <div class="row">
@@ -347,6 +417,14 @@ async function onLeave() {
         </div>
       </main>
     </StateBlock>
+
+    <van-action-sheet
+      v-model:show="modelSheet"
+      title="选择回复模型"
+      :actions="aiModelActions"
+      cancel-text="取消"
+      @select="onPickModel(String($event.name))"
+    />
   </div>
 </template>
 
@@ -458,5 +536,14 @@ button.setting-danger {
 
 .group-save {
   margin-top: var(--h5-gap-lg);
+}
+
+/* 行右侧当前值：与箭头同排，次级文字色，不做成按钮样式 */
+.row-value {
+  flex: none;
+  margin-right: 4px;
+  color: var(--h5-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
 }
 </style>

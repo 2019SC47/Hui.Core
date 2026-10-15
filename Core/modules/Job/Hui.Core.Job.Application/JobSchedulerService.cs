@@ -17,7 +17,11 @@ public sealed class JobSchedulerService(
         foreach (var job in jobs)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!CronExpression.IsValidExpression(job.Cron))
+            try
+            {
+                _ = new CronExpression(job.Cron);
+            }
+            catch (FormatException)
             {
                 logger.LogError("跳过配置无效的任务 {JobId}：Cron 表达式无效。", job.Id);
                 continue;
@@ -34,47 +38,77 @@ public sealed class JobSchedulerService(
 
     public async Task SyncAsync(SJob job, CancellationToken cancellationToken = default)
     {
-        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
         var jobKey = GetJobKey(job.Id);
         var triggerKey = GetTriggerKey(job.Id);
-
-        if (!job.Enabled)
-        {
-            await scheduler.DeleteJob(jobKey, cancellationToken);
-            await UpdateNextRunAsync(job.Id, null);
-            return;
-        }
-
         try
         {
-            _ = new CronExpression(job.Cron);
+            var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
+            if (!job.Enabled)
+            {
+                await scheduler.DeleteJob(jobKey, cancellationToken);
+                await UpdateNextRunAsync(job.Id, null);
+                return;
+            }
+
+            try
+            {
+                _ = new CronExpression(job.Cron);
+            }
+            catch (FormatException)
+            {
+                throw new InvalidOperationException($"Cron 表达式无效：{job.Cron}");
+            }
+            if (!JobTypeResolver.IsValid(job.JobClass))
+            {
+                throw new InvalidOperationException($"运行类无效或未继承 ScheduledJobBase：{job.JobClass}");
+            }
+
+            var detail = JobBuilder.Create<JobExecutionProxy>()
+                .WithIdentity(jobKey)
+                .UsingJobData("JobId", job.Id.ToString())
+                .Build();
+
+            var trigger = TriggerBuilder.Create()
+                .WithIdentity(triggerKey)
+                .ForJob(detail)
+                .WithCronSchedule(job.Cron)
+                .StartNow()
+                .Build();
+
+            if (await scheduler.GetJobDetail(jobKey, cancellationToken) == null)
+            {
+                await scheduler.ScheduleJob(detail, trigger, new ScheduleJobOptions(), cancellationToken);
+            }
+            else if (await scheduler.GetTrigger(triggerKey, cancellationToken) != null)
+            {
+                await scheduler.RescheduleJob(triggerKey, trigger, cancellationToken);
+            }
+            else
+            {
+                await scheduler.ScheduleJob(trigger, new ScheduleJobOptions(), cancellationToken);
+            }
+
+            var scheduledTrigger = await scheduler.GetTrigger(triggerKey, cancellationToken);
+            var nextRunAt = scheduledTrigger?.NextFireTimeUtc?.UtcDateTime;
+            await db.Updateable<SJob>()
+                .SetColumns(x => new SJob
+                {
+                    SyncStatus = "SYNCED",
+                    SyncError = null,
+                    SyncedAt = DateTime.UtcNow,
+                    NextRunAt = nextRunAt
+                })
+                .Where(x => x.Id == job.Id)
+                .ExecuteCommandAsync();
         }
-        catch (FormatException)
+        catch (SchedulerException ex)
         {
-            throw new InvalidOperationException($"Cron 表达式无效：{job.Cron}");
+            logger.LogError(ex, "同步任务调度失败 {JobId}", job.Id);
+            await MarkFailedAsync(job.Id);
+            throw;
         }
-        if (!JobTypeResolver.IsValid(job.JobClass))
-        {
-            throw new InvalidOperationException($"运行类无效或未继承 ScheduledJobBase：{job.JobClass}");
-        }
-
-        await scheduler.DeleteJob(jobKey, cancellationToken);
-
-        var detail = JobBuilder.Create<JobExecutionProxy>()
-            .WithIdentity(jobKey)
-            .UsingJobData("JobId", job.Id.ToString())
-            .Build();
-
-        var trigger = TriggerBuilder.Create()
-            .WithIdentity(triggerKey)
-            .ForJob(detail)
-            .WithCronSchedule(job.Cron)
-            .StartNow()
-            .Build();
-
-        await scheduler.ScheduleJob(detail, trigger, new ScheduleJobOptions(), cancellationToken);
-        await UpdateNextRunAsync(job.Id, trigger.NextFireTimeUtc?.UtcDateTime);
     }
+
 
     public async Task DeleteAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
@@ -104,7 +138,24 @@ public sealed class JobSchedulerService(
 
     private Task UpdateNextRunAsync(Guid jobId, DateTime? nextRunAt) =>
         db.Updateable<SJob>()
-            .SetColumns(x => x.NextRunAt == nextRunAt)
+            .SetColumns(x => new SJob
+            {
+                NextRunAt = nextRunAt,
+                SyncStatus = "SYNCED",
+                SyncError = null,
+                SyncedAt = DateTime.UtcNow
+            })
+            .Where(x => x.Id == jobId)
+            .ExecuteCommandAsync();
+
+    private Task MarkFailedAsync(Guid jobId) =>
+        db.Updateable<SJob>()
+            .SetColumns(x => new SJob
+            {
+                SyncStatus = "FAILED",
+                SyncError = "调度同步失败，请检查服务器日志后重试。",
+                NextRunAt = null
+            })
             .Where(x => x.Id == jobId)
             .ExecuteCommandAsync();
 

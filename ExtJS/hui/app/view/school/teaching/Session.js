@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.teaching.Session', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -289,7 +290,7 @@ Ext.define('Hui.view.school.teaching.Session', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -301,6 +302,7 @@ Ext.define('Hui.view.school.teaching.Session', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -355,7 +357,7 @@ Ext.define('Hui.view.school.teaching.Session', {
                 text: '主题',
                 dataIndex: 'topic',
                 width: 140,
-                renderer: topicText
+                renderer: Hui.util.GridCrud.qtipOf(topicText)
             }, {
                 text: '操作', width: 110, menuDisabled: true,
                 renderer: function () {

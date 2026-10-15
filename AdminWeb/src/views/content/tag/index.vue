@@ -21,6 +21,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-tag-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="list"
@@ -28,19 +31,19 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="name" label="标签名称" min-width="160">
+        <el-table-column v-if="isColVisible('name')" prop="name" label="标签名称" min-width="160">
           <template #default="{ row }">
             <el-tag :color="row.color" effect="dark" size="small" class="tag-badge">
               {{ row.name }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="color" label="颜色色值" width="140">
+        <el-table-column v-if="isColVisible('color')" prop="color" label="颜色色值" width="140">
           <template #default="{ row }">
             <span class="font-mono text-xs">{{ row.color }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="postCount" label="关联内容数" width="120" align="center" />
+        <el-table-column v-if="isColVisible('postCount')" prop="postCount" label="关联内容数" width="120" align="center" />
         <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
@@ -103,6 +106,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -172,9 +176,20 @@ function handleDelete(row: TagItem) {
     type: 'warning'
   }).then(async () => {
     await deleteTagApi(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(`标签 "${row.name}" 已删除`)
     await loadData()
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '标签名称', visible: true },
+  { prop: 'color', label: '颜色色值', visible: true },
+  { prop: 'postCount', label: '关联内容数', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

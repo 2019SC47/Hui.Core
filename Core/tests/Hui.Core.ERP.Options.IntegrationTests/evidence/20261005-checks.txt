@@ -1,0 +1,62 @@
+PASS Project active and organization scope
+PASS Project stable Code Id pagination despite reverse insertion
+PASS Project bounded page and count without heavy fields
+PASS Project trimmed code keyword
+PASS Project name keyword
+PASS Project keyword miss
+PASS Project disabled historical Id echo
+PASS Project foreign Id cannot escape organization
+PASS Project Id does not bypass keyword
+PASS Project Enabled cannot widen ordinary active options
+PASS Project overlong keyword rejected before database
+PASS Project explicit consumer AlternativePermission (metadata only)
+PASS Supplier active and organization scope
+PASS Supplier stable Code Id pagination despite reverse insertion
+PASS Supplier bounded page and count without heavy fields
+PASS Supplier trimmed code keyword
+PASS Supplier name keyword
+PASS Supplier keyword miss
+PASS Supplier disabled historical Id echo
+PASS Supplier foreign Id cannot escape organization
+PASS Supplier Id does not bypass keyword
+PASS Supplier Enabled cannot widen ordinary active options
+PASS Supplier overlong keyword rejected before database
+PASS Supplier explicit consumer AlternativePermission (metadata only)
+PASS Customer active and organization scope
+PASS Customer stable Code Id pagination despite reverse insertion
+PASS Customer bounded page and count without heavy fields
+PASS Customer trimmed code keyword
+PASS Customer name keyword
+PASS Customer keyword miss
+PASS Customer disabled historical Id echo
+PASS Customer foreign Id cannot escape organization
+PASS Customer Id does not bypass keyword
+PASS Customer Enabled cannot widen ordinary active options
+PASS Customer overlong keyword rejected before database
+PASS Customer explicit consumer AlternativePermission (metadata only)
+PASS Warehouse active and organization scope
+PASS Warehouse stable Code Id pagination despite reverse insertion
+PASS Warehouse bounded page and count without heavy fields
+PASS Warehouse trimmed code keyword
+PASS Warehouse name keyword
+PASS Warehouse keyword miss
+PASS Warehouse disabled historical Id echo
+PASS Warehouse foreign Id cannot escape organization
+PASS Warehouse Id does not bypass keyword
+PASS Warehouse Enabled cannot widen ordinary active options
+PASS Warehouse overlong keyword rejected before database
+PASS Warehouse explicit consumer AlternativePermission (metadata only)
+PASS Material active and organization scope
+PASS Material stable Code Id pagination despite reverse insertion
+PASS Material bounded page and count without heavy fields
+PASS Material trimmed code keyword
+PASS Material name keyword
+PASS Material keyword miss
+PASS Material disabled historical Id echo
+PASS Material foreign Id cannot escape organization
+PASS Material Id does not bypass keyword
+PASS Material Enabled cannot widen ordinary active options
+PASS Material overlong keyword rejected before database
+PASS Material explicit consumer AlternativePermission (metadata only)
+PASS HTTP DTO keyword bound
+61 checks passed; isolated schema cleanup follows; no public tables changed; not HTTP authorization or volume benchmark.

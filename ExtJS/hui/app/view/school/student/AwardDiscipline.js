@@ -8,10 +8,10 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
-        'Hui.util.UserNames',
         'Ext.menu.Menu',
         'Ext.window.Window'
     ],
@@ -67,16 +67,8 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
             });
         }
 
-        function unknownText(label) {
-            return '<span class="hui-cell-sub">（' + label + '）</span>'; 
-        }
-
         function textOrDash(value) {
             return value ? Ext.String.htmlEncode(String(value)) : '—';
-        }
-
-        function userText(value) {
-            return value ? Ext.String.htmlEncode(Hui.util.UserNames.text(value)) : unknownText('未记录');
         }
 
         // DateOnly 只截字符串显示，避免时区转换导致日期偏移。
@@ -284,7 +276,8 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
         var m_store = Ext.create('Ext.data.JsonStore', {
             pageSize: 100,
             fields: ['id', 'schoolId', 'studentId', 'studentNo', 'studentName', 'recordType', 'code', 'title',
-                'reason', 'effectiveDate', 'status', 'revision', 'createdBy', 'createdAt', 'publishedAt', 'revokedAt'],
+                'reason', 'effectiveDate', 'status', 'revision', 'createdName', 'createdAt',
+                'publishedAt', 'revokedAt'],
             proxy: {
                 type: 'ajax',
                 url: Hui.util.Api.absUrl('admin/school/student/award-disciplines'),
@@ -307,14 +300,10 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                 },
                 load: function (store, records, successful, operation) {
                     if (!successful) {
-                        showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                        showLoadError(Hui.util.Api.buildError(operation));
                         return;
                     }
                     hideLoadError();
-                    // 录入人姓名回显要等名单，第一页常常比名单先到
-                    Hui.util.UserNames.load(function () {
-                        m_grid.getView().refresh();
-                    });
                 }
             }
         });
@@ -350,6 +339,7 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '请先选择学校后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -373,13 +363,13 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                 text: '名称',
                 dataIndex: 'title',
                 width: 180,
-                renderer: textOrDash
+                renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {
                 // 事由使用剩余宽度。
                 text: '事由',
                 dataIndex: 'reason',
                 flex: 1,
-                renderer: textOrDash
+                renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {
                 text: '生效日期',
                 dataIndex: 'effectiveDate',
@@ -392,9 +382,9 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                 renderer: statusText
             }, {
                 text: '录入人',
-                dataIndex: 'createdBy',
+                dataIndex: 'createdName',
                 width: 100,
-                renderer: userText
+                renderer: textOrDash
             }, {
                 text: '录入时间',
                 dataIndex: 'createdAt',
@@ -422,7 +412,7 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
         var d_store = Ext.create('Ext.data.JsonStore', {
                 pageSize: 100,
                 fields: ['id', 'actionType', 'commandId', 'expectedRevision', 'revision', 'status',
-                    'reason', 'snapshot', 'operatorId', 'createdAt'],
+                    'reason', 'snapshot', 'operatorId', 'operatorName', 'createdAt'],
                 proxy: {
                     type: 'ajax',
                     // URL 按当前单据动态设置，一个 Store 服务所有记录。
@@ -455,7 +445,7 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                         if (successful) {
                             return;
                         }
-                        error = Hui.util.Api.buildError(operation.getResponse());
+                        error = Hui.util.Api.buildError(operation);
                         Ext.toast(error.title || '请求失败 (' + error.status + ')');
                     }
                 }
@@ -468,6 +458,7 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                 plugins: [{ ptype: 'pLayout', layoutKey: 'd_actions' }],
                 store: d_store,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该记录暂无操作历史',
                     stripeRows: true,
                     enableTextSelection: true
@@ -494,14 +485,14 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
                     renderer: statusText
                 }, {
                     text: '操作人',
-                    dataIndex: 'operatorId',
+                    dataIndex: 'operatorName',
                     width: 110,
-                    renderer: userText
+                    renderer: textOrDash
                 }, {
                     text: '原因',
                     dataIndex: 'reason',
                     width: 180,
-                    renderer: textOrDash
+                    renderer: Hui.util.GridCrud.qtipOf(textOrDash)
                 }, {
                     text: '当时快照',
                     dataIndex: 'snapshot',
@@ -714,7 +705,7 @@ Ext.define('Hui.view.school.student.AwardDiscipline', {
             f_reason.setValue(dto.reason);
             f_status.setRawValue(statusText(dto.status));
             f_rev.setValue('R' + dto.revision);
-            f_by.setRawValue(userText(dto.createdBy));
+            f_by.setRawValue(textOrDash(dto.createdName));
             f_created.setValue(timeText(dto.createdAt));
             f_published.setValue(timeText(dto.publishedAt));
             f_revoked.setValue(timeText(dto.revokedAt));

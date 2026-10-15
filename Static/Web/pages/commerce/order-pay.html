@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>企业收银台与在线结算 · Aster Pay</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css">
+  <link rel="stylesheet" href="../../assets/css/theme.css">
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+  <style>
+    .pay-card-option {
+      border: 1px solid var(--line, rgba(0,0,0,0.1));
+      padding: 16px 20px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      cursor: pointer;
+      background: var(--surface, #fff);
+      transition: all 0.2s ease;
+    }
+    .pay-card-option:hover, .pay-card-option.active {
+      border-color: var(--accent, #e11d48);
+      background: rgba(225, 29, 72, 0.04);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    }
+  </style>
+</head>
+<body style="background:var(--bg, #f8fafc); min-height:100vh;">
+  <div class="web-shell">
+    <header class="topbar">
+      <a class="brand" href="../../index.html"><span class="brand-mark">¥</span><span>Aster Pay <small>企业在线收银台</small></span></a>
+      <div style="flex:1;"></div>
+      <span class="tag accent" style="margin-right:12px;">商户号: MCH-882901 (福州总部直联)</span>
+      <button class="icon-btn" data-theme-toggle title="切换明暗模式">◐</button>
+      <div class="avatar" style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px; margin-left:8px; cursor:pointer;">
+        <span>林</span>
+      </div>
+    </header>
+
+    <main class="web-main" style="max-width:820px; margin:36px auto; padding:0 20px;">
+      
+      <!-- 订单信息概览卡 -->
+      <div class="panel" style="background:var(--surface, #fff); border:1px solid var(--line); border-radius:12px; padding:24px; margin-bottom:20px; box-shadow:0 4px 20px rgba(0,0,0,0.05);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="tag" style="background:#0284c7; color:#fff; font-size:11px;">对公集采专单</span>
+              <span style="font-size:12px; color:var(--muted);">订单编号: ORD-202610-0912</span>
+            </div>
+            <h2 style="margin:8px 0 4px 0; font-size:20px; font-weight:800;">304不锈钢及数控精密工装周边采购批次</h2>
+            <div style="font-size:12px; color:var(--muted);">包含: PEMS 城市桌垫 × 50，精梳棉连帽卫衣 × 20，CNC 试轴器 × 10</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:12px; color:var(--muted);">最终应付总额 (含13%专票税额)</div>
+            <div style="font-size:32px; font-weight:900; color:var(--accent, #e11d48); font-family:monospace;" id="orderFinalAmount">
+              ¥ 149,380.00
+            </div>
+            <div style="font-size:11px; color:#10b981; font-weight:600;">已自动享受 Lv.4 钻石会员 8.8 折特惠 (-¥ 20,370.00)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 支付结算通道选择 -->
+      <div class="panel" style="background:var(--surface, #fff); border:1px solid var(--line); border-radius:12px; padding:24px; box-shadow:0 4px 20px rgba(0,0,0,0.05);">
+        <h3 style="margin:0 0 18px 0; font-size:16px; font-weight:800;">选择企业对公结算通道</h3>
+        
+        <div style="display:flex; flex-direction:column; gap:12px;" id="payChannelGroup">
+          
+          <label class="pay-card-option active" onclick="selectPayChannel('cbs', this)">
+            <input type="radio" name="payType" value="cbs" checked style="accent-color:var(--accent);">
+            <div style="font-size:24px;">🏦</div>
+            <div style="flex:1;">
+              <b style="font-size:14px; color:var(--text);">银企直联对公结算 (招商银行 CBS / 工商银行直联)</b>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">自动校验企业预留财务印鉴，T+0 实时到账出库，免手续费</div>
+            </div>
+            <span class="tag success">推荐首选</span>
+          </label>
+
+          <label class="pay-card-option" onclick="selectPayChannel('draft', this)">
+            <input type="radio" name="payType" value="draft" style="accent-color:var(--accent);">
+            <div style="font-size:24px;">📜</div>
+            <div style="flex:1;">
+              <b style="font-size:14px; color:var(--text);">银行电子承兑汇票结算 (半年期电票背书)</b>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">支持工行/建行/中行等六大国有商业银行电子银行承兑汇票直接背书冲账</div>
+            </div>
+            <span class="tag" style="background:#78350f; color:#f59e0b;">免息授信</span>
+          </label>
+
+          <label class="pay-card-option" onclick="selectPayChannel('credit', this)">
+            <input type="radio" name="payType" value="credit" style="accent-color:var(--accent);">
+            <div style="font-size:24px;">💳</div>
+            <div style="flex:1;">
+              <b style="font-size:14px; color:var(--text);">企业大客户授信月结挂账 (账期 60 天)</b>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">当前剩余可用授信额度: <b style="color:#10b981;">¥ 4,850,000.00</b> (授信充足)</div>
+            </div>
+            <span class="tag accent">AAA级信用</span>
+          </label>
+
+        </div>
+
+        <div style="margin-top:28px; display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); padding-top:18px;">
+          <a href="mall.html" class="btn" style="text-decoration:none;">← 返回周边商城</a>
+          <div style="display:flex; gap:12px;">
+            <button class="btn" onclick="window.AsterStatic.openMockDrawer('查看企业发票抬头与税号信息')">查看开票信息</button>
+            <button class="btn primary" style="padding:10px 36px; font-weight:800; font-size:14px;" onclick="triggerPayProcess()">
+              确认并立即结算支付
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 支付处理 HUD 模态窗 -->
+  <div id="payModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); z-index:999999; align-items:center; justify-content:center;">
+    <div style="background:var(--surface, #fff); border:1px solid var(--line); border-radius:14px; width:90%; max-width:480px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,0.3); text-align:center;">
+      <div id="payProcessingState">
+        <div style="width:60px; height:60px; border:4px solid #e2e8f0; border-top-color:#0284c7; border-radius:50%; margin:0 auto 16px; animation:spin 0.8s linear infinite;"></div>
+        <h3 style="margin:0 0 8px; font-size:18px;">正在与招商银行 CBS 专线联调划付...</h3>
+        <p style="font-size:12px; color:var(--muted); margin:0;">正在校验企业电子私钥证书与防重放时间戳</p>
+      </div>
+
+      <div id="paySuccessState" style="display:none;">
+        <div style="width:64px; height:64px; border-radius:50%; background:#10b981; color:#fff; display:grid; place-items:center; font-size:32px; margin:0 auto 16px; box-shadow:0 8px 24px rgba(16,185,129,0.4);">
+          ✓
+        </div>
+        <h3 style="margin:0 0 8px; font-size:20px; font-weight:800; color:#10b981;">企业对公结算支付成功！</h3>
+        <p style="font-size:13px; color:var(--muted); margin:0 0 16px;">
+          银行流水号: <code>TXN-20261007-88291048</code><br>
+          已通过自动化出库审批，顺丰航空特快已揽收派发！
+        </p>
+        <button class="btn primary" style="width:100%; font-weight:700;" onclick="location.href='mall.html'">
+          返回商城 (3秒后自动返回)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+
+  <script>
+    function selectPayChannel(val, label) {
+      document.querySelectorAll('#payChannelGroup label').forEach(l => l.classList.remove('active'));
+      label.classList.add('active');
+      label.querySelector('input').checked = true;
+      window.AsterStatic.toast(`已选择结算方式：${label.querySelector('b').textContent.trim()}`);
+    }
+
+    function triggerPayProcess() {
+      const modal = document.getElementById('payModal');
+      const proc = document.getElementById('payProcessingState');
+      const succ = document.getElementById('paySuccessState');
+      modal.style.display = 'flex';
+      proc.style.display = 'block';
+      succ.style.display = 'none';
+
+      setTimeout(() => {
+        proc.style.display = 'none';
+        succ.style.display = 'block';
+        window.AsterStatic.toast('🎉 招行 CBS 对公划款成功完成！', 'success');
+        setTimeout(() => {
+          location.href = 'mall.html';
+        }, 3200);
+      }, 1500);
+    }
+  </script>
+  <script src="../../../shared/aster.js"></script>
+  <script src="../../../shared/switcher.js"></script>
+  <script src="../../assets/js/theme.js"></script>
+</body>
+</html>

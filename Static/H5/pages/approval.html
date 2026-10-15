@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>移动审批流 · H5 Mobile</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="background:var(--bg); max-width:480px; margin:0 auto; border:1px solid var(--border); min-height:100vh;">
+  <div style="padding:16px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+    <a href="../index.html" style="text-decoration:none; color:var(--text); font-weight:700;">← 返回</a>
+    <b>移动审批待办</b>
+    <button class="btn small" data-theme-toggle>换色</button>
+  </div>
+  <div style="display:flex; background:var(--surface); border-bottom:1px solid var(--border); padding:0 8px;">
+    <button class="btn small primary" style="flex:1; border-radius:0; border:none; border-bottom:2px solid var(--accent); background:transparent; color:var(--text); font-weight:bold;" onclick="AsterUI.toast('已切换为待办列表 (2件)', 'info')">待我审批 (2)</button>
+    <button class="btn small" style="flex:1; border-radius:0; border:none; background:transparent; color:var(--muted);" onclick="AsterUI.toast('已加载我发起的审批单 (1件)', 'info')">我发起的 (1)</button>
+    <button class="btn small" style="flex:1; border-radius:0; border:none; background:transparent; color:var(--muted);" onclick="AsterUI.toast('已加载历史已办归档 (42件)', 'info')">已办归档</button>
+  </div>
+  <div style="padding:16px;">
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div class="panel panel-pad" style="background:var(--surface);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="tag accent">采购审批</span>
+          <span style="font-size:12px; color:var(--muted);">10分钟前</span>
+        </div>
+        <h4 style="margin:0 0 6px 0;">304不锈钢板紧急加单采购申请</h4>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">申请人: 林辰 | 金额: ¥ 142,000</div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn small primary" style="flex:1;" data-mock-action="同意">一键同意</button>
+          <button class="btn small" style="flex:1;" data-mock-action="驳回">驳回</button>
+        </div>
+      </div>
+      <div class="panel panel-pad" style="background:var(--surface);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="tag warning">请假出差</span>
+          <span style="font-size:12px; color:var(--muted);">1小时前</span>
+        </div>
+        <h4 style="margin:0 0 6px 0;">赴苏州分厂进行激光设备现场校准</h4>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">申请人: 陈明辉 | 时间: 3天</div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn small primary" style="flex:1;" data-mock-action="同意">一键同意</button>
+          <button class="btn small" style="flex:1;" data-mock-action="驳回">驳回</button>
+        </div>
+      </div>
+      <div class="panel panel-pad" style="background:var(--surface);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="tag" style="background:#e0e7ff; color:#3730a3;">费用报销</span>
+          <span style="font-size:12px; color:var(--muted);">3小时前</span>
+        </div>
+        <h4 style="margin:0 0 6px 0;">工业物联网传感器实验室外购元器件报销</h4>
+        <div style="font-size:13px; color:var(--muted); margin-bottom:12px;">申请人: 王伟华 | 金额: ¥ 3,820.00</div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn small primary" style="flex:1;" data-mock-action="同意">一键同意</button>
+          <button class="btn small" style="flex:1;" data-mock-action="驳回">驳回</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

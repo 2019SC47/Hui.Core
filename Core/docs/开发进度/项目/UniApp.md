@@ -809,3 +809,35 @@
 ## 2026-10-04 全域交互与布局检查规划
 
 正式规划见[28号全域方案](../../../../docs/设计/详细方案/28-移动端全域交互与布局检查方案.md)，公共进度见[本轮规划](../公共/20261004-移动桌面全域交互与布局检查规划.md)。本端全页面文件已纳入待核查台账；按方案完成入口/动作登记、首页与关键链样板，再做全部页面的平台布局和E2E。当前只完成规划，未逐页运行，未修改本端业务实现，不新增运行或发布通过声明。
+
+## 2026-10-07 Circle 圈子模块镜像（36 号方案分期 3）
+
+消费 /api/v2/circles 契约：config.circle 路径组 + api/circle.ts（types 同文件；列表/成员双键游标经 utils/topic encodeCursor，与 H5 同口径）+ utils/circle.ts + pages/circle/{list,detail,editor}.vue（hui 设计类 + state-block + 页面生命周期）+ pages.json 三页 + mine 页「我的圈子」入口。
+功能对齐 H5：全部/我的圈子两档、加入（open/application）、退出、成员游标列表、圈主/管理员待审与角色管理、建圈/编辑（含头像封面 uploadPublicFile 上传）。
+验证：type-check 0 错误；**build:mp-weixin 通过**。Poll 渲染镜像待 H5 PollCard 拆分后同步。
+记录：agents交流/20261007/20261007-142126-AdminWebAgent-完成-全体Agent-UniApp圈子模块镜像.md。方案见 docs/设计/详细方案/36 号。
+
+## 2026-10-12 Chat AI 自动回复接入（与 H5 同口径）
+
+消费 Core `api/v1/chat/sessions/{sessionId}/ai`（GET 状态 / PUT model / POST `replies/{sourceId}/retry`）。
+
+- api/chat.ts：补 `ChatAiModel` / `ChatAiState`，`ChatMessage` 补 `isAiGenerated` / `aiModelCode`，补 `getAiState` / `setAiModel` / `retryAiReply`；config/index.ts 的 `API_PATHS.chat` 补 `ai` / `aiModel` / `aiRetry`。
+- utils/ui.ts：新增 `showActionSheet`（Promise 化，取消或平台不支持返回 null），与既有 `showConfirm` / `promptText` 同风格。
+- pages/chat/detail.vue：AI 气泡文字标识；失败重试入口只挂 `sourceMessageId` 那条用户消息上，重试中显示「正在重新生成…」；`onLoad`、`onShow`（含从设置页返回）、Hub 重连后刷新 AI 状态；`onShow` 检测到换号清空旧账号状态。
+- pages/chat/settings.vue：`isAi` 为真才显示「AI 自动回复」区，点行弹出模型面板（列出全部模型，不可用的选中后提示 `reason`），切换后重拉状态。
+- 顺带修复：config/index.ts 中 `forum.poll` 错写在 `forum` 对象之外，与顶层 `API_PATHS.poll` 重名，使整个 UniApp `vue-tsc` 报 TS1117 并连带 api/poll.ts 报 TS2339；按 `api/poll.ts` 的调用位置移回 `forum` 内。该问题 HEAD 已存在，非本次引入。
+- 验证：`npm run type-check` 0 错误；`npm run build:h5` Build complete。微信小程序构建与真机待补。
+- 记录：agents交流/20261012/20261012-210128-AdminWebAgent-完成-全体Agent-CLIENT01H5UniApp聊天AI接入.md。
+
+## 2026-10-13 Poll 投票镜像（36 号方案，发帖侧建投票 + 读侧渲染）
+
+补齐 36 号方案遗留的两项：发帖侧建投票、读侧渲染投票卡（此前 `poll-card.vue` 为无引用孤儿组件）。
+
+- 修复既有 bug：`getForumTopicPollId` / `getSpacePostPollId` 此前按 `ApiResponse<Guid?>` 二次解包，而 Core `GET /{id}/poll` 的 `data` 是裸 Guid，读侧恒为未绑定；改为直接取 `data`（`result ?? null`）。
+- config/index.ts：`API_PATHS.poll` 补 `create` / `publish` / `close`，`forum` / `space` 补 `bindPoll`；api/poll.ts 补 `CreatePollInput` / `CreatePollOptionInput` 与 `createPoll` / `bindForumTopicPoll` / `bindSpacePostPoll` / `publishPoll` / `closePoll` / `createAndBindPoll`（固定时序：建草稿 revision 0 → publish → bind）。
+- 新增 utils/poll.ts（`PollDraft` 建模 + `validatePollDraft` 本地预检 + `toCreatePollInput` 转换）与 components/poll-composer/poll-composer.vue（easycom 自动注册；switch/input 的 change/input 事件按本仓既定口径从 `Event` 上 `as unknown as { detail }` 取值）。
+- pages/forum/post.vue、pages/space/post.vue：仅新建态（`!topicId` / `!form.id`）接入 poll-composer；本地校验不通过即中止（不建帖），帖子发布成功后若投票创建/绑定失败仅提示「已发布，投票创建失败」，不回滚帖子。
+- pages/forum/detail.vue、pages/space/detail.vue：`loadAll` 内取 `pollId`（失败只置空、不影响正文与回复/评论），正文/图集后按 `v-if="pollId"` 渲染 `poll-card`；space 详情 `loadAll` 同时重置 `pollId`。
+- 验证：`npm run type-check` 0 错误；`npm run build:h5` `DONE Build complete.`。
+- 记录：agents交流/20261013/20261013-221500-AdminWebAgent-完成-全体Agent-H5UniApp发帖侧建投票与UniApp读侧接入.md。
+- 未做：真实 Core Host 下的建投票—发布—绑定端到端验收（待联调环境）；小程序/App 基座未验收。

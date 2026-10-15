@@ -1,0 +1,5 @@
+Execution summary, not raw console capture.
+dotnet run --project Core/tests/Hui.Core.System.UserExport.IntegrationTests --no-restore --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 74 checks passed; isolated schema removed; fixture peaks at 5007 users; no public tables changed.
+New cases: deactivated filter agrees between list and export; Excel status business label is 已注销; HTTP DTO validation accepts state 2.
+Invalid state test now uses 3. Controller fixtures are not real JWT HTTP authorization checks.

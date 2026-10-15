@@ -8,6 +8,8 @@ using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.EventBus.Local;
+using Microsoft.Extensions.Logging;
 
 namespace Hui.Core.Chat;
 
@@ -16,7 +18,10 @@ public sealed class ChatService(
     IUnitOfWork unitOfWork,
     IChatNotifier notifier,
     IChatPresenceTracker presence,
-    StorageService storageService) : ITransientDependency
+    StorageService storageService,
+    ILocalEventBus localEventBus,
+    ILogger<ChatService> logger,
+    ChatAiQueue? aiQueue = null) : ITransientDependency
 {
     private const string ChatMessageFileBizType = "chat-message";
 
@@ -549,7 +554,13 @@ public sealed class ChatService(
         };
     }
 
-    public async Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input, Guid userId)
+    public Task<ChatMessageDto> SendAsync(Guid sessionId, SendChatMessageInput input, Guid userId) =>
+        SendCoreAsync(sessionId, input, userId, null);
+
+    internal Task<ChatMessageDto> SendAiReplyAsync(ChatAiReplyJob job, string content) =>
+        SendCoreAsync(job.SessionId, new() { Content = content, ReplyMessageId = job.SourceMessageId }, job.BotUserId, job);
+
+    private async Task<ChatMessageDto> SendCoreAsync(Guid sessionId, SendChatMessageInput input, Guid userId, ChatAiReplyJob? aiReply)
     {
         await EnsureMemberAsync(sessionId, userId);
         ValidateMessage(input);
@@ -575,6 +586,8 @@ public sealed class ChatService(
 
         var message = new ChatMessage
         {
+            IsAiGenerated = aiReply != null,
+            AiModelCode = aiReply?.ModelCode,
             Id = IdGenerator.New(),
             SessionId = sessionId,
             SenderId = userId,
@@ -587,6 +600,7 @@ public sealed class ChatService(
         };
 
         Guid? storageFileId = null;
+        var aiReplyQueued = false;
         if (input.MessageType != ChatMessageTypes.Text && TryGetStorageFileId(message.FileUrl, out var parsedFileId))
         {
             var file = await storageService.GetFileAsync(parsedFileId);
@@ -613,6 +627,20 @@ public sealed class ChatService(
                 .Where(x => x.Id == sessionId)
                 .ExecuteCommandAsync();
             if (sessionChanged == 0) throw new UserFriendlyException("会话不存在。");
+            if (aiReply != null)
+            {
+                if (aiQueue == null) throw new InvalidOperationException("AI queue is not registered.");
+                if (await db.Updateable<ChatAiUserProfile>().SetColumns(x => x.Revision == x.Revision)
+                    .Where(x => x.UserId == aiReply.BotUserId && x.Enabled && x.Revision == aiReply.ProfileRevision).ExecuteCommandAsync() == 0)
+                    throw new UserFriendlyException("AI角色配置已变化。");
+                await aiQueue.ValidateAsync(aiReply);
+                var now = DateTime.UtcNow;
+                if (await db.Updateable<ChatAiReplyJob>().SetColumns(x => new ChatAiReplyJob { State = "done", ReplyMessageId = message.Id,
+                    UpdatedAt = now, FailureCode = null, LeaseId = null, LeaseUntil = null })
+                    .Where(x => x.SourceMessageId == aiReply.SourceMessageId && x.State == "running"
+                        && x.LeaseId == aiReply.LeaseId && x.LeaseUntil > now).ExecuteCommandAsync() == 0)
+                    throw new UserFriendlyException("AI回复任务已处理或租约失效。");
+            }
             message.Sequence = await db.Queryable<ChatSession>()
                 .Where(x => x.Id == sessionId)
                 .Select(x => x.NextSequence)
@@ -623,6 +651,7 @@ public sealed class ChatService(
                 .FirstAsync();
 
             await db.Insertable(message).ExecuteCommandAsync();
+            if (aiQueue != null && aiReply == null) aiReplyQueued = await aiQueue.EnqueueAsync(message);
             if (storageFileId.HasValue)
             {
                 await storageService.AttachAsync(new AttachFileInput
@@ -656,12 +685,11 @@ public sealed class ChatService(
         }
 
         var dto = (await FillMessageUsersAsync([message]))[0];
-        await notifier.MessageCreatedAsync(dto);
         var memberIds = await db.Queryable<ChatMember>()
             .Where(x => x.SessionId == sessionId)
             .Select(x => x.UserId)
             .ToListAsync();
-        await notifier.SessionChangedAsync(sessionId, memberIds);
+        await PublishNotificationAsync(new ChatMessageSentEvent(dto, memberIds, aiReplyQueued), message.Id);
         return dto;
     }
 
@@ -747,13 +775,25 @@ public sealed class ChatService(
         message.ReplyMessageId = null;
 
         var dto = (await FillMessageUsersAsync([message]))[0];
-        await notifier.MessageRecalledAsync(dto);
         var memberIds = await db.Queryable<ChatMember>()
             .Where(x => x.SessionId == sessionId)
             .Select(x => x.UserId)
             .ToListAsync();
-        await notifier.SessionChangedAsync(sessionId, memberIds);
+        await PublishNotificationAsync(new ChatMessageRecalledEvent(dto, memberIds), message.Id);
         return dto;
+    }
+
+    private async Task PublishNotificationAsync<TEvent>(TEvent eventData, Guid messageId) where TEvent : class
+    {
+        try
+        {
+            // SqlSugar事务已提交，不能再等待ABP工作单元的自动完成时机。
+            await localEventBus.PublishAsync(eventData, onUnitOfWorkComplete: false);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Committed chat event {EventType} for {MessageId} failed: {ErrorType}", typeof(TEvent).Name, messageId, exception.GetType().Name);
+        }
     }
 
     public async Task<ChatAttachmentContent> OpenAttachmentAsync(Guid sessionId, Guid messageId, Guid userId)
@@ -1058,6 +1098,8 @@ public sealed class ChatService(
 
     private static ChatMessageDto ToMessageDto(ChatMessage message, string? senderName, string? senderAvatar) => new()
     {
+        IsAiGenerated = message.IsAiGenerated,
+        AiModelCode = message.AiModelCode,
         Id = message.Id,
         SessionId = message.SessionId,
         SenderId = message.SenderId,

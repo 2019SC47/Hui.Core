@@ -55,6 +55,7 @@ public static class WorkItemActionCodes
     public const string WorkflowTaskOpen = "workflow.task.open";
     public const string WorkflowApprove = "workflow.approve";
     public const string WorkflowReject = "workflow.reject";
+    public const string WorkflowReturnedFormOpen = "workflow.returned-form.open";
     public const string OaTaskComplete = "oa.task.complete";
     public const string ErpPurchaseRequestOpen = "erp.purchase.request.open";
 }

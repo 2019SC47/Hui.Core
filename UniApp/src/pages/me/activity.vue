@@ -34,7 +34,7 @@
       <view class="hui-icon is-xs folder-entry__arrow hui-icon--chevron-right" />
     </view>
 
-    <state-block :state="state" :error-text="errorText" @retry="reload">
+    <state-block :state="state" :error-text="errorText" @retry="reload" empty-text="你还没有发布过动态">
       <view class="activity__list">
         <content-card
           v-for="item in items"

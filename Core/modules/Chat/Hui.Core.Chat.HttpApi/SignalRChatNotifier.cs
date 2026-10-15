@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.SignalR;
+using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Chat;
 
-public sealed class SignalRChatNotifier(IHubContext<ChatHub> hub) : IChatNotifier
+[ExposeServices(typeof(IChatNotifier))]
+public sealed class SignalRChatNotifier(IHubContext<ChatHub> hub) : IChatNotifier, ITransientDependency
 {
     public Task MessageCreatedAsync(ChatMessageDto message, CancellationToken cancellationToken = default)
     {

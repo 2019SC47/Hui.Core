@@ -13,6 +13,8 @@ Ext.define('Hui.view.sys.Employee', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
+        'Hui.util.UserNames',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -149,7 +151,7 @@ Ext.define('Hui.view.sys.Employee', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -161,6 +163,7 @@ Ext.define('Hui.view.sys.Employee', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -172,6 +175,7 @@ Ext.define('Hui.view.sys.Employee', {
             }, {
                 text: '姓名',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 110
             }, {
                 text: '账号',
@@ -180,18 +184,20 @@ Ext.define('Hui.view.sys.Employee', {
             }, {
                 text: '组织',
                 dataIndex: 'orgName',
-                width: 180
+                width: 180,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '部门',
                 dataIndex: 'deptName',
-                width: 130
+                width: 130,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '岗位',
                 dataIndex: 'jobTitle',
                 width: 100,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: '手机',
                 dataIndex: 'mobile',
@@ -199,6 +205,7 @@ Ext.define('Hui.view.sys.Employee', {
             }, {
                 text: '邮箱',
                 dataIndex: 'email',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 190
             }, {
                 text: '状态',
@@ -263,7 +270,13 @@ Ext.define('Hui.view.sys.Employee', {
         }
 
         function userLabel(user) {
-            return user.name + '（' + user.account + '）';
+            var name = Hui.util.UserNames.nameOf(user);
+
+            if (!name) {
+                return user.id;
+            }
+            //链条退到账号时不再重复拼括号，否则出成 user005（user005）
+            return name === user.account ? name : name + '（' + user.account + '）';
         }
 
         // 部门候选按组织拉；selectedId 用于编辑时保住原值

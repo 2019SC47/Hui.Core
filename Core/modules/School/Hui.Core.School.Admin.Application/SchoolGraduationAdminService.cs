@@ -77,7 +77,8 @@ public sealed class SchoolGraduationAdminService(ISqlSugarClient db, IUnitOfWork
                 GradeId = plan.GradeId,
                 GradeCode = grade.Code,
                 GradeName = grade.Name,
-                VersionNo = plan.VersionNo
+                VersionNo = plan.VersionNo,
+                Status = plan.Status
             })
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
         return new(rows, total.Value, input.PageIndex, input.PageSize);

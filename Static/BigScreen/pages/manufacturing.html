@@ -1,1 +1,316 @@
-<!doctype html><html lang="zh-CN" data-theme="dark" data-mode-fixed="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>制造看板 · Aster</title><link rel="stylesheet" href="../../shared/aster.css"></head><body class="screen-preview"><main class="screen-frame"><header class="screen-top"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster BigScreen</strong><small>制造态势</small></span></a><span class="tag accent">MES</span><div class="screen-time">最后更新 23:48:12</div></header><section class="screen-kpis"><div class="screen-kpi"><span>在制工单</span><strong>42</strong></div><div class="screen-kpi"><span>今日产量</span><strong>1,286</strong></div><div class="screen-kpi"><span>一次合格率</span><strong>97.2%</strong></div><div class="screen-kpi"><span>停机设备</span><strong style="color:#f07891">2</strong></div></section><section class="screen-grid"><div class="screen-stack"><div class="screen-panel"><h2>产线负荷</h2><div class="bar-list"><div class="bar-row"><span>装配一线</span><div class="bar-track"><i style="width:88%"></i></div><b>88%</b></div><div class="bar-row"><span>装配二线</span><div class="bar-track"><i style="width:73%"></i></div><b>73%</b></div><div class="bar-row"><span>机加工</span><div class="bar-track"><i style="width:91%"></i></div><b>91%</b></div><div class="bar-row"><span>涂装</span><div class="bar-track"><i style="width:64%"></i></div><b>64%</b></div></div></div></div><div class="screen-panel screen-center"><h2>车间状态</h2><div class="screen-visual"><b>工单 / 设备 / 质检 / 报工实时聚合</b></div></div><div class="screen-stack"><div class="screen-panel"><h2>异常事件</h2><div class="event-line"><span class="tag danger">设备</span><div>VM-021 振动异常 · 23:42</div></div><div class="event-line"><span class="tag warning">质检</span><div>WO-24018 首检待确认 · 23:36</div></div><div class="event-line"><span class="tag warning">物料</span><div>MAT-192 线边库存偏低 · 23:31</div></div></div></div></section></main><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-mode-fixed="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>制造态势与产线智能调度中心 · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    :root {
+      --cyan: #00f2fe;
+      --neon-green: #10b981;
+      --card-bg: rgba(13, 22, 40, 0.85);
+      --border-glow: rgba(0, 242, 254, 0.25);
+    }
+    body.screen-preview {
+      background: radial-gradient(circle at 50% 0%, #0d1e3a 0%, #060b18 70%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .mfg-header {
+      background: linear-gradient(180deg, rgba(13, 27, 56, 0.95), transparent);
+      border-bottom: 1px solid var(--border-glow);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 20px rgba(0, 242, 254, 0.15);
+    }
+    .mfg-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr 340px;
+      gap: 16px;
+      padding: 16px 24px;
+    }
+    .mfg-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      backdrop-filter: blur(10px);
+      position: relative;
+    }
+    .mfg-card::before {
+      content: '';
+      position: absolute;
+      top: -1px; left: 10%; right: 10%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      padding: 0 24px 12px;
+    }
+    .kpi-item {
+      background: rgba(15, 28, 54, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 12px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-item strong {
+      display: block;
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--cyan);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body class="screen-preview">
+  
+  <header class="mfg-header">
+    <div style="display:flex; align-items:center; gap:16px;">
+      <a class="aster-brand" href="../index.html" style="text-decoration:none; color:inherit;">
+        <span class="aster-mark" style="background:#0284c7;">M</span>
+        <span><strong>Aster BigScreen</strong><small>智能制造态势指挥</small></span>
+      </a>
+      <div style="display:flex; gap:6px;">
+        <a href="erp-cockpit.html" class="tag" style="text-decoration:none;">❖ MOM 全息舱 2.0</a>
+        <a href="manufacturing.html" class="tag accent" style="text-decoration:none;">产线态势</a>
+        <a href="executive.html" class="tag" style="text-decoration:none;">高管舱</a>
+        <a href="logistics.html" class="tag" style="text-decoration:none;">智能仓储</a>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:16px;">
+      <div style="font-family:monospace; color:var(--cyan); font-weight:700;" id="liveClock">2026-10-07 17:45:00</div>
+      <a href="../../matrix.html" class="btn small" style="background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.15); text-decoration:none;">🧭 矩阵总览</a>
+    </div>
+  </header>
+
+  <!-- KPI 数据通栏 -->
+  <div class="kpi-row" style="margin-top:14px;">
+    <div class="kpi-item">
+      <span style="font-size:11px; color:var(--muted);">实时在制工单 (WIP)</span>
+      <strong id="wipCount">42 <small style="font-size:12px; font-weight:normal; color:#fff;">笔</small></strong>
+      <div style="font-size:10px; color:#10b981; margin-top:2px;">↑ 节拍均衡度 96.4%</div>
+    </div>
+    <div class="kpi-item">
+      <span style="font-size:11px; color:var(--muted);">今日完工下线产量</span>
+      <strong style="color:#10b981;" id="yieldCount">1,348 <small style="font-size:12px; font-weight:normal; color:#fff;">件</small></strong>
+      <div style="font-size:10px; color:#10b981; margin-top:2px;">达成率 103.2%</div>
+    </div>
+    <div class="kpi-item">
+      <span style="font-size:11px; color:var(--muted);">全流程一次合格率 (FTQ)</span>
+      <strong style="color:#38bdf8;">99.4 <small style="font-size:12px; font-weight:normal; color:#fff;">%</small></strong>
+      <div style="font-size:10px; color:#10b981; margin-top:2px;">优于行业标杆 0.6%</div>
+    </div>
+    <div class="kpi-item">
+      <span style="font-size:11px; color:var(--muted);">产线设备综合效率 (OEE)</span>
+      <strong style="color:#f59e0b;">91.8 <small style="font-size:12px; font-weight:normal; color:#fff;">%</small></strong>
+      <div style="font-size:10px; color:#f59e0b; margin-top:2px;">停机维护: 1台 (计划内)</div>
+    </div>
+  </div>
+
+  <div class="mfg-grid">
+    
+    <!-- 左侧：产线节拍负荷 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="mfg-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="color:var(--cyan); font-size:13px;">❖ 核心工段负荷分布</b>
+          <span style="font-size:11px; color:#10b981;">运行稳定</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px; font-size:12px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>精密数控加工中心 (CNC)</span>
+              <b style="color:var(--cyan);">92%</b>
+            </div>
+            <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+              <div style="width:92%; height:100%; background:linear-gradient(90deg, #3b82f6, #00f2fe);"></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>主轴精密装配一组</span>
+              <b style="color:#10b981;">88%</b>
+            </div>
+            <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+              <div style="width:88%; height:100%; background:linear-gradient(90deg, #10b981, #34d399);"></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>动平衡与超速测试站</span>
+              <b style="color:#f59e0b;">76%</b>
+            </div>
+            <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+              <div style="width:76%; height:100%; background:linear-gradient(90deg, #f59e0b, #fbbf24);"></div>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>恒温终检与三坐标测量 (CMM)</span>
+              <b style="color:var(--cyan);">84%</b>
+            </div>
+            <div style="height:6px; background:rgba(255,255,255,0.08); border-radius:999px; overflow:hidden;">
+              <div style="width:84%; height:100%; background:linear-gradient(90deg, #6366f1, #a855f7);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 班次产出小时趋势 -->
+      <div class="mfg-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="color:var(--cyan); font-size:13px;">❖ 早班时段产出脉冲 (PCS/H)</b>
+          <span style="font-size:10px; color:var(--muted);">每小时刷新</span>
+        </div>
+        <div style="display:flex; align-items:flex-end; justify-content:space-between; height:120px; padding:0 10px 10px; border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div style="text-align:center;">
+            <div style="font-size:10px; color:var(--muted); margin-bottom:4px;">120</div>
+            <div style="width:24px; height:60px; background:rgba(0,242,254,0.4); border-radius:3px 3px 0 0;"></div>
+            <div style="font-size:10px; color:var(--muted); margin-top:4px;">09:00</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:10px; color:var(--muted); margin-bottom:4px;">156</div>
+            <div style="width:24px; height:85px; background:rgba(0,242,254,0.6); border-radius:3px 3px 0 0;"></div>
+            <div style="font-size:10px; color:var(--muted); margin-top:4px;">11:00</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:10px; color:var(--muted); margin-bottom:4px;">142</div>
+            <div style="width:24px; height:78px; background:rgba(0,242,254,0.5); border-radius:3px 3px 0 0;"></div>
+            <div style="font-size:10px; color:var(--muted); margin-top:4px;">14:00</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:10px; color:#10b981; margin-bottom:4px;">188</div>
+            <div style="width:24px; height:105px; background:#10b981; border-radius:3px 3px 0 0;"></div>
+            <div style="font-size:10px; color:#10b981; margin-top:4px;">16:00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间：车间现场 3D 拓扑与数智大脑 -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="mfg-card" style="flex:1; display:flex; flex-direction:column;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="color:var(--cyan); font-size:14px;">❖ 智能车间 3D 工位拓扑映射 · 全景数字孪生</b>
+          <div style="display:flex; gap:6px;">
+            <button class="btn small" style="background:#0284c7; color:#fff;" onclick="AsterStatic.toast('已切换为机台遥测视角', 'info')">机台视角</button>
+            <button class="btn small" onclick="AsterStatic.toast('已重载AGV物流路线', 'info')">AGV 路由</button>
+          </div>
+        </div>
+        <div style="flex:1; min-height:280px; background:radial-gradient(circle at center, rgba(0,242,254,0.08) 0%, rgba(5,11,24,0.9) 70%); border-radius:8px; border:1px dashed rgba(0,242,254,0.3); display:grid; place-items:center; position:relative; overflow:hidden;">
+          <div style="text-align:center; position:relative; z-index:2;">
+            <div style="font-size:52px; margin-bottom:12px; filter:drop-shadow(0 0 15px #00f2fe);">🏭</div>
+            <b style="font-size:16px; color:#fff;">PEMS 核心制造一期 · 数字化透明工厂</b>
+            <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+              32 处传感器节点在线 · OPC-UA 工业协议秒级推流 · 延时 &lt; 2ms
+            </div>
+          </div>
+          <!-- 模拟悬浮机台微标 -->
+          <div style="position:absolute; top:25px; left:30px; background:rgba(0,0,0,0.7); border:1px solid #10b981; padding:4px 8px; border-radius:4px; font-size:11px;">
+            <span style="color:#10b981;">●</span> CNC-01 (主轴加工中)
+          </div>
+          <div style="position:absolute; top:35px; right:40px; background:rgba(0,0,0,0.7); border:1px solid #00f2fe; padding:4px 8px; border-radius:4px; font-size:11px;">
+            <span style="color:#00f2fe;">●</span> AGV-04 (满载配送中)
+          </div>
+          <div style="position:absolute; bottom:30px; left:50px; background:rgba(0,0,0,0.7); border:1px solid #10b981; padding:4px 8px; border-radius:4px; font-size:11px;">
+            <span style="color:#10b981;">●</span> FQC-检定工位 (合格 100%)
+          </div>
+          <div style="position:absolute; bottom:35px; right:50px; background:rgba(0,0,0,0.7); border:1px solid #f59e0b; padding:4px 8px; border-radius:4px; font-size:11px;">
+            <span style="color:#f59e0b;">●</span> CNC-03 (润滑提示)
+          </div>
+        </div>
+      </div>
+
+      <!-- 实时流转表 -->
+      <div class="mfg-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <b style="color:var(--cyan); font-size:13px;">❖ 实时报工动态流水 (MES Dispatching)</b>
+          <span style="font-size:11px; color:#10b981;">自动监听中</span>
+        </div>
+        <div style="font-size:12px; line-height:1.6;">
+          <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>WO-202610-098 · 五轴加工中心主轴总成</span>
+            <span style="color:var(--cyan);">精装一组 (20/20套)</span>
+            <span class="tag success">已完工</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span>WO-202610-099 · 高精度光电旋转伺服</span>
+            <span style="color:var(--cyan);">电装三组 (48/50件)</span>
+            <span class="tag accent">进行中</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：预警风控与质量 8D -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      
+      <div class="mfg-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="color:#ef4444; font-size:13px;">⚠️ 现场告警与异常待闭环</b>
+          <span class="tag" style="background:#7f1d1d; color:#fca5a5;">1 项处置中</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:12px;">
+          <div style="background:rgba(239,68,68,0.1); border-left:3px solid #ef4444; padding:8px 10px; border-radius:0 6px 6px 0;">
+            <div style="color:#ef4444; font-weight:700;">17:18 [机台微振动]</div>
+            <div style="color:#cbd5e1; margin-top:2px;">CNC-03 机台振动传感器测得 0.42mm/s，建议润滑检查</div>
+          </div>
+          <div style="background:rgba(245,158,11,0.1); border-left:3px solid #f59e0b; padding:8px 10px; border-radius:0 6px 6px 0;">
+            <div style="color:#f59e0b; font-weight:700;">16:42 [物料在途追踪]</div>
+            <div style="color:#cbd5e1; margin-top:2px;">超精密陶瓷轴承在途加急，预计今日 19:30 顺丰抵达</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mfg-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="color:var(--cyan); font-size:13px;">❖ 7×24H 制造排产调度操作</b>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <button class="btn primary" style="width:100%; text-align:center;" onclick="triggerAps()">⚡ 执行 APS 高级排产优化</button>
+          <button class="btn" style="width:100%; text-align:center;" onclick="AsterStatic.toast('已触发车间大屏看板数据离线归档', 'info')">📸 导出本班次运营快照</button>
+          <button class="btn" style="width:100%; text-align:center;" onclick="AsterStatic.openMockDrawer('车间设备维保派单')">🛠️ 快速派发维修工单</button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    // 秒级时钟
+    setInterval(() => {
+      const now = new Date();
+      const str = now.getFullYear() + '-' +
+        String(now.getMonth()+1).padStart(2,'0') + '-' +
+        String(now.getDate()).padStart(2,'0') + ' ' +
+        String(now.getHours()).padStart(2,'0') + ':' +
+        String(now.getMinutes()).padStart(2,'0') + ':' +
+        String(now.getSeconds()).padStart(2,'0');
+      const el = document.getElementById('liveClock');
+      if (el) el.textContent = str;
+    }, 1000);
+
+    function triggerAps() {
+      AsterStatic.toast('正在通过 APS 智能遗传算法进行瓶颈工位节拍平衡...', 'info');
+      setTimeout(() => {
+        document.getElementById('wipCount').innerHTML = '38 <small style="font-size:12px; font-weight:normal; color:#fff;">笔</small>';
+        AsterStatic.toast('排产重算完成！节拍优化达 98.2%，工序等待时间缩短 14%', 'success');
+      }, 500);
+    }
+  </script>
+</body>
+</html>

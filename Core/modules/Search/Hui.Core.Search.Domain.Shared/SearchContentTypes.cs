@@ -10,10 +10,11 @@ public static class SearchContentTypes
     public const string Podcast = "podcast";
     public const string Game = "game";
     public const string Mall = "mall";
+    public const string Literature = "literature";
 
     public static readonly string[] All =
     [
-        User, Blog, Forum, Space, Video, Podcast, Game, Mall
+        User, Blog, Forum, Space, Video, Podcast, Game, Mall, Literature
     ];
 
     public static readonly string[] RecommendIndexed =

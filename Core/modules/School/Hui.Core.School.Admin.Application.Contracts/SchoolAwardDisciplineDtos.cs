@@ -55,6 +55,7 @@ public sealed class SchoolAwardDisciplineDto
     public string Status { get; set; } = string.Empty;
     public int Revision { get; set; }
     public Guid CreatedBy { get; set; }
+    public string? CreatedName { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
     public DateTime? RevokedAt { get; set; }
@@ -71,6 +72,7 @@ public sealed class SchoolAwardDisciplineActionDto
     public string? Reason { get; set; }
     public string Snapshot { get; set; } = string.Empty;
     public Guid OperatorId { get; set; }
+    public string? OperatorName { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 

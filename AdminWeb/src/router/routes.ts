@@ -29,6 +29,28 @@ export const constantRoutes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'workflow/start/:applicationId?',
+        name: 'WorkflowStart',
+        component: () => import('@/views/workflow/start/index.vue'),
+        meta: {
+          title: '发起流程',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        path: 'workflow/instance/:id',
+        name: 'WorkflowInstanceDetail',
+        component: () => import('@/views/workflow/detail/index.vue'),
+        meta: {
+          title: '流程详情',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
         // 询价详情独立路由：由列表「详情」进入，不进侧边栏（侧边栏读后端菜单）
         path: 'erp/purchase/inquiry/:id',
         name: 'ErpInquiryDetail',
@@ -68,6 +90,61 @@ export const constantRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/erp/stock-receipts/StockReceiptDetail.vue'),
         meta: {
           title: '入库单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 销售订单详情独立路由：与列表同源，不进侧边栏；关系图 SALES_ORDER 节点也跳这里
+        path: 'erp/sales-orders/:id',
+        name: 'ErpSalesOrderDetail',
+        component: () => import('@/views/erp/sales-orders/SalesOrderDetail.vue'),
+        meta: {
+          title: '销售订单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 发货单详情独立路由：与列表同源，不进侧边栏；关系图 DELIVERY 节点也跳这里
+        path: 'erp/deliveries/:id',
+        name: 'ErpDeliveryDetail',
+        component: () => import('@/views/erp/deliveries/DeliveryDetail.vue'),
+        meta: {
+          title: '发货单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 入库单详情独立路由：与列表同源，不进侧边栏；关系图 STOCK_RECEIPT 节点也跳这里
+        path: 'erp/stock-receipts/:id',
+        name: 'ErpStockReceiptDetail',
+        component: () => import('@/views/erp/stock-receipts/StockReceiptDetail.vue'),
+        meta: {
+          title: '入库单详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 付款申请详情独立路由：与列表同源，不进侧边栏；关系图 PAYMENT_REQUEST 节点也跳这里
+        path: 'erp/payment-requests/:id',
+        name: 'ErpPaymentRequestDetail',
+        component: () => import('@/views/erp/payment-requests/PaymentRequestDetail.vue'),
+        meta: {
+          title: '付款申请详情',
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 付款记录详情独立路由：与列表同源，不进侧边栏；关系图 PAYMENT 节点也跳这里
+        path: 'erp/payments/:id',
+        name: 'ErpPaymentDetail',
+        component: () => import('@/views/erp/payments/PaymentDetail.vue'),
+        meta: {
+          title: '付款记录详情',
           keepAlive: false,
           requiresAuth: true
         }

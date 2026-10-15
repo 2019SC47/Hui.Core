@@ -1,1 +1,246 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFQ 与报价 · PartnerPortal</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="partner-shell"><aside class="partner-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster Partner</strong><small>供应商协作</small></span></a><div class="partner-company"><b>福建海辰设备有限公司</b><small>Supplier · Commercial</small></div><a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协作总览</span></a><a class="nav-item active"><i class="nav-dot"></i><span>询价与报价</span></a><a class="nav-item" href="./po.html"><i class="nav-dot"></i><span>采购订单</span></a><a class="nav-item" href="./finance.html"><i class="nav-dot"></i><span>发票与付款</span></a></aside><header class="partner-top"><span class="tag accent">RFQ</span><div class="grow"></div><button class="btn small" data-theme-toggle>主题</button><div class="avatar">林</div></header><main class="partner-main"><div class="page-title"><div><div class="eyebrow">Request For Quotation</div><h1>询价与报价</h1><p>只能查看当前企业被邀请的 RFQ；其他供应商报价和内部采购评审信息不可见。</p></div><span class="tag warning">4 项待报价</span></div><div class="filter-strip"><input class="input" placeholder="RFQ 编号 / 物料"><select class="select"><option>全部状态</option><option>待报价</option><option>已提交</option><option>已关闭</option></select><select class="select"><option>全部截止时间</option><option>3 天内截止</option></select><button class="btn primary">查询</button></div><section class="partner-summary"><div class="panel panel-pad"><div class="panel-title"><h2>RFQ 列表</h2><span class="muted">共 12 项</span></div><div class="list-row"><div class="avatar">01</div><div class="grow"><b>RFQ-20261003-012 · 高精度温度传感器</b><div class="muted">40 支 · 截止 10 月 4 日 17:00</div></div><span class="tag warning">待报价</span></div><div class="list-row"><div class="avatar">02</div><div class="grow"><b>RFQ-20261002-041 · 工业交换机</b><div class="muted">12 台 · 截止 10 月 6 日 12:00</div></div><span class="tag accent">草稿</span></div><div class="list-row"><div class="avatar">03</div><div class="grow"><b>RFQ-20260930-088 · 耐高温密封圈</b><div class="muted">120 件 · 已提交 v2</div></div><span class="tag success">已提交</span></div></div><aside class="panel panel-pad"><div class="panel-title"><h2>当前报价</h2><span class="tag">草稿 v1</span></div><div class="field"><label>含税单价</label><input class="input" value="3380.00"></div><div class="field"><label>可交付日期</label><input class="input" value="2026-10-18"></div><div class="field"><label>报价说明</label><textarea class="textarea">含包装与国内运输，不含现场安装。</textarea></div><div class="row"><button class="btn" data-mock-action="草稿已保存">保存草稿</button><button class="btn primary" data-mock-action="报价已提交">提交报价</button></div></aside></section></main></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>寻源询价与在线报价 (RFQ) · PartnerPortal</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .rfq-item-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      cursor: pointer;
+      background: var(--surface);
+      transition: all 0.2s ease;
+    }
+    .rfq-item-row:hover {
+      background: rgba(2, 132, 199, 0.05);
+      border-color: var(--accent);
+      transform: translateX(2px);
+    }
+    .rfq-item-row.active {
+      border-color: var(--accent);
+      background: rgba(2, 132, 199, 0.08);
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.15);
+    }
+    .rfq-num-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: rgba(2, 132, 199, 0.12);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<div class="partner-shell">
+  <aside class="partner-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark">P</span>
+      <span><strong>Aster Partner</strong><small>供应商协同网络</small></span>
+    </a>
+    <div class="partner-company">
+      <b>福建海辰自动化设备股份有限公司</b>
+      <small>合格供应商 · A 级战略伙伴</small>
+    </div>
+    <a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协同工作台</span></a>
+    <a class="nav-item active" href="./rfq.html"><i class="nav-dot"></i><span>询价与竞价 (RFQ)</span></a>
+    <a class="nav-item" href="./po.html"><i class="nav-dot"></i><span>采购订单协同 (PO)</span></a>
+    <a class="nav-item" href="./asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+    <a class="nav-item" href="./finance.html"><i class="nav-dot"></i><span>发票与对账付款</span></a>
+    <a class="nav-item" href="./quality-reports.html"><i class="nav-dot"></i><span>质量检验与8D整改</span></a>
+  </aside>
+
+  <header class="partner-top">
+    <span class="tag accent">RFQ Online Bidding</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle title="切换明暗外观">◐ 外观</button>
+    <a href="../../matrix.html" class="btn small" style="margin-right:8px;">🧭 矩阵总览</a>
+    <div class="avatar" style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px; cursor:pointer;">
+      <span>林</span>
+    </div>
+  </header>
+
+  <main class="partner-main">
+    
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">REQUEST FOR QUOTATION</div>
+        <h1>寻源询价与供应商在线报价</h1>
+        <p>基于企业商业保密协议，仅展示受邀参与的采购询盘，支持多轮阶梯报价与技术参数附件上传。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" onclick="window.AsterStatic.openMockDrawer('填报密封竞价总包方案 (Sealed Bid)')">📝 填报密封竞价方案</button>
+      </div>
+    </div>
+
+    <!-- 过滤搜索条 -->
+    <div class="filter-strip" style="margin-bottom:20px;">
+      <input class="input" placeholder="输入 RFQ 编号、物料品名、图号..." id="rfqSearchInput" style="flex:1;">
+      <select class="select" id="rfqStatusSelect" onchange="filterRfqList()">
+        <option value="all">全部报价状态</option>
+        <option value="pending">待提交报价 (3)</option>
+        <option value="draft">草稿保存中 (1)</option>
+        <option value="submitted">已正式提交 (2)</option>
+      </select>
+      <button class="btn primary" onclick="searchRfq()">查询询盘</button>
+    </div>
+
+    <!-- 两列协同布局 (左侧列表 - 右侧实时报价单) -->
+    <section class="partner-summary" style="display:grid; grid-template-columns:1.2fr 1fr; gap:20px; align-items:start;">
+      
+      <!-- 左侧 RFQ 列表 -->
+      <div class="panel panel-pad">
+        <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>受邀询价单清单</h2>
+          <span class="tag" style="background:#78350f; color:#f59e0b;" id="pendingRfqBadge">3 笔待报价</span>
+        </div>
+
+        <div id="rfqListContainer">
+          
+          <div class="rfq-item-row active" onclick="loadRfqDetail('RFQ-20261003-012', '高精度工业温度传感器探头 (PT100-A)', '40 支', '2026-10-08 17:00', '3,380.00', '2026-10-18', '含精密出厂校准报告与国内顺丰特快空运包邮。', this)">
+            <div class="rfq-num-badge">01</div>
+            <div class="grow">
+              <div style="font-weight:700; color:var(--text); font-size:13px;">RFQ-20261003-012 · 高精度温度传感器探头</div>
+              <div class="muted" style="font-size:11px; margin-top:2px;">采购量: 40 支 · 交付地: 福州原料仓 · 截止: 10-08 17:00</div>
+            </div>
+            <span class="tag warning">待报价</span>
+          </div>
+
+          <div class="rfq-item-row" onclick="loadRfqDetail('RFQ-20261002-041', '工业级导轨式全千兆管理型交换机 (24口+4光)', '12 台', '2026-10-09 12:00', '4,850.00', '2026-10-22', '含原厂三年联保与双路冗余电源适配器。', this)">
+            <div class="rfq-num-badge">02</div>
+            <div class="grow">
+              <div style="font-weight:700; color:var(--text); font-size:13px;">RFQ-20261002-041 · 工业全千兆交换机</div>
+              <div class="muted" style="font-size:11px; margin-top:2px;">采购量: 12 台 · 交付地: 厦门研发基地 · 截止: 10-09 12:00</div>
+            </div>
+            <span class="tag accent">草稿中</span>
+          </div>
+
+          <div class="rfq-item-row" onclick="loadRfqDetail('RFQ-20260930-088', '航空级耐高温氟橡胶密封圈 (O-Ring 240℃)', '120 件', '2026-10-05 18:00', '185.00', '2026-10-15', '已提供材料 RoHS 环保检测报告与拉伸性能实验证书。', this)">
+            <div class="rfq-num-badge">03</div>
+            <div class="grow">
+              <div style="font-weight:700; color:var(--text); font-size:13px;">RFQ-20260930-088 · 耐高温氟橡胶密封圈</div>
+              <div class="muted" style="font-size:11px; margin-top:2px;">采购量: 120 件 · 交付地: 福州特种工艺厂 · 已提交 v2</div>
+            </div>
+            <span class="tag success">已提交</span>
+          </div>
+
+          <div class="rfq-item-row" onclick="loadRfqDetail('RFQ-20260928-015', '数控加工中心主轴陶瓷球轴承 (P4 超精密)', '24 套', '2026-10-02 18:00', '2,450.00', '2026-10-12', '原厂正品进口报关单与合格证随货同行。', this)">
+            <div class="rfq-num-badge">04</div>
+            <div class="grow">
+              <div style="font-weight:700; color:var(--text); font-size:13px;">RFQ-20260928-015 · P4主轴陶瓷球轴承</div>
+              <div class="muted" style="font-size:11px; margin-top:2px;">采购量: 24 套 · 交付地: 福州数控中心 · 已中标待下单</div>
+            </div>
+            <span class="tag" style="background:#064e3b; color:#34d399;">已中标</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 右侧当前报价工作台 -->
+      <aside class="panel panel-pad" id="rfqQuotePanel">
+        <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 id="quoteTitle">在线报价响应 · RFQ-20261003-012</h2>
+          <span class="tag accent" id="quoteVersionTag">第 1 轮报价</span>
+        </div>
+
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:14px; font-size:12px;">
+          <div style="margin-bottom:4px;"><b>询价物料:</b> <span id="quoteMaterial" style="color:var(--accent);">高精度工业温度传感器探头 (PT100-A)</span></div>
+          <div style="margin-bottom:4px;"><b>需求数量:</b> <span id="quoteQuantity">40 支</span></div>
+          <div><b>竞价截止:</b> <span id="quoteDeadline" style="color:#ef4444; font-weight:700;">2026-10-08 17:00 (剩余 22 小时)</span></div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">含税单价 (CNY · 13% 增值税专票)</label>
+          <input class="input" style="width:100%; font-size:15px; font-weight:800; font-family:monospace;" id="quotePriceInput" value="3380.00" oninput="calcQuoteTotal()">
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">预计总金额测算</label>
+          <div style="font-size:20px; font-weight:900; color:var(--accent); font-family:monospace;" id="quoteTotalAmount">¥ 135,200.00</div>
+        </div>
+
+        <div class="field" style="margin-bottom:12px;">
+          <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">承诺可交付日期 (至福州基地)</label>
+          <input class="input" type="date" style="width:100%;" id="quoteDeliveryDate" value="2026-10-18">
+        </div>
+
+        <div class="field" style="margin-bottom:14px;">
+          <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">报价商务与技术条款说明</label>
+          <textarea class="textarea" style="width:100%; height:75px; resize:none;" id="quoteRemark">含精密出厂校准报告与国内顺丰特快空运包邮。</textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button class="btn" onclick="saveRfqDraft()">💾 保存暂存草稿</button>
+          <button class="btn primary" onclick="submitRfqQuote()">🚀 正式签署并提交报价</button>
+        </div>
+      </aside>
+
+    </section>
+
+  </main>
+</div>
+
+<script>
+  let currentRfqCode = 'RFQ-20261003-012';
+
+  function loadRfqDetail(code, mat, qty, deadline, price, delivery, remark, el) {
+    currentRfqCode = code;
+    document.querySelectorAll('.rfq-item-row').forEach(r => r.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    document.getElementById('quoteTitle').textContent = `在线报价响应 · ${code}`;
+    document.getElementById('quoteMaterial').textContent = mat;
+    document.getElementById('quoteQuantity').textContent = qty;
+    document.getElementById('quoteDeadline').textContent = deadline;
+    document.getElementById('quotePriceInput').value = price;
+    document.getElementById('quoteDeliveryDate').value = delivery;
+    document.getElementById('quoteRemark').value = remark;
+
+    calcQuoteTotal();
+    window.AsterStatic.toast(`已调取询盘 ${code} 的详细技术参数与历史报价单`);
+  }
+
+  function calcQuoteTotal() {
+    const price = parseFloat(document.getElementById('quotePriceInput').value) || 0;
+    const qtyText = document.getElementById('quoteQuantity').textContent;
+    const qty = parseFloat(qtyText.replace(/[^0-9.]/g, '')) || 1;
+    const total = price * qty;
+    document.getElementById('quoteTotalAmount').textContent = '¥ ' + total.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
+  }
+
+  function saveRfqDraft() {
+    window.AsterStatic.toast(`✓ 询盘 ${currentRfqCode} 报价草稿已保存到本地工作空间`, 'info');
+  }
+
+  function submitRfqQuote() {
+    const total = document.getElementById('quoteTotalAmount').textContent;
+    window.AsterStatic.toast(`🎉 报价已正式提交！总出价: ${total}，已生成电子防篡改时间戳！`, 'success');
+  }
+
+  function searchRfq() {
+    const kw = document.getElementById('rfqSearchInput').value.trim();
+    window.AsterStatic.toast(`已根据关键词「${kw || '全部'}」检索受邀询盘`);
+  }
+
+  function filterRfqList() {
+    const st = document.getElementById('rfqStatusSelect').value;
+    window.AsterStatic.toast(`已切换询盘过滤状态：${st}`);
+  }
+</script>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

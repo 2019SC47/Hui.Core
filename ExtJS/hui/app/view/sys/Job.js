@@ -113,6 +113,7 @@ Ext.define('Hui.view.sys.Job', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"；选中一行看下方执行记录',
                 enableTextSelection: true
             },
@@ -124,6 +125,7 @@ Ext.define('Hui.view.sys.Job', {
             }, {
                 text: '任务名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 160,
                 editor: { xtype: 'textfield', allowBlank: false, blankText: '任务名称必填', selectOnFocus: true }
             }, {
@@ -144,9 +146,9 @@ Ext.define('Hui.view.sys.Job', {
                 dataIndex: 'args',
                 width: 160,
                 editor: { xtype: 'textfield', selectOnFocus: true },
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 xtype: 'checkcolumn',
                 text: '启用',
@@ -194,6 +196,11 @@ Ext.define('Hui.view.sys.Job', {
                     iconCls: 'x-fa fa-search',
                     ui: 'default-toolbar',
                     handler: Search
+                }), Ext.create('Ext.button.Button', {
+                    text: '重置',
+                    iconCls: 'x-fa fa-undo',
+                    ui: 'default-toolbar',
+                    handler: Reset
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '新增',
                     iconCls: 'x-fa fa-plus',
@@ -244,7 +251,7 @@ Ext.define('Hui.view.sys.Job', {
                 },
                 load: function (store, records, successful, operation) {
                     if (!successful) {
-                        Ext.toast(Hui.util.Api.buildError(operation.getResponse()).title || '执行记录加载失败');
+                        Ext.toast(Hui.util.Api.buildError(operation).title || '执行记录加载失败');
                     }
                 }
             }
@@ -259,6 +266,7 @@ Ext.define('Hui.view.sys.Job', {
             store: s_store,
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选中上方一个任务看它的执行记录',
                 stripeRows: true,
                 enableTextSelection: true
@@ -303,9 +311,9 @@ Ext.define('Hui.view.sys.Job', {
                 text: '消息',
                 dataIndex: 'message',
                 flex: 1,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }],
             bbar: { xtype: 'hui-paging' },
             dockedItems: [{
@@ -333,6 +341,12 @@ Ext.define('Hui.view.sys.Job', {
         //#endregion
 
         //#region 各种方法
+        function Reset() {
+            S_Keyword.reset();
+            S_Enabled.reset();
+            Search();
+        }
+
         function Search() {
             m_store.loadPage(1);
         }

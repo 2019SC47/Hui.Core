@@ -1,0 +1,60 @@
+PASS empty ids rejected
+PASS empty Guid rejected
+PASS null ids rejected
+PASS raw 501 duplicate ids rejected before dedup
+PASS operator required
+PASS dedup and changed unchanged missing counts
+PASS batch enables all selected inactive users
+PASS batch builds real search projection
+PASS real PostgreSQL row lock emitted
+PASS 100 user batch retains bounded SQL count without N+1
+MEASURE enable SQL statements: 10 changed users=5; 100 changed users=5; not a throughput benchmark.
+PASS repeated enable idempotent counts
+PASS unknown state rejected instead of normalization
+PASS deactivated selection rejects whole enable batch
+PASS mixed deactivated selection leaves inactive peer unchanged
+PASS enable failure rolls back identity change
+PASS enable failure rolls back search insert
+PASS mixed self selection rejects entire delete
+PASS self protection leaves ordinary user intact
+PASS custom role fixed ADMINISTRATOR protected
+PASS administrator protection rejects whole batch
+PASS single delete cannot bypass administrator protection
+PASS single delete cannot bypass self protection
+PASS single save cannot disable self
+PASS single save cannot disable administrator
+PASS single save cannot strip administrator identity
+PASS administrator normal profile edit remains allowed
+PASS missing edit cannot resurrect deleted identity
+PASS single save cannot reactivate deactivated identity
+PASS disabled role does not imply effective administrator
+PASS delete failure rolls back identity and memberships
+PASS delete failure rolls back tokens and real search removal
+PASS delete changed and missing counts
+PASS delete removes user and profile
+PASS delete removes roles and organizations
+PASS delete removes alternative accounts tokens and search
+PASS repeat delete reports missing without failure
+PASS exact 500 ids accepted with real batch search write
+PASS batch missing identity controller returns 401 (fixture)
+PASS batch enable independent permission denied (fixture)
+PASS base user permission cannot invoke batch delete (fixture)
+PASS independent enable permission works (fixture)
+PASS enable permission does not grant delete (fixture)
+PASS authorized batch still enforces protected user (fixture)
+PASS authorized single delete still enforces self (fixture)
+PASS independent delete permission works (fixture)
+PASS delete waits for uncommitted user role edit
+PASS delete rechecks committed administrator membership after waiting
+PASS save waits for uncommitted delete
+PASS waiting save rejects deleted row without resurrection
+PASS role deletion rechecks memberships under its role lock
+PASS delete waits for uncommitted role definition edit
+PASS delete checks newly committed fixed administrator role definition
+PASS batch action seed replay has no duplicates
+PASS seed grants both independent permissions once
+PASS seed updates existing API mappings
+PASS startup sync maps batch enable independent permission
+PASS startup sync maps batch delete independent permission
+PASS startup sync retains ordinary user maintenance permission
+58 checks passed; real isolated PostgreSQL; no public tables changed; HTTP pipeline not exercised.

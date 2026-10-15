@@ -18,16 +18,19 @@
           </el-select>
           <el-button type="primary" @click="openBuildingForm()">新增宿舍楼</el-button>
         </div>
-        <el-table v-loading="bLoading" :data="buildings" border>
-          <el-table-column prop="code" label="编码" width="130" />
-          <el-table-column prop="name" label="名称" min-width="150" />
-          <el-table-column label="校区" min-width="140">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-dormitory-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="bLoading" :data="buildings" border>
+          <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="130" />
+          <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="150" />
+          <el-table-column v-if="isColVisible('校区')" label="校区" min-width="140">
             <template #default="{ row }">{{ row.campusName || row.campusId }}</template>
           </el-table-column>
-          <el-table-column label="性别限制" width="110">
+          <el-table-column v-if="isColVisible('性别限制')" label="性别限制" width="110">
             <template #default="{ row }">{{ GENDER_LIMIT[row.genderLimit] || row.genderLimit }}</template>
           </el-table-column>
-          <el-table-column label="启用" width="80" align="center">
+          <el-table-column v-if="isColVisible('启用')" label="启用" width="80" align="center">
             <template #default="{ row }">
               <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
             </template>
@@ -40,9 +43,13 @@
           </el-table-column>
           <template #empty><EmptyState description="暂无宿舍楼" /></template>
         </el-table>
-        <el-pagination v-model:current-page="bQuery.pageIndex" v-model:page-size="bQuery.pageSize"
-          :total="bTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadBuildings" @size-change="loadBuildings" />
+        <PaginationBar
+          :page-index="bQuery.pageIndex ?? 1"
+          :page-size="bQuery.pageSize ?? 20"
+          :total="bTotal"
+          @change="handlePageChange"
+          @refresh="loadBuildings"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="房间" name="rooms">
@@ -78,9 +85,13 @@
           </el-table-column>
           <template #empty><EmptyState description="暂无房间" /></template>
         </el-table>
-        <el-pagination v-model:current-page="rQuery.pageIndex" v-model:page-size="rQuery.pageSize"
-          :total="rTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadRooms" @size-change="loadRooms" />
+        <PaginationBar
+              :page-index="rQuery.pageIndex ?? 1"
+              :page-size="rQuery.pageSize ?? 20"
+              :total="rTotal"
+              @change="handlePageChange"
+              @refresh="loadRooms"
+            />
       </el-tab-pane>
 
       <el-tab-pane label="床位" name="beds">
@@ -116,9 +127,13 @@
           </el-table-column>
           <template #empty><EmptyState description="暂无床位" /></template>
         </el-table>
-        <el-pagination v-model:current-page="bedQuery.pageIndex" v-model:page-size="bedQuery.pageSize"
-          :total="bedTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadBeds" @size-change="loadBeds" />
+        <PaginationBar
+              :page-index="bedQuery.pageIndex ?? 1"
+              :page-size="bedQuery.pageSize ?? 20"
+              :total="bedTotal"
+              @change="handleBedsPageChange"
+              @refresh="loadBeds"
+            />
       </el-tab-pane>
 
       <el-tab-pane label="入住记录" name="assignments">
@@ -155,7 +170,11 @@
           <el-table-column label="退宿日期" width="110">
             <template #default="{ row }">{{ row.checkOutDate ?? '—' }}</template>
           </el-table-column>
-          <el-table-column prop="remark" label="备注" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="remark" label="备注" min-width="130">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).remark" />
+        </template>
+      </el-table-column>
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
               <template v-if="row.status === 'ACTIVE'">
@@ -167,9 +186,13 @@
           </el-table-column>
           <template #empty><EmptyState description="暂无入住记录" /></template>
         </el-table>
-        <el-pagination v-model:current-page="aQuery.pageIndex" v-model:page-size="aQuery.pageSize"
-          :total="aTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadAssignments" @size-change="loadAssignments" />
+        <PaginationBar
+              :page-index="aQuery.pageIndex ?? 1"
+              :page-size="aQuery.pageSize ?? 20"
+              :total="aTotal"
+              @change="handleAssignmentsPageChange"
+              @refresh="loadAssignments"
+            />
       </el-tab-pane>
     </el-tabs>
 
@@ -325,6 +348,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -561,6 +587,12 @@ function onAssignSchoolChange() {
   Promise.all([searchAssignStudents(), searchAssignBeds()])
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  bQuery.pageIndex = page.pageIndex
+  bQuery.pageSize = page.pageSize
+  loadBuildings()
+}
+
 async function loadBuildings() {
   bLoading.value = true
   try {
@@ -579,6 +611,12 @@ async function loadRooms() {
   } finally { rLoading.value = false }
 }
 
+function handleBedsPageChange(page: { pageIndex: number; pageSize: number }) {
+  bedQuery.pageIndex = page.pageIndex
+  bedQuery.pageSize = page.pageSize
+  loadBeds()
+}
+
 async function loadBeds() {
   bedLoading.value = true
   try {
@@ -586,6 +624,12 @@ async function loadBeds() {
     beds.value = result.items
     bedTotal.value = result.totalCount
   } finally { bedLoading.value = false }
+}
+
+function handleAssignmentsPageChange(page: { pageIndex: number; pageSize: number }) {
+  aQuery.pageIndex = page.pageIndex
+  aQuery.pageSize = page.pageSize
+  loadAssignments()
 }
 
 async function loadAssignments() {
@@ -777,6 +821,19 @@ async function saveCheckout() {
     await loadBeds()
     await loadAssignments()
   } finally { saving.value = false }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: '校区', label: '校区', visible: true },
+  { prop: '性别限制', label: '性别限制', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hui.Core.CreativeAsset.Application.Contracts\Hui.Core.CreativeAsset.Application.Contracts.csproj" />
+    <ProjectReference Include="..\Hui.Core.CreativeAsset.Domain\Hui.Core.CreativeAsset.Domain.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Application\Hui.Core.System.Application.csproj" />
+    <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
+  </ItemGroup>
+</Project>

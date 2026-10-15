@@ -171,7 +171,7 @@ Ext.define('Hui.view.erp.sales.Delivery', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -183,6 +183,7 @@ Ext.define('Hui.view.erp.sales.Delivery', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -312,6 +313,7 @@ Ext.define('Hui.view.erp.sales.Delivery', {
                 flex: 1,
                 store: lineStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该发货单没有明细行',
                     stripeRows: true,
                     enableTextSelection: true
@@ -454,6 +456,7 @@ Ext.define('Hui.view.erp.sales.Delivery', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '先选择销售订单，其可发货明细行会载入此处',
                     stripeRows: true,
                     enableTextSelection: true

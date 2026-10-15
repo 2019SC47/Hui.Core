@@ -16,6 +16,28 @@ public sealed class ErpPurchaseOrderAdminService(
     IWorkflowRuntime workflowRuntime,
     IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
+    public async Task<ErpPurchaseAssistantSourceDto?> GetAssistantSourceAsync(Guid orgId, Guid id)
+    {
+        var header = await db.Queryable<ErpPurchaseOrder>().Where(x => x.OrgId == orgId && x.Id == id)
+            .Select(x => new ErpPurchaseOrderDetailDto
+            {
+                Id = x.Id, OrderNo = x.OrderNo, SupplierName = x.SupplierName, Status = x.Status,
+                Revision = x.Revision, OrderDate = x.OrderDate, ExpectedDate = x.ExpectedDate
+            }).FirstAsync();
+        if (header == null) return null;
+        var items = await db.Queryable<ErpPurchaseOrderItem>().Where(x => x.OrderId == id)
+            .OrderBy(x => x.LineNo).Take(21).Select(x => new ErpPurchaseOrderItemDto
+            {
+                LineNo = x.LineNo, MaterialName = x.MaterialName, OrderedQty = x.OrderedQty, ExpectedDate = x.ExpectedDate
+            }).ToListAsync();
+        if (items.Count > 20 || header.OrderNo.Length > 64 || header.SupplierName.Length > 120
+            || items.Any(x => x.MaterialName.Length > 120))
+            throw new UserFriendlyException("该采购订单超出助手的上下文范围，请查看原始详情。");
+        return new("purchase-order", "erp.purchase-order", header.Id, header.OrderNo, header.Revision,
+            DateTime.UtcNow, header.SupplierName, header.Status, header.OrderDate, header.ExpectedDate,
+            items.Select(x => new ErpPurchaseAssistantItemDto(x.LineNo, x.MaterialName, x.OrderedQty, x.ExpectedDate)).ToList());
+    }
+
     public async Task<PageResult<ErpDocumentListDto>> GetListAsync(Guid orgId, ErpDocumentQuery input)
     {
         var keyword = input.Keyword?.Trim();

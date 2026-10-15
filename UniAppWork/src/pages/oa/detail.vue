@@ -1,6 +1,6 @@
 <template>
   <view class="detail">
-    <state-block :state="state" :error-text="errorText" @retry="loadDetail">
+    <state-block :state="state" :error-text="errorText" @retry="loadDetail" empty-text="该单据不存在或无法查看">
       <view class="body" v-if="rows.length">
         <view class="head">
           <view class="head__title-row">

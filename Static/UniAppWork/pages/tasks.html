@@ -1,1 +1,222 @@
-<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>待办 · UniAppWork</title><link rel="stylesheet" href="../../shared/aster.css"></head><body class="mobile-preview work-mobile"><main class="mobile-frame"><header class="mobile-top"><a href="../index.html">‹</a><h1>我的待办</h1><span class="tag accent">8</span></header><section class="mobile-body"><div class="tabs"><span class="tab active">全部</span><span class="tab">ERP</span><span class="tab">OA</span><span class="tab">School</span></div><div class="mobile-section"><div class="mobile-list action-list"><div class="mobile-row"><div class="action-icon">PO</div><div class="grow"><h3>采购订单审批</h3><p>PO-20261003-018 · ¥286,400</p></div><span class="tag warning">今天</span></div><div class="mobile-row"><div class="action-icon">OA</div><div class="grow"><h3>费用报销复核</h3><p>沈念 · ¥3,860 · 研发部</p></div><span class="tag accent">待办</span></div><div class="mobile-row"><div class="action-icon">SC</div><div class="grow"><h3>学生事务审批</h3><p>张屿 · 学籍异动</p></div><span class="tag">新到达</span></div></div></div><div class="panel panel-pad"><div class="panel-title"><h2>当前：采购订单审批</h2><span class="tag warning">临期</span></div><div class="kv"><dt>申请人</dt><dd>林辰</dd><dt>供应商</dt><dd>福建海辰设备</dd><dt>金额</dt><dd>¥286,400</dd><dt>版本</dt><dd>7</dd></div><hr class="divider"><div class="field"><label>审批意见</label><textarea class="textarea" placeholder="填写意见"></textarea></div><div class="grid-2"><button class="btn" data-mock-action="退回申请">退回</button><button class="btn primary" data-mock-action="审批通过">通过</button></div></div></section></main><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>移动现场待办与审批中心 · UniAppWork</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .task-timeline {
+      position: relative;
+      padding-left: 20px;
+      margin: 12px 0;
+    }
+    .task-timeline::before {
+      content: '';
+      position: absolute;
+      left: 6px;
+      top: 4px;
+      bottom: 4px;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .timeline-node {
+      position: relative;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .timeline-dot {
+      position: absolute;
+      left: -20px;
+      top: 2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid var(--surface);
+    }
+    .mobile-row.active {
+      background: rgba(0, 242, 254, 0.08);
+      border-left: 3px solid #00f2fe;
+    }
+  </style>
+</head>
+<body class="mobile-preview work-mobile">
+  <main class="mobile-frame">
+    <header class="mobile-top">
+      <a href="../index.html" style="font-size:18px; text-decoration:none; color:inherit;">‹</a>
+      <h1>现场移动待办</h1>
+      <span class="tag accent" id="todoBadge">3 待审</span>
+    </header>
+
+    <section class="mobile-body" style="padding:14px;">
+      
+      <!-- 分类标签 -->
+      <div class="tabs" style="display:flex; gap:6px; margin-bottom:12px;">
+        <span class="tab active" onclick="filterTaskCat('all', this)">全部</span>
+        <span class="tab" onclick="filterTaskCat('po', this)">采购</span>
+        <span class="tab" onclick="filterTaskCat('oa', this)">报销</span>
+        <span class="tab" onclick="filterTaskCat('mes', this)">车间</span>
+      </div>
+
+      <!-- 待办列表 -->
+      <div class="mobile-section" style="margin-bottom:16px;">
+        <div class="mobile-list action-list" id="taskListContainer">
+          
+          <div class="mobile-row active" data-cat="po" id="task-po-18" onclick="selectTask('po-18', '采购订单审批', 'PO-20261003-018', '福建海辰设备有限公司', '¥ 286,400.00', '林辰 (核心架构组)')" style="cursor:pointer;">
+            <div class="action-icon" style="background:#2563eb; color:#fff;">PO</div>
+            <div class="grow">
+              <h3>采购订单审批</h3>
+              <p>PO-20261003-018 · ¥286,400</p>
+            </div>
+            <span class="tag warning">今日临期</span>
+          </div>
+
+          <div class="mobile-row" data-cat="oa" id="task-oa-21" onclick="selectTask('oa-21', '差旅费用报销复核', 'OA-EXP-202610-092', '上海技术峰会出差报销', '¥ 3,860.00', '沈念 (前端架构师)')" style="cursor:pointer;">
+            <div class="action-icon" style="background:#8b5cf6; color:#fff;">OA</div>
+            <div class="grow">
+              <h3>费用报销复核</h3>
+              <p>沈念 · ¥3,860 · 研发部</p>
+            </div>
+            <span class="tag accent">待经办</span>
+          </div>
+
+          <div class="mobile-row" data-cat="mes" id="task-mes-08" onclick="selectTask('mes-08', '机加五轴加工异常签核', 'MES-INC-1008', '主轴超温 0.4°C 预警分析', '停机点检 15分钟', '张师傅 (数控二班)')" style="cursor:pointer;">
+            <div class="action-icon" style="background:#f59e0b; color:#fff;">MES</div>
+            <div class="grow">
+              <h3>产线突发异常签核</h3>
+              <p>CNC-03 机台 · 班次工长审核</p>
+            </div>
+            <span class="tag" style="background:#78350f; color:#fde68a;">高优先</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 任务详情与现场快速审批卡片 -->
+      <div class="panel panel-pad" id="taskDetailPanel" style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px;">
+        <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h2 id="detailTitle" style="font-size:15px; margin:0;">采购订单审批</h2>
+          <span class="tag warning" id="detailTag">审核节点: 架构主管审批</span>
+        </div>
+
+        <div class="kv" style="font-size:12px; display:grid; grid-template-columns:auto 1fr; gap:6px 12px; line-height:1.6;">
+          <dt style="color:var(--muted);">业务单号</dt>
+          <dd id="detailBill">PO-20261003-018</dd>
+          
+          <dt style="color:var(--muted);">提单人员</dt>
+          <dd id="detailUser">林辰 (核心架构组)</dd>
+          
+          <dt style="color:var(--muted);">往来单位</dt>
+          <dd id="detailPartner">福建海辰设备有限公司</dd>
+          
+          <dt style="color:var(--muted);">申请金额</dt>
+          <dd><strong style="color:#00f2fe; font-size:14px;" id="detailAmt">¥ 286,400.00</strong></dd>
+        </div>
+
+        <!-- 流转履历简要时间轴 -->
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">审批链路流转记事</div>
+          <div class="task-timeline">
+            <div class="timeline-node">
+              <span class="timeline-dot"></span>
+              <b>提单发起</b> - 林辰 · 10-07 09:30
+              <div style="color:var(--muted); font-size:11px;">物料满足第 4 季度自动化装备扩容</div>
+            </div>
+            <div class="timeline-node">
+              <span class="timeline-dot" style="background:#00f2fe;"></span>
+              <b>部门主管复核</b> - 当前节点 · 等待处理
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:12px 0;">
+        
+        <div class="field" style="margin-bottom:12px;">
+          <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:6px;">现场移动审批批注</label>
+          <textarea class="textarea" id="commentText" style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:6px; color:#fff; padding:8px; font-size:12px; resize:none; height:60px;" placeholder="符合生产规划，准予采购并送交财务会签..."></textarea>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <button class="btn" style="flex:1;" onclick="handleRejectTask()">退回整改</button>
+          <button class="btn primary" style="flex:2;" onclick="handleApproveTask()">✓ 准予通过</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    let currentTaskId = 'po-18';
+    let remainingTasks = 3;
+
+    function selectTask(id, title, bill, partner, amt, user) {
+      currentTaskId = id;
+      document.querySelectorAll('#taskListContainer .mobile-row').forEach(row => row.classList.remove('active'));
+      const activeRow = document.getElementById('task-' + id);
+      if (activeRow) activeRow.classList.add('active');
+
+      document.getElementById('detailTitle').textContent = title;
+      document.getElementById('detailBill').textContent = bill;
+      document.getElementById('detailPartner').textContent = partner;
+      document.getElementById('detailAmt').textContent = amt;
+      document.getElementById('detailUser').textContent = user;
+    }
+
+    function filterTaskCat(cat, el) {
+      document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+
+      document.querySelectorAll('#taskListContainer .mobile-row').forEach(row => {
+        if (cat === 'all' || row.getAttribute('data-cat') === cat) {
+          row.style.display = 'flex';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    function handleApproveTask() {
+      const comment = document.getElementById('commentText').value.trim() || '准予通过';
+      AsterStatic.toast(`审批已通过！意见：「${comment}」已写入区块链存证`, 'success');
+
+      removeCurrentTask();
+    }
+
+    function handleRejectTask() {
+      AsterStatic.toast('已退回报送人！要求补充明细附件后重新提审', 'warning');
+      removeCurrentTask();
+    }
+
+    function removeCurrentTask() {
+      const row = document.getElementById('task-' + currentTaskId);
+      if (row) {
+        row.style.opacity = '0';
+        row.style.transform = 'translateX(30px)';
+        row.style.transition = 'all 0.3s ease';
+        setTimeout(() => {
+          row.remove();
+          remainingTasks--;
+          document.getElementById('todoBadge').textContent = `${remainingTasks} 待审`;
+          
+          const nextRow = document.querySelector('#taskListContainer .mobile-row');
+          if (nextRow) {
+            nextRow.click();
+          } else {
+            document.getElementById('taskDetailPanel').innerHTML = `
+              <div style="text-align:center; padding:32px 16px; color:var(--muted);">
+                <div style="font-size:36px; margin-bottom:8px;">🎉</div>
+                <b style="color:#fff;">现场待办已全部清空！</b>
+                <p style="font-size:12px; margin-top:4px;">今日工作流已全部流转完毕，无阻断事务。</p>
+              </div>
+            `;
+          }
+        }, 300);
+      }
+    }
+  </script>
+</body>
+</html>

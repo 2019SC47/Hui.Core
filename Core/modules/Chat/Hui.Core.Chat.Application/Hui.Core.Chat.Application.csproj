@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\..\AI\Hui.Core.AI.Application\Hui.Core.AI.Application.csproj" />
     <ProjectReference Include="..\Hui.Core.Chat.Application.Contracts\Hui.Core.Chat.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.Chat.Domain\Hui.Core.Chat.Domain.csproj" />
     <ProjectReference Include="..\..\Social\Hui.Core.Social.Domain\Hui.Core.Social.Domain.csproj" />
@@ -7,5 +8,6 @@
     <ProjectReference Include="..\..\Storage\Hui.Core.Storage.Application\Hui.Core.Storage.Application.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />
     <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
+    <PackageReference Include="Volo.Abp.EventBus" Version="10.6.1" />
   </ItemGroup>
 </Project>

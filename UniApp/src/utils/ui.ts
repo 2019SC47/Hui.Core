@@ -43,6 +43,17 @@ export function showConfirm(content: string, title = '提示'): Promise<boolean>
   });
 }
 
+/** 底部动作面板，返回选项下标；取消或平台不支持时返回 null。 */
+export function showActionSheet(itemList: string[]): Promise<number | null> {
+  return new Promise((resolve) => {
+    uni.showActionSheet({
+      itemList,
+      success: (result) => resolve(result.tapIndex),
+      fail: () => resolve(null),
+    });
+  });
+}
+
 /** 单行输入；取消返回 null，确认返回输入值。平台不支持输入框时退化成普通确认框。 */
 export function promptText(title: string, placeholder: string, initial = ''): Promise<string | null> {
   return new Promise((resolve) => {

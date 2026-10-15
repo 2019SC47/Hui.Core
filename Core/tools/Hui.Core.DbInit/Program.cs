@@ -209,7 +209,20 @@ var upgradeScripts = new[]
     "116_work_item_reconcile_and_purchaser.sql",
     "117_work_item_claim.sql",
     "118_work_item_action_semantics.sql",
-    "119_operation_log_seek.sql"
+    "119_operation_log_seek.sql",
+    "120_login_log_seek.sql",
+    "121_workflow_application_draft_backfill.sql",
+    "122_chat_ai_roles.sql",
+    "123_ai_platform_governance.sql",
+    "124_job_sync_status.sql",
+    "125_ai_assistant_workbench.sql",
+    "126_feedback.sql",
+    "127_literature.sql",
+    "128_creative_asset.sql",
+    "129_game_mod.sql",
+    "130_literature_comments.sql",
+    "131_partner_foundation.sql",
+    "132_feedback_board.sql"
 };
 
 var historyTableExists = false;

@@ -8,6 +8,7 @@ Ext.define('Hui.view.sys.Role', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -152,7 +153,7 @@ Ext.define('Hui.view.sys.Role', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -183,6 +184,7 @@ Ext.define('Hui.view.sys.Role', {
             sortableColumns: false,
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -194,6 +196,7 @@ Ext.define('Hui.view.sys.Role', {
             }, {
                 text: '名称',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 150
             }, {
                 text: '状态',
@@ -311,7 +314,8 @@ Ext.define('Hui.view.sys.Role', {
                         xtype: 'treecolumn',
                         text: '业务系统 / 页面 / 动作',
                         dataIndex: 'text',
-                        flex: 1
+                        flex: 1,
+                        renderer: Hui.util.GridCrud.qtip
                     }],
                     store: {
                         type: 'tree',

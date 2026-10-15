@@ -1,5 +1,6 @@
 <template>
-  <el-table v-loading="loading" :data="data" v-bind="$attrs">
+  <el-table ref="tableRef" v-loading="loading" :data="data" v-bind="$attrs" @selection-change="onSelectionChange">
+    <el-table-column v-if="selectable" type="selection" width="42" />
     <el-table-column
       v-for="column in displayColumns"
       :key="column.prop"
@@ -28,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { GridColumnItem } from './GridColumnSetting.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -38,12 +39,28 @@ const props = withDefaults(
     columns: GridColumnItem[]
     data?: any[]
     loading?: boolean
+    selectable?: boolean
   }>(),
   {
     data: () => [],
-    loading: false
+    loading: false,
+    selectable: false
   }
 )
+
+const tableRef = ref()
+
+const emit = defineEmits<{
+  (e: 'selection-change', rows: any[]): void
+}>()
+
+function onSelectionChange(rows: any[]) {
+  emit('selection-change', rows)
+}
+
+defineExpose({
+  clearSelection: () => tableRef.value?.clearSelection()
+})
 
 const displayColumns = computed(() => props.columns.filter(column => column.visible !== false))
 

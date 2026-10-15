@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>搜索技术影片与大片 · Netflix PEMS</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+</head>
+<body>
+  
+  <nav class="nf-navbar">
+    <div class="nf-nav-left">
+      <a class="nf-brand-logo" href="index.html">NETFLIX</a>
+      <ul class="nf-nav-links">
+        <li><a class="nf-nav-link" href="index.html">首页</a></li>
+        <li><a class="nf-nav-link" href="series.html">剧集</a></li>
+        <li><a class="nf-nav-link" href="movies.html">电影特辑</a></li>
+        <li><a class="nf-nav-link" href="latest.html">最新上线</a></li>
+        <li><a class="nf-nav-link" href="my-list.html">我的片单</a></li>
+      </ul>
+    </div>
+    <div class="nf-nav-right">
+      <div style="position:relative; display:flex; align-items:center;">
+        <span style="position:absolute; left:10px; color:#aaa; font-size:14px;">🔍</span>
+        <input type="text" id="searchInput" placeholder="搜索剧名、架构演进、技术栈或导演..." 
+               style="background:rgba(0,0,0,0.75); border:1px solid #fff; color:#fff; padding:6px 14px 6px 32px; border-radius:4px; font-size:13px; width:280px; outline:none;"
+               oninput="filterMedia(this.value)">
+      </div>
+      <a href="profile.html" class="nf-avatar" title="个人中心" style="text-decoration:none; display:grid; place-items:center;">辉</a>
+      <a href="../index.html" style="color:var(--nf-muted); text-decoration:none; font-size:12px; margin-left:10px; border:1px solid #444; padding:4px 10px; border-radius:4px;">
+        返回 PEMS
+      </a>
+    </div>
+  </nav>
+
+  <div style="padding:100px 4% 60px;">
+    <!-- 筛选标签分类 -->
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:30px; align-items:center;">
+      <span style="color:var(--nf-muted); font-size:14px; margin-right:8px;">分类探索:</span>
+      <button class="nf-tag active" onclick="setCategory('all', this)">全部影视</button>
+      <button class="nf-tag" onclick="setCategory('arch', this)">系统架构</button>
+      <button class="nf-tag" onclick="setCategory('pg', this)">PostgreSQL 专精</button>
+      <button class="nf-tag" onclick="setCategory('csharp', this)">.NET 10 / C#</button>
+      <button class="nf-tag" onclick="setCategory('perf', this)">极限高并发性能</button>
+      <button class="nf-tag" onclick="setCategory('mes', this)">工业互联与 MES</button>
+    </div>
+
+    <!-- 结果磁贴网格 -->
+    <h2 style="font-size:24px; font-weight:700; margin:0 0 20px;" id="resultHeading">全库大片展示 (共 18 部硬核制作)</h2>
+    <div id="mediaGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:24px;">
+      
+      <div class="nf-card media-item" data-cat="arch" data-title="单仓库架构演进史" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#2A1B4E; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🏛️</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">单仓库架构演进史</b>
+          <div style="font-size:12px; color:var(--nf-muted);">连载剧集 · 10 集全 · 98% 匹配</div>
+        </div>
+      </div>
+
+      <div class="nf-card media-item" data-cat="pg perf" data-title="PostgreSQL 8000 TPS 攻坚之夜" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#1E293B; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🐘</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">PostgreSQL 8000 TPS 攻坚之夜</b>
+          <div style="font-size:12px; color:var(--nf-muted);">纪录片 · 52 分钟 · 99% 匹配</div>
+        </div>
+      </div>
+
+      <div class="nf-card media-item" data-cat="csharp" data-title=".NET 10 AOT 极限冷启动" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#3B0764; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">⚡</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">.NET 10 AOT 极限冷启动</b>
+          <div style="font-size:12px; color:var(--nf-muted);">电影特辑 · 88 分钟 · 95% 匹配</div>
+        </div>
+      </div>
+
+      <div class="nf-card media-item" data-cat="arch" data-title="微服务反思录：重返单体" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#0F172A; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🧩</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">微服务反思录：重返单体</b>
+          <div style="font-size:12px; color:var(--nf-muted);">特别策划 · 6 集全 · 97% 匹配</div>
+        </div>
+      </div>
+
+      <div class="nf-card media-item" data-cat="mes" data-title="工业车间数控机床千万数据上云" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#064E3B; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🏭</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">工业车间数控机床千万数据上云</b>
+          <div style="font-size:12px; color:var(--nf-muted);">纪录片 · 78 分钟 · 96% 匹配</div>
+        </div>
+      </div>
+
+      <div class="nf-card media-item" data-cat="perf arch" data-title="aster 跨系统命名白皮书：大电影" style="aspect-ratio:16/9; cursor:pointer;" onclick="location.href='watch.html'">
+        <div class="nf-card-thumb" style="background:#831843; display:grid; place-items:center; font-size:36px; position:relative;">
+          <div style="position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.8) 100%);"></div>
+          <span style="position:relative; z-index:2;">🎬</span>
+        </div>
+        <div style="padding:10px 0;">
+          <b style="color:#fff; font-size:14px;">aster 跨系统命名白皮书：大电影</b>
+          <div style="font-size:12px; color:var(--nf-muted);">电影特辑 · 112 分钟 · 99% 匹配</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <style>
+    .nf-tag {
+      background: rgba(255,255,255,0.1);
+      color: #ccc;
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s ease;
+    }
+    .nf-tag:hover, .nf-tag.active {
+      background: #fff;
+      color: #000;
+      border-color: #fff;
+      font-weight: 600;
+    }
+  </style>
+
+  <script>
+    let currentCat = 'all';
+    let currentText = '';
+
+    function setCategory(cat, el) {
+      document.querySelectorAll('.nf-tag').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      currentCat = cat;
+      applyFilter();
+    }
+
+    function filterMedia(text) {
+      currentText = text.trim().toLowerCase();
+      applyFilter();
+    }
+
+    function applyFilter() {
+      const items = document.querySelectorAll('.media-item');
+      let visible = 0;
+      items.forEach(it => {
+        const cat = it.getAttribute('data-cat') || '';
+        const title = (it.getAttribute('data-title') || '').toLowerCase();
+        const matchesCat = currentCat === 'all' || cat.includes(currentCat);
+        const matchesText = !currentText || title.includes(currentText);
+        if (matchesCat && matchesText) {
+          it.style.display = 'block';
+          visible++;
+        } else {
+          it.style.display = 'none';
+        }
+      });
+      document.getElementById('resultHeading').textContent = `搜索结果 (${visible} 部)`;
+    }
+  </script>
+  <script src="../shared/switcher.js"></script>
+  <script src="./assets/js/netflix.js"></script>
+</body>
+</html>

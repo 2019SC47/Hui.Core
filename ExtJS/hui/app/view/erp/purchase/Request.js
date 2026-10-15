@@ -13,6 +13,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -135,7 +136,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -147,6 +148,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -329,6 +331,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '点"加一行"添加请购明细',
                     stripeRows: true,
                     enableTextSelection: true
@@ -361,6 +364,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                 }, {
                     text: '备注',
                     dataIndex: 'remark',
+                    renderer: Hui.util.GridCrud.qtip,
                     flex: 1,
                     editor: {xtype: 'textfield', maxLength: 500, selectOnFocus: true}
                 }]

@@ -4,6 +4,33 @@ obj/
 artifacts/
 TestResults/
 coverage/
+/.build/
+/.tmp-appdata/
+
+# Node / Vite / TypeScript
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.vite-temp/
+.npm/
+.npm-cache/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+*.tsbuildinfo
+
+# Test output
+playwright-report/
+test-results/
+.nyc_output/
+
+# Python tooling (Static / scripts)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
 
 # IDE
 .vs/
@@ -13,8 +40,6 @@ coverage/
 *.suo
 *.userosscache
 *.sln.docstates
-
-# AGENTS
 
 # Rider / ReSharper
 _ReSharper*/
@@ -30,7 +55,11 @@ appsettings.*.Local.json
 .env
 .env.*
 !.env.example
+!.env.*.example
+!.env.sample
+!.env.template
 secrets.json
+Core/.local/ai/
 
 # OS
 .DS_Store
@@ -39,7 +68,8 @@ Thumbs.db
 # NuGet
 *.nupkg
 *.snupkg
-packages/
+/Core/**/packages/
+/Wpf/**/packages/
 ExtJS/hui/null/
 
 # Publish

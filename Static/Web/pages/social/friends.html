@@ -1,7 +1,383 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>好友 - PEMS</title><link rel="stylesheet" href="../../assets/css/iconfont.css" /><link rel="stylesheet" href="../../assets/css/theme.css" /></head>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>好友与通讯录联系人 · PEMS Web</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css" />
+  <link rel="stylesheet" href="../../assets/css/theme.css" />
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+  <style>
+    .friend-item-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line, rgba(0,0,0,0.06));
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .friend-item-card:hover {
+      background: var(--surface2, #f8fafc);
+      transform: translateX(2px);
+    }
+    .friend-avatar-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+    }
+    .friend-avatar-letter {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .friend-online-dot {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid var(--surface, #fff);
+    }
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted, #64748b);
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      color: var(--accent, #e11d48);
+      background: rgba(225, 29, 72, 0.1);
+    }
+  </style>
+</head>
 <body>
-<header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a><nav class="topnav"><a href="../discover/home.html">首页</a><a href="dynamic.html">动态</a><a class="active" href="friends.html">好友</a><a href="chat.html">聊天</a></nav><form class="searchbar"><i class="iconfont icon-sousuo"></i><input placeholder="搜索好友" /><button type="button">搜索</button></form><div class="top-actions"><button class="icon-btn" data-theme-toggle>◐</button><a href="../personal/profile.html"><img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" /></a></div></header>
-<main class="main portal"><div class="page-heading"><div><div class="eyebrow">FRIENDS</div><h1>好友与联系人</h1><p>好友关系、分组和最近联系保持清晰，不做花哨社交卡片墙。</p></div><button class="btn primary" data-toast="添加好友为静态示例">添加好友</button></div><section class="two-col"><div class="panel"><div class="tabs"><a class="active" href="#">全部 48</a><a href="#">特别关注 6</a><a href="#">开发伙伴 12</a><a href="#">游戏好友 9</a></div><div class="list-row"><span class="avatar avatar-letter">伊</span><div class="grow"><h3>伊芙 <span class="badge green">在线</span></h3><p>刚刚更新动态 · 特别关注</p></div><a class="btn small" href="chat.html">聊天</a></div><div class="list-row"><span class="avatar avatar-letter">北</span><div class="grow"><h3>小北</h3><p>最后在线 22 分钟前 · 开发伙伴</p></div><a class="btn small" href="chat.html">聊天</a></div><div class="list-row"><span class="avatar avatar-letter">洛</span><div class="grow"><h3>洛洛</h3><p>正在玩游戏 · 游戏好友</p></div><a class="btn small" href="chat.html">聊天</a></div><div class="list-row"><span class="avatar avatar-letter">林</span><div class="grow"><h3>林木</h3><p>最后在线 2 小时前 · 开发伙伴</p></div><a class="btn small" href="chat.html">聊天</a></div></div><aside class="aside stack"><div class="panel"><h2>好友请求</h2><div class="message-row"><span class="avatar avatar-letter">陈</span><div class="grow"><b>陈屿</b><p>通过“后端开发区”找到你</p><div class="row"><button class="btn primary small" data-toast="已 Mock 接受好友请求">接受</button><button class="btn small">忽略</button></div></div></div></div><div class="panel"><h2>分组</h2><div class="mini-stat"><strong>6</strong><span><b>特别关注</b><small>重要联系人</small></span></div><div class="mini-stat"><strong>12</strong><span><b>开发伙伴</b><small>项目与技术交流</small></span></div><div class="mini-stat"><strong>9</strong><span><b>游戏好友</b><small>休闲娱乐</small></span></div></div></aside></section>
-    <footer class="footer"><span>PEMS Static / Web</span><span>Mock 数据仅用于布局与主题参考</span></footer>
-</main><div class="toast"></div><script src="../../assets/js/theme.js"></script></body></html>
+
+<header class="topbar">
+  <a class="brand" href="../../index.html"><span class="brand-mark">a</span><span>aster <small>PEMS</small></span></a>
+  <nav class="topnav">
+    <a href="../discover/home.html">首页</a>
+    <a href="dynamic.html">动态</a>
+    <a class="active" href="friends.html">好友通讯录</a>
+    <a href="chat.html">消息会话</a>
+    <a href="../personal/profile.html">个人空间</a>
+  </nav>
+  <form class="searchbar" onsubmit="event.preventDefault(); filterFriends();">
+    <i class="iconfont icon-sousuo"></i>
+    <input placeholder="搜索好友姓名、工号、技术方向..." id="friendSearchInput" oninput="filterFriends()" />
+    <button type="submit">搜索</button>
+  </form>
+  <div class="top-actions">
+    <button class="icon-btn" data-theme-toggle title="切换明暗模式">◐</button>
+    <a href="../system/messages.html" class="icon-btn" title="系统消息"><i class="iconfont icon-xiaoxi"></i></a>
+    <a href="../personal/profile.html" title="个人主页">
+      <img class="avatar" src="../../assets/images/profile-01.jpg" alt="用户" />
+    </a>
+  </div>
+</header>
+
+<main class="main portal">
+
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">COMMUNITY CONTACTS</div>
+      <h1>好友与组织通讯录</h1>
+      <p>管理开发伙伴、特别关注、项目协作者，保持扁平敏捷沟通，支持一键发起私信与音视频会议。</p>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn primary" onclick="openAddFriendModal()">➕ 添加新好友</button>
+      <button class="btn" onclick="window.AsterStatic.openMockDrawer('创建协作研讨群组 (Topic Group)')">👥 新建讨论组</button>
+    </div>
+  </div>
+
+  <section class="two-col" style="display:grid; grid-template-columns:1fr 340px; gap:20px;">
+    
+    <!-- 左侧好友主体列表 -->
+    <div class="panel" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden;">
+      
+      <!-- 分组 Tabs -->
+      <div style="display:flex; gap:6px; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--surface2, #f8fafc);">
+        <button class="tab-btn active" data-group="all" onclick="selectTab(this, 'all')">全部好友 (8)</button>
+        <button class="tab-btn" data-group="star" onclick="selectTab(this, 'star')">特别关注 (2)</button>
+        <button class="tab-btn" data-group="dev" onclick="selectTab(this, 'dev')">开发伙伴 (4)</button>
+        <button class="tab-btn" data-group="biz" onclick="selectTab(this, 'biz')">业务协作 (2)</button>
+      </div>
+
+      <!-- 好友卡片流 -->
+      <div id="friendsListContainer">
+        
+        <div class="friend-item-card" data-group="star" data-name="伊芙" onclick="openFriendProfile('伊芙 (Eve)', '架构设计师 · 特别关注', '在线 · 刚刚在论坛发表了《微前端模块演化》')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #ec4899, #8b5cf6);">伊</div>
+            <div class="friend-online-dot"></div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">伊芙 (Eve)</h3>
+              <span class="badge" style="background:rgba(236,72,153,0.12); color:#ec4899;">特别关注</span>
+              <span style="font-size:11px; color:#10b981; font-weight:600;">在线活跃</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00412 · 刚刚在专栏更新《微前端模块演化》</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+            <button class="btn small" onclick="window.AsterStatic.toast('已向伊芙发起 WebRTC 高清语音通话邀请')">呼叫</button>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="dev" data-name="小北" onclick="openFriendProfile('小北 (North)', '后端核心开发者 · 开发伙伴', '离线 · 22 分钟前在线')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #0284c7, #3b82f6);">北</div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">小北 (North)</h3>
+              <span class="badge">开发伙伴</span>
+              <span style="font-size:11px; color:var(--muted);">22 分钟前在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00781 · 负责 PostgreSQL 索引优化与单元测试</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="star" data-name="阿岚" onclick="openFriendProfile('阿岚 (Arlan)', '前端总架构师 · 特别关注', '在线 · 正在编辑 BigScreen 驾驶舱')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #f59e0b, #ef4444);">岚</div>
+            <div class="friend-online-dot"></div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">阿岚 (Arlan)</h3>
+              <span class="badge" style="background:rgba(236,72,153,0.12); color:#ec4899;">特别关注</span>
+              <span style="font-size:11px; color:#10b981; font-weight:600;">在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00205 · 正在调试 BigScreen ECharts 5 深海科技蓝大屏</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="dev" data-name="林木" onclick="openFriendProfile('林木 (Woody)', 'DevOps 工程师 · 开发伙伴', '离线 · 2 小时前在线')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #10b981, #059669);">木</div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">林木 (Woody)</h3>
+              <span class="badge">开发伙伴</span>
+              <span style="font-size:11px; color:var(--muted);">2 小时前在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00914 · 负责单仓库统一构建与 Docker 镜像加速</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="dev" data-name="莱因" onclick="openFriendProfile('莱因 (Reinhardt)', 'AI Agent 算法工程师 · 开发伙伴', '在线 · 正在调优技能模型')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #6366f1, #4f46e5);">莱</div>
+            <div class="friend-online-dot"></div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">莱因 (Reinhardt)</h3>
+              <span class="badge">开发伙伴</span>
+              <span style="font-size:11px; color:#10b981; font-weight:600;">在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00332 · 负责 44 套 Skills 语义路由与多 Agent 协同</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="biz" data-name="陈主管" onclick="openFriendProfile('陈主管 (David Chen)', '制造生产调度长 · 业务协作', '在线 · 正在一号数控车间巡检')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #0f766e, #14b8a6);">陈</div>
+            <div class="friend-online-dot"></div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">陈主管 (David Chen)</h3>
+              <span class="badge" style="background:rgba(20,184,166,0.12); color:#0f766e;">业务协作</span>
+              <span style="font-size:11px; color:#10b981; font-weight:600;">在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00108 · 生产车间现场安灯调度与排产闭环</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="biz" data-name="王会计" onclick="openFriendProfile('王会计 (Grace Wang)', '财务结算审计专员 · 业务协作', '在线')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #7c2d12, #ea580c);">王</div>
+            <div class="friend-online-dot"></div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">王会计 (Grace Wang)</h3>
+              <span class="badge" style="background:rgba(20,184,166,0.12); color:#0f766e;">业务协作</span>
+              <span style="font-size:11px; color:#10b981; font-weight:600;">在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00561 · 负责供应商发票三单对齐与预算核销</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+        <div class="friend-item-card" data-group="dev" data-name="洛洛" onclick="openFriendProfile('洛洛 (Lolo)', 'UI/UX 体验设计师 · 开发伙伴', '离线 · 1 天前在线')">
+          <div class="friend-avatar-wrap">
+            <div class="friend-avatar-letter" style="background:linear-gradient(135deg, #8b5cf6, #c084fc);">洛</div>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:14px; font-weight:800; color:var(--text);">洛洛 (Lolo)</h3>
+              <span class="badge">开发伙伴</span>
+              <span style="font-size:11px; color:var(--muted);">1 天前在线</span>
+            </div>
+            <p style="margin:4px 0 0; font-size:12px; color:var(--muted);">工号: AST-00892 · 负责 10×10 主题设计流派与微动效规范</p>
+          </div>
+          <div style="display:flex; gap:6px;" onclick="event.stopPropagation();">
+            <a href="chat.html" class="btn small primary" style="text-decoration:none;">私聊</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 右侧侧边栏 (新好友请求 + 分组速览) -->
+    <aside style="display:flex; flex-direction:column; gap:20px;">
+      
+      <!-- 好友请求卡片 -->
+      <div class="panel" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px;">
+        <h2 style="margin:0 0 14px; font-size:15px; font-weight:800; display:flex; justify-content:space-between; align-items:center;">
+          <span>待处理好友请求</span>
+          <span class="badge pink" id="requestCountBadge">1</span>
+        </h2>
+        
+        <div id="requestItemRow" style="background:var(--surface2, #f8fafc); border:1px solid var(--line); border-radius:8px; padding:12px;">
+          <div style="display:flex; gap:10px; align-items:center; margin-bottom:8px;">
+            <div style="width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px;">陈</div>
+            <div>
+              <b style="font-size:13px; color:var(--text);">陈屿 (Leo Chen)</b>
+              <div style="font-size:11px; color:var(--muted);">通过「技术专栏讨论区」申请</div>
+            </div>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+            “林老师您好，我们在做 .NET 10 内存治理，希望能向您请教！”
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn small primary" style="flex:1;" onclick="acceptFriendRequest()">通过验证</button>
+            <button class="btn small" style="flex:1;" onclick="ignoreFriendRequest()">暂缓忽略</button>
+          </div>
+        </div>
+
+        <div id="noRequestTip" style="display:none; text-align:center; padding:16px 0; font-size:12px; color:var(--muted);">
+          ✓ 暂无待处理的好友申请
+        </div>
+      </div>
+
+      <!-- 分组统计卡片 -->
+      <div class="panel" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:18px;">
+        <h2 style="margin:0 0 14px; font-size:15px; font-weight:800;">联系人分组统计</h2>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--surface2, #f8fafc); border-radius:6px; cursor:pointer;" onclick="selectTab(document.querySelector('[data-group=star]'), 'star')">
+            <span style="font-size:13px; font-weight:600;">⭐ 特别关注联系人</span>
+            <span style="font-weight:800; color:#ec4899;">2 人</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--surface2, #f8fafc); border-radius:6px; cursor:pointer;" onclick="selectTab(document.querySelector('[data-group=dev]'), 'dev')">
+            <span style="font-size:13px; font-weight:600;">💻 研发与架构伙伴</span>
+            <span style="font-weight:800; color:#0284c7;">4 人</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--surface2, #f8fafc); border-radius:6px; cursor:pointer;" onclick="selectTab(document.querySelector('[data-group=biz]'), 'biz')">
+            <span style="font-size:13px; font-weight:600;">🏭 制造与财务业务协同</span>
+            <span style="font-weight:800; color:#10b981;">2 人</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </section>
+
+  <footer class="footer">
+    <span>Aster Web 通讯录 · 真实组织架构与好友体系</span>
+    <span>支持实时私信与音视频通话呼叫</span>
+  </footer>
+
+</main>
+
+<div class="toast"></div>
+
+<script>
+  function selectTab(btn, group) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    document.querySelectorAll('#friendsListContainer .friend-item-card').forEach(card => {
+      if (group === 'all' || card.dataset.group === group) {
+        card.style.display = 'flex';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+    window.AsterStatic.toast(`已筛选分组：${btn ? btn.textContent.trim() : group}`);
+  }
+
+  function filterFriends() {
+    const q = document.getElementById('friendSearchInput').value.trim().toLowerCase();
+    document.querySelectorAll('#friendsListContainer .friend-item-card').forEach(card => {
+      const txt = card.textContent.toLowerCase();
+      card.style.display = txt.includes(q) ? 'flex' : 'none';
+    });
+  }
+
+  function openFriendProfile(name, role, status) {
+    window.AsterStatic.toast(`调阅「${name}」名片卡：${role} (${status})`, 'info');
+  }
+
+  function acceptFriendRequest() {
+    document.getElementById('requestItemRow').style.display = 'none';
+    document.getElementById('noRequestTip').style.display = 'block';
+    document.getElementById('requestCountBadge').style.display = 'none';
+    window.AsterStatic.toast('✓ 已通过 陈屿 的好友申请！对方已自动归入「开发伙伴」分组', 'success');
+  }
+
+  function ignoreFriendRequest() {
+    document.getElementById('requestItemRow').style.display = 'none';
+    document.getElementById('noRequestTip').style.display = 'block';
+    document.getElementById('requestCountBadge').style.display = 'none';
+    window.AsterStatic.toast('已忽略该好友申请', 'info');
+  }
+
+  function openAddFriendModal() {
+    window.AsterStatic.openMockDrawer('通过工号或用户名查找并添加新好友');
+  }
+</script>
+<script src="../../assets/js/theme.js"></script>
+<script src="../../../shared/aster.js"></script>
+<script src="../../../shared/switcher.js"></script>
+</body>
+</html>

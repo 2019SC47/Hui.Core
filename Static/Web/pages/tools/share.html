@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>安全外链分享与加密提取 · Aster Disk</title>
+  <link rel="stylesheet" href="../../assets/css/iconfont.css">
+  <link rel="stylesheet" href="../../assets/css/theme.css">
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+  <style>
+    .share-container-card {
+      max-width: 540px;
+      width: 90%;
+      background: var(--surface, #fff);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.22);
+      border-radius: 16px;
+      border: 1px solid var(--line, rgba(0,0,0,0.1));
+      padding: 32px 28px;
+      position: relative;
+    }
+    .watermark-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.05;
+      background-image: repeating-linear-gradient(45deg, #000 0, #000 20px, transparent 0, transparent 40px);
+    }
+    .preview-modal-hud {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 11, 26, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 999999;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body style="background:radial-gradient(circle at center, var(--surface) 0%, var(--bg) 100%); min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px;">
+
+  <!-- 顶部轻量 Brand Strip -->
+  <div style="position:fixed; top:20px; left:24px; display:flex; align-items:center; gap:10px;">
+    <a href="../discover/home.html" style="text-decoration:none; display:flex; align-items:center; gap:8px; color:inherit;">
+      <span class="brand-mark" style="width:28px; height:28px; border-radius:6px; background:#0284c7; color:#fff; display:grid; place-items:center; font-weight:900;">a</span>
+      <b style="font-size:14px;">Aster Cloud Safe Share</b>
+    </a>
+  </div>
+
+  <div style="position:fixed; top:20px; right:24px; display:flex; align-items:center; gap:8px;">
+    <button class="icon-btn" data-theme-toggle title="切换明暗模式">◐</button>
+    <a href="../tools/disk.html" class="btn small">进入我的网盘</a>
+  </div>
+
+  <div class="share-container-card">
+    <div class="watermark-overlay"></div>
+
+    <div style="text-align:center; margin-bottom:24px;">
+      <div style="width:52px; height:52px; border-radius:14px; background:linear-gradient(135deg, #0284c7, #6366f1); margin:0 auto 12px; display:grid; place-items:center; font-size:24px; color:#fff; box-shadow:0 8px 24px rgba(2,132,199,0.35);">
+        🔒
+      </div>
+      <h2 style="margin:0 0 6px; font-size:20px; font-weight:800; color:var(--text);">Aster 企业受控安全加密分享</h2>
+      <p style="color:var(--muted); font-size:13px; margin:0;">
+        由架构师 <b>林辰 (Alex Lin)</b> 分享 · 传输信道受 TLS 1.3 强加密保护
+      </p>
+    </div>
+
+    <!-- 文件摘要卡片 -->
+    <div style="background:var(--surface2, #f8fafc); border:1px solid var(--line, rgba(0,0,0,0.08)); border-radius:12px; padding:16px; margin-bottom:20px; display:flex; align-items:center; gap:16px;">
+      <div style="width:48px; height:48px; border-radius:10px; background:#e0f2fe; color:#0284c7; display:grid; place-items:center; font-size:24px; flex-shrink:0;">
+        📐
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:700; font-size:14px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+          PEMS_Production_Drawing_Assembly_2026.dwg
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">
+          文件大小: <b>428.5 MB</b> · CAD 二维总装图纸 · 有效期至: 2026-10-14 23:59
+        </div>
+      </div>
+    </div>
+
+    <!-- 4位口令校验输入框 -->
+    <div style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <label style="font-size:12px; font-weight:700; color:var(--muted);">输入 4 位提取口令</label>
+        <span style="font-size:11px; color:#10b981; font-weight:600;">口令由分享人授权提供</span>
+      </div>
+      <input class="input" id="pwdInput" placeholder="输入4位口令" value="8848" maxlength="4" style="font-size:20px; font-weight:800; letter-spacing:8px; text-align:center; width:100%; font-family:monospace; padding:10px 0;">
+    </div>
+
+    <!-- 下载与转存进度条 (隐藏默认) -->
+    <div id="downloadProgressWrap" style="display:none; margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:4px; color:var(--muted);">
+        <span>正在通过 CDN 专线极速下载...</span>
+        <span id="dlPercent">0%</span>
+      </div>
+      <div style="height:6px; background:rgba(0,0,0,0.1); border-radius:3px; overflow:hidden;">
+        <div id="dlBar" style="width:0%; height:100%; background:linear-gradient(90deg, #0284c7, #10b981); transition:width 0.1s linear;"></div>
+      </div>
+    </div>
+
+    <!-- 动作按钮组 -->
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn primary" id="btnDownload" style="padding:12px 0; font-size:14px; font-weight:700;" onclick="triggerDownload()">
+        ⚡ 极速验证并下载 (CDN 专线 428MB)
+      </button>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button class="btn" onclick="openSecurePreview()">
+          👁 在线防泄密预览
+        </button>
+        <button class="btn" onclick="saveToMyDisk()">
+          💾 一键转存至我的网盘
+        </button>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:20px; font-size:11px; color:var(--muted); line-height:1.5;">
+      💡 本受控链接全程受企业 DLP 动态水印与防录屏审计监管 · 访问行为已记录至审计日志
+    </div>
+  </div>
+
+  <!-- 在线安全预览 HUD 模态窗 (带全屏防泄密水印) -->
+  <div class="preview-modal-hud" id="previewModal">
+    <div style="background:#0b1728; border:1px solid #00f2fe; border-radius:14px; width:92%; max-width:800px; height:80vh; display:flex; flex-direction:column; box-shadow:0 0 50px rgba(0,242,254,0.3); position:relative; overflow:hidden;">
+      
+      <!-- 动态水印层 -->
+      <div style="position:absolute; inset:0; pointer-events:none; z-index:10; display:grid; grid-template-columns:repeat(3, 1fr); place-items:center; opacity:0.12; color:#fff; font-size:14px; transform:rotate(-20deg); user-select:none;">
+        <div>林辰 AST-00982 · 2026-10-07</div>
+        <div>林辰 AST-00982 · 2026-10-07</div>
+        <div>林辰 AST-00982 · 2026-10-07</div>
+        <div>林辰 AST-00982 · 2026-10-07</div>
+        <div>林辰 AST-00982 · 2026-10-07</div>
+        <div>林辰 AST-00982 · 2026-10-07</div>
+      </div>
+
+      <!-- 顶栏 -->
+      <div style="padding:14px 20px; border-bottom:1px solid rgba(0,242,254,0.2); display:flex; justify-content:space-between; align-items:center; background:rgba(6,25,48,0.9);">
+        <div style="color:#00f2fe; font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">
+          <span>❖</span> CAD 图纸安全只读渲染器 · PEMS_Production_Drawing.dwg
+        </div>
+        <button onclick="closeSecurePreview()" style="background:none; border:none; color:#64748b; font-size:22px; cursor:pointer;">✕</button>
+      </div>
+
+      <!-- 预览主体内容 -->
+      <div style="flex:1; padding:20px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#060b18;">
+        <div style="width:90%; height:90%; border:1px dashed rgba(0,242,254,0.3); border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:#94a3b8;">
+          <div style="font-size:48px;">📐</div>
+          <div style="font-size:16px; font-weight:700; color:#fff;">五轴联动总装剖视图 CAD 图纸已通过 WebGL 矢量加载</div>
+          <div style="font-size:12px; color:#64748b;">尺寸标注：840×620×1400mm · 包含 148 个装配零件明细表 (BOM List)</div>
+          <span class="tag accent">已开启动态水印防截屏审计</span>
+        </div>
+      </div>
+
+      <!-- 底栏 -->
+      <div style="padding:12px 20px; border-top:1px solid rgba(0,242,254,0.2); display:flex; justify-content:flex-end; gap:10px; background:rgba(6,25,48,0.9);">
+        <button class="btn small" onclick="closeSecurePreview()">关闭预览</button>
+        <button class="btn small primary" onclick="triggerDownload(); closeSecurePreview();">直接下载原件 (428MB)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function triggerDownload() {
+      const pwd = document.getElementById('pwdInput').value.trim();
+      if (pwd !== '8848') {
+        window.AsterStatic.toast('提取口令错误，请核对分享人发送的 4 位密码 (示例: 8848)', 'warning');
+        return;
+      }
+      
+      const wrap = document.getElementById('downloadProgressWrap');
+      const bar = document.getElementById('dlBar');
+      const percentEl = document.getElementById('dlPercent');
+      const btn = document.getElementById('btnDownload');
+      wrap.style.display = 'block';
+      btn.disabled = true;
+
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += Math.floor(Math.random() * 18) + 8;
+        if (progress >= 100) {
+          progress = 100;
+          clearInterval(interval);
+          bar.style.width = '100%';
+          percentEl.textContent = '100%';
+          setTimeout(() => {
+            btn.disabled = false;
+            wrap.style.display = 'none';
+            bar.style.width = '0%';
+            window.AsterStatic.toast('✓ 文件 PEMS_Production_Drawing.dwg (428.5MB) 下载完毕并完成防篡改哈希校验！', 'success');
+          }, 400);
+        } else {
+          bar.style.width = progress + '%';
+          percentEl.textContent = progress + '%';
+        }
+      }, 100);
+    }
+
+    function openSecurePreview() {
+      const pwd = document.getElementById('pwdInput').value.trim();
+      if (pwd !== '8848') {
+        window.AsterStatic.toast('请输入正确的提取口令后再预览', 'warning');
+        return;
+      }
+      document.getElementById('previewModal').style.display = 'flex';
+    }
+
+    function closeSecurePreview() {
+      document.getElementById('previewModal').style.display = 'none';
+    }
+
+    function saveToMyDisk() {
+      window.AsterStatic.toast('正在将图纸文件转存至「企业网盘/受控图纸/2026Q4」目录...', 'info');
+      setTimeout(() => {
+        window.AsterStatic.toast('🎉 已成功转存至我的企业加密网盘，可在「网盘」中随时调阅！', 'success');
+      }, 700);
+    }
+  </script>
+  <script src="../../../shared/aster.js"></script>
+  <script src="../../../shared/switcher.js"></script>
+  <script src="../../assets/js/theme.js"></script>
+</body>
+</html>

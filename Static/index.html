@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>PEMS · Aster Static UI</title>
   <link rel="stylesheet" href="./shared/aster.css">
+<link rel="stylesheet" href="shared/switcher.css">
 </head>
 <body>
   <main class="static-directory">
@@ -14,9 +15,65 @@
         <h1>PEMS 静态 UI 主题参考</h1>
         <p class="muted">统一结构、排版、状态与组件语义；Ocean / Rose / Mint / Violet / Amber 五套主题色可切换。ExtJS 固定单主题。</p>
       </div>
-      <button class="btn" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <a class="btn primary" href="./BigScreen/pages/erp-cockpit.html" style="background:#0284c7; border:none; color:#fff; font-weight:800; box-shadow:0 4px 14px rgba(2,132,199,0.4);">
+          ❖ MOM 制造全息驾驶舱 2.0
+        </a>
+        <a class="btn primary" href="./Netflix/index.html" style="background:#E50914; border:none; color:#fff; font-weight:800; box-shadow:0 4px 14px rgba(229,9,20,0.5);">
+          🎬 Netflix 架构视界 (流媒体影院)
+        </a>
+        <a class="btn primary" href="./gallery.html" style="background:linear-gradient(135deg, #059669, #10B981); border:none; color:#fff; font-weight:700; box-shadow:0 4px 14px rgba(16,185,129,0.4);">
+          🏛️ 全景设计画廊
+        </a>
+        <a class="btn primary" href="./matrix.html" style="background:linear-gradient(135deg, #4F46E5, #9333EA); border:none; color:#fff; box-shadow:0 4px 14px rgba(79,70,229,0.4);">
+          🗺️ 10×10 全景风格矩阵 (100套效果)
+        </a>
+        <a class="btn primary" href="./docs/skills-browser.html" style="background:#4F46E5; border:none; color:#fff; font-weight:700; box-shadow:0 4px 14px rgba(79,70,229,0.4);">
+          ⭐ Agent Skills 互动知识库
+        </a>
+        <button class="btn" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      </div>
     </div>
+    
+    <!-- 🎬 Netflix 特别呈现巨幕卡片 -->
+    <div style="background:linear-gradient(135deg, #141414 0%, #1f1f1f 50%, #000 100%); border:1px solid #333; border-radius:12px; padding:20px 24px; margin-bottom:24px; color:#fff; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; box-shadow:0 10px 30px rgba(0,0,0,0.4);">
+      <div style="max-width:700px;">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+          <span style="background:#E50914; color:#fff; font-weight:900; font-size:12px; padding:2px 8px; border-radius:4px; letter-spacing:1px;">NETFLIX STYLE</span>
+          <span style="color:#aaa; font-size:13px;">TOP 10 · 架构大片正在热播</span>
+        </div>
+        <h2 style="margin:0 0 8px 0; font-size:22px; font-weight:900; letter-spacing:-0.5px;">PEMS 架构纪录片与全景技术流媒体大厅</h2>
+        <p style="margin:0; color:#ccc; font-size:13px; line-height:1.6;">纯正 Netflix 沉浸式视觉：Billboard 动态巨幕、红黑微光、电影海报横滑列、选集 Modal 与全屏 4K 播放器。包含《单体单体何时了》《PostgreSQL·aster》《深入 ABP 10.6》等 18 部工业大片。</p>
+      </div>
+      <div style="display:flex; gap:12px;">
+        <a href="./Netflix/index.html" style="padding:10px 22px; background:#fff; color:#000; text-decoration:none; border-radius:6px; font-weight:700; font-size:14px; display:inline-flex; align-items:center; gap:6px;">
+          ▶ 立即进入影院
+        </a>
+        <a href="./Netflix/watch.html" style="padding:10px 18px; background:rgba(255,255,255,0.2); color:#fff; text-decoration:none; border-radius:6px; font-weight:600; font-size:14px;">
+          直接播放试映集
+        </a>
+      </div>
+    </div>
+
     <div class="directory-grid">
+      <a class="directory-card" href="./Netflix/index.html" style="border:1px solid #E50914; background:linear-gradient(180deg, rgba(229,9,20,0.05) 0%, transparent 100%);">
+        <span class="eyebrow" style="color:#E50914;">Streaming · Cinema</span>
+        <b style="color:#E50914;">Netflix 视界</b>
+        <p>沉浸式电影大厅、系列剧集、横滑缩放与播放器。</p>
+        <span class="tag" style="background:#E50914; color:#fff; border:none;">全新独立网站</span>
+      </a>
+      <a class="directory-card" href="./docs/skills-browser.html" style="border:1px solid #38bdf8; background:linear-gradient(180deg, rgba(56,189,248,0.06) 0%, transparent 100%);">
+        <span class="eyebrow" style="color:#38bdf8;">AI Engineering · Top Star</span>
+        <b style="color:#38bdf8;">Agent Skills 知识库 & 导入指南</b>
+        <p>四层技能分层架构体系 (L0~L3) 与 Antigravity / Cursor / Claude Code 全平台导入白皮书。</p>
+        <span class="tag" style="background:#0284c7; color:#fff; border:none;">⭐ GitHub 30k+ 知识库</span>
+      </a>
+      <a class="directory-card" href="./BigScreen/pages/erp-cockpit.html" style="border:1px solid #10b981; background:linear-gradient(180deg, rgba(16,185,129,0.06) 0%, transparent 100%);">
+        <span class="eyebrow" style="color:#10b981;">Industrial MOM · Cockpit</span>
+        <b style="color:#10b981;">全息工业驾驶舱 (参考ERP_A优化)</b>
+        <p>流光扫光线、gsapNum 缓动跳数、工单计划达成双柱对比与五轴机台边缘遥测 HUD。</p>
+        <span class="tag" style="background:#059669; color:#fff; border:none;">🏭 工业级全息</span>
+      </a>
       <a class="directory-card" href="./Web/index.html">
         <span class="eyebrow">Internet</span>
         <b>Web</b>
@@ -80,5 +137,6 @@
     </div>
   </main>
   <script src="./shared/aster.js"></script>
+<script src="shared/switcher.js"></script>
 </body>
 </html>

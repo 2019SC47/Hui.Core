@@ -503,7 +503,7 @@ async function removeVideo() {
       </template>
     </van-nav-bar>
 
-    <StateBlock :loading="loading" :error="error" :empty="!video" @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="!video" @retry="load" empty-text="该视频已无法查看">
       <article v-if="video" class="detail-body">
         <div class="player">
           <!-- 播放地址是 Core 的公开 Storage 直链；原生控制条负责进度与音量，弹幕层只吃指针事件之外的空间 -->

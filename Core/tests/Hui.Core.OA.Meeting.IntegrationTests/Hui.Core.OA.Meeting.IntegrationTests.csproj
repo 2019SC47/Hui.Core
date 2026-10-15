@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../modules/OA/Hui.Core.OA.Admin.HttpApi/Hui.Core.OA.Admin.HttpApi.csproj" />
+  </ItemGroup>
+</Project>

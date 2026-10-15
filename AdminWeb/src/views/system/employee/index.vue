@@ -66,6 +66,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-employee-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -73,30 +76,30 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="employeeNo" label="工号" width="130">
+        <el-table-column v-if="isColVisible('employeeNo')" prop="employeeNo" label="工号" width="130">
           <template #default="{ row }">
             <span class="font-mono font-semibold text-blue-700">{{ row.employeeNo }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="name" label="员工姓名" width="140">
+        <el-table-column v-if="isColVisible('name')" prop="name" label="员工姓名" width="140">
           <template #default="{ row }">
             <span class="font-medium text-gray-900">{{ row.name }}</span>
             <div v-if="row.account" class="text-xs text-gray-400 font-mono">账号: {{ row.account }}</div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="orgName" label="所属组织" min-width="160" />
-        <el-table-column prop="deptName" label="归属部门" min-width="150" />
-        <el-table-column prop="jobTitle" label="职位/岗位" width="140" />
+        <el-table-column v-if="isColVisible('orgName')" prop="orgName" label="所属组织" min-width="160" />
+        <el-table-column v-if="isColVisible('deptName')" prop="deptName" label="归属部门" min-width="150" />
+        <el-table-column v-if="isColVisible('jobTitle')" prop="jobTitle" label="职位/岗位" width="140" />
 
-        <el-table-column prop="mobile" label="手机号码" width="130">
+        <el-table-column v-if="isColVisible('mobile')" prop="mobile" label="手机号码" width="130">
           <template #default="{ row }">
             <span class="font-mono">{{ row.mobile || '-' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="state" label="状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('state')" prop="state" label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.state === 1 ? 'success' : 'danger'" size="small">
               {{ row.state === 1 ? '在职' : '离职' }}
@@ -104,7 +107,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="joinedAt" label="入职日期" width="130" />
+        <el-table-column v-if="isColVisible('joinedAt')" prop="joinedAt" label="入职日期" width="130" />
 
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
@@ -135,14 +138,12 @@
 
       <!-- 分页栏 -->
       <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
+        <PaginationBar
+          :page-index="queryParam.pageIndex ?? 1"
+          :page-size="queryParam.pageSize ?? 20"
           :total="total"
-          @size-change="loadData"
-          @current-change="loadData"
+          @change="handlePageChange"
+          @refresh="loadData"
         />
       </div>
     </el-card>
@@ -272,6 +273,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -330,6 +333,12 @@ const formRules: FormRules = {
   name: [{ required: true, message: '请输入真实姓名', trigger: 'blur' }],
   orgId: [{ required: true, message: '请选择所属组织', trigger: 'change' }],
   deptId: [{ required: true, message: '请选择所属部门', trigger: 'change' }]
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -442,6 +451,22 @@ function handleDelete(row: EmployeeItem) {
     ElMessage.success('员工已移除')
     await loadData()
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'employeeNo', label: '工号', visible: true },
+  { prop: 'name', label: '员工姓名', visible: true },
+  { prop: 'orgName', label: '所属组织', visible: true },
+  { prop: 'deptName', label: '归属部门', visible: true },
+  { prop: 'jobTitle', label: '职位/岗位', visible: true },
+  { prop: 'mobile', label: '手机号码', visible: true },
+  { prop: 'state', label: '状态', visible: true },
+  { prop: 'joinedAt', label: '入职日期', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

@@ -1,0 +1,414 @@
+/* ==========================================================================
+   STYLE S01: 瑞士国际理性主义 (Swiss International Typographic) - 旗舰升级版
+   哲学: 纯粹网格模数、无衬线字阶张力、0px绝对直角、纯黑白红高反差、绝对无阴影
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --sw-bg: #FFFFFF;
+  --sw-surface: #FFFFFF;
+  --sw-surface-alt: #F4F4F4;
+  --sw-surface-dark: #111111;
+  --sw-text: #111111;
+  --sw-muted: #555555;
+  --sw-subtle: #888888;
+  --sw-border: #111111;
+  --sw-border-light: #E0E0E0;
+  --sw-accent: #E11D48; /* 瑞士国际红 */
+  --sw-accent-soft: #FFE4E6;
+  --sw-font-sans: 'Space Grotesk', 'Inter', -apple-system, sans-serif;
+  --sw-font-mono: 'JetBrains Mono', monospace;
+  --sw-radius: 0px; /* 绝对直角 */
+  --sw-shadow: none; /* 绝对平坦，无投影 */
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--sw-bg);
+  color: var(--sw-text);
+  font-family: var(--sw-font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.theme-wrapper {
+  min-height: 100vh;
+  background: var(--sw-bg);
+  color: var(--sw-text);
+  border-left: 2px solid var(--sw-border);
+  border-right: 2px solid var(--sw-border);
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+/* 顶部与导航 */
+.page-header {
+  border-bottom: 2px solid var(--sw-border);
+  padding: 16px 24px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand-mark {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+  color: var(--sw-text);
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark::before {
+  content: "■";
+  color: var(--sw-accent);
+  font-size: 20px;
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--sw-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.nav-bar {
+  display: flex;
+  gap: 0;
+  border-bottom: 2px solid var(--sw-border);
+  background: #fff;
+  overflow-x: auto;
+}
+.nav-link {
+  padding: 12px 22px;
+  color: var(--sw-text);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-right: 1px solid var(--sw-border);
+  white-space: nowrap;
+}
+.nav-link:hover {
+  background: var(--sw-surface-alt);
+}
+.nav-link.active {
+  background: var(--sw-text);
+  color: #fff;
+}
+
+/* 布局与通用面板 */
+.panel {
+  background: var(--sw-surface);
+  border: 1px solid var(--sw-border);
+  margin-bottom: 24px;
+}
+.panel-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--sw-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--sw-surface-alt);
+}
+.panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.panel-body {
+  padding: 20px;
+}
+
+/* 卡片 */
+.card {
+  border: 1px solid var(--sw-border);
+  background: #fff;
+  transition: background-color 0.15s ease;
+}
+.card:hover {
+  background: #FAFAFA;
+  border-color: var(--sw-accent);
+}
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--sw-surface-alt);
+  border-bottom: 1px solid var(--sw-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--sw-subtle);
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(100%);
+  transition: filter 0.2s ease;
+}
+.card:hover .card-cover img {
+  filter: grayscale(0%);
+}
+.card-body {
+  padding: 16px;
+}
+.card-title {
+  margin: 0 0 8px 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.card-meta {
+  font-size: 12px;
+  color: var(--sw-muted);
+}
+
+/* 指标卡 (特大字排印) */
+.metric-card {
+  border: 1px solid var(--sw-border);
+  padding: 20px;
+  background: #fff;
+}
+.metric-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--sw-muted);
+  margin-bottom: 10px;
+}
+.metric-num {
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+  color: var(--sw-text);
+  margin-bottom: 8px;
+}
+.metric-trend {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sw-accent);
+}
+
+/* 按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  font-family: var(--sw-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border: 1px solid var(--sw-border);
+  border-radius: 0;
+  background: #fff;
+  color: var(--sw-text);
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--sw-surface-alt);
+}
+.btn-primary {
+  background: var(--sw-text);
+  color: #fff;
+  border-color: var(--sw-text);
+}
+.btn-primary:hover {
+  background: var(--sw-accent);
+  border-color: var(--sw-accent);
+}
+.btn-accent {
+  background: var(--sw-accent);
+  color: #fff;
+  border-color: var(--sw-accent);
+}
+.btn-sm {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+/* 表格 (高清晰度瑞士黑白方格) */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--sw-border);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  background: var(--sw-surface-alt);
+  color: var(--sw-text);
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-bottom: 2px solid var(--sw-border);
+  border-right: 1px solid var(--sw-border-light);
+}
+td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sw-border-light);
+  border-right: 1px solid var(--sw-border-light);
+  color: var(--sw-text);
+}
+tr:hover td {
+  background: #F9F9F9;
+}
+
+/* 标签 */
+.tag {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border: 1px solid var(--sw-border);
+  border-radius: 0;
+  background: #fff;
+  color: var(--sw-text);
+}
+.tag.accent {
+  background: var(--sw-accent);
+  color: #fff;
+  border-color: var(--sw-accent);
+}
+.tag.success {
+  background: var(--sw-text);
+  color: #fff;
+}
+
+/* 聊天对话组件 */
+.chat-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.chat-bubble {
+  padding: 12px 16px;
+  border: 1px solid var(--sw-border);
+  max-width: 75%;
+  font-size: 13px;
+}
+.chat-mine {
+  align-self: flex-end;
+  background: var(--sw-text);
+  color: #fff;
+}
+.chat-other {
+  align-self: flex-start;
+  background: #fff;
+  color: var(--sw-text);
+}
+
+/* 视口/壳体 */
+.device-phone {
+  width: 390px;
+  margin: 0 auto;
+  border: 2px solid var(--sw-border);
+  background: #fff;
+}
+.device-desktop {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  border: 1px solid var(--sw-border);
+  background: #fff;
+}
+
+
+/* 瑞士理性主义：纯粹刚性排版与利落转换 */
+.btn { transition: background 0.1s ease, color 0.1s ease; }
+.card { transition: border-color 0.15s ease; }
+/* 移动端瑞士黑白外壳 */
+.device-phone {
+  position: relative;
+  box-shadow: 0 0 0 2px #000;
+}
+.device-phone::before {
+  content: "14:30  ●●●  5G  [88%]";
+  display: block;
+  padding: 8px 18px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  background: #fff;
+  border-bottom: 1px solid #111;
+  text-align: right;
+  color: #111;
+}
+.device-phone::after {
+  content: "";
+  display: block;
+  width: 130px;
+  height: 4px;
+  background: #111;
+  margin: 10px auto 8px;
+}
+
+
+/* 📱 移动端自适应响应式优化：小屏自适应满屏，大屏保持仿真外壳 */
+@media (max-width: 640px) {
+  .theme-wrapper {
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .device-phone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .device-phone::before, .device-phone::after {
+    display: none !important;
+  }
+  .page-header {
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+  }
+  .nav-bar {
+    border-radius: 0 !important;
+    padding: 8px 12px !important;
+  }
+  main {
+    padding: 0 12px !important;
+  }
+  .panel {
+    border-radius: 0 !important;
+  }
+}
+
+
+/* S01 微观细节：等宽数字对齐与瑞士大号章节索引 */
+td, .metric-num, .card-meta { font-variant-numeric: tabular-nums; }
+.swiss-section-idx { font-size: 38px; font-weight: 800; color: var(--sw-accent); line-height: 1; margin-bottom: 8px; }
+.swiss-hairline-b { border-bottom: 1px solid var(--sw-border); }
+.swiss-hairline-r { border-right: 1px solid var(--sw-border); }
+
+/* === 瑞士理性增强：反相悬停与极简黑红游标 === */
+html { scroll-behavior: smooth; }
+button, .btn, .nav-item { transition: background 0.12s ease, color 0.12s ease; }
+button:hover, .btn:hover { background: #000 !important; color: #fff !important; }
+table tbody tr { transition: background 0.1s; }
+table tbody tr:hover { background: rgba(225, 29, 72, 0.06) !important; }
+.swiss-cursor-dot { width: 6px; height: 6px; background: #E11D48; border-radius: 50%; display: inline-block; }

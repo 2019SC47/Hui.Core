@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
           // 独立成 vendor chunk 稳定缓存；LogicFlow 仅设计器页动态引用，随页面按需加载。
           manualChunks: {
             'element-plus': ['element-plus', '@element-plus/icons-vue'],
+            echarts: ['echarts'],
             logicflow: ['@logicflow/core', '@logicflow/extension']
           }
         }

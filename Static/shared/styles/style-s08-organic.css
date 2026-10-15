@@ -1,0 +1,401 @@
+/* ==========================================================================
+   STYLE S08: 北欧自然有机质感 (Nordic Organic & Earth Naturalist)
+   哲学: 鹅卵石大曲率 24px 圆角、大地陶土与鼠尾草色调、超柔漫射羽化阴影
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --og-bg: #F5F2EB; /* 温暖燕麦米白 */
+  --og-surface: #FFFFFF;
+  --og-surface-alt: #EBE6DC;
+  --og-text: #2D2A26; /* 沉静炭棕 */
+  --og-muted: #78736B;
+  --og-terracotta: #C2643E; /* 陶土赭红 */
+  --og-sage: #587B6D;       /* 鼠尾草灰绿 */
+  --og-border: rgba(120, 115, 107, 0.15);
+  --og-font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --og-radius: 24px;       /* 鹅卵石大圆角 */
+  --og-radius-sm: 14px;
+  --og-shadow: 0 10px 30px rgba(90, 80, 70, 0.05);
+  --og-shadow-hover: 0 16px 36px rgba(194, 100, 62, 0.12);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background-color: var(--og-bg);
+  color: var(--og-text);
+  font-family: var(--og-font);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.theme-wrapper {
+  min-height: 100vh;
+  background: var(--og-bg);
+  padding-bottom: 40px;
+}
+
+/* 顶部与导航 */
+.page-header {
+  padding: 20px 32px;
+  background: var(--og-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--og-border);
+}
+.brand-mark {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--og-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50% 50% 50% 0;
+  background: var(--og-terracotta);
+  transform: rotate(-45deg);
+}
+.brand-sub {
+  font-size: 11px;
+  background: var(--og-surface-alt);
+  color: var(--og-muted);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.nav-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 32px;
+  background: var(--og-surface);
+  border-bottom: 1px solid var(--og-border);
+}
+.nav-link {
+  padding: 8px 18px;
+  color: var(--og-muted);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 999px;
+  transition: all 0.2s;
+}
+.nav-link:hover {
+  background: var(--og-surface-alt);
+  color: var(--og-text);
+}
+.nav-link.active {
+  background: var(--og-sage);
+  color: #fff;
+}
+
+/* 面板与卡片 */
+.panel {
+  background: var(--og-surface);
+  border: 1px solid var(--og-border);
+  border-radius: var(--og-radius);
+  box-shadow: var(--og-shadow);
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 18px 26px;
+  border-bottom: 1px solid var(--og-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #FCFAF7;
+}
+.panel-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--og-text);
+}
+.panel-body {
+  padding: 24px;
+}
+
+.card {
+  border: 1px solid var(--og-border);
+  border-radius: var(--og-radius-sm);
+  background: #fff;
+  box-shadow: var(--og-shadow);
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--og-shadow-hover);
+}
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--og-surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--og-muted);
+}
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card-body {
+  padding: 18px;
+}
+.card-title {
+  margin: 0 0 6px 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--og-text);
+  line-height: 1.4;
+}
+.card-meta {
+  font-size: 12px;
+  color: var(--og-muted);
+}
+
+/* KPI 指标卡 */
+.metric-card {
+  border: 1px solid var(--og-border);
+  border-radius: var(--og-radius);
+  padding: 22px;
+  background: #fff;
+  box-shadow: var(--og-shadow);
+}
+.metric-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--og-muted);
+  margin-bottom: 8px;
+}
+.metric-num {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--og-text);
+  letter-spacing: -1px;
+  margin-bottom: 6px;
+}
+.metric-trend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--og-sage);
+}
+
+/* 按钮控件 (温润胶囊) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--og-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--og-text);
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  transition: all 0.2s;
+}
+.btn:hover {
+  background: var(--og-surface-alt);
+  transform: translateY(-1px);
+}
+.btn-primary {
+  background: var(--og-terracotta);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(194, 100, 62, 0.25);
+}
+.btn-primary:hover {
+  background: #A8532F;
+}
+.btn-accent {
+  background: var(--og-sage);
+  color: #fff;
+  border-color: transparent;
+}
+.btn-sm {
+  padding: 5px 14px;
+  font-size: 11px;
+}
+
+/* 表格 (柔性边角与呼吸间距) */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--og-border);
+  border-radius: var(--og-radius-sm);
+  background: #fff;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th {
+  background: #FCFAF7;
+  color: var(--og-muted);
+  text-align: left;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--og-border);
+  font-weight: 600;
+}
+td {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--og-border);
+  color: var(--og-text);
+}
+tr:hover td {
+  background: #FAF7F2;
+}
+
+/* 标签 */
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--og-border);
+  border-radius: 999px;
+  background: var(--og-surface-alt);
+  color: var(--og-muted);
+}
+.tag.accent {
+  background: rgba(194, 100, 62, 0.1);
+  color: var(--og-terracotta);
+  border-color: rgba(194, 100, 62, 0.2);
+}
+.tag.success {
+  background: rgba(88, 123, 109, 0.12);
+  color: var(--og-sage);
+}
+
+.device-phone {
+  width: 390px;
+  margin: 0 auto;
+  border: 4px solid #fff;
+  border-radius: 44px;
+  background: #fff;
+  box-shadow: 0 20px 45px rgba(90, 80, 70, 0.1);
+  overflow: hidden;
+}
+.device-desktop {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  border: 1px solid var(--og-border);
+  border-radius: var(--og-radius);
+  background: #fff;
+  box-shadow: var(--og-shadow);
+}
+
+
+/* 专属鹅卵石有机气泡与生活化卡片 */
+.chat-container { display: flex; flex-direction: column; gap: 14px; }
+.chat-bubble { padding: 14px 20px; border-radius: 24px; max-width: 75%; font-size: 14px; box-shadow: 0 4px 14px rgba(90, 80, 70, 0.05); }
+.chat-mine { align-self: flex-end; background: var(--og-terracotta); color: #fff; border-bottom-right-radius: 6px; }
+.chat-other { align-self: flex-start; background: #fff; border: 1px solid var(--og-border); color: var(--og-text); border-bottom-left-radius: 6px; }
+.blockquote { margin: 18px 0; padding: 16px 24px; border-radius: var(--og-radius); background: var(--og-surface-alt); color: var(--og-text); border-left: 4px solid var(--og-sage); }
+
+
+/* 北欧有机：呼吸感平滑浮沉动效 */
+@keyframes gentle-breath {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.brand-mark { animation: gentle-breath 4s ease-in-out infinite; }
+/* 移动端鹅卵石微凸外壳 */
+.device-phone::before {
+  content: "14:30 · 晴 24℃ 福州 · 恬静模式";
+  display: block;
+  padding: 10px 20px;
+  background: #FCFAF7;
+  color: var(--og-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  border-bottom: 1px solid var(--og-border);
+}
+.device-phone::after {
+  content: "";
+  display: block;
+  width: 120px;
+  height: 5px;
+  background: var(--og-surface-alt);
+  border-radius: 999px;
+  margin: 12px auto 8px;
+}
+
+
+/* 📱 移动端自适应响应式优化：小屏自适应满屏，大屏保持仿真外壳 */
+@media (max-width: 640px) {
+  .theme-wrapper {
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .device-phone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .device-phone::before, .device-phone::after {
+    display: none !important;
+  }
+  .page-header {
+    border-radius: 0 !important;
+    padding: 12px 16px !important;
+  }
+  .nav-bar {
+    border-radius: 0 !important;
+    padding: 8px 12px !important;
+  }
+  main {
+    padding: 0 12px !important;
+  }
+  .panel {
+    border-radius: 0 !important;
+  }
+}
+
+
+/* S08 微观细节：天然陶土微质感与鹅卵石徽章 */
+.pebble-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--og-surface-alt);
+  color: var(--og-text);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(90, 80, 70, 0.04);
+}
+
+/* === 北欧有机增强：暖森大地色系呼吸与胶囊弹性 === */
+html { scroll-behavior: smooth; }
+.card, .panel, button, .btn {
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+button:hover, .btn:hover {
+  transform: scale(1.03);
+  box-shadow: 0 8px 20px rgba(194, 100, 62, 0.2) !important;
+}
+table tbody tr:hover {
+  background: rgba(194, 100, 62, 0.08) !important;
+}

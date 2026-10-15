@@ -56,7 +56,8 @@
           <el-input v-model="form.bizType" maxlength="50" placeholder="如 oa.leave / erp.purchase-order" />
         </el-form-item>
         <el-form-item label="目标应用" prop="applicationId">
-          <el-select v-model="form.applicationId" filterable style="width: 100%">
+          <el-select v-model="form.applicationId" filterable remote :remote-method="searchApplications"
+            :loading="applicationSearching" placeholder="输入应用名称或编码搜索" style="width: 100%">
             <el-option v-for="item in applications" :key="item.id" :label="`${item.applicationName}（${item.applicationCode}）`" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -132,6 +133,21 @@ const dialogVisible = ref(false)
 const saving = ref(false)
 const formRef = ref<FormInstance>()
 const applications = ref<WorkflowApplication[]>([])
+const applicationSearching = ref(false)
+let applicationQueryToken = 0
+
+async function searchApplications(keyword?: string) {
+  const token = ++applicationQueryToken
+  applicationSearching.value = true
+  try {
+    const result = await getApplicationsApi({ pageIndex: 1, pageSize: 20, keyword: keyword || undefined })
+    if (token === applicationQueryToken) applications.value = result.items
+  } catch {
+    if (token === applicationQueryToken) applications.value = []
+  } finally {
+    if (token === applicationQueryToken) applicationSearching.value = false
+  }
+}
 
 const form = reactive<SaveWorkflowRouteInput>(emptyForm())
 const ruleSchemaText = ref('{}')
@@ -265,7 +281,7 @@ async function resolve() {
 }
 
 onMounted(async () => {
-  getApplicationsApi({ pageIndex: 1, pageSize: 500 }).then(result => { applications.value = result.items }).catch(() => {})
+  searchApplications()
   await loadData()
 })
 </script>

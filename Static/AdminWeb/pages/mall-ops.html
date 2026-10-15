@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>商城运营 · AdminWeb</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+<div class="admin-shell">
+  
+    <aside class="admin-side">
+      <a class="aster-brand" href="../index.html">
+        <span class="aster-mark">a</span>
+        <span><strong>Aster Admin</strong><small>管理与运营中台</small></span>
+      </a>
+      <div class="nav-section">
+        <div class="nav-label">ERP / 供应链</div>
+        <a class="nav-item " href="../index.html"><i class="nav-dot"></i><span>总览</span></a>
+        <a class="nav-item " href="master-data.html"><i class="nav-dot"></i><span>基础物料</span></a>
+        <a class="nav-item " href="order-detail.html"><i class="nav-dot"></i><span>业务单据</span></a>
+        <a class="nav-item " href="workflow.html"><i class="nav-dot"></i><span>流程办理</span></a>
+      </div>
+            <div class="nav-section">
+        <div class="nav-label">运营与治理</div>
+        <a class="nav-item " href="users-permissions.html"><i class="nav-dot"></i><span>组织与权限</span></a>
+        <a class="nav-item " href="tenant-management.html"><i class="nav-dot"></i><span>SaaS多租户</span></a>
+        <a class="nav-item " href="api-tokens.html"><i class="nav-dot"></i><span>API开放密钥</span></a>
+        <a class="nav-item active" href="mall-ops.html"><i class="nav-dot"></i><span>商城运营</span></a>
+        <a class="nav-item " href="content-audit.html"><i class="nav-dot"></i><span>内容风控</span></a>
+        <a class="nav-item " href="notification-center.html"><i class="nav-dot"></i><span>消息与告警</span></a>
+        <a class="nav-item " href="reports.html"><i class="nav-dot"></i><span>经营报表</span></a>
+        <a class="nav-item " href="system-logs.html"><i class="nav-dot"></i><span>审计与日志</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label">快速跳转</div>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏</span></a>
+        <a class="nav-item" href="../../Netflix/index.html"><i class="nav-dot"></i><span>🎬 Netflix影院</span></a>
+      </div>
+    </aside>
+    
+  
+    <header class="admin-top">
+      <span class="tag">福州总部</span>
+      <span class="tag accent">PostgreSQL · aster</span>
+      <div class="grow"></div>
+      <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+      <div class="avatar" title="当前登录：系统超管 辉">辉</div>
+    </header>
+    
+  <nav class="admin-tabs">
+    <a class="work-tab" href="../index.html">工作台</a>
+    <a class="work-tab active">商城与会员营销</a>
+  </nav>
+  <main class="admin-main">
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">E-Commerce & Marketing Center</div>
+        <h1>商城商品运营与促销活动</h1>
+        <p>B2B 企业级商品上架、价格梯度体系、满减/秒杀营销券与积分兑换闭环。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn" data-mock-action="营销活动日历">营销日历</button>
+        <button class="btn primary" data-mock-action="发布新商品">＋ 发布商品 SKU</button>
+      </div>
+    </div>
+
+    <section class="grid-4" style="margin-bottom:20px;">
+      <div class="metric"><small>今日商城 GMV</small><strong>¥ 842,600</strong><span class="trend">+18.4% 环比昨日</span></div>
+      <div class="metric"><small>待发货订单数</small><strong>156</strong><span class="tag warning">24 单加急</span></div>
+      <div class="metric"><small>在线 SKU 数量</small><strong>3,419</strong><span class="muted">低库存预警 12 款</span></div>
+      <div class="metric"><small>优惠券核销率</small><strong>42.8%</strong><span class="trend">提升 5.2%</span></div>
+    </section>
+
+    <div class="filter-strip">
+      <input class="input" placeholder="输入商品名称 / SKU / 条码..." style="width:240px;">
+      <select class="select">
+        <option>全部分类</option>
+        <option>工业标准件 / 螺丝紧固</option>
+        <option>高分子密封材料</option>
+        <option>工业测量检测仪器</option>
+        <option>工厂劳保安防用品</option>
+      </select>
+      <select class="select">
+        <option>全部上架状态</option>
+        <option>在售中 (Active)</option>
+        <option>已下架 (Draft)</option>
+        <option>缺货下架 (Out of Stock)</option>
+      </select>
+      <button class="btn">筛选</button>
+      <div class="grow"></div>
+      <button class="btn small">批量调价</button>
+      <button class="btn small">一键补货通知</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>商品图/SKU</th>
+            <th>商品名称</th>
+            <th>品类</th>
+            <th>B端阶梯指导价</th>
+            <th>当前可用库存</th>
+            <th>月销量</th>
+            <th>营销活动</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>SKU-8921-A</strong></td>
+            <td><strong>高强度内六角螺栓 M12×40 (304不锈钢)</strong></td>
+            <td>标准紧固件</td>
+            <td>¥ 1.85 ~ ¥ 2.20 / 件</td>
+            <td><strong>182,000 件</strong></td>
+            <td>45,000 件</td>
+            <td><span class="tag accent">阶梯返点 3%</span></td>
+            <td><span class="tag success">销售中</span></td>
+            <td><button class="btn small" data-mock-action="编辑商品">编辑</button> <button class="btn small" data-mock-action="下架">下架</button></td>
+          </tr>
+          <tr>
+            <td><strong>SKU-9940-C</strong></td>
+            <td><strong>工业级耐高温氟橡胶密封圈 (O型圈 50mm)</strong></td>
+            <td>密封材料</td>
+            <td>¥ 8.50 ~ ¥ 10.00 / 条</td>
+            <td><strong style="color:var(--danger, #ef4444);">450 条 (警戒)</strong></td>
+            <td>8,200 条</td>
+            <td><span class="tag warning">满 5000 减 300</span></td>
+            <td><span class="tag success">销售中</span></td>
+            <td><button class="btn small" data-mock-action="编辑商品">编辑</button> <button class="btn small" data-mock-action="快速入库补货">加急补货</button></td>
+          </tr>
+          <tr>
+            <td><strong>SKU-1049-F</strong></td>
+            <td><strong>激光测距测厚一体传感器 (RS485通信)</strong></td>
+            <td>智能传感</td>
+            <td>¥ 1,280.00 / 台</td>
+            <td><strong>38 台</strong></td>
+            <td>14 台</td>
+            <td><span class="tag">企业专享 95 折</span></td>
+            <td><span class="tag success">销售中</span></td>
+            <td><button class="btn small" data-mock-action="编辑商品">编辑</button></td>
+          </tr>
+          <tr>
+            <td><strong>SKU-0041-X</strong></td>
+            <td><strong>重型防砸防穿刺透气劳保鞋 (国标四级)</strong></td>
+            <td>安防劳保</td>
+            <td>¥ 89.00 / 双</td>
+            <td><strong>0 双 (已售罄)</strong></td>
+            <td>1,200 双</td>
+            <td><span class="tag muted">无</span></td>
+            <td><span class="tag">缺货下架</span></td>
+            <td><button class="btn small" data-mock-action="上架">重新上架</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

@@ -111,6 +111,7 @@ request.interceptors.response.use(
     return body
   },
   async error => {
+    if (axios.isCancel(error)) return Promise.reject(error)
     const { config, response } = error
     const traceId = response?.headers?.['x-trace-id']
     if (traceId) {
@@ -123,7 +124,7 @@ request.interceptors.response.use(
     }
 
     const status = response.status
-    const data = response.data as ApiErrorEnvelope | undefined
+    let data = response.data as ApiErrorEnvelope | undefined
 
     // 401 统一处理：优先尝试无感刷新；登录/刷新接口自身的 401 直接失败
     if (status === 401) {
@@ -139,15 +140,36 @@ request.interceptors.response.use(
       }
 
       if (isAuthUrl(config.url)) {
-        ElMessage.error('账号或密码错误')
+        const msg = data?.msg || '账号或密码错误'
+        const authError = new BusinessError(data?.code ?? 401, msg)
+        Object.assign(authError, { response: (error as { response?: unknown }).response })
+        ElMessage.error(msg)
+        return Promise.reject(authError)
       } else {
         redirectToLogin('登录状态已失效，请重新登录')
       }
       return Promise.reject(error)
     }
 
+    // 文件流接口失败时响应体仍是 JSON 包络（如导出 400/429），解析出真实业务原因
+    if (data instanceof Blob && data.type.includes('application/json')) {
+      try {
+        data = JSON.parse(await data.text()) as ApiErrorEnvelope
+      } catch {
+        // 保持原始 Blob，走通用文案
+      }
+    }
+
+    // 有包络时把服务端真实原因带给页面（BusinessError 保留 response，供守卫与页面判断状态码）
+    if (data?.msg) {
+      const businessError = new BusinessError(data.code ?? 0, data.msg)
+      Object.assign(businessError, { response: (error as { response?: unknown }).response })
+      ElMessage.error(data.msg)
+      return Promise.reject(businessError)
+    }
+
     // 错误文案统一取包络 msg（ABP error.message 旧形状已收口，不再兼容）
-    ElMessage.error(data?.msg || '请求服务异常')
+    ElMessage.error('请求服务异常')
     return Promise.reject(error)
   }
 )

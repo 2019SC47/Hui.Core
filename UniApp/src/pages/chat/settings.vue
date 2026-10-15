@@ -1,6 +1,6 @@
 <template>
   <view class="setting">
-    <state-block :state="state" :error-text="errorText" @retry="load">
+    <state-block :state="state" :error-text="errorText" @retry="load" empty-text="会话信息不存在">
       <view class="setting__head">
         <view class="setting__avatar">{{ initial }}</view>
         <text class="setting__name hui-ellipsis">{{ displayName }}</text>
@@ -49,6 +49,20 @@
         </view>
       </view>
 
+      <view v-if="showAiSection" class="group">
+        <text class="group__title">AI 自动回复</text>
+        <view class="group__card">
+          <view class="row hui-row-line" hover-class="hui-press" @tap="onPickAiModel">
+            <view class="row__main">
+              <text class="row__title">回复模型</text>
+              <text class="row__desc">仅影响对方 AI 账号回复你的模型</text>
+            </view>
+            <text class="row__value hui-ellipsis">{{ aiModelLabel(aiState?.modelCode) }}</text>
+            <view class="hui-icon is-sm row__arrow hui-icon--chevron-right" />
+          </view>
+        </view>
+      </view>
+
       <view class="group">
         <view class="group__card">
           <view class="row hui-row-line" hover-class="hui-press" @tap="onHide">
@@ -69,11 +83,15 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import {
   CHAT_SESSION_TYPE,
+  getAiState,
   getSettings,
   hideSession,
   listSessions,
+  setAiModel,
   updateGroupProfile,
   updateSettings,
+  type ChatAiModel,
+  type ChatAiState,
   type ChatSession,
 } from '@/api/chat';
 import { uploadImage } from '@/api/storage';
@@ -81,7 +99,7 @@ import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { validateGroupProfile } from '@/utils/chat-message';
 import { toFileUrl } from '@/utils/format';
 import { chooseImage } from '@/utils/upload';
-import { promptText, showConfirm, showToast, toastError } from '@/utils/ui';
+import { promptText, showActionSheet, showConfirm, showToast, toastError } from '@/utils/ui';
 
 const sessionId = ref('');
 /** 列表页带过来的展示名，会话拉不到时兜底。 */
@@ -93,6 +111,30 @@ const state = ref<'loading' | 'ready' | 'error'>('loading');
 const errorText = ref('加载失败');
 /** 两个开关共用一次提交，同一时间只允许一个在写。 */
 const saving = ref(false);
+
+/** 私聊内 AI 自动回复：只有对面是已启用的 AI 账号时才出现模型切换。 */
+const aiState = ref<ChatAiState | null>(null);
+const aiModelSaving = ref(false);
+const AI_MODEL_LABELS: Record<string, string> = { 'general.fast': '快速', 'general.smart': '智能' };
+
+function aiModelLabel(code?: string | null): string {
+  if (!code) return '未设置';
+  const label = AI_MODEL_LABELS[code];
+  return label ? `${label}（${code}）` : code;
+}
+
+/** 只有 available 明确为 true 才算可切换，null 与 false 都当不可用并带上原因。 */
+function aiModelText(model: ChatAiModel): string {
+  const head = [AI_MODEL_LABELS[model.code] || model.code, model.remoteModel].filter(Boolean).join(' · ');
+  return model.available === true ? head : `${head} · ${model.reason || '暂不可用'}`;
+}
+
+const showAiSection = computed(() => Boolean(aiState.value?.isAi));
+
+/** AI 状态属于增强信息，取不到按「无 AI」处理，不影响设置页其余内容。 */
+function fetchAiState(): Promise<ChatAiState | null> {
+  return getAiState(sessionId.value).catch(() => null);
+}
 
 const isGroup = computed(() => session.value && session.value.type !== 'private');
 const displayName = computed(() => session.value?.name || fallbackName.value || (isGroup.value ? '群聊' : '私聊'));
@@ -117,10 +159,11 @@ async function load(): Promise<void> {
   state.value = 'loading';
   try {
     // 会话列表是裸数组且服务端已按置顶倒序，这里只为取回名称与类型，不再排序
-    const [sessions, settings] = await Promise.all([listSessions(), getSettings(sessionId.value)]);
+    const [sessions, settings, ai] = await Promise.all([listSessions(), getSettings(sessionId.value), fetchAiState()]);
     session.value = sessions.find((item) => item.id === sessionId.value) ?? null;
     top.value = settings.isTop;
     muted.value = settings.isMuted;
+    aiState.value = ai;
     if (session.value) {
       uni.setNavigationBarTitle({ title: isGroup.value ? '群聊设置' : '聊天设置' });
     }
@@ -149,6 +192,48 @@ async function save(next: { isTop: boolean; isMuted: boolean }): Promise<void> {
     toastError(error, '设置保存失败');
   } finally {
     saving.value = false;
+  }
+}
+
+/** 模型只影响该 AI 账号接下来的回复，切换后重新拉状态，避免服务端另选了模型而本地显示不一致。 */
+async function onPickAiModel(): Promise<void> {
+  if (aiModelSaving.value || !aiState.value) {
+    return;
+  }
+
+  const models = aiState.value.models;
+  if (!models.length) {
+    showToast('当前没有可选模型');
+    return;
+  }
+
+  const index = await showActionSheet(models.map((model) => aiModelText(model)));
+  if (index === null) {
+    return;
+  }
+
+  const picked = models[index];
+  if (!picked) {
+    return;
+  }
+  // 不可用的模型照样列出来，选中时说明原因，避免用户以为入口坏了
+  if (picked.available !== true) {
+    showToast(picked.reason || '该模型暂不可用');
+    return;
+  }
+  if (picked.code === aiState.value.modelCode) {
+    return;
+  }
+
+  aiModelSaving.value = true;
+  try {
+    await setAiModel(sessionId.value, picked.code);
+    showToast('已切换模型', 'success');
+    aiState.value = await fetchAiState();
+  } catch (error) {
+    toastError(error, '模型切换失败');
+  } finally {
+    aiModelSaving.value = false;
   }
 }
 
@@ -368,6 +453,15 @@ onLoad((query) => {
   &__arrow {
     flex-shrink: 0;
     margin-left: $hui-spacing-xs;
+  }
+
+  &__value {
+    flex-shrink: 0;
+    max-width: 45%;
+    margin-left: $hui-spacing-xs;
+    font-size: $hui-font-size-sm;
+    line-height: $hui-line-height-base;
+    color: $hui-text-color-secondary;
   }
 
   &__avatar {

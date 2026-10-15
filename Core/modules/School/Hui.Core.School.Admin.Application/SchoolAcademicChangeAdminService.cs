@@ -1,6 +1,8 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
 using Hui.Core.School.Entities;
+using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -47,12 +49,24 @@ public sealed class SchoolAcademicChangeAdminService(ISqlSugarClient db, IUnitOf
         var studentIds = items.Select(x => x.StudentId).Distinct().ToArray();
         var classIds = items.Select(x => x.OldClassId)
             .Concat(items.Where(x => x.NewClassId.HasValue).Select(x => x.NewClassId!.Value)).Distinct().ToArray();
+        var userIds = items.Select(x => x.CreatedBy)
+            .Concat(items.Where(x => x.ReviewedBy.HasValue).Select(x => x.ReviewedBy!.Value))
+            .Where(x => x != Guid.Empty).Distinct().ToArray();
+
         var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id))
             .Select(x => new { x.Id, x.SchoolId, x.StudentNo, x.Name }).ToListAsync();
         var classes = await db.Queryable<SchoolClass>().Where(x => classIds.Contains(x.Id))
             .Select(x => new { x.Id, x.SchoolId, x.Name }).ToListAsync();
+        var users = userIds.Length > 0
+            ? await db.Queryable<SUser>().LeftJoin<SUserInfo>((u, info) => u.Id == info.UserId)
+                .Where((u, info) => userIds.Contains(u.Id))
+                .Select((u, info) => new { u.Id, info.Name, info.Nickname, u.LoginName, u.Account }).ToListAsync()
+            : [];
+
         var studentMap = students.ToDictionary(x => x.Id);
         var classMap = classes.ToDictionary(x => x.Id);
+        var userMap = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+
         foreach (var item in items)
         {
             if (studentMap.TryGetValue(item.StudentId, out var student) && student.SchoolId == item.SchoolId)
@@ -64,6 +78,9 @@ public sealed class SchoolAcademicChangeAdminService(ISqlSugarClient db, IUnitOf
                 item.OldClassName = oldClass.Name;
             if (item.NewClassId.HasValue && classMap.TryGetValue(item.NewClassId.Value, out var newClass) && newClass.SchoolId == item.SchoolId)
                 item.NewClassName = newClass.Name;
+            item.CreatedName = userMap.GetValueOrDefault(item.CreatedBy);
+            if (item.ReviewedBy.HasValue)
+                item.ReviewedName = userMap.GetValueOrDefault(item.ReviewedBy.Value);
         }
     }
 

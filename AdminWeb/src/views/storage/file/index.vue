@@ -36,14 +36,17 @@
 
         <!-- 物理文件表格 -->
         <el-card shadow="never" class="table-card">
-          <el-table
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="storage-file-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table
             v-loading="fileLoading"
             :data="fileList"
             border
             stripe
             class="compact-table"
           >
-            <el-table-column prop="fileName" label="原始文件名" min-width="180">
+            <el-table-column v-if="isColVisible('fileName')" prop="fileName" label="原始文件名" min-width="180">
               <template #default="{ row }">
                 <span class="font-medium text-gray-900">{{ row.fileName }}</span>
                 <div class="text-xs text-gray-400 font-mono mt-0.5 truncate" :title="row.physicalName">
@@ -52,31 +55,31 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="extension" label="类型" width="80" align="center">
+            <el-table-column v-if="isColVisible('extension')" prop="extension" label="类型" width="80" align="center">
               <template #default="{ row }">
                 <el-tag size="small" type="info">{{ row.extension }}</el-tag>
               </template>
             </el-table-column>
 
-            <el-table-column prop="sizeBytes" label="大小" width="100" align="right">
+            <el-table-column v-if="isColVisible('sizeBytes')" prop="sizeBytes" label="大小" width="100" align="right">
               <template #default="{ row }">
                 <span class="font-mono">{{ formatBytes(row.sizeBytes) }}</span>
               </template>
             </el-table-column>
 
-            <el-table-column prop="ftpServerCode" label="存储节点" width="120" align="center">
+            <el-table-column v-if="isColVisible('ftpServerCode')" prop="ftpServerCode" label="存储节点" width="120" align="center">
               <template #default="{ row }">
                 <el-tag size="small" type="primary">{{ row.ftpServerCode }}</el-tag>
               </template>
             </el-table-column>
 
-            <el-table-column prop="ftpPath" label="存储路径" min-width="160" show-overflow-tooltip>
+            <el-table-column v-if="isColVisible('ftpPath')" prop="ftpPath" label="存储路径" min-width="160" show-overflow-tooltip>
               <template #default="{ row }">
                 <span class="font-mono text-xs text-gray-500">{{ row.ftpPath }}</span>
               </template>
             </el-table-column>
 
-            <el-table-column prop="relationCount" label="业务引用" width="95" align="center">
+            <el-table-column v-if="isColVisible('relationCount')" prop="relationCount" label="业务引用" width="95" align="center">
               <template #default="{ row }">
                 <el-tag :type="row.relationCount ? 'success' : 'warning'" size="small">
                   {{ row.relationCount ? `${row.relationCount} 处引用` : '孤儿文件' }}
@@ -84,7 +87,7 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="createdAt" label="入库时间" width="155" />
+            <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="入库时间" width="155" />
 
             <el-table-column label="操作" width="100" fixed="right" align="center">
               <template #default="{ row }">
@@ -107,15 +110,13 @@
 
           <!-- 分页 -->
           <div class="pagination-container">
-            <el-pagination
-              v-model:current-page="fileQuery.pageIndex"
-              v-model:page-size="fileQuery.pageSize"
-              :page-sizes="[10, 20, 50]"
-              layout="total, sizes, prev, pager, next, jumper"
-              :total="fileTotal"
-              @size-change="loadFiles"
-              @current-change="loadFiles"
-            />
+            <PaginationBar
+          :page-index="fileQuery.pageIndex ?? 1"
+          :page-size="fileQuery.pageSize ?? 20"
+          :total="fileTotal"
+          @change="handlePageChange"
+          @refresh="loadFiles"
+        />
           </div>
         </el-card>
       </el-tab-pane>
@@ -160,11 +161,6 @@
               </template>
             </el-table-column>
 
-            <el-table-column prop="businessId" label="关联实体 ID" min-width="180">
-              <template #default="{ row }">
-                <span class="font-mono text-xs text-gray-700">{{ row.businessId }}</span>
-              </template>
-            </el-table-column>
 
             <el-table-column prop="fileName" label="引用文件名" min-width="180" />
 
@@ -196,14 +192,12 @@
 
           <!-- 分页 -->
           <div class="pagination-container">
-            <el-pagination
-              v-model:current-page="relationQuery.pageIndex"
-              v-model:page-size="relationQuery.pageSize"
-              :page-sizes="[10, 20, 50]"
-              layout="total, sizes, prev, pager, next, jumper"
+            <PaginationBar
+              :page-index="relationQuery.pageIndex ?? 1"
+              :page-size="relationQuery.pageSize ?? 20"
               :total="relationTotal"
-              @size-change="loadRelations"
-              @current-change="loadRelations"
+              @change="handlePageChange"
+              @refresh="loadRelations"
             />
           </div>
         </el-card>
@@ -213,6 +207,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -255,6 +251,12 @@ function formatBytes(bytes: number): string {
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  fileQuery.pageIndex = page.pageIndex
+  fileQuery.pageSize = page.pageSize
+  loadFiles()
 }
 
 async function loadFiles() {
@@ -333,6 +335,21 @@ function handleRefreshCurrent() {
   } else {
     loadRelations()
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'fileName', label: '原始文件名', visible: true },
+  { prop: 'extension', label: '类型', visible: true },
+  { prop: 'sizeBytes', label: '大小', visible: true },
+  { prop: 'ftpServerCode', label: '存储节点', visible: true },
+  { prop: 'ftpPath', label: '存储路径', visible: true },
+  { prop: 'relationCount', label: '业务引用', visible: true },
+  { prop: 'createdAt', label: '入库时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

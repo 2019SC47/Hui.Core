@@ -1,1 +1,232 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>专业档案 · ExtJS</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="ext-shell"><aside class="ext-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster ERP</strong><small>School</small></span></a><div class="tree-row"><span>▸</span><span>基础教务</span></div><div class="tree-row tree-child"><span>•</span><span>学期管理</span></div><div class="tree-row tree-child active"><span>•</span><span>专业档案</span></div><div class="tree-row tree-child"><span>•</span><span>课程管理</span></div></aside><header class="ext-top"><span class="tag">Aster 大学</span><span class="tag accent">School</span><button class="btn small">新增</button><button class="btn small">编辑</button><button class="btn small">停用</button><div class="grow"></div><button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button></header><nav class="ext-tabs"><span class="ext-tab">工作台</span><span class="ext-tab active">专业档案</span></nav><main class="ext-main"><div class="filter-strip"><input class="input" placeholder="专业代码 / 名称"><select class="select"><option>全部院系</option><option>计算机学院</option><option>机械学院</option></select><select class="select"><option>全部状态</option><option>启用</option></select><button class="btn primary">查询</button></div><div class="table-wrap"><table><thead><tr><th>专业代码</th><th>专业名称</th><th>所属院系</th><th>学制</th><th>学位类型</th><th>负责人</th><th>状态</th><th>更新时间</th></tr></thead><tbody><tr class="selected"><td>080901</td><td>计算机科学与技术</td><td>计算机学院</td><td>4 年</td><td>工学学士</td><td>陈岚</td><td><span class="tag success">启用</span></td><td>10:35</td></tr><tr><td>080902</td><td>软件工程</td><td>计算机学院</td><td>4 年</td><td>工学学士</td><td>许川</td><td><span class="tag success">启用</span></td><td>10-02</td></tr><tr><td>080202</td><td>机械设计制造及其自动化</td><td>机械学院</td><td>4 年</td><td>工学学士</td><td>林平</td><td><span class="tag success">启用</span></td><td>09-28</td></tr></tbody></table></div></main><footer class="ext-status"><span>School · 当前组织：Aster 大学</span><span>第 1 / 6 页</span></footer></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>专业与产教融合档案 · ExtJS ERP</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .ext-grid-table th { background: rgba(255,255,255,0.06); font-weight:700; border-right:1px solid var(--border); }
+    .ext-grid-table td { border-right:1px solid var(--border); }
+    .ext-grid-table tr:hover { background: rgba(59, 130, 246, 0.08); }
+    .ext-grid-table tr.selected { background: rgba(59, 130, 246, 0.18); }
+  </style>
+</head>
+<body>
+<div class="ext-shell">
+  
+  <!-- 左侧经典树形菜单 -->
+  <aside class="ext-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark">E</span>
+      <span><strong>Aster School ERP</strong><small>智能教务与实训管理</small></span>
+    </a>
+    <div class="tree-row"><span>▾</span><b>智能制造产科学院</b></div>
+    <div class="tree-row tree-child active"><span>•</span><span>专业档案与培养方案</span></div>
+    <div class="tree-row tree-child"><span>•</span><span>实训机房与五轴母机排程</span></div>
+    <div class="tree-row tree-child"><span>•</span><span>现代学徒制与订单班</span></div>
+    
+    <div class="tree-row" style="margin-top:12px;"><span>▾</span><b>工业互联网学院</b></div>
+    <div class="tree-row tree-child"><span>•</span><span>软件工程(工业软件方向)</span></div>
+    <div class="tree-row tree-child"><span>•</span><span>智能物联设备实训体系</span></div>
+    
+    <div class="tree-row" style="margin-top:12px;"><span>▾</span><b>系统与校企认证</b></div>
+    <div class="tree-row tree-child"><span>•</span><span>教育部 1+X 技能证书</span></div>
+    <div class="tree-row tree-child"><span>•</span><span>双师型教师认定库</span></div>
+  </aside>
+
+  <!-- 顶部经典工具条 -->
+  <header class="ext-top">
+    <span class="tag">Aster 智能制造工程学院</span>
+    <span class="tag accent">ExtJS 7.8 Classic</span>
+    <div style="display:flex; gap:6px; margin-left:12px;">
+      <button class="btn small primary" onclick="openAddMajorModal()">➕ 新建专业</button>
+      <button class="btn small" onclick="AsterStatic.toast('已加载选定专业的国家教学标准与培养方案', 'info')">📖 培养方案</button>
+      <button class="btn small" onclick="AsterStatic.toast('五轴机电学徒制名单导出中...', 'success')">📤 导出花名册</button>
+      <button class="btn small danger" onclick="AsterStatic.confirm('确定停用选定专业招生代码？', () => AsterStatic.toast('已停用招生资格', 'warning'))">🚫 暂停招生</button>
+    </div>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>切换<span data-theme-label>深色</span></button>
+    <a href="../index.html" class="btn small">返回ERP首页</a>
+  </header>
+
+  <nav class="ext-tabs">
+    <span class="ext-tab" onclick="location.href='../index.html'">ERP工作台</span>
+    <span class="ext-tab active">专业档案与培养方案 (6个活跃)</span>
+  </nav>
+
+  <main class="ext-main">
+    <!-- 多维过滤工具条 -->
+    <div class="filter-strip" style="background:var(--surface); border-bottom:1px solid var(--border); padding:8px 14px; display:flex; gap:10px; align-items:center;">
+      <input class="input" placeholder="输入专业代码或名称..." style="width:200px;">
+      <select class="select" style="width:140px;">
+        <option>全部院系</option>
+        <option>智能制造产科学院</option>
+        <option>工业互联网学院</option>
+        <option>新能源工程系</option>
+      </select>
+      <select class="select" style="width:120px;">
+        <option>全部学位</option>
+        <option>工学学士</option>
+        <option>工程硕士培养</option>
+      </select>
+      <button class="btn primary" onclick="AsterStatic.toast('数据网格查询过滤完毕', 'info')">查询 (Filter)</button>
+      <button class="btn secondary" onclick="AsterStatic.toast('过滤条件已重置', 'info')">重置</button>
+    </div>
+
+    <!-- 高密度数据网格 -->
+    <div class="table-wrap" style="flex:1; overflow:auto;">
+      <table class="data-table ext-grid-table" style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr>
+            <th style="width:40px;"><input type="checkbox" checked></th>
+            <th>专业代码</th>
+            <th>专业全称</th>
+            <th>所属院系</th>
+            <th>学制</th>
+            <th>授予学位</th>
+            <th>校企联合共建单位</th>
+            <th>在校生规模</th>
+            <th>产教实训机位数</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="selected">
+            <td><input type="checkbox" checked></td>
+            <td><code>080202</code></td>
+            <td><strong>机械设计制造及其自动化 (数控母机方向)</strong></td>
+            <td>智能制造产科学院</td>
+            <td>4 年</td>
+            <td>工学学士</td>
+            <td><span class="tag accent">Aster精密机床总厂</span></td>
+            <td>420 人</td>
+            <td>64 台套 (含5轴联动)</td>
+            <td><span class="tag success">重点招生</span></td>
+            <td>
+              <button class="btn small" onclick="openMajorDetail('080202')">详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="checkbox"></td>
+            <td><code>080901</code></td>
+            <td><strong>计算机科学与技术 (工业软件CAD/CAM)</strong></td>
+            <td>工业互联网学院</td>
+            <td>4 年</td>
+            <td>工学学士</td>
+            <td><span class="tag">Aster软件研究院</span></td>
+            <td>380 人</td>
+            <td>120 点位</td>
+            <td><span class="tag success">正常招生</span></td>
+            <td>
+              <button class="btn small" onclick="openMajorDetail('080901')">详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="checkbox"></td>
+            <td><code>080207</code></td>
+            <td><strong>机电一体化技术 (现代学徒制示范班)</strong></td>
+            <td>智能制造产科学院</td>
+            <td>3 年</td>
+            <td>工学专科/学士贯通</td>
+            <td><span class="tag accent">德尔精密模具股份</span></td>
+            <td>240 人</td>
+            <td>48 台套</td>
+            <td><span class="tag success">订单培养</span></td>
+            <td>
+              <button class="btn small" onclick="openMajorDetail('080207')">详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="checkbox"></td>
+            <td><code>080601</code></td>
+            <td><strong>电气工程及其自动化 (零碳微电网与储能)</strong></td>
+            <td>新能源工程系</td>
+            <td>4 年</td>
+            <td>工学学士</td>
+            <td><span class="tag">国家电网绿色综合能源</span></td>
+            <td>310 人</td>
+            <td>32 组微电网</td>
+            <td><span class="tag success">新工科培育</span></td>
+            <td>
+              <button class="btn small" onclick="openMajorDetail('080601')">详情</button>
+            </td>
+          </tr>
+          <tr>
+            <td><input type="checkbox"></td>
+            <td><code>080905</code></td>
+            <td><strong>物联网工程 (工业传感器与5G现场总线)</strong></td>
+            <td>工业互联网学院</td>
+            <td>4 年</td>
+            <td>工学学士</td>
+            <td><span class="tag">华为工业云联创中心</span></td>
+            <td>290 人</td>
+            <td>80 套网关台</td>
+            <td><span class="tag success">正常招生</span></td>
+            <td>
+              <button class="btn small" onclick="openMajorDetail('080905')">详情</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- ExtJS 底部状态栏与翻页器 -->
+  <footer class="ext-status" style="display:flex; justify-content:space-between; align-items:center; padding:4px 14px; background:var(--surface); border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
+    <div style="display:flex; gap:16px; align-items:center;">
+      <span>就绪状态: <b style="color:#10b981;">Online (Database Connected)</b></span>
+      <span>当前选中: 1 个重点专业</span>
+      <span>当前组织：Aster 智能制造工程学院</span>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="btn small" style="padding:2px 8px;">⏮</button>
+      <button class="btn small" style="padding:2px 8px;">◀</button>
+      <span>第 1 / 4 页 (共 20 条记录)</span>
+      <button class="btn small" style="padding:2px 8px;">▶</button>
+      <button class="btn small" style="padding:2px 8px;">⏭</button>
+      <button class="btn small" onclick="AsterStatic.toast('专业档案网格已刷新', 'info')">🔄 刷新</button>
+    </div>
+  </footer>
+
+</div>
+
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+<script>
+  function openAddMajorModal() {
+    AsterStatic.openDrawer('新增专业档案 (ExtJS Dialog)', `
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+        <label>专业代码: <input class="input" style="width:100%;" placeholder="如 080208"></label>
+        <label>专业名称: <input class="input" style="width:100%;" placeholder="如 智能机器人工程"></label>
+        <label>所属院系: 
+          <select class="input" style="width:100%;">
+            <option>智能制造产科学院</option>
+            <option>工业互联网学院</option>
+            <option>新能源工程系</option>
+          </select>
+        </label>
+        <label>学制与学位: <input class="input" style="width:100%;" value="4 年 / 工学学士"></label>
+        <button class="btn primary" style="margin-top:10px;" onclick="AsterStatic.toast('新专业档案已建立，已关联教学大纲！', 'success')">确认保存录入</button>
+      </div>
+    `);
+  }
+
+  function openMajorDetail(code) {
+    AsterStatic.openDrawer('专业培养方案详情: ' + code, `
+      <div style="font-size:13px; line-height:1.7;">
+        <b>国家一流本科专业建设点 / 现代学徒制示范：</b>
+        <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:6px; margin:10px 0;">
+          • 专业核心课: 《数控机床结构与五轴控制》、《CAD/CAM集成技术》、《机器视觉与工业质检》、《PLC现场总线系统》<br>
+          • 毕业设计要求: 必须深入工厂车间完成实操机台首件试切与数控代码后处理编制<br>
+          • 合作企业共建师资占比: 48% (双师型架构)
+        </div>
+        <button class="btn primary" onclick="AsterStatic.toast('培养方案 PDF 下载完成', 'success')">📄 下载培养方案全集 (PDF)</button>
+      </div>
+    `);
+  }
+</script>
+</body>
+</html>

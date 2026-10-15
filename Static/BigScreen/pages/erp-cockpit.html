@@ -1,0 +1,1415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工业制造与协同运营全息驾驶舱 2.0 (参考ERP_A优化) · BigScreen</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <!-- ECharts 5 生产级高保真可视化库 (带离线降级引擎) -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #060b18;
+      --card-bg: rgba(10, 25, 49, 0.86);
+      --card-bg-hover: rgba(13, 34, 68, 0.94);
+      --border-tech: rgba(0, 228, 255, 0.28);
+      --cyan: #00f2fe;
+      --cyan-glow: rgba(0, 242, 254, 0.45);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 50% 10%, #0d1e3d 0%, var(--bg-dark) 75%);
+      color: #f1f5f9;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* 16:9 / 21:9 视口等比缩放容器 (支持防变形模式) */
+    #cockpitViewport {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    body.scaled-mode {
+      overflow: hidden;
+      background: #000;
+    }
+    body.scaled-mode #cockpitViewport {
+      position: absolute;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      left: 50%;
+      top: 50%;
+      transform-origin: 0 0;
+      box-shadow: 0 0 80px rgba(0, 242, 254, 0.25);
+      background: radial-gradient(circle at 50% 10%, #0d1e3d 0%, var(--bg-dark) 75%);
+    }
+
+    /* 顶栏科技扫光光翼 */
+    .cockpit-header {
+      background: linear-gradient(180deg, rgba(8, 20, 42, 0.98) 0%, rgba(5, 11, 26, 0.9) 100%);
+      border-bottom: 1px solid var(--border-tech);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 228, 255, 0.15);
+      z-index: 10;
+    }
+    .cockpit-header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 15%;
+      right: 15%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, var(--cyan) 50%, transparent 100%);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+    .cockpit-title {
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      background: linear-gradient(90deg, #ffffff, var(--cyan), #80e5ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cockpit-subtitle {
+      font-size: 11px;
+      color: #64748b;
+      letter-spacing: 0.6px;
+      margin-top: 2px;
+      font-family: monospace;
+    }
+
+    /* QueryBar 顶部多维过滤与指挥操作条 */
+    .query-bar {
+      margin: 12px 20px 0;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .filter-label {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .filter-select {
+      background: rgba(6, 36, 60, 0.7);
+      border: 1px solid rgba(0, 228, 255, 0.35);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+    .filter-btn-active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 5px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(0, 228, 255, 0.4);
+      transition: all 0.2s;
+    }
+    .filter-btn-active:hover {
+      box-shadow: 0 0 18px rgba(0, 228, 255, 0.7);
+      transform: translateY(-1px);
+    }
+
+    /* KpiRow 6 大核心指标翻牌器卡片 (流光 + 辉光) */
+    .kpi-container {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin: 12px 20px 14px;
+    }
+    .kpi-box {
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 12px 14px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      backdrop-filter: blur(10px);
+    }
+    .kpi-box:hover {
+      transform: translateY(-3px);
+      border-color: var(--cyan);
+      box-shadow: 0 8px 24px var(--cyan-glow);
+      background: var(--card-bg-hover);
+    }
+    .kpi-accent {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+    }
+    .kpi-shimmer {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent);
+      animation: shimmer 3.5s infinite linear;
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(200%); }
+    }
+    .kpi-title {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .kpi-num {
+      font-size: 26px;
+      font-weight: 900;
+      font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
+      letter-spacing: -0.5px;
+      text-shadow: 0 0 10px currentColor;
+    }
+    .kpi-unit {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .kpi-trend {
+      font-size: 11px;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 三列全景布局 Grid */
+    .cockpit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.65fr 1.15fr;
+      gap: 14px;
+      margin: 0 20px 20px;
+      flex: 1;
+    }
+    .tech-card {
+      background: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 14px;
+      position: relative;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+    }
+    /* 科技科幻切角装饰 */
+    .tech-card::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+    }
+    .tech-card::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      border-bottom: 2px solid var(--cyan);
+      border-right: 2px solid var(--cyan);
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding-bottom: 6px;
+    }
+    .card-title span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 机台卡片网格与状态 */
+    .machine-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .machine-item {
+      background: rgba(255,255,255,0.03);
+      padding: 8px 4px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .machine-item:hover {
+      background: rgba(0, 242, 254, 0.12);
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 242, 254, 0.2);
+    }
+
+    /* 过程工序对比条 */
+    .process-item {
+      background: rgba(6, 36, 60, 0.3);
+      border: 1px solid rgba(0, 228, 255, 0.14);
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .process-item:hover {
+      background: rgba(6, 36, 60, 0.55);
+      border-color: var(--cyan);
+      transform: scale(1.01);
+    }
+    .two-col-stat {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 11px;
+    }
+    .progress-bar-wrap {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.8s ease;
+    }
+
+    /* 实时工单大表 */
+    .cockpit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+    .cockpit-table th {
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 7px 8px;
+      font-weight: 600;
+    }
+    .cockpit-table td {
+      padding: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+    }
+    .cockpit-table tr {
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .cockpit-table tr:hover td {
+      background: rgba(0, 228, 255, 0.08);
+      color: #fff;
+    }
+
+    /* 图表容器 */
+    .chart-container {
+      width: 100%;
+      height: 100%;
+      min-height: 160px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="cockpitViewport">
+
+  <!-- 顶栏科技光翼 -->
+  <header class="cockpit-header">
+    <div style="display:flex; align-items:center; gap:16px;">
+      <div>
+        <div class="cockpit-title">
+          <span style="text-shadow:0 0 10px var(--cyan);">❖</span>
+          <span>ASTER 工业制造与协同运营全息驾驶舱 2.0</span>
+        </div>
+        <div class="cockpit-subtitle">INTELLIGENT MANUFACTURING MES/ERP COCKPIT · REAL-TIME TELEMETRY</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <a href="manufacturing.html" class="tag" style="text-decoration:none;">制造指挥</a>
+        <a href="erp-cockpit.html" class="tag accent" style="text-decoration:none;">MOM全息舱</a>
+        <a href="executive.html" class="tag" style="text-decoration:none;">高管驾驶舱</a>
+        <a href="logistics.html" class="tag" style="text-decoration:none;">智能物流</a>
+        <a href="security-ops.html" class="tag" style="text-decoration:none;">安全风控</a>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:14px;">
+      <div style="text-align:right;">
+        <div style="font-family:monospace; font-size:14px; font-weight:700; color:var(--cyan);" id="liveClock">2026-10-07 17:25:00</div>
+        <div style="font-size:11px; color:#10b981;">● 108 台机台全量在线 · 采集延迟 &lt;1.2ms</div>
+      </div>
+      <!-- 视口防变形缩放切换按钮 -->
+      <button class="btn small" onclick="toggleScaleMode()" id="scaleModeBtn" style="background:rgba(255,255,255,0.08); color:var(--cyan); border:1px solid var(--border-tech); cursor:pointer;">
+        📐 16:9 防变形缩放
+      </button>
+      <button class="btn small" onclick="toggleFullScreen()" id="fsBtn" style="background:#0284c7; color:#fff; border:1px solid var(--cyan); cursor:pointer;">
+        ⛶ 全屏模式
+      </button>
+      <a href="../../matrix.html" class="btn small" style="background:#1e293b; color:var(--cyan); border:1px solid var(--border-tech);">🧭 分屏矩阵</a>
+      <a href="../index.html" class="btn small" style="background:#1e293b; color:#fff; border:1px solid #334155;">返回大屏</a>
+      
+      <!-- 个人信息指示器 (可悬浮弹出 Profile Popover) -->
+      <div class="avatar" style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px; cursor:pointer; position:relative; box-shadow:0 0 10px var(--cyan);">
+        <span>林</span>
+        <span style="position:absolute; bottom:-1px; right:-1px; width:10px; height:10px; border-radius:50%; background:#10b981; border:2px solid #060b18;"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- QueryBar 多维查询过滤与调度条 -->
+  <div class="query-bar">
+    <div class="filter-group">
+      <span class="filter-label">生产厂区:</span>
+      <select class="filter-select" id="plantSelect" onchange="handlePlantChange(this.value)">
+        <option value="cnc">一号核心数控基地 (CNC Center)</option>
+        <option value="assembly">二号智能装配车间 (Assembly Line)</option>
+        <option value="sheet">三号精密钣金与表面处理 (Sheet Metal)</option>
+      </select>
+
+      <span class="filter-label" style="margin-left:8px;">时间周期:</span>
+      <select class="filter-select" id="timePeriod" onchange="refreshData()">
+        <option>今日白班实时 (08:00 - 20:00)</option>
+        <option>本周滚动排产 (W41)</option>
+        <option>10月份整月累计</option>
+      </select>
+
+      <span class="filter-label" style="margin-left:8px;">产品族型号:</span>
+      <select class="filter-select" onchange="refreshData()">
+        <option>全部产品 (PEMS-X80, M500, T90)</option>
+        <option>五轴加工中心主轴总成</option>
+        <option>工业高精度旋转伺服模组</option>
+      </select>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button class="filter-btn-active" onclick="triggerCalc()">⚡ 实时重算 MRP & APS 排产</button>
+      <button class="btn small" onclick="exportCockpitPdf()">📸 导出大屏快照</button>
+      <button class="btn small" onclick="openDispatchDrawer()">📋 派发应急工单</button>
+    </div>
+  </div>
+
+  <!-- KpiRow 6 大核心指标流光卡片 (带数字翻牌器缓动动效) -->
+  <div class="kpi-container">
+    <div class="kpi-box" onclick="showKpiDetail('计划排产工单', '本月累计已下达生产计划 418 笔，齐套率 96.8%')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #3b82f6 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>计划排产工单 (WO)</span><span style="color:#3b82f6;">📋</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#60a5fa;" id="kpiWo">418</span>
+        <span class="kpi-unit">笔</span>
+      </div>
+      <div class="kpi-trend" style="color:#10b981;">↑ 较昨日 +14 笔 (超前达标)</div>
+    </div>
+
+    <div class="kpi-box" onclick="showKpiDetail('产线在制品 WIP', '实时在机运行主轴与伺服模组共 124 套')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #00e4ff 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>产线在制品 (WIP)</span><span style="color:#00e4ff;">⚙️</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#38bdf8;" id="kpiWip">124</span>
+        <span class="kpi-unit">台/套</span>
+      </div>
+      <div class="kpi-trend" style="color:#94a3b8;">标准节拍 42.5 min/台</div>
+    </div>
+
+    <div class="kpi-box" onclick="showKpiDetail('今日完工下线', '已检验合格入成品良品库 96 套')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #10b981 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>今日完工下线</span><span style="color:#10b981;">✓</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#34d399;" id="kpiDone">96</span>
+        <span class="kpi-unit">台</span>
+      </div>
+      <div class="kpi-trend" style="color:#10b981;">↑ 达成率 102.1%</div>
+    </div>
+
+    <div class="kpi-box" onclick="showKpiDetail('综合稼动率 OEE', '机台可用率 94.2%，性能指数 92.8%，良品指数 99.4%')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #a78bfa 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>综合稼动率 (OEE)</span><span style="color:#a78bfa;">📊</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#c084fc;" id="kpiOee">89.4%</span>
+      </div>
+      <div class="kpi-trend" style="color:#10b981;">↑ 优于行业基线 85.0%</div>
+    </div>
+
+    <div class="kpi-box" onclick="showKpiDetail('一次直通率 FPY', '一号与二号车间一次装配合格直通率')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #10b981 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>一次直通率 (FPY)</span><span style="color:#10b981;">🛡️</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#34d399;" id="kpiFpy">99.4%</span>
+      </div>
+      <div class="kpi-trend" style="color:#10b981;">同比上周提升 +0.2%</div>
+    </div>
+
+    <div class="kpi-box" onclick="showKpiDetail('现场异常阻断', '机台刀具磨损预警 1 项，在途物料等待 1 项')">
+      <div class="kpi-accent" style="background:linear-gradient(90deg, transparent, #ef4444 50%, transparent);"><div class="kpi-shimmer"></div></div>
+      <div class="kpi-title"><span>异常阻断 (Andon)</span><span style="color:#ef4444;">🚨</span></div>
+      <div class="kpi-value-row">
+        <span class="kpi-num" style="color:#f87171;" id="kpiAndon">2</span>
+        <span class="kpi-unit">项待处置</span>
+      </div>
+      <div class="kpi-trend" style="color:#ef4444;">平均响应 3.8 分钟</div>
+    </div>
+  </div>
+
+  <!-- 三列全景布局 (Left - Center - Right) -->
+  <main class="cockpit-grid">
+    
+    <!-- 左侧 L1 + L2 + L3 -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      
+      <!-- L1: 车间生产节拍达成率 (ECharts / SVG 条形渐变) -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">L1</b> 关键车间生产节拍达成率</span>
+          <span style="font-size:10px; color:#38bdf8;">实时节拍</span>
+        </div>
+        <div id="chartL1Pace" style="height:140px; width:100%;"></div>
+      </div>
+
+      <!-- L2: 核心加工机台集群联网态势 (点击下钻机台遥测) -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">L2</b> 核心机台状态与 OEE 稼动率</span>
+          <span class="tag" style="background:#064e3b; color:#34d399; font-size:10px;">98 台加工中</span>
+        </div>
+        <div class="machine-grid">
+          <div class="machine-item" onclick="showMachineTelemetry('CNC-01', '五轴五联动加工中心', '94.2%', '运行中', 8450, 36.8, 12)">
+            <div style="font-size:10px; color:#94a3b8;">CNC-01</div>
+            <div style="color:#34d399; font-weight:700; font-size:13px;">94.2%</div>
+            <div style="font-size:9px; color:#10b981;">运行中</div>
+          </div>
+          <div class="machine-item" onclick="showMachineTelemetry('CNC-02', '高精度卧式镗铣床', '91.8%', '运行中', 7200, 38.2, 16)">
+            <div style="font-size:10px; color:#94a3b8;">CNC-02</div>
+            <div style="color:#34d399; font-weight:700; font-size:13px;">91.8%</div>
+            <div style="font-size:9px; color:#10b981;">运行中</div>
+          </div>
+          <div class="machine-item" onclick="showMachineTelemetry('CNC-03', '立式复合磨削中心', '78.5%', '换刀点检', 0, 42.1, 88)">
+            <div style="font-size:10px; color:#94a3b8;">CNC-03</div>
+            <div style="color:#f59e0b; font-weight:700; font-size:13px;">78.5%</div>
+            <div style="font-size:9px; color:#f59e0b;">换刀调试</div>
+          </div>
+          <div class="machine-item" onclick="showMachineTelemetry('CNC-04', '车铣复合加工中心', '96.0%', '运行中', 9100, 35.4, 8)">
+            <div style="font-size:10px; color:#94a3b8;">CNC-04</div>
+            <div style="color:#34d399; font-weight:700; font-size:13px;">96.0%</div>
+            <div style="font-size:9px; color:#10b981;">运行中</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- L3: 现场 Andon 呼叫响应 (点击处置派单) -->
+      <div class="tech-card" style="flex:1;">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">L3</b> 现场安灯异常呼叫 (Andon Queue)</span>
+          <span style="font-size:11px; color:#ef4444;">2 项待闭环</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="background:rgba(239,68,68,0.12); border-left:3px solid #ef4444; padding:8px 10px; border-radius:4px; cursor:pointer;" onclick="openAndonModal('ANDON-202610-01', 'CNC-03机台刀具磨损预警', 'CNC Center', '工长 王伟华', '刀具磨损度已达88%，建议立即停机更换 P4 精密刀头')">
+            <div style="display:flex; justify-content:space-between;">
+              <strong style="color:#f87171;">[刀具磨损] CNC-03 机台</strong>
+              <small style="color:#94a3b8;">呼叫 4 分钟前</small>
+            </div>
+            <div style="color:#cbd5e1; font-size:11px; margin-top:2px;">工长 [王伟华] 已接单前往刀具库调拨 P4 轴承件 (点击处置)</div>
+          </div>
+          <div style="background:rgba(245,158,11,0.12); border-left:3px solid #f59e0b; padding:8px 10px; border-radius:4px; cursor:pointer;" onclick="openAndonModal('ANDON-202610-02', '2号装配线B工位缺料配送', 'Assembly Line', '物料调度 AGV-04', '装配线等待高速陶瓷轴承补货，AGV已接驳发运')">
+            <div style="display:flex; justify-content:space-between;">
+              <strong style="color:#fbbf24;">[物料配送] 2号装配线B工位</strong>
+              <small style="color:#94a3b8;">呼叫 12 分钟前</small>
+            </div>
+            <div style="color:#cbd5e1; font-size:11px; margin-top:2px;">AGV 搬运小车已从原料立库出库，预计 1 分钟后到达 (点击处置)</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 中间 C1 + C2 (高级可视化) + C3 (报工表) -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      
+      <!-- C1: 关键总成工序定额达成态势 -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">C1</b> 关键总成工序定额达成态势 (Process Node Status)</span>
+          <div style="display:flex; gap:6px;">
+            <button class="btn small filter-pill active" onclick="filterProcessNode('all', this)" style="padding:2px 8px; font-size:11px; border-radius:4px; background:#0284c7; color:#fff; border:none; cursor:pointer;">全部 (4)</button>
+            <button class="btn small filter-pill" onclick="filterProcessNode('core', this)" style="padding:2px 8px; font-size:11px; border-radius:4px; background:rgba(255,255,255,0.08); color:#94a3b8; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">自制核心 (2)</button>
+            <button class="btn small filter-pill" onclick="filterProcessNode('elec', this)" style="padding:2px 8px; font-size:11px; border-radius:4px; background:rgba(255,255,255,0.08); color:#94a3b8; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">电气集成 (1)</button>
+            <button class="btn small filter-pill" onclick="filterProcessNode('final', this)" style="padding:2px 8px; font-size:11px; border-radius:4px; background:rgba(255,255,255,0.08); color:#94a3b8; border:1px solid rgba(255,255,255,0.1); cursor:pointer;">终检试切 (1)</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;" id="processItemsContainer">
+          
+          <div class="process-item" data-category="core" onclick="showKpiDetail('电主轴装配总成', '计划 100 套，实际完成 98 套，达成率 98.0%')">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong style="color:#fff; font-size:12px;">高速电主轴总成 (ASM-800)</strong>
+              <span class="tag accent" style="font-size:10px;">自制核心件</span>
+            </div>
+            <div class="two-col-stat">
+              <div><span style="color:#94a3b8;">累计计划:</span> <b style="color:#38bdf8;">100 套</b></div>
+              <div><span style="color:#94a3b8;">累计完成:</span> <b style="color:#34d399;">98 套</b></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-fill" style="width:98%; background:linear-gradient(90deg, #0284c7, #10b981);"></div>
+            </div>
+          </div>
+
+          <div class="process-item" data-category="core" onclick="showKpiDetail('矿物铸件床身加工', '计划 40 件，实际完成 40 件，达成率 100%')">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong style="color:#fff; font-size:12px;">高刚性机身床身 (ASM-BED)</strong>
+              <span class="tag" style="font-size:10px; background:#065f46; color:#34d399;">已齐套</span>
+            </div>
+            <div class="two-col-stat">
+              <div><span style="color:#94a3b8;">累计计划:</span> <b style="color:#38bdf8;">40 件</b></div>
+              <div><span style="color:#94a3b8;">累计完成:</span> <b style="color:#34d399;">40 件</b></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-fill" style="width:100%; background:linear-gradient(90deg, #059669, #34d399);"></div>
+            </div>
+          </div>
+
+          <div class="process-item" data-category="elec" onclick="showKpiDetail('数控电气控制柜总成', '计划 60 套，实际完成 54 套，受芯片交期影响')">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong style="color:#fff; font-size:12px;">数控电气柜总成 (ASM-ELEC)</strong>
+              <span class="tag" style="font-size:10px; background:#78350f; color:#f59e0b;">紧平衡</span>
+            </div>
+            <div class="two-col-stat">
+              <div><span style="color:#94a3b8;">累计计划:</span> <b style="color:#38bdf8;">60 套</b></div>
+              <div><span style="color:#94a3b8;">累计完成:</span> <b style="color:#f59e0b;">54 套</b></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-fill" style="width:90%; background:linear-gradient(90deg, #d97706, #f59e0b);"></div>
+            </div>
+          </div>
+
+          <div class="process-item" data-category="final" onclick="showKpiDetail('整机五轴联动试切校准', '计划 30 台，实际完成 29 台')">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <strong style="color:#fff; font-size:12px;">五轴联动总装试切 (FINAL-TST)</strong>
+              <span class="tag accent" style="font-size:10px;">终检放行</span>
+            </div>
+            <div class="two-col-stat">
+              <div><span style="color:#94a3b8;">累计计划:</span> <b style="color:#38bdf8;">30 台</b></div>
+              <div><span style="color:#94a3b8;">累计完成:</span> <b style="color:#34d399;">29 台</b></div>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-fill" style="width:96.6%; background:linear-gradient(90deg, #0284c7, #10b981);"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- C2: 智能制造产销协同平衡与综合效能雷达 (ECharts 5 炫酷图表双拼) -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">C2</b> 产销平衡负荷趋势 & 制造效能全景雷达</span>
+          <span style="font-size:10px; color:#34d399;">● 动态预测算法在线</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:12px; height:180px;">
+          <!-- 趋势面积图 -->
+          <div id="chartC2Trend" style="height:100%; width:100%;"></div>
+          <!-- 六维效能雷达图 -->
+          <div id="chartC2Radar" style="height:100%; width:100%;"></div>
+        </div>
+      </div>
+
+      <!-- C3: 实时工单执行与报工明细流 (带点击下钻工艺卡弹窗) -->
+      <div class="tech-card" style="flex:1;">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">C3</b> 产线实时报工流水 (Real-Time WorkOrder Dispatch Stream)</span>
+          <span style="font-size:11px; color:#10b981;">秒级同步中</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="cockpit-table">
+            <thead>
+              <tr>
+                <th>工单编号</th>
+                <th>产品型号</th>
+                <th>当前工序</th>
+                <th>计划 / 实际</th>
+                <th>报工班组</th>
+                <th>合格率</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="cockpitOrderTable">
+              <tr onclick="showWorkOrderDetail('WO-202610-098', '五轴加工中心主轴总成', 'P4轴承压装与动平衡', '精装一组 (李工)', '100%', '已进入 FQC 终检')">
+                <td><code style="color:var(--cyan);">WO-202610-098</code></td>
+                <td><strong>五轴加工中心主轴总成</strong></td>
+                <td>P4轴承压装与动平衡</td>
+                <td>20 / <strong style="color:#34d399;">20 套</strong></td>
+                <td>精装一组 (李工)</td>
+                <td><span style="color:#10b981; font-weight:700;">100%</span></td>
+                <td><span class="tag" style="background:#064e3b; color:#34d399;">FQC 检验中</span></td>
+              </tr>
+              <tr onclick="showWorkOrderDetail('WO-202610-099', '高精度光电旋转伺服', '光学码盘对准测试', '电装三组 (王工)', '99.2%', '测试进度 48/50')">
+                <td><code style="color:var(--cyan);">WO-202610-099</code></td>
+                <td><strong>高精度光电旋转伺服</strong></td>
+                <td>光学码盘对准测试</td>
+                <td>50 / <strong style="color:#38bdf8;">48 件</strong></td>
+                <td>电装三组 (王工)</td>
+                <td><span style="color:#10b981; font-weight:700;">99.2%</span></td>
+                <td><span class="tag accent">进行中</span></td>
+              </tr>
+              <tr onclick="showWorkOrderDetail('WO-202610-100', '大扭矩伺服电机定子', '真空浸漆与烘干', '特种工艺组', '100%', '已入良品立库')">
+                <td><code style="color:var(--cyan);">WO-202610-100</code></td>
+                <td><strong>大扭矩伺服电机定子</strong></td>
+                <td>真空浸漆与烘干</td>
+                <td>30 / <strong style="color:#34d399;">30 套</strong></td>
+                <td>特种工艺组</td>
+                <td><span style="color:#10b981; font-weight:700;">100%</span></td>
+                <td><span class="tag" style="background:#064e3b; color:#34d399;">已完工下线</span></td>
+              </tr>
+              <tr onclick="showWorkOrderDetail('WO-202610-101', 'CNC 矿物铸件床身', '导轨面高精磨削', '重加二组 (张师傅)', '98.0%', '当前已磨削 6 件')">
+                <td><code style="color:var(--cyan);">WO-202610-101</code></td>
+                <td><strong>CNC 矿物铸件床身</strong></td>
+                <td>导轨面高精磨削</td>
+                <td>8 / <strong style="color:#f59e0b;">6 件</strong></td>
+                <td>重加二组 (张师傅)</td>
+                <td><span style="color:#f59e0b; font-weight:700;">98.0%</span></td>
+                <td><span class="tag accent">进行中</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 右侧 R1 + R2 + R3 -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      
+      <!-- R1: 质检合格率与质量溯源 (ECharts 面积折线图) -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">R1</b> 质检合格率与 8D 溯源</span>
+          <span style="font-size:11px; color:#34d399;">直通率 99.4%</span>
+        </div>
+        <div id="chartR1Quality" style="height:140px; width:100%;"></div>
+        <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:11px; color:#94a3b8;">
+          <span>今日来料 IQC 批次: 48 批</span>
+          <span style="color:#10b981;">0 批重大质量异议</span>
+        </div>
+      </div>
+
+      <!-- R2: MRP 关键在途物料齐套预警 (点击弹窗物流与催料) -->
+      <div class="tech-card">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">R2</b> 关键物料齐套率与在途</span>
+          <span class="tag" style="background:#78350f; color:#f59e0b; font-size:10px;">1 项缺料阻断</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02); padding:8px 10px; border-radius:4px; cursor:pointer;" onclick="openMaterialTracking('MAT-8841-BRG', '角接触陶瓷超精密轴承 P4', 48, 'PO-881', 'NSK 日本精密轴承制造所', '顺丰航空冷链 SF108928394', '加急空运在途，预计今日 21:30 抵港')">
+            <div>
+              <b>角接触陶瓷超精密轴承 P4</b>
+              <div style="font-size:10px; color:#94a3b8;">缺口: 48 个 | 在途 PO-881 (点击催办)</div>
+            </div>
+            <span class="tag" style="background:#7f1d1d; color:#fca5a5;">加急催货中</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02); padding:8px 10px; border-radius:4px; cursor:pointer;" onclick="openMaterialTracking('MAT-9920-MOT', '永磁同步内置主轴电机', 4, 'ASN-0012', '台达伺服驱动制造', '德邦精准卡航 DB8827361', '已到达园区物流集散中心，派送中')">
+            <div>
+              <b>永磁同步内置主轴电机</b>
+              <div style="font-size:10px; color:#94a3b8;">缺口: 4 套 | ASN-0012 (点击追踪)</div>
+            </div>
+            <span class="tag" style="background:#064e3b; color:#34d399;">预计 1h 到达</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- R3: 7×24H 智能制造事件情报流 -->
+      <div class="tech-card" style="flex:1;">
+        <div class="card-title">
+          <span><b style="color:var(--cyan);">R3</b> 生产制造事件流 (Event Feed)</span>
+          <span style="font-size:10px; color:#94a3b8;">TraceId 联动</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px; font-size:11px;">
+          <div style="padding:6px 8px; background:rgba(255,255,255,0.02); border-left:2px solid #10b981; border-radius:2px;">
+            <div style="color:#10b981; font-weight:bold;">17:22:10 [完工入库]</div>
+            <div style="color:#cbd5e1;">工单 WO-202610-098 主轴总成 20 套已完成 FQC 进入良品立库</div>
+          </div>
+          <div style="padding:6px 8px; background:rgba(255,255,255,0.02); border-left:2px solid #00e4ff; border-radius:2px;">
+            <div style="color:#00e4ff; font-weight:bold;">17:15:42 [自动派工]</div>
+            <div style="color:#cbd5e1;">APS 自动下发数控加工中心二班排产任务至机台 CNC-04</div>
+          </div>
+          <div style="padding:6px 8px; background:rgba(255,255,255,0.02); border-left:2px solid #f59e0b; border-radius:2px;">
+            <div style="color:#f59e0b; font-weight:bold;">16:58:19 [设备预警]</div>
+            <div style="color:#cbd5e1;">CNC-03 机台振动传感器反馈微幅偏离，工长已前往更换刀头</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+</div>
+
+<script>
+  // ==================== 1. 视口 16:9 防变形居中等比缩放控制器 ====================
+  let isScaledMode = false;
+  function initScreenScaling(designWidth = 1920, designHeight = 1080) {
+    const viewport = document.getElementById('cockpitViewport');
+    function resize() {
+      if (!isScaledMode) {
+        viewport.style.transform = '';
+        viewport.style.left = '';
+        viewport.style.top = '';
+        return;
+      }
+      const curW = window.innerWidth;
+      const curH = window.innerHeight;
+      const scaleX = curW / designWidth;
+      const scaleY = curH / designHeight;
+      const scale = Math.min(scaleX, scaleY);
+      viewport.style.transform = `scale(${scale}) translate(-50%, -50%)`;
+      viewport.style.left = '50%';
+      viewport.style.top = '50%';
+    }
+    window.addEventListener('resize', resize);
+    window.__doScreenResize = resize;
+  }
+
+  function toggleScaleMode() {
+    isScaledMode = !isScaledMode;
+    document.body.classList.toggle('scaled-mode', isScaledMode);
+    const btn = document.getElementById('scaleModeBtn');
+    if (isScaledMode) {
+      btn.textContent = '🔓 切换自适应流式';
+      btn.style.background = '#0284c7';
+      btn.style.color = '#fff';
+      cockpitToast('已开启 1920×1080 等比防变形全景模式 (四周自动填充纯黑安全边界)', 'success');
+    } else {
+      btn.textContent = '📐 16:9 防变形缩放';
+      btn.style.background = 'rgba(255,255,255,0.08)';
+      btn.style.color = 'var(--cyan)';
+      cockpitToast('已切换为自适应流式网格布局', 'info');
+    }
+    if (window.__doScreenResize) window.__doScreenResize();
+    resizeAllCharts();
+  }
+
+  // 秒级跳动时钟
+  function updateLiveClock() {
+    const now = new Date();
+    const str = now.getFullYear() + '-' +
+      String(now.getMonth()+1).padStart(2,'0') + '-' +
+      String(now.getDate()).padStart(2,'0') + ' ' +
+      String(now.getHours()).padStart(2,'0') + ':' +
+      String(now.getMinutes()).padStart(2,'0') + ':' +
+      String(now.getSeconds()).padStart(2,'0');
+    const el = document.getElementById('liveClock');
+    if (el) el.textContent = str;
+  }
+  setInterval(updateLiveClock, 1000);
+  updateLiveClock();
+
+  // Toast 提示
+  function cockpitToast(msg, type = 'info') {
+    if (window.AsterStatic && typeof window.AsterStatic.toast === 'function') {
+      window.AsterStatic.toast(msg, type);
+    } else {
+      const t = document.createElement('div');
+      t.style.cssText = `
+        position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+        background: rgba(6, 25, 48, 0.95); border: 1px solid #00f2fe; color: #fff;
+        padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 600;
+        box-shadow: 0 0 24px rgba(0, 242, 254, 0.45); z-index: 9999999;
+        transition: all 0.3s ease; pointer-events: none;
+      `;
+      t.innerHTML = `<span style="color:#00f2fe; margin-right:8px;">❖</span> ${msg}`;
+      document.body.appendChild(t);
+      setTimeout(() => {
+        t.style.opacity = '0';
+        t.style.transform = 'translateX(-50%) translateY(-10px)';
+        setTimeout(() => t.remove(), 300);
+      }, 2500);
+    }
+  }
+
+  // 全屏沉浸模式
+  function toggleFullScreen() {
+    const btn = document.getElementById('fsBtn');
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().then(() => {
+        if (btn) btn.textContent = '✕ 退出全屏';
+        cockpitToast('已开启全屏工业看板演示模式', 'success');
+      }).catch(() => {
+        cockpitToast('全屏请求被阻止，请使用 F11 键全屏', 'warning');
+      });
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().then(() => {
+          if (btn) btn.textContent = '⛶ 全屏模式';
+          cockpitToast('已退出全屏模式', 'info');
+        });
+      }
+    }
+  }
+
+  // 数字翻牌器缓动计数
+  function animateCount(el, targetVal, duration = 800) {
+    if (!el) return;
+    const strVal = String(targetVal).trim();
+    const hasPercent = strVal.endsWith('%');
+    const cleanNum = parseFloat(strVal.replace(/[^0-9.]/g, '')) || 0;
+    const currentNum = parseFloat(el.textContent.replace(/[^0-9.]/g, '')) || 0;
+    const startTime = performance.now();
+    const isFloat = strVal.includes('.');
+    const decimals = isFloat ? (strVal.replace('%','').split('.')[1] || '').length : 0;
+
+    function update(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+      const val = currentNum + (cleanNum - currentNum) * ease;
+      el.textContent = val.toFixed(decimals) + (hasPercent ? '%' : '');
+      if (progress < 1) {
+        requestAnimationFrame(update);
+      } else {
+        el.textContent = strVal;
+      }
+    }
+    requestAnimationFrame(update);
+  }
+
+  // ==================== 2. ECharts 5 渲染引擎 (深海科技蓝调) ====================
+  let chartL1 = null;
+  let chartC2Trend = null;
+  let chartC2Radar = null;
+  let chartR1 = null;
+
+  function initEChartsEngine() {
+    if (typeof echarts === 'undefined') {
+      console.warn('ECharts 未能成功载入，切换至精密 SVG 仿真模式');
+      renderFallbackSvgCharts();
+      return;
+    }
+
+    // --- L1 车间节拍横向柱状图 ---
+    const elL1 = document.getElementById('chartL1Pace');
+    if (elL1) {
+      chartL1 = echarts.init(elL1);
+      chartL1.setOption({
+        grid: { top: 10, right: 35, bottom: 20, left: 105 },
+        xAxis: {
+          type: 'value',
+          max: 120,
+          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+          axisLabel: { color: '#64748b', fontSize: 10 }
+        },
+        yAxis: {
+          type: 'category',
+          data: ['三号钣金车间', '二号电气总装', '一号数控主轴'],
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: { color: '#94a3b8', fontSize: 11 }
+        },
+        series: [{
+          type: 'bar',
+          data: [91.5, 101.4, 98.2],
+          barWidth: 10,
+          itemStyle: {
+            borderRadius: [0, 5, 5, 0],
+            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+              { offset: 0, color: '#0284c7' },
+              { offset: 1, color: '#00f2fe' }
+            ])
+          },
+          label: {
+            show: true,
+            position: 'right',
+            formatter: '{c}%',
+            color: '#38bdf8',
+            fontSize: 10,
+            fontWeight: 'bold'
+          }
+        }]
+      });
+    }
+
+    // --- C2 产销平衡负荷双曲线面积图 ---
+    const elC2Trend = document.getElementById('chartC2Trend');
+    if (elC2Trend) {
+      chartC2Trend = echarts.init(elC2Trend);
+      chartC2Trend.setOption({
+        title: { text: '日排产 vs 实际完工波动', textStyle: { color: '#94a3b8', fontSize: 11, fontWeight: 'normal' }, top: 0, left: 0 },
+        tooltip: { trigger: 'axis' },
+        legend: { data: ['计划排产', '实际产出'], textStyle: { color: '#64748b', fontSize: 10 }, top: 0, right: 0 },
+        grid: { top: 32, right: 10, bottom: 20, left: 35 },
+        xAxis: {
+          type: 'category',
+          data: ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
+          axisLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
+          axisLabel: { color: '#64748b', fontSize: 10 }
+        },
+        yAxis: {
+          type: 'value',
+          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+          axisLabel: { color: '#64748b', fontSize: 10 }
+        },
+        series: [
+          {
+            name: '计划排产',
+            type: 'line',
+            smooth: true,
+            data: [15, 32, 45, 60, 78, 92, 105],
+            lineStyle: { color: '#3b82f6', width: 2, type: 'dashed' },
+            itemStyle: { color: '#3b82f6' }
+          },
+          {
+            name: '实际产出',
+            type: 'line',
+            smooth: true,
+            data: [18, 35, 48, 62, 82, 96, 110],
+            lineStyle: { color: '#00f2fe', width: 2.5 },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(0, 242, 254, 0.45)' },
+                { offset: 1, color: 'rgba(0, 242, 254, 0.02)' }
+              ])
+            },
+            itemStyle: { color: '#00f2fe' }
+          }
+        ]
+      });
+    }
+
+    // --- C2 制造效能六维全景雷达图 ---
+    const elC2Radar = document.getElementById('chartC2Radar');
+    if (elC2Radar) {
+      chartC2Radar = echarts.init(elC2Radar);
+      chartC2Radar.setOption({
+        radar: {
+          indicator: [
+            { name: 'OEE稼动', max: 100 },
+            { name: '齐套率', max: 100 },
+            { name: '直通率', max: 100 },
+            { name: '人均产出', max: 100 },
+            { name: '准时交付', max: 100 },
+            { name: '能耗效率', max: 100 }
+          ],
+          shape: 'polygon',
+          radius: '62%',
+          center: ['50%', '55%'],
+          splitNumber: 4,
+          axisName: { color: '#94a3b8', fontSize: 10 },
+          splitArea: {
+            areaStyle: {
+              color: ['rgba(0, 242, 254, 0.02)', 'rgba(0, 242, 254, 0.05)', 'rgba(0, 242, 254, 0.08)', 'rgba(0, 242, 254, 0.12)']
+            }
+          },
+          axisLine: { lineStyle: { color: 'rgba(0, 242, 254, 0.25)' } },
+          splitLine: { lineStyle: { color: 'rgba(0, 242, 254, 0.2)' } }
+        },
+        series: [{
+          type: 'radar',
+          data: [{
+            value: [89.4, 96.8, 99.4, 92.0, 98.5, 94.2],
+            name: '全厂制造能级',
+            symbol: 'circle',
+            symbolSize: 4,
+            lineStyle: { color: '#00f2fe', width: 2 },
+            areaStyle: { color: 'rgba(0, 242, 254, 0.35)' },
+            itemStyle: { color: '#10b981' }
+          }]
+        }]
+      });
+    }
+
+    // --- R1 质检合格率日趋势折线面积图 ---
+    const elR1 = document.getElementById('chartR1Quality');
+    if (elR1) {
+      chartR1 = echarts.init(elR1);
+      chartR1.setOption({
+        grid: { top: 15, right: 15, bottom: 20, left: 40 },
+        xAxis: {
+          type: 'category',
+          data: ['周一', '周二', '周三', '周四', '周五', '今日'],
+          axisLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
+          axisLabel: { color: '#64748b', fontSize: 10 }
+        },
+        yAxis: {
+          type: 'value',
+          min: 98.0,
+          max: 100.0,
+          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+          axisLabel: { color: '#64748b', fontSize: 10, formatter: '{value}%' }
+        },
+        series: [{
+          type: 'line',
+          smooth: true,
+          data: [99.1, 99.3, 99.6, 99.2, 99.5, 99.4],
+          lineStyle: { color: '#10b981', width: 2.5 },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(16, 185, 129, 0.45)' },
+              { offset: 1, color: 'rgba(16, 185, 129, 0.02)' }
+            ])
+          },
+          itemStyle: { color: '#10b981' }
+        }]
+      });
+    }
+  }
+
+  function resizeAllCharts() {
+    if (chartL1) chartL1.resize();
+    if (chartC2Trend) chartC2Trend.resize();
+    if (chartC2Radar) chartC2Radar.resize();
+    if (chartR1) chartR1.resize();
+  }
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__chartResizeTimer);
+    window.__chartResizeTimer = setTimeout(resizeAllCharts, 120);
+  });
+
+  // 离线环境 SVG 优雅降级渲染
+  function renderFallbackSvgCharts() {
+    const elL1 = document.getElementById('chartL1Pace');
+    if (elL1) {
+      elL1.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:8px; padding-top:10px; font-size:11px;">
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:2px;"><span>一号数控主轴车间</span><b style="color:#00f2fe;">98.2%</b></div><div style="height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden;"><div style="width:98.2%; height:100%; background:linear-gradient(90deg, #0284c7, #00f2fe);"></div></div></div>
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:2px;"><span>二号电气总装车间</span><b style="color:#38bdf8;">101.4%</b></div><div style="height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden;"><div style="width:100%; height:100%; background:linear-gradient(90deg, #0284c7, #38bdf8);"></div></div></div>
+          <div><div style="display:flex; justify-content:space-between; margin-bottom:2px;"><span>三号高精钣金车间</span><b style="color:#f59e0b;">91.5%</b></div><div style="height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden;"><div style="width:91.5%; height:100%; background:linear-gradient(90deg, #d97706, #f59e0b);"></div></div></div>
+        </div>
+      `;
+    }
+  }
+
+  // ==================== 3. 业务下钻与 HUD 模态窗 ====================
+
+  // 机台主轴遥测下钻
+  function showMachineTelemetry(code, name, oee, status, rpm, temp, wear) {
+    const mask = document.createElement('div');
+    mask.style.cssText = `
+      position: fixed; inset: 0; background: rgba(5, 11, 26, 0.78);
+      backdrop-filter: blur(8px); z-index: 1000000;
+      display: flex; align-items: center; justify-content: center;
+    `;
+    mask.innerHTML = `
+      <div style="background: #08142a; border: 1px solid #00f2fe; border-radius: 12px;
+                  width: 90%; max-width: 580px; padding: 22px; color: #fff;
+                  box-shadow: 0 0 32px rgba(0, 242, 254, 0.35); position: relative;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,242,254,0.2); padding-bottom:10px; margin-bottom:14px;">
+          <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
+            <span>❖</span> 机台边缘遥测诊断卡 · ${code}
+          </div>
+          <button id="closeHudBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:10px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
+          <div>机台类型: <b style="color:#fff;">${name}</b></div>
+          <div>稼动率 (OEE): <b style="color:#10b981;">${oee}</b></div>
+          <div>机台状态: <b style="color:${status.includes('运行') ? '#10b981' : '#f59e0b'};">${status}</b></div>
+          <div>采集协议: <b style="color:#38bdf8;">OPC-UA / MQTT 边缘网关</b></div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">实时传感器流 (Sensor Telemetry Stream)</div>
+          <div style="display:flex; gap:10px;">
+            <div style="flex:1; background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:6px; border-left:3px solid #00f2fe;">
+              <div style="font-size:11px; color:#64748b;">主轴转速</div>
+              <div style="font-size:16px; font-weight:800; color:#00f2fe;">${rpm} <span style="font-size:10px;">RPM</span></div>
+            </div>
+            <div style="flex:1; background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:6px; border-left:3px solid #10b981;">
+              <div style="font-size:11px; color:#64748b;">轴承温升</div>
+              <div style="font-size:16px; font-weight:800; color:#10b981;">${temp} <span style="font-size:10px;">°C</span></div>
+            </div>
+            <div style="flex:1; background:rgba(255,255,255,0.03); padding:8px 10px; border-radius:6px; border-left:3px solid ${wear > 70 ? '#ef4444' : '#f59e0b'};">
+              <div style="font-size:11px; color:#64748b;">刀具磨损度</div>
+              <div style="font-size:16px; font-weight:800; color:${wear > 70 ? '#ef4444' : '#f59e0b'};">${wear} <span style="font-size:10px;">%</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="sendCheckBtn" style="padding:6px 14px; background:#0284c7; border:1px solid #00f2fe; color:#fff; border-radius:4px; font-size:12px; cursor:pointer;">下发巡检工单</button>
+          <button id="ackHudBtn" style="padding:6px 14px; background:#1e293b; border:1px solid #475569; color:#fff; border-radius:4px; font-size:12px; cursor:pointer;">关闭窗口</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('#closeHudBtn').onclick = close;
+    mask.querySelector('#ackHudBtn').onclick = close;
+    mask.querySelector('#sendCheckBtn').onclick = () => {
+      cockpitToast(`已下发机台 ${code} 深度润滑与精度校验巡检单`, 'success');
+      close();
+    };
+    mask.onclick = (e) => { if (e.target === mask) close(); };
+  }
+
+  // 安灯处置弹窗
+  function openAndonModal(id, title, area, owner, detail) {
+    const mask = document.createElement('div');
+    mask.style.cssText = `
+      position: fixed; inset: 0; background: rgba(5, 11, 26, 0.78);
+      backdrop-filter: blur(8px); z-index: 1000000;
+      display: flex; align-items: center; justify-content: center;
+    `;
+    mask.innerHTML = `
+      <div style="background: #08142a; border: 1px solid #ef4444; border-radius: 12px;
+                  width: 90%; max-width: 520px; padding: 22px; color: #fff;
+                  box-shadow: 0 0 32px rgba(239, 68, 68, 0.35);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(239,68,68,0.25); padding-bottom:10px; margin-bottom:14px;">
+          <div style="font-size:16px; font-weight:800; color:#f87171; display:flex; align-items:center; gap:8px;">
+            <span>🚨</span> 安灯呼叫阻断处置 · ${id}
+          </div>
+          <button id="closeAndonBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:13px; line-height:1.6; margin-bottom:14px;">
+          <div><b>异常项目:</b> ${title}</div>
+          <div><b>发生车间:</b> ${area}</div>
+          <div><b>责任工长:</b> ${owner}</div>
+          <div style="margin-top:8px; padding:10px; background:rgba(239,68,68,0.1); border-radius:6px; border:1px solid rgba(239,68,68,0.2);">
+            <b>处置指引:</b> ${detail}
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="resolveBtn" style="padding:6px 14px; background:#10b981; border:none; color:#fff; border-radius:4px; font-size:12px; cursor:pointer; font-weight:700;">标记已闭环解除</button>
+          <button id="cancelAndonBtn" style="padding:6px 14px; background:#1e293b; border:1px solid #475569; color:#fff; border-radius:4px; font-size:12px; cursor:pointer;">稍后处理</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('#closeAndonBtn').onclick = close;
+    mask.querySelector('#cancelAndonBtn').onclick = close;
+    mask.querySelector('#resolveBtn').onclick = () => {
+      cockpitToast(`安灯呼叫 ${id} 已由责任人处理并安全复位！`, 'success');
+      close();
+    };
+    mask.onclick = (e) => { if (e.target === mask) close(); };
+  }
+
+  // 物料催货与物流追踪弹窗
+  function openMaterialTracking(code, name, gap, po, supplier, logistics, statusText) {
+    const mask = document.createElement('div');
+    mask.style.cssText = `
+      position: fixed; inset: 0; background: rgba(5, 11, 26, 0.78);
+      backdrop-filter: blur(8px); z-index: 1000000;
+      display: flex; align-items: center; justify-content: center;
+    `;
+    mask.innerHTML = `
+      <div style="background: #08142a; border: 1px solid #00f2fe; border-radius: 12px;
+                  width: 90%; max-width: 540px; padding: 22px; color: #fff;
+                  box-shadow: 0 0 32px rgba(0, 242, 254, 0.35);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,242,254,0.2); padding-bottom:10px; margin-bottom:14px;">
+          <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
+            <span>📦</span> 供应链关键物料在途跟踪 · ${code}
+          </div>
+          <button id="closeMatBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:12px; line-height:1.7; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:12px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
+          <div><b>物料品名:</b> ${name}</div>
+          <div><b>缺口数量:</b> <span style="color:#ef4444; font-weight:700;">${gap} 件</span></div>
+          <div><b>关联订单:</b> ${po}</div>
+          <div><b>供应厂商:</b> ${supplier}</div>
+          <div><b>物流单号:</b> ${logistics}</div>
+          <div style="margin-top:6px; color:#34d399; font-weight:bold;">当前物流状态: ${statusText}</div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="callSupplierBtn" style="padding:6px 14px; background:#0284c7; border:none; color:#fff; border-radius:4px; font-size:12px; cursor:pointer; font-weight:700;">催单加急通知供应商</button>
+          <button id="closeMatBtn2" style="padding:6px 14px; background:#1e293b; border:1px solid #475569; color:#fff; border-radius:4px; font-size:12px; cursor:pointer;">关闭</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('#closeMatBtn').onclick = close;
+    mask.querySelector('#closeMatBtn2').onclick = close;
+    mask.querySelector('#callSupplierBtn').onclick = () => {
+      cockpitToast(`已向供应商 [${supplier}] 发送加急催料电子督办通知！`, 'success');
+      close();
+    };
+    mask.onclick = (e) => { if (e.target === mask) close(); };
+  }
+
+  // 工单下钻工艺卡弹窗
+  function showWorkOrderDetail(orderId, prod, process, team, passRate, statusDesc) {
+    const mask = document.createElement('div');
+    mask.style.cssText = `
+      position: fixed; inset: 0; background: rgba(5, 11, 26, 0.78);
+      backdrop-filter: blur(8px); z-index: 1000000;
+      display: flex; align-items: center; justify-content: center;
+    `;
+    mask.innerHTML = `
+      <div style="background: #08142a; border: 1px solid #00f2fe; border-radius: 12px;
+                  width: 90%; max-width: 560px; padding: 22px; color: #fff;
+                  box-shadow: 0 0 32px rgba(0, 242, 254, 0.35);">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,242,254,0.2); padding-bottom:10px; margin-bottom:14px;">
+          <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
+            <span>❖</span> 产线工单工艺流转卡 · ${orderId}
+          </div>
+          <button id="closeWoBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:12px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
+          <div>产品型号: <b style="color:#fff;">${prod}</b></div>
+          <div>过程合格率: <b style="color:#10b981;">${passRate}</b></div>
+          <div>当前工序: <b style="color:#38bdf8;">${process}</b></div>
+          <div>报工班组: <b style="color:#fff;">${team}</b></div>
+          <div>当前进度: <b style="color:#f59e0b;">${statusDesc}</b></div>
+          <div>防错检测: <b style="color:#10b981;">Poka-Yoke 正常放行</b></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button id="printCardBtn" style="padding:6px 14px; background:#0284c7; border:none; color:#fff; border-radius:4px; font-size:12px; cursor:pointer; font-weight:700;">打印工艺流转卡</button>
+          <button id="closeWoBtn2" style="padding:6px 14px; background:#1e293b; border:1px solid #475569; color:#fff; border-radius:4px; font-size:12px; cursor:pointer;">关闭</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelector('#closeWoBtn').onclick = close;
+    mask.querySelector('#closeWoBtn2').onclick = close;
+    mask.querySelector('#printCardBtn').onclick = () => {
+      cockpitToast(`已向现场条码打印机发送工单 ${orderId} 工艺卡！`, 'success');
+      close();
+    };
+    mask.onclick = (e) => { if (e.target === mask) close(); };
+  }
+
+  function openDispatchDrawer() {
+    if (window.AsterStatic && window.AsterStatic.openMockDrawer) {
+      window.AsterStatic.openMockDrawer('下发应急插单生产计划 (APS Dispatch)');
+    } else {
+      cockpitToast('应急排产派单工作流已激活', 'info');
+    }
+  }
+
+  function showKpiDetail(title, desc) {
+    cockpitToast(`[指标下钻] ${title}：${desc}`, 'info');
+  }
+
+  function exportCockpitPdf() {
+    cockpitToast('驾驶舱高清 4K 快照引擎正在渲染当前大屏，稍后将自动保存...', 'info');
+    setTimeout(() => {
+      cockpitToast('快照已生成：Aster_Industrial_Cockpit_20261007.pdf 已下载', 'success');
+    }, 1200);
+  }
+
+  function triggerCalc() {
+    cockpitToast('正在触发多阶 MRP 需求展开与 APS 智能排产计算...', 'info');
+    setTimeout(() => {
+      animateCount(document.getElementById('kpiWo'), 426);
+      animateCount(document.getElementById('kpiWip'), 118);
+      animateCount(document.getElementById('kpiDone'), 98);
+      animateCount(document.getElementById('kpiOee'), '90.2%');
+      cockpitToast('MRP 实时排产重算完成！已优化瓶颈工位节拍，并下发 4 笔前置备料', 'success');
+    }, 500);
+  }
+
+  function handlePlantChange(val) {
+    cockpitToast(`正在切换至 [${val === 'cnc' ? '一号数控基地' : val === 'assembly' ? '二号装配车间' : '三号钣金中心'}] 实时数据流...`, 'info');
+    const kpis = {
+      cnc: { wo: 418, wip: 124, done: 96, oee: '89.4%' },
+      assembly: { wo: 295, wip: 88, done: 82, oee: '92.1%' },
+      sheet: { wo: 186, wip: 62, done: 45, oee: '86.5%' }
+    };
+    const sel = kpis[val] || kpis.cnc;
+    animateCount(document.getElementById('kpiWo'), sel.wo);
+    animateCount(document.getElementById('kpiWip'), sel.wip);
+    animateCount(document.getElementById('kpiDone'), sel.done);
+    animateCount(document.getElementById('kpiOee'), sel.oee);
+  }
+
+  function refreshData() {
+    cockpitToast('已重载时间周期与产品族筛选数据快照', 'info');
+    const baseWo = 418 + Math.floor(Math.random() * 12);
+    const baseWip = 124 + Math.floor(Math.random() * 8);
+    animateCount(document.getElementById('kpiWo'), baseWo);
+    animateCount(document.getElementById('kpiWip'), baseWip);
+  }
+
+  function filterProcessNode(cat, btn) {
+    document.querySelectorAll('.filter-pill').forEach(b => {
+      b.style.background = 'rgba(255,255,255,0.08)';
+      b.style.color = '#94a3b8';
+      b.style.border = '1px solid rgba(255,255,255,0.1)';
+    });
+    btn.style.background = '#0284c7';
+    btn.style.color = '#fff';
+    btn.style.border = 'none';
+
+    document.querySelectorAll('#processItemsContainer .process-item').forEach(item => {
+      if (cat === 'all' || item.getAttribute('data-category') === cat) {
+        item.style.display = 'block';
+      } else {
+        item.style.display = 'none';
+      }
+    });
+    cockpitToast(`已切换工序展示视角: [${btn.textContent.trim()}]`, 'info');
+  }
+
+  // 页面就绪后初始化
+  window.addEventListener('DOMContentLoaded', () => {
+    initScreenScaling(1920, 1080);
+    setTimeout(initEChartsEngine, 100);
+    setTimeout(() => {
+      animateCount(document.getElementById('kpiWo'), 418, 900);
+      animateCount(document.getElementById('kpiWip'), 124, 900);
+      animateCount(document.getElementById('kpiDone'), 96, 900);
+      animateCount(document.getElementById('kpiOee'), '89.4%', 900);
+      animateCount(document.getElementById('kpiFpy'), '99.4%', 900);
+      animateCount(document.getElementById('kpiAndon'), 2, 600);
+    }, 200);
+  });
+</script>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

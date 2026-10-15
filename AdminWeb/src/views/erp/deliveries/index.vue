@@ -20,29 +20,32 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="deliveryNo" label="发货单号" width="200" />
-      <el-table-column label="状态" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-deliveries-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('deliveryNo')" prop="deliveryNo" label="发货单号" width="200" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="销售订单" min-width="200">
+      <el-table-column v-if="isColVisible('销售订单')" label="销售订单" min-width="200">
         <template #default="{ row }">{{ orderLabel(row.salesOrderId) }}</template>
       </el-table-column>
-      <el-table-column label="发货仓储" min-width="170">
+      <el-table-column v-if="isColVisible('发货仓储')" label="发货仓储" min-width="170">
         <template #default="{ row }">{{ row.warehouseName ? `${row.warehouseName}（${row.warehouseCode}）` : row.warehouseId }}</template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="过账时间" width="170">
+      <el-table-column v-if="isColVisible('过账时间')" label="过账时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.postedAt) }}</template>
       </el-table-column>
-      <el-table-column prop="revision" label="版本" width="70" align="center" />
+      <el-table-column v-if="isColVisible('revision')" prop="revision" label="版本" width="70" align="center" />
       <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as ErpDeliveryRow)">明细</el-button>
+          <el-button link type="primary" @click="router.push('/erp/deliveries/' + (row as ErpDeliveryRow).id)">详情</el-button>
           <el-button v-if="row.status === 'DRAFT'" link type="warning" @click="post(row as ErpDeliveryRow)">过账</el-button>
         </template>
       </el-table-column>
@@ -52,9 +55,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新增发货单" width="1000px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -106,34 +113,17 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="detailVisible" title="发货单明细" width="960px" destroy-on-close>
-      <el-descriptions v-if="detail" :column="3" border>
-        <el-descriptions-item label="发货单号">{{ detail.deliveryNo }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="版本">{{ detail.revision }}</el-descriptions-item>
-        <el-descriptions-item label="销售订单">{{ orderLabel(detail.salesOrderId) }}</el-descriptions-item>
-        <el-descriptions-item label="发货仓储">{{ detail.warehouseName ? `${detail.warehouseName}（${detail.warehouseCode}）` : detail.warehouseId }}</el-descriptions-item>
-        <el-descriptions-item label="过账时间">{{ fmtDateTime(detail.postedAt) }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="detail?.items || []" border max-height="360" class="detail-table">
-        <el-table-column prop="lineNo" label="行号" width="70" align="center" />
-        <el-table-column label="物料" min-width="220">
-          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
-        </el-table-column>
-        <el-table-column prop="quantity" label="发货数量" width="130" align="right" />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getDeliveriesApi, getDeliveryApi, createDeliveryApi, postDeliveryApi,
+  getDeliveriesApi, createDeliveryApi, postDeliveryApi,
   getSalesOrdersApi, getSalesOrderApi,
   type ErpSalesQuery, type ErpDeliveryRow, type ErpSalesOrderRow, type CreateErpDeliveryInput
 } from '@/api/erp-sales'
@@ -154,6 +144,8 @@ type DeliveryLine = CreateErpDeliveryInput['items'][number] & {
 }
 
 const query = reactive<ErpSalesQuery>({ pageIndex: 1, pageSize: 20, warehouseId: undefined, status: '' })
+const router = useRouter()
+
 const items = ref<ErpDeliveryRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -177,8 +169,6 @@ const formRules: FormRules = {
   warehouseId: [{ required: true, message: '请选择发货仓储', trigger: 'change' }]
 }
 
-const detailVisible = ref(false)
-const detail = ref<ErpDeliveryRow | null>(null)
 
 function emptyForm() {
   return { salesOrderId: '', warehouseId: '', items: [] as DeliveryLine[] }
@@ -187,6 +177,12 @@ function emptyForm() {
 function orderLabel(id?: string | null): string {
   if (!id) return '—'
   return orderLabels.value[id] || id
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -302,14 +298,6 @@ async function save() {
   }
 }
 
-async function openDetail(row: ErpDeliveryRow) {
-  try {
-    detail.value = await getDeliveryApi(row.id)
-    detailVisible.value = true
-  } catch {
-    // 详情失败提示已由请求层统一弹出
-  }
-}
 
 async function post(row: ErpDeliveryRow) {
   try {
@@ -318,6 +306,21 @@ async function post(row: ErpDeliveryRow) {
   await postDeliveryApi(row.id, { commandId: crypto.randomUUID(), expectedRevision: row.revision })
   ElMessage.success('发货单已过账')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'deliveryNo', label: '发货单号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '销售订单', label: '销售订单', visible: true },
+  { prop: '发货仓储', label: '发货仓储', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+  { prop: '过账时间', label: '过账时间', visible: true },
+  { prop: 'revision', label: '版本', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

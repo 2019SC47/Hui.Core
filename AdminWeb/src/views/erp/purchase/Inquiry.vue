@@ -44,9 +44,13 @@
         </template>
       </GridTable>
 
-      <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-        :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-        class="pagination" @current-change="loadData" @size-change="loadData" />
+      <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
     </el-card>
 
     <InquiryFormDialog v-model:visible="formVisible" @saved="onSaved" />
@@ -54,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getInquiriesApi, type ErpDocumentQuery, type ErpDocumentRow } from '@/api/procurement'
@@ -96,6 +101,12 @@ const exportColumns: ExportColumn<ErpDocumentRow>[] = [
   { prop: 'projectId', label: '项目', formatter: (_value, row) => row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' },
   { prop: 'createdAt', label: '创建时间', formatter: value => fmtDateTime(String(value)) }
 ]
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 
 async function loadData() {
   loading.value = true

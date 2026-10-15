@@ -1,1 +1,234 @@
-<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>现场扫码 · UniAppWork</title><link rel="stylesheet" href="../../shared/aster.css"></head><body class="mobile-preview work-mobile"><main class="mobile-frame"><header class="mobile-top"><a href="../index.html">‹</a><h1>现场扫码</h1><span class="tag">ERP / MES</span></header><section class="mobile-body"><div class="hero-card" style="text-align:center;padding:28px 18px"><div style="width:168px;height:168px;margin:0 auto 18px;border:2px solid var(--accent);border-radius:18px;display:grid;place-items:center;background:var(--surface-2)"><div><div style="font-size:38px;color:var(--accent)">⌗</div><b>扫描单据或物料码</b></div></div><button class="btn primary" data-mock-action="调用设备相机">开始扫描</button><p style="margin-top:12px">用于收货、盘点、调拨确认和现场任务定位。</p></div><div class="mobile-section"><div class="mobile-section-title"><h2>最近扫描</h2><span class="muted">今天</span></div><div class="mobile-list"><div class="mobile-row"><div class="action-icon">GR</div><div class="grow"><h3>GR-20261003-009</h3><p>收货单 · 原料仓 A · 10:26</p></div><span class="tag success">已确认</span></div><div class="mobile-row"><div class="action-icon">MAT</div><div class="grow"><h3>MAT-000184</h3><p>不锈钢板 304 · 10:19</p></div><span>›</span></div></div></div></section></main><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>车间激光扫描与识别 · UniAppWork 现场终端</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    /* 移动端现场扫描专属样式 */
+    .scan-viewfinder {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 20px auto;
+      border: 2px solid rgba(0, 242, 254, 0.4);
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(circle, rgba(0, 242, 254, 0.05) 0%, rgba(0,0,0,0.4) 100%);
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.2);
+    }
+    /* 四个科技角 */
+    .scan-corner {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: #00f2fe;
+      border-style: solid;
+    }
+    .scan-corner-tl { top: 0; left: 0; border-width: 3px 0 0 3px; border-top-left-radius: 8px; }
+    .scan-corner-tr { top: 0; right: 0; border-width: 3px 3px 0 0; border-top-right-radius: 8px; }
+    .scan-corner-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-bottom-left-radius: 8px; }
+    .scan-corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-bottom-right-radius: 8px; }
+
+    /* 激光扫描线动画 */
+    .scan-laser-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #00f2fe, #10b981, transparent);
+      box-shadow: 0 0 8px #00f2fe, 0 0 14px #10b981;
+      animation: scanLaserMove 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes scanLaserMove {
+      0% { top: 5%; opacity: 0.3; }
+      50% { top: 90%; opacity: 1; }
+      100% { top: 5%; opacity: 0.3; }
+    }
+
+    .scan-result-card {
+      background: var(--surface);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+      display: none;
+      animation: pemsFadeIn 0.3s ease;
+    }
+  </style>
+</head>
+<body class="mobile-preview work-mobile">
+  <main class="mobile-frame">
+    <header class="mobile-top">
+      <a href="../index.html" style="font-size:18px; text-decoration:none; color:inherit;">‹</a>
+      <h1>现场极速扫码</h1>
+      <span class="tag accent" style="background:#0284c7; color:#fff;">工业 PDA 模式</span>
+    </header>
+
+    <section class="mobile-body" style="padding:16px;">
+      
+      <!-- 模式切换 Tabs -->
+      <div style="display:flex; gap:6px; background:rgba(255,255,255,0.05); padding:4px; border-radius:8px; margin-bottom:12px;">
+        <button class="btn small active" id="tabMat" onclick="switchScanMode('mat')" style="flex:1; border:none;">物料批次</button>
+        <button class="btn small" id="tabLoc" onclick="switchScanMode('loc')" style="flex:1; border:none;">仓储库位</button>
+        <button class="btn small" id="tabWo" onclick="switchScanMode('wo')" style="flex:1; border:none;">工单流转</button>
+      </div>
+
+      <!-- 取景器容器 -->
+      <div class="hero-card" style="text-align:center; padding:16px 12px; margin-bottom:12px;">
+        <div class="scan-viewfinder">
+          <div class="scan-corner scan-corner-tl"></div>
+          <div class="scan-corner scan-corner-tr"></div>
+          <div class="scan-corner scan-corner-bl"></div>
+          <div class="scan-corner scan-corner-br"></div>
+          <div class="scan-laser-line" id="laserLine"></div>
+          <div style="position:absolute; inset:0; display:grid; place-items:center; pointer-events:none;">
+            <div style="font-size:12px; color:rgba(255,255,255,0.5);">对准二维码 / 条形码</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:center; gap:12px; margin-top:12px;">
+          <button class="btn primary" onclick="triggerLaserScan()" id="scanActionBtn">
+            ⚡ 模拟扫码识别
+          </button>
+          <button class="btn" onclick="toggleFlashlight()" id="flashBtn">
+            🔦 补光灯: 关
+          </button>
+        </div>
+      </div>
+
+      <!-- 识别结果实时弹卡 -->
+      <div class="scan-result-card" id="scanResultBox">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:6px;">
+          <b style="color:#00f2fe; font-size:14px;" id="resultTitle">MAT-20261007-881</b>
+          <span class="tag success">识别成功</span>
+        </div>
+        <div style="font-size:12px; line-height:1.6; color:#cbd5e1;" id="resultDetail">
+          <div>物料名称: <b>高精密双列角接触轴承 (P4级)</b></div>
+          <div>当前库位: <b style="color:#38bdf8;">A-03-08 (精密立库)</b></div>
+          <div>在库结存: <b>240 套</b> · 批次合格</div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="btn primary small" style="flex:1;" onclick="confirmInbound()">确认收货/过账</button>
+          <button class="btn small" style="flex:1;" onclick="resetScan()">继续扫描</button>
+        </div>
+      </div>
+
+      <!-- 最近扫描历史流水 -->
+      <div class="mobile-section" style="margin-top:20px;">
+        <div class="mobile-section-title" style="display:flex; justify-content:space-between;">
+          <h2>今日现场扫描流水</h2>
+          <span class="muted" style="font-size:11px;">已校验 14 笔</span>
+        </div>
+        <div class="mobile-list">
+          <div class="mobile-row" style="cursor:pointer;" onclick="viewHistoryItem('GR-20261003-009', '原料收货入库单')">
+            <div class="action-icon" style="background:#0284c7; color:#fff;">GR</div>
+            <div class="grow">
+              <h3>GR-20261003-009</h3>
+              <p>收货单 · 原料仓 A · 10:26</p>
+            </div>
+            <span class="tag success">已验收入库</span>
+          </div>
+          <div class="mobile-row" style="cursor:pointer;" onclick="viewHistoryItem('LOC-B2-104', '智能立体货架库位')">
+            <div class="action-icon" style="background:#10b981; color:#fff;">LOC</div>
+            <div class="grow">
+              <h3>LOC-B2-104</h3>
+              <p>库位复核 · 盘点正常 · 09:42</p>
+            </div>
+            <span class="tag">正常</span>
+          </div>
+          <div class="mobile-row" style="cursor:pointer;" onclick="viewHistoryItem('WO-202610-098', '主轴总成派工单')">
+            <div class="action-icon" style="background:#8b5cf6; color:#fff;">WO</div>
+            <div class="grow">
+              <h3>WO-202610-098</h3>
+              <p>工序扫码 · 精装一组 · 08:30</p>
+            </div>
+            <span class="tag accent">报工完成</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    let currentMode = 'mat';
+    let isFlashOn = false;
+
+    function switchScanMode(mode) {
+      currentMode = mode;
+      document.getElementById('tabMat').classList.toggle('active', mode === 'mat');
+      document.getElementById('tabLoc').classList.toggle('active', mode === 'loc');
+      document.getElementById('tabWo').classList.toggle('active', mode === 'wo');
+      AsterStatic.toast(`已切换至「${mode === 'mat' ? '物料批次' : mode === 'loc' ? '仓储库位' : '工单流转'}」扫描模式`);
+    }
+
+    function toggleFlashlight() {
+      isFlashOn = !isFlashOn;
+      const btn = document.getElementById('flashBtn');
+      btn.textContent = isFlashOn ? '🔦 补光灯: 开' : '🔦 补光灯: 关';
+      btn.style.color = isFlashOn ? '#f59e0b' : '';
+      AsterStatic.toast(isFlashOn ? '已开启高亮工业补光灯' : '已关闭补光灯');
+    }
+
+    function triggerLaserScan() {
+      const btn = document.getElementById('scanActionBtn');
+      btn.disabled = true;
+      btn.textContent = '正在采集条码光斑...';
+
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = '⚡ 模拟扫码识别';
+        
+        const box = document.getElementById('scanResultBox');
+        const title = document.getElementById('resultTitle');
+        const detail = document.getElementById('resultDetail');
+        box.style.display = 'block';
+
+        if (currentMode === 'mat') {
+          title.textContent = 'MAT-20261007-881';
+          detail.innerHTML = `
+            <div>物料名称: <b>高精密双列角接触轴承 (P4级)</b></div>
+            <div>当前库位: <b style="color:#38bdf8;">A-03-08 (精密立库)</b></div>
+            <div>在库结存: <b>240 套</b> · 批次合格 (合格证: QA-PASS-09)</div>
+          `;
+        } else if (currentMode === 'loc') {
+          title.textContent = 'LOC-BIN-A0308';
+          detail.innerHTML = `
+            <div>储位名称: <b>1号立库 A区 03排 08层</b></div>
+            <div>库位类型: <b style="color:#10b981;">高位立体标准货位</b></div>
+            <div>当前负荷: <b>85%</b> (承重 1200kg / 载重正常)</div>
+          `;
+        } else {
+          title.textContent = 'WO-202610-098';
+          detail.innerHTML = `
+            <div>工单产品: <b>五轴加工中心主轴总成</b></div>
+            <div>当前工序: <b style="color:#8b5cf6;">P4轴承压装与动平衡</b></div>
+            <div>经办工位: <b>精装一组 (李工)</b> · 计划 20 / 实际 20</div>
+          `;
+        }
+
+        AsterStatic.toast('识别成功！已匹配 Aster ERP 物料与主数据主表', 'success');
+      }, 700);
+    }
+
+    function confirmInbound() {
+      AsterStatic.toast('过账指令已下发！数据已同步至 WMS 仓储立库中心', 'success');
+      document.getElementById('scanResultBox').style.display = 'none';
+    }
+
+    function resetScan() {
+      document.getElementById('scanResultBox').style.display = 'none';
+      AsterStatic.toast('取景器已重置，请对准下一处条码');
+    }
+
+    function viewHistoryItem(code, name) {
+      AsterStatic.toast(`查看记录 [${code}]：${name}`, 'info');
+    }
+  </script>
+</body>
+</html>

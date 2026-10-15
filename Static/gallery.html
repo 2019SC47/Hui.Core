@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PEMS 静态设计全景画廊与架构白皮书 (Design Gallery & Topology)</title>
+  <link rel="stylesheet" href="./shared/aster.css">
+  <link rel="stylesheet" href="./shared/switcher.css">
+  <style>
+    body {
+      background: #090D16;
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    .gallery-hero {
+      background: radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.2), transparent 50%),
+                  radial-gradient(circle at 20% 80%, rgba(229, 9, 20, 0.15), transparent 50%),
+                  #0E1320;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 48px 64px;
+    }
+    .gallery-hero h1 {
+      font-size: 36px;
+      font-weight: 900;
+      margin: 0 0 12px 0;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #60A5FA, #C084FC, #F43F5E);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gallery-container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 40px 64px 80px;
+    }
+    .section-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 40px 0 20px 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .style-card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .style-spec-card {
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s ease;
+    }
+    .style-spec-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255, 255, 255, 0.3);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .spec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    .spec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .module-table-wrap {
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    table.spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.spec-table th {
+      background: #1F2937;
+      padding: 12px 16px;
+      text-align: left;
+      color: #9CA3AF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    table.spec-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: #E5E7EB;
+    }
+  </style>
+</head>
+<body>
+  <!-- 头部 Hero -->
+  <header class="gallery-hero">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
+      <div>
+        <div class="eyebrow" style="color:#60A5FA;">PEMS Static Enterprise Architecture</div>
+        <h1>全景设计画廊与静态系统白皮书</h1>
+        <p style="color:#94A3B8; margin:0; max-width:850px; font-size:15px; line-height:1.6;">
+          本全景画廊系统化收录 PEMS 单仓库下的 10 大美学流派、10 个独立端项目、补齐的 25+ 个深度工业与商业子页面，以及 Netflix 旗舰流媒体影院。全站实现 100% 相对寻址与零断链自闭环。
+        </p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="BigScreen/pages/erp-cockpit.html" class="btn primary" style="background:#0284c7; border:none; padding:10px 18px; font-weight:800; text-decoration:none; color:#fff;">
+          ❖ MOM 制造驾驶舱 2.0
+        </a>
+        <a href="Netflix/index.html" class="btn primary" style="background:#E50914; border:none; padding:10px 18px; font-weight:800; text-decoration:none; color:#fff;">
+          🎬 Netflix 影院
+        </a>
+        <a href="matrix.html" class="btn" style="background:#2563EB; border:none; color:#fff; padding:10px 18px; font-weight:700; text-decoration:none;">
+          🗺️ 10×10 矩阵工作台
+        </a>
+        <a href="docs/skills-browser.html" class="btn" style="background:#4F46E5; border:none; color:#fff; padding:10px 18px; font-weight:700; text-decoration:none;">
+          ⭐ Agent Skills 互动知识库
+        </a>
+        <a href="index.html" class="btn" style="padding:10px 16px; text-decoration:none;">
+          🏠 静态主目录
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="gallery-container">
+    <!-- 第 1 节：10 大美学流派规范 -->
+    <div class="section-title">
+      <span>🎨 10 大美学流派规范与视觉 Token 提取</span>
+      <span class="tag accent">100 个全量页面</span>
+    </div>
+    <div class="style-card-grid">
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#E11D48;"></span><span>01 瑞士国际主义</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">极度理性不对称排版、大字号黑红对比、无圆角、精准网格分栏。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>圆角: 0px | 边框: 1px 实黑</div>
+          <div>强调色: #E11D48 国际红</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#FACC15;"></span><span>02 新野兽派粗野波普</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">3px 纯黑粗描边、醒目黄底大撞色、5px 硬阴影、物理弹跳按压态。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>圆角: 6px | 边框: 2.8px 纯黑</div>
+          <div>阴影: 4px 4px 0px #000</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#00F2FE;"></span><span>03 极客暗黑终端</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">OLED 纯黑、荧光青与翠绿高亮、等宽代码字体、CRT 打字机光标。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>底色: #05070A | 高光: #00F2FE</div>
+          <div>字体: JetBrains Mono / 代码体</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#6366F1;"></span><span>04 柔光磨砂玻璃态</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">Backdrop 高斯模糊、微光边框、轻柔悬浮阴影、环境弥散光斑。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>圆角: 16px | 模糊: blur(20px)</div>
+          <div>阴影: 0 16px 36px rgba(99,102,241,0.2)</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#EC4899;"></span><span>05 赛博机能工业</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">工业斜切倒角、HUD 刻度坐标、霓虹发光脉冲、警示斜纹装饰。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>倒角: 8px 倒切 | 边框: 脉冲青红</div>
+          <div>动效: cyberPulse 3s 呼吸</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#991B1B;"></span><span>06 复古报刊杂志</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">Playfair 经典衬线体、双线古典边框、首字下沉 (Drop Cap)、温润纸感。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>纸色: #FDFBF7 | 墨色: #1C1917</div>
+          <div>装饰: 3px double 古典双实线</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#10B981;"></span><span>07 金融高密精细</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">极致空间紧凑、高密数据表、红绿行情呼吸灯、等宽数字对齐。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>字号: 12px | 行高: 紧凑 1.3</div>
+          <div>指标: 绿涨红跌实时呼吸灯</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#C2643E;"></span><span>08 北欧自然有机</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">暖森大地色系、柔和胶囊圆角、自然舒缓呼吸、弹性动效。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>圆角: 24px 大胶囊 | 主色: #C2643E</div>
+          <div>动效: cubic-bezier 弹性回弹</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#8B5CF6;"></span><span>09 80s 蒸汽波复古流</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">梦幻粉紫渐变、霓虹复古发光、动感地平线透视网格。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>渐变: #8B5CF6 → #EC4899</div>
+          <div>霓虹: 0 0 20px 多阶发光</div>
+        </div>
+      </div>
+
+      <div class="style-spec-card">
+        <div class="spec-badge"><span class="spec-dot" style="background:#2563EB;"></span><span>10 未来流体无界</span></div>
+        <p style="color:#94A3B8; font-size:12px; margin:0 0 12px; flex:1;">超椭圆微曲面、极致无边框纯净、环境漫反射阴影、浮动感知。</p>
+        <div style="font-size:11px; color:#6B7280; line-height:1.6;">
+          <div>边框: 0px 彻底去线 | 倒角: 超椭圆</div>
+          <div>弥散光: 0 20px 40px rgba(37,99,235,0.12)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第 2 节：补齐的 36+ 业务模块一览 -->
+    <div class="section-title">
+      <span>📦 本次补齐的 36+ 个核心业务子页面拓扑 (全站 215 页面深度闭环)</span>
+      <span class="tag success">全量 100% 相对寻址闭环</span>
+    </div>
+    <div class="module-table-wrap">
+      <table class="spec-table">
+        <thead>
+          <tr>
+            <th>项目端</th>
+            <th>补齐业务页面</th>
+            <th>路径</th>
+            <th>业务场景与拟真数据</th>
+            <th>快捷体验</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>组织与权限 (RBAC)</td>
+            <td><code>AdminWeb/pages/users-permissions.html</code></td>
+            <td>5 层组织架构树、24 系统角色、行级数据范围权限、成员配权抽屉</td>
+            <td><a href="AdminWeb/pages/users-permissions.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>商城运营中心</td>
+            <td><code>AdminWeb/pages/mall-ops.html</code></td>
+            <td>3,419 在线 SKU、阶梯批发价、低库存警戒、满减活动配置</td>
+            <td><a href="AdminWeb/pages/mall-ops.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>内容风控与合规</td>
+            <td><code>AdminWeb/pages/content-audit.html</code></td>
+            <td>AI 自动初审 (99.2% 准确率)、OCR 涉密图纸拦截、人工处置抽屉</td>
+            <td><a href="AdminWeb/pages/content-audit.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>多维经营报表</td>
+            <td><code>AdminWeb/pages/reports.html</code></td>
+            <td>1.24 亿季度营收损益分析、各分厂毛利核算、Excel 数据导出</td>
+            <td><a href="AdminWeb/pages/reports.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>系统审计与日志</td>
+            <td><code>AdminWeb/pages/system-logs.html</code></td>
+            <td>TraceId 全链路追踪、PostgreSQL 慢查询监控、Redis 命中率看板</td>
+            <td><a href="AdminWeb/pages/system-logs.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>MES 生产排产工单</td>
+            <td><code>ExtJS/pages/work-orders.html</code></td>
+            <td>工单号流转、工艺路线甘特、主操报工、合格率质检</td>
+            <td><a href="ExtJS/pages/work-orders.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>销售开票与对账</td>
+            <td><code>ExtJS/pages/sales-invoice.html</code></td>
+            <td>金税四期直连、增值税专用发票开具、应收账款核销流水</td>
+            <td><a href="ExtJS/pages/sales-invoice.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>固定资产与折旧</td>
+            <td><code>ExtJS/pages/asset-depreciation.html</code></td>
+            <td>激光切割机与三坐标测量仪卡片、平均年限折旧测算</td>
+            <td><a href="ExtJS/pages/asset-depreciation.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>车间智能调度看板</td>
+            <td><code>ExtJS/pages/dispatch.html</code></td>
+            <td>APS 机台稼动率 OEE 88.6%、班次派工、物料齐套率校验</td>
+            <td><a href="ExtJS/pages/dispatch.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>PartnerPortal</strong></td>
+            <td>发货预先通知单 (ASN)</td>
+            <td><code>PartnerPortal/pages/asn-shipping.html</code></td>
+            <td>关联 PO、承运在途追踪、条码/二维码标签打印、批次箱单</td>
+            <td><a href="PartnerPortal/pages/asn-shipping.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>PartnerPortal</strong></td>
+            <td>来料质检与 8D 报告</td>
+            <td><code>PartnerPortal/pages/quality-reports.html</code></td>
+            <td>IQC 来料抽检报告、D1-D8 质量整改闭环分析</td>
+            <td><a href="PartnerPortal/pages/quality-reports.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>集团高管全景驾驶舱</td>
+            <td><code>BigScreen/pages/executive.html</code></td>
+            <td>4.8 亿累计 GMV、全球出货热力分布图、重大经营风险雷达</td>
+            <td><a href="BigScreen/pages/executive.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>全国智能物流大屏</td>
+            <td><code>BigScreen/pages/logistics.html</code></td>
+            <td>全国 8 大枢纽仓吞吐量、干线冷链重卡在途轨迹告警</td>
+            <td><a href="BigScreen/pages/logistics.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>零碳园区能耗监控</td>
+            <td><code>BigScreen/pages/energy.html</code></td>
+            <td>屋顶分布式光伏实时发电 (2,840kW)、削峰填谷智能储能</td>
+            <td><a href="BigScreen/pages/energy.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>IoT 设备态势感知</td>
+            <td><code>BigScreen/pages/iot-sensors.html</code></td>
+            <td>数控机床与工业机械臂在线状态、边缘网关 MQTT/OPC UA 通信</td>
+            <td><a href="BigScreen/pages/iot-sensors.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Web</strong></td>
+            <td>企业采购购物车</td>
+            <td><code>Web/pages/commerce/cart.html</code></td>
+            <td>大客户批量返点、增值税计算、采购清单一键核算</td>
+            <td><a href="Web/pages/commerce/cart.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Web</strong></td>
+            <td>企业收银台</td>
+            <td><code>Web/pages/commerce/order-pay.html</code></td>
+            <td>招行 CBS 银企直联、半年期电子承兑汇票、60天授信月结</td>
+            <td><a href="Web/pages/commerce/order-pay.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Web</strong></td>
+            <td>创客 Markdown 编辑器</td>
+            <td><code>Web/pages/creator/editor.html</code></td>
+            <td>代码高亮、单仓库规范文档实时渲染、草稿自动保存</td>
+            <td><a href="Web/pages/creator/editor.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Web</strong></td>
+            <td>安全外链加密分享</td>
+            <td><code>Web/pages/tools/share.html</code></td>
+            <td>提取码校验、有效期限倒计时、防泄密动态水印预览</td>
+            <td><a href="Web/pages/tools/share.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>SaaS 多租户隔离管控</td>
+            <td><code>AdminWeb/pages/tenant-management.html</code></td>
+            <td>租户独立物理库/Schema隔离级别、计算存储资源配额、QPS限流</td>
+            <td><a href="AdminWeb/pages/tenant-management.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>API 开放密钥与 Webhook</td>
+            <td><code>AdminWeb/pages/api-tokens.html</code></td>
+            <td>OAuth2 客户端凭证、Scope授权范围、速率限流与CRL证书撤销表</td>
+            <td><a href="AdminWeb/pages/api-tokens.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>AdminWeb</strong></td>
+            <td>消息触达与系统告警</td>
+            <td><code>AdminWeb/pages/notification-center.html</code></td>
+            <td>PostgreSQL连接池水位预警、TraceId链路追踪、钉钉/企微告警收敛</td>
+            <td><a href="AdminWeb/pages/notification-center.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>PartnerPortal</strong></td>
+            <td>招投标与电子竞价大厅</td>
+            <td><code>PartnerPortal/pages/bidding.html</code></td>
+            <td>标段公开发布、CA证书加密密封投标、实时逆向竞价拍卖</td>
+            <td><a href="PartnerPortal/pages/bidding.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>PartnerPortal</strong></td>
+            <td>数电发票直连结算台</td>
+            <td><code>PartnerPortal/pages/finance-settlement.html</code></td>
+            <td>PO+GR+INV 三单自动对账匹配、金税四期数电发票一键开具</td>
+            <td><a href="PartnerPortal/pages/finance-settlement.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>多层制造物料清单 (BOM)</td>
+            <td><code>ExtJS/pages/bom-tree.html</code></td>
+            <td>多级产品装配结构树、标准件/外协件标识、标准成本滚加试算</td>
+            <td><a href="ExtJS/pages/bom-tree.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>ExtJS</strong></td>
+            <td>物料需求计划 (MRP) 引擎</td>
+            <td><code>ExtJS/pages/mrp-run.html</code></td>
+            <td>毛需求/净需求阶梯展算、安全库存告警、一键生成采购申请 PR</td>
+            <td><a href="ExtJS/pages/mrp-run.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>MOM制造全息驾驶舱 (参考ERP_A)</td>
+            <td><code>BigScreen/pages/erp-cockpit.html</code></td>
+            <td>科技扫光翼、QueryBar多维车间过滤、KpiRow流光指标、工序进度双列对比、现场Andon响应</td>
+            <td><a href="BigScreen/pages/erp-cockpit.html" class="btn small" style="background:#0284c7; color:#fff; border:none;">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>BigScreen</strong></td>
+            <td>集团网络安全风控大屏</td>
+            <td><code>BigScreen/pages/security-ops.html</code></td>
+            <td>WAF 实时反爬波形、CC攻击秒级熔断、零信任设备态势感知</td>
+            <td><a href="BigScreen/pages/security-ops.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Web</strong></td>
+            <td>OpenAPI 调试与规范中心</td>
+            <td><code>Web/pages/docs/api-reference.html</code></td>
+            <td>RESTful API 交互式在线调试、JWT鉴权提取、多语言代码片段</td>
+            <td><a href="Web/pages/docs/api-reference.html" class="btn small">查看</a></td>
+          </tr>
+          <tr>
+            <td><strong>Netflix</strong></td>
+            <td>流媒体电影影院频道</td>
+            <td><code>Netflix/index.html</code></td>
+            <td>Billboard 巨幕、Top 10 排行、选集 Modal、4K 播放器与弹幕</td>
+            <td><a href="Netflix/index.html" class="btn small" style="background:#E50914; color:#fff; border:none;">查看</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 第 3 节：Netflix 沉浸流媒体专场 -->
+    <div class="section-title">
+      <span>🎬 Netflix 架构视界：旗舰技术流媒体专区</span>
+      <span class="tag" style="background:#E50914; color:#fff;">纯正网飞质感</span>
+    </div>
+    <div style="background:#141414; border:1px solid #333; border-radius:12px; padding:28px; display:flex; gap:32px; align-items:center; flex-wrap:wrap;">
+      <div style="flex:1; min-width:300px;">
+        <h2 style="font-size:24px; margin:0 0 10px; color:#fff;">《单仓库架构演进史》全 8 集 4K Ultra HD</h2>
+        <p style="color:#aaa; font-size:14px; line-height:1.6; margin:0 0 20px;">
+          采用纯正 Netflix 设计哲学打造的沉浸式技术剧集平台：红黑配色、鼠标悬浮海报等比放大、Top 10 大数字排行榜、选集剧情弹窗，以及带快进 10 秒、选集抽屉、4K 画质与弹幕的专属播放器。
+        </p>
+        <div style="display:flex; gap:12px;">
+          <a href="Netflix/index.html" class="btn" style="background:#E50914; color:#fff; font-weight:800; border:none; text-decoration:none;">进入 Netflix 影院大厅</a>
+          <a href="Netflix/watch.html" class="btn" style="text-decoration:none;">启动 4K 播放器</a>
+        </div>
+      </div>
+      <div style="width:340px; height:190px; background:radial-gradient(circle at center, #2E1065 0%, #000 80%); border-radius:8px; border:1px solid #444; display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 10px 30px rgba(0,0,0,0.6);">
+        <div style="font-size:48px; color:#E50914;">▶</div>
+        <div style="font-size:13px; font-weight:700; color:#fff; margin-top:8px;">S1:E1 起源与重构之痛</div>
+        <div style="font-size:11px; color:#aaa;">4K Ultra HD · 杜比视界</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./shared/aster.js"></script>
+  <script src="./shared/switcher.js"></script>
+</body>
+</html>

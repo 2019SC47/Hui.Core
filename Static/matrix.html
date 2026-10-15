@@ -1,0 +1,1853 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PEMS 10×10 全景风格矩阵工作台 (Professional Design Studio)</title>
+  <style>
+    :root {
+      --bg: #0A0D14;
+      --surface: #101522;
+      --surface-light: #1A2234;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-bright: rgba(255, 255, 255, 0.2);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #3B82F6;
+      --accent-purple: #8B5CF6;
+      --accent-pink: #EC4899;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* 顶部导航与大Banner */
+    .hero {
+      padding: 36px 48px;
+      background: radial-gradient(circle at 80% 20%, rgba(99, 102, 241, 0.15), transparent 50%),
+                  radial-gradient(circle at 20% 80%, rgba(236, 72, 153, 0.12), transparent 50%),
+                  #0E1320;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero h1 {
+      font-size: 32px;
+      font-weight: 800;
+      margin: 0 0 10px 0;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #60A5FA, #C084FC, #F472B6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      color: var(--muted);
+      margin: 0 0 20px 0;
+      font-size: 15px;
+      max-width: 900px;
+    }
+    .stats-bar {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .stat-badge {
+      padding: 6px 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .stat-badge b { color: #60A5FA; }
+
+    /* 快捷功能条 */
+    .toolbar {
+      padding: 16px 48px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+    }
+    .filter-btn {
+      padding: 6px 14px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover {
+      color: #fff;
+      background: var(--surface-light);
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      border-color: #60A5FA;
+      color: #fff;
+    }
+    .tool-right {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-split {
+      padding: 8px 18px;
+      background: linear-gradient(135deg, #4F46E5, #9333EA);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+      transition: all 0.15s;
+    }
+    .btn-split:hover {
+      opacity: 0.95;
+      transform: translateY(-1px);
+    }
+
+    /* 内容容器 */
+    .content-area {
+      padding: 32px 48px 80px;
+    }
+
+    /* 10 风格卡片网格 */
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+    .legend-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      transition: border-color 0.15s;
+    }
+    .legend-card:hover {
+      border-color: var(--border-bright);
+    }
+    .legend-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .legend-num {
+      margin-left: auto;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--muted);
+    }
+    .legend-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    .legend-tokens {
+      font-size: 11px;
+      color: #94A3B8;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      padding-top: 6px;
+    }
+
+    /* 矩阵表格 */
+    .matrix-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1300px;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: #0B101D;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    th.proj-th {
+      width: 200px;
+      background: #101726;
+      color: #fff;
+      font-size: 13px;
+    }
+    td.proj-td {
+      background: #111728;
+    }
+    .proj-name {
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+    }
+    .proj-cat {
+      font-size: 11px;
+      color: #60A5FA;
+      margin: 2px 0 4px;
+    }
+    .proj-desc {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .action-cell {
+      display: flex;
+      gap: 6px;
+    }
+    .preview-btn {
+      flex: 1;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: #E2E8F0;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preview-btn:hover {
+      background: var(--accent);
+      border-color: #60A5FA;
+      color: #fff;
+    }
+    .direct-link {
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 11px;
+      transition: all 0.15s;
+    }
+    .direct-link:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    /* 模态框预览 */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 99999;
+      display: none;
+      flex-direction: column;
+      padding: 24px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .modal-iframe {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      background: #fff;
+      width: 100%;
+    }
+
+    /* 分屏对比浮层 */
+    .split-modal {
+      position: fixed;
+      inset: 0;
+      background: #080B12;
+      z-index: 999999;
+      display: none;
+      flex-direction: column;
+    }
+    .split-modal.active {
+      display: flex;
+    }
+    .split-header {
+      padding: 14px 24px;
+      background: #111726;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .split-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .split-select {
+      padding: 6px 12px;
+      background: #1E2738;
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .split-frames {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+      background: var(--border);
+    }
+    .split-frame-wrap {
+      display: flex;
+      flex-direction: column;
+      background: #000;
+    }
+    .split-frame-title {
+      padding: 8px 16px;
+      background: #151D2D;
+      font-size: 12px;
+      font-weight: 700;
+      color: #94A3B8;
+      border-bottom: 1px solid var(--border);
+    }
+    .split-iframe {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+  </style>
+<link rel="stylesheet" href="shared/switcher.css">
+</head>
+<body>
+  <!-- 头部 Hero -->
+  <div class="hero">
+    <h1>PEMS 10×10 全景风格矩阵工作台</h1>
+    <p>深度覆盖 10 个项目端，构建 10 种跨度极大的设计美学流派，包含采购单据主从、工业数字孪生、深度长文阅读、创客商城与现场工单。全量支持即时分屏双轨比对与沉浸式现场体验。</p>
+    <div class="stats-bar">
+      <div class="stat-badge">项目端覆盖: <b>10 个全端</b></div>
+      <div class="stat-badge">美学流派: <b>10 大极致差异</b></div>
+      <div class="stat-badge">业务场景总计: <b>40+ 深度视图</b></div>
+      <div class="stat-badge">补齐业务子页面: <b>25+ 个深度模块</b></div>
+      <div class="stat-badge">独立页面数: <b>130+ 个 HTML</b></div>
+      <a href="./docs/skills-browser.html" class="stat-badge" style="background:#2563EB; color:#fff; text-decoration:none; font-weight:700;">🤖 AI Agent Skills 知识库 (12项顶流)</a>
+      <a href="./BigScreen/pages/erp-cockpit.html" class="stat-badge" style="background:#0891B2; color:#fff; text-decoration:none; font-weight:700;">🏭 ERP_A 全息驾驶舱 2.0</a>
+      <a href="./gallery.html" class="stat-badge" style="background:#059669; color:#fff; text-decoration:none; font-weight:700;">🏛️ 全景设计画廊</a>
+      <a href="./Netflix/index.html" class="stat-badge" style="background:#E50914; color:#fff; text-decoration:none; font-weight:700;">🎬 网飞风格流媒体大厅</a>
+      <a href="./index.html" class="stat-badge" style="background:rgba(255,255,255,0.1); color:#fff; text-decoration:none;">🏠 静态主目录</a>
+    </div>
+  </div>
+
+  <!-- 工具条 -->
+  <div class="toolbar">
+    <div class="filter-tabs">
+      <button class="filter-btn active" onclick="filterCat('all', this)">全部项目 (10)</button>
+      <button class="filter-btn" onclick="filterCat('enterprise', this)">生产管理后台 (3)</button>
+      <button class="filter-btn" onclick="filterCat('content', this)">互联网与内容 (1)</button>
+      <button class="filter-btn" onclick="filterCat('mobile', this)">移动端触控 (3)</button>
+      <button class="filter-btn" onclick="filterCat('desktop', this)">桌面与大屏 (3)</button>
+    </div>
+    <div class="tool-right">
+      <button class="btn-split" onclick="openSplitModal()">
+        ⚡ 开启即时分屏双风格对比 (Side-by-Side)
+      </button>
+    </div>
+  </div>
+
+  <!-- 主体展示区 -->
+  <div class="content-area">
+    <h2 style="font-size:18px; font-weight:800; margin:0 0 16px 0;">🎨 10 大美学流派视觉规范速览</h2>
+    <div class="style-grid">
+      
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#E11D48;"></span>
+        <b>瑞士理性主义</b>
+        <span class="legend-num">01</span>
+      </div>
+      <div class="legend-desc">严谨不对称网格，极度留白张力，大字阶对比，国际红单点高光</div>
+      <div class="legend-tokens">
+        <span>圆角: 0px</span>
+        <span>边框: 1px 黑实线</span>
+        <span>光影: 无阴影</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#FACC15;"></span>
+        <b>新野兽派波普</b>
+        <span class="legend-num">02</span>
+      </div>
+      <div class="legend-desc">粗野波普，贴纸徽章，高能撞色，无模糊实心硬阴影</div>
+      <div class="legend-tokens">
+        <span>圆角: 4px~6px</span>
+        <span>边框: 2.8px 纯黑粗框</span>
+        <span>光影: 4px 4px 0 #000 纯硬黑影</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#00F2FE;"></span>
+        <b>极客曜石暗黑</b>
+        <span class="legend-num">03</span>
+      </div>
+      <div class="legend-desc">Linear/Vercel 级沉浸夜场，等宽代码排印，Cmd+K 极客药丸</div>
+      <div class="legend-tokens">
+        <span>圆角: 6px</span>
+        <span>边框: 1px 微光冷灰线</span>
+        <span>光影: 内发光微脉冲</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#6366F1;"></span>
+        <b>柔光磨砂玻璃</b>
+        <span class="legend-num">04</span>
+      </div>
+      <div class="legend-desc">多层高斯磨砂透叠，环境极光漫射，晶莹通透透叠感</div>
+      <div class="legend-tokens">
+        <span>圆角: 20px 大圆角</span>
+        <span>边框: 高光反光内描边</span>
+        <span>光影: blur(24px) 弥散光晕</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#00F2FE;"></span>
+        <b>赛博科幻数智</b>
+        <span class="legend-num">05</span>
+      </div>
+      <div class="legend-desc">HUD 倒角切边，蜂窝扫描线，荧光青蓝激光，科技机甲感</div>
+      <div class="legend-tokens">
+        <span>圆角: 45°切角 HUD</span>
+        <span>边框: 1px 荧光青激光描边</span>
+        <span>光影: 霓虹外发光 Glow</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#991B1B;"></span>
+        <b>复古纸质报刊</b>
+        <span class="legend-num">06</span>
+      </div>
+      <div class="legend-desc">暖纸墨香，经典衬线字体，双细线表格，古典朱红印章标记</div>
+      <div class="legend-tokens">
+        <span>圆角: 2px 微直角</span>
+        <span>边框: 3px double 双细线</span>
+        <span>光影: 纸面微噪点无投影</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#10B981;"></span>
+        <b>金融极密终端</b>
+        <span class="legend-num">07</span>
+      </div>
+      <div class="legend-desc">彭博终端级信息吞吐，28px极限行高，红绿涨跌硬对比</div>
+      <div class="legend-tokens">
+        <span>圆角: 2px</span>
+        <span>边框: 1px 单元格密接线</span>
+        <span>光影: 零留白零阴影</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#C2643E;"></span>
+        <b>北欧自然有机</b>
+        <span class="legend-num">08</span>
+      </div>
+      <div class="legend-desc">大曲率鹅卵石圆角，大地陶土与鼠尾草色调，呼吸舒缓</div>
+      <div class="legend-tokens">
+        <span>圆角: 24px 鹅卵石大曲率</span>
+        <span>边框: 温暖无框线</span>
+        <span>光影: 0 10px 30px 羽化漫射</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#EC4899;"></span>
+        <b>梦幻蒸汽波流</b>
+        <span class="legend-num">09</span>
+      </div>
+      <div class="legend-desc">双色调渐变天际线，乳白微透层板，90年代复古浪潮</div>
+      <div class="legend-tokens">
+        <span>圆角: 14px</span>
+        <span>边框: 渐变半透霓虹线</span>
+        <span>光影: 彩色辉光霓虹投影</span>
+      </div>
+    </div>
+    
+    <div class="legend-card">
+      <div class="legend-header">
+        <span class="legend-dot" style="background:#2563EB;"></span>
+        <b>未来无界悬浮</b>
+        <span class="legend-num">10</span>
+      </div>
+      <div class="legend-desc">打破封闭盒模型，无外边框线，纯靠空间景深立体分层</div>
+      <div class="legend-tokens">
+        <span>圆角: 16px 浮岛</span>
+        <span>边框: 彻底无边框线</span>
+        <span>光影: 立体多层悬浮微阴影</span>
+      </div>
+    </div>
+    
+    </div>
+
+    <h2 style="font-size:18px; font-weight:800; margin:32px 0 16px 0;">🗺️ 10×10 效果矩阵表 (点击“👁 弹窗”即时预览，或点击“↗ 新页”新标签打开)</h2>
+    <div class="matrix-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="proj-th">项目端 \ 风格</th>
+            <th>01. 瑞士理性主义</th><th>02. 新野兽派波普</th><th>03. 极客曜石暗黑</th><th>04. 柔光磨砂玻璃</th><th>05. 赛博科幻数智</th><th>06. 复古纸质报刊</th><th>07. 金融极密终端</th><th>08. 北欧自然有机</th><th>09. 梦幻蒸汽波流</th><th>10. 未来无界悬浮</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+    <tr data-cat="content">
+      <td class="proj-td">
+        <div class="proj-name">Web 互联网社区</div>
+        <div class="proj-cat">互联网与媒体</div>
+        <div class="proj-desc">综合门户、视频播放、专栏长文、周边商城、论坛</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 瑞士理性主义', 'Web/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 新野兽派波普', 'Web/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 极客曜石暗黑', 'Web/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 柔光磨砂玻璃', 'Web/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 赛博科幻数智', 'Web/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 复古纸质报刊', 'Web/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 金融极密终端', 'Web/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 北欧自然有机', 'Web/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 梦幻蒸汽波流', 'Web/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Web 互联网社区 - 未来无界悬浮', 'Web/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Web/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="enterprise">
+      <td class="proj-td">
+        <div class="proj-name">AdminWeb 生产运营</div>
+        <div class="proj-cat">生产企业后台</div>
+        <div class="proj-desc">运营工作总览、组织主数据树、审批工作流、采购详情</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 瑞士理性主义', 'AdminWeb/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 新野兽派波普', 'AdminWeb/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 极客曜石暗黑', 'AdminWeb/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 柔光磨砂玻璃', 'AdminWeb/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 赛博科幻数智', 'AdminWeb/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 复古纸质报刊', 'AdminWeb/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 金融极密终端', 'AdminWeb/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 北欧自然有机', 'AdminWeb/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 梦幻蒸汽波流', 'AdminWeb/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('AdminWeb 生产运营 - 未来无界悬浮', 'AdminWeb/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="AdminWeb/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="enterprise">
+      <td class="proj-td">
+        <div class="proj-name">ExtJS 高密ERP</div>
+        <div class="proj-cat">生产企业后台</div>
+        <div class="proj-desc">采购合同主从 Grid、实时库存盘点、教务自动化排课</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 瑞士理性主义', 'ExtJS/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 新野兽派波普', 'ExtJS/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 极客曜石暗黑', 'ExtJS/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 柔光磨砂玻璃', 'ExtJS/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 赛博科幻数智', 'ExtJS/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 复古纸质报刊', 'ExtJS/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 金融极密终端', 'ExtJS/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 北欧自然有机', 'ExtJS/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 梦幻蒸汽波流', 'ExtJS/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('ExtJS 高密ERP - 未来无界悬浮', 'ExtJS/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="ExtJS/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="enterprise">
+      <td class="proj-td">
+        <div class="proj-name">Partner 外部协同</div>
+        <div class="proj-cat">B2B 外部协同</div>
+        <div class="proj-desc">供应商企业资质、RFQ 询报价中心、PO 交期响应、财务发票</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 瑞士理性主义', 'PartnerPortal/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 新野兽派波普', 'PartnerPortal/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 极客曜石暗黑', 'PartnerPortal/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 柔光磨砂玻璃', 'PartnerPortal/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 赛博科幻数智', 'PartnerPortal/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 复古纸质报刊', 'PartnerPortal/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 金融极密终端', 'PartnerPortal/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 北欧自然有机', 'PartnerPortal/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 梦幻蒸汽波流', 'PartnerPortal/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Partner 外部协同 - 未来无界悬浮', 'PartnerPortal/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="PartnerPortal/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="screen">
+      <td class="proj-td">
+        <div class="proj-name">BigScreen 工业态势大屏</div>
+        <div class="proj-cat">大屏与数字孪生</div>
+        <div class="proj-desc">1号智能制造车间良品率/OEE/节拍图、智慧校园安防看板</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 瑞士理性主义', 'BigScreen/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 新野兽派波普', 'BigScreen/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 极客曜石暗黑', 'BigScreen/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 柔光磨砂玻璃', 'BigScreen/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 赛博科幻数智', 'BigScreen/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 复古纸质报刊', 'BigScreen/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 金融极密终端', 'BigScreen/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 北欧自然有机', 'BigScreen/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 梦幻蒸汽波流', 'BigScreen/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('BigScreen 工业态势大屏 - 未来无界悬浮', 'BigScreen/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="BigScreen/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="mobile">
+      <td class="proj-td">
+        <div class="proj-name">H5 移动触控端</div>
+        <div class="proj-cat">移动端触控</div>
+        <div class="proj-desc">移动瀑布流发现流、移动端个人网盘与快捷分享</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 瑞士理性主义', 'H5/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 新野兽派波普', 'H5/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 极客曜石暗黑', 'H5/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 柔光磨砂玻璃', 'H5/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 赛博科幻数智', 'H5/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 复古纸质报刊', 'H5/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 金融极密终端', 'H5/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 北欧自然有机', 'H5/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 梦幻蒸汽波流', 'H5/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('H5 移动触控端 - 未来无界悬浮', 'H5/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="H5/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="mobile">
+      <td class="proj-td">
+        <div class="proj-name">UniApp 移动社区</div>
+        <div class="proj-cat">移动端触控</div>
+        <div class="proj-desc">创作者个人名片、与伊芙的私信即时双向讨论</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 瑞士理性主义', 'UniApp/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 新野兽派波普', 'UniApp/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 极客曜石暗黑', 'UniApp/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 柔光磨砂玻璃', 'UniApp/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 赛博科幻数智', 'UniApp/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 复古纸质报刊', 'UniApp/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 金融极密终端', 'UniApp/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 北欧自然有机', 'UniApp/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 梦幻蒸汽波流', 'UniApp/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniApp 移动社区 - 未来无界悬浮', 'UniApp/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniApp/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="mobile">
+      <td class="proj-td">
+        <div class="proj-name">UniAppWork 现场工单</div>
+        <div class="proj-cat">移动端触控</div>
+        <div class="proj-desc">早班A组排班交接、现场扫码报工、合格/报废登记</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 瑞士理性主义', 'UniAppWork/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 新野兽派波普', 'UniAppWork/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 极客曜石暗黑', 'UniAppWork/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 柔光磨砂玻璃', 'UniAppWork/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 赛博科幻数智', 'UniAppWork/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 复古纸质报刊', 'UniAppWork/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 金融极密终端', 'UniAppWork/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 北欧自然有机', 'UniAppWork/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 梦幻蒸汽波流', 'UniAppWork/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('UniAppWork 现场工单 - 未来无界悬浮', 'UniAppWork/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="UniAppWork/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="desktop">
+      <td class="proj-td">
+        <div class="proj-name">Electron 桌面终端</div>
+        <div class="proj-cat">桌面客户端</div>
+        <div class="proj-desc">跨平台系统日志控制台、CPU/内存监视、开发者通讯</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 瑞士理性主义', 'Electron/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 新野兽派波普', 'Electron/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 极客曜石暗黑', 'Electron/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 柔光磨砂玻璃', 'Electron/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 赛博科幻数智', 'Electron/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 复古纸质报刊', 'Electron/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 金融极密终端', 'Electron/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 北欧自然有机', 'Electron/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 梦幻蒸汽波流', 'Electron/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('Electron 桌面终端 - 未来无界悬浮', 'Electron/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Electron/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+    <tr data-cat="desktop">
+      <td class="proj-td">
+        <div class="proj-name">WPF 桌面网盘</div>
+        <div class="proj-cat">桌面客户端</div>
+        <div class="proj-desc">原生目录树、云端存储容量、悬浮音频媒体播放条</div>
+      </td>
+    
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 瑞士理性主义', 'Wpf/themes/s01-swiss.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s01-swiss.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 新野兽派波普', 'Wpf/themes/s02-brutalism.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s02-brutalism.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 极客曜石暗黑', 'Wpf/themes/s03-geek-dark.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s03-geek-dark.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 柔光磨砂玻璃', 'Wpf/themes/s04-glass.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s04-glass.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 赛博科幻数智', 'Wpf/themes/s05-cyber.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s05-cyber.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 复古纸质报刊', 'Wpf/themes/s06-editorial.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s06-editorial.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 金融极密终端', 'Wpf/themes/s07-fintech.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s07-fintech.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 北欧自然有机', 'Wpf/themes/s08-organic.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s08-organic.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 梦幻蒸汽波流', 'Wpf/themes/s09-vaporwave.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s09-vaporwave.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        
+        <td>
+          <div class="action-cell">
+            <button class="preview-btn" onclick="openPreview('WPF 桌面网盘 - 未来无界悬浮', 'Wpf/themes/s10-borderless.html')">
+              👁 弹窗
+            </button>
+            <a class="direct-link" href="Wpf/themes/s10-borderless.html" target="_blank">
+              ↗ 新页
+            </a>
+          </div>
+        </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 模态框预览 (Live Modal) -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal-bar">
+      <div class="modal-title" id="modalTitle">效果预览</div>
+      <button class="modal-close" onclick="closePreview()">✕ 关闭</button>
+    </div>
+    <iframe class="modal-iframe" id="modalIframe" src="about:blank"></iframe>
+  </div>
+
+  <!-- 分屏对比模态框 (Split Modal) -->
+  <div class="split-modal" id="splitModal">
+    <div class="split-header">
+      <div style="font-weight:800; font-size:16px;">⚡ 双风格并排即时对比工作台</div>
+      <div class="split-controls">
+        <span>当前项目:</span>
+        <select class="split-select" id="splitProj" onchange="updateSplitFrames()">
+          <option value="Web">Web 互联网社区</option><option value="AdminWeb">AdminWeb 生产运营</option><option value="ExtJS">ExtJS 高密ERP</option><option value="PartnerPortal">Partner 外部协同</option><option value="BigScreen">BigScreen 工业态势大屏</option><option value="H5">H5 移动触控端</option><option value="UniApp">UniApp 移动社区</option><option value="UniAppWork">UniAppWork 现场工单</option><option value="Electron">Electron 桌面终端</option><option value="Wpf">WPF 桌面网盘</option>
+        </select>
+
+        <span>左侧风格:</span>
+        <select class="split-select" id="splitStyleA" onchange="updateSplitFrames()">
+          <option value="s01-swiss" selected>01. 瑞士理性主义</option><option value="s02-brutalism" >02. 新野兽派波普</option><option value="s03-geek-dark" >03. 极客曜石暗黑</option><option value="s04-glass" >04. 柔光磨砂玻璃</option><option value="s05-cyber" >05. 赛博科幻数智</option><option value="s06-editorial" >06. 复古纸质报刊</option><option value="s07-fintech" >07. 金融极密终端</option><option value="s08-organic" >08. 北欧自然有机</option><option value="s09-vaporwave" >09. 梦幻蒸汽波流</option><option value="s10-borderless" >10. 未来无界悬浮</option>
+        </select>
+
+        <span>右侧风格:</span>
+        <select class="split-select" id="splitStyleB" onchange="updateSplitFrames()">
+          <option value="s01-swiss" >01. 瑞士理性主义</option><option value="s02-brutalism" selected>02. 新野兽派波普</option><option value="s03-geek-dark" >03. 极客曜石暗黑</option><option value="s04-glass" >04. 柔光磨砂玻璃</option><option value="s05-cyber" >05. 赛博科幻数智</option><option value="s06-editorial" >06. 复古纸质报刊</option><option value="s07-fintech" >07. 金融极密终端</option><option value="s08-organic" >08. 北欧自然有机</option><option value="s09-vaporwave" >09. 梦幻蒸汽波流</option><option value="s10-borderless" >10. 未来无界悬浮</option>
+        </select>
+        <div style="display:flex; gap:6px; margin-left:6px;">
+          <button type="button" class="btn small" onclick="setPresetSplit('AdminWeb', 's01-swiss', 's05-cyber')">理性VS赛博</button>
+          <button type="button" class="btn small" onclick="setPresetSplit('Web', 's03-geek-dark', 's04-glass')">暗黑VS磨砂</button>
+          <button type="button" class="btn small" onclick="setPresetSplit('ExtJS', 's07-fintech', 's02-brutalism')">金融VS波普</button>
+        </div>
+      </div>
+      <button class="btn-split" onclick="closeSplitModal()" style="background:#EF4444;">✕ 退出对比</button>
+    </div>
+    <div class="split-frames">
+      <div class="split-frame-wrap">
+        <div class="split-frame-title" id="splitTitleA">左屏效果</div>
+        <iframe class="split-iframe" id="splitFrameA" src="about:blank"></iframe>
+      </div>
+      <div class="split-frame-wrap">
+        <div class="split-frame-title" id="splitTitleB">右屏效果</div>
+        <iframe class="split-iframe" id="splitFrameB" src="about:blank"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- 交互脚本 -->
+  <script>
+    function filterCat(cat, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('tbody tr').forEach(tr => {
+        if (cat === 'all' || tr.getAttribute('data-cat') === cat) {
+          tr.style.display = '';
+        } else {
+          tr.style.display = 'none';
+        }
+      });
+    }
+
+    function openPreview(title, url) {
+      document.getElementById('modalTitle').innerText = title;
+      document.getElementById('modalIframe').src = url;
+      document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function closePreview() {
+      document.getElementById('modalOverlay').classList.remove('active');
+      document.getElementById('modalIframe').src = 'about:blank';
+    }
+
+    function openSplitModal() {
+      document.getElementById('splitModal').classList.add('active');
+      updateSplitFrames();
+    }
+
+    function closeSplitModal() {
+      document.getElementById('splitModal').classList.remove('active');
+      document.getElementById('splitFrameA').src = 'about:blank';
+      document.getElementById('splitFrameB').src = 'about:blank';
+    }
+
+    function updateSplitFrames() {
+      const proj = document.getElementById('splitProj').value;
+      const sA = document.getElementById('splitStyleA').value;
+      const sB = document.getElementById('splitStyleB').value;
+
+      document.getElementById('splitTitleA').innerText = proj + ' · ' + sA;
+      document.getElementById('splitTitleB').innerText = proj + ' · ' + sB;
+
+      document.getElementById('splitFrameA').src = proj + '/themes/' + sA + '.html';
+      document.getElementById('splitFrameB').src = proj + '/themes/' + sB + '.html';
+    }
+
+    function setPresetSplit(proj, sA, sB) {
+      document.getElementById('splitProj').value = proj;
+      document.getElementById('splitStyleA').value = sA;
+      document.getElementById('splitStyleB').value = sB;
+      updateSplitFrames();
+    }
+  </script>
+<script src="shared/switcher.js"></script>
+</body>
+</html>

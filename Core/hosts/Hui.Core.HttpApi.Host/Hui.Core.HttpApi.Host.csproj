@@ -3,6 +3,9 @@
     <UserSecretsId>aster-core-httpapi-host</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\modules\AI\Hui.Core.AI.Admin.HttpApi\Hui.Core.AI.Admin.HttpApi.csproj" />
+
+    <ProjectReference Include="..\..\modules\AI\Hui.Core.AI.HttpApi\Hui.Core.AI.HttpApi.csproj" />
     <ProjectReference Include="..\..\framework\Hui.Core.HttpApi\Hui.Core.HttpApi.csproj" />
     <ProjectReference Include="..\..\framework\Hui.Core.Infrastructure\Hui.Core.Infrastructure.csproj" />
     <ProjectReference Include="..\..\modules\System\Hui.Core.System.HttpApi\Hui.Core.System.HttpApi.csproj" />
@@ -42,6 +45,18 @@
     <ProjectReference Include="..\..\modules\Search\Hui.Core.Search.HttpApi\Hui.Core.Search.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.HttpApi\Hui.Core.Workflow.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Workflow\Hui.Core.Workflow.Admin.HttpApi\Hui.Core.Workflow.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Feedback\Hui.Core.Feedback.HttpApi\Hui.Core.Feedback.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Feedback\Hui.Core.Feedback.Admin.HttpApi\Hui.Core.Feedback.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Literature\Hui.Core.Literature.HttpApi\Hui.Core.Literature.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Literature\Hui.Core.Literature.Admin.HttpApi\Hui.Core.Literature.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\CreativeAsset\Hui.Core.CreativeAsset.HttpApi\Hui.Core.CreativeAsset.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\CreativeAsset\Hui.Core.CreativeAsset.Admin.HttpApi\Hui.Core.CreativeAsset.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\CreativeAsset\Hui.Core.CreativeAsset.Application\Hui.Core.CreativeAsset.Application.csproj" />
+    <ProjectReference Include="..\..\modules\CreativeAsset\Hui.Core.CreativeAsset.Admin.Application\Hui.Core.CreativeAsset.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.HttpApi\Hui.Core.Partner.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Admin.HttpApi\Hui.Core.Partner.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Application\Hui.Core.Partner.Application.csproj" />
+    <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Admin.Application\Hui.Core.Partner.Admin.Application.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
     <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="10.6.1" />
     <PackageReference Include="Volo.Abp.Autofac" Version="10.6.1" />

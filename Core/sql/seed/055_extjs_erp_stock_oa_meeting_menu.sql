@@ -57,6 +57,29 @@ set menu_id = excluded.menu_id,
     enabled = true,
     updated_at = now();
 
+-- 取消会议从过渡菜单迁到正式菜单，保留已有按钮 ID 和 API 绑定。
+update sys_menu_button button
+   set enabled = false, updated_at = now()
+  from sys_menu old_menu
+ where button.menu_id = old_menu.id
+   and old_menu.system_code = 'extjs'
+   and old_menu.code = 'oa.meeting.view'
+   and button.code = 'oa.meeting.cancel';
+
+update sys_menu_button button
+   set menu_id = new_menu.id, enabled = true, updated_at = now()
+  from sys_menu old_menu, sys_menu new_menu
+ where button.menu_id = old_menu.id
+   and old_menu.system_code = 'extjs'
+   and old_menu.code = 'oa.meeting.view'
+   and new_menu.system_code = 'extjs'
+   and new_menu.code = 'oa.meeting'
+   and button.code = 'oa.meeting.cancel'
+   and not exists (
+       select 1 from sys_menu_button current_button
+        where current_button.menu_id = new_menu.id
+          and current_button.code = button.code);
+
 with button_data(code, name, menu_code, sort) as (
     values
         ('erp.stock.goods-receipt.confirm', '收货确认', 'erp.stock.goods-receipt', 10),
@@ -64,9 +87,11 @@ with button_data(code, name, menu_code, sort) as (
         ('oa.meeting.cancel', '取消会议', 'oa.meeting', 10)
 )
 insert into sys_menu_button(id, menu_id, code, name, sort, enabled, created_at)
-select md5('aster.button.extjs.' || button.code)::uuid, menu.id, button.code, button.name, button.sort, true, now()
+select coalesce(current_button.id, md5('aster.button.extjs.' || button.menu_code || '.' || button.code)::uuid),
+       menu.id, button.code, button.name, button.sort, true, now()
   from button_data button
   join sys_menu menu on menu.system_code = 'extjs' and menu.code = button.menu_code
+  left join sys_menu_button current_button on current_button.menu_id = menu.id and current_button.code = button.code
 on conflict (menu_id, code) do update
 set name = excluded.name,
     sort = excluded.sort,

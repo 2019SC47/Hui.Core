@@ -4,6 +4,7 @@ using System.Text;
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
 using Hui.Core.Paging;
+using Hui.Core.DataExport;
 using Hui.Core.System.Dashboard;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
@@ -17,14 +18,44 @@ public sealed class ErpContractAdminService(
     IUnitOfWork unitOfWork,
     IDashboardChangeNotifier dashboardNotifier) : ITransientDependency
 {
+    private static readonly IReadOnlyList<ExportColumnDefinition<ErpContractDto>> ExportColumns = ExportSchema.Create<ErpContractDto>(
+        new() { Id = "status", Kind = ExportCellKind.Text, Value = row => row.Status switch
+            { "DRAFT" => "草稿", "SIGNED" => "已签署", _ => throw new UserFriendlyException("合同状态无法识别，请先核对数据。") } },
+        new() { Id = "contractType", Kind = ExportCellKind.Text, Value = row => row.ContractType switch
+            { "PURCHASE" => "采购合同", "SALES" => "销售合同", "PROJECT" => "项目合同", _ => throw new UserFriendlyException("合同类型无法识别，请先核对数据。") } },
+        new() { Id = "counterpartyType", Kind = ExportCellKind.Text, Value = row => row.CounterpartyType switch
+            { "SUPPLIER" => "供应商", "CUSTOMER" => "客户", _ => throw new UserFriendlyException("合同对方类型无法识别，请先核对数据。") } });
+
+    public IReadOnlyList<ExportColumnInfoDto> GetExportSchema() => ExportSchema.Describe(ExportColumns);
+
+    public Task<MemoryStream> ExportAsync(Guid orgId, ExportRequest<ErpContractQuery> input,
+        CancellationToken cancellationToken = default)
+    {
+        if (input.Filters == null || input.Layout == null) throw new UserFriendlyException("导出条件和表格布局不能为空。");
+        var query = BuildListQuery(orgId, input.Filters);
+        return ExcelExportService.ExportAsync(input.Layout, ExportColumns,
+            async (limit, token) => await query.Take(limit).ToListAsync(token), "合同",
+            (rows, selected, token) => selected.Any(column => column is "counterpartyCode" or "counterpartyName" or "projectNo" or "projectName")
+                ? FillLabelsAsync(orgId, rows.ToList(), token) : Task.CompletedTask, cancellationToken);
+    }
+
     public async Task<PageResult<ErpContractDto>> GetListAsync(Guid orgId, ErpContractQuery input)
     {
+        RefAsync<int> total = 0;
+        var items = await BuildListQuery(orgId, input).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillLabelsAsync(orgId, items);
+        return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private ISugarQueryable<ErpContractDto> BuildListQuery(Guid orgId, ErpContractQuery input)
+    {
+        if (orgId == Guid.Empty) throw new UserFriendlyException("无法识别当前组织，请重新登录。");
         var keyword = input.Keyword?.Trim();
+        if (keyword?.Length > 200) throw new UserFriendlyException("查询关键词不能超过200个字符。");
         var contractType = input.ContractType?.Trim().ToUpperInvariant();
         var counterpartyType = input.CounterpartyType?.Trim().ToUpperInvariant();
         var status = input.Status?.Trim().ToUpperInvariant();
-        RefAsync<int> total = 0;
-        var items = await db.Queryable<ErpContract>()
+        return db.Queryable<ErpContract>()
             .Where(x => x.OrgId == orgId)
             .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.DocumentNo.Contains(keyword!) || x.Title.Contains(keyword!))
             .WhereIF(!string.IsNullOrWhiteSpace(contractType), x => x.ContractType == contractType)
@@ -32,6 +63,7 @@ public sealed class ErpContractAdminService(
             .WhereIF(input.CounterpartyId.HasValue, x => x.CounterpartyId == input.CounterpartyId)
             .WhereIF(!string.IsNullOrWhiteSpace(status), x => x.Status == status)
             .OrderBy(x => x.UpdatedAt ?? x.CreatedAt, OrderByType.Desc)
+            .OrderBy(x => x.Id, OrderByType.Desc)
             .Select(x => new ErpContractDto
             {
                 Id = x.Id, DocumentNo = x.DocumentNo, ContractType = x.ContractType,
@@ -40,9 +72,7 @@ public sealed class ErpContractAdminService(
                 SignedVersionId = x.SignedVersionId, StartDate = x.StartDate, EndDate = x.EndDate,
                 TotalAmount = x.TotalAmount, CurrencyCode = x.CurrencyCode, Status = x.Status,
                 Revision = x.Revision, SignedAt = x.SignedAt, CreatedAt = x.CreatedAt
-            }).ToPageListAsync(input.PageIndex, input.PageSize, total);
-        await FillLabelsAsync(orgId, items);
-        return new(items, total.Value, input.PageIndex, input.PageSize);
+            });
     }
 
     public async Task<ErpContractDto?> GetAsync(Guid orgId, Guid id)
@@ -65,7 +95,7 @@ public sealed class ErpContractAdminService(
         return result;
     }
 
-    private async Task FillLabelsAsync(Guid orgId, List<ErpContractDto> items)
+    private async Task FillLabelsAsync(Guid orgId, List<ErpContractDto> items, CancellationToken cancellationToken = default)
     {
         if (items.Count == 0) return;
 
@@ -75,13 +105,13 @@ public sealed class ErpContractAdminService(
 
         var suppliers = await db.Queryable<ErpSupplier>()
             .Where(x => x.OrgId == orgId && supplierIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync();
+            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(cancellationToken);
         var customers = await db.Queryable<ErpCustomer>()
             .Where(x => x.OrgId == orgId && customerIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync();
+            .Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(cancellationToken);
         var projects = await db.Queryable<ErpProject>()
             .Where(x => x.OrgId == orgId && projectIds.Contains(x.Id))
-            .Select(x => new { x.Id, x.ProjectNo, x.Name }).ToListAsync();
+            .Select(x => new { x.Id, x.ProjectNo, x.Name }).ToListAsync(cancellationToken);
 
         var supplierMap = suppliers.ToDictionary(x => x.Id);
         var customerMap = customers.ToDictionary(x => x.Id);

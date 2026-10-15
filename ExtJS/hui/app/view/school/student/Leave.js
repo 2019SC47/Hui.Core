@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.student.Leave', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.PagingBar',
         'Hui.util.Api',
         'Ext.window.Window'
@@ -202,7 +203,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -228,6 +229,7 @@ Ext.define('Hui.view.school.student.Leave', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -261,7 +263,7 @@ Ext.define('Hui.view.school.student.Leave', {
                 text: '原因',
                 dataIndex: 'reason',
                 width: 200,
-                renderer: textOrDash
+                renderer: Hui.util.GridCrud.qtipOf(textOrDash)
             }, {
                 text: '状态',
                 dataIndex: 'status',
@@ -641,7 +643,7 @@ Ext.define('Hui.view.school.student.Leave', {
                             if (successful) {
                                 return;
                             }
-                            error = Hui.util.Api.buildError(operation.getResponse());
+                            error = Hui.util.Api.buildError(operation);
                             Ext.toast(error.title || '请求失败 (' + error.status + ')');
                         }
                     }
@@ -653,6 +655,7 @@ Ext.define('Hui.view.school.student.Leave', {
                     sortableColumns: false,
                     store: h_store,
                     viewConfig: {
+                        deferEmptyText: false,
                         emptyText: '该申请暂无审批记录',
                         stripeRows: true,
                         enableTextSelection: true
@@ -666,7 +669,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         text: '审批教师',
                         dataIndex: 'reviewerTeacherName',
                         width: 150,
-                        renderer: textOrDash
+                        renderer: Hui.util.GridCrud.qtipOf(textOrDash)
                     }, {
                         text: '决定',
                         dataIndex: 'decision',
@@ -676,7 +679,7 @@ Ext.define('Hui.view.school.student.Leave', {
                         text: '意见',
                         dataIndex: 'comment',
                         flex: 1,
-                        renderer: textOrDash
+                        renderer: Hui.util.GridCrud.qtipOf(textOrDash)
                     }, {
                         text: '操作时间',
                         dataIndex: 'actedAt',

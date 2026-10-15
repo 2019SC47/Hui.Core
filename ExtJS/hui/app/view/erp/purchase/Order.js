@@ -14,6 +14,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -160,7 +161,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -172,6 +173,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -189,9 +191,9 @@ Ext.define('Hui.view.erp.purchase.Order', {
                 text: '供应商',
                 dataIndex: 'supplierName',
                 width: 180,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '项目',
                 dataIndex: 'projectId',
@@ -294,6 +296,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
                 store: allocStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该物料没有可分配的已批准请购',
                     stripeRows: true,
                     enableTextSelection: true
@@ -479,6 +482,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
                 store: pickStore,
                 selModel: {mode: 'SINGLE'},
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该物料下没有可用的报价（需已提交、未过期、供应商一致）',
                     stripeRows: true,
                     enableTextSelection: true
@@ -705,6 +709,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '点"加一行"添加订单明细',
                     stripeRows: true,
                     enableTextSelection: true
@@ -769,6 +774,7 @@ Ext.define('Hui.view.erp.purchase.Order', {
                 }, {
                     text: '备注',
                     dataIndex: 'remark',
+                    renderer: Hui.util.GridCrud.qtip,
                     flex: 1,
                     editor: {xtype: 'textfield', maxLength: 500, selectOnFocus: true}
                 }]

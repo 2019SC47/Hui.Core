@@ -23,31 +23,34 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="documentNo" label="申请单号" width="210" />
-      <el-table-column label="状态" width="110">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-payment-requests-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('documentNo')" prop="documentNo" label="申请单号" width="210" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="110">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="执行状态" width="110">
+      <el-table-column v-if="isColVisible('执行状态')" label="执行状态" width="110">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.executionStatus)" size="small">{{ statusText(row.executionStatus) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="supplierName" label="供应商" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="currencyCode" label="币种" width="80" align="center" />
-      <el-table-column prop="totalAmount" label="申请金额" width="140" align="right" />
-      <el-table-column label="提交时间" width="170">
+      <el-table-column v-if="isColVisible('supplierName')" prop="supplierName" label="供应商" min-width="180" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('currencyCode')" prop="currencyCode" label="币种" width="80" align="center" />
+      <el-table-column v-if="isColVisible('totalAmount')" prop="totalAmount" label="申请金额" width="140" align="right" />
+      <el-table-column v-if="isColVisible('提交时间')" label="提交时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.submittedAt) }}</template>
       </el-table-column>
-      <el-table-column label="批准时间" width="170">
+      <el-table-column v-if="isColVisible('批准时间')" label="批准时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.approvedAt) }}</template>
       </el-table-column>
-      <el-table-column prop="revision" label="版本" width="70" align="center" />
+      <el-table-column v-if="isColVisible('revision')" prop="revision" label="版本" width="70" align="center" />
       <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as ErpPaymentRequestRow)">明细</el-button>
+          <el-button link type="primary" @click="router.push('/erp/payment-requests/' + (row as ErpPaymentRequestRow).id)">详情</el-button>
           <el-button v-if="editable(row.status)" link type="primary" @click="openEdit(row as ErpPaymentRequestRow)">编辑</el-button>
           <el-button v-if="editable(row.status)" link type="warning" @click="submit(row as ErpPaymentRequestRow)">提审</el-button>
           <el-button v-if="cancelable(row.status)" link type="danger" @click="cancel(row as ErpPaymentRequestRow)">取消</el-button>
@@ -59,9 +62,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑付款申请' : '新增付款申请'" width="1080px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -131,36 +138,14 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="detailVisible" title="付款申请明细" width="900px" destroy-on-close>
-      <el-descriptions v-if="detail" :column="3" border>
-        <el-descriptions-item label="申请单号">{{ detail.documentNo }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="执行状态">
-          <el-tag :type="statusTag(detail.executionStatus)" size="small">{{ statusText(detail.executionStatus) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="供应商">{{ detail.supplierName }}</el-descriptions-item>
-        <el-descriptions-item label="币种">{{ detail.currencyCode }}</el-descriptions-item>
-        <el-descriptions-item label="申请金额">{{ detail.totalAmount }}</el-descriptions-item>
-        <el-descriptions-item label="单据日期">{{ fmtDate(detail.documentDate) }}</el-descriptions-item>
-        <el-descriptions-item label="提交时间">{{ fmtDateTime(detail.submittedAt) }}</el-descriptions-item>
-        <el-descriptions-item label="批准时间">{{ fmtDateTime(detail.approvedAt) }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="detail?.items || []" border max-height="340" class="detail-table">
-        <el-table-column prop="lineNo" label="行号" width="70" align="center" />
-        <el-table-column prop="sourceType" label="来源类型" width="140" />
-        <el-table-column label="到期日" width="130" align="center">
-          <template #default="{ row }">{{ fmtDate(row.dueDate) }}</template>
-        </el-table-column>
-        <el-table-column prop="amount" label="申请金额" min-width="140" align="right" />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { useRoute } from 'vue-router'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -191,7 +176,10 @@ function cancelable(status: string): boolean {
   return editable(status) || status === 'PENDING_APPROVAL'
 }
 
-const query = reactive<ErpPaymentRequestQuery>({ pageIndex: 1, pageSize: 20, supplierId: undefined, status: '', executionStatus: '' })
+const route = useRoute()
+const query = reactive<ErpPaymentRequestQuery>({ pageIndex: 1, pageSize: 20, supplierId: undefined, status: route.query.status ? String(route.query.status) : '', executionStatus: '' })
+const router = useRouter()
+
 const items = ref<ErpPaymentRequestRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -206,8 +194,6 @@ const formRef = ref<FormInstance>()
 const form = reactive<SaveErpPaymentRequestInput & { items: RequestLine[] }>(emptyForm())
 const payables = ref<ErpPayableRow[]>([])
 
-const detailVisible = ref(false)
-const detail = ref<ErpPaymentRequestRow | null>(null)
 
 const formTotal = computed(() => form.items.reduce((sum, line) => sum + (Number(line.amount) || 0), 0))
 
@@ -263,6 +249,12 @@ function onPayableChange(line: RequestLine) {
   line.dueDate = found?.dueDate ?? null
   line.available = found?.availablePaymentAmount ?? 0
   line.amount = found?.availablePaymentAmount ?? 0
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -383,14 +375,6 @@ async function save() {
   }
 }
 
-async function openDetail(row: ErpPaymentRequestRow) {
-  try {
-    detail.value = await getPaymentRequestApi(row.id)
-    detailVisible.value = true
-  } catch {
-    // 详情失败提示已由请求层统一弹出
-  }
-}
 
 async function submit(row: ErpPaymentRequestRow) {
   try {
@@ -408,6 +392,23 @@ async function cancel(row: ErpPaymentRequestRow) {
   await cancelPaymentRequestApi(row.id, row.revision, '管理端取消')
   ElMessage.success('付款申请已取消')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'documentNo', label: '申请单号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '执行状态', label: '执行状态', visible: true },
+  { prop: 'supplierName', label: '供应商', visible: true },
+  { prop: 'currencyCode', label: '币种', visible: true },
+  { prop: 'totalAmount', label: '申请金额', visible: true },
+  { prop: '提交时间', label: '提交时间', visible: true },
+  { prop: '批准时间', label: '批准时间', visible: true },
+  { prop: 'revision', label: '版本', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

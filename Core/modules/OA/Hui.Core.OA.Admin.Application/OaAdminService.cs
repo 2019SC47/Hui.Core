@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
@@ -208,6 +209,7 @@ public sealed class OaAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyApplicantNamesAsync(items, x => x.ApplicantUserId, (x, name) => x.ApplicantName = name);
         return new PageResult<OaLeaveAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -246,6 +248,7 @@ public sealed class OaAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyApplicantNamesAsync(items, x => x.ApplicantUserId, (x, name) => x.ApplicantName = name);
         return new PageResult<OaTripAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -286,6 +289,7 @@ public sealed class OaAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyApplicantNamesAsync(items, x => x.ApplicantUserId, (x, name) => x.ApplicantName = name);
         return new PageResult<OaOvertimeAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -322,7 +326,29 @@ public sealed class OaAdminService(
             });
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await ApplyApplicantNamesAsync(items, x => x.ApplicantUserId, (x, name) => x.ApplicantName = name);
         return new PageResult<OaExpenseAdminDto>(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    private async Task ApplyApplicantNamesAsync<T>(List<T> items, Func<T, Guid> userId, Action<T, string> setName)
+    {
+        var ids = items.Select(userId).Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+
+        var users = await db.Queryable<SUser>()
+            .LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => ids.Contains(user.Id))
+            .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account })
+            .ToListAsync();
+        var names = users.ToDictionary(
+            x => x.Id,
+            x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+        {
+            if (names.TryGetValue(userId(item), out var name))
+                setName(item, name);
+        }
     }
 
     public Task OfflineNoticeAsync(Guid id) => db.Updateable<OaNotice>()

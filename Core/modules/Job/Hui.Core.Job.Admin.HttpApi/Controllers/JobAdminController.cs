@@ -22,6 +22,9 @@ public class JobAdminController(JobAdminService service) : BaseApiController
     [HttpPost("{id:guid}/run")]
     public Task<ApiResponse<object?>> RunNowAsync(Guid id) => SuccessAsync(service.RunNowAsync(id));
 
+    [HttpPost("{id:guid}/sync")]
+    public Task<ApiResponse<object?>> RetrySyncAsync(Guid id) => SuccessAsync(service.RetrySyncAsync(id));
+
     [HttpGet("logs")]
     public Task<ApiResponse<PageResult<JobLogDto>>> GetLogsAsync([FromQuery] JobLogQuery input) => SuccessAsync(service.GetLogsAsync(input));
 

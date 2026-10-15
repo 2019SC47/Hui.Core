@@ -13,6 +13,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="content-comment-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="list"
@@ -20,27 +23,27 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="postTitle" label="所属文章 / 帖子" min-width="200" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('postTitle')" prop="postTitle" label="所属文章 / 帖子" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="font-medium text-gray-800">{{ row.postTitle }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="authorName" label="评论用户" width="130" />
-        <el-table-column prop="content" label="评论内容" min-width="260" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('authorName')" prop="authorName" label="评论用户" width="130" />
+        <el-table-column v-if="isColVisible('content')" prop="content" label="评论内容" min-width="260" show-overflow-tooltip>
           <template #default="{ row }">
             <span :class="{ 'text-gray-400 line-through': row.status === 'hidden' }">
               {{ row.content }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('status')" prop="status" label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'normal' ? 'success' : 'danger'" size="small">
               {{ row.status === 'normal' ? '正常显示' : '已屏蔽' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="评论时间" width="160" />
+        <el-table-column v-if="isColVisible('createdAt')" prop="createdAt" label="评论时间" width="160" />
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -83,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, onMounted } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -121,6 +125,19 @@ function handleDelete(row: CommentItem) {
     ElMessage.success('评论已彻底删除')
     await loadData()
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'postTitle', label: '所属文章 / 帖子', visible: true },
+  { prop: 'authorName', label: '评论用户', visible: true },
+  { prop: 'content', label: '评论内容', visible: true },
+  { prop: 'status', label: '状态', visible: true },
+  { prop: 'createdAt', label: '评论时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

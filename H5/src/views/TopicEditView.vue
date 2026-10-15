@@ -3,8 +3,11 @@ import { onMounted, ref } from 'vue';
 import { showToast, type PickerConfirmEventParams } from 'vant';
 
 import * as forumApi from '@/api/modules/forum';
+import { bindForumTopicPoll, createAndBindPoll } from '@/api/modules/poll';
+import PollComposer from '@/components/PollComposer.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import { flattenBoards } from '@/utils/forum';
+import { toCreatePollInput, validatePollDraft, type PollDraft } from '@/utils/poll';
 
 const goBack = useNavBack();
 
@@ -15,6 +18,8 @@ const boardShowing = ref(false);
 const title = ref('');
 const content = ref('');
 const submitting = ref(false);
+/** null 表示本次发帖不带投票 */
+const pollDraft = ref<PollDraft | null>(null);
 
 onMounted(async () => {
   const tree = await forumApi.getBoardTree().catch(() => []);
@@ -40,14 +45,37 @@ async function submit() {
     showToast('请填写正文');
     return;
   }
+  // 投票参数先在本地校验完再发帖，避免主题已创建却发现投票不合法
+  if (pollDraft.value) {
+    const pollError = validatePollDraft(pollDraft.value);
+    if (pollError) {
+      showToast(pollError);
+      return;
+    }
+  }
+
   submitting.value = true;
   try {
-    await forumApi.saveTopic({
+    const topicId = await forumApi.saveTopic({
       boardId: boardId.value,
       title: title.value.trim(),
       content: content.value.trim(),
     });
-    showToast('发布成功');
+
+    if (pollDraft.value) {
+      try {
+        await createAndBindPoll(toCreatePollInput(pollDraft.value), (pollId) =>
+          bindForumTopicPoll(topicId, pollId),
+        );
+        showToast('发布成功');
+      } catch {
+        // 主题已经建好，投票失败不能连主题一起回滚，只提示投票没带上
+        showToast('主题已发布，投票创建失败');
+      }
+    } else {
+      showToast('发布成功');
+    }
+
     goBack();
   } finally {
     submitting.value = false;
@@ -94,6 +122,8 @@ async function submit() {
         show-word-limit
       />
     </main>
+
+    <PollComposer v-model="pollDraft" />
 
     <van-popup v-model:show="boardShowing" position="bottom" round>
       <van-picker

@@ -51,6 +51,9 @@
 
     <!-- 表格区 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="ops-job-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="tableData"
@@ -58,13 +61,13 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="code" label="任务编码" width="160">
+        <el-table-column v-if="isColVisible('code')" prop="code" label="任务编码" width="160">
           <template #default="{ row }">
             <span class="font-mono font-semibold text-blue-700">{{ row.code }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="name" label="任务名称" min-width="160">
+        <el-table-column v-if="isColVisible('name')" prop="name" label="任务名称" min-width="160">
           <template #default="{ row }">
             <span class="font-medium text-gray-900">{{ row.name }}</span>
             <div v-if="row.args" class="text-xs text-gray-400 font-mono mt-0.5 truncate" :title="row.args">
@@ -73,19 +76,19 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="cron" label="Cron 表达式" width="135">
+        <el-table-column v-if="isColVisible('cron')" prop="cron" label="Cron 表达式" width="135">
           <template #default="{ row }">
             <span class="font-mono text-xs font-semibold text-emerald-600">{{ row.cron }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="jobClass" label="执行类路径 (ScheduledJobBase)" min-width="230" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('jobClass')" prop="jobClass" label="执行类路径 (ScheduledJobBase)" min-width="230" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="font-mono text-xs text-gray-500">{{ row.jobClass }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="enabled" label="状态" width="90" align="center">
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
               {{ row.enabled ? '已启用' : '已停用' }}
@@ -93,15 +96,40 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="lastRunAt" label="上次执行时间" width="155" />
-        <el-table-column prop="nextRunAt" label="下次预计时间" width="155" />
-
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column v-if="isColVisible('syncStatus')" prop="syncStatus" label="调度同步" width="130" align="center">
           <template #default="{ row }">
+            <el-tooltip v-if="row.syncStatus === 'FAILED'" :content="row.syncError || '调度同步失败，请重试'">
+              <el-tag type="danger" size="small">同步失败</el-tag>
+            </el-tooltip>
+            <el-tag v-else :type="row.syncStatus === 'SYNCED' ? 'success' : 'warning'" size="small">
+              {{ row.syncStatus === 'SYNCED' ? '已生效' : '待同步' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column v-if="isColVisible('lastRunAt')" prop="lastRunAt" label="上次执行时间" width="155" />
+        <el-table-column v-if="isColVisible('nextRunAt')" prop="nextRunAt" label="下次预计时间" width="155">
+          <template #default="{ row }">
+            {{ row.enabled && row.syncStatus === 'SYNCED' ? row.nextRunAt || '—' : '—' }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="290" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.syncStatus !== 'SYNCED'"
+              v-permission="'admin.jobs.save'"
+              type="warning"
+              link
+              size="small"
+              :loading="syncingJobId === row.id"
+              @click="handleRetrySync(row as JobItem)"
+            >重试同步</el-button>
             <el-button
               type="primary"
               link
               size="small"
+              :disabled="row.syncStatus !== 'SYNCED' || !row.enabled"
               @click="handleRunImmediately(row as any)"
             >
               立即执行
@@ -141,14 +169,12 @@
 
       <!-- 分页栏 -->
       <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
+        <PaginationBar
+          :page-index="queryParam.pageIndex ?? 1"
+          :page-size="queryParam.pageSize ?? 20"
           :total="total"
-          @size-change="loadData"
-          @current-change="loadData"
+          @change="handlePageChange"
+          @refresh="loadData"
         />
       </div>
     </el-card>
@@ -284,20 +310,22 @@
 
       <!-- 日志分页 -->
       <div class="pagination-container mt-4 flex justify-end">
-        <el-pagination
-          v-model:current-page="logQueryParam.pageIndex"
-          v-model:page-size="logQueryParam.pageSize"
-          :page-sizes="[10, 20, 50]"
-          layout="total, prev, pager, next"
-          :total="logTotal"
-          @current-change="loadJobLogs"
-        />
+        <PaginationBar
+              :page-index="logQueryParam.pageIndex ?? 1"
+              :page-size="logQueryParam.pageSize ?? 10"
+              :total="logTotal"
+              :page-sizes="[10, 20, 50]"
+              @change="handleJobLogPageChange"
+              @refresh="loadJobLogs"
+            />
       </div>
     </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -306,6 +334,7 @@ import {
   saveJobApi,
   deleteJobApi,
   runJobApi,
+  syncJobApi,
   getJobLogsApi,
   type JobItem,
   type JobQueryRequest,
@@ -328,6 +357,7 @@ const queryParam = reactive<JobQueryRequest>({
 
 const dialogVisible = ref<boolean>(false)
 const submitting = ref<boolean>(false)
+const syncingJobId = ref<string | null>(null)
 const formRef = ref<FormInstance>()
 const editingId = ref<string | null>(null)
 
@@ -360,6 +390,12 @@ const formRules: FormRules = {
   name: [{ required: true, message: '请输入任务名称', trigger: 'blur' }],
   jobClass: [{ required: true, message: '请输入执行类完整类名 (继承 ScheduledJobBase)', trigger: 'blur' }],
   cron: [{ required: true, message: '请输入合法的 Cron 表达式', trigger: 'blur' }]
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -418,7 +454,7 @@ async function handleSubmit() {
     submitting.value = true
     try {
       await saveJobApi(formData)
-      ElMessage.success('调度任务已保存，Quartz 调度即时同步')
+      ElMessage.success('配置已保存，请查看调度同步状态')
       dialogVisible.value = false
       await loadData()
     } finally {
@@ -434,6 +470,17 @@ async function handleRunImmediately(row: JobItem) {
     await loadData()
   } catch (err: unknown) {
     ElMessage.error(err instanceof Error ? err.message : '立即执行失败')
+  }
+}
+
+async function handleRetrySync(row: JobItem) {
+  syncingJobId.value = row.id
+  try {
+    await syncJobApi(row.id)
+    ElMessage.success(`任务 [${row.name}] 调度已同步`)
+  } finally {
+    syncingJobId.value = null
+    await loadData()
   }
 }
 
@@ -458,6 +505,12 @@ async function handleOpenLogs(row: JobItem) {
   await loadJobLogs()
 }
 
+function handleJobLogPageChange(page: { pageIndex: number; pageSize: number }) {
+  logQueryParam.pageIndex = page.pageIndex
+  logQueryParam.pageSize = page.pageSize
+  loadJobLogs()
+}
+
 async function loadJobLogs() {
   if (!activeJob.value) return
   logsLoading.value = true
@@ -471,6 +524,22 @@ async function loadJobLogs() {
   } finally {
     logsLoading.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '任务编码', visible: true },
+  { prop: 'name', label: '任务名称', visible: true },
+  { prop: 'cron', label: 'Cron 表达式', visible: true },
+  { prop: 'jobClass', label: '执行类路径 (ScheduledJobBase)', visible: true },
+  { prop: 'enabled', label: '状态', visible: true },
+  { prop: 'syncStatus', label: '调度同步', visible: true },
+  { prop: 'lastRunAt', label: '上次执行时间', visible: true },
+  { prop: 'nextRunAt', label: '下次预计时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

@@ -280,11 +280,16 @@ export interface MallAfterSaleDto {
   afterSaleNo: string;
   orderId: string;
   orderNo: string;
+  orderStatus: number;
   userId: string;
   type: number;
   status: number;
   reason: string;
   refundAmount: number;
+  firstItemName: string | null;
+  firstItemCover: string | null;
+  itemCount: number;
+  totalQuantity: number;
   adminRemark: string | null;
   createdAt: string;
   handledAt: string | null;

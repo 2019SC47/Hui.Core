@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>开发者中心与交互式 API 调试文档 · PEMS 门户</title>
+  <link rel="stylesheet" href="../../../shared/aster.css">
+  <link rel="stylesheet" href="../../../shared/switcher.css">
+</head>
+<body>
+<div style="min-height:100vh; background:var(--bg-main, #f8fafc);">
+  <div style="background:#fff; border-bottom:1px solid #e2e8f0; padding:12px 24px; display:flex; justify-content:space-between; align-items:center;">
+    <div style="display:flex; align-items:center; gap:16px;">
+      <a href="../../index.html" style="font-weight:900; font-size:18px; color:#0f172a; text-decoration:none;">Aster OpenAPI</a>
+      <span class="tag accent">v1.4.0 (AOT Enabled)</span>
+      <a href="../../index.html" style="text-decoration:none; color:#64748b; font-size:14px;">首页</a>
+      <a href="../commerce/cart.html" style="text-decoration:none; color:#64748b; font-size:14px;">企业商城</a>
+      <a href="api-reference.html" style="text-decoration:none; color:#2563eb; font-weight:600; font-size:14px;">API 调试中心</a>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <button class="btn small" onclick="AsterUI.toast('已复制全局 Bearer Token 凭证', 'success')">📋 复制 Token</button>
+      <a href="../../../index.html" class="btn small primary">返回 PEMS 导航</a>
+    </div>
+  </div>
+
+  <div style="max-width:1200px; margin:32px auto; padding:0 24px; display:grid; grid-template-columns:260px 1fr; gap:32px;">
+    <!-- 左侧目录 -->
+    <div class="card" style="padding:16px;">
+      <div style="font-weight:700; margin-bottom:12px; color:#0f172a;">API 领域分组</div>
+      <div style="display:flex; flex-direction:column; gap:6px; font-size:13px;">
+        <a href="#auth" style="padding:8px 12px; background:#eff6ff; color:#1d4ed8; border-radius:6px; text-decoration:none; font-weight:600;">🔐 认证与租户 (Auth)</a>
+        <a href="#erp" style="padding:8px 12px; border-radius:6px; text-decoration:none; color:#475569;">📦 ERP 采购与库存 (ERP)</a>
+        <a href="#mes" style="padding:8px 12px; border-radius:6px; text-decoration:none; color:#475569;">🏭 MES 车间排产 (MES)</a>
+        <a href="#mall" style="padding:8px 12px; border-radius:6px; text-decoration:none; color:#475569;">🛍️ 会员商城 (Mall)</a>
+      </div>
+    </div>
+
+    <!-- 右侧调试台 -->
+    <div class="card" style="padding:24px;">
+      <div id="auth">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:8px;">
+          <span class="tag" style="background:#10b981; color:#fff; font-weight:bold;">POST</span>
+          <code style="font-size:16px; font-weight:700;">/api/v1/auth/token</code>
+        </div>
+        <p style="color:#64748b; font-size:14px; margin-bottom:16px;">获取或刷新 JWT 访问凭据，支持 OAuth2 客户端凭据与双因子多租户识别。</p>
+
+        <div style="background:#1e1e1e; color:#d4d4d4; padding:16px; border-radius:8px; font-family:monospace; font-size:13px; margin-bottom:16px;">
+          <div style="color:#6a9955;">// 请求参数示例 (JSON)</div>
+          <div>{</div>
+          <div style="padding-left:16px;"><span style="color:#9cdcfe;">"grant_type"</span>: <span style="color:#ce9178;">"client_credentials"</span>,</div>
+          <div style="padding-left:16px;"><span style="color:#9cdcfe;">"client_id"</span>: <span style="color:#ce9178;">"ak_live_79a2f180be14"</span>,</div>
+          <div style="padding-left:16px;"><span style="color:#9cdcfe;">"client_secret"</span>: <span style="color:#ce9178;">"sk_live_aster_9921b7"</span></div>
+          <div>}</div>
+        </div>
+
+        <button class="btn primary" onclick="testApi(this)">⚡ 立即发送测试请求 (Live Try)</button>
+
+        <div id="apiResult" style="display:none; margin-top:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+            <strong style="color:#10b981;">HTTP 200 OK (耗时: 11ms)</strong>
+            <span style="color:#888; font-size:12px;">TraceId: 8903a2c4-d5d5-4cf4</span>
+          </div>
+          <pre style="margin:0; font-size:12px; color:#333;">{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "Bearer",
+  "expires_in": 7200,
+  "scope": "aster.erp.purchase:read aster.erp.inventory:write"
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function testApi(btn) {
+    btn.textContent = "⏳ 正在请求中...";
+    setTimeout(() => {
+      btn.textContent = "⚡ 再次测试";
+      document.getElementById('apiResult').style.display = 'block';
+      AsterUI.toast('API 调用成功！返回 200 OK', 'success');
+    }, 280);
+  }
+</script>
+<script src="../../../shared/switcher.js"></script>
+<script src="../../../shared/aster.js"></script>
+<script src="../../assets/js/theme.js"></script>
+</body>
+</html>

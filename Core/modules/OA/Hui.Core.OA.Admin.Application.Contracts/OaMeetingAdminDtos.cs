@@ -18,7 +18,9 @@ public sealed class OaMeetingAdminDto
     public Guid Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public Guid OrganizerUserId { get; set; }
+    public string? OrganizerName { get; set; }
     public Guid? RoomId { get; set; }
+    public string? RoomName { get; set; }
     public DateTime StartAt { get; set; }
     public DateTime EndAt { get; set; }
     public short Status { get; set; }
@@ -26,6 +28,7 @@ public sealed class OaMeetingAdminDto
     public string? Description { get; set; }
     public string? Minutes { get; set; }
     public List<Guid> MemberIds { get; set; } = [];
+    public List<string?> MemberNames { get; set; } = [];
 }
 
 public sealed class CancelOaMeetingAdminInput
@@ -38,6 +41,7 @@ public sealed class CancelOaMeetingAdminInput
 public sealed class OaMeetingActionDto
 {
     public Guid OperatorUserId { get; set; }
+    public string? OperatorName { get; set; }
     public string Reason { get; set; } = string.Empty;
     public DateTime OccurredAt { get; set; }
 }

@@ -391,6 +391,15 @@ public sealed class WorkflowService(
                     .Where(x => x.InstanceId == instanceId)
                     .ExecuteCommandAsync();
 
+                await db.Updateable<WorkflowFormRecord>()
+                    .SetColumns(x => new WorkflowFormRecord
+                    {
+                        Status = WorkflowFormRecordStatuses.Cancelled,
+                        UpdatedAt = now
+                    })
+                    .Where(x => x.WorkflowInstanceId == instanceId && x.Status != WorkflowFormRecordStatuses.Cancelled)
+                    .ExecuteCommandAsync();
+
                 await db.Insertable(new WorkflowEvent
                 {
                     Id = IdGenerator.New(),

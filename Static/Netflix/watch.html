@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>正在播放: 单仓库架构演进史 · Netflix Cinema Player</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+  <style>
+    body {
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+      height: 100vh;
+      margin: 0;
+      font-family: 'Inter', -apple-system, sans-serif;
+    }
+    .nf-player-wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 60% 40%, #1e1b4b 0%, #09090b 70%, #000 100%);
+      user-select: none;
+    }
+    /* 动态光晕效果 */
+    .cinema-ambient {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(229, 9, 20, 0.08) 0%, transparent 60%);
+      pointer-events: none;
+      animation: ambientPulse 8s infinite alternate ease-in-out;
+    }
+    @keyframes ambientPulse {
+      0% { transform: scale(0.9); opacity: 0.5; }
+      100% { transform: scale(1.1); opacity: 0.9; }
+    }
+
+    /* 顶部控制栏 */
+    .nf-player-top {
+      padding: 24px 36px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      z-index: 10;
+      background: linear-gradient(180deg, rgba(0,0,0,0.85) 0%, transparent 100%);
+      transition: opacity 0.3s;
+    }
+    .nf-back-btn {
+      color: #fff;
+      font-size: 26px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      transition: background 0.2s;
+    }
+    .nf-back-btn:hover { background: rgba(255,255,255,0.25); }
+
+    /* 中间大画面 */
+    .nf-player-center {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+    }
+    .play-trigger {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.6);
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      color: #fff;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+    }
+    .play-trigger:hover {
+      transform: scale(1.12);
+      background: var(--nf-red);
+      border-color: var(--nf-red);
+    }
+    .stream-status-badge {
+      margin-top: 16px;
+      padding: 6px 16px;
+      background: rgba(0,0,0,0.7);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 999px;
+      font-size: 13px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 底部控制面板 */
+    .nf-player-bottom {
+      padding: 24px 40px 32px;
+      background: linear-gradient(0deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 60%, transparent 100%);
+      z-index: 10;
+    }
+    .nf-time-bar {
+      height: 6px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 3px;
+      margin-bottom: 18px;
+      position: relative;
+      cursor: pointer;
+      transition: height 0.15s;
+    }
+    .nf-time-bar:hover { height: 10px; }
+    .nf-time-fill {
+      width: 38%;
+      height: 100%;
+      background: var(--nf-red);
+      border-radius: 3px;
+      position: relative;
+    }
+    .nf-time-thumb {
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(0,0,0,0.8);
+      display: none;
+    }
+    .nf-time-bar:hover .nf-time-thumb { display: block; }
+
+    .nf-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nf-ctrl-left, .nf-ctrl-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .nf-btn-action {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 6px;
+      transition: background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nf-btn-action:hover {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+    }
+
+    /* 右侧选集抽屉 */
+    .drawer-episodes {
+      position: fixed;
+      top: 0;
+      right: -420px;
+      width: 400px;
+      height: 100vh;
+      background: rgba(18, 18, 18, 0.98);
+      border-left: 1px solid rgba(255,255,255,0.15);
+      z-index: 100;
+      padding: 24px;
+      box-sizing: border-box;
+      overflow-y: auto;
+      transition: right 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: -10px 0 40px rgba(0,0,0,0.8);
+    }
+    .drawer-episodes.active { right: 0; }
+  </style>
+</head>
+<body>
+
+  <div class="nf-player-wrap">
+    <div class="cinema-ambient"></div>
+
+    <!-- 顶部 -->
+    <div class="nf-player-top">
+      <a class="nf-back-btn" href="index.html" title="退出播放">←</a>
+      <div>
+        <div style="font-weight:900; font-size:20px; letter-spacing:-0.5px;" id="dispTitle">单仓库架构演进史</div>
+        <div style="font-size:13px; color:var(--nf-muted); margin-top:2px;" id="dispSubtitle">第 1 季 第 1 集 · 起源与重构之痛：为什么选择单仓库</div>
+      </div>
+      <div style="margin-left:auto; display:flex; gap:10px;">
+        <span class="tag" style="background:rgba(229,9,20,0.2); border:1px solid var(--nf-red); color:#fff;">4K ULTRA HD</span>
+        <span class="tag" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff;">DOLBY VISION</span>
+      </div>
+    </div>
+
+    <!-- 画面中央 -->
+    <div class="nf-player-center" onclick="togglePlayState()">
+      <div class="play-trigger" id="mainPlayBtn">▶</div>
+      <div class="stream-status-badge">
+        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+        <span id="playStatusText">已暂停 · 点击中央画面或按空格键继续播放</span>
+      </div>
+    </div>
+
+    <!-- 底部控制栏 -->
+    <div class="nf-player-bottom">
+      <div class="nf-time-bar" onclick="seekTime(event)">
+        <div class="nf-time-fill" id="timeFill">
+          <div class="nf-time-thumb"></div>
+        </div>
+      </div>
+
+      <div class="nf-controls-row">
+        <div class="nf-ctrl-left">
+          <button class="nf-btn-action" onclick="togglePlayState()" id="bottomPlayBtn" title="播放/暂停">▶</button>
+          <button class="nf-btn-action" onclick="seekOffset(-10)" title="后退 10 秒">⏪ 10秒</button>
+          <button class="nf-btn-action" onclick="seekOffset(10)" title="快进 10 秒">⏩ 10秒</button>
+          <button class="nf-btn-action" onclick="toggleMute()" id="muteBtn" title="静音开关">🔊</button>
+          <span style="font-size:13px; color:var(--nf-muted); font-family:monospace;" id="timeCounter">17:10 / 45:00</span>
+        </div>
+
+        <div class="nf-ctrl-right">
+          <button class="nf-btn-action" onclick="toggleEpisodeDrawer()" title="选择单集">📑 选集</button>
+          <button class="nf-btn-action" onclick="cyclePlaybackRate()" id="speedBtn" title="播放倍速">⚡ 1.0x</button>
+          <button class="nf-btn-action" onclick="cycleQuality()" id="qualityBtn" title="切换画质">💎 4K HDR</button>
+          <button class="nf-btn-action" onclick="toggleDanmu()" id="danmuBtn" title="工程弹幕">💬 弹幕 开</button>
+          <button class="nf-btn-action" onclick="toggleFullScreen()" title="全屏">⛶ 全屏</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹幕漂浮舞台 -->
+  <div id="danmuStage" style="position:fixed; inset:68px 0 100px 0; pointer-events:none; overflow:hidden; z-index:8;"></div>
+
+  <!-- 选集右侧抽屉 -->
+  <div class="drawer-episodes" id="epDrawer">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <h3 style="margin:0; font-size:18px;">第 1 季 全部选集 (8集)</h3>
+      <button onclick="toggleEpisodeDrawer()" style="background:transparent; border:none; color:#aaa; font-size:22px; cursor:pointer;">×</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div class="nf-episode-item" style="padding:10px; background:rgba(229,9,20,0.2); border-left:3px solid var(--nf-red); border-radius:4px; cursor:pointer;" onclick="switchEpisode(1, '起源与重构之痛')">
+        <div style="font-weight:700; font-size:13px;">第 1 集 · 起源与重构之痛 (正在播放)</div>
+        <div style="font-size:11px; color:#aaa; margin-top:2px;">45分钟 · Monorepo 重构决策</div>
+      </div>
+      <div class="nf-episode-item" style="padding:10px; background:rgba(255,255,255,0.05); border-radius:4px; cursor:pointer;" onclick="switchEpisode(2, 'PostgreSQL与aster命名法则')">
+        <div style="font-weight:700; font-size:13px;">第 2 集 · PostgreSQL 与 aster 命名法则</div>
+        <div style="font-size:11px; color:#aaa; margin-top:2px;">52分钟 · 多系统资源命名规范</div>
+      </div>
+      <div class="nf-episode-item" style="padding:10px; background:rgba(255,255,255,0.05); border-radius:4px; cursor:pointer;" onclick="switchEpisode(3, 'SqlSugar与轻量数据实战')">
+        <div style="font-weight:700; font-size:13px;">第 3 集 · SqlSugar 与轻量数据实战</div>
+        <div style="font-size:11px; color:#aaa; margin-top:2px;">48分钟 · 拒绝无意义套娃</div>
+      </div>
+      <div class="nf-episode-item" style="padding:10px; background:rgba(255,255,255,0.05); border-radius:4px; cursor:pointer;" onclick="switchEpisode(4, 'ABP 10.6 模块化权限基线')">
+        <div style="font-weight:700; font-size:13px;">第 4 集 · ABP 10.6 模块化权限基线</div>
+        <div style="font-size:11px; color:#aaa; margin-top:2px;">50分钟 · 组织与数据安全隔离</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./assets/js/netflix.js"></script>
+  <script src="../shared/switcher.js"></script>
+  <script>
+    let isPlaying = false;
+    let currentSeconds = 1030; // 17:10
+    const totalSeconds = 2700; // 45:00
+    let isMuted = false;
+    let qualities = ['4K HDR', '1080P 蓝光', '720P 高清'];
+    let qIdx = 0;
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60);
+      const sec = s % 60;
+      return (m < 10 ? '0' + m : m) + ':' + (sec < 10 ? '0' + sec : sec);
+    }
+
+    function updateTimeUI() {
+      const pct = (currentSeconds / totalSeconds) * 100;
+      document.getElementById('timeFill').style.width = pct + '%';
+      document.getElementById('timeCounter').innerText = formatTime(currentSeconds) + ' / ' + formatTime(totalSeconds);
+    }
+
+    function togglePlayState() {
+      isPlaying = !isPlaying;
+      const mainBtn = document.getElementById('mainPlayBtn');
+      const bottomBtn = document.getElementById('bottomPlayBtn');
+      const statusText = document.getElementById('playStatusText');
+
+      if (isPlaying) {
+        mainBtn.innerText = '⏸';
+        bottomBtn.innerText = '⏸';
+        statusText.innerText = '正在以 4K HDR 杜比全景声超高清播放...';
+      } else {
+        mainBtn.innerText = '▶';
+        bottomBtn.innerText = '▶';
+        statusText.innerText = '已暂停 · 点击中央画面或按空格键继续播放';
+      }
+    }
+
+    function seekOffset(delta) {
+      currentSeconds = Math.max(0, Math.min(totalSeconds, currentSeconds + delta));
+      updateTimeUI();
+    }
+
+    function seekTime(e) {
+      const bar = e.currentTarget;
+      const rect = bar.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const pct = clickX / rect.width;
+      currentSeconds = Math.round(totalSeconds * pct);
+      updateTimeUI();
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('muteBtn').innerText = isMuted ? '🔇' : '🔊';
+    }
+
+    function toggleEpisodeDrawer() {
+      document.getElementById('epDrawer').classList.toggle('active');
+    }
+
+    function switchEpisode(ep, title) {
+      document.getElementById('dispSubtitle').innerText = '第 1 季 第 ' + ep + ' 集 · ' + title;
+      currentSeconds = 0;
+      updateTimeUI();
+      toggleEpisodeDrawer();
+      if (!isPlaying) togglePlayState();
+    }
+
+    function cycleQuality() {
+      qIdx = (qIdx + 1) % qualities.length;
+      document.getElementById('qualityBtn').innerText = '💎 ' + qualities[qIdx];
+    }
+
+    let playbackRate = 1.0;
+    const rates = [1.0, 1.25, 1.5, 2.0];
+    let rateIdx = 0;
+
+    function cyclePlaybackRate() {
+      rateIdx = (rateIdx + 1) % rates.length;
+      playbackRate = rates[rateIdx];
+      document.getElementById('speedBtn').innerText = '⚡ ' + playbackRate.toFixed(1) + 'x';
+    }
+
+    let danmuActive = true;
+    const danmuPool = [
+      "🔥 ABP 10.6.1 + .NET 10 的搭配太丝滑了！",
+      "aster 跨系统命名规范拯救了全公司强迫症！",
+      "PostgreSQL 8000 TPS 实测调优干货满满，学到了！",
+      "单仓库重构后 CI 构建速度直接从 20 分钟降到 3 分钟！",
+      "没有物理外键之后，批量写入性能直接翻了 3 倍！",
+      "4K 杜比视界大片画质吹爆！太震撼了！",
+      "微服务合并回单体是目前最理性的工程选择",
+      "前端 10 套美学风格任意切换，帅炸了！"
+    ];
+
+    function spawnDanmu() {
+      if (!danmuActive || !isPlaying) return;
+      const text = danmuPool[Math.floor(Math.random() * danmuPool.length)];
+      const stage = document.getElementById('danmuStage');
+      if (!stage) return;
+
+      const el = document.createElement('div');
+      el.textContent = text;
+      const topPct = 10 + Math.random() * 60;
+      el.style.position = 'absolute';
+      el.style.top = topPct + '%';
+      el.style.right = '-400px';
+      el.style.whiteSpace = 'nowrap';
+      el.style.fontSize = '16px';
+      el.style.fontWeight = 'bold';
+      el.style.color = '#fff';
+      el.style.textShadow = '0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.7)';
+      el.style.transition = 'transform 8s linear';
+      el.style.willChange = 'transform';
+      stage.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.style.transform = 'translateX(-' + (window.innerWidth + 500) + 'px)';
+      });
+
+      setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 8500);
+    }
+
+    setInterval(spawnDanmu, 2200);
+
+    function toggleDanmu() {
+      danmuActive = !danmuActive;
+      const btn = document.getElementById('danmuBtn');
+      if (!danmuActive) {
+        btn.innerText = '💬 弹幕 关';
+        btn.style.color = '#888';
+        document.getElementById('danmuStage').innerHTML = '';
+      } else {
+        btn.innerText = '💬 弹幕 开';
+        btn.style.color = '#fff';
+      }
+    }
+
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // 键盘监听快捷键操作
+    window.addEventListener('keydown', (e) => {
+      // 避免输入框冲突
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayState();
+      } else if (e.code === 'ArrowRight') {
+        seekOffset(10);
+      } else if (e.code === 'ArrowLeft') {
+        seekOffset(-10);
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullScreen();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleMute();
+      } else if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        toggleDanmu();
+      }
+    });
+
+    // 播放计时器模拟 (支持倍速流式播放)
+    setInterval(() => {
+      if (isPlaying && currentSeconds < totalSeconds) {
+        currentSeconds = Math.min(totalSeconds, currentSeconds + playbackRate);
+        updateTimeUI();
+      }
+    }, 1000);
+  </script>
+</body>
+</html>

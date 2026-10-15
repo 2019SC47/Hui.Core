@@ -46,6 +46,8 @@
             <text v-for="(paragraph, index) in paragraphs" :key="index" class="article__p">{{ paragraph }}</text>
           </view>
 
+          <poll-card v-if="pollId" class="article__poll" :poll-id="pollId" />
+
           <view v-if="isAuthor" class="article__author-ops">
             <view class="article__op" hover-class="hui-press" @tap="editTopic">
               <view class="hui-icon is-xs article__op-icon hui-icon--edit" />
@@ -218,6 +220,7 @@ import {
   type ForumTopicDetail,
 } from '@/api/forum';
 import { ApiError } from '@/api/types';
+import { getForumTopicPollId } from '@/api/poll';
 import { REPORT_TARGET_TYPE } from '@/api/report';
 import { RECOMMEND_CONTENT_TYPE, RECOMMEND_EVENT_TYPE } from '@/api/recommend';
 import { flushRecommendEvents, trackRecommendEvent } from '@/composables/use-recommend-events';
@@ -265,6 +268,8 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<ForumReply | null>(null);
 const reportOpen = ref(false);
+/** 主题绑定的投票 id，未绑定为 null，仅用于决定是否渲染 poll-card。 */
+const pollId = ref('');
 
 const {
   knownMentions,
@@ -367,6 +372,12 @@ async function loadAll(): Promise<void> {
       contentId: topicId.value,
       eventType: RECOMMEND_EVENT_TYPE.view,
     });
+    // 投票是主题的附属信息，取不到只影响投票卡片，正文与回复照常展示。
+    try {
+      pollId.value = (await getForumTopicPollId(topicId.value)) ?? '';
+    } catch {
+      pollId.value = '';
+    }
   } catch (error) {
     // 内容不存在统一跳兜底页，页面内错误态留给网络、权限等其它异常。
     if (error instanceof ApiError && error.status === 404 && !topic.value) {
@@ -698,6 +709,12 @@ onUnload(() => {
     font-size: $hui-font-size-md;
     line-height: $hui-line-height-loose;
     color: $hui-text-color;
+  }
+
+  &__poll {
+    margin-top: $hui-spacing-base;
+    padding-top: $hui-spacing-base;
+    border-top: $hui-hairline;
   }
 
   &__author-ops {

@@ -68,6 +68,8 @@
       <text class="block__tip">{{ visibilityTip }}</text>
     </view>
 
+    <poll-composer v-if="!form.id" v-model="pollDraft" />
+
     <view class="publish__bar">
       <view
         class="publish__submit"
@@ -92,6 +94,7 @@ import {
   savePost,
 } from '@/api/space';
 import { uploadImage } from '@/api/storage';
+import { bindSpacePostPoll, createAndBindPoll } from '@/api/poll';
 import { useMention } from '@/composables/use-mention';
 import {
   MENTION_LIMIT_MESSAGE,
@@ -104,6 +107,7 @@ import { navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { toFileUrl } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
+import { toCreatePollInput, validatePollDraft, type PollDraft } from '@/utils/poll';
 
 const VISIBILITY_OPTIONS = [
   { label: '公开', value: SPACE_VISIBILITY.public },
@@ -126,6 +130,8 @@ const form = reactive({
 
 const submitting = ref(false);
 const uploading = ref(false);
+/** null 表示本次发动态不带投票 */
+const pollDraft = ref<PollDraft | null>(null);
 /** 只做视觉焦点态：textarea 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
@@ -233,17 +239,41 @@ async function submit(): Promise<void> {
     return;
   }
 
+  // 投票参数先在本地校验完再发帖，避免动态已创建却发现投票不合法
+  const isNewPost = !form.id;
+  if (isNewPost && pollDraft.value) {
+    const pollError = validatePollDraft(pollDraft.value);
+    if (pollError) {
+      showToast(pollError);
+      return;
+    }
+  }
+
   submitting.value = true;
   try {
-    await savePost({
+    const postId = await savePost({
       id: form.id || undefined,
       content,
       visibility: form.visibility,
       images: form.images,
       mentions,
     });
+
+    if (isNewPost && pollDraft.value) {
+      try {
+        await createAndBindPoll(toCreatePollInput(pollDraft.value), (pollId) =>
+          bindSpacePostPoll(postId, pollId),
+        );
+        showToast('已发布', 'success');
+      } catch {
+        // 动态已经建好，投票失败不能连动态一起回滚，只提示投票没带上
+        showToast('动态已发布，投票创建失败');
+      }
+    } else {
+      showToast(form.id ? '已保存' : '已发布', 'success');
+    }
+
     resetMentions();
-    showToast(form.id ? '已保存' : '已发布', 'success');
     navigateBack();
   } catch (error) {
     toastError(error, '提交失败');

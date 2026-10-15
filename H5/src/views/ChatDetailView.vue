@@ -12,7 +12,7 @@ import { useKeyboardInset } from '@/composables/useKeyboardInset';
 import StateBlock from '@/components/StateBlock.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useAuthorStore } from '@/stores/authors';
-import type { ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
+import type { ChatAiState, ChatMemberDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
 import type { FriendDto } from '@/types/social';
 import { formatChatTime } from '@/utils/format';
 import {
@@ -88,6 +88,10 @@ let pageIndex = 1;
 /** 补拉游标：本窗口已见过的最大 changeSequence，0 表示首页还没成功拉到过 */
 const cursor = ref(0);
 const syncing = ref(false);
+
+/** 私聊内 AI 自动回复状态：拿不到就当作没有这块 UI，不阻断聊天 */
+const aiState = ref<ChatAiState | null>(null);
+const aiRetrying = ref(false);
 
 /** 当前引用的目标消息 id；草稿条的原文取自已加载集合，气泡内的引用摘要另有服务端内联字段 */
 const quotedId = ref('');
@@ -699,6 +703,37 @@ function openSettings() {
   void router.push({ name: 'chat-settings', params: { sessionId: sessionId.value } });
 }
 
+/**
+ * 取私聊 AI 自动回复状态。群聊与未启用 AI 的私聊都会正常返回 isAi=false，
+ * 所以不按会话类型预先跳过；失败按「没有 AI」处理，AI 只是增强信息，不能阻断聊天。
+ */
+async function loadAiState() {
+  if (!auth.isLogin) return;
+  aiState.value = await chatApi.getAiState(sessionId.value).catch(() => null);
+}
+
+/** 只有最近一次回复失败、且那条用户消息 id 还在时才给重试入口 */
+const aiRetrySourceId = computed(() =>
+  aiState.value?.replyState === 'failed' ? aiState.value.sourceMessageId || '' : '',
+);
+
+/**
+ * 重试只对 state.sourceMessageId 那条消息合法，服务端对其它 id 直接拒绝，所以入口只挂在那一条上。
+ * 调用成功不代表生成成功，重新拉状态后由 replyState 决定按钮是否消失。
+ */
+async function retryAi(message: ChatMessageDto) {
+  if (aiRetrying.value || message.id !== aiRetrySourceId.value) return;
+  aiRetrying.value = true;
+  try {
+    await chatApi.retryAiReply(sessionId.value, message.id);
+    await loadAiState();
+  } catch {
+    // 拒绝原因由 http 拦截器 toast
+  } finally {
+    aiRetrying.value = false;
+  }
+}
+
 /** 服务端在消息落库后往会话分组推 MessageCreated，自己发的消息也会推回来，按 id 去重 */
 function onPushed(message: ChatMessageDto) {
   if (message.sessionId !== sessionId.value) return;
@@ -720,15 +755,33 @@ function onPushed(message: ChatMessageDto) {
   }
   // 被筛掉也是「已经见过的变更」，游标照样前进，否则每次补拉都会把它再送一遍
   cursor.value = Math.max(cursor.value, message.changeSequence || 0);
+  // AI 回复本身或其来源消息到达时刷新状态：失败态与可用模型都可能随之变化
+  if (aiState.value?.isAi && (message.isAiGenerated || message.id === aiState.value.sourceMessageId)) {
+    void loadAiState();
+  }
   if (gap) void backfill();
 }
 
-const hub = useChatHub({ onMessage: onPushed, onMessageRecalled: applyRecalled, onResumed: () => void backfill() });
+const hub = useChatHub({
+  onMessage: onPushed,
+  onMessageRecalled: applyRecalled,
+  // 重连除补拉消息，还要刷新 AI 状态：断线期间的回复结果与失败态只在服务端
+  onResumed: () => {
+    void backfill();
+    void loadAiState();
+  },
+});
 
 /** 软键盘顶起输入区：iOS 键盘不改布局视口，用 visualViewport 差值给整页让位，弹出时顺带贴底 */
 const { inset: keyboardInset } = useKeyboardInset();
 watch(keyboardInset, (value, prev) => {
   if (value > prev) void scrollBottom();
+});
+
+/** 换号 / 切组织后上个账号的 AI 状态必须失效，否则会把旧账号的模型与失败态显示给新账号 */
+watch(() => auth.userId, () => {
+  aiState.value = null;
+  aiRetrying.value = false;
 });
 
 /** 把补拉结果并进时间线：撤回条目释放本地图片/语音缓存，新入列的对方消息推进已读 */
@@ -795,10 +848,12 @@ function onVisibilityChange() {
   if (document.visibilityState !== 'visible') return;
   void hub.resume();
   void backfill();
+  void loadAiState();
 }
 
 onMounted(() => {
   void loadFirst();
+  void loadAiState();
   void hub.join(sessionId.value);
   document.addEventListener('visibilitychange', onVisibilityChange);
   recallTicker = window.setInterval(() => {
@@ -871,6 +926,15 @@ onBeforeUnmount(() => {
             @recall="recall"
             @quote="startQuote"
           />
+          <button
+            v-if="message.id === aiRetrySourceId"
+            type="button"
+            class="ai-retry"
+            :disabled="aiRetrying"
+            @click="retryAi(message)"
+          >
+            {{ aiRetrying ? '正在重新生成…' : 'AI 回复失败，点此重试' }}
+          </button>
         </template>
       </div>
     </StateBlock>
@@ -1542,5 +1606,29 @@ button.filter-reset {
   color: var(--h5-text-tertiary);
   font-size: 12px;
   line-height: 18px;
+}
+
+/* AI 失败重试入口：来源消息总在「我」这一侧，右对齐贴着它下方；文字按钮，热区外扩补足 44px */
+.ai-retry {
+  position: relative;
+  display: block;
+  margin: 0 44px var(--h5-gap-sm);
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: right;
+}
+
+.ai-retry::after {
+  content: '';
+  position: absolute;
+  inset: -13px 0;
+}
+
+.ai-retry:disabled {
+  color: var(--h5-text-tertiary);
 }
 </style>

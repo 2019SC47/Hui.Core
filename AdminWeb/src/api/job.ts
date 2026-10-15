@@ -14,6 +14,9 @@ export interface JobItem {
   enabled: boolean
   lastRunAt?: string
   nextRunAt?: string
+  syncStatus: 'PENDING' | 'SYNCED' | 'FAILED'
+  syncError?: string
+  syncedAt?: string
 }
 
 export interface JobQueryRequest extends PagedRequest {
@@ -68,6 +71,10 @@ export async function deleteJobApi(id: string): Promise<void> {
 
 export async function runJobApi(id: string): Promise<void> {
   return post<void>(`/admin/jobs/${id}/run`)
+}
+
+export async function syncJobApi(id: string): Promise<void> {
+  return post<void>(`/admin/jobs/${id}/sync`)
 }
 
 export async function getJobLogsApi(params: JobLogQueryRequest): Promise<PagedResult<JobLogItem>> {

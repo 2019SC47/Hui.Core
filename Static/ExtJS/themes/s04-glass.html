@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ExtJS · 柔光磨砂玻璃 (04) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s04-glass.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">ExtJS</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="多层高斯磨砂透叠，环境极光漫射，反光内描边，20px大圆角">风格: 柔光磨砂玻璃</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-purchase" 
+                        style="white-space:nowrap;">
+                  📦 采购主从 Grid
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-inventory" 
+                        style="white-space:nowrap;">
+                  🏭 实时库存盘点
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-school" 
+                        style="white-space:nowrap;">
+                  🎓 校园排课与课时
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-purchase" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>PO 订单行明细、供应商与含税金额</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">📦 经典企业采购主从 Grid (PO-20261003-018)</h2>
+                <span class="tag accent">单据状态: 待部门终审</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>编号</th><th>品名</th><th>规格</th><th style="text-align:right;">数量</th><th style="text-align:right;">单价</th><th style="text-align:right;">合计</th><th>交期</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><b>M-1002</b></td><td>数字温度传感器</td><td>DS18B20-P</td><td style="text-align:right;">2,000</td><td style="text-align:right;">¥42.50</td><td style="text-align:right; font-weight:700;">¥85,000.00</td><td>2026-10-18</td></tr>
+                    <tr><td><b>M-1088</b></td><td>工业伺服微电机</td><td>NEMA-17-HS</td><td style="text-align:right;">500</td><td style="text-align:right;">¥188.00</td><td style="text-align:right; font-weight:700;">¥94,000.00</td><td>2026-10-20</td></tr>
+                    <tr><td><b>M-2041</b></td><td>精密行星减速机</td><td>PX-60-L1</td><td style="text-align:right;">350</td><td style="text-align:right;">¥306.85</td><td style="text-align:right; font-weight:700;">¥107,400.00</td><td>2026-10-22</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-inventory" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>仓库库位、安全库存预警与批次追溯</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🏭 原材料主库 · 实时库存动态台账</h2>
+                <button class="btn btn-primary btn-sm">生成盘点单</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>库位编号</th><th>物料编号</th><th>品名描述</th><th>在库现存量</th><th>安全库存线</th><th>盘点差异</th><th>预警状态</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>A-01-08</td><td>M-1002</td><td>高精度温度传感器</td><td>3,450 件</td><td>1,000 件</td><td>0</td><td><span class="tag success">正常</span></td></tr>
+                    <tr><td>B-03-12</td><td>M-1088</td><td>伺服步进电机</td><td>180 件</td><td>300 件</td><td>-20 件</td><td><span class="tag" style="background:#F59E0B;color:#fff;">低库存告警</span></td></tr>
+                    <tr><td>C-02-04</td><td>M-2041</td><td>行星齿轮减速机</td><td>520 件</td><td>200 件</td><td>0</td><td><span class="tag success">充足</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-school" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>教师课表、教室调度与学籍信息</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🎓 教务管理 · 自动化排课与课时分配表</h2>
+                <span class="tag accent">2026年秋季学期</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>课程编号</th><th>课程名称</th><th>主讲教师</th><th>教学班级</th><th>上课地点</th><th>课时/周</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>CS-301</td><td>分布式架构设计与高并发实战</td><td>辉 副教授</td><td>软件工程 2301班</td><td>理科楼 402</td><td>4 课时</td></tr>
+                    <tr><td>ME-204</td><td>自动化工业传感器原理</td><td>李明 教授</td><td>机械自动化 2402班</td><td>工程实训中心 B1</td><td>3 课时</td></tr>
+                    <tr><td>UI-102</td><td>交互设计与用户体验工程</td><td>伊芙 讲师</td><td>数字媒体 2401班</td><td>设计楼 208</td><td>2 课时</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>ExtJS</b> × <b>柔光磨砂玻璃</b> (Apple Liquid Glass)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <header class="page-header">
-      <div>
+      <div class="header-info">
         <h2>行政单据</h2>
         <p>请假、出差与报销单据全量查询审计</p>
       </div>
@@ -23,49 +23,56 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="currentRows" border>
-      <el-table-column prop="requestNo" label="单号" width="170" />
-      <el-table-column prop="applicantName" label="申请人" width="110" />
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-request-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="currentRows" border>
+      <el-table-column v-if="isColVisible('requestNo')" prop="requestNo" label="单号" width="170" />
+      <el-table-column v-if="isColVisible('applicantName')" prop="applicantName" label="申请人" width="110" />
       <template v-if="kind === 'leave'">
-        <el-table-column label="假种" width="100">
+        <el-table-column v-if="isColVisible('假种')" label="假种" width="100">
           <template #default="{ row }">{{ leaveTypes[row.leaveType] || row.leaveType }}</template>
         </el-table-column>
-        <el-table-column label="起止" min-width="240">
+        <el-table-column v-if="isColVisible('起止')" label="起止" min-width="240">
           <template #default="{ row }">{{ fmtDateTime(row.startAt) }} ~ {{ fmtDateTime(row.endAt) }}</template>
         </el-table-column>
-        <el-table-column label="时长(h)" width="90" align="right">
+        <el-table-column v-if="isColVisible('时长h')" label="时长(h)" width="90" align="right">
           <template #default="{ row }">{{ row.durationHours }}</template>
         </el-table-column>
       </template>
       <template v-else-if="kind === 'trip'">
-        <el-table-column prop="destination" label="目的地" min-width="140" show-overflow-tooltip />
-        <el-table-column label="起止" min-width="220">
+        <el-table-column v-if="isColVisible('destination')" prop="destination" label="目的地" min-width="140" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('起止')" label="起止" min-width="220">
           <template #default="{ row }">{{ fmtDateTime(row.startAt) }} ~ {{ fmtDateTime(row.endAt) }}</template>
         </el-table-column>
-        <el-table-column label="预估费用" width="110" align="right">
+        <el-table-column v-if="isColVisible('预估费用')" label="预估费用" width="110" align="right">
           <template #default="{ row }">{{ row.estimatedAmount }}</template>
         </el-table-column>
       </template>
       <template v-else>
-        <el-table-column label="费用类型" width="110">
+        <el-table-column v-if="isColVisible('费用类型')" label="费用类型" width="110">
           <template #default="{ row }">{{ expenseTypes[row.expenseType] || row.expenseType }}</template>
         </el-table-column>
-        <el-table-column prop="reason" label="事由" min-width="220" show-overflow-tooltip />
-        <el-table-column label="合计金额" width="110" align="right">
+        <el-table-column v-if="isColVisible('reason')" prop="reason" label="事由" min-width="220">
+          <template #default="{ row }">
+            <LongTextTooltip :text="(row as any).reason" />
+          </template>
+        </el-table-column>
+        <el-table-column v-if="isColVisible('合计金额')" label="合计金额" width="110" align="right">
           <template #default="{ row }">{{ row.totalAmount }}</template>
         </el-table-column>
       </template>
-      <el-table-column label="事由" min-width="180" show-overflow-tooltip>
+      <el-table-column v-if="isColVisible('事由')" label="事由" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           <span v-if="kind !== 'expense'">{{ row.reason }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="90">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
         <template #default="{ row }">
           <el-tag :type="requestStatusMeta(row.status).tag" size="small">{{ requestStatusMeta(row.status).text }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="申请时间" width="160">
+      <el-table-column v-if="isColVisible('申请时间')" label="申请时间" width="160">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <template #empty>
@@ -74,13 +81,21 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
   </div>
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { useRoute } from 'vue-router'
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
   getOaLeavesApi, getOaTripsApi, getOaExpensesApi,
@@ -113,7 +128,8 @@ function requestStatusMeta(status: number): { text: string; tag: 'success' | 'in
 }
 
 const kind = ref<RequestKind>('leave')
-const query = reactive<OaRequestQuery>({ pageIndex: 1, pageSize: 20, keyword: '', status: null, from: null, to: null })
+const route = useRoute()
+const query = reactive<OaRequestQuery>({ pageIndex: 1, pageSize: 20, keyword: '', status: route.query.status ? Number(route.query.status) : null, from: null, to: null })
 const range = ref<[string, string] | null>(null)
 const loading = ref(false)
 const loadError = ref(false)
@@ -128,6 +144,12 @@ const currentRows = computed<any[]>(() => {
   if (kind.value === 'trip') return trips.value
   return expenses.value
 })
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 
 async function loadData() {
   loading.value = true
@@ -161,6 +183,28 @@ function resetQuery() {
   query.status = null
   range.value = null
   search()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'requestNo', label: '单号', visible: true },
+  { prop: 'applicantName', label: '申请人', visible: true },
+  { prop: '假种', label: '假种', visible: true },
+  { prop: '起止', label: '起止', visible: true },
+  { prop: '时长h', label: '时长(h)', visible: true },
+  { prop: 'destination', label: '目的地', visible: true },
+  { prop: '起止', label: '起止', visible: true },
+  { prop: '预估费用', label: '预估费用', visible: true },
+  { prop: '费用类型', label: '费用类型', visible: true },
+  { prop: 'reason', label: '事由', visible: true },
+  { prop: '合计金额', label: '合计金额', visible: true },
+  { prop: '事由', label: '事由', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '申请时间', label: '申请时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(loadData)

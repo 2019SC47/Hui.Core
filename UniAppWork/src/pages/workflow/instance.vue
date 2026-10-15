@@ -1,6 +1,6 @@
 <template>
   <view class="detail">
-    <state-block :state="state" :error-text="errorText" @retry="loadAll">
+    <state-block :state="state" :error-text="errorText" @retry="loadAll" empty-text="该流程实例不存在或无法查看">
       <view class="body" v-if="detail">
         <!-- 单据头：状态 + 标题 + 单号 + 关键时间 -->
         <view class="head">

@@ -19,6 +19,9 @@ public sealed class JobDto
     public bool Enabled { get; set; }
     public DateTime? LastRunAt { get; set; }
     public DateTime? NextRunAt { get; set; }
+    public string SyncStatus { get; set; } = string.Empty;
+    public string? SyncError { get; set; }
+    public DateTime? SyncedAt { get; set; }
 }
 
 public sealed class SaveJobInput

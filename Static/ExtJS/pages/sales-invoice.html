@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>财务开票与应收对账 · ExtJS Enterprise</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="admin-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item " href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与财务</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item active" href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏工作台</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">金税四期直连模块</span>
+    <span class="tag">应收账款总额: ¥ 28,400,000</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#059669;">财</div>
+  </header>
+  <nav class="admin-tabs" style="background:#1e293b; border-bottom:1px solid #334155;">
+    <a class="work-tab" href="../index.html">ExtJS工作台</a>
+    <a class="work-tab active">增值税专用发票开具与对账认领</a>
+  </nav>
+  <main class="admin-main" style="padding:16px;">
+    <div class="filter-strip" style="padding:8px; margin-bottom:12px;">
+      <input class="input" placeholder="输入发票代码 / 客户全称..." style="width:220px; font-size:12px;">
+      <select class="select" style="font-size:12px;">
+        <option>发票状态: 全部</option>
+        <option>已开具待寄送</option>
+        <option>对方已确认签收</option>
+        <option>款项已全额核销</option>
+        <option>红冲作废</option>
+      </select>
+      <button class="btn small">检索开票台账</button>
+      <div class="grow"></div>
+      <button class="btn small primary" data-mock-action="批量申请开票">批量金税开票</button>
+      <button class="btn small" data-mock-action="对账函生成">生成往来对账函</button>
+    </div>
+
+    <div class="table-wrap" style="border:1px solid var(--border);">
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr>
+            <th>发票号码</th>
+            <th>购买方客户名称</th>
+            <th>纳税人识别号</th>
+            <th>价税合计 (元)</th>
+            <th>税率</th>
+            <th>关联出库单</th>
+            <th>开票日期</th>
+            <th>款项认领</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>263520000012</strong></td>
+            <td>比亚迪汽车工业有限公司 (常州基地)</td>
+            <td>91440300795412891K</td>
+            <td><strong>¥ 1,428,500.00</strong></td>
+            <td>13%</td>
+            <td>CK-202610-091</td>
+            <td>2026-10-06</td>
+            <td><span class="tag success">已全额到账核销</span></td>
+            <td><button class="btn small" data-mock-action="查看发票PDF">电子发票</button></td>
+          </tr>
+          <tr>
+            <td><strong>263520000013</strong></td>
+            <td>宁德时代新能源科技股份有限公司</td>
+            <td>91350900587529188M</td>
+            <td><strong>¥ 3,890,200.00</strong></td>
+            <td>13%</td>
+            <td>CK-202610-098</td>
+            <td>2026-10-05</td>
+            <td><span class="tag warning">承兑汇票锁定中 (90天)</span></td>
+            <td><button class="btn small" data-mock-action="查看发票PDF">电子发票</button></td>
+          </tr>
+          <tr>
+            <td><strong>263520000014</strong></td>
+            <td>阳光电源股份有限公司</td>
+            <td>91340100704938190X</td>
+            <td><strong>¥ 820,000.00</strong></td>
+            <td>13%</td>
+            <td>CK-202610-104</td>
+            <td>2026-10-02</td>
+            <td><span class="tag">未到款 (信用期内)</span></td>
+            <td><button class="btn small" data-mock-action="催收通知">催款函</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

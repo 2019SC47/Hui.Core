@@ -63,8 +63,12 @@
           prop="description"
           label="版块简介与导向"
           min-width="240"
-          show-overflow-tooltip
-        />
+         
+       >
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).description" />
+        </template>
+      </el-table-column>
 
         <el-table-column
           v-if="isColVisible('managers')"
@@ -200,6 +204,7 @@
 </template>
 
 <script setup lang="ts">
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BigScreen · 北欧自然有机 (08) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s08-organic.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">BigScreen</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="大曲率鹅卵石圆角，陶土与鼠尾草色调，呼吸舒缓">风格: 北欧自然有机</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-mfg" 
+                        style="white-space:nowrap;">
+                  🏭 制造车间数字孪生
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-campus" 
+                        style="white-space:nowrap;">
+                  🏫 智慧校园安防大屏
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-mfg" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>良品率、OEE、节拍柱图与设备报警</b></div>
+                  
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:20px;">
+              <div class="metric-card"><div class="metric-label">车间综合良品率</div><div class="metric-num">99.2%</div><div class="metric-trend">+0.4%</div></div>
+              <div class="metric-card"><div class="metric-label">今日入库产出</div><div class="metric-num">14,280</div><div class="metric-trend">达成率 102%</div></div>
+              <div class="metric-card"><div class="metric-label">OEE 效率</div><div class="metric-num">88.6%</div><div class="metric-trend">正常</div></div>
+              <div class="metric-card"><div class="metric-label">在役机台</div><div class="metric-num">48/50</div><div class="metric-trend">2台保养</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header"><h3 class="panel-title">🏭 车间数字孪生监控网格</h3><span class="tag success">传输频率: 500ms</span></div>
+              <div class="panel-body" style="text-align:center; padding:32px;">
+                <div style="font-size:42px;">🌐</div>
+                <b>福州 1 号数字化车间主装配线实时孪生同步中</b>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-campus" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>出入流量、消防点位与能耗监控</b></div>
+                  
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:20px;">
+              <div class="metric-card"><div class="metric-label">在校师生实时总数</div><div class="metric-num">18,420</div><div class="metric-trend">正常流动</div></div>
+              <div class="metric-card"><div class="metric-label">今日闸机进出通行</div><div class="metric-num">42,910</div><div class="metric-trend">峰值平稳</div></div>
+              <div class="metric-card"><div class="metric-label">安防巡更覆盖率</div><div class="metric-num">100%</div><div class="metric-trend">全部点位就绪</div></div>
+              <div class="metric-card"><div class="metric-label">能耗节能综合比</div><div class="metric-num">94.2%</div><div class="metric-trend">优于指标</div></div>
+            </div>
+            
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>BigScreen</b> × <b>北欧自然有机</b> (Nordic Organic)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

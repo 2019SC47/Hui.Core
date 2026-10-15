@@ -20,27 +20,30 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="documentNo" label="合同编号" width="200" />
-      <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
-      <el-table-column label="类型" width="90">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-contracts-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('documentNo')" prop="documentNo" label="合同编号" width="200" />
+      <el-table-column v-if="isColVisible('title')" prop="title" label="标题" min-width="220" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="90">
         <template #default="{ row }">{{ contractTypeText(row.contractType) }}</template>
       </el-table-column>
-      <el-table-column label="相对方" min-width="180">
+      <el-table-column v-if="isColVisible('相对方')" label="相对方" min-width="180">
         <template #default="{ row }">{{ counterpartyLabel(row as ErpContractRow) }}</template>
       </el-table-column>
-      <el-table-column label="合同金额" width="140" align="right">
+      <el-table-column v-if="isColVisible('合同金额')" label="合同金额" width="140" align="right">
         <template #default="{ row }">{{ row.currencyCode }} {{ fmtAmount(row.totalAmount) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="签署时间" width="170">
+      <el-table-column v-if="isColVisible('签署时间')" label="签署时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.signedAt) }}</template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="90" fixed="right">
@@ -54,9 +57,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新增合同" width="860px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -195,6 +202,10 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import { formatAmount } from '@/utils/format'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { useRoute } from 'vue-router'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -225,11 +236,10 @@ function counterpartyLabel(row: ErpContractRow): string {
   return `${row.counterpartyType === 'SUPPLIER' ? '供应商' : '客户'}：${label}`
 }
 
-function fmtAmount(value?: number | null): string {
-  return (value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+const fmtAmount = (value?: number | null) => formatAmount(value, '0.00')
 
-const query = reactive<ErpContractQuery>({ pageIndex: 1, pageSize: 20, keyword: '', contractType: '', status: '' })
+const route = useRoute()
+const query = reactive<ErpContractQuery>({ pageIndex: 1, pageSize: 20, keyword: '', contractType: '', status: route.query.status ? String(route.query.status) : '' })
 const items = ref<ErpContractRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -286,6 +296,12 @@ const versionFormRef = ref<FormInstance>()
 const versionForm = reactive({ terms: '', amount: 0 })
 const versionFormRules: FormRules = {
   terms: [{ required: true, message: '请填写合同条款', trigger: 'blur' }]
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -427,6 +443,22 @@ async function sign(version: ErpContractVersion) {
   detail.value = await getContractApi(detail.value.id)
   versions.value = await getContractVersionsApi(detail.value.id)
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'documentNo', label: '合同编号', visible: true },
+  { prop: 'title', label: '标题', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: '相对方', label: '相对方', visible: true },
+  { prop: '合同金额', label: '合同金额', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '签署时间', label: '签署时间', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

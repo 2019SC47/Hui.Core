@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人中心与视听实验室 · Netflix PEMS</title>
+  <link rel="stylesheet" href="./assets/css/netflix.css">
+  <link rel="stylesheet" href="../shared/switcher.css">
+</head>
+<body>
+  
+  <nav class="nf-navbar">
+    <div class="nf-nav-left">
+      <a class="nf-brand-logo" href="index.html">NETFLIX</a>
+      <ul class="nf-nav-links">
+        <li><a class="nf-nav-link" href="index.html">首页</a></li>
+        <li><a class="nf-nav-link" href="series.html">剧集</a></li>
+        <li><a class="nf-nav-link" href="movies.html">电影特辑</a></li>
+        <li><a class="nf-nav-link" href="latest.html">最新上线</a></li>
+        <li><a class="nf-nav-link" href="my-list.html">我的片单</a></li>
+      </ul>
+    </div>
+    <div class="nf-nav-right">
+      <a href="search.html" class="nf-icon-btn" title="搜索">🔍</a>
+      <div class="nf-avatar" title="当前用户: 辉">辉</div>
+      <a href="../index.html" style="color:var(--nf-muted); text-decoration:none; font-size:12px; margin-left:10px; border:1px solid #444; padding:4px 10px; border-radius:4px;">
+        返回 PEMS
+      </a>
+    </div>
+  </nav>
+
+  <div style="max-width:960px; margin:0 auto; padding:100px 24px 60px;">
+    <div style="display:flex; align-items:center; gap:24px; border-bottom:1px solid rgba(255,255,255,0.15); padding-bottom:32px; margin-bottom:40px;">
+      <div style="width:96px; height:96px; border-radius:8px; background:var(--nf-red); color:#fff; display:grid; place-items:center; font-size:42px; font-weight:900;">
+        辉
+      </div>
+      <div>
+        <h1 style="font-size:32px; font-weight:800; margin:0 0 6px;">架构师会员 · 辉</h1>
+        <div style="color:var(--nf-muted); font-size:14px; margin-bottom:12px;">订阅方案：Ultra 4K HDR 终身开发者大礼包 · 自动续费开启</div>
+        <span style="background:rgba(229,9,20,0.2); color:#ff5252; padding:3px 10px; border-radius:4px; font-size:12px; font-weight:600; border:1px solid rgba(229,9,20,0.4);">PEMS 核心贡献者身份</span>
+      </div>
+    </div>
+
+    <!-- 视听设置板块 -->
+    <div style="margin-bottom:48px;">
+      <h2 style="font-size:22px; font-weight:700; margin:0 0 20px;">视听画质与音频实验室 (Playback Settings)</h2>
+      <div style="background:#181818; border-radius:8px; border:1px solid rgba(255,255,255,0.08); padding:24px; display:flex; flex-direction:column; gap:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="color:#fff; font-size:15px; display:block;">默认流式传输清晰度</b>
+            <span style="color:var(--nf-muted); font-size:13px;">自动检测显示器色彩配置文件与带宽速度</span>
+          </div>
+          <select style="background:#222; color:#fff; border:1px solid #444; padding:6px 12px; border-radius:4px;">
+            <option selected>4K 2160p (Ultra HD / HDR10+)</option>
+            <option>1080p Full HD</option>
+            <option>720p 节能模式</option>
+          </select>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="color:#fff; font-size:15px; display:block;">空间音频与杜比全景声 (Dolby Atmos)</b>
+            <span style="color:var(--nf-muted); font-size:13px;">针对立体声耳机提供头部追踪虚拟全景声场</span>
+          </div>
+          <input type="checkbox" checked style="width:20px; height:20px; accent-color:var(--nf-red);">
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="color:#fff; font-size:15px; display:block;">片头与片尾演职员表自动跳过</b>
+            <span style="color:var(--nf-muted); font-size:13px;">连续追技术系列剧时自动进入核心代码分析正文</span>
+          </div>
+          <input type="checkbox" checked style="width:20px; height:20px; accent-color:var(--nf-red);">
+        </div>
+      </div>
+    </div>
+
+    <!-- 观看历史板块 -->
+    <div>
+      <h2 style="font-size:22px; font-weight:700; margin:0 0 20px;">近期观看历史与进度 (Watch History)</h2>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#181818; padding:16px 20px; border-radius:8px;">
+          <div style="display:flex; align-items:center; gap:16px;">
+            <div style="width:64px; height:36px; background:#2A1B4E; border-radius:4px; display:grid; place-items:center; font-size:16px;">▶</div>
+            <div>
+              <b style="color:#fff; font-size:14px; display:block;">单仓库架构演进史 · 第 2 集</b>
+              <span style="color:var(--nf-muted); font-size:12px;">已观看至 41:20 / 52:00 (79%)</span>
+            </div>
+          </div>
+          <button class="nf-btn nf-btn-primary" style="padding:6px 14px; font-size:13px;" onclick="location.href='watch.html'">继续观看</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#181818; padding:16px 20px; border-radius:8px;">
+          <div style="display:flex; align-items:center; gap:16px;">
+            <div style="width:64px; height:36px; background:#1E293B; border-radius:4px; display:grid; place-items:center; font-size:16px;">✓</div>
+            <div>
+              <b style="color:#fff; font-size:14px; display:block;">PostgreSQL 8000 TPS 攻坚之夜</b>
+              <span style="color:var(--nf-muted); font-size:12px;">昨日完播 · 全程 52:00</span>
+            </div>
+          </div>
+          <button class="nf-btn nf-btn-secondary" style="padding:6px 14px; font-size:13px;" onclick="location.href='watch.html'">重新播放</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/switcher.js"></script>
+  <script src="./assets/js/netflix.js"></script>
+</body>
+</html>

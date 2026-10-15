@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -236,7 +237,7 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -248,6 +249,7 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -279,6 +281,7 @@ Ext.define('Hui.view.school.teaching.TeachingClass', {
             }, {
                 text: '教学班名称',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 170
             }, {
                 text: '容量',

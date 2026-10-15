@@ -165,14 +165,12 @@
       </el-table>
 
       <div class="pagination-container">
-        <el-pagination
-          v-model:current-page="pagination.pageIndex"
-          v-model:page-size="pagination.pageSize"
+        <PaginationBar
+          :page-index="pagination.pageIndex ?? 1"
+          :page-size="pagination.pageSize ?? 20"
           :total="totalCount"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="fetchData"
-          @current-change="fetchData"
+          @change="handlePageChange"
+          @refresh="fetchData"
         />
       </div>
     </el-card>
@@ -184,6 +182,7 @@
           <el-descriptions-item label="日志 ID">{{ currentDetail.id }}</el-descriptions-item>
           <el-descriptions-item label="链路追踪 (TraceId)">
             <code>{{ currentDetail.traceId }}</code>
+            <el-button link type="primary" size="small" @click="copyTraceId(currentDetail.traceId)">复制</el-button>
           </el-descriptions-item>
           <el-descriptions-item label="操作人">
             {{ currentDetail.userName }} ({{ currentDetail.userAccount }})
@@ -218,6 +217,7 @@ import { ElMessage } from 'element-plus'
 import { getOperationLogsApi, type OperationLogItem, type OperationLogQueryRequest } from '@/api/auditLog'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { exportToCsv } from '@/utils/export'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 
 const loading = ref(false)
 const loadError = ref(false)
@@ -303,6 +303,22 @@ function handleReset() {
   queryForm.success = undefined
   pagination.pageIndex = 1
   fetchData()
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pagination.pageIndex = page.pageIndex
+  pagination.pageSize = page.pageSize
+  fetchData()
+}
+
+async function copyTraceId(traceId?: string | null): Promise<void> {
+  if (!traceId) return
+  try {
+    await navigator.clipboard.writeText(traceId)
+    ElMessage.success('TraceId 已复制')
+  } catch {
+    ElMessage.error('复制失败，请手动选择复制')
+  }
 }
 
 function handleViewDetail(row: OperationLogItem) {

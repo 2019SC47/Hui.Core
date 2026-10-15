@@ -8,9 +8,11 @@ import type {
   ChatRoomQuery,
   ChatSessionDto,
   ChatSessionSettingsDto,
+  ChatAiStateDto,
   CreateGroupChatInput,
   CreateRoomInput,
   SendChatMessageInput,
+  SetChatAiModelInput,
   UpdateChatMemberNicknameInput,
   UpdateChatSessionSettingsInput,
   UpdateGroupChatInput,
@@ -113,3 +115,16 @@ export async function getSettings(sessionId: string): Promise<ChatSessionSetting
     `/v1/chat/sessions/${sessionId}/settings`,
   );
 }
+
+export async function getAiState(sessionId: string): Promise<ChatAiStateDto> {
+  return await http.get<ChatAiStateDto, ChatAiStateDto>(`/v1/chat/sessions/${sessionId}/ai`);
+}
+
+export async function setAiModel(sessionId: string, modelCode: string): Promise<void> {
+  await http.put<SetChatAiModelInput, void>(`/v1/chat/sessions/${sessionId}/ai/model`, { modelCode });
+}
+
+export async function retryAiReply(sessionId: string, sourceId: string): Promise<void> {
+  await http.post<void, void>(`/v1/chat/sessions/${sessionId}/ai/replies/${sourceId}/retry`);
+}
+

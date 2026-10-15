@@ -9,6 +9,11 @@ namespace Hui.Core.Workflow.Admin.Controllers;
 [Route("api/v1/admin/workflow/metadata")]
 public class WorkflowMetadataAdminController(WorkflowDesignerMetadataService service) : BaseApiController
 {
+    [HttpPost("users/lookup")]
+    [RequestSizeLimit(16384)]
+    public Task<ApiResponse<IReadOnlyList<WorkflowUserReferenceDto>>> LookupUsersAsync([FromBody] Guid[] ids,
+        CancellationToken cancellationToken) => SuccessAsync(service.LookupUsersAsync(ids, cancellationToken));
+
     [HttpGet]
     public ApiResponse<WorkflowDesignerMetadataDto> GetMetadata() => Success(service.GetMetadata());
 

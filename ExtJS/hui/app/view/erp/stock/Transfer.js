@@ -173,7 +173,7 @@ Ext.define('Hui.view.erp.stock.Transfer', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -185,6 +185,7 @@ Ext.define('Hui.view.erp.stock.Transfer', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -308,6 +309,7 @@ Ext.define('Hui.view.erp.stock.Transfer', {
                 flex: 1,
                 store: lineStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该调拨单没有明细行',
                     stripeRows: true,
                     enableTextSelection: true
@@ -492,6 +494,7 @@ Ext.define('Hui.view.erp.stock.Transfer', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '点"加一行"添加调拨明细',
                     stripeRows: true,
                     enableTextSelection: true

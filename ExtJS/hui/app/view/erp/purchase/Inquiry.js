@@ -13,6 +13,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -132,7 +133,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -144,6 +145,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -301,6 +303,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 border: false,
                 store: selectedStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '尚未选择邀请供应商',
                     stripeRows: true,
                     enableTextSelection: true
@@ -312,7 +315,8 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 }, {
                     text: '供应商名称',
                     dataIndex: 'supplierName',
-                    flex: 1
+                    flex: 1,
+                    renderer: Hui.util.GridCrud.qtip
                 }, {
                     text: '响应状态',
                     dataIndex: 'responseStatus',
@@ -461,6 +465,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 store: allocStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该物料没有可分配的已批准请购',
                     stripeRows: true,
                     enableTextSelection: true
@@ -667,6 +672,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '点“加一行”添加询价明细',
                     stripeRows: true,
                     enableTextSelection: true
@@ -709,6 +715,7 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                 }, {
                     text: '备注',
                     dataIndex: 'remark',
+                    renderer: Hui.util.GridCrud.qtip,
                     flex: 1,
                     editor: {xtype: 'textfield', maxLength: 500, selectOnFocus: true}
                 }]

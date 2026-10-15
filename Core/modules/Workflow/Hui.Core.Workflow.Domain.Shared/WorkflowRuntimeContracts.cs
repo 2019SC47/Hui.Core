@@ -12,6 +12,21 @@ public sealed class StartWorkflowBusinessInput
     public Guid CommandId { get; set; }
 }
 
+public sealed class StartWorkflowDynamicFormInput
+{
+    public Guid RecordId { get; set; }
+    public Guid StarterId { get; set; }
+    public Guid CommandId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
+public sealed class ResumeWorkflowDynamicFormInput
+{
+    public Guid RecordId { get; set; }
+    public Guid StarterId { get; set; }
+    public int ExpectedRevision { get; set; }
+}
+
 public sealed class WorkflowStartResult
 {
     public Guid InstanceId { get; set; }
@@ -34,12 +49,15 @@ public sealed class WorkflowAssigneeResolution
 public interface IWorkflowRuntime
 {
     Task<WorkflowStartResult> StartBusinessAsync(StartWorkflowBusinessInput input);
+    Task<WorkflowStartResult> StartDynamicFormAsync(StartWorkflowDynamicFormInput input);
+    Task<WorkflowStartResult> ResumeDynamicFormAsync(ResumeWorkflowDynamicFormInput input);
     Task<WorkflowInstanceView?> GetInstanceViewAsync(Guid instanceId, Guid userId);
     Task<List<WorkflowTimelineItem>> GetTimelineAsync(Guid instanceId, Guid userId);
     Task<PageResult<WorkflowInstanceMonitorView>> GetMonitorListAsync(WorkflowInstanceMonitorQuery input);
     Task TerminateInstanceAsync(Guid instanceId, Guid userId, string? comment = null);
     Task ApproveTaskAsync(Guid taskId, Guid userId, string? comment = null);
     Task RejectTaskAsync(Guid taskId, Guid userId, string? comment = null);
+    Task ReturnTaskToStarterAsync(Guid taskId, Guid userId, string? comment = null);
 }
 
 public sealed class TerminateWorkflowInstanceInput
@@ -83,6 +101,9 @@ public sealed class WorkflowInstanceMonitorView
 public sealed class WorkflowInstanceView
 {
     public Guid Id { get; set; }
+    public Guid ApplicationId { get; set; }
+    public string ApplicationType { get; set; } = string.Empty;
+    public string BusinessSystemCode { get; set; } = string.Empty;
     public string InstanceNo { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
@@ -98,6 +119,7 @@ public sealed class WorkflowInstanceView
 public sealed class WorkflowInstanceTaskView
 {
     public Guid Id { get; set; }
+    public string TaskType { get; set; } = "approval";
     public string TaskName { get; set; } = string.Empty;
     public string ApprovalMode { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;

@@ -8,6 +8,7 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.util.Api',
         'Ext.window.Window'
     ],
@@ -85,7 +86,8 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
                 xtype: 'treecolumn',
                 text: '分类名称',
                 dataIndex: 'text',
-                flex: 1
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '分类编码',
                 dataIndex: 'code',

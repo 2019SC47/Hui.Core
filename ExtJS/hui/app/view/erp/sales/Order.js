@@ -166,7 +166,7 @@ Ext.define('Hui.view.erp.sales.Order', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -178,6 +178,7 @@ Ext.define('Hui.view.erp.sales.Order', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -303,6 +304,7 @@ Ext.define('Hui.view.erp.sales.Order', {
                 flex: 1,
                 store: lineStore,
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该销售订单没有明细行',
                     stripeRows: true,
                     enableTextSelection: true
@@ -472,6 +474,7 @@ Ext.define('Hui.view.erp.sales.Order', {
                 store: lineStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '点"加一行"添加销售明细',
                     stripeRows: true,
                     enableTextSelection: true

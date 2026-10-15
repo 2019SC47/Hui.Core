@@ -20,29 +20,32 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="orderNo" label="销售订单号" width="200" />
-      <el-table-column label="状态" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-sales-orders-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('orderNo')" prop="orderNo" label="销售订单号" width="200" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="客户" min-width="200">
+      <el-table-column v-if="isColVisible('客户')" label="客户" min-width="200">
         <template #default="{ row }">{{ row.customerName ? `${row.customerName}（${row.customerCode}）` : row.customerId }}</template>
       </el-table-column>
-      <el-table-column label="项目" min-width="160">
+      <el-table-column v-if="isColVisible('项目')" label="项目" min-width="160">
         <template #default="{ row }">{{ row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' }}</template>
       </el-table-column>
-      <el-table-column label="订单日期" width="110">
+      <el-table-column v-if="isColVisible('订单日期')" label="订单日期" width="110">
         <template #default="{ row }">{{ fmtDate(row.orderDate) }}</template>
       </el-table-column>
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column prop="revision" label="版本" width="70" align="center" />
+      <el-table-column v-if="isColVisible('revision')" prop="revision" label="版本" width="70" align="center" />
       <el-table-column label="操作" width="90" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as ErpSalesOrderRow)">明细</el-button>
+          <el-button link type="primary" @click="router.push('/erp/sales-orders/' + (row as ErpSalesOrderRow).id)">详情</el-button>
         </template>
       </el-table-column>
       <template #empty>
@@ -51,9 +54,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新增销售订单" width="1080px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -123,39 +130,18 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="detailVisible" title="销售订单明细" width="960px" destroy-on-close>
-      <el-descriptions v-if="detail" :column="3" border>
-        <el-descriptions-item label="销售订单号">{{ detail.orderNo }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="版本">{{ detail.revision }}</el-descriptions-item>
-        <el-descriptions-item label="客户">{{ detail.customerName ? `${detail.customerName}（${detail.customerCode}）` : detail.customerId }}</el-descriptions-item>
-        <el-descriptions-item label="项目">{{ detail.projectName ? `${detail.projectName}（${detail.projectNo}）` : '—' }}</el-descriptions-item>
-        <el-descriptions-item label="订单日期">{{ fmtDate(detail.orderDate) }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="detail?.items || []" border max-height="360" class="detail-table">
-        <el-table-column prop="lineNo" label="行号" width="70" align="center" />
-        <el-table-column label="物料" min-width="220">
-          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
-        </el-table-column>
-        <el-table-column label="计量单位" width="120">
-          <template #default="{ row }">{{ row.uomName || row.uomCode || row.uomId }}</template>
-        </el-table-column>
-        <el-table-column prop="quantity" label="订单数量" width="110" align="right" />
-        <el-table-column prop="deliveredQty" label="已发数量" width="110" align="right" />
-        <el-table-column prop="unitPrice" label="含税单价" width="110" align="right" />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { useRoute } from 'vue-router'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
-  getSalesOrdersApi, getSalesOrderApi, createSalesOrderApi,
+  getSalesOrdersApi, createSalesOrderApi,
   getCustomerOptionsApi, getSalesMaterialOptionsApi, loadUomOptions,
   type ErpSalesQuery, type ErpSalesOrderRow, type CreateErpSalesOrderInput,
   type SalesMaterialOption, type UomOption
@@ -173,7 +159,10 @@ const orderStatusOptions = [
 
 type SalesOrderLine = CreateErpSalesOrderInput['items'][number]
 
-const query = reactive<ErpSalesQuery>({ pageIndex: 1, pageSize: 20, customerId: undefined, status: '' })
+const route = useRoute()
+const query = reactive<ErpSalesQuery>({ pageIndex: 1, pageSize: 20, customerId: undefined, status: route.query.status ? String(route.query.status) : '' })
+const router = useRouter()
+
 const items = ref<ErpSalesOrderRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -196,8 +185,6 @@ const formRules: FormRules = {
   orderDate: [{ required: true, message: '请选择订单日期', trigger: 'change' }]
 }
 
-const detailVisible = ref(false)
-const detail = ref<ErpSalesOrderRow | null>(null)
 
 function emptyForm() {
   return { customerId: '', projectId: null as string | null, orderDate: new Date().toISOString().slice(0, 10), items: [] as SalesOrderLine[] }
@@ -255,6 +242,12 @@ function onMaterialChange(index: number) {
   const line = form.items[index]
   const material = materials.value.find(item => item.id === line.materialId)
   line.uomId = material?.baseUomId || ''
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -327,13 +320,20 @@ async function save() {
   }
 }
 
-async function openDetail(row: ErpSalesOrderRow) {
-  try {
-    detail.value = await getSalesOrderApi(row.id)
-    detailVisible.value = true
-  } catch {
-    // 详情失败提示已由请求层统一弹出
-  }
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'orderNo', label: '销售订单号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '客户', label: '客户', visible: true },
+  { prop: '项目', label: '项目', visible: true },
+  { prop: '订单日期', label: '订单日期', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+  { prop: 'revision', label: '版本', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

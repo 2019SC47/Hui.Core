@@ -37,11 +37,11 @@
       <el-table-column v-if="isColVisible('reservedPaymentAmount')" prop="reservedPaymentAmount" label="付款预占" width="130" align="right" />
       <el-table-column v-if="isColVisible('outstandingAmount')" label="未付余额" width="130" align="right">
         <template #default="{ row }">
-          <span class="amount-strong">{{ row.outstandingAmount }}</span>
+          <span class="amount-strong">{{ formatAmount(row.outstandingAmount) }}</span>
         </template>
       </el-table-column>
       <el-table-column v-if="isColVisible('availablePaymentAmount')" label="可申请余额" width="130" align="right">
-        <template #default="{ row }">{{ row.availablePaymentAmount }}</template>
+        <template #default="{ row }">{{ formatAmount(row.availablePaymentAmount) }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('dueDate')" label="到期日" width="120" align="center">
         <template #default="{ row }">{{ fmtDate(row.dueDate) }}</template>
@@ -57,13 +57,20 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
   </div>
 </template>
 
 <script setup lang="ts">
+import { formatAmount } from '@/utils/format'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { useRoute } from 'vue-router'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPayablesApi, type ErpPayableRow, type ErpPayableQuery } from '@/api/erp-finance'
@@ -77,7 +84,8 @@ import { exportToCsv } from '@/utils/export'
 /** 应付结算状态与采购单据状态语义不同，单独定义 */
 const payableStatusOptions: Record<string, string> = { OPEN: '未结', CLOSED: '已结清' }
 
-const query = reactive<ErpPayableQuery>({ pageIndex: 1, pageSize: 20, supplierId: undefined, status: '', dueFrom: undefined, dueTo: undefined })
+const route = useRoute()
+const query = reactive<ErpPayableQuery>({ pageIndex: 1, pageSize: 20, supplierId: undefined, status: route.query.status ? String(route.query.status) : '', dueFrom: undefined, dueTo: undefined })
 const dueRange = ref<[string, string] | null>(null)
 const items = ref<ErpPayableRow[]>([])
 const total = ref(0)
@@ -128,6 +136,12 @@ function handleExport() {
     { label: '状态', prop: 'status', formatter: val => payableStatusText(String(val)) }
   ], 'ERP应付余额')
   ElMessage.success('应付余额已导出')
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {

@@ -61,6 +61,7 @@ Ext.define('Hui.view.sys.Dict', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"加一行，单击单元格直接改，改完点"保存"',
                 enableTextSelection: true
             },
@@ -72,6 +73,7 @@ Ext.define('Hui.view.sys.Dict', {
             }, {
                 text: '字典名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 140,
                 editor: { xtype: 'textfield', allowBlank: false, blankText: '字典名称必填', selectOnFocus: true }
             }, {
@@ -90,6 +92,7 @@ Ext.define('Hui.view.sys.Dict', {
             }, {
                 text: '描述',
                 dataIndex: 'description',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 180,
                 editor: { xtype: 'textfield', selectOnFocus: true }
             }, {
@@ -111,6 +114,11 @@ Ext.define('Hui.view.sys.Dict', {
                     iconCls: 'x-fa fa-search',
                     ui: 'default-toolbar',
                     handler: applyTypeSearch
+                }), Ext.create('Ext.button.Button', {
+                    text: '重置',
+                    iconCls: 'x-fa fa-undo',
+                    ui: 'default-toolbar',
+                    handler: applyTypeReset
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '新增',
                     iconCls: 'x-fa fa-plus',
@@ -163,6 +171,7 @@ Ext.define('Hui.view.sys.Dict', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一个字典',
                 enableTextSelection: true
             },
@@ -192,6 +201,7 @@ Ext.define('Hui.view.sys.Dict', {
             }, {
                 text: '描述',
                 dataIndex: 'description',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 140,
                 editor: { xtype: 'textfield', selectOnFocus: true }
             }, {
@@ -249,6 +259,11 @@ Ext.define('Hui.view.sys.Dict', {
                 return !keyword || (row.code + ' ' + row.name).toLowerCase().indexOf(keyword) > -1;
             }));
             m_store.loadPage(1);
+        }
+
+        function applyTypeReset() {
+            T_Keyword.reset();
+            applyTypeSearch();
         }
 
         function LoadTypes() {

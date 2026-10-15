@@ -28,14 +28,29 @@ Ext.define('Hui.util.UserNames', {
             var map = {};
 
             Ext.Array.each(page.items || [], function (user) {
-                // Core 的取名口径：姓名可空（SUserInfo 左连接），逐级退化到账号而不是亮 GUID
-                map[user.id] = user.name || user.nickname || user.loginName || user.account;
+                map[user.id] = me.nameOf(user);
             });
             me.map = map;
             callback(map);
         }).catch(function () {
             callback({});
         });
+    },
+
+    /**
+     * 本地已经有用户记录时直接取名，不用再走一遍异步名单。
+     * 逐字对齐 Core 的 UserDisplayNames.ForAdmin（framework/Hui.Core.Domain.Shared/UserDisplayNames.cs）：
+     * 姓名→昵称→登录名→账号，逐级 IsNullOrWhiteSpace 判空，命中后返回 Trim 的值，全空白给空串。
+     * JS 的 || 会把整串空白的 sys_user_info.name 当有效值，下拉里就排出一行空白项。
+     */
+    nameOf: function (user) {
+        var candidates = [user.name, user.nickname, user.loginName, user.account],
+            index = 0;
+
+        while (index < candidates.length && !String(candidates[index] || '').trim()) {
+            index++;
+        }
+        return index < candidates.length ? String(candidates[index]).trim() : '';
     },
 
     /**

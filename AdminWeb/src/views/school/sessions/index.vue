@@ -31,19 +31,22 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="sessionDate" label="上课日期" width="110" />
-      <el-table-column label="节次" width="90" align="center"><template #default="{ row }">{{ row.startSection }} - {{ row.endSection }} 节</template></el-table-column>
-      <el-table-column label="教学班" min-width="170"><template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template></el-table-column>
-      <el-table-column label="教师" width="120"><template #default="{ row }">{{ row.teacherName || row.teacherNo || row.teacherId }}</template></el-table-column>
-      <el-table-column label="教室" width="150"><template #default="{ row }">{{ row.classroomName || row.classroomCode || row.classroomId }}</template></el-table-column>
-      <el-table-column label="状态" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-sessions-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('sessionDate')" prop="sessionDate" label="上课日期" width="110" />
+      <el-table-column v-if="isColVisible('节次')" label="节次" width="90" align="center"><template #default="{ row }">{{ row.startSection }} - {{ row.endSection }} 节</template></el-table-column>
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="170"><template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('教师')" label="教师" width="120"><template #default="{ row }">{{ row.teacherName || row.teacherNo || row.teacherId }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('教室')" label="教室" width="150"><template #default="{ row }">{{ row.classroomName || row.classroomCode || row.classroomId }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }"><el-tag :type="statusTagIn(row.status, SESSION_STATUS)" effect="light">{{ statusTextIn(row.status, SESSION_STATUS) }}</el-tag></template>
       </el-table-column>
-      <el-table-column label="来源" width="90">
+      <el-table-column v-if="isColVisible('来源')" label="来源" width="90">
         <template #default="{ row }"><el-tag v-if="row.sourceType === 'SCHEDULE'" type="info" effect="plain">课表</el-tag><el-tag v-else effect="plain">手工</el-tag></template>
       </el-table-column>
-      <el-table-column prop="topic" label="课题" min-width="140" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('topic')" prop="topic" label="课题" min-width="140" show-overflow-tooltip />
       <el-table-column label="操作" width="140" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openForm(row as SchoolClassSessionDto)">编辑</el-button>
@@ -53,9 +56,13 @@
       <template #empty><ErrorState v-if="loadError" @retry="loadData" /><EmptyState v-else description="暂无课次" /></template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="form.id ? '编辑课次' : '新增课次'" width="680px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -133,6 +140,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -260,6 +269,12 @@ function onGenerateSchoolChange() { generateForm.termId = ''; generateForm.teach
 function onGenerateTermChange() { generateForm.teachingClassId = null; generateClassOptions.value = []; searchGenerateClasses() }
 function openGenerate() { generateVisible.value = true; if (generateForm.schoolId) searchGenerateTerms(); if (generateForm.termId) searchGenerateClasses() }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true; loadError.value = false
   try {
@@ -303,6 +318,22 @@ async function generate() {
 async function remove(row: SchoolClassSessionDto) {
   try { await ElMessageBox.confirm(`删除 ${row.sessionDate} 的课次？已有考勤记录将被拒绝，可改为取消状态。`, '删除课次', { type: 'warning' }) } catch { return }
   await deleteSessionApi(row.id); ElMessage.success('课次已删除'); await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'sessionDate', label: '上课日期', visible: true },
+  { prop: '节次', label: '节次', visible: true },
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '教师', label: '教师', visible: true },
+  { prop: '教室', label: '教室', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '来源', label: '来源', visible: true },
+  { prop: 'topic', label: '课题', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

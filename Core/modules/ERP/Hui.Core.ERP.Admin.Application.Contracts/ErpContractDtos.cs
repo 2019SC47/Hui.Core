@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Hui.Core.Paging;
+using Hui.Core.DataExport;
 
 namespace Hui.Core.ERP.Admin;
 
@@ -51,6 +52,7 @@ public sealed class ErpContractVersionDto
     public DateTime CreatedAt { get; set; }
 }
 
+[ExportModel]
 public sealed class ErpContractDto
 {
     public Guid Id { get; set; }
@@ -68,9 +70,11 @@ public sealed class ErpContractDto
     public Guid? SignedVersionId { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
+    [ExportColumn(NumberFormat = "0.00")]
     public decimal TotalAmount { get; set; }
     public string CurrencyCode { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    [ExportIgnore]
     public int Revision { get; set; }
     public DateTime? SignedAt { get; set; }
     public DateTime CreatedAt { get; set; }

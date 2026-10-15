@@ -19,7 +19,12 @@ for (let i = 1; i <= 58; i++) {
         account: i === 1 ? 'hui' : `user${String(i).padStart(3, '0')}`,
         loginName: i === 1 ? 'hui' : `user${String(i).padStart(3, '0')}`,
         name: i === 1 ? '系统管理员' : `员工${i}`,
-        state: i % 7 === 0 ? 0 : 1,
+        // Core 的 UserDto 有 Nickname（UserDtos.cs:30），管理端链条里它是姓名为空白时的第二级。
+        // 员工3 姓名与昵称都有（管理端应出姓名、用户端应出昵称），员工5 姓名整串空白 + 有昵称（两链分叉点）。
+        nickname: i === 3 ? '阿三' : i === 5 ? '三哥' : null,
+        // 三态照 Core UserStates（Domain.Shared/Users/UserStates.cs）：0 停用 / 1 启用 / 2 已注销。
+        // 只种 0/1 的话批量启用的"注销混入整批拒绝"和列表的已注销文案都无从验证。
+        state: i % 13 === 0 ? 2 : i % 7 === 0 ? 0 : 1,
         lastLoginAt: i % 5 === 0 ? null : new Date(Date.now() - i * 36e5).toISOString(),
         // 照 Core 现状：头像只有社区人物账号有（025_character_avatars.sql 种的是 /api/v1/seed-assets/... 相对路径），
         // 内部管理员 hui 没有。user002 给一条，用来验顶栏 <img> 分支与 hui 的默认图标分支都能走到。
@@ -28,10 +33,35 @@ for (let i = 1; i <= 58; i++) {
     });
 }
 
-// Core 列表 DTO 的取名口径：Nickname ?? Name ?? Account
+// Core 允许 sys_user_info.name 整串空白并退到 sys_user.login_name（OaMeetingAdminService.cs:113），
+// 种一条空白姓名覆盖该分支：员工5 的会议名称回显应变为 user005。
+// 员工6 的姓名带 &，用来验名称列只转义一次（显示成字面 &，不是 &amp;amp;）。
+users[4].name = '   ';
+users[5].name = '张三 & 李四（共用账号）';
+// 员工7 姓名带前后空格：管理端链返回 Trim 值（UserDisplayNames.First），留痕链返回原值 —— 两条链都会原样带出这格差异。
+users[6].name = '  员工7  ';
+// 员工10 姓名与昵称都空：管理端链退到登录名，而登录名与账号相同，页面标签不能再拼成 user010（user010）。
+users[9].name = '';
+
+// 管理端展示名镜像 Core 的 UserDisplayNames.ForAdmin（Domain.Shared/UserDisplayNames.cs）：
+// 姓名→昵称→登录名→账号，逐级 IsNullOrWhiteSpace 判空、返回 Trim 值，全空白给空串；查不到用户行给 null，不按 state 过滤。
+// 消费域：Blog / Forum / Space / Social / Video / Podcast 与 Chat / OA 会议 / School 异动·资助·奖惩的留痕
+// （Core 20261014-212830、213200、221300 已把这些展示名统一到 ForAdmin）。
 const userNameOf = (id) => {
     const user = users.find((u) => u.id === id);
-    return user ? (user.name || user.account) : null;
+
+    if (!user) return null;
+    return [user.name, user.nickname, user.loginName, user.account]
+        .map((value) => String(value || '').trim())
+        .find((value) => value) || '';
+};
+
+// 通知列表仍是用户端口径 Nickname ?? Name ?? Account（NotificationService.cs:32），?? 不判空白，
+// 与管理端链条不同，Core 明确本轮未收口，所以这里单独镜像，不跟着 userNameOf 走。
+const notifyUserNameOf = (id) => {
+    const user = users.find((u) => u.id === id);
+
+    return user ? (user.nickname || user.name || user.account) : null;
 };
 
 // keyword 在 Core 里同时命中标题、账号与昵称，账号这路要靠 sys_user 取
@@ -50,7 +80,9 @@ const orgs = [
 
 // Core RoleDto：Id/Code/Name/Description/Enabled/FixedRoleIds[]/PermCodes[]（ASP.NET 序列化为 camelCase）
 const fixedRoles = [
-    { id: 'fr-admin', code: 'platform-admin', name: '平台管理员', description: '内置超级管理员' },
+    // 三条固定角色里，ADMINISTRATOR 的 code/name/描述逐字照 Core `sql/030_admin_permission_security.sql:1-6`，
+    // 因为批量删除的保护规则是按 code 判"有效管理员"（UserService.GetAdministratorIdsAsync），字面量错了就测不到那条分支。
+    { id: 'fr-admin', code: 'ADMINISTRATOR', name: '系统管理员', description: '拥有管理端全部接口权限的固定角色' },
     { id: 'fr-ops', code: 'ops-staff', name: '运维人员', description: '内置运维角色' },
     { id: 'fr-audit', code: 'auditor', name: '审计员', description: '内置只读审计角色' }
 ];
@@ -71,20 +103,40 @@ const roles = [
         enabled: true, fixedRoleIds: ['fr-ops'], permCodes: ['system.menu']
     },
     {
+        // 故意把 ADMINISTRATOR 挂在一个已停用角色上：Core 的判定是 `role.Enabled && fixedRole.Code=='ADMINISTRATOR'`，
+        // 只有这种数据才能跑到"带停用管理员角色、没有其他启用管理员角色 ⇒ 不算有效管理员、可以删"这一支。
         id: 'r-dict-read', code: 'dict-read', name: '字典只读', description: '只允许查看字典配置',
-        enabled: false, fixedRoleIds: ['fr-audit'], permCodes: ['system.dict']
+        enabled: false, fixedRoleIds: ['fr-admin'], permCodes: ['system.dict']
     },
     {
         id: 'r-log-read', code: 'log-read', name: '日志查看', description: '运维排障用',
         enabled: true, fixedRoleIds: [], permCodes: ['system.login-log', 'system.operation-log']
+    },
+    // Core seed/110 把 literature.manage 给了 SYSTEM_ADMIN/COMMUNITY_ADMIN/CONTENT_ADMIN，
+    // literature.audit 只给 SYSTEM_ADMIN/CONTENT_ADMIN ⇒ 真实库里存在"能查不能处置"的角色。
+    // 桩需要同一形态的账号，才能验页面门控与服务端 403 是不是同一条口径。
+    {
+        id: 'r-lit-mgr', code: 'lit-mgr', name: '小说治理员', description: '只读小说台账，处置要另一个角色',
+        enabled: true, fixedRoleIds: [], permCodes: ['literature.manage']
     }
 ];
+
+// sys_user_role 的镜像：Core 的有效管理员判定走 用户→角色→固定角色，角色绑定必须按用户存，不能挂在登录 token 上
+const userRoles = {
+    '00000000-0000-0000-0000-000000000001': ['r-user-mgr'],   // hui：启用管理员角色，既是操作者也是受保护对象
+    '00000000-0000-0000-0000-000000000002': ['r-user-mgr'],   // user002：有效管理员，批量删除应整批拒绝
+    '00000000-0000-0000-0000-000000000003': ['r-menu-mgr'],   // 启用角色但非管理员固定角色，可删
+    '00000000-0000-0000-0000-000000000004': ['r-dict-read']   // 只有停用管理员角色，按 Core 口径可删
+};
 
 // Core ApiActionDto 只取页面需要的字段；PermissionCode 是权限码候选清单来源
 const apiActions = [
     { id: 'a1', name: '用户列表', controller: 'UserController', action: 'GetPagedAsync', httpMethod: 'GET', url: '/api/v1/admin/system/users', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
     { id: 'a2', name: '保存用户', controller: 'UserController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
     { id: 'a3', name: '删除用户', controller: 'UserController', action: 'DeleteAsync', httpMethod: 'DELETE', url: '/api/v1/admin/system/users/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user', enabled: true },
+    // Core seed104 为两个批量入口登记了各自独立的权限码，不能用 system.user 或启用权限代替删除权限
+    { id: 'a31', name: '批量启用用户', controller: 'UserController', action: 'BatchEnableAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/batch-enable', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.batch-enable', enabled: true },
+    { id: 'a32', name: '批量删除用户', controller: 'UserController', action: 'BatchDeleteAsync', httpMethod: 'POST', url: '/api/v1/admin/system/users/batch-delete', authType: 'Authenticated', roleCode: null, permissionCode: 'system.user.batch-delete', enabled: true },
     { id: 'a4', name: '组织列表', controller: 'OrgController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
     { id: 'a5', name: '保存组织', controller: 'OrgController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/save', authType: 'Authenticated', roleCode: null, permissionCode: 'system.org', enabled: true },
     { id: 'a6', name: '菜单树', controller: 'MenuController', action: 'GetMyTreeAsync', httpMethod: 'GET', url: '/api/v1/admin/system/menus/my-tree', authType: 'Authenticated', roleCode: null, permissionCode: 'system.menu', enabled: true },
@@ -131,7 +183,22 @@ const functionActions = [
     // 动作名逐字取 024_school_grade_permissions.sql:3-4；031:47-48 把它们绑到 **admin** 客户端的成绩叶，
     // 而目录按 (业务系统, permissionCode ?? code) 归组、extjs 同码行共享同一组，所以桩挂 extjs 叶与真实结果一致
     { code: 'school.grade.publish', name: '发布课程成绩', menuCode: 'school.teaching.grade', enabled: true },
-    { code: 'school.grade.correct', name: '更正已发布成绩', menuCode: 'school.teaching.grade', enabled: true }
+    { code: 'school.grade.correct', name: '更正已发布成绩', menuCode: 'school.teaching.grade', enabled: true },
+    // 044_school_aid_permissions.sql:4-6 逐字登记的三个动作码，绑到 068 的 extjs 叶 school.student.aid
+    { code: 'school.student.aid.publish', name: '发布资助项目', menuCode: 'school.student.aid', enabled: true },
+    { code: 'school.student.aid.close', name: '关闭资助项目', menuCode: 'school.student.aid', enabled: true },
+    { code: 'school.student.aid.review', name: '审核资助申请', menuCode: 'school.student.aid', enabled: true },
+    // 049_school_graduation_permissions.sql:4-6 逐字登记：页面码之外两条独立动作，ApiActionSyncService.cs:262-269
+    // 把 publish 与 POST graduation-checks 分别映射到它们，其余端点都回落到页面码
+    { code: 'school.student.graduation.plan-publish', name: '发布培养方案', menuCode: 'school.student.graduation', enabled: true },
+    { code: 'school.student.graduation.check', name: '执行毕业审查', menuCode: 'school.student.graduation', enabled: true },
+    // 120_literature_audit_menu_button.sql：literature.audit 在 110 登记时没有 menu_id，权限目录不收无菜单归属的动作，
+    // 所以角色页勾不到。120 把 menu_id 指到 extjs 的 literature.work 叶子（桩里等价写法就是 menuCode），
+    // 动作名逐字取 110 的 sys_function_action.name「小说内容治理」。
+    // 120 还种了三颗同码按钮（extjs work / extjs comment / admin content.literature），那是 menu_id 为空时的回落路径；
+    // 桩只用 menuCode 表达归属，且两个 extjs 叶子同挂 literature.manage，目录里本来就合成同一项，不另造按钮表。
+    // 110 的 literature.manage 不加进这里：它仍没有 menu_id，进目录靠的是 118/119 的菜单行本身（Core 的目录合并规则未改）。
+    { code: 'literature.audit', name: '小说内容治理', menuCode: 'literature.work', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -274,7 +341,11 @@ const blacklists = [
     { id: 'bl-2', type: 'ip', userId: null, value: '203.0.113.77', reason: '扫描后台路径', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 12 * 86400000).toISOString() },
     { id: 'bl-3', type: 'ip', userId: null, value: '198.51.100.24', reason: '刷接口', expiresAt: new Date(Date.now() - 86400000).toISOString(), enabled: false, createdAt: new Date(Date.now() - 40 * 86400000).toISOString() },
     { id: 'bl-4', type: 'device', userId: null, value: 'dev-8f21-c4', reason: '共享设备异常登录', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 6 * 86400000).toISOString() },
-    { id: 'bl-5', type: 'user', userId: '00000000-0000-0000-0000-000000000044', value: null, reason: '离职未回收', expiresAt: null, enabled: false, createdAt: new Date(Date.now() - 80 * 86400000).toISOString() }
+    { id: 'bl-5', type: 'user', userId: '00000000-0000-0000-0000-000000000044', value: null, reason: '离职未回收', expiresAt: null, enabled: false, createdAt: new Date(Date.now() - 80 * 86400000).toISOString() },
+    // 三条用户记录覆盖管理端取名链的三个分支：姓名空白退昵称、姓名带前后空格、姓名昵称都空退登录名（登录名等于账号时标签不加括号）
+    { id: 'bl-6', type: 'user', userId: '00000000-0000-0000-0000-000000000005', value: null, reason: '冒用他人身份', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 9 * 86400000).toISOString() },
+    { id: 'bl-7', type: 'user', userId: '00000000-0000-0000-0000-000000000007', value: null, reason: '异地批量登录', expiresAt: new Date(Date.now() + 3 * 86400000).toISOString(), enabled: true, createdAt: new Date(Date.now() - 2 * 86400000).toISOString() },
+    { id: 'bl-8', type: 'user', userId: '00000000-0000-0000-0000-000000000010', value: null, reason: '脚本刷接口', expiresAt: null, enabled: true, createdAt: new Date(Date.now() - 86400000).toISOString() }
 ];
 
 const i18nLanguages = ['zh-CN', 'en'];
@@ -604,7 +675,7 @@ for (let i = 0; i < 40; i++) {
     notifications.push({
         id: `nt-${String(i + 1).padStart(3, '0')}`,
         userId: to.id,
-        userName: userNameOf(to.id),
+        userName: notifyUserNameOf(to.id),
         isBroadcast: false,
         title: `${notificationTitles[i % notificationTitles.length]} · ${i + 1}`,
         content: i % 7 === 0 ? null : `第 ${i + 1} 条系统通知正文，用于验证列表列宽与换行表现。`,
@@ -753,6 +824,111 @@ for (let i = 0; i < 24; i++) {
     }
 }
 
+// ===== Literature 管理端种子：作品/章节/评论，形状照 LiteratureWork / LiteratureChapter / LiteratureComment
+// 评论状态按 Core 代码镜像：1 正常、2 隐藏（用户端只列 Status == 1）。Core 完成记录 20261014-214600 的
+// "0:正常, 1:隐藏违规"是文档写错，已由 20261015-211100 更正并按代码补上 LiteratureCommentStatuses 校验。
+// 作品上的 totalWords/chapterCount 是落库值：Core 只在章节状态流转时按"已发布章节"重算（Service:196-212），
+// 而重算不 join 卷，所以 lit-w-2 计到 2 章 79000 字，章节读端却只列得出 1 章（lit-c-5 的卷行已不在）。
+const literatureWorks = [
+    { id: 'lit-w-1', authorId: '00000000-0000-0000-0000-000000000003', title: '海雾港事', categoryName: '都市',
+        summary: '引航员在台风夜的三次靠泊，用来验简介列的 tooltip 与关键字命中。', status: 1,
+        totalWords: 64000, chapterCount: 1, viewCount: 4200, coverFileId: null,
+        createdAt: '2026-09-11T02:10:00.000Z', updatedAt: '2026-10-02T09:30:00.000Z' },
+    { id: 'lit-w-2', authorId: '00000000-0000-0000-0000-000000000005', title: '旧航图', categoryName: '悬疑',
+        summary: null, status: 1, totalWords: 79000, chapterCount: 2, viewCount: 1850, coverFileId: null,
+        createdAt: '2026-09-20T05:40:00.000Z', updatedAt: null },
+    { id: 'lit-w-3', authorId: '00000000-0000-0000-0000-000000000007', title: '夜航西飞', categoryName: '都市',
+        summary: '草稿态作品：用户端读不到，管理端列表仍在。', status: 0, totalWords: 0, chapterCount: 0,
+        viewCount: 0, coverFileId: null, createdAt: '2026-10-08T11:05:00.000Z', updatedAt: '2026-10-08T11:05:00.000Z' },
+    // 作者账号已被删除：Core 的 authorDict 取不到行时 AuthorAccount/AuthorName 都是空串，页面不能当成缺陷
+    { id: 'lit-w-4', authorId: '00000000-0000-0000-0000-000000000777', title: '无主稿', categoryName: '历史',
+        summary: '作者账号已注销删除，作品仍在列表里。', status: 1, totalWords: 41000, chapterCount: 0,
+        viewCount: 320, coverFileId: null, createdAt: '2026-08-30T08:00:00.000Z', updatedAt: null }
+];
+
+// 卷是章节查询的 InnerJoin 条件（Service:72-74），卷行被删掉时章节在读端不可见：lit-c-5 就是这条现场
+const literatureVolumes = [
+    { id: 'lit-v-1', workId: 'lit-w-1', title: '第一卷 潮信', sortOrder: 1 },
+    { id: 'lit-v-2', workId: 'lit-w-2', title: '单卷 & 无副题', sortOrder: 1 },
+    { id: 'lit-v-3', workId: 'lit-w-1', title: '第二卷 引航', sortOrder: 2 }
+];
+
+// 章节状态覆盖 1 已发布 / 2 已下架 / 0 草稿（草稿禁止管理端处置，见 LiteratureStatuses.CanAdminTransition）
+const literatureChapters = [
+    { id: 'lit-c-1', workId: 'lit-w-1', volumeId: 'lit-v-1', title: '第一章 潮位', sortOrder: 1, wordCount: 64000, status: 1, publishedAt: '2026-09-12T02:00:00.000Z' },
+    { id: 'lit-c-2', workId: 'lit-w-1', volumeId: 'lit-v-3', title: '第二章 引航', sortOrder: 1, wordCount: 64000, status: 2, publishedAt: '2026-09-28T10:00:00.000Z' },
+    { id: 'lit-c-4', workId: 'lit-w-1', volumeId: 'lit-v-3', title: '第二章第二节 夜靠', sortOrder: 2, wordCount: 12000, status: 0, publishedAt: null },
+    { id: 'lit-c-3', workId: 'lit-w-2', volumeId: 'lit-v-2', title: '唯一的一章 & 两节', sortOrder: 1, wordCount: 76000, status: 1, publishedAt: '2026-09-21T06:30:00.000Z' },
+    { id: 'lit-c-5', workId: 'lit-w-2', volumeId: 'lit-v-999', title: '卷已删除的章节', sortOrder: 2, wordCount: 3000, status: 1, publishedAt: '2026-09-22T06:30:00.000Z' }
+];
+
+// chapterId 指向不存在的章节行时 Core 的 chapterMap 取不到 → chapterTitle 为 null；
+// workId 指向不存在作品时评论被 InnerJoin 挡掉，列表里根本不可见（lit-w-999 就是这条现场）。
+const literatureComments = [
+    { id: 'lit-cm-1', workId: 'lit-w-1', chapterId: 'lit-c-1', userId: '00000000-0000-0000-0000-000000000002',
+        content: '潮位那段写得实在，读得出真做过引航。', likeCount: 42, replyCount: 6, isTop: true, status: 1,
+        createdAt: '2026-10-13T12:40:00.000Z' },
+    { id: 'lit-cm-2', workId: 'lit-w-1', chapterId: null, userId: '00000000-0000-0000-0000-000000000005',
+        content: '作者是不是把台风路径记错了？第三节的说法和气象台公报不一致。', likeCount: 3, replyCount: 1, isTop: false, status: 1,
+        createdAt: '2026-10-13T09:15:00.000Z' },
+    { id: 'lit-cm-3', workId: 'lit-w-1', chapterId: 'lit-c-2', userId: '00000000-0000-0000-0000-000000000007',
+        content: '引流一句 & 两句，看看转义只走一遍。', likeCount: 0, replyCount: 0, isTop: false, status: 1,
+        createdAt: '2026-10-12T22:05:00.000Z' },
+    { id: 'lit-cm-4', workId: 'lit-w-1', chapterId: 'lit-c-2', userId: '00000000-0000-0000-0000-000000000011',
+        content: '广告：加群领取全本网盘资源，链接见主页简介。', likeCount: 1, replyCount: 0, isTop: false, status: 2,
+        createdAt: '2026-10-12T06:30:00.000Z' },
+    { id: 'lit-cm-5', workId: 'lit-w-2', chapterId: 'lit-c-3', userId: '00000000-0000-0000-0000-000000000012',
+        content: '这一章的时间线我看了三遍才理顺，值得标注。', likeCount: 17, replyCount: 4, isTop: false, status: 1,
+        createdAt: '2026-10-11T15:20:00.000Z' },
+    // 评论人账号已删除：Core 拿不到用户行时 UserName 回显 GUID、UserAccount 为空串
+    { id: 'lit-cm-6', workId: 'lit-w-2', chapterId: null, userId: '00000000-0000-0000-0000-000000000888',
+        content: '更新太慢，养肥了再看。', likeCount: 0, replyCount: 2, isTop: false, status: 1,
+        createdAt: '2026-10-10T03:50:00.000Z' },
+    { id: 'lit-cm-7', workId: 'lit-w-2', chapterId: 'lit-c-999', userId: '00000000-0000-0000-0000-000000000013',
+        content: '章节被删过但评论还在，所以这一行的章节名是空的。', likeCount: 5, replyCount: 0, isTop: false, status: 1,
+        createdAt: '2026-10-09T19:00:00.000Z' },
+    { id: 'lit-cm-8', workId: 'lit-w-3', chapterId: null, userId: '00000000-0000-0000-0000-000000000014',
+        content: '草稿作品也能被评论，管理端要能看见这条。', likeCount: 2, replyCount: 0, isTop: false, status: 1,
+        createdAt: '2026-10-08T12:00:00.000Z' },
+    { id: 'lit-cm-9', workId: 'lit-w-1', chapterId: null, userId: '00000000-0000-0000-0000-000000000015',
+        content: '人身攻击，已按违规处置。', likeCount: 0, replyCount: 0, isTop: false, status: 2,
+        createdAt: '2026-10-07T08:10:00.000Z' },
+    // Core 加 LiteratureCommentStatuses 校验之前写入的历史脏值 0，现在写端点已拒绝，页面仍要显示原始码而不是当成"正常"
+    { id: 'lit-cm-10', workId: 'lit-w-2', chapterId: 'lit-c-3', userId: '00000000-0000-0000-0000-000000000016',
+        content: '状态被写成 0 的一条，用来看未知状态列与恢复入口。', likeCount: 1, replyCount: 0, isTop: false, status: 0,
+        createdAt: '2026-10-06T21:35:00.000Z' },
+    { id: 'lit-cm-11', workId: 'lit-w-999', chapterId: null, userId: '00000000-0000-0000-0000-000000000017',
+        content: '作品行不存在，这条会被 InnerJoin 挡掉，列表里看不到。', likeCount: 0, replyCount: 0, isTop: false, status: 1,
+        createdAt: '2026-10-05T10:00:00.000Z' },
+    { id: 'lit-cm-12', workId: 'lit-w-1', chapterId: 'lit-c-1', userId: '00000000-0000-0000-0000-000000000018',
+        content: '排版建议：靠泊三段可以各加一个小标题，手机上更好读。这一条故意写得长一些，用来验悬浮提示与列宽。',
+        likeCount: 8, replyCount: 3, isTop: false, status: 1, createdAt: '2026-10-04T14:25:00.000Z' }
+];
+
+// 作品与评论的展示字段都在查询时算：AuthorName/UserName 走 userNameOf（ForAdmin），
+// 与 Core 的 LiteratureAdminService.GetWorksAsync:38-40、GetCommentsAsync:271-306 同形。
+const litWorkDtoOf = (x) => {
+    const author = users.find((u) => u.id === x.authorId);
+
+    return { id: x.id, authorId: x.authorId, authorAccount: author ? author.account : '',
+        authorName: author ? userNameOf(author.id) : '', title: x.title, summary: x.summary,
+        coverFileId: x.coverFileId, categoryName: x.categoryName, status: x.status,
+        totalWords: x.totalWords, chapterCount: x.chapterCount, viewCount: x.viewCount,
+        createdAt: x.createdAt, updatedAt: x.updatedAt };
+};
+
+const litCommentDtoOf = (x) => {
+    const work = literatureWorks.find((w) => w.id === x.workId),
+        user = users.find((u) => u.id === x.userId),
+        chapter = x.chapterId ? literatureChapters.find((c) => c.id === x.chapterId) : null;
+
+    return { id: x.id, workId: x.workId, workTitle: work ? work.title : '', chapterId: x.chapterId,
+        chapterTitle: chapter ? chapter.title : null, userId: x.userId,
+        userAccount: user ? user.account : '', userName: user ? userNameOf(user.id) : x.userId,
+        content: x.content, likeCount: x.likeCount, replyCount: x.replyCount, isTop: x.isTop,
+        status: x.status, createdAt: x.createdAt };
+};
+
 // ===== Chat 管理端种子：会话/消息/成员，形状照 ChatSession / ChatMessage / ChatMember
 // messageCount 与 memberCount 在 Core 里是落库字段，删消息不会回算，这里同样只跟着种子走
 const chatSessions = [];
@@ -799,6 +975,13 @@ for (let i = 0; i < 18; i++) {
         });
     }
 }
+
+// Core 的 ChatAdminService 对查不到的用户给 null（ChatAdminService.cs:86-92），三种回显都要有现场：
+// cs-004 群主账号已删除 ⇒ 会话列「私聊 · —」与群主列都是 —；cs-007 群主姓名整串空白 ⇒ 退登录名 user005；
+// cs-001 的第二条消息发送人已删除 ⇒ 消息列表该行显示 —。
+chatSessions[3].ownerId = '00000000-0000-0000-0000-000000000999';
+chatSessions[6].ownerId = '00000000-0000-0000-0000-000000000005';
+chatMessages[1].senderId = '00000000-0000-0000-0000-000000000999';
 
 // ===== Storage 管理端种子：文件台账 + 业务关联（relations 的 File 字段是 Core 的 join 结果）
 const storageServers = ['ftp-main', 'ftp-image', 'ftp-backup'];
@@ -1829,6 +2012,20 @@ const oaNotices = [
         createdAt: new Date(gameNow - 3 * 864e5).toISOString(), updatedAt: new Date(gameNow - 2 * 864e5).toISOString()
     },
     {
+        id: 'oa-n-pub2', title: '供应商准入资料补录要求', content: '请在 10-15 前补齐营业执照与开户许可扫描件，缺项的供应商不能进入新的询价。',
+        noticeType: 'GENERAL', status: 1, isTop: false, publishAt: new Date(gameNow - 5 * 864e5).toISOString(),
+        expireAt: new Date(gameNow + 20 * 864e5).toISOString(), readCount: 6,
+        targets: [{ targetType: 'ROLE', targetId: 'r-purchase' }],
+        createdAt: new Date(gameNow - 6 * 864e5).toISOString(), updatedAt: new Date(gameNow - 5 * 864e5).toISOString()
+    },
+    {
+        id: 'oa-n-pub3', title: '账号口令周期性整改', content: '连续 90 天未改口令的账号会被要求首次登录时强制修改。',
+        noticeType: 'WARNING', status: 1, isTop: false, publishAt: new Date(gameNow - 9 * 864e5).toISOString(),
+        expireAt: null, readCount: 21,
+        targets: [{ targetType: 'ALL', targetId: null }],
+        createdAt: new Date(gameNow - 10 * 864e5).toISOString(), updatedAt: new Date(gameNow - 9 * 864e5).toISOString()
+    },
+    {
         id: 'oa-n-off', title: '旧考勤制度说明', content: '原打卡制度自本月起停用。',
         noticeType: 'POLICY', status: 2, isTop: false, publishAt: new Date(gameNow - 8 * 864e5).toISOString(),
         expireAt: new Date(gameNow - 1 * 864e5).toISOString(), readCount: 3,
@@ -1841,6 +2038,77 @@ function oaNoticeListDto(x) {
     return {
         id: x.id, title: x.title, noticeType: x.noticeType, status: x.status, isTop: x.isTop,
         publishAt: x.publishAt, expireAt: x.expireAt, readCount: x.readCount, createdAt: x.createdAt
+    };
+}
+
+// ===== OA 公文（admin/oa/official-documents）桩种子，business_system=oa =====
+// status: DRAFT / ISSUED；archive_status: NONE / ARCHIVED。revision 随「新增版次/签发/归档」递增。
+// 种子覆盖四种现场：草稿无版次、草稿多版次、已签发未归档、已签发已归档，正好对应页面四种操作门控。
+// 组织作用域照 Core GetListAsync 的 x.OrgId == orgId，登录默认落 o-root。
+const oaDocBase = Date.parse('2026-10-08T02:00:00Z');
+const oaOfficialDocuments = [
+    {
+        id: 'oa-doc-draft-empty', orgId: 'o-root', direction: 'OUTGOING', title: '关于试点线上审批的通知',
+        documentNo: null, currentRevisionId: null, issuedRevisionId: null, status: 'DRAFT', archiveStatus: 'NONE',
+        revision: 0, issueCommandId: null, archiveCommandId: null, issuedAt: null, archivedAt: null,
+        createdAt: new Date(oaDocBase - 6 * 864e5).toISOString(), updatedAt: null
+    },
+    {
+        id: 'oa-doc-draft', orgId: 'o-root', direction: 'OUTGOING', title: '关于调整采购比价流程的通知',
+        documentNo: null, currentRevisionId: 'oa-rev-a2', issuedRevisionId: null, status: 'DRAFT', archiveStatus: 'NONE',
+        revision: 2, issueCommandId: null, archiveCommandId: null, issuedAt: null, archivedAt: null,
+        createdAt: new Date(oaDocBase - 5 * 864e5).toISOString(), updatedAt: new Date(oaDocBase - 4 * 864e5).toISOString()
+    },
+    {
+        id: 'oa-doc-issued', orgId: 'o-root', direction: 'INCOMING', title: '关于加强仓储消防管理的通知',
+        documentNo: 'Hui办发〔2026〕12号', currentRevisionId: 'oa-rev-b3', issuedRevisionId: 'oa-rev-b3',
+        status: 'ISSUED', archiveStatus: 'NONE', revision: 4, issueCommandId: 'oa-cmd-b3', archiveCommandId: null,
+        issuedAt: new Date(oaDocBase - 2 * 864e5).toISOString(), archivedAt: null,
+        createdAt: new Date(oaDocBase - 3 * 864e5).toISOString(), updatedAt: new Date(oaDocBase - 2 * 864e5).toISOString()
+    },
+    {
+        id: 'oa-doc-archived', orgId: 'o-root', direction: 'OUTGOING', title: '2026 年上半年值班安排',
+        documentNo: 'Hui办发〔2026〕08号', currentRevisionId: 'oa-rev-c2', issuedRevisionId: 'oa-rev-c2',
+        status: 'ISSUED', archiveStatus: 'ARCHIVED', revision: 5, issueCommandId: 'oa-cmd-c2', archiveCommandId: 'oa-cmd-c-arch',
+        issuedAt: new Date(oaDocBase - 9 * 864e5).toISOString(), archivedAt: new Date(oaDocBase - 1 * 864e5).toISOString(),
+        createdAt: new Date(oaDocBase - 12 * 864e5).toISOString(), updatedAt: new Date(oaDocBase - 1 * 864e5).toISOString()
+    }
+];
+
+const oaAdminUserId = '00000000-0000-0000-0000-000000000001';
+const oaOfficialRevisions = [
+    { id: 'oa-rev-a1', documentId: 'oa-doc-draft', versionNo: 1, content: '初稿：比价流程维持现状。',
+        checksum: '3f1a9c0d2e4b6789abcdef0123456789abcdef0123456789abcdef0123456789', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 5 * 864e5).toISOString() },
+    { id: 'oa-rev-a2', documentId: 'oa-doc-draft', versionNo: 2, content: '修订：三家以上报价须留存比价记录，并写明定标理由。',
+        checksum: '7c2b8e4a1d9f0356fedcba9876543210fedcba9876543210fedcba9876543210', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 4 * 864e5).toISOString() },
+    { id: 'oa-rev-b1', documentId: 'oa-doc-issued', versionNo: 1, content: '初稿：明确消防通道禁止堆放。',
+        checksum: '1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 3 * 864e5).toISOString() },
+    { id: 'oa-rev-b2', documentId: 'oa-doc-issued', versionNo: 2, content: '修订：补充灭火器巡检频次。',
+        checksum: '2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 2.5 * 864e5).toISOString() },
+    { id: 'oa-rev-b3', documentId: 'oa-doc-issued', versionNo: 3, content: '定稿：灭火器每月巡检一次，由仓储部值班主管签字确认。',
+        checksum: '3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 2 * 864e5).toISOString() },
+    { id: 'oa-rev-c1', documentId: 'oa-doc-archived', versionNo: 1, content: '初稿：上半年值班安排草案。',
+        checksum: '4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 12 * 864e5).toISOString() },
+    { id: 'oa-rev-c2', documentId: 'oa-doc-archived', versionNo: 2, content: '定稿：按周轮值，节假日单独安排，附值班表。',
+        checksum: '5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d', createdBy: oaAdminUserId, createdAt: new Date(oaDocBase - 9 * 864e5).toISOString() }
+];
+
+// 传阅只落库、不铺开通知派发；与 Core 一样要求冻结版次且接收人是当前组织有效员工。
+const oaCirculations = [];
+
+function oaDocListDto(x) {
+    return {
+        id: x.id, direction: x.direction, title: x.title, documentNo: x.documentNo,
+        currentRevisionId: x.currentRevisionId, issuedRevisionId: x.issuedRevisionId,
+        status: x.status, archiveStatus: x.archiveStatus, revision: x.revision,
+        issuedAt: x.issuedAt, archivedAt: x.archivedAt, createdAt: x.createdAt
+    };
+}
+
+function oaRevisionDto(x) {
+    return {
+        id: x.id, documentId: x.documentId, versionNo: x.versionNo, content: x.content,
+        checksum: x.checksum, createdBy: x.createdBy, createdAt: x.createdAt
     };
 }
 
@@ -1874,9 +2142,11 @@ const oaExpenses = [
 const oaRooms = [
     { id: 'oa-room-1', name: '会议室 A', location: '3F 东区', capacity: 12, equipment: '投影仪、白板', description: null, enabled: true, sort: 10, activeScheduledMeeting: false },
     { id: 'oa-room-2', name: '会议室 B', location: '5F 西区', capacity: 30, equipment: '视频会议终端', description: '可隔成两间', enabled: true, sort: 20, activeScheduledMeeting: true },
-    { id: 'oa-room-3', name: '洽谈室', location: '1F 大厅旁', capacity: 6, equipment: null, description: null, enabled: false, sort: 30, activeScheduledMeeting: false }
+    { id: 'oa-room-3', name: '洽谈室', location: '1F 大厅旁', capacity: 6, equipment: null, description: null, enabled: false, sort: 30, activeScheduledMeeting: false },
+    // 名称里带 & 与标签字符：服务端回显的自由文本必须原样显示成文本，不能被单元格 renderer 当 HTML 执行。
+    { id: 'oa-room-4', name: '研发&<b>测试</b>室', location: 'B2 层', capacity: 8, equipment: null, description: null, enabled: true, sort: 40, activeScheduledMeeting: false }
 ];
-// OA 会议（OaMeetingAdminDto 投影只有 GUID，无名字；组织者/成员/操作人靠前端拉候选回显，同 ERP 靠 map 回显口径）。
+// OA 会议（名称由服务端回显：OaMeetingAdminService.FillNamesAsync/GetUserNamesAsync，前端不再拉候选拼名字）。
 // 状态 OaMeetingStatuses：Scheduled=0 / Canceled=1 / Completed=2。会议无 org 作用域（控制器不按 OrgId 过滤）。
 const oaMeetingUserId = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const oaMeetingNow = Date.now();
@@ -1892,18 +2162,37 @@ const oaMeetings = [
         status: 2, revision: 2, description: '评审下一版功能范围。', minutes: '已确认三项优先级，排期由 PM 跟进。' },
     { id: 'oa-mtg-4', title: '临时需求对齐', roomId: 'oa-room-3', organizerUserId: oaMeetingUserId(3),
         startAt: new Date(oaMeetingNow - 1 * 864e5).toISOString(), endAt: new Date(oaMeetingNow - 1 * 864e5 + 36e5).toISOString(),
-        status: 1, revision: 1, description: '与业务方临时沟通。', minutes: null }
+        status: 1, revision: 1, description: '与业务方临时沟通。', minutes: null },
+    // 组织者与会议室关联都已不在库里：Core 口径是名称列给 null，前端显示空态而不是伪造值。
+    { id: 'oa-mtg-5', title: '历史遗留专项沟通', roomId: 'oa-room-gone', organizerUserId: oaMeetingUserId(999),
+        startAt: new Date(oaMeetingNow - 9 * 864e5).toISOString(), endAt: new Date(oaMeetingNow - 9 * 864e5 + 54e5).toISOString(),
+        status: 2, revision: 3, description: '成员里混有停用、已注销与姓名空白的账号。', minutes: '无纪要。' },
+    // 组织者姓名带 &，会议室名带标签字符：两条名称列都要按文本显示。
+    { id: 'oa-mtg-6', title: '双账号共用主体澄清', roomId: 'oa-room-4', organizerUserId: oaMeetingUserId(6),
+        startAt: new Date(oaMeetingNow + 1 * 864e5).toISOString(), endAt: new Date(oaMeetingNow + 1 * 864e5 + 36e5).toISOString(),
+        status: 0, revision: 0, description: '验证名称列的转义口径。', minutes: null }
 ];
 const oaMeetingMembers = [
     { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(1) }, { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(2) }, { meetingId: 'oa-mtg-1', userId: oaMeetingUserId(3) },
     { meetingId: 'oa-mtg-2', userId: oaMeetingUserId(2) }, { meetingId: 'oa-mtg-2', userId: oaMeetingUserId(4) },
     { meetingId: 'oa-mtg-3', userId: oaMeetingUserId(1) }, { meetingId: 'oa-mtg-3', userId: oaMeetingUserId(5) },
-    { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(3) }, { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(2) }
+    { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(3) }, { meetingId: 'oa-mtg-4', userId: oaMeetingUserId(2) },
+    // 顺序即 memberIds 顺序：已删除（null）、停用（仍回显）、已注销（仍回显）各占一位。
+    { meetingId: 'oa-mtg-5', userId: oaMeetingUserId(999) }, { meetingId: 'oa-mtg-5', userId: oaMeetingUserId(7) }, { meetingId: 'oa-mtg-5', userId: oaMeetingUserId(13) }
 ];
 const oaMeetingActions = [
     { id: 'oa-mtg-act-1', meetingId: 'oa-mtg-4', commandId: 'c0000000-0000-4000-8000-000000000001', operatorUserId: oaMeetingUserId(1),
-        reason: '业务方临时改期，先取消本场。', occurredAt: new Date(oaMeetingNow - 3 * 864e5).toISOString() }
+        reason: '业务方临时改期，先取消本场。', occurredAt: new Date(oaMeetingNow - 3 * 864e5).toISOString() },
+    { id: 'oa-mtg-act-2', meetingId: 'oa-mtg-5', commandId: 'c0000000-0000-4000-8000-000000000002', operatorUserId: oaMeetingUserId(999),
+        reason: '专项已结束，操作人账号后续被注销删除。', occurredAt: new Date(oaMeetingNow - 8 * 864e5).toISOString() }
 ];
+
+// 会议室只取 name（Core 的投影不带 location），且同样不过滤 enabled；已删除会议室给 null。
+const oaMeetingRoomName = (id) => {
+    const room = id ? oaRooms.find((r) => r.id === id) : null;
+
+    return room ? room.name : null;
+};
 
 // School 学校组织（SchoolOrgAdminController.schools 段）。SchoolInfo 投影 SchoolDto：code/name/shortName/enabled + 审计。
 // hasBusinessData 用来模拟 Core DeleteSchoolAsync 的下级业务数据引用检查（桩暂不建 campus/department 等实体表）。
@@ -2146,7 +2435,8 @@ const schoolAcademicChanges = [
     { id: 'sch-chg-2', schoolId: 'sch-1', studentId: 'sch-stu-3', changeType: 'SUSPEND', oldStatus: 'ACTIVE',
         newStatus: 'SUSPENDED', oldClassId: 'sch-cla-3', newClassId: null, studentRevision: 1,
         reason: '因病休学一年，家长已提交医院证明。', status: 'PENDING', revision: 0,
-        createdBy: academicChangeUser(2), createdAt: new Date(schoolNow - 30 * 36e5).toISOString(),
+        // 申请人姓名整串空白 ⇒ 退登录名 user005
+        createdBy: academicChangeUser(5), createdAt: new Date(schoolNow - 30 * 36e5).toISOString(),
         reviewCommandId: null, reviewedBy: null, reviewedAt: null, reviewComment: null },
     { id: 'sch-chg-3', schoolId: 'sch-1', studentId: 'sch-stu-5', changeType: 'WITHDRAW', oldStatus: 'ACTIVE',
         newStatus: 'WITHDRAWN', oldClassId: 'sch-cla-3', newClassId: null, studentRevision: 1,
@@ -2158,7 +2448,7 @@ const schoolAcademicChanges = [
         newStatus: 'ACTIVE', oldClassId: 'sch-cla-1', newClassId: 'sch-cla-2', studentRevision: 1,
         reason: '家长要求转入计算机2402班。', status: 'REJECTED', revision: 1,
         createdBy: academicChangeUser(1), createdAt: new Date(schoolNow - 12 * 864e5).toISOString(),
-        reviewCommandId: 'c0000000-0000-4000-8000-000000000002', reviewedBy: academicChangeUser(3),
+        reviewCommandId: 'c0000000-0000-4000-8000-000000000002', reviewedBy: academicChangeUser(999),
         reviewedAt: new Date(schoolNow - 9 * 864e5).toISOString(), reviewComment: '理由不充分，暂缓转班。' },
     { id: 'sch-chg-5', schoolId: 'sch-2', studentId: 'sch-stu-4', changeType: 'WITHDRAW', oldStatus: 'SUSPENDED',
         newStatus: 'WITHDRAWN', oldClassId: 'sch-cla-5', newClassId: null, studentRevision: 1,
@@ -2175,7 +2465,11 @@ const schoolAcademicChanges = [
 const academicChangeDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId,
     changeType: x.changeType, oldStatus: x.oldStatus, newStatus: x.newStatus, oldClassId: x.oldClassId,
     newClassId: x.newClassId, reason: x.reason, status: x.status, revision: x.revision, createdBy: x.createdBy,
-    createdAt: x.createdAt, reviewedBy: x.reviewedBy, reviewedAt: x.reviewedAt, reviewComment: x.reviewComment });
+    // Core `FillNamesAsync`（Service:45-77）把 CreatedBy 与 ReviewedBy 合成一次批量 LeftJoin，两列同口径
+    createdName: userNameOf(x.createdBy),
+    createdAt: x.createdAt, reviewedBy: x.reviewedBy,
+    reviewedName: x.reviewedBy ? userNameOf(x.reviewedBy) : null,
+    reviewedAt: x.reviewedAt, reviewComment: x.reviewComment });
 
 // 状态机：照服务第 45-52 行 switch 的字面量条件，返回 null 表示"异动类型或当前学籍状态不支持该操作。"
 function academicNextStatus(kind, studentStatus) {
@@ -2322,7 +2616,10 @@ const schoolEnrollments = [
     { id: 'sch-enr-4', teachingClassId: 'sch-tc-5', studentId: 'sch-stu-4', status: 'ACTIVE',
         enrolledAt: new Date(schoolNow - 8 * 864e5).toISOString(), droppedAt: null },
     { id: 'sch-enr-5', teachingClassId: 'sch-tc-3', studentId: 'sch-stu-1', status: 'ACTIVE',
-        enrolledAt: new Date(schoolNow - 2 * 864e5).toISOString(), droppedAt: null }
+        enrolledAt: new Date(schoolNow - 2 * 864e5).toISOString(), droppedAt: null },
+    // 学生1 再挂一门教学班：让"缺勤 3 次 + 不及格 2 门"落在同一个学生身上，两个原因同框
+    { id: 'sch-enr-6', teachingClassId: 'sch-tc-2', studentId: 'sch-stu-1', status: 'ACTIVE',
+        enrolledAt: new Date(schoolNow - 5 * 864e5).toISOString(), droppedAt: null }
 ];
 const enrollmentDtoOf = (x) => ({ id: x.id, teachingClassId: x.teachingClassId, studentId: x.studentId,
     status: x.status, enrolledAt: x.enrolledAt, droppedAt: x.droppedAt });
@@ -2360,7 +2657,21 @@ const schoolClassSessions = [
     { id: 'sch-ses-5', schoolId: 'sch-2', termId: 'sch-trm-4', teachingClassId: 'sch-tc-5', scheduleId: 'sch-sch-5',
         sessionDate: '2025-09-09', teacherId: 'sch-tch-4', classroomId: 'sch-crm-4', startSection: 1, endSection: 2,
         status: 'SCHEDULED', sourceType: 'SCHEDULE', topic: null,
-        createdAt: new Date(schoolNow - 1 * 864e5).toISOString() }
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    // 三条 sch-1 本课期的补充：ses-6 给"已完成课次"与今日课次两个计数（Core 按 Status == "COMPLETED" 计已完成，
+    // SchoolDashboardAdminService.cs:162），ses-7/ses-8 供缺勤累计到默认阈值 3 次。
+    { id: 'sch-ses-6', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', scheduleId: null,
+        sessionDate: new Date().toISOString().slice(0, 10), teacherId: 'sch-tch-1', classroomId: 'sch-crm-1',
+        startSection: 1, endSection: 2, status: 'COMPLETED', sourceType: 'MANUAL', topic: '补录已完成课次',
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString() },
+    { id: 'sch-ses-7', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-1', scheduleId: null,
+        sessionDate: '2025-09-15', teacherId: 'sch-tch-1', classroomId: 'sch-crm-1', startSection: 3, endSection: 4,
+        status: 'SCHEDULED', sourceType: 'MANUAL', topic: null,
+        createdAt: new Date(schoolNow - 5 * 864e5).toISOString() },
+    { id: 'sch-ses-8', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-2', scheduleId: null,
+        sessionDate: new Date().toISOString().slice(0, 10), teacherId: 'sch-tch-2', classroomId: 'sch-crm-3',
+        startSection: 5, endSection: 6, status: 'SCHEDULED', sourceType: 'MANUAL', topic: null,
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString() }
 ];
 const sessionDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, teachingClassId: x.teachingClassId,
     scheduleId: x.scheduleId, sessionDate: x.sessionDate, teacherId: x.teacherId, classroomId: x.classroomId,
@@ -2388,7 +2699,20 @@ const schoolAttendanceRecords = [
         updatedAt: new Date(schoolNow - 2 * 864e5).toISOString() },
     { id: 'sch-atd-4', schoolId: 'sch-2', sessionId: 'sch-ses-5', studentId: 'sch-stu-4', status: 'ABSENT',
         remark: null, recordedByTeacherId: 'sch-tch-9',
-        recordedAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null }
+        recordedAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    // 学生1 三门不同教学班各缺勤一次，累计到默认阈值 3；学生2 只缺勤一次，用来验阈值调到 1 时名单会多一行。
+    { id: 'sch-atd-5', schoolId: 'sch-1', sessionId: 'sch-ses-4', studentId: 'sch-stu-1', status: 'ABSENT',
+        remark: null, recordedByTeacherId: 'sch-tch-1',
+        recordedAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-atd-6', schoolId: 'sch-1', sessionId: 'sch-ses-7', studentId: 'sch-stu-1', status: 'ABSENT',
+        remark: null, recordedByTeacherId: 'sch-tch-1',
+        recordedAt: new Date(schoolNow - 1 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-atd-7', schoolId: 'sch-1', sessionId: 'sch-ses-8', studentId: 'sch-stu-1', status: 'ABSENT',
+        remark: null, recordedByTeacherId: 'sch-tch-2',
+        recordedAt: new Date(schoolNow - 4 * 36e5).toISOString(), updatedAt: null },
+    { id: 'sch-atd-8', schoolId: 'sch-1', sessionId: 'sch-ses-6', studentId: 'sch-stu-2', status: 'ABSENT',
+        remark: null, recordedByTeacherId: 'sch-tch-1',
+        recordedAt: new Date(schoolNow - 36e5).toISOString(), updatedAt: null }
 ];
 const attendanceDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, sessionId: x.sessionId, studentId: x.studentId,
     status: x.status, remark: x.remark, recordedByTeacherId: x.recordedByTeacherId, recordedAt: x.recordedAt });
@@ -2514,6 +2838,8 @@ const leaveApprovalDtoOf = (x, reviewer) => ({ id: x.id, leaveRequestId: x.leave
 //    REVOKE/CANCEL 必带非空原因，且 uk(record_id, revision) ⇒ 历史是一条线性链、不会分叉。
 // 五张种子把四个状态与两个类型都铺开：awd-1 草稿（编辑过一次）、awd-2 已发布（创建+编辑+发布，rev2）、
 // awd-3 已撤销（rev2，带两条命令）、awd-4 已取消（rev1）、awd-5 已发布但学生已退学（join 不看学籍状态与启用）。
+// 主表 createdName（Core `20261013-221000` 下发）的两条边界落在 sch-1 可见行上：awd-3 录入人姓名整串空白 ⇒ user005，
+// awd-5 录入人账号已删除 ⇒ null（页面显示 —）。学籍异动同理：sch-chg-2 申请人退登录名，sch-chg-4 审核人账号已删除。
 const schoolAwardDisciplines = [
     { id: 'sch-awd-1', schoolId: 'sch-1', studentId: 'sch-stu-1', recordType: 'AWARD', code: 'AW-2025-001',
         title: '校级三好学生', reason: '2025 学年综合测评第一', effectiveDate: '2025-09-10', status: 'DRAFT',
@@ -2531,7 +2857,8 @@ const schoolAwardDisciplines = [
         publishedAt: new Date(schoolNow - 18 * 864e5).toISOString(), revokedAt: null },
     { id: 'sch-awd-3', schoolId: 'sch-1', studentId: 'sch-stu-1', recordType: 'DISCIPLINE', code: 'DC-2025-011',
         title: '晚归两次', reason: '宿舍管理员登记', effectiveDate: '2025-12-01', status: 'REVOKED', revision: 2,
-        createdBy: '00000000-0000-0000-0000-000000000002',
+        // 录入人姓名整串空白 ⇒ Core 退登录名，页面应显示 user005
+        createdBy: '00000000-0000-0000-0000-000000000005',
         createdAt: new Date(schoolNow - 30 * 864e5).toISOString(),
         updatedBy: '00000000-0000-0000-0000-000000000001',
         updatedAt: new Date(schoolNow - 10 * 864e5).toISOString(),
@@ -2545,7 +2872,8 @@ const schoolAwardDisciplines = [
         updatedAt: new Date(schoolNow - 12 * 864e5).toISOString(), publishedAt: null, revokedAt: null },
     { id: 'sch-awd-5', schoolId: 'sch-1', studentId: 'sch-stu-5', recordType: 'AWARD', code: 'AW-2025-009',
         title: '优秀志愿者', reason: '社区服务 40 小时', effectiveDate: '2026-01-05', status: 'PUBLISHED', revision: 1,
-        createdBy: '00000000-0000-0000-0000-000000000002',
+        // 录入人账号已删除 ⇒ Core 给 null，页面显示 —
+        createdBy: '00000000-0000-0000-0000-000000000999',
         createdAt: new Date(schoolNow - 8 * 864e5).toISOString(),
         updatedBy: '00000000-0000-0000-0000-000000000002',
         updatedAt: new Date(schoolNow - 6 * 864e5).toISOString(),
@@ -2553,6 +2881,7 @@ const schoolAwardDisciplines = [
 ];
 // 操作留痕：CREATE 的 expected_revision 固定 -1、command_id 为空；EDIT 由更新分支补写；三个命令各带自己的 command_id。
 // 每张单的 revision 链必须与主表当前 revision 对齐（awd-1 到 1、awd-2 到 2、awd-3 到 2、awd-4 到 1、awd-5 到 1）。
+// 操作人两条边界：sch-awa-5 的账号姓名整串空白 ⇒ 退登录名 user005；sch-awa-8 的账号已删除 ⇒ 服务端给 null、页面显示 —。
 const schoolAwardDisciplineActions = [
     { id: 'sch-awa-1', schoolId: 'sch-1', recordId: 'sch-awd-1', actionType: 'CREATE', commandId: null,
         expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
@@ -2568,7 +2897,7 @@ const schoolAwardDisciplineActions = [
         createdAt: new Date(schoolNow - 19 * 864e5).toISOString() },
     { id: 'sch-awa-5', schoolId: 'sch-1', recordId: 'sch-awd-2', actionType: 'PUBLISH', commandId: 'sch-cmd-2a',
         expectedRevision: 1, revision: 2, status: 'PUBLISHED', reason: '教务会议批准',
-        operatorId: '00000000-0000-0000-0000-000000000002',
+        operatorId: '00000000-0000-0000-0000-000000000005',
         createdAt: new Date(schoolNow - 18 * 864e5).toISOString() },
     { id: 'sch-awa-6', schoolId: 'sch-1', recordId: 'sch-awd-3', actionType: 'CREATE', commandId: null,
         expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000002',
@@ -2579,7 +2908,7 @@ const schoolAwardDisciplineActions = [
         createdAt: new Date(schoolNow - 25 * 864e5).toISOString() },
     { id: 'sch-awa-8', schoolId: 'sch-1', recordId: 'sch-awd-3', actionType: 'REVOKE', commandId: 'sch-cmd-3b',
         expectedRevision: 1, revision: 2, status: 'REVOKED', reason: '复核发现登记时间有误，撤销后重登',
-        operatorId: '00000000-0000-0000-0000-000000000001',
+        operatorId: '00000000-0000-0000-0000-000000000999',
         createdAt: new Date(schoolNow - 10 * 864e5).toISOString() },
     { id: 'sch-awa-9', schoolId: 'sch-2', recordId: 'sch-awd-4', actionType: 'CREATE', commandId: null,
         expectedRevision: -1, revision: 0, status: 'DRAFT', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
@@ -2603,12 +2932,14 @@ const awardSnapshotOf = (x) => JSON.stringify({StudentId: x.studentId, RecordTyp
 
 const awardActionDtoOf = (x) => ({ id: x.id, actionType: x.actionType, commandId: x.commandId,
     expectedRevision: x.expectedRevision, revision: x.revision, status: x.status, reason: x.reason,
-    snapshot: x.snapshot, operatorId: x.operatorId, createdAt: x.createdAt });
+    snapshot: x.snapshot, operatorId: x.operatorId, operatorName: userNameOf(x.operatorId), createdAt: x.createdAt });
 // 学生两列由 InnerJoin 带出，跨校脏行在上游就被 join 条件挡掉
 const awardDisciplineDtoOf = (x, student) => ({ id: x.id, schoolId: x.schoolId, studentId: x.studentId,
     studentNo: student.studentNo, studentName: student.name, recordType: x.recordType, code: x.code,
     title: x.title, reason: x.reason, effectiveDate: x.effectiveDate, status: x.status, revision: x.revision,
-    createdBy: x.createdBy, createdAt: x.createdAt, publishedAt: x.publishedAt, revokedAt: x.revokedAt });
+    // Core `PopulateCreatedNamesAsync`（Service:225-238）：列表与单据都填，同一口径（走 userNameOf）
+    createdBy: x.createdBy, createdName: userNameOf(x.createdBy), createdAt: x.createdAt,
+    publishedAt: x.publishedAt, revokedAt: x.revokedAt });
 
 // 种子快照按"当时即现在"补：这几张单的 EDIT 之后没再改过那五个字段，两者相等；
 // 写入分支是逐条落快照的，不依赖这里的推导。
@@ -2664,6 +2995,761 @@ function awardTransition(res, entry, recordId, body, actionType, fromStatus, toS
         expectedRevision: Number(body.expectedRevision), revision: record.revision, status: record.status,
         reason, snapshot: awardSnapshotOf(record), operatorId: entry.userId, createdAt: now });
     return send(res, 200, {id: record.id, revision: record.revision, status: record.status, replayed: false});
+}
+
+// 学生资助（SchoolAidAdminController + SchoolAidAdminService，route api/v1/admin/school/aid）。
+// 一张页两套对象：项目 DRAFT→OPEN→CLOSED；申请 PENDING→APPROVED/REJECTED，CANCELLED 只由学生端产生、管理端只读。
+// 与奖惩同形：项目编辑与申请审定都吃 commandId + expectedRevision，全程不物理删除。
+// 🔴 三条与奖惩不同、只能从源码读出来的口径：
+// 1) 留痕端点返回 **List 而不是 PageResult**（Controller:37/45，Service:214/226），没有分页壳，页面不能用分页条，store 直接读 data 数组。
+// 2) 留痕排序是 **Revision 升序**（Service:219/230 `OrderBy(x => x.Revision)`），奖惩是 desc ⇒ 最早一条在最上面。
+// 3) **项目留痕的 Select 不带 AwardedAmount**（:230-235）
+//    ⇒ 项目动作里这一列恒为 0，不是"发过钱"；只有申请留痕带金额（:219-223）。
+//    操作人姓名已由 Core 批量下发（SchoolAidDtos.cs:110 `OperatorName`、SchoolAidAdminService.cs:243-253 单次
+//    LeftJoin 取名；姓名整串空白退 login_name、用户已删除给 null、不按 state 过滤），前端不再走本地名单。
+// 值域：两个金额都要求 **> 0 且最多两位小数**（Money，:270），0 不是合法预算；TotalBudget < AmountPerPerson 撞同一条聚合消息（:57）；
+//      Quota >= 1、StartsAt < EndsAt、三个文本 trim 后非空且不超长，全部收在一条 403 文案里（:52-58）。
+// 发布额外两条：EndsAt <= now 或学校停用 ⇒ 拒（:125）；关闭额外一条：仍有 PENDING 申请 ⇒ 拒（:127），且关闭必须给原因（CommandReason required=close，:108）。
+// APPROVE 前置：学生在读且启用 + 学校启用（:185-188），再由一条条件更新同时卡名额与预算（:190-194 `AwardedCount < Quota` 且 `+amount <= TotalBudget`）。
+// 项目列表 InnerJoin 学期是 `Id 且 SchoolId`（:245-246），**不过滤学期启用** ⇒ 停用学期的项目照常出现在列表里，但保存会被 :66 拒。
+// 申请列表 InnerJoin 学生与项目都带同校条件（:257-259）⇒ 删学生或删项目都会让这张单从列表和详情一起消失，不是"显示为空"。
+const schoolAidPrograms = [
+    { id: 'sch-aid-1', schoolId: 'sch-1', termId: 'sch-trm-1', code: 'ZY-001', name: '国家助学金（一等）',
+        description: '面向家庭经济困难且本学期无不及格课程的在校生，按学期评定发放；申请窗口内提交，系部初审后由学校终审。',
+        quota: 10, awardedCount: 2, totalBudget: 50000, awardedAmount: 6000, amountPerPerson: 3000,
+        startsAt: new Date(schoolNow - 10 * 864e5).toISOString(), endsAt: new Date(schoolNow + 40 * 864e5).toISOString(),
+        status: 'OPEN', revision: 1, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-aid-2', schoolId: 'sch-1', termId: 'sch-trm-1', code: 'ZY-002', name: '校内临时困难补助',
+        description: '突发变故导致当月生活费用不足的在校生，单次申请、当月发放。',
+        quota: 5, awardedCount: 0, totalBudget: 7500, awardedAmount: 0, amountPerPerson: 1500,
+        startsAt: new Date(schoolNow + 2 * 864e5).toISOString(), endsAt: new Date(schoolNow + 60 * 864e5).toISOString(),
+        status: 'DRAFT', revision: 0, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 2 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-aid-3', schoolId: 'sch-1', termId: 'sch-trm-2', code: 'JZ-101', name: '学费减免（西部专项）',
+        description: '按专项文件对符合条件的学生减免本学期学费，减免额直接冲抵应收，不发现金；本项已随学期结束关闭。',
+        quota: 8, awardedCount: 3, totalBudget: 20000, awardedAmount: 7500, amountPerPerson: 2500,
+        startsAt: new Date(schoolNow - 95 * 864e5).toISOString(), endsAt: new Date(schoolNow - 25 * 864e5).toISOString(),
+        status: 'CLOSED', revision: 2, createdBy: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 100 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 24 * 864e5).toISOString() },
+    // 名额与预算都刚好用满：这张 OPEN 项目的待审申请一 APPROVE 必然撞「资助名额或预算不足。」（Service:190-194）
+    { id: 'sch-aid-4', schoolId: 'sch-1', termId: 'sch-trm-1', code: 'JB-000', name: '急难补助（名额已满）',
+        description: '只留 1 个名额、预算恰好等于人均金额，用来把名额与预算两条守卫同时压到边界上。',
+        quota: 1, awardedCount: 1, totalBudget: 1000, awardedAmount: 1000, amountPerPerson: 1000,
+        startsAt: new Date(schoolNow - 8 * 864e5).toISOString(), endsAt: new Date(schoolNow + 20 * 864e5).toISOString(),
+        status: 'OPEN', revision: 1, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(), updatedAt: null },
+    // 挂在**已停用学期**（sch-trm-5 enabled=false）上的草稿：列表照常出现（join 不过滤启用），保存必被 Service:66 拒
+    { id: 'sch-aid-5', schoolId: 'sch-1', termId: 'sch-trm-5', code: 'ZS-900', name: '历史学期遗留项目',
+        description: '学期已停用但项目仍是草稿，专门用来验证"停用学期的项目仍出现在列表里、却不能保存"这条不对称。',
+        quota: 3, awardedCount: 0, totalBudget: 3000, awardedAmount: 0, amountPerPerson: 1000,
+        startsAt: new Date(schoolNow - 200 * 864e5).toISOString(), endsAt: new Date(schoolNow + 5 * 864e5).toISOString(),
+        status: 'DRAFT', revision: 0, createdBy: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 210 * 864e5).toISOString(), updatedAt: null },
+    // 学期行已被删（termId 指向不存在的学期）：Core 的 InnerJoin 会让这条项目从列表与候选里整行消失，
+    // 详情端点同样查不到（ProgramQuery 带 join）。留在这里是为了让读取端保留这条已知危险的现场。
+    { id: 'sch-aid-6', schoolId: 'sch-1', termId: 'sch-trm-gone', code: 'ZX-001', name: '学期已删除的孤儿项目',
+        description: '列表读不到它，属于 Core 侧 InnerJoin 的既有行为，不是桩的过滤。',
+        quota: 2, awardedCount: 0, totalBudget: 2000, awardedAmount: 0, amountPerPerson: 1000,
+        startsAt: new Date(schoolNow - 30 * 864e5).toISOString(), endsAt: new Date(schoolNow + 30 * 864e5).toISOString(),
+        status: 'OPEN', revision: 1, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 31 * 864e5).toISOString(), updatedAt: null },
+    // sch-2 的开放项目：唯一一名学生是停用且非在读（sch-stu-4），用来压 APPROVE 的"学生不在读、已停用"分支
+    { id: 'sch-aid-7', schoolId: 'sch-2', termId: 'sch-trm-4', code: 'LS-010', name: '生活费补助（舟山港校）',
+        description: '该校只有一名已停用学生，本项目专门覆盖 APPROVE 前的在读与启用校验。',
+        quota: 3, awardedCount: 0, totalBudget: 3000, awardedAmount: 0, amountPerPerson: 1000,
+        startsAt: new Date(schoolNow - 5 * 864e5).toISOString(), endsAt: new Date(schoolNow + 25 * 864e5).toISOString(),
+        status: 'OPEN', revision: 1, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 6 * 864e5).toISOString(), updatedAt: null }
+];
+const schoolAidApplications = [
+    { id: 'sch-aidp-1', schoolId: 'sch-1', programId: 'sch-aid-1', studentId: 'sch-stu-1',
+        reason: '父亲工伤停工，本学期起家里只有母亲一人有收入，住宿与伙食费用需要补助。',
+        status: 'PENDING', revision: 0, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 3 * 864e5).toISOString(),
+        reviewedAt: null },
+    { id: 'sch-aidp-2', schoolId: 'sch-1', programId: 'sch-aid-1', studentId: 'sch-stu-2',
+        reason: '家在中远距离山区，通勤与住宿开销超出家里承受能力。',
+        status: 'APPROVED', revision: 1, awardedAmount: 3000,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 6 * 864e5).toISOString(),
+        reviewedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-aidp-3', schoolId: 'sch-1', programId: 'sch-aid-1', studentId: 'sch-stu-3',
+        reason: '家里经营小卖部，现金流尚可。',
+        status: 'REJECTED', revision: 1, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 7 * 864e5).toISOString(),
+        reviewedAt: new Date(schoolNow - 2 * 864e5).toISOString() },
+    // 学生自己在用户端撤回的单据：管理端没有"取消申请"这个动作，只能读（状态机里 CANCELLED 是终态）
+    { id: 'sch-aidp-4', schoolId: 'sch-1', programId: 'sch-aid-3', studentId: 'sch-stu-1',
+        reason: '已按专项文件提交减免申请，后因家里提前缴清学费而撤回。',
+        status: 'CANCELLED', revision: 2, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 90 * 864e5).toISOString(),
+        reviewedAt: null },
+    // 挂在名额已满项目（sch-aid-4）上的待审申请：APPROVE 必失败；同时它也让该项目的 CLOSE 分支被"先处理完待审"挡住
+    { id: 'sch-aidp-5', schoolId: 'sch-1', programId: 'sch-aid-4', studentId: 'sch-stu-3',
+        reason: '本月生活费缺口，申请急难补助。',
+        status: 'PENDING', revision: 0, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 1 * 864e5).toISOString(),
+        reviewedAt: null },
+    // 项目 sch-aid-3 已 CLOSED：这张待审单是 Core 允许的历史遗留（关闭只挡"还有 PENDING"，而重放与审定都要求项目 OPEN），
+    // 审定它会得到「当前项目不能审核。」（Service:181）
+    { id: 'sch-aidp-6', schoolId: 'sch-1', programId: 'sch-aid-3', studentId: 'sch-stu-2',
+        reason: '补交材料后重新受理，但项目已经关闭。',
+        status: 'PENDING', revision: 0, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 20 * 864e5).toISOString(),
+        reviewedAt: null },
+    { id: 'sch-aidp-7', schoolId: 'sch-2', programId: 'sch-aid-7', studentId: 'sch-stu-4',
+        reason: '休学复学后家里无收入，申请生活费补助。',
+        status: 'PENDING', revision: 0, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000004', createdAt: new Date(schoolNow - 2 * 864e5).toISOString(),
+        reviewedAt: null },
+    // 学生行已被删除：ApplicationQuery 的 InnerJoin 会让这张单在列表与详情里同时消失（同 sch-aid-6 的口径）
+    { id: 'sch-aidp-8', schoolId: 'sch-1', programId: 'sch-aid-1', studentId: 'sch-stu-gone',
+        reason: '退学后档案已删，只剩这条申请。',
+        status: 'PENDING', revision: 0, awardedAmount: 0,
+        createdBy: '00000000-0000-0000-0000-000000000003', createdAt: new Date(schoolNow - 40 * 864e5).toISOString(),
+        reviewedAt: null }
+];
+// 项目留痕只有 PUBLISH/CLOSE 两类（Core 的 SaveProgramAsync 不写留痕，DRAFT 阶段没有历史行）
+const schoolAidProgramActions = [
+    { id: 'sch-aidpa-1', schoolId: 'sch-1', programId: 'sch-aid-1',
+        commandId: 'c0000000-0000-4000-8000-000000000001', actionType: 'PUBLISH', expectedRevision: 0, revision: 1,
+        status: 'OPEN', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString() },
+    { id: 'sch-aidpa-2', schoolId: 'sch-1', programId: 'sch-aid-3',
+        commandId: 'c0000000-0000-4000-8000-000000000002', actionType: 'PUBLISH', expectedRevision: 0, revision: 1,
+        status: 'OPEN', reason: null, operatorId: '00000000-0000-0000-0000-000000000005',
+        createdAt: new Date(schoolNow - 92 * 864e5).toISOString() },
+    { id: 'sch-aidpa-3', schoolId: 'sch-1', programId: 'sch-aid-3',
+        commandId: 'c0000000-0000-4000-8000-000000000003', actionType: 'CLOSE', expectedRevision: 1, revision: 2,
+        status: 'CLOSED', reason: '学期结束，申请窗口关闭，未审完的申请已另行处理。',
+        operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 24 * 864e5).toISOString() },
+    { id: 'sch-aidpa-4', schoolId: 'sch-1', programId: 'sch-aid-4',
+        commandId: 'c0000000-0000-4000-8000-000000000004', actionType: 'PUBLISH', expectedRevision: 0, revision: 1,
+        status: 'OPEN', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 7 * 864e5).toISOString() },
+    { id: 'sch-aidpa-5', schoolId: 'sch-2', programId: 'sch-aid-7',
+        commandId: 'c0000000-0000-4000-8000-000000000005', actionType: 'PUBLISH', expectedRevision: 0, revision: 1,
+        status: 'OPEN', reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 4 * 864e5).toISOString() }
+];
+const schoolAidApplicationActions = [
+    { id: 'sch-aidaa-1', schoolId: 'sch-1', applicationId: 'sch-aidp-2',
+        commandId: 'c0000000-0000-4000-8000-000000000006', actionType: 'APPROVE', expectedRevision: 0, revision: 1,
+        status: 'APPROVED', awardedAmount: 3000, reason: null, operatorId: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-aidaa-2', schoolId: 'sch-1', applicationId: 'sch-aidp-3',
+        commandId: 'c0000000-0000-4000-8000-000000000007', actionType: 'REJECT', expectedRevision: 0, revision: 1,
+        status: 'REJECTED', awardedAmount: 0, reason: '家里经营小卖部，现金流尚可，未达本项目的困难认定线。',
+        operatorId: '00000000-0000-0000-0000-000000000999', createdAt: new Date(schoolNow - 2 * 864e5).toISOString() }
+];
+
+// 项目 DTO 的 TermName 由 InnerJoin 带出；留痕 DTO 不带 id（SchoolAidActionDto 十字段里没有 Id）。
+const aidProgramDtoOf = (x, term) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId, termName: term.name,
+    code: x.code, name: x.name, description: x.description, quota: x.quota, awardedCount: x.awardedCount,
+    totalBudget: x.totalBudget, awardedAmount: x.awardedAmount, amountPerPerson: x.amountPerPerson,
+    startsAt: x.startsAt, endsAt: x.endsAt, status: x.status, revision: x.revision });
+const aidApplicationDtoOf = (x, student, program) => ({ id: x.id, programId: x.programId, schoolId: x.schoolId,
+    studentId: x.studentId, studentNo: student.studentNo, studentName: student.name, programName: program.name,
+    reason: x.reason, status: x.status, revision: x.revision, awardedAmount: x.awardedAmount,
+    createdAt: x.createdAt, reviewedAt: x.reviewedAt });
+// 项目留痕的 awardedAmount：Core 的 Select 没有这一列（Service:230-235），DTO 落到默认值 0，桩照抄而不是省略。
+const aidProgramActionDtoOf = (x) => ({ actionType: x.actionType, commandId: x.commandId,
+    expectedRevision: x.expectedRevision, revision: x.revision, status: x.status, awardedAmount: 0,
+    reason: x.reason, operatorId: x.operatorId, operatorName: userNameOf(x.operatorId), createdAt: x.createdAt });
+const aidApplicationActionDtoOf = (x) => ({ actionType: x.actionType, commandId: x.commandId,
+    expectedRevision: x.expectedRevision, revision: x.revision, status: x.status, awardedAmount: x.awardedAmount,
+    reason: x.reason, operatorId: x.operatorId, operatorName: userNameOf(x.operatorId), createdAt: x.createdAt });
+// 学期是 InnerJoin 的必要条件，找不到学期行的项目在读端一律不可见（sch-aid-6 就是这条现场）
+const aidProgramRowOf = (x) => {
+    const term = schoolTerms.find((t) => t.id === x.termId && t.schoolId === x.schoolId);
+
+    return term ? aidProgramDtoOf(x, term) : null;
+};
+const aidApplicationRowOf = (x) => {
+    const student = schoolStudents.find((s) => s.id === x.studentId && s.schoolId === x.schoolId);
+    const program = schoolAidPrograms.find((p) => p.id === x.programId && p.schoolId === x.schoolId);
+
+    return student && program ? aidApplicationDtoOf(x, student, program) : null;
+};
+
+// 文本校验分两层：[Required]/[StringLength]/[Range] 归 MVC ⇒ 400 固定文案；trim 后空串与聚合规则归 Service ⇒ 403 原文。
+// 与奖惩一样，纯空白能过 Required（ASP.NET Core 只对 null/空串判缺失），落进 IsNullOrWhiteSpace 才报错。
+// SchoolId/TermId 是非空 Guid：JSON 缺键等于 Guid.Empty，走的是 Service 的 403，不是 400。
+function aidSavePayloadError(body) {
+    const quota = Number(body.quota),
+        expectedRevision = body.expectedRevision === undefined || body.expectedRevision === null
+            ? 0 : Number(body.expectedRevision),
+        parsable = (value) => !!value && !isNaN(new Date(value).getTime());
+
+    return !textValid(body.code, 50) || !textValid(body.name, 150) || !textValid(body.description, 2000) ||
+        !(quota >= 1) || !(expectedRevision >= 0) || !parsable(body.startsAt) || !parsable(body.endsAt);
+}
+function aidMoneyValid(value) {
+    const num = Number(value);
+
+    return Number.isFinite(num) && num > 0 && Math.round(num * 100) === num * 100 && num <= 999999999999999999.99;
+}
+// SaveProgramAsync 的校验顺序照 Service:52-87 逐条落，文案与源码一字不差
+function aidSaveProgram(res, entry, body, routeId) {
+    if (aidSavePayloadError(body)) return fail(res, 400, 'SaveSchoolAidProgramInput is invalid.');
+    const code = String(body.code ?? '').trim(), name = String(body.name ?? '').trim(),
+        description = String(body.description ?? '').trim(),
+        quota = Number(body.quota), totalBudget = Number(body.totalBudget),
+        amountPerPerson = Number(body.amountPerPerson),
+        startsAt = body.startsAt ? new Date(body.startsAt) : null, endsAt = body.endsAt ? new Date(body.endsAt) : null,
+        expectedRevision = Number(body.expectedRevision || 0);
+
+    if (!body.schoolId) return failBiz(res, '请选择学校。');
+    if (!body.termId || !code || code.length > 50 || !name || name.length > 150 || !description ||
+        description.length > 2000 || quota < 1 || !startsAt || !endsAt || startsAt >= endsAt ||
+        !aidMoneyValid(amountPerPerson) || !aidMoneyValid(totalBudget) || totalBudget < amountPerPerson) {
+        return failBiz(res, '项目、时间窗口、名额或金额不合法，金额最多两位小数。');
+    }
+    // Core 先 UPDATE 学校行的 updated_at 当串行锁：学校必须存在且启用（Service:63-65）
+    const school = schoolInfos.find((x) => x.id === body.schoolId && x.enabled);
+
+    if (!school) return failBiz(res, '学校不存在或已停用。');
+    // 学期必须是同校且启用（:66）—— 注意读取端不检查 enabled，只有保存检查
+    const term = schoolTerms.find((x) => x.id === body.termId && x.schoolId === body.schoolId && x.enabled);
+
+    if (!term) return failBiz(res, '学期不存在、已停用或不属于当前学校。');
+    if (schoolAidPrograms.some((x) => x.schoolId === body.schoolId && x.termId === body.termId && x.code === code &&
+        x.id !== routeId)) {
+        return failBiz(res, '当前学期已存在该项目编号。');
+    }
+    const now = new Date().toISOString();
+
+    if (!routeId) {
+        schoolAidPrograms.push({ id: guid(), schoolId: body.schoolId, termId: body.termId, code, name, description,
+            quota, awardedCount: 0, totalBudget, awardedAmount: 0, amountPerPerson,
+            startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), status: 'DRAFT', revision: 0,
+            createdBy: entry.userId, createdAt: now, updatedAt: null });
+        return send(res, 200, schoolAidPrograms[schoolAidPrograms.length - 1].id);
+    }
+    // 条件更新只认 DRAFT + 版本（:78-87），已发布的项目不能改名改额度
+    const target = schoolAidPrograms.find((x) => x.id === routeId && x.schoolId === body.schoolId &&
+        x.status === 'DRAFT' && x.revision === expectedRevision);
+
+    if (!target) return failBiz(res, '项目不存在、已发布或版本冲突。');
+    Object.assign(target, { termId: body.termId, code, name, description, quota, totalBudget, amountPerPerson,
+        startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), revision: expectedRevision + 1, updatedAt: now });
+    return send(res, 200, target.id);
+}
+
+// PUBLISH / CLOSE 共用 TransitionProgramAsync（Service:105-142）。与奖惩不同的两点：
+// 命令合法性文案是「命令ID、版本或原因不合法。」，重放冲突是「命令ID已经用于不同操作。」，都逐字照抄。
+function aidTransition(res, entry, programId, body, close) {
+    const reason = body.reason === undefined || body.reason === null || String(body.reason).trim() === ''
+        ? null : String(body.reason).trim();
+    const actionType = close ? 'CLOSE' : 'PUBLISH';
+    const expectedRevision = Number(body.expectedRevision);
+
+    if (!body.schoolId) return failBiz(res, '请选择学校。');
+    if (!body.commandId || !(expectedRevision >= 0) || (reason && reason.length > 1000) ||
+        (close && reason === null)) {
+        return failBiz(res, '命令ID、版本或原因不合法。');
+    }
+    const priorOf = () => schoolAidProgramActions.find((x) => x.programId === programId &&
+        x.schoolId === body.schoolId && x.commandId === body.commandId);
+    const replay = (prior) => {
+        if (prior.operatorId !== entry.userId || prior.actionType !== actionType ||
+            prior.expectedRevision !== expectedRevision || prior.reason !== reason) {
+            return failBiz(res, '命令ID已经用于不同操作。');
+        }
+        return send(res, 200, {id: programId, revision: prior.revision, status: prior.status,
+            awardedAmount: 0, replayed: true});
+    };
+    const prior = priorOf();
+
+    if (prior) return replay(prior);
+    // LockProgramAsync：项目必须存在且同校（:238-243），这一步在重放检查之后、状态判定之前
+    const scoped = schoolAidPrograms.find((x) => x.id === programId && x.schoolId === body.schoolId);
+
+    if (!scoped) return failBiz(res, '项目不存在。');
+    if (scoped.revision !== expectedRevision || scoped.status !== (close ? 'OPEN' : 'DRAFT')) {
+        return failBiz(res, '项目状态不允许或版本冲突。');
+    }
+    if (!close && (new Date(scoped.endsAt) <= new Date() ||
+        !schoolInfos.some((x) => x.id === body.schoolId && x.enabled))) {
+        return failBiz(res, '项目已过申请截止时间或学校已停用。');
+    }
+    if (close && schoolAidApplications.some((x) => x.programId === programId && x.status === 'PENDING')) {
+        return failBiz(res, '请先处理完全部待审申请再关闭项目。');
+    }
+    const now = new Date().toISOString();
+
+    scoped.status = close ? 'CLOSED' : 'OPEN';
+    scoped.revision += 1;
+    scoped.updatedAt = now;
+    schoolAidProgramActions.push({ id: guid(), schoolId: body.schoolId, programId, commandId: body.commandId,
+        actionType, expectedRevision, revision: scoped.revision, status: scoped.status, reason,
+        operatorId: entry.userId, createdAt: now });
+    return send(res, 200, {id: scoped.id, revision: scoped.revision, status: scoped.status,
+        awardedAmount: 0, replayed: false});
+}
+
+// ReviewAsync（Service:161-212）：先判 Decision 白名单，再判命令三要素，然后才碰库。
+// REJECT 必须给原因（required = action === 'REJECT'，:165），APPROVE 的原因可空。
+function aidReview(res, entry, applicationId, body) {
+    const decision = body.decision === undefined || body.decision === null || String(body.decision).trim() === ''
+        ? null : String(body.decision).trim().toUpperCase();
+    const expectedRevision = Number(body.expectedRevision);
+
+    if (!body.schoolId) return failBiz(res, '请选择学校。');
+    if (decision === null || (body.decision && !['APPROVE', 'REJECT'].includes(decision))) {
+        return failBiz(res, '请选择审核结果。');
+    }
+    const reason = body.reason === undefined || body.reason === null || String(body.reason).trim() === ''
+        ? null : String(body.reason).trim();
+
+    if (!body.commandId || !(expectedRevision >= 0) || (reason && reason.length > 1000) ||
+        (decision === 'REJECT' && reason === null)) {
+        return failBiz(res, '命令ID、版本或原因不合法。');
+    }
+    const application = schoolAidApplications.find((x) => x.id === applicationId && x.schoolId === body.schoolId);
+
+    if (!application) return failBiz(res, '申请不存在。');
+    const program = schoolAidPrograms.find((x) => x.id === application.programId && x.schoolId === body.schoolId);
+
+    if (!program) return failBiz(res, '项目不存在。');
+    const priorOf = () => schoolAidApplicationActions.find((x) => x.applicationId === applicationId &&
+        x.schoolId === body.schoolId && x.commandId === body.commandId);
+    const replay = (prior) => {
+        if (prior.operatorId !== entry.userId || prior.actionType !== decision ||
+            prior.expectedRevision !== expectedRevision || prior.reason !== reason) {
+            return failBiz(res, '命令ID已经用于不同操作。');
+        }
+        return send(res, 200, {id: applicationId, revision: prior.revision, status: prior.status,
+            awardedAmount: prior.awardedAmount, replayed: true});
+    };
+    const prior = priorOf();
+
+    if (prior) return replay(prior);
+    if (program.status !== 'OPEN') return failBiz(res, '当前项目不能审核。');
+    let amount = 0;
+
+    if (decision === 'APPROVE') {
+        // 学生在读且启用 + 学校启用（:185-188）；sch-aidp-7 就是专门撞这条的
+        const student = schoolStudents.find((x) => x.id === application.studentId && x.schoolId === body.schoolId &&
+            x.enabled && x.status === 'ACTIVE');
+
+        if (!student || !schoolInfos.some((x) => x.id === body.schoolId && x.enabled)) {
+            return failBiz(res, '学生不在读、已停用或学校已停用。');
+        }
+        amount = program.amountPerPerson;
+        // 名额与预算在一条条件更新里卡（:190-194），不足时不部分发放
+        if (!(program.awardedCount < program.quota && program.awardedAmount + amount <= program.totalBudget)) {
+            return failBiz(res, '资助名额或预算不足。');
+        }
+        program.awardedCount += 1;
+        program.awardedAmount += amount;
+        program.revision += 1;
+    }
+    if (!(application.status === 'PENDING' && application.revision === expectedRevision)) {
+        return failBiz(res, '申请已处理或版本冲突，请刷新后重试。');
+    }
+    const now = new Date().toISOString();
+
+    application.status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    application.awardedAmount = amount;
+    application.revision = expectedRevision + 1;
+    application.reviewedAt = now;
+    schoolAidApplicationActions.push({ id: guid(), schoolId: body.schoolId, applicationId, commandId: body.commandId,
+        actionType: decision, expectedRevision, revision: expectedRevision + 1, status: application.status,
+        awardedAmount: amount, reason, operatorId: entry.userId, createdAt: now });
+    return send(res, 200, {id: applicationId, revision: expectedRevision + 1, status: application.status,
+        awardedAmount: amount, replayed: false});
+}
+
+// ===== 培养方案与毕业资格审查（SchoolGraduationAdminController + SchoolGraduationAdminService）。
+// 🔴 "能过滤什么"只能从服务方法读，不能照 DTO 字段猜：GetPlansAsync 只吃 SchoolId(必填) + MajorId? + GradeId? + Status?，
+// **Id 与 Keyword 都不判**；GetPlanOptionsAsync 才吃满五项加 keyword（命中专业/年级的编码或名称）。两端点排序都是 CreatedAt desc。
+// list 投影**不带 Items**，详情才按 LineNo asc 补明细。审查列表按 CheckedAt desc。
+// InnerJoin 三处不对称：方案 join 专业与年级只按 Id（**不判同校、不判启用**）⇒ 专业被删这张方案从列表与详情一起消失（sch-tp-6），
+// 停用专业上的方案照样列出（sch-tp-4）；明细 join 课程带 `course.SchoolId == schoolId` 但同样不判 Enabled ⇒ 停用课程仍读得到（sch-tp-4 的体育），
+// 可 save 会按「培养方案包含不存在或已停用课程。」拒 —— 编辑这张单必须先去掉那行。
+// 审查列表的主 join 只有学生与方案，`TrainingPlanLabel` 是**另一次** plan→major→grade 的 InnerJoin（FillPlanLabelsAsync:540-555），
+// 命不中时 Core 保留整行、label 留空串（sch-gc-5 就是这条现场），与"方案被删则整行不可见"是两种结果。
+// save 有真编辑（body.Id 可空）：版本号锁死、只 DRAFT 可改、条件更新同时卡 Status 与 Revision；明细**先全删再按 index+1 重插 LineNo**。
+// publish 幂等只看 PublishCommandId（不看操作人、不看原因）；Core 发布**不再校验专业与年级仍启用**（只有 save 校）。
+// run 每次追加一批新行（同 commandId 且同方案同学生集才回放），出参是 **List 不是 PageResult**（Controller:42）。
+// 规则逐条照 Service:380-430：每门课取**最高**总分、及格线取方案 PassScore、必修未过判定用 `course.Credits < item.MinCredits`、
+// 已取得学分只累计方案课程池内及格的课、结果优先级 manualReview > issues 空 > FAIL。学籍状态判定用 `!= "ACTIVE"`（大小写不敏感）。
+const schoolTrainingPlans = [
+    { id: 'sch-tp-1', schoolId: 'sch-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2', versionNo: 1,
+        requiredCredits: 10, passScore: 60, status: 'DRAFT', revision: 0, publishCommandId: null,
+        publishedBy: null, publishedAt: null, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 30 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tp-2', schoolId: 'sch-1', majorId: 'sch-maj-2', gradeId: 'sch-grd-1', versionNo: 1,
+        requiredCredits: 5, passScore: 75, status: 'PUBLISHED', revision: 1,
+        publishCommandId: 'sch-tpcmd-1', publishedBy: '00000000-0000-0000-0000-000000000001',
+        publishedAt: new Date(schoolNow - 20 * 864e5).toISOString(),
+        createdBy: '00000000-0000-0000-0000-000000000002',
+        createdAt: new Date(schoolNow - 60 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 20 * 864e5).toISOString() },
+    { id: 'sch-tp-3', schoolId: 'sch-1', majorId: 'sch-maj-1', gradeId: 'sch-grd-2', versionNo: 2,
+        requiredCredits: 9, passScore: 80, status: 'PUBLISHED', revision: 1,
+        publishCommandId: 'sch-tpcmd-2', publishedBy: '00000000-0000-0000-0000-000000000001',
+        publishedAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 55 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 12 * 864e5).toISOString() },
+    // 停用专业（sch-maj-3）上的草稿：列表读得到，保存必被「专业不存在或不属于当前学校。」拦住
+    { id: 'sch-tp-4', schoolId: 'sch-1', majorId: 'sch-maj-3', gradeId: 'sch-grd-1', versionNo: 1,
+        requiredCredits: 6, passScore: 60, status: 'DRAFT', revision: 0, publishCommandId: null,
+        publishedBy: null, publishedAt: null, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 25 * 864e5).toISOString(), updatedAt: null },
+    { id: 'sch-tp-5', schoolId: 'sch-2', majorId: 'sch-maj-4', gradeId: 'sch-grd-3', versionNo: 1,
+        requiredCredits: 3, passScore: 60, status: 'DRAFT', revision: 0, publishCommandId: null,
+        publishedBy: null, publishedAt: null, createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 18 * 864e5).toISOString(), updatedAt: null },
+    // 专业已被物理删除：方案行还在表里，但 InnerJoin 让它从列表、下拉候选与详情一起消失
+    { id: 'sch-tp-6', schoolId: 'sch-1', majorId: 'sch-maj-99', gradeId: 'sch-grd-2', versionNo: 1,
+        requiredCredits: 4, passScore: 60, status: 'PUBLISHED', revision: 1,
+        publishCommandId: 'sch-tpcmd-3', publishedBy: '00000000-0000-0000-0000-000000000001',
+        publishedAt: new Date(schoolNow - 40 * 864e5).toISOString(),
+        createdBy: '00000000-0000-0000-0000-000000000001',
+        createdAt: new Date(schoolNow - 70 * 864e5).toISOString(), updatedAt: null }
+];
+const schoolTrainingPlanItems = [
+    { id: 'sch-tpi-1', planId: 'sch-tp-1', lineNo: 1, courseId: 'sch-crs-1', required: true, minCredits: 3 },
+    { id: 'sch-tpi-2', planId: 'sch-tp-1', lineNo: 2, courseId: 'sch-crs-2', required: true, minCredits: 3 },
+    { id: 'sch-tpi-3', planId: 'sch-tp-1', lineNo: 3, courseId: 'sch-crs-3', required: false, minCredits: 1 },
+    { id: 'sch-tpi-4', planId: 'sch-tp-2', lineNo: 1, courseId: 'sch-crs-1', required: true, minCredits: 3 },
+    { id: 'sch-tpi-5', planId: 'sch-tp-3', lineNo: 1, courseId: 'sch-crs-1', required: true, minCredits: 3 },
+    { id: 'sch-tpi-6', planId: 'sch-tp-3', lineNo: 2, courseId: 'sch-crs-2', required: true, minCredits: 3 },
+    // 停用课程（sch-crs-4 体育）留在明细里可读，够到 save 的那条 403
+    { id: 'sch-tpi-7', planId: 'sch-tp-4', lineNo: 1, courseId: 'sch-crs-1', required: true, minCredits: 2 },
+    { id: 'sch-tpi-8', planId: 'sch-tp-4', lineNo: 2, courseId: 'sch-crs-4', required: false, minCredits: 1 },
+    { id: 'sch-tpi-9', planId: 'sch-tp-5', lineNo: 1, courseId: 'sch-crs-5', required: true, minCredits: 2 },
+    { id: 'sch-tpi-10', planId: 'sch-tp-6', lineNo: 1, courseId: 'sch-crs-1', required: true, minCredits: 4 }
+];
+// 结果与 issues 都由下面的引擎算法核对过：sch-gc-1 是 stu-3 在 tp-2 下唯一及格的门课（78.5 ≥ 75，5 学分 ≥ 要求 5）；
+// sch-gc-2 的 stu-1 两门必修分别 45.9 / 52，全部低于 tp-3 的 80 分线；sch-gc-3 是"专业年级不一致 + 两门未过 + 学分不足"
+// 叠在一起，结果仍按 manualReview 优先出 MANUAL_REVIEW；sch-gc-4 在 sch-2，学籍 SUSPENDED 且那条成绩还是 SUBMITTED（不计分）。
+const schoolGraduationChecks = [
+    { id: 'sch-gc-1', schoolId: 'sch-1', studentId: 'sch-stu-3', trainingPlanId: 'sch-tp-2',
+        commandId: 'sch-gccmd-1', ruleVersion: 'graduation-v1', result: 'PASS', issues: [],
+        checkedBy: '00000000-0000-0000-0000-000000000001',
+        checkedAt: new Date(schoolNow - 2 * 864e5).toISOString() },
+    { id: 'sch-gc-2', schoolId: 'sch-1', studentId: 'sch-stu-1', trainingPlanId: 'sch-tp-3',
+        commandId: 'sch-gccmd-2', ruleVersion: 'graduation-v1', result: 'FAIL',
+        issues: [
+            { code: 'REQUIRED_COURSE_NOT_PASSED', message: '必修课程 C001 高等数学 尚未通过。', courseId: 'sch-crs-1' },
+            { code: 'REQUIRED_COURSE_NOT_PASSED', message: '必修课程 C002 数据结构 尚未通过。', courseId: 'sch-crs-2' },
+            { code: 'INSUFFICIENT_CREDITS', message: '已取得 0 学分，培养方案要求 9 学分。', courseId: null }
+        ],
+        checkedBy: '00000000-0000-0000-0000-000000000001',
+        checkedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-gc-3', schoolId: 'sch-1', studentId: 'sch-stu-3', trainingPlanId: 'sch-tp-3',
+        commandId: 'sch-gccmd-3', ruleVersion: 'graduation-v1', result: 'MANUAL_REVIEW',
+        issues: [
+            { code: 'PLAN_SCOPE_MISMATCH', message: '学生当前专业或年级与培养方案不一致，需要人工复核。', courseId: null },
+            { code: 'REQUIRED_COURSE_NOT_PASSED', message: '必修课程 C001 高等数学 尚未通过。', courseId: 'sch-crs-1' },
+            { code: 'REQUIRED_COURSE_NOT_PASSED', message: '必修课程 C002 数据结构 尚未通过。', courseId: 'sch-crs-2' },
+            { code: 'INSUFFICIENT_CREDITS', message: '已取得 0 学分，培养方案要求 9 学分。', courseId: null }
+        ],
+        checkedBy: '00000000-0000-0000-0000-000000000001',
+        checkedAt: new Date(schoolNow - 1 * 864e5).toISOString() },
+    { id: 'sch-gc-4', schoolId: 'sch-2', studentId: 'sch-stu-4', trainingPlanId: 'sch-tp-5',
+        commandId: 'sch-gccmd-4', ruleVersion: 'graduation-v1', result: 'FAIL',
+        issues: [
+            { code: 'STUDENT_STATUS', message: '学生当前学籍状态为 SUSPENDED，不满足毕业审查条件。', courseId: null },
+            { code: 'REQUIRED_COURSE_NOT_PASSED', message: '必修课程 L101 仓储与配送 尚未通过。', courseId: 'sch-crs-5' },
+            { code: 'INSUFFICIENT_CREDITS', message: '已取得 0 学分，培养方案要求 3 学分。', courseId: null }
+        ],
+        checkedBy: '00000000-0000-0000-0000-000000000001',
+        checkedAt: new Date(schoolNow - 3 * 864e5).toISOString() },
+    // 方案的专业已被删除：主 join 只看学生与方案，所以这行照样列出，只有 TrainingPlanLabel 是空串
+    { id: 'sch-gc-5', schoolId: 'sch-1', studentId: 'sch-stu-2', trainingPlanId: 'sch-tp-6',
+        commandId: 'sch-gccmd-5', ruleVersion: 'graduation-v1', result: 'PASS', issues: [],
+        checkedBy: '00000000-0000-0000-0000-000000000002',
+        checkedAt: new Date(schoolNow - 38 * 864e5).toISOString() }
+];
+
+const trainingPlanJoinOf = (plan) => {
+    const major = schoolMajors.find((m) => m.id === plan.majorId),
+        grade = schoolGrades.find((g) => g.id === plan.gradeId);
+
+    // Core 的两个 InnerJoin 都不判 Enabled，所以停用专业/年级照样带得出名字，只有行不存在才让方案消失
+    return major && grade ? { major, grade } : null;
+};
+const trainingPlanDtoOf = (plan) => {
+    const names = trainingPlanJoinOf(plan);
+
+    if (!names) return null;
+    return { id: plan.id, schoolId: plan.schoolId, majorId: plan.majorId, majorName: names.major.name,
+        gradeId: plan.gradeId, gradeName: names.grade.name, versionNo: plan.versionNo,
+        requiredCredits: plan.requiredCredits, passScore: plan.passScore, status: plan.status,
+        revision: plan.revision, publishedAt: plan.publishedAt, createdAt: plan.createdAt };
+};
+const trainingPlanOptionDtoOf = (plan) => {
+    const names = trainingPlanJoinOf(plan);
+
+    if (!names) return null;
+    return { id: plan.id, schoolId: plan.schoolId, majorId: plan.majorId, majorCode: names.major.code,
+        majorName: names.major.name, gradeId: plan.gradeId, gradeCode: names.grade.code,
+        gradeName: names.grade.name, versionNo: plan.versionNo, status: plan.status };
+};
+// 明细 join 课程的条件是 `item.CourseId == course.Id` 加 `course.SchoolId == 请求的 schoolId`，不判课程启用
+const trainingPlanItemDtoOf = (item, schoolId) => {
+    const course = schoolCourses.find((c) => c.id === item.courseId && c.schoolId === schoolId);
+
+    if (!course) return null;
+    return { id: item.id, lineNo: item.lineNo, courseId: course.id, courseCode: course.code,
+        courseName: course.name, courseCredits: course.credits, required: item.required,
+        minCredits: item.minCredits };
+};
+const trainingPlanDetailOf = (plan) => {
+    const dto = trainingPlanDtoOf(plan);
+
+    if (!dto) return null;
+    dto.items = schoolTrainingPlanItems
+        .filter((item) => item.planId === plan.id)
+        .sort((a, b) => a.lineNo - b.lineNo)
+        .map((item) => trainingPlanItemDtoOf(item, plan.schoolId))
+        .filter((item) => item !== null);
+    return dto;
+};
+// 列表、详情、回放三处共用同一条投影：主 join 是学生与方案，label 另算且命不中留空串
+function graduationCheckRowOf(check) {
+    const student = schoolStudents.find((x) => x.id === check.studentId),
+        plan = schoolTrainingPlans.find((x) => x.id === check.trainingPlanId);
+    if (!student || !plan) return null;
+    const names = trainingPlanJoinOf(plan);
+
+    return { id: check.id, schoolId: check.schoolId, studentId: check.studentId, studentNo: student.studentNo,
+        studentName: student.name, trainingPlanId: check.trainingPlanId,
+        trainingPlanLabel: names ? `${names.major.name} / ${names.grade.name}` : '',
+        trainingPlanVersion: plan.versionNo, ruleVersion: check.ruleVersion, result: check.result,
+        issues: check.issues, checkedAt: check.checkedAt };
+}
+// Core 的数字格式是 `{0:0.##}`：整数不带小数点，小数最多两位且去掉尾零
+function graduationCreditText(value) {
+    const num = Number(value);
+
+    return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
+}
+// Service:357-374 的四段 InnerJoin：成绩 → 教学班 → 开课计划 → 课程，只认 PUBLISHED 成绩行
+function graduationGradeRows(schoolId, studentIds) {
+    return schoolCourseGrades
+        .filter((x) => x.schoolId === schoolId && x.status === 'PUBLISHED' && studentIds.includes(x.studentId))
+        .map((x) => {
+            const teachingClass = schoolTeachingClasses.find((t) => t.id === x.teachingClassId),
+                offering = teachingClass && schoolOfferings.find((o) => o.id === teachingClass.offeringId),
+                course = offering && schoolCourses.find((c) => c.id === offering.courseId);
+
+            if (!course) return null;
+            return { studentId: x.studentId, courseId: course.id, courseCode: course.code,
+                courseName: course.name, credits: course.credits, totalScore: x.totalScore };
+        })
+        .filter((row) => row !== null);
+}
+function graduationPlanItemsOf(plan, schoolId) {
+    return schoolTrainingPlanItems
+        .filter((item) => item.planId === plan.id)
+        .map((item) => trainingPlanItemDtoOf(item, schoolId))
+        .filter((item) => item !== null);
+}
+// Service:380-430 的判定链，顺序与 issue 顺序都不能变
+function graduationEvaluate(student, plan, gradeRows) {
+    const issues = [];
+    const manualReview = student.majorId !== plan.majorId || student.gradeId !== plan.gradeId;
+
+    if (manualReview) {
+        issues.push({ code: 'PLAN_SCOPE_MISMATCH', message: '学生当前专业或年级与培养方案不一致，需要人工复核。',
+            courseId: null });
+    }
+    if (String(student.status || '').toUpperCase() !== 'ACTIVE') {
+        issues.push({ code: 'STUDENT_STATUS',
+            message: `学生当前学籍状态为 ${student.status}，不满足毕业审查条件。`, courseId: null });
+    }
+    const planItems = graduationPlanItemsOf(plan, plan.schoolId);
+    const bestByCourse = {};
+
+    gradeRows.filter((row) => row.studentId === student.id).forEach((row) => {
+        const held = bestByCourse[row.courseId];
+
+        if (!held || row.totalScore > held.totalScore) bestByCourse[row.courseId] = row;
+    });
+    const passed = Object.keys(bestByCourse).map((key) => bestByCourse[key])
+        .filter((row) => row.totalScore >= plan.passScore);
+    const passedMap = {};
+
+    passed.forEach((row) => { passedMap[row.courseId] = row; });
+    planItems.filter((item) => item.required).forEach((item) => {
+        const grade = passedMap[item.courseId];
+
+        if (!grade || grade.credits < item.minCredits) {
+            issues.push({ code: 'REQUIRED_COURSE_NOT_PASSED', courseId: item.courseId,
+                message: `必修课程 ${item.courseCode} ${item.courseName} 尚未通过。` });
+        }
+    });
+    const planCourseIds = planItems.map((item) => item.courseId);
+    const earnedCredits = passed.filter((row) => planCourseIds.includes(row.courseId))
+        .reduce((sum, row) => sum + Number(row.credits), 0);
+
+    if (earnedCredits < plan.requiredCredits) {
+        issues.push({ code: 'INSUFFICIENT_CREDITS', courseId: null,
+            message: `已取得 ${graduationCreditText(earnedCredits)} 学分，培养方案要求 ${graduationCreditText(plan.requiredCredits)} 学分。` });
+    }
+    return { result: manualReview ? 'MANUAL_REVIEW' : issues.length === 0 ? 'PASS' : 'FAIL', issues };
+}
+
+// 模型层与服务层的分界：Items 的 [MinLength(1)]/[MaxLength(500)] 与四个 [Range] 都归 MVC ⇒ 400 固定文案，
+// 所以服务里「培养方案课程不能为空且最多 500 行。」与「课程及格线必须大于 0 且不超过 100 分。」这两句从桩够不到，
+// 桩按可达分支实现，其余校验顺序照 Service:131-154 逐条落。非空 Guid（SchoolId/MajorId/GradeId）缺键是 Guid.Empty，
+// 走的是 403 的「专业不存在或不属于当前学校。」，不是 400。
+function graduationPlanPayloadError(body) {
+    const items = Array.isArray(body.items) ? body.items : null,
+        expectedRevision = body.expectedRevision === undefined || body.expectedRevision === null
+            ? 0 : Number(body.expectedRevision),
+        creditsInRange = (value, max) => Number(value) >= 0.01 && Number(value) <= max;
+
+    return !items || items.length === 0 || items.length > 500 ||
+        !(Number(body.versionNo) >= 1) || !creditsInRange(body.requiredCredits, 99999.99) ||
+        !(Number(body.passScore) >= 1 && Number(body.passScore) <= 100) || !(expectedRevision >= 0) ||
+        items.some((item) => !creditsInRange(item.minCredits, 999.99));
+}
+function graduationSavePlan(res, entry, body) {
+    if (body.id === '') return fail(res, 400, 'The Id field is invalid.');
+    if (graduationPlanPayloadError(body)) return fail(res, 400, 'SaveSchoolTrainingPlanInput is invalid.');
+    const items = body.items, versionNo = Number(body.versionNo),
+        requiredCredits = Number(body.requiredCredits), passScore = Number(body.passScore),
+        expectedRevision = Number(body.expectedRevision || 0), routeId = body.id || null;
+
+    if (new Set(items.map((item) => item.courseId)).size !== items.length) {
+        return failBiz(res, '培养方案课程不能重复。');
+    }
+    // 专业与年级都必须是"存在 + 同校 + 启用"，两条文案不同不能互推
+    if (!schoolMajors.some((x) => x.id === body.majorId && x.schoolId === body.schoolId && x.enabled)) {
+        return failBiz(res, '专业不存在或不属于当前学校。');
+    }
+    if (!schoolGrades.some((x) => x.id === body.gradeId && x.schoolId === body.schoolId && x.enabled)) {
+        return failBiz(res, '年级不存在或不属于当前学校。');
+    }
+    const courseIds = items.map((item) => item.courseId),
+        courses = schoolCourses.filter((x) => x.schoolId === body.schoolId && x.enabled && courseIds.includes(x.id));
+
+    if (courses.length !== courseIds.length) return failBiz(res, '培养方案包含不存在或已停用课程。');
+    const courseMap = {};
+
+    courses.forEach((course) => { courseMap[course.id] = course; });
+    if (items.some((item) => !(Number(item.minCredits) > 0 &&
+        Number(item.minCredits) <= courseMap[item.courseId].credits))) {
+        return failBiz(res, '课程最低学分必须大于 0 且不能超过课程学分。');
+    }
+    if (items.filter((item) => item.required !== false)
+        .reduce((sum, item) => sum + Number(item.minCredits), 0) > requiredCredits) {
+        return failBiz(res, '毕业总学分不能低于必修课程最低学分合计。');
+    }
+    if (requiredCredits > items.reduce((sum, item) => sum + Number(courseMap[item.courseId].credits), 0)) {
+        return failBiz(res, '毕业总学分不能超过培养方案课程可取得学分合计。');
+    }
+
+    const now = new Date().toISOString();
+    let planId = routeId;
+
+    if (routeId) {
+        const current = schoolTrainingPlans.find((x) => x.id === routeId && x.schoolId === body.schoolId);
+
+        if (!current) return failBiz(res, '培养方案不存在。');
+        if (current.status !== 'DRAFT') return failBiz(res, '已发布培养方案不能修改。');
+        if (current.versionNo !== versionNo) return failBiz(res, '培养方案版本号不能修改。');
+        // 条件更新是 `Status='DRAFT' and Revision=expected`：DRAFT 与版本号都在上面判过，这里只剩并发冲突
+        if (current.revision !== expectedRevision) return failBiz(res, '培养方案版本已变化，请刷新后重试。');
+        Object.assign(current, { majorId: body.majorId, gradeId: body.gradeId, requiredCredits, passScore,
+            revision: expectedRevision + 1, updatedAt: now });
+        for (let index = schoolTrainingPlanItems.length - 1; index >= 0; index--) {
+            if (schoolTrainingPlanItems[index].planId === routeId) schoolTrainingPlanItems.splice(index, 1);
+        }
+    } else {
+        if (schoolTrainingPlans.some((x) => x.schoolId === body.schoolId && x.majorId === body.majorId &&
+            x.gradeId === body.gradeId && x.versionNo === versionNo)) {
+            return failBiz(res, '当前专业、年级的培养方案版本已存在。');
+        }
+        planId = guid();
+        schoolTrainingPlans.push({ id: planId, schoolId: body.schoolId, majorId: body.majorId,
+            gradeId: body.gradeId, versionNo, requiredCredits, passScore, status: 'DRAFT', revision: 0,
+            publishCommandId: null, publishedBy: null, publishedAt: null, createdBy: entry.userId,
+            createdAt: now, updatedAt: null });
+    }
+    // 明细整批重插，LineNo 按提交顺序 1..n（Core 不保留原行号）
+    items.forEach((item, index) => schoolTrainingPlanItems.push({ id: guid(), planId, lineNo: index + 1,
+        courseId: item.courseId, required: item.required !== false, minCredits: Number(item.minCredits) }));
+    return send(res, 200, planId);
+}
+
+// PublishPlanAsync（Service:220-252）：命令ID 的判定排在方案存在性之前；幂等只比 PublishCommandId，
+// 不比操作人也不比原因（与资助、奖惩那条"命令ID已经用于不同操作"的口径不同）。出参 data 恒为 null。
+function graduationPublishPlan(res, entry, planId, body) {
+    const expectedRevision = Number(body.expectedRevision);
+
+    if (!body.commandId) return failBiz(res, '发布命令ID不能为空。');
+    const plan = schoolTrainingPlans.find((x) => x.id === planId && x.schoolId === body.schoolId);
+
+    if (!plan) return failBiz(res, '培养方案不存在。');
+    if (plan.status === 'PUBLISHED' && plan.publishCommandId === body.commandId) return send(res, 200, null);
+    if (plan.status !== 'DRAFT') return failBiz(res, '当前培养方案不能发布。');
+    if (plan.revision !== expectedRevision) return failBiz(res, '培养方案版本已变化，请刷新后重试。');
+    if (!schoolTrainingPlanItems.some((x) => x.planId === planId)) return failBiz(res, '培养方案课程不能为空。');
+    const now = new Date().toISOString();
+
+    Object.assign(plan, { status: 'PUBLISHED', publishCommandId: body.commandId, publishedBy: entry.userId,
+        publishedAt: now, revision: expectedRevision + 1, updatedAt: now });
+    return send(res, 200, null);
+}
+
+// RunChecksAsync（Service:315-512）：每次执行**追加一批新行**，同一学生同一方案的历史因此可以有多条，
+// 列表按 CheckedAt desc 全量翻页，页面没有"作废/重跑覆盖"这种能力。学校存在性判定在事务里、排在学生校验之后。
+function graduationRunChecks(res, entry, body) {
+    const studentIds = Array.isArray(body.studentIds) ? body.studentIds : [];
+
+    if (!body.commandId) return failBiz(res, '审查命令ID不能为空。');
+    if (studentIds.length === 0 || studentIds.length > 500) {
+        return fail(res, 400, 'RunSchoolGraduationCheckInput is invalid.');
+    }
+    const distinct = [...new Set(studentIds)];
+
+    if (distinct.length !== studentIds.length) return failBiz(res, '毕业审查学生不能重复。');
+
+    const replayOf = (rows) => {
+        const sameScope = rows.every((x) => x.trainingPlanId === body.trainingPlanId) &&
+            rows.map((x) => x.studentId).sort().join() === distinct.slice().sort().join();
+
+        return sameScope ? send(res, 200, rows) :
+            failBiz(res, '相同审查命令已用于其他培养方案或学生范围，请更换命令ID后重试。');
+    };
+    const replayRows = schoolGraduationChecks
+        .filter((x) => x.schoolId === body.schoolId && x.commandId === body.commandId)
+        .map(graduationCheckRowOf)
+        .filter((x) => x !== null);
+
+    if (replayRows.length > 0) return replayOf(replayRows);
+
+    const plan = schoolTrainingPlans.find((x) => x.id === body.trainingPlanId && x.schoolId === body.schoolId);
+
+    if (!plan) return failBiz(res, '培养方案不存在。');
+    if (plan.status !== 'PUBLISHED') return failBiz(res, '只能使用已发布培养方案进行毕业审查。');
+    if (graduationPlanItemsOf(plan, body.schoolId).length === 0) return failBiz(res, '培养方案没有课程，不能进行毕业审查。');
+    const students = schoolStudents.filter((x) => x.schoolId === body.schoolId && distinct.includes(x.id));
+
+    if (students.length !== distinct.length) return failBiz(res, '毕业审查包含不存在或跨学校学生。');
+    if (!schoolInfos.some((x) => x.id === body.schoolId)) return failBiz(res, '学校不存在。');
+
+    const gradeRows = graduationGradeRows(body.schoolId, distinct), now = new Date().toISOString();
+    const created = students.slice().sort((a, b) => a.studentNo.localeCompare(b.studentNo)).map((student) => {
+        const verdict = graduationEvaluate(student, plan, gradeRows);
+
+        return { id: guid(), schoolId: body.schoolId, studentId: student.id, trainingPlanId: plan.id,
+            commandId: body.commandId, ruleVersion: 'graduation-v1', result: verdict.result,
+            issues: verdict.issues, checkedBy: entry.userId, checkedAt: now };
+    });
+
+    schoolGraduationChecks.push(...created);
+    return send(res, 200, created.map(graduationCheckRowOf).filter((x) => x !== null));
 }
 
 // 账号绑定（SchoolAccountBindingAdminService）。SchoolAccountBindingQuery 继承的是 **PageRequest**（既不是
@@ -2977,7 +4063,20 @@ const schoolCourseGrades = [
         usualScore: 66, midtermScore: 72, finalScore: 81, totalScore: 74.7, gradePoint: 3.7, status: 'SUBMITTED',
         submittedAt: new Date(schoolNow - 6 * 864e5).toISOString(), publishedAt: null,
         createdAt: new Date(schoolNow - 9 * 864e5).toISOString(),
-        updatedAt: new Date(schoolNow - 6 * 864e5).toISOString() }
+        updatedAt: new Date(schoolNow - 6 * 864e5).toISOString() },
+    // 学生1 在 tc-2 / tc-3 各一门已发布不及格：默认阈值 2 门下正好触发"不及格课程 2 门"
+    { id: 'sch-grd-5', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-2', studentId: 'sch-stu-1',
+        usualScore: 40, midtermScore: 45, finalScore: 48, totalScore: 45.9, gradePoint: 1, status: 'PUBLISHED',
+        submittedAt: new Date(schoolNow - 8 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 7 * 864e5).toISOString(),
+        createdAt: new Date(schoolNow - 12 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 7 * 864e5).toISOString() },
+    { id: 'sch-grd-6', schoolId: 'sch-1', termId: 'sch-trm-1', teachingClassId: 'sch-tc-3', studentId: 'sch-stu-1',
+        usualScore: 55, midtermScore: 50, finalScore: 52, totalScore: 52, gradePoint: 1.5, status: 'PUBLISHED',
+        submittedAt: new Date(schoolNow - 5 * 864e5).toISOString(),
+        publishedAt: new Date(schoolNow - 4 * 864e5).toISOString(),
+        createdAt: new Date(schoolNow - 9 * 864e5).toISOString(),
+        updatedAt: new Date(schoolNow - 4 * 864e5).toISOString() }
 ];
 // 更正日志：Core 每次 correct 追加一行，所以一张已发布单可以有多条历史；读取端点按 ChangedAt desc 排。
 // 数值要首尾相接：lgc-3(-11d) 的新值 = lgc-1(-10d) 的旧值，lgc-1 的新值 = lgc-2(-9d) 的旧值，
@@ -3275,7 +4374,7 @@ const businessSystems = [
     { code: 'community', name: '社区运营', icon: 'iconfont icon-xianliaoshequ', description: '内容、社交、媒体、游戏与会员运营。', homeMenuCode: 'community.home', sort: 20 },
     { code: 'mall', name: '会员购', icon: 'iconfont icon-shangcheng', description: '商品、订单、预售、履约与售后。', homeMenuCode: 'mall.home', sort: 30 },
     { code: 'oa', name: 'OA办公', icon: 'iconfont icon-youjian', description: '公告、日程、会议与办公审批。', homeMenuCode: 'oa.home', sort: 40 },
-    { code: 'erp', name: 'ERP', icon: 'iconfont icon-zu', description: '企业资源、采购、库存、销售、合同与预算。', homeMenuCode: 'erp.home', sort: 50 },
+    { code: 'erp', name: 'ERP', icon: 'iconfont icon-zu', description: '企业资源、采购、库存、销售、合同与预算。', homeMenuCode: 'erp.workbench', sort: 50 },
     { code: 'mes', name: 'MES', icon: 'iconfont icon-renwu', description: '制造执行、工单、设备、质量与生产现场。', homeMenuCode: 'mes.home', sort: 60 },
     { code: 'school', name: '学校管理', icon: 'iconfont icon-shizhong', description: '教务、教师、学生、排课、考试与成绩。', homeMenuCode: 'school.home', sort: 70 }
 ];
@@ -3283,7 +4382,7 @@ const businessSystems = [
 // 058 的回填按 code 前缀判域，桩用同一套规则，避免两边判定漂移
 function businessSystemCodeOf(code) {
     if (/^(mall|oa|erp|mes|school)(\.|$)/.test(code)) return code.split('.')[0];
-    if (/^(content|video|podcast|social|community|member|game)(\.|$)/.test(code)) return 'community';
+    if (/^(content|video|podcast|literature|social|community|member|game)(\.|$)/.test(code)) return 'community';
     return 'platform';
 }
 
@@ -3330,6 +4429,16 @@ const menus = [
     menu('m-podcat', 'm-podcast', 'podcast.category', '播客分类', 'podcast/category', 'podcast/Category', 'x-fa fa-tags', 10),
     menu('m-podlist', 'm-podcast', 'podcast.list', '播客管理', 'podcast/list', 'podcast/Podcast', 'x-fa fa-podcast', 20),
 
+    // 桩专属：Literature 管理端已有 works / chapters / 两组 status / comments 端点（Core LiteratureAdminController），
+    // ExtJS 落作品治理与评论治理两页。图标只用本仓库现有 class，正式菜单 SQL 归 Core，清单见交付文档。
+    // 逐字对齐 Core 已写的两条种子（214000/214100 回复）：118 = 目录 sort 45 + 评论叶子 sort 20；
+    // 119 = 作品叶子 sort 10、图标 x-fa fa-bookmark（避开与目录 fa-book 重复，该字形在 _icons.scss:145 有定义）。
+    // 三行 permission_code 都是 literature.manage；处置另有 literature.audit（110 + ApiActionSyncService.cs:325-326），
+    // 所以菜单码不能当 audit 门禁用。
+    menu('m-literature', null, 'literature', '小说治理', 'literature', null, 'x-fa fa-book', 45, undefined, 'literature.manage'),
+    menu('m-litwork', 'm-literature', 'literature.work', '作品治理', 'literature/work', 'literature/Work', 'x-fa fa-bookmark', 10, undefined, 'literature.manage'),
+    menu('m-litcmt', 'm-literature', 'literature.comment', '评论治理', 'literature/comment', 'literature/Comment', 'x-fa fa-comments', 20, undefined, 'literature.manage'),
+
     menu('m-member', null, 'member', '会员运营', 'member', null, 'x-fa fa-id-card', 50),
     menu('m-membermanage', 'm-member', 'member.manage', '会员管理', 'member/manage', 'sys/Member', 'x-fa fa-crown', 10),
 
@@ -3340,6 +4449,9 @@ const menus = [
     // 桩专属：ERP 域名下的九行，route/component/sort 照抄 066，icon 按 Core/sql/seed/030 的现状分两套
     // （030 只对先放开的五行逐行设了 x-fa，其余仍是 066 那条统一表达式的 iconfont icon-zu）
     // 九行现已全部启用：030 放开五行，Core/sql/seed/032_extjs_erp_menu_enable_second.sql 放开第二批四行
+    // ERP 首页叶子：extjs 菜单集里 erp.home 是目录（ERP 基础资料，挂着往来单位/库存基础等子节点），
+    // 不能同时当首页叶子，所以另起 erp.workbench 并把域 homeMenuCode 指过来。方案已回 Core 待定（见 10-05 完成记录）。
+    menu('m-erp-workbench', null, 'erp.workbench', 'ERP 工作台', 'erp/workbench', 'erp/Home', 'iconfont icon-zhuye', 5, 'erp'),
     menu('m-erp-home', null, 'erp.home', 'ERP 基础资料', 'erp/home', null, 'x-fa fa-cubes', 10),
     menu('m-erp-project', 'm-erp-home', 'erp.master.project', '项目', 'erp/master/project', 'erp/master/Project', 'x-fa fa-project-diagram', 10),
     menu('m-erp-supplier', 'm-erp-home', 'erp.master.supplier', '供应商', 'erp/master/supplier', 'erp/master/Supplier', 'x-fa fa-truck', 20),
@@ -3361,9 +4473,9 @@ const menus = [
 // 目录 workflow + 三叶 applications/routes/instances 与下方编码逐字一致；permissionCode 用 Core 现有权限码。
 menus.push(
     menu('m-wf-root', null, 'workflow', '流程管理', 'workflow', null, 'x-fa fa-sitemap', 10, 'oa'),
-    menu('m-wf-app', 'm-wf-root', 'workflow.applications', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-diagram-project', 10, 'oa'),
+    menu('m-wf-app', 'm-wf-root', 'workflow.applications', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-project-diagram', 10, 'oa'),
     menu('m-wf-route', 'm-wf-root', 'workflow.routes', '流程路由', 'workflow/routes', 'workflow/Routes', 'x-fa fa-route', 20, 'oa'),
-    menu('m-wf-inst', 'm-wf-root', 'workflow.instances', '流程实例', 'workflow/instances', 'workflow/Instances', 'x-fa fa-list-check', 30, 'oa')
+    menu('m-wf-inst', 'm-wf-root', 'workflow.instances', '流程实例', 'workflow/instances', 'workflow/Instances', 'x-fa fa-tasks', 30, 'oa')
 );
 menus.find((m) => m.id === 'm-wf-app').permissionCode = 'workflow.application.view';
 menus.find((m) => m.id === 'm-wf-route').permissionCode = 'workflow.application.edit';
@@ -3377,12 +4489,15 @@ menus.push(
 
 // OA 行政三页（business_system=oa）。已按 Core 181000 定稿口径收齐：目录 oa.admin + 叶 oa.notice/oa.request/oa.meeting-room，
 // 权限统一复用 oa.manage，普通 CRUD 不拆独立动作（对齐 Core/sql/seed/038_extjs_oa_notice.sql 与 AdminWeb 同一业务页权限口径）。
+// 新增公文叶：C 类详情页，权限码取 Core seed 042/079 的 oa.official-document（与 oa.manage 不同码），
+// 排序 50 避开已被会议占用的 40；正式 extjs 菜单 SQL 由 Core 落库，桩先自加镜像叶。
 menus.push(
     menu('m-oa-admin', null, 'oa.admin', '行政管理', 'oa', null, 'x-fa fa-building', 30, 'oa'),
     menu('m-oa-notice', 'm-oa-admin', 'oa.notice', '公告管理', 'oa/notices', 'oa/Notices', 'x-fa fa-bullhorn', 10, 'oa'),
     menu('m-oa-request', 'm-oa-admin', 'oa.request', '行政单据', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 20, 'oa'),
     menu('m-oa-room', 'm-oa-admin', 'oa.meeting-room', '会议室', 'oa/rooms', 'oa/Rooms', 'x-fa fa-door-open', 30, 'oa'),
-    menu('m-oa-meeting', 'm-oa-admin', 'oa.meeting', '会议管理', 'oa/meetings', 'oa/Meetings', 'x-fa fa-users', 40, 'oa')
+    menu('m-oa-meeting', 'm-oa-admin', 'oa.meeting', '会议管理', 'oa/meetings', 'oa/Meetings', 'x-fa fa-users', 40, 'oa'),
+    menu('m-oa-official-doc', 'm-oa-admin', 'oa.official-document', '公文管理', 'oa/official-documents', 'oa/OfficialDocuments', 'x-fa fa-file-signature', 50, 'oa')
 );
 ['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room', 'm-oa-meeting'].forEach((id) => {
     menus.find((m) => m.id === id).permissionCode = 'oa.manage';
@@ -3467,7 +4582,7 @@ menus.push(
 
 // 学生事务（063 种 extjs school.student 目录；026 曾整域停用 School，036 只把 school.student 目录重新放开）。
 // 学籍异动叶由 036 逐字种出：route school/student/academic-changes、**component school/AcademicChange（不在 student 子目录）**、
-// icon x-fa fa-arrows-rotate、sort 30、permissionCode 同 code；审核动作 school.student.academic-change.review。
+// icon x-fa fa-sync-alt（主题打包的是 Font Awesome 5，FA6 名画不出字形却仍占 16+6 图标位）、sort 30、permissionCode 同 code；审核动作 school.student.academic-change.review。
 // dormitory 叶（063 已种）等对应页落地再镜像，不预建空入口；leave 叶按 064:159 镜像（sort 20、icon icon-renwu）。
 menus.push(
     menu('m-school-student', null, 'school.student', '学生事务', 'school/student', null, 'iconfont icon-yonghu1', 60, 'school'),
@@ -3477,18 +4592,31 @@ menus.push(
     menu('m-school-student-dormitory', 'm-school-student', 'school.student.dormitory', '宿舍分配',
         'school/student/dormitory', 'school/student/Dormitory', 'iconfont icon-zhuye', 10, 'school'),
     menu('m-school-student-academic-change', 'm-school-student', 'school.student.academic-change', '学籍异动',
-        'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-arrows-rotate', 30, 'school'),
+        'school/student/academic-changes', 'school/AcademicChange', 'x-fa fa-sync-alt', 30, 'school'),
     // 奖惩：Core 只登记了接口权限与高风险动作（seed/041，注释写着"页面未开发，不创建或启用菜单"），
     // extjs 菜单行还没有 → 本页先自加镜像叶，清单已回 Core 落 SQL 并补进 seed/081 启用白名单。
     menu('m-school-student-award-discipline', 'm-school-student', 'school.student.award-discipline', '学生奖惩',
-        'school/student/award-discipline', 'school/student/AwardDiscipline', 'x-fa fa-medal', 40, 'school')
+        'school/student/award-discipline', 'school/student/AwardDiscipline', 'x-fa fa-medal', 40, 'school'),
+    // 资助页的菜单行 Core 已在 068_extjs_school_mall_menu_contract.sql 逐字登记（名称「奖学金与资助」、
+    // route school/student/aid、component school/student/Aid、icon x-fa fa-hand-holding-heart、sort 50），
+    // 但同一条 seed 里 visible/enabled 都是 false（"客户端页面不存在时保持隐藏停用"）。页面本轮落地，
+    // 桩按 068 的原值自加并置为可见启用，放开正式库那一行仍由 Core 做（启用白名单同 081 那条流程）。
+    menu('m-school-student-aid', 'm-school-student', 'school.student.aid', '奖学金与资助',
+        'school/student/aid', 'school/student/Aid', 'x-fa fa-hand-holding-heart', 50, 'school'),
+    // 毕业资格叶同样已在 068 逐字登记（名称「毕业资格」、route school/student/graduation、
+    // component school/student/Graduation、icon x-fa fa-graduation-cap、sort 60），visible/enabled 也还是 false；
+    // 桩镜像原值并置为可见启用，正式库放开走 Core 的启用增量（同 107 资助那一刀的流程）
+    menu('m-school-student-graduation', 'm-school-student', 'school.student.graduation', '毕业资格',
+        'school/student/graduation', 'school/student/Graduation', 'x-fa fa-graduation-cap', 60, 'school')
 );
 
-function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode) {
+function menu(id, parentId, code, name, route, component, icon, sort, businessSystemCode, permissionCode) {
     return {
         id, parentId, systemCode: 'extjs', code, name, route, component, icon, sort,
         businessSystemCode: businessSystemCode || businessSystemCodeOf(code),
-        permissionCode: code,
+        // 绝大多数叶子的菜单码就是接口码（Core sql/seed/006 第 32 行的口径），只有 Literature 这类
+        // 一个模块权限挂多条菜单的情况需要覆盖：118 号种子里三行的 permission_code 都是 literature.manage
+        permissionCode: permissionCode || code,
         visible: true, enabled: true
     };
 }
@@ -3648,6 +4776,18 @@ function failBiz(res, message) {
     return sendRaw(res, 403, { success: false, msg: message, code: 1300001, data: null });
 }
 
+// UserController 的两个批量入口自己 catch UserFriendlyException，回 400 + InvalidArgument(1000001) 且原文回显，
+// 不走全局过滤器那条 403/1300001，也不是 fail(res,400) 的固定"请求参数错误。"。
+// 客户端"保留选择并显示具体原因"就依赖这条回显，桩里收成固定文案等于把要测的东西测不到。
+function failArg(res, message) {
+    return sendRaw(res, 400, { success: false, msg: message, code: 1000001, data: null });
+}
+
+// CheckPermissionAsync 的 403 分支：StatusCode(403, Fail($"你没有{action}的权限。", Forbidden=1200001))
+function failPerm(res, message) {
+    return sendRaw(res, 403, { success: false, msg: message, code: 1200001, data: null });
+}
+
 function readBody(req) {
     return new Promise((resolve) => {
         let raw = '';
@@ -3744,51 +4884,242 @@ function isBoardDescendant(candidateParent, boardId) {
     return false;
 }
 
-function userMatch(list, cond) {
-    const keyword = (cond.keyword || '').trim();
-    const state = cond.state;
-    return list.filter((u) => {
-        if (keyword && !`${u.account}${u.loginName}${u.name}`.includes(keyword)) return false;
-        if (state !== undefined && state !== '' && Number(state) !== u.state) return false;
+// ===== ERP 大屏快照：字段逐条照 Core/modules/ERP/Hui.Core.ERP.Application.Contracts/ErpDashboardDtos.cs =====
+// finance.canView=false 与 receivable / supplierResponses / asn 的 available=false 都是 ErpDashboardService 里的
+// 固定降级分支（Reason 原文照抄），保留是为了让界面能区分"权限不足"和"事实模型未落地"两种非空态。
+// risks 里 code=low-stock 那条 Core 当前不产出（service 只加 project-overdue / payable-overdue / po-overdue 三种 danger），
+// 放进来只为验 level 默认值与告警配色，前端不得按 code 分支。
+const erpDashboardMeta = (refreshAfterSec) => {
+    const now = new Date().toISOString();
+
+    return {
+        generatedAt: now,
+        dataAsOf: now,
+        timezone: 'UTC',
+        period: 'current',
+        isDemo: false,
+        refreshAfterSec,
+        staleAfterSec: Math.max(refreshAfterSec * 3, 60)
+    };
+};
+
+const erpMoney = (...pairs) => pairs.map(([currencyCode, amount]) => ({ currencyCode, amount }));
+
+const erpStatusCounts = (pairs) => pairs.map(([status, count]) => ({ status, count }));
+
+function erpExecutiveSnapshot() {
+    return {
+        meta: erpDashboardMeta(45),
+        procurement: {
+            orderCount: 128,
+            openOrderCount: 37,
+            orderedAmounts: erpMoney(['CNY', 8421500.5], ['USD', 214000]),
+            receivedAmounts: erpMoney(['CNY', 6120400.8], ['USD', 158000]),
+            statuses: erpStatusCounts([['DRAFT', 12], ['SUBMITTED', 9], ['APPROVED', 70], ['RECEIVING', 37]])
+        },
+        sales: {
+            orderCount: 96,
+            openOrderCount: 21,
+            statuses: erpStatusCounts([['DRAFT', 8], ['SUBMITTED', 5], ['APPROVED', 62], ['DELIVERING', 21]])
+        },
+        inventory: { materialCount: 1842, lowStockMaterialCount: 27 },
+        finance: {
+            canView: false, unavailableReason: '无财务大屏权限。',
+            outstandingPayables: [], paidAmounts: []
+        },
+        receivable: { available: false, reason: 'ERP 当前尚未落应收事实模型。' },
+        contracts: { contractCount: 64, signedCount: 41, signedAmounts: erpMoney(['CNY', 12840000], ['USD', 420000]) },
+        budget: { available: true, reason: null },
+        projects: { projectCount: 18, activeCount: 11, overdueCount: 3 },
+        risks: [
+            {
+                code: 'project-overdue', level: 'danger', title: '项目计划逾期',
+                description: '启用项目已超过计划结束日期。', count: 3
+            },
+            {
+                code: 'low-stock', level: 'warning', title: '库存低于安全线',
+                description: '物料当前库存低于安全库存线。', count: 27
+            }
+        ],
+        recentEvents: [
+            { type: 'purchase-order', title: 'PO-2026-0128', description: 'APPROVED', occurredAt: new Date(Date.now() - 26 * 60000).toISOString() },
+            { type: 'goods-receipt', title: 'GR-2026-0212', description: 'PARTIAL', occurredAt: new Date(Date.now() - 74 * 60000).toISOString() },
+            { type: 'sales-order', title: 'SO-2026-0096', description: 'DELIVERING', occurredAt: new Date(Date.now() - 155 * 60000).toISOString() },
+            { type: 'purchase-order', title: 'PO-2026-0127', description: 'DRAFT', occurredAt: new Date(Date.now() - 3 * 3600000).toISOString() }
+        ]
+    };
+}
+
+function erpSupplyChainSnapshot() {
+    const ranking = erpSuppliers.slice(0, 3).map((supplier, index) => ({
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        orderCount: 34 - index * 9,
+        openOrderCount: 11 - index * 3,
+        overdueOrderCount: index === 0 ? 3 : 0,
+        orderedAmounts: erpMoney(['CNY', 2140000 - index * 480000])
+    }));
+
+    return {
+        meta: erpDashboardMeta(30),
+        rfq: { totalCount: 24, publishedCount: 15, deadlinePassedCount: 4 },
+        quotations: { totalCount: 61, submittedCount: 38 },
+        purchaseOrders: {
+            totalCount: 128, pendingCount: 37, overdueCount: 6,
+            totalLineCount: 512, completedLineCount: 431, fulfillmentRate: 0.8418,
+            orderedAmounts: erpMoney(['CNY', 8421500.5], ['USD', 214000])
+        },
+        supplierResponses: { available: false, reason: 'PartnerPortal 供应商响应事实尚未落地。' },
+        asn: { available: false, reason: 'ASN 事实模型尚未落地。' },
+        receipts: { receiptCount: 212, lineCount: 486, rejectedLineCount: 11, cleanReceiptRate: 0.9774 },
+        finance: {
+            canView: true, unavailableReason: null,
+            outstandingPayables: erpMoney(['CNY', 1980400.25], ['USD', 62000]),
+            paidAmounts: erpMoney(['CNY', 4140000], ['USD', 96000])
+        },
+        supplierRanking: ranking,
+        risks: [
+            {
+                code: 'po-overdue', level: 'danger', title: '采购订单交付逾期',
+                description: '订单已超过预计到货日期且未全部收货。', count: 6
+            }
+        ]
+    };
+}
+
+// 我的待办镜像 Core WorkItemController（用户端路由 api/v1/work-items）：字段逐条照 WorkItemDto /
+// WorkItemActionDto，不额外塞前端好读的字段。createdAt/dueAt 按当前时间倒推，
+// 首页「6 小时前」「已超期」这类相对口径才不会随桩的编写日期失真。
+function hoursFromNow(hours) {
+    return new Date(Date.now() + hours * 3600e3).toISOString();
+}
+
+function workItemAction(code, label, behavior, isPrimary, permissionCode) {
+    return {
+        code, label, behavior, isPrimary,
+        requiredPermissionCode: permissionCode ?? null,
+        eligible: true, enabled: true, requiresClaim: false, disabledReason: null
+    };
+}
+
+const workItems = [
+    {
+        id: 'wi-1', source: 'erp-purchase-request-sourcing', sourceItemId: 'pr-1001', kind: 'approval',
+        businessSystemCode: 'erp', requiredPermissionCode: 'erp.purchase.request.approve',
+        bizType: 'erp.purchase.request', bizId: 'pr-1001',
+        contextType: null, contextId: null, contextCode: null, contextName: null,
+        title: '生产部请购单 PR-1001 待审批', summary: '金额 CNY 86,400.00，需求日期 10-12',
+        actionLabel: '去处理',
+        actions: [
+            workItemAction('erp.purchase.request.open', '查看请购单', 'navigate', true, 'erp.purchase.request.approve'),
+            workItemAction('workflow.approve', '同意', 'command', false, 'erp.purchase.request.approve')
+        ],
+        priority: 'high', revision: 3, assignmentType: 'role', handleMode: 'dedicated',
+        isClaimed: false, claimedByMe: false, canClaim: false, canRelease: false,
+        claimedAt: null, dueAt: hoursFromNow(20), createdAt: hoursFromNow(-6), isOverdue: false
+    },
+    {
+        id: 'wi-2', source: 'workflow', sourceItemId: 'task-2002', kind: 'approval',
+        businessSystemCode: 'erp', requiredPermissionCode: 'erp.purchase.order.approve',
+        bizType: 'erp.purchase.order', bizId: 'po-2002',
+        contextType: null, contextId: null, contextCode: null, contextName: null,
+        title: '采购订单 PO-2002 待审批', summary: '供应商：青岛华信物资有限公司',
+        actionLabel: '去审批',
+        actions: [workItemAction('workflow.task.open', '打开任务', 'navigate', true, 'erp.purchase.order.approve')],
+        priority: 'normal', revision: 1, assignmentType: 'user', handleMode: 'dedicated',
+        isClaimed: true, claimedByMe: true, canClaim: false, canRelease: true,
+        claimedAt: hoursFromNow(-30), dueAt: hoursFromNow(-8), createdAt: hoursFromNow(-32), isOverdue: true
+    },
+    {
+        id: 'wi-3', source: 'workflow', sourceItemId: 'task-2100', kind: 'approval',
+        businessSystemCode: 'erp', requiredPermissionCode: 'erp.finance.payment.approve',
+        bizType: 'erp.payment.request', bizId: 'pay-2100',
+        contextType: null, contextId: null, contextCode: null, contextName: null,
+        title: '付款申请 PAY-2100 待复核', summary: 'CNY 412,000.00，账期 11-05',
+        actionLabel: '去复核',
+        actions: [workItemAction('workflow.approve', '同意', 'command', true, 'erp.finance.payment.approve')],
+        priority: 'normal', revision: 2, assignmentType: 'role', handleMode: 'shared-any',
+        isClaimed: false, claimedByMe: false, canClaim: true, canRelease: false,
+        claimedAt: null, dueAt: hoursFromNow(48), createdAt: hoursFromNow(-26), isOverdue: false
+    },
+    {
+        id: 'wi-4', source: 'oa-task', sourceItemId: 'task-3301', kind: 'task',
+        businessSystemCode: 'oa', requiredPermissionCode: 'oa.project.task',
+        bizType: 'oa.project.task', bizId: 'task-3301',
+        contextType: 'oa.project', contextId: 'proj-10', contextCode: 'PJ-2026-10', contextName: '年度设备大修项目',
+        title: '完成设备大修进度填报', summary: '第 3 阶段，负责人：王工',
+        actionLabel: '去填报',
+        actions: [workItemAction('oa.task.complete', '标记完成', 'command', true, 'oa.project.task')],
+        priority: 'normal', revision: 1, assignmentType: 'user', handleMode: 'dedicated',
+        isClaimed: false, claimedByMe: false, canClaim: false, canRelease: false,
+        claimedAt: null, dueAt: hoursFromNow(4), createdAt: hoursFromNow(-50), isOverdue: false
+    },
+    {
+        id: 'wi-5', source: 'workflow', sourceItemId: 'task-4102', kind: 'approval',
+        businessSystemCode: 'oa', requiredPermissionCode: 'oa.leave.approve',
+        bizType: 'oa.leave', bizId: 'leave-4102',
+        contextType: null, contextId: null, contextCode: null, contextName: null,
+        title: '李强的年假申请待审批', summary: '10-09 至 10-11，共 3 天',
+        actionLabel: '去审批',
+        actions: [
+            workItemAction('workflow.approve', '同意', 'command', true, 'oa.leave.approve'),
+            workItemAction('workflow.reject', '驳回', 'command', false, 'oa.leave.approve')
+        ],
+        priority: 'normal', revision: 1, assignmentType: 'role', handleMode: 'claimable',
+        isClaimed: false, claimedByMe: false, canClaim: true, canRelease: false,
+        claimedAt: null, dueAt: null, createdAt: hoursFromNow(-3), isOverdue: false
+    },
+    {
+        id: 'wi-6', source: 'workflow', sourceItemId: 'task-5207', kind: 'confirmation',
+        businessSystemCode: 'erp', requiredPermissionCode: 'erp.receipt.confirm',
+        bizType: 'erp.receipt', bizId: 'rcv-5207',
+        contextType: null, contextId: null, contextCode: null, contextName: null,
+        title: '收货单 RCV-5207 待确认', summary: '3 行物料，2 行待验',
+        actionLabel: '去确认',
+        actions: [workItemAction('workflow.task.open', '打开单据', 'navigate', true, 'erp.receipt.confirm')],
+        priority: 'normal', revision: 1, assignmentType: 'role', handleMode: 'dedicated',
+        isClaimed: false, claimedByMe: false, canClaim: false, canRelease: false,
+        claimedAt: null, dueAt: hoursFromNow(-2), createdAt: hoursFromNow(-74), isOverdue: true
+    }
+];
+
+// 过滤照 WorkItemQuery：source / kind / businessSystemCode / claimState / keyword 五个可选条件
+function filterWorkItems(query) {
+    const keyword = (query.keyword || '').trim();
+
+    return workItems.filter((item) => {
+        if (query.source && item.source !== query.source) return false;
+        if (query.kind && item.kind !== query.kind) return false;
+        if (query.businessSystemCode && item.businessSystemCode !== query.businessSystemCode) return false;
+        if (query.claimState === 'mine' && !item.claimedByMe) return false;
+        if (query.claimState === 'unclaimed' && item.isClaimed) return false;
+        if (keyword && !`${item.title}${item.summary || ''}${item.contextName || ''}`.includes(keyword)) return false;
         return true;
     });
 }
 
+function workItemSummary(rows) {
+    const kinds = {};
+
+    rows.forEach((item) => {
+        kinds[item.kind] = (kinds[item.kind] || 0) + 1;
+    });
+
+    return {
+        totalCount: rows.length,
+        overdueCount: rows.filter((item) => item.isOverdue).length,
+        kinds: Object.entries(kinds).map(([kind, count]) => ({ kind, count }))
+    };
+}
+
 function pagedUsers(query) {
-    return userMatch(users, query);
-}
-
-const csvCell = (text) => {
-    const value = String(text ?? '');
-
-    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-};
-
-const csvBase64 = (rows) =>
-    Buffer.from('\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n'), 'utf8').toString('base64');
-
-// 桩没有 Excel 写库，导出与模板都给带 BOM 的 CSV；contentType 一并回给前端，
-// 让前端不必按扩展名猜 MIME。Core 换成真 xlsx 时只要改这一个字段。
-function usersCsv(rows) {
-    const header = ['账号', '登录名', '姓名', '状态', '最后登录', '备注'];
-
-    return {
-        fileName: `users-${new Date().toISOString().slice(0, 10)}.csv`,
-        contentType: 'text/csv;charset=utf-8',
-        rowCount: rows.length,
-        content: csvBase64([header, ...rows.map((u) => [u.account, u.loginName, u.name,
-            u.state === 1 ? '启用' : '停用', u.lastLoginAt || '', u.remark || ''])])
-    };
-}
-
-function usersTemplate() {
-    return {
-        fileName: 'users-import-template.csv',
-        contentType: 'text/csv;charset=utf-8',
-        rowCount: 0,
-        content: csvBase64([['账号', '登录名', '姓名', '初始密码', '状态', '备注'],
-            ['demo001', 'demo001', '演示用户', '', '启用', '模板示例行，导入前请删除']])
-    };
+    const keyword = (query.keyword || '').trim();
+    const state = query.state;
+    return users.filter((u) => {
+        if (keyword && !`${u.account}${u.loginName}${u.name}`.includes(keyword)) return false;
+        if (state !== undefined && state !== '' && Number(state) !== u.state) return false;
+        return true;
+    });
 }
 
 function upsertUser(body) {
@@ -3812,8 +5143,76 @@ function upsertUser(body) {
     return created.id;
 }
 
-function upsertRole(body) {
-    if (!body.code || !body.name) return null;
+// Core UserService.ExecuteBatchAsync（Application/Users/UserService.cs:321-386）的镜像：
+// ids 去重并排序、缺失只计数不阻断、保护类错误整批拒绝，三段文案逐字照抄，
+// 因为客户端要"保留选择并显示具体原因"，改一个字就对不上真机。
+const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
+
+// 有效管理员 = 用户→启用角色→固定角色 code=='ADMINISTRATOR'，Core 明确不能只看 SYSTEM_ADMIN 角色码
+function administratorIds(ids) {
+    return [...new Set(ids.filter((id) => (userRoles[id] || []).some((roleId) => {
+        const role = roles.find((r) => r.id === roleId);
+
+        return role && role.enabled && (role.fixedRoleIds || []).some((fixedId) =>
+            (fixedRoles.find((f) => f.id === fixedId) || {}).code === 'ADMINISTRATOR');
+    })))];
+}
+
+function runUserBatch(body, entry, deleteMode) {
+    const raw = body && body.ids;
+    if (!raw || raw.length < 1 || raw.length > 500 || raw.includes(EMPTY_GUID)) {
+        return { fail: '请选择1至500个有效用户后操作。' };
+    }
+    if (deleteMode && (!entry || !entry.userId || entry.userId === EMPTY_GUID)) {
+        return { fail: '无法识别当前操作账号，请重新登录。' };
+    }
+
+    const ids = [...new Set(raw)].sort(),
+        found = users.filter((u) => ids.includes(u.id)).sort((a, b) => (a.id < b.id ? -1 : 1)),
+        existingIds = found.map((u) => u.id),
+        missingIds = ids.filter((id) => !existingIds.includes(id));
+    let unchanged = 0,
+        changedIds = existingIds;
+
+    if (deleteMode) {
+        if (existingIds.includes(entry.userId)) return { fail: '不能删除当前登录账号，请取消选择后重试。' };
+        if (administratorIds(existingIds).length) return { fail: '所选用户包含有效管理员账号，请取消选择后重试。' };
+        found.forEach((user) => users.splice(users.indexOf(user), 1));
+    } else {
+        if (found.some((u) => u.state === 2)) return { fail: '所选用户包含已注销账号，不能重新启用，请取消选择后重试。' };
+        if (found.some((u) => u.state !== 0 && u.state !== 1)) return { fail: '所选用户存在无法识别的状态，请先核对数据。' };
+        changedIds = found.filter((u) => u.state !== 1).map((u) => u.id);
+        unchanged = found.length - changedIds.length;
+        changedIds.forEach((id) => users.find((u) => u.id === id).state = 1);
+    }
+
+    return {
+        result: {
+            requestedCount: ids.length,
+            successCount: changedIds.length,
+            unchangedCount: unchanged,
+            missingCount: missingIds.length,
+            missingIds
+        }
+    };
+}
+
+// CheckPermissionAsync：内部两步登录的 token 决定权限码，'*'（hui）放行全部
+function permMissing(entry, code, action) {
+    const codes = permCodesOf(entry);
+
+    return codes.includes('*') || codes.includes(code) ? null : `你没有${action}的权限。`;
+}
+
+// 通用那一档是 AdminPermissionMiddleware：命中不到 sys_api_action.permission_code 就固定回
+// 「无权限执行该操作。」，不像 UserController 自检那样把动作名拼进文案，所以这里只判命中、不造文案
+function permAllowed(entry, code) {
+    const codes = permCodesOf(entry);
+
+    return codes.includes('*') || codes.includes(code);
+}
+
+function upsertRole(body) {    if (!body.code || !body.name) return null;
     const dup = roles.find((r) => r.code === body.code && r.id !== body.id);
     if (dup) return 'DUP_CODE';
     const patch = {
@@ -4153,8 +5552,9 @@ const server = http.createServer(async (req, res) => {
 
     if (path === '/internal/auth/prepare' && req.method === 'POST') {
         const body = await readBody(req);
-        // hui 是布局管理员；user002 无角色、非管理员，用来验跨用户的布局可见性与越权分支
-        const loginAccounts = ['hui', 'user002'];
+        // hui 是布局管理员；user002 无角色、非管理员，用来验跨用户的布局可见性与越权分支；
+        // user003 只挂小说治理员，用来验"能查不能处置"这一档（literature.manage 有、literature.audit 无）
+        const loginAccounts = ['hui', 'user002', 'user003'];
         if (!loginAccounts.includes(body.account) || body.password !== '123456') return fail(res, 401, '账号或密码不正确');
         const ticket = guid();
         tickets.set(ticket, body.account);
@@ -4172,8 +5572,10 @@ const server = http.createServer(async (req, res) => {
         tickets.delete(body.loginTicket);
         const accessToken = guid();
         const owner = users.find((u) => u.account === account);
-        // 列权限以角色为权限组：桩里给 hui 全部启用角色；user002 只给用户管理员，用来验权限反推的业务域收窄
-        const memberRoles = account === 'hui' ? roles.filter((r) => r.enabled).map((r) => r.id) : ['r-user-mgr'];
+        // 列权限以角色为权限组：桩里给 hui 全部启用角色；user002 只给用户管理员，用来验权限反推的业务域收窄；
+        // user003 只给小说治理员，用来验 literature.manage 有、literature.audit 无这一档
+        const memberRoles = account === 'hui' ? roles.filter((r) => r.enabled).map((r) => r.id)
+            : account === 'user003' ? ['r-lit-mgr'] : ['r-user-mgr'];
         const refreshToken = guid();
         const org = loginOrgs.find((x) => x.orgId === body.orgId) || loginOrgs[0];
         tokens.set(accessToken, {
@@ -4275,7 +5677,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 管理端：System 与 Job、内容治理（Blog/Forum/Space/Social/Chat）、会员、存储台账共用这一层鉴权
-    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|chat|storage|erp)(\/|$)/;
+    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|literature|chat|storage|erp)(\/|$)/;
     if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || adminModuleRe.test(path)) {
         if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
 
@@ -4283,71 +5685,36 @@ const server = http.createServer(async (req, res) => {
             return send(res, 200, page(pagedUsers(query), query));
         }
         if (path === '/admin/system/users/save' && req.method === 'POST') {
-            const id = upsertUser(await readBody(req));
+            const body = await readBody(req);
+            // Core SaveAsync 的注销保护（UserService.cs:209-210）：已注销账号不能通过编辑恢复。
+            // 这条走全局业务异常包络（403 + 1300001 + 后端原文），和 MVC 校验的 400 固定文案不是一条路径。
+            const target = body.id && users.find((u) => u.id === body.id);
+            if (target && target.state === 2 && body.state !== 2) {
+                return failBiz(res, '账号已注销，不能通过编辑用户恢复，请取消本次保存。');
+            }
+            const id = upsertUser(body);
             if (!id) return fail(res, 400, '账号与姓名为必填项');
             return send(res, 200, id);
         }
+        if (path === '/admin/system/users/batch-enable' && req.method === 'POST') {
+            const entry = internalUser(req),
+                denied = permMissing(entry, 'system.user.batch-enable', '批量启用用户');
+            if (denied) return failPerm(res, denied);
+            const out = runUserBatch(await readBody(req), entry, false);
+            return out.fail ? failArg(res, out.fail) : send(res, 200, out.result);
+        }
+        if (path === '/admin/system/users/batch-delete' && req.method === 'POST') {
+            const entry = internalUser(req),
+                denied = permMissing(entry, 'system.user.batch-delete', '批量删除用户');
+            if (denied) return failPerm(res, denied);
+            const out = runUserBatch(await readBody(req), entry, true);
+            return out.fail ? failArg(res, out.fail) : send(res, 200, out.result);
+        }
         if (path.startsWith('/admin/system/users/') && req.method === 'DELETE') {
-            const id = path.split('/').pop();
-            const index = users.findIndex((u) => u.id === id);
-            if (index < 0) return failBiz(res, '用户不存在');
-            users.splice(index, 1);
-            return send(res, 204, null);
-        }
-        // 批量改状态：逐行判定并回报，部分失败仍返回 200，由前端把 failures 摊开
-        if (path === '/admin/system/users/batch-state' && req.method === 'POST') {
-            const body = await readBody(req);
-            const ids = Array.isArray(body.ids) ? body.ids : [];
-            const failures = [];
-            let successCount = 0;
-
-            if (!ids.length) return fail(res, 400, '没有选中任何用户');
-            ids.forEach((id) => {
-                const user = users.find((u) => u.id === id);
-
-                if (!user) {
-                    failures.push({ id, account: '', reason: '用户不存在或已被删除' });
-                } else if (user.account === 'hui') {
-                    failures.push({ id, account: user.account, reason: '内置管理员账号不允许批量改状态' });
-                } else if (user.state === Number(body.state)) {
-                    failures.push({ id, account: user.account, reason: `${user.account} 已经是目标状态` });
-                } else {
-                    user.state = Number(body.state);
-                    successCount++;
-                }
-            });
-            return send(res, 200, { requestedCount: ids.length, successCount, failures });
-        }
-        // 导出按列表同一套过滤条件，避免"看到 8 条、导出 58 条"
-        if (path === '/admin/system/users/export' && req.method === 'POST') {
-            return send(res, 200, usersCsv(userMatch(users, await readBody(req))));
-        }
-        if (path === '/admin/system/users/import-template' && req.method === 'GET') {
-            return send(res, 200, usersTemplate());
-        }
-        // 上传是 JSON + base64（classic 的 form.submit 遇 filefield 走 iframe，带不了 Bearer），
-        // 桩不解析内容，只回固定样例用来验前端的部分失败展示
-        if (path === '/admin/system/users/validate' && req.method === 'POST') {
-            const body = await readBody(req);
-
-            if (!body.content) return fail(res, 400, '没有收到文件内容');
-            return send(res, 200, {
-                total: 3,
-                rows: [
-                    { row: 2, account: 'demo001', ok: true, message: '' },
-                    { row: 3, account: 'user002', ok: false, message: '账号已存在' },
-                    { row: 4, account: 'demo002', ok: true, message: '' }
-                ]
-            });
-        }
-        if (path === '/admin/system/users/import' && req.method === 'POST') {
-            const body = await readBody(req);
-
-            if (!body.content) return fail(res, 400, '没有收到文件内容');
-            return send(res, 200, {
-                total: 3, successCount: 2,
-                failures: [{ row: 3, account: 'user002', reason: '账号已存在' }]
-            });
+            // Core 现在让单删复用同一条保护路径（DeleteAsync → BatchDeleteAsync([id])），
+            // 所以不存在的 Id 不再报"用户不存在"，而是 200 + 计数里记缺失
+            const out = runUserBatch({ ids: [path.split('/').pop()] }, internalUser(req), true);
+            return out.fail ? failArg(res, out.fail) : send(res, 200, null);
         }
         if (path === '/admin/system/orgs' && req.method === 'GET') {
             return send(res, 200, orgs);
@@ -5004,7 +6371,7 @@ const server = http.createServer(async (req, res) => {
             const now = new Date().toISOString();
             if (body.userId) {
                 targets.forEach((u) => notifications.unshift({
-                    id: guid(), userId: u.id, userName: userNameOf(u.id), isBroadcast: false, title, content,
+                    id: guid(), userId: u.id, userName: notifyUserNameOf(u.id), isBroadcast: false, title, content,
                     isRead: false, readAt: null, createdAt: now
                 }));
             } else if (targets.length) {
@@ -5486,6 +6853,141 @@ const server = http.createServer(async (req, res) => {
             return send(res, 204, null);
         }
 
+        // ===== 小说治理：Core LiteratureAdminController 的六条端点（works / chapters / 两组 status / comments 两组）
+        // 权限码按 ApiActionSyncService.cs:325-326 —— /api/v1/admin/literature 前缀是 literature.manage，
+        // 以 /status 结尾的是 literature.audit；拒绝文案是 AdminPermissionMiddleware 固定那句，不是 UserController 自检那句
+        // sendRaw 没有返回值，所以这里自己回 true 当"已经答过了"，调用方 return 即可
+        const litDenied = (code) => {
+            if (permAllowed(internalUser(req), code)) return false;
+            failPerm(res, '无权限执行该操作。');
+            return true;
+        };
+
+        if (path === '/admin/literature/works' && req.method === 'GET') {
+            if (litDenied('literature.manage')) return;
+
+            const keyword = (query.keyword || '').trim(),
+                categoryName = (query.categoryName || '').trim(),
+                status = shortOrNull(query.status);
+            const list = literatureWorks
+                .filter((x) => (status === null || x.status === status) &&
+                    (!query.authorId || x.authorId === query.authorId) &&
+                    (!categoryName || x.categoryName === categoryName) &&
+                    (!keyword || x.title.includes(keyword) || (x.summary || '').includes(keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+            return send(res, 200, page(list.map(litWorkDtoOf), query));
+        }
+        // 章节列表：作品不存在先抛业务异常；Core 是 InnerJoin 卷 + 卷序号→章节序号排序（Service:69-78）
+        const litChapterList = path.match(/^\/admin\/literature\/works\/([^/]+)\/chapters$/);
+        if (litChapterList && req.method === 'GET') {
+            if (litDenied('literature.manage')) return;
+
+            const workId = litChapterList[1];
+            if (!literatureWorks.some((w) => w.id === workId)) return failBiz(res, '作品不存在。');
+            const list = literatureChapters
+                .filter((x) => x.workId === workId && literatureVolumes.some((v) => v.id === x.volumeId))
+                .map((x) => {
+                    const volume = literatureVolumes.find((v) => v.id === x.volumeId);
+
+                    return { id: x.id, workId: x.workId, volumeId: x.volumeId, volumeTitle: volume.title,
+                        volumeSort: volume.sortOrder, title: x.title, sortOrder: x.sortOrder,
+                        wordCount: x.wordCount, status: x.status, publishedAt: x.publishedAt };
+                })
+                .sort((a, b) => a.volumeSort - b.volumeSort || a.sortOrder - b.sortOrder);
+
+            return send(res, 200, list);
+        }
+
+        // 三段校验的顺序照 Core：MVC 先挡 Reason（[Required, MinLength(2), MaxLength(500)），
+        // 服务内再 IsValid → 找对象 → CanAdminTransition（只允许 1 已发布 ↔ 2 已下架）
+        if (/^\/admin\/literature\/works\/[^/]+\/status$/.test(path) && req.method === 'POST') {
+            if (litDenied('literature.audit')) return;
+
+            const body = await readBody(req),
+                id = path.split('/')[4],
+                // Status 是 short 且无校验属性，请求里缺失时 Core 的模型绑定给 0，不是 400
+                status = Number(body.status ?? 0);
+
+            if (body.reason === null || body.reason === undefined || body.reason === '') return fail(res, 400, 'The Reason field is required.');
+            if (String(body.reason).length > 500) return fail(res, 400, 'The field Reason must be a string with a maximum length of 500.');
+            if (String(body.reason).length < 2) return fail(res, 400, 'The field Reason must be a string with a minimum length of 2 and a maximum length of 500.');
+            if (![0, 1, 2].includes(status)) return failBiz(res, '目标作品状态无效。');
+
+            const work = literatureWorks.find((x) => x.id === id);
+            if (!work) return failBiz(res, '作品不存在。');
+            if (!((work.status === 1 && status === 2) || (work.status === 2 && status === 1))) {
+                return failBiz(res, `当前作品状态（${work.status}）不支持变更为目标状态（${status}），管理端仅支持已发布与已下架之间的违规处置与恢复。`);
+            }
+
+            work.status = status;
+            work.updatedAt = new Date().toISOString();
+            return send(res, 200, null);
+        }
+
+        if (/^\/admin\/literature\/chapters\/[^/]+\/status$/.test(path) && req.method === 'POST') {
+            if (litDenied('literature.audit')) return;
+
+            const body = await readBody(req),
+                id = path.split('/')[4],
+                status = Number(body.status ?? 0);
+
+            if (body.reason === null || body.reason === undefined || body.reason === '') return fail(res, 400, 'The Reason field is required.');
+            if (String(body.reason).length > 500) return fail(res, 400, 'The field Reason must be a string with a maximum length of 500.');
+            if (String(body.reason).length < 2) return fail(res, 400, 'The field Reason must be a string with a minimum length of 2 and a maximum length of 500.');
+            if (![0, 1, 2].includes(status)) return failBiz(res, '目标章节状态无效。');
+
+            const chapter = literatureChapters.find((x) => x.id === id);
+            if (!chapter) return failBiz(res, '章节不存在。');
+            if (!((chapter.status === 1 && status === 2) || (chapter.status === 2 && status === 1))) {
+                return failBiz(res, `当前章节状态（${chapter.status}）不支持变更为目标状态（${status}），管理端仅支持已发布与已下架之间的违规处置与恢复。`);
+            }
+
+            chapter.status = status;
+            // Core 处置章节后按"已发布章节"重算作品字数与章数，且这一步不 join 卷（Service:196-212）
+            const work = literatureWorks.find((x) => x.id === chapter.workId),
+                published = literatureChapters.filter((x) => x.workId === chapter.workId && x.status === 1);
+
+            work.totalWords = published.reduce((sum, x) => sum + x.wordCount, 0);
+            work.chapterCount = published.length;
+            work.updatedAt = new Date().toISOString();
+            return send(res, 200, null);
+        }
+
+        if (path === '/admin/literature/comments' && req.method === 'GET') {
+            if (litDenied('literature.manage')) return;
+
+            const status = shortOrNull(query.status);
+            // Core 的评论查询是 InnerJoin LiteratureWork（Service:224），作品行不存在时评论不可见
+            const list = literatureComments
+                .filter((x) => literatureWorks.some((w) => w.id === x.workId) &&
+                    (!query.workId || x.workId === query.workId) &&
+                    (!query.chapterId || x.chapterId === query.chapterId) &&
+                    (!query.userId || x.userId === query.userId) &&
+                    (status === null || x.status === status) &&
+                    (!query.keyword || x.content.includes(query.keyword)))
+                .slice()
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+            return send(res, 200, page(list.map(litCommentDtoOf), query));
+        }
+        if (/^\/admin\/literature\/comments\/[^/]+\/status$/.test(path) && req.method === 'POST') {
+            if (litDenied('literature.audit')) return;
+
+            const body = await readBody(req),
+                comment = literatureComments.find((x) => x.id === path.split('/')[4]),
+                status = Number(body.status ?? 0);
+
+            // 守卫顺序照 ChangeCommentStatusAsync:313-317：先取行判「评论不存在。」，再判 LiteratureCommentStatuses.IsValid。
+            // 评论状态只有 1 正常 / 2 隐藏，不沿用作品那套 0/1/2；Status 是 short 且无校验属性，缺失时绑定成 0 后落在这条业务异常上
+            if (!comment) return failBiz(res, '评论不存在。');
+            if (status !== 1 && status !== 2) return failBiz(res, '评论状态无效。');
+
+            comment.status = status;
+            return send(res, 200, null);
+        }
+
         // ===== Space 管理端：只有删除，没有状态端点；keyword 命中 Content =====
         if (path === '/admin/space/posts' && req.method === 'GET') {
             const visibility = shortOrNull(query.visibility);
@@ -5540,13 +7042,16 @@ const server = http.createServer(async (req, res) => {
         }
 
         // ===== Chat 管理端：Core ChatAdminController 四个端点；keyword 只命中 Name，不含 Description
+        // 名称按 Core 出参下发（ChatAdminService.cs:64-92）：会话 OwnerName、消息 SenderName，
+        // 与会议/资助/奖惩同一套取名口径；OwnerId 为空或用户已删除都是 null。
         if (path === '/admin/chat/sessions' && req.method === 'GET') {
             const list = chatSessions
                 .filter((x) => (!query.type || x.type === query.type) &&
                     (!query.keyword || (x.name || '').includes(query.keyword)))
                 .slice()
                 .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt) ||
-                    b.createdAt.localeCompare(a.createdAt));
+                    b.createdAt.localeCompare(a.createdAt))
+                .map((x) => ({ ...x, ownerName: userNameOf(x.ownerId) }));
             return send(res, 200, page(list, query));
         }
         // 删消息不回算 MessageCount：Core 的 DeleteMessageAsync 只有一条 Deleteable
@@ -5555,7 +7060,8 @@ const server = http.createServer(async (req, res) => {
                 .filter((x) => (!query.sessionId || x.sessionId === query.sessionId) &&
                     (!query.senderId || x.senderId === query.senderId))
                 .slice()
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                .map((x) => ({ ...x, senderName: userNameOf(x.senderId) }));
             return send(res, 200, page(list, query));
         }
         if (path.startsWith('/admin/chat/messages/') && req.method === 'DELETE') {
@@ -7552,6 +9058,200 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, null);
     }
 
+    // ===== OA 公文（admin/oa/official-documents）=====
+    // 分层：CreateOaOfficialDocumentInput 的 Direction[Required,StringLength16]/Title[Required,StringLength200]、
+    // CreateOaOfficialRevisionInput 的 Content[Required]、Issue 的 DocumentNo[Required,StringLength80]、
+    // 各输入的 ExpectedRevision[Range(0,int.MaxValue)]、Circulation 的 Title[StringLength200] → MVC 400 固定文案；
+    // 其余业务校验全部走 UserFriendlyException → 403/1300001，文案逐字取 OaOfficialDocumentAdminService。
+    // 签发与归档是「条件更新 + 命令ID重放」：改 0 行且命令ID已用于同一目标即静默成功，否则报版本/状态冲突。
+    // 详情 404 走 SuccessOrNotFound 的「资源不存在。」；revisions 是内联 join，公文不在组织内时返回空数组而非 404。
+    const oaDocOrgId = (u) => u.orgId || 'o-root';
+    // 缺字段按 int 默认 0（Core [Range(0,int.MaxValue)] 对缺省值放行）；非整数或越界才是 400。
+    const oaExpectRevision = (value) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+        return Number.isInteger(n) && n >= 0 && n <= 2147483647 ? n : null;
+    };
+    if (path === '/admin/oa/official-documents' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const orgId = oaDocOrgId(user);
+        const kw = erpText(query.keyword);
+        const direction = erpText(query.direction).toUpperCase();
+        const status = erpText(query.status).toUpperCase();
+        const archiveStatus = erpText(query.archiveStatus).toUpperCase();
+        const rows = oaOfficialDocuments.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (direction && x.direction !== direction) return false;
+            if (status && x.status !== status) return false;
+            if (archiveStatus && x.archiveStatus !== archiveStatus) return false;
+            if (kw && !(x.title.includes(kw) || String(x.documentNo || '').includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
+        return send(res, 200, page(rows.map(oaDocListDto), query));
+    }
+    if (path === '/admin/oa/official-documents' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // Direction 有 "OUTGOING" 默认值：缺字段按默认走，显式空串才触发 [Required]
+        const directionRaw = body.direction === undefined || body.direction === null ? 'OUTGOING' : String(body.direction);
+        if (body.direction !== undefined && body.direction !== null && directionRaw === '') {
+            return fail(res, 400, 'The Direction field is required.');
+        }
+        if (directionRaw.length > 16) return fail(res, 400, 'The field Direction must be a string with a maximum length of 16.');
+        if (body.title === undefined || body.title === null || String(body.title) === '') {
+            return fail(res, 400, 'The Title field is required.');
+        }
+        if (String(body.title).length > 200) return fail(res, 400, 'The field Title must be a string with a maximum length of 200.');
+        const direction = directionRaw.trim().toUpperCase();
+        if (direction !== 'INCOMING' && direction !== 'OUTGOING') return failBiz(res, '公文方向只支持 INCOMING / OUTGOING。');
+        const title = String(body.title).trim();
+        if (!title) return failBiz(res, '公文标题不能为空。');
+        const now = new Date().toISOString();
+        const created = {
+            id: guid(), orgId: oaDocOrgId(user), direction, title, documentNo: null,
+            currentRevisionId: null, issuedRevisionId: null, status: 'DRAFT', archiveStatus: 'NONE',
+            revision: 0, issueCommandId: null, archiveCommandId: null, issuedAt: null, archivedAt: null,
+            createdAt: now, updatedAt: null
+        };
+        oaOfficialDocuments.push(created);
+        return send(res, 200, created.id);
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+$/.test(path) && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const doc = oaOfficialDocuments.find((x) => x.id === path.split('/')[4] && x.orgId === oaDocOrgId(user));
+        if (!doc) return fail(res, 404, '资源不存在。');
+        const current = doc.currentRevisionId
+            ? oaOfficialRevisions.find((r) => r.id === doc.currentRevisionId && r.documentId === doc.id) : null;
+        return send(res, 200, Object.assign(oaDocListDto(doc),
+            { currentRevision: current ? oaRevisionDto(current) : null }));
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+\/revisions$/.test(path) && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        // 内联 join：公文不在当前组织内时没有任何版次可返回，与 Core 一样给空数组
+        if (!oaOfficialDocuments.some((x) => x.id === id && x.orgId === oaDocOrgId(user))) return send(res, 200, []);
+        return send(res, 200, oaOfficialRevisions.filter((r) => r.documentId === id)
+            .sort((a, b) => b.versionNo - a.versionNo).map(oaRevisionDto));
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+\/revisions$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const body = await readBody(req);
+        if (body.content === undefined || body.content === null || String(body.content) === '') {
+            return fail(res, 400, 'The Content field is required.');
+        }
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        if (!String(body.content).trim()) return failBiz(res, '公文内容不能为空。');
+        const doc = oaOfficialDocuments.find((x) => x.id === id && x.orgId === oaDocOrgId(user));
+        if (!doc) return failBiz(res, '公文不存在。');
+        if (doc.status !== 'DRAFT') return failBiz(res, '已签发公文不能新增版次。');
+        if (doc.revision !== expectedRevision) return failBiz(res, '公文已被其他人修改，请刷新后重试。');
+        const now = new Date().toISOString();
+        const versionNo = oaOfficialRevisions.filter((r) => r.documentId === id)
+            .reduce((max, r) => Math.max(max, r.versionNo), 0) + 1;
+        const revision = {
+            id: guid(), documentId: id, versionNo, content: String(body.content),
+            checksum: crypto.createHash('sha256').update(String(body.content), 'utf8').digest('hex'),
+            createdBy: user.userId, createdAt: now
+        };
+        oaOfficialRevisions.push(revision);
+        Object.assign(doc, { currentRevisionId: revision.id, revision: doc.revision + 1, updatedAt: now });
+        return send(res, 200, oaRevisionDto(revision));
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+\/issue$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const body = await readBody(req);
+        if (body.documentNo === undefined || body.documentNo === null || String(body.documentNo) === '') {
+            return fail(res, 400, 'The DocumentNo field is required.');
+        }
+        if (String(body.documentNo).length > 80) return fail(res, 400, 'The field DocumentNo must be a string with a maximum length of 80.');
+        const expectIssued = oaExpectRevision(body.expectedRevision);
+        if (expectIssued === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = body.commandId ? String(body.commandId) : '';
+        const emptyGuid = '00000000-0000-0000-0000-000000000000';
+        if (!commandId || commandId === emptyGuid) return failBiz(res, '签发命令ID不能为空。');
+        const documentNo = String(body.documentNo).trim();
+        if (!documentNo) return failBiz(res, '公文号不能为空。');
+        const revisionId = body.revisionId ? String(body.revisionId) : '';
+        if (!oaOfficialRevisions.some((r) => r.id === revisionId && r.documentId === id)) return failBiz(res, '签发版次不存在。');
+        if (oaOfficialDocuments.some((x) => x.orgId === oaDocOrgId(user) && x.id !== id && x.documentNo === documentNo)) {
+            return failBiz(res, '公文号已存在。');
+        }
+        const doc = oaOfficialDocuments.find((x) => x.id === id && x.orgId === oaDocOrgId(user));
+        const changed = doc && doc.status === 'DRAFT' && doc.revision === expectIssued ? 1 : 0;
+        if (changed > 0) {
+            const now = new Date().toISOString();
+            Object.assign(doc, {
+                documentNo, currentRevisionId: revisionId, issuedRevisionId: revisionId, status: 'ISSUED',
+                issueCommandId: commandId, issuedAt: now, revision: doc.revision + 1, updatedAt: now
+            });
+            return send(res, 200, null);
+        }
+        if (!doc) return failBiz(res, '公文不存在。');
+        if (doc.status === 'ISSUED' && doc.issueCommandId === commandId) return send(res, 200, null);
+        return failBiz(res, '公文版本冲突或当前状态不能签发。');
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+\/archive$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const body = await readBody(req);
+        const expectArchived = oaExpectRevision(body.expectedRevision);
+        if (expectArchived === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = body.commandId ? String(body.commandId) : '';
+        if (!commandId || commandId === '00000000-0000-0000-0000-000000000000') return failBiz(res, '归档命令ID不能为空。');
+        const doc = oaOfficialDocuments.find((x) => x.id === id && x.orgId === oaDocOrgId(user));
+        const changed = doc && doc.status === 'ISSUED' && doc.archiveStatus === 'NONE' &&
+            doc.revision === expectArchived ? 1 : 0;
+        if (changed > 0) {
+            const now = new Date().toISOString();
+            Object.assign(doc, {
+                archiveStatus: 'ARCHIVED', archiveCommandId: commandId, archivedAt: now,
+                revision: doc.revision + 1, updatedAt: now
+            });
+            return send(res, 200, null);
+        }
+        if (!doc) return failBiz(res, '公文不存在。');
+        if (doc.archiveStatus === 'ARCHIVED' && doc.archiveCommandId === commandId) return send(res, 200, null);
+        return failBiz(res, '公文版本冲突或当前状态不能归档。');
+    }
+    if (/^\/admin\/oa\/official-documents\/[^/]+\/circulations$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        const id = path.split('/')[4];
+        const body = await readBody(req);
+        if (body.title !== undefined && body.title !== null && String(body.title).length > 200) {
+            return fail(res, 400, 'The field Title must be a string with a maximum length of 200.');
+        }
+        const doc = oaOfficialDocuments.find((x) => x.id === id && x.orgId === oaDocOrgId(user));
+        if (!doc) return failBiz(res, '公文不存在。');
+        const revisionId = body.revisionId ? String(body.revisionId) : '';
+        if (doc.status !== 'ISSUED' || doc.archiveStatus !== 'NONE' || doc.issuedRevisionId !== revisionId) {
+            return failBiz(res, '传阅只能使用已签发的冻结版次。');
+        }
+        const emptyGuid = '00000000-0000-0000-0000-000000000000';
+        const recipientIds = [...new Set((Array.isArray(body.recipientUserIds) ? body.recipientUserIds : [])
+            .map((x) => (x ? String(x) : '')).filter((x) => x && x !== emptyGuid))];
+        if (recipientIds.length === 0 || recipientIds.length > 500) return failBiz(res, '传阅接收人不能为空且最多 500 人。');
+        const validCount = employees.filter((e) => e.orgId === oaDocOrgId(user) && e.state === 1 &&
+            recipientIds.includes(e.userId)).length;
+        if (validCount !== recipientIds.length) return failBiz(res, '传阅接收人必须是当前组织有效员工。');
+        const now = new Date().toISOString();
+        const title = body.title && String(body.title).trim() ? String(body.title).trim() : doc.title;
+        oaCirculations.push({
+            id: guid(), orgId: oaDocOrgId(user), documentId: id, revisionId, title,
+            dueAt: body.dueAt || null, status: 'OPEN', revision: 0, createdAt: now, updatedAt: null
+        });
+        return send(res, 200, oaCirculations[oaCirculations.length - 1].id);
+    }
+
     // ===== OA 申请只读列表 + 会议室维护（admin/oa）=====
     // 申请排序 CreatedAt desc，query keyword/applicantUserId/status(short)/from/to(createdAt 区间)；投影带 applicantName。
     if (/^\/admin\/oa\/(leaves|trips|expenses)$/.test(path) && req.method === 'GET') {
@@ -7630,16 +9330,19 @@ const server = http.createServer(async (req, res) => {
             return true;
         }).sort((a, b) => String(b.startAt).localeCompare(String(a.startAt)) || String(a.id).localeCompare(String(b.id)));
         return send(res, 200, page(rows.map((x) => ({ id: x.id, title: x.title, organizerUserId: x.organizerUserId,
-            roomId: x.roomId, startAt: x.startAt, endAt: x.endAt, status: x.status, revision: x.revision })), query));
+            organizerName: userNameOf(x.organizerUserId), roomId: x.roomId, roomName: oaMeetingRoomName(x.roomId),
+            startAt: x.startAt, endAt: x.endAt, status: x.status, revision: x.revision })), query));
     }
     if (/^\/admin\/oa\/meetings\/[^/]+$/.test(path) && req.method === 'GET') {
         if (!internalUser(req)) return fail(res, 401, '未登录');
         const meeting = oaMeetings.find((x) => x.id === path.split('/')[4]);
         if (!meeting) return fail(res, 404, '资源不存在。');
+        const memberIds = oaMeetingMembers.filter((m) => m.meetingId === meeting.id).map((m) => m.userId);
         return send(res, 200, { id: meeting.id, title: meeting.title, organizerUserId: meeting.organizerUserId,
-            roomId: meeting.roomId, startAt: meeting.startAt, endAt: meeting.endAt, status: meeting.status,
-            revision: meeting.revision, description: meeting.description, minutes: meeting.minutes,
-            memberIds: oaMeetingMembers.filter((m) => m.meetingId === meeting.id).map((m) => m.userId) });
+            organizerName: userNameOf(meeting.organizerUserId), roomId: meeting.roomId,
+            roomName: oaMeetingRoomName(meeting.roomId), startAt: meeting.startAt, endAt: meeting.endAt,
+            status: meeting.status, revision: meeting.revision, description: meeting.description, minutes: meeting.minutes,
+            memberIds: memberIds, memberNames: memberIds.map(userNameOf) });
     }
     if (/^\/admin\/oa\/meetings\/[^/]+\/cancel$/.test(path) && req.method === 'POST') {
         const user = internalUser(req);
@@ -7670,7 +9373,8 @@ const server = http.createServer(async (req, res) => {
         const id = path.split('/')[4];
         if (!oaMeetings.find((x) => x.id === id)) return failBiz(res, '会议不存在。');
         return send(res, 200, oaMeetingActions.filter((a) => a.meetingId === id).sort((a, b) => String(a.occurredAt).localeCompare(String(b.occurredAt)))
-            .map((a) => ({ operatorUserId: a.operatorUserId, reason: a.reason, occurredAt: a.occurredAt })));
+            .map((a) => ({ operatorUserId: a.operatorUserId, operatorName: userNameOf(a.operatorUserId),
+                reason: a.reason, occurredAt: a.occurredAt })));
     }
 
     // School 学校组织 schools 段（SchoolOrgAdminController）：list / save / delete（Core 无单条 GET，编辑靠行数据回填）。无 org 作用域。
@@ -9169,6 +10873,253 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, page(history.map(awardActionDtoOf), query));
     }
 
+    // 学生资助（SchoolAidAdminController）：13 个端点按 Controller:13-45 顺序落。
+    // 读取端顺序统一 internalUser → pagingOk（仅分页类）→ 长度校验（400）→ RequireSchool（403）→ 状态白名单（403）。
+    // 🔴 programs/options 必须排在 programs/{id} 之前：Core 靠 `{id:guid}` 约束区分两者，桩是字符串正则，顺序错了 "options" 会被当成 Id。
+    if (path === '/admin/school/aid/programs' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if ((query.status || '').length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        const aidStatus = (query.status || '').trim().toUpperCase();
+        if (aidStatus && !['DRAFT', 'OPEN', 'CLOSED'].includes(aidStatus)) return failBiz(res, '状态或操作不合法。');
+        const rows = schoolAidPrograms
+            .map(aidProgramRowOf)
+            .filter((x) => x !== null)
+            .filter((x) => x.schoolId === query.schoolId)
+            .filter((x) => !query.termId || x.termId === query.termId)
+            .filter((x) => !aidStatus || x.status === aidStatus)
+            .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+        return send(res, 200, page(rows, query));
+    }
+    if (path === '/admin/school/aid/programs/options' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if ((query.status || '').length > 20 || (query.keyword || '').length > 150) {
+            return fail(res, 400, 'The field is too long.');
+        }
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        const optionStatus = (query.status || '').trim().toUpperCase();
+        if (optionStatus && !['DRAFT', 'OPEN', 'CLOSED'].includes(optionStatus)) return failBiz(res, '状态或操作不合法。');
+        const optionKeyword = (query.keyword || '').trim();
+        // SchoolOptionDto 的 Credits 对资助没有意义：Core 不赋值（Service:27）⇒ 桩给 null，页面不能拿它当"学分"渲染
+        const options = schoolAidPrograms
+            .map(aidProgramRowOf)
+            .filter((x) => x !== null)
+            .filter((x) => x.schoolId === query.schoolId)
+            .filter((x) => !query.termId || x.termId === query.termId)
+            .filter((x) => !query.id || x.id === query.id)
+            .filter((x) => !optionStatus || x.status === optionStatus)
+            .filter((x) => !optionKeyword || x.code.includes(optionKeyword) || x.name.includes(optionKeyword))
+            .sort((a, b) => String(a.code).localeCompare(String(b.code)) || String(a.id).localeCompare(String(b.id)))
+            .map((x) => ({ id: x.id, code: x.code, name: x.name, credits: null }));
+        return send(res, 200, page(options, query));
+    }
+    const aidProgram = path.match(/^\/admin\/school\/aid\/programs\/([^/]+)$/);
+    if (aidProgram && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        const row = schoolAidPrograms.find((x) => x.id === aidProgram[1] && x.schoolId === query.schoolId);
+        const shape = row && aidProgramRowOf(row);
+        return shape ? send(res, 200, shape) : fail(res, 404, '资源不存在。');
+    }
+    if (path === '/admin/school/aid/programs' && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // Controller:22 在服务之前先拦"创建带 ID"，这条同样是 UserFriendlyException ⇒ 403 + 原文
+        if (body.id) return failBiz(res, '创建项目不能指定ID。');
+        return aidSaveProgram(res, entry, body, null);
+    }
+    if (aidProgram && req.method === 'PUT') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.id && body.id !== aidProgram[1]) return failBiz(res, '项目ID与路由不一致。');
+        return aidSaveProgram(res, entry, body, aidProgram[1]);
+    }
+    const aidProgramCommand = path.match(/^\/admin\/school\/aid\/programs\/([^/]+)\/(publish|close)$/);
+    if (aidProgramCommand && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        if (body.reason !== undefined && body.reason !== null && String(body.reason).length > 1000) {
+            return fail(res, 400, 'The field Reason must be a string with a maximum length of 1000.');
+        }
+        return aidTransition(res, entry, aidProgramCommand[1], body, aidProgramCommand[2] === 'close');
+    }
+    const aidProgramActions = path.match(/^\/admin\/school\/aid\/programs\/([^/]+)\/actions$/);
+    if (aidProgramActions && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        // 出参是 List 不是 PageResult（Controller:37）⇒ data 直接是数组，没有 items/totalCount 壳，页面这边不能挂分页条
+        if (!schoolAidPrograms.some((x) => x.id === aidProgramActions[1] && x.schoolId === query.schoolId)) {
+            return failBiz(res, '项目不存在。');
+        }
+        return send(res, 200, schoolAidProgramActions
+            .filter((x) => x.schoolId === query.schoolId && x.programId === aidProgramActions[1])
+            .sort((a, b) => a.revision - b.revision)
+            .map(aidProgramActionDtoOf));
+    }
+    if (path === '/admin/school/aid/applications' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        if ((query.status || '').length > 20) return fail(res, 400, 'The field Status must be a string with a maximum length of 20.');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        const applyStatus = (query.status || '').trim().toUpperCase();
+        if (applyStatus && !['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(applyStatus)) {
+            return failBiz(res, '状态或操作不合法。');
+        }
+        const rows = schoolAidApplications
+            .map(aidApplicationRowOf)
+            .filter((x) => x !== null)
+            .filter((x) => x.schoolId === query.schoolId)
+            .filter((x) => !query.programId || x.programId === query.programId)
+            .filter((x) => !query.studentId || x.studentId === query.studentId)
+            .filter((x) => !applyStatus || x.status === applyStatus)
+            .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+        return send(res, 200, page(rows, query));
+    }
+    const aidApplication = path.match(/^\/admin\/school\/aid\/applications\/([^/]+)$/);
+    if (aidApplication && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        const row = schoolAidApplications.find((x) => x.id === aidApplication[1] && x.schoolId === query.schoolId);
+        const shape = row && aidApplicationRowOf(row);
+        return shape ? send(res, 200, shape) : fail(res, 404, '资源不存在。');
+    }
+    const aidReviewRoute = path.match(/^\/admin\/school\/aid\/applications\/([^/]+)\/review$/);
+    if (aidReviewRoute && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        // Decision 是 [Required, StringLength(20)]：缺键/空串/超 20 字符归 MVC ⇒ 400；纯空白与表外值归 Service ⇒ 403
+        if (!textValid(body.decision, 20)) return fail(res, 400, 'ReviewSchoolAidInput is invalid.');
+        if (body.reason !== undefined && body.reason !== null && String(body.reason).length > 1000) {
+            return fail(res, 400, 'The field Reason must be a string with a maximum length of 1000.');
+        }
+        return aidReview(res, entry, aidReviewRoute[1], body);
+    }
+    const aidApplicationActions = path.match(/^\/admin\/school\/aid\/applications\/([^/]+)\/actions$/);
+    if (aidApplicationActions && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!query.schoolId) return failBiz(res, '请选择学校。');
+        if (!schoolAidApplications.some((x) => x.id === aidApplicationActions[1] && x.schoolId === query.schoolId)) {
+            return failBiz(res, '申请不存在。');
+        }
+        return send(res, 200, schoolAidApplicationActions
+            .filter((x) => x.schoolId === query.schoolId && x.applicationId === aidApplicationActions[1])
+            .sort((a, b) => a.revision - b.revision)
+            .map(aidApplicationActionDtoOf));
+    }
+
+    // ===== 培养方案与毕业审查（SchoolGraduationAdminController，8 端点）。
+    // 🔴 与资助页最要紧的差别：查询 DTO 的 SchoolId 是**非空 Guid、服务不判空也没有「请选择学校。」**，
+    // 缺 schoolId 时就是 `plan.SchoolId = 00000000-…` 的空页；status / result 也没有值域白名单，非法值同样是空页。
+    // 页面因此不能假设"没选学校会有业务文案可回显"，也不能把非法状态下拉值当成错误。
+    if (path === '/admin/school/training-plans' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const planStatus = (query.status || '').trim().toUpperCase();
+        const rows = schoolTrainingPlans
+            .map(trainingPlanDtoOf)
+            .filter((x) => x !== null)
+            .filter((x) => x.schoolId === (query.schoolId || ''))
+            .filter((x) => !query.majorId || x.majorId === query.majorId)
+            .filter((x) => !query.gradeId || x.gradeId === query.gradeId)
+            .filter((x) => !planStatus || x.status === planStatus)
+            .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+        return send(res, 200, page(rows, query));
+    }
+    // options 端点才吃 Id 与 Keyword（keyword 命中专业或年级的编码/名称，不命中方案自身任何字段）。
+    // 过滤必须在实体上做：投影里没有 Status 列，Core 是在 SQL 里判完才投影的。
+    if (path === '/admin/school/training-plans/options' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const optionStatus = (query.status || '').trim().toUpperCase(),
+            keyword = (query.keyword || '').trim();
+        const rows = schoolTrainingPlans
+            .filter((plan) => plan.schoolId === (query.schoolId || ''))
+            .filter((plan) => !query.id || plan.id === query.id)
+            .filter((plan) => !query.majorId || plan.majorId === query.majorId)
+            .filter((plan) => !query.gradeId || plan.gradeId === query.gradeId)
+            .filter((plan) => !optionStatus || plan.status === optionStatus)
+            .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+            .map(trainingPlanOptionDtoOf)
+            .filter((x) => x !== null)
+            .filter((x) => !keyword ||
+                `${x.majorCode}${x.majorName}${x.gradeCode}${x.gradeName}`.includes(keyword));
+
+        return send(res, 200, page(rows, query));
+    }
+    const trainingPlanRoute = path.match(/^\/admin\/school\/training-plans\/([^/]+)$/);
+
+    if (trainingPlanRoute && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const plan = schoolTrainingPlans.find((x) => x.id === trainingPlanRoute[1] && x.schoolId === (query.schoolId || ''));
+        const shape = plan && trainingPlanDetailOf(plan);
+
+        // 跨校与不存在都是 404（Core 的 SuccessOrNotFound），专业被删导致的孤儿行同样落到这里
+        return shape ? send(res, 200, shape) : fail(res, 404, '资源不存在。');
+    }
+    if (path === '/admin/school/training-plans/save' && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        return graduationSavePlan(res, entry, body);
+    }
+    const trainingPlanPublish = path.match(/^\/admin\/school\/training-plans\/([^/]+)\/publish$/);
+
+    if (trainingPlanPublish && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        return graduationPublishPlan(res, entry, trainingPlanPublish[1], body);
+    }
+    if (path === '/admin/school/graduation-checks' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        const checkResult = (query.result || '').trim().toUpperCase();
+        const rows = schoolGraduationChecks
+            .map(graduationCheckRowOf)
+            .filter((x) => x !== null)
+            .filter((x) => x.schoolId === (query.schoolId || ''))
+            .filter((x) => !query.studentId || x.studentId === query.studentId)
+            .filter((x) => !query.trainingPlanId || x.trainingPlanId === query.trainingPlanId)
+            .filter((x) => !checkResult || x.result === checkResult)
+            .sort((a, b) => String(b.checkedAt).localeCompare(String(a.checkedAt)));
+
+        return send(res, 200, page(rows, query));
+    }
+    // 发起审查：出参是 List 不是 PageResult（Controller:42），每次执行追加新行，同命令同范围才回放
+    if (path === '/admin/school/graduation-checks' && req.method === 'POST') {
+        const entry = internalUser(req);
+
+        if (!entry) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+
+        return graduationRunChecks(res, entry, body);
+    }
+    const graduationCheckRoute = path.match(/^\/admin\/school\/graduation-checks\/([^/]+)$/);
+
+    if (graduationCheckRoute && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const check = schoolGraduationChecks.find((x) => x.id === graduationCheckRoute[1] &&
+            x.schoolId === (query.schoolId || ''));
+        const shape = check && graduationCheckRowOf(check);
+
+        return shape ? send(res, 200, shape) : fail(res, 404, '资源不存在。');
+    }
+
     // 账号绑定（SchoolPeopleAdminController + SchoolAccountBindingAdminService）：逐字镜像 account-bindings 段。
     if (path === '/admin/school/people/account-bindings' && req.method === 'GET') {
         if (!internalUser(req)) return fail(res, 401, '未登录');
@@ -10176,6 +12127,29 @@ const server = http.createServer(async (req, res) => {
             .filter((x) => x !== null)
             .sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
         return send(res, 200, page(rows, query));
+    }
+
+    // ===== ERP 大屏：Core 路由是 api/v2（ErpDashboardController），本桩全局只剥 /api/v1，
+    // 所以这里按完整路径匹配，并自己补一次内部身份校验（admin 段守卫覆盖不到 v2）。
+    if (path === '/api/v2/erp/dashboard/executive' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
+        return send(res, 200, erpExecutiveSnapshot());
+    }
+    if (path === '/api/v2/erp/dashboard/supply-chain' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
+        return send(res, 200, erpSupplyChainSnapshot());
+    }
+
+    // ===== 我的待办：Core 的 WorkItemController 挂在用户端 api/v1/work-items（不带 admin 段），
+    // ExtJS 首页与 workflow/Todo.js 都按这份契约取数，所以这里保留完整用户端路径。
+    if (path === '/work-items/pending' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
+        if (!pagingOk(query)) return fail(res, 400, 'The PageSize field is out of range.');
+        return send(res, 200, page(filterWorkItems(query), query));
+    }
+    if (path === '/work-items/summary' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
+        return send(res, 200, workItemSummary(filterWorkItems(query)));
     }
 
     return fail(res, 404, `契约桩未实现 ${req.method} ${url.pathname}`);

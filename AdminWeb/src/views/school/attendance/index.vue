@@ -31,26 +31,33 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="课次" min-width="180">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-attendance-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('课次')" label="课次" min-width="180">
         <template #default="{ row }">{{ `${row.sessionDate}（${row.startSection}-${row.endSection}节）` }}</template>
       </el-table-column>
-      <el-table-column label="教学班" min-width="150">
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="150">
         <template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template>
       </el-table-column>
-      <el-table-column label="学生" min-width="140">
+      <el-table-column v-if="isColVisible('学生')" label="学生" min-width="140">
         <template #default="{ row }">{{ row.studentName ? `${row.studentName}（${row.studentNo}）` : row.studentId }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, ATTENDANCE_STATUS)" effect="light">{{ statusTextIn(row.status, ATTENDANCE_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-      <el-table-column label="记录教师" width="120">
+      <el-table-column v-if="isColVisible('remark')" prop="remark" label="备注" min-width="160">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).remark" />
+        </template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('记录教师')" label="记录教师" width="120">
         <template #default="{ row }">{{ row.recordedByTeacherName || row.recordedByTeacherId || '—' }}</template>
       </el-table-column>
-      <el-table-column label="记录时间" width="170">
+      <el-table-column v-if="isColVisible('记录时间')" label="记录时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.recordedAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="90" fixed="right">
@@ -64,9 +71,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" :title="editing ? '修改考勤' : '录入考勤'" width="620px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
@@ -139,6 +150,9 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -312,6 +326,12 @@ function onClassFilterChange() {
   search()
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -415,6 +435,21 @@ async function save() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '课次', label: '课次', visible: true },
+  { prop: '教学班', label: '教学班', visible: true },
+  { prop: '学生', label: '学生', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: 'remark', label: '备注', visible: true },
+  { prop: '记录教师', label: '记录教师', visible: true },
+  { prop: '记录时间', label: '记录时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

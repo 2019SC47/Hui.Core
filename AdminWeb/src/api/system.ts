@@ -1,4 +1,5 @@
-import { get, post, del } from '@/utils/request'
+import request, { get, post, del } from '@/utils/request'
+import type { AxiosResponse } from 'axios'
 import type { PagedRequest, PagedResult, MenuItem } from '@/types/api'
 
 export type { MenuItem }
@@ -82,6 +83,40 @@ export function deleteUserApi(id: string): Promise<void> {
 
 export function resetUserPasswordApi(data: ResetPasswordInput): Promise<void> {
   return post<void>(`/admin/system/users/${data.userId}/reset-password`, { newPassword: data.newPassword })
+}
+
+// -------------------------------------------------------------
+// 1.1 用户所见即所得导出（POST /admin/system/users/export，xlsx 文件流）
+// -------------------------------------------------------------
+export interface UserExportLeafColumn {
+  columnId: 'account' | 'loginName' | 'name' | 'state' | 'lastLoginAt' | 'remark' | 'org' | 'role'
+  title: string
+  width?: number
+  formatId?: 'dateTimeMinute' | 'dateTimeSecond' | 'date'
+}
+
+export interface UserExportGroup {
+  title: string
+  children: UserExportLeafColumn[]
+}
+
+export interface UserExportLayout {
+  schemaVersion: 1
+  timeZone: string
+  columns: Array<UserExportLeafColumn | UserExportGroup>
+}
+
+export interface UserExportRequest {
+  filters: {
+    keyword?: string
+    state?: number
+  }
+  layout: UserExportLayout
+}
+
+/** 成功返回 xlsx 文件流（含 Content-Disposition 文件名）；失败响应体为 JSON 包络，由请求层统一解析文案 */
+export async function exportUsersApi(data: UserExportRequest, signal?: AbortSignal): Promise<AxiosResponse<Blob>> {
+  return request.post<Blob>('/admin/system/users/export', data, { responseType: 'blob', timeout: 60000, signal })
 }
 
 // -------------------------------------------------------------

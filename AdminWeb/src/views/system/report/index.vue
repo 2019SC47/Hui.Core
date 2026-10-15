@@ -145,14 +145,12 @@
       </el-table>
 
       <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
+        <PaginationBar
+          :page-index="queryParam.pageIndex ?? 1"
+          :page-size="queryParam.pageSize ?? 20"
           :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
+          @change="handlePageChange"
+          @refresh="loadData"
         />
       </div>
     </el-card>
@@ -233,6 +231,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh, Download } from '@element-plus/icons-vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -244,6 +243,7 @@ import {
   type ReportQueryRequest,
   type ReportHandleInput
 } from '@/api/report'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { exportToCsv } from '@/utils/export'
 
@@ -280,9 +280,10 @@ function handleExport() {
   ElMessage.success('举报工单已成功导出！')
 }
 
+const route = useRoute()
 const queryParam = reactive<ReportQueryRequest>({
   targetType: undefined,
-  status: undefined,
+  status: route.query.status ? Number(route.query.status) : undefined,
   pageIndex: 1,
   pageSize: 20
 })
@@ -328,6 +329,12 @@ function getStatusLabel(status: number): string {
   }
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
+  loadData()
+}
+
 async function loadData() {
   loading.value = true
   loadError.value = false
@@ -351,16 +358,6 @@ function handleReset() {
   queryParam.targetType = undefined
   queryParam.status = undefined
   queryParam.pageIndex = 1
-  loadData()
-}
-
-function handleSizeChange(val: number) {
-  queryParam.pageSize = val
-  loadData()
-}
-
-function handlePageChange(val: number) {
-  queryParam.pageIndex = val
   loadData()
 }
 

@@ -4,9 +4,9 @@
 with menu_data(parent_code, code, permission_code, name, route, component, icon, sort) as (
     values
         (null, 'workflow', 'workflow', '流程管理', 'workflow', null, 'x-fa fa-sitemap', 10),
-        ('workflow', 'workflow.applications', 'workflow.application.view', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-diagram-project', 10),
+        ('workflow', 'workflow.applications', 'workflow.application.view', '流程应用', 'workflow/applications', 'workflow/Applications', 'x-fa fa-project-diagram', 10),
         ('workflow', 'workflow.routes', 'workflow.application.view', '流程路由', 'workflow/routes', 'workflow/Routes', 'x-fa fa-route', 20),
-        ('workflow', 'workflow.instances', 'workflow.manage', '流程实例', 'workflow/instances', 'workflow/Instances', 'x-fa fa-list-check', 30)
+        ('workflow', 'workflow.instances', 'workflow.manage', '流程实例', 'workflow/instances', 'workflow/Instances', 'x-fa fa-tasks', 30)
 ),
 resolved as (
     select d.*,

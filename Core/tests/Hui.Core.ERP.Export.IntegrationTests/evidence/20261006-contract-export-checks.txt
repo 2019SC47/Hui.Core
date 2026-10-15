@@ -1,0 +1,5 @@
+Execution summary, not raw console capture.
+dotnet run --project Core/tests/Hui.Core.ERP.Export.IntegrationTests --no-restore --verbosity quiet -p:BuildInParallel=false -nr:false
+Exit 0; 16 contract export checks passed; random localhost aster schema cleaned; no public writes.
+Checks cover safe schema, organization scope, page size, status labels, decimal amounts, list/export order, normalized filters, keyword, one bounded query without count, unsafe fields, missing references, own organization label, cross-organization label rejection, keyword bound.
+ERP Application build: 0 errors, 19 existing warnings. No HTTP endpoints, seed deployment, or true role authorization validated.

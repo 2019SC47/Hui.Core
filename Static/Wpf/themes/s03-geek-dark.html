@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wpf · 极客曜石暗黑 (03) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s03-geek-dark.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">Wpf</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="Linear/Vercel 级沉浸暗场，等宽代码排印，微光脉冲">风格: 极客曜石暗黑</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-disk" 
+                        style="white-space:nowrap;">
+                  📁 桌面文件中心
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-player" 
+                        style="white-space:nowrap;">
+                  🎧 悬浮媒体播放条
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-disk" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>目录树、容量环形图与批量上传</b></div>
+                  
+        <div class="panel">
+          <div class="panel-header"><h2 class="panel-title">📁 WPF 原生桌面网盘与多媒体中心</h2><span class="tag">容量: 32.4 GB / 100 GB</span></div>
+          <div class="panel-body">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>文件名</th><th>大小</th><th>修改时间</th></tr></thead>
+                <tbody>
+                  <tr><td><b>PEMS_全线联动开发方案_2026.pdf</b></td><td>14.2 MB</td><td>今天 11:20</td></tr>
+                  <tr><td><b>系统架构评审录屏_第4期.mp4</b></td><td>842 MB</td><td>昨天 18:05</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+                <div class="scenario-panel" id="sc-player" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>夜航电台音频播放器与进度条</b></div>
+                  
+        <div class="panel">
+          <div class="panel-header"><h2 class="panel-title">📁 WPF 原生桌面网盘与多媒体中心</h2><span class="tag">容量: 32.4 GB / 100 GB</span></div>
+          <div class="panel-body">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>文件名</th><th>大小</th><th>修改时间</th></tr></thead>
+                <tbody>
+                  <tr><td><b>PEMS_全线联动开发方案_2026.pdf</b></td><td>14.2 MB</td><td>今天 11:20</td></tr>
+                  <tr><td><b>系统架构评审录屏_第4期.mp4</b></td><td>842 MB</td><td>昨天 18:05</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>Wpf</b> × <b>极客曜石暗黑</b> (Geek Obsidian Dark)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

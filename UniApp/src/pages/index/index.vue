@@ -10,7 +10,7 @@
     </view>
 
     <view class="float">
-      <state-block :state="healthState" error-text="服务不可用" @retry="probeHealth">
+      <state-block :state="healthState" error-text="服务不可用" @retry="probeHealth" empty-text="暂无诊断数据">
         <view class="panel">
           <view class="panel__row">
             <view class="hui-icon is-sm panel__icon hui-icon--refresh" />

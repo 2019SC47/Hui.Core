@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PDA 扫码移库与盘点 · UniAppWork</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="background:var(--bg); max-width:480px; margin:0 auto; border:1px solid var(--border); min-height:100vh;">
+  <div style="padding:16px; background:#1e293b; color:#fff; display:flex; align-items:center; justify-content:space-between;">
+    <a href="../index.html" style="text-decoration:none; color:#fff; font-weight:700;">← 工作台</a>
+    <b>PDA 智能扫码盘点</b>
+    <span class="tag accent">RFID Ready</span>
+  </div>
+  <div style="padding:16px;">
+    <div class="panel panel-pad" style="background:var(--surface); margin-bottom:16px; text-align:center;">
+      <div id="scanAnim" style="font-size:32px; margin-bottom:8px; transition:all 0.2s;">📷 [||||||||||]</div>
+      <p style="margin:0 0 10px 0; font-size:13px; color:var(--muted);">对准库位标签或物料箱码即可自动识别</p>
+      <button class="btn primary" style="width:100%;" onclick="simulateScan()">触发激光扫码头 (SCAN)</button>
+    </div>
+    <div class="panel panel-pad" style="background:var(--surface);">
+      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <h4 style="margin:0;">最近扫码盘点流水</h4>
+        <span style="font-size:11px; color:var(--muted);" id="scanCount">已盘点 2 笔</span>
+      </div>
+      <div id="scanLog" style="display:flex; flex-direction:column; gap:8px; font-size:13px; margin-top:8px;">
+        <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:6px;">
+          <span>库位: A-01-04 | MAT-000184</span>
+          <span style="color:#10b981; font-weight:700;">账物一致 (50张)</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:6px;">
+          <span>库位: B-02-11 | MAT-000192</span>
+          <span style="color:#10b981; font-weight:700;">账物一致 (2000件)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let counter = 2;
+    const pool = [
+      { loc: "C-03-08", part: "MAT-BRG-7014C", result: "账物一致 (4件)", color: "#10b981" },
+      { loc: "C-03-09", part: "MAT-MOT-75KW", result: "账物一致 (1套)", color: "#10b981" },
+      { loc: "D-01-02", part: "MAT-SCR-M12", result: "盘盈 +12件", color: "#f59e0b" }
+    ];
+    function simulateScan() {
+      const anim = document.getElementById('scanAnim');
+      anim.style.transform = 'scale(1.2)';
+      anim.style.color = '#ef4444';
+      setTimeout(() => {
+        anim.style.transform = 'scale(1)';
+        anim.style.color = 'inherit';
+        const item = pool[(counter - 2) % pool.length];
+        counter++;
+        document.getElementById('scanCount').textContent = `已盘点 ${counter} 笔`;
+        const log = document.getElementById('scanLog');
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:6px; background:rgba(16,185,129,0.1); border-radius:4px; padding:4px 6px;';
+        row.innerHTML = `<span>库位: ${item.loc} | ${item.part}</span><span style="color:${item.color}; font-weight:700;">${item.result}</span>`;
+        log.insertBefore(row, log.firstChild);
+        AsterUI.toast(`[嘀!] 成功采集库位 ${item.loc}，数据已毫秒级上报 SAP WMS`, 'success');
+      }, 200);
+    }
+  </script>
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

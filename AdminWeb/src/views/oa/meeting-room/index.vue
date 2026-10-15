@@ -1,20 +1,25 @@
 <template>
   <div class="page">
     <header class="page-header">
-      <div>
+      <div class="header-info">
         <h2>会议室管理</h2>
         <p>维护会议室档案与设备信息</p>
       </div>
-      <el-button type="primary" @click="openCreate">新增会议室</el-button>
+      <div class="header-actions">
+        <el-button type="primary" @click="openCreate">新增会议室</el-button>
+      </div>
     </header>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="name" label="名称" min-width="160" />
-      <el-table-column prop="location" label="位置" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="capacity" label="容纳人数" width="100" align="right" />
-      <el-table-column prop="equipment" label="设备" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="sort" label="排序" width="80" align="center" />
-      <el-table-column label="状态" width="90">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-meeting-room-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="160" />
+      <el-table-column v-if="isColVisible('location')" prop="location" label="位置" min-width="180" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('capacity')" prop="capacity" label="容纳人数" width="100" align="right" />
+      <el-table-column v-if="isColVisible('equipment')" prop="equipment" label="设备" min-width="180" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('sort')" prop="sort" label="排序" width="80" align="center" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
         <template #default="{ row }">
           <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
         </template>
@@ -70,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -141,6 +147,20 @@ async function remove(row: OaMeetingRoom) {
   await deleteMeetingRoomApi(row.id)
   ElMessage.success('会议室已删除')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'name', label: '名称', visible: true },
+  { prop: 'location', label: '位置', visible: true },
+  { prop: 'capacity', label: '容纳人数', visible: true },
+  { prop: 'equipment', label: '设备', visible: true },
+  { prop: 'sort', label: '排序', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(loadData)

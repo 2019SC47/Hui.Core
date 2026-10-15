@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PollCard from '@/components/PollCard.vue';
+import { getForumTopicPollId } from '@/api/modules/poll';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
@@ -93,7 +95,17 @@ async function load() {
   }
 }
 
-onMounted(load);
+const pollId = ref<string | null>(null);
+
+async function loadPollBinding() {
+  // 未绑定回 null；接口匿名可读，匿名也能看投票结果（投票在登录闸后）
+  pollId.value = await getForumTopicPollId(topicId).catch(() => null);
+}
+
+onMounted(() => {
+  void load();
+  void loadPollBinding();
+});
 
 useDwellTrack(RECOMMEND_CONTENT_TYPE.forum, () => (topic.value ? topicId : null));
 
@@ -219,7 +231,7 @@ async function removeReply(reply: ForumReplyDto) {
       </template>
     </van-nav-bar>
 
-    <StateBlock :loading="loading" :error="error" :empty="!topic" @retry="load">
+    <StateBlock :loading="loading" :error="error" :empty="!topic" @retry="load" empty-text="该主题已无法查看">
       <article v-if="topic" class="topic-body">
         <header class="topic-card card">
           <div v-if="topic.isTop || topic.isEssence" class="topic-flags">
@@ -234,6 +246,7 @@ async function removeReply(reply: ForumReplyDto) {
             :created-at="topic.createdAt"
           />
           <div class="topic-content">{{ topic.content }}</div>
+          <PollCard v-if="pollId" :poll-id="pollId" class="topic-poll" />
           <div class="tools topic-meta">
             <span class="metric">
               <van-icon name="eye-o" />

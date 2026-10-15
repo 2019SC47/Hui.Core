@@ -8,6 +8,7 @@ Ext.define('Hui.view.school.academic.Classroom', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -166,7 +167,7 @@ Ext.define('Hui.view.school.academic.Classroom', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -178,6 +179,7 @@ Ext.define('Hui.view.school.academic.Classroom', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载数据',
                 stripeRows: true,
                 enableTextSelection: true
@@ -195,7 +197,8 @@ Ext.define('Hui.view.school.academic.Classroom', {
             }, {
                 text: '教学楼',
                 dataIndex: 'buildingName',
-                width: 110
+                width: 110,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '教室号',
                 dataIndex: 'roomNo',
@@ -203,6 +206,7 @@ Ext.define('Hui.view.school.academic.Classroom', {
             }, {
                 text: '教室名称',
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 170
             }, {
                 text: '容量',

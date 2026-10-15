@@ -61,6 +61,9 @@ public sealed class JobAdminService(ISqlSugarClient db, JobSchedulerService sche
             job.Cron = input.Cron.Trim();
             job.Args = input.Args;
             job.Enabled = input.Enabled;
+            job.SyncStatus = "PENDING";
+            job.SyncError = null;
+            job.NextRunAt = null;
             job.UpdatedBy = userId;
             job.UpdatedAt = now;
             await db.Updateable(job).ExecuteCommandAsync();
@@ -82,8 +85,29 @@ public sealed class JobAdminService(ISqlSugarClient db, JobSchedulerService sche
             await db.Insertable(job).ExecuteCommandAsync();
         }
 
-        await scheduler.SyncAsync(job);
+        try
+        {
+            await scheduler.SyncAsync(job);
+        }
+        catch (SchedulerException)
+        {
+            return job.Id;
+        }
         return job.Id;
+    }
+
+    public async Task RetrySyncAsync(Guid id)
+    {
+        var job = await db.Queryable<SJob>().Where(x => x.Id == id).FirstAsync()
+            ?? throw new UserFriendlyException("任务不存在。");
+        try
+        {
+            await scheduler.SyncAsync(job);
+        }
+        catch (SchedulerException)
+        {
+            throw new UserFriendlyException("调度同步仍未成功，请检查服务器日志。");
+        }
     }
 
     public async Task DeleteAsync(Guid id)
@@ -127,6 +151,9 @@ public sealed class JobAdminService(ISqlSugarClient db, JobSchedulerService sche
         Args = x.Args,
         Enabled = x.Enabled,
         LastRunAt = x.LastRunAt,
-        NextRunAt = x.NextRunAt
+        NextRunAt = x.NextRunAt,
+        SyncStatus = x.SyncStatus,
+        SyncError = x.SyncError,
+        SyncedAt = x.SyncedAt
     };
 }

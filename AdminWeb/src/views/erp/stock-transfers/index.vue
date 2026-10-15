@@ -24,30 +24,33 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column prop="transferNo" label="调拨单号" width="190" />
-      <el-table-column label="状态" width="100">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="erp-stock-transfers-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('transferNo')" prop="transferNo" label="调拨单号" width="190" />
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="调出仓储" min-width="170">
+      <el-table-column v-if="isColVisible('调出仓储')" label="调出仓储" min-width="170">
         <template #default="{ row }">{{ row.fromWarehouseName ? `${row.fromWarehouseName}（${row.fromWarehouseCode}）` : row.fromWarehouseId }}</template>
       </el-table-column>
-      <el-table-column label="调入仓储" min-width="170">
+      <el-table-column v-if="isColVisible('调入仓储')" label="调入仓储" min-width="170">
         <template #default="{ row }">{{ row.toWarehouseName ? `${row.toWarehouseName}（${row.toWarehouseCode}）` : row.toWarehouseId }}</template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-      <el-table-column label="创建时间" width="170">
+      <el-table-column v-if="isColVisible('remark')" prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+      <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column label="过账时间" width="170">
+      <el-table-column v-if="isColVisible('过账时间')" label="过账时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.postedAt) }}</template>
       </el-table-column>
-      <el-table-column prop="revision" label="版本" width="70" align="center" />
+      <el-table-column v-if="isColVisible('revision')" prop="revision" label="版本" width="70" align="center" />
       <el-table-column label="操作" width="190" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDetail(row as ErpStockTransferRow)">明细</el-button>
+          <el-button link type="primary" @click="router.push('/erp/stock-transfers/' + (row as ErpStockTransferRow).id)">详情</el-button>
           <el-button v-if="row.status === 'DRAFT'" link type="warning" @click="post(row as ErpStockTransferRow)">过账</el-button>
           <el-button v-if="row.status === 'DRAFT'" link type="danger" @click="cancel(row as ErpStockTransferRow)">取消</el-button>
         </template>
@@ -58,9 +61,13 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="query.pageIndex ?? 1"
+          :page-size="query.pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新增调拨单" width="900px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="90px">
@@ -117,31 +124,13 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
-
-    <el-dialog v-model="detailVisible" title="调拨单明细" width="900px" destroy-on-close>
-      <el-descriptions v-if="detail" :column="3" border>
-        <el-descriptions-item label="调拨单号">{{ detail.transferNo }}</el-descriptions-item>
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTag(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="版本">{{ detail.revision }}</el-descriptions-item>
-        <el-descriptions-item label="调出仓储">{{ detail.fromWarehouseName ? `${detail.fromWarehouseName}（${detail.fromWarehouseCode}）` : detail.fromWarehouseId }}</el-descriptions-item>
-        <el-descriptions-item label="调入仓储">{{ detail.toWarehouseName ? `${detail.toWarehouseName}（${detail.toWarehouseCode}）` : detail.toWarehouseId }}</el-descriptions-item>
-        <el-descriptions-item label="过账时间">{{ fmtDateTime(detail.postedAt) }}</el-descriptions-item>
-        <el-descriptions-item label="备注" :span="3">{{ detail.remark || '—' }}</el-descriptions-item>
-      </el-descriptions>
-      <el-table :data="detail?.items || []" border max-height="340" class="detail-table">
-        <el-table-column prop="lineNo" label="行号" width="70" align="center" />
-        <el-table-column label="物料" min-width="240">
-          <template #default="{ row }">{{ row.materialName ? `${row.materialName}（${row.materialCode}）` : row.materialId }}</template>
-        </el-table-column>
-        <el-table-column prop="quantity" label="调拨数量" width="140" align="right" />
-      </el-table>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -156,6 +145,8 @@ import ErrorState from '@/components/common/ErrorState.vue'
 const transferStatusOptions: Record<string, string> = { DRAFT: '草稿', POSTED: '已过账', CANCELED: '已取消' }
 
 const query = reactive<ErpStockTransferQuery>({ pageIndex: 1, pageSize: 20, fromWarehouseId: undefined, toWarehouseId: undefined, status: '' })
+const router = useRouter()
+
 const items = ref<ErpStockTransferRow[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -181,8 +172,6 @@ const formRules: FormRules = {
   ]
 }
 
-const detailVisible = ref(false)
-const detail = ref<ErpStockTransferRow | null>(null)
 
 function emptyForm(): CreateErpStockTransferInput {
   return { fromWarehouseId: '', toWarehouseId: '', remark: null, items: [] }
@@ -190,6 +179,12 @@ function emptyForm(): CreateErpStockTransferInput {
 
 function addLine() {
   form.items.push({ materialId: '', quantity: 1 })
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -277,14 +272,6 @@ async function save() {
   }
 }
 
-async function openDetail(row: ErpStockTransferRow) {
-  try {
-    detail.value = await getStockTransferApi(row.id)
-    detailVisible.value = true
-  } catch {
-    // 详情失败提示已由请求层统一弹出
-  }
-}
 
 async function post(row: ErpStockTransferRow) {
   try {
@@ -302,6 +289,22 @@ async function cancel(row: ErpStockTransferRow) {
   await cancelStockTransferApi(row.id, row.revision)
   ElMessage.success('调拨单已取消')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'transferNo', label: '调拨单号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '调出仓储', label: '调出仓储', visible: true },
+  { prop: '调入仓储', label: '调入仓储', visible: true },
+  { prop: 'remark', label: '备注', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+  { prop: '过账时间', label: '过账时间', visible: true },
+  { prop: 'revision', label: '版本', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

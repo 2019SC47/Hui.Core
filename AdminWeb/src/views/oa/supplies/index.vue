@@ -1,5 +1,12 @@
 <template>
   <div class="page-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">用品管理</h2>
+        <p class="page-desc">办公用品台账、领用发放与库存流水</p>
+      </div>
+    </div>
+
     <el-tabs v-model="tab" @tab-change="onTabChange">
       <el-tab-pane label="用品台账" name="supplies">
         <el-card shadow="never">
@@ -18,12 +25,15 @@
               <el-button type="success" @click="openForm()">新增用品</el-button>
             </el-form-item>
           </el-form>
-          <el-table :data="supplies" v-loading="loading" border>
-            <el-table-column prop="code" label="编码" width="140" />
-            <el-table-column prop="name" label="名称" min-width="160" />
-            <el-table-column prop="unit" label="单位" width="80" align="center" />
-            <el-table-column prop="balanceQty" label="当前库存" width="110" align="right" />
-            <el-table-column label="状态" width="90">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-supplies-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table :data="supplies" v-loading="loading" border>
+            <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="140" />
+            <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="160" />
+            <el-table-column v-if="isColVisible('unit')" prop="unit" label="单位" width="80" align="center" />
+            <el-table-column v-if="isColVisible('balanceQty')" prop="balanceQty" label="当前库存" width="110" align="right" />
+            <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
               <template #default="{ row }">
                 <el-tag :type="(row as OaSupplyRow).enabled ? 'success' : 'info'" effect="light">{{ (row as OaSupplyRow).enabled ? '启用' : '停用' }}</el-tag>
               </template>
@@ -35,7 +45,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="supplyTotal" layout="total, prev, pager, next" @current-change="loadSupplies" />
+          <PaginationBar
+            :page-index="query.pageIndex ?? 1"
+            :page-size="query.pageSize ?? 20"
+            :total="supplyTotal"
+            @change="handleSupplyPageChange"
+            @refresh="loadSupplies"
+          />
         </el-card>
       </el-tab-pane>
 
@@ -84,7 +100,13 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="reqQuery.pageIndex" v-model:page-size="reqQuery.pageSize" :total="reqTotal" layout="total, prev, pager, next" @current-change="loadRequests" />
+          <PaginationBar
+              :page-index="reqQuery.pageIndex ?? 1"
+              :page-size="reqQuery.pageSize ?? 20"
+              :total="reqTotal"
+              @change="handlePageChange"
+              @refresh="loadRequests"
+            />
         </el-card>
       </el-tab-pane>
 
@@ -120,7 +142,13 @@
               <template #default="{ row }">{{ fmtDateTime((row as OaSupplyFlowRow).occurredAt) }}</template>
             </el-table-column>
           </el-table>
-          <el-pagination v-model:current-page="flowQuery.pageIndex" v-model:page-size="flowQuery.pageSize" :total="flowTotal" layout="total, prev, pager, next" @current-change="loadFlows" />
+          <PaginationBar
+              :page-index="flowQuery.pageIndex ?? 1"
+              :page-size="flowQuery.pageSize ?? 20"
+              :total="flowTotal"
+              @change="handleFlowsPageChange"
+              @refresh="loadFlows"
+            />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -185,6 +213,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -232,6 +262,12 @@ const issueVisible = ref(false)
 const issueTarget = ref<OaSupplyRequestRow | null>(null)
 const issueItems = ref<IssueRow[]>([])
 
+function handleSupplyPageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadSupplies()
+}
+
 async function loadSupplies() {
   loading.value = true
   try {
@@ -243,6 +279,12 @@ async function loadSupplies() {
   }
 }
 
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  reqQuery.pageIndex = page.pageIndex
+  reqQuery.pageSize = page.pageSize
+  loadRequests()
+}
+
 async function loadRequests() {
   reqLoading.value = true
   try {
@@ -252,6 +294,12 @@ async function loadRequests() {
   } finally {
     reqLoading.value = false
   }
+}
+
+function handleFlowsPageChange(page: { pageIndex: number; pageSize: number }) {
+  flowQuery.pageIndex = page.pageIndex
+  flowQuery.pageSize = page.pageSize
+  loadFlows()
 }
 
 async function loadFlows() {
@@ -360,6 +408,19 @@ async function submitIssue() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: 'unit', label: '单位', visible: true },
+  { prop: 'balanceQty', label: '当前库存', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

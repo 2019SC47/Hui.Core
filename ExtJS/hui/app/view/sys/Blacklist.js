@@ -13,6 +13,8 @@ Ext.define('Hui.view.sys.Blacklist', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
+        'Hui.util.UserNames',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -129,7 +131,7 @@ Ext.define('Hui.view.sys.Blacklist', {
                         hideLoadError();
                         return;
                     }
-                    showLoadError(Hui.util.Api.buildError(operation.getResponse()));
+                    showLoadError(Hui.util.Api.buildError(operation));
                 }
             }
         });
@@ -141,6 +143,7 @@ Ext.define('Hui.view.sys.Blacklist', {
             plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '点"新增"拉黑用户、IP 或设备',
                 stripeRows: true,
                 enableTextSelection: true
@@ -165,9 +168,9 @@ Ext.define('Hui.view.sys.Blacklist', {
                 text: '原因',
                 dataIndex: 'reason',
                 flex: 1,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">—</span>';
-                }
+                })
             }, {
                 text: '到期',
                 dataIndex: 'expiresAt',
@@ -217,12 +220,22 @@ Ext.define('Hui.view.sys.Blacklist', {
             });
         }
 
+        function labelOfUser(user) {
+            var name = Hui.util.UserNames.nameOf(user);
+
+            if (!name) {
+                return user.id;
+            }
+            //链条退到账号时不再重复拼括号，否则出成 user005（user005）
+            return name === user.account ? name : name + '（' + user.account + '）';
+        }
+
         function userLabel(userId) {
             var user = Ext.Array.findBy(users, function (item) {
                 return item.id === userId;
             });
 
-            return user ? user.name + '（' + user.account + '）' : userId;
+            return user ? labelOfUser(user) : userId;
         }
         //#endregion
 
@@ -280,7 +293,7 @@ Ext.define('Hui.view.sys.Blacklist', {
                     store: {
                         fields: ['id', 'label'],
                         data: Ext.Array.map(users, function (user) {
-                            return { id: user.id, label: user.name + '（' + user.account + '）' };
+                            return { id: user.id, label: labelOfUser(user) };
                         })
                     }
                 }, {

@@ -55,6 +55,11 @@
             <view class="mrow__main"><text class="mrow__title">我的主题</text><text class="mrow__desc">我在论坛发起的主题</text></view>
             <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
           </view>
+          <view class="mrow" hover-class="hui-press" @tap="goCircles">
+            <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-users" /></view>
+            <view class="mrow__main"><text class="mrow__title">我的圈子</text><text class="mrow__desc">我加入与创建的圈子</text></view>
+            <view class="hui-icon is-sm mrow__arrow hui-icon--chevron-right" />
+          </view>
           <view class="mrow" hover-class="hui-press" @tap="goBlogFavorites">
             <view class="hui-magnet hui-magnet--sm"><view class="hui-icon hui-icon--primary-collect" /></view>
             <view class="mrow__main"><text class="mrow__title">收藏的博客</text><text class="mrow__desc">收藏过的文章</text></view>
@@ -564,6 +569,10 @@ function goMyTopics(): void {
   if (requireLogin()) {
     navigateTo('/pages/forum/mine');
   }
+}
+
+function goCircles(): void {
+  navigateTo('/pages/circle/list?scope=joined');
 }
 
 function goBlogFavorites(): void {

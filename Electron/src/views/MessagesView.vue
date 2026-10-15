@@ -302,6 +302,43 @@ onMounted(() => {
     void chat.openSession(target);
   }
 });
+
+function canRetryAi(message: ChatMessageDto): boolean {
+  return (
+    chat.aiState?.replyState === 'failed' &&
+    chat.aiState.sourceMessageId === message.id
+  );
+}
+
+async function retryAi(message: ChatMessageDto) {
+  try {
+    await chat.retryAiReply(message.id);
+    ElMessage.success('已请求重新生成');
+  } catch (err: any) {
+    ElMessage.error(err?.message ?? '重新生成失败');
+  }
+}
+
+async function handleAiModelChange(newModelCode: string) {
+  const model = chat.aiState?.models.find((m) => m.code === newModelCode);
+  if (model && !model.available) {
+    ElMessage.warning(`模型 ${model.code} 不可用：${model.reason ?? '未就绪'}`);
+    return;
+  }
+  try {
+    await chat.setAiModel(newModelCode);
+    ElMessage.success(`已切换模型为 ${newModelCode}`);
+  } catch (err: any) {
+    ElMessage.error(err?.message ?? '切换模型失败');
+  }
+}
+
+watch(
+  () => auth.userId,
+  () => {
+    chat.aiState = null;
+  },
+);
 </script>
 
 <template>
@@ -393,6 +430,7 @@ onMounted(() => {
             <div class="title-row">
               <h2 class="session-name">{{ chat.activeSession.name ?? '未命名会话' }}</h2>
               <span class="tag-chip">{{ sessionTypeLabel(chat.activeSession.type) }}</span>
+              <span v-if="chat.aiState?.isAi" class="tag-chip ai-chip">AI 助手</span>
             </div>
             <p class="session-sub">
               <template v-if="chat.activeSession.type !== 'private'">
@@ -405,6 +443,23 @@ onMounted(() => {
           </div>
 
           <div class="header-actions">
+            <div v-if="chat.aiState?.isAi && chat.aiState.models.length" class="ai-model-select">
+              <span class="ai-model-label">模型:</span>
+              <el-select
+                :model-value="chat.aiState.modelCode"
+                size="small"
+                style="width: 160px"
+                @change="handleAiModelChange"
+              >
+                <el-option
+                  v-for="model in chat.aiState.models"
+                  :key="model.code"
+                  :label="model.available ? model.code : `${model.code} (不可用)`"
+                  :value="model.code"
+                  :disabled="!model.available"
+                />
+              </el-select>
+            </div>
             <button
               class="action-btn"
               type="button"
@@ -502,6 +557,21 @@ onMounted(() => {
                       <span>附件：{{ message.content ?? message.fileUrl }}</span>
                     </span>
                     <span v-else class="text-bubble">{{ message.content }}</span>
+                    <span v-if="message.isAiGenerated" class="ai-badge">
+                      AI 生成 · {{ message.aiModelCode || '助手' }}
+                    </span>
+                  </div>
+                  <div v-if="canRetryAi(message)" class="ai-retry-strip">
+                    <span class="ai-retry-text">AI 回复失败</span>
+                    <el-button
+                      size="small"
+                      type="danger"
+                      plain
+                      :loading="chat.aiRetrying"
+                      @click="retryAi(message)"
+                    >
+                      重新生成
+                    </el-button>
                   </div>
                 </div>
               </template>
@@ -832,6 +902,46 @@ onMounted(() => {
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--bg-hover-strong);
+}
+
+.tag-chip.ai-chip {
+  background: rgba(64, 158, 255, 0.15);
+  color: var(--el-color-primary, #409eff);
+  font-weight: 500;
+}
+
+.ai-model-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+}
+
+.ai-model-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.ai-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  border-radius: 4px;
+  background: rgba(64, 158, 255, 0.12);
+  color: var(--el-color-primary, #409eff);
+}
+
+.ai-retry-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ai-retry-text {
+  font-size: 11px;
+  color: var(--el-color-danger, #f56c6c);
 }
 
 .session-sub {

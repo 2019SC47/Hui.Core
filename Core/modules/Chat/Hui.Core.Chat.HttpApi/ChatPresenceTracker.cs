@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.Chat;
 
-public sealed class ChatPresenceTracker : IChatPresenceTracker
+[ExposeServices(typeof(IChatPresenceTracker))]
+public sealed class ChatPresenceTracker : IChatPresenceTracker, ISingletonDependency
 {
     private readonly ConcurrentDictionary<string, Guid> connections = new();
     private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, byte>> userConnections = new();

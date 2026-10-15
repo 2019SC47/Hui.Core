@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { ChatLineSquare, Close, RefreshLeft, Setting } from '@element-plus/icons-vue';
 
 import PageContainer from '@/components/PageContainer.vue';
+import ChatAiPanel from './ChatAiPanel.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import UserPickerDialog from '@/components/UserPickerDialog.vue';
@@ -792,6 +793,7 @@ onBeforeUnmount(() => {
             </div>
           </header>
 
+          <ChatAiPanel v-if="activeSession.type === 'private'" :key="activeId" :session-id="activeId" @reply-complete="syncActiveMessages" />
           <div v-if="membersVisible" class="member-bar">
             <div v-for="member in members" :key="member.userId" class="member-chip">
               <span class="member-avatar-wrap">
@@ -833,7 +835,7 @@ onBeforeUnmount(() => {
                   {{ displayNameOf(message).slice(0, 1).toUpperCase() }}
                 </span>
                 <div class="bubble-wrap">
-                  <div v-if="message.senderId !== auth.userId" class="sender-name">{{ displayNameOf(message) }}</div>
+                  <div v-if="message.senderId !== auth.userId" class="sender-name">{{ displayNameOf(message) }} <el-tag v-if="message.isAiGenerated" size="small">AI · {{ message.aiModelCode || '模型' }}</el-tag></div>
                   <div v-if="message.replyContent || message.replySenderName" class="quote-box">
                     回复 @{{ message.replySenderName || '用户' }}：{{ message.replyContent || '[消息]' }}
                   </div>

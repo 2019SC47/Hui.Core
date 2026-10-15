@@ -1,1 +1,308 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>采购订单响应 · PartnerPortal</title><link rel="stylesheet" href="../../shared/aster.css"></head><body><div class="partner-shell"><aside class="partner-side"><a class="aster-brand" href="../index.html"><span class="aster-mark">a</span><span><strong>Aster Partner</strong><small>供应商协作</small></span></a><div class="partner-company"><b>福建海辰设备有限公司</b><small>Supplier · Commercial</small></div><a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协作总览</span></a><a class="nav-item" href="./rfq.html"><i class="nav-dot"></i><span>询价与报价</span></a><a class="nav-item active"><i class="nav-dot"></i><span>采购订单</span></a><a class="nav-item" href="./finance.html"><i class="nav-dot"></i><span>发票与付款</span></a></aside><header class="partner-top"><span class="tag accent">PO Response</span><div class="grow"></div><button class="btn small" data-theme-toggle>主题</button><div class="avatar">林</div></header><main class="partner-main"><div class="page-title"><div><div class="eyebrow">Purchase Order</div><h1>PO-20261003-018</h1><p>供应商响应与内部审批状态分离；这里只处理当前企业的接单和交付承诺。</p></div><span class="tag accent">待响应</span></div><section class="panel"><div class="detail-head"><div><h2>采购订单确认</h2><span class="muted">发布日期：2026-10-03 09:26</span></div><strong style="font-size:24px">¥ 286,400.00</strong></div><div class="panel-pad detail-grid"><div><div class="panel-title"><h2>订单摘要</h2></div><dl class="kv"><dt>采购方</dt><dd>福州总部</dd><dt>希望到货</dt><dd>2026-10-18</dd><dt>交付地点</dt><dd>福州生产基地 · 原料仓 A</dd><dt>付款条件</dt><dd>30% 预付 / 70% 验收后</dd></dl></div><div><div class="panel-title"><h2>供应商响应</h2></div><div class="field"><label>响应</label><select class="select"><option>接受订单</option><option>请求变更</option><option>拒绝订单</option></select></div><div class="field"><label>承诺到货日期</label><input class="input" value="2026-10-18"></div><div class="field"><label>说明</label><textarea class="textarea" placeholder="可选"></textarea></div><button class="btn primary" data-mock-action="PO 响应已提交">提交响应</button></div></div></section><div style="height:16px"></div><section class="panel panel-pad"><div class="panel-title"><h2>订单明细</h2><span class="muted">2 行</span></div><div class="table-wrap"><table><thead><tr><th>物料</th><th>规格</th><th class="number">数量</th><th class="number">单价</th><th class="number">金额</th><th>希望到货</th></tr></thead><tbody><tr><td>便携式测振仪</td><td>VM-900</td><td class="number">8 台</td><td class="number">18,800</td><td class="number">150,400</td><td>10-15</td></tr><tr><td>高精度温度传感器</td><td>PT100-A</td><td class="number">40 支</td><td class="number">3,400</td><td class="number">136,000</td><td>10-18</td></tr></tbody></table></div></section></main></div><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>采购订单协同与交付承诺 · PartnerPortal</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .po-status-strip {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .po-status-card {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .po-status-card:hover, .po-status-card.active {
+      border-color: var(--accent);
+      background: rgba(2, 132, 199, 0.05);
+      transform: translateY(-2px);
+    }
+    .po-status-card strong {
+      display: block;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 4px;
+    }
+    .table-row-po {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .table-row-po:hover {
+      background: rgba(2, 132, 199, 0.08);
+    }
+  </style>
+</head>
+<body>
+
+<div class="partner-shell">
+  <aside class="partner-side">
+    <a class="aster-brand" href="../index.html">
+      <span class="aster-mark">P</span>
+      <span><strong>Aster Partner</strong><small>供应商协同网络</small></span>
+    </a>
+    <div class="partner-company">
+      <b>福建海辰自动化设备股份有限公司</b>
+      <small>供应商编号: V-2024-0082</small>
+    </div>
+    <a class="nav-item" href="../index.html"><i class="nav-dot"></i><span>协同工作台</span></a>
+    <a class="nav-item" href="./rfq.html"><i class="nav-dot"></i><span>询价与竞价 (RFQ)</span></a>
+    <a class="nav-item active" href="./po.html"><i class="nav-dot"></i><span>采购订单协同 (PO)</span></a>
+    <a class="nav-item" href="./asn-shipping.html"><i class="nav-dot"></i><span>发货通知单 (ASN)</span></a>
+    <a class="nav-item" href="./finance.html"><i class="nav-dot"></i><span>发票与对账付款</span></a>
+    <a class="nav-item" href="./quality-reports.html"><i class="nav-dot"></i><span>质量检验与8D整改</span></a>
+  </aside>
+
+  <header class="partner-top">
+    <span class="tag accent">PO Fulfillment & Dispatch</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle title="切换明暗外观">◐ 外观</button>
+    <a href="../../matrix.html" class="btn small" style="margin-right:8px;">🧭 矩阵总览</a>
+    <div class="avatar" style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #0284c7, #6366f1); display:grid; place-items:center; color:#fff; font-weight:800; font-size:13px; cursor:pointer;">
+      <span>林</span>
+    </div>
+  </header>
+
+  <main class="partner-main">
+    
+    <div class="page-title">
+      <div>
+        <div class="eyebrow">PURCHASE ORDER MANAGEMENT</div>
+        <h1>采购订单执行与交付承诺</h1>
+        <p>支持多笔正式订单在线确认、批量发货 ASN 绑定、交期变更预警与防逾期协同机制。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn primary" onclick="batchCreateAsn()">📦 批量下发发货通知单 (ASN)</button>
+        <button class="btn" onclick="exportOrdersExcel()">📥 导出待履约订单列表</button>
+      </div>
+    </div>
+
+    <!-- 订单状态卡片栏 -->
+    <div class="po-status-strip">
+      <div class="po-status-card active" onclick="filterPoStatus('all', this)">
+        <span style="font-size:12px; color:var(--muted);">全部有效订单</span>
+        <strong id="statTotalPo">18 笔</strong>
+      </div>
+      <div class="po-status-card" onclick="filterPoStatus('pending', this)">
+        <span style="font-size:12px; color:#f59e0b;">待确认接单</span>
+        <strong style="color:#f59e0b;" id="statPendingPo">3 笔</strong>
+      </div>
+      <div class="po-status-card" onclick="filterPoStatus('active', this)">
+        <span style="font-size:12px; color:#0284c7;">履约排产中</span>
+        <strong style="color:#0284c7;">11 笔</strong>
+      </div>
+      <div class="po-status-card" onclick="filterPoStatus('shipped', this)">
+        <span style="font-size:12px; color:#10b981;">部分已发货</span>
+        <strong style="color:#10b981;">4 笔</strong>
+      </div>
+    </div>
+
+    <!-- 订单列表网格 -->
+    <section class="panel panel-pad" style="margin-bottom:20px;">
+      <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>当前采购订单池</h2>
+        <div style="display:flex; gap:8px;">
+          <input class="input" placeholder="输入订单号、物料名称过滤..." id="poKeywordInput" style="width:240px; font-size:12px;">
+          <button class="btn small" onclick="searchPoOrders()">查询</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="poTable">
+          <thead>
+            <tr>
+              <th style="width:40px;"><input type="checkbox" id="selectAllPo"></th>
+              <th>订单编号</th>
+              <th>采购单位</th>
+              <th>发布时刻</th>
+              <th>希望到货日</th>
+              <th>总金额 (CNY)</th>
+              <th>交付状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="table-row-po" onclick="selectPoDetail('PO-20261003-018', '福州制造总部 · 原料仓 A', '2026-10-18', '¥ 286,400.00', '待接单确认')">
+              <td><input type="checkbox" class="po-chk"></td>
+              <td><b style="color:var(--accent);">PO-20261003-018</b></td>
+              <td>福州智能制造中心</td>
+              <td>2026-10-03 09:26</td>
+              <td>2026-10-18</td>
+              <td><b>¥ 286,400.00</b></td>
+              <td><span class="tag" style="background:#78350f; color:#f59e0b;">待确认接单</span></td>
+              <td>
+                <button class="btn small primary" onclick="event.stopPropagation(); acceptOrder('PO-20261003-018')">接单</button>
+                <button class="btn small" onclick="event.stopPropagation(); requestChange('PO-20261003-018')">变更</button>
+              </td>
+            </tr>
+            <tr class="table-row-po" onclick="selectPoDetail('PO-20260928-009', '厦门高精数控总装厂', '2026-10-12', '¥ 540,000.00', '排产在制中')">
+              <td><input type="checkbox" class="po-chk"></td>
+              <td><b style="color:var(--accent);">PO-20260928-009</b></td>
+              <td>厦门数控制造基地</td>
+              <td>2026-09-28 14:15</td>
+              <td>2026-10-12</td>
+              <td><b>¥ 540,000.00</b></td>
+              <td><span class="tag accent">履约中 (80%)</span></td>
+              <td>
+                <button class="btn small primary" onclick="event.stopPropagation(); createAsnFromPo('PO-20260928-009')">发货</button>
+                <button class="btn small" onclick="event.stopPropagation(); printBarcode('PO-20260928-009')">条码</button>
+              </td>
+            </tr>
+            <tr class="table-row-po" onclick="selectPoDetail('PO-20260925-004', '福州特种加工车间', '2026-10-10', '¥ 128,800.00', '已发货在途')">
+              <td><input type="checkbox" class="po-chk"></td>
+              <td><b style="color:var(--accent);">PO-20260925-004</b></td>
+              <td>福州特种工艺分厂</td>
+              <td>2026-09-25 11:40</td>
+              <td>2026-10-10</td>
+              <td><b>¥ 128,800.00</b></td>
+              <td><span class="tag" style="background:#064e3b; color:#34d399;">部分发货 (ASN-082)</span></td>
+              <td>
+                <button class="btn small" onclick="event.stopPropagation(); window.location.href='./asn-shipping.html'">查物流</button>
+              </td>
+            </tr>
+            <tr class="table-row-po" onclick="selectPoDetail('PO-20260918-002', '泉州智能仓储中心', '2026-10-05', '¥ 96,000.00', '已全部验收结清')">
+              <td><input type="checkbox" class="po-chk"></td>
+              <td><b style="color:var(--accent);">PO-20260918-002</b></td>
+              <td>泉州自动化总成仓</td>
+              <td>2026-09-18 16:30</td>
+              <td>2026-10-05</td>
+              <td><b>¥ 96,000.00</b></td>
+              <td><span class="tag" style="background:#1e293b; color:#94a3b8;">已结清入库</span></td>
+              <td>
+                <button class="btn small" onclick="event.stopPropagation(); window.location.href='./finance.html'">开票</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 当前选中订单详情面板 -->
+    <section class="panel panel-pad" id="poDetailSection">
+      <div class="detail-head" style="border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <div>
+          <h2 id="detPoTitle">订单详情 · PO-20261003-018</h2>
+          <span class="muted" id="detPoSubtitle">收货地址：福州智能制造中心 · 原料仓 A · 付款条件: 30% 预付 / 70% 验收后对账</span>
+        </div>
+        <strong style="font-size:24px; color:var(--accent);" id="detPoAmount">¥ 286,400.00</strong>
+      </div>
+
+      <div class="panel-title">
+        <h2>物料行清单 (Line Items)</h2>
+        <span class="tag" style="background:#064e3b; color:#34d399;">已完成齐套质检校验</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>物料编号</th>
+              <th>品名与规格型号</th>
+              <th class="number">采购数量</th>
+              <th class="number">未发数量</th>
+              <th class="number">含税单价</th>
+              <th class="number">行小计 (CNY)</th>
+              <th>承诺到货日</th>
+            </tr>
+          </thead>
+          <tbody id="poItemLines">
+            <tr>
+              <td><code>MAT-VM-900</code></td>
+              <td><b>便携式数控精密测振仪</b> (VM-900 · 4通道)</td>
+              <td class="number">8 台</td>
+              <td class="number" style="color:#f59e0b; font-weight:700;">8 台</td>
+              <td class="number">¥ 18,800.00</td>
+              <td class="number"><b>¥ 150,400.00</b></td>
+              <td>2026-10-18</td>
+            </tr>
+            <tr>
+              <td><code>MAT-PT100-A</code></td>
+              <td><b>高精度陶瓷温度传感器探头</b> (PT100-A · 0.1°C)</td>
+              <td class="number">40 支</td>
+              <td class="number" style="color:#f59e0b; font-weight:700;">40 支</td>
+              <td class="number">¥ 3,400.00</td>
+              <td class="number"><b>¥ 136,000.00</b></td>
+              <td>2026-10-18</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+        <button class="btn" onclick="printBarcode('PO-20261003-018')">🏷️ 打印外箱条码标贴</button>
+        <button class="btn primary" onclick="createAsnFromPo('PO-20261003-018')">📦 填报发货单 (ASN)</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  function selectPoDetail(code, loc, date, amount, status) {
+    document.getElementById('detPoTitle').textContent = `订单详情 · ${code}`;
+    document.getElementById('detPoSubtitle').textContent = `收货地点：${loc} · 约定交期：${date} · 当前状态：${status}`;
+    document.getElementById('detPoAmount').textContent = amount;
+    window.AsterStatic.toast(`已调阅订单 ${code} 的完整明细与技术参数`);
+  }
+
+  function acceptOrder(code) {
+    window.AsterStatic.toast(`✓ 订单 ${code} 已完成在线接单确认，排产计划已自动同步采购方！`, 'success');
+  }
+
+  function requestChange(code) {
+    window.AsterStatic.openMockDrawer(`申请订单 ${code} 交期与数量变更协同`);
+  }
+
+  function createAsnFromPo(code) {
+    window.AsterStatic.toast(`正在为订单 ${code} 展开物料行，跳转发货通知单...`, 'info');
+    setTimeout(() => {
+      location.href = `./asn-shipping.html?po=${code}`;
+    }, 500);
+  }
+
+  function printBarcode(code) {
+    window.AsterStatic.toast(`正在向斑马工业条码打印机发送订单 ${code} 的 GS1-128 外箱标签...`, 'info');
+    setTimeout(() => {
+      window.AsterStatic.toast(`外箱标签已成功打印 (共 8 箱)`, 'success');
+    }, 1200);
+  }
+
+  function batchCreateAsn() {
+    window.AsterStatic.openMockDrawer('批量创建发货通知单 (ASN Dispatch)');
+  }
+
+  function exportOrdersExcel() {
+    window.AsterStatic.toast('正在导出订单执行报表 PO_Export_20261007.xlsx ...', 'info');
+    setTimeout(() => {
+      window.AsterStatic.toast('采购订单报表已下载完成', 'success');
+    }, 1000);
+  }
+
+  function filterPoStatus(type, el) {
+    document.querySelectorAll('.po-status-card').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    window.AsterStatic.toast(`已过滤订单视图：${el.querySelector('span').textContent.trim()}`);
+  }
+
+  function searchPoOrders() {
+    const kw = document.getElementById('poKeywordInput').value.trim();
+    window.AsterStatic.toast(`已根据关键词「${kw || '全部'}」完成订单筛选`);
+  }
+
+  document.getElementById('selectAllPo')?.addEventListener('change', (e) => {
+    document.querySelectorAll('.po-chk').forEach(c => c.checked = e.target.checked);
+  });
+</script>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
       <view class="empty__action" hover-class="hui-press" @tap="toEditor">去写第一篇</view>
     </view>
 
-    <state-block v-else :state="state" :error-text="errorText" @retry="reload">
+    <state-block v-else :state="state" :error-text="errorText" @retry="reload" empty-text="你还没有保存过草稿">
       <view class="drafts__list">
         <view v-for="post in items" :key="post.id" class="drafts__row">
           <post-card :post="post" @open="openPost" />

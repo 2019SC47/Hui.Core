@@ -301,6 +301,9 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
     {
         var session = await db.Queryable<SchoolClassSession>().Where(x => x.Id == input.SessionId).FirstAsync();
         if (session == null) throw new UserFriendlyException("实际课次不存在。");
+        if (input.RecordedByTeacherId.HasValue && !await db.Queryable<SchoolTeacher>()
+                .AnyAsync(x => x.Id == input.RecordedByTeacherId.Value && x.SchoolId == session.SchoolId))
+            throw new UserFriendlyException("登记教师不存在或不属于当前课次学校。");
         if (!await db.Queryable<SchoolTeachingClassStudent>().AnyAsync(x => x.TeachingClassId == session.TeachingClassId && x.StudentId == input.StudentId && x.Status == "ACTIVE"))
             throw new UserFriendlyException("学生不在当前教学班。");
 
@@ -321,12 +324,14 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         }
         else
         {
+            var remark = Optional(input.Remark);
+            var recordingTeacherId = input.RecordedByTeacherId;
             await db.Updateable<SchoolAttendanceRecord>()
-                .SetColumns(x => new SchoolAttendanceRecord
-                {
-                    Status = status, Remark = Optional(input.Remark), RecordedByTeacherId = input.RecordedByTeacherId,
-                    RecordedAt = now, UpdatedAt = now
-                })
+                .SetColumns(x => x.Status == status)
+                .SetColumns(x => x.Remark == remark)
+                .SetColumns(x => x.RecordedByTeacherId == recordingTeacherId)
+                .SetColumns(x => x.RecordedAt == now)
+                .SetColumns(x => x.UpdatedAt == now)
                 .Where(x => x.Id == existing.Id).ExecuteCommandAsync();
         }
     }

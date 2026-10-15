@@ -1,5 +1,12 @@
 <template>
   <div class="page-container">
+    <div class="page-header">
+      <div class="header-info">
+        <h2 class="page-title">公文管理</h2>
+        <p class="page-desc">收发文、版次签发与归档传阅</p>
+      </div>
+    </div>
+
     <el-card shadow="never">
       <el-form inline @submit.prevent>
         <el-form-item label="关键字">
@@ -28,27 +35,30 @@
           <el-button type="success" @click="openCreate">新建公文</el-button>
         </el-form-item>
       </el-form>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="oa-official-documents-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table :data="rows" v-loading="loading" border>
-        <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
-        <el-table-column label="方向" width="80" align="center">
+        <el-table-column v-if="isColVisible('title')" prop="title" label="标题" min-width="200" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('方向')" label="方向" width="80" align="center">
           <template #default="{ row }">
             <el-tag :type="(row as OaOfficialDocumentRow).direction === 'INCOMING' ? 'warning' : 'primary'" effect="light">{{ (row as OaOfficialDocumentRow).direction === 'INCOMING' ? '收文' : '发文' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="documentNo" label="文号" width="150">
+        <el-table-column v-if="isColVisible('documentNo')" prop="documentNo" label="文号" width="150">
           <template #default="{ row }">{{ (row as OaOfficialDocumentRow).documentNo ?? '—' }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="90">
+        <el-table-column v-if="isColVisible('状态')" label="状态" width="90">
           <template #default="{ row }">
             <el-tag :type="(row as OaOfficialDocumentRow).status === 'ISSUED' ? 'success' : 'info'" effect="light">{{ (row as OaOfficialDocumentRow).status === 'ISSUED' ? '已签发' : '草稿' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="归档" width="90">
+        <el-table-column v-if="isColVisible('归档')" label="归档" width="90">
           <template #default="{ row }">
             <el-tag :type="(row as OaOfficialDocumentRow).archiveStatus === 'ARCHIVED' ? 'success' : 'info'" effect="light">{{ (row as OaOfficialDocumentRow).archiveStatus === 'ARCHIVED' ? '已归档' : '未归档' }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="签发时间" width="170">
+        <el-table-column v-if="isColVisible('签发时间')" label="签发时间" width="170">
           <template #default="{ row }">{{ (row as OaOfficialDocumentRow).issuedAt ? fmtDateTime((row as OaOfficialDocumentRow).issuedAt!) : '—' }}</template>
         </el-table-column>
         <el-table-column label="操作" width="90" fixed="right">
@@ -57,7 +67,13 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-pagination v-model:current-page="query.pageIndex" v-model:page-size="query.pageSize" :total="total" layout="total, prev, pager, next" @current-change="loadData" />
+      <PaginationBar
+        :page-index="query.pageIndex ?? 1"
+        :page-size="query.pageSize ?? 20"
+        :total="total"
+        @change="handlePageChange"
+        @refresh="loadData"
+      />
     </el-card>
 
     <el-drawer v-model="detailVisible" :title="detail?.title ?? '公文详情'" size="620px">
@@ -162,6 +178,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -204,6 +222,12 @@ const previewVisible = ref(false)
 const previewContent = ref('')
 
 const employeeOptions = ref<EmployeeItem[]>([])
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  query.pageIndex = page.pageIndex
+  query.pageSize = page.pageSize
+  loadData()
+}
 
 async function loadData() {
   loading.value = true
@@ -325,6 +349,20 @@ async function submitCirculation() {
   } finally {
     saving.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'title', label: '标题', visible: true },
+  { prop: '方向', label: '方向', visible: true },
+  { prop: 'documentNo', label: '文号', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '归档', label: '归档', visible: true },
+  { prop: '签发时间', label: '签发时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(loadData)

@@ -13,6 +13,7 @@ Ext.define('Hui.view.content.Forum', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -140,7 +141,7 @@ Ext.define('Hui.view.content.Forum', {
                     if (successful) {
                         return;
                     }
-                    error = Hui.util.Api.buildError(operation.getResponse());
+                    error = Hui.util.Api.buildError(operation);
                     Ext.toast(error.title || '主题列表加载失败 (' + error.status + ')');
                 }
             }
@@ -160,6 +161,7 @@ Ext.define('Hui.view.content.Forum', {
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '选条件后点"搜索"加载主题',
                 stripeRows: true,
                 enableTextSelection: true
@@ -168,7 +170,7 @@ Ext.define('Hui.view.content.Forum', {
                 text: '标题',
                 dataIndex: 'title',
                 flex: 1,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var marks = [];
 
                     if (record.get('isTop')) {
@@ -178,7 +180,7 @@ Ext.define('Hui.view.content.Forum', {
                         marks.push('<span class="hui-tag hui-tag-ok">加精</span>');
                     }
                     return Ext.String.htmlEncode(value) + (marks.length ? ' ' + marks.join(' ') : '');
-                }
+                })
             }, {
                 text: '版块',
                 dataIndex: 'boardId',
@@ -276,6 +278,7 @@ Ext.define('Hui.view.content.Forum', {
             plugins: [{ ptype: 'pLayout', layoutKey: 's_grid' }],
             store: s_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一个主题',
                 stripeRows: true,
                 enableTextSelection: true
@@ -289,13 +292,13 @@ Ext.define('Hui.view.content.Forum', {
                 text: '内容',
                 dataIndex: 'content',
                 flex: 1,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var prefix = record.get('parentId')
                         ? '<span class="hui-state-text">回复 ' +
                             Ext.String.htmlEncode(Hui.util.UserNames.text(record.get('replyUserId'))) + '：</span>'
                         : '';
                     return prefix + Ext.String.htmlEncode(value);
-                }
+                })
             }, {
                 text: '用户',
                 dataIndex: 'userId',

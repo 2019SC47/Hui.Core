@@ -355,7 +355,8 @@ var SysMenu_Query = function (tabConfig) {
 
     // 上级候选要在进入编辑前拿到最新清单，刚新增的菜单也能被选为父级；
     // Core 要求父子同客户端同业务系统，跨域选父级只会在保存时被拒
-    m_grid.on('beforeedit', function (context) {
+    // beforeedit 的签名是 (editor, context)，context 是 Ext.grid.CellContext，列在 context.column 上
+    m_grid.on('beforeedit', function (editor, context) {
         if (context.column.dataIndex === 'parentId') {
             var domain = context.record.get('businessSystemCode');
 

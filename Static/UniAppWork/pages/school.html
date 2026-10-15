@@ -1,1 +1,189 @@
-<!doctype html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>教学工作 · UniAppWork</title><link rel="stylesheet" href="../../shared/aster.css"></head><body class="mobile-preview work-mobile"><main class="mobile-frame"><header class="mobile-top"><a href="../index.html">‹</a><div><div class="eyebrow">Aster 大学</div><h1 style="font-size:17px">教学工作</h1></div><span class="tag accent">教师</span></header><section class="mobile-body"><div class="work-hero"><h2 style="font-size:21px;margin:0 0 4px">今天 3 节课</h2><p class="muted" style="margin:0">2 项待点名 · 1 项成绩草稿</p><div class="statline"><div class="stat"><span class="muted">课程</span><strong>3</strong></div><div class="stat"><span class="muted">学生</span><strong>126</strong></div><div class="stat"><span class="muted">待办</span><strong>2</strong></div></div></div><div class="mobile-section"><div class="mobile-section-title"><h2>今日日程</h2><span class="muted">10 月 3 日</span></div><div class="mobile-list"><div class="mobile-row"><div class="action-icon">08</div><div class="grow"><h3>数据结构 · 计科 2401</h3><p>08:00–09:40 · 教学楼 A302</p></div><span class="tag success">已结束</span></div><div class="mobile-row"><div class="action-icon">10</div><div class="grow"><h3>软件工程 · 软工 2402</h3><p>10:10–11:50 · 教学楼 B204</p></div><span class="tag accent">待点名</span></div><div class="mobile-row"><div class="action-icon">14</div><div class="grow"><h3>数据库系统 · 计科 2302</h3><p>14:00–15:40 · 实验楼 C501</p></div><span class="tag">未开始</span></div></div></div></section></main><script src="../../shared/aster.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>移动实训教学工作台 · UniAppWork</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+  <style>
+    .school-hero {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 60%, #059669 100%);
+      color: #fff;
+      padding: 20px 16px;
+      border-radius: 0 0 16px 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      text-align: center;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.2);
+    }
+    .course-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body class="mobile-preview work-mobile">
+  <main class="mobile-frame">
+    <!-- 顶栏 -->
+    <header class="mobile-top">
+      <a href="../index.html" style="text-decoration:none; color:var(--text); font-size:18px;">‹</a>
+      <div style="flex:1; margin-left:8px;">
+        <div class="eyebrow">Aster 智能制造工程学院</div>
+        <h1 style="font-size:16px; margin:0;">实训教学 PDA 工作台</h1>
+      </div>
+      <span class="tag accent">双师型导师</span>
+      <button class="icon-btn" data-theme-toggle style="margin-left:6px;">◐</button>
+    </header>
+
+    <section class="mobile-body" style="padding-top:0;">
+      <!-- 英雄概览卡 -->
+      <div class="school-hero">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h2 style="font-size:18px; margin:0 0 4px;">今日 3 门工训课程</h2>
+            <div style="font-size:12px; opacity:0.85;">五轴数控母机排班 2 场 · 1 场考核评分</div>
+          </div>
+          <button class="btn small" onclick="openAllAttendance()" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:#fff;">一键全点名</button>
+        </div>
+        <div class="stat-row">
+          <div>
+            <div style="font-size:18px; font-weight:bold;">126 <span style="font-size:11px; font-weight:normal;">人</span></div>
+            <div style="font-size:10px; opacity:0.8;">实训在册生</div>
+          </div>
+          <div>
+            <div style="font-size:18px; font-weight:bold;">98.4 <span style="font-size:11px; font-weight:normal;">%</span></div>
+            <div style="font-size:10px; opacity:0.8;">出勤到课率</div>
+          </div>
+          <div>
+            <div style="font-size:18px; font-weight:bold;">32 <span style="font-size:11px; font-weight:normal;">工件</span></div>
+            <div style="font-size:10px; opacity:0.8;">首件送检数</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <b style="font-size:14px;">今日工训课程时间表</b>
+          <span class="tag" style="font-size:10px;">2026年秋季学期</span>
+        </div>
+
+        <!-- 课程卡片 1 -->
+        <div class="course-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:14px; color:#10b981;">08:00–09:40 · CNC机床编程与实操</b>
+            <span class="tag success" style="font-size:10px;">已下课</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">
+            班级: 机制2301订单班 (42人) · 场地: 实训A栋 102 五轴车间
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:8px;">
+            <span style="font-size:11px; color:var(--muted);">到课率 100% (42/42)</span>
+            <button class="btn small" onclick="AsterStatic.toast('该课程成绩册已归档', 'info')">查看实训记录</button>
+          </div>
+        </div>
+
+        <!-- 课程卡片 2 (当前核心) -->
+        <div class="course-card" style="border-color:#3b82f6;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:14px; color:#3b82f6;">10:10–11:50 · 工业机器视觉智能质检</b>
+            <span class="tag accent" id="rollCallStatus" style="font-size:10px;">待点名</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">
+            班级: 智造2402班 (38人) · 场地: 实验B栋 405 机器视觉联合实验室
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:8px;">
+            <span style="font-size:11px; color:#3b82f6; font-weight:bold;">实训工单: 刀具磨损 AI 识别标定</span>
+            <button class="btn small primary" onclick="openClassRollCall()">📱 现场点名</button>
+          </div>
+        </div>
+
+        <!-- 课程卡片 3 -->
+        <div class="course-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:14px;">14:00–15:40 · 工业总线与 PLC 现场组网</b>
+            <span class="tag" style="font-size:10px;">未开始</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">
+            班级: 电气2302 (46人) · 场地: 工程C栋 301 自动化实训室
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:8px;">
+            <span style="font-size:11px; color:var(--muted);">教案已就绪 · 实验箱已通电</span>
+            <button class="btn small" onclick="AsterStatic.toast('课件与实验指导书已下发学生PAD', 'success')">下发课件</button>
+          </div>
+        </div>
+
+        <!-- 快速工具栏 -->
+        <div style="margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button class="btn" onclick="openScoreDrawer()">📝 实操项目打分</button>
+          <button class="btn" onclick="AsterStatic.openDrawer('安全实训隐患上报', '<div style=\'font-size:12px;\'><label>机台隐患描述: <input class=\'input\' style=\'width:100%;\' placeholder=\'如：3号机床急停开关微动接触不灵敏\'></label><button class=\'btn danger\' style=\'margin-top:10px; width:100%;\' onclick=\'AsterStatic.toast(\\\'已生成车间紧急维保工单\\\', \\\'warning\\\')\'>提交车间安全员</button></div>')">⚠️ 实训隐患上报</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部导航 -->
+    <nav class="mobile-bottom">
+      <a class="mobile-nav" href="../index.html"><b>首</b>现场工作</a>
+      <a class="mobile-nav" href="tasks.html"><b>办</b>工单待办</a>
+      <a class="mobile-nav" href="scan.html"><b>扫</b>扫码报工</a>
+      <a class="mobile-nav active"><b>教</b>教学实训</a>
+    </nav>
+  </main>
+
+  <script src="../../shared/aster.js"></script>
+  <script src="../../shared/switcher.js"></script>
+  <script>
+    function openClassRollCall() {
+      AsterStatic.openDrawer('机器视觉实训课点名 (智造2402班)', `
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+          <div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:6px;">
+            <div>应到人数: <b>38 人</b> · 实训工位: <b>1-38 号视觉台</b></div>
+            <div style="color:var(--muted); font-size:11px; margin-top:4px;">人脸识别与 NFC 实训胸牌已自动打卡 37 人。</div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border);">
+            <span>张浩宇 (缺席预警)</span>
+            <button class="btn small" style="background:#ef4444; color:#fff;" onclick="AsterStatic.toast('已记录张浩宇事假', 'info')">事假</button>
+          </div>
+          <button class="btn primary" style="margin-top:10px;" onclick="finishRollCall()">✅ 确认提交点名结果 (到课 37/38)</button>
+        </div>
+      `);
+    }
+
+    function finishRollCall() {
+      const statusTag = document.getElementById('rollCallStatus');
+      if (statusTag) {
+        statusTag.className = 'tag success';
+        statusTag.innerText = '已点名 (97.4%)';
+      }
+      AsterStatic.toast('点名记录已同步至教务学籍系统！', 'success');
+    }
+
+    function openAllAttendance() {
+      AsterStatic.toast('全天实训考勤智能汇总完成：总到课率 98.4%', 'success');
+    }
+
+    function openScoreDrawer() {
+      AsterStatic.openDrawer('实训工件评分录入', `
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
+          <label>学生姓名: <input class="input" style="width:100%;" value="李思齐 (机制2301)"></label>
+          <label>工件尺寸精度 (满分40): <input class="input" type="number" style="width:100%;" value="38"></label>
+          <label>表面光洁度 Ra (满分30): <input class="input" type="number" style="width:100%;" value="28"></label>
+          <label>安全规范操作 (满分30): <input class="input" type="number" style="width:100%;" value="30"></label>
+          <button class="btn primary" onclick="AsterStatic.toast('成绩已录入实训综合教务系统！', 'success')">录入并核算综合成绩 (96分)</button>
+        </div>
+      `);
+    }
+  </script>
+</body>
+</html>

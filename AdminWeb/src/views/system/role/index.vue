@@ -21,6 +21,9 @@
 
     <!-- 角色表格 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-role-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="roleList"
@@ -28,13 +31,13 @@
         stripe
         class="compact-table"
       >
-        <el-table-column prop="code" label="角色编码" width="180">
+        <el-table-column v-if="isColVisible('code')" prop="code" label="角色编码" width="180">
           <template #default="{ row }">
             <span class="font-mono font-medium text-gray-800">{{ row.code }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="角色名称" width="180" />
-        <el-table-column label="关联固定角色" min-width="180">
+        <el-table-column v-if="isColVisible('name')" prop="name" label="角色名称" width="180" />
+        <el-table-column v-if="isColVisible('关联固定角色')" label="关联固定角色" min-width="180">
           <template #default="{ row }">
             <template v-if="row.fixedRoleIds && row.fixedRoleIds.length">
               <el-tag
@@ -50,21 +53,21 @@
             <span v-else class="text-gray-400 text-xs">无固定角色</span>
           </template>
         </el-table-column>
-        <el-table-column label="权限配置" width="140" align="center">
+        <el-table-column v-if="isColVisible('权限配置')" label="权限配置" width="140" align="center">
           <template #default="{ row }">
             <el-tag size="small" type="info">
               {{ (row.permCodes || []).length }} 项权限
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="enabled" label="状态" width="90" align="center">
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'danger'" size="small">
               {{ row.enabled ? '启用' : '禁用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="角色描述" min-width="200" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('description')" prop="description" label="角色描述" min-width="200" show-overflow-tooltip />
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button
@@ -213,6 +216,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { computed, ref, reactive, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -361,6 +365,20 @@ function handleDelete(row: RoleItem) {
       // 错误已统一处理
     }
   })
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '角色编码', visible: true },
+  { prop: 'name', label: '角色名称', visible: true },
+  { prop: '关联固定角色', label: '关联固定角色', visible: true },
+  { prop: '权限配置', label: '权限配置', visible: true },
+  { prop: 'enabled', label: '状态', visible: true },
+  { prop: 'description', label: '角色描述', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

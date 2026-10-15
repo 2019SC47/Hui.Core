@@ -158,6 +158,8 @@ export interface SchoolLeaveDto {
   id: string
   schoolId: string
   studentId: string
+  studentNo?: string | null
+  studentName?: string | null
   leaveType: string
   startDate: string
   endDate: string
@@ -311,7 +313,10 @@ export interface SchoolCourseGradeDto {
   schoolId: string
   termId: string
   teachingClassId: string
+  teachingClassName?: string | null
   studentId: string
+  studentNo?: string | null
+  studentName?: string | null
   usualScore: number
   midtermScore: number
   finalScore: number

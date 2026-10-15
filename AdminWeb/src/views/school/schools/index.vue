@@ -15,16 +15,19 @@
           <el-button @click="resetSchoolQuery">重置</el-button>
           <el-button type="primary" class="right" @click="openSchoolForm()">新增学校</el-button>
         </div>
-        <el-table v-loading="schoolLoading" :data="schools" border>
-          <el-table-column prop="code" label="编码" width="160" />
-          <el-table-column prop="name" label="名称" min-width="220" />
-          <el-table-column prop="shortName" label="简称" min-width="140" />
-          <el-table-column label="启用" width="80" align="center">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-schools-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="schoolLoading" :data="schools" border>
+          <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="160" />
+          <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="220" />
+          <el-table-column v-if="isColVisible('shortName')" prop="shortName" label="简称" min-width="140" />
+          <el-table-column v-if="isColVisible('启用')" label="启用" width="80" align="center">
             <template #default="{ row }">
               <el-tag :type="row.enabled ? 'success' : 'info'" size="small">{{ row.enabled ? '启用' : '停用' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="170">
+          <el-table-column v-if="isColVisible('创建时间')" label="创建时间" width="170">
             <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
           </el-table-column>
           <el-table-column label="操作" width="140" fixed="right">
@@ -38,9 +41,13 @@
             <EmptyState v-else description="暂无学校" />
           </template>
         </el-table>
-        <el-pagination v-model:current-page="schoolQuery.pageIndex" v-model:page-size="schoolQuery.pageSize"
-          :total="schoolTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadSchools" @size-change="loadSchools" />
+        <PaginationBar
+          :page-index="schoolQuery.pageIndex ?? 1"
+          :page-size="schoolQuery.pageSize ?? 20"
+          :total="schoolTotal"
+          @change="handlePageChange"
+          @refresh="loadSchools"
+        />
       </el-tab-pane>
 
       <el-tab-pane label="校区" name="campuses">
@@ -76,9 +83,13 @@
             <EmptyState v-else description="暂无校区" />
           </template>
         </el-table>
-        <el-pagination v-model:current-page="campusQuery.pageIndex" v-model:page-size="campusQuery.pageSize"
-          :total="campusTotal" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-          class="pagination" @current-change="loadCampuses" @size-change="loadCampuses" />
+        <PaginationBar
+              :page-index="campusQuery.pageIndex ?? 1"
+              :page-size="campusQuery.pageSize ?? 20"
+              :total="campusTotal"
+              @change="handlePageChange"
+              @refresh="loadCampuses"
+            />
       </el-tab-pane>
     </el-tabs>
 
@@ -116,6 +127,8 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
@@ -150,6 +163,12 @@ const schoolRules: FormRules = {
 function schoolLabel(id?: string | null): string {
   if (!id) return '—'
   return allSchools.value.find(item => item.id === id)?.name || id
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  schoolQuery.pageIndex = page.pageIndex
+  schoolQuery.pageSize = page.pageSize
+  loadSchools()
 }
 
 async function loadSchools() {
@@ -279,6 +298,19 @@ async function loadSchoolOptionsQuietly() {
   } catch {
     allSchools.value = []
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'code', label: '编码', visible: true },
+  { prop: 'name', label: '名称', visible: true },
+  { prop: 'shortName', label: '简称', visible: true },
+  { prop: '启用', label: '启用', visible: true },
+  { prop: '创建时间', label: '创建时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {

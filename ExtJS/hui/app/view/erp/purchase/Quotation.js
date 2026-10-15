@@ -12,6 +12,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
     bodyPadding: 0,
 
     requires: [
+        'Hui.util.GridCrud',
         'Hui.component.ClearText',
         'Hui.component.PagingBar',
         'Hui.util.Api',
@@ -114,7 +115,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 },
                 load: function (store, records, successful, operation) {
                     if (!successful) {
-                        Ext.toast(Hui.util.Api.buildError(operation.getResponse()).title ||
+                        Ext.toast(Hui.util.Api.buildError(operation).title ||
                             '询价单加载失败');
                     }
                 }
@@ -130,6 +131,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
             plugins: [{ptype: 'pLayout', layoutKey: 'm_grid'}],
             store: m_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '填写条件后点"查询"加载询价单，选中一行查看它的报价',
                 stripeRows: true,
                 enableTextSelection: true
@@ -215,7 +217,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
             listeners: {
                 load: function (store, records, successful, operation) {
                     if (!successful) {
-                        Ext.toast(Hui.util.Api.buildError(operation.getResponse()).title ||
+                        Ext.toast(Hui.util.Api.buildError(operation).title ||
                             '报价单加载失败');
                     }
                 }
@@ -256,6 +258,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
             plugins: [{ptype: 'pLayout', layoutKey: 'd_grid'}],
             store: d_store,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一张询价单',
                 stripeRows: true,
                 enableTextSelection: true
@@ -281,9 +284,9 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 text: '供应商',
                 dataIndex: 'supplierName',
                 width: 180,
-                renderer: function (value) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value) {
                     return value ? Ext.String.htmlEncode(value) : '—';
-                }
+                })
             }, {
                 text: '创建时间',
                 dataIndex: 'createdAt',
@@ -372,6 +375,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
             sortableColumns: false,
             store: comparisonStore,
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在上方选中一张询价单',
                 stripeRows: true,
                 enableTextSelection: true
@@ -456,11 +460,11 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 dataIndex: 'materialName',
                 width: 220,
                 locked: true,
-                renderer: function (value, meta, record) {
+                renderer: Hui.util.GridCrud.qtipOf(function (value, meta, record) {
                     var code = record.get('materialCode');
 
                     return Ext.String.htmlEncode((value || '—') + (code ? '（' + code + '）' : ''));
-                }
+                })
             }, {
                 xtype: 'numbercolumn',
                 text: '询价数量',
@@ -618,6 +622,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                     border: false,
                     store: store,
                     viewConfig: {
+                        deferEmptyText: false,
                         emptyText: '没有生成采购订单',
                         stripeRows: true,
                         enableTextSelection: true
@@ -630,7 +635,8 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                         text: '供应商',
                         dataIndex: 'supplierName',
                         flex: 1,
-                        minWidth: 170
+                        minWidth: 170,
+                        renderer: Hui.util.GridCrud.qtip
                     }, {
                         text: '币种',
                         dataIndex: 'currencyCode',
@@ -709,6 +715,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                                 border: false,
                                 store: store,
                                 viewConfig: {
+                                    deferEmptyText: false,
                                     emptyText: '没有可提交的采购订单',
                                     stripeRows: true,
                                     enableTextSelection: true
@@ -736,9 +743,9 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                                     dataIndex: 'message',
                                     flex: 1,
                                     minWidth: 240,
-                                    renderer: function (value) {
+                                    renderer: Hui.util.GridCrud.qtipOf(function (value) {
                                         return value ? Ext.String.htmlEncode(value) : '—';
-                                    }
+                                    })
                                 }]
                             }),
                             win = Ext.create('Ext.window.Window', {
@@ -852,6 +859,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 store: awardStore,
                 plugins: [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该询价单没有可报价的明细',
                     stripeRows: true,
                     enableTextSelection: true
@@ -864,11 +872,13 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 }, {
                     text: '物料',
                     dataIndex: 'materialName',
-                    width: 220
+                    width: 220,
+                    renderer: Hui.util.GridCrud.qtip
                 }, {
                     text: '供应商',
                     dataIndex: 'supplierName',
-                    width: 170
+                    width: 170,
+                    renderer: Hui.util.GridCrud.qtip
                 }, {
                     text: '报价',
                     width: 125,
@@ -1120,6 +1130,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 store: lineStore,
                 plugins: isReadOnly ? [] : [{ptype: 'cellediting', clicksToEdit: 1}],
                 viewConfig: {
+                    deferEmptyText: false,
                     emptyText: '该询价单没有可报价的明细',
                     stripeRows: true,
                     enableTextSelection: true
@@ -1128,9 +1139,9 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                     text: '物料',
                     dataIndex: 'materialName',
                     width: 220,
-                    renderer: function (value) {
+                    renderer: Hui.util.GridCrud.qtipOf(function (value) {
                         return value ? Ext.String.htmlEncode(value) : '<span class="hui-cell-sub">（物料）</span>';
-                    }
+                    })
                 }, {
                     xtype: 'numbercolumn',
                     text: '数量',
@@ -1165,6 +1176,7 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                 }, {
                     text: '备注',
                     dataIndex: 'remark',
+                    renderer: Hui.util.GridCrud.qtip,
                     flex: 1,
                     editor: {xtype: 'textfield', maxLength: 500, selectOnFocus: true}
                 }]

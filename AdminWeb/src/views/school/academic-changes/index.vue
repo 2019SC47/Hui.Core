@@ -1,12 +1,12 @@
 <template>
   <div class="page">
     <header class="page-header">
-      <div>
+      <div class="header-info">
         <h2>学籍异动</h2>
         <p>休学（须在读）/ 复学（须休学）/ 转班转专业（在读，须指定不同目标班）；同一学生同时只允许一条待审异动</p>
       </div>
-      <div>
-        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px; margin-right: 8px" @change="search">
+      <div class="header-actions">
+        <el-select v-model="schoolId" placeholder="请选择学校" filterable style="width: 200px" @change="onSchoolChange">
           <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
         </el-select>
         <el-button type="primary" :disabled="!schoolId" @click="openForm()">新建异动</el-button>
@@ -14,7 +14,8 @@
     </header>
 
     <div class="toolbar">
-      <el-select v-model="studentId" placeholder="全部学生" clearable filterable style="width: 170px" @change="search">
+      <el-select v-model="studentId" placeholder="全部学生" clearable filterable remote
+        :remote-method="searchStudentOptions" :loading="studentSearching" style="width: 170px" @change="search">
         <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
       </el-select>
       <el-select v-model="status" placeholder="全部状态" clearable style="width: 120px" @change="search">
@@ -23,29 +24,39 @@
       <el-button @click="search">查询</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="items" border>
-      <el-table-column label="学生" width="110">
-        <template #default="{ row }">{{ studentLabel(row.studentId) }}</template>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="school-academic-changes-index" :columns="columns" @change="columns = $event" />
+      </div>
+      <el-table v-loading="loading" :data="items" border>
+      <el-table-column v-if="isColVisible('学生')" label="学生" min-width="130">
+        <template #default="{ row }">
+          <span>{{ row.studentName || '—' }}</span>
+          <span v-if="row.studentNo" class="muted-no">{{ row.studentNo }}</span>
+        </template>
       </el-table-column>
-      <el-table-column label="类型" width="110">
+      <el-table-column v-if="isColVisible('类型')" label="类型" width="110">
         <template #default="{ row }">{{ CHANGE_TYPE[row.changeType] || row.changeType }}</template>
       </el-table-column>
-      <el-table-column label="学籍变化" width="150">
+      <el-table-column v-if="isColVisible('学籍变化')" label="学籍变化" width="150">
         <template #default="{ row }">{{ STATUS_TEXT[row.oldStatus] || row.oldStatus }} → {{ STATUS_TEXT[row.newStatus] || row.newStatus }}</template>
       </el-table-column>
-      <el-table-column label="班级变化" min-width="180">
-        <template #default="{ row }">{{ classLabel(row.oldClassId) }} → {{ row.newClassId ? classLabel(row.newClassId) : '—' }}</template>
+      <el-table-column v-if="isColVisible('班级变化')" label="班级变化" min-width="180">
+        <template #default="{ row }">{{ row.oldClassName || '—' }} → {{ row.newClassName || '—' }}</template>
       </el-table-column>
-      <el-table-column prop="reason" label="原因" min-width="170" show-overflow-tooltip />
-      <el-table-column label="状态" width="100">
+      <el-table-column v-if="isColVisible('reason')" prop="reason" label="原因" min-width="170">
+        <template #default="{ row }">
+          <LongTextTooltip :text="(row as any).reason" />
+        </template>
+      </el-table-column>
+      <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="statusTagIn(row.status, CHANGE_STATUS)" effect="light">{{ statusTextIn(row.status, CHANGE_STATUS) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="审核意见" min-width="140" show-overflow-tooltip>
+      <el-table-column v-if="isColVisible('审核意见')" label="审核意见" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">{{ row.reviewComment || '—' }}</template>
       </el-table-column>
-      <el-table-column label="申请时间" width="170">
+      <el-table-column v-if="isColVisible('申请时间')" label="申请时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
       </el-table-column>
       <el-table-column label="操作" width="140" fixed="right">
@@ -64,14 +75,19 @@
       </template>
     </el-table>
 
-    <el-pagination v-model:current-page="pageIndex" v-model:page-size="pageSize"
-      :total="total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next"
-      class="pagination" @current-change="loadData" @size-change="loadData" />
+    <PaginationBar
+          :page-index="pageIndex ?? 1"
+          :page-size="pageSize ?? 20"
+          :total="total"
+          @change="handlePageChange"
+          @refresh="loadData"
+        />
 
     <el-dialog v-model="formVisible" title="新建学籍异动" width="600px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-form-item label="学生" prop="studentId">
-          <el-select v-model="form.studentId" filterable style="width: 100%" @change="form.newClassId = ''">
+          <el-select v-model="form.studentId" filterable remote :remote-method="searchStudentOptions"
+            :loading="studentSearching" placeholder="输入姓名或学号搜索" style="width: 100%" @change="onFormStudentChange">
             <el-option v-for="item in studentOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
@@ -81,8 +97,9 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="form.changeType === 'TRANSFER'" label="目标行政班" prop="newClassId">
-          <el-select v-model="form.newClassId" filterable style="width: 100%">
-            <el-option v-for="item in transferClasses" :key="item.id" :label="item.name" :value="item.id" />
+          <el-select v-model="form.newClassId" filterable remote :remote-method="searchClassOptions"
+            :loading="classSearching" placeholder="输入班级名称搜索" style="width: 100%">
+            <el-option v-for="item in classOptions" :key="item.id" :label="item.name" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="原因" prop="reason">
@@ -97,31 +114,47 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="reviewVisible" :title="reviewForm.decision === 'APPROVE' ? '批准异动' : '驳回异动'" width="540px" destroy-on-close>
+    <el-dialog v-model="reviewVisible" :title="reviewForm.decision === 'APPROVE' ? '批准异动' : '驳回异动'" width="560px" destroy-on-close>
+      <el-descriptions :column="2" border class="review-info">
+        <el-descriptions-item label="学生">{{ reviewTarget ? (reviewTarget.studentName || '—') + '（' + (reviewTarget.studentNo || '无学号') + '）' : '—' }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ reviewTarget ? (CHANGE_TYPE[reviewTarget.changeType] || reviewTarget.changeType) : '—' }}</el-descriptions-item>
+        <el-descriptions-item label="学籍变化">{{ reviewTarget ? `${STATUS_TEXT[reviewTarget.oldStatus] || reviewTarget.oldStatus} → ${STATUS_TEXT[reviewTarget.newStatus] || reviewTarget.newStatus}` : '—' }}</el-descriptions-item>
+        <el-descriptions-item label="班级变化">{{ reviewTarget ? `${reviewTarget.oldClassName || '—'} → ${reviewTarget.newClassName || '—'}` : '—' }}</el-descriptions-item>
+        <el-descriptions-item label="申请原因" :span="2">{{ reviewTarget?.reason || '—' }}</el-descriptions-item>
+      </el-descriptions>
       <el-form label-width="100px">
         <el-form-item label="审核意见">
           <el-input v-model="reviewForm.comment" type="textarea" :rows="2" maxlength="1000"
             :placeholder="reviewForm.decision === 'REJECT' ? '驳回必须填写理由' : '可留空'" />
         </el-form-item>
       </el-form>
+      <el-alert type="warning" :closable="false" show-icon
+        :title="reviewForm.decision === 'APPROVE'
+          ? `批准后该学生学籍将变更为「${reviewTarget ? (STATUS_TEXT[reviewTarget.newStatus] || reviewTarget.newStatus) : '新状态'}」，班级变更同步生效。`
+          : '驳回后该异动申请结束，学生可重新提交。'" />
       <template #footer>
         <el-button @click="reviewVisible = false">取消</el-button>
-        <el-button type="primary" :loading="reviewSaving" @click="saveReview">确认</el-button>
+        <el-button :type="reviewForm.decision === 'APPROVE' ? 'success' : 'danger'" :loading="reviewSaving" @click="saveReview">
+          {{ reviewForm.decision === 'APPROVE' ? '确认批准' : '确认驳回' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   getAcademicChangesApi, createAcademicChangeApi, reviewAcademicChangeApi, cancelAcademicChangeApi,
   type SchoolAcademicChangeDto
 } from '@/api/school-affairs'
 import {
-  loadSchoolOptions, getStudentsApi, getSchoolClassesApi,
-  type SchoolDto, type SchoolStudentDto, type SchoolClassDto
+  loadSchoolOptions, getStudentsApi, getStudentOptionsApi, getSchoolClassOptionsApi,
+  type SchoolDto, type SchoolOptionDto
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn, fmtDateTime } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -132,8 +165,10 @@ const CHANGE_STATUS: Record<string, string> = { PENDING: '待审核', APPROVED: 
 const STATUS_TEXT: Record<string, string> = { ACTIVE: '在读', SUSPENDED: '休学' }
 
 const schools = ref<SchoolDto[]>([])
-const students = ref<SchoolStudentDto[]>([])
-const classes = ref<SchoolClassDto[]>([])
+const studentOptions = ref<SchoolOptionDto[]>([])
+const classOptions = ref<SchoolOptionDto[]>([])
+const studentSearching = ref(false)
+const classSearching = ref(false)
 const schoolId = ref('')
 const studentId = ref<string | undefined>()
 const status = ref<string | undefined>()
@@ -161,20 +196,68 @@ const reviewSaving = ref(false)
 const reviewTarget = ref<SchoolAcademicChangeDto | null>(null)
 const reviewForm = reactive<{ decision: 'APPROVE' | 'REJECT'; comment: string }>({ decision: 'APPROVE', comment: '' })
 
-const studentOptions = computed(() => students.value.filter(item => item.schoolId === schoolId.value))
-const transferClasses = computed(() => classes.value.filter(item => item.schoolId === schoolId.value))
-/** 学生当前行政班（用于转班约束与班级回显） */
-const studentClassMap = computed(() => {
-  const map = new Map<string, string>()
-  students.value.forEach(item => map.set(item.id, item.classId))
-  return map
-})
+// 远程分页搜索候选；token 防止旧请求覆盖新结果
+let studentQueryToken = 0
+let classQueryToken = 0
 
-function studentLabel(id?: string | null): string {
-  return id ? students.value.find(item => item.id === id)?.name || id : '—'
+async function searchStudentOptions(keyword?: string) {
+  if (!schoolId.value) { studentOptions.value = []; return }
+  const token = ++studentQueryToken
+  studentSearching.value = true
+  try {
+    const result = await getStudentOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: schoolId.value, keyword: keyword || undefined, enabled: true
+    })
+    if (token === studentQueryToken) studentOptions.value = result.items
+  } catch {
+    if (token === studentQueryToken) studentOptions.value = []
+  } finally {
+    if (token === studentQueryToken) studentSearching.value = false
+  }
 }
-function classLabel(id?: string | null): string {
-  return id ? classes.value.find(item => item.id === id)?.name || id : '—'
+
+async function searchClassOptions(keyword?: string) {
+  if (!schoolId.value) { classOptions.value = []; return }
+  const token = ++classQueryToken
+  classSearching.value = true
+  try {
+    const result = await getSchoolClassOptionsApi({
+      pageIndex: 1, pageSize: 20, schoolId: schoolId.value, keyword: keyword || undefined, enabled: true
+    })
+    if (token === classQueryToken) classOptions.value = result.items
+  } catch {
+    if (token === classQueryToken) classOptions.value = []
+  } finally {
+    if (token === classQueryToken) classSearching.value = false
+  }
+}
+
+function onSchoolChange() {
+  studentId.value = undefined
+  studentOptions.value = []
+  classOptions.value = []
+  search()
+}
+
+/** 转班校验需要学生当前班级；候选 options 不含 classId，按 id 精确回查一条 */
+const studentCurrentClassId = ref('')
+
+async function onFormStudentChange(id: string) {
+  form.newClassId = ''
+  studentCurrentClassId.value = ''
+  if (!id || form.changeType !== 'TRANSFER') return
+  try {
+    const result = await getStudentsApi({ pageIndex: 1, pageSize: 1, id, schoolId: schoolId.value })
+    studentCurrentClassId.value = result.items[0]?.classId || ''
+  } catch {
+    studentCurrentClassId.value = ''
+  }
+}
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  pageIndex.value = page.pageIndex
+  pageSize.value = page.pageSize
+  loadData()
 }
 
 async function loadData() {
@@ -214,12 +297,11 @@ function openForm() {
 async function save() {
   if (!formRef.value || !(await formRef.value.validate())) return
   if (form.changeType === 'TRANSFER') {
-    const currentClass = studentClassMap.value.get(form.studentId)
     if (!form.newClassId) {
       ElMessage.warning('转班/转专业必须指定目标行政班')
       return
     }
-    if (currentClass && form.newClassId === currentClass) {
+    if (studentCurrentClassId.value && form.newClassId === studentCurrentClassId.value) {
       ElMessage.warning('目标行政班不能与学生当前班级相同')
       return
     }
@@ -262,7 +344,7 @@ async function saveReview() {
       comment: reviewForm.comment.trim() || null
     })
     reviewVisible.value = false
-    ElMessage.success('审核完成')
+    ElMessage.success(reviewForm.decision === 'APPROVE' ? '异动已批准' : '异动已驳回')
     await loadData()
   } finally {
     reviewSaving.value = false
@@ -270,20 +352,44 @@ async function saveReview() {
 }
 
 async function cancel(row: SchoolAcademicChangeDto) {
+  const typeText = CHANGE_TYPE[row.changeType] || row.changeType
   try {
-    await ElMessageBox.confirm(`取消「${studentLabel(row.studentId)}」的异动申请？`, '取消异动', { type: 'warning' })
+    await ElMessageBox.confirm(
+      `确定取消「${row.studentName || row.studentNo || '该学生'}」的${typeText}申请吗？取消后该申请结束，不可再审批。`,
+      '取消异动', { type: 'warning' }
+    )
   } catch { return }
-  await cancelAcademicChangeApi(row.id, { schoolId: row.schoolId, expectedRevision: row.revision })
-  ElMessage.success('已取消')
+  try {
+    await cancelAcademicChangeApi(row.id, { schoolId: row.schoolId, expectedRevision: row.revision })
+  } catch { return }
+  ElMessage.success('异动申请已取消')
   await loadData()
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: '学生', label: '学生', visible: true },
+  { prop: '类型', label: '类型', visible: true },
+  { prop: '学籍变化', label: '学籍变化', visible: true },
+  { prop: '班级变化', label: '班级变化', visible: true },
+  { prop: 'reason', label: '原因', visible: true },
+  { prop: '状态', label: '状态', visible: true },
+  { prop: '审核意见', label: '审核意见', visible: true },
+  { prop: '申请时间', label: '申请时间', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(async () => {
   const schoolList = await loadSchoolOptions().catch(() => [])
   schools.value = schoolList
-  if (schoolList.length > 0) schoolId.value = schoolList[0].id
-  getStudentsApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { students.value = result.items }).catch(() => { students.value = [] })
-  getSchoolClassesApi({ pageIndex: 1, pageSize: 500, enabled: true }).then(result => { classes.value = result.items }).catch(() => { classes.value = [] })
+  if (schoolList.length > 0) {
+    schoolId.value = schoolList[0].id
+    searchStudentOptions()
+    searchClassOptions()
+  }
   await loadData()
 })
 </script>
@@ -291,4 +397,6 @@ onMounted(async () => {
 <style scoped lang="scss">
 .toolbar { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
+.review-info { margin-bottom: 16px; }
+.muted-no { margin-left: 6px; font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

@@ -164,6 +164,7 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v2/erp/dashboard/supply-chain")) return "erp.dashboard.supply-chain.view";
         if (path.StartsWith("/api/v2/mes/dashboard/production")) return "mes.dashboard.view";
         if (path.StartsWith("/api/v2/admin/polls")) return "content.poll";
+        if (path.StartsWith("/api/v1/admin/partner")) return "partner.manage";
         if (path.StartsWith("/api/v1/admin/blog/tags")) return "content.blog-tag";
         if (path.StartsWith("/api/v1/admin/blog")) return "content.blog";
         if (path.StartsWith("/api/v1/admin/forum/boards") ||
@@ -298,6 +299,10 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/cloud-disk")) return "cloud-disk.manage";
         if (path.StartsWith("/api/v1/admin/storage")) return "system.storage";
 
+        if (path == "/api/v1/admin/system/users/export" && httpMethod == "POST" ||
+            path == "/api/v1/admin/system/users/export-schema" && httpMethod == "GET") return "system.user.export";
+        if (path == "/api/v1/admin/system/users/batch-enable" && httpMethod == "POST") return "system.user.batch-enable";
+        if (path == "/api/v1/admin/system/users/batch-delete" && httpMethod == "POST") return "system.user.batch-delete";
         if (path.StartsWith("/api/v1/admin/system/users")) return "system.user";
         if (path.StartsWith("/api/v1/admin/system/roles")) return "system.role";
         // 权限目录是角色授权页的数据源，跟角色页同权限；不能落进 menus 的 system.menu。
@@ -316,6 +321,11 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v1/admin/system/notifications")) return "system.notification";
         if (path.StartsWith("/api/v1/admin/system/reports")) return "system.report";
         if (path.StartsWith("/api/v1/admin/system/grid-layouts")) return "system.layout";
+        if (path.StartsWith("/api/v1/admin/feedback")) return "feedback.manage";
+        if (path.StartsWith("/api/v1/admin/literature") && path.EndsWith("/status")) return "literature.audit";
+        if (path.StartsWith("/api/v1/admin/literature")) return "literature.manage";
+        if (path.StartsWith("/api/v1/admin/creative-assets")) return "creative_asset.manage";
+        if (path.StartsWith("/api/v1/admin/mods")) return "game.mod.manage";
         return null;
     }
 

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>车间智能调度看板 · ExtJS Enterprise</title>
+  <link rel="stylesheet" href="../../shared/aster.css">
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body style="font-size:12px;">
+<div class="admin-shell">
+  
+    <aside class="admin-side" style="background:#1e293b; color:#cbd5e1; border-right:1px solid #334155;">
+      <a class="aster-brand" href="../index.html" style="color:#f8fafc;">
+        <span class="aster-mark" style="background:#0ea5e9;">E</span>
+        <span><strong>ExtJS Enterprise</strong><small>重度桌面 ERP / MES</small></span>
+      </a>
+            <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">制造与执行 (MES)</div>
+        <a class="nav-item " href="work-orders.html"><i class="nav-dot"></i><span>生产排产工单</span></a>
+        <a class="nav-item active" href="dispatch.html"><i class="nav-dot"></i><span>车间派工看板</span></a>
+        <a class="nav-item " href="bom-tree.html"><i class="nav-dot"></i><span>多层物料清单 (BOM)</span></a>
+        <a class="nav-item " href="mrp-run.html"><i class="nav-dot"></i><span>物料需求计划 (MRP)</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">供应链与财务</div>
+        <a class="nav-item " href="purchase.html"><i class="nav-dot"></i><span>采购计划与订单</span></a>
+        <a class="nav-item " href="sales-invoice.html"><i class="nav-dot"></i><span>财务开票与对账</span></a>
+        <a class="nav-item " href="asset-depreciation.html"><i class="nav-dot"></i><span>固定资产与折旧</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-label" style="color:#94a3b8;">其他端</div>
+        <a class="nav-item" href="../../AdminWeb/index.html"><i class="nav-dot"></i><span>AdminWeb 中台</span></a>
+        <a class="nav-item" href="../../matrix.html"><i class="nav-dot"></i><span>🧭 矩阵分屏工作台</span></a>
+      </div>
+    </aside>
+    
+  <header class="admin-top" style="background:#0f172a; border-bottom:1px solid #334155; color:#f8fafc;">
+    <span class="tag accent">APS 智能高级计划排产</span>
+    <span class="tag success">产线 OEE 平均: 88.6%</span>
+    <div class="grow"></div>
+    <button class="btn small" data-theme-toggle>深浅切换</button>
+    <div class="avatar" style="background:#e11d48;">调</div>
+  </header>
+  <nav class="admin-tabs" style="background:#1e293b; border-bottom:1px solid #334155;">
+    <a class="work-tab" href="../index.html">ExtJS工作台</a>
+    <a class="work-tab active">车间机台负载与实时派工</a>
+  </nav>
+  <main class="admin-main" style="padding:16px;">
+    <div class="grid-4" style="margin-bottom:16px;">
+      <div class="metric"><small>运行机台数</small><strong>32 / 34</strong><span class="tag success">正常运转</span></div>
+      <div class="metric"><small>计划停机维保</small><strong>2 台</strong><span class="muted">换刀磨具保养中</span></div>
+      <div class="metric"><small>物料齐套率</small><strong>98.2%</strong><span class="trend">备料充足</span></div>
+      <div class="metric"><small>今日交单达成率</small><strong>100%</strong><span class="tag success">零延期</span></div>
+    </div>
+
+    <div class="table-wrap" style="border:1px solid var(--border);">
+      <table style="width:100%; border-collapse:collapse; font-size:12px;">
+        <thead>
+          <tr>
+            <th>产线/机台编号</th>
+            <th>当前加工工单</th>
+            <th>产品型号</th>
+            <th>当前班次</th>
+            <th>操作工</th>
+            <th>今日目标/已完工</th>
+            <th>模具状态</th>
+            <th>机台稼动率</th>
+            <th>调度操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>LINE-01-CNC</strong></td>
+            <td>WO-202610-001</td>
+            <td>高精度冲压配电箱</td>
+            <td>早班 (08:00 - 16:30)</td>
+            <td>陈明辉等 3人</td>
+            <td><strong>500 / 480 套</strong></td>
+            <td><span class="tag success">就绪 良好</span></td>
+            <td><strong style="color:#10b981;">94.2%</strong></td>
+            <td><button class="btn small" data-mock-action="切换工单">换模换产</button></td>
+          </tr>
+          <tr>
+            <td><strong>LINE-02-BEND</strong></td>
+            <td>WO-202610-002</td>
+            <td>折弯成型导电铜排</td>
+            <td>早班 (08:00 - 16:30)</td>
+            <td>张勇等 2人</td>
+            <td><strong>1200 / 1150 件</strong></td>
+            <td><span class="tag success">就绪 良好</span></td>
+            <td><strong style="color:#10b981;">91.0%</strong></td>
+            <td><button class="btn small" data-mock-action="切换工单">换模换产</button></td>
+          </tr>
+          <tr>
+            <td><strong>LINE-03-LASER</strong></td>
+            <td>WO-202610-004</td>
+            <td>协作臂底座粗加工</td>
+            <td>中班 (准备中)</td>
+            <td>王亮</td>
+            <td><strong>100 / 45 件</strong></td>
+            <td><span class="tag warning">预警 (喷嘴寿命85%)</span></td>
+            <td><strong>78.5%</strong></td>
+            <td><button class="btn small warning" data-mock-action="维保申请">换嘴保养</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<script src="../../shared/aster.js"></script>
+<script src="../../shared/switcher.js"></script>
+</body>
+</html>

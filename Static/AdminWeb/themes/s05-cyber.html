@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AdminWeb · 赛博科幻数智 (05) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s05-cyber.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">AdminWeb</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="HUD 倒角切边，蜂窝扫描线，荧光青蓝激光，科技机甲感">风格: 赛博科幻数智</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-dashboard" 
+                        style="white-space:nowrap;">
+                  📊 运营工作总览
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-master" 
+                        style="white-space:nowrap;">
+                  🗂 组织与主数据
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-workflow" 
+                        style="white-space:nowrap;">
+                  🔄 审批工作流中心
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-orders" 
+                        style="white-space:nowrap;">
+                  📑 采购单据详情
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-dashboard" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>待办待审、KPI监控与快捷动作</b></div>
+                  
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:20px;">
+              <div class="metric-card">
+                <div class="metric-label">我的待办任务</div>
+                <div class="metric-num">12</div>
+                <div class="metric-trend">3 项今日截止</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">采购处理中</div>
+                <div class="metric-num">28</div>
+                <div class="metric-trend">含 6 项待验收入库</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">内容待审核</div>
+                <div class="metric-num">7</div>
+                <div class="metric-trend">2 项高优先级</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">API 集群状态</div>
+                <div class="metric-num">99.98%</div>
+                <div class="metric-trend">14 个 Worker 正常</div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">📋 待办理流程单据</h2>
+                <button class="btn btn-primary btn-sm">+ 新建办理</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>类型</th><th>单号</th><th>申请人</th><th>节点</th><th>时间</th><th>状态</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><b>采购订单</b></td><td>PO-20261003-018</td><td>林辰</td><td>主管审核</td><td>09:42</td><td><span class="tag accent">待办理</span></td></tr>
+                    <tr><td><b>费用报销</b></td><td>OA-RE-1021</td><td>沈念</td><td>财务复核</td><td>08:16</td><td><span class="tag">临期</span></td></tr>
+                    <tr><td><b>内容审核</b></td><td>RP-88291</td><td>系统队列</td><td>证据核查</td><td>昨天</td><td><span class="tag success">处理中</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-master" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>组织架构树、物料类别与角色权限</b></div>
+                  
+            <div style="display:grid; grid-template-columns: 280px 1fr; gap:20px;">
+              <div class="panel">
+                <div class="panel-header"><h3 class="panel-title">组织架构树</h3></div>
+                <div class="panel-body" style="font-size:13px; line-height:2;">
+                  <div>📁 <b>Aster 集团总部</b></div>
+                  <div style="padding-left:16px;">📁 研发制造中心 (福州)</div>
+                  <div style="padding-left:32; color:var(--sw-accent, #E11D48);">▪ 制造一部 (注塑/组装)</div>
+                  <div style="padding-left:32;">▪ 制造二部 (精密加工)</div>
+                  <div style="padding-left:32;">▪ 品质保证部 (QA/QC)</div>
+                  <div style="padding-left:16px;">📁 供应链运营中心</div>
+                  <div style="padding-left:16px;">📁 综合行政人事部</div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-header">
+                  <h3 class="panel-title">制造一部 · 员工与岗位台账 (24人)</h3>
+                  <button class="btn btn-primary btn-sm">+ 新增人员</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr><th>工号</th><th>姓名</th><th>角色</th><th>工位</th><th>状态</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>2019SC47</td><td>辉</td><td>班组长 / 工程师</td><td>IM-08 注塑台</td><td><span class="tag success">在岗</span></td></tr>
+                      <tr><td>2021SC12</td><td>林辰</td><td>高级采购主管</td><td>供应链B座</td><td><span class="tag success">在岗</span></td></tr>
+                      <tr><td>2022SC88</td><td>沈念</td><td>QA 质检工程师</td><td>QA-02 实验室</td><td><span class="tag">休假</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-workflow" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>采购单审批流、时间轴与退回重审</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">🔄 采购单审批流 (PO-20261003-018) 时间轴流转</h2>
+                <span class="tag accent">当前办理人: 张建国 (总监)</span>
+              </div>
+              <div class="panel-body">
+                <div style="display:flex; justify-content:space-between; gap:12px; margin-bottom:24px; flex-wrap:wrap;">
+                  <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:12px; background:rgba(0,0,0,0.02);">
+                    <b>① 发起提交</b><div style="font-size:12px; opacity:0.8;">林辰 (10-03 09:10)</div><span class="tag success">已通过</span>
+                  </div>
+                  <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:12px; background:rgba(0,0,0,0.02);">
+                    <b>② 部门初审</b><div style="font-size:12px; opacity:0.8;">李明 (10-03 10:20)</div><span class="tag success">已通过</span>
+                  </div>
+                  <div style="flex:1; border:2px solid var(--sw-accent, #E11D48); padding:12px; background:rgba(225,29,72,0.05);">
+                    <b>③ 财务总监终审</b><div style="font-size:12px; opacity:0.8;">张建国 (进行中)</div><span class="tag accent">待审核</span>
+                  </div>
+                  <div style="flex:1; border:1px solid rgba(0,0,0,0.1); padding:12px; opacity:0.6;">
+                    <b>④ 采购合同归档</b><div style="font-size:12px;">自动触发生成</div><span class="tag">等待中</span>
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                  <button class="btn btn-primary">✔ 批准并流转下一步</button>
+                  <button class="btn" style="color:#EF4444; border-color:#EF4444;">✖ 驳回修改</button>
+                  <button class="btn">💬 协办转交</button>
+                </div>
+              </div>
+            </div>
+            
+                </div>
+                
+                <div class="scenario-panel" id="sc-orders" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>主从明细、发票凭证与送货记录</b></div>
+                  
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">📑 采购订单详情: PO-20261003-018</h2>
+                <span class="tag success">状态: 履约中</span>
+              </div>
+              <div class="panel-body">
+                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; margin-bottom:16px; font-size:13px;">
+                  <div><span style="opacity:0.7;">供应商:</span> <b>福建海辰设备有限公司</b></div>
+                  <div><span style="opacity:0.7;">采购总额:</span> <b>¥ 286,400.00</b></div>
+                  <div><span style="opacity:0.7;">期望交期:</span> <b>2026-10-18</b></div>
+                  <div><span style="opacity:0.7;">付款条件:</span> <b>月结 30 天</b></div>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>项次</th><th>物料编号</th><th>品名</th><th>数量</th><th>含税单价</th><th>金额</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>01</td><td>M-1002</td><td>高精度温度传感器</td><td>2,000</td><td>¥42.50</td><td>¥85,000.00</td></tr>
+                    <tr><td>02</td><td>M-1088</td><td>伺服步进电机</td><td>500</td><td>¥188.00</td><td>¥94,000.00</td></tr>
+                    <tr><td>03</td><td>M-2041</td><td>行星齿轮减速机</td><td>350</td><td>¥306.85</td><td>¥107,400.00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>AdminWeb</b> × <b>赛博科幻数智</b> (Cyberpunk Sci-Fi)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

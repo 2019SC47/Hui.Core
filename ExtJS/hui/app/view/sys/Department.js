@@ -77,6 +77,7 @@ Ext.define('Hui.view.sys.Department', {
                 { ptype: 'cellediting', clicksToEdit: 1 }
             ],
             viewConfig: {
+                deferEmptyText: false,
                 emptyText: '先在左侧选中组织或部门，再点"新增"加一行',
                 enableTextSelection: true
             },
@@ -88,6 +89,7 @@ Ext.define('Hui.view.sys.Department', {
             }, {
                 text: '部门名称' + requiredMark,
                 dataIndex: 'name',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 180,
                 editor: { xtype: 'textfield', allowBlank: false, blankText: '部门名称必填', selectOnFocus: true }
             }, {
@@ -116,6 +118,7 @@ Ext.define('Hui.view.sys.Department', {
             }, {
                 text: '备注',
                 dataIndex: 'remark',
+                renderer: Hui.util.GridCrud.qtip,
                 width: 220,
                 editor: { xtype: 'textfield', selectOnFocus: true }
             }, {
@@ -138,6 +141,11 @@ Ext.define('Hui.view.sys.Department', {
                     iconCls: 'x-fa fa-search',
                     ui: 'default-toolbar',
                     handler: renderList
+                }), Ext.create('Ext.button.Button', {
+                    text: '重置',
+                    iconCls: 'x-fa fa-undo',
+                    ui: 'default-toolbar',
+                    handler: Reset
                 }), '->', Ext.create('Ext.button.Button', {
                     text: '新增',
                     iconCls: 'x-fa fa-plus',
@@ -188,7 +196,8 @@ Ext.define('Hui.view.sys.Department', {
                 xtype: 'treecolumn',
                 text: '名称',
                 dataIndex: 'text',
-                flex: 1
+                flex: 1,
+                renderer: Hui.util.GridCrud.qtip
             }, {
                 text: '编码',
                 dataIndex: 'code',
@@ -338,6 +347,12 @@ Ext.define('Hui.view.sys.Department', {
         //#endregion
 
         //#region 明细联动
+        function Reset() {
+            S_Keyword.reset();
+            S_OnlyEnabled.reset();
+            renderList();
+        }
+
         function renderList() {
             var keyword = (S_Keyword.getValue() || '').trim().toLowerCase(),
                 onlyEnabled = S_OnlyEnabled.getValue() === true;

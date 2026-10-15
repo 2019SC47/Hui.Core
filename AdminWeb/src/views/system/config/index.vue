@@ -37,38 +37,41 @@
 
     <!-- 表格卡片 -->
     <el-card shadow="never" class="table-card">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <GridColumnSetting grid-key="system-config-index" :columns="columns" @change="columns = $event" />
+      </div>
       <el-table
         v-loading="loading"
         :data="filteredData"
         border
         style="width: 100%"
       >
-        <el-table-column prop="groupCode" label="分组" width="130" align="center">
+        <el-table-column v-if="isColVisible('groupCode')" prop="groupCode" label="分组" width="130" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="getGroupTag(row.groupCode)">
               {{ row.groupCode || '通用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="configKey" label="配置键 (ConfigKey)" min-width="210" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('configKey')" prop="configKey" label="配置键 (ConfigKey)" min-width="210" show-overflow-tooltip>
           <template #default="{ row }">
             <code class="key-code">{{ row.configKey }}</code>
           </template>
         </el-table-column>
-        <el-table-column prop="configValue" label="配置值 (Value)" min-width="220" show-overflow-tooltip>
+        <el-table-column v-if="isColVisible('configValue')" prop="configValue" label="配置值 (Value)" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="value-text">{{ row.configValue ?? '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="说明" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="isPublic" label="开放访问" width="110" align="center">
+        <el-table-column v-if="isColVisible('description')" prop="description" label="说明" min-width="200" show-overflow-tooltip />
+        <el-table-column v-if="isColVisible('isPublic')" prop="isPublic" label="开放访问" width="110" align="center">
           <template #default="{ row }">
             <el-tag size="small" :type="row.isPublic ? 'success' : 'info'">
               {{ row.isPublic ? '公共可读' : '内部私有' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="enabled" label="状态" width="100" align="center">
+        <el-table-column v-if="isColVisible('enabled')" prop="enabled" label="状态" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.enabled ? 'success' : 'danger'" size="small">
               {{ row.enabled ? '启用' : '禁用' }}
@@ -161,6 +164,7 @@
 </template>
 
 <script setup lang="ts">
+import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -302,6 +306,20 @@ async function handleSubmit() {
   } finally {
     submitting.value = false
   }
+}
+
+const columns = ref<GridColumnItem[]>([
+  { prop: 'groupCode', label: '分组', visible: true },
+  { prop: 'configKey', label: '配置键 (ConfigKey)', visible: true },
+  { prop: 'configValue', label: '配置值 (Value)', visible: true },
+  { prop: 'description', label: '说明', visible: true },
+  { prop: 'isPublic', label: '开放访问', visible: true },
+  { prop: 'enabled', label: '状态', visible: true },
+])
+
+function isColVisible(prop: string): boolean {
+  const item = columns.value.find((c: GridColumnItem) => c.prop === prop)
+  return item ? item.visible : true
 }
 
 onMounted(() => {

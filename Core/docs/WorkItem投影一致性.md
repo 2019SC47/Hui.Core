@@ -1,0 +1,15 @@
+# WorkItem 投影一致性
+
+投影仍可由来源事实重建；它不替代来源审批、任务或采购命令。来源命令已有 `IUnitOfWork` 时Writer加入同一事务；直接校准调用没有事务时，Writer自行开启事务，index及assignment替换一起提交或回滚。Caller事务的提交/回滚仍由Caller负责。
+
+`source + sourceItemId` 唯一定位投影。UPSERT冲突后在PostgreSQL行锁保护下再次检查：输入ObservedAt为空或stored.UpdatedAt不晚于ObservedAt，且双方revision均非空时输入revision不得小于当前revision。任意条件不满足时既不更新index，也不替换assignment。只有UPSERT RETURNING返回的ID可替换assignment；同revision重放不会产生第二个item或重复assignment，但会刷新投影更新时间和分派行ID，不是字节级不变。
+
+本处使用参数化JSON批量条件UPSERT。普通SqlSugar批量Update无法按各输入版本/观察时刻条件更新并返回真正接受的集合；先查后更新会留下旧投影覆盖新投影的竞争窗口。SQL列清单是固定模型字段，所有业务值通过参数传递，不拼接用户输入；没有新增Repository。每批最多3000输入是语句与参数规模边界，不是性能结论；整个Writer调用仍处于同一事务。
+
+仍open且新分派仍有claimable模式时保留领取者；重开或转为不可领取时清理claim。空assignment仅条件关闭已有open行，不创建缺失投影；条件接受关闭时同时推进非空sourceRevision，防旧open快照复活。直接CloseAsync/CloseManyAsync仍用于来源已确定完成的权威关闭，沿用原接口。
+
+Reconcile的ClosedCount按各source批量条件更新实际影响行数累计，不能用先前读到的staleRows.Count代替。并发刷新或其他命令先关闭的行不计入本次关闭数量。
+
+已用本机aster随机隔离schema执行37项检查，包括双连接竞争且pg_stat_activity确认锁等待、并发首次插入、版本/观察拒绝、claim保留/重开、Caller回滚与assignment失败自持回滚。证据：`Core/tests/Hui.Core.Workflow.WorkItem.IntegrationTests/evidence/20261005-work-item-checks.txt`。测试自动清理schema，没有执行public迁移或更新运行Host。
+
+仍未完成：各Reconcile Provider和active ID全集/清理候选仍全量加载；ChangedSince未真正增量化。UpsertedCount仍是Provider尝试投影数，不能当数据库实际接受数。锁等待预算、混合active/close批次死锁恢复、双节点和千万级容量待基线测量，不宣称已达到高并发容量目标。

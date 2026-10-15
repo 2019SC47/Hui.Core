@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Electron · 新野兽派波普 (02) · PEMS Multi-Scenario Theme</title>
+  <!-- 核心流派专属独立 CSS -->
+  <link rel="stylesheet" href="../../shared/styles/style-s02-brutalism.css">
+  <!-- 通用浮动切换器样式 -->
+  <link rel="stylesheet" href="../../shared/switcher.css">
+</head>
+<body>
+  <div class="theme-wrapper">
+    <header class="page-header">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="brand-mark">Electron</span>
+        <span class="brand-sub">PEMS 多场景高保真实训</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="tag accent" title="高能粗犷，纯黑粗轮廓，无模糊硬投影，波普撞色贴纸">风格: 新野兽派波普</span>
+        <a class="btn btn-sm" href="../../matrix.html">10×10 矩阵总览</a>
+      </div>
+    </header>
+
+    <nav class="nav-bar">
+      <a class="nav-link active" href="#">工作面板</a>
+      <a class="nav-link" href="#">核心业务单据</a>
+      <a class="nav-link" href="#">协同流转</a>
+      <a class="nav-link" href="#">指标监控</a>
+      <a class="nav-link" href="#">系统设置</a>
+    </nav>
+
+    <main style="max-width:1420px; margin:24px auto; padding:0 24px;">
+      <!-- 场景选择条 -->
+      <div style="display:flex; gap:8px; margin-bottom:20px; overflow-x:auto; padding-bottom:6px;">
+                <button class="btn btn-primary btn-sm scenario-tab-btn" 
+                        data-target="sc-console" 
+                        style="white-space:nowrap;">
+                  💻 开发者系统终端
+                </button>
+                
+                <button class="btn  btn-sm scenario-tab-btn" 
+                        data-target="sc-chat" 
+                        style="white-space:nowrap;">
+                  👥 桌面即时通讯群
+                </button>
+                </div>
+
+      <!-- 场景容器列表 -->
+      
+                <div class="scenario-panel" id="sc-console" style="display:block;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>CPU/内存、实时日志Tail与命令面板</b></div>
+                  
+        <div class="panel">
+          <div class="panel-header"><h2 class="panel-title">💻 Electron 跨平台桌面终端</h2><span class="tag success">Core 实例心跳正常</span></div>
+          <div class="panel-body">
+            <div style="background:#000; color:#38BDF8; font-family:monospace; padding:16px; border-radius:6px; font-size:12px; line-height:1.7;">
+              <div>[14:20:00 INF] Electron Main Process launched (Chromium v128)</div>
+              <div>[14:20:01 INF] IPC Bridge established with Core API Gateway</div>
+              <div>[14:20:02 DBG] Theme Engine loaded active style sheet</div>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+                <div class="scenario-panel" id="sc-chat" style="display:none;">
+                  <div style="font-size:12px; opacity:0.7; margin-bottom:12px;">场景描述: <b>架构组群聊、代码片段分享与频道</b></div>
+                  
+        <div class="panel">
+          <div class="panel-header"><h2 class="panel-title">💻 Electron 跨平台桌面终端</h2><span class="tag success">Core 实例心跳正常</span></div>
+          <div class="panel-body">
+            <div style="background:#000; color:#38BDF8; font-family:monospace; padding:16px; border-radius:6px; font-size:12px; line-height:1.7;">
+              <div>[14:20:00 INF] Electron Main Process launched (Chromium v128)</div>
+              <div>[14:20:01 INF] IPC Bridge established with Core API Gateway</div>
+              <div>[14:20:02 DBG] Theme Engine loaded active style sheet</div>
+            </div>
+          </div>
+        </div>
+        
+                </div>
+                
+    </main>
+
+    <footer style="text-align:center; padding:32px 0 20px; font-size:12px; opacity:0.6;">
+      <div>PEMS Static Multi-Scenario System · <b>Electron</b> × <b>新野兽派波普</b> (Neo-Brutalism Pop)</div>
+      <div style="margin-top:4px;">真实业务场景全覆盖 · 点击上方选项卡随时切换该项目不同业务视图</div>
+    </footer>
+  </div>
+
+  <!-- 选项卡切换内联 JS -->
+  <script>
+    document.querySelectorAll('.scenario-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-tab-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        const targetId = btn.getAttribute('data-target');
+        document.querySelectorAll('.scenario-panel').forEach(p => p.style.display = 'none');
+        const targetPanel = document.getElementById(targetId);
+        if (targetPanel) targetPanel.style.display = 'block';
+      });
+    });
+  </script>
+
+  <!-- 浮动切换器 -->
+  <script src="../../shared/switcher.js"></script>
+</body>
+</html>

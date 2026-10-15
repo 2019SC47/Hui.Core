@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\..\AI\Hui.Core.AI.Application\Hui.Core.AI.Application.csproj" />
+    <ProjectReference Include="..\..\System\Hui.Core.System.Application\Hui.Core.System.Application.csproj" />
     <ProjectReference Include="..\Hui.Core.ERP.Admin.Application.Contracts\Hui.Core.ERP.Admin.Application.Contracts.csproj" />
     <ProjectReference Include="..\Hui.Core.ERP.Domain\Hui.Core.ERP.Domain.csproj" />
     <ProjectReference Include="..\..\..\framework\Hui.Core.Domain\Hui.Core.Domain.csproj" />

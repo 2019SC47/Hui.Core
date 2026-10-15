@@ -13,4 +13,12 @@ public class LoginLogController(LoginLogService service) : BaseApiController
 {
     [HttpGet]
     public Task<ApiResponse<PageResult<LoginLogDto>>> GetListAsync([FromQuery] LoginLogQuery input) => SuccessAsync(service.GetListAsync(input));
+
+    [HttpGet("stream")]
+    public Task<ApiResponse<LoginLogCursorResultDto>> GetStreamAsync([FromQuery] LoginLogQuery input)
+    {
+        var viewerId = Guid.TryParse(User.FindFirst("Uid")?.Value ?? User.FindFirst("sub")?.Value, out var id)
+            && id != Guid.Empty ? id : throw new UnauthorizedAccessException();
+        return SuccessAsync(service.GetStreamAsync(viewerId, input));
+    }
 }

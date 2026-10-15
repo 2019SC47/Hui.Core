@@ -96,16 +96,13 @@
             </template>
           </GridTable>
 
-          <el-pagination
-            v-model:current-page="fileQuery.pageIndex"
-            v-model:page-size="fileQuery.pageSize"
-            :total="filesTotal"
-            :page-sizes="[10, 20, 50]"
-            layout="total, sizes, prev, pager, next"
-            class="pagination"
-            @current-change="loadFiles"
-            @size-change="searchFiles"
-          />
+          <PaginationBar
+              :page-index="fileQuery.pageIndex ?? 1"
+              :page-size="fileQuery.pageSize ?? 20"
+              :total="filesTotal"
+              @change="handlePageChange"
+              @refresh="loadFiles"
+            />
         </el-card>
       </el-tab-pane>
 
@@ -186,16 +183,13 @@
             </template>
           </GridTable>
 
-          <el-pagination
-            v-model:current-page="shareQuery.pageIndex"
-            v-model:page-size="shareQuery.pageSize"
-            :total="sharesTotal"
-            :page-sizes="[10, 20, 50]"
-            layout="total, sizes, prev, pager, next"
-            class="pagination"
-            @current-change="loadShares"
-            @size-change="searchShares"
-          />
+          <PaginationBar
+              :page-index="shareQuery.pageIndex ?? 1"
+              :page-size="shareQuery.pageSize ?? 20"
+              :total="sharesTotal"
+              @change="handleSharesPageChange"
+              @refresh="loadShares"
+            />
         </el-card>
       </el-tab-pane>
 
@@ -279,6 +273,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Refresh, CopyDocument } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -353,6 +348,12 @@ const fileColumns = ref<GridColumnItem[]>([
   { prop: 'createdAt', label: '创建时间', visible: true, width: 165 },
   { prop: 'actions', label: '操作', visible: true, width: 140, fixed: 'right', align: 'center', locked: true }
 ])
+
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  fileQuery.pageIndex = page.pageIndex
+  fileQuery.pageSize = page.pageSize
+  loadFiles()
+}
 
 async function loadFiles() {
   filesLoading.value = true
@@ -471,6 +472,12 @@ const shareColumns = ref<GridColumnItem[]>([
   { prop: 'createdAt', label: '创建时间', visible: true, width: 165 },
   { prop: 'actions', label: '操作', visible: true, width: 100, fixed: 'right', align: 'center', locked: true }
 ])
+
+function handleSharesPageChange(page: { pageIndex: number; pageSize: number }) {
+  shareQuery.pageIndex = page.pageIndex
+  shareQuery.pageSize = page.pageSize
+  loadShares()
+}
 
 async function loadShares() {
   sharesLoading.value = true

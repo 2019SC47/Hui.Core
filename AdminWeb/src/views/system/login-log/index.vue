@@ -121,9 +121,10 @@
           prop="failureReason"
           label="失败原因"
           min-width="180"
-          show-overflow-tooltip
         >
-          <template #default="{ row }">{{ (row as any).failureReason || '-' }}</template>
+          <template #default="{ row }">
+            <LongTextTooltip :text="(row as any).failureReason" />
+          </template>
         </el-table-column>
         <el-table-column
           v-if="isColVisible('ip')"
@@ -135,24 +136,15 @@
           <template #default="{ row }">{{ (row as any).ip || '-' }}</template>
         </el-table-column>
         <el-table-column
-          v-if="isColVisible('userId')"
-          prop="userId"
-          label="用户 ID"
-          width="250"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <code v-if="(row as any).userId" class="id-code">{{ (row as any).userId }}</code>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
-        <el-table-column
           v-if="isColVisible('userAgent')"
           prop="userAgent"
           label="User-Agent"
           min-width="240"
-          show-overflow-tooltip
-        />
+        >
+          <template #default="{ row }">
+            <LongTextTooltip :text="(row as any).userAgent" />
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="90" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleViewDetail(row as any)">
@@ -167,14 +159,12 @@
       </el-table>
 
       <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="queryParam.pageIndex"
-          v-model:page-size="queryParam.pageSize"
+        <PaginationBar
+          :page-index="queryParam.pageIndex ?? 1"
+          :page-size="queryParam.pageSize ?? 20"
           :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
+          @change="handlePageChange"
+          @refresh="loadData"
         />
       </div>
     </el-card>
@@ -224,6 +214,8 @@ import {
 } from '@/api/loginLog'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { exportToCsv } from '@/utils/export'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 
 const loading = ref(false)
 const loadError = ref(false)
@@ -238,7 +230,6 @@ const columns = ref<GridColumnItem[]>([
   { prop: 'success', label: '结果', visible: true },
   { prop: 'failureReason', label: '失败原因', visible: true },
   { prop: 'ip', label: 'IP 地址', visible: true },
-  { prop: 'userId', label: '用户 ID', visible: true },
   { prop: 'userAgent', label: 'User-Agent', visible: true }
 ])
 
@@ -255,7 +246,6 @@ function handleExport() {
     { label: '登录结果', prop: 'success', formatter: row => row.success ? '成功' : '失败' },
     { label: '失败原因', prop: 'failureReason' },
     { label: '客户端IP', prop: 'ip' },
-    { label: '用户ID', prop: 'userId' },
     { label: 'UserAgent', prop: 'userAgent' }
   ], '系统登录审计日志')
   ElMessage.success('登录日志已成功导出！')
@@ -315,13 +305,9 @@ function handleReset() {
   loadData()
 }
 
-function handleSizeChange(val: number) {
-  queryParam.pageSize = val
-  loadData()
-}
-
-function handlePageChange(val: number) {
-  queryParam.pageIndex = val
+function handlePageChange(page: { pageIndex: number; pageSize: number }) {
+  queryParam.pageIndex = page.pageIndex
+  queryParam.pageSize = page.pageSize
   loadData()
 }
 
